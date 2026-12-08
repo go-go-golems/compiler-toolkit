@@ -2,16 +2,24 @@
   "name": "@go-go-golems/ctk-gate",
   "version": "0.1.0",
   "private": true,
-  "description": "The gate: does this tree pass? The repository's suites on the laptop, uu (x86-64) and bling (AArch64), as structured records against expectations, a missing record failing",
+  "description": "The gate: does this tree pass? A repository's suites, planned per event (test, checkpoint, pr) and run through gated, one scheduler for every agent's requests, with per-item evidence that is safe to reuse",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
   "engines": {
     "node": ">=22.18"
+  },
+  "bin": {
+    "gate": "bin/gate.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --test test/*.test.ts",
-    "gate": "node gate.ts"
+    "scenarios": "node sim/run.ts",
+    "report": "mkdir -p out && node sim/run.ts --md out/SCENARIOS.md",
+    "gate": "node bin/gate.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

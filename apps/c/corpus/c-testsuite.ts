@@ -4,16 +4,18 @@
 // writes the details as JSON. The corpus is untrusted input: read and compiled, never executed or copied.
 //
 //   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,rv32emu,v8] [--jobs 4]
-//        [--dir DIR] [--work DIR] [--out FILE.json] [--json RECORDS.json] [names…]
+//        [--dir DIR] [--work DIR] [--out FILE.json] [--list-items] [names…]
 //
-// --json writes one record per engine for tools/gate (schema ctk-records/1): passed, failed (every other outcome),
-// and the outcomes by kind.
+// For tools/gate (and gated), the job contract of apps/wasm's items.ts: the items are `<engine>/<program>`
+// (`native/00040`), keyed by the engine; GATED_ITEMS runs only those (each program compiled once for every engine that
+// wants it), GATED_RESULTS gets a line per run as it ends; --list-items prints them.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './corpus.ts';
-import type { Engine, Outcome } from './corpus.ts';
+import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
+import { compileAll, itemOutcome, outcomeOf, runEngine, tally, THIRD_PARTY } from './corpus.ts';
+import type { Compiled, Engine, Outcome, RunResult } from './corpus.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string, d: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
@@ -23,13 +25,38 @@ const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
 // native only unless asked for (the user, 2026-12-07): the interpreter and the RV32 emulator are the slow engines
 const engines = opt('--engines', 'native').split(',') as Engine[];
-const json = opt('--json', '');
-const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--json']);
+const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
 
 let files = readdirSync(dir).filter(f => /^\d+\.c$/.test(f)).sort();
 if (names.length) files = files.filter(f => names.some(n => f.startsWith(n)));
-const progs = files.map(f => ({ name: f.replace(/\.c$/, ''), file: join(dir, f) }));
+const all = files.map(f => ({ name: f.replace(/\.c$/, ''), file: join(dir, f) }));
+const item = (engine: string, name: string) => `${engine}/${name}`;
+if (argv.includes('--list-items')) {
+  printItems(engines.flatMap(e => all.map(p => item(e, p.name))));
+  process.exit(0);
+}
+const items = Items.fromEnv();
+items.unknown(engines.flatMap(e => all.map(p => item(e, p.name))), i => i.split('/')[0]!);
+const progs = all.filter(p => engines.some(e => items.wants(item(e, p.name))));
+
+/** a run judged by the suite's rule */
+function judge(m: Compiled, r: RunResult | null): Outcome {
+  const o = outcomeOf(m, r);
+  if (o) return o;
+  const expected = readFileSync(join(dir, `${m.name}.c.expected`), 'latin1');
+  const got = r!.stdout + r!.stderr;
+  if (got === expected && r!.code === 0) return { kind: 'pass', detail: '' };
+  if (got !== expected) {
+    // the first line that differs
+    const a = got.split('\n'),
+      b = expected.split('\n');
+    let k = 0;
+    while (k < a.length && k < b.length && a[k] === b[k]) k++;
+    return { kind: 'wrong output', detail: `line ${k + 1}: got ${JSON.stringify(a[k] ?? '<end>')}, expected ${JSON.stringify(b[k] ?? '<end>')}${r!.code ? ` (exit ${r!.code})` : ''}` };
+  }
+  return { kind: 'wrong exit code', detail: `exit ${r!.code}` };
+}
 
 console.error(`compiling ${progs.length} programs`);
 const mods = compileAll(progs, work);
@@ -38,42 +65,28 @@ for (const m of mods) results[m.name] = {};
 
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 120000, native: 20000, rv32emu: 120000, v8: 60000 } });
-  mods.forEach((m, i) => {
-    const r = runs[i];
-    let o = outcomeOf(m, r);
-    if (!o) {
-      const expected = readFileSync(join(dir, `${m.name}.c.expected`), 'latin1');
-      const got = r!.stdout + r!.stderr;
-      if (got === expected && r!.code === 0) o = { kind: 'pass', detail: '' };
-      else if (got !== expected) {
-        // the first line that differs
-        const a = got.split('\n'),
-          b = expected.split('\n');
-        let k = 0;
-        while (k < a.length && k < b.length && a[k] === b[k]) k++;
-        o = { kind: 'wrong output', detail: `line ${k + 1}: got ${JSON.stringify(a[k] ?? '<end>')}, expected ${JSON.stringify(b[k] ?? '<end>')}${r!.code ? ` (exit ${r!.code})` : ''}` };
-      } else o = { kind: 'wrong exit code', detail: `exit ${r!.code}` };
-    }
-    results[m.name][engine] = o;
+  const mine = mods.filter(m => items.wants(item(engine, m.name)));
+  await runEngine(engine, mine, name => [name], {
+    jobs,
+    work,
+    timeout: { interp: 120000, native: 20000, rv32emu: 120000, v8: 60000 },
+    onResult: (m, r, ms) => {
+      const o = judge(m, r);
+      results[m.name][engine] = o;
+      const outcome = itemOutcome(o);
+      items.record({ item: item(engine, m.name), key: engine, outcome, ms, ...(outcome === 'pass' ? {} : { error: `${o.kind}${o.detail ? `: ${o.detail}` : ''}` }) });
+    },
   });
 }
 
 writeFileSync(out, JSON.stringify({ dir, engines, results }, null, 1));
 console.log(`c-testsuite single-exec: ${progs.length} programs (details: ${out})`);
 for (const engine of engines) {
-  const outcomes = mods.map(m => results[m.name][engine]);
+  const ran = mods.filter(m => results[m.name][engine]);
+  const outcomes = ran.map(m => results[m.name][engine]);
   console.log(`\n${engine}: ${outcomes.filter(o => o.kind === 'pass').length} pass  ${JSON.stringify(tally(outcomes))}`);
-  for (const m of mods) {
+  for (const m of ran) {
     const o = results[m.name][engine];
     if (o.kind !== 'pass') console.log(`  ${m.name}  ${o.kind}: ${o.detail.slice(0, 160)}`);
   }
-}
-if (json) {
-  const records = engines.map(engine => {
-    const outcomes = mods.map(m => results[m.name][engine]);
-    const passed = outcomes.filter(o => o.kind === 'pass').length;
-    return { key: engine, passed, failed: outcomes.length - passed, skipped: 0, detail: tally(outcomes) };
-  });
-  writeFileSync(json, JSON.stringify({ schema: 'ctk-records/1', runner: 'c-testsuite', records }, null, 1));
 }

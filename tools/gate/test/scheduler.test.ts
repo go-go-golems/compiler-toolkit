@@ -1,0 +1,431 @@
+// scheduler.test.ts — the core, one behaviour at a time, with a hand-cranked clock.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AUDIT, REUSE, SERVING } from '../src/policy.ts';
+import { render } from '../src/render.ts';
+import { Scheduler } from '../src/scheduler.ts';
+import { BLING, Driver, UU, demand, items } from './sched-helpers.ts';
+
+test('evidence: what passed on the same inputs is not run again, item by item', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('torture', 100)] });
+  assert.equal(d.started.length, 1);
+  d.end(d.started[0]!);
+  assert.equal(d.view(a).verdict, 'pass');
+  // the same items again: nothing to run, a verdict at once
+  const b = d.submit({ demands: [demand('torture', 100)] });
+  assert.equal(d.started.length, 1);
+  assert.deepEqual([d.view(b).verdict, d.view(b).items.cached, d.view(b).finishedAt], ['pass', 100, d.now]);
+  // a wider request runs only the difference
+  const c = d.submit({ demands: [demand('torture', 150)] });
+  assert.equal(d.started[1]!.items.length, 50);
+  assert.deepEqual(d.started[1]!.items.slice(0, 2), ['i101', 'i102']);
+  d.end(d.started[1]!);
+  assert.deepEqual([d.view(c).items.cached, d.view(c).items.run], [100, 50]);
+  // other inputs: all of it
+  d.submit({ demands: [demand('torture', 100, { inputs: 'in2' })] });
+  assert.equal(d.started[2]!.items.length, 100);
+});
+
+test('evidence by tree or by inputs: SERVING keys by tree, REUSE by inputs; a fingerprint ending in ? always by tree', () => {
+  const tree = new Driver([UU], SERVING);
+  tree.submit({ demands: [demand('torture', 10)], tree: 'A' });
+  tree.end(tree.started[0]!);
+  tree.submit({ demands: [demand('torture', 10)], tree: 'B' });
+  assert.equal(tree.started.length, 2, 'SERVING: another tree runs it again');
+  const reuse = new Driver([UU], { ...REUSE, audit: { share: 0, events: [] } });
+  reuse.submit({ demands: [demand('torture', 10)], tree: 'A' });
+  reuse.end(reuse.started[0]!);
+  const b = reuse.submit({ demands: [demand('torture', 10)], tree: 'B' });
+  assert.deepEqual([reuse.started.length, reuse.view(b).items.cached], [1, 10], 'REUSE: the same inputs on another tree are proven');
+  reuse.submit({ demands: [demand('torture', 10, { inputs: 'in1?' })], tree: 'A' });
+  reuse.end(reuse.started[1]!);
+  reuse.submit({ demands: [demand('torture', 10, { inputs: 'in1?' })], tree: 'B' });
+  assert.equal(reuse.started.length, 3, 'a fingerprint that misses a part is not compared across trees');
+});
+
+test('evidence older than evidenceMaxAgeMs (7 days) is not used', () => {
+  const d = new Driver([UU]);
+  d.submit({ demands: [demand('torture', 10)] });
+  d.end(d.started[0]!);
+  d.tick(7 * 24 * 3600_000);
+  const fresh = d.submit({ demands: [demand('torture', 10)] });
+  assert.equal(d.view(fresh).items.cached, 10, 'seven days old: still used');
+  d.tick(1);
+  d.submit({ demands: [demand('torture', 10)] });
+  assert.equal(d.started.length, 2, 'older: run again');
+});
+
+test('the audit: a pr re-runs 5% (at least one) of the required items it would take from another tree\'s evidence; a disagreement fails it and drops the evidence', () => {
+  assert.deepEqual(AUDIT, { share: 0.05, events: ['pr'] });
+  const d = new Driver([UU], REUSE);
+  let k = 0;
+  d.sched.random = () => ((k = (k * 7 + 3) % 100) / 100);
+  d.submit({ demands: [demand('torture', 100), demand('spec', 3)], tree: 'A' });
+  for (const j of [...d.started]) d.end(j);
+  // the same tree: nothing is audited; a checkpoint is not audited; recommended items are not
+  const same = d.submit({ demands: [demand('torture', 100), demand('spec', 3)], tree: 'A', event: 'pr' });
+  assert.deepEqual([d.view(same).audit, d.started.length], [undefined, 2]);
+  d.submit({ demands: [demand('torture', 100)], tree: 'B' });
+  assert.equal(d.started.length, 2);
+  const rec = d.submit({ demands: [demand('spec', 3, { strength: 'recommended' })], tree: 'B', event: 'pr', task: 'rec' });
+  assert.equal(d.view(rec).audit, undefined);
+  // a pr on tree B: 5 of the 103 items run again (round(5.15)); they pass
+  const pr = d.submit({ demands: [demand('torture', 100), demand('spec', 3)], tree: 'B', event: 'pr', task: 'pr' });
+  const audited = d.started.slice(2).flatMap(j => j.items);
+  assert.equal(audited.length, 5);
+  for (const j of d.started.slice(2)) d.end(j);
+  assert.deepEqual([d.view(pr).verdict, d.view(pr).audit?.checked, d.view(pr).audit?.disagreed, d.view(pr).items.cached], ['pass', 5, [], 98]);
+  // tree C: the audited items fail there: the request fails, says why, and the evidence is gone
+  const bad = d.submit({ demands: [demand('torture', 100)], tree: 'C', event: 'pr', task: 'bad' });
+  const jobs = d.started.slice(-d.queued().length - d.running().length);
+  for (const j of jobs) d.end(j, () => 'fail');
+  const v = d.view(bad);
+  assert.equal(v.verdict, 'fail');
+  assert.ok(v.audit!.disagreed.length >= 1 && v.audit!.disagreed.every(f => /^audit: j\d+ proved it on [AB], with the same inputs; here it is fail$/.test(f.note!)), JSON.stringify(v.audit));
+  assert.equal(d.sched.stats.disagreements, v.audit!.disagreed.length);
+  d.submit({ demands: [demand('torture', 100)], tree: 'C', task: 'again' });
+  assert.equal(d.started.at(-1)!.items.length, 100, 'no evidence left for that work');
+});
+
+test('evidence: a failed item is not evidence, and fails the request', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('torture', 10)] });
+  d.end(d.started[0]!, it => (it === 'i3' ? 'fail' : 'pass'));
+  assert.equal(d.view(a).verdict, 'fail');
+  assert.deepEqual(d.view(a).failures.map(f => [f.item, f.outcome]), [['i3', 'fail']]);
+  d.submit({ demands: [demand('torture', 10)] });
+  assert.deepEqual(d.started[1]!.items, ['i3']);
+});
+
+test('suite-level evidence (today): reused only when every item of the demand is known', () => {
+  const d = new Driver([UU], { itemEvidence: false });
+  d.submit({ demands: [demand('torture', 100)] });
+  d.end(d.started[0]!);
+  d.submit({ demands: [demand('torture', 150)] });
+  assert.equal(d.started[1]!.items.length, 150);
+});
+
+test('sharing: a second request waits for the job the first one started, and both pay', () => {
+  const d = new Driver();
+  const a = d.submit({ requester: 'ada', demands: [demand('torture', 100)] });
+  d.tick(5_000);
+  const b = d.submit({ requester: 'bo', tree: 'U', demands: [demand('torture', 60), demand('spec', 5)] });
+  assert.equal(d.started.length, 2, 'only the spec job is new');
+  assert.deepEqual([d.view(b).items.pending, d.view(b).savedMs], [65, 60_000]);
+  d.tick(100_000);
+  d.end(d.started[0]!);
+  d.end(d.started[1]!);
+  assert.deepEqual([d.view(a).verdict, d.view(b).verdict], ['pass', 'pass']);
+  assert.deepEqual([d.view(b).items.shared, d.view(b).items.run], [60, 5]);
+  // the shared job: 2 cores for 105 s, half to each; bo's own: 2 cores for 100 s
+  const use = d.sched.usageNow(d.now);
+  assert.deepEqual([use.get('ada'), use.get('bo')], [105_000, 105_000 + 200_000]);
+});
+
+test('sharing: an urgent request takes its part out of a queued job, and does not wait for a long running one', () => {
+  const d = new Driver([{ ...UU, cores: 2 }]);
+  d.submit({ event: 'campaign', requester: 'fuzz', demands: [demand('other', 5)] }); // takes both cores
+  d.submit({ event: 'sweep', requester: 'ada', demands: [demand('torture', 1000)] }); // queued
+  const queued = d.queued()[0]!;
+  const t = d.submit({ event: 'test', requester: 'bo', demands: [demand('torture', 20)] });
+  const carved = d.sched.jobs.get([...d.sched.requests.get(t)!.demands[0]!.awaiting.values()][0]!)!;
+  assert.notEqual(carved.id, queued.id);
+  assert.deepEqual([carved.items.length, queued.items.length, carved.dependents.length], [20, 980, 2]);
+  assert.equal(d.sched.rankOf(carved, d.now), 1, 'it has the rank of the test');
+  // a running job with a long way to go: quicker to run the 20 again
+  const e = new Driver([UU]);
+  e.submit({ event: 'sweep', requester: 'ada', demands: [demand('torture', 1000)] });
+  e.tick(1_000);
+  e.submit({ event: 'test', requester: 'bo', demands: [demand('torture', 20)] });
+  assert.equal(e.started.length, 2);
+  assert.equal(e.started[1]!.items.length, 20);
+});
+
+test('order: rank first; among equals the request with less left; a requester\'s next request behind the others', () => {
+  const d = new Driver([{ ...UU, cores: 2 }], { headroom: { share: 0, forRankAtMost: 1, windowMs: 0, fillRankAtLeast: 5 }, preempt: { enabled: false, forRankAtMost: 3, victimsRankAtLeast: 3, afterMs: 0 } });
+  d.submit({ requester: 'x', event: 'integrate', demands: [demand('busy', 1)] }); // holds the cores
+  d.submit({ requester: 'ada', event: 'integrate', task: 'first', tree: 'A1', demands: [demand('a-long', 100)] });
+  d.submit({ requester: 'bo', event: 'integrate', tree: 'B1', demands: [demand('b-short', 10)] });
+  d.submit({ requester: 'ada', event: 'integrate', task: 'second', tree: 'A2', demands: [demand('a-second', 1)] });
+  d.submit({ requester: 'cy', event: 'test', tree: 'C1', demands: [demand('c-test', 50)] });
+  const order: string[] = [];
+  for (let k = 0; k < 4; k++) {
+    d.end(d.running()[0]!);
+    order.push(d.running()[0]!.family);
+  }
+  assert.deepEqual(order, ['c-test', 'b-short', 'a-long', 'a-second']);
+});
+
+test('aging: a job that waits long enough outranks newer urgent work', () => {
+  const d = new Driver([{ ...UU, cores: 2 }], { agingMs: 60_000 });
+  d.submit({ requester: 'x', event: 'test', demands: [demand('busy', 1)] });
+  d.submit({ requester: 'fuzz', event: 'campaign', demands: [demand('csmith', 5)] });
+  d.tick(6 * 60_000); // six ranks up
+  d.submit({ requester: 'bo', event: 'test', tree: 'B', demands: [demand('late-test', 5)] });
+  d.end(d.running()[0]!);
+  assert.equal(d.running()[0]!.family, 'csmith');
+});
+
+test('backfilling: the first job that cannot start reserves its start', () => {
+  const policy = { headroom: { share: 0, forRankAtMost: 1, windowMs: 0, fillRankAtLeast: 5 } };
+  const d = new Driver([UU], policy);
+  d.submit({ requester: 'x', demands: [demand('a', 50, { cores: 6 }), demand('b', 100, { cores: 4 })] }); // 60 s and 110 s; 2 cores free
+  d.submit({ requester: 'y', tree: 'Y', demands: [demand('wide', 10, { cores: 8 })] }); // needs a (6) to end: at 60 s
+  assert.match(d.queued()[0]!.blocked!, /waiting for 8 cores on uu, free in about 60 s/);
+  d.submit({ requester: 'z', tree: 'Z', demands: [demand('short', 20), demand('long', 200)] }); // 30 s fits before 60 s; 210 s does not
+  assert.deepEqual(d.running().map(j => j.family).sort(), ['a', 'b', 'short']);
+  assert.match(d.queued().find(j => j.family === 'long')!.blocked!, /would delay j\d+, which starts on uu in about 60 s/);
+  // without backfilling the long job takes the cores and the wide one waits on
+  const g = new Driver([UU], { ...policy, backfill: false });
+  g.submit({ requester: 'x', demands: [demand('a', 50, { cores: 6 }), demand('b', 100, { cores: 4 })] });
+  g.submit({ requester: 'y', tree: 'Y', demands: [demand('wide', 10, { cores: 8 })] });
+  g.submit({ requester: 'z', tree: 'Z', demands: [demand('long', 200)] });
+  assert.ok(g.running().some(j => j.family === 'long'));
+});
+
+test('spare cores: long work leaves a sixth of a large host free for urgent work', () => {
+  const d = new Driver([UU]);
+  d.submit({ event: 'pr', demands: items(6).map(n => demand(`suite-${n}`, 100)) });
+  assert.equal(d.running().length, 5, 'ten of twelve cores');
+  d.submit({ event: 'test', requester: 'bo', tree: 'B', demands: [demand('quick', 5)] });
+  assert.equal(d.running().length, 6);
+  // a four-core host keeps none back
+  const b = new Driver([BLING]);
+  b.submit({ event: 'pr', demands: [demand('one', 10, { arch: 'arm64' }), demand('two', 10, { arch: 'arm64' })] });
+  assert.equal(b.running().length, 2);
+});
+
+test('preemption: urgent work stops preemptible work after a wait; what was finished is kept', () => {
+  const d = new Driver([{ ...UU, cores: 4 }]);
+  const sweep = d.submit({ event: 'sweep', demands: [demand('sweep-a', 100, { preemptible: true }), demand('sweep-b', 100, { preemptible: true })] });
+  d.tick(30_000);
+  d.submit({ event: 'test', requester: 'bo', tree: 'B', demands: [demand('quick', 5)] });
+  assert.equal(d.killed.length, 0, 'not at once');
+  d.tick(2_000);
+  assert.equal(d.killed.length, 1);
+  const victim = d.sched.jobs.get(d.killed[0]!)!;
+  d.end(victim, Object.fromEntries(items(20).map(it => [it, 'pass' as const])), 'stopped');
+  assert.ok(d.running().some(j => j.family === 'quick'));
+  const rest = d.sched.jobs.get(victim.replacedBy!)!;
+  assert.deepEqual([rest.items.length, rest.items[0], rest.preemptions], [80, 'i21', 1]);
+  assert.equal(d.view(sweep).items.run, 20);
+  // it is not stopped a second time while another candidate has not been stopped at all
+  d.end(d.running().find(j => j.family === 'quick')!);
+  assert.equal(d.running().length, 2);
+  d.submit({ event: 'test', requester: 'bo', tree: 'B2', demands: [demand('quick', 5, { inputs: 'in2' })] });
+  d.tick(2_000);
+  assert.notEqual(d.sched.jobs.get(d.killed[1]!)!.family, rest.family);
+});
+
+test('supersede: a new request for the same task and event replaces the old one', () => {
+  const d = new Driver([{ ...UU, cores: 2 }]);
+  const a = d.submit({ event: 'test', tree: 'T1', demands: [demand('one', 10, { inputs: 'a' }), demand('two', 10, { inputs: 'a' })] });
+  const b = d.submit({ event: 'test', tree: 'T2', demands: [demand('one', 10, { inputs: 'b' }), demand('two', 10, { inputs: 'a' })] });
+  assert.equal(d.view(a).state, 'superseded');
+  assert.equal(d.killed.length, 1, 'the running job of the old tree is stopped');
+  assert.equal(d.queued().filter(j => j.family === 'two').length, 1, 'the job both wanted is kept');
+  d.end(d.killed[0]!, {}, 'stopped');
+  for (let k = 0; k < 2; k++) d.end(d.running()[0]!);
+  assert.equal(d.view(b).verdict, 'pass');
+  // a different task is not replaced
+  const c = d.submit({ event: 'test', task: 'other', tree: 'T3', demands: [demand('one', 1, { inputs: 'c' })] });
+  const e = d.submit({ event: 'test', task: 'another', tree: 'T4', demands: [demand('one', 1, { inputs: 'd' })] });
+  assert.deepEqual([d.view(c).state, d.view(e).state], ['active', 'active']);
+});
+
+test('budget: recommended work is cut to fit, required work never', () => {
+  const d = new Driver([{ ...UU, cores: 2 }]);
+  const a = d.submit({ event: 'test', budgetMs: 60_000, demands: [demand('must', 100), demand('nice', 100, { strength: 'recommended' })] });
+  assert.equal(d.running()[0]!.items.length, 100, 'the required job is whole, though it alone takes 110 s');
+  const nice = d.queued()[0]!;
+  assert.equal(nice.items.length, 38, '(60 s x 0.8 - 10 s) / 1 s');
+  assert.equal(d.view(a).items.deferred, 62);
+  // by the time the cores are free the budget is over: the rest is deferred too, and the request ends
+  d.tick(110_000);
+  d.end(d.running()[0]!);
+  assert.deepEqual([d.view(a).verdict, d.view(a).items.deferred, d.view(a).items.run], ['pass', 100, 100]);
+});
+
+test('stop at the first failure: the rest is not run, and not reported as passed', () => {
+  const d = new Driver();
+  const a = d.submit({ event: 'test', stopOnFail: true, demands: [demand('quick', 5), demand('slow', 500), demand('later', 5, { cores: 12 })] });
+  d.end(d.running().find(j => j.family === 'quick')!, it => (it === 'i2' ? 'fail' : 'pass'));
+  assert.equal(d.view(a).verdict, 'fail');
+  assert.equal(d.killed.length, 1);
+  assert.equal(d.queued().length, 0);
+  assert.equal(d.view(a).failures.filter(f => f.outcome === 'not-run').length, 505);
+});
+
+test('confirmation: a failure that passes on a second run is flaky, and is never evidence', () => {
+  const d = new Driver();
+  const a = d.submit({ confirmFailures: true, demands: [demand('spec', 10)] });
+  d.end(d.started[0]!, it => (it === 'i4' || it === 'i5' ? 'fail' : 'pass'));
+  assert.equal(d.view(a).verdict, null, 'no verdict before the second run');
+  const again = d.started[1]!;
+  assert.deepEqual([again.items, again.confirmOf], [['i4', 'i5'], d.started[0]!.id]);
+  d.end(again, it => (it === 'i4' ? 'pass' : 'fail'));
+  assert.equal(d.view(a).verdict, 'fail');
+  assert.deepEqual(d.view(a).failures.map(f => [f.item, f.outcome]), [['i4', 'flaky'], ['i5', 'fail']]);
+  d.submit({ demands: [demand('spec', 10)] });
+  assert.deepEqual(d.started[2]!.items, ['i4', 'i5'], 'neither is evidence');
+});
+
+test('timeout: stopped, run once more with twice the time, then reported as timed out', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('xz', 20, { timeoutMs: 60_000 })] });
+  assert.equal(d.sched.nextWake(d.now), 60_000);
+  d.tick(60_000);
+  assert.deepEqual(d.killed, [d.started[0]!.id]);
+  d.end(d.started[0]!, Object.fromEntries(items(18).map(it => [it, 'pass' as const])), 'stopped');
+  const again = d.started[1]!;
+  assert.deepEqual([again.items, again.timeoutMs, again.attempt], [['i19', 'i20'], 120_000, 2]);
+  d.tick(120_000);
+  d.end(again, {}, 'stopped');
+  assert.equal(d.view(a).verdict, 'fail');
+  assert.deepEqual(d.view(a).failures.map(f => f.outcome), ['timeout', 'timeout']);
+  assert.match(d.view(a).failures[0]!.note!, /timed out after 2.0 min on uu, attempt 2/);
+});
+
+test('a lost host: its jobs are queued again and wait for it', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('spec', 10, { arch: 'arm64' }), demand('spec', 10)] });
+  d.sched.hostLost('bling', d.now);
+  d.tick();
+  assert.equal(d.view(a).items.pending, 20);
+  assert.match(d.sched.explain(a, d.now).join('\n'), /spec @arm64, 10 items: queued 0 s, rank 2: bling unreachable/);
+  d.end(d.running()[0]!);
+  assert.equal(d.view(a).verdict, null, 'no verdict while the arm64 half is owed');
+  d.sched.hostBack('bling', d.now);
+  d.tick();
+  d.end(d.running()[0]!);
+  assert.equal(d.view(a).verdict, 'pass');
+});
+
+test('nowhere to run: incomplete at once, with the reason', () => {
+  const d = new Driver([UU]);
+  const a = d.submit({ demands: [demand('spec', 3, { arch: 'arm64' }), demand('roms', 1, { needs: ['data:gb-roms'] })] });
+  assert.equal(d.view(a).verdict, 'incomplete');
+  assert.deepEqual([...new Set(d.view(a).failures.map(f => f.note))], ['no arm64 host', 'no x64 host has data:gb-roms']);
+});
+
+test('an exclusive resource is held by one job at a time', () => {
+  const d = new Driver();
+  d.submit({ requester: 'gus', demands: [demand('p4', 10, { needs: ['board'], inputs: 'g' })] });
+  const b = d.submit({ requester: 'hal', tree: 'H', demands: [demand('p4', 10, { needs: ['board'], inputs: 'h' })] });
+  assert.equal(d.running().length, 1);
+  assert.match(d.sched.explain(b, d.now)[0]!, /board on uu is held by j\d+/);
+  d.end(d.running()[0]!);
+  assert.equal(d.running().length, 1);
+});
+
+test('a host that fails every job is paused, probed, and costs no job its attempts', () => {
+  const d = new Driver([UU], { suspectAfter: 2 });
+  const a = d.submit({ demands: [demand('one', 1), demand('two', 1), demand('three', 1)] });
+  let died = 0;
+  for (; d.running().length; died++) d.end(d.running()[0]!, {}, 'infra', 'ERR_MODULE_NOT_FOUND');
+  assert.equal(died, 4, 'the three that had started, and one retried before the host was found out');
+  assert.equal(d.queued().length, 3, 'paused: all three wait');
+  assert.match(d.sched.explain(a, d.now)[0]!, /uu takes no jobs after infrastructure failures/);
+  d.tick(120_000);
+  assert.equal(d.running().length, 1, 'one job as a probe');
+  d.tick(20_000);
+  assert.equal(d.running().length, 3, 'the probe has run long enough: the host is well');
+  for (const j of d.running()) d.end(j);
+  assert.equal(d.view(a).verdict, 'pass');
+});
+
+test('a job that fails on healthy hosts gives up after its retries', () => {
+  const d = new Driver([UU], { suspectAfter: 100, maxInfraRetries: 1 });
+  const a = d.submit({ demands: [demand('broken', 2)] });
+  d.end(d.running()[0]!, {}, 'infra', 'no such file');
+  d.end(d.running()[0]!, {}, 'infra', 'no such file');
+  assert.equal(d.view(a).verdict, 'incomplete');
+  assert.match(d.view(a).failures[0]!.note!, /could not be run: no such file \(2 attempts\)/);
+});
+
+test('in order: a job runs after the ones it names, and not at all if they fail', () => {
+  const d = new Driver();
+  const ok = d.submit({ demands: [demand('build', 3, { label: 'build' }), demand('run', 3, { after: ['build'] })] });
+  assert.deepEqual(d.running().map(j => j.family), ['build']);
+  d.end(d.running()[0]!);
+  assert.deepEqual(d.running().map(j => j.family), ['run']);
+  d.end(d.running()[0]!);
+  assert.equal(d.view(ok).verdict, 'pass');
+  const bad = d.submit({ tree: 'U', demands: [demand('build', 3, { label: 'build', inputs: 'x' }), demand('run', 3, { after: ['build'], inputs: 'x' })] });
+  d.end(d.running()[0]!, it => (it === 'i1' ? 'fail' : 'pass'));
+  assert.equal(d.running().length, 0);
+  assert.deepEqual(d.view(bad).failures.map(f => f.outcome), ['fail', 'not-run', 'not-run', 'not-run']);
+  assert.throws(() => d.submit({ demands: [demand('run', 1, { after: ['nothing'] })] }), /is after 'nothing', which no demand of the request is labelled/);
+});
+
+test('a deadline reports what is known and leaves the request active', () => {
+  const d = new Driver();
+  const a = d.submit({ deadlineMs: 30_000, demands: [demand('quick', 5), demand('slow', 500)] });
+  d.end(d.running().find(j => j.family === 'quick')!);
+  d.tick(30_000);
+  const interim = d.reports.at(-1)!;
+  assert.deepEqual([interim.interim, interim.verdict, interim.items.run, interim.items.pending], [true, null, 5, 500]);
+  d.end(d.running()[0]!);
+  assert.equal(d.reports.at(-1)!.verdict, 'pass');
+  assert.equal(d.view(a).state, 'done');
+});
+
+test('the state is data: a scheduler restored from a snapshot goes on as the old one would', () => {
+  const d = new Driver();
+  const a = d.submit({ requester: 'ada', demands: [demand('one', 10), demand('two', 10, { arch: 'arm64' }), demand('three', 10, { cores: 12 })] });
+  assert.deepEqual(d.running().map(j => j.family), ['one', 'two'], 'three, twelve cores wide, waits for one to end');
+  const copy = Scheduler.restore(JSON.parse(JSON.stringify(d.sched.snapshot())));
+  for (const s of [d.sched, copy]) {
+    for (const j of [...s.jobs.values()].filter(x => x.state === 'running')) s.jobEnded(j.id, { kind: 'done', results: Object.fromEntries(j.items.map(it => [it, 'pass' as const])) }, 50_000);
+    const started = s.schedule(50_000);
+    assert.deepEqual(started.map(x => x.type === 'start' && x.job.family), ['three']);
+    s.jobEnded((started[0] as { job: { id: string } }).job.id, { kind: 'done', results: Object.fromEntries(items(10).map(it => [it, 'pass' as const])) }, 90_000);
+    assert.equal(s.view(a).verdict, 'pass');
+  }
+  assert.deepEqual(copy.view(a), d.sched.view(a));
+});
+
+test('a cancelled request is reported: whoever waits for it gets its end', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('one', 10)] });
+  const before = d.reports.length;
+  d.sched.cancel(a, d.now);
+  assert.equal(d.reports.length, before + 1);
+  assert.equal(d.reports.at(-1)!.id, a);
+  assert.equal(d.reports.at(-1)!.state, 'cancelled');
+});
+
+test('prune: old requests go; a job that proved evidence stays until the evidence expires', () => {
+  const d = new Driver();
+  d.submit({ demands: [demand('one', 10)] });
+  const j = d.running()[0]!;
+  d.end(j);
+  d.tick(3_600_000);
+  // the job's item lines are what a request taking its evidence is judged by: it stays, without its dependents
+  assert.deepEqual(d.sched.prune(d.now, 600_000), { requests: 1, jobs: 0, evidence: 0 });
+  assert.deepEqual(d.sched.jobs.get(j.id)!.dependents, []);
+  const b = d.submit({ demands: [demand('one', 10)] });
+  assert.equal(d.view(b).items.cached, 10);
+  // past the policy's 7 days the evidence goes, and with it the job; the next request runs again
+  d.tick(d.sched.policy.evidenceMaxAgeMs);
+  assert.deepEqual(d.sched.prune(d.now, 600_000), { requests: 1, jobs: 1, evidence: 10 });
+  assert.equal(d.sched.evidence.size, 0);
+  const c = d.submit({ demands: [demand('one', 10)] });
+  assert.equal(d.view(c).items.cached, 0);
+});
+
+test('render: a verdict, what ran, and failures by cause, in a few lines however many items failed', () => {
+  const d = new Driver();
+  const a = d.submit({ event: 'checkpoint', task: 'c-vla', tree: 'cy.1', demands: [demand('corpus/torture', 500), demand('spec/native', 5, { arch: 'arm64', needs: ['data:nowhere'] })] });
+  d.tick(40_000);
+  d.end(d.running()[0]!, it => (Number(it.slice(1)) % 5 === 0 ? 'fail' : 'pass'));
+  const text = render(d.view(a));
+  assert.deepEqual(text, [
+    'FAIL after 40 s  checkpoint c-vla on cy.1 (r1)',
+    '  505 items run',
+    '  corpus/torture @x64: fail: i5, i10, i15, i20, and 96 more',
+    '  spec/native @arm64: error (no arm64 host has data:nowhere): i1, i2, i3, i4, and 1 more',
+  ]);
+});

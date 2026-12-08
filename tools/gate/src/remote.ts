@@ -1,0 +1,621 @@
+// remote.ts — the server's driver (CTK-029 design §6.3): the scheduler with a real clock, and one executor per host
+// (hostd.ts) at the other end of a link of JSON lines. uu's executor is the server's child; another host's dials in
+// (attach.ts). The driver
+//
+//   - before it submits a request: lists the items of its suites on a host, in the request's tree (a suite's items are
+//     its one coarse item until then: design §6.2), and asks the hosts which data the request needs they have;
+//   - starts and stops jobs (each pinned to cores of its host's list), and receives each finished item's line as the
+//     job writes it, so a stopped or lost job keeps the items it finished;
+//   - turns a job's end into the scheduler's JobEnd: a runner's outcomes as they are (`skip` is a pass: the item does
+//     not apply there), `stopped` only when the scheduler asked, otherwise lost;
+//   - keeps the cores of a shared host (bling) to what its load leaves (design §6.5), from the executor's samples,
+//     every 10 s;
+//   - calls a host lost 45 s after its link closed (it takes no new jobs meanwhile), and when it is back, reconciles
+//     what its executor reports with what the scheduler thinks runs there;
+//   - persists its state: the scheduler's snapshot() after every change (at most once a second), each job's item
+//     lines in a file of their own.
+//
+// Evidence reuse across trees (design §6.6, §7 phase 6) is on: the scheduler runs REUSE (keyed by the demands' input
+// fingerprints, a 5% audit at `pr`, a 7-day expiry), and every suite's job runs enforced (in a copy of its declared
+// inputs, traced: tools/gate/job.ts). A job's item lines count only when its end says the run was enforced and read
+// nothing outside its inputs; otherwise they are dropped and the items run again (an agent killed outright, a lost
+// host), or, when it read outside, every item fails, naming the files. The hosts' toolchains, from their executors'
+// hello, go to the planner on the client (`toolchains`), so that the fingerprints are comparable across trees.
+
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { Cores } from '../lock.ts';
+import type { ToolVersions } from '../inputs.ts';
+import { ITEM_SCHEMA } from '../records.ts';
+import { policy as makePolicy, REUSE } from './policy.ts';
+import { Scheduler } from './scheduler.ts';
+import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
+
+export interface Link {
+  send(o: object): void;
+  close(): void;
+}
+
+export interface RemoteHost {
+  spec: HostSpec;
+  /** the CPU list of each of its cores (hosts.ts `cores`): a job runs pinned to as many as it is wide */
+  cpus: string[];
+  /** other projects share it: the cores it may use follow its load */
+  shared?: boolean;
+}
+
+export interface RemoteOptions {
+  hosts: RemoteHost[];
+  /** a directory: scheduler.json, lines/ */
+  state: string;
+  policy?: Partial<Policy>;
+  /** how long a host's link may be gone before its jobs run elsewhere (default 45 s) */
+  lostAfterMs?: number;
+  /** the host whose executor lists items (default: the first) */
+  lister?: string;
+  /** run every suite's job enforced, and take items only from enforced ends (default true; false only in tests of
+   * trees without declarations) */
+  enforce?: boolean;
+  log?: (line: string) => void;
+}
+
+/** a job's end as job.ts writes it */
+export interface EndFile {
+  exit: number | null;
+  signal: string | null;
+  timedOut: boolean;
+  ms: number;
+  stopped?: boolean;
+  infra?: string;
+  error?: string;
+  /** enforced (tools/gate/job.ts): its copy's size, traced */
+  enforced?: { files: number; traced: boolean };
+  /** enforced: the files of the tree it read outside its declared inputs */
+  outside?: string[];
+  /** enforcement was asked; the suite declares why it cannot be */
+  unenforced?: string;
+}
+
+/** what a client needs to judge a request (verdict.ts): per demand, its items' lines and its jobs' ends */
+export interface DemandRecords {
+  family: string;
+  variant: string;
+  arch: string;
+  suite?: string;
+  strength: string;
+  items: number;
+  /** items the budget left out (recommended work) */
+  deferred?: number;
+  /** each item's ctk-records/2 line, from the job that proved or ran it (absent: no outcome) */
+  lines: Record<string, unknown>[];
+  jobs: ({ id: string } & Partial<EndFile> & { host?: string; neighbours?: Job['neighbours'] })[];
+}
+
+interface HostRt {
+  cfg: RemoteHost;
+  link: Link | null;
+  cores: Cores;
+  load?: { load: number[]; nproc: number; at: number };
+  /** the versions its jobs run with, from its executor's hello */
+  toolchain?: ToolVersions;
+  lostTimer?: NodeJS.Timeout;
+  pending: Map<number, (m: Record<string, unknown>) => void>;
+}
+
+const OUTCOME: Record<string, ItemEnd> = { pass: 'pass', skip: 'pass', fail: 'fail', timeout: 'timeout', error: 'error', 'not-run': 'not-run' };
+
+export class Remote {
+  sched: Scheduler;
+  readonly serverId: string;
+  private o: RemoteOptions;
+  private hosts = new Map<string, HostRt>();
+  private lines = new Map<string, Map<string, Record<string, unknown>>>();
+  private ends = new Map<string, EndFile & { host: string }>();
+  private cpusOf = new Map<string, number[]>();
+  private killAsked = new Set<string>();
+  private waiting = new Map<string, ((v: RequestView) => void)[]>();
+  private done = new Map<string, RequestView>();
+  private timer: NodeJS.Timeout | null = null;
+  private saveTimer: NodeJS.Timeout | null = null;
+  private pruneTimer: NodeJS.Timeout;
+  private re = 0;
+  private closed = false;
+  private log: (line: string) => void;
+
+  constructor(o: RemoteOptions) {
+    this.o = o;
+    this.log = o.log ?? (() => {});
+    mkdirSync(join(o.state, 'lines'), { recursive: true });
+    const snap = join(o.state, 'scheduler.json');
+    const now = Date.now();
+    if (existsSync(snap)) {
+      const s = JSON.parse(readFileSync(snap, 'utf8')) as { serverId: string; scheduler: unknown };
+      this.serverId = s.serverId;
+      this.sched = Scheduler.restore(s.scheduler);
+      // the policy is the code's, not the snapshot's
+      this.sched.policy = makePolicy({ ...REUSE, ...o.policy });
+      this.log(`restored ${this.sched.requests.size} requests and ${this.sched.jobs.size} jobs from ${snap}`);
+    } else {
+      this.serverId = randomBytes(3).toString('hex');
+      this.sched = new Scheduler([], { ...REUSE, ...o.policy }, now);
+    }
+    this.sched.onReport = v => {
+      if (v.interim) return;
+      this.done.set(v.id, v);
+      for (const fn of this.waiting.get(v.id) ?? []) fn(v);
+      this.waiting.delete(v.id);
+    };
+    for (const h of o.hosts) {
+      const old = this.sched.hosts.get(h.spec.name);
+      if (old) old.spec = { ...h.spec, data: [...new Set([...(h.spec.data ?? []), ...(old.spec.data ?? [])])] };
+      else this.sched.addHost(h.spec, now);
+      this.hosts.set(h.spec.name, { cfg: h, link: null, cores: new Cores(h.cpus), pending: new Map() });
+      // no executor yet: running jobs (from before a restart) keep their place until it reports or the time is up
+      const st = this.sched.hosts.get(h.spec.name)!;
+      this.sched.setCapacity(h.spec.name, 0, now, 'its executor is not connected');
+      if (st.running.length) {
+        for (const id of st.running) this.reload(id);
+        this.armLost(h.spec.name);
+      } else this.sched.hostLost(h.spec.name, now);
+    }
+    this.pruneTimer = setInterval(() => this.prune(), 3_600_000);
+    this.pruneTimer.unref();
+    this.save();
+  }
+
+  // ---------------------------------------------------------------- executors
+
+  /** an executor's link: its events come through `event` */
+  attach(name: string, link: Link): void {
+    const h = this.hosts.get(name);
+    if (!h) throw new Error(`no host ${name} (${[...this.hosts.keys()].join(', ')})`);
+    if (h.link && h.link !== link) h.link.close();
+    h.link = link;
+    this.log(`${name}: executor connected`);
+  }
+
+  detach(name: string, link: Link): void {
+    const h = this.hosts.get(name);
+    if (!h || h.link !== link) return;
+    h.link = null;
+    for (const fn of h.pending.values()) fn({ error: `${name}'s executor went away` });
+    h.pending.clear();
+    this.log(`${name}: executor gone; lost in ${Math.round((this.o.lostAfterMs ?? 45_000) / 1000)} s unless it is back`);
+    this.sched.setCapacity(name, 0, Date.now(), 'its executor is not connected');
+    this.armLost(name);
+    this.pump();
+  }
+
+  private armLost(name: string): void {
+    const h = this.hosts.get(name)!;
+    clearTimeout(h.lostTimer);
+    h.lostTimer = setTimeout(() => this.lose(name), this.o.lostAfterMs ?? 45_000);
+    h.lostTimer.unref();
+  }
+
+  /** the host is gone: its jobs end as lost with the items they finished, and the rest runs again */
+  private lose(name: string): void {
+    const h = this.hosts.get(name)!;
+    if (h.link) return;
+    const st = this.sched.hosts.get(name)!;
+    const now = Date.now();
+    for (const id of [...st.running]) this.endJob(this.sched.jobs.get(id)!, { kind: 'lost', error: `${name} was lost (its executor did not come back)` });
+    this.sched.hostLost(name, now);
+    this.log(`${name}: lost`);
+    this.pump();
+  }
+
+  /** an event from a host's executor */
+  event(name: string, m: Record<string, unknown>): void {
+    const h = this.hosts.get(name);
+    if (!h || this.closed) return;
+    switch (m['ev']) {
+      case 'hello':
+        return this.hello(name, h, m as { jobs: { id: string; state: string }[]; nproc: number; toolchain?: ToolVersions });
+      case 'item': {
+        const j = this.jobOf(String(m['id']));
+        if (!j) return;
+        let rec: Record<string, unknown>;
+        try {
+          rec = JSON.parse(String(m['line'])) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        const item = rec['item'];
+        if (typeof item !== 'string') return;
+        const seen = this.lines.get(j.id) ?? new Map<string, Record<string, unknown>>();
+        this.lines.set(j.id, seen);
+        if (seen.has(item)) return; // the first line per item counts; a reconnecting executor sends them again
+        seen.set(item, rec);
+        appendFileSync(join(this.o.state, 'lines', `${j.id}.jsonl`), `${JSON.stringify(rec)}\n`);
+        return;
+      }
+      case 'end': {
+        const hid = String(m['id']);
+        const j = this.jobOf(hid);
+        h.link?.send({ op: 'forget', id: hid });
+        if (!j || j.host !== name || (j.state !== 'running' && j.state !== 'stopping')) return;
+        const end = m['end'] as EndFile;
+        this.ends.set(j.id, { ...end, host: name });
+        writeFileSync(join(this.o.state, 'lines', `${j.id}.end.json`), JSON.stringify({ ...end, host: name }));
+        const asked = this.killAsked.has(j.id);
+        const kind: JobEnd['kind'] = end.infra ? 'infra' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
+        const error = end.infra ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
+        this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}) }, end);
+        this.pump();
+        return;
+      }
+      case 'load': {
+        h.load = { load: m['load'] as number[], nproc: Number(m['nproc']), at: Number(m['at']) };
+        if (h.cfg.shared && h.link) this.follow(name, h);
+        return;
+      }
+      case 'listed':
+      case 'has':
+      case 'trees':
+      case 'error': {
+        const fn = h.pending.get(m['re'] as number);
+        if (fn) {
+          h.pending.delete(m['re'] as number);
+          fn(m);
+        } else if (m['ev'] === 'error') this.log(`${name}: ${String(m['error'])}`);
+        return;
+      }
+    }
+  }
+
+  private hello(name: string, h: HostRt, m: { jobs: { id: string; state: string }[]; nproc: number; toolchain?: ToolVersions }): void {
+    clearTimeout(h.lostTimer);
+    if (m.toolchain) h.toolchain = m.toolchain;
+    const now = Date.now();
+    const st = this.sched.hosts.get(name)!;
+    if (st.state === 'lost') this.sched.hostBack(name, now);
+    const reported = new Set<string>();
+    for (const r of m.jobs) {
+      const j = this.jobOf(r.id);
+      if (j && j.host === name && (j.state === 'running' || j.state === 'stopping')) {
+        reported.add(j.id);
+        continue;
+      }
+      // not ours any more (it was called lost and its items run elsewhere): stop it, and forget it once it ends
+      h.link?.send({ op: 'kill', id: r.id });
+      if (r.state === 'ended') h.link?.send({ op: 'forget', id: r.id });
+    }
+    for (const id of [...st.running]) if (!reported.has(id)) this.endJob(this.sched.jobs.get(id)!, { kind: 'lost', error: `${name}'s executor does not know it` });
+    this.sched.setCapacity(name, null, now);
+    if (h.cfg.shared && h.load) this.follow(name, h);
+    this.log(`${name}: executor ready (${m.jobs.length} job directories, ${reported.size} still ours)`);
+    this.pump();
+  }
+
+  /** a shared host: what its other work leaves, from its last load sample (at most 10 s old) */
+  private follow(name: string, h: HostRt): void {
+    const st = this.sched.hosts.get(name)!;
+    const ours = st.running.reduce((n, id) => n + (this.sched.jobs.get(id)!.width ?? 0), 0);
+    const others = Math.max(0, (h.load!.load[0] ?? 0) - ours);
+    const free = Math.floor(h.load!.nproc - others);
+    const before = this.sched.capacity(name);
+    this.sched.setCapacity(name, free >= st.spec.cores ? null : Math.max(0, free), Date.now(), `load ${(h.load!.load[0] ?? 0).toFixed(1)} of ${h.load!.nproc} CPUs, ${ours} cores of it ours`);
+    if (this.sched.capacity(name) !== before) this.pump();
+  }
+
+  /** ask a host's executor something and wait for its answer */
+  private ask(name: string, m: object, timeoutMs = 300_000): Promise<Record<string, unknown>> {
+    const h = this.hosts.get(name);
+    if (!h?.link) return Promise.reject(new Error(`${name}'s executor is not connected`));
+    const re = ++this.re;
+    return new Promise((ok, fail) => {
+      const t = setTimeout(() => {
+        h.pending.delete(re);
+        fail(new Error(`${name} did not answer within ${timeoutMs / 1000} s`));
+      }, timeoutMs);
+      h.pending.set(re, a => {
+        clearTimeout(t);
+        if (a['ev'] === 'error' || (a['error'] && !a['ev'])) fail(new Error(String(a['error'])));
+        else ok(a);
+      });
+      h.link!.send({ ...m, re });
+    });
+  }
+
+  // ---------------------------------------------------------------- jobs
+
+  private hostId(j: Job): string {
+    return `${this.serverId}-${j.id}`;
+  }
+
+  private jobOf(hostId: string): Job | undefined {
+    const p = `${this.serverId}-`;
+    return hostId.startsWith(p) ? this.sched.jobs.get(hostId.slice(p.length)) : undefined;
+  }
+
+  private start(j: Job, host: string): void {
+    const h = this.hosts.get(host)!;
+    if (!h.link) {
+      this.endJob(j, { kind: 'lost', error: `${host}'s executor is not connected` });
+      return;
+    }
+    if (!j.run) {
+      this.endJob(j, { kind: 'infra', error: 'the job carries no run (the gate in the tree, its suite as configured): a client from before .gate.d/' });
+      return;
+    }
+    const got = h.cores.take(Math.max(1, j.width ?? j.cores));
+    this.cpusOf.set(j.id, got.ids);
+    const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
+    const coarse = !!argv || !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
+    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
+    if (j.neighbours) {
+      // a timed job: the host's load at its start, as fresh as the last sample
+      h.link.send({ op: 'sample' });
+      if (h.load) j.neighbours.start.load = h.load.load;
+    }
+  }
+
+  /** a suite's job, run enforced (a timed run's command is not a suite: it runs in its tree) */
+  private enforced(j: Job): boolean {
+    return this.o.enforce !== false && !!j.suite && !j.params?.['argv'];
+  }
+
+  /** an enforced job's lines as its end allows: all of them when it ran enforced (or its suite declares why it
+   * cannot) and read nothing outside its inputs; each item failed when it read outside; none when nothing says how
+   * it ran (its agent killed outright, its host lost before its end): those items run again */
+  private vet(j: Job, end: EndFile | undefined): void {
+    if (!this.enforced(j)) return;
+    const seen = this.reload(j.id);
+    const f = join(this.o.state, 'lines', `${j.id}.jsonl`);
+    if (end?.outside?.length) {
+      const why = `read outside its inputs: ${end.outside.slice(0, 10).join(', ')}${end.outside.length > 10 ? `, … (${end.outside.length})` : ''}`;
+      for (const it of j.items) {
+        const old = seen.get(it);
+        const n = old ? Number(old['passed'] ?? 0) + Number(old['failed'] ?? 0) : 0;
+        seen.set(it, { ...(old ?? { schema: ITEM_SCHEMA, item: it, key: 'suite', ms: 0 }), outcome: 'fail', ...(n ? { passed: 0, failed: n } : {}), error: why });
+      }
+      this.log(`${j.id} ${j.suite} on ${j.host}: ${why}`);
+    } else if (!end?.enforced?.traced && !end?.unenforced) {
+      if (seen.size) this.log(`${j.id} ${j.suite} on ${j.host}: ${seen.size} item lines dropped (no enforced end: ${end ? 'its end does not say it was enforced' : 'it has no end'}); they run again`);
+      seen.clear();
+    } else return;
+    writeFileSync(f, [...seen.values()].map(r => `${JSON.stringify(r)}\n`).join(''));
+  }
+
+  private endJob(j: Job, e: { kind: JobEnd['kind']; ms?: number; error?: string }, end?: EndFile): void {
+    const host = j.host ? this.hosts.get(j.host) : undefined;
+    const ids = this.cpusOf.get(j.id);
+    if (host && ids) host.cores.release(ids);
+    this.cpusOf.delete(j.id);
+    this.killAsked.delete(j.id);
+    this.vet(j, end);
+    const results: Record<string, ItemEnd> = {};
+    const seen = this.lines.get(j.id);
+    for (const it of j.items) {
+      const rec = seen?.get(it);
+      const out = rec ? OUTCOME[String(rec['outcome'])] : undefined;
+      if (out) results[it] = out;
+    }
+    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}) }, Date.now());
+    if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
+  }
+
+  /** a job's lines from its file (after a restart) */
+  private reload(id: string): Map<string, Record<string, unknown>> {
+    const have = this.lines.get(id);
+    if (have) return have;
+    const m = new Map<string, Record<string, unknown>>();
+    const f = join(this.o.state, 'lines', `${id}.jsonl`);
+    if (existsSync(f))
+      for (const l of readFileSync(f, 'utf8').split('\n'))
+        try {
+          const r = JSON.parse(l) as Record<string, unknown>;
+          if (typeof r['item'] === 'string' && !m.has(r['item'])) m.set(r['item'], r);
+        } catch {
+          // a torn last line
+        }
+    this.lines.set(id, m);
+    return m;
+  }
+
+  pump(): void {
+    if (this.closed) return;
+    const now = Date.now();
+    for (const a of this.sched.schedule(now)) {
+      if (a.type === 'start') this.start(a.job, a.host);
+      else {
+        this.killAsked.add(a.job);
+        const j = this.sched.jobs.get(a.job)!;
+        this.hosts.get(a.host)?.link?.send({ op: 'kill', id: this.hostId(j) });
+        this.log(`stop ${a.job} on ${a.host}: ${a.reason}`);
+      }
+    }
+    if (this.timer) clearTimeout(this.timer);
+    const wake = this.sched.nextWake(Date.now());
+    if (wake !== null) this.timer = setTimeout(() => this.pump(), Math.max(1, wake - Date.now()));
+    this.saveSoon();
+  }
+
+  // ---------------------------------------------------------------- requests
+
+  /** list the items of the request's suites that are still one coarse item, find out which hosts have the data it
+   * needs, then submit it */
+  async submit(spec: RequestSpec): Promise<{ id: string; notes: string[] }> {
+    const notes: string[] = [];
+    // the suites to list, as the client's configuration resolved them (the lister never reads the tree's .gate.d/)
+    const want = new Map<string, { suite: NonNullable<Demand['run']>['suite']; tool: string }>();
+    for (const d of spec.demands) if (d.itemize && d.suite && d.run?.suite && !want.has(d.suite)) want.set(d.suite, { suite: d.run.suite, tool: d.run.tool });
+    if (want.size) {
+      const lister = this.o.lister ?? this.o.hosts[0]!.spec.name;
+      const t = Date.now();
+      try {
+        const tool = [...want.values()][0]!.tool;
+        const r = (await this.ask(lister, { op: 'list', tree: spec.tree, tool, suites: [...want.values()].map(w => w.suite) })) as { items: Record<string, string[] | null>; errors: Record<string, string> };
+        spec = {
+          ...spec,
+          demands: spec.demands.map(d => {
+            const items = d.itemize && d.suite ? r.items[d.suite] : null;
+            if (!items?.length) return d;
+            const total = d.fixedMs + d.perItemMs * d.items.length;
+            const { itemize: _, preemptibleListed: __, ...rest } = d;
+            return { ...rest, items, perItemMs: (total - d.fixedMs) / items.length, ...(d.preemptibleListed && items.length > 1 ? { preemptible: true } : {}) };
+          }),
+        };
+        for (const [s, e] of Object.entries(r.errors ?? {})) notes.push(`${s}: not listed, it runs whole (${e})`);
+        notes.push(`listed ${Object.values(r.items ?? {}).filter(Boolean).length} of ${want.size} suites' items on ${lister} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+      } catch (e) {
+        notes.push(`items not listed, the suites run whole: ${(e as Error).message}`);
+      }
+    }
+    // which data the hosts have (positive answers stay known)
+    const needs = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:') && n !== 'data:spec'))];
+    await Promise.all(
+      [...this.hosts.entries()].map(async ([name, h]) => {
+        const st = this.sched.hosts.get(name)!;
+        const unknown = needs.filter(n => !st.spec.data?.includes(n));
+        if (!unknown.length || !h.link) return;
+        try {
+          const r = await this.ask(name, { op: 'has', paths: unknown.map(n => n.slice(5)) }, 30_000);
+          const present = (r['present'] as string[]).map(p => `data:${p}`);
+          st.spec = { ...st.spec, data: [...(st.spec.data ?? []), ...present] };
+        } catch (e) {
+          notes.push(`${name}: its data could not be checked (${(e as Error).message})`);
+        }
+      }),
+    );
+    const id = this.sched.submit(spec, Date.now());
+    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
+    this.pump();
+    return { id, notes };
+  }
+
+  report(id: string): Promise<RequestView> {
+    const r = this.sched.requests.get(id);
+    if (!r) return Promise.reject(new Error(`no request ${id}`));
+    if (r.state !== 'active') return Promise.resolve(this.done.get(id) ?? this.sched.view(id));
+    return new Promise(resolve => this.waiting.set(id, [...(this.waiting.get(id) ?? []), resolve]));
+  }
+
+  cancel(id: string): void {
+    this.sched.cancel(id, Date.now());
+    this.pump();
+  }
+
+  /** per demand of a request: its items' lines and its jobs' ends (what verdict.ts judges) */
+  records(id: string): DemandRecords[] {
+    const r = this.sched.requests.get(id);
+    if (!r) throw new Error(`no request ${id}`);
+    return r.demands.map(ds => {
+      const jobs = new Set<string>();
+      const lines: Record<string, unknown>[] = [];
+      for (const [item, res] of ds.results) {
+        if (!res.job || !this.sched.jobs.has(res.job)) continue;
+        // evidence from an earlier job of the same work: the job that proved it
+        jobs.add(res.job);
+        const rec = this.reload(res.job).get(item);
+        if (rec) lines.push(rec);
+      }
+      return {
+        family: ds.spec.family,
+        variant: ds.spec.variant,
+        arch: ds.spec.arch,
+        ...(ds.spec.suite ? { suite: ds.spec.suite } : {}),
+        strength: ds.spec.strength,
+        items: ds.spec.items.length,
+        ...(ds.deferred.length ? { deferred: ds.deferred.length } : {}),
+        lines,
+        jobs: [...jobs].map(j => {
+          const job = this.sched.jobs.get(j);
+          return { id: j, ...(job?.host ? { host: job.host } : {}), ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
+        }),
+      };
+    });
+  }
+
+  private endOf(id: string): Partial<EndFile> & { host?: string } {
+    const have = this.ends.get(id);
+    if (have) return have;
+    const f = join(this.o.state, 'lines', `${id}.end.json`);
+    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as EndFile & { host: string }) : {};
+  }
+
+  /** the versions each architecture's jobs run with, for the planner's fingerprints: an architecture whose hosts are not
+   * all connected, or disagree, is left out (its fingerprints end in `?` and stay keyed by tree) */
+  toolchains(): Partial<Record<Arch, ToolVersions>> {
+    const out: Partial<Record<Arch, ToolVersions>> = {};
+    const byArch = new Map<Arch, (ToolVersions | undefined)[]>();
+    for (const h of this.hosts.values()) byArch.set(h.cfg.spec.arch, [...(byArch.get(h.cfg.spec.arch) ?? []), h.link ? h.toolchain : undefined]);
+    for (const [arch, tcs] of byArch) {
+      const keys = new Set(tcs.map(t => (t ? JSON.stringify(Object.entries(t).sort()) : '')));
+      if (keys.size === 1 && tcs[0]) out[arch] = tcs[0];
+    }
+    return out;
+  }
+
+  /** each host: its cores, what it may use now and why, its load, its jobs */
+  hostsView(): unknown[] {
+    const now = Date.now();
+    return [...this.sched.hosts.values()].map(st => {
+      const h = this.hosts.get(st.spec.name);
+      return {
+        name: st.spec.name,
+        arch: st.spec.arch,
+        cores: st.spec.cores,
+        capacity: this.sched.capacity(st.spec.name),
+        ...(st.limitWhy ? { why: st.limitWhy } : {}),
+        state: st.state,
+        executor: h?.link ? 'connected' : 'not connected',
+        ...(h?.load ? { load: h.load.load, nproc: h.load.nproc, sampled: `${Math.round((now - h.load.at) / 1000)} s ago` } : {}),
+        ...(st.spec.quietCores !== undefined ? { quietCores: st.spec.quietCores } : {}),
+        running: st.running.map(id => {
+          const j = this.sched.jobs.get(id)!;
+          const who = [...new Set(j.dependents.map(d => this.sched.requests.get(d.request)?.spec.requester ?? '?'))];
+          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${j.width ?? j.cores} cores, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
+        }),
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------- state
+
+  private saveSoon(): void {
+    if (this.saveTimer || this.closed) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.save();
+    }, 1_000);
+  }
+
+  /** the scheduler's snapshot, written whole and renamed into place */
+  save(): void {
+    const f = join(this.o.state, 'scheduler.json');
+    writeFileSync(`${f}.tmp`, JSON.stringify({ serverId: this.serverId, savedAt: new Date().toISOString(), scheduler: this.sched.snapshot() }));
+    renameSync(`${f}.tmp`, f);
+  }
+
+  /** requests and jobs that ended two days ago, and their lines; evidence older than the policy allows (seven days),
+   * and the jobs and lines that only it kept */
+  prune(): void {
+    const n = this.sched.prune(Date.now(), 2 * 86_400_000);
+    if (n.requests || n.jobs || n.evidence) this.log(`pruned ${n.requests} requests, ${n.jobs} jobs, ${n.evidence} items of expired evidence`);
+    for (const f of readdirSync(join(this.o.state, 'lines'))) {
+      const id = f.replace(/\.(jsonl|end\.json)$/, '');
+      if (!this.sched.jobs.has(id)) {
+        rmSync(join(this.o.state, 'lines', f), { force: true });
+        this.lines.delete(id);
+        this.ends.delete(id);
+      }
+    }
+    this.save();
+  }
+
+  async close(): Promise<void> {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.save();
+    this.closed = true;
+    if (this.timer) clearTimeout(this.timer);
+    clearInterval(this.pruneTimer);
+    for (const h of this.hosts.values()) {
+      clearTimeout(h.lostTimer);
+      h.link?.close();
+    }
+  }
+}

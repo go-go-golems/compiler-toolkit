@@ -1,0 +1,20 @@
+{
+  "requester": "ada",
+  "task": "gvn-loads",
+  "event": "test",
+  "tree": "ada.1",
+  "demands": [
+    {
+      "family": "test/packages/mid",
+      "variant": "",
+      "arch": "x64",
+      "items": ["opt.test.ts", "mid.test.ts", "bad-example.test.ts"],
+      "inputs": "example-inputs-1",
+      "strength": "required",
+      "cores": 2,
+      "fixedMs": 200,
+      "perItemMs": 100,
+      "timeoutMs": 60000
+    }
+  ]
+}

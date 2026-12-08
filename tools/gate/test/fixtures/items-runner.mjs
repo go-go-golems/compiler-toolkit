@@ -1,0 +1,24 @@
+// items-runner.mjs — a stand-in for a suite's runner under the job contract (ctk-records/2), for remote.test.ts:
+//   node items-runner.mjs list N            prints N items, i1 … iN, one per line (its lister)
+//   node items-runner.mjs run PER_MS        runs the items GATED_ITEMS names (all N=20 when unset), one line each in
+//                                           GATED_RESULTS; an item whose name starts with `bad` fails
+//   node items-runner.mjs whole             writes three lines (keys a, a, b) for a suite run whole
+//   node items-runner.mjs peek PER_MS       as run, after looking for secret.txt in its directory (an input it may not
+//                                           declare: an enforced run then fails it)
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+
+const [mode, arg] = process.argv.slice(2);
+if (mode === 'list') {
+  for (let i = 1; i <= Number(arg); i++) process.stdout.write(`i${i}\n`);
+} else if (mode === 'run' || mode === 'peek') {
+  if (mode === 'peek') process.stdout.write(`secret.txt is ${existsSync('secret.txt') ? 'here' : 'not here'}\n`);
+  const file = process.env.GATED_ITEMS;
+  const items = file && existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : Array.from({ length: 20 }, (_, i) => `i${i + 1}`);
+  for (const item of items) {
+    await new Promise(r => setTimeout(r, Number(arg)));
+    appendFileSync(process.env.GATED_RESULTS, `${JSON.stringify({ schema: 'ctk-records/2', item, key: 'k', outcome: item.startsWith('bad') ? 'fail' : 'pass', ms: Number(arg) })}\n`);
+  }
+} else if (mode === 'whole') {
+  const line = (item, key) => `${JSON.stringify({ schema: 'ctk-records/2', item, key, outcome: 'pass', ms: 1 })}\n`;
+  appendFileSync(process.env.GATED_RESULTS, line('f1', 'a') + line('f2', 'a') + line('f3', 'b'));
+}

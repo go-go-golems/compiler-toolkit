@@ -1,0 +1,219 @@
+// server.ts — the scheduler as a process that outlives the ones who ask it: a unix socket, JSON lines.
+//
+//   node src/server.ts --socket PATH --config FILE     FILE's default export: LocalOptions (src/local.ts): this machine
+//   node src/server.ts --socket PATH --state DIR --deploy deploy.json [--lock FILE]
+//                                                      the deployment (deploy.ts: what `server up` wrote from the
+//                                                      client's configuration): the server's host's executor started as
+//                                                      a child, those of sshHosts over ssh, the others dialling in
+//
+// A client writes one JSON object per line and gets one line back for each, with the same `re`:
+//
+//   {"re":1,"op":"submit","spec":{…RequestSpec}}   -> {"re":1,"id":"r7","notes":[…]}
+//   {"re":2,"op":"wait","id":"r7"}                 -> {"re":2,"view":{…}}     when the request ends
+//   {"re":3,"op":"status","id":"r7"}               -> {"re":3,"view":{…}}     now
+//   {"re":4,"op":"explain","id":"r7"}              -> {"re":4,"lines":[…]}
+//   {"re":5,"op":"cancel","id":"r7"}               -> {"re":5,"ok":true}
+//   {"re":6,"op":"hosts"}                          -> {"re":6,"hosts":[…]}
+//   {"re":7,"op":"ledger","id":"r7"}               -> {"re":7,"ledger":[…]}   every item and its outcome
+//   {"re":8,"op":"records","id":"r7"}              -> {"re":8,"records":[…]}  per demand: lines and job ends
+//   {"re":9,"op":"requests"}                       -> {"re":9,"views":[…]}    the active requests, the last ended
+//   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
+//
+// A host's executor dials in on the same socket: its first line is {"op":"host","name":"bling"}; from then on the
+// connection carries its events in and the server's commands out (remote.ts).
+//
+// A client that goes away changes nothing: its requests run on, and anyone may wait for them later.
+
+import { spawn } from 'node:child_process';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import type { Server as NetServer, Socket } from 'node:net';
+import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Local } from './local.ts';
+import type { LocalOptions } from './local.ts';
+import type { Link } from './remote.ts';
+import type { Scheduler } from './scheduler.ts';
+import type { RequestSpec, RequestView } from './types.ts';
+
+interface Message {
+  re?: number;
+  op?: string;
+  id?: string;
+  name?: string;
+  spec?: RequestSpec;
+}
+
+/** what the server serves: Local (one machine) or Remote (executors on hosts) */
+export interface Backend {
+  sched: Scheduler;
+  submit(spec: RequestSpec): { id: string } | Promise<{ id: string; notes?: string[] }>;
+  report(id: string): Promise<RequestView>;
+  cancel(id: string): void;
+  close(): Promise<void>;
+  records?(id: string): unknown;
+  hostsView?(): unknown[];
+  toolchains?(): unknown;
+  attach?(name: string, link: Link): void;
+  detach?(name: string, link: Link): void;
+  event?(name: string, m: Record<string, unknown>): void;
+}
+
+export class Server {
+  local: Backend;
+  private path: string;
+  private net: NetServer;
+  private sockets = new Set<Socket>();
+
+  constructor(local: Backend, path: string) {
+    this.local = local;
+    this.path = path;
+    this.net = createServer(s => this.serve(s));
+  }
+
+  listen(): Promise<void> {
+    if (existsSync(this.path)) rmSync(this.path);
+    return new Promise((ok, fail) => this.net.once('error', fail).listen(this.path, () => ok()));
+  }
+
+  async close(): Promise<void> {
+    for (const s of this.sockets) s.destroy();
+    await new Promise<void>(r => this.net.close(() => r()));
+    await this.local.close();
+  }
+
+  private serve(socket: Socket): void {
+    this.sockets.add(socket);
+    socket.on('close', () => this.sockets.delete(socket));
+    socket.on('error', () => {}); // a client that vanished
+    const say = (o: object): void => {
+      if (!socket.destroyed) socket.write(`${JSON.stringify(o)}\n`);
+    };
+    let host: { name: string; link: Link } | null = null;
+    createInterface({ input: socket }).on('line', line => {
+      let m: Message;
+      try {
+        m = JSON.parse(line) as Message;
+      } catch {
+        if (!host) say({ error: 'not JSON' });
+        return;
+      }
+      if (host) return this.local.event?.(host.name, m as Record<string, unknown>);
+      const re = m.re;
+      try {
+        const sched = this.local.sched;
+        if (m.op === 'host') {
+          if (!this.local.attach) return say({ error: 'this server has no remote hosts' });
+          const link: Link = { send: o => say(o), close: () => socket.destroy() };
+          this.local.attach(m.name!, link);
+          const me = { name: m.name!, link };
+          host = me;
+          socket.on('close', () => this.local.detach?.(me.name, me.link));
+        } else if (m.op === 'submit')
+          Promise.resolve(this.local.submit(m.spec!)).then(
+            r => say({ re, id: r.id, notes: 'notes' in r ? (r.notes ?? []) : [] }),
+            e => say({ re, error: (e as Error).message }),
+          );
+        else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
+        else if (m.op === 'status') say({ re, view: sched.view(m.id!) });
+        else if (m.op === 'explain') say({ re, lines: sched.explain(m.id!, Date.now()) });
+        else if (m.op === 'cancel') say({ re, ok: (this.local.cancel(m.id!), true) });
+        else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
+        else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
+        else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
+        else if (m.op === 'requests') {
+          const all = [...sched.requests.keys()].map(id => sched.view(id));
+          say({ re, views: [...all.filter(v => v.state === 'active'), ...all.filter(v => v.state !== 'active').slice(-10)] });
+        } else if (m.op === 'hosts')
+          say({ re, hosts: this.local.hostsView ? this.local.hostsView() : [...sched.hosts.values()].map(h => ({ name: h.spec.name, arch: h.spec.arch, cores: h.spec.cores, state: h.state, running: h.running.length, busy: sched.utilization(h.spec.name, Date.now()).share })) });
+        else say({ re, error: `unknown op ${String(m.op)}` });
+      } catch (e) {
+        say({ re, error: (e as Error).message });
+      }
+    });
+  }
+}
+
+/** a host's executor as a child process whose stdio is its link, started again if it exits: this machine's (`argv`
+ * absent), or another's over ssh (`argv`: the ssh command, deploy.ts sshExecutor) */
+export function childExecutor(backend: Backend, name: string, log: (l: string) => void, argv?: string[], deploy?: string): { stop(): void } {
+  const hostd = join(dirname(fileURLToPath(import.meta.url)), 'hostd.ts');
+  let stopped = false;
+  let fails = 0;
+  const run = (): void => {
+    const started = Date.now();
+    const child = argv ? spawn(argv[0]!, argv.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] }) : spawn(process.execPath, [hostd, '--name', name, ...(deploy ? ['--deploy', deploy] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const link: Link = { send: o => void (child.stdin.writable && child.stdin.write(`${JSON.stringify(o)}\n`)), close: () => child.stdin.end() };
+    child.stdin.on('error', () => {});
+    backend.attach!(name, link);
+    createInterface({ input: child.stdout }).on('line', l => {
+      try {
+        backend.event!(name, JSON.parse(l) as Record<string, unknown>);
+      } catch {
+        log(`${name} executor: ${l}`);
+      }
+    });
+    child.on('close', code => {
+      backend.detach!(name, link);
+      if (!stopped) {
+        // an executor that keeps failing at once (a host that is down) is retried less and less often, up to 5 minutes
+        fails = Date.now() - started < 60_000 ? fails + 1 : 0;
+        const wait = Math.min(300_000, 5_000 * 2 ** Math.min(fails, 6));
+        log(`${name} executor exited ${code}; starting it again in ${wait / 1000} s`);
+        setTimeout(run, wait).unref();
+      }
+    });
+    current = () => child.stdin.end();
+  };
+  let current = (): void => {};
+  run();
+  // stopping: the executor's input ends (it keeps its jobs for 30 s, for a new one to take over)
+  return { stop: () => ((stopped = true), current()) };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const opt = (name: string): string | undefined => {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : undefined;
+  };
+  const arg = (name: string): string => {
+    const v = opt(name);
+    if (!v) throw new Error(`${name} needs a value (node src/server.ts --socket PATH (--config FILE | --state DIR --deploy FILE))`);
+    return v;
+  };
+  const log = (l: string) => process.stderr.write(`${new Date().toISOString()} ${l}\n`);
+  let backend: Backend;
+  const children: { stop(): void }[] = [];
+  if (opt('--config')) {
+    const config = ((await import(pathToFileURL(resolve(arg('--config'))).href)) as { default: LocalOptions }).default;
+    backend = new Local(config);
+  } else {
+    if (opt('--lock')) {
+      const { tryLockFile } = await import('../lock.ts');
+      if (tryLockFile(resolve(arg('--lock'))) === null) {
+        log(`another server holds ${arg('--lock')}: exiting`);
+        process.exit(3);
+      }
+    }
+    const { remoteHosts, sshExecutor } = await import('./deploy.ts');
+    const { readDeploy } = await import('./hostd.ts');
+    const { Remote } = await import('./remote.ts');
+    const deploy = resolve(arg('--deploy'));
+    const d = readDeploy(deploy);
+    log(`deployment from config ${d.config}: the server on ${d.server.host}, hosts ${d.server.hosts.join(', ')}`);
+    backend = new Remote({ hosts: remoteHosts(d, d.server.hosts), state: resolve(arg('--state')), lister: d.server.host, log });
+    children.push(childExecutor(backend, d.server.host, log, undefined, deploy));
+    for (const h of d.server.sshHosts) children.push(childExecutor(backend, h, log, sshExecutor(d, h)));
+  }
+  const server = new Server(backend, arg('--socket'));
+  await server.listen();
+  if (opt('--pidfile')) writeFileSync(resolve(arg('--pidfile')), `${process.pid}\n`);
+  log(`gated: listening on ${arg('--socket')} (pid ${process.pid})`);
+  for (const sig of ['SIGINT', 'SIGTERM'] as const)
+    process.once(sig, () => {
+      log(`${sig}: saving state and stopping`);
+      for (const c of children) c.stop();
+      void server.close().then(() => process.exit(0));
+    });
+}

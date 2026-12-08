@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// History: the live copy is apps/query/scripts/readme-blocks.mjs (CTK-017), which apps/query's tests run.
 // 03-readme-blocks.mjs — keeps the output blocks and code excerpts of apps/query/README.md true. Each is a fenced
 // block right after a marker comment:
 //

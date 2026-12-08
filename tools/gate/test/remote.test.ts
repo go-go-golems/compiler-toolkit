@@ -1,0 +1,190 @@
+// remote.test.ts — the server's driver (remote.ts) with a host executor (hostd.ts) on this machine and real agents
+// (tools/gate/agent.ts --job) in a tree of their own: a copy of tools/gate, and fake suites (fixtures/items-runner.mjs)
+// that each demand carries as the client resolved them (`run`: the tree has no .gate.d/, and no job reads one). Items are listed on the host before submission, lines stream back as each item
+// ends, a suite run whole reports one line with its records, a preempted job keeps what it finished, and a host whose
+// executor goes away is lost, then reconciled when one is back. Every suite's job runs enforced where strace runs: one that reads a file
+// of the tree it does not declare fails every item, naming the file.
+
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test, { after } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import type { Host, Suite } from '../types.ts';
+import { haveStrace } from '../enforce.ts';
+import { resolve as resolveInputs } from '../inputs.ts';
+import { Hostd } from '../src/hostd.ts';
+import { Remote } from '../src/remote.ts';
+import type { Link } from '../src/remote.ts';
+import type { Demand, RequestSpec } from '../src/types.ts';
+import { judgeRequest } from '../src/verdict.ts';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const GATE = join(HERE, '..');
+const RUNNER = join(HERE, 'fixtures/items-runner.mjs');
+const tmp = mkdtempSync(join(tmpdir(), 'gated-remote-'));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+
+const suite = (name: string, mode: string, over: Partial<Suite> = {}): Suite => ({
+  name,
+  what: name,
+  cwd: '.',
+  argv: ['node', RUNNER, mode, '40'],
+  list: ['node', RUNNER, 'list', '20'],
+  report: 'records',
+  arch: ['x64'],
+  jobs: 1,
+  minutes: 0.1,
+  timeout: 2,
+  workspaces: ['w'],
+  expect: { k: { min: 20 } },
+  tiers: ['full'],
+  ...over,
+});
+const SUITES: Suite[] = [
+  suite('listed', 'run'),
+  suite('slow', 'run', { argv: ['node', RUNNER, 'run', '400'] }),
+  suite('whole', 'whole', { list: undefined, expect: { a: { min: 2 }, b: { min: 1 } } }),
+  suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
+  suite('peeker', 'peek'),
+  suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
+];
+
+const TREE = 'abc123';
+/** a host root with one tree: tools/gate, and node_modules as npm would leave it for no packages */
+function hostRoot(name: string): string {
+  const root = join(tmp, name);
+  const tree = join(root, 'gated', 'trees', TREE);
+  for (const e of readdirSync(GATE)) if (e !== 'out' && e !== 'node_modules' && e !== 'test') cpSync(join(GATE, e), join(tree, 'tools/gate', e), { recursive: true });
+  writeFileSync(join(tree, 'package.json'), JSON.stringify({ name: 'fake', private: true }));
+  writeFileSync(join(tree, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: {} }));
+  mkdirSync(join(tree, 'node_modules'), { recursive: true });
+  writeFileSync(join(tree, 'node_modules', '.package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: {} }));
+  writeFileSync(join(tree, 'secret.txt'), 'a file of the tree that only `declared` declares\n');
+  writeFileSync(join(tree, '.complete'), '');
+  return root;
+}
+
+const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}, cores: ['0', '1', '2', '3']});
+
+/** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would) */
+function cluster(root: string, lostAfterMs = 60_000) {
+  // enforced where strace runs: not inside an enforced gate's job, which is traced already (strace does not nest)
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace() });
+  const join_ = () => {
+    let d: Hostd | null = null;
+    const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
+    d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+    remote.attach('here', link);
+    d.start();
+    return { d, link };
+  };
+  return { remote, join: join_ };
+}
+
+const run = (name: string): Demand['run'] => {
+  const s = SUITES.find(x => x.name === name)!;
+  return { tool: 'tools/gate', suite: s, inputs: resolveInputs(s, []) };
+};
+const demand = (name: string, over: Partial<Demand> = {}): Demand => ({ family: name, variant: '', arch: 'x64', items: [name], inputs: 'x', strength: 'required', cores: 1, fixedMs: 100, perItemMs: 100, timeoutMs: 60_000, suite: name, itemize: true, run: run(name), ...over });
+const request = (event: RequestSpec['event'], demands: Demand[], requester = 'ada'): RequestSpec => ({ requester, task: event, event, tree: TREE, demands });
+
+test('remote: items listed on the host, lines streamed per item, a suite run whole, known failures by count', async () => {
+  const root = hostRoot('one');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const { id, notes } = await remote.submit(request('checkpoint', [demand('listed'), demand('whole', { itemize: false }), demand('known', { items: ['bad1', 'bad2', ...Array.from({ length: 18 }, (_, i) => `i${i + 1}`)], itemize: false })]));
+    assert.match(notes.join('\n'), /listed 1 of 1 suites' items on here/);
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'fail', 'the scheduler sees the two known failures as failures');
+    const judged = judgeRequest(remote.records(id), SUITES);
+    assert.deepEqual(judged.demands.map(x => [x.d.suite, x.ok, x.records.map(r => `${r.runnerKey} ${r.passed}/${r.failed}`).join(',')]), [
+      ['listed', true, 'k 20/0'],
+      ['whole', true, 'a 2/0,b 1/0'],
+      ['known', true, 'k 18/2'],
+    ]);
+    assert.equal(judged.ok, true, 'by the counts of suites.ts, the request passes');
+    assert.equal(remote.sched.ledger(id).length, 20 + 1 + 20);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a preempted job keeps what it finished; the rest runs in a new job', async () => {
+  const root = hostRoot('two');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    // a preemptible pr job on all four cores, then a test that needs one
+    const pr = await remote.submit(request('pr', [demand('slow', { cores: 4, preemptible: true, itemize: true })], 'bo'));
+    await new Promise(r => setTimeout(r, 1_500));
+    const t = await remote.submit(request('test', [demand('listed', { inputs: 'y' })]));
+    const [vt, vp] = await Promise.all([remote.report(t.id), remote.report(pr.id)]);
+    assert.deepEqual([vt.verdict, vp.verdict], ['pass', 'pass']);
+    const slow = [...remote.sched.jobs.values()].filter(j => j.family === 'slow');
+    assert.ok(slow.length >= 2, `the slow suite ran in ${slow.length} jobs`);
+    assert.ok(remote.sched.stats.preemptions >= 1);
+    const first = slow[0]!;
+    assert.ok(first.items.length === 20 && slow[1]!.items.length < 20 && slow[1]!.items.length > 0, `the second job has the ${slow[1]!.items.length} items the first had not finished`);
+    const judged = judgeRequest(remote.records(pr.id), SUITES);
+    assert.equal(judged.ok, true, judged.demands.flatMap(x => x.verdicts.filter(v => !v.ok).map(v => v.message)).join('\n'));
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a host whose executor goes away is lost; its jobs run again when one is back', async () => {
+  const root = hostRoot('three');
+  const { remote, join: attach } = cluster(root, 600);
+  let ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('slow')]));
+    await new Promise(r => setTimeout(r, 800));
+    // the executor's link drops: no new jobs meanwhile, and after lostAfterMs the host is lost
+    ex.d.stop();
+    remote.detach('here', ex.link);
+    await new Promise(r => setTimeout(r, 1_000));
+    assert.equal(remote.sched.hosts.get('here')!.state, 'lost');
+    assert.match(remote.sched.explain(id, Date.now()).join('\n'), /here unreachable/);
+    // a new executor: the old job (still running on the host) is stopped, its unfinished items run again
+    ex = attach();
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'pass');
+    assert.ok(remote.sched.stats.lost >= 1);
+    assert.ok(existsSync(join(root, 'state', 'scheduler.json')), 'the state is persisted');
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: every job enforced; a read outside the declared inputs fails each item by name; toolchains from the hello', { skip: !haveStrace() && 'no strace here (inside an enforced gate: strace does not nest)' }, async () => {
+  const root = hostRoot('four');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    await new Promise(r => setTimeout(r, 200));
+    const tc = remote.toolchains();
+    assert.equal(tc.x64?.node, process.version, 'the executor says which node its jobs run with');
+    const { id } = await remote.submit(request('checkpoint', [demand('peeker'), demand('declared')]));
+    await remote.report(id);
+    const judged = judgeRequest(remote.records(id), SUITES);
+    const [peeker, declared] = judged.demands;
+    assert.equal(peeker!.ok, false);
+    assert.equal(peeker!.d.lines.length, 20);
+    assert.ok(peeker!.d.lines.every(l => l['outcome'] === 'fail' && /read outside its inputs: secret\.txt/.test(String(l['error']))));
+    assert.deepEqual(peeker!.d.jobs[0]!.outside, ['secret.txt']);
+    assert.equal(declared!.ok, true, declared!.verdicts.map(v => v.message).join('\n'));
+    assert.equal(declared!.d.jobs[0]!.enforced?.traced, true);
+    // only the declared suite's passes are evidence
+    const proven = [...remote.sched.evidence.values()].reduce((n, m) => n + m.size, 0);
+    assert.equal(proven, 20);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});

@@ -104,7 +104,7 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 | `node --conditions=ctk-source tools/gb-layout.ts` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
 
 The checks needing ROMs train the games first when they have no profiles (`tools/train.sh`, about 15 s for all three).
-The repository's gate (`npm run gate`, `tools/gate/suites.ts`) runs `npm run check`, `npm test`, `make cpu-test`,
+The repository's gate (`npm run gate`, `.gate.d/40-suites-gb.ts`) runs `npm run check`, `npm test`, `make cpu-test`,
 `make pie-test` and, where the ROMs are (uu), `npm run image-check`.
 
 ## Documentation

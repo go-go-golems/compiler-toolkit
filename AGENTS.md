@@ -51,21 +51,33 @@ several targets, and freezing one target's output blocks improvements for all of
   and spec suites at their current counts, differential tests against a reference, benchmark and example checksums.
 - **Reported, not gated:** speed and size, measured with the app's documented protocol and recorded in the diary. A
   slowdown is a finding to explain.
-- **Where:** `npm run gate -- full` runs every gate at once on uu (x86-64) and bling (AArch64), from any worktree
-  ([`tools/gate`](tools/gate); the expected counts are in `tools/gate/suites.ts`); `npm run gate` alone is the quick
-  check on the laptop. Timed runs go through `tools/bench/uu.sh` on uu's reserved CPU, never on the laptop.
-  `tools/uu/README.md` is uu's protocol.
-- **How much to run:** uu and bling are shared, so test what your change reaches, not everything:
-  - native only by default: the interpreter and the RV32 emulator are the slow engines, run only when the user asks
-    for them (`npm run gate -- … --engines interp,rv32emu`; the harness and corpus scripts take `--engines` too). "skip
-    the rv32 emulator and interpreter unless explicitly requested", "native only by default" (the user, 2026-12-07);
-  - while working, run your own tests, then `npm run gate -- affected --base <the commit your branch started from>`;
-    `--base` keeps a parent branch's changes out of the selection;
-  - run the full gate once per pull request, on its final tree. Never run it after every edit, and never repeat a full
-    suite another agent is running on nearly the same tree;
-  - run long jobs on uu or bling detached (`setsid nohup`, output to files), since an ssh-attached job dies with its
-    connection;
-  - wait for them with a background notification, not a polling loop.
+- **Where:** every test request goes through **gated**, one scheduler on uu for every agent and the user
+  ([`tools/gate`](tools/gate)). `npm run gate -- EVENT` plans what the event needs of your worktree, uploads it,
+  submits it and waits for the verdict; uu (x86-64) and bling (AArch64) run the jobs. What the gate checks (suites,
+  their expected counts, hosts, the event table) is the repository's configuration, the numbered scripts in
+  [`.gate.d/`](.gate.d) (`npm run gate -- config` lists them). Timed runs are `tools/bench/uu.sh LABEL …` (a `timing` request: uu's reserved CPU, the rest
+  of uu kept quiet), never on the laptop. `tools/uu/README.md` is uu's protocol.
+- **How much to run** is policy in code, the planner's table [`.gate.d/90-events.ts`](.gate.d/90-events.ts) (`npm run
+  gate -- plan EVENT` prints what an event would run, nothing runs). Ask for the event, not for suites:
+  - **agents:** `npm run gate -- test --base <the commit your branch started from>` while working, and `npm run
+    gate -- checkpoint --base …` at a milestone. Nothing else: neither selects every suite, however far a change
+    reaches (`--base` keeps a parent branch's changes out);
+  - **the coordinator:** `npm run gate -- pr` once per pull request, on its final tree, and `npm run gate --
+    integrate --parts A,B,…` on a combined branch. A `pr` verdict lists every required item; one that was not run is
+    `not-run`, never a pass;
+  - native only by default: the interpreter and the RV32 emulator run only when the user asks (`--engines
+    interp,rv32emu`). "skip the rv32 emulator and interpreter unless explicitly requested", "native only by
+    default" (the user, 2026-12-07);
+  - a request outlives its client: `--detach` returns at once, `npm run gate -- wait ID` gets the verdict later,
+    `explain ID` says why it waits, `hosts` what uu and bling are doing;
+  - without the server (CI, or the laptop): `npm run gate -- EVENT --here` runs the same plan on this machine,
+    in-process, through the same scheduler and executor.
+- **Your ticket's own gate configuration:** a suite your branch adds, a minimum it changes, an engine it is working on
+  goes into a numbered script in your ticket (`ttmp/…/<ticket>/gate/45-name.ts`, committed with the ticket), linked for
+  your worktree with `npm run gate -- link ttmp/…/<ticket>/gate`. The link (`.gate.d/45-name.local.ts`) is git-ignored,
+  so merging brings the file but never the link; every command prints the loaded files first, `.local` ones marked.
+  `npm run gate -- pr` refuses a configuration with a `.local` file: before the pull request, move what main needs into
+  `.gate.d/` as a regular numbered file and `npm run gate -- unlink`. The gate's README, "Configuring a repository".
 - **Which outputs changed** is a diagnostic, never a requirement.
 
 ## Refactors: the end result is gated, not each step

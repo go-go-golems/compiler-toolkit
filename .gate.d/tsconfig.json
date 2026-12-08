@@ -1,0 +1,6 @@
+{
+  // Type-checks this repository's gate configuration against the gate's types (tools/gate/test/config.test.ts runs it).
+  "extends": "../tools/gate/tsconfig.json",
+  "compilerOptions": { "types": ["node"], "typeRoots": ["../tools/gate/node_modules/@types", "../node_modules/@types"] },
+  "include": ["*.ts"]
+}

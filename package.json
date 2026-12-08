@@ -16,6 +16,6 @@
   "scripts": {
     "test": "npm test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "gate": "node tools/gate/gate.ts"
+    "gate": "node tools/gate/bin/gate.ts"
   }
 }

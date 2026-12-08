@@ -1,0 +1,225 @@
+// toy.test.ts — the gate on a repository that is not this one (CTK-029 design-doc/02 §7): a toy repository with its
+// own .gate.d/ (a JavaScript and a TypeScript script, a helper that is not loaded), two workspaces (b depends on a), a
+// fake runner, and a copy of the gate at vendor/gate (not tools/gate: where the gate lives is the tree's business).
+// Through the copy's own command (`node vendor/gate/bin/gate.ts`):
+//
+//   - `config` lists the loaded files in order and what each declared;
+//   - `plan` takes the suites a change reaches by the toy's event table; a changed .gate.d/ script reaches the suites
+//     it declared;
+//   - `test --here` runs the plan on this machine, in-process: the same planner, scheduler and executor as gated's
+//     server, jobs started as `vendor/gate/agent.ts --job` in the worktree, enforced where strace runs, and the verdict
+//     judged with the toy's own expectations;
+//   - `link` makes a ticket's script a `.local` symlink in the same sequence; it changes what runs and every
+//     fingerprint, `pr` refuses it, and `unlink` removes it; a file outside the worktree is refused.
+
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test, { after } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { haveStrace } from '../enforce.ts';
+import { listConfig, loadConfig } from '../load.ts';
+import type { RequestSpec } from '../src/types.ts';
+
+const GATE = join(dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-toy-'));
+after(() => {
+  if (!process.env['KEEP']) rmSync(tmp, { recursive: true, force: true });
+});
+
+const RUNNER = `// run.mjs — the toy's runner: \`list\` prints its items; otherwise it runs those GATED_ITEMS names
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+const items = ['one', 'two', 'three'];
+if (process.argv[2] === 'list') for (const i of items) console.log(i);
+else {
+  const f = process.env.GATED_ITEMS;
+  const run = f && existsSync(f) ? readFileSync(f, 'utf8').split('\\n').filter(Boolean) : items;
+  // what it computes is in its workspace's src/ (an input)
+  const answer = readFileSync(new URL('./src/answer.txt', import.meta.url), 'utf8').trim();
+  for (const item of run) appendFileSync(process.env.GATED_RESULTS, JSON.stringify({ schema: 'ctk-records/2', item, key: 'k', outcome: answer === '42' ? 'pass' : 'fail', ms: 1 }) + '\\n');
+}
+`;
+
+const HOSTS = (root: string) => `// 01-hosts.mjs — this machine
+export default g => {
+  g.host({ name: 'here', arch: ${JSON.stringify(process.arch === 'arm64' ? 'arm64' : 'x64')}, root: ${JSON.stringify(root)}, env: {}, cores: ['0', '1'] });
+};
+`;
+
+const SUITES = `// 10-suites.ts — one suite per workspace
+import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
+import { ARCH } from './lib.ts';
+
+const suite = (ws: string): Suite => ({
+  name: \`test/\${ws}\`,
+  what: \`\${ws}'s runner\`,
+  cwd: ws,
+  argv: ['node', 'run.mjs'],
+  list: ['node', 'run.mjs', 'list'],
+  report: 'records',
+  arch: [ARCH],
+  jobs: 1,
+  minutes: 0.05,
+  timeout: 2,
+  workspaces: [ws],
+  expect: { k: { min: 3 } },
+  tiers: ['full'],
+});
+
+export default (g: GateConfig) => {
+  g.suite(suite('a'));
+  g.suite(suite('b'));
+};
+`;
+
+const EVENTS = `// 90-events.ts — test: what the change reaches (in a repository of two suites, that may be both); pr: everything,
+// required where reached
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+
+export default (g: GateConfig) => {
+  const base = { sentBy: 'an agent', tier: null, mayTakeEverything: true, campaigns: 'none', timing: false, preemptible: false } as const;
+  g.event('test', { ...base, runs: 'what the change reaches', take: [{ suites: ['test/*'], when: 'reached', strength: 'required', why: 'reached' }] });
+  g.event('pr', {
+    ...base,
+    sentBy: 'the coordinator',
+    runs: 'everything',
+    take: [
+      { suites: ['*'], when: 'reached', strength: 'required', why: 'reached' },
+      { suites: ['*'], when: 'rest', strength: 'recommended', why: 'the rest' },
+    ],
+  });
+};
+`;
+
+const git = (repo: string, ...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+/** the toy repository, committed on main, with a branch `work` checked out */
+function toy(name: string): string {
+  const repo = join(tmp, name);
+  const w = (p: string, text: string) => {
+    mkdirSync(dirname(join(repo, p)), { recursive: true });
+    writeFileSync(join(repo, p), text);
+  };
+  const lock = { name: 'toy', lockfileVersion: 3, requires: true, packages: { '': { name: 'toy', workspaces: ['a', 'b'] }, a: { name: 'a' }, b: { name: 'b', dependencies: { a: '*' } }, 'node_modules/a': { resolved: 'a', link: true }, 'node_modules/b': { resolved: 'b', link: true } } };
+  // .gate.d/'s TypeScript is an ES module as the nearest package.json says (`.mts` in a CommonJS repository)
+  w('package.json', `${JSON.stringify({ name: 'toy', private: true, type: 'module', workspaces: ['a', 'b'] })}\n`);
+  w('package-lock.json', `${JSON.stringify(lock)}\n`);
+  w('.gitignore', 'node_modules/\n.gate.d/*.local.*\n');
+  for (const ws of ['a', 'b']) {
+    w(`${ws}/package.json`, `${JSON.stringify({ name: ws, ...(ws === 'b' ? { dependencies: { a: '*' } } : {}) })}\n`);
+    w(`${ws}/run.mjs`, RUNNER);
+    w(`${ws}/src/answer.txt`, '42\n');
+  }
+  w('.gate.d/01-hosts.mjs', HOSTS(join(tmp, `${name}-host`)));
+  w('.gate.d/10-suites.ts', SUITES);
+  w('.gate.d/90-events.ts', EVENTS);
+  w('.gate.d/lib.ts', `export const ARCH = ${JSON.stringify(process.arch === 'arm64' ? 'arm64' : 'x64')} as const;\n`);
+  w('.gate.d/README.md', 'the toy repository\'s gate configuration\n');
+  // node_modules as npm would leave it for two linked workspaces
+  mkdirSync(join(repo, 'node_modules'), { recursive: true });
+  for (const ws of ['a', 'b']) symlinkSync(`../${ws}`, join(repo, 'node_modules', ws));
+  writeFileSync(join(repo, 'node_modules/.package-lock.json'), `${JSON.stringify(lock)}\n`);
+  for (const e of readdirSync(GATE)) if (!['node_modules', 'out', 'test'].includes(e)) cpSync(join(GATE, e), join(repo, 'vendor/gate', e), { recursive: true });
+  git(tmp, 'init', '-q', '-b', 'main', repo);
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'toy');
+  git(repo, 'checkout', '-q', '-b', 'work');
+  return repo;
+}
+
+/** the toy's copy of the gate, in the toy */
+const gate = (repo: string, args: string[]) => spawnSync(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), ...args], { cwd: repo, encoding: 'utf8', timeout: 120_000, env: { ...process.env, NODE_TEST_CONTEXT: '' } });
+
+test('toy: the loader orders by number, lists what it does not load, and the configuration says which file declared what', async () => {
+  const repo = toy('load');
+  // a later number and a tie broken by name: 2 before 10, `10-b` after `10-a`
+  writeFileSync(join(repo, '.gate.d/2-extra.mjs'), "export default g => { g.suite.replace('test/a', s => ({ ...s, minutes: 0.1 })); };\n");
+  const l = listConfig(repo);
+  assert.deepEqual(l.files.map(f => f.name), ['01-hosts.mjs', '2-extra.mjs', '10-suites.ts', '90-events.ts']);
+  assert.deepEqual(l.ignored, ['README.md (not NN-name.{js,ts,mjs,mts})', 'lib.ts (not NN-name.{js,ts,mjs,mts})']);
+  // 2-extra replaces a suite 10-suites has not declared yet: an error that names the file
+  await assert.rejects(loadConfig(repo), /2-extra\.mjs: suite test\/a: replace of a suite nobody declared/);
+  rmSync(join(repo, '.gate.d/2-extra.mjs'));
+  const c = await loadConfig(repo);
+  assert.deepEqual(c.suites.map(s => s.name), ['test/a', 'test/b']);
+  assert.equal(c.origin.get('suite:test/a')?.file, '10-suites.ts');
+  const r = gate(repo, ['config']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /10-suites\.ts: 2 suites\n/);
+  assert.match(r.stdout, /not loaded: lib\.ts/);
+});
+
+test('toy: plan by the toy\'s table; b depends on a; a changed .gate.d/ script reaches what it declared', () => {
+  const repo = toy('plan');
+  const planned = (changed: string) => {
+    const r = gate(repo, ['plan', 'test', '--base', 'main', '--changed', changed, '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
+    return (JSON.parse(r.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite)).sort();
+  };
+  assert.deepEqual(planned('a/src/answer.txt'), ['test/a', 'test/b']);
+  assert.deepEqual(planned('b/src/answer.txt'), ['test/b']);
+  assert.deepEqual(planned('.gate.d/10-suites.ts'), ['test/a', 'test/b']);
+  assert.deepEqual(planned('.gate.d/01-hosts.mjs'), []);
+  // a helper the scripts import may change anything: it reaches every suite
+  assert.deepEqual(planned('.gate.d/lib.ts'), ['test/a', 'test/b']);
+});
+
+test('toy: test --here runs the plan in-process, in the worktree, through vendor/gate; a failing item fails it', { timeout: 240_000 }, () => {
+  const repo = toy('here');
+  writeFileSync(join(repo, 'a/src/answer.txt'), '42\n\n');
+  const r = gate(repo, ['test', '--here', '--base', 'main']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
+  assert.match(r.stderr, new RegExp(`here: here, 2 cores; ${haveStrace() ? 'every job enforced' : 'no strace here'}`));
+  assert.match(r.stdout, /^PASS/m);
+  assert.ok(!existsSync(join(repo, '.gate.d/.gated-prepare.lock')));
+  // its jobs ran the tree's own copy of the gate
+  const jobs = join(tmp, 'here-host', 'gated', 'jobs');
+  const job = readdirSync(jobs)[0]!;
+  assert.match(execFileSync('cat', [join(jobs, job, 'job.json')], { encoding: 'utf8' }), /"tool": ?"vendor\/gate"/);
+  // b's answer is wrong: test/b fails, by its items
+  writeFileSync(join(repo, 'b/src/answer.txt'), '41\n');
+  const bad = gate(repo, ['test', '--here', '--base', 'main']);
+  assert.equal(bad.status, 1, `${bad.stdout}\n${bad.stderr}`);
+  assert.match(bad.stdout, /^FAIL/m);
+  assert.match(bad.stdout, /test\/b/);
+});
+
+test('toy: link and unlink a ticket\'s script; .local changes what runs and the fingerprints, pr refuses it', () => {
+  const repo = toy('link');
+  mkdirSync(join(repo, 'ticket/gate'), { recursive: true });
+  // a worktree-specific override: test/b runs only when asked for
+  writeFileSync(join(repo, 'ticket/gate/50-only-a.ts'), "import type { GateConfig } from '@go-go-golems/ctk-gate';\nexport default (g: GateConfig) => { g.suite.replace('test/b', s => ({ ...s, optIn: true })); };\n");
+  const before = JSON.parse(gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'a/src/answer.txt', '--json']).stdout) as RequestSpec[];
+  const l = gate(repo, ['link', 'ticket']);
+  assert.equal(l.status, 0, l.stderr);
+  assert.match(l.stderr, /\.gate\.d\/50-only-a\.local\.ts -> ticket\/gate\/50-only-a\.ts/);
+  assert.ok(lstatSync(join(repo, '.gate.d/50-only-a.local.ts')).isSymbolicLink());
+  assert.equal(readlinkSync(join(repo, '.gate.d/50-only-a.local.ts')), '../ticket/gate/50-only-a.ts');
+  // git ignores the link; the ticket's file is the branch's
+  assert.doesNotMatch(git(repo, 'status', '--porcelain'), /\.gate\.d/);
+  const r = gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'a/src/answer.txt', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  // in its place in the sequence, by its number
+  assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 50-only-a\.local\.ts -> ticket\/gate\/50-only-a\.ts, 90-events\.ts \(1 \.local: this worktree's own\)\n/);
+  const after = JSON.parse(r.stdout) as RequestSpec[];
+  assert.deepEqual(after.flatMap(q => q.demands.map(d => d.suite)), ['test/a']);
+  // the same suite, the same tree: another fingerprint (a .local file is part of it)
+  const fp = (p: RequestSpec[]) => p[0]!.demands.find(d => d.suite === 'test/a')!.inputs;
+  assert.notEqual(fp(after), fp(before));
+  // a pull request's gate is the tracked configuration
+  const pr = gate(repo, ['plan', 'pr', '--base', 'main']);
+  assert.equal(pr.status, 2);
+  assert.match(pr.stderr, /pr: the configuration loads \.gate\.d\/50-only-a\.local\.ts, a worktree's own/);
+  // a file outside the worktree, or a name already taken, is refused
+  writeFileSync(join(tmp, '50-outside.ts'), 'export default () => {};\n');
+  assert.match(gate(repo, ['link', join(tmp, '50-outside.ts')]).stderr, /outside the worktree/);
+  assert.match(gate(repo, ['link', 'ticket/gate/50-only-a.ts']).stderr, /exists already/);
+  const u = gate(repo, ['unlink']);
+  assert.equal(u.status, 0, u.stderr);
+  assert.match(u.stderr, /removed \.gate\.d\/50-only-a\.local\.ts/);
+  assert.equal(gate(repo, ['plan', 'pr', '--base', 'main']).status, 0);
+});

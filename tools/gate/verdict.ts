@@ -4,7 +4,8 @@
 //   - an expected key with no record fails;
 //   - a key that passed fewer than its expectation fails;
 //   - a key with a failure fails, unless the suite says why its failures are allowed (a corpus);
-//   - skips are reported with the counts, never counted as passes.
+//   - skips are reported with the counts, never counted as passes;
+//   - an enforced job that read a file of the tree outside its declared inputs fails, naming the files (enforce.ts).
 
 import type { GateRecord, RunnerRecord } from './records.ts';
 import type { Arch, Expectation, JobResult, Suite, Verdict } from './types.ts';
@@ -12,17 +13,6 @@ import type { Arch, Expectation, JobResult, Suite, Verdict } from './types.ts';
 /** the minimum of an expectation on an architecture (null: none for it) */
 export function minimum(e: Expectation, arch: Arch): number | null {
   return typeof e.min === 'number' ? e.min : (e.min[arch] ?? null);
-}
-
-/** records with the same key summed (a workspace whose script runs `node --test` twice in one checks mode) */
-export function mergeRecords(records: RunnerRecord[]): RunnerRecord[] {
-  const out = new Map<string, RunnerRecord>();
-  for (const r of records) {
-    const p = out.get(r.key);
-    if (!p) out.set(r.key, { ...r });
-    else out.set(r.key, { ...p, passed: p.passed + r.passed, failed: p.failed + r.failed, skipped: p.skipped + r.skipped });
-  }
-  return [...out.values()];
 }
 
 const describeEnd = (j: JobResult): string | null => {
@@ -43,6 +33,8 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
   let raw = j.records;
   if (suite.report === 'exit') raw = j.exit === 0 ? [{ key: 'ok', passed: 1, failed: 0, skipped: 0 }] : j.exit === null && !j.timedOut && !j.signal ? null : [{ key: 'ok', passed: 0, failed: 1, skipped: 0 }];
   const end = describeEnd(j);
+  if (j.outside?.length)
+    v(`${suite.name}#inputs`, false, `${suite.name} on ${host}: read outside its inputs: ${j.outside.slice(0, 8).join(', ')}${j.outside.length > 8 ? `, and ${j.outside.length - 8} more` : ''} (declare them in suites.ts, inputs; README.md "Declared inputs")`);
   const expected = Object.entries(suite.expect)
     .filter(([, e]) => minimum(e, arch) !== null)
     .map(([k]) => k);
@@ -55,7 +47,7 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
   }
   if (end) v(suite.name, false, `${suite.name} on ${host}: ${end}; log ${j.log}${tail(j)}`);
   else v(suite.name, true, `${suite.name} on ${host}: exit 0, ${raw.length} record(s)`);
-  const merged = mergeRecords(raw);
+  const merged: RunnerRecord[] = raw;
   const records: GateRecord[] = merged.map(r => ({
     key: `${prefix}/${r.key}`,
     runnerKey: r.key,

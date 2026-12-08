@@ -14,6 +14,10 @@
       "ctk-source": "./src/native/build.ts",
       "default": "./src/native/build.ts"
     },
+    "./items": {
+      "ctk-source": "./src/items.ts",
+      "default": "./src/items.ts"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

@@ -1,0 +1,321 @@
+// plan.ts — the planner (CTK-029 design §5): an event and a change become the demands the event requires. How much is
+// tested when is the repository's event table (.gate.d/, `g.event`); this file applies it. It runs as a library,
+// without a server:
+//
+//   npm run gate -- plan EVENT [options]
+//
+//   EVENT            test, checkpoint, pr, integrate, timing, sweep, campaign
+//   --base REV       what the change is measured against (default origin/main, from its merge base)
+//   --head REV       plan for this commit instead of the worktree (its uncommitted and untracked files included)
+//   --changed f,g    the changed files instead of git's
+//   --engines a,b    also the suites on these slow engines (interp, rv32emu): native only by default
+//   --parts r,s      integrate: the parts' trees (their merge commits or branch heads)
+//   --campaigned r,s integrate: the parts that ran their Csmith campaign on their final tree
+//   --seeds N        a campaign's items (Csmith's seeds; default: the table's)
+//   --arch A         timing: the architecture (default x64)
+//   --toolchains F   the hosts' toolchain versions by architecture (JSON: {"x64": {"node": "v24…", "cc": …}, …}): the
+//                    fingerprints' toolchain part; without it they end in `?` (not comparable across trees)
+//   --json           print the requests as JSON (gated's RequestSpec) instead of the table
+//
+// It prints the .gate.d/ files it loaded, then what it would submit: one request for the event, and one `campaign`
+// request for each campaign the table asks for (one whose workspaces the change reaches, once at `pr`). Nothing runs.
+// At `pr` and `integrate` a configuration with a worktree's `.local` file is refused: a pull request's gate is the
+// tracked configuration.
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { isGit } from '../cache.ts';
+import { itemsOf } from '../config.ts';
+import type { Config } from '../config.ts';
+import type { ToolVersions } from '../inputs.ts';
+import { CONFIG_DIR, describeConfig, findRoot, loadConfig, parseName } from '../load.ts';
+import type { Reach } from '../roots.ts';
+import { affected as affectedBy, changeAgainst, matches, reachOf } from '../select.ts';
+import type { Affected } from '../select.ts';
+import { EVENTS } from '../types.ts';
+import type { Event, EventPolicy } from '../types.ts';
+import { catalogueOf, MIN } from './catalogue.ts';
+import type { Catalogue, Family } from './catalogue.ts';
+import { fingerprinter, treeOf } from './inputs.ts';
+import type { Arch, Demand, EventClass, RequestSpec, Strength } from './types.ts';
+
+/** what a change touches: select.ts's reading of the changed files, against which each family's declared inputs are
+ * matched (a family is reached when it reads a changed file, its own when that file is in its own workspace) */
+export interface Change {
+  affected: Affected;
+  /** workspaces with a changed file (not Markdown) */
+  own: Set<string>;
+  /** the configuration's changed files: a numbered .gate.d/ file reaches the families it declared; any other file
+   * there (a helper the scripts import) reaches every family */
+  config: { files: Set<string>; all: boolean };
+}
+
+export interface Choice {
+  family: Family;
+  strength: Strength;
+  why: string;
+}
+
+export interface PartPlan {
+  name: string;
+  /** the part's fingerprint of a family (null: unknown) */
+  inputs: ((f: Family, arch: Arch) => string) | null;
+  campaigned: boolean;
+}
+
+export interface PlanOptions {
+  event: Event;
+  cat: Catalogue;
+  change: Change;
+  /** a family's fingerprint on the request's tree, on an architecture */
+  inputs: (f: Family, arch: Arch) => string;
+  tree: string;
+  requester?: string;
+  task?: string;
+  engines?: string[];
+  parts?: PartPlan[];
+  seeds?: number;
+  arch?: Arch;
+  /** instead of the configuration's event table */
+  table?: Partial<Record<Event, EventPolicy>>;
+}
+
+export interface Plan {
+  event: Event;
+  tree: string;
+  change: Change;
+  picks: Choice[];
+  requests: RequestSpec[];
+  /** suites left out for their engine (`--engines`) */
+  onRequest: string[];
+  /** integrate: per demand of the first request (by index), the parts whose tree has the same inputs */
+  fromParts: Map<number, string[]>;
+  notes: string[];
+}
+
+/** the families a full run takes by default: every suite of the full tier on its default engines */
+export const defaultFamilies = (cat: Catalogue): Family[] => cat.families.filter(f => f.suite && f.tiers.includes('full') && !f.onRequest);
+
+/** the planner's core: no git, no files; the change and the fingerprints are given */
+export function plan(o: PlanOptions): Plan {
+  const cat = o.cat;
+  const p = (o.table ?? cat.config.events)[o.event];
+  if (!p) throw new Error(`no event ${o.event} in the configuration (${Object.keys(o.table ?? cat.config.events).join(', ') || 'none'}; .gate.d/, g.event)`);
+  // a pull request's gate is the tracked configuration: a worktree's own scripts never decide it
+  const local = cat.config.files.filter(f => f.local);
+  if ((o.event === 'pr' || o.event === 'integrate') && local.length)
+    throw new Error(`${o.event}: the configuration loads ${local.map(f => `${CONFIG_DIR}/${f.name}`).join(', ')}, a worktree's own; a pull request's gate is the tracked configuration (npm run gate -- unlink, or move the file into ${CONFIG_DIR}/ as a regular numbered file)`);
+  const engines = o.engines ?? [];
+  const c = o.change;
+  // a family a changed .gate.d/ file declared, or one a `.local` file of this worktree touched, is reached: its
+  // definition is not main's
+  const localFiles = new Set(local.map(f => f.name));
+  const configured = (f: Family) => c.config.all || (f.origin?.files ?? []).some(x => c.config.files.has(x) || localFiles.has(x));
+  const own = (f: Family) => reachOf(c.affected, f.inputs).own;
+  const reached = (f: Family) => reachOf(c.affected, f.inputs).reached || configured(f);
+  const holds = { own, reached, rest: (f: Family) => !reached(f) };
+  const picks: Choice[] = [];
+  const onRequest: string[] = [];
+  for (const f of cat.families) {
+    const s = f.suite;
+    if (!s) continue;
+    if (p.tier && !s.tiers.includes(p.tier)) continue;
+    const take = p.take.find(t => t.suites.some(pat => matches(s.name, pat)) && holds[t.when](f));
+    if (!take) continue;
+    if (f.onRequest && !(f.engine && engines.includes(f.engine))) {
+      onRequest.push(s.name);
+      continue;
+    }
+    picks.push({ family: f, strength: take.strength, why: take.why });
+  }
+  // a type-check is redundant where the workspace's tests run: they type-check first
+  const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));
+  const chosen = picks.filter(x => !(x.family.name.startsWith('typecheck/') && x.family.workspaces.every(w => tested.has(w))));
+  if (!p.mayTakeEverything) {
+    const all = defaultFamilies(cat);
+    const taken = new Set(chosen.map(x => x.family));
+    if (all.length && all.every(f => taken.has(f))) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
+  }
+  const requester = o.requester ?? 'agent';
+  const task = o.task ?? o.event;
+  const demands: Demand[] = [];
+  const fromParts = new Map<number, string[]>();
+  for (const x of chosen)
+    for (const arch of x.family.archs) {
+      const inputs = o.inputs(x.family, arch);
+      // a fingerprint that misses a part (`?`) says nothing about another tree
+      const same = inputs.endsWith('?') ? [] : (o.parts ?? []).filter(pt => pt.inputs && pt.inputs(x.family, arch) === inputs).map(pt => pt.name);
+      if (o.event === 'integrate' && same.length) fromParts.set(demands.length, same);
+      demands.push(cat.demand(x.family, arch, { inputs, strength: x.strength, ...(p.preemptible ? { preemptible: true } : {}), ...(p.maxItems ? { maxItems: p.maxItems } : {}) }));
+    }
+  const notes: string[] = [];
+  if (p.timing) {
+    const timings = cat.timings();
+    if (timings.length !== 1) throw new Error(`${o.event}: a timed run needs one timing family (g.timing), and the configuration has ${timings.length}`);
+    const f = timings[0]!;
+    demands.push(cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }));
+  }
+  const requests: RequestSpec[] = [];
+  if (demands.length || p.campaigns !== 'all') {
+    const recommended = demands.some(d => d.strength === 'recommended');
+    // an integrate of n parts stands for n pull requests among equal ranks (design §7 phase 4, the combined-pr scenario)
+    const weight = o.event === 'integrate' && (o.parts ?? []).length > 1 ? (o.parts ?? []).length : undefined;
+    requests.push({ requester, task, event: o.event as EventClass, tree: o.tree, demands, ...(recommended && p.budgetMin ? { budgetMs: p.budgetMin * MIN } : {}), ...(weight ? { weight } : {}) });
+  }
+  // the campaigns: each once, on this tree, as a request of its own (it is not a verdict's wait), when the change
+  // reaches its workspaces (at `pr`), unless every part ran its own (at `integrate`); every one at `campaign`
+  const partsRan = (o.parts ?? []).length > 0 && (o.parts ?? []).every(pt => pt.campaigned);
+  for (const f of cat.campaigns()) {
+    const hit = reached(f);
+    const want = p.campaigns === 'all' || ((p.campaigns === 'once' || (p.campaigns === 'unless-parts' && !partsRan)) && hit);
+    if (p.campaigns === 'unless-parts' && partsRan && hit) notes.push(`${f.name}: none extra, every part ran its campaign on its final tree`);
+    if ((p.campaigns === 'once' || p.campaigns === 'unless-parts') && !hit) notes.push(`${f.name}: not needed, the change does not reach it (${f.workspaces.join(', ')})`);
+    if (!want) continue;
+    const decl = f.campaign!;
+    const n = o.seeds ?? p.campaignItems;
+    requests.push({
+      requester,
+      task: `${task}/${f.name}`,
+      event: 'campaign',
+      tree: o.tree,
+      demands: f.archs.map(arch => cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) })),
+    });
+  }
+  return { event: o.event, tree: o.tree, change: c, picks: chosen, requests, onRequest, fromParts, notes };
+}
+
+// ------------------------------------------------------------------ the repository
+
+/** what a list of changed files touches; `roots`: what the root files among them reach (roots.ts) */
+export function changeOf(cat: Catalogue, files: string[], roots: Map<string, Reach> = new Map()): Change {
+  const a = affectedBy(cat.workspaces, files, roots, cat.config.inert);
+  const conf = files.filter(f => f.startsWith(`${CONFIG_DIR}/`)).map(f => f.slice(CONFIG_DIR.length + 1));
+  return { affected: a, own: a.direct, config: { files: new Set(conf.filter(f => parseName(f))), all: conf.some(f => !parseName(f)) } };
+}
+
+const git = (repo: string, args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+
+/** files that differ between `base` (from its merge base) and the commit `head` */
+export function changedBetween(repo: string, base: string, head: string): string[] {
+  const mb = git(repo, ['merge-base', base, head]).trim();
+  return git(repo, ['diff', '--name-only', '-z', mb, head]).split('\0').filter(Boolean).sort();
+}
+
+export interface TreePlanOptions {
+  event: Event;
+  /** the repository's configuration (load.ts loadConfig): its root is the repository */
+  config: Config;
+  base?: string;
+  /** a commit; default: the worktree */
+  head?: string;
+  changed?: string[];
+  engines?: string[];
+  parts?: string[];
+  campaigned?: string[];
+  seeds?: number;
+  arch?: Arch;
+  requester?: string;
+  task?: string;
+  /** the hosts' toolchain versions by architecture: the fingerprints' toolchain part (absent: `?` fingerprints) */
+  toolchains?: Partial<Record<Arch, ToolVersions>>;
+  /** the jobs' environment on the hosts of each architecture (default: the server's hosts', src/inputs.ts) */
+  env?: Partial<Record<Arch, Record<string, string>[]>>;
+}
+
+/** the plan for a tree of the repository */
+export function planTree(o: TreePlanOptions): Plan & { base: string } {
+  const repo = o.config.root;
+  const cat = catalogueOf(o.config);
+  const base = o.base ?? 'origin/main';
+  // outside a git checkout (a gate's copy) the changed files must be given, and there are no fingerprints
+  const git = isGit(repo);
+  if (!git && (!o.changed || o.head || o.parts?.length)) throw new Error('not a git checkout: give the changed files (--changed), and no --head or --parts');
+  const ch = changeAgainst(repo, { base, ...(o.head ? { head: o.head } : {}), ...(o.changed ? { changed: o.changed } : {}), git });
+  const tree = git ? treeOf(repo, o.head ?? null) : 'no-git';
+  const fp = { ...(o.toolchains ? { toolchains: o.toolchains } : {}), ...(o.env ? { env: o.env } : {}) };
+  const inputs = git ? fingerprinter(cat, tree, fp) : (f: Family) => `no-git:${f.inputs.suite}?`;
+  const parts: PartPlan[] = (o.parts ?? []).map(r => ({ name: r, inputs: fingerprinter(cat, treeOf(repo, r), fp), campaigned: (o.campaigned ?? []).includes(r) }));
+  for (const r of o.campaigned ?? []) if (!(o.parts ?? []).includes(r)) throw new Error(`--campaigned ${r} is not one of --parts`);
+  return {
+    ...plan({
+      event: o.event,
+      change: changeOf(cat, ch.files, ch.roots),
+      inputs,
+      tree: tree.slice(0, 12),
+      requester: o.requester ?? process.env.USER ?? 'agent',
+      task: o.task ?? o.head ?? 'worktree',
+      ...(o.engines ? { engines: o.engines } : {}),
+      parts,
+      ...(o.seeds ? { seeds: o.seeds } : {}),
+      ...(o.arch ? { arch: o.arch } : {}),
+      cat,
+    }),
+    base,
+  };
+}
+
+// ------------------------------------------------------------------ text
+
+const minutes = (ms: number): string => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
+
+export function render(pl: Plan & { base?: string }, table: Partial<Record<Event, EventPolicy>>): string[] {
+  const a = pl.change.affected;
+  const list = (s: Set<string>) => [...s].sort().join(', ') || 'none';
+  const out = [
+    `plan ${pl.event} on tree ${pl.tree}${pl.base ? ` against ${pl.base}` : ''}: ${table[pl.event]?.runs ?? ''}`,
+    `  changed: ${list(pl.change.own)}${a.docs.size ? `; documents of ${list(a.docs)}` : ''}${a.outside.length ? `; outside the workspaces ${a.outside.slice(0, 3).join(', ')}${a.outside.length > 3 ? ', …' : ''}` : ''}${a.all ? ': reaches every suite' : ''}`,
+    ...a.roots.map(r => `  ${r}`),
+  ];
+  for (const [i, r] of pl.requests.entries()) {
+    const items = r.demands.reduce((n, d) => n + d.items.length, 0);
+    const work = r.demands.reduce((n, d) => n + d.cores * (d.fixedMs + d.perItemMs * d.items.length), 0);
+    out.push(`  request ${i + 1}: ${r.event} ${r.task}: ${r.demands.length} demands, ${items} items, about ${(work / MIN).toFixed(0)} core-minutes${r.budgetMs ? `; recommended work within ${minutes(r.budgetMs)}` : ''}`);
+    for (const [j, d] of r.demands.entries()) {
+      const from = i === 0 ? pl.fromParts.get(j) : undefined;
+      out.push(`    ${d.strength.padEnd(12)}${`${d.family}${d.variant ? ` ${d.variant}` : ''}`.padEnd(40)}${d.arch.padEnd(7)}${String(d.items.length).padStart(5)} item${d.items.length === 1 ? ' ' : 's'}  ${minutes(d.fixedMs + d.perItemMs * d.items.length).padStart(8)} on ${d.cores}  ${d.inputs}${from ? `  same inputs on ${from.join(', ')}` : ''}`);
+    }
+  }
+  if (!pl.requests.length) out.push('  nothing to run');
+  if (pl.onRequest.length) out.push(`  left out for their engine (--engines ${[...new Set(pl.onRequest.map(n => n.split('/').pop()))].join(',')}): ${pl.onRequest.length} suites`);
+  for (const n of pl.notes) out.push(`  ${n}`);
+  return out;
+}
+
+// ------------------------------------------------------------------ the command
+
+export async function main(argv: string[]): Promise<number> {
+  const list = (v: string | undefined) => (v ?? '').split(',').filter(Boolean);
+  const event = argv[0] as Event | undefined;
+  if (!event || !EVENTS.includes(event)) {
+    process.stderr.write(`gate plan: an event first: ${EVENTS.join(', ')}\n`);
+    return 2;
+  }
+  const config = await loadConfig(findRoot());
+  process.stderr.write(`${describeConfig(config).join('\n')}\n`);
+  const o: TreePlanOptions = { event, config };
+  let json = false;
+  for (let i = 1; i < argv.length; i++) {
+    const a = argv[i]!;
+    const v = () => {
+      const x = argv[++i];
+      if (x === undefined) throw new Error(`${a} needs a value`);
+      return x;
+    };
+    if (a === '--base') o.base = v();
+    else if (a === '--head') o.head = v();
+    else if (a === '--changed') o.changed = list(v());
+    else if (a === '--engines') o.engines = list(v());
+    else if (a === '--parts') o.parts = list(v());
+    else if (a === '--campaigned') o.campaigned = list(v());
+    else if (a === '--seeds') o.seeds = Number(v());
+    else if (a === '--arch') o.arch = v() as Arch;
+    else if (a === '--toolchains') o.toolchains = JSON.parse(readFileSync(v(), 'utf8')) as Partial<Record<Arch, ToolVersions>>;
+    else if (a === '--requester') o.requester = v();
+    else if (a === '--task') o.task = v();
+    else if (a === '--json') json = true;
+    else throw new Error(`unknown argument ${a}`);
+  }
+  const pl = planTree(o);
+  process.stdout.write(json ? `${JSON.stringify(pl.requests, null, 1)}\n` : `${render(pl, config.events).join('\n')}\n`);
+  return 0;
+}

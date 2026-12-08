@@ -1,0 +1,75 @@
+// selfcontained.test.ts — the gate is a tool of its own (CTK-029 design-doc/02 §3): what a repository is (its suites,
+// hosts, events, data, campaigns) is in its .gate.d/, and the gate's code imports nothing of the repository it is in.
+//
+// The rules, checked on every .ts file of the package (not node_modules, out):
+//   1. a relative import (`from`, `import()`, `new URL(…, import.meta.url)`) stays inside the package;
+//   2. a bare import is a node built-in (`node:…`), or the package's own name (its types, as a .gate.d/ script imports
+//      them);
+//   3. the gate's own code (not its tests, not the simulation, which models this repository) names no path of this
+//      repository in its code: no string that starts a path under apps/, packages/ or ttmp/ (comments are prose and
+//      may).
+
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { withoutComments } from '../refs.ts';
+
+const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SELF = (JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')) as { name: string }).name;
+
+function files(dir: string): string[] {
+  const out: string[] = [];
+  for (const n of readdirSync(dir)) {
+    if (n === 'node_modules' || n === 'out') continue;
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) out.push(...files(p));
+    else if (/\.(m?ts|m?js)$/.test(n)) out.push(p);
+  }
+  return out;
+}
+
+/** files that hold such an import as data, in a string: the tests of refs.ts and of this scan */
+const DATA = ['test/refs.test.ts', 'test/selfcontained.test.ts'];
+
+const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|new URL\(\s*)(['"])([^'"]+)\1/g;
+
+test('the gate imports nothing outside its package: relative imports stay in it, bare ones are node built-ins or itself', () => {
+  const bad: string[] = [];
+  let n = 0;
+  for (const f of files(HERE)) {
+    if (DATA.includes(relative(HERE, f))) continue;
+    const code = withoutComments(readFileSync(f, 'utf8'));
+    for (const m of code.matchAll(SPEC)) {
+      const spec = m[2]!;
+      n++;
+      if (spec.startsWith('.')) {
+        const to = relative(HERE, resolve(dirname(f), spec));
+        if (to.startsWith('..')) bad.push(`${relative(HERE, f)}: ${spec}`);
+      } else if (!spec.startsWith('node:') && spec !== SELF && !/^https?:/.test(spec)) bad.push(`${relative(HERE, f)}: ${spec} (not a node built-in)`);
+    }
+  }
+  assert.ok(n > 100, `found ${n} imports: the scan sees them`);
+  assert.deepEqual(bad, []);
+});
+
+test("the gate's code names no path of this repository (its tests and the simulation may: they are about it)", () => {
+  const bad: string[] = [];
+  for (const f of files(HERE)) {
+    const rel = relative(HERE, f);
+    if (rel.startsWith('test/') || rel.startsWith('sim/')) continue;
+    const code = withoutComments(readFileSync(f, 'utf8'));
+    code.split('\n').forEach((l, i) => {
+      if (/['"`](?:\.\.\/)*(?:apps|packages|ttmp)\//.test(l)) bad.push(`${rel}:${i + 1}: ${l.trim()}`);
+    });
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('the scan catches what it is for', () => {
+  const code = withoutComments(`import x from '../../apps/c/src/x.ts';\n// '../apps/y' in a comment\nconst p = 'ttmp/x';`);
+  assert.deepEqual([...code.matchAll(SPEC)].map(m => m[2]), ['../../apps/c/src/x.ts']);
+  assert.ok(/['"`](?:\.\.\/)*(?:apps|packages|ttmp)\//.test(code.split('\n')[2]!));
+  assert.ok(!/['"`](?:\.\.\/)*(?:apps|packages|ttmp)\//.test(code.split('\n')[1]!));
+});

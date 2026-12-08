@@ -6,10 +6,15 @@ conformance corpora, random programs, and real projects. This page describes eac
 to, and, at the end, the figures recorded when ctk-c still had its own code generator.
 
 The gate (`npm run gate`, [`tools/gate`](../../../tools/gate)) runs all of these; the expected counts live in
-`tools/gate/suites.ts`. The engines are the three of [the WASI page](libc.md#wasi-commands): `native` (x86-64, or
+the repository's gate configuration, [`.gate.d/`](../../../.gate.d) (`30-suites-c.ts`, `36-suites-realworld.ts`). The engines are the three of [the WASI page](libc.md#wasi-commands): `native` (x86-64, or
 AArch64 on bling), `interp` (mid's interpreter) and `rv32emu`. The interpreter and the RV32 emulator are slow and run
 only when asked for (`--engines interp,rv32emu`); "native only by default" is the user's rule of 2026-12-07. Counts
 for the slow engines below are therefore older than the native ones, and say so.
+
+Every runner below reports per item (CTK-029; [the gate's "Items"](../../../tools/gate/README.md)): `--list-items`
+prints its items (a program on an engine, `native/00040`; a real-world run, `zlib/native/example/run`), `GATED_ITEMS`
+(a file of item names) runs only those, compiling each program once for every engine that wants it, and each item's
+result is a JSON line appended to `GATED_RESULTS` as it ends.
 
 ## The reference
 
@@ -156,7 +161,7 @@ type 'int'"), and with GCC's `-fwrapv-pointer` (no `inbounds`) CoreMark (`core_b
 end of the data block, C11 6.5.6p8) and Embench's huffbench (`heap_adjust`'s `--heap` points before the array, to
 index from 1). clang 18 has no `-fwrapv-pointer`; the reference build gets nothing for it.
 
-The gate's minimum counts of passing runs per project (`tools/gate/suites.ts`; CTK-011's last runs, Doom's from
+The gate's minimum counts of passing runs per project (`.gate.d/36-suites-realworld.ts`; CTK-011's last runs, Doom's from
 CTK-019; `ref` is the clang reference):
 
 | project | native | interp | rv32emu | ref |

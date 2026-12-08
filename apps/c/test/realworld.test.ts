@@ -11,7 +11,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { campaign } from '../realworld/realworld.ts';
+import { campaign, campaignItems } from '../realworld/realworld.ts';
+import { Items } from '@go-go-golems/ctk-wasm/items';
 import { fetchProject, sha256 } from '../realworld/fetch.ts';
 import { loadProject, programs } from '../realworld/manifest.ts';
 import type { Engine, Manifest } from '../realworld/manifest.ts';
@@ -197,6 +198,21 @@ test('the campaign on the tiny project: fetch, build, runs on the engines, judge
     // a second fetch reuses the archive and the extraction
     const again = fetchProject(loadProject('tiny', { dir: s.manifests, thirdParty: s.tp }), { thirdParty: s.tp, offline: true });
     assert.ok(again.log.some(l => l.startsWith('extracted already')));
+    // items (the gate's job contract): the runs asked for, one line each as it is judged; an unknown item an error
+    const opts = { manifests: s.manifests, thirdParty: s.tp, engines: ['interp'] as Engine[], reference: false };
+    assert.deepEqual(campaignItems(opts), ['tiny/interp/tiny/count', 'tiny/interp/tiny/sum', 'tiny/interp/tiny/wrong', 'tiny/interp/tiny/nofiles']);
+    const results = join(s.tmp, 'items.jsonl');
+    await campaign({ ...opts, work: join(s.tmp, 'work-items'), jobs: 2, log: () => {}, items: new Items(['tiny/interp/tiny/count', 'tiny/interp/tiny/wrong', 'tiny/interp/tiny/nonesuch'], results) });
+    const got = readFileSync(results, 'utf8').trim().split('\n').map(l => JSON.parse(l) as { item: string; key: string; outcome: string; error?: string });
+    assert.deepEqual(
+      got.map(l => [l.item, l.key, l.outcome]).sort(),
+      [
+        ['tiny/interp/tiny/count', 'tiny/interp', 'pass'],
+        ['tiny/interp/tiny/nonesuch', 'tiny/interp', 'error'],
+        ['tiny/interp/tiny/wrong', 'tiny/interp', 'fail'],
+      ],
+    );
+    assert.match(got.find(l => l.item.endsWith('/wrong'))!.error!, /^wrong output: stdout lacks "words: 6"/);
   } finally {
     rmSync(s.tmp, { recursive: true, force: true });
   }

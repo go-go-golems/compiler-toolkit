@@ -36,3 +36,10 @@ No gate friction encountered yet.
 - **What I expected:** all unaffected Wasm regression tests to pass.
 - **Cost:** one full request (~4:52); investigation found the EH flag had been enabled in the WASM2 preset, so I split it into WASM2 and WASM3. Focused decoder tests pass; the next gate request will check whether this resolves the suite failures.
 - **Severity:** slowed
+
+## 2026-12-08 Follow-up request superseded before jobs started
+- **Command:** `npm run gate -- test --base 203187b76a1b` (request `r473`)
+- **What happened:** after submitting a new request for the follow-up code tree, the older request ended as `the request was superseded`, with `0 run, 0 shared, 1 already proven`.
+- **What I expected:** the older request to complete independently.
+- **Cost:** one request superseded; its replacement `r542` ran the full 787-item plan.
+- **Severity:** slowed

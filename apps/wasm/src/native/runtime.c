@@ -316,19 +316,24 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
 }
 
 // ------------------------------------------------------------------ canonical types
-static struct { uint64_t np, nr; const uint8_t *p, *r; } types[1 << 16];
+static struct { uint64_t np, nr; const uint8_t *p, *r; const char *canonical; } types[1 << 16];
 static uint64_t ntypes;
 
 uint64_t ctkw_type_id(const ctkw_type *t) {
-  for (uint64_t i = 0; i < ntypes; i++)
-    if (types[i].np == t->nparams && types[i].nr == t->nresults && !memcmp(types[i].p, t->params, t->nparams) &&
-        !memcmp(types[i].r, t->results, t->nresults))
+  for (uint64_t i = 0; i < ntypes; i++) {
+    if (types[i].canonical || t->canonical) {
+      if (types[i].canonical && t->canonical && !strcmp(types[i].canonical, t->canonical)) return i + 1;
+    } else if (types[i].np == t->nparams && types[i].nr == t->nresults &&
+        !memcmp(types[i].p, t->params, t->nparams) && !memcmp(types[i].r, t->results, t->nresults)) {
       return i + 1;
+    }
+  }
   if (ntypes == sizeof types / sizeof *types) abort();
   types[ntypes].np = t->nparams;
   types[ntypes].nr = t->nresults;
   types[ntypes].p = t->params;
   types[ntypes].r = t->results;
+  types[ntypes].canonical = t->canonical;
   return ++ntypes;
 }
 

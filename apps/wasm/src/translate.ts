@@ -17,7 +17,7 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypeIndices, constOf, UnsupportedError, usesExceptionHandling } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypeIndices, constOf, eraseRefinement, UnsupportedError, usesExceptionHandling } from '@go-go-golems/ctk-mid';
 import type { CatchClause, Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
@@ -80,18 +80,24 @@ export function translate(m: WasmModule, features: Features = WASM3, unwind = tr
   if (!unwind && usesExceptionHandling(m)) throw new UnsupportedError('this backend does not support Wasm exception handling');
   if (!unwind && m.codes.some(f => f.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect')))
     throw new UnsupportedError('this backend does not support Wasm tail calls');
+  if (!unwind && m.types.some(t => t.canonical !== undefined))
+    throw new UnsupportedError('this backend does not support refined WebAssembly function types');
   const mod = Mid.module();
-  const fts = funcTypes(m);
+  const eraseSignature = (type: FuncType): FuncType => ({
+    params: type.params.map(eraseRefinement),
+    results: type.results.map(eraseRefinement),
+  });
+  const fts = funcTypes(m).map(eraseSignature);
   const meta: ModuleMeta = {
     fnNames: functionNames(m),
     funcTypes: fts,
-    types: m.types,
+    types: m.types.map(eraseSignature),
     imports: importCount(m, 'func'),
     globals: globalTypes(m),
     tables: tableTypes(m),
   };
   const mayThrow = unwind ? throwingFunctions(m, meta.imports) : undefined;
-  if (unwind) meta.tags = tagTypeIndices(m).map(i => m.types[i]);
+  if (unwind) meta.tags = tagTypeIndices(m).map(i => meta.types[i]);
   Object.assign(mod.meta, meta);
   m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features, mayThrow));
   return mod;
@@ -109,7 +115,7 @@ function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, co
   fn.meta.index = index;
   fn.meta.params = type.params;
   fn.meta.results = type.results;
-  fn.meta.locals = code.locals;
+  fn.meta.locals = code.locals.map(eraseRefinement);
   if (code.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect')) fn.meta.noinline = true;
   return fn;
 }
@@ -145,7 +151,7 @@ class FuncTranslator {
     this.reachable = true;
     this.dead = 0;
     this.uncaught = null;
-    this.ssa = new SsaBuilder(b, [...type.params, ...code.locals]);
+    this.ssa = new SsaBuilder(b, [...type.params, ...code.locals.map(eraseRefinement)]);
     params.forEach((p, i) => this.ssa.writeVar(i, this.ssa.entry, p));
   }
 
@@ -382,13 +388,13 @@ class FuncTranslator {
       case 'try':
       case 'try_table':
       case 'block': {
-        const sig = blockSig(this.meta.types, ins.bt, this.features);
+        const sig = blockSig(this.meta.types, typeof ins.bt === 'string' ? eraseRefinement(ins.bt) : ins.bt, this.features);
         const handlers = ins.catches?.map(clause => ({ clause, target: this.ctrls[this.ctrls.length - 1 - clause.label] }));
         this.ctrls.push({ kind: 'block', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], handlers, legacyTry: op === 'try', retainCaught });
         return;
       }
       case 'loop': {
-        const sig = blockSig(this.meta.types, ins.bt, this.features);
+        const sig = blockSig(this.meta.types, typeof ins.bt === 'string' ? eraseRefinement(ins.bt) : ins.bt, this.features);
         const head = this.ssa.newBlock('loop', sig.params);
         this.jump(head, this.popN(sig.params.length));
         b.at(head);
@@ -398,7 +404,7 @@ class FuncTranslator {
         return;
       }
       case 'if': {
-        const sig = blockSig(this.meta.types, ins.bt, this.features);
+        const sig = blockSig(this.meta.types, typeof ins.bt === 'string' ? eraseRefinement(ins.bt) : ins.bt, this.features);
         const cond = this.pop();
         const params = this.popN(sig.params.length);
         const f: Frame = { kind: 'if', sig, height: this.stack.length, label: null, elseBlock: null, params };
@@ -562,7 +568,7 @@ class FuncTranslator {
         b['data.drop'](ins.x!);
         return;
       case 'ref.null':
-        this.push(b['ref.null'](ins.ref!));
+        this.push(b['ref.null'](eraseRefinement(ins.ref!)));
         return;
       case 'ref.func':
         this.push(b['ref.func'](ins.x!));

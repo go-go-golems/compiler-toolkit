@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CTKW_ABI_VERSION 2
+#define CTKW_ABI_VERSION 3
 
 enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3, CTKW_TAG = 4 };
 enum {
@@ -33,7 +33,7 @@ enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x4
 
 // ------------------------------------------------------------------ the descriptor (static data of a compiled module)
 typedef struct { uint64_t op, value; } ctkw_const;
-typedef struct { uint64_t nparams, nresults; const uint8_t *params, *results; } ctkw_type;
+typedef struct { uint64_t nparams, nresults; const uint8_t *params, *results; const char *canonical; } ctkw_type;
 typedef struct {
   uint64_t module_len;
   const char *module;

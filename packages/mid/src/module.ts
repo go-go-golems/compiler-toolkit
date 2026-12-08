@@ -6,12 +6,17 @@
 import type { V128 } from './simd.ts';
 
 export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
-export type RefType = 'funcref' | 'externref' | 'exnref';
+export type HeapType = 'func' | 'extern' | 'exn' | number;
+export type BasicRefType = 'funcref' | 'externref' | 'exnref';
+export type RefType = BasicRefType | `(ref ${HeapType})` | `(ref null ${number})`;
 export type ValType = NumType | 'v128' | RefType;
 
 export interface FuncType {
   params: ValType[];
   results: ValType[];
+  declaration?: { size: number; final: boolean; supers: number[] };
+  /** Identity of the closed function type, assigned after validation when its shape needs more than the simple signature. */
+  canonical?: string;
 }
 export interface Limits {
   min: number;
@@ -150,6 +155,7 @@ export interface Features {
   simd: boolean;
   exceptionHandling: boolean;
   tailCalls: boolean;
+  typedFunctionReferences: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -160,6 +166,7 @@ export const WASM1: Features = {
   simd: false,
   exceptionHandling: false,
   tailCalls: false,
+  typedFunctionReferences: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -170,9 +177,10 @@ export const WASM2: Features = {
   simd: true,
   exceptionHandling: false,
   tailCalls: false,
+  typedFunctionReferences: false,
 };
 /** The Wasm 3.0 features implemented by this toolkit. */
-export const WASM3: Features = { ...WASM2, exceptionHandling: true, tailCalls: true };
+export const WASM3: Features = { ...WASM2, exceptionHandling: true, tailCalls: true, typedFunctionReferences: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {
@@ -227,12 +235,32 @@ export function tagTypeIndices(m: WasmModule): number[] {
   return out.concat(m.tags);
 }
 export const isNum = (t: ValType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
-export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref' || t === 'exnref';
+export const isRef = (t: ValType): t is RefType =>
+  t === 'funcref' || t === 'externref' || t === 'exnref' || t.startsWith('(ref ');
+
+export function refType(heap: HeapType, nullable: boolean): RefType {
+  if (!nullable) return `(ref ${heap})`;
+  return typeof heap === 'number' ? `(ref null ${heap})` : `${heap}ref`;
+}
+export function refParts(type: RefType): { heap: HeapType; nullable: boolean } {
+  if (!type.startsWith('(ref ')) return { heap: type.slice(0, -3) as HeapType, nullable: true };
+  const x = type.slice(5, -1);
+  if (x.startsWith('null ')) return { heap: Number(x.slice(5)), nullable: true };
+  return { heap: x === 'func' || x === 'extern' || x === 'exn' ? x : Number(x), nullable: false };
+}
+/** The pointer representations used in SSA and by native array entries. */
+export function eraseRefinement(type: ValType): NumType | 'v128' | BasicRefType {
+  if (!type.startsWith('(ref ')) return type as NumType | 'v128' | BasicRefType;
+  const { heap } = refParts(type as RefType);
+  return typeof heap === 'number' ? 'funcref' : `${heap}ref`;
+}
 export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
-  a.params.length === b.params.length &&
-  a.results.length === b.results.length &&
-  a.params.every((t, i) => t === b.params[i]) &&
-  a.results.every((t, i) => t === b.results[i]);
+  a.canonical !== undefined || b.canonical !== undefined
+    ? a.canonical === b.canonical
+    : a.params.length === b.params.length &&
+      a.results.length === b.results.length &&
+      a.params.every((t, i) => t === b.params[i]) &&
+      a.results.every((t, i) => t === b.results[i]);
 export const funcTypeText = (t: FuncType): string => `[${t.params.join(' ')}] -> [${t.results.join(' ')}]`;
 
 /** whether a module uses SIMD: a v128 anywhere in its types, imports, globals or locals, or a 0xFD instruction */

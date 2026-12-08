@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 
 const revision = '4be0857b2e017869ed4c1e7e834a08bdada5caf8';
 const converter = '1.264.0';
-export const dataName = `wasm-exceptions-${revision.slice(0, 12)}-wasm-tools-${converter}-scope2`;
+export const dataName = `wasm-exceptions-${revision.slice(0, 12)}-wasm-tools-${converter}-full`;
 const upstream = {
   tag: '5a81ade592600c64ccadd7b43725222cb717f9d4d0e07034cc96993146635914',
   throw: 'a0deb9073850b6b3fe2b6e8928fdf32a83a2d00b3e77744c9a81b10aa30f3bf8',
@@ -27,17 +27,6 @@ function fetchPinned(url: string, path: string, sha256: string): Buffer {
   return bytes;
 }
 
-// Preserve source line numbers. These suites exercise EH without the typed function-reference
-// or recursive/subtyped tag-type proposals. Ranges are against the exact source hashes above.
-function scope(name: string, text: string): string {
-  const lines = text.split('\n');
-  if (name === 'tag') return lines.slice(0, 27).join('\n') + '\n';
-  if (name === 'try_table') {
-    lines.fill('', 510, 586);
-  }
-  return lines.join('\n');
-}
-
 export function fetchData(thirdParty: string): void {
   const root = resolve(thirdParty, dataName);
   if (existsSync(join(root, 'complete'))) return;
@@ -54,8 +43,7 @@ export function fetchData(thirdParty: string): void {
     for (const [name, hash] of Object.entries(upstream)) {
       const wast = join(dir, `${name}.wast`);
       const url = `https://raw.githubusercontent.com/WebAssembly/spec/${revision}/test/core/exceptions/${name}.wast`;
-      const original = fetchPinned(url, wast, hash);
-      writeFileSync(wast, scope(name, original.toString('utf8')));
+      fetchPinned(url, wast, hash);
       execFileSync(join(dir, 'wasm-tools'), ['json-from-wast', wast, '--wasm-dir', dir, '-o', join(dir, `${name}.json`)]);
     }
     writeFileSync(join(dir, 'complete'), revision);

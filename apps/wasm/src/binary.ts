@@ -3,7 +3,7 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, FD_OPS, OPS, v128, WASM3, malformed } from '@go-go-golems/ctk-mid';
+import { FC_OPS, FD_OPS, OPS, v128, WASM3, malformed, refType } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
   Data,
@@ -217,9 +217,21 @@ class Decoder {
     const r = this.r,
       m = this.m;
     switch (id) {
-      case 1:
-        m.types = this.vec(() => this.funcType());
+      case 1: {
+        const n = r.u32();
+        for (let i = 0; i < n; i++) {
+          const explicit = this.f.typedFunctionReferences && r.peek() === 0x4e;
+          if (explicit) r.u8();
+          const types = explicit ? this.vec(() => this.subType()) : [this.subType()];
+          for (const t of types) {
+            if (t.declaration || types.length !== 1) {
+              t.declaration = { final: true, supers: [], ...t.declaration, size: types.length };
+            }
+            m.types.push(t);
+          }
+        }
         return;
+      }
       case 2:
         m.imports = this.vec(() => this.import());
         return;
@@ -291,7 +303,8 @@ class Decoder {
         if (this.f.exceptionHandling) return 'exnref';
         break;
       case 0x63:
-        if (this.f.exceptionHandling && this.r.sN(33) === -23n) return 'exnref';
+      case 0x64:
+        if (this.f.typedFunctionReferences || (b === 0x63 && this.f.exceptionHandling)) return this.heapType(b === 0x63);
         break;
       case 0x6f:
         if (this.f.referenceTypes) return 'externref';
@@ -300,19 +313,35 @@ class Decoder {
     throw malformed('malformed value type');
   }
   refType(): RefType {
-    if (this.r.peek() === 0x63 && this.f.exceptionHandling) {
+    const b = this.r.peek();
+    if (b === 0x63 || b === 0x64) {
+      if (!this.f.typedFunctionReferences && (b !== 0x63 || !this.f.exceptionHandling)) throw malformed('malformed reference type');
       this.r.u8();
-      if (this.r.sN(33) === -23n) return 'exnref';
-      throw malformed('malformed reference type');
+      return this.heapType(b === 0x63);
     }
     return this.heapType();
   }
-  heapType(): RefType {
-    const b = this.typeCode();
-    if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
-    if (b === 0x70) return 'funcref';
-    if (b === 0x6f && this.f.referenceTypes) return 'externref';
+  heapType(nullable = true): RefType {
+    if (this.f.typedFunctionReferences) {
+      const x = this.r.sN(33);
+      if (x >= 0n) return refType(Number(x), nullable);
+      if (x === -16n) return refType('func', nullable);
+      if (x === -17n) return refType('extern', nullable);
+      if (x === -23n && this.f.exceptionHandling) return refType('exn', nullable);
+    } else {
+      const b = this.typeCode();
+      if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
+      if (b === 0x70) return 'funcref';
+      if (b === 0x6f && this.f.referenceTypes) return 'externref';
+    }
     throw malformed('malformed reference type');
+  }
+  subType(): FuncType {
+    const b = this.r.peek();
+    if (!this.f.typedFunctionReferences || (b !== 0x4f && b !== 0x50)) return this.funcType();
+    this.r.u8();
+    const supers = this.vec(() => this.r.u32());
+    return { ...this.funcType(), declaration: { size: 1, final: b === 0x4f, supers } };
   }
   funcType(): FuncType {
     if (this.typeCode() !== 0x60) throw malformed('malformed function type');

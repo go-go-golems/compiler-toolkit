@@ -17,8 +17,14 @@ import {
   memTypes,
   tableTypes,
   tagTypeIndices,
+  eraseRefinement,
+  refType,
+  refParts,
+  UnsupportedError,
 } from '@go-go-golems/ctk-mid';
 import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+
+import { checkTypeIndex, closeFunctionTypes, sequenceFits, valueTypeFits } from './types.ts';
 
 type VT = ValType | 'unknown';
 interface Ctrl {
@@ -33,6 +39,7 @@ interface Ctrl {
 export interface Context {
   types: FuncType[];
   funcs: FuncType[];
+  funcTypeIndices: number[];
   tags: FuncType[];
   tables: TableType[];
   mems: number;
@@ -77,7 +84,7 @@ class CodeValidator {
   }
   popExpect(expect: VT): VT {
     const actual = this.pop();
-    if (actual !== expect && actual !== 'unknown' && expect !== 'unknown') throw invalid('type mismatch');
+    if (actual !== 'unknown' && expect !== 'unknown' && !valueTypeFits(actual, expect, this.c.types)) throw invalid('type mismatch');
     return actual;
   }
   pushVals(ts: readonly VT[]): void {
@@ -165,11 +172,11 @@ class CodeValidator {
       } else if (op === 'table.init') {
         const tt = this.table(ins.y!);
         const et = this.elem(ins.x!);
-        if (tt.elem !== et) throw invalid('type mismatch');
+        if (!valueTypeFits(et, tt.elem, this.c.types)) throw invalid('type mismatch');
       } else if (op === 'table.copy') {
         const dst = this.table(ins.x!),
           src = this.table(ins.y!);
-        if (dst.elem !== src.elem) throw invalid('type mismatch');
+        if (!valueTypeFits(src.elem, dst.elem, this.c.types)) throw invalid('type mismatch');
       } else if (op === 'data.drop') this.data(ins.x!);
       else if (op === 'elem.drop') this.elem(ins.x!);
       // SIMD lane indices: below the shape's lane count; a shuffle's below 32 (the lanes of both operands)
@@ -211,17 +218,20 @@ class CodeValidator {
             if (!tag) throw invalid(`unknown tag ${clause.tag}`);
             payload.push(...tag.params);
           }
-          if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref') payload.push('exnref');
-          if (!sameTypes(payload, this.labelTypes(this.label(clause.label)))) throw invalid('type mismatch');
+          if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref')
+            payload.push(this.c.features.typedFunctionReferences ? refType('exn', false) : 'exnref');
+          if (!sequenceFits(payload, this.labelTypes(this.label(clause.label)), this.c.types)) throw invalid('type mismatch');
         }
         // The body has its own label. Catch depths refer to the surrounding labels.
         const t = blockSig(this.c.types, ins.bt, this.c.features);
+        if (typeof ins.bt === 'string') checkTypeIndex(ins.bt, this.c.types.length);
         this.popVals(t.params);
         this.pushCtrl(op, t.params, t.results);
         return;
       }
       case 'if': {
         const t = blockSig(this.c.types, ins.bt, this.c.features);
+        if (typeof ins.bt === 'string') checkTypeIndex(ins.bt, this.c.types.length);
         this.popExpect('i32');
         this.popVals(t.params);
         this.pushCtrl('if', t.params, t.results);
@@ -257,7 +267,7 @@ class CodeValidator {
       }
       case 'end': {
         const f = this.popCtrl();
-        if (f.op === 'if' && !sameTypes(f.start, f.end)) throw invalid('type mismatch');
+        if (f.op === 'if' && !sequenceFits(f.start, f.end, this.c.types)) throw invalid('type mismatch');
         this.pushVals(f.end);
         return;
       }
@@ -296,7 +306,7 @@ class CodeValidator {
         const t = this.func(ins.x!);
         this.popVals(t.params);
         if (op.startsWith('return_')) {
-          if (!sameTypes(t.results, this.c.results)) throw invalid('type mismatch');
+          if (!sequenceFits(t.results, this.c.results, this.c.types)) throw invalid('type mismatch');
           this.unreachable();
         } else {
           this.pushVals(t.results);
@@ -306,12 +316,12 @@ class CodeValidator {
       case 'return_call_indirect':
       case 'call_indirect': {
         const tt = this.table(ins.y!);
-        if (tt.elem !== 'funcref') throw invalid('type mismatch');
+        if (eraseRefinement(tt.elem) !== 'funcref') throw invalid('type mismatch');
         const t = this.type(ins.x!);
         this.popExpect('i32');
         this.popVals(t.params);
         if (op.startsWith('return_')) {
-          if (!sameTypes(t.results, this.c.results)) throw invalid('type mismatch');
+          if (!sequenceFits(t.results, this.c.results, this.c.types)) throw invalid('type mismatch');
           this.unreachable();
         } else {
           this.pushVals(t.results);
@@ -325,6 +335,7 @@ class CodeValidator {
         if (ins.types) {
           if (ins.types.length !== 1) throw invalid('invalid result arity');
           const t = ins.types[0];
+          checkTypeIndex(t, this.c.types.length);
           this.popExpect('i32');
           this.popExpect(t);
           this.popExpect(t);
@@ -392,6 +403,7 @@ class CodeValidator {
         return;
       }
       case 'ref.null':
+        checkTypeIndex(ins.ref!, this.c.types.length);
         this.push(ins.ref!);
         return;
       case 'ref.is_null': {
@@ -403,7 +415,7 @@ class CodeValidator {
       case 'ref.func':
         this.func(ins.x!);
         if (!this.c.refs.has(ins.x!)) throw invalid('undeclared function reference');
-        this.push('funcref');
+        this.push(this.c.features.typedFunctionReferences ? refType(this.c.funcTypeIndices[ins.x!], false) : 'funcref');
         return;
     }
     throw invalid(`unknown instruction ${op}`);
@@ -435,7 +447,9 @@ function validateLimits(l: Limits, bound: number, what: string): void {
 
 /** Validate a decoded module; throws a CompileError ('invalid'). */
 export function validate(m: WasmModule, features: Features = WASM3): void {
+  closeFunctionTypes(m.types);
   const funcs = funcTypes(m);
+  const funcTypeIndices = m.imports.flatMap(i => i.desc.kind === 'func' ? [i.desc.type] : []).concat(m.funcs);
   const tags = tagTypeIndices(m).map(i => {
     const t = m.types[i];
     if (!t) throw invalid(`unknown type ${i}`);
@@ -445,6 +459,10 @@ export function validate(m: WasmModule, features: Features = WASM3): void {
   const tables = tableTypes(m);
   const mems = memTypes(m);
   const globals = globalTypes(m);
+  for (const type of [...tables.map(t => t.elem), ...globals.map(g => g.type), ...m.elems.map(e => e.type)]) {
+    checkTypeIndex(type, m.types.length);
+    if (type.startsWith('(ref ')) throw new UnsupportedError('refined reference types in tables, globals and elements are not supported');
+  }
   const importedGlobals = globals.slice(0, importCount(m, 'global'));
 
   for (const t of m.types) if (!features.multiValue && t.results.length > 1) throw invalid('invalid result arity');
@@ -470,6 +488,7 @@ export function validate(m: WasmModule, features: Features = WASM3): void {
   const c: Context = {
     types: m.types,
     funcs,
+    funcTypeIndices,
     tags,
     tables,
     mems: mems.length,
@@ -489,7 +508,7 @@ export function validate(m: WasmModule, features: Features = WASM3): void {
     }
     if (e.mode === 'active') {
       if (e.table >= tables.length) throw invalid(`unknown table ${e.table}`);
-      if (tables[e.table].elem !== e.type) throw invalid('type mismatch');
+      if (!valueTypeFits(e.type, tables[e.table].elem, m.types)) throw invalid('type mismatch');
       validateConst(c, e.offset!, 'i32', importedGlobals);
     }
   }
@@ -502,6 +521,10 @@ export function validate(m: WasmModule, features: Features = WASM3): void {
   const nImported = importCount(m, 'func');
   m.codes.forEach((code, i) => {
     const t = m.types[code.type];
+    for (const local of code.locals) {
+      checkTypeIndex(local, m.types.length);
+      if (isRef(local) && !refParts(local).nullable) throw new UnsupportedError('non-defaultable locals are not supported');
+    }
     const v = new CodeValidator({ ...c, locals: [...t.params, ...code.locals], results: t.results });
     try {
       v.run(code.body, t.results);

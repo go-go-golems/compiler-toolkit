@@ -5,7 +5,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
+import { eraseRefinement, funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { ABI_VERSION, CTX } from '../abi.ts';
 import type { Layout } from '../abi.ts';
@@ -428,8 +428,10 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
   for (const t of m.types) {
     const p = lbl('tp'),
       r = lbl('tr');
-    data.push(...bytesData(p, t.params.map(x => TYPE_CODE[x]).concat([0])), ...bytesData(r, t.results.map(x => TYPE_CODE[x]).concat([0])));
-    typeData.push(q(t.params.length), q(t.results.length), q(p), q(r));
+    data.push(...bytesData(p, t.params.map(x => TYPE_CODE[eraseRefinement(x)]).concat([0])),
+      ...bytesData(r, t.results.map(x => TYPE_CODE[eraseRefinement(x)]).concat([0])));
+    const canonical = t.canonical === undefined ? 0 : str(t.canonical)[1];
+    typeData.push(q(t.params.length), q(t.results.length), q(p), q(r), q(canonical));
   }
   // imports
   const imports = lbl('imports');

@@ -201,3 +201,25 @@ test('tail calls run at constant call depth and discard the replaced frame handl
     { line: 4, type: 'assert_return', action: { type: 'invoke', field: 'outer_handler' }, expected: [{ type: 'i32', value: '42' }] },
   ]);
 });
+
+test('tag payloads may widen typed function references but may not remove nullability', async () => {
+  const source = decode(wasm({
+    types: [[[], []], [['funcref'], []], [[], ['funcref']]],
+    tags: [{ type: 1 }],
+    funcs: [
+      { type: 0, body: [], export: 'dummy' },
+      { type: 2, export: 'typed', body: [[0x1f, 2, 1, 0, 0, 0], [0xd2, 0], [0x08, 0], I.end] },
+    ],
+  }));
+  source.types[1].params = ['(ref 0)'];
+  source.types[2].results = ['(ref null 0)'];
+  const bytes = encode(source);
+  assert.deepEqual(decode(bytes).types, source.types);
+  await compareEngines(bytes, [
+    { line: 1, type: 'module', filename: 'exception.wasm' },
+    { line: 2, type: 'assert_return', action: { type: 'invoke', field: 'typed' }, expected: [{ type: 'funcref' }] },
+  ]);
+  source.types[1].params = ['(ref null 0)'];
+  source.types[2].results = ['(ref 0)'];
+  assert.throws(() => compile(encode(source)), /type mismatch/);
+});

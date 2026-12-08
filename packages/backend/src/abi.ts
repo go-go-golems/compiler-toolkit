@@ -8,7 +8,7 @@
 import { funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
 
-export const ABI_VERSION = 2;
+export const ABI_VERSION = 3;
 
 /** the context's header */
 export const CTX = {

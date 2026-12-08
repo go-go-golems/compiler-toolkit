@@ -3,9 +3,10 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, FD_OPS, OPS, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
+import { FC_OPS, FD_OPS, OPS, UnsupportedError, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
+  CatchClause,
   Data,
   Elem,
   Export,
@@ -142,6 +143,7 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
     tables: [],
     mems: [],
     globals: [],
+    tags: [],
     exports: [],
     start: null,
     elems: [],
@@ -152,13 +154,15 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
     customs: [],
   };
   const d = new Decoder(r, m, features);
-  // the order of the sections that are not custom (the data count section, 12, comes between 9 and 10)
-  const ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 10, 11];
+  // the order of the sections that are not custom (the tag section, 13, comes between the memory and global sections;
+  // the data count section, 12, between 9 and 10)
+  const ORDER = [0, 1, 2, 3, 4, 5, 13, 6, 7, 8, 9, 12, 10, 11];
   let last = 0;
   let sawCode = false;
   while (r.pos < bytes.length) {
     const id = r.u8();
-    if (id > 12 || (id === 12 && !features.bulkMemory)) throw malformed('malformed section id');
+    if (id > 13 || (id === 12 && !features.bulkMemory) || (id === 13 && !features.exceptionHandling))
+      throw malformed('malformed section id');
     const size = r.len();
     const start = r.pos;
     const end = start + size;
@@ -217,7 +221,7 @@ class Decoder {
       m = this.m;
     switch (id) {
       case 1:
-        m.types = this.vec(() => this.funcType());
+        m.types = this.typeSection();
         return;
       case 2:
         m.imports = this.vec(() => this.import());
@@ -230,6 +234,9 @@ class Decoder {
         return;
       case 5:
         m.mems = this.vec(() => this.memType());
+        return;
+      case 13:
+        m.tags = this.vec(() => this.tag());
         return;
       case 6:
         m.globals = this.vec(() => this.global());
@@ -286,6 +293,16 @@ class Decoder {
       case 0x6f:
         if (this.f.referenceTypes) return 'externref';
         break;
+      case 0x69:
+        if (this.f.exceptionHandling) return 'exnref';
+        break;
+      // a typed function reference, (ref null $t): a valid type only with the typed function references (GC) proposal,
+      // which this engine does not have. It is not malformed in the modules of the exception-handling scripts (one of
+      // try_table.wast's uses it), it is unsupported: the script runner counts such a module as unsupported.
+      case 0x63:
+      case 0x64:
+        if (this.f.exceptionHandling) throw new UnsupportedError('a typed function reference ((ref $t) value type)');
+        break;
     }
     throw malformed('malformed value type');
   }
@@ -293,7 +310,29 @@ class Decoder {
     const b = this.typeCode();
     if (b === 0x70) return 'funcref';
     if (b === 0x6f && this.f.referenceTypes) return 'externref';
+    if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
     throw malformed('malformed reference type');
+  }
+  /** the type section: function types, in rec groups (0x4E) or on their own (a group is flattened: the module's type
+   * index space has one entry per type either way) */
+  typeSection(): FuncType[] {
+    const out: FuncType[] = [];
+    this.vec(() => {
+      if (this.r.peek() === 0x4e) {
+        this.r.pos++;
+        const group = this.vec(() => this.funcType());
+        // a member of a rec group is a type of its own (module.ts FuncType.rec): its key says which member of which group
+        const shape = JSON.stringify(group.map(t => [t.params, t.results]));
+        group.forEach((t, i) => (t.rec = `${i}#${shape}`));
+        out.push(...group);
+      } else out.push(this.funcType());
+    });
+    return out;
+  }
+  /** a tag: an attribute byte (0) and a type index (exception handling) */
+  tag(): number {
+    if (this.r.u32() !== 0) throw malformed('malformed tag attribute');
+    return this.r.u32();
   }
   funcType(): FuncType {
     if (this.typeCode() !== 0x60) throw malformed('malformed function type');
@@ -332,14 +371,18 @@ class Decoder {
         return { module, name, desc: { kind: 'memory', mem: this.memType() } };
       case 3:
         return { module, name, desc: { kind: 'global', global: this.globalType() } };
+      case 4:
+        // a tag's type in an import is a tag type too: its attribute byte, then the type index
+        if (!this.f.exceptionHandling) break;
+        return { module, name, desc: { kind: 'tag', type: this.tag() } };
     }
     throw malformed('malformed import kind');
   }
   export(): Export {
     const name = this.r.name();
     const k = this.r.u8();
-    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global'];
-    if (k > 3) throw malformed('malformed export kind');
+    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global', 'tag'];
+    if (k > 4 || (k === 4 && !this.f.exceptionHandling)) throw malformed('malformed export kind');
     return { name, kind: kinds[k], index: this.r.u32() };
   }
   global(): Global {
@@ -483,8 +526,27 @@ class Decoder {
         case 'local':
         case 'global':
         case 'table':
+        case 'tag':
           ins.x = r.u32();
           break;
+        case 'try_table': {
+          ins.bt = this.blockType();
+          ins.catches = this.vec((): CatchClause => {
+            const k = r.u8();
+            if (k > 3) throw malformed('malformed catch clause kind');
+            const kind = (['catch', 'catch_ref', 'catch_all', 'catch_all_ref'] as const)[k];
+            const c: CatchClause = { kind, label: 0 };
+            if (k < 2) c.tag = r.u32();
+            c.label = r.u32();
+            return c;
+          });
+          out.push(ins);
+          this.instrs(out, depth + 1);
+          const endAt = r.pos;
+          this.expectEnd();
+          out.push({ op: 'end', at: endAt });
+          continue;
+        }
         case 'data':
           ins.x = r.u32();
           this.usesDataIndex = true;

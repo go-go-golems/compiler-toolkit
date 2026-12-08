@@ -14,11 +14,11 @@ import type { V128 } from '@go-go-golems/ctk-mid';
 import { hostTarget, linkAll } from '../native/build.ts';
 import type { NativeTarget } from '@go-go-golems/ctk-backend';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
-import type { Command, JsonValue, ScriptResult } from './runner.ts';
+import type { Command, JsonValue, ScriptResult, Suite } from './runner.ts';
 import { readModule } from './modules.ts';
 
 export interface NativeOptions {
-  suite: 'v1' | 'v2';
+  suite: Suite;
   /** run every valid module after Wasm → mid → Wasm (spec/modules.ts) */
   roundtrip?: boolean;
   verbose?: boolean;

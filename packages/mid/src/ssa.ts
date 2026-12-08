@@ -242,6 +242,7 @@ export function constOf(b: AnyBuilder, t: MidType): Value {
       return b['v128.const'](V128_ZERO);
     case 'funcref':
     case 'externref':
+    case 'exnref':
       return b['ref.null'](t);
     case 'ptr':
       return b['ptr.fromint'](b['i32.const'](0));

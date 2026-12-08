@@ -26,6 +26,8 @@ export type Imm =
   | 'f64'
   | 'select_t'
   | 'reftype'
+  | 'tag' // throw: a tag index
+  | 'try_table' // try_table: a block type, then the catch clauses, then the body
   | 'memory.init'
   | 'data'
   | 'memory.copy'
@@ -38,7 +40,7 @@ export type Imm =
   | 'memarg_lane'; // load_lane, store_lane: a memarg, then a lane index
 
 /** the proposal an opcode belongs to, if it is not Wasm 1.0 */
-export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd';
+export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd' | 'exceptionHandling' | 'tailCall';
 
 export interface OpInfo {
   name: string;
@@ -71,6 +73,12 @@ def(0x0c, 'br', 'label');
 def(0x0d, 'br_if', 'label');
 def(0x0e, 'br_table', 'br_table');
 def(0x0f, 'return');
+def(0x12, 'return_call', 'func', 'tailCall');
+def(0x13, 'return_call_indirect', 'call_indirect', 'tailCall');
+// exception handling (3.0)
+def(0x08, 'throw', 'tag', 'exceptionHandling');
+def(0x0a, 'throw_ref', 'none', 'exceptionHandling');
+def(0x1f, 'try_table', 'try_table', 'exceptionHandling');
 def(0x10, 'call', 'func');
 def(0x11, 'call_indirect', 'call_indirect');
 def(0x1a, 'drop');

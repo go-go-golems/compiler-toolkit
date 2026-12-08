@@ -16,6 +16,7 @@ import {
   isRef,
   memTypes,
   tableTypes,
+  tagTypes,
 } from '@go-go-golems/ctk-mid';
 import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
@@ -36,6 +37,8 @@ export interface Context {
   mems: number;
   globals: GlobalType[];
   elems: ValType[];
+  /** the types of the tag index space (exception handling) */
+  tags: FuncType[];
   datas: number | null;
   locals: ValType[];
   results: ValType[];
@@ -133,12 +136,23 @@ class CodeValidator {
     if (x >= this.c.types.length) throw invalid(`unknown type ${x}`);
     return this.c.types[x];
   }
+  tag(x: number): FuncType {
+    if (x >= this.c.tags.length) throw invalid(`unknown tag ${x}`);
+    return this.c.tags[x];
+  }
   elem(x: number): ValType {
     if (x >= this.c.elems.length) throw invalid(`unknown elem segment ${x}`);
     return this.c.elems[x];
   }
   data(x: number): void {
     if (this.c.datas === null || x >= this.c.datas) throw invalid(`unknown data segment ${x}`);
+  }
+
+  /** a tail call: the callee's results must be the caller's */
+  returnCall(t: FuncType): void {
+    if (!sameTypes(t.results, this.c.results)) throw invalid('type mismatch');
+    this.popVals(t.params);
+    this.unreachable();
   }
 
   /** validate a body (a function's, or a constant expression's) whose instructions end with the final `end` implicit */
@@ -237,6 +251,43 @@ class CodeValidator {
         this.popVals(this.c.results);
         this.unreachable();
         return;
+      case 'throw': {
+        const t = this.tag(ins.x!);
+        this.popVals(t.params);
+        this.unreachable();
+        return;
+      }
+      case 'throw_ref':
+        this.popExpect('exnref');
+        this.unreachable();
+        return;
+      case 'try_table': {
+        const t = blockSig(this.c.types, ins.bt, this.c.features);
+        this.popVals(t.params);
+        // every clause branches to a label whose types are exactly the tag's parameters (and the exnref for the _ref
+        // kinds). The label indices are those of the context *outside* the try_table: its own label is not counted.
+        for (const c of ins.catches!) {
+          const target = this.labelTypes(this.label(c.label));
+          const want: ValType[] = c.tag !== undefined ? [...this.tag(c.tag).params] : [];
+          if (c.kind === 'catch_ref' || c.kind === 'catch_all_ref') want.push('exnref');
+          if (want.length !== target.length || want.some((x, i) => x !== target[i])) throw invalid('type mismatch');
+        }
+        this.pushCtrl('try_table', t.params, t.results);
+        return;
+      }
+      case 'return_call': {
+        const t = this.func(ins.x!);
+        this.returnCall(t);
+        return;
+      }
+      case 'return_call_indirect': {
+        const tt = this.table(ins.y!);
+        if (tt.elem !== 'funcref') throw invalid('type mismatch');
+        const t = this.type(ins.x!);
+        this.popExpect('i32');
+        this.returnCall(t);
+        return;
+      }
       case 'call': {
         const t = this.func(ins.x!);
         this.popVals(t.params);
@@ -383,6 +434,13 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
       validateLimits(im.desc.mem.limits, 65536, 'memory size must be at most 65536 pages (4GiB)');
   }
   for (const t of m.funcs) if (t >= m.types.length) throw invalid(`unknown type ${t}`);
+  // a tag's type is a function type without results
+  const checkTag = (t: number): void => {
+    if (t >= m.types.length) throw invalid(`unknown type ${t}`);
+    if (m.types[t].results.length) throw invalid('non-empty tag result type');
+  };
+  for (const im of m.imports) if (im.desc.kind === 'tag') checkTag(im.desc.type);
+  for (const t of m.tags) checkTag(t);
   for (const t of m.tables) validateLimits(t.limits, 0xffffffff, 'table size');
   for (const mt of m.mems) validateLimits(mt.limits, 65536, 'memory size must be at most 65536 pages (4GiB)');
   if (!features.referenceTypes && tables.length > 1) throw invalid('multiple tables');
@@ -402,6 +460,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
     mems: mems.length,
     globals,
     elems: m.elems.map(e => e.type),
+    tags: tagTypes(m),
     datas: m.dataCount ?? (features.bulkMemory ? null : m.datas.length),
     locals: [],
     results: [],
@@ -446,7 +505,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const e of m.exports) {
     if (names.has(e.name)) throw invalid('duplicate export name');
     names.add(e.name);
-    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length }[e.kind];
+    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length, tag: tagTypes(m).length }[e.kind];
     if (e.index >= n) throw invalid(`unknown ${e.kind === 'func' ? 'function' : e.kind} ${e.index}`);
   }
 }

@@ -34,6 +34,22 @@ export const SPEC_DATA = {
   files: { v1: 3103, v2: 6052 },
 } as const;
 
+/**
+ * The exception-handling suite's data: the spec's `tag`, `throw`, `throw_ref` and `try_table` scripts, converted by
+ * wabt's wast2json, as wazero's maintainers keep them for the 3.0 exception-handling proposal (wazero v1.12.0's
+ * `internal/integration_test/spectest/exception-handling/testdata`). They are not in the v1 and v2 directories: those
+ * are the 1.0 spec and the 2.0 draft, which have no exception handling.
+ */
+export const EH_DATA = {
+  name: 'wasm-spectest-eh-wazero-1.12.0',
+  url: 'https://github.com/tetratelabs/wazero/archive/refs/tags/v1.12.0.tar.gz',
+  archive: 'wazero-1.12.0.tar.gz',
+  sha256: '81afcc5576db589dda5403f71aa5ae2593222a7ba9671007484bf0ce6e21e7ba',
+  /** the archive's directory of the scripts (its first component is stripped with the rest) */
+  member: 'wazero-1.12.0/internal/integration_test/spectest/exception-handling/testdata',
+  files: 40,
+} as const;
+
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 /** $CTK_THIRD_PARTY, or _third_party beside the repository */
@@ -47,14 +63,81 @@ export function specRoot(): string {
 }
 
 /** the directory of a suite's scripts and modules; throws, saying how to fetch them, when they are not there */
-export function specDir(suite: 'v1' | 'v2'): string {
-  const dir = join(specRoot(), suite);
+export function specDir(suite: 'v1' | 'v2' | 'eh'): string {
+  const dir = suite === 'eh' ? ehDir() : join(specRoot(), suite);
   if (!existsSync(dir)) throw new Error(`no spec test data in ${dir}: run \`npm run spec:fetch -w apps/wasm\` (or set CTK_SPEC_DIR)`);
   return dir;
 }
 
+/** the exception-handling scripts' directory */
+export function ehDir(): string {
+  if (process.env['CTK_EH_SPEC_DIR']) return process.env['CTK_EH_SPEC_DIR'];
+  return join(thirdParty(), EH_DATA.name);
+}
+
 /** download (unless there), check and extract the data; returns what happened, one line each. An extraction that is
  * there already is checked against the files it must hold (a partial or altered one throws, saying what to remove). */
+/** download (unless there) and check one archive; its path */
+function archive(url: string, archiveName: string, sha256: string, log: string[]): string {
+  const dir = join(thirdParty(), 'archives');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, archiveName);
+  if (!existsSync(file)) {
+    const part = `${file}.part`;
+    rmSync(part, { force: true });
+    execFileSync('curl', ['-fsSL', '--proto', '=https', '--proto-redir', '=https', '--max-redirs', '5', '--retry', '2', '-o', part, url], {
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    renameSync(part, file);
+    log.push(`downloaded ${url}`);
+  }
+  const got = createHash('sha256').update(readFileSync(file)).digest('hex');
+  if (got !== sha256) {
+    rmSync(file, { force: true });
+    throw new Error(`${url}: sha256 ${got}, expected ${sha256}; the archive was deleted`);
+  }
+  log.push(`sha256 ok: ${file}`);
+  return file;
+}
+
+/** one archive's member directory into `into`, and the count of its files */
+function extract(file: string, member: string, files: number, into: string, what: string, log: string[]): void {
+  mkdirSync(into, { recursive: true });
+  // GNU tar refuses members with `..` and strips a leading `/`; no owners or permissions from the archive
+  execFileSync('tar', ['-xzf', file, '-C', into, '--no-same-owner', '--no-same-permissions', `--strip-components=${member.split('/').length}`, member], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  for (const f of readdirSync(into)) if (!lstatSync(join(into, f)).isFile()) rmSync(join(into, f), { recursive: true, force: true });
+  const n = readdirSync(into).length;
+  if (n !== files) throw new Error(`${member}: ${n} files, expected ${files}`);
+  log.push(`${what}: ${n} files`);
+}
+
+/** the exception-handling scripts: download, check and extract; returns what happened, one line each */
+export function fetchEhData(): string[] {
+  const log: string[] = [];
+  const root = ehDir();
+  if (existsSync(root)) {
+    const n = readdirSync(root).length;
+    if (n !== EH_DATA.files && !process.env['CTK_EH_SPEC_DIR'])
+      throw new Error(`${root}: ${n} files, expected ${EH_DATA.files}: remove ${root} and fetch again`);
+    return [`extracted already: ${root}`];
+  }
+  if (process.env['CTK_EH_SPEC_DIR']) throw new Error(`CTK_EH_SPEC_DIR is ${root}, which does not exist`);
+  const file = archive(EH_DATA.url, EH_DATA.archive, EH_DATA.sha256, log);
+  const tmp = `${root}.tmp-${process.pid}`;
+  rmSync(tmp, { recursive: true, force: true });
+  try {
+    extract(file, EH_DATA.member, EH_DATA.files, tmp, 'eh', log);
+    mkdirSync(dirname(root), { recursive: true });
+    renameSync(tmp, root);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  log.push(`extracted into ${root}`);
+  return log;
+}
+
 export function fetchSpecData(): string[] {
   const log: string[] = [];
   const root = specRoot();
@@ -67,40 +150,11 @@ export function fetchSpecData(): string[] {
     }
     return [`extracted already: ${root}`];
   }
-  const archives = join(thirdParty(), 'archives');
-  mkdirSync(archives, { recursive: true });
-  const file = join(archives, SPEC_DATA.archive);
-  if (!existsSync(file)) {
-    const part = `${file}.part`;
-    rmSync(part, { force: true });
-    execFileSync('curl', ['-fsSL', '--proto', '=https', '--proto-redir', '=https', '--max-redirs', '5', '--retry', '2', '-o', part, SPEC_DATA.url], {
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    renameSync(part, file);
-    log.push(`downloaded ${SPEC_DATA.url}`);
-  }
-  const got = createHash('sha256').update(readFileSync(file)).digest('hex');
-  if (got !== SPEC_DATA.sha256) {
-    rmSync(file, { force: true });
-    throw new Error(`${SPEC_DATA.url}: sha256 ${got}, expected ${SPEC_DATA.sha256}; the archive was deleted`);
-  }
-  log.push(`sha256 ok: ${file}`);
+  const file = archive(SPEC_DATA.url, SPEC_DATA.archive, SPEC_DATA.sha256, log);
   const tmp = `${root}.tmp-${process.pid}`;
   rmSync(tmp, { recursive: true, force: true });
   try {
-    for (const suite of ['v1', 'v2'] as const) {
-      const into = join(tmp, suite);
-      mkdirSync(into, { recursive: true });
-      const member = SPEC_DATA.members[suite];
-      // GNU tar refuses members with `..` and strips a leading `/`; no owners or permissions from the archive
-      execFileSync('tar', ['-xzf', file, '-C', into, '--no-same-owner', '--no-same-permissions', `--strip-components=${member.split('/').length}`, member], {
-        stdio: ['ignore', 'ignore', 'inherit'],
-      });
-      for (const f of readdirSync(into)) if (!lstatSync(join(into, f)).isFile()) rmSync(join(into, f), { recursive: true, force: true });
-      const n = readdirSync(into).length;
-      if (n !== SPEC_DATA.files[suite]) throw new Error(`${member}: ${n} files, expected ${SPEC_DATA.files[suite]}`);
-      log.push(`${suite}: ${n} files`);
-    }
+    for (const suite of ['v1', 'v2'] as const) extract(file, SPEC_DATA.members[suite], SPEC_DATA.files[suite], join(tmp, suite), suite, log);
     mkdirSync(dirname(root), { recursive: true });
     renameSync(tmp, root);
   } finally {
@@ -111,6 +165,8 @@ export function fetchSpecData(): string[] {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const line of fetchSpecData()) console.error(line);
-  console.log(specRoot());
+  // `node src/spec/data.ts [eh]`: the v1 and v2 scripts (the default), or the exception-handling ones
+  const eh = process.argv.includes('eh');
+  for (const line of eh ? fetchEhData() : fetchSpecData()) console.error(line);
+  console.log(eh ? ehDir() : specRoot());
 }

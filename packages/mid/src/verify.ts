@@ -33,10 +33,21 @@ const OPERANDS: Record<string, readonly string[]> = {
   'table.get': ['i32'],
   'frame.leave': ['ptr'],
   'stack.slot': ['ptr'],
+  // exception handling: an exception is a reference at the mid level (an opaque handle, 'externref')
+  'eh.arg_i32': ['i32'],
+  'eh.arg_i64': ['i64'],
+  'eh.arg_ref': ['ref'],
+  'eh.throw_ref': ['ref'],
+  'eh.tag_of': ['ref'],
+  'eh.get_i32': ['ref'],
+  'eh.get_i64': ['ref'],
+  'eh.get_ref': ['ref'],
 };
 const PARAM_FACT_KEYS: ReadonlySet<string> = new Set(['noalias', 'nonnull', 'deref']);
 
-const fits = (t: IrType, want: string): boolean => (want === ADDR ? t === 'i32' || t === 'ptr' : t === want);
+const REFS: ReadonlySet<string> = new Set(['funcref', 'externref', 'exnref']);
+const fits = (t: IrType, want: string): boolean =>
+  want === ADDR ? t === 'i32' || t === 'ptr' : want === 'ref' ? !!t && REFS.has(t) : t === want;
 /** at a call boundary: equal, or ptr and i32 */
 const passes = (t: IrType, want: string): boolean => t === want || (t === 'ptr' && want === 'i32') || (t === 'i32' && want === 'ptr');
 const isPow2 = (n: number): boolean => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
@@ -48,7 +59,7 @@ export function midProblems(fn: any): string[] {
   const at = (v: AnyValue) => `${v.ref} (${v.kind}) in ${v.block?.name}`;
   const operand = (v: AnyValue, i: number, want: string) => {
     const t = v.args[i]?.type as IrType;
-    if (!fits(t, want)) out.push(`${at(v)}: operand ${i} is ${t ?? 'untyped'}, expected ${want === ADDR ? 'i32 or ptr' : want}`);
+    if (!fits(t, want)) out.push(`${at(v)}: operand ${i} is ${t ?? 'untyped'}, expected ${want === ADDR ? 'i32 or ptr' : want === 'ref' ? 'a reference' : want}`);
   };
   const call = (v: AnyValue, params: readonly string[], args: readonly AnyValue[], results: readonly string[]) => {
     if (args.length !== params.length) out.push(`${at(v)}: ${args.length} arguments, the callee takes ${params.length}`);

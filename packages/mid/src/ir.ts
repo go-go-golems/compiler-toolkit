@@ -47,7 +47,7 @@ import * as S from './simd.ts';
 import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
 import type { FuncType, GlobalType, TableType, ValType } from './module.ts';
-import type { MidRuntime } from './runtime.ts';
+import type { MidEh, MidRuntime } from './runtime.ts';
 import { NUMERIC_FACTS, POISON, nontrapViolated, propagating, ptrAdd, stackObject, stackPointer, stackPointerMoved, staticObject, strict, ub, withFacts } from './facts.ts';
 
 /** the type of a mid value: a Wasm value type, or `ptr` (an address in linear memory, 32 bits wide) */
@@ -626,6 +626,82 @@ export const Mid = tk
     eval: ([p], { end }, ctx: MidRuntime) => ((p >>> 0) + end <= ctx.mem0().size ? 1 : 0),
     format: (v: AnyValue) => `mem.inbounds ${v.args[0].ref}, end=${v.attrs.end}`,
   })
+  // ---------------------------------------------------------------- exception handling (3.0)
+  // An exception is built (eh.begin, eh.arg_*, eh.go), then pending: the code that threw jumps to the innermost
+  // handler, which takes it (eh.take), compares its tag (eh.tag_of, eh.tag_id) and reads its payload (eh.get_*). A
+  // call whose callee throws returns normally with an exception pending: the caller tests eh.pending and jumps to its
+  // own handler, so an exception crosses frames by returning, as apps/c's setjmp/longjmp does (lower/sjlj.ts).
+  // f32 and f64 payload slots hold the bits of the value (the translator reinterprets them); an exnref is a reference
+  // like any other, and mid carries it as an externref (an opaque handle: apps/wasm's runtime keeps them apart).
+  .op('eh.begin', {
+    attrs: { tag: 'int' },
+    effect: 'write',
+    result: false,
+    eval: (_, { tag }, ctx: MidRuntime) => ehState(ctx).ehBegin(tag),
+  })
+  .op('eh.arg_i32', {
+    args: 1,
+    attrs: { slot: 'int', ty: 'str' },
+    effect: 'write',
+    result: false,
+    eval: ([x], { slot }, ctx: MidRuntime) => ehState(ctx).ehArg(slot, x),
+  })
+  .op('eh.arg_i64', {
+    args: 1,
+    attrs: { slot: 'int', ty: 'str' },
+    effect: 'write',
+    result: false,
+    eval: ([x], { slot }, ctx: MidRuntime) => ehState(ctx).ehArg(slot, x),
+  })
+  .op('eh.arg_ref', {
+    args: 1,
+    attrs: { slot: 'int', ty: 'str' },
+    effect: 'write',
+    result: false,
+    eval: ([x], { slot }, ctx: MidRuntime) => ehState(ctx).ehArg(slot, x),
+  })
+  .op('eh.go', { effect: 'write', result: false, eval: (_, __, ctx: MidRuntime) => ehState(ctx).ehGo() })
+  .op('eh.throw_ref', {
+    args: 1,
+    effect: 'write',
+    result: false,
+    eval: ([x], _, ctx: MidRuntime) => ehState(ctx).ehThrowRef(x),
+  })
+  .op('eh.pending', { effect: 'read', type: 'i32', eval: (_, __, ctx: MidRuntime) => ehState(ctx).ehPending() })
+  .op('eh.take', { effect: 'read', type: 'exnref', eval: (_, __, ctx: MidRuntime) => ehState(ctx).ehTake() })
+  .op('eh.tag_of', {
+    args: 1,
+    effect: 'read',
+    type: 'i32',
+    eval: ([x], _, ctx: MidRuntime) => ehState(ctx).ehTagOf(x),
+  })
+  .op('eh.tag_id', {
+    attrs: { tag: 'int' },
+    effect: 'read',
+    type: 'i32',
+    eval: (_, { tag }, ctx: MidRuntime) => ehState(ctx).ehTagId(tag),
+  })
+  .op('eh.get_i32', {
+    args: 1,
+    attrs: { slot: 'int', ty: 'str' },
+    effect: 'read',
+    type: 'i32',
+    eval: ([x], { slot }, ctx: MidRuntime) => ehState(ctx).ehGet(x, slot),
+  })
+  .op('eh.get_i64', {
+    args: 1,
+    attrs: { slot: 'int', ty: 'str' },
+    effect: 'read',
+    type: 'i64',
+    eval: ([x], { slot }, ctx: MidRuntime) => ehState(ctx).ehGet(x, slot),
+  })
+  .op('eh.get_ref', {
+    args: 1,
+    attrs: { slot: 'int', ty: 'str' },
+    effect: 'read',
+    type: (v: AnyValue) => v.attrs.ty,
+    eval: ([x], { slot }, ctx: MidRuntime) => ehState(ctx).ehGet(x, slot),
+  })
   .op('unreachable', {
     terminator: true,
     control: () => {
@@ -653,6 +729,12 @@ for (const [name, op] of Mid.ops) {
   } else if (spec.eval && name !== 'select') Mid.extend(name as any, { eval: spec.effect ? strict(name, spec.eval) : propagating(spec.eval) });
 }
 
+/** the exception-handling state of a runtime that runs a module with exception handling */
+function ehState(ctx: MidRuntime): MidEh {
+  if (!ctx.eh) throw new Error('this module uses exception handling, and the runtime has no `eh` state');
+  return ctx.eh;
+}
+
 export type MidIR = typeof Mid;
 export type MidValue = ValueOf<MidIR>;
 
@@ -665,6 +747,10 @@ export interface ModuleMeta {
   imports: number;
   globals: GlobalType[];
   tables: TableType[];
+  /** the function type of each tag in the tag index space (exception handling) */
+  tags?: FuncType[];
+  /** whether the module uses exception handling, which only decides whether the translator checks after calls */
+  usesEh?: boolean;
   /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
    * has none */
   stackPointer?: number;

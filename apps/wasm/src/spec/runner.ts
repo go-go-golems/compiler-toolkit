@@ -19,22 +19,24 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
+import { CompileError, UnsupportedError, WASM1, WASM2, WASM_EH, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
-import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
+import { ExternRef, Global, LinkError, Memory, Table, WasmException, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { specDir } from './data.ts';
 import { readModule } from './modules.ts';
 
 export { specDir } from './data.ts';
-export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
+/** a suite of scripts: the 1.0 spec, the 2.0 draft, and the 3.0 exception-handling and tail-call scripts */
+export type Suite = 'v1' | 'v2' | 'eh';
+export const FEATURES: Record<Suite, Features> = { v1: WASM1, v2: WASM2, eh: WASM_EH };
 
 /** the scripts of a suite that are outside the design's scope, with the reason */
-export function outOfScope(_suite: 'v1' | 'v2', _file: string): string | null {
+export function outOfScope(_suite: Suite, _file: string): string | null {
   return null; // none since SIMD (CTK-009 S1)
 }
 
-export function listScripts(suite: 'v1' | 'v2'): string[] {
+export function listScripts(suite: Suite): string[] {
   return readdirSync(specDir(suite))
     .filter(f => f.endsWith('.json'))
     .map(f => f.slice(0, -5))
@@ -203,7 +205,7 @@ function valueMatches(actual: unknown, e: JsonValue): boolean {
 }
 
 export interface RunOptions {
-  suite: 'v1' | 'v2';
+  suite: Suite;
   /** print each failure as it happens */
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA, and a module of mid with mid's verifier (default on) */
@@ -310,6 +312,18 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             );
           break;
         }
+        case 'assert_exception':
+          // an exception nobody catches leaves the invocation as an exception, which is not a trap
+          try {
+            const got = act(c.action!);
+            fail(c, `${c.action!.field} returned [${got.map(g => show(g)).join(', ')}], expected an exception`);
+          } catch (e) {
+            if (e instanceof WasmException) r.passed++;
+            else if (e instanceof Trap) fail(c, `${c.action!.field} trapped "${e.message}", expected an exception`);
+            else if (e instanceof Unsupported || e instanceof UnsupportedError) throw e;
+            else fail(c, `${c.action!.field} threw ${(e as Error).stack}, expected an exception`);
+          }
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           try {
@@ -331,6 +345,8 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             load(c.filename!);
             fail(c, `${c.filename} was accepted, expected "${c.text}"`);
           } catch (e) {
+            // a module this engine cannot read at all (a proposal it does not have) is not a verdict on its validity
+            if (e instanceof UnsupportedError) throw e;
             if (e instanceof CompileError) refused(c, e.message);
             else fail(c, `${c.filename} threw ${(e as Error).stack}`);
           }

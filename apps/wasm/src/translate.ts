@@ -17,14 +17,18 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
-import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, UnsupportedError, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypes, usesEh } from '@go-go-golems/ctk-mid';
+import type { CatchClause, Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;
+/** a try_table's catch clause, with the control frame its label names resolved at the try_table */
+interface Clause extends CatchClause {
+  frame: Frame;
+}
 interface Frame {
-  kind: 'block' | 'loop' | 'if' | 'func';
+  kind: 'block' | 'loop' | 'if' | 'func' | 'try';
   sig: FuncType;
   /** the operand stack's height below the construct's parameters */
   height: number;
@@ -34,6 +38,10 @@ interface Frame {
   elseBlock: Block | null;
   /** an `if`: its parameters, which the else arm starts with again */
   params: Value[];
+  /** a `try_table`: its catch clauses */
+  clauses?: Clause[];
+  /** a `try_table`: the block that dispatches an exception to the clauses (made when something throws inside) */
+  dispatch?: Block | null;
 }
 
 /** the IR functions' names: from the name section when unique, else f<index> */
@@ -60,6 +68,8 @@ export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<M
     imports: importCount(m, 'func'),
     globals: globalTypes(m),
     tables: tableTypes(m),
+    tags: tagTypes(m),
+    usesEh: usesEh(m),
   };
   Object.assign(mod.meta, meta);
   m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features));
@@ -97,6 +107,10 @@ class FuncTranslator {
   declare dead: number;
   /** the locals as SSA variables, numbered as Wasm numbers them */
   declare ssa: SsaBuilder;
+  /** whether the module uses exception handling: every call then checks for a pending exception */
+  declare eh: boolean;
+  /** the function's block that returns dummy results when an exception leaves it (made when one does) */
+  declare unwind: Block | null;
 
   constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features) {
     this.b = b;
@@ -109,6 +123,8 @@ class FuncTranslator {
     this.ctrls = [];
     this.reachable = true;
     this.dead = 0;
+    this.eh = !!meta.usesEh;
+    this.unwind = null;
     this.ssa = new SsaBuilder(b, [...type.params, ...code.locals]);
     params.forEach((p, i) => this.ssa.writeVar(i, this.ssa.entry, p));
   }
@@ -156,7 +172,7 @@ class FuncTranslator {
       const ins = body[i];
       if (!this.reachable) {
         // skipped code: only the structure matters
-        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if') this.dead++;
+        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') this.dead++;
         else if (ins.op === 'end' && this.dead > 0) this.dead--;
         else if ((ins.op === 'else' || ins.op === 'end') && this.dead === 0) this.control(ins, hasElse.has(i));
         continue;
@@ -167,6 +183,29 @@ class FuncTranslator {
     // the function's own end
     b.loc(null);
     this.end(this.ctrls.pop()!);
+    // an exception that leaves the function: the pending exception stays, and the caller finds it after the call
+    if (this.unwind) {
+      this.ssa.seal(this.unwind);
+      b.at(this.unwind);
+      b.ret(...this.type.results.map(t => this.zero(t)));
+    }
+  }
+
+  /** a value of type t whose bits are zero, for the dummy results of a function an exception leaves */
+  zero(t: ValType): Value {
+    const b = this.b;
+    switch (t) {
+      case 'i32':
+      case 'f32':
+        return b[t === 'i32' ? 'i32.const' : 'f32.const'](0);
+      case 'i64':
+      case 'f64':
+        return b[t === 'i64' ? 'i64.const' : 'f64.const'](t === 'i64' ? 0n : 0n);
+      case 'v128':
+        return b['v128.const']({ value: Object.freeze(new Uint8Array(16)) });
+      default:
+        return b['ref.null'](t);
+    }
   }
 
   /** else and end, whether or not the code before them is reachable */
@@ -200,14 +239,116 @@ class FuncTranslator {
       } else if (this.reachable) b.ret(...this.popN(results));
       return;
     }
-    // block, if: continue at the end block, or in place if nothing branched there
-    if (!f.label) return;
+    // block, if, try: continue at the end block, or in place if nothing branched there
+    if (!f.label) {
+      if (f.kind === 'try') this.endTry(f);
+      return;
+    }
     if (this.reachable) this.jump(f.label, this.popN(results));
     this.ssa.seal(f.label);
     b.at(f.label);
     this.stack.length = f.height;
     for (const p of f.label.params) this.push(p);
     this.reachable = true;
+    if (f.kind === 'try') this.endTry(f);
+  }
+
+  // ---------------------------------------------------------------- exception handling
+  /** the block an exception goes to here: the innermost enclosing try_table's dispatch, or the function's unwind */
+  throwTarget(): Block {
+    for (let i = this.ctrls.length - 1; i >= 0; i--) {
+      const f = this.ctrls[i];
+      if (f.kind === 'try') return (f.dispatch ??= this.ssa.newBlock('dispatch'));
+      if (f.kind === 'func') break;
+    }
+    return (this.unwind ??= this.ssa.newBlock('unwind'));
+  }
+  /** a call may leave an exception pending: if one is, go to the handler — or, after a tail call, out of the
+   * function: the callee replaced this frame, and with it this frame's handlers */
+  checkThrow(tail = false): void {
+    const b = this.b;
+    const cond = b['eh.pending']();
+    const next = this.ssa.newBlock('nothrow');
+    const target = tail ? (this.unwind ??= this.ssa.newBlock('unwind')) : this.throwTarget();
+    b.br(cond, target.to(), next.to());
+    this.ssa.edgesOut();
+    this.ssa.seal(next);
+    b.at(next);
+  }
+  /** the payload slot i of an exception being built, from a value of the tag's parameter type t */
+  setPayload(t: ValType, v: Value, i: number): void {
+    const b = this.b;
+    switch (t) {
+      case 'i32':
+        b['eh.arg_i32'](v, { slot: i, ty: t });
+        return;
+      case 'i64':
+        b['eh.arg_i64'](v, { slot: i, ty: t });
+        return;
+      case 'f32':
+        b['eh.arg_i32'](b['i32.reinterpret_f32'](v), { slot: i, ty: t });
+        return;
+      case 'f64':
+        b['eh.arg_i64'](b['i64.reinterpret_f64'](v), { slot: i, ty: t });
+        return;
+      case 'v128':
+        throw new UnsupportedError("a v128 in a tag's parameters");
+      default:
+        b['eh.arg_ref'](v, { slot: i, ty: t });
+    }
+  }
+  /** the payload slot i of a caught exception, as a value of the tag's parameter type t */
+  payload(t: ValType, exn: Value, i: number): Value {
+    const b = this.b;
+    switch (t) {
+      case 'i32':
+        return b['eh.get_i32'](exn, { slot: i, ty: t });
+      case 'i64':
+        return b['eh.get_i64'](exn, { slot: i, ty: t });
+      case 'f32':
+        return b['f32.reinterpret_i32'](b['eh.get_i32'](exn, { slot: i, ty: t }));
+      case 'f64':
+        return b['f64.reinterpret_i64'](b['eh.get_i64'](exn, { slot: i, ty: t }));
+      case 'v128':
+        throw new UnsupportedError("a v128 in a tag's parameters");
+      default:
+        return b['eh.get_ref'](exn, { slot: i, ty: t });
+    }
+  }
+  /** a clause's arguments: the tag's parameters (read from the exception) and, for a _ref clause, the exception */
+  clauseArgs(c: Clause, exn: Value): Value[] {
+    const params = c.tag === undefined ? [] : this.meta.tags![c.tag].params;
+    const out = params.map((t, i) => this.payload(t, exn, i));
+    if (c.kind === 'catch_ref' || c.kind === 'catch_all_ref') out.push(exn);
+    return out;
+  }
+  /** the dispatch of a try_table, at its end: take the pending exception, compare its tag with each clause's in order,
+   * and branch to the clause's label; no clause matching, it is pending again and goes to the enclosing handler */
+  endTry(f: Frame): void {
+    const d = f.dispatch;
+    if (!d) return;
+    const b = this.b;
+    // where the code after the try_table continues (nothing, when that code is unreachable)
+    const cur = this.reachable ? b.current : null;
+    this.ssa.seal(d);
+    b.at(d);
+    const exn = b['eh.take']();
+    const tag = b['eh.tag_of'](exn);
+    for (const c of f.clauses!) {
+      if (c.kind === 'catch_all' || c.kind === 'catch_all_ref') {
+        this.jump(this.target(c.frame), this.clauseArgs(c, exn));
+        return void (cur && b.at(cur));
+      }
+      const next = this.ssa.newBlock('clause');
+      const cond = b['i32.eq'](tag, b['eh.tag_id']({ tag: c.tag! }));
+      b.br(cond, this.target(c.frame).to(...this.clauseArgs(c, exn)), next.to());
+      this.ssa.edgesOut();
+      this.ssa.seal(next);
+      b.at(next);
+    }
+    b['eh.throw_ref'](exn);
+    this.jump(this.throwTarget(), []);
+    if (cur) b.at(cur);
   }
 
   instr(ins: Instr, hasElse: boolean): void {
@@ -294,6 +435,7 @@ class FuncTranslator {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);
         this.results(b.call(...args, { func: ins.x!, ty: t.results.join(',') }), t.results);
+        if (this.eh) this.checkThrow();
         return;
       }
       case 'call_indirect': {
@@ -301,6 +443,48 @@ class FuncTranslator {
         const i = this.pop();
         const args = this.popN(t.params.length);
         this.results(b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(',') }), t.results);
+        if (this.eh) this.checkThrow();
+        return;
+      }
+      // tail calls: the callee's results are the caller's (validator), so a call then a return is exactly it (the
+      // stack does not grow, which is why the two scripts of the pinned exception-handling tests can use it)
+      case 'return_call':
+      case 'return_call_indirect': {
+        const t = op === 'return_call' ? this.meta.funcTypes[ins.x!] : this.meta.types[ins.x!];
+        const i = op === 'return_call_indirect' ? this.pop() : null;
+        const args = this.popN(t.params.length);
+        const call =
+          i === null
+            ? b.call(...args, { func: ins.x!, ty: t.results.join(',') })
+            : b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(',') });
+        this.results(call, t.results);
+        if (this.eh) this.checkThrow(true);
+        b.ret(...this.popN(this.type.results.length));
+        this.setUnreachable();
+        return;
+      }
+      case 'throw': {
+        const t = this.meta.tags![ins.x!];
+        const args = this.popN(t.params.length);
+        b['eh.begin']({ tag: ins.x! });
+        args.forEach((a, i) => this.setPayload(t.params[i], a, i));
+        b['eh.go']();
+        this.jump(this.throwTarget(), []);
+        this.setUnreachable();
+        return;
+      }
+      case 'throw_ref': {
+        b['eh.throw_ref'](this.pop());
+        this.jump(this.throwTarget(), []);
+        this.setUnreachable();
+        return;
+      }
+      case 'try_table': {
+        const sig = blockSig(this.meta.types, ins.bt, this.features);
+        const f: Frame = { kind: 'try', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], dispatch: null };
+        // a clause's label is resolved outside the try_table (the try_table's own label is not counted)
+        f.clauses = ins.catches!.map(c => ({ ...c, frame: this.ctrls[this.ctrls.length - 1 - c.label] }));
+        this.ctrls.push(f);
         return;
       }
       case 'drop':
@@ -419,7 +603,7 @@ function elsePositions(body: Instr[]): Set<number> {
   const out = new Set<number>();
   const open: number[] = [];
   body.forEach((ins, i) => {
-    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if') open.push(i);
+    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') open.push(i);
     else if (ins.op === 'else') out.add(open[open.length - 1]);
     else if (ins.op === 'end') open.pop();
   });

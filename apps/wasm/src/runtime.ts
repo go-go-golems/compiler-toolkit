@@ -7,7 +7,7 @@ import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
 import { Trap, trap, WASM2, checkParamFacts, funcTypes, funcTypeText, sameFuncType } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, MidEh, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
 export const PAGE = 65536;
@@ -72,8 +72,47 @@ export class Memory {
   }
 }
 
-/** a reference: a function, an external reference, or null */
-export type Ref = FuncInst | ExternRef | null;
+/** a tag (exception handling): its type and its identity, a number unique in the process. An imported tag is the
+ * exporter's tag, so a throw of an aliased import is caught by the tag's other name. */
+export class TagInst {
+  declare type: FuncType;
+  declare id: number;
+  static next = 1;
+  constructor(type: FuncType, id?: number) {
+    this.type = type;
+    this.id = id ?? TagInst.next++;
+    if (this.id >= TagInst.next) TagInst.next = this.id + 1;
+  }
+}
+
+/** an exception: its tag and its payload */
+export class Exn {
+  declare tag: TagInst;
+  declare args: unknown[];
+  constructor(tag: TagInst, args: unknown[] = []) {
+    this.tag = tag;
+    this.args = args;
+  }
+}
+
+/** an exception that leaves the module or the function that was called: thrown by `invoke`, not a trap */
+export class WasmException extends Error {
+  declare exn: Exn;
+  constructor(exn: Exn) {
+    super(`uncaught exception (tag ${exn.tag.id})`);
+    this.exn = exn;
+  }
+}
+
+/**
+ * The exception state of a thread (the interpreter has one process): the exception being built and the pending one.
+ * It is the module's, not an instance's, because an exception crosses instances as it crosses frames: a module throws,
+ * its importer catches. `pending` is what a caller tests after a call that threw.
+ */
+export const ehState: { building: Exn | null; pending: Exn | null } = { building: null, pending: null };
+
+/** a reference: a function, an external reference, an exception, or null */
+export type Ref = FuncInst | ExternRef | Exn | null;
 
 export class Table {
   declare elems: Ref[];
@@ -157,6 +196,7 @@ export class ExternRef {
 
 export type Extern =
   | { kind: 'func'; value: FuncInst }
+  | { kind: 'tag'; value: TagInst }
   | { kind: 'table'; value: Table }
   | { kind: 'memory'; value: Memory }
   | { kind: 'global'; value: Global };
@@ -172,10 +212,19 @@ let depth = 0;
 export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   if (f.host) return f.host(args);
   if (depth >= limits.maxDepth) trap('call stack exhausted');
+  const top = depth === 0;
   depth++;
   try {
     if (f.facts) checkParamFacts(f.fnName, f.facts, args, f.instance!);
-    return f.instance!.ir.run(f.fnName, args, f.instance!) as unknown[];
+    const results = f.instance!.ir.run(f.fnName, args, f.instance!) as unknown[];
+    // an exception nobody caught: it leaves the invocation (the caller of the module sees an exception, not results)
+    if (top && ehState.pending) {
+      const exn = ehState.pending;
+      ehState.pending = null;
+      ehState.building = null;
+      throw new WasmException(exn);
+    }
+    return results;
   } catch (e) {
     // The JavaScript stack ran out before maxDepth did. Other RangeErrors are bugs and pass through. Reading the
     // message can overflow the stack again (a regexp test did: "Invalid regular expression: /call stack/i: Maximum
@@ -208,6 +257,10 @@ export class Instance implements MidRuntime {
   declare tables: Table[];
   declare mems: Memory[];
   declare globals: Global[];
+  /** the tag index space (exception handling): imported tags first */
+  declare tags: TagInst[];
+  /** the exception state of the module's exceptions (mid's `eh.*` ops) */
+  declare eh: MidEh;
   declare elems: (Ref[] | null)[];
   declare datas: (Uint8Array | null)[];
   declare exports: Map<string, Extern>;
@@ -223,11 +276,45 @@ export class Instance implements MidRuntime {
     this.tables = [];
     this.mems = [];
     this.globals = [];
+    this.tags = [];
     this.elems = [];
     this.datas = [];
     this.exports = new Map();
     this.fuel = Infinity;
     this.strictBounds = !!c.ir.meta.boundsChecked;
+    const self = this;
+    this.eh = {
+      ehBegin(tag) {
+        ehState.building = new Exn(self.tags[tag]);
+      },
+      ehArg(slot, value) {
+        if (ehState.building) ehState.building.args[slot] = value;
+      },
+      ehGo() {
+        ehState.pending = ehState.building;
+        ehState.building = null;
+      },
+      ehPending() {
+        return ehState.pending ? 1 : 0;
+      },
+      ehTake() {
+        const exn = ehState.pending;
+        ehState.pending = null;
+        return exn;
+      },
+      ehThrowRef(exn) {
+        ehState.pending = exn as Exn;
+      },
+      ehTagOf(exn) {
+        return (exn as Exn).tag.id;
+      },
+      ehTagId(tag) {
+        return self.tags[tag].id;
+      },
+      ehGet(exn, slot) {
+        return (exn as Exn).args[slot];
+      },
+    };
   }
   mem0(): Memory {
     return this.mems[0];
@@ -365,6 +452,15 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
         inst.globals.push(g);
         break;
       }
+      case 'tag': {
+        // a tag is compared by the identity of its type, not by its shape alone (spec: "the same type")
+        const t = ext.value as TagInst;
+        const want = m.types[im.desc.type];
+        if (!sameFuncType(t.type, want) || (t.type.rec ?? '') !== (want.rec ?? ''))
+          throw new LinkError(`incompatible import type: ${im.module}.${im.name} is ${funcTypeText(t.type)}, not ${funcTypeText(want)}`);
+        inst.tags.push(t);
+        break;
+      }
     }
   }
   const nImported = inst.funcs.length;
@@ -372,8 +468,9 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
   for (const t of m.tables) inst.tables.push(new Table(t.elem, t.limits));
   for (const mt of m.mems) inst.mems.push(new Memory(mt.limits));
   for (const g of m.globals) inst.globals.push(new Global(g.type, inst.evalConst(g.init)));
+  for (const t of m.tags) inst.tags.push(new TagInst(m.types[t]));
   for (const e of m.exports) {
-    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals }[e.kind];
+    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals, tag: inst.tags }[e.kind];
     inst.exports.set(e.name, { kind: e.kind, value: space[e.index] } as Extern);
   }
   inst.elems = m.elems.map(e => e.init.map(x => inst.evalConst(x) as Ref));

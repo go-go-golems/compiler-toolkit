@@ -512,3 +512,60 @@ and expects the exact message.
 ### Technical details
 - V8's printer for a switch (`BytecodeArray::Disassemble`): ` {`, then ` <case>: @<target>` separated by `,`, then
   ` }`; case values from the base operand for `SwitchOnSmiNoFeedback`, from 0 for `SwitchOnGeneratorState`.
+
+## Step 7: Task 8 — compiled code tried until it has bailed out three times
+
+A function whose compiled code keeps trapping used to pay for a failed compiled attempt on every call. The runtime now
+counts bailouts per function and stops trying compiled code for a function after three. A new corpus program calls one
+function that always bails out and one that bails out only for large arguments; the counts were predicted before the
+capture and the run matched them exactly.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2.
+**Assistant interpretation:** Guide §10.4 task 8.
+**Inferred user intent:** Same as Step 2.
+**Commit (code):** 16b50c7 — "apps/js: guide task 8, compiled code tried until it has bailed out three times"
+
+### What I did
+- `src/runtime.ts`: `HostRuntime.bailoutsOf` (by function) and `maxBailouts` (default 3); the closure skips compiled
+  code once the function's count reaches it.
+- `src/cli.ts`: `run --stats` prints the bailouts by function and marks the ones given up on.
+- `corpus/bailouts.js` (`scaled`, `square`), captured under node 22.23.5 (the other listings re-captured with only
+  addresses changed, checked file by file and restored).
+- `test/interp.test.ts`: `interpret()` takes an optional `configure(rt)`; a test with the bound and without it.
+
+### Why
+- **Charged to the entered function.** The trap from a deep compiled call unwinds through the Wasm frames to the first
+  closure that entered compiled code; only that closure sees it, so only that function's count can grow.
+- **Compiled code kept, not dropped.** The closure checks the count instead of deleting the function from
+  `rt.compiled`: the policy stays in one place, and a test can raise the limit. (Either way, compiled callers keep
+  calling the function directly inside the Wasm module; the runtime's table only decides what a closure tries.)
+- **Three.** The guide asks for "a small limit"; three lets `nested.js` keep the behaviour §9.7 describes.
+
+### What worked
+- Predicted before capturing and confirmed: with the bound, `interpreted calls: main 1, scaled 100, square 10;
+  compiled calls: 92; bailouts: 6 (scaled 3, given up; square 3, given up)` and `same output as node`; unbounded,
+  bailouts `{ scaled: 100, square: 9 }`, 93 compiled calls, 109 bailouts.
+- `nested.js`: `bailouts: 5 (outer 3, given up; middle 1; inner 1)`, as before.
+- `npm test`: node 22.23.5, `# pass 117 / # fail 0 / # skipped 0` in both modes; node 24.18.0, `ℹ pass 96 / ℹ fail 0
+  / ℹ skipped 21` in both.
+
+### What didn't work
+- Nothing.
+
+### What I learned
+- A bound per function is coarse: after `square` gives up, `square(46340)`, which fits, is interpreted too. The guide's
+  later step (resuming instead of restarting, step 10) removes the reason for the bound.
+
+### What was tricky to build
+- Nothing; the work was in choosing a program whose counts can be predicted by hand.
+
+### What warrants a second pair of eyes
+- The bound never resets. A function that bails out three times early in a long run stays interpreted for the rest.
+
+### What should be done in the future
+- Task 9 (gate), task 10 (corpus shapes), the tjs tasks.
+
+### Code review instructions
+- `apps/js/src/runtime.ts` (the closure in `newClosure`), `apps/js/test/interp.test.ts` (the new test),
+  `npm run js -- run corpus/bailouts.listing --compiled --stats --check`.

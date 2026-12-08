@@ -244,3 +244,74 @@ and fingerprints that cover how a suite runs"
 
 ### Technical details
 - The fail line for an item without a line: `{schema, item, key: 'suite', ms: 0, outcome: 'fail', error}`.
+
+## Step 4: The PR's gate, first request (r1): a stack overflow in reading traces, and a wait that never returned
+
+The gate goes through the new client: `server up` on uu (which now starts bling's executor itself over ssh), then one
+`pr` request. Its first request found two bugs in five minutes, both on paths nothing had exercised: an enforced
+MicroPython build's traces overflowed the stack, and the wait on the request I then cancelled never returned. Fixed
+both, redeployed, and submitted the `pr` again (r62, Step 5).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1, and Step 3 for bling.
+**Assistant interpretation:** the PR's one gate, through gated, enforced.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 37410ff — "gate: an enforced build's traces read without overflowing the stack; gated: a
+cancelled request's wait returns"
+
+### What I did
+- Phase 4's state on uu moved aside (not deleted): `mv ~/ctk-uu/gated/state ~/ctk-uu/gated/state.phase4-20261207`, so
+  the server starts under REUSE without phase 4's tree-keyed snapshot.
+- `npm run -s gate -- server up` → `uu: executor connected`, `bling: executor connected`, `the server runs on uu (pid
+  3927278); it starts the executors of bling over ssh`. `npm run -s gate -- hosts`: both `executor connected`. bling's
+  executor needed nothing that `restrict` forbids (no pty, no forwarding): **uu → bling by ssh, not `server attach`.**
+- `npm run -s gate -- pr --detach` → 55 demands, `fingerprints with the toolchains of x64, arm64 (from the server's
+  executors)`, `uu: copied 2234 files of tree 6db214cc879722ae in 3.0 s`, `submitted r1`, `listed 31 of 31 suites'
+  items on uu in 2.3 s`. The plan: every suite of the full tier but Csmith (no runner) — the change reaches every
+  workspace (the root package.json's workspace list changed in phase 1); gb/cpu-test and gb/pie-test `recommended`.
+- Server log, 01:06:23: `j36 realworld/micropython/native on uu: 782 item lines dropped (no enforced end: its end
+  does not say it was enforced); they run again`. The job's `agent.log`:
+  `RangeError: Maximum call stack size exceeded at readTraces (…/tools/gate/enforce.ts:150:71)`; its end, written by
+  the executor: `{"exit":null,"signal":"SIGKILL",…,"infra":"the job's agent (pid 3927824) died without an end"}`. The
+  run itself had finished (`report: …/work/report.md`). `readTraces` did `out.push(...missedPaths(…))`: a whole-program
+  build's trace misses hundreds of thousands of paths (the include search), and spread arguments live on the stack.
+  The old driver's `runOne` has the same call; no suite this large had run enforced before.
+- `npm run -s gate -- cancel r1` at 01:06:49 (the fix changes the harness, so every fingerprint changes and nothing
+  of r1 could count; letting it run would have retried the MicroPython and xz jobs into the same crash and could
+  have paused uu after three infrastructure failures). Then `npm run gate -- wait r1` hung: its progress line stopped
+  once the request ended, but the wait never answered. `Scheduler.endRequest` (cancel, supersede) did not call
+  `onReport`, so `Remote.report`'s waiters were never resolved (Local's too). Stopped the wait.
+- Fixes: `readTraces` collects paths in a Set (each once); `job.ts` ends `infra` if the trace cannot be read;
+  `endRequest` reports. Tests: a 300,000-line trace (fails on the old `readTraces` with the RangeError, passes now); a
+  cancelled request is reported. tools/gate 44 (minimum 43, enforced), tools/gated 100 (minimum 97, enforced);
+  scenarios `128 of 128`, the phase-4c table unchanged.
+- `server down`, `server up` (the new code), `pr --detach` → **r62**, tree `3cd21d50cca1dcf7`.
+
+### Why
+- The gate must run on the fixed harness: an enforced job that dies after its run makes its items run again forever.
+
+### What worked
+- `vet` did its job: the dying job's 782 streamed passes were not taken as evidence.
+- bling's executor over ssh from uu, with the restricted key.
+
+### What didn't work
+- r1, as above: `RangeError: Maximum call stack size exceeded` in `readTraces`; `wait r1` hanging on a cancelled
+  request.
+
+### What I learned
+- Enforcement's cost is in the trace: MicroPython's whole-program build misses paths by the hundred thousand.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Whether `infra` is right for an unreadable trace: it retries, and three in a row pause the host.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 37410ff`.
+
+### Technical details
+- r1's server log: `ssh uu.local 'grep 2026-12-08T01:0 ~/ctk-uu/gated/server.log'`.

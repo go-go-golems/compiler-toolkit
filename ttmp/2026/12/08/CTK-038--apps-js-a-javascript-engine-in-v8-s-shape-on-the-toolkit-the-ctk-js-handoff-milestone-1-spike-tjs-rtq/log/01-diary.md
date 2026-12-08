@@ -244,3 +244,113 @@ showed that the spike computes the target of a jump with a `Wide` or `ExtraWide`
 
 ### Technical details
 - Gate registration moved to `.gate.d/10-suites-packages.ts` (Step 2); task 9 will add `apps/js` there.
+
+## Step 4: Task 5 — 154 of 191 bytecodes, each executed by a corpus program; the open decisions taken
+
+Task 5 asked for the 37 bytecodes of guide §5.6's "to add" groups. Three of them cannot appear in any capture (V8 never
+emits them with node 22's flags for code the corpus can contain), so they stay untranslated rather than untested; five
+for-in bytecodes, part of `CallRuntime` and the empty-boilerplate case of `CreateObjectLiteral` came in addition,
+because `ToObject` and `GetIterator` cannot be executed without them. The result is 154 translated bytecodes, every one
+of them in a corpus program of 19, which all print what node printed, interpreted and with integer functions compiled.
+Four decisions the guide left open were taken here: how the runtime learns strict or sloppy mode, how functions reach
+their actual arguments, how `new` meets compiled code, and how block coverage is captured.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2.
+**Assistant interpretation:** Guide §10.4 task 5.
+**Inferred user intent:** Same as Step 2.
+**Commit (code):** daecc98 — "apps/js: guide task 5, 154 of the 191 bytecodes translated and each executed by the corpus"
+
+### What I did
+- `src/ir.ts`: ops `new_object {null_proto}`, `clone_object`, `define_own {key}`, `define_own_keyed {set_name}`,
+  `delete {strict}`, `has`, `instance_of`, `regexp {pattern, flags}`, `to_name`, `to_object`, `to_string`,
+  `to_number` (in the UNARY table), `array_from`, `get_iterator`, `for_in_keys/length/continue/next/step`, `rest_args
+  {from}`, `arguments_object`, `call_spread`, `construct`, `construct_spread`, `runtime {target}`; `RUNTIME_FUNCTIONS`;
+  `regexpFlags` (V8's JSRegExp flag bits); `declaredParams`. They are in a `define()` fragment, `ign-objects`.
+- `src/translate.ts`: 42 table entries; `target()` and `switchCases()` for distances from the constant pool;
+  `successors` for the `…Constant` forms and the switch; `Tx.smi`, `Tx.argv`, `Tx.switchOn`; an `argv` parameter for
+  functions whose bytecode reads the actual arguments; `module.meta.strict`. `TestTypeOf` is `ref_eq(typeof x, "lit")`:
+  existing ops express it (the guide: add an op only when none does).
+- `src/decode.ts`: `jumpBy(i, distance)`, which adds the prefix's byte; `jumpTarget` uses it.
+- `src/listing.ts`, `src/program.ts`: the language mode (`Listing.modes`, `Program.strict`, the ` - language_mode:`
+  line `programListing` writes); `{ kind: 'empty-object' }` for `<ObjectBoilerplateDescription[0]>`.
+- `src/runtime.ts`: `IgnRuntime.construct`; `HostRuntime.strict` (receiver conversion in sloppy code; failed
+  assignments and assignments to undeclared globals throw in strict code); `argv` passed to functions that have it;
+  compiled code skipped when `new.target` is set.
+- `src/driver.cjs`: `// ctk-js: block-coverage` as a program's first line turns on block coverage through
+  `node:inspector` (`Profiler.startPreciseCoverage({ callCount: true, detailed: true })`) before compiling it.
+- `tools/gen-longjumps.mjs` writes `corpus/longjumps.js`. Corpus programs `conversions`, `literals`, `strict`,
+  `construct`, `forin`, `longjumps`, `machine` (a register machine, task 10's "small interpreter of its own"),
+  `coverage`. All 19 listings re-captured (the old ones now carry the language-mode line).
+- Tests: the refusal test covers an unimplemented runtime function and a non-empty boilerplate; a new test checks
+  that a listing without the language mode is refused.
+
+### Why
+- **Language mode from the capture.** The guide (§11.5) proposed requiring `'use strict'` in every corpus program. That
+  would make `DeletePropertySloppy` untestable, and the mode is visible in the `%DebugPrint` the driver already makes.
+  Limitation: only the program's root is inspected; a function with its own `'use strict'` inside a sloppy program would
+  be treated as sloppy. The corpus has none.
+- **`argv` only where the bytecode asks** (the guide's open choice, §11.5 "the full argument list"): no other function's
+  IR changes, and none of the guide's printed IR does.
+- **`new` and compiled code**: `function twice(n) { return n + n }` is an integer function; `new twice(21)` must give an
+  object, and compiled code would return 42. `construct.js` checks it (`typeof new twice(21)` is `object`).
+- **Three bytecodes left out**: `DefineKeyedOwnProperty` (V8's generator emits it only for class fields and private
+  brands), `JumpIfJSReceiverConstant` (its non-constant form's jump is always over a few bytes),
+  `GetEnumeratedKeyedProperty` (`v8_flags.enable_enumerated_keyed_access_bytecode`, default false in node 22:
+  `node --v8-options` prints `default: --no-enable-enumerated-keyed-access-bytecode`).
+
+### What worked
+- Every new program printed what node printed on the first run, interpreted and compiled; only the coverage test
+  failed, for `GetEnumeratedKeyedProperty`.
+- `npm test` after the commit: node 22.23.5, `# pass 99 / # fail 0 / # skipped 0` in both modes; node 24.18.0,
+  `ℹ pass 80 / ℹ fail 0 / ℹ skipped 19` in both.
+- `TRANSLATED.size` 154 of 191 (the 203 rows less Wide, ExtraWide, Illegal and the nine DebugBreak forms).
+
+### What didn't work
+- `npx tsc` after adding the ops to the builder chain: `src/cli.ts(63,3): error TS2589: Type instantiation is
+  excessively deep and possibly infinite.` (also in runtime.ts and speculate.ts). The chain's static type grew too deep;
+  the spike already defines its operators in an untyped `define()` fragment, and the new ops moved into one.
+- The mechanical move left the four call ops both in the fragment and in the chain; found by grep and removed.
+- A `'use strict'` directive in a helper with a rest parameter is a SyntaxError; the helper takes no parameters
+  (the module is strict code, so its `arguments` is unmapped) and is called with `Reflect.apply`.
+- The coverage test: `+ [ 'GetEnumeratedKeyedProperty' ]` — `o[k]` in a for-in compiled to `GetKeyedProperty a0, [3]`;
+  V8's `BuildLoadKeyedProperty` emits the enumerated form only under the flag above. Removed from the table.
+- The first version of `machine.js` was a half-written stack machine; rewritten as a register machine before capture.
+- My first commit message claimed 100 and 81 passing tests without having run the suite after the last two tests were
+  added; measured 99 and 80, and amended the message.
+
+### What I learned
+- `node x.js` on a corpus file runs it as an ES module (strict); the capture compiles it as a sloppy function body.
+  `literals.js` threw under plain node (`TypeError: Cannot delete property 'x' of #<Object>`) and is correct in the
+  capture. Run corpus programs through the capture, not plain node.
+- Block coverage instruments every function compiled after it is turned on, including the program's root.
+
+### What was tricky to build
+- `ForInPrepare` writes three registers (`RegOutTriple`) and `ForInNext` reads the second of a pair: `regAfter` gives the
+  register numbers, which run downward for locals.
+- `SwitchOnSmiNoFeedback`'s edges: several cases may share a target, and the table's targets and the fall-through are
+  counted as separate edges for sealing (`left`), which the toolkit's `switch` gives one per case.
+
+### What warrants a second pair of eyes
+- `clone_object` ignores its flags (null-prototype spreads are not produced by V8's CloneObject in the cases probed).
+- `define_own_keyed` with `set_name` overrides the closure's `name`; V8 does this only for anonymous functions, which
+  is what the flag marks.
+- Messages of errors the runtime throws differ from V8's; corpus programs never print one.
+
+### What should be done in the future
+- Task 6 (escaped strings), 7 (verifiers, including jump targets against V8's text), 8 (bailout cap), 9 (gate),
+  10 (corpus to 20: one more program).
+
+### Code review instructions
+- `src/translate.ts` (the table's new entries, `target`, `switchCases`, `successors`), `src/ir.ts` (`ign-objects`),
+  `src/runtime.ts` (`strict`, `construct`, the closure), `src/listing.ts` (modes), `src/driver.cjs`.
+- `npm test` in `apps/js` under both nodes.
+
+### Technical details
+- Typeof literal order (TestTypeOf's flag), V8's `TYPEOF_LITERAL_LIST`: number, string, symbol, boolean, bigint,
+  undefined, function, object, other. Regexp flag bits: g 0, i 1, m 2, y 3, u 4, s 5, l 6, d 7, v 8.
+  `ObjectLiteral::kHasNullPrototype` is 16. `DefineKeyedOwnPropertyInLiteralFlag::kSetFunctionName` is 1.
+- Untranslated (37): the script, lookup, module, eval and with forms (13), the class forms (7 plus
+  `DefineKeyedOwnProperty`), the exception forms (3), the generator forms (3), `CallRuntimeForPair`, `CallJSRuntime`,
+  `InvokeIntrinsic`, `CreateArrayLiteral`, `GetTemplateObject`, `CreateMappedArguments`, `Abort`, `CallAnyReceiver`,
+  `JumpIfJSReceiverConstant`, `GetEnumeratedKeyedProperty`.

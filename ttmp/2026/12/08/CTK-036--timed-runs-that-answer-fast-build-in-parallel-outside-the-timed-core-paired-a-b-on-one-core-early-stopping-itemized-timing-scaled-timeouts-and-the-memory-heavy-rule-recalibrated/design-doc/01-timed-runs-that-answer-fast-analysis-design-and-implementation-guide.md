@@ -25,7 +25,7 @@ RelatedFiles:
       Note: Reconstructs the requests' job timelines and gate-core use from gated's saved state (read-only)
 ExternalSources: []
 Summary: 'Why a before/after speed measurement of one change took two hours on 2026-12-08 while uu''s gate cores sat idle, and how to make timed runs answer in minutes: build outside the timed job and in parallel, a paired A/B comparison interleaved on the one reserved core, early stopping per cell, one item per workload, timeouts and estimates from the arguments, a recalibrated memory-heavy rule, an expected-not-runnable cell, and a status line that says what is running.'
-LastUpdated: 2026-12-08T15:45:00-05:00
+LastUpdated: 2026-12-08T16:40:00-05:00
 WhatFor: 'The guide an implementer of CTK-036 reads first: the gate and the timing path from the ground up, the evidence, the analysis, the design with APIs, and the phased plan'
 WhenToUse: Before changing tools/bench, tools/uu/timed.sh, the timing family in .gate.d/, or the scheduler's timing, quiet-core and memory-heavy rules
 ---
@@ -51,15 +51,18 @@ r1379) and one of their branch ("after", r1454), each over every benchmark workl
 Each run went the same way. Its first attempt was **stopped by its 20-minute timeout** in round 2 of 5, and everything
 it had measured was lost. The second attempt, with 40 minutes, did the whole job:
 
-- it first **built** every benchmark on **one core** (6.0 min), inside the timed job, while holding uu's `timing`
-  resource;
-- then **built the program workloads again**, this time on the reserved timing CPU itself (5.9 min);
-- then **measured** for 24.6 min.
+- it first **built** every benchmark on **one core** (6.0 min in r1379, 5.9 in r1454), inside the timed job, while
+  holding uu's `timing` resource;
+- then **built the program workloads again**, this time on the reserved timing CPU itself (5.9 and 6.1 min);
+- then **measured** for 24.6 and 24.8 min.
 
 r1379 took 56.5 min and ended `FAIL` because of one *cell* (one workload built one way) that cannot work on main. While it ran, a checkpoint of the
 same developer waited 39.7 min for one 1.9-minute job, because memory-heavy jobs are not admitted beside a timed run,
 and a third request (a timing of another tree) waited 30.2 min and was cancelled. During the timed jobs, uu's twelve gate
-cores were 0–27 % busy. r1454 repeated the pattern an hour later (§6).
+cores were 0–27 % busy. r1454 repeated the pattern an hour later: 56.8 min, the first attempt lost the same way, and
+`FAIL` again, this time because `micropython/micropython ours` trapped at run time on the branch. The run had printed
+that trap in round 1, before 20:38:12; the request reported it at 21:14:58 (§6.4). From the first submission to having
+both numbers took 2 h 10 min, and 1,280 gate core-minutes sat idle while timed jobs ran (§7).
 
 **Why.** The timing family is one shell command that builds and then measures, so the build holds the timing resource
 and gets one core (§8.1). The benchmark runner rebuilds the programs inside the timed command (§8.2). The timed job is
@@ -309,7 +312,8 @@ when it has one (lines 442–449):
 
 ```ts
 const per = Math.max(0, (end.ms ?? ran) - j.fixedMs) / j.items.length;
-this.history.set(key, seen ? { perItemMs: seen.perItemMs * 0.7 + per * 0.3, n: seen.n + 1 } : { perItemMs: per, n: 1 });
+this.history.set(key, seen ? { perItemMs: seen.perItemMs * 0.7 + per * 0.3, n: seen.n + 1 }
+                          : { perItemMs: per, n: 1 });
 ```
 
 The **forecast** (`Scheduler.forecast`, line 1245; `docs/scheduler.md` lines 127–136) runs the scheduler forward on a
@@ -364,7 +368,8 @@ changes), and the element `{args}` the arguments after `--`:
 const argv = timing!.timing!.argv.flatMap(x => (x === '{args}' ? extra
   : [x.replaceAll('{label}', label).replaceAll('{commit}', commit)]));
 requests = requests.map(r => ({ ...r, task: `timing/${label}`,
-  demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, params: { argv: JSON.stringify(argv), label, commit } } : dm)) }));
+  demands: r.demands.map(dm => (dm.family === timing!.name
+    ? { ...dm, params: { argv: JSON.stringify(argv), label, commit } } : dm)) }));
 ```
 
 The argv travels as the demand's `params.argv`; it is part of what makes two jobs "the same work". The client uploads
@@ -453,7 +458,8 @@ lines 85–93). `--extra` works for kernels only.
 the P4 cycle model's worker processes (header line 21, lines 226–254). And `buildAll` builds programs **always**:
 
 ```ts
-/** build what the selection needs (kernels only with o.build; programs always: their run commands come from it) */
+/** build what the selection needs (kernels only with o.build;
+ *  programs always: their run commands come from it) */
 export async function buildAll(o: Options): Promise<Built> {
   …
   const tools = !o.kernels.length ? {} : o.build ? buildKernels(o.work, own, o.kernels, log) : kernelTools();
@@ -514,10 +520,12 @@ The most sensitive kernel is `kernel/fib`: recursive calls, nothing else. A per-
 - `~/ctk-uu/gated/server.log` lines 261–271 (submissions, the stop lines, the cancel).
 - The job directories `~/ctk-uu/gated/jobs/0cfb9f-j{1380,1420,1455,1456}/`: `job.json`, `status.json` (start),
   `end.json`, `stop`, `log`, `results.jsonl`.
-- `~/ctk-uu/results/eh-base-9f3b7f5.{json,state.txt}` and `eh-final-9fb10f8.state.txt`.
+- `~/ctk-uu/results/eh-base-9f3b7f5.{json,state.txt}` and `eh-final-9fb10f8.{json,state.txt}`.
 - The scheduler's state `~/ctk-uu/gated/state/scheduler.json`, read with `scripts/01-timeline-from-snapshot.py`
   (queue, start and end times of every job of r1379, r1381, r1407, r1421, r1454).
-- `npm run gate -- status r1454`, `explain r1454`, `hosts` (read-only), run during r1454.
+- `npm run gate -- status r1454`, `explain r1454`, `hosts` (read-only), run during r1454, and `status r1454` after
+  it ended.
+- `scripts/03-timeline-diagram.py` draws §6.2 from the times in §6.3 and §6.4.
 
 Inside a timed job, the phase boundaries come from the log: the job's start line (`#gate in … on CPUs 0,16; whole;
 <time>`), timed.sh's `before:` line (the build has ended), the results file's `started` (the in-run program rebuild has
@@ -526,27 +534,27 @@ ended, `bench.ts` line 284) and its rounds' `started` and `seconds`.
 ### 6.2 The diagram
 
 ```text
-UTC        19:00     19:10     19:20     19:30     19:40     19:50     20:00     20:10     20:20     20:30     20:40
-             |         |         |         |         |         |         |         |         |         |         |
-r1379 j1380   [BBBBBBRRRRRRMMMMMMMM]X                                          B = bench.ts build, 1 core
-(before)      19:05:12        19:25:12 timed out, all lost                     R = programs rebuilt on CPU 15
-      j1420                         [BBBBBBRRRRRRMMMMMMMMMMMMMMMMMMMMMMMMM]    M = measuring on CPU 15
-                                    19:25:12                  20:01:42 FAIL    X = stopped by the timeout
-r1381 j1382   [..............queued: timing held............]C                 C = cancelled
-              19:05:16                              19:35:26
-r1407 other   .   [jobs of the checkpoint, all done by 19:31:41]
-(check-       .   19:21:59
-point) j1413  .   [..........queued: memory-heavy beside a timed run.........][T]  T = torture ran 1.9 min
-              .                                                         20:01:42 20:03:39
-r1421 (pr)                                                                  [pr: 20:03:55-20:18:03]
-r1454 j1455                                                                                  [BBBBBBRRRRRRMMMMMM]X
-(after)                                                                                      20:18:12   20:38:12
-      j1456                                                                                                      [BBBB…
-                                                                                                                 20:38:12
+UTC          19:00     19:20     19:40     20:00     20:20     20:40     21:00     21:20
+             |         |         |         |         |         |         |         |
+r1379 j1380    BBBRRRMMMMX
+      j1420              BBBRRRMMMMMMMMMMMMF
+r1381 j1382    ...............C
+r1407 other            ooooo
+      j1413            ....................T
+r1421 (pr)                                  pppppppp
+r1454 j1455                                         BBBRRRMMMMX
+      j1456                                                   BBBRRRMMMMMMMMMMMMF
+
+B  build on one core (CPUs 0,16), holding timing   R  programs rebuilt on CPU 15
+M  measuring on CPU 15                             X  stopped by the 20-min timeout, all lost
+F  ended, exit 1 (FAIL)                            .  queued
+C  cancelled                                       o  r1407's other jobs (done by 19:31:41)
+T  r1407's torture job (1.9 min)                   p  r1421, a pr request
 ```
 
-(One character ≈ 1 minute. The R/M split of j1380 and j1455 is estimated from j1420's measured durations: their logs
-have no timestamps between timed.sh's `before:` line and the stop.)
+(One character ≈ 2 minutes; drawn by `scripts/03-timeline-diagram.py` from the times in §6.3 and §6.4. The R/M split of
+j1380 and j1455 is estimated from j1420's and j1456's measured durations: their logs have no timestamps between
+timed.sh's `before:` line and the stop.)
 
 ### 6.3 Each timed job, phase by phase
 
@@ -555,10 +563,15 @@ have no timestamps between timed.sh's `before:` line and the stop.)
 | j1380 (r1379, attempt 1, 20 min) | 19:05:12 | to 19:11:25 (6.2 min) | ≈6 min (est.) | round 1, then part of round 2 (log line 348 `== round 2 of 5`, 22 cells of 120) | 19:25:12 | stopped: `timed out after 20.0 min` (server.log line 267) |
 | j1420 (r1379, attempt 2, 40 min) | 19:25:12 | to 19:31:13 (6.0 min) | 19:31:13 to 19:37:07 (5.9 min) | 5 rounds, 293.6–296.0 s each, 19:37:07 to 20:01:42 (24.6 min) | 20:01:42 | exit 1 after 2,189.9 s (`end.json`); timed.sh `1829 s; exit 1` |
 | j1455 (r1454, attempt 1, 20 min) | 20:18:12 | to 20:24:35 (6.4 min) | ≈6 min (est.) | round 1, then part of round 2 (log line 348, 25 cells) | 20:38:12 | stopped: `timed out after 20.0 min` (server.log line 271) |
-| j1456 (r1454, attempt 2, 40 min) | 20:38:12 | J1456_BUILD | J1456_REBUILD | J1456_ROUNDS | J1456_END | J1456_HOW |
+| j1456 (r1454, attempt 2, 40 min) | 20:38:12 | to 20:44:08 (5.9 min) | 20:44:08 to 20:50:12 (6.1 min) | 5 rounds, 296.7–297.7 s each, 20:50:12 to 21:14:58 (24.8 min) | 21:14:58 | exit 1 after 2,206.3 s (`end.json`); timed.sh `1850 s; exit 1`; one failed cell (§6.4) |
 
 Why both first attempts stopped in round 2: the build and the rebuild take about 12 min of the 20, and one round takes
 about 4.9 min, so a 20-minute job reaches round 2 and never round 5.
+
+The two attempts of r1454 printed the same failure at the same place: log line 334, `micropython/micropython ours:
+trap: wasm trap: unreachable`, inside round 1 (line 227) and before `== round 2 of 5` (line 348). In j1456, round 1 ran
+from 20:50:12 to 20:55:09 (the results' round `started` times), so the line was printed in that window; j1455 had
+printed it before its stop at 20:38:12.
 
 ### 6.4 The requests
 
@@ -568,10 +581,28 @@ about 4.9 min, so a 20-minute job reaches round 2 and never round 5.
 | r1381 | timing of A's tree f2ed7f0+ (`eh-a-f2ed7f0`) | 19:05:16 | 19:35:26 | 30.2 min queued | cancelled by its requester; last blocked `timing on uu is held by j1420` |
 | r1407 | checkpoint of `ctk-032/eh` 9fb10f8 | 19:21:59 | 20:03:39 | 41.7 min | PASS by its suites (CTK-032 diary §5); the scheduler's item view says `fail` because it counts allowed failures |
 | r1421 | pr of `ctk-032/eh` | 20:03:55 | 20:18:03 | 14.1 min | its memory-heavy jobs ran freely: no timed job was running |
-| r1454 | timing of `ctk-032/eh` 9fb10f8 (`eh-final-9fb10f8`) | 20:18:12 | R1454_END | R1454_TOOK | R1454_VERDICT |
+| r1454 | timing of `ctk-032/eh` 9fb10f8 (`eh-final-9fb10f8`) | 20:18:12 | 21:14:58 | 56.8 min | `FAIL`: one cell, `micropython/micropython ours host (trap: wasm trap: unreachable)` |
 
 The `FAIL` of r1379 is expected: clang's MicroPython WebAssembly uses exception-handling instructions, which main's
 decoder (without EH) cannot read ("malformed section id"). It says nothing about speed.
+
+The `FAIL` of r1454 is of another kind. Its cell `micropython/micropython ours` was built and then trapped when run (the
+error of the program run, `bench.ts` line 346), while the same workload built with `ctkc` ran in every round (median
+4,051.2 ms; clang's 1,977.8 ms), and `micropython-nothrow` ran with all three builds (`eh-final-9fb10f8.json`). Whether
+this is a defect of the branch is CTK-032's question, not this ticket's; the CTK-032 landing diary at a55621e was
+written before r1454 ended and does not mention it. For this ticket it matters twice: the two requests print the same
+`FAIL` line although one is an expected gap and the other may be a bug (F10), and the trap was in the job's log
+more than 36.7 min before the request reported it (F7).
+
+The scheduler's own log lines for r1454 (from its saved state):
+
+```text
+20:18:12 submit: r1454 eh-land timing timing/eh-final-9fb10f8 on 416725587ea7676e:
+         0 items from evidence, 0 shared, 1 jobs
+20:38:12 timeout: j1455 bench/timed @x64 timed out on uu after 20.0 min;
+         j1456 runs it once more with 40.0 min
+21:14:58 done: r1454 eh-land timing timing/eh-final-9fb10f8: fail after 56.8 min
+```
 
 What `explain` said along the way:
 
@@ -582,7 +613,8 @@ What `explain` said along the way:
   left` and `expected to end in about 1 min (measured times; some of its jobs have run past their estimates)`; at
   20:38:49 (37 s into j1456) `running on uu for 37 s, about 11.2 min left` and `expected to end in about 10 min
   (measured times)`;
-- `status r1454` throughout: `ACTIVE … 0 items run, 1 still owed`.
+- `status r1454` throughout: `ACTIVE … 0 items run, 1 still owed`; after the end: `FAIL after 56.8 min … 1 items run …
+  bench/timed @x64: fail: timed`.
 
 ## 7. Where the time went
 
@@ -591,22 +623,24 @@ Every number below is computed from the sources in §6.1. "Core-minutes" multipl
 | quantity | value | how |
 |---|---|---|
 | time the `timing` resource was held, r1379 | 56.5 min | 19:05:12 to 20:01:42 |
-| time the `timing` resource was held, r1454 | R1454_HELD | 20:18:12 to R1454_END |
+| time the `timing` resource was held, r1454 | 56.8 min | 20:18:12 to 21:14:58 |
 | lost to timeouts | 40.0 min | j1380 and j1455, 20.0 min each, nothing kept |
-| single-core build inside timed jobs, CPU 15 idle meanwhile | 6.2 + 6.0 + 6.4 + J1456_B = BUILD_TOTAL min | the four jobs' build phases |
-| programs rebuilt on the reserved CPU | 5.9 min per completed attempt (measured, j1420); about the same in every attempt | the results' `started` minus timed.sh's `before:` |
-| measuring, per completed attempt | 24.6 min of 36.5 (67 %) | j1420: rounds from 19:37:07 to 20:01:42 |
+| single-core build inside timed jobs, CPU 15 idle meanwhile | 6.2 + 6.0 + 6.4 + 5.9 = 24.5 min | the four jobs' build phases |
+| programs rebuilt on the reserved CPU | 5.9 min (j1420) and 6.1 min (j1456), measured; about the same in every attempt | the results' `started` minus timed.sh's `before:` |
+| measuring, per completed attempt | 24.6 min of 36.5 (67 %); 24.8 min of 36.8 (67 %) | j1420: rounds from 19:37:07 to 20:01:42; j1456: from 20:50:12 to 21:14:58 |
 | share of each round spent timing `clang` | 90 of 295 s (31 %) | `scripts/02-cell-costs.py` on `eh-base-9f3b7f5.json` |
-| uu's 12 gate cores used by other jobs while timed jobs ran | j1380 64.5 of 240.1 core-min (27 %); j1420 14.9 of 438.1 (3 %); j1455 0.0 of 240.0 (0 %); J1456_USE | `scripts/01-timeline-from-snapshot.py` |
-| gate core-minutes idle while timed jobs ran | IDLE_TOTAL | 12 × duration minus the above, summed |
+| uu's 12 gate cores used by other jobs while timed jobs ran | j1380 64.5 of 240.1 core-min (27 %); j1420 14.9 of 438.1 (3 %); j1455 0.0 of 240.0 (0 %); j1456 0.0 of 441.3 (0 %) | `scripts/01-timeline-from-snapshot.py` |
+| gate core-minutes idle while timed jobs ran | 175.6 + 423.1 + 240.0 + 441.3 = 1,280.0 (21.3 core-hours) | 12 × duration minus the above, summed |
 | r1407's verdict delayed by the memory-heavy rule | 32.0 min | its other jobs had ended by 19:31:41; torture started 20:01:42; the verdict came at 20:03:39 |
 | r1407's torture job queued | 39.7 min, for a 1.9-min job | 19:21:59 to 20:01:42 |
 | r1381 queued behind r1379, then cancelled | 30.2 min | 19:05:16 to 19:35:26 |
-| forecast error at j1456's start | about 11.2 min predicted, ACTUAL_J1456 actual | `explain r1454` at 20:38:49 vs j1456's end |
-| time from the first submission to having both numbers | FIRST_TO_BOTH | 19:05:12 to R1454_END |
+| forecast error at j1456's start | about 11.2 min left predicted, 36.2 min actual | `explain r1454` at 20:38:49 vs j1456's end at 21:14:58 |
+| time from the first submission to having both numbers | 2 h 10 min (129.8 min) | 19:05:12 to 21:14:58 |
+| a failing cell already in the log, request still `ACTIVE` | more than 36.7 min | j1455 printed the trap before 20:38:12; `FAIL` at 21:14:58 |
 
 uu's load average stayed low throughout: 1.55 at 19:11:25, 2.39 at 19:31:13, 1.10 at 20:01:42, 1.51 at 20:24:35
-(timed.sh's `before:`/`after:` lines), and `1.12 1.39 2.32 of 32 CPUs` in `hosts` at 20:34.
+(timed.sh's `before:`/`after:` lines), and `1.12 1.39 2.32 of 32 CPUs` in `hosts` at 20:34; 1.14 at 20:44:08 and 1.04
+at 21:14:58 (j1456's `before:` and `after:`).
 
 ---
 
@@ -675,8 +709,8 @@ Each finding: what was observed, its cause in the code, and its consequence. The
 
 ### 8.6 F6: "Before" and "after" are two runs an hour apart, not a paired comparison
 
-- **Observed.** r1379 measured from 19:37 to 20:01, r1454's measurement starts after 20:44 at the earliest. The
-  comparison is made afterwards, by reading two tables.
+- **Observed.** r1379 measured from 19:37 to 20:01, r1454 from 20:50 to 21:14 (§6.3). The comparison is made
+  afterwards, by reading two tables.
 - **Cause.** A timed run measures one tree. `--extra NAME=DIR` can add another tree's prebuilt kernel objects
   (`bench.ts` header line 16, `kernels.ts` `soPath` lines 85–93), but not programs, and the gate has no way to send two
   trees in one timing request.
@@ -690,7 +724,9 @@ Each finding: what was observed, its cause in the code, and its consequence. The
 ### 8.7 F7: Nothing answers before the end
 
 - **Observed.** r1379's numbers existed only after 56.5 min; the question "what does EH cost on fib?" was answerable
-  from fib's cells after the first minutes of measuring.
+  from fib's cells after the first minutes of measuring. r1454's failing cell trapped in round 1 of both attempts
+  (§6.3); the request said `ACTIVE … 0 items run` until 21:14:58 and then `FAIL`, more than 36.7 min after the trap was
+  in the job's log.
 - **Cause.** `runAll` collects everything and returns once (lines 282–379); the job is one item (F3); and the rounds
   are the outer loop (line 315), so fib's fifth round comes 20 min after its first.
 - **Consequence.** No early answer, no early stop when the answer is already clear, and nothing on the dashboard or in
@@ -735,11 +771,13 @@ Each finding: what was observed, its cause in the code, and its consequence. The
 
 ### 8.10 F10: An expected failure makes the measurement FAIL
 
-- **Observed.** r1379 ended `FAIL` because `micropython/micropython ours` could not be built on main.
+- **Observed.** r1379 ended `FAIL` because `micropython/micropython ours` could not be built on main. r1454 ended
+  `FAIL` because the same cell, built on the branch, trapped when run (§6.4).
 - **Cause.** A build error makes the cell not ok (`judgeCell`, `bench.ts` lines 295–306), any not-ok cell makes `run`
   exit 1 (line 425), and the coarse line records `exited 1` as `fail`.
 - **Consequence.** A measurement, which AGENTS.md says is "reported, not gated", produces a red verdict for something
-  that is not a regression. Readers learn to ignore FAIL on timing requests, which hides a real wrong result.
+  that is not a regression. Readers learn to ignore FAIL on timing requests, which hides a real wrong result: r1379's
+  expected gap and r1454's run-time trap print the same status line, and only the cell's error tells them apart.
 
 ### 8.11 F11: Two smaller things found on the way
 
@@ -892,7 +930,8 @@ A program's launch command is a closure made during its build (`programs.ts` lin
 // ~/ctk-uu/bench/eh-ab/head/programs/micropython/micropython/ours.launch.json
 { "schema": "ctk-bench-launch/1", "workload": "micropython/micropython", "build": "ours",
   "cmd": "/…/trees/<tree>/apps/c/out/native/ctkwasi",
-  "args": ["--dir", "{root}", "--", "/…/bench/eh-ab/head/programs/micropython/micropython/ours.so", "micropython", "…"],
+  "args": ["--dir", "{root}", "--",
+           "/…/bench/eh-ab/head/programs/micropython/micropython/ours.so", "micropython", "…"],
   "error": null }
 ```
 
@@ -927,7 +966,8 @@ g.timing({
     memoryHeavy: 'compiles MicroPython and xz whole, as their real-world suites do (until D6 says otherwise)',
   },
   argv: ['bash', '-c', TIMED, 'timed', '{label}', '{commit}', '{work}', '{against}', '{args}'],
-  results: { dir: 'ctk-uu/results', files: ['{label}.json', '{label}.md', '{label}.csv', '{label}.state.txt'], to: 'tools/bench/out/results' },
+  results: { dir: 'ctk-uu/results', to: 'tools/bench/out/results',
+             files: ['{label}.json', '{label}.md', '{label}.csv', '{label}.state.txt'] },
 });
 ```
 
@@ -1044,7 +1084,11 @@ export interface Pair {
   decided: 'slower' | 'faster' | 'same' | 'undecided' | 'not-comparable';
   note?: string;           // why not comparable: one side not runnable (D8)
 }
-export interface Results { /* … */ comparison?: { base: { commit: string | null; work: string }; head: { commit: string | null; work: string }; band: number; pairs: Pair[] } }
+export interface Side { commit: string | null; work: string }
+export interface Results {
+  /* … as today … */
+  comparison?: { base: Side; head: Side; band: number; pairs: Pair[] };
+}
 ```
 
 `report` prints a comparison table (§12.7) and a geometric mean of the per-cell medians per build.
@@ -1171,7 +1215,8 @@ export function interval(ratios: number[]): { lo: number; hi: number; coverage: 
   return { lo: s[k - 1]!, hi: s[n - k]!, coverage: coverage(n, k) };
 }
 
-export function decide(ratios: number[], o: { band: number; minRounds: number; maxRounds: number }): Decision {
+export function decide(ratios: number[],
+                       o: { band: number; minRounds: number; maxRounds: number }): Decision {
   const n = ratios.length;
   const iv = n >= o.minRounds ? interval(ratios) : null;
   if (iv && iv.lo > 1 + o.band) return 'slower';
@@ -1394,7 +1439,9 @@ memoryHeavyBesideTiming?: number;
 // tools/gate/src/scheduler.ts, tryStart (lines 917–923)
 if (j.memoryHeavy) {
   const heavy = h.running.filter(x => this.jobs.get(x)!.memoryHeavy).length;
-  if (heavy >= (h.spec.memoryHeavyBesideTiming ?? 0)) { why ||= `memory-heavy: … (${heavy} beside it, at most …)`; … }
+  if (heavy >= (h.spec.memoryHeavyBesideTiming ?? 0)) {
+    why ||= `memory-heavy: … (${heavy} beside it, at most …)`; …
+  }
 }
 // and the timed job's own wait (lines 931–941) and the preemption order (lines 1066–1084) count above N only
 ```
@@ -1440,12 +1487,16 @@ two hours, so queues shrink. Revisit if `explain` keeps showing `timing on uu is
 
 A cell that cannot be built or run on one side for a known reason is not a wrong result. Today it is (F10).
 
-- **Cell kinds.** A cell is `measured`, `wrong` (a checksum differing from the other builds' or the other side's, a
-  failed check: a correctness bug) or `not-runnable` (its build failed, with the error). `ok` stays as today for
+- **Cell kinds.** A cell is `measured`, `wrong` (a run that traps or exits non-zero, a checksum differing from the
+  other builds' or the other side's, a failed check: a correctness bug) or `not-runnable` (its build failed, with the
+  error). `ok` stays as today for
   single-tree runs; the exit status changes: `run` exits 1 only for `wrong` cells.
 - **In a comparison**, a pair with a not-runnable side gets no ratio: `decided: 'not-comparable'`, `note: 'base not
   runnable: malformed section id'`. That is exactly r1379's MicroPython cell, which a comparison against main would show
   as "new on head" rather than as a failure.
+- **r1454's cell is the other kind.** `micropython/micropython ours` built on the branch and trapped when run
+  (`wasm trap: unreachable`) while `ctkc` ran the same workload. Under this rule it is `wrong`: the run still exits 1,
+  and with D4 its workload item fails in round 1, within about 5 min of the measurement's start, instead of at the end.
 - **Declared expectations** (optional): `--allow-unbuilt micropython/micropython:ours` turns a not-runnable cell into an
   expected one in single-tree runs, so the report separates expected gaps from surprises. A not-runnable cell that is
   not expected is printed at the top of the report, still without failing the run: a build that stops working is a
@@ -1472,19 +1523,21 @@ and, with itemized timing, `12 items run, 1 running, 27 still owed`. The same co
 
 ```ts
 export interface Timing extends FamilyDecl {
-  /** the timed command. Placeholders: {label}, {commit}, an {args} element (today); new: {work} (the label's work
-   * directory on the host), {against} (the base tree's path on the host, '' without --against), {againstCommit};
-   * in `build.argv` also {side} ('head' or 'base') */
+  /** the timed command. Placeholders: {label}, {commit}, an {args} element (today);
+   * new: {work} (the label's work directory on the host), {against} (the base tree's
+   * path on the host, '' without --against), {againstCommit}; in build.argv also {side} */
   argv: string[];
   results?: { dir: string; files: string[]; to: string };
   /** new: the build, run before the timed command as an ordinary job of `jobs` gate cores on the timing host
    * (needs `at:timing`), not holding `timing`; with --against, once in each tree */
   build?: { argv: string[]; jobs: number; minutes: number; timeout: number; memoryHeavy?: string };
-  /** new: prints the timed command's items for the arguments, one per line ({args} replaced); absent: `items` */
+  /** new: prints the timed command's items for the arguments, one per line
+   * ({args} replaced); absent: `items` */
   list?: string[];
   /** new: prints {"perItemMs","expectedMs","upperMs"} for the arguments; absent: `minutes` and `timeout` */
   estimate?: string[];
-  /** new: 'items': the command follows the job contract (GATED_ITEMS, GATED_RESULTS); default 'whole' (today) */
+  /** new: 'items': the command follows the job contract (GATED_ITEMS, GATED_RESULTS);
+   * default 'whole' (today) */
   runner?: 'items' | 'whole';
 }
 ```
@@ -1522,8 +1575,10 @@ export interface RequestView {
 export interface ItemRecord {
   /* … item, key, outcome, ms, passed, failed, skipped, error … */
   /** new: a timed item's measurements, by build; shown by wait and the dashboard, never judged */
-  measure?: Record<string, { ratio?: number; lo?: number; hi?: number; median?: number; rounds: number;
-                             decided?: 'slower' | 'faster' | 'same' | 'undecided' | 'not-comparable'; note?: string }>;
+  measure?: Record<string, {
+    ratio?: number; lo?: number; hi?: number; median?: number; rounds: number;
+    decided?: 'slower' | 'faster' | 'same' | 'undecided' | 'not-comparable'; note?: string;
+  }>;
 }
 ```
 
@@ -1610,11 +1665,12 @@ family whose runner follows the job contract and writes `measure` lines; `wait` 
 
 **Today, for the question "what does the EH change cost?"** (from §6–7):
 
-- the timing resource held: 56.5 min (r1379) + R1454_HELD (r1454) = TODAY_HELD;
-- the answer: only after both runs, FIRST_TO_BOTH after the first submission, then a manual comparison of two tables
+- the timing resource held: 56.5 min (r1379) + 56.8 min (r1454) = 113.3 min;
+- the answer: only after both runs, 2 h 10 min after the first submission, then a manual comparison of two tables
   whose difference includes an hour of drift;
 - around it: a checkpoint delayed 32.0 min, a timing request of another tree queued 30.2 min and cancelled, and
-  IDLE_TOTAL gate core-minutes idle while timed jobs ran.
+  1,280 gate core-minutes (21.3 core-hours) idle while timed jobs ran;
+- a failing cell (r1454's trap) reported more than 36.7 min after it was in the job's log.
 
 **With CTK-036, the same question** (`--against 9f3b7f5 --workloads kernels,programs --builds ours,ctkc`, band 2 %,
 5 to 10 rounds):
@@ -1626,7 +1682,7 @@ family whose runner follows the job contract and writes `measure` lines; `wait` 
 | program rebuild on CPU 15 | 0 | D1's manifests (§10.6) |
 | measurement at 5 rounds, both sides, ours and ctkc | about 34 min | per round, ours costs 98 s and ctkc 107 s on one side (`scripts/02-cell-costs.py` on r1379), so both sides cost 2 × 205 s = 410 s per round; × 5 rounds = 2,050 s |
 | undecided cells continuing to 10 rounds | about 5 min | if the 17 of 119 cells whose spread exceeded 5 % in r1379 stay undecided and cost an average cell's time: 17/119 × 34 min |
-| **timing resource held** | **about 34–40 min** | instead of TODAY_HELD |
+| **timing resource held** | **about 34–40 min** | instead of 113.3 min |
 | **first answer: fib, both builds** | **about 6–7 min after submission** | build 3 min, then fib's 5 paired rounds for ours and ctkc: 5 × 2 × (8.1 + 8.7) s = 168 s; fib's cell costs from r1379 |
 | with `--first fib --stop-if-slower 5` and a slow poll | the run ends there | §12.6 |
 

@@ -83,8 +83,8 @@ for tj in sorted((j for j in jobs.values() if j["family"] == "bench/timed" and j
     for j in jobs.values():
         if j.get("host") != "uu" or j["id"] == tj["id"] or not j.get("startedAt"):
             continue
-        s, e = j["startedAt"], j.get("endedAt") or saved
-        o = max(0, min(b, e) - max(a, s))
+        js, je = j["startedAt"], j.get("endedAt") or saved
+        o = max(0, min(b, je) - max(a, js))
         if o:
             used += o / 60000 * (j.get("width") if j.get("width") is not None else j["cores"])
     span = (b - a) / 60000
@@ -94,5 +94,7 @@ for tj in sorted((j for j in jobs.values() if j["family"] == "bench/timed" and j
 ids = set(wanted) | {j["id"] for j in jobs.values() if j.get("createdFor") in wanted}
 print("\nscheduler log lines naming them:")
 for e in s.get("log", []):
+    if not isinstance(e, dict):
+        continue
     if any(f"{i} " in e["text"] or e["text"].startswith(f"{i}") for i in ids):
         print(f"  {t(e['at'])} {e['kind']}: {e['text']}")

@@ -236,3 +236,86 @@ depend on r1454's second attempt (j1456) are placeholders until it ends.
 ### Technical details
 
 - N/A beyond the above.
+
+## Step 3: r1454's end, the numbers filled in, and the timeline redrawn
+
+r1454's second attempt (j1456) ended at 21:14:58 with exit 1, and the request with `FAIL after 56.8 min`. The failing
+cell is not r1379's expected gap: `micropython/micropython ours` was built on the branch and trapped at run time
+(`trap: wasm trap: unreachable`), while `ctkc` ran the same workload. Both attempts printed the trap in round 1 (log line
+334 of j1455 and j1456), so it was in a job log before 20:38:12 and the request reported it more than 36.7 min later.
+I filled every placeholder of the guide from read-only sources, redrew §6.2 with `scripts/03`, and added the trap to F7,
+F10 and D8. I did not judge whether the trap is a CTK-032 defect; that is CTK-032's question.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** record r1454's real outcome and finish the guide's numbers before delivering it.
+**Inferred user intent:** every number in the guide comes from a checked source.
+**Commit (code):** see Step 4.
+
+### What I did
+
+- Read the background watch's output (it had waited on uu for j1456's `end.json`): `{"exit":1,"signal":null,
+  "timedOut":false,"ms":2206307}`; the record `{"item":"timed","key":"suite","outcome":"fail","ms":2206302,
+  "error":"exited 1"}`; timed.sh `after: load 1.04 1.10 1.19; 2026-12-08T16:14:58-05:00; 1850 s; exit 1`.
+- `ssh manuel@uu.local` with a short python3 over `~/ctk-uu/results/eh-final-9fb10f8.json`: `started`
+  20:50:12.524Z, `finished` 21:14:58.580Z; rounds at 20:50:12, 20:55:09, 21:00:06, 21:05:03, 21:10:00 of 296.7, 297.4,
+  296.8, 297.5, 297.7 s, CPU at 3794–3797 MHz; one bad cell, `micropython/micropython ours: trap: wasm trap:
+  unreachable`; the micropython cells' medians (clang 1,977.8 ms, ctkc 4,051.2 ms; `micropython-nothrow` ok with all
+  three builds).
+- `npm run -s gate -- status r1454` from the eh-land worktree (read-only): `FAIL after 56.8 min  timing
+  timing/eh-final-9fb10f8 on 416725587ea7676e (r1454)`, `1 items run`, `bench/timed @x64: fail: timed`.
+- `scripts/01-timeline-from-snapshot.py … r1454`: j1456 queued and started 20:38:12, ended 21:14:58, ran 36.8 min,
+  attempt 2, timeout 40 min; other jobs used 0.0 of 441.3 gate core-minutes during it; the scheduler's log lines
+  `timeout: j1455 … j1456 runs it once more with 40.0 min` and `done: r1454 … fail after 56.8 min`.
+- `grep -n "unreachable\|== round\|before:"` over both jobs' logs: the trap at line 334, between `== round 1` (227) and
+  `== round 2` (348), in both.
+- Filled the guide: §6.3's j1456 row, §6.4's r1454 row and a paragraph on the trap with the scheduler's log lines, §7's
+  rows (r1454 held 56.8 min; builds 6.2 + 6.0 + 6.4 + 5.9 = 24.5 min; idle 175.6 + 423.1 + 240.0 + 441.3 = 1,280.0
+  core-minutes; forecast 11.2 min left at 20:38:49, 36.2 min actual; 2 h 10 min from 19:05:12 to 21:14:58; a new row
+  for the trap's lag), §21 (113.3 min held), the Summary, F6, F7, F10 and D8 (a run that traps is `wrong`, not
+  `not-runnable`). §6.2 is now `python3 -I scripts/03-timeline-diagram.py 20:50:12 21:14:58` with a legend.
+- Updated index.md (overview numbers, script 03 linked) and changelog.md.
+
+### Why
+
+- The guide's waste numbers and the timeline depended on j1456's end; the brief asked for r1454's real outcome.
+
+### What worked
+
+- Waiting with one background `ssh` loop on `end.json` instead of polling `status`.
+
+### What didn't work
+
+- `scripts/01` failed on its last section: `AttributeError: 'int' object has no attribute 'get'` at line 96. The
+  core-use loop assigned `s, e = j["startedAt"], …`, shadowing `s`, the scheduler state, in every run where another
+  job overlapped a timed job; I did not go back to check whether the earlier runs' output ended in the same error (I
+  had read their tables, which come before). Renamed the loop variables to `js, je`; the rerun printed the three log
+  lines above. A first guess (non-dict log entries) added a harmless `isinstance` guard that stays.
+
+### What I learned
+
+- The two `FAIL`s of the day look identical in `status` but are different in kind: r1379's is a known decoder gap on
+  main, r1454's is a run-time trap on the branch. That makes F10's point with real data, and it shows D8 must keep a
+  trapping run `wrong`.
+
+### What was tricky to build
+
+- Stating the trap's lag truthfully: the log has no timestamp for line 334 in j1455, only the bound that it came before
+  the stop at 20:38:12.284; 21:14:58.580 minus that is 36.77 min, so the guide says "more than 36.7 min".
+
+### What warrants a second pair of eyes
+
+- The micropython trap on `ctk-032/eh` (`ours` only) should reach CTK-032's developer; this ticket only records it.
+
+### What should be done in the future
+
+- Commit, push, upload (Step 4).
+
+### Code review instructions
+
+- §6.3–§7 of the guide against the commands above; `git diff` of `scripts/01-timeline-from-snapshot.py`.
+
+### Technical details
+
+- N/A beyond the above.

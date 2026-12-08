@@ -31,7 +31,10 @@ gate, one of main (r1379) and one of the branch (r1454), with the same arguments
 core inside the timed job while holding uu's `timing` resource, rebuilt the program workloads on the reserved CPU, was
 stopped by its fixed 20-minute timeout in round 2 of 5 (losing everything), and started over with 40 minutes. Meanwhile
 uu's twelve gate cores were 0–27 % busy, a checkpoint waited 39.7 min for one 1.9-minute memory-heavy job, and another
-timing request waited 30.2 min and was cancelled.
+timing request waited 30.2 min and was cancelled. Both runs held `timing` for 113.3 min together and ended `FAIL`
+(r1379 for an expected gap on main; r1454 because `micropython/micropython ours` trapped at run time on the branch, a
+trap its log showed more than 36.7 min before the request reported it). Both numbers existed 2 h 10 min after the first
+submission, and 1,280 gate core-minutes sat idle while timed jobs ran.
 
 The design (D1–D9): build outside the timed job and in parallel; compare base and head in one timed run, interleaved
 on the one reserved core; stop each comparison when decided and the whole run when the question is answered; one item
@@ -46,7 +49,7 @@ with its cost.
 - **The guide** (read first): [design-doc/01-timed-runs-that-answer-fast-analysis-design-and-implementation-guide.md](./design-doc/01-timed-runs-that-answer-fast-analysis-design-and-implementation-guide.md)
 - **Diary** of the analysis: [log/01-diary-analysis-and-design-guide.md](./log/01-diary-analysis-and-design-guide.md)
 - **Evidence scripts** (read-only, run on uu over ssh): [scripts/01-timeline-from-snapshot.py](./scripts/01-timeline-from-snapshot.py),
-  [scripts/02-cell-costs.py](./scripts/02-cell-costs.py)
+  [scripts/02-cell-costs.py](./scripts/02-cell-costs.py); the timeline drawing: [scripts/03-timeline-diagram.py](./scripts/03-timeline-diagram.py)
 - **Related Files**: see the frontmatter, and the guide's §24
 - Origin: CTK-032's landing diary, "Findings to act on" 1 (branch `ctk-032/eh`)
 

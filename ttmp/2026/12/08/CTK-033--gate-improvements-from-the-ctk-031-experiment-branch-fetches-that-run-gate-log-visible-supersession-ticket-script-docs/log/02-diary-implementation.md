@@ -506,3 +506,55 @@ something worse than the plan's account on a one-host cluster: the request never
 
 ### Technical details
 - Note form: `fetch broken-data failed on here (exit 1): Error: ENOTEMPTY: directory not empty, rename`.
+
+## Step 9: B3 — an ended request is judged by the suites it was submitted with
+
+The demands already carried their suites (`run.suite`, what each job runs), and the dashboard already judged by them;
+only the CLI looked the suite up by name in its own checkout. `records` now returns the submitted suite, the judge uses
+it by default, and `wait --as-configured` keeps the old behaviour on request.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item B3, with tests and docs.
+**Inferred user intent:** One request, one verdict, whoever asks and from wherever.
+**Commit (code):** 716fe10 — "gate: an ended request is judged by the suites it was submitted with; wait --as-configured (CTK-033 B3)"
+
+### What I did
+- `src/remote.ts` `DemandRecords.submitted`; `src/types.ts`/`src/scheduler.ts` `RequestView.config`;
+  `src/verdict.ts` `JudgeOptions`, `DemandVerdict.suite`/`by`, `judgeRequest(…).by`; `src/cli.ts` `judgedNote`
+  (replacing `otherTree`), `wait --as-configured`, `ledgerLines`/`logLines` without a `suites` parameter (they read
+  `DemandVerdict.suite`).
+- Test: `test/remote.test.ts` new case (judge across a configuration change and a restart); `test/cli.test.ts`
+  adjusted to the new signatures.
+- Docs: cli.md event commands, `wait`, `status`; user guide §1 diagram and paragraph.
+
+### Why
+- The dashboard's `judgedOf` (`src/dash.ts`) already judged by `ds.spec.run?.suite`; the CLI now agrees with it.
+
+### What worked
+- `✔ remote: an ended request is judged by the suites it was submitted with …` (1.3 s); with
+  `src/{remote,verdict,scheduler,types}.ts` at HEAD: `AssertionError [ERR_ASSERTION]: the snapshot keeps the submitted
+  suite … actual: undefined`. Restored; `npm test`: `ℹ tests 166 … ℹ pass 166 ℹ fail 0`.
+
+### What didn't work
+- No failures observed.
+
+### What I learned
+- The scheduler snapshot stores each demand's `spec` whole, `run` included, so nothing extra was needed for restarts.
+
+### What was tricky to build
+- Requests from before B3 carry no `run.suite` on some or all demands; `by: 'mixed'` makes the note honest about it.
+
+### What warrants a second pair of eyes
+- `records` now returns each demand's whole suite definition; for a `pr` with ~120 demands that is a larger reply, still
+  one message.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 716fe10 -- tools/gate/src/verdict.ts tools/gate/src/cli.ts`.
+
+### Technical details
+- Note forms: `(judged by the expectations it was submitted with, config …; this checkout is tree …)`, `(judged by this
+  checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`.

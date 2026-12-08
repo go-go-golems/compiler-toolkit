@@ -105,7 +105,7 @@ test('remote: items listed on the host, lines streamed per item, a suite run who
       ['whole', true, 'a 2/0,b 1/0'],
       ['known', true, 'k 18/2'],
     ]);
-    assert.equal(judged.ok, true, 'by the counts of suites.ts, the request passes');
+    assert.equal(judged.ok, true, 'by the suites\' counts, the request passes');
     assert.equal(remote.sched.ledger(id).length, 20 + 1 + 20);
   } finally {
     ex.d.stop();

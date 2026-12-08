@@ -1,4 +1,4 @@
-// reporter.ts — a node:test reporter for the gate (README.md, "npm test"). The gate runs a workspace's own `npm test`
+// reporter.ts — a node:test reporter for the gate (docs/user-guide.md §3.2, `node-test`). The gate runs a workspace's own `npm test`
 // with this reporter added through NODE_OPTIONS (beside the usual spec reporter on stdout):
 //
 //   NODE_OPTIONS="--test-reporter=spec --test-reporter-destination=stdout

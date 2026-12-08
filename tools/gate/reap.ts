@@ -1,6 +1,6 @@
-// reap.ts — what an agent killed outright leaves behind, removed by the next one on its host (README.md, "How a run
-// works"). Every agent registers in <root>/gate-agents/<run>.json: its pid, its run directory, its tree (a copy, or
-// the worktree itself), and the process group of every child it starts. Its normal end, and its end when the driver
+// reap.ts — what an agent killed outright leaves behind, removed by the next one on its host (docs/scheduler.md).
+// Every agent registers in <root>/gate-agents/<run>.json: its pid, its run directory, its tree (a copy, or the worktree
+// itself), and the process group of every child it starts. Its normal end, and its end when the driver
 // goes away (its input ends: a dropped connection, a crashed driver), remove its copy and the entry. An agent killed
 // outright (SIGKILL, the OOM killer) cannot: its jobs run on in their own process groups and its copy stays. So every
 // agent, when it starts, reaps the entries whose agent is gone: it kills the processes of the recorded groups that

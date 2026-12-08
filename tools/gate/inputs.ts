@@ -1,4 +1,4 @@
-// inputs.ts — what each suite reads, declared (CTK-029 design §6.6; README.md, "Declared inputs"), and the fingerprint
+// inputs.ts — what each suite reads, declared (CTK-029 design §6.6; docs/user-guide.md §5), and the fingerprint
 // of those inputs on a tree. Selection follows the declarations (select.ts), the catalogue fingerprints its families
 // with the same function (src/inputs.ts), and every job of gated runs enforced (job.ts): in a copy of the tree that holds
 // only its inputs, where a read of any other file of the tree fails, naming the file ("read outside its inputs").

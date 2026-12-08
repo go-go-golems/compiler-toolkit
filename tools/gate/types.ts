@@ -1,5 +1,5 @@
 // types.ts — the gate's data: what a repository declares in .gate.d/ (suites, hosts, events, campaigns, timing and
-// proposed families, data to fetch, the server's deployment: README.md, "Configuring a repository"), and what a job
+// proposed families, data to fetch, the server's deployment: docs/config-api.md), and what a job
 // reports.
 
 import type { RunnerRecord } from './records.ts';
@@ -11,7 +11,7 @@ export type Arch = 'x64' | 'arm64';
 export type Tier = 'quick' | 'affected' | 'full';
 
 /** how a job reports its results:
- *  - records:   the runner appends one `ctk-records/2` line per item to the file GATED_RESULTS names (README.md, "Items");
+ *  - records:   the runner appends one `ctk-records/2` line per item to the file GATED_RESULTS names (docs/user-guide.md §3);
  *  - node-test: `npm test` with reporter.ts injected through NODE_OPTIONS, which appends one such line per test file
  *               and checks mode;
  *  - exit:      no records of its own: one record `ok` from its exit status (a type-check) */
@@ -25,7 +25,7 @@ export interface Expectation {
 /** a toolchain whose version a suite's results depend on (agent.ts toolchain(): the host's) */
 export type Tool = 'node' | 'cc' | 'clang' | 'gcc' | 'make' | 'wasi-sdk';
 
-/** what a suite reads beyond the defaults (inputs.ts; README.md, "Declared inputs") */
+/** what a suite reads beyond the defaults (inputs.ts; docs/user-guide.md §5) */
 export interface InputDecl {
   /** the paths it reads inside each of its own workspaces, relative to it (globs; default: all of it) */
   own?: string[];

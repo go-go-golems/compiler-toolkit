@@ -68,13 +68,6 @@ sends `pr` on a pull request's final tree and `integrate` on a combined branch. 
 
 The design and its history are CTK-029's: `ttmp/2026/12/07/CTK-029--*/design-doc/` and the diaries in `log/`.
 
-Some messages and code comments name sections of this README that are now in the guide:
-
-- **"Configuring a repository"**: the user guide, §2 (a worked example), and `docs/config-api.md`.
-- **"Declared inputs"**: the user guide, §5, which also shows what a `read outside its inputs` failure looks like and
-  where to declare the file.
-- **"Items"** and **"Records"**: the user guide, §3.
-
 ## This repository's configuration
 
 `.gate.d/` holds eleven scripts and a helper:

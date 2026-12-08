@@ -7,7 +7,7 @@
 //     the tools, the npm workspace list, and the hash of its definition: what a fingerprint takes of how it runs);
 //   - for each case (the pull requests of 2026-12-07, and phase 6's single changed files) and each event: the requests
 //     the planner makes, demand by demand, with a stub fingerprint (family|variant|arch), since the harness part of
-//     the real one changes with the move (README.md, "Declared inputs").
+//     the real one changes with the move (docs/user-guide.md §5).
 //
 // It depends on no module of the gate: the caller gives the families and a plan function, so that the same code
 // snapshots the planner before the move (fixtures/plans-phase7.json, written by the ticket's scripts/06) and after it

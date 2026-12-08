@@ -164,7 +164,7 @@ const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
     test: 'bench t:apps/c tc:apps/workbench tc:tools/bench',
     checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native t:apps/c t:apps/workbench t:tools/bench',
   },
-  // zstd's manifest changed: the gate's and gated's tests read the manifests (suites.ts); apps/wasm's changes are tests,
+  // zstd's manifest changed: the gate's and gated's tests read the manifests (.gate.d/); apps/wasm's changes are tests,
   // which the spec runner does not read (declared inputs): no spec/native-checked
   '#27': {
     test: 'bench spec/native t:apps/c t:apps/wasm t:packages/backend t:packages/mid tc:apps/workbench tc:tools/bench',

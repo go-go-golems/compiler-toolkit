@@ -78,7 +78,7 @@ test('verdicts: expected counts reached, skips reported, a higher count passes w
     ],
   );
   assert.match(r.verdicts.find(v => v.key === 'spec/native/v1')!.message, /10 passed, 3 skipped/);
-  assert.match(r.verdicts.find(v => v.key === 'spec/native/v2')!.message, /expected 20: raise it/);
+  assert.match(r.verdicts.find(v => v.key === 'spec/native/v2')!.message, /expected 20: raise the suite's expect in \.gate\.d\//);
 });
 
 test('verdicts: a missing record, a count below expectation and a failure each fail', () => {

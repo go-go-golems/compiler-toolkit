@@ -144,3 +144,103 @@ with CTK-029's own changes."
 
 ### Technical details
 - N/A
+
+## Step 3: The switch, wired: enforced jobs, toolchains, REUSE, evidence that lasts its 7 days
+
+Reuse is on. Phase 6 left the switch "ready and off" with three conditions (every job enforced, the hosts'
+toolchains to the planner, `REUSE` on the server), and phase 4 left two gaps (evidence pruned with its jobs after two
+days; whose `suites.ts` judges). Wiring them, I found that the fingerprint did not cover how a suite runs, which would
+have made reuse unsafe, and closed that too.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Relayed by the coordinator during this step: "uu can now reach bling directly.
+Run from uu, `ssh -o BatchMode=yes bling.local hostname` prints `bling`. […] So uu's server should start bling's executor
+itself. Don't use `server attach bling` from the laptop, unless the executor needs something `restrict` forbids; if it
+does, report what, rather than loosening it. Update tasks.md's item on bling's trust: done, with this key and these
+restrictions."
+**Assistant interpretation:** wire the switch; turn reuse on only if it is safe; start bling's executor from uu.
+**Inferred user intent:** evidence reused across trees, without a false pass.
+**Commit (code):** 0bde31b — "gated: evidence reuse switched on (REUSE), behind enforced jobs, the hosts' toolchains
+and fingerprints that cover how a suite runs"
+
+### What I did
+- **Enforced jobs.** gated's jobs are `tools/gate/job.ts`, so phase 6's enforced block went there too: `enforce` in
+  the job file; a copy of the suite's declared inputs in the job's directory (outside every tree), under strace; the
+  end says `enforced: {files, traced}`, `outside: [...]`, or `unenforced: why`. No strace on a host: the job ends
+  `infra` (it would not be evidence). `remote.ts` sends `enforce` with every suite's job (not a timed run's command)
+  and vets each end (`vet`): a read outside makes every item of the job fail with `read outside its inputs: …`; a job
+  without an enforced end (agent killed outright, host lost) has its streamed lines dropped, and the items run again.
+- **Toolchains.** `hostd.ts`'s hello carries `toolchain(env)` (tools/gate/agent.ts's, with the host's env: the jobs'
+  node and environment). The server's new `toolchains` op answers per architecture when every host of it is connected
+  and they agree. `cli.ts` connects first, asks, and plans with them (a dry run plans without, and says so).
+- **REUSE** in `remote.ts`, also after a restart (the policy is taken from code, not from the snapshot).
+- **Evidence for 7 days.** `Scheduler.prune` dropped jobs after 2 days even when evidence named them, and `records()`
+  reads an evidence item's line from the job that proved it: a request reusing 3-day-old evidence would have had items
+  with no line, a failing verdict. Now prune drops evidence past `evidenceMaxAgeMs` and keeps the jobs that live
+  evidence names (with their dependents cleared). The store stays the snapshot: `restore()`, the restart scenario
+  and the per-job lines files exist; node:sqlite would be new code for the same thing.
+- **The fingerprint (found while wiring).** It covered the declared files, data pins and tool versions, but not the
+  suite's own definition in `suites.ts` nor tools/gate's harness (job.ts, the reporter, records.ts, hosts.ts's env).
+  Under `REUSE`, a change to a suite's argv, or to the reporter that counts tests, would have reused another tree's
+  passes. `ctk-inputs/3` adds a hash of the definition (cwd, argv, lister, env, report, jobs, timeout, engine; not the
+  expectations, which the client applies to the records afterwards) and the git ids of `tools/gate/*.ts` but
+  `suites.ts` and `events.ts`. Selection is unchanged (what a change reaches is still the declared inputs).
+- **The verdict:** the client's, with its own `suites.ts`, which is the request's tree's: the client submits the
+  worktree it runs in. A server-side judge would mean importing each tree's `suites.ts` into the long-lived server (or a
+  judging agent per request) for no case that occurs. `wait`, `status` and `ledger` from another checkout now print
+  that they judge another tree's request.
+- **bling's executor from uu:** `server.ts --ssh-hosts bling`, `deploy.ts sshExecutor` (the same command `attach`
+  ran from the laptop: `cd …/gated/app && exec node tools/gated/src/hostd.ts --name bling`), restarted with backoff up
+  to 5 minutes; `server attach` refuses a host the server starts itself (two executors would displace each other).
+- **The 30 s grace waste:** not fixed. Taking a lost job's late results needs a new scheduler entry (results for a job
+  already ended, delivered to the continuation job's items still queued) and the executor not to `forget` such jobs on
+  hello. Not small; it stays in tasks.md. Under enforcement it also needs the end's trace verdict, so it waits for the
+  end anyway.
+- Tests: `remote.test.ts` "every job enforced; a read outside the declared inputs fails each item by name; toolchains
+  from the hello" (fixture runner mode `peek`, which looks for `secret.txt`: undeclared → 20 failing items naming it;
+  declared → pass, `enforced.traced`, 20 items of evidence); the prune test now checks expiry; `enforce.test.ts`: argv
+  changes the fingerprint, expectations don't, `tools/gate/job.ts` does, `suites.ts`/`events.ts`/tests don't.
+
+### Why
+- The design: evidence reuse is switched on last, behind enforced inputs; "a false pass is worse than any amount of
+  overtesting".
+
+### What worked
+- `node --test test/*.test.ts`: tools/gated `tests 99, pass 99`; tools/gate `tests 43, pass 43`; `node sim/run.ts` →
+  `128 of 128 expectations hold`; tsc clean.
+- `npm run -s gate -- --local full --enforce --hosts laptop --suites test/tools/gated --no-cache` → `pass laptop
+  test/tools/gated checks-off 96 (3 skipped) 31 s`.
+
+### What didn't work
+- The first enforced run of test/tools/gated (`npm run -s gate -- --local full --enforce --hosts laptop --suites
+  test/tools/gated,test/tools/gate --no-cache`) hung after `pass test/tools/gate: checks-off 42 (23 s)`: inside the
+  enforced job (under strace), the remote tests' own enforced jobs found no working strace (strace does not nest),
+  ended `infra`, and their requests waited. Stopped the task; no process was left (`pgrep -af
+  "test_tools_gated|remote.test|items-runner|agent.ts --job"`: none), removed `/tmp/gated-remote-sCnjpA`. Fix: the
+  remote tests enforce where `haveStrace()`, and the enforced test skips otherwise, as tools/gate's own does.
+  tools/gated's minimum is 96 (99 in a checkout, 97 in a gate's copy, 96 enforced).
+
+### What I learned
+- An item's line is the evidence the client judges; evidence without its line is a failing verdict, so jobs must
+  live as long as their evidence.
+
+### What was tricky to build
+- `vet` on items already streamed: lines arrive before the end, and only the end says whether the run was enforced and
+  clean. Lines stay with the server until the end; the scheduler sees results only at `endJob`, so vetting there is
+  enough, and the lines file is rewritten (the reload takes the first line per item).
+
+### What warrants a second pair of eyes
+- `remote.ts vet` and `toolchains()`; `inputs.ts` `HARNESS` (gate.ts is in it: a change to the old driver re-runs
+  everything under reuse, which is conservative).
+- Evidence and the snapshot's size: every proven item is a `Proof` in `scheduler.json`, written whole at most once a
+  second. Its size after the gate is in Step 5.
+
+### What should be done in the future
+- Late results of jobs that ended in the executor's grace (tasks.md).
+
+### Code review instructions
+- `git show 0bde31b -- tools/gate/job.ts tools/gated/src/remote.ts tools/gated/src/scheduler.ts tools/gate/inputs.ts`.
+- `cd tools/gated && node --test test/remote.test.ts`.
+
+### Technical details
+- The fail line for an item without a line: `{schema, item, key: 'suite', ms: 0, outcome: 'fail', error}`.

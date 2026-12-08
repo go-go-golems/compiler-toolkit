@@ -498,7 +498,7 @@ export class Scheduler {
 
   /** a job that takes over some items of one that ended without their outcomes */
   private continueJob(old: Job, items: string[], now: number, patch: Partial<Job>): Job {
-    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, avoid: [...old.avoid], ...patch };
+    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, lastBlock: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, avoid: [...old.avoid], ...patch };
     this.jobs.set(j.id, j);
     const mine = new Set(items);
     for (const ref of old.dependents) {
@@ -996,6 +996,7 @@ export class Scheduler {
   private block(j: Job, kind: NonNullable<Job['blockKind']>, why: string): false {
     j.blockKind = kind;
     j.blocked = why;
+    if (j.lastBlock?.kind !== kind || j.lastBlock.why !== why) j.lastBlock = { kind, why };
     return false;
   }
 

@@ -25,6 +25,7 @@ npm run -s gate -- test                    # the same through gated on uu and bl
 npm run -s gate -- checkpoint              # at a milestone (agents)
 npm run -s gate -- pr                      # a pull request's final tree (the coordinator)
 npm run -s gate -- server up               # deploy and start gated on uu (once; `server down` stops it)
+npm run -s gate -- dashboard               # watch it: gated's read-only dashboard, forwarded over ssh (docs/dashboard.md)
 ```
 
 `config` and `plan` need nothing but the worktree:
@@ -64,7 +65,7 @@ sends `pr` on a pull request's final tree and `integrate` on a combined branch. 
 | [`docs/cli.md`](docs/cli.md) | every command, option and exit code |
 | [`docs/config-api.md`](docs/config-api.md) | every `g.*` function of a `.gate.d/` script and every field it takes, with types, defaults and checks |
 | [`docs/scheduler.md`](docs/scheduler.md) | how gated decides: ranks, fair share, backfilling, preemption, failures, evidence across trees; the simulation and its scenarios |
-| `docs/dashboard.md` | the dashboard (CTK-030, coming) |
+| `docs/dashboard.md` | the dashboard: a read-only page of what gated runs and why jobs wait |
 
 The design and its history are CTK-029's: `ttmp/2026/12/07/CTK-029--*/design-doc/` and the diaries in `log/`.
 

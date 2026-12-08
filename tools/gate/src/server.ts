@@ -5,6 +5,8 @@
 //                                                      the deployment (deploy.ts: what `server up` wrote from the
 //                                                      client's configuration): the server's host's executor started as
 //                                                      a child, those of sshHosts over ssh, the others dialling in
+//   … --http 127.0.0.1:8731                            also serve the dashboard (dash.ts), read-only, on a loopback
+//                                                      address (`server up` passes it unless g.server's dashboard is false)
 //
 // A client writes one JSON object per line and gets one line back for each, with the same `re`:
 //
@@ -33,6 +35,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Local } from './local.ts';
 import type { LocalOptions } from './local.ts';
+import type { Dashboard, DashMeta, DashSource } from './dash.ts';
 import type { Link } from './remote.ts';
 import type { Scheduler } from './scheduler.ts';
 import type { RequestSpec, RequestView } from './types.ts';
@@ -184,10 +187,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   };
   const log = (l: string) => process.stderr.write(`${new Date().toISOString()} ${l}\n`);
   let backend: Backend;
+  let source: DashSource;
+  let meta: DashMeta = { name: 'gated', mode: 'live', pid: process.pid };
   const children: { stop(): void }[] = [];
   if (opt('--config')) {
     const config = ((await import(pathToFileURL(resolve(arg('--config'))).href)) as { default: LocalOptions }).default;
-    backend = new Local(config);
+    const local = new Local(config);
+    backend = local;
+    source = { sched: local.sched };
   } else {
     if (opt('--lock')) {
       const { tryLockFile } = await import('../lock.ts');
@@ -202,7 +209,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const deploy = resolve(arg('--deploy'));
     const d = readDeploy(deploy);
     log(`deployment from config ${d.config}: the server on ${d.server.host}, hosts ${d.server.hosts.join(', ')}`);
-    backend = new Remote({ hosts: remoteHosts(d, d.server.hosts), state: resolve(arg('--state')), lister: d.server.host, log });
+    const remote = new Remote({ hosts: remoteHosts(d, d.server.hosts), state: resolve(arg('--state')), lister: d.server.host, log });
+    backend = remote;
+    source = remote;
+    meta = { ...meta, name: `gated · ${d.server.host}`, config: d.config };
     children.push(childExecutor(backend, d.server.host, log, undefined, deploy));
     for (const h of d.server.sshHosts) children.push(childExecutor(backend, h, log, sshExecutor(d, h)));
   }
@@ -210,10 +220,22 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   await server.listen();
   if (opt('--pidfile')) writeFileSync(resolve(arg('--pidfile')), `${process.pid}\n`);
   log(`gated: listening on ${arg('--socket')} (pid ${process.pid})`);
+  let dash: Dashboard | null = null;
+  if (opt('--http')) {
+    const { serveDashboard, parseListen } = await import('./dash.ts');
+    try {
+      dash = await serveDashboard(source, meta, { ...parseListen(arg('--http')), log });
+    } catch (e) {
+      // the scheduler matters more than its view: it runs on without one
+      log(`the dashboard could not listen on ${arg('--http')}: ${(e as Error).message}`);
+    }
+  }
   for (const sig of ['SIGINT', 'SIGTERM'] as const)
     process.once(sig, () => {
       log(`${sig}: saving state and stopping`);
       for (const c of children) c.stop();
-      void server.close().then(() => process.exit(0));
+      void Promise.resolve(dash?.close())
+        .then(() => server.close())
+        .then(() => process.exit(0));
     });
 }

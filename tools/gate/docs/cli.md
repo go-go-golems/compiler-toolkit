@@ -30,6 +30,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `cancel ID…` | cancels requests | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
+| `dashboard [--port N]` | forwards the server's read-only dashboard to `http://127.0.0.1:N/` until Ctrl-C ([dashboard.md](dashboard.md)) | yes |
 | `config [--json]` | the loaded `.gate.d/` files and what each declared | no |
 | `link FILE…\|DIR` | links a worktree's own scripts into `.gate.d/` as `.local` | no |
 | `unlink [NAME…]` | removes `.local` links | no |

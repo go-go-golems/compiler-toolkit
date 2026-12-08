@@ -220,6 +220,8 @@ export interface Job {
   /** why it is not running, as of the last scheduling pass */
   blocked?: string;
   blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot' | 'quiet';
+  /** the last reason it waited, kept after it started (the dashboard's history: why it had waited) */
+  lastBlock?: { kind: NonNullable<Job['blockKind']>; why: string };
   /** it, or a job it continues, had a failure or could not finish: jobs waiting on it are not run */
   bad?: boolean;
   /** why it is being stopped */

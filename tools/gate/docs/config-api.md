@@ -280,6 +280,7 @@ g.host({ name: 'bling', arch: 'arm64', ssh: 'manuel@bling.local', root: '~/ctk-a
 | `sshHosts` | `string[]` | yes |  |
 | `dir` | `string` | yes |  |
 | `socket` | `string` | yes |  |
+| `dashboard` | `{ port: number } \| false` | no | the dashboard's port on the server host's loopback interface (default 8731); `false`: none ([dashboard.md](dashboard.md)) |
 <!-- /fields:server -->
 
 - `host`: the host the server runs on; its executor is the server's child.

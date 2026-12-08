@@ -12,6 +12,8 @@
 //     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); one named exactly
 //                      runs even when it is on request only (a slow engine's): the planner takes it (plan.ts)
 //     --here [--host NAME]  run it on this machine, in-process (the same scheduler and executor; a host without ssh)
+//     --dashboard [--dashboard-port N]  with --here: serve the dashboard of the run (src/dash.ts) on 127.0.0.1:N
+//                      (default 8731) while it runs
 //     --detach         submit, print the request ids, return; `wait` picks them up
 //     --dry-run        print the plan and where the tree would go, and stop
 //     --requester W    who asks (default: this worktree's directory); --task T (default: the branch)
@@ -26,6 +28,7 @@
 //   npm run gate -- cancel ID
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
+//   npm run gate -- dashboard [--port N]   the server's dashboard, forwarded to http://127.0.0.1:N/ (docs/dashboard.md)
 //   npm run gate -- link FILE…|DIR, unlink [NAME…], config   the configuration (config-cmd.ts)
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -39,7 +42,7 @@ import type { Event, Suite } from '../types.ts';
 import { catalogueOf, toolIn } from './catalogue.ts';
 import { connect } from './client.ts';
 import type { Client } from './client.ts';
-import { deployment, forward, serverCommand, SSH, upload } from './deploy.ts';
+import { DASHBOARD_PORT, dashboardCommand, deployment, forward, serverCommand, SSH, upload } from './deploy.ts';
 import type { Deployment } from './hostd.ts';
 import { startHere } from './here.ts';
 import { planTree } from './plan.ts';
@@ -61,9 +64,10 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === 'config') return showConfig(config, argv.slice(1));
   for (const l of describeConfig(config)) log(l);
   if (cmd === 'server') return serverCommand(argv.slice(1), config);
+  if (cmd === 'dashboard') return dashboardCommand(deployment(config, toolIn(config.root)), argv.slice(1));
   if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(config, cmd as Event, argv.slice(1));
   if (!['wait', 'status', 'explain', 'ledger', 'cancel', 'hosts'].includes(cmd)) {
-    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server, link, unlink, config`);
+    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server, dashboard, link, unlink, config`);
     return 2;
   }
   const d = deployment(config, toolIn(config.root));
@@ -205,6 +209,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   let detach = false;
   let dry = false;
   let here = false;
+  let dashboard: number | null = null;
   let hostName: string | undefined;
   let json: string | undefined;
   let label: string | undefined;
@@ -229,12 +234,16 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
     else if (a === '--detach') detach = true;
     else if (a === '--dry-run') dry = true;
     else if (a === '--here') here = true;
+    else if (a === '--dashboard') dashboard ??= DASHBOARD_PORT;
+    else if (a === '--dashboard-port') dashboard = Number(v());
     else if (a === '--host') hostName = v();
     else if (a === '--json') json = resolve(v());
     else if (a === '--label') label = v();
     else if (a === '--out') out = resolve(v());
     else throw new Error(`unknown argument ${a}`);
   }
+  if (dashboard !== null && !here) throw new Error("--dashboard serves a --here run's dashboard; the server's: npm run gate -- dashboard");
+  if (dashboard !== null && !(Number.isInteger(dashboard) && dashboard >= 0 && dashboard < 65536)) throw new Error('--dashboard-port takes a port number');
   if (!isGit(repo)) throw new Error('gated needs a git worktree: the tree it uploads is its hash');
   const info = treeInfo(repo);
   const tree = info.hash.slice(0, 16);
@@ -243,12 +252,19 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   if (here) {
     // this machine, in-process: its own toolchain and environment are the fingerprints'
     const h = await startHere(config, repo, tree, { ...(hostName ? { host: hostName } : {}) });
+    let dash: { close(): Promise<void> } | null = null;
     try {
+      // inside the try: a dashboard that cannot listen (its port taken) still stops the executor and its state
+      if (dashboard !== null) {
+        const { serveDashboard } = await import('./dash.ts');
+        dash = await serveDashboard(h.remote, { name: `gate --here · ${h.host.name}`, mode: 'here', pid: process.pid, config: config.hash.slice(0, 12) }, { port: dashboard, log });
+      }
       o.toolchains = await h.client.toolchains();
       o.env = { [h.host.arch]: [h.host.env] };
       log(`here: ${h.host.name}, ${h.host.cores.length} cores; ${h.enforced ? 'every job enforced (strace)' : 'no strace here: jobs run in the worktree, not enforced'}`);
       return await submitPlanned(event, o, { c: h.client, info, tree, detach: false, dry, json, label, out, extra, here: h.host.arch });
     } finally {
+      await dash?.close();
       await h.close();
     }
   }

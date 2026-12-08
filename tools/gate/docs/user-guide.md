@@ -727,6 +727,7 @@ npm run gate -- explain r21       # why its jobs are not running
 npm run gate -- ledger r62        # its items that did not pass
 npm run gate -- cancel r1
 npm run gate -- hosts             # each host's cores, capacity, load, jobs
+npm run gate -- dashboard         # all of it as a live page, forwarded from uu (docs/dashboard.md)
 ```
 
 `hosts`, as recorded in CTK-029 `log/03`, Step 4 (uu's `quietCores` was 4 then; it is 12 now):

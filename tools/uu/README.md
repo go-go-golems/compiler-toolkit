@@ -17,6 +17,7 @@ runs, submitted to gated).
 tools/uu/setup.sh                                  # once, and after changing it
 npm run gate -- test                               # a test request of this worktree, through gated (tools/gate)
 npm run gate -- hosts                              # what uu and bling are doing
+npm run gate -- dashboard                          # the same as a page: gated's dashboard, 127.0.0.1:8731 on uu, forwarded (tools/gate/docs/dashboard.md)
 tools/bench/uu.sh LABEL [bench options…]           # a timed benchmark run (tools/bench): a `timing` request
 ```
 

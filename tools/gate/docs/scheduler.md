@@ -186,6 +186,7 @@ npm run gate -- hosts                 # each host: cores, what it may use now an
 npm run gate -- test --base REV       # plan, upload the worktree, submit, wait, judge
 npm run gate -- pr --detach           # submit and return; then wait ID, explain ID, ledger ID, status, cancel ID
 npm run gate -- server down           # stop it (it saves its state)
+npm run gate -- dashboard             # watch it: a read-only page on uu's loopback port 8731, forwarded (docs/dashboard.md)
 ```
 
 - **The server** (`src/server.ts --state DIR --deploy deploy.json`; `g.server` in `.gate.d/01-hosts.ts`) is a user process under `~/ctk-uu/gated/`

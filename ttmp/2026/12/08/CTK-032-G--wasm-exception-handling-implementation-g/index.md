@@ -6,7 +6,13 @@ Topics: []
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/wasm/src/native/runtime.c
+      Note: Native pending-reference state and tag linkage
+    - Path: repo://apps/wasm/src/translate.ts
+      Note: SSA exception dispatch and propagation
+    - Path: repo://apps/wasm/src/validate.ts
+      Note: Tag typing and branch payload checks
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-08T10:03:42.930190907-05:00

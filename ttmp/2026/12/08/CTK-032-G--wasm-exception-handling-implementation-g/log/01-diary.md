@@ -66,3 +66,22 @@ r1213 PASS after 50 seconds, with 80 passes and two text-only skips on each engi
 Submitted r1217 against d02bca240a9a with the added integration script. Its 15 items all passed in 19 seconds, giving 90 passes and two text-only skips per engine/architecture. It exercises exception identity across three modules with distinct tags, propagation across an unprotected intermediate module, a v128 payload through the call and catch ABIs, catch-by-reference lifetime in a table and global, a null local, null throw traps and incompatible tag linkage.
 
 Exposed EH in the regular Wasm CLI and app API. A module's tag section can be absent in the module description. That represents an empty tag index space for C-produced and serialized pre-EH modules. EH conformance continues to use the dedicated feature preset. The final checkpoint also includes checked native bounds mode for the EH suite.
+
+## 6. Final checkpoint
+
+Committed 6b70feb. Submitted r1221 for tree fb98362e6a6440cb with `npm run gate -- checkpoint --base d02bca240a9a --also spec/interp-eh-g --detach`. The gate planned 22 demands, including old native and checked suites at their existing counts and EH on the requested three engines plus checked native on both architectures. It superseded r1174. The final tree does not change the C front end so the planner no longer includes the supplemental C corpus and libc jobs from the first checkpoint.
+The benchmark code search used a nonexistent shell glob (exact command and diagnostic in friction log). The timing submission was launched independently in tmux.
+The tmux timing console was not visible at /tmp/ctk032g-timing.txt (exact command and diagnostic in friction log). Checking the named session before retrying.
+
+The named tmux session was absent (`tmux has-session -t ctk032g-timing`, `no server running on /tmp/tmux-1000/default`). No timing receipt was found. Retrying with a dedicated socket and an explicit cwd.
+The dedicated tmux socket submitted timing request r1244 using fib against clang and both native compiler modes, three rounds with default warmups and calls.
+
+### Native code size
+
+Ran the ticket's `scripts/01-measure-relay-size.ts` with `node --conditions=ctk-source`. The script compiles one Wasm relay to each target in both feature modes, assembles the outputs, and reads their ELF section sizes. It does not time or run the programs. The native .text grew from 69 to 101 bytes on x86-64 and from 100 to 132 bytes on AArch64. Each includes the array entry and measures a single potentially throwing import call. The 32-byte difference on each architecture covers the pending-exception check and exceptional return.
+
+### Timing and interpreter regression
+
+Timing r1244 passed. The measured kernel was fib at n=1000, three rounds with one warmup and nine calls per round. All builds returned checksum 1642422317. Median clang was 675.95 ms (0.75% spread), ours was 763.79 ms (3.26%), and ours checked was 791.47 ms (5.84%). The timed core reported 3793 MHz each round. This measures an ordinary non-throwing recursive workload against the documented clang baseline, not an EH workload or a before/after comparison of repository revisions.
+
+Submitted r1246 with `npm run gate -- test --base d02bca240a9a --suites spec/interp --also spec/interp --detach` to verify the older baseline interpreter suites independently of the checked native checkpoint.

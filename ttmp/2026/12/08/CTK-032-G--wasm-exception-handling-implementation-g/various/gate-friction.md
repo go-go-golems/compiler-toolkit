@@ -41,3 +41,24 @@
 - **What I expected:** Commit details.
 - **Cost:** Continued with the exact upstream Option B commit from the path history.
 - **Severity:** annoyed
+
+## Final checkpoint — shell expands a nonexistent benchmark glob
+- **Command:** `rg -n 'size|bytes|detail' tools/bench/bench.ts tools/bench/{host*,build*,results*}.ts | head -50`
+- **What happened:** `zsh:9: no matches found: tools/bench/host*.ts`.
+- **What I expected:** The files matching the other globs would be searched.
+- **Cost:** Search the bench directory with an rg file filter instead.
+- **Severity:** annoyed
+
+## Timing — tmux transcript unavailable in temporary directory
+- **Command:** `tmux new-session -d -s ctk032g-timing 'tools/bench/uu.sh ctk032g-fib --workloads fib --builds clang,ours,ours-checked --rounds 3 > /tmp/ctk032g-timing.txt 2>&1'` then `cat /tmp/ctk032g-timing.txt`
+- **What happened:** `cat: /tmp/ctk032g-timing.txt: No such file or directory`.
+- **What I expected:** The timing request ID and verdict in the transcript.
+- **Cost:** Inspect the named tmux session and retry with a shared workspace path if no request was submitted.
+- **Severity:** slowed
+
+## Timing — no tmux server for the first launch
+- **Command:** `tmux has-session -t ctk032g-timing`
+- **What happened:** `no server running on /tmp/tmux-1000/default`.
+- **What I expected:** The timing session to be visible while the remote request was queued.
+- **Cost:** Launch through a dedicated socket with an explicit worktree and console path.
+- **Severity:** slowed

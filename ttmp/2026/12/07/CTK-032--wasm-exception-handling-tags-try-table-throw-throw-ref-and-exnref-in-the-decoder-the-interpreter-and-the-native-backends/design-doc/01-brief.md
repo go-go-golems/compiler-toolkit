@@ -42,7 +42,7 @@ read it first.
   exception that crosses frames compiled by them and an uncaught exception that leaves an exported function.
 
 **Out of scope.** The RV32 backend and the RV32 emulator; the legacy exception instructions (`try`, `catch`,
-`catch_all`, `rethrow`, `delegate`), except as §1's last paragraph allows; the round-trip suites (`spec/rt-*`) beyond
+`catch_all`, `rethrow`, `delegate`), except as the optional stretch in "What success means" allows; the round-trip suites (`spec/rt-*`) beyond
 not breaking them.
 
 **What success means.**
@@ -52,10 +52,12 @@ not breaking them.
    interpreter and on the native engine on x86-64 and AArch64. They are not in the spec data the repository pins
    today; obtaining and pinning them is part of the work (§3).
 2. Every existing check the gate runs for your change still passes at its current counts.
-3. *Optional, only after 1 and 2:* clang's EH-using reference builds of the real-world programs (Lua's `lua`, xz's
-   tuktest programs, MicroPython; design-doc/02 §6) run. The reference compiler emits the **legacy** instructions,
-   not the final form (design-doc/02 §6), so this needs the legacy instructions as well. Say in your diary whether you
-   attempt it and why.
+3. *Optional stretch, only after 1 and 2:* the legacy instructions (`try`, `catch`, `catch_all`, `rethrow`,
+   `delegate`), and with them clang's EH-using reference builds of the real-world programs (Lua's `lua`, xz's
+   tuktest programs, MicroPython; design-doc/02 §6). Why only a stretch, and why it needs the legacy form: the
+   repository's reference compiler, clang 18, emits **only the legacy form** for setjmp/longjmp (`try`/`catch` and a
+   tag section) and has no switch for the final form (design-doc/02 §6), so the final form alone cannot run those
+   builds. Say in your diary whether you attempt it and why.
 
 ## 2. What is open
 

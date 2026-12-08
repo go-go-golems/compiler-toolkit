@@ -144,7 +144,9 @@ no specific rejection message.
 - **Tools.** No `wast2json`, `wat2wasm` or `wasm-tools` is installed on the laptop.
 - **The gate's suites** for this code: `.gate.d/20-suites-wasm.ts` declares `spec/native`, `spec/native-checked`,
   `spec/interp`, `spec/rv32`, `spec/rv32-emu` and the `spec/rt-*` round trips; each fetches `spec` and expects
-  `v1: 18830`, `v2: 52811`. `spec/interp` runs only with `--engines interp` (`.gate.d/60-inputs.ts`). The package
+  `v1: 18830`, `v2: 52811`. `spec/interp` runs only on request (`g.onRequest(['interp', 'rv32emu'])`,
+  `.gate.d/60-inputs.ts:17`): with `--engines interp`, or, once the gate-fix follow-up (`ctk-029/review`) is in your
+  base, when `--suites` names it exactly (`tools/gate/docs/cli.md`, the `--suites` option). The package
   tests are in `.gate.d/10-suites-packages.ts` (apps/wasm: 250 on x64, 252 on arm64). The spec data's pin and fetch
   are in `.gate.d/02-data.ts` (`g.dataPins`, `g.fetch`); a suite's fields (`fetch`, `data`, `inputs`, `expect`) are in
   `tools/gate/docs/config-api.md` §3-§4 and §8.

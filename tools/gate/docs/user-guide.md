@@ -1027,7 +1027,9 @@ go): each runs to its own end`). §8.5 says when to use it.
 A timed benchmark needs a quiet machine. The `timing` event therefore has the best rank and holds a host's `timing`
 resource, uu's reserved CPUs. While a timed job holds it, other work on that host keeps to the host's `quietCores`,
 no job of a `memoryHeavy` suite starts there, and preemptible jobs above the cap are stopped. The verdict is followed by
-what ran beside the timed job at its start and end, so a noisy result can be explained afterwards.
+what ran beside the timed job at its start and end, so a noisy result can be explained afterwards. On uu, `quietCores`
+is 12, all of the gate's cores there: the timed CPU sits in a reserved L3 group, and a calibration found that gate work
+beside it moved the timings no more than uu drifts on its own. The memory-heavy exclusion stays.
 
 `test` and `checkpoint` are the only events an agent sends for a verdict. A `timing` request is not a verdict but a
 measurement: an agent or the coordinator sends one when the work calls for speed numbers, through the bench's wrapper,
@@ -1375,7 +1377,18 @@ the change reaches); a suite that should run at every `test` of everyone keeps i
 `.gate.d/`. [`config-api.md`](config-api.md) §11 has a complete ticket script for a new conformance suite, which the
 gate's tests load from that page.
 
-In the toy, a ticket's override of `test/b`'s timeout, linked, planned, refused at `pr`, and unlinked:
+In the toy, a ticket `T-1` carries an override of `test/b`'s timeout in `ttmp/T-1/gate/50-slow-b.ts`:
+
+```ts
+// 50-slow-b.ts — this branch's own: test/b gets a longer timeout while b is being reworked
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+
+export default (g: GateConfig) => {
+  g.suite.replace('test/b', s => ({ ...s, timeout: 10 }));
+};
+```
+
+Linked, planned, refused at `pr`, and unlinked:
 
 ```
 $ node vendor/gate/bin/gate.ts link ttmp/T-1
@@ -1973,7 +1986,8 @@ not prove that Node will load the file.
 nearest `package.json` does not say `"type": "module"`. Add it, or name the scripts `.mts`.
 
 **A host is `lost` and its items wait.** Its executor disconnected more than 45 s ago. `explain ID` lists what waits for
-it; when the executor returns, the remaining items run. Tell the machines' owner if it does not come back.
+it; when the executor returns, the remaining items run. `server status` and the server's log say why it went; they are
+the machines' owner's to read, so tell the owner if the host does not come back.
 
 ## 14. Where to look next
 

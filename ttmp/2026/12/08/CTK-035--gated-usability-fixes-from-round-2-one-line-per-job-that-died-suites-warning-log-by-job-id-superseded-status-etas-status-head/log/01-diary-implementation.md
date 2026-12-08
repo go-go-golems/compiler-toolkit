@@ -417,3 +417,162 @@ Step 1.
 - Wording: `about(ms)`: `under a minute`; to the minute up to 10; to 5 minutes up to an hour; to a quarter hour beyond.
   Basis: `measured times` / `configured times: no run of these suites measured yet` / `measured, and configured for N of
   M demands not measured yet`; `; some of its jobs have run past their estimates`; `no estimate: <job> @<arch>: <why>`.
+
+## Step 7: Item 6 — `status --head`
+
+`status --head` lists the requests on the worktree's tree, anyone's, plus this worktree's requests on a tree that
+differs from it only in inert directories. They are sorted by event, newest first. Then it says what is proven and
+what the next event up test → checkpoint → pr lacks. The design's example (§7.2) is now a test of `headLines`. The
+toy repository checks which requests are listed, against a real server on a socket and real git trees.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 6, design §7 (the output was designed in Step 1).
+**Inferred user intent:** An agent checks its evidence before it says "done", in one command.
+**Commit (code):** 18a7697 — "gate: status --head, what is proven about this tree and what the next event lacks
+(CTK-035 item 6)".
+
+### What I did
+- `src/types.ts`: `RequestSpec.selection`, `RequestView.selection`, `RequestFilter.tree`/`every`.
+  `src/scheduler.ts`: the view carries `selection`. `src/render.ts`: `listRequests` applies `tree` and `every`.
+- `src/cli.ts`: `HeadEntry`, `headLines(tree, entries, now)` (pure), `inertOnly(repo, a, b, inert)` (`git diff
+  --name-only -z`), `headStatus(c, config)`. `--head` is in `status`'s flags and is refused with ids or `--all`. The
+  event commands record `selection` from `--suites`/`--also`.
+- `bin/gate.ts` help line; `docs/cli.md` (the table row, the heading, a `status --head` bullet with the design's form
+  and the toy's real output); design §7.3a "As built".
+- Tests:
+  - `cli.test.ts`: the design's example and the other cases;
+  - `server.test.ts`: `requests({tree})` returns all 12, `every`, and `selection` kept;
+  - `toy.test.ts`: exact tree, a tree differing in `ttmp/` only, and two that must not be listed.
+
+### Why
+- Design §7.4: an exact-tree-only match would hide a checkpoint as soon as the diary is written.
+
+### What worked
+- `npm test` → `ℹ tests 210 ℹ pass 210 ℹ fail 0`.
+- The toy's real output (the test printed it once, then I removed the print):
+
+  ```
+  tree 4518b64e5316afa5: HEAD 0bec31a with changes, on work
+    test        PASS        r1     after 0:00, 3 items; under a minute ago (sent by coordinator)
+    checkpoint  PASS        r3     after 0:00, 3 items; under a minute ago (its tree differs only in ttmp/)
+  proven on this tree: test (r1), checkpoint (r3)
+  missing: nothing an agent sends: a checkpoint passed on this tree (r3); pr is the coordinator's
+  ```
+- With `src/cli.ts src/render.ts src/scheduler.ts src/types.ts` stashed, the three item-6 tests failed (`ℹ fail 3`):
+  - cli: `TypeError: headLines is not a function`;
+  - server: the tree filter ignored (`actual: [` …);
+  - toy: `status --head` exited 2 (`actual: 2, expected: 0`).
+
+  Popped afterwards.
+
+### What didn't work
+- Two regexes in my cli test assumed `r2` was padded to `r2   ` (three spaces). `padEnd(6)` plus the separator gives
+  five: `actual: '  test        PASS        r2     after 1:00, …'`. Fixed the regexes to ` +`.
+
+### What I learned
+- The design's example contradicted its own rule (newest first within an event). The rule is kept and the test checks
+  the example in that order (§7.3a).
+
+### What was tricky to build
+- Inert-only matching needs both trees in the local object store. `treeInfo` writes the worktree's tree with `git
+  write-tree` on a temporary index, so a tree submitted from this worktree is there. A tree git cannot compare is not
+  listed.
+
+### What warrants a second pair of eyes
+- "Proven" means the client's judgement (`judgeRequest` with this checkout's suites, as `status` does) of a `done`
+  request that was not narrowed with `--suites`. It is not per-demand evidence (§7.4).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 18a7697 -- tools/gate/src/cli.ts` (the `status --head` block), then `test/cli.test.ts` (the example).
+
+### Technical details
+- The old-server fallback: the client filters `requests({tree})` by tree itself, so an old server gives a subset (its
+  active and last ten), never a wrong list.
+
+## Step 8: Item 7 (from the coordinator) — the flaky preemption test
+
+While item 6 was in progress, the coordinator added a seventh item. I reproduced the CI failure deterministically and
+found its mechanism: the executor cannot stop a job whose agent has not yet written its pid. Then I made the test, and
+the others built the same way, wait for conditions instead of times.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "From the coordinator, one more item for CTK-035 (a 7th, small;
+commit it separately): **A flaky test in tools/gate.** In GitHub CI (run 48110414908, on a docs-only branch),
+`tools/gate/test/remote.test.ts:123`, "remote: a preempted job keeps what it finished; the rest runs in a new job",
+failed with `AssertionError: the slow suite ran in 1 jobs` (`expected: true, actual: false`, at remote.test.ts:135).
+The test submits the preemptible `pr` job, sleeps a fixed `setTimeout(r, 1_500)`, then submits the `test` that should
+preempt it. On a slow runner the `slow` job may not be running yet (or may already be done) at 1.5 s, so no
+preemption happens. It passed on main's CI before, so it is timing-dependent. Make it wait for the condition, not a
+fixed time: poll the scheduler until the `slow` job is running and has finished at least one item but not all of
+them (with a generous timeout and a clear failure message), then submit the `test`. Check the other tests in
+`remote.test.ts` and `scheduler`-level tests for the same fixed-sleep pattern, and fix any that assert on what a
+sleep was supposed to let happen. Note it in your diary and design doc."
+**Assistant interpretation:** Fix the flaky test by polling for its precondition; sweep the other real-clock tests.
+**Inferred user intent:** CI that fails only for real failures.
+**Commit (code):** 6dea7ba — "gate tests: wait for conditions, not times; the flaky preemption test (CTK-035 item
+7)".
+
+### What I did
+- A timeline probe (a temporary edit printing the jobs every 250–500 ms) of the unchanged test.
+  - Here: the `slow` job was `running` at 250 ms, preempted at about 3.7 s, `done` with 8 of 20; the continuation ran
+    the rest.
+  - The scheduler's `items.pending` does not move while a job runs: it counts items when the job ends. The streamed
+    item lines are in `<state>/lines/<job>.jsonl`.
+- Reproduction (temporary): the test's `Hostd` got `{ node: process.env.SLOW_NODE }`, with `/tmp/ctk035-slow-node.sh`
+  set to `case "$*" in *--job*) sleep 4;; esac; exec node "$@"`. That is a job agent that starts 4 s late; the lister
+  is not delayed.
+- `test/sched-helpers.ts`: `until(what, ok, state?, ms = 60 s)`.
+- `test/remote.test.ts`: `linesOf(root, job)`, `jobsOf(remote, root)`. The preemption test waits for a `running`
+  slow job with 1 to 19 item lines. In the lost-host test, the first sleep became "the slow job runs and has sent an
+  item line" and the second "the host is lost". In the toolchain test, the 200 ms sleep became "the hello arrived".
+- `test/local.test.ts`: the superseded-process test waits for its job to run, then for it to end.
+- Design §7b (problem, cause, fix, and what is not fixed). The probe and the hook were reverted (`git diff --stat`
+  then showed only the intended change).
+
+### Why
+- The coordinator asked for the condition instead of the sleep. The probe showed which condition matters: the agent
+  must be up, so that a stop can reach a process.
+
+### What worked
+- Reproduction of CI's failure with the unchanged test: `SLOW_NODE=/tmp/ctk035-slow-node.sh node --test
+  --test-name-pattern="preempted job keeps" test/remote.test.ts` → `✖ … AssertionError [ERR_ASSERTION]: the slow
+  suite ran in 1 jobs`. The probe: `[4007] j2 slow stopping, j4 listed queued; done 0/20; preemptions 1` … `[12525]
+  j2 slow done, j4 listed running; done 20/20`.
+- The fixed tests under the same slow agent → `✔` preemption (22.4 s), `✔` lost host (18.0 s), `✔` enforced/toolchains
+  (5.2 s).
+- `node --test test/remote.test.ts test/local.test.ts` → `ℹ tests 20 ℹ pass 20`; `npm test` → `ℹ tests 210 ℹ pass
+  210 ℹ fail 0`.
+
+### What didn't work
+- Load did not reproduce it. Six CPU burners pinned to one core with the test on the same core → `✔` in 11.2 s.
+- A slow `node` for everything did not reproduce it either: the listing was slowed too, so the whole timeline shifted
+  (`[4121] pr submitted`, test submitted at 9.7 s, preempted, `✔`). Only a slow job agent with a quick lister
+  reproduces it.
+
+### What I learned
+- `hostd.kill` signals the pid from `status.json`, which `job.ts` writes after node has loaded the agent. A stop asked
+  before that sends nothing; `killAt` sends SIGKILL 10 s later. A job stopped while it starts runs on for up to 10 s.
+
+### What was tricky to build
+- Choosing the observable: the scheduler's counts do not move until a job ends, so the condition reads the Remote's
+  per-job lines file.
+
+### What warrants a second pair of eyes
+- The executor's late stop (§7b.4) is real behaviour, not only a test artefact. It is reported, not fixed: the brief
+  scoped item 7 to the test.
+
+### What should be done in the future
+- `hostd.ts`: keep a stop asked before the pid is known, and deliver it as soon as `status.json` appears (or have
+  `job.ts` check a stop marker right after writing it).
+
+### Code review instructions
+- `git show 6dea7ba`. To reproduce, add `{ node: process.env['SLOW_NODE'] }` as `new Hostd`'s third argument in
+  `cluster()` and run with the wrapper above. The old test fails; the new one passes.
+
+### Technical details
+- The sleeps kept: `lock.test.ts:21` (60 ms, then the waiter must still be waiting: a slower machine cannot break it);
+  `dash.test.ts:206` (30 ms between two clock readings).

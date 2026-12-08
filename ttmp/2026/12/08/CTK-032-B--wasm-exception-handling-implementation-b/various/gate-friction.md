@@ -57,3 +57,10 @@ No gate friction encountered yet.
 - **What I expected:** stage the focused tests and diary update.
 - **Cost:** one failed commit attempt; content remains in the worktree. I will retry with the approved Git metadata write path, as on the earlier ticket commits.
 - **Severity:** slowed
+
+## 2026-12-08 Checkpoint superseded while waiting
+- **Command:** `npm run gate -- wait r717 --json /tmp/ctk-032-b-r717-resume.json`
+- **What happened:** exit 1: `FAIL checkpoint ctk-032/b (r717) ... 3310 items, 170 run ... the request was superseded`. One completed AArch64 Wasm checks-off suite reported `2 failed (270 passed)`; most demand items were still pending/not run. The gate included only a remote log path, not test names or output.
+- **What I expected:** the earlier checkpoint to finish before the replacement milestone was submitted.
+- **Cost:** r717 is not a valid final verdict for its tree; r766 is the replacement request for the updated tree.
+- **Severity:** slowed

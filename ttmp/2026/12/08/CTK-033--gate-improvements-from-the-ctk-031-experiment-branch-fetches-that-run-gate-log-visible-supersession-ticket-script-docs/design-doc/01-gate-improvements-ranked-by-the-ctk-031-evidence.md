@@ -1052,6 +1052,17 @@ uses. C grepped `server.log` and looped over all job directories; D listed and g
 documenting that agents do not ssh to gate hosts, through an ssh key for agents that can only run the gate's client, to
 one Unix user per requester.
 
+**Recommendation (the implementer, 2026-12-08; the decision is the user's).** No technical boundary now: state the rule
+and rely on C1. Every requester's client already needs ssh and rsync to each host, as the user it runs as, to upload
+its tree (`src/deploy.ts` `upload`) and to forward the server's socket (`forward`), so a key that cannot read job
+directories cannot submit either; restricting it means first moving uploads behind the server's socket, a larger change
+than any of this ticket's items. With C1, an agent has a sanctioned way to read a failing job (`gate log`), so the rule
+"read jobs through `gate log`; do not ssh into the gate hosts' `gated/` directories" can go into `AGENTS.md` and the
+user guide §7 as policy, and an experiment's collector can keep counting violations as CTK-031 did. Revisit when the
+gate serves requesters that are not one user's agents, or an experiment needs separation enforced rather than
+observed: then (1) uploads through the server, (2) agent keys limited to forwarding the socket, (3) job directories
+owned per requester.
+
 ### 8.2 What should a requester see of others' work?
 
 `status` without ids lists every requester's requests with task, tree and failures (`src/server.ts:128-130`); `hosts`
@@ -1060,6 +1071,14 @@ shared job was made for (`src/scheduler.ts:1162`, `shared: made for eh-a`). B ra
 report turn that it had read other requesters' rows. Some of this is what makes a wait explainable ("queued behind
 eh-a's checkpoint"). The question is whether the default shows other requesters by name, by an anonymous label, or only
 in aggregate, and whether `status --all` (C8) needs a privilege.
+
+**Recommendation (the implementer, 2026-12-08; the decision is the user's).** Keep names visible where they explain a
+wait (`hosts`, `explain`'s `shared: made for …`, `status --all`), with `status` defaulting to one's own (C8, built), and
+no privilege for `--all`. Among one user's agents the names are not sensitive, and an anonymous label would make
+"queued behind eh-a's checkpoint" unexplainable, which is the information that saved agents ssh trips. If an
+experiment needs agents not to see each other, a server option that replaces other requesters' names with `another
+requester` in `hosts` and `explain` (and makes `status --all` show only counts) is small and can be added then; it
+should be an option of the server, not the default.
 
 ### 8.3 Should the server know who is asking?
 
@@ -1071,6 +1090,16 @@ supersession (C2). Any client can `cancel` any request (`src/cli.ts:114-115`, `s
 `src/remote.ts:532`). The options: record the ssh user and the client's worktree with every request and query (B5
 records the worktree); refuse `cancel` from another requester without `--force`; derive the requester on the server
 and treat `--requester` as a label.
+
+**Recommendation (the implementer, 2026-12-08; the decision is the user's).** Keep the requester a label the client
+states, and add a seatbelt to the one destructive query. The server cannot tell agents apart: every client forwards the
+socket over ssh as the same login (`manuel@uu`), so the connecting process's credentials (`SO_PEERCRED`) are the same
+user for all, and an "ssh user" would always read the same. What can be recorded cheaply is what the client says, and
+B5 now does (HEAD, branch, worktree, with every request). For `cancel`, have the client send its requester and
+worktree, and the server refuse a request of another requester and another worktree unless `--force`, logging every
+cancel with who asked; that catches the mistaken id, which is the realistic failure, without pretending to be access
+control. Logging the read-only queries is not worth the log volume. A server-derived identity needs a transport that
+carries one (per-agent ssh keys with a forced command, or per-agent Unix users), which is §8.1's larger change.
 
 ## 9. Not the gate
 

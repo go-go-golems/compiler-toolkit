@@ -251,7 +251,7 @@ F10 and D8. I did not judge whether the trap is a CTK-032 defect; that is CTK-03
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** record r1454's real outcome and finish the guide's numbers before delivering it.
 **Inferred user intent:** every number in the guide comes from a checked source.
-**Commit (code):** see Step 4.
+**Commit (code):** a219d65 — "CTK-036: r1454's end in the guide (FAIL after 56.8 min, a run-time trap), the waste numbers, the timeline redrawn"
 
 ### What I did
 
@@ -319,3 +319,26 @@ F10 and D8. I did not judge whether the trap is a CTK-032 defect; that is CTK-03
 ### Technical details
 
 - N/A beyond the above.
+
+## Step 4: Pushed and delivered to reMarkable
+
+The guide is committed (c9f7a58, the draft; a219d65, r1454's end) on `ctk-036/timing-design` and pushed to origin; no
+pull request, as the brief asked. The guide alone went to reMarkable as one PDF with a two-level table of contents; the
+remarkable-upload skill does not ask for the diary in the bundle.
+
+### Evidence and commits
+
+- `git push -u origin ctk-036/timing-design`: `* [new branch]      ctk-036/timing-design -> ctk-036/timing-design`.
+- `remarquee upload bundle …/design-doc/01-timed-runs-that-answer-fast-analysis-design-and-implementation-guide.md
+  --name "CTK-036 Timed runs that answer fast" --remote-dir "/ai/2026/12/08/" --toc-depth 2 --non-interactive`:
+  `OK: uploaded CTK-036 Timed runs that answer fast.pdf -> /ai/2026/12/08`.
+- `docmgr doctor --ticket CTK-036`: `All checks passed`.
+
+### Noteworthy decisions or failures
+
+- No local test render and no cloud listing, per the upload skill; no `--force` (the name was new).
+
+### Remaining requirements and next action
+
+- Phases 1–7 (tasks z6z3 … h96m) are for the implementer. The `micropython/micropython ours` trap on `ctk-032/eh`
+  belongs to CTK-032's developer.

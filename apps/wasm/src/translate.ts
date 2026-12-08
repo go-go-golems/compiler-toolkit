@@ -17,11 +17,13 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypeIndices, constOf, eraseRefinement, UnsupportedError, usesExceptionHandling } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, isRef, tableTypes, tagTypeIndices, constOf, eraseRefinement, UnsupportedError, usesExceptionHandling } from '@go-go-golems/ctk-mid';
 import type { CatchClause, Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
 type Value = AnyValue;
+/** the functions a call to which can end with an exception pending, and whether an indirect call can */
+type Throwers = { functions: Set<number>; indirect: boolean };
 type Block = TkBlock<any>;
 interface Frame {
   kind: 'block' | 'loop' | 'if' | 'func';
@@ -54,29 +56,65 @@ function functionNames(m: WasmModule): string[] {
   return names;
 }
 
-/** Follow direct calls backwards from functions that may originate or import an exception. */
-function throwingFunctions(m: WasmModule, imports: number): Set<number> {
+/** what the translation assumes about the world around the module */
+export interface TranslateOptions {
+  /** false: the target has no exception handling or tail calls (RV32, the structurizer); a module using them is refused */
+  unwind?: boolean;
+  /**
+   * false: no import of the module can throw, which its embedder states (natively, only host functions may be linked to
+   * it: the runtime checks, ModuleMeta.importsThrow). Calls are then tested for a pending exception only where the
+   * module's own throws can reach; a module that throws nothing gets no test at all. Default true.
+   */
+  importsThrow?: boolean;
+}
+
+const throwing = (op: string) => op === 'throw' || op === 'throw_ref' || op === 'rethrow';
+const indirectCall = (op: string) => op === 'call_indirect' || op === 'return_call_indirect';
+
+/**
+ * Whether a function reference can enter the module from outside, so that a function of another module may sit in one
+ * of its tables: a table or a reference-typed global imported or exported, an imported function's reference result, an
+ * exported function's reference parameter.
+ */
+function referencesEnter(m: WasmModule): boolean {
+  const fts = funcTypes(m);
+  const gts = globalTypes(m);
+  for (const { desc: d } of m.imports)
+    if (d.kind === 'table' || (d.kind === 'global' && isRef(d.global.type)) || (d.kind === 'func' && m.types[d.type].results.some(isRef))) return true;
+  return m.exports.some(e => e.kind === 'table' || (e.kind === 'global' && isRef(gts[e.index].type)) || (e.kind === 'func' && fts[e.index].params.some(isRef)));
+}
+
+/**
+ * The functions a call to which can end with an exception pending, and whether an indirect call can: follow direct
+ * calls backwards from the functions that may start one. Those are the functions that throw; the imports, unless
+ * `importsThrow` is false; and the functions that call indirectly, when an indirect call can reach a function that
+ * throws (imports that may throw, a function reference that may come from outside, or a throw of the module's own).
+ */
+function throwingFunctions(m: WasmModule, imports: number, importsThrow: boolean): Throwers {
+  const indirect = importsThrow || referencesEnter(m) || m.codes.some(c => c.body.some(i => throwing(i.op)));
   const callers: number[][] = Array.from({ length: imports + m.codes.length }, () => []);
-  const work = Array.from({ length: imports }, (_, i) => i);
+  const work = importsThrow ? Array.from({ length: imports }, (_, i) => i) : [];
   m.codes.forEach((code, i) => {
     const func = i + imports;
     for (const ins of code.body) {
       if (ins.op === 'call' || ins.op === 'return_call') callers[ins.x!].push(func);
-      else if (ins.op === 'call_indirect' || ins.op === 'return_call_indirect' || ins.op === 'throw' || ins.op === 'throw_ref' || ins.op === 'rethrow') work.push(func);
+      else if (throwing(ins.op) || (indirect && indirectCall(ins.op))) work.push(func);
     }
   });
-  const result = new Set<number>();
+  const functions = new Set<number>();
   for (let i = 0; i < work.length; i++) {
     const func = work[i];
-    if (result.has(func)) continue;
-    result.add(func);
+    if (functions.has(func)) continue;
+    functions.add(func);
     for (const caller of callers[func]) work.push(caller);
   }
-  return result;
+  return { functions, indirect };
 }
 
 /** Translate a decoded, validated module to mid. */
-export function translate(m: WasmModule, features: Features = WASM3, unwind = true): ModuleOf<MidIR> {
+export function translate(m: WasmModule, features: Features = WASM3, opts: TranslateOptions = {}): ModuleOf<MidIR> {
+  const unwind = opts.unwind ?? true;
+  const importsThrow = opts.importsThrow ?? true;
   if (!unwind && usesExceptionHandling(m)) throw new UnsupportedError('this backend does not support Wasm exception handling');
   if (!unwind && m.codes.some(f => f.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect')))
     throw new UnsupportedError('this backend does not support Wasm tail calls');
@@ -96,21 +134,22 @@ export function translate(m: WasmModule, features: Features = WASM3, unwind = tr
     globals: globalTypes(m),
     tables: tableTypes(m),
   };
-  const mayThrow = unwind ? throwingFunctions(m, meta.imports) : undefined;
+  const throwers = unwind ? throwingFunctions(m, meta.imports, importsThrow) : undefined;
   if (unwind) meta.tags = tagTypeIndices(m).map(i => meta.types[i]);
+  if (!importsThrow) meta.importsThrow = false;
   Object.assign(mod.meta, meta);
-  m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features, mayThrow));
+  m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features, throwers));
   return mod;
 }
 
 /** Translate one function (its index in the function index space) into `mod`. */
-function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features, mayThrow: Set<number> | undefined) {
+function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features, throwers: Throwers | undefined) {
   const type = meta.types[code.type];
   const name = meta.fnNames[index];
   const fn = mod.fn(
     name,
     type.params.map(() => null),
-    (b, ...params) => new FuncTranslator(b as unknown as AnyBuilder, meta, type, code, params, name, features, mayThrow).run(),
+    (b, ...params) => new FuncTranslator(b as unknown as AnyBuilder, meta, type, code, params, name, features, throwers).run(),
   );
   fn.meta.index = index;
   fn.meta.params = type.params;
@@ -127,7 +166,8 @@ class FuncTranslator {
   declare code: Func;
   declare name: string;
   declare features: Features;
-  declare mayThrow: Set<number> | undefined;
+  /** the functions a call to which can end with an exception pending, and whether an indirect call can (none: no unwinding) */
+  declare throwers: Throwers | undefined;
   declare stack: Value[];
   declare ctrls: Frame[];
   /** false after br, br_table, return, unreachable: code is skipped until the construct ends */
@@ -138,14 +178,14 @@ class FuncTranslator {
   /** the locals as SSA variables, numbered as Wasm numbers them */
   declare ssa: SsaBuilder;
 
-  constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features, mayThrow: Set<number> | undefined) {
+  constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features, throwers: Throwers | undefined) {
     this.b = b;
     this.meta = meta;
     this.type = type;
     this.code = code;
     this.name = name;
     this.features = features;
-    this.mayThrow = mayThrow;
+    this.throwers = throwers;
     this.stack = [];
     this.ctrls = [];
     this.reachable = true;
@@ -477,7 +517,7 @@ class FuncTranslator {
       case 'call': {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);
-        const eh = this.mayThrow?.has(ins.x!);
+        const eh = this.throwers?.functions.has(ins.x!);
         const call = b.call(...args, { func: ins.x!, ty: t.results.join(','), ...(eh ? { eh } : {}) });
         if (eh) this.checkCall();
         this.results(call, t.results);
@@ -487,7 +527,7 @@ class FuncTranslator {
         const t = this.meta.types[ins.x!];
         const i = this.pop();
         const args = this.popN(t.params.length);
-        const eh = this.mayThrow !== undefined;
+        const eh = !!this.throwers?.indirect;
         const call = b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(','), ...(eh ? { eh } : {}) });
         if (eh) this.checkCall();
         this.results(call, t.results);

@@ -36,10 +36,11 @@ export function buildWasiHost(dir: string = NATIVE_OUT): string {
 }
 
 /** compile a program (or a Wasm binary: the real-world ladder's reference builds) to the shared object `so` (with its
-   assembler text next to it), linked with the runtime in `dir` */
+   assembler text next to it), linked with the runtime in `dir`. A binary is compiled for imports that cannot throw
+   (apps/wasm's `importsThrow: false`): the WASI host links only its own C functions, which cannot */
 export function compileNative(prog: MidProgram | Uint8Array, so: string, dir: string = NATIVE_OUT): void {
   // the backend optimizes the module in place: it gets a copy, the program stays as it is
-  compileToSo(prog instanceof Uint8Array ? prog : { module: prog.module, ir: prog.ir.clone() }, so, dir);
+  compileToSo(prog instanceof Uint8Array ? prog : { module: prog.module, ir: prog.ir.clone() }, so, dir, { importsThrow: false });
 }
 
 export interface NativeRun {

@@ -58,6 +58,9 @@ export interface EmitOptions {
   features: Features;
   /** SysV symbols for exported functions whose names are C identifiers (register arguments, at most one result) */
   cExports?: boolean;
+  /** false: the module was translated for imports that cannot throw (ModuleMeta.importsThrow); the descriptor says so,
+   * and the runtime links only host functions to it */
+  importsThrow?: boolean;
   /** a symbol `int name(void)` that instantiates the module with no imports (the benchmark driver's bench_init) */
   initSymbol?: string;
   /** a name for messages */
@@ -574,7 +577,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(m.datas.length),
     q(datas),
     q(m.start === null ? -1n : BigInt(m.start)),
-    q((opts.features.bulkMemory ? 1 : 0) | (opts.cExports ? 2 : 0)),
+    q((opts.features.bulkMemory ? 1 : 0) | (opts.cExports ? 2 : 0) | (opts.importsThrow === false ? 4 : 0)),
     q(layout.importFunc(0)),
     q(layout.table(0)),
     q(layout.global(0)),

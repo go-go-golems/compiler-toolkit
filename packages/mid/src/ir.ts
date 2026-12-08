@@ -737,6 +737,12 @@ export interface ModuleMeta {
   tables: TableType[];
   /** tag signatures, in tag index order, for Wasm exception handling */
   tags?: FuncType[];
+  /**
+   * false: the module was translated for imports that cannot throw, with no test for a pending exception after a call
+   * that only an import could make throw (apps/wasm's TranslateOptions); a native backend records it in the module's
+   * descriptor, and the runtime then links only host functions to it. Absent: imports may throw.
+   */
+  importsThrow?: boolean;
   /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
    * has none */
   stackPointer?: number;

@@ -159,9 +159,10 @@ not change.
 
 ## 5. Alternatives considered
 
-- **One slot for single-threaded suites (configuration only).** Rejected: a suite's slots also set nothing about its
-  runner today, but its `jobs:` does, and the data shows two-worker suites do reach 2 threads. Halving declared widths
-  is a static guess per suite; charges follow the measurement and change when the code does.
+- **One slot for single-threaded suites (configuration only).** Rejected: a suite's `jobs:` is both its width
+  (`catalogue.ts`: `cores: s.jobs`) and its runner's `--jobs {jobs}`, and the data shows two-worker suites do reach 2
+  threads, so halving it halves their parallelism. It is also a static guess per suite; charges follow the measurement
+  and change when the code does.
 - **Charge the mean.** Rejected for the bursts (§1.1): a host full of jobs charged 0.65 slot would run 18 jobs whose
   bursts want 36 threads of 24. Pressure would pause it constantly.
 - **Charge in physical cores (a busy thread costs a whole slot).** Correct for latency, but it gains almost nothing:

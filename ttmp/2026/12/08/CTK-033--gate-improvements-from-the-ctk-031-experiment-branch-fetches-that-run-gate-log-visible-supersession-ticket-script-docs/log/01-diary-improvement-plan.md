@@ -230,3 +230,25 @@ improvement in rank order (plus one for the design questions), the index overvie
 
 ### Technical details
 N/A.
+
+## Step 4: Commits
+
+Both documents are committed on their branches; nothing was pushed, nothing in the agents' worktrees or on uu was
+written.
+
+### Evidence and commits
+- `ctk-031/experiment` (worktree `eh-experiment`): f652c53 — "CTK-031 results: what four agents showed about the gate
+  (design-doc/02)". Staged by name; the coordinator's untracked `results/heads*.json` and the collected data were left
+  untracked.
+- `ctk-033/gate-improve` (worktree `gate-improve`, from origin/main 1d3adfc): 41d1fde — "CTK-033: gate improvements
+  ranked by the CTK-031 evidence (design doc, tasks, diary)"; this step in the next commit.
+- `node tools/gate/refs.ts --inert ttmp/`: "No workspace's code names a path under ttmp/ (.)".
+
+### Noteworthy decisions or failures
+- Contradictions with the judge, recorded in CTK-031 results §6.3: two drains in the window, not three; r941's
+  ENOTEMPTY was an existing directory, not a race; C's source reading was 16 s at the cited times, not about 10 min;
+  C's isolation entries are 15, not 10; C sent 6 `test`s, not 5; finding 18 has a code cause. C's own dispute of the
+  judge's "2.6 h left" is contradicted by the kit's `exits.txt`.
+
+### Remaining requirements and next action
+- The tasks in `tasks.md`, in order; the user's decision on §8's design questions.

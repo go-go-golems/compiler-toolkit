@@ -128,3 +128,51 @@ failure.
 The output is `scripts/01-analysis.out.md`.
 
 Next: the CPU questions need live recording, which needs the server redeployed from this branch: the user's decision.
+
+## 5. Host CPU, and the deployment
+
+The user's next question, verbatim:
+
+> ok the cores were handed out but the actual cpu was apparently idle. do you record that as well? real core
+> utilization?
+
+Per job, yes: the executor's samples (once deployed). Per host, only the load average, which is not utilization. I
+added /proc/stat sampling to the executor's 10-s load sample: busy hardware threads over all CPUs and over the gate's.
+It went into the design doc first (§5.4b), then `usage.ts` (`parseCpuStat`, `cpuList`, `HostCpu`), `hostd.ts`, the
+`host_samples` columns `busy`, `busy_gate`, `gate_cpus`, `slots`, and a report ("Slots given against CPUs busy, by
+hour").
+
+A flaw of my own on the way. The first full `npm test` failed in db.test.ts: `3 !== 2` job samples. The test took
+`Date.now()` twice for what was meant to be one sample; under the full suite's load the two differed by a millisecond.
+It now uses one timestamp. `npm test`: 227 of 227 pass. Commit 5374adc.
+
+The user, mid-turn: "and yes you can deploy the server as many times as you want" (saved as a standing permission).
+
+`status --all` showed no active request and `hosts` no running job. Then, from this worktree:
+
+```text
+npm run gate -- server down   -> stopped the server (pid 1138559); its state is in ~/ctk-uu/gated/state
+npm run gate -- server up     -> gated: listening on … (pid 1492134, gate code 3cad86064d00)   2026-12-08T22:00:18Z
+server.log: db: …/gate.db: imported the state of 0cfb9f (136019 rows)
+            db: recording into /home/manuel/ctk-uu/gated/state/gate.db (735 ms to begin)
+```
+
+Then the older history, into the live file, with the deployed code and uu's node:
+
+```text
+node tools/gate/src/db.ts import --db ~/ctk-uu/gated/state/gate.db --state $H/state.phase4-20261207 --state $H/state \
+  --jobs ~/ctk-uu/gated/jobs --jobs $H/jobs
+  …/state.phase4-20261207: server fd8d59, 2019 rows in 0.0 s
+  …/state: server 0cfb9f, 1941 rows in 1.5 s
+```
+
+Live recording works: a few minutes in, 63 job samples from 8 jobs, 10 host samples with `busy`, and 40 live block
+changes. The dashboard tunnel answers 200 after the restart.
+
+To get utilization numbers at once, I sent two `pr` gates that were due anyway:
+- r1465, `ctk-032/eh` with the GC-roots fix;
+- r1502, `ctk-037/gate-db`, now allowed because the server runs its code.
+
+`scripts/02-utilization.py` (on a `db pull` copy) compares slots given with threads used per family and per host, and
+the jobs' CPU with /proc/stat's. Its first 10 minutes: uu had 10 of 12 slots given and 28 % of its 24 gate threads
+busy.

@@ -220,6 +220,7 @@ static void install(void) {
 typedef struct tail_request {
   struct tail_request *outer;
   ctkw_func *func;
+  ctkw_tail_adapter adapter;
   uint64_t slots[];
 } tail_request;
 static __thread tail_request *tail_pending, *tail_active;
@@ -230,7 +231,7 @@ static size_t slot_count(uint64_t n, const uint8_t *types) {
   return count;
 }
 
-static uint64_t *prepare_tail(ctkw_func *func) {
+static uint64_t *prepare_tail(ctkw_func *func, ctkw_tail_adapter adapter) {
   const ctkw_type *type = func->type;
   size_t n = slot_count(type->nparams, type->params);
   size_t results = slot_count(type->nresults, type->results);
@@ -238,22 +239,23 @@ static uint64_t *prepare_tail(ctkw_func *func) {
   tail_request *request = calloc(1, sizeof *request + n * sizeof(uint64_t));
   if (!request) ctkw_trap(CTKW_TRAP_ALLOCATION);
   request->func = func;
+  request->adapter = adapter;
   tail_pending = request;
   return request->slots;
 }
 
-uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func) {
-  return prepare_tail(inst_of(ctx)->funcs[func]);
+uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func, ctkw_tail_adapter adapter) {
+  return prepare_tail(inst_of(ctx)->funcs[func], adapter);
 }
 
-uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index) {
+uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index, ctkw_tail_adapter adapter) {
   ctkw_instance *in = inst_of(ctx);
   const ctkw_table *t = in->tables[table];
   if (index >= t->size) ctkw_trap(CTKW_TRAP_UNDEFINED_ELEMENT);
   ctkw_func *func = (ctkw_func *)(uintptr_t)t->elems[index];
   if (!func) ctkw_trap(CTKW_TRAP_UNINITIALIZED_ELEMENT);
   if (func->typeid != *slot(ctx, in->mod->off_typeids + 8 * sig)) ctkw_trap(CTKW_TRAP_INDIRECT_TYPE);
-  return prepare_tail(func);
+  return prepare_tail(func, adapter);
 }
 
 static void discard_tail_frames(tail_request *outer) {
@@ -273,7 +275,8 @@ void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots) {
     discard_tail_frames(outer);
     next->outer = outer;
     tail_active = next;
-    next->func->array(next->slots);
+    if (next->func->array) next->func->array(next->slots);
+    else next->adapter(next->slots, next->func);
   }
   if (tail_active != outer) {
     const ctkw_type *type = func->type;
@@ -526,7 +529,11 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     switch (im->kind) {
     case CTKW_FUNC: {
       ctkw_func *f = ex->ptr;
-      if (f->typeid != ctkw_type_id(&m->types[im->a])) FAIL(CTKW_LINK_ERROR, "incompatible import type: function %.*s", (int)im->name_len, im->name);
+      const ctkw_type *type = &m->types[im->a];
+      if (f->typeid != ctkw_type_id(type)) FAIL(CTKW_LINK_ERROR, "incompatible import type: function %.*s", (int)im->name_len, im->name);
+      if (!f->inst)
+        for (uint64_t j = 0; j < type->nparams; j++)
+          if (type->params[j] == CTKW_EXNREF) unmanaged_roots = 1;
       in->funcs[fi] = f;
       *slot(ctx, m->off_import_funcs + 8 * fi) = (uint64_t)(uintptr_t)f;
       fi++;

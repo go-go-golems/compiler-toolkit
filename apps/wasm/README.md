@@ -11,7 +11,7 @@ both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, 
 "unsupported".
 
 
-The decoder, validator, interpreter, and x86-64 and AArch64 native engines support final-form exception handling with nullable `exnref`. `Features.exceptionHandling` controls decoding. The default `WASM3` preset enables it, and the historical `WASM2` preset preserves the rules of the Wasm 2.0 test suite. Interpreter embedders resolve tag imports with `{ kind: 'tag', value: tag }` and can distinguish uncaught `WasmException` values from traps. Native embedders can test the result of `ctkw_call` for `CTKW_UNCAUGHT`.
+The decoder, validator, interpreter, and x86-64 and AArch64 native engines support final-form exception handling with nullable `exnref` and the legacy instructions used by clang 18 for `setjmp` and `longjmp`. `Features.exceptionHandling` controls decoding. The default `WASM3` preset enables it, and the historical `WASM2` preset preserves the rules of the Wasm 2.0 test suite. Interpreter embedders resolve tag imports with `{ kind: 'tag', value: tag }` and can distinguish uncaught `WasmException` values from traps. Native embedders can test the result of `ctkw_call` for `CTKW_UNCAUGHT`.
 
 ## Running it
 

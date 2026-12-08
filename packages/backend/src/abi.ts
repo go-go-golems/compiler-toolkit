@@ -23,6 +23,9 @@ export const CTX = {
   header: 64,
 } as const;
 
+/** Adapters for native function objects supplied without an array entry. */
+export const tailAdapterSymbol = (kind: 'func' | 'type', index: number): string => `__ctkw_tail_${kind}${index}`;
+
 /** a function object (ctkw_func): what an import slot, a table element and a funcref point to */
 export const FUNC = {
   /** the entry, with the internal calling convention */

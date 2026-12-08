@@ -532,6 +532,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         ctxLoad('x17', a.off);
         return emit(`str ${r}, [x17]`);
       }
+      case 'symaddr':
+        emit(`adrp ${d()}, ${a.sym}`);
+        return emit(`add ${d()}, ${d()}, :lo12:${a.sym}`);
       case 'ctxaddr':
         emit(`adrp ${d()}, ${ctxRef(a.off)}`);
         return emit(`add ${d()}, ${d()}, :lo12:${ctxRef(a.off)}`);

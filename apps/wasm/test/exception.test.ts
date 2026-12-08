@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import { encode } from '@go-go-golems/ctk-backend/wasm';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { WASM3, WasmException, verifyMid } from '@go-go-golems/ctk-mid';
 import { decode } from '../src/binary.ts';
-import { buildHost } from '../src/native/build.ts';
+import { buildHost, buildRuntime, compileToSo, NATIVE_SRC } from '../src/native/build.ts';
 import { compile, instantiate } from '../src/runtime.ts';
 import { runScriptNative } from '../src/spec/native.ts';
 import { runScript } from '../src/spec/runner.ts';
@@ -222,4 +223,58 @@ test('tag payloads may widen typed function references but may not remove nullab
   source.types[1].params = ['(ref null 0)'];
   source.types[2].results = ['(ref 0)'];
   assert.throws(() => compile(encode(source)), /type mismatch/);
+});
+
+test('direct and indirect tail calls can reach native imports with no array entry', () => {
+  const data = wasm({
+    types: [[['i32', 'f64'], ['i32']], [[], ['i32']]],
+    imports: [{ module: 'test', name: 'add', type: 0 }],
+    table: [0],
+    funcs: [
+      { type: 1, body: [I.i32(40), I.f64bits(2), [0x12, 0]], export: 'direct' },
+      { type: 1, body: [I.i32(40), I.f64bits(2), I.i32(0), [0x13, 0, 0]], export: 'indirect' },
+    ],
+  });
+  const dir = mkdtempSync(join(tmpdir(), 'ctkw-native-tail-'));
+  try {
+    buildRuntime(dir);
+    const so = join(dir, 'module.so');
+    compileToSo(data, so, dir);
+    const source = join(dir, 'host.c');
+    const host = join(dir, 'host');
+    writeFileSync(source, `
+#include "runtime.h"
+#include <assert.h>
+#include <dlfcn.h>
+
+static uint32_t add(uint32_t left, double right) { return left + (uint32_t)right; }
+
+int main(int argc, char **argv) {
+  assert(argc == 2);
+  void *library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
+  assert(library);
+  const ctkw_module *module = dlsym(library, "ctkw_module_desc");
+  assert(module);
+  const ctkw_type *type = &module->types[0];
+  ctkw_func add_func = { .code = add, .typeid = ctkw_type_id(type), .type = type };
+  ctkw_extern imports[] = {{CTKW_FUNC, &add_func}};
+  ctkw_instance *instance;
+  char error[200];
+  assert(ctkw_instantiate(module, imports, &instance, error, sizeof(error)) == CTKW_OK);
+  const char *names[] = { "direct", "indirect" };
+  const size_t lengths[] = { 6, 8 };
+  for (size_t i = 0; i < 2; i++) {
+    ctkw_extern func;
+    uint64_t slots[1] = {0};
+    assert(ctkw_export(instance, names[i], lengths[i], &func));
+    assert(ctkw_call(func.ptr, slots) == 0);
+    assert(slots[0] == 42);
+  }
+}
+`);
+    execFileSync('cc', ['-I', NATIVE_SRC, source, `-L${dir}`, '-lctkwasm', '-ldl', `-Wl,-rpath,${dir}`, '-o', host]);
+    execFileSync(host, [so]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

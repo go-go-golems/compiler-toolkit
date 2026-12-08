@@ -169,8 +169,9 @@ ctkw_exception *ctkw_exn_pending(uint8_t *ctx);
 void ctkw_exn_raise(uint8_t *ctx, ctkw_exception *exception);
 void ctkw_exn_clear(uint8_t *ctx, uint32_t retain);
 uint32_t ctkw_exn_match(uint8_t *ctx, ctkw_exception *exception, uint32_t tag);
-uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func);
-uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index);
+typedef void (*ctkw_tail_adapter)(uint64_t *slots, const ctkw_func *func);
+uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func, ctkw_tail_adapter adapter);
+uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index, ctkw_tail_adapter adapter);
 void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots);
 
 #endif

@@ -145,6 +145,7 @@ export const OPS: Record<string, OpDesc> = {
   gset: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: null, effect: true },
   exnload: { args: 1, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
   hoststore: { args: 2, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: null, effect: true },
+  symaddr: { args: 0, attrs: { sym: 'str' }, cls: 'g' },
   ctxaddr: { args: 0, attrs: { off: 'int' }, cls: 'g' }, // lea d, [rip + ctx + off]
   // floating point
   fopc: { args: 1, attrs: { w: 'int', o: 'str', bits: 'any' }, cls: 'x', tied: 0 }, // add sub mul div with a constant from the pool

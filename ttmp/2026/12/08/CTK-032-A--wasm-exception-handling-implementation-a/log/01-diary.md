@@ -136,3 +136,13 @@ r644's xz and MicroPython reference items reached instantiation but failed with 
 ### 06:50 UTC — clang 18 setjmp tables
 
 `llvm-nm-18 -u /tmp/ctk032a-sjlj.o /tmp/ctk032a-sjlj-eh.o` confirmed that both ordinary Wasm SjLj and `-fwasm-exceptions` generated references to `saveSetjmp`, `testSetjmp` and `getTempRet0`. The pinned wasi-libc uses the newer `__wasm_setjmp` table ABI and supplies the `__wasm_longjmp` throw needed by both. I added the table helpers to clang's lazily linked reference objects and included their source in the reference cache key. The initial allocation and sentinel layout come from the LLVM 18 lowering. Each function activation owns its own table, and the helpers attach a unique cookie to the jump buffer so a catch can decide whether to resume or propagate. The older clang ABI is needed by the brief's stretch. [LLVM 18 lowering](https://github.com/llvm/llvm-project/blob/llvmorg-18.1.8/llvm/lib/Target/WebAssembly/WebAssemblyLowerEmscriptenEHSjLj.cpp)
+
+Commit 309b0ca includes the clang reference runtime and 95 checks in four official legacy scripts. WABT 1.0.38's pinned WASI build converted all four legacy WAST files during a parser-only probe. The ticket's gate still uses wasm-tools for the final form. `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --task ctk-032/a-legacy-spec --detach` submitted r771 on tree 1ec8016bed6a735f with 27 demands and all 15 itemized suites listed.
+
+### 06:54 UTC — native imports and tail-call adapters
+
+Review found that the WASI host and external C embedders may fill `ctkw_func.code` and leave `array` empty. A tail call can reach one of those via a direct import or a table, so the trampoline now uses an adapter with the static Wasm signature if the target lacks its own array entry. Both adapters execute after the caller has exited. The AArch64 array entry also handles wide stack offsets with register addressing. Native exception collection now defers if a C import can save an exception reference passed as an argument. The WASI host reports uncaught exceptions distinctly.
+
+`npm run check -w apps/wasm && node --conditions=ctk-source --test apps/wasm/test/exception.test.ts` passed. The new linked C-host test verifies register argument and result exchange with an imported function that supplies only a normal call entry. Both tail opcodes return 42. An earlier `rg -n 'refFlags|reference' apps/c/src/realworld* apps/c/realworld/*.ts` failed with `zsh:3: no matches found: apps/c/src/realworld*`; the harness lives in apps/c/realworld.
+
+r771 AArch64 native passed all eight fixture files, including the 95 legacy assertions. Other engines and the regression suites were still in progress.

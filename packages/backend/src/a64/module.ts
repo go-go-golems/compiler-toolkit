@@ -7,12 +7,12 @@
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { FuncType, WasmModule } from '@go-go-golems/ctk-mid';
-import { CTX } from '../abi.ts';
+import { CTX, FUNC } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { coalesceSlots } from '../common/slots.ts';
-import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, nameSymbols, spillCost, tailBodySymbol, tailEntries, weight } from '../x64/module.ts';
+import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, nameSymbols, spillCost, tailAdapters, tailBodySymbol, tailEntries, weight } from '../x64/module.ts';
 import type { EmitOptions, FunctionStats } from '../x64/module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
@@ -98,7 +98,8 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
   });
 
   const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i], tails.has(i)));
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
+  for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
   if (opts.cExports)
     for (const e of m.exports)
       if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -128,15 +129,19 @@ const ctxLoad = (d: string, off: number): string[] => {
   return [`adrp x17, ${s}`, `ldr ${d}, [x17, :lo12:${s}]`];
 };
 
-/** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
-function arrayEntry(i: number, t: FuncType, tail: boolean): string[] {
-  const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
+/** Arguments from slots, results back into them. Without a static target, x1 supplies the function object. */
+function arrayEntry(symbol: string, t: FuncType, target?: string): string[] {
+  const o: string[] = ['  .p2align 4', `${symbol}:`];
   const e = (s: string) => o.push(`  ${s}`);
   e('stp x29, x30, [sp, #-32]!');
   e('mov x29, sp');
   e(`stp x19, ${MEMBASE}, [sp, #16]`);
   e('mov x19, x0');
-  for (const l of ctxLoad(MEMBASE, CTX.membase)) e(l);
+  if (target) for (const l of ctxLoad(MEMBASE, CTX.membase)) e(l);
+  else {
+    e(`ldr ${MEMBASE}, [x1, #${FUNC.membase}]`);
+    e(`ldr x15, [x1, #${FUNC.code}]`);
+  }
   let gi = 0,
     vi = 0;
   const stack: number[] = [];
@@ -162,16 +167,22 @@ function arrayEntry(i: number, t: FuncType, tail: boolean): string[] {
     k += wordsOf(ty);
   }
   const n = Math.ceil((8 * stack.length) / 16) * 16;
-  if (n) {
-    if (n >= 4096) throw new Error(`array entry: stack arguments too large`);
-    e(`sub sp, sp, #${n}`);
+  if (n && n < 4096) e(`sub sp, sp, #${n}`);
+  else if (n) {
+    movImm('x17', n, 64).forEach(e);
+    e('sub sp, sp, x17');
   }
   stack.forEach((k, j) => {
     for (const l of slotLoad('x16', k, 8)) e(l);
-    e(`str x16, [sp, #${8 * j}]`);
+    const offset = 8 * j;
+    if (memImm(offset, 8) === 'scaled') e(`str x16, [sp, #${offset}]`);
+    else {
+      movImm('x17', offset, 64).forEach(e);
+      e('str x16, [sp, x17]');
+    }
   });
   for (const l of loads) e(l);
-  e(`bl ${tail ? tailBodySymbol(i) : funcSymbol(i)}`);
+  e(target ? `bl ${target}` : 'blr x15');
   if (t.results.length === 1) e(t.results[0] === 'v128' ? 'str q0, [x19]' : clsOfType(t.results[0]) === 'v' ? 'str d0, [x19]' : 'str x0, [x19]');
   e('mov sp, x29');
   e(`ldp x19, ${MEMBASE}, [sp, #16]`);

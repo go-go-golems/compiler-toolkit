@@ -1000,6 +1000,10 @@ int main(int argc, char **argv) {
   uint64_t slots[1] = {0};
   int code = ctkw_call(start.ptr, slots);
   write_profile();
+  if (code == CTKW_UNCAUGHT) {
+    fprintf(stderr, "uncaught WebAssembly exception\n");
+    return 134;
+  }
   if (code) {
     fprintf(stderr, "wasm trap: %s\n", ctkw_trap_message(code));
     return 134;

@@ -142,6 +142,7 @@ export const OPS: Record<string, OpDesc> = {
   gset: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: null, effect: true },
   exnload: { args: 1, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
   hoststore: { args: 2, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: null, effect: true },
+  symaddr: { args: 0, attrs: { sym: 'str' }, cls: 'g' },
   ctxaddr: { args: 0, attrs: { off: 'int' }, cls: 'g' }, // the context's address + off
   // floating point
   fop: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'v' }, // add sub mul div min max copysign

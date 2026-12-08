@@ -448,6 +448,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         }
         return emit(`${k.asm} ${mem}, ${k.cls === 'x' ? x(0) : R(x(0), k.w)}`);
       }
+      case 'symaddr':
+        return emit(`lea ${d()}, [rip + ${a.sym}]`);
       case 'ctxaddr':
         return emit(`lea ${d()}, [rip + ${m.ctx} + ${a.off}]`);
       case 'fop':

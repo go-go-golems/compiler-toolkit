@@ -7,7 +7,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { eraseRefinement, funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { ABI_VERSION, CTX } from '../abi.ts';
+import { ABI_VERSION, CTX, FUNC, tailAdapterSymbol } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
@@ -236,7 +236,8 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
 
   // array entries of exported functions, and the C symbols
   const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i], tails.has(i)));
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
+  for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
   if (opts.cExports)
     for (const e of m.exports)
       if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -275,16 +276,34 @@ export function entryFunctions(m: WasmModule, nIF: number): Set<number> {
   return s;
 }
 
-/** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
-function arrayEntry(i: number, t: FuncType, tail: boolean): string[] {
-  const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
+/** One adapter per statically named import or indirectly selected signature used in tail position. */
+export function tailAdapters(m: WasmModule, nImportFuncs: number, funcSignatures: FuncType[]): Map<string, FuncType> {
+  const adapters = new Map<string, FuncType>();
+  for (const f of m.codes) {
+    for (const i of f.body) {
+      if (i.op === 'return_call' && i.x! < nImportFuncs)
+        adapters.set(tailAdapterSymbol('func', i.x!), funcSignatures[i.x!]);
+      if (i.op === 'return_call_indirect')
+        adapters.set(tailAdapterSymbol('type', i.x!), m.types[i.x!]);
+    }
+  }
+  return adapters;
+}
+
+/** Arguments from slots, results back into them. Without a static target, rsi supplies the function object. */
+function arrayEntry(symbol: string, t: FuncType, target?: string): string[] {
+  const o: string[] = ['  .p2align 4', `${symbol}:`];
   const e = (s: string) => o.push(`  ${s}`);
   e('push rbp');
   e('mov rbp, rsp');
   e('push rbx');
   e('push r15');
   e('mov rbx, rdi');
-  e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
+  if (target) e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
+  else {
+    e(`mov r15, QWORD PTR [rsi + ${FUNC.membase}]`);
+    e(`mov r11, QWORD PTR [rsi + ${FUNC.code}]`);
+  }
   let gi = 0,
     xi = 0;
   // the slot words to copy to the stack, in order (a stack v128 is two words, as its slots are)
@@ -307,7 +326,7 @@ function arrayEntry(i: number, t: FuncType, tail: boolean): string[] {
     e(`mov QWORD PTR [rsp + ${8 * j}], rax`);
   });
   for (const l of loads.reverse()) e(l);
-  e(`call ${tail ? tailBodySymbol(i) : funcSymbol(i)}`);
+  e(`call ${target ?? 'r11'}`);
   if (t.results.length === 1)
     e(t.results[0] === 'v128' ? 'movdqu XMMWORD PTR [rbx], xmm0' : clsOfType(t.results[0]) === 'x' ? 'movsd QWORD PTR [rbx], xmm0' : 'mov QWORD PTR [rbx], rax');
   e('lea rsp, [rbp - 16]');

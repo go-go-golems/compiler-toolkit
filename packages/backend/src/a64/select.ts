@@ -40,7 +40,7 @@ import {
   analyzeRanges,
 } from '@go-go-golems/ctk-mid';
 import type { MidIR, FuncType, ModuleMeta, ValType, Range, Ranges } from '@go-go-golems/ctk-mid';
-import { exnPayloadOffset, CTX, TRAP } from '../abi.ts';
+import { exnPayloadOffset, CTX, tailAdapterSymbol, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { FLOAT_ARGS, INT_ARGS, SRET } from './abi.ts';
@@ -533,12 +533,14 @@ export function makeSelect(ctx: SelectContext) {
   };
   op('tail.call', (v, b, args) => {
     const func = v.attrs.func;
-    const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func)], 'g')!;
+    const adapter = func < meta.imports ? b.symaddr({ sym: tailAdapterSymbol('func', func) }) : imm32(b, 0);
+    const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func), adapter], 'g')!;
     tailArgs(b, slots, args, meta.funcTypes[func].params);
   });
   op('tail.call_indirect', (v, b, args) => {
     const { sig, table } = v.attrs;
-    const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1]], 'g')!;
+    const adapter = b.symaddr({ sym: tailAdapterSymbol('type', sig) });
+    const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1], adapter], 'g')!;
     tailArgs(b, slots, args.slice(0, -1), meta.types[sig].params);
   });
   op('table.get', (v, b, [i]) => rtcall(b, 'ctkw_table_get', [imm32(b, v.attrs.table), i], 'g'));

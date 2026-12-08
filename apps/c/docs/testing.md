@@ -161,8 +161,9 @@ type 'int'"), and with GCC's `-fwrapv-pointer` (no `inbounds`) CoreMark (`core_b
 end of the data block, C11 6.5.6p8) and Embench's huffbench (`heap_adjust`'s `--heap` points before the array, to
 index from 1). clang 18 has no `-fwrapv-pointer`; the reference build gets nothing for it.
 
-The gate's minimum counts of passing runs per project (`.gate.d/36-suites-realworld.ts`; CTK-011's last runs, Doom's from
-CTK-019; `ref` is the clang reference):
+The gate's minimum counts of passing runs per project (`.gate.d/36-suites-realworld.ts`; CTK-011's last runs, Doom's
+from CTK-019; `ref` is the clang reference, whose Lua, xz and MicroPython counts are CTK-032's: clang 18 lowers their
+setjmp and longjmp to legacy Wasm exception handling, which the native engine runs since then):
 
 | project | native | interp | rv32emu | ref |
 |---|---:|---:|---:|---:|
@@ -171,11 +172,11 @@ CTK-019; `ref` is the clang reference):
 | CoreMark | 5 | 5 | 5 | 5 |
 | Doom | 8 | – | – | 9 |
 | Embench | 19 | 19 | 19 | 19 |
-| Lua | 8 | 33 | 33 | 5 |
-| MicroPython | 387 | – | – | 2 |
+| Lua | 8 | 33 | 33 | 35 |
+| MicroPython | 387 | – | – | 386 |
 | QuickJS | 8 | 8 | 8 | 8 |
 | SQLite | 4 | 3 | 4 | 5 |
-| XZ Utils | 20 | – | – | 4 |
+| XZ Utils | 20 | – | – | 20 |
 | zlib | 7 | 6 | 6 | 7 |
 | Zstandard | 14 | – | – | 14 |
 
@@ -185,8 +186,8 @@ CTK-023's rungs (native only):
   clang's natively), the zstd CLI on its golden vectors, and zstd's own fuzzer, zstreamtest and decodecorpus with fixed
   seeds (`-t1`: their tests from test106 on need `ZSTD_MULTITHREAD`, which WASI has no threads for).
 - **XZ Utils 5.8.4** (liblzma, with a `config.h` of ours): a round trip, every file of `tests/files`, and the 16
-  tuktest programs. Their reference build fails (`malformed section id`: clang's setjmp/longjmp lowering uses the
-  exception-handling tag section, as Lua's does), hence `ref` 4.
+  tuktest programs. Their reference build runs all 20 (tuktest's setjmp and longjmp are clang 18's legacy Wasm
+  exception handling, which the native engine runs since CTK-032).
 - **chibicc** (90d1f7f), run as `chibicc -cc1` (its driver forks; WASI has no processes), with `ilp32.patch` (a
   manifest's `patches`: unified diffs applied after extraction) for its LP64 assumptions, and a declarations-only
   header set of ours (`sys/`). Its assembler text for its own tests, its own sources, `-E` and a generated workload
@@ -208,9 +209,16 @@ own tests that ship a `.exp`: the harness runs the 197 that the gcc -O2 build of
 against the `.exp`, a `stdoutFile` check), and again (190) as `micropython-gcstress`, with a collection before every
 allocation; the 2 failures of each are wasi-libc's working directory (`extmod/vfs_posix_enoent.py`, `vfs_posix_paths.py`).
 Upstream's `tests/run-tests.py` over all 347 such tests, run by CTK-024's `scripts/20-reproduce.sh`: gcc 211 pass, 14
-fail, 121 skip; ctk-c 210, 15, 121; every failure classified in CTK-024's `various/01-oracle-run-tests.md`. clang's
-wasm32 build compiles setjmp to Wasm exception handling, which ctk-backend does not decode, so the reference runs only
-`micropython-nothrow` (a setjmp that returns once, no automatic collection): the build all four timing builds share.
+fail, 121 skip; ctk-c 210, 15, 121; every failure classified in CTK-024's `various/01-oracle-run-tests.md`. The clang
+reference (CTK-032) builds all three programs: clang 18 compiles setjmp to legacy Wasm exception handling, and since
+clang's module keeps values in Wasm locals, which a collection cannot see, the reference runner adds the same root
+stores as `-fgc-roots` to the translated module (`realworld/run.ts`, `nativeModule`; the link exports
+`__stack_pointer` for it). It passes 196 regular runs, 188 GC-stress runs and both no-throw runs (386 of 391): the
+2 working-directory failures of each build, and `extmod/vfs_fat_finaliser.py` under GC stress, where the first file's
+finaliser has not run at the forced collection (`x0` missing). The test itself notes that a conservative collector may
+keep a file alive through a stale stack value, which fits, but the value has not been found; the regular reference
+build passes it (the manifest's notes). The four timing builds
+share `micropython-nothrow`, whose setjmp returns once and which never collects.
 
 ## Wrong code the corpora found
 

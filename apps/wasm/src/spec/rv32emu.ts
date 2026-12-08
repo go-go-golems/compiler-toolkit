@@ -13,11 +13,12 @@ import type { Extern32, Instance32 } from '@go-go-golems/ctk-backend/rv32';
 import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
+import type { SpecSuite } from './runner.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 import { readModule } from './modules.ts';
 
 export interface Rv32EmuOptions {
-  suite: 'v1' | 'v2';
+  suite: SpecSuite;
   verbose?: boolean;
   /** the IR optimizations of compileRv32Image (default true; `--no-opt`) */
   opt?: boolean;

@@ -5,9 +5,9 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
+import { eraseRefinement, funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { ABI_VERSION, CTX } from '../abi.ts';
+import { ABI_VERSION, CTX, FUNC, tailAdapterSymbol } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
@@ -24,6 +24,9 @@ import { clsOfType, resultsInMemory, wordsOf } from './select.ts';
 export const CTX_SYMBOL = '__ctkw_ctx';
 export const DESC_SYMBOL = 'ctkw_module_desc';
 export const funcSymbol = (i: number): string => `__ctkw_f${i}`;
+export const tailBodySymbol = (i: number): string => `__ctkw_tail_body${i}`;
+export const tailEntries = (m: WasmModule, nImportFuncs: number): Set<number> =>
+  new Set(m.codes.flatMap((f, j) => f.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect') ? [nImportFuncs + j] : []));
 export const arraySymbol = (i: number): string => `__ctkw_a${i}`;
 
 /**
@@ -69,7 +72,7 @@ export interface FunctionStats {
   slots: number;
 }
 
-const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
+const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 };
 const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
 };
@@ -208,6 +211,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
 
   const nIF = importCount(m, 'func');
   const fts = funcTypes(m);
+  const tails = tailEntries(m, nIF);
   const stats: FunctionStats[] = [];
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
@@ -224,12 +228,16 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     const { slots } = coalesceSlots(f, alloc.slots);
     stats.push({ name: f.name, values: n, alloc, slots });
     const { pre, post } = named(i);
-    text.push(...pre, ...emitFunction(f, funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines, ...post);
+    const tail = tails.has(i);
+    if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
+    const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines;
+    text.push(...(tail ? body : [...pre, ...body, ...post]));
   });
 
   // array entries of exported functions, and the C symbols
   const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i]));
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
+  for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
   if (opts.cExports)
     for (const e of m.exports)
       if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -252,24 +260,50 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   return { asm: out.join('\n'), stats };
 }
 
-/** the defined functions that get an array entry: the exported ones and the start function */
+/** Raw array entries for host calls and potential targets of a direct or indirect tail call. */
 export function entryFunctions(m: WasmModule, nIF: number): Set<number> {
   const s = new Set<number>();
   for (const e of m.exports) if (e.kind === 'func' && e.index >= nIF) s.add(e.index);
   if (m.start !== null && m.start >= nIF) s.add(m.start);
+  for (const i of tailEntries(m, nIF)) s.add(i);
+  const scan = (body: Instr[]) => {
+    for (const i of body)
+      if ((i.op === 'ref.func' || i.op === 'return_call') && i.x! >= nIF) s.add(i.x!);
+  };
+  for (const f of m.codes) scan(f.body);
+  for (const e of m.elems) e.init.forEach(scan);
+  for (const g of m.globals) scan(g.init);
   return s;
 }
 
-/** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
-function arrayEntry(i: number, t: FuncType): string[] {
-  const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
+/** One adapter per statically named import or indirectly selected signature used in tail position. */
+export function tailAdapters(m: WasmModule, nImportFuncs: number, funcSignatures: FuncType[]): Map<string, FuncType> {
+  const adapters = new Map<string, FuncType>();
+  for (const f of m.codes) {
+    for (const i of f.body) {
+      if (i.op === 'return_call' && i.x! < nImportFuncs)
+        adapters.set(tailAdapterSymbol('func', i.x!), funcSignatures[i.x!]);
+      if (i.op === 'return_call_indirect')
+        adapters.set(tailAdapterSymbol('type', i.x!), m.types[i.x!]);
+    }
+  }
+  return adapters;
+}
+
+/** Arguments from slots, results back into them. Without a static target, rsi supplies the function object. */
+function arrayEntry(symbol: string, t: FuncType, target?: string): string[] {
+  const o: string[] = ['  .p2align 4', `${symbol}:`];
   const e = (s: string) => o.push(`  ${s}`);
   e('push rbp');
   e('mov rbp, rsp');
   e('push rbx');
   e('push r15');
   e('mov rbx, rdi');
-  e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
+  if (target) e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
+  else {
+    e(`mov r15, QWORD PTR [rsi + ${FUNC.membase}]`);
+    e(`mov r11, QWORD PTR [rsi + ${FUNC.code}]`);
+  }
   let gi = 0,
     xi = 0;
   // the slot words to copy to the stack, in order (a stack v128 is two words, as its slots are)
@@ -292,7 +326,7 @@ function arrayEntry(i: number, t: FuncType): string[] {
     e(`mov QWORD PTR [rsp + ${8 * j}], rax`);
   });
   for (const l of loads.reverse()) e(l);
-  e(`call ${funcSymbol(i)}`);
+  e(`call ${target ?? 'r11'}`);
   if (t.results.length === 1)
     e(t.results[0] === 'v128' ? 'movdqu XMMWORD PTR [rbx], xmm0' : clsOfType(t.results[0]) === 'x' ? 'movsd QWORD PTR [rbx], xmm0' : 'mov QWORD PTR [rbx], rax');
   e('lea rsp, [rbp - 16]');
@@ -301,6 +335,65 @@ function arrayEntry(i: number, t: FuncType): string[] {
   e('pop rbp');
   e('ret');
   return o;
+}
+
+/** Invert arrayEntry at an ordinary Wasm entry whose body can request a tail call. */
+function tailEntry(i: number, type: FuncType, funcOffset: number): string[] {
+  const out = [`  .p2align 4`, `${funcSymbol(i)}:`];
+  const emit = (line: string) => out.push(`  ${line}`);
+  const args = type.params.reduce((n, t) => n + wordsOf(t), 0);
+  const results = type.results.reduce((n, t) => n + wordsOf(t), 0);
+  const bytes = 16 * Math.ceil(Math.max(args, results) / 2);
+
+  emit('push rbp');
+  emit('mov rbp, rsp');
+  emit('push rbx');
+  emit('push r12');
+  if (bytes) emit(`sub rsp, ${bytes}`);
+  emit('mov rbx, rsp');
+  if (resultsInMemory(type)) emit('mov r12, rdi');
+
+  let gi = resultsInMemory(type) ? 1 : 0;
+  let xi = 0;
+  let stack = 16;
+  let slot = 0;
+  for (const ty of type.params) {
+    const cls = clsOfType(ty);
+    if (cls === 'g' && gi < INT_ARGS.length) {
+      emit(`mov QWORD PTR [rbx + ${slot}], ${INT_ARGS[gi++]}`);
+      slot += 8;
+    } else if (cls === 'x' && xi < FLOAT_ARGS.length) {
+      const vector = ty === 'v128';
+      emit(`${vector ? 'movdqu XMMWORD' : 'movsd QWORD'} PTR [rbx + ${slot}], ${FLOAT_ARGS[xi++]}`);
+      slot += vector ? 16 : 8;
+    } else {
+      for (let w = 0; w < wordsOf(ty); w++) {
+        emit(`mov rax, QWORD PTR [rbp + ${stack}]`);
+        emit(`mov QWORD PTR [rbx + ${slot}], rax`);
+        stack += 8;
+        slot += 8;
+      }
+    }
+  }
+  emit(`lea rdi, [rip + ${CTX_SYMBOL} + ${funcOffset}]`);
+  emit('mov rsi, rbx');
+  emit('call ctkw_tail_invoke@PLT');
+
+  if (resultsInMemory(type)) {
+    for (let w = 0; w < results; w++) {
+      emit(`mov rax, QWORD PTR [rbx + ${8 * w}]`);
+      emit(`mov QWORD PTR [r12 + ${8 * w}], rax`);
+    }
+  } else if (type.results.length) {
+    const t = type.results[0];
+    emit(t === 'v128' ? 'movdqu xmm0, XMMWORD PTR [rbx]' : clsOfType(t) === 'x' ? 'movsd xmm0, QWORD PTR [rbx]' : 'mov rax, QWORD PTR [rbx]');
+  }
+  emit('lea rsp, [rbp - 16]');
+  emit('pop r12');
+  emit('pop rbx');
+  emit('pop rbp');
+  emit('ret');
+  return out;
 }
 
 /** a SysV entry `name` for an export with register arguments and at most one result; null when it has neither */
@@ -354,8 +447,10 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
   for (const t of m.types) {
     const p = lbl('tp'),
       r = lbl('tr');
-    data.push(...bytesData(p, t.params.map(x => TYPE_CODE[x]).concat([0])), ...bytesData(r, t.results.map(x => TYPE_CODE[x]).concat([0])));
-    typeData.push(q(t.params.length), q(t.results.length), q(p), q(r));
+    data.push(...bytesData(p, t.params.map(x => TYPE_CODE[eraseRefinement(x)]).concat([0])),
+      ...bytesData(r, t.results.map(x => TYPE_CODE[eraseRefinement(x)]).concat([0])));
+    const canonical = t.canonical === undefined ? 0 : str(t.canonical)[1];
+    typeData.push(q(t.params.length), q(t.results.length), q(p), q(r), q(canonical));
   }
   // imports
   const imports = lbl('imports');
@@ -378,6 +473,9 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
       kind = 2;
       b = BigInt(d.mem.limits.min);
       c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
+    } else if (d.kind === 'tag') {
+      kind = 4;
+      a = BigInt(d.type);
     } else {
       kind = 3;
       a = BigInt(TYPE_CODE[d.global.type]);
@@ -411,12 +509,14 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     const [op, v] = constExpr(g.init);
     data.push(q(TYPE_CODE[g.type.type]), q(g.type.mutable ? 1 : 0), q(op), q(v));
   }
+  const tags = lbl('tags');
+  data.push(`${tags}:`, ...m.tags.map(q));
   // exports
   const exports = lbl('exports');
   const exportData: string[] = [`${exports}:`];
   for (const e of m.exports) {
     const [l, p] = str(e.name);
-    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]), q(e.index));
+    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]), q(e.index));
   }
   // element segments
   const elems = lbl('elems');
@@ -474,7 +574,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(m.datas.length),
     q(datas),
     q(m.start === null ? -1n : BigInt(m.start)),
-    q(opts.features.bulkMemory ? 1 : 0),
+    q((opts.features.bulkMemory ? 1 : 0) | (opts.cExports ? 2 : 0)),
     q(layout.importFunc(0)),
     q(layout.table(0)),
     q(layout.global(0)),
@@ -487,6 +587,9 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(importCount(m, 'memory')),
     q(importCount(m, 'global')),
     q(name),
+    q(m.tags.length),
+    q(tags),
+    q(importCount(m, 'tag')),
   );
   return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data, ...v128s];
 }

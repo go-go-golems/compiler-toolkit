@@ -21,8 +21,8 @@ export const ALL: Tier[] = ['affected', 'full'];
 export const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
 
 /** what reading this repository's gate configuration reads beyond .gate.d/: the real-world manifests and patches (the
- * suites and the data's pins) and the two files that pin the other data (02-data.ts) */
-export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts'];
+ * suites and the data's pins) and the files that pin the other data (02-data.ts) */
+export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts', 'apps/wasm/src/spec/ehdata.ts'];
 
 /** every workspace's package.json: the gate reads the workspace graph */
 export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];

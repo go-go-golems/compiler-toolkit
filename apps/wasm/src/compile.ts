@@ -7,7 +7,7 @@
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { WASM2 } from '@go-go-golems/ctk-mid';
+import { WASM3 } from '@go-go-golems/ctk-mid';
 import type { Features } from '@go-go-golems/ctk-mid';
 import { compileMid, stopwatch } from '@go-go-golems/ctk-backend';
 import type { CompileOptions, Compiled } from '@go-go-golems/ctk-backend';
@@ -16,7 +16,7 @@ import type { EmitOptions, EmittedWasm } from '@go-go-golems/ctk-backend/wasm';
 
 /** a Wasm binary to assembler text (`opts.target`: x64, the default, or a64) */
 export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compiled {
-  const features = opts.features ?? WASM2;
+  const features = opts.features ?? WASM3;
   const times: Record<string, number> = {};
   const lap = stopwatch(times);
   const m = decode(bytes, { features });
@@ -28,10 +28,10 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
 }
 
 /** Wasm → mid → Wasm: a binary through translation and the structurizer, as a binary again */
-export function roundTrip(bytes: Uint8Array, features: Features = WASM2, opts: EmitOptions = {}): { bytes: Uint8Array; funcs: EmittedWasm[] } {
+export function roundTrip(bytes: Uint8Array, features: Features = WASM3, opts: EmitOptions = {}): { bytes: Uint8Array; funcs: EmittedWasm[] } {
   const m = decode(bytes, { features });
   validate(m, features);
-  const ir = translate(m, features);
+  const ir = translate(m, features, false);
   const { module, funcs } = emitModule(m, ir, opts);
   return { bytes: encode(module), funcs };
 }

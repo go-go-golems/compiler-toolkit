@@ -7,7 +7,7 @@ import {
   SIGS,
   SIMD,
   accessBytes,
-  WASM2,
+  WASM3,
   funcTypes,
   globalTypes,
   importCount,
@@ -16,8 +16,15 @@ import {
   isRef,
   memTypes,
   tableTypes,
+  tagTypeIndices,
+  eraseRefinement,
+  refType,
+  refParts,
+  UnsupportedError,
 } from '@go-go-golems/ctk-mid';
 import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+
+import { checkTypeIndex, closeFunctionTypes, sequenceFits, valueTypeFits } from './types.ts';
 
 type VT = ValType | 'unknown';
 interface Ctrl {
@@ -32,6 +39,8 @@ interface Ctrl {
 export interface Context {
   types: FuncType[];
   funcs: FuncType[];
+  funcTypeIndices: number[];
+  tags: FuncType[];
   tables: TableType[];
   mems: number;
   globals: GlobalType[];
@@ -45,7 +54,7 @@ export interface Context {
 }
 
 /** the parameter and result types of a block type */
-export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM2): FuncType {
+export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM3): FuncType {
   if (bt === null || bt === undefined) return { params: [], results: [] };
   if (typeof bt === 'string') return { params: [], results: [bt] };
   if (!features.multiValue) throw invalid('invalid result arity');
@@ -75,7 +84,7 @@ class CodeValidator {
   }
   popExpect(expect: VT): VT {
     const actual = this.pop();
-    if (actual !== expect && actual !== 'unknown' && expect !== 'unknown') throw invalid('type mismatch');
+    if (actual !== 'unknown' && expect !== 'unknown' && !valueTypeFits(actual, expect, this.c.types)) throw invalid('type mismatch');
     return actual;
   }
   pushVals(ts: readonly VT[]): void {
@@ -93,8 +102,18 @@ class CodeValidator {
   popCtrl(): Ctrl {
     if (!this.ctrls.length) throw invalid('type mismatch');
     const frame = this.ctrls[this.ctrls.length - 1];
-    this.popVals(frame.end);
-    if (this.vals.length !== frame.height) throw invalid('type mismatch');
+    const legacy = frame.op === 'try' || frame.op === 'catch' || frame.op === 'catch_all';
+    const stack = legacy ? this.vals.slice(frame.height) : [];
+    try {
+      this.popVals(frame.end);
+    } catch (error) {
+      if (legacy) throw invalid(`type mismatch: instruction requires [${frame.end.join(' ')}] but stack has [${stack.join(' ')}]`);
+      throw error;
+    }
+    if (this.vals.length !== frame.height) {
+      if (legacy) throw invalid(`type mismatch: block requires [${frame.end.join(' ')}] but stack has [${stack.join(' ')}]`);
+      throw invalid('type mismatch');
+    }
     this.ctrls.pop();
     return frame;
   }
@@ -163,11 +182,11 @@ class CodeValidator {
       } else if (op === 'table.init') {
         const tt = this.table(ins.y!);
         const et = this.elem(ins.x!);
-        if (tt.elem !== et) throw invalid('type mismatch');
+        if (!valueTypeFits(et, tt.elem, this.c.types)) throw invalid('type mismatch');
       } else if (op === 'table.copy') {
         const dst = this.table(ins.x!),
           src = this.table(ins.y!);
-        if (dst.elem !== src.elem) throw invalid('type mismatch');
+        if (!valueTypeFits(src.elem, dst.elem, this.c.types)) throw invalid('type mismatch');
       } else if (op === 'data.drop') this.data(ins.x!);
       else if (op === 'elem.drop') this.elem(ins.x!);
       // SIMD lane indices: below the shape's lane count; a shuffle's below 32 (the lanes of both operands)
@@ -181,15 +200,48 @@ class CodeValidator {
       case 'unreachable':
         this.unreachable();
         return;
+      case 'throw': {
+        const tag = this.c.tags[ins.x!];
+        if (!tag) throw invalid(`unknown tag ${ins.x}`);
+        const frame = this.ctrls[this.ctrls.length - 1];
+        const stack = this.vals.slice(frame.height);
+        try {
+          this.popVals(tag.params);
+        } catch {
+          throw invalid(`type mismatch: instruction requires [${tag.params.join(' ')}] but stack has [${stack.join(' ')}]`);
+        }
+        this.unreachable();
+        return;
+      }
+      case 'throw_ref':
+        this.popExpect('exnref');
+        this.unreachable();
+        return;
+      case 'try':
+      case 'try_table':
       case 'block':
       case 'loop': {
+        for (const clause of ins.catches ?? []) {
+          const payload: ValType[] = [];
+          if (clause.tag !== undefined) {
+            const tag = this.c.tags[clause.tag];
+            if (!tag) throw invalid(`unknown tag ${clause.tag}`);
+            payload.push(...tag.params);
+          }
+          if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref')
+            payload.push(this.c.features.typedFunctionReferences ? refType('exn', false) : 'exnref');
+          if (!sequenceFits(payload, this.labelTypes(this.label(clause.label)), this.c.types)) throw invalid('type mismatch');
+        }
+        // The body has its own label. Catch depths refer to the surrounding labels.
         const t = blockSig(this.c.types, ins.bt, this.c.features);
+        if (typeof ins.bt === 'string') checkTypeIndex(ins.bt, this.c.types.length);
         this.popVals(t.params);
         this.pushCtrl(op, t.params, t.results);
         return;
       }
       case 'if': {
         const t = blockSig(this.c.types, ins.bt, this.c.features);
+        if (typeof ins.bt === 'string') checkTypeIndex(ins.bt, this.c.types.length);
         this.popExpect('i32');
         this.popVals(t.params);
         this.pushCtrl('if', t.params, t.results);
@@ -201,9 +253,31 @@ class CodeValidator {
         this.pushCtrl('else', f.start, f.end);
         return;
       }
+      case 'catch':
+      case 'catch_all': {
+        const f = this.popCtrl();
+        if (f.op !== 'try' && f.op !== 'catch') throw invalid('catch without try');
+        const tag = op === 'catch' ? this.c.tags[ins.x!] : undefined;
+        if (op === 'catch' && !tag) throw invalid(`unknown tag ${ins.x}`);
+        this.pushCtrl(op, tag?.params ?? [], f.end);
+        return;
+      }
+      case 'delegate': {
+        const f = this.popCtrl();
+        if (f.op !== 'try') throw invalid('delegate without try');
+        this.label(ins.x!);
+        this.pushVals(f.end);
+        return;
+      }
+      case 'rethrow': {
+        const label = this.ctrls[this.ctrls.length - 1 - ins.x!];
+        if (label?.op !== 'catch' && label?.op !== 'catch_all') throw invalid('invalid rethrow label');
+        this.unreachable();
+        return;
+      }
       case 'end': {
         const f = this.popCtrl();
-        if (f.op === 'if' && !sameTypes(f.start, f.end)) throw invalid('type mismatch');
+        if (f.op === 'if' && !sequenceFits(f.start, f.end, this.c.types)) throw invalid('type mismatch');
         this.pushVals(f.end);
         return;
       }
@@ -237,19 +311,31 @@ class CodeValidator {
         this.popVals(this.c.results);
         this.unreachable();
         return;
+      case 'return_call':
       case 'call': {
         const t = this.func(ins.x!);
         this.popVals(t.params);
-        this.pushVals(t.results);
+        if (op.startsWith('return_')) {
+          if (!sequenceFits(t.results, this.c.results, this.c.types)) throw invalid('type mismatch');
+          this.unreachable();
+        } else {
+          this.pushVals(t.results);
+        }
         return;
       }
+      case 'return_call_indirect':
       case 'call_indirect': {
         const tt = this.table(ins.y!);
-        if (tt.elem !== 'funcref') throw invalid('type mismatch');
+        if (eraseRefinement(tt.elem) !== 'funcref') throw invalid('type mismatch');
         const t = this.type(ins.x!);
         this.popExpect('i32');
         this.popVals(t.params);
-        this.pushVals(t.results);
+        if (op.startsWith('return_')) {
+          if (!sequenceFits(t.results, this.c.results, this.c.types)) throw invalid('type mismatch');
+          this.unreachable();
+        } else {
+          this.pushVals(t.results);
+        }
         return;
       }
       case 'drop':
@@ -259,6 +345,7 @@ class CodeValidator {
         if (ins.types) {
           if (ins.types.length !== 1) throw invalid('invalid result arity');
           const t = ins.types[0];
+          checkTypeIndex(t, this.c.types.length);
           this.popExpect('i32');
           this.popExpect(t);
           this.popExpect(t);
@@ -326,6 +413,7 @@ class CodeValidator {
         return;
       }
       case 'ref.null':
+        checkTypeIndex(ins.ref!, this.c.types.length);
         this.push(ins.ref!);
         return;
       case 'ref.is_null': {
@@ -337,7 +425,7 @@ class CodeValidator {
       case 'ref.func':
         this.func(ins.x!);
         if (!this.c.refs.has(ins.x!)) throw invalid('undeclared function reference');
-        this.push('funcref');
+        this.push(this.c.features.typedFunctionReferences ? refType(this.c.funcTypeIndices[ins.x!], false) : 'funcref');
         return;
     }
     throw invalid(`unknown instruction ${op}`);
@@ -368,11 +456,23 @@ function validateLimits(l: Limits, bound: number, what: string): void {
 }
 
 /** Validate a decoded module; throws a CompileError ('invalid'). */
-export function validate(m: WasmModule, features: Features = WASM2): void {
+export function validate(m: WasmModule, features: Features = WASM3): void {
+  closeFunctionTypes(m.types);
   const funcs = funcTypes(m);
+  const funcTypeIndices = m.imports.flatMap(i => i.desc.kind === 'func' ? [i.desc.type] : []).concat(m.funcs);
+  const tags = tagTypeIndices(m).map(i => {
+    const t = m.types[i];
+    if (!t) throw invalid(`unknown type ${i}`);
+    if (t.results.length) throw invalid('non-empty tag result type');
+    return t;
+  });
   const tables = tableTypes(m);
   const mems = memTypes(m);
   const globals = globalTypes(m);
+  for (const type of [...tables.map(t => t.elem), ...globals.map(g => g.type), ...m.elems.map(e => e.type)]) {
+    checkTypeIndex(type, m.types.length);
+    if (type.startsWith('(ref ')) throw new UnsupportedError('refined reference types in tables, globals and elements are not supported');
+  }
   const importedGlobals = globals.slice(0, importCount(m, 'global'));
 
   for (const t of m.types) if (!features.multiValue && t.results.length > 1) throw invalid('invalid result arity');
@@ -398,6 +498,8 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   const c: Context = {
     types: m.types,
     funcs,
+    funcTypeIndices,
+    tags,
     tables,
     mems: mems.length,
     globals,
@@ -416,7 +518,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
     }
     if (e.mode === 'active') {
       if (e.table >= tables.length) throw invalid(`unknown table ${e.table}`);
-      if (tables[e.table].elem !== e.type) throw invalid('type mismatch');
+      if (!valueTypeFits(e.type, tables[e.table].elem, m.types)) throw invalid('type mismatch');
       validateConst(c, e.offset!, 'i32', importedGlobals);
     }
   }
@@ -429,6 +531,10 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   const nImported = importCount(m, 'func');
   m.codes.forEach((code, i) => {
     const t = m.types[code.type];
+    for (const local of code.locals) {
+      checkTypeIndex(local, m.types.length);
+      if (isRef(local) && !refParts(local).nullable) throw new UnsupportedError('non-defaultable locals are not supported');
+    }
     const v = new CodeValidator({ ...c, locals: [...t.params, ...code.locals], results: t.results });
     try {
       v.run(code.body, t.results);
@@ -446,7 +552,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const e of m.exports) {
     if (names.has(e.name)) throw invalid('duplicate export name');
     names.add(e.name);
-    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length }[e.kind];
+    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length, tag: tags.length }[e.kind];
     if (e.index >= n) throw invalid(`unknown ${e.kind === 'func' ? 'function' : e.kind} ${e.index}`);
   }
 }

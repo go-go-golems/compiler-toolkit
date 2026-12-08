@@ -28,6 +28,9 @@ import {
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { globalTypes, keepGcRoots } from "@go-go-golems/ctk-mid";
+import type { ModuleMeta } from "@go-go-golems/ctk-mid";
+import { compile as compileWasm } from "@go-go-golems/ctk-wasm";
 import { runWasi } from "../src/run/interp.ts";
 import { jsImports, TRAP_EXIT, WasiExit, wasiHost } from "../src/run/wasi-host.ts";
 import type { WasiOptions, WasiResult } from "../src/run/wasi-host.ts";
@@ -40,8 +43,9 @@ import {
   hostFlags,
   NATIVE_OUT,
 } from "../src/run/native.ts";
+import { flags, sharedOptions } from "./build.ts";
 import { pathOf } from "./manifest.ts";
-import type { Engine, Project, RunSpec } from "./manifest.ts";
+import type { Engine, ProgramSpec, Project, RunSpec } from "./manifest.ts";
 import type { FailClass } from "./classify.ts";
 
 const self = fileURLToPath(import.meta.url);
@@ -286,15 +290,38 @@ export async function runTask(t: Task): Promise<Raw> {
 
 /** the native engine's shared object for a program (a .mid file of ctk-c's, or the reference's .wasm; compiled in
    this process); null and the error when it fails */
-export function nativeModule(file: string, so: string): string | null {
+export function nativeModule(file: string, so: string, gcRoots?: boolean | string[]): string | null {
   try {
     // the runtime the shared object links with (libctkwasm.so) is built with the host: a fresh tree has neither
     buildWasiHost(NATIVE_OUT);
-    compileNative(file.endsWith(".wasm") ? new Uint8Array(readFileSync(file)) : readProgram(file), so, NATIVE_OUT);
+    if (file.endsWith(".wasm")) {
+      const bytes = new Uint8Array(readFileSync(file));
+      if (gcRoots) {
+        const program = compileWasm(bytes);
+        const stack = program.module.exports.find(e => e.kind === "global" && e.name === "__stack_pointer");
+        const type = stack && globalTypes(program.module)[stack.index];
+        if (!stack || type?.type !== "i32" || !type.mutable)
+          throw new Error("GC root stores need a mutable i32 __stack_pointer export");
+        const meta = program.ir.meta as ModuleMeta;
+        const collectors = gcRoots === true ? [] : gcRoots;
+        for (const collector of collectors)
+          if (!meta.fnNames.includes(collector)) throw new Error(`missing reference GC collector ${collector}`);
+        meta.stackPointer = stack.index;
+        keepGcRoots(program.ir, { collectors });
+        compileNative(program, so, NATIVE_OUT);
+      } else compileNative(bytes, so, NATIVE_OUT);
+    } else compileNative(readProgram(file), so, NATIVE_OUT);
     return null;
   } catch (e) {
     return String((e as Error).message).split("\n")[0];
   }
+}
+
+/** the native engine's shared object for a program's reference build (clang's .wasm), compiled as the program's
+   manifest says: with -fgc-roots, the values live across a call that may collect are stored where its collector scans.
+   Every runner of the reference (the ladder, tools/bench) compiles it through here, so none can leave the roots out */
+export function referenceModule(p: Project, prog: ProgramSpec, wasm: string, so: string): string | null {
+  return nativeModule(wasm, so, sharedOptions(flags(p, prog).shared).gcRoots);
 }
 
 // ------------------------------------------------------------------ judging

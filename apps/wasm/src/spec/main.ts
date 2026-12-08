@@ -58,7 +58,7 @@ const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' :
 const isSuite = (w: string): w is 'v1' | 'v2' | 'eh' => w === 'v1' || w === 'v2' || w === 'eh';
 const suites = (words.filter(isSuite) as ('v1' | 'v2' | 'eh')[]).concat();
 const only = words.filter(w => !isSuite(w));
-if (!suites.length) suites.push('v1', 'v2', 'eh');
+if (!suites.length) suites.push('v1', 'v2'); // eh runs when named: its data are a fetch of their own
 /** a suite's scripts the words select, outside the scope or not */
 const selected = (suite: 'v1' | 'v2' | 'eh') => listScripts(suite).filter(s => !only.length || only.includes(s));
 if (argv.includes('--list-items')) {

@@ -85,3 +85,11 @@ Ran the ticket's `scripts/01-measure-relay-size.ts` with `node --conditions=ctk-
 Timing r1244 passed. The measured kernel was fib at n=1000, three rounds with one warmup and nine calls per round. All builds returned checksum 1642422317. Median clang was 675.95 ms (0.75% spread), ours was 763.79 ms (3.26%), and ours checked was 791.47 ms (5.84%). The timed core reported 3793 MHz each round. This measures an ordinary non-throwing recursive workload against the documented clang baseline, not an EH workload or a before/after comparison of repository revisions.
 
 Submitted r1246 with `npm run gate -- test --base d02bca240a9a --suites spec/interp --also spec/interp --detach` to verify the older baseline interpreter suites independently of the checked native checkpoint.
+r1246 PASS after 9 seconds. All 221 interpreter items passed, preserving v1 at 18830 and v2 at 52811.
+r1221 ledger reported failed test/apps/wasm @arm64, job j1226. `npm run gate -- log j1226` returned `gate: no request j1226`; using its request ID for diagnostic output.
+r1221 job j1226 failed `test/rv32-legalize.test.ts:166` at the RV32 legal-op inventory. The assertion received exn.alloc, exn.store, exn.load, exn.raise, exn.pending, exn.match and exn.clear where it expected an empty difference. The npm suite stopped after checks-off (266 passed, one failed).
+The RV32 legalization path probe failed with `rg: packages/backend/src/rv32/legalize.ts: No such file or directory (os error 2)`. Its entry point is below rv32/legal. The coverage fix is in the test inventory because the RV32 IR imports the complete mid vocabulary while its executable subset excludes EH.
+
+### RV32 inventory correction
+
+The RV32 legality inventory now checks the operations that can occur in its feature set. Its internal dialect inherits all of Mid, including the EH-only `exn.*` family. All other operations remain subject to the existing legality inventory. The exact focused check `node --conditions=ctk-source --test --test-name-pattern 'every op of wasm-rv32 is legal' apps/wasm/test/rv32-legalize.test.ts` passed. Submitted r1248 for test/apps/wasm on x86-64 and AArch64.

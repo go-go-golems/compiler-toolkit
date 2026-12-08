@@ -62,3 +62,24 @@
 - **What I expected:** The timing session to be visible while the remote request was queued.
 - **Cost:** Launch through a dedicated socket with an explicit worktree and console path.
 - **Severity:** slowed
+
+## 10:23 — gate ledger gives job IDs, log takes request IDs
+- **Command:** `npm run gate -- log j1226 | tail -135`
+- **What happened:** `gate: no request j1226`.
+- **What I expected:** The output of the failed job identified by my checkpoint's ledger.
+- **Cost:** Look up the request-log job selector.
+- **Severity:** annoyed
+
+## 10:24 — Wasm package test failed on bling
+- **Command:** `npm run gate -- checkpoint --base d02bca240a9a --also spec/interp-eh-g --detach` (r1221); diagnosis via `npm run gate -- log r1221`
+- **What happened:** `every op of wasm-rv32 is legal, or legalized by a pass` failed with the seven new `exn.*` operations in the unexpected operation list. The npm test stopped after checks-off, with 266 passed and one failed.
+- **What I expected:** The RV32 coverage inventory to distinguish its supported op vocabulary from EH-only operations.
+- **Cost:** Update the RV32 support boundary and rerun the package gate.
+- **Severity:** slowed
+
+## 10:24 — guessed RV32 source path
+- **Command:** `rg -n 'WasmRv32 =|export const LEGAL_OPS|unsupported|not supported' packages/backend/src/rv32/{ir,compile,legalize}.ts`
+- **What happened:** `rg: packages/backend/src/rv32/legalize.ts: No such file or directory (os error 2)`.
+- **What I expected:** The legalization entry point at the RV32 package root.
+- **Cost:** Located it under rv32/legal/.
+- **Severity:** annoyed

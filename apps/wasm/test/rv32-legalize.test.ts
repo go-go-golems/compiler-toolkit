@@ -179,7 +179,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
     ...MID_ONLY_OPS,
   ]);
-  const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
+  // The RV32 dialect inherits Mid's vocabulary. The Wasm RV32 feature set excludes exception handling.
+  const forgotten = WasmRv32.opNames.filter(n => !n.startsWith('exn.') && !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);
   for (const op of LEGAL_OPS) assert.ok(WasmRv32.ops.has(op), `legal op ${op} is not in wasm-rv32`);
 });

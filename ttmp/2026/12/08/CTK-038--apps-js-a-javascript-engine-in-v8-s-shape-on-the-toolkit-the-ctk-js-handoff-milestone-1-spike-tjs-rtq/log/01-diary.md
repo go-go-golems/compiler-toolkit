@@ -429,3 +429,86 @@ diary as you work (using the diary format from the skill) btw".
   ```
   `StringShortPrint` prints `<String[len]: ` + `#` (one-byte, internalized) or `u#` (two-byte), and `...<truncated>`
   for a length over `kMaxShortPrintLength` (1024).
+
+## Step 6: Task 7 — what the importer and the translator assume, checked; every check made to fail once
+
+The importer already checked each instruction against V8's text; it did not check that the instructions fit together.
+`src/verify.ts` now checks jumps (against the targets V8 printed), registers, constant indices and handler ranges, and,
+after translation, that a branch from `JumpIfTrue`/`JumpIfFalse` tests a boolean. All 20 corpus programs pass, and so
+do all of node's own functions in each fresh capture under node 22. Each check has a test that feeds it a damaged input
+and expects the exact message.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2 (and Step 5's reminder about commits and the diary).
+**Assistant interpretation:** Guide §10.4 task 7.
+**Inferred user intent:** Same as Step 2.
+**Commit (code):** f287c8a — "apps/js: guide task 7, the importer's and the translator's assumptions checked"
+
+### What I did
+- `src/verify.ts`: `CONSTANT_OPERAND` (which `Idx` operand is a constant pool index, per bytecode), `constantIndices`,
+  `jumpDestination`, `switchTable` (both switches), `registerOperands`, `verifyFunction(f, printed?)` (a list of
+  problems), `booleanBranchProblems(fn)`.
+- `src/program.ts`: `importFunction` (now exported) runs `verifyFunction` with V8's text of each instruction and throws
+  `ImportError` on the first problem, with a count of the others.
+- `src/translate.ts`: targets and switch cases from `jumpDestination`/`switchTable` (the verifier has established them);
+  `Tx.smi` removed; `booleanBranchProblems` at the end of `translateFunction`, throwing `ImportError`.
+- `test/verify.test.ts` (8 tests); `test/import.test.ts`: the fresh-capture test imports every function of the capture.
+- Scratch checks (not committed): `importFunction` over every function of fresh captures of sum, machine and literals;
+  a scratch program with a generator and an async function; a count of the branches the boolean check examines; a
+  scratch program to look for a branch on a merged boolean.
+
+### Why
+- **Printed targets.** V8 prints where each jump goes; comparing is the strongest check of `jumpBy`, and it is free.
+  It confirmed the task-5 fix on a real case: `machine.listing` has `JumpLoop.Wide [388]` at offset 415, which V8 prints
+  as `@ 28` (415 + 1 − 388); the spike's arithmetic gave 27.
+- **`CONSTANT_OPERAND` by hand.** V8's operand types call constant pool indices, feedback slots and context slots all
+  `Idx`. The table comes from the `Output…(…entry…)` calls in `bytecode-array-builder.cc` (sha256 `c21219ac…`), the
+  `…Constant` jumps `bytecode-array-writer.cc` makes, and the two switches' tables.
+- **`ImportError` from the translator.** `translate()` catches `UnsupportedError` per function and skips it; a broken
+  assumption about V8 is a defect, so it must not be skipped quietly.
+- **Block parameters in the boolean check.** None of the 44 branches the corpus gives the check comes through one, and
+  V8 did not produce one when I tried (`(a < b || c < d) && e < f` compiles to `JumpIfTrue` on the first comparison,
+  then `JumpIfToBooleanFalse` after the merge). But refusing one would abort the whole program if V8 ever did, so the
+  check allows a parameter that only booleans flow into, and a hand-built ign function tests both outcomes.
+
+### What worked
+- All eight new tests passed on their first run.
+- Fresh captures: 301 functions, 28,225 instructions (sum, machine, literals, node's internals included), no problem.
+  The generator scratch: `SwitchOnGeneratorState r0, [0], [3] { 0: @20, 1: @62, 2: @107 }` and five handler ranges,
+  no problem.
+- The 44 examined branches by condition: `lt` 15, `ref_eq` 9, `gt` 6, `strict_eq` 6, `eq` 3, `for_in_continue` 3,
+  `ge` 1, `le` 1.
+- `npm test`: node 22.23.5, `# pass 112 / # fail 0 / # skipped 0` in both modes; node 24.18.0, `ℹ pass 92 / ℹ fail 0 /
+  ℹ skipped 20` in both.
+
+### What didn't work
+- Nothing failed. Two gaps were found by reading the first version before running it: `SwitchOnGeneratorState`'s table
+  was not checked, and an empty table, printed ` { }`, would not have matched the pattern. A third: the problem message
+  called `printInstr`, which throws on the very register operand being reported; `shown()` falls back to the name.
+
+### What I learned
+- V8 never assumes a boolean across a merge in the cases tried: `JumpIfTrue`/`JumpIfFalse` follow a comparison directly.
+- Node's internal functions in a capture include handler tables (three over sum, machine and literals), so the handler
+  checks run on real ranges under node 22, not only on the test's damaged one.
+
+### What was tricky to build
+- Making damaged inputs that pass every earlier check and trip exactly one: the jump-target test changes only V8's
+  printed target, so the bytes and the cross-check still agree; the register test changes the header only.
+  `Add r1, [0]` for `TestLessThan r1, [0]` keeps the operands, so only the boolean check can object.
+
+### What warrants a second pair of eyes
+- `CONSTANT_OPERAND` is hand-made from V8's builder. A bytecode missing from it would go unchecked (not wrongly
+  refused). The bytecodes the translator reads constants for are all in it.
+- `ENDS` (instructions control does not fall out of) includes `Abort`; `SwitchOnGeneratorState` is not in it.
+
+### What should be done in the future
+- Task 8 (bailout bound), 9 (gate), 10 (corpus shapes), then the tjs tasks.
+
+### Code review instructions
+- `apps/js/src/verify.ts`, the call sites in `program.ts` (`importFunction`) and `translate.ts` (end of
+  `translateFunction`, `target`, `switchCases`), `apps/js/test/verify.test.ts`.
+- `npm test` in `apps/js` under node 22.23.5 runs the fresh-capture verification.
+
+### Technical details
+- V8's printer for a switch (`BytecodeArray::Disassemble`): ` {`, then ` <case>: @<target>` separated by `,`, then
+  ` }`; case values from the base operand for `SwitchOnSmiNoFeedback`, from 0 for `SwitchOnGeneratorState`.

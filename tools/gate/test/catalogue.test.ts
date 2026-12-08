@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SUITES } from '../../gate/suites.ts';
+import { SUITES } from '../suites.ts';
 import { Catalogue, catalogue, familyName } from '../src/catalogue.ts';
 import { CAT, CLUSTER, HOSTS } from '../sim/model.ts';
 
@@ -69,7 +69,6 @@ test("inputs: a family's workspaces and, transitively, what they depend on", () 
   for (const w of ['apps/c', 'apps/wasm', 'packages/mid', 'packages/backend', 'packages/toolkit']) assert.ok(c.includes(w), w);
   assert.ok(!c.includes('apps/query'));
   assert.deepEqual(cat.closure(cat.family('test/apps/query')), ['apps/query', 'packages/toolkit']);
-  assert.ok(cat.closure(cat.family('test/tools/gated')).includes('tools/gate'));
 });
 
 test('the simulation reads the catalogue: its hosts have the data of every suite of their architecture', () => {

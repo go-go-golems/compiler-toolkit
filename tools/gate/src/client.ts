@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
 import type { DemandRecords } from './remote.ts';
-import type { ToolVersions } from '../../gate/inputs.ts';
+import type { ToolVersions } from '../inputs.ts';
 import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
 
 export interface Client {

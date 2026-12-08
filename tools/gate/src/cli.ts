@@ -29,12 +29,12 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { isGit, treeInfo } from '../../gate/cache.ts';
-import { EVENTS } from '../../gate/events.ts';
-import type { Event } from '../../gate/events.ts';
-import { HOSTS } from '../../gate/hosts.ts';
-import { matches } from '../../gate/select.ts';
-import { SUITES } from '../../gate/suites.ts';
+import { isGit, treeInfo } from '../cache.ts';
+import { EVENTS } from '../events.ts';
+import type { Event } from '../events.ts';
+import { HOSTS } from '../hosts.ts';
+import { matches } from '../select.ts';
+import { SUITES } from '../suites.ts';
 import { REPO } from './catalogue.ts';
 import { connect } from './client.ts';
 import type { Client } from './client.ts';

@@ -21,13 +21,13 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { isGit } from '../../gate/cache.ts';
-import type { ToolVersions } from '../../gate/inputs.ts';
-import type { Reach } from '../../gate/roots.ts';
-import { affected as affectedBy, changeAgainst, matches, reachOf } from '../../gate/select.ts';
-import type { Affected } from '../../gate/select.ts';
-import { EVENTS, POLICY } from '../../gate/events.ts';
-import type { Event, EventPolicy } from '../../gate/events.ts';
+import { isGit } from '../cache.ts';
+import type { ToolVersions } from '../inputs.ts';
+import type { Reach } from '../roots.ts';
+import { affected as affectedBy, changeAgainst, matches, reachOf } from '../select.ts';
+import type { Affected } from '../select.ts';
+import { EVENTS, POLICY } from '../events.ts';
+import type { Event, EventPolicy } from '../events.ts';
 import { catalogue, MIN, REPO } from './catalogue.ts';
 import type { Catalogue, Family } from './catalogue.ts';
 import { fingerprinter, treeOf } from './inputs.ts';

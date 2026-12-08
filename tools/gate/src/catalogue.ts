@@ -19,12 +19,12 @@
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolve as resolveInputs } from '../../gate/inputs.ts';
-import type { Resolved } from '../../gate/inputs.ts';
-import { matches, ON_REQUEST, readWorkspaces } from '../../gate/select.ts';
-import type { Workspace } from '../../gate/select.ts';
-import { SUITES } from '../../gate/suites.ts';
-import type { InputDecl, Suite, Tier } from '../../gate/types.ts';
+import { resolve as resolveInputs } from '../inputs.ts';
+import type { Resolved } from '../inputs.ts';
+import { matches, ON_REQUEST, readWorkspaces } from '../select.ts';
+import type { Workspace } from '../select.ts';
+import { SUITES } from '../suites.ts';
+import type { InputDecl, Suite, Tier } from '../types.ts';
 import { LISTERS } from './items.ts';
 import type { Arch, Demand, Strength } from './types.ts';
 

@@ -30,9 +30,9 @@ import { existsSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { treeFiles } from '../../gate/cache.ts';
-import { HOSTS } from '../../gate/hosts.ts';
-import type { Host } from '../../gate/types.ts';
+import { treeFiles } from '../cache.ts';
+import { HOSTS } from '../hosts.ts';
+import type { Host } from '../types.ts';
 import { TIMING } from './scheduler.ts';
 import type { RemoteHost } from './remote.ts';
 
@@ -61,7 +61,7 @@ const host = (name: string): Host => {
 /** the command that runs HOST's executor over ssh, from the server's host: its stdio is the executor's link */
 export function sshExecutor(name: string): string[] {
   const h = host(name);
-  return [...SSH, h.ssh!, `cd ${remote(h.root)}/gated/app && exec ${h.node ?? 'node'} tools/gated/src/hostd.ts --name ${name}`];
+  return [...SSH, h.ssh!, `cd ${remote(h.root)}/gated/app && exec ${h.node ?? 'node'} tools/gate/src/hostd.ts --name ${name}`];
 }
 
 /** the scheduler's view of hosts.ts's hosts */
@@ -162,7 +162,7 @@ export async function serverCommand(args: string[], repo: string): Promise<numbe
     case 'up': {
       for (const n of GATED.hosts) {
         const h = host(n);
-        const r = await run(['rsync', '-a', '--delete', '--mkpath', '--exclude=node_modules/', '--exclude=out/', '--include=/package.json', '--include=/tools/', '--include=/tools/gate/***', '--include=/tools/gated/***', '--exclude=*', '-e', SSH.join(' '), `${repo}/`, `${h.ssh}:${remote(h.root)}/gated/app/`]);
+        const r = await run(['rsync', '-a', '--delete', '--mkpath', '--exclude=node_modules/', '--exclude=out/', '--include=/package.json', '--include=/tools/', '--include=/tools/gate/***', '--exclude=*', '-e', SSH.join(' '), `${repo}/`, `${h.ssh}:${remote(h.root)}/gated/app/`]);
         if (r.code !== 0) throw new Error(`copying the server's code to ${n} failed: ${r.err.trim()}`);
         say(`${n}: the code is in ${h.root}/gated/app`);
       }
@@ -173,7 +173,7 @@ export async function serverCommand(args: string[], repo: string): Promise<numbe
       }
       // one constant command line: no data crosses ssh in a shell string
       const r = ssh(
-        `. ~/ctk-uu/env && cd ${UU_DIR}/app && (setsid nohup node tools/gated/src/server.ts --socket ${UU_DIR}/gated.sock --state ${UU_DIR}/state --hosts ${GATED.hosts.join(',')} --here ${GATED.server} --ssh-hosts ${GATED.sshHosts.join(',')} --lock ${UU_DIR}/server.lock --pidfile ${UU_DIR}/server.pid >> ${UU_DIR}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${UU_DIR}/server.log`,
+        `. ~/ctk-uu/env && cd ${UU_DIR}/app && (setsid nohup node tools/gate/src/server.ts --socket ${UU_DIR}/gated.sock --state ${UU_DIR}/state --hosts ${GATED.hosts.join(',')} --here ${GATED.server} --ssh-hosts ${GATED.sshHosts.join(',')} --lock ${UU_DIR}/server.lock --pidfile ${UU_DIR}/server.pid >> ${UU_DIR}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${UU_DIR}/server.log`,
       );
       say(r.stdout.trim() || r.stderr.trim());
       const p = pid();

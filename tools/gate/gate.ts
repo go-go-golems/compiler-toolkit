@@ -467,14 +467,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const args = process.argv.slice(2);
     // `plan EVENT`: the demands an event requires of this tree (tools/gated's planner; the policy is events.ts)
-    if (args[0] === 'plan') process.exitCode = await (await import('../gated/src/plan.ts')).main(args.slice(1));
+    if (args[0] === 'plan') process.exitCode = await (await import('./src/plan.ts')).main(args.slice(1));
     // the old in-process driver, until it is deleted (CTK-029 tasks.md): quick, affected, full
     else if (args.includes('--local')) {
       process.argv = process.argv.filter(a => a !== '--local');
       process.exitCode = await main();
     } else if (!args.length || (TIERS as readonly string[]).includes(args[0]!) || args[0]!.startsWith('-')) {
       process.stderr.write(
-        `gate: ${args[0] ? `\`${args[0]}\`` : 'no command'}: the gate is gated's client now (tools/gated/src/cli.ts):\n` +
+        `gate: ${args[0] ? `\`${args[0]}\`` : 'no command'}: the gate is gated's client now (tools/gate/src/cli.ts):\n` +
           '  npm run gate -- test          while working: the checks of what you changed (agents)\n' +
           '  npm run gate -- checkpoint    at a milestone (agents)\n' +
           '  npm run gate -- pr | integrate   a pull request\'s final tree, a combined branch (the coordinator)\n' +
@@ -482,7 +482,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           '  npm run gate -- --local quick|affected|full …   the old in-process driver, until it is deleted\n',
       );
       process.exitCode = 2;
-    } else process.exitCode = await (await import('../gated/src/cli.ts')).main(args);
+    } else process.exitCode = await (await import('./src/cli.ts')).main(args);
   } catch (e) {
     // a usage error (an unknown host, a --suites pattern that names no suite): one line, not a stack, and a failure
     process.stderr.write(`gate: ${e instanceof Error ? e.message : String(e)}\n`);

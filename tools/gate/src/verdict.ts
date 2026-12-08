@@ -12,10 +12,10 @@
 //     work) do not, and are listed.
 // A demand without a suite (a timed run's command) passes when every item passed.
 
-import { sumItems } from '../../gate/records.ts';
-import type { GateRecord, ItemRecord, RunnerRecord } from '../../gate/records.ts';
-import type { JobResult, Suite, Verdict } from '../../gate/types.ts';
-import { judge } from '../../gate/verdict.ts';
+import { sumItems } from '../records.ts';
+import type { GateRecord, ItemRecord, RunnerRecord } from '../records.ts';
+import type { JobResult, Suite, Verdict } from '../types.ts';
+import { judge } from '../verdict.ts';
 import type { DemandRecords } from './remote.ts';
 
 export interface DemandVerdict {

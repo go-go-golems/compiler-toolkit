@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { Local } from '../src/local.ts';
 import { render } from '../src/render.ts';
-import { demand, items } from './helpers.ts';
+import { demand, items } from './sched-helpers.ts';
 
 const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
 const worker = (perMs: number) => () => ({ argv: [process.execPath, WORKER, String(perMs)] });

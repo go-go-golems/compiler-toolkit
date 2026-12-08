@@ -25,11 +25,11 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { POLICY } from '../../gate/events.ts';
-import type { Event } from '../../gate/events.ts';
-import { Cores } from '../../gate/lock.ts';
-import type { ToolVersions } from '../../gate/inputs.ts';
-import { ITEM_SCHEMA } from '../../gate/records.ts';
+import { POLICY } from '../events.ts';
+import type { Event } from '../events.ts';
+import { Cores } from '../lock.ts';
+import type { ToolVersions } from '../inputs.ts';
+import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
 import type { Arch, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';

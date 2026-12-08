@@ -19,7 +19,7 @@ import { readWorkspaces } from './select.ts';
 
 /** the workspaces exempt: the gate and gated, whose selection rules and tests handle ttmp/ paths as data (they read
  * none) */
-export const EXEMPT = ['tools/gate', 'tools/gated'];
+export const EXEMPT = ['tools/gate'];
 
 /** lines of code that name ttmp/ without reading it: the file, the text the line contains, and why */
 export const NAMES: { file: string; text: string; why: string }[] = [

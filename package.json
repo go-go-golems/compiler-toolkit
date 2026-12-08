@@ -8,8 +8,7 @@
     "packages/*",
     "apps/*",
     "tools/bench",
-    "tools/gate",
-    "tools/gated"
+    "tools/gate"
   ],
   "engines": {
     "node": ">=22.18"

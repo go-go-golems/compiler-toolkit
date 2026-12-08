@@ -173,6 +173,6 @@ test('the suites: unique names, every expectation positive, every workspace real
     seen.add(s.name);
     assert.ok(s.jobs >= 1 && s.minutes > 0 && s.timeout > 0, s.name);
     for (const d of s.data ?? []) assert.ok(!d.startsWith('/'), `${s.name}: ${d}`);
-    for (const w of s.workspaces) assert.ok(WS.some(x => x.dir === w) || ['packages/rv32', 'packages/backend', 'apps/query', 'apps/tensor', 'apps/gb', 'packages/workbench', 'apps/workbench', 'tools/gated'].includes(w), `${s.name}: ${w}`);
+    for (const w of s.workspaces) assert.ok(WS.some(x => x.dir === w) || ['packages/rv32', 'packages/backend', 'apps/query', 'apps/tensor', 'apps/gb', 'packages/workbench', 'apps/workbench'].includes(w), `${s.name}: ${w}`);
   }
 });

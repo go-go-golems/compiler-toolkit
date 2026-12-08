@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { connect } from '../src/client.ts';
 import { Local } from '../src/local.ts';
 import { Server } from '../src/server.ts';
-import { demand, items } from './helpers.ts';
+import { demand, items } from './sched-helpers.ts';
 
 const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
 

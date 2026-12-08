@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { AUDIT, REUSE, SERVING } from '../src/policy.ts';
 import { render } from '../src/render.ts';
 import { Scheduler } from '../src/scheduler.ts';
-import { BLING, Driver, UU, demand, items } from './helpers.ts';
+import { BLING, Driver, UU, demand, items } from './sched-helpers.ts';
 
 test('evidence: what passed on the same inputs is not run again, item by item', () => {
   const d = new Driver();

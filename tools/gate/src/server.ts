@@ -190,7 +190,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     backend = new Local(config);
   } else {
     if (opt('--lock')) {
-      const { tryLockFile } = await import('../../gate/lock.ts');
+      const { tryLockFile } = await import('../lock.ts');
       if (tryLockFile(resolve(arg('--lock'))) === null) {
         log(`another server holds ${arg('--lock')}: exiting`);
         process.exit(3);

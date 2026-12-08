@@ -7,12 +7,12 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { isGit } from '../../gate/cache.ts';
-import { EVENTS, POLICY } from '../../gate/events.ts';
-import type { Event, EventPolicy } from '../../gate/events.ts';
-import { HOSTS as GATE_HOSTS } from '../../gate/hosts.ts';
-import { affected, matches, reachOf, select } from '../../gate/select.ts';
-import { SUITES } from '../../gate/suites.ts';
+import { isGit } from '../cache.ts';
+import { EVENTS, POLICY } from '../events.ts';
+import type { Event, EventPolicy } from '../events.ts';
+import { HOSTS as GATE_HOSTS } from '../hosts.ts';
+import { affected, matches, reachOf, select } from '../select.ts';
+import { SUITES } from '../suites.ts';
 import { catalogue, REPO } from '../src/catalogue.ts';
 import { fingerprinter, treeOf } from '../src/inputs.ts';
 import { changeOf, defaultFamilies, plan, planTree } from '../src/plan.ts';
@@ -111,21 +111,21 @@ test('a pr verdict lists every required item: one a runner skipped is error, nev
 const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
   // a lockfile change reaches every workspace: test type-checks them all and tests only the changed ones
   '#21': {
-    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/gb tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:packages/rv32 tc:packages/toolkit tc:tools/bench tc:tools/gated',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/rv32 t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate t:tools/gated',
+    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/gb tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:packages/rv32 tc:packages/toolkit tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/rv32 t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
   },
   '#22': {
-    test: 'bench spec/native t:apps/c t:packages/backend t:packages/mid t:tools/bench t:tools/gate tc:apps/wasm tc:apps/workbench tc:tools/gated',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate t:tools/gated',
+    test: 'bench spec/native t:apps/c t:packages/backend t:packages/mid t:tools/bench t:tools/gate tc:apps/wasm tc:apps/workbench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
   },
   // Doom's runs are in its checkpoint (realworld/doom/native), and its pr's ledger names them
   '#24': {
-    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/wasm tc:tools/bench tc:tools/gated',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/bench t:tools/gate t:tools/gated',
+    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/wasm tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/bench t:tools/gate',
   },
   '#25': {
-    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/gate tc:apps/gb tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:tools/bench tc:tools/gated',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate t:tools/gated',
+    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/gate tc:apps/gb tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
   },
   // apps/c alone: no spec suite (apps/wasm does not depend on it), the benchmarks (tools/bench does)
   '#26': {
@@ -136,11 +136,11 @@ const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
   // which the spec runner does not read (declared inputs): no spec/native-checked
   '#27': {
     test: 'bench spec/native t:apps/c t:apps/wasm t:packages/backend t:packages/mid tc:apps/workbench tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate t:tools/gated',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
   },
   '#27 inline-a64': {
     test: 'bench spec/native t:apps/c t:apps/wasm t:packages/mid tc:apps/workbench tc:packages/backend tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate t:tools/gated',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
   },
   // its checkpoint runs test/apps/c, which the remat bug broke (92b3a67): its targeted gate had not. Its apps/wasm
   // files are tests (apps/wasm/test), which the spec runner does not read (declared inputs): no spec/native-checked
@@ -218,7 +218,7 @@ test("fingerprints: equal for a family whose inputs a change did not touch, diff
 });
 
 test('npm run gate -- plan: the table for a change; an unknown event is a usage error', () => {
-  const gate = new URL('../../gate/gate.ts', import.meta.url).pathname;
+  const gate = new URL('../gate.ts', import.meta.url).pathname;
   const out = execFileSync(process.execPath, [gate, 'plan', 'checkpoint', '--changed', 'apps/query/src/q1.ts'], { encoding: 'utf8' });
   assert.match(out, /^plan checkpoint on tree /);
   assert.match(out, /changed: apps\/query\n/);

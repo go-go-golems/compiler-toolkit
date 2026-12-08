@@ -10,9 +10,9 @@
 // gated keys such a demand by tree (scheduler.ts), so evidence is never reused across trees on a guess.
 
 import { execFileSync } from 'node:child_process';
-import { treeIndex, treeInfo } from '../../gate/cache.ts';
-import { dataPins, fingerprint } from '../../gate/inputs.ts';
-import type { ToolVersions } from '../../gate/inputs.ts';
+import { treeIndex, treeInfo } from '../cache.ts';
+import { dataPins, fingerprint } from '../inputs.ts';
+import type { ToolVersions } from '../inputs.ts';
 import type { Family } from './catalogue.ts';
 import type { Arch } from './types.ts';
 

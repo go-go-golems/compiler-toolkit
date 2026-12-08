@@ -15,7 +15,7 @@
 // data every suite of their architecture needs; `vv` is an imagined second x86-64 machine.
 
 import { readFileSync } from 'node:fs';
-import type { Suite } from '../../gate/types.ts';
+import type { Suite } from '../types.ts';
 import { Catalogue, MIN } from '../src/catalogue.ts';
 import type { Family } from '../src/catalogue.ts';
 import { changeOf, plan } from '../src/plan.ts';

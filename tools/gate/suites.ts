@@ -83,18 +83,11 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
-  // CTK-029 phase 6: 43 (refs.ts 3, roots.ts 4, enforce.ts 4, declared selection; the test that read git's ticket
-  // readers is gone); 42 in an enforced run, which skips the enforced run inside it (strace does not nest); the
-  // integration: 45, 44 enforced (a build's traces read without overflowing the stack; the harness is the job's import
-  // closure). Its type-check follows gate.ts's import of gated's planner (`gate plan`) into tools/gated/src
-  { ws: 'tools/gate', expect: { 'checks-off': at(44) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES, 'tools/gated/src/**', ...E2E] }, typecheck: { paths: ['tools/gated/package.json', 'tools/gated/src/**'] } },
-  // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
-  // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
-  // 2026-12-07); phases 4-5 added the server's driver, host capacity, the timing cap and their scenarios; phase 6 the
-  // audit, the expiry, keying by tree or inputs, and two scenarios; the integration the enforced remote test and a
-  // cancelled request's report: 100 in a git checkout, 98 in a gate's copy (it skips the two that read git history),
-  // 97 in an enforced run (the enforced remote test skips: strace does not nest)
-  { ws: 'tools/gated', expect: { 'checks-off': at(97) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+  // tools/gate: the gate and gated, the scheduler (one workspace since CTK-029 phase 7): the gate's units (refs.ts,
+  // roots.ts, enforce.ts, declared selection), the scheduler's core, the simulated cluster's scenarios on the catalogue,
+  // the real-process and socket tests, the planner on the pull requests of 2026-12-07. Before the merge: tools/gate 44
+  // and tools/gated 97 in an enforced run (the enforced tests skip there: strace does not nest)
+  { ws: 'tools/gate', expect: { 'checks-off': at(141) }, minutes: 1, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES, ...E2E] }, typecheck: {} },
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({

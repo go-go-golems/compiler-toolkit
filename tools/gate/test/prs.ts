@@ -7,8 +7,8 @@
 // ticket folder, tools/gate/refs.ts). What the root files among the changes reach (tools/gate/roots.ts) is in the
 // fixture too, read from git between each merge base and head.
 
-import type { Reach } from '../../gate/roots.ts';
-import { changeAgainst } from '../../gate/select.ts';
+import type { Reach } from '../roots.ts';
+import { changeAgainst } from '../select.ts';
 
 export interface PrCase {
   name: string;

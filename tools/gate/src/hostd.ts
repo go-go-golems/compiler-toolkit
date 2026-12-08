@@ -31,9 +31,9 @@ import { cpus, homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { toolchain } from '../../gate/agent.ts';
-import { HOSTS } from '../../gate/hosts.ts';
-import type { Host } from '../../gate/types.ts';
+import { toolchain } from '../agent.ts';
+import { HOSTS } from '../hosts.ts';
+import type { Host } from '../types.ts';
 
 const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
 

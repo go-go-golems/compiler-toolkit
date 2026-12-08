@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Driver, demand } from './helpers.ts';
+import { Driver, demand } from './sched-helpers.ts';
 import type { HostSpec } from '../src/types.ts';
 
 const BLING: HostSpec = { name: 'bling', arch: 'arm64', cores: 4 };

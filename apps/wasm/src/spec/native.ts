@@ -12,15 +12,13 @@ import { compileWasm } from '../compile.ts';
 import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
 import { hostTarget, linkAll } from '../native/build.ts';
-import type { Features } from '@go-go-golems/ctk-mid';
 import type { NativeTarget } from '@go-go-golems/ctk-backend';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
-import type { Command, JsonValue, ScriptResult } from './runner.ts';
+import type { Command, JsonValue, ScriptResult, SpecSuite } from './runner.ts';
 import { readModule } from './modules.ts';
 
 export interface NativeOptions {
-  suite: 'v1' | 'v2';
-  features?: Features;
+  suite: SpecSuite;
   /** run every valid module after Wasm → mid → Wasm (spec/modules.ts) */
   roundtrip?: boolean;
   verbose?: boolean;
@@ -103,7 +101,7 @@ function resultMatches(bits: bigint, e: JsonValue): boolean {
 /** Run one script natively; never throws for a failing assertion. */
 export async function runScriptNative(name: string, opts: NativeOptions): Promise<ScriptResult> {
   const dir = opts.dir ?? specDir(opts.suite);
-  const features = opts.features ?? FEATURES[opts.suite];
+  const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
   const work = join(opts.work, opts.suite, name);

@@ -58,11 +58,11 @@ async function compareEngines(data: Uint8Array, commands: Command[]): Promise<vo
   try {
     writeFileSync(join(dir, 'exception.wasm'), data);
     writeFileSync(join(dir, 'exception.json'), JSON.stringify({ commands }));
-    const interp = runScript('exception', { suite: 'v2', features: WASM3, dir });
+    const interp = runScript('exception', { suite: 'eh', dir });
     assert.deepEqual(interp.failures, []);
     assert.equal(interp.passed, commands.length);
     const host = buildHost(dir);
-    const native = await runScriptNative('exception', { suite: 'v2', features: WASM3, dir, work: dir, libDir: dir, host, verify: true });
+    const native = await runScriptNative('exception', { suite: 'eh', dir, work: dir, libDir: dir, host, verify: true });
     assert.deepEqual(native.failures, []);
     assert.equal(native.passed, commands.length);
   } finally {
@@ -274,6 +274,55 @@ int main(int argc, char **argv) {
 `);
     execFileSync('cc', ['-I', NATIVE_SRC, source, `-L${dir}`, '-lctkwasm', '-ldl', `-Wl,-rpath,${dir}`, '-o', host]);
     execFileSync(host, [so]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a long call reclaims the exception references it drops, and keeps those it holds', () => {
+  // keep(n) holds a reference in a local while churn(n) catches and drops n more (catch_all_ref), then rethrows the one
+  // it held; legacy(n) catches n exceptions in a legacy try whose arm can rethrow (the shape of clang's setjmp). Both
+  // run inside one host call, so only a collection during the call (the runtime's stack scan) bounds the records.
+  const data = wasm({
+    types: [[['i32'], []], [[], ['i32']], [['i32'], ['i32']], [[], ['i32', 'exnref']], [[], ['exnref']]],
+    tags: [{ type: 0 }],
+    funcs: [
+      { type: 0, body: [
+        I.loop(), I.block(4), [0x1f, 0x40, 1, 3, 0], I.get(0), [0x08, 0], I.end, I.unreachable, I.end, I.drop,
+        I.get(0), I.i32(1), I['i32.sub'], I.tee(0), I.br_if(0), I.end,
+      ], export: 'churn' },
+      { type: 2, locals: ['exnref'], body: [
+        I.block(3), [0x1f, 0x40, 1, 1, 0, 0], I.i32(1234), [0x08, 0], I.end, I.unreachable, I.end,
+        I.set(1), I.drop, I.get(0), I.call(0),
+        I.block('i32'), [0x1f, 0x40, 1, 0, 0, 0], I.get(1), [0x0a], I.end, I.unreachable, I.end,
+      ], export: 'keep' },
+      { type: 0, body: [
+        I.loop(), [0x06, 0x40], I.get(0), [0x08, 0], [0x07, 0], I['i32.eqz'], I.if(), [0x09, 1], I.end, I.end,
+        I.get(0), I.i32(1), I['i32.sub'], I.tee(0), I.br_if(0), I.end,
+      ], export: 'legacy' },
+    ],
+  });
+  const inst = instantiate(compile(data));
+  assert.deepEqual(inst.invoke('keep', [1000]), [1234]);
+  assert.deepEqual(inst.invoke('legacy', [1000]), []);
+  const dir = mkdtempSync(join(tmpdir(), 'ctkw-exn-reclaim-'));
+  try {
+    const host = buildHost(dir);
+    const so = join(dir, 'module.so');
+    compileToSo(data, so, dir);
+    const hex = (s: string) => Buffer.from(s).toString('hex');
+    const n = 100000;
+    const out = execFileSync(host, {
+      input: [`instantiate 0 ${so}`, `invoke 0 ${hex('keep')} ${n.toString(16)}`, 'exnstats', `invoke 0 ${hex('legacy')} ${n.toString(16)}`, 'exnstats', ''].join('\n'),
+      encoding: 'utf8',
+    }).trim().split('\n');
+    assert.equal(out[0], 'ok');
+    assert.equal(out[1], `ok ${(1234).toString(16)}`);
+    assert.equal(out[3], 'ok');
+    const peak = (line: string) => Number(line.split(' ')[2]);
+    // without a collection during the call the peak would be n: every record dropped stays until the call returns
+    assert.ok(peak(out[2]!) < 1000, `peak after keep: ${out[2]}`);
+    assert.ok(peak(out[4]!) < 1000, `peak after legacy: ${out[4]}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

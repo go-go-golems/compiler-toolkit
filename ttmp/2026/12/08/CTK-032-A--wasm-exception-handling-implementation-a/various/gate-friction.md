@@ -131,3 +131,24 @@
 - **What I expected:** Linking pinned wasi-libc's libsetjmp would satisfy the clang 18 generated runtime symbols.
 - **Cost:** The 16 xz tuktests and 389 MicroPython reference items could not start. Inspecting clang 18's emitted helper ABI.
 - **Severity:** slowed
+
+## 2026-12-08T06:54:00Z Wait applies the current worktree's expectations to older requests
+- **Command:** `npm run gate -- wait r644 --json /tmp/ctk032a-r644.json`.
+- **What happened:** The report failed EH suites with `spec/eh-checked/legacy_try_delegate on bling: no record (expected at least 26 passed)`. The suite was added after r644 was submitted. The same report judges r644's old tag and try_table counts against the newer full fixture minima.
+- **What I expected:** A historical request would be judged against the expectations at submission.
+- **Cost:** Need to read the per-item records and compare against the old checkpoint's expectations. Requests with the current configuration are unaffected.
+- **Severity:** slowed
+
+## 2026-12-08T06:53:35Z Wrong harness path in zsh search
+- **Command:** `rg -n 'refFlags|reference' apps/c/src/realworld* apps/c/realworld/*.ts`.
+- **What happened:** `zsh:3: no matches found: apps/c/src/realworld*`.
+- **What I expected:** Find the flags used for clang's references.
+- **Cost:** Reissued the search in apps/c/realworld with explicit filenames.
+- **Severity:** annoyed
+
+## 2026-12-08T06:50:00Z Pinned portable parser emits a Node WASI warning before each gate operation
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --task ctk-032/a-legacy-spec --detach` (r771).
+- **What happened:** `ExperimentalWarning: WASI is an experimental feature and might change at any time` appeared during gate configuration, before the converter ran.
+- **What I expected:** Loading only the suite or listing items would be quiet.
+- **Cost:** The warning is cosmetic. The first AArch64 legacy fixture run passed.
+- **Severity:** annoyed

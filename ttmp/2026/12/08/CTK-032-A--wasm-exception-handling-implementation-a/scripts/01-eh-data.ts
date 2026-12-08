@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { WASI } from 'node:wasi';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
 const revision = '4be0857b2e017869ed4c1e7e834a08bdada5caf8';
@@ -37,6 +37,7 @@ function fetchPinned(url: string, path: string, sha256: string): void {
 
 const legacyTools = new Map<string, WebAssembly.Module>();
 export function runLegacyTool(dir: string, tool: 'wast2json' | 'wat2wasm', args: string[], output?: string): number {
+  const { WASI } = createRequire(import.meta.url)('node:wasi') as typeof import('node:wasi');
   const path = join(dir, tool);
   let module = legacyTools.get(path);
   if (!module) {

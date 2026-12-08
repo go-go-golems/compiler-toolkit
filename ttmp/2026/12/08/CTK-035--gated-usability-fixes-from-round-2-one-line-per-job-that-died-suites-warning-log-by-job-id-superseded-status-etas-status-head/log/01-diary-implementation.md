@@ -115,3 +115,87 @@ check its evidence before it says it is done.
 - Evidence: `compiler-toolkit-wt/eh-experiment/ttmp/2026/12/07/CTK-031--*/results/round-2/judge/findings.md` #3
   (dead jobs), #4 (`--suites`), #6 (`log j1226`), #5 and #9 (waiting, durations), #2 (no checkpoint of the delivered
   state).
+
+## Step 2: Item 1 — a job that dies before reporting is one line with its cause
+
+A job whose runner dies before its first line now finds the first error line of its own output and carries it in
+`end.json`; the scheduler gives the items it left a note and a structured `unreported` with it; the client prints one
+line per such job with its log command, ranks root causes first, judges a whole suite without records as "did not
+report" instead of `suite 0 (1 failed)`, and folds `log`'s repeated items. Built as design §2 says.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 1 of the brief: design §2.
+**Inferred user intent:** The cause of a dead job is on the screen in the verdict, not in a log behind five calls.
+**Commit (code):** fce6ca9 — "gate: a job that dies before reporting is one line with its cause (CTK-035 item 1)"
+
+### What I did
+- `prepare.ts`: `firstErrorLine(log, from)` (FIRST_ERROR and NOT_THE_RUNNERS patterns, the first MiB from `from`).
+- `job.ts`: the log's size before the runner starts (`from`); `firstError` in `end.json` when the runner exited non-zero,
+  was killed, timed out, or (whole) wrote no records.
+- `src/remote.ts`: `EndFile.firstError`; a done end's `error` is `exited N` (was `exit N`: only the 751 path reads it);
+  `JobEnd.firstError` passed on; `records()` counts each job's `unreported` items.
+- `src/types.ts`: `Unreported`, `ItemResult.unreported`, `LedgerLine.unreported`, `JobEnd.firstError`.
+- `src/scheduler.ts` (the old line 751): the note `did not report: <how>[: <line>]`, `unreported`, a log line
+  `unreported`; `ledger()` copies `unreported`.
+- `src/verdict.ts`: `silent` (whole line, no records, not an exit suite) → `raw = null`, the judge's error is the job's
+  first line; `DemandVerdict.unreported`; `unreportedText`; `renderVerdict` prints it in place of counts; the missing
+  message names the jobs that did not report.
+- `src/cli.ts`: `LEDGER_ORDER` (fail/flaky/timeout 0, unreported 1, error 2, not-run 3, pending/deferred 4),
+  `ledgerLines` grouping, `logLines` folding of three or more items with one outcome and error.
+- Tests: `scheduler.test.ts`, `cli.test.ts`, `verdict.test.ts`, `remote.test.ts` (a `crash` mode in
+  `fixtures/items-runner.mjs`; suites `crashing` listed and `crashing-whole`; and a `firstErrorLine` unit test).
+- `docs/cli.md`: the ledger paragraph (order, folding, "A job that did not report"), `log`'s folding.
+
+### Why
+- Design §2.5: the job has the log on its disk and runs the tree's code; a structured field rather than parsing notes.
+
+### What worked
+- `node --test --test-name-pattern="CTK-035 item 1" test/scheduler.test.ts test/cli.test.ts test/verdict.test.ts
+  test/remote.test.ts` → 5 pass. The end-to-end test (real executor, real job under strace where it runs) gives
+  `firstError: "TypeError: Cannot read properties of undefined (reading 'tags')"` and `unreported: 20` on the first
+  try, and the ledger lines:
+
+  ```
+    crashing-whole @x64: did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [jN] npm run gate -- log rM --job jN
+    crashing @x64: did not report (20 items): exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [jK] npm run gate -- log rM --job jK
+  ```
+- `cd tools/gate && npm test` → `ℹ tests 194 ℹ pass 194 ℹ fail 0`.
+
+### What didn't work
+- The check that the tests need the fix: `git stash push -- prepare.ts job.ts src/remote.ts src/types.ts
+  src/scheduler.ts src/verdict.ts src/cli.ts`, the same five tests → `ℹ pass 0 ℹ fail 5`. The ledger test's actual
+  output without the fix shows the old ranking too: after the five failures, `  not-run  spec/eh @x64  t0  (bench, which
+  it runs after, did not pass)` … `t14`, then `  … and 343 more`: the consequences above the 338 errors of their cause.
+  The scheduler test's actual note: `'the runner reported no outcome for it'`; the verdict test's `unreported`:
+  `undefined`. `git stash pop` restored the fix.
+
+### What I learned
+- The old `LEDGER_ORDER` put `error` and `not-run` at the same rank, so the order between a cause and its consequences
+  was the input order.
+- A whole suite's job writes its line with `error` = the judge's first message line, which itself says "exited 1, and
+  no records (the runner wrote no item records to …/inner.jsonl)"; using the job's `firstError` for the client's judge
+  message avoids that nesting.
+
+### What was tricky to build
+- Which jobs "did not report" in a listed demand: `DemandRecords` has lines per item but not which job left which item
+  without one, and a demand whose other items are `not-run` (after a failed job) also has missing lines. Guessing from
+  the jobs' exit codes would blame a job that exited 1 because items failed. The server now counts, per job, the items
+  whose result carries `unreported` (`records().jobs[].unreported`); an old server counts none and the demand reads as
+  before.
+
+### What warrants a second pair of eyes
+- `FIRST_ERROR` in `prepare.ts`: it matches `error:` anywhere (case-insensitive), so a runner that prints a harmless
+  `error:` line before it dies would have that line chosen. The setup before the runner (fetches) is excluded by `from`.
+
+### What should be done in the future
+- A failed type-check (`typecheck/*`, an exit suite) reports through its exit and is a `fail`, not a dead job; its
+  `firstError` is in `end.json` now too and could be shown on its ledger line. Not done: outside item 1.
+
+### Code review instructions
+- `git show fce6ca9 -- tools/gate/src/scheduler.ts tools/gate/src/cli.ts tools/gate/src/verdict.ts`;
+  `node --test --test-name-pattern="CTK-035 item 1" test/*.test.ts` in `tools/gate`.
+
+### Technical details
+- The note text is `did not report: exited 1: <line>`; the ledger line is `  <family>[ <variant>] @<arch>: did not report
+  (N items): <how>: <line>  [jN] npm run gate -- log rM --job jN` (whole: `did not report: <how>: <line>`).

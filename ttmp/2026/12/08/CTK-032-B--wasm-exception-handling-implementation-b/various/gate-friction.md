@@ -92,3 +92,10 @@ No gate friction encountered yet.
 - **What I expected:** the gate report itself to include actionable failure output.
 - **Cost:** two read-only SSH log reads; no other request logs were accessed. Both failures now have focused local reproductions and fixes.
 - **Severity:** slowed
+
+## 2026-12-08 Diary-only commit hit read-only Git index
+- **Command:** `git add ttmp/2026/12/08/CTK-032-B--wasm-exception-handling-implementation-b/log/01-diary.md && git diff --cached --check && git commit -m "Record corrected exception checkpoint request"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the exact r826 request id and tree in the diary.
+- **Cost:** one failed attempt; the diary entry is saved in the worktree. Retrying with the authorized Git metadata write path.
+- **Severity:** slowed

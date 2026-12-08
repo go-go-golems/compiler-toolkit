@@ -161,7 +161,9 @@ export async function serverCommand(args: string[], config: Config): Promise<num
   const tool = toolIn(config.root);
   const d = deployment(config, tool);
   const sv = host(d, d.server.host);
-  const dir = safe(remote(d.server.dir), 'the server\'s dir');
+  // absolute on the server's host: its commands change directory into the app
+  const rel = safe(remote(d.server.dir), 'the server\'s dir');
+  const dir = rel.startsWith('/') ? rel : `"$HOME"/${rel}`;
   const ssh = (cmd: string, timeout = 60_000) => spawnSync(SSH[0]!, [...SSH.slice(1), sv.ssh!, cmd], { encoding: 'utf8', timeout });
   const pid = () => {
     const r = ssh(`p=$(cat ${dir}/server.pid 2>/dev/null) && kill -0 "$p" 2>/dev/null && echo "$p"`);

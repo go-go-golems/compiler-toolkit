@@ -6,8 +6,8 @@
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { Trap, trap, WASM2, checkParamFacts, funcTypes, funcTypeText, sameFuncType } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
+import { Trap, trap, WASM_EH, checkParamFacts, funcTypes, funcTypeText, sameFuncType, ExceptionTag, WasmException } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, ExceptionRuntime, ExceptionState, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
 export const PAGE = 65536;
@@ -73,7 +73,7 @@ export class Memory {
 }
 
 /** a reference: a function, an external reference, or null */
-export type Ref = FuncInst | ExternRef | null;
+export type Ref = FuncInst | ExternRef | WasmException | null;
 
 export class Table {
   declare elems: Ref[];
@@ -159,7 +159,8 @@ export type Extern =
   | { kind: 'func'; value: FuncInst }
   | { kind: 'table'; value: Table }
   | { kind: 'memory'; value: Memory }
-  | { kind: 'global'; value: Global };
+  | { kind: 'global'; value: Global }
+  | { kind: 'tag'; value: ExceptionTag };
 
 /** finds an import: by module and field name */
 export type Resolver = (module: string, name: string) => Extern | undefined;
@@ -167,10 +168,32 @@ export type Resolver = (module: string, name: string) => Extern | undefined;
 /** how deep calls may nest before "call stack exhausted" */
 export const limits = { maxDepth: 100000 };
 let depth = 0;
+// One synchronous Wasm call chain may pass through several instances.
+const exceptions: ExceptionState = { pending: null };
 
 /** call a function with arguments in the IR's representation; returns its results as an array */
 export function invoke(f: FuncInst, args: unknown[]): unknown[] {
-  if (f.host) return f.host(args);
+  const saved = exceptions.pending;
+  exceptions.pending = null;
+  try {
+    const results = invokeWasm(f, args);
+    if (exceptions.pending) throw exceptions.pending;
+    return results;
+  } finally {
+    exceptions.pending = saved;
+  }
+}
+
+function invokeWasm(f: FuncInst, args: unknown[]): unknown[] {
+  if (f.host) {
+    try {
+      return f.host(args);
+    } catch (e) {
+      if (!(e instanceof WasmException)) throw e;
+      exceptions.pending = e;
+      return [];
+    }
+  }
   if (depth >= limits.maxDepth) trap('call stack exhausted');
   depth++;
   try {
@@ -194,13 +217,13 @@ export interface Compiled {
   features: Features;
 }
 
-export function compile(bytes: Uint8Array, features: Features = WASM2): Compiled {
+export function compile(bytes: Uint8Array, features: Features = WASM_EH): Compiled {
   const module = decode(bytes, { features });
   validate(module, features);
   return { module, ir: translate(module, features), features };
 }
 
-export class Instance implements MidRuntime {
+export class Instance implements ExceptionRuntime {
   declare module: WasmModule;
   declare ir: ModuleOf<MidIR>;
   declare features: Features;
@@ -208,6 +231,8 @@ export class Instance implements MidRuntime {
   declare tables: Table[];
   declare mems: Memory[];
   declare globals: Global[];
+  readonly tags: ExceptionTag[] = [];
+  readonly exceptions = exceptions;
   declare elems: (Ref[] | null)[];
   declare datas: (Uint8Array | null)[];
   declare exports: Map<string, Extern>;
@@ -238,7 +263,7 @@ export class Instance implements MidRuntime {
     return i === undefined ? null : this.globals[i];
   }
   call(func: number, args: unknown[]): unknown[] {
-    return invoke(this.funcs[func], args);
+    return invokeWasm(this.funcs[func], args);
   }
   callIndirect(table: number, sig: number, i: number, args: unknown[]): unknown[] {
     const t = this.tables[table];
@@ -247,7 +272,7 @@ export class Instance implements MidRuntime {
     const f = t.elems[k];
     if (f === null) trap(`uninitialized element ${k}`);
     if (!(f instanceof FuncInst) || !sameFuncType(f.type, this.module.types[sig])) trap('indirect call type mismatch');
-    return invoke(f as FuncInst, args);
+    return invokeWasm(f as FuncInst, args);
   }
   memoryInit(data: number, d: number, s: number, n: number): void {
     const bytes = this.datas[data] ?? new Uint8Array(0);
@@ -358,6 +383,13 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
         inst.mems.push(mem);
         break;
       }
+      case 'tag': {
+        const tag = ext.value as ExceptionTag;
+        if (!sameFuncType(tag.type, m.types[im.desc.type]))
+          throw new LinkError(`incompatible import type: tag ${im.module}.${im.name}`);
+        inst.tags.push(tag);
+        break;
+      }
       case 'global': {
         const g = ext.value as Global;
         if (g.type.type !== im.desc.global.type || g.type.mutable !== im.desc.global.mutable)
@@ -369,11 +401,12 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
   }
   const nImported = inst.funcs.length;
   for (let i = nImported; i < fts.length; i++) inst.funcs.push(new FuncInst(fts[i], inst, fnNames[i], null));
+  for (const t of m.tags) inst.tags.push(new ExceptionTag(m.types[t]));
   for (const t of m.tables) inst.tables.push(new Table(t.elem, t.limits));
   for (const mt of m.mems) inst.mems.push(new Memory(mt.limits));
   for (const g of m.globals) inst.globals.push(new Global(g.type, inst.evalConst(g.init)));
   for (const e of m.exports) {
-    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals }[e.kind];
+    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals, tag: inst.tags }[e.kind];
     inst.exports.set(e.name, { kind: e.kind, value: space[e.index] } as Extern);
   }
   inst.elems = m.elems.map(e => e.init.map(x => inst.evalConst(x) as Ref));

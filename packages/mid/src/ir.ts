@@ -47,7 +47,8 @@ import * as S from './simd.ts';
 import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
 import type { FuncType, GlobalType, TableType, ValType } from './module.ts';
-import type { MidRuntime } from './runtime.ts';
+import { WasmException } from './runtime.ts';
+import type { ExceptionRuntime, MidRuntime } from './runtime.ts';
 import { NUMERIC_FACTS, POISON, nontrapViolated, propagating, ptrAdd, stackObject, stackPointer, stackPointerMoved, staticObject, strict, ub, withFacts } from './facts.ts';
 
 /** the type of a mid value: a Wasm value type, or `ptr` (an address in linear memory, 32 bits wide) */
@@ -587,6 +588,37 @@ export const Mid = tk
     type: resultType,
     eval: (args, { sig, table }, ctx: MidRuntime) =>
       callResult(ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
+  })
+  .op('exn.alloc', {
+    attrs: { tag: 'int', words: 'int' }, effect: 'call', type: 'exnref',
+    eval: (_, { tag, words }, ctx: ExceptionRuntime) => new WasmException(ctx.tags[tag], words),
+  })
+  .op('exn.store', {
+    args: 2, attrs: { word: 'int' }, effect: 'write', result: false,
+    eval: ([exception, value], { word }) => { exception.words[word] = value; },
+  })
+  .op('exn.load', {
+    args: 1, attrs: { word: 'int', ty: 'str' }, effect: 'read', type: resultType,
+    eval: ([exception], { word }) => exception.words[word],
+  })
+  .op('exn.raise', {
+    args: 1, effect: 'write', result: false,
+    eval: ([exception], _, ctx: ExceptionRuntime) => {
+      if (exception === null) trap('null exception reference');
+      ctx.exceptions.pending = exception;
+    },
+  })
+  .op('exn.pending', {
+    effect: 'read', type: 'exnref',
+    eval: (_, __, ctx: ExceptionRuntime) => ctx.exceptions.pending,
+  })
+  .op('exn.match', {
+    args: 1, attrs: { tag: 'int' }, effect: 'read', type: 'i32',
+    eval: ([exception], { tag }, ctx: ExceptionRuntime) => +(exception.tag === ctx.tags[tag]),
+  })
+  .op('exn.clear', {
+    attrs: { keep: 'bool' }, effect: 'write', result: false,
+    eval: (_, __, ctx: ExceptionRuntime) => { ctx.exceptions.pending = null; },
   })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
   // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address

@@ -17,8 +17,8 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
-import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, constOf, tagTypeIndices, WASM_EH, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import type { CatchClause, Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
 type Value = AnyValue;
@@ -34,6 +34,8 @@ interface Frame {
   elseBlock: Block | null;
   /** an `if`: its parameters, which the else arm starts with again */
   params: Value[];
+  catches?: { clause: CatchClause; target: Frame }[];
+  pad?: Block;
 }
 
 /** the IR functions' names: from the name section when unique, else f<index> */
@@ -50,7 +52,7 @@ function functionNames(m: WasmModule): string[] {
 }
 
 /** Translate a decoded, validated module to mid. */
-export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<MidIR> {
+export function translate(m: WasmModule, features: Features = WASM_EH): ModuleOf<MidIR> {
   const mod = Mid.module();
   const fts = funcTypes(m);
   const meta: ModuleMeta = {
@@ -62,18 +64,43 @@ export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<M
     tables: tableTypes(m),
   };
   Object.assign(mod.meta, meta);
-  m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features));
+  const tags = tagTypeIndices(m).map(i => m.types[i]);
+  const throwing = features.exceptionHandling ? throwingFunctions(m, meta.imports) : null;
+  m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features, tags, throwing));
   return mod;
 }
 
+/** Reverse direct-call edges propagate the knowledge that a function may throw. */
+function throwingFunctions(m: WasmModule, imports: number): Set<number> {
+  const callers: number[][] = Array.from({ length: imports + m.codes.length }, () => []);
+  const work = Array.from({ length: imports }, (_, i) => i);
+  m.codes.forEach((code, i) => {
+    const caller = imports + i;
+    for (const ins of code.body) {
+      if (ins.op === 'call' || ins.op === 'return_call') callers[ins.x!].push(caller);
+      if (ins.op === 'call_indirect' || ins.op === 'return_call_indirect' || ins.op === 'throw' || ins.op === 'throw_ref')
+        work.push(caller);
+    }
+  });
+  const out = new Set(work);
+  for (let i = 0; i < work.length; i++) {
+    for (const caller of callers[work[i]]) {
+      if (out.has(caller)) continue;
+      out.add(caller);
+      work.push(caller);
+    }
+  }
+  return out;
+}
+
 /** Translate one function (its index in the function index space) into `mod`. */
-export function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM2) {
+export function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM_EH, tags: readonly FuncType[] = [], throwing: ReadonlySet<number> | null = null) {
   const type = meta.types[code.type];
   const name = meta.fnNames[index];
   const fn = mod.fn(
     name,
     type.params.map(() => null),
-    (b, ...params) => new FuncTranslator(b as unknown as AnyBuilder, meta, type, code, params, name, features).run(),
+    (b, ...params) => new FuncTranslator(b as unknown as AnyBuilder, meta, type, code, params, name, features, tags, throwing).run(),
   );
   fn.meta.index = index;
   fn.meta.params = type.params;
@@ -97,14 +124,19 @@ class FuncTranslator {
   declare dead: number;
   /** the locals as SSA variables, numbered as Wasm numbers them */
   declare ssa: SsaBuilder;
+  declare tags: readonly FuncType[];
+  declare throwing: ReadonlySet<number> | null;
+  private escape: Block | undefined;
 
-  constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features) {
+  constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features, tags: readonly FuncType[], throwing: ReadonlySet<number> | null) {
     this.b = b;
     this.meta = meta;
     this.type = type;
     this.code = code;
     this.name = name;
     this.features = features;
+    this.tags = tags;
+    this.throwing = throwing;
     this.stack = [];
     this.ctrls = [];
     this.reachable = true;
@@ -156,7 +188,7 @@ class FuncTranslator {
       const ins = body[i];
       if (!this.reachable) {
         // skipped code: only the structure matters
-        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if') this.dead++;
+        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') this.dead++;
         else if (ins.op === 'end' && this.dead > 0) this.dead--;
         else if ((ins.op === 'else' || ins.op === 'end') && this.dead === 0) this.control(ins, hasElse.has(i));
         continue;
@@ -167,6 +199,11 @@ class FuncTranslator {
     // the function's own end
     b.loc(null);
     this.end(this.ctrls.pop()!);
+    if (this.escape) {
+      this.ssa.seal(this.escape);
+      b.at(this.escape);
+      b.ret(...this.type.results.map(t => constOf(b, t)));
+    }
   }
 
   /** else and end, whether or not the code before them is reachable */
@@ -181,6 +218,11 @@ class FuncTranslator {
       return;
     }
     this.ctrls.pop();
+    if (f.pad) {
+      if (this.reachable) this.jump(this.target(f), this.popN(f.sig.results.length));
+      this.dispatch(f);
+      this.reachable = false;
+    }
     this.end(f);
   }
 
@@ -210,6 +252,91 @@ class FuncTranslator {
     this.reachable = true;
   }
 
+  /** Find the innermost enclosing handler, or return through the ordinary epilogue. */
+  exceptionTarget(): Block {
+    for (let i = this.ctrls.length - 1; i >= 0; i--) {
+      const f = this.ctrls[i];
+      if (f.catches?.length) return f.pad ??= this.ssa.newBlock('catch');
+    }
+    return this.escape ??= this.ssa.newBlock('propagate');
+  }
+
+  checkException(): void {
+    const b = this.b;
+    const normal = this.ssa.newBlock('call-return');
+    b.br(b['ref.is_null'](b['exn.pending']()), normal.to(), this.exceptionTarget().to());
+    this.ssa.edgesOut();
+    this.ssa.seal(normal);
+    b.at(normal);
+  }
+
+  /** The dispatcher is emitted after the protected body, when all its SSA predecessors are known. */
+  dispatch(f: Frame): void {
+    const b = this.b;
+    this.ssa.seal(f.pad!);
+    b.at(f.pad!);
+    const exn = b['exn.pending']();
+    for (const { clause, target } of f.catches!) {
+      let next: Block | undefined;
+      let args: Value[] = [];
+      if ('tag' in clause) {
+        next = this.ssa.newBlock('catch-next');
+        const matched = this.ssa.newBlock('catch-match');
+        b.br(b['exn.match'](exn, clause.tag), matched.to(), next.to());
+        this.ssa.edgesOut();
+        this.ssa.seal(matched);
+        b.at(matched);
+        let word = 0;
+        args = this.tags[clause.tag].params.map(t => {
+          const value = this.loadPayload(exn, t, word);
+          word += t === 'v128' ? 2 : 1;
+          return value;
+        });
+      }
+      if (clause.kind.endsWith('_ref')) args.push(exn);
+      b['exn.clear']({ keep: clause.kind.endsWith('_ref') });
+      this.jump(this.target(target), args);
+      if (!next) return;
+      this.ssa.seal(next);
+      b.at(next);
+    }
+    this.jump(this.exceptionTarget(), []);
+  }
+
+  loadPayload(exn: Value, type: ValType, word: number): Value {
+    const b = this.b;
+    const load = (ty: ValType, index: number) => b['exn.load'](exn, { word: index, ty });
+    switch (type) {
+      case 'f32': return b['f32.reinterpret_i32'](load('i32', word));
+      case 'f64': return b['f64.reinterpret_i64'](load('i64', word));
+      case 'v128': {
+        const low = b['v128.splat'](load('i64', word), { shape: 'i64x2' });
+        return b['v128.replace_lane'](low, load('i64', word + 1), { shape: 'i64x2', lane: 1 });
+      }
+      default: return load(type, word);
+    }
+  }
+
+  makeException(tag: number): Value {
+    const b = this.b;
+    const types = this.tags[tag].params;
+    const payload = this.popN(types.length);
+    const words = types.reduce((n, t) => n + (t === 'v128' ? 2 : 1), 0);
+    const exn = b['exn.alloc']({ tag, words });
+    let word = 0;
+    const store = (v: Value) => b['exn.store'](exn, v, word++);
+    types.forEach((type, i) => {
+      const v = payload[i];
+      if (type === 'f32') store(b['i32.reinterpret_f32'](v));
+      else if (type === 'f64') store(b['i64.reinterpret_f64'](v));
+      else if (type === 'v128') {
+        store(b['v128.extract_lane'](v, { shape: 'i64x2', lane: 0 }));
+        store(b['v128.extract_lane'](v, { shape: 'i64x2', lane: 1 }));
+      } else store(v);
+    });
+    return exn;
+  }
+
   instr(ins: Instr, hasElse: boolean): void {
     const b = this.b;
     const op = ins.op;
@@ -220,9 +347,17 @@ class FuncTranslator {
         b.unreachable();
         this.setUnreachable();
         return;
+      case 'throw':
+      case 'throw_ref':
+        b['exn.raise'](op === 'throw' ? this.makeException(ins.x!) : this.pop());
+        this.jump(this.exceptionTarget(), []);
+        this.setUnreachable();
+        return;
+      case 'try_table':
       case 'block': {
         const sig = blockSig(this.meta.types, ins.bt, this.features);
-        this.ctrls.push({ kind: 'block', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [] });
+        const catches = ins.catches?.map(clause => ({ clause, target: this.ctrls[this.ctrls.length - 1 - clause.label] }));
+        this.ctrls.push({ kind: 'block', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], catches });
         return;
       }
       case 'loop': {
@@ -290,17 +425,31 @@ class FuncTranslator {
         b.ret(...this.popN(this.type.results.length));
         this.setUnreachable();
         return;
+      case 'return_call':
       case 'call': {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);
-        this.results(b.call(...args, { func: ins.x!, ty: t.results.join(',') }), t.results);
+        const v = b.call(...args, { func: ins.x!, ty: t.results.join(',') });
+        if (op === 'call' && this.throwing?.has(ins.x!)) this.checkException();
+        this.results(v, t.results);
+        if (op === 'return_call') {
+          b.ret(...this.popN(t.results.length));
+          this.setUnreachable();
+        }
         return;
       }
+      case 'return_call_indirect':
       case 'call_indirect': {
         const t = this.meta.types[ins.x!];
         const i = this.pop();
         const args = this.popN(t.params.length);
-        this.results(b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(',') }), t.results);
+        const v = b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(',') });
+        if (op === 'call_indirect' && this.throwing) this.checkException();
+        this.results(v, t.results);
+        if (op === 'return_call_indirect') {
+          b.ret(...this.popN(t.results.length));
+          this.setUnreachable();
+        }
         return;
       }
       case 'drop':
@@ -419,7 +568,7 @@ function elsePositions(body: Instr[]): Set<number> {
   const out = new Set<number>();
   const open: number[] = [];
   body.forEach((ins, i) => {
-    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if') open.push(i);
+    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') open.push(i);
     else if (ins.op === 'else') out.add(open[open.length - 1]);
     else if (ins.op === 'end') open.pop();
   });

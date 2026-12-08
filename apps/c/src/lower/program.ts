@@ -321,6 +321,7 @@ export class ProgramLower {
       funcs,
       tables,
       mems: [{ limits: { min: memPages } }],
+      tags: [],
       globals,
       exports,
       start: null,

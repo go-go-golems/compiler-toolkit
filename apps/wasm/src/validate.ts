@@ -7,7 +7,7 @@ import {
   SIGS,
   SIMD,
   accessBytes,
-  WASM2,
+  WASM_EH,
   funcTypes,
   globalTypes,
   importCount,
@@ -16,6 +16,7 @@ import {
   isRef,
   memTypes,
   tableTypes,
+  tagTypeIndices,
 } from '@go-go-golems/ctk-mid';
 import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
@@ -32,6 +33,7 @@ interface Ctrl {
 export interface Context {
   types: FuncType[];
   funcs: FuncType[];
+  tags: FuncType[];
   tables: TableType[];
   mems: number;
   globals: GlobalType[];
@@ -45,7 +47,7 @@ export interface Context {
 }
 
 /** the parameter and result types of a block type */
-export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM2): FuncType {
+export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM_EH): FuncType {
   if (bt === null || bt === undefined) return { params: [], results: [] };
   if (typeof bt === 'string') return { params: [], results: [bt] };
   if (!features.multiValue) throw invalid('invalid result arity');
@@ -129,6 +131,17 @@ class CodeValidator {
     if (x >= this.c.funcs.length) throw invalid(`unknown function ${x}`);
     return this.c.funcs[x];
   }
+  callResult(op: string, t: FuncType): void {
+    if (op.startsWith('return_')) {
+      if (!sameTypes(t.results, this.c.results)) throw invalid('type mismatch');
+      this.unreachable();
+    } else this.pushVals(t.results);
+  }
+  tag(x: number): FuncType {
+    const tag = this.c.tags[x];
+    if (!tag) throw invalid(`unknown tag ${x}`);
+    return tag;
+  }
   type(x: number): FuncType {
     if (x >= this.c.types.length) throw invalid(`unknown type ${x}`);
     return this.c.types[x];
@@ -181,8 +194,22 @@ class CodeValidator {
       case 'unreachable':
         this.unreachable();
         return;
+      case 'throw':
+        this.popVals(this.tag(ins.x!).params);
+        this.unreachable();
+        return;
+      case 'throw_ref':
+        this.popExpect('exnref');
+        this.unreachable();
+        return;
+      case 'try_table':
       case 'block':
       case 'loop': {
+        for (const clause of ins.catches ?? []) {
+          const payload = 'tag' in clause ? this.tag(clause.tag).params : [];
+          const values: ValType[] = clause.kind.endsWith('_ref') ? [...payload, 'exnref'] : payload;
+          if (!sameTypes(values, this.labelTypes(this.label(clause.label)))) throw invalid('type mismatch');
+        }
         const t = blockSig(this.c.types, ins.bt, this.c.features);
         this.popVals(t.params);
         this.pushCtrl(op, t.params, t.results);
@@ -237,19 +264,21 @@ class CodeValidator {
         this.popVals(this.c.results);
         this.unreachable();
         return;
+      case 'return_call':
       case 'call': {
         const t = this.func(ins.x!);
         this.popVals(t.params);
-        this.pushVals(t.results);
+        this.callResult(op, t);
         return;
       }
+      case 'return_call_indirect':
       case 'call_indirect': {
         const tt = this.table(ins.y!);
         if (tt.elem !== 'funcref') throw invalid('type mismatch');
         const t = this.type(ins.x!);
         this.popExpect('i32');
         this.popVals(t.params);
-        this.pushVals(t.results);
+        this.callResult(op, t);
         return;
       }
       case 'drop':
@@ -368,8 +397,14 @@ function validateLimits(l: Limits, bound: number, what: string): void {
 }
 
 /** Validate a decoded module; throws a CompileError ('invalid'). */
-export function validate(m: WasmModule, features: Features = WASM2): void {
+export function validate(m: WasmModule, features: Features = WASM_EH): void {
   const funcs = funcTypes(m);
+  const tags = tagTypeIndices(m).map(index => {
+    const type = m.types[index];
+    if (!type) throw invalid(`unknown type ${index}`);
+    if (type.results.length) throw invalid('non-empty tag result type');
+    return type;
+  });
   const tables = tableTypes(m);
   const mems = memTypes(m);
   const globals = globalTypes(m);
@@ -398,6 +433,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   const c: Context = {
     types: m.types,
     funcs,
+    tags,
     tables,
     mems: mems.length,
     globals,
@@ -446,7 +482,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const e of m.exports) {
     if (names.has(e.name)) throw invalid('duplicate export name');
     names.add(e.name);
-    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length }[e.kind];
+    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length, tag: tags.length }[e.kind];
     if (e.index >= n) throw invalid(`unknown ${e.kind === 'func' ? 'function' : e.kind} ${e.index}`);
   }
 }

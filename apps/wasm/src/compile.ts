@@ -7,7 +7,7 @@
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { WASM2 } from '@go-go-golems/ctk-mid';
+import { WASM2, WASM_EH } from '@go-go-golems/ctk-mid';
 import type { Features } from '@go-go-golems/ctk-mid';
 import { compileMid, stopwatch } from '@go-go-golems/ctk-backend';
 import type { CompileOptions, Compiled } from '@go-go-golems/ctk-backend';
@@ -16,7 +16,7 @@ import type { EmitOptions, EmittedWasm } from '@go-go-golems/ctk-backend/wasm';
 
 /** a Wasm binary to assembler text (`opts.target`: x64, the default, or a64) */
 export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compiled {
-  const features = opts.features ?? WASM2;
+  const features = opts.features ?? WASM_EH;
   const times: Record<string, number> = {};
   const lap = stopwatch(times);
   const m = decode(bytes, { features });
@@ -24,7 +24,7 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
   lap('decode');
   const ir = translate(m, features);
   lap('translate');
-  return compileMid(m, ir, opts, times);
+  return compileMid(m, ir, { ...opts, features }, times);
 }
 
 /** Wasm → mid → Wasm: a binary through translation and the structurizer, as a binary again */

@@ -62,3 +62,32 @@ export interface MidRuntime {
   elemDrop(elem: number): void;
   tableCopy(dst: number, src: number, d: number, s: number, n: number): void;
 }
+
+/** An instantiated tag is an identity even when its signature is shared. */
+export class ExceptionTag {
+  declare readonly type: import('./module.ts').FuncType;
+  constructor(type: import('./module.ts').FuncType) {
+    this.type = type;
+  }
+}
+
+/** The exception object doubles as its rethrowable reference. */
+export class WasmException extends Error {
+  declare readonly tag: ExceptionTag;
+  declare readonly words: unknown[];
+  constructor(tag: ExceptionTag, size: number) {
+    super('uncaught WebAssembly exception');
+    this.name = 'WasmException';
+    this.tag = tag;
+    this.words = new Array(size);
+  }
+}
+
+export interface ExceptionState {
+  pending: WasmException | null;
+}
+
+export interface ExceptionRuntime extends MidRuntime {
+  readonly tags: readonly ExceptionTag[];
+  readonly exceptions: ExceptionState;
+}

@@ -1,0 +1,36 @@
+# Tool friction
+
+## Start — toolkit manual paths moved
+- **Command:** `wc -l packages/toolkit/README.md docs/{guide,design}.md`
+- **What happened:** `wc: docs/guide.md: No such file or directory` and `wc: docs/design.md: No such file or directory`.
+- **What I expected:** The AGENTS.md paths to resolve.
+- **Cost:** One lookup to find the relocated files.
+- **Severity:** annoyed
+
+## Start — spec tag lookup
+- **Command:** `curl -fsSL https://api.github.com/repos/WebAssembly/spec/git/ref/tags/wasm-3.0 | head -25`
+- **What happened:** `curl: (22) The requested URL returned error: 404`.
+- **What I expected:** A release ref to pin.
+- **Cost:** Switched to resolving a commit on main.
+- **Severity:** annoyed
+
+## Front-end type check — tag descriptor union
+- **Command:** `npm run check -w @go-go-golems/ctk-wasm`
+- **What happened:** TS2339 in native and RV32 descriptor emitters (`Property 'global' does not exist on type '{ kind: "tag"; type: number; } | { kind: "global"; global: GlobalType; }'`) and the x64 export map (`Property 'tag' does not exist`).
+- **What I expected:** Remaining exhaustive consumers of the old module schema to be identified.
+- **Cost:** Updated descriptor handling next.
+- **Severity:** annoyed
+
+## Front-end design — missing doc subdirectory
+- **Command:** `cat > "$T/design-doc/01-design.md" <<'EOF'`
+- **What happened:** `zsh:19: no such file or directory: ttmp/2026/12/08/CTK-032-G--wasm-exception-handling-implementation-g/design-doc/01-design.md`.
+- **What I expected:** The ticket template to contain design-doc.
+- **Cost:** Created the directory and wrote the design.
+- **Severity:** annoyed
+
+## SSA checkpoint — sandbox denied the worktree index lock
+- **Command:** `git add apps packages "$T"` and `git commit -m 'Lower final Wasm exceptions to SSA and share propagation across native frames'`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-g/index.lock': Read-only file system`
+- **What I expected:** The authorized writable Git metadata path to permit staging and committing on my branch.
+- **Cost:** Retry Git with its own approval wrapper.
+- **Severity:** slowed

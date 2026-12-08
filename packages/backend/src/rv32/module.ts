@@ -111,6 +111,7 @@ export function moduleMeta(m: WasmModule, layout: Layout32, features: Features):
     imports: m.imports.map(im => {
       const d = im.desc;
       const base = { module: im.module, name: im.name, kind: d.kind };
+      if (d.kind === 'tag') throw new Error('RV32 does not support exception tags');
       if (d.kind === 'func') return { ...base, type: d.type };
       if (d.kind === 'table') return { ...base, elem: d.table.elem, limits: d.table.limits };
       if (d.kind === 'memory') return { ...base, limits: d.mem.limits };

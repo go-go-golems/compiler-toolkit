@@ -3,7 +3,7 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, FD_OPS, OPS, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
+import { FC_OPS, FD_OPS, OPS, v128, WASM_EH, malformed } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
   Data,
@@ -123,7 +123,7 @@ export interface DecodeOptions {
 
 /** Decode a module; throws a CompileError ('malformed') with the spec's message. */
 export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule {
-  const features = opts.features ?? WASM2;
+  const features = opts.features ?? WASM_EH;
   const r = new Reader(bytes);
   if (bytes.length < 4) throw malformed('unexpected end');
   const magic = bytes.subarray(0, 4);
@@ -141,6 +141,7 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
     funcs: [],
     tables: [],
     mems: [],
+    tags: [],
     globals: [],
     exports: [],
     start: null,
@@ -153,12 +154,12 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
   };
   const d = new Decoder(r, m, features);
   // the order of the sections that are not custom (the data count section, 12, comes between 9 and 10)
-  const ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 10, 11];
+  const ORDER = [0, 1, 2, 3, 4, 5, 13, 6, 7, 8, 9, 12, 10, 11];
   let last = 0;
   let sawCode = false;
   while (r.pos < bytes.length) {
     const id = r.u8();
-    if (id > 12 || (id === 12 && !features.bulkMemory)) throw malformed('malformed section id');
+    if (id > 13 || (id === 13 && !features.exceptionHandling) || (id === 12 && !features.bulkMemory)) throw malformed('malformed section id');
     const size = r.len();
     const start = r.pos;
     const end = start + size;
@@ -231,6 +232,9 @@ class Decoder {
       case 5:
         m.mems = this.vec(() => this.memType());
         return;
+      case 13:
+        m.tags = this.vec(() => this.tagType());
+        return;
       case 6:
         m.globals = this.vec(() => this.global());
         return;
@@ -287,12 +291,14 @@ class Decoder {
         if (this.f.referenceTypes) return 'externref';
         break;
     }
+    if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
     throw malformed('malformed value type');
   }
   refType(): RefType {
     const b = this.typeCode();
     if (b === 0x70) return 'funcref';
     if (b === 0x6f && this.f.referenceTypes) return 'externref';
+    if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
     throw malformed('malformed reference type');
   }
   funcType(): FuncType {
@@ -319,6 +325,10 @@ class Decoder {
     if (mut > 1) throw malformed('malformed mutability');
     return { type, mutable: mut === 1 };
   }
+  tagType(): number {
+    if (this.r.u8() !== 0) throw malformed('malformed tag attribute');
+    return this.r.u32();
+  }
   import(): Import {
     const module = this.r.name();
     const name = this.r.name();
@@ -333,13 +343,14 @@ class Decoder {
       case 3:
         return { module, name, desc: { kind: 'global', global: this.globalType() } };
     }
+    if (kind === 4 && this.f.exceptionHandling) return { module, name, desc: { kind: 'tag', type: this.tagType() } };
     throw malformed('malformed import kind');
   }
   export(): Export {
     const name = this.r.name();
     const k = this.r.u8();
-    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global'];
-    if (k > 3) throw malformed('malformed export kind');
+    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global', 'tag'];
+    if (k > (this.f.exceptionHandling ? 4 : 3)) throw malformed('malformed export kind');
     return { name, kind: kinds[k], index: this.r.u32() };
   }
   global(): Global {
@@ -464,8 +475,18 @@ class Decoder {
       switch (info.imm) {
         case 'none':
           break;
+        case 'try_table':
         case 'blocktype': {
           ins.bt = this.blockType();
+          if (info.imm === 'try_table') ins.catches = this.vec(() => {
+            switch (r.u8()) {
+              case 0: return { kind: 'catch', tag: r.u32(), label: r.u32() };
+              case 1: return { kind: 'catch_ref', tag: r.u32(), label: r.u32() };
+              case 2: return { kind: 'catch_all', label: r.u32() };
+              case 3: return { kind: 'catch_all_ref', label: r.u32() };
+              default: throw malformed('malformed catch kind');
+            }
+          });
           out.push(ins);
           this.instrs(out, depth + 1);
           if (info.name === 'if' && r.peek() === 0x05) {
@@ -478,6 +499,7 @@ class Decoder {
           out.push({ op: 'end', at: endAt });
           continue;
         }
+        case 'tag':
         case 'label':
         case 'func':
         case 'local':

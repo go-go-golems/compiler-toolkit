@@ -37,13 +37,56 @@ static inline ctkw_instance *inst_of(uint8_t *ctx) { return (ctkw_instance *)*sl
 static const char *const MESSAGES[] = {
     "", "unreachable", "integer divide by zero", "integer overflow", "invalid conversion to integer",
     "out of bounds memory access", "undefined element", "uninitialized element", "indirect call type mismatch",
-    "call stack exhausted", "out of bounds table access",
+    "call stack exhausted", "out of bounds table access", "null exception reference",
 };
 const char *ctkw_trap_message(int code) {
   return code > 0 && code < (int)(sizeof MESSAGES / sizeof *MESSAGES) ? MESSAGES[code] : "trap";
 }
 
 static __thread sigjmp_buf *current_jmp;
+
+struct ctkw_exception {
+  const ctkw_tag *tag;
+  // Once a reference has escaped a handler it can reside in any Wasm root (including another instance's table).
+  int retained;
+  uint64_t words[];
+};
+static _Thread_local ctkw_exception *pending_exception;
+
+ctkw_exception *ctkw_exn_alloc(uint8_t *ctx, uint32_t tag, uint32_t words) {
+  ctkw_exception *exn = malloc(sizeof *exn + sizeof(uint64_t) * words);
+  if (!exn) abort();
+  exn->tag = inst_of(ctx)->tags[tag];
+  exn->retained = 0;
+  return exn;
+}
+void ctkw_exn_store(uint8_t *ctx, ctkw_exception *exn, uint32_t word, uint64_t value) {
+  (void)ctx;
+  exn->words[word] = value;
+}
+uint64_t ctkw_exn_load(uint8_t *ctx, ctkw_exception *exn, uint32_t word) {
+  (void)ctx;
+  return exn->words[word];
+}
+void ctkw_exn_raise(uint8_t *ctx, ctkw_exception *exn) {
+  (void)ctx;
+  if (!exn) ctkw_trap(CTKW_TRAP_NULL_EXCEPTION);
+  pending_exception = exn;
+}
+ctkw_exception *ctkw_exn_pending(uint8_t *ctx) {
+  (void)ctx;
+  return pending_exception;
+}
+uint32_t ctkw_exn_match(uint8_t *ctx, const ctkw_exception *exn, uint32_t tag) {
+  return exn->tag == inst_of(ctx)->tags[tag];
+}
+void ctkw_exn_clear(uint8_t *ctx, uint32_t keep) {
+  (void)ctx;
+  if (!pending_exception) return;
+  if (keep) pending_exception->retained = 1;
+  if (!pending_exception->retained) free(pending_exception);
+  pending_exception = NULL;
+}
 
 void ctkw_trap(int code) {
   if (!current_jmp) {
@@ -113,15 +156,18 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
   install();
   sigjmp_buf jb;
   sigjmp_buf *saved = current_jmp;
+  ctkw_exception *saved_exception = pending_exception;
+  pending_exception = NULL;
   int code = sigsetjmp(jb, 1);
-  if (code) {
-    current_jmp = saved;
-    return code;
+  if (!code) {
+    current_jmp = &jb;
+    f->array(slots);
+    if (pending_exception) code = CTKW_UNCAUGHT;
   }
-  current_jmp = &jb;
-  f->array(slots);
+  ctkw_exn_clear(NULL, 0);
+  pending_exception = saved_exception;
   current_jmp = saved;
-  return 0;
+  return code;
 }
 
 // ------------------------------------------------------------------ canonical types
@@ -311,13 +357,14 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
   uint64_t ntab = m->nimport_tables + m->ntables, nglob = m->nimport_globals + m->nglobals, nfun = m->nimport_funcs + m->nfuncs;
   in->tables = calloc(ntab + 1, sizeof *in->tables);
   in->globals = calloc(nglob + 1, sizeof *in->globals);
+  in->tags = calloc(m->nimport_tags + m->ntags + 1, sizeof *in->tags);
   in->funcs = calloc(nfun + 1, sizeof *in->funcs);
   in->elem_refs = calloc(m->nelems + 1, sizeof *in->elem_refs);
   in->elem_len = calloc(m->nelems + 1, sizeof *in->elem_len);
   in->data_dropped = calloc(m->ndatas + 1, sizeof *in->data_dropped);
 
   // imports
-  uint64_t fi = 0, ti = 0, gi = 0;
+  uint64_t fi = 0, ti = 0, gi = 0, ei = 0;
   for (uint64_t i = 0; i < m->nimports; i++) {
     const ctkw_import *im = &m->imports[i];
     const ctkw_extern *ex = &imports[i];
@@ -348,6 +395,13 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
       in->memory = mem;
       break;
     }
+    case CTKW_TAG: {
+      ctkw_tag *tag = ex->ptr;
+      if (tag->typeid != ctkw_type_id(&m->types[im->a]))
+        FAIL(CTKW_LINK_ERROR, "incompatible import type: tag %.*s", (int)im->name_len, im->name);
+      in->tags[ei++] = tag;
+      break;
+    }
     case CTKW_GLOBAL: {
       ctkw_global *g = ex->ptr;
       if (g->type != im->a || g->mutable_ != im->b) FAIL(CTKW_LINK_ERROR, "incompatible import type: global %.*s", (int)im->name_len, im->name);
@@ -357,6 +411,12 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
       break;
     }
     }
+  }
+  for (uint64_t i = 0; i < m->ntags; i++) {
+    ctkw_tag *tag = malloc(sizeof *tag);
+    if (!tag) FAIL(CTKW_ERROR, "cannot allocate exception tag");
+    tag->typeid = ctkw_type_id(&m->types[m->tagtypes[i]]);
+    in->tags[ei++] = tag;
   }
   // the instance is committed from here: imported tables and memories may be written by segments
   *slot(ctx, CTX_INSTANCE) = (uint64_t)(uintptr_t)in;
@@ -458,6 +518,7 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
   *out = in;
   if (m->start >= 0) {
     int code = run_start(in, (uint64_t)m->start);
+    if (code == CTKW_UNCAUGHT) FAIL(CTKW_EXCEPTION, "uncaught WebAssembly exception");
     if (code) FAIL(CTKW_TRAPPED, "%s", ctkw_trap_message(code));
   }
   return CTKW_OK;
@@ -478,6 +539,9 @@ int ctkw_export(ctkw_instance *in, const char *name, size_t len, ctkw_extern *ou
       break;
     case CTKW_MEMORY:
       out->ptr = in->memory;
+      break;
+    case CTKW_TAG:
+      out->ptr = in->tags[e->index];
       break;
     case CTKW_GLOBAL:
       out->ptr = &in->globals[e->index];

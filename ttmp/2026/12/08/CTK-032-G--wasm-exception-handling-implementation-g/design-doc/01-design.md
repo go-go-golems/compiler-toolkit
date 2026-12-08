@@ -1,0 +1,11 @@
+# Exception handling design
+
+The decoder keeps tags as indices into the function type section. Instantiation assigns one identity to every defined tag and preserves identity through imports and re-exports. The validator checks handlers against labels surrounding the try, before pushing the try's own control frame.
+
+Translation builds one dispatcher for each protected region with a reachable exceptional predecessor. Dispatchers match clauses in order. They clear the pending exception before branching with the typed payload and optional exception reference. A miss passes through to the next enclosing dispatcher. Handler edges go through the existing SSA builder so local variables retain the values they had at the throw or call.
+
+A call that can throw checks the pending reference before using its results. Direct reachability from throws, imports and indirect calls determines which direct calls need that check. An indirect call may reach another instance through a table, so it always checks in the EH feature mode. Exceptional returns use the usual epilogue and dummy ABI results. The interpreter and native host entry points surface uncaught exceptions separately from traps.
+
+A native thread-local pending reference crosses instance boundaries. Normal returns reuse the existing calling convention. Native setjmp at each try would make the allocator and SSA state at each handler harder to preserve. A dedicated return register would save the pending check helper call but change both native calling conventions.
+
+Legacy EH is deferred until the final proposal and regression gates pass.

@@ -6,7 +6,7 @@
 import type { V128 } from './simd.ts';
 
 export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
-export type RefType = 'funcref' | 'externref';
+export type RefType = 'funcref' | 'externref' | 'exnref';
 export type ValType = NumType | 'v128' | RefType;
 
 export interface FuncType {
@@ -31,6 +31,7 @@ export interface GlobalType {
 
 export type ImportDesc =
   | { kind: 'func'; type: number }
+  | { kind: 'tag'; type: number }
   | { kind: 'table'; table: TableType }
   | { kind: 'memory'; mem: MemType }
   | { kind: 'global'; global: GlobalType };
@@ -39,7 +40,7 @@ export interface Import {
   name: string;
   desc: ImportDesc;
 }
-export type ExternKind = 'func' | 'table' | 'memory' | 'global';
+export type ExternKind = 'func' | 'table' | 'memory' | 'global' | 'tag';
 export interface Export {
   name: string;
   kind: ExternKind;
@@ -54,10 +55,15 @@ export type BlockType = null | ValType | number;
  * are in the fields below, named for what they hold. Structured instructions are flat: `block`, `loop` and `if` are
  * followed by their body, then `else` (for an `if`) and `end`.
  */
+export type CatchClause =
+  | { kind: 'catch' | 'catch_ref'; tag: number; label: number }
+  | { kind: 'catch_all' | 'catch_all_ref'; label: number };
+
 export interface Instr {
   op: string;
   /** block, loop, if */
   bt?: BlockType;
+  catches?: CatchClause[];
   /** the first index immediate: a local, global, function, label, type, table, element or data segment */
   x?: number;
   /** a second index: call_indirect's table, table.copy's source, table.init's table */
@@ -115,6 +121,8 @@ export interface WasmModule {
   funcs: number[];
   tables: TableType[];
   mems: MemType[];
+  /** Type indices of the locally defined exception tags. */
+  tags: number[];
   globals: Global[];
   exports: Export[];
   start: number | null;
@@ -137,6 +145,7 @@ export interface Features {
   referenceTypes: boolean;
   /** 128-bit SIMD: the v128 type and the 0xFD instructions */
   simd: boolean;
+  exceptionHandling: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -145,6 +154,7 @@ export const WASM1: Features = {
   bulkMemory: false,
   referenceTypes: false,
   simd: false,
+  exceptionHandling: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -153,7 +163,11 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
+  exceptionHandling: false,
 };
+
+/** Wasm 2.0 plus the final exception-handling proposal. */
+export const WASM_EH: Features = { ...WASM2, exceptionHandling: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {
@@ -184,6 +198,10 @@ export function funcTypes(m: WasmModule): FuncType[] {
   for (const t of m.funcs) out.push(m.types[t]);
   return out;
 }
+/** Type indices of the tag index space, imported tags first. */
+export function tagTypeIndices(m: WasmModule): number[] {
+  return m.imports.flatMap(i => i.desc.kind === 'tag' ? [i.desc.type] : []).concat(m.tags);
+}
 export function importCount(m: WasmModule, kind: ExternKind): number {
   return m.imports.filter(i => i.desc.kind === kind).length;
 }
@@ -203,7 +221,7 @@ export function globalTypes(m: WasmModule): GlobalType[] {
   return out.concat(m.globals.map(g => g.type));
 }
 export const isNum = (t: ValType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
-export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref';
+export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref' || t === 'exnref';
 export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
   a.params.length === b.params.length &&
   a.results.length === b.results.length &&

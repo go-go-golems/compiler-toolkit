@@ -9,9 +9,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CTKW_ABI_VERSION 1
+#define CTKW_ABI_VERSION 2
 
-enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3 };
+enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3, CTKW_TAG = 4 };
 enum {
   CTKW_TRAP_UNREACHABLE = 1,
   CTKW_TRAP_DIV_BY_ZERO = 2,
@@ -23,9 +23,10 @@ enum {
   CTKW_TRAP_INDIRECT_TYPE = 8,
   CTKW_TRAP_STACK = 9,
   CTKW_TRAP_TABLE_OOB = 10,
+  CTKW_TRAP_NULL_EXCEPTION = 11,
 };
 /** value type codes, as in the binary format */
-enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f };
+enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f, CTKW_EXNREF = 0x69 };
 /** constant expression opcodes; CTKW_C_V128's value is the address of the constant's 16 bytes */
 enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x44, CTKW_C_REF_NULL = 0xd0, CTKW_C_REF_FUNC = 0xd2, CTKW_C_GLOBAL_GET = 0x23, CTKW_C_V128 = 0xfd };
 
@@ -76,6 +77,8 @@ typedef struct ctkw_module {
   void *text_start, *text_end;
   uint64_t nimport_funcs, nimport_tables, nimport_mems, nimport_globals;
   const char *name;
+  uint64_t nimport_tags, ntags;
+  const uint64_t *tagtypes;
 } ctkw_module;
 
 // ------------------------------------------------------------------ runtime objects
@@ -114,12 +117,15 @@ typedef struct ctkw_global {
 
 typedef struct { int kind; void *ptr; } ctkw_extern;
 
+typedef struct { uint64_t typeid; } ctkw_tag;
+typedef struct ctkw_exception ctkw_exception;
 typedef struct ctkw_instance {
   const ctkw_module *mod;
   uint8_t *ctx;
   ctkw_memory *memory;
   ctkw_table **tables; // the table index space
   ctkw_global *globals; // the global index space
+  ctkw_tag **tags;
   ctkw_func **funcs;    // the function index space
   uint64_t **elem_refs;
   uint64_t *elem_len;
@@ -127,10 +133,11 @@ typedef struct ctkw_instance {
 } ctkw_instance;
 
 // ------------------------------------------------------------------ the API for hosts
-enum { CTKW_OK = 0, CTKW_LINK_ERROR = 1, CTKW_TRAPPED = 2, CTKW_ERROR = 3 };
+enum { CTKW_OK = 0, CTKW_LINK_ERROR = 1, CTKW_TRAPPED = 2, CTKW_ERROR = 3, CTKW_EXCEPTION = 4 };
 int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_instance **out, char *err, size_t errlen);
 int ctkw_export(ctkw_instance *inst, const char *name, size_t len, ctkw_extern *out);
-/** call f with arguments in slots (results written back); returns 0 or a trap code */
+/** Call f with arguments in slots. Returns 0, a positive trap code, or CTKW_UNCAUGHT. */
+enum { CTKW_UNCAUGHT = -1 };
 int ctkw_call(ctkw_func *f, uint64_t *slots);
 const char *ctkw_trap_message(int code);
 uint64_t ctkw_type_id(const ctkw_type *t);
@@ -141,6 +148,13 @@ int ctkw_init_standalone(const ctkw_module *m);
 
 // ------------------------------------------------------------------ called by compiled code (SysV)
 void ctkw_trap(int code) __attribute__((noreturn));
+ctkw_exception *ctkw_exn_alloc(uint8_t *ctx, uint32_t tag, uint32_t words);
+void ctkw_exn_store(uint8_t *ctx, ctkw_exception *exn, uint32_t word, uint64_t value);
+uint64_t ctkw_exn_load(uint8_t *ctx, ctkw_exception *exn, uint32_t word);
+void ctkw_exn_raise(uint8_t *ctx, ctkw_exception *exn);
+ctkw_exception *ctkw_exn_pending(uint8_t *ctx);
+uint32_t ctkw_exn_match(uint8_t *ctx, const ctkw_exception *exn, uint32_t tag);
+void ctkw_exn_clear(uint8_t *ctx, uint32_t keep);
 int32_t ctkw_memory_grow(uint8_t *ctx, uint32_t n);
 void ctkw_memory_fill(uint8_t *ctx, uint32_t d, uint32_t val, uint32_t n);
 void ctkw_memory_copy(uint8_t *ctx, uint32_t d, uint32_t s, uint32_t n);

@@ -106,7 +106,7 @@ const PROPOSED: Omit<Family, 'itemized'>[] = [
     needs: ['timing'],
     tiers: [],
     onRequest: true,
-    proposed: 'design §5 and §6.4: the `timing` event, a run of tools/uu/timed.sh holding the reserved CPUs (today tools/bench/uu.sh)',
+    proposed: 'design §5 and §6.4: the `timing` event, a run of tools/uu/timed.sh holding the reserved CPUs; not a suite: tools/bench/uu.sh submits it, its command in the demand\'s params (CTK-029 phase 5)',
   },
   {
     name: 'corpus/torture-build',

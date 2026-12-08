@@ -36,14 +36,15 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { toolchain } from '../agent.ts';
-import type { Host, ServerConfig, Suite } from '../types.ts';
+import type { ServerDef } from '../config.ts';
+import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
 export interface Deployment {
   schema: 'ctk-gate-deploy/1';
-  server: ServerConfig;
+  server: ServerDef;
   hosts: Record<string, Host>;
   /** the data jobs fetch into their tree themselves (the configuration's fetches): every host has it */
   fetches: string[];

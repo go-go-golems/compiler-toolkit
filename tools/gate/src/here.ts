@@ -25,6 +25,8 @@ const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/'
 
 export interface Here {
   client: Client;
+  /** the scheduler's driver (what `--dashboard` serves) */
+  remote: Remote;
   host: Host;
   enforced: boolean;
   close(): Promise<void>;
@@ -80,6 +82,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   };
   return {
     client,
+    remote,
     host,
     enforced,
     close: async () => {

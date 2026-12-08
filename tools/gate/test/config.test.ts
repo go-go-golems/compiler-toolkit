@@ -65,6 +65,7 @@ test('config: what is refused, each error naming the file', async () => {
   await bad({ '10-a.mjs': ev("{ suites: ['s'], when: 'reached', strength: 'required', why: 'w' }", ", campaigns: 'sometimes'") }, /campaigns is none, once, unless-parts or all/);
   await bad({ '10-a.mjs': `g.inert(['ttmp']);` }, /a directory from the root, ending in \//);
   await bad({ '10-a.mjs': `g.dataPins(() => { throw new Error('no manifest'); });` }, /10-a\.mjs: dataPins: no manifest/);
+  await bad({ '10-a.mjs': `g.server({ host: 'u', hosts: [], sshHosts: [], dir: 'd', socket: '/s', dashboard: { port: 'x' } });` }, /10-a\.mjs: server: dashboard is \{ port \} \(1-65535\) or false/);
 });
 
 test('load: numbered files in order (by number, then name), .local links in the sequence; a broken link is an error', () => {

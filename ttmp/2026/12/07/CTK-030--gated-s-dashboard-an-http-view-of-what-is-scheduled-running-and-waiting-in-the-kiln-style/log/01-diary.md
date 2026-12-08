@@ -79,3 +79,76 @@ zip's CSS and widgets; implementation later.
 
 ### Technical details
 - N/A
+
+## Step 2: Start: reading the gate, the style reference, and the §9 decisions
+
+The implementation agent for CTK-030 (this and the following steps) started in the worktree
+`compiler-toolkit-wt/dashboard`, branch `ctk-030/dashboard` from `ctk-029/gated` at 3c5034f (the gate is only on that
+branch: PR #28, not merged yet). This step reads what the dashboard is built on, records the brief's answers to
+design-doc/01 §9 in the design, and fixes the plan of the API's data before any code.
+
+### Prompt Context
+**User prompt (verbatim):** "a nice HTTP dashboard … use the style CSS / widgets of ~/Downloads/Scheduling
+Verification.zip … make a new docmgr ticket and design document" (to the phase 7 agent; Step 1 quotes it whole) and
+"start CTK-030".
+**Assistant interpretation:** implement design-doc/01's phases 1-5 as one PR (opened by the coordinator): the API in
+the server, the page, requests in depth, replay and the scrubber, the docs; decisions on §9 as the brief gives them.
+**Inferred user intent:** watch what gated schedules, runs and waits on, live, in the Kiln style; develop and check it
+without the cluster.
+**Commit (code):** N/A (this step: the §9 decisions in the design)
+
+### What I did
+- Read design-doc/01, tasks.md, `src/server.ts`, `src/remote.ts`, `src/types.ts`, the scheduler's state, `view`,
+  `ledger`, `explain`, `prune` and `snapshot` (`src/scheduler.ts`), `src/here.ts`, `src/deploy.ts`, `src/cli.ts`, the
+  simulator (`sim/sim.ts`, `sim/run.ts`, `sim/kit.ts`, the scenario index), `test/remote.test.ts`,
+  `test/server.test.ts`, `test/selfcontained.test.ts`, `.gate.d/01-hosts.ts`.
+- `sha256sum ~/Downloads/"Scheduling Verification.zip"` → `62c0a5f005626ff03686524f3791545a08b58b44f4ce78f4dd8c24c0336c195d`
+  (as the brief says). Unpacked into a new empty directory (`~/.claude/jobs/7781beb1/tmp/schedviz-1dvV/x`), read with
+  two `python3 -I` scripts kept outside it (one prints the CSS rules of named classes, one prints `book.json`
+  strings): the `:root` tokens, the dark tokens (`@media (prefers-color-scheme: dark)` on
+  `:root:not([data-theme="light"])`, and `:root[data-theme="dark"]`), `.btn`, `.seg`, `.pill`, `.chip`, `.eyebrow`,
+  `.ledger`, `.callout`, `.bar`, `.tl` with its flat range slider, `.bhead`, `.stage`; `lib/sketchkit` (palette `C`,
+  `label`, `rect`, `mark`) and the `03-scheduling/backfill` sketch (12 rows of 12 px, a job a rectangle per core it
+  holds, `fill2`, paper outline 0.5 px). Never run; not committed.
+- `npm ci` at the worktree's root (no node_modules yet): "added 20 packages in 612ms".
+- Wrote design-doc/01 §9 as decisions: port 8731 on by default (`dashboard: false` turns it off), strictly read-only,
+  2 days of history with windows 15 m / 1 h / 6 h / 24 h, bling's other load as a grey band.
+- The coordinator asked mid-step (another agent rewrites the gate's README and writes a user guide under
+  `tools/gate/docs/` on `ctk-029/gated`): the dashboard's documentation goes into a new file of its own,
+  `tools/gate/docs/dashboard.md`; README, `docs/scheduler.md` and `tools/uu/README.md` get at most a one-line pointer.
+
+### Why
+- The design leaves the data's exact shape to the implementation; the sources decide what is cheap to show.
+
+### What worked
+- Everything the page needs is in the scheduler already, or in `Remote`: job times and hosts, `blockKind`/`blocked`,
+  the item results per request (`ds.results`), the live item lines per job, the executor's load samples, the CPU ids
+  of a running job.
+
+### What didn't work
+- N/A
+
+### What I learned
+- `Remote.cpusOf` forgets a job's cores when it ends; for history lanes the dashboard needs them afterwards, so the
+  driver keeps them (persisted with the snapshot) until the job is pruned.
+- The simulator runs a scenario to its end inside `Scenario.run()`; it cannot be stepped from outside without changing
+  every scenario. A replay can instead be the finished run *sliced at a time t*: every job keeps `queuedAt`,
+  `startedAt`, `endedAt` and its host, every item result names its job. The same slicing serves the live server's
+  scrubber (the state at a past time, from the retained history), so replay and scrubber are one mechanism.
+
+### What was tricky to build
+- N/A yet.
+
+### What warrants a second pair of eyes
+- The slicing's limits: a job's reason for waiting is the last one the scheduler recorded, not the one it had at t; a
+  past running job's progress is estimated from its times.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- design-doc/01 §9.
+
+### Technical details
+- The API's state (planned): `{ now, rate, at, window, server, hosts[], jobs[], requests[], stats }`; events
+  `job`, `request`, `host` carry an entity in the state's shape, `state` a whole snapshot (on connect and every 30 s).

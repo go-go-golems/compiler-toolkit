@@ -254,3 +254,110 @@ after one rerun with the third-party directory given.
 
 ### Remaining requirements and next action
 - The coordinator's six further problems found by the docs agent, after merging origin/main (PR #28 merged as 7ceb55b).
+
+## Step 5: main merged; six problems the docs agent found
+
+PR #28 was merged into main as 7ceb55b while I worked; the coordinator asked me to merge `origin/main` (clean) and fix
+six problems the documentation agent found by running the gate's commands, one commit each or grouped, each with a
+test that fails without the fix, and to update the doc lines the fixes change.
+
+### Prompt Context
+**User prompt (verbatim):** the coordinator: "six more gate problems, found by the agent that documented the gate. Fix
+them on your branch with the three review comments, one commit each or grouped where related, each with a test that
+fails without the fix. … 1. **`plan` never shows a row's `why`.** … 2. **A read outside the declared inputs doesn't
+appear in the text verdict.** … 3. **The verdict's log path is wrong.** … 4. **An `optIn` suite with no `engine` can
+never be selected.** … This overlaps with review comment 2 (4835325515): fix both with one mechanism, and decide
+whether `--with` exists or the comments change. 5. **The "left out for their engine (--engines …)" hint lists the last
+part of each suite's name, not its engine.** … 6. **Stale pointers.** …" Then: "PR #28 has been merged into main as
+7ceb55b … Merge `origin/main` into your branch … you may update the doc lines your fixes change, in
+`tools/gate/README.md` and `tools/gate/docs/*` … Don't push."
+**Assistant interpretation:** fix the six at their causes on top of main, with tests and the docs they change.
+**Inferred user intent:** the follow-up PR leaves the gate saying what it does, and the docs saying what the gate says.
+**Commit (code):** ea738de (2, 3), 8e41fe3 (1), 3caf197 (4, 5), d43696e (6), 17f2081 (docs: the campaign runner);
+merge 85abf7e.
+
+### What I did
+- Waited for Step 4's run to end before touching the worktree (its queued job copies the tree when it starts), then
+  committed the diary (e2368fe) and `git merge origin/main` (85abf7e, no conflicts).
+- (2, 3) Reproduced with a toy test whose `a/run.mjs` reads `../b/src/answer.txt`: the verdict was `test/a on here:
+  exited 1; log here:gated/jobs/j2/log`, nothing about the read. Cause: src/verdict.ts builds the JobResult it judges
+  from the demand's jobs but never copied their `outside`, so verdict.ts's `#inputs` line could not fire; and it printed
+  the scheduler's job id, while hostd's directory is `<root>/gated/jobs/<server id>-<job>/`. Fix: `Remote.records()`
+  gives each job `dir: gated/jobs/<server id>-<job>`; `judgeRequest(recs, suites, roots)` takes each host's root from
+  the configuration (cli.ts `rootsOf`); the jobs' `outside` reach `judge()`; the message points at `.gate.d/` and the
+  guide §5.3.
+- (1) `Demand.why` (shown, not part of the work's identity): the row's `why`, the campaign's reason, the timing
+  family's; the table prints `why: …` above each run of demands with the same reason.
+- (4, 5) One mechanism with review comment 2: an exact name in `--suites` (0bbe17d). No `--with`; types.ts's comment
+  now says so. An `optIn` suite with an engine is no longer admitted by `--engines` ("only when named"). `Plan.askFor`
+  keeps the engines of what was left out for its engine and the opt-in names; the hint prints them.
+- (6) verdict.ts's "raise it in suites.ts" and the README section pointers in messages and headers now point at
+  `.gate.d/`, `docs/user-guide.md §N` and `docs/config-api.md`; a test checks every such pointer.
+- Docs: user guide §4.3, §4.4 and §2.4 examples (the `why:` lines), §5.3 and §11 (the verdict's new lines, the log
+  path, `nothing to submit`), cli.md (the `--suites` rows for `plan` and the events, the hint, the dry-run example),
+  config-api.md (`optIn`, the note on on-request suites, `why`, a campaign's `argv`), README (the native-only note, the
+  stale-pointer list removed).
+
+### Why
+- Each problem was a message or option that said something the gate did not do.
+
+### What worked
+- Every new test fails without its fix (revert, run, restore):
+  - toy "read outside the declared inputs": without the fix the stdout lacks `read outside its inputs:
+    b/src/answer.txt (declare them in the suite's inputs in .gate.d/…`; with it the verdict prints that line and `log
+    here:/tmp/ctk-gate-toy-…/outside-host/gated/jobs/8125a4-j2/log`, a file that exists and ends with `#gate read
+    outside its inputs: b/src/answer.txt`.
+  - plan.test.ts "each demand says why" and the toy plan test: `actual: undefined, expected: 'the tests of the
+    workspaces it changed, checks off and on'` and `actual: undefined, expected: 'reached'`.
+  - the hint: `actual: [ '  left out for their engine (--engines interp,rv32,rv32-emu,rt-interp,rt-rv32-emu,rv32emu):
+    57 suites' ]`; the toy: `left out for their engine (--engines b): 1 suites`. With the old admission rule (sed back
+    to `!(f.engine && engines.includes(f.engine))`): `planned(['--engines', 'slow'])` → `actual: [ 'test/b' ]`.
+  - selfcontained.test.ts's pointer check, without item 6's edits: 19 entries, e.g. `verdict.ts: README.md,
+    "Verdicts": no such section`, `verdict.ts: names suites.ts, which is gone (.gate.d/)`.
+- tools/gate `npm test`: `ℹ tests 146`, `ℹ pass 146`, `ℹ fail 0`.
+
+### What didn't work
+- My first item-6 edit broke `verdicts: expected counts reached, skips reported, a higher count passes with a hint`
+  (`The input did not match the regular expression /expected 20: raise it/`): the hint's wording changed; the test now
+  matches the new one.
+- load.ts's message first named `tools/gate/docs/…`, a path of this repository in the gate's code; it now says "the
+  gate's docs/user-guide.md §2".
+
+### What I learned
+- At `pr` the `why:` lines alternate (the required and recommended rows interleave by catalogue order); accurate, a
+  little noisy.
+
+### What was tricky to build
+- Telling the verdict where a job's log is: only the server knows its id and only the configuration knows the roots,
+  so `records()` gives the directory and the client adds the root.
+
+### What warrants a second pair of eyes
+- `Demand.why` travels to the server with the request; the scheduler ignores it (not in the work key).
+- An `optIn` suite on an engine no longer comes with `--engines`: no suite of this repository is `optIn`.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show ea738de 8e41fe3 3caf197 d43696e 17f2081`; `npm test` in tools/gate.
+
+### Technical details
+- The docs' plan examples got their `why:` lines by hand from the rows of `.gate.d/90-events.ts` and the toy's table;
+  `plan pr --changed apps/c/src/sema/decl.ts` confirmed the pr and campaign lines.
+
+## Step 6: test --here on the follow-up
+
+`CTK_THIRD_PARTY=…/compiler-toolkit-wt/_third_party npm run -s gate -- test --here --base origin/main` on HEAD 17f2081
+planned `test/apps/c` and `test/tools/gate` (x64) and passed.
+
+### Evidence and commits
+- `PASS  test ctk-029/review (r1) on tree 44b4f25a34b645de after 6:36: 2 items, 2 run, 0 shared, 0 already proven`,
+  `pass  test/apps/c @x64  laptop  checks-off 222, checks-on 222`, `pass  test/tools/gate @x64  laptop  checks-off
+  142 (4 skipped)`, exit 0.
+
+### Noteworthy decisions or failures
+- Four tests skip inside a gated job now, one more than in Step 4: the new toy test of a read outside the inputs needs
+  strace, which does not nest. The suite's minimum (137) holds.
+
+### Remaining requirements and next action
+- The coordinator pushes the branch and opens the follow-up PR against main; nothing pushed here.

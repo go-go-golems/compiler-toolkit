@@ -106,3 +106,17 @@ No gate friction encountered yet.
 - **What I expected:** record the r826 pass in a separate diary commit.
 - **Cost:** one failed attempt; entry remains in the worktree; retrying through authorized Git metadata write.
 - **Severity:** slowed
+
+## 2026-12-08 Official spec URL quoting and blob/commit distinction
+- **Commands:** `curl -fsSL https://api.github.com/repos/WebAssembly/spec/contents/test/core/exceptions?ref=main`; then `curl -fsSL 'https://raw.githubusercontent.com/WebAssembly/spec/a6183366ffcb5eeff725ca0e4cf1eeb6fa7164cb/test/core/exceptions/try_table.wast' ...`
+- **What happened:** zsh first returned `zsh:1: no matches found: https://api.github.com/repos/WebAssembly/spec/contents/test/core/exceptions?ref=main`; after quoting, API worked. The next request used the API's blob SHA as a repository commit and returned `curl: (22) The requested URL returned error: 404`.
+- **What I expected:** fetch the official exception test source.
+- **Cost:** two failed fetch attempts; `git ls-remote` provided the actual main commit, and fetching the file from that pinned commit succeeded.
+- **Severity:** slowed
+
+## 2026-12-08 Payload test commit hit read-only index
+- **Command:** `git add apps/wasm/test/exception.test.ts ... && git diff --cached --check && git commit -m "Test Wasm exception payload types"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the focused official-vector coverage and its diary.
+- **Cost:** one failed attempt; changes remain in the worktree. Retrying with the approved Git metadata write path.
+- **Severity:** slowed

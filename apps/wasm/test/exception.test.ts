@@ -29,6 +29,26 @@ test('catches a local throw in try_table and branches with the tag payload', () 
   assert.deepEqual(instantiate(compile(module)).invoke('catch', []), [7]);
 });
 
+// Exercises the throw-catch-param cases from the official try_table tests
+// (WebAssembly/spec test/core/exceptions/try_table.wast, commit b07507e80210a8640b7655355714b8e931a0b807).
+for (const [type, value] of [
+  ['i64', 0x123456789abcdef0n],
+  ['f32', 0x3f800000],
+  ['f64', 0x3ff0000000000000n],
+] as const)
+  test(`try_table catch preserves ${type} exception payload`, () => {
+    const module = bytes(
+      [{ params: [type], results: [type] }, { params: [type], results: [] }],
+      [{ type: 1 }],
+      [{ type: 0, locals: [], body: [
+        ins('try_table', { bt: type, catches: [{ kind: 'catch', tag: 0, label: 0 }] }),
+        ins('local.get', { x: 0 }), ins('throw', { x: 0 }), ins('end'),
+      ] }],
+      [{ name: 'catch', kind: 'func', index: 0 }],
+    );
+    assert.deepEqual(instantiate(compile(module)).invoke('catch', [value]), [value]);
+  });
+
 test('catch_all receives control for any tag and preserves the enclosing label values', () => {
   const module = bytes(
     [{ params: [], results: [] }, { params: ['i32'], results: [] }],

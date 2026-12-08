@@ -1,5 +1,5 @@
-// config.ts — a repository's configuration of the gate, as its .gate.d/ scripts declare it (README.md, "Configuring a
-// repository"; CTK-029 design-doc/02 §3). Each script's default export is a function that receives a GateConfig and
+// config.ts — a repository's configuration of the gate, as its .gate.d/ scripts declare it (docs/config-api.md,
+// docs/user-guide.md §2; CTK-029 design-doc/02 §3). Each script's default export is a function that receives a GateConfig and
 // declares through it, in the order of the files (load.ts):
 //
 //   export default (g: GateConfig) => {

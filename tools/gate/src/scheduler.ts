@@ -673,9 +673,12 @@ export class Scheduler {
         end.results[it] === 'pass' ? { outcome: 'flaky', note: `failed in ${j.confirmOf}, passed in ${j.id} on the same inputs` } : { outcome: 'fail', note: have.has(it) ? `failed twice (${j.confirmOf}, ${j.id})` : `failed in ${j.confirmOf}; the confirming run did not finish` },
       );
     } else {
-      const proven = this.evidence.get(j.key) ?? new Map<string, Proof>();
-      this.evidence.set(j.key, proven);
-      for (const it of have) if (end.results[it] === 'pass' && !this.flaky.has(`${j.key}#${it}`)) proven.set(it, { job: j.id, at: now, tree: j.tree });
+      // only a job whose run may stand for its inputs proves anything (JobEnd.evidence)
+      if (end.evidence !== false) {
+        const proven = this.evidence.get(j.key) ?? new Map<string, Proof>();
+        this.evidence.set(j.key, proven);
+        for (const it of have) if (end.results[it] === 'pass' && !this.flaky.has(`${j.key}#${it}`)) proven.set(it, { job: j.id, at: now, tree: j.tree });
+      }
       const wanted = j.dependents.some(d => this.requests.get(d.request)!.spec.confirmFailures);
       const confirm = end.kind === 'done' && wanted && failed.length > 0 && failed.length <= this.policy.confirmMax ? new Set(failed) : new Set<string>();
       this.deliver(j, [...have].filter(it => !confirm.has(it)), it => ({ outcome: end.results[it]! }));

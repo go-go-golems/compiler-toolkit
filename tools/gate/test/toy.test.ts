@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
@@ -159,7 +159,10 @@ test('toy: plan by the toy\'s table; b depends on a; a changed .gate.d/ script r
     const r = gate(repo, ['plan', 'test', '--base', 'main', '--changed', changed, '--json']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
-    return (JSON.parse(r.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite)).sort();
+    const demands = (JSON.parse(r.stdout) as RequestSpec[]).flatMap(q => q.demands);
+    // the toy's row says why
+    for (const d of demands) assert.equal(d.why, 'reached');
+    return demands.map(d => d.suite).sort();
   };
   assert.deepEqual(planned('a/src/answer.txt'), ['test/a', 'test/b']);
   assert.deepEqual(planned('b/src/answer.txt'), ['test/b']);
@@ -206,6 +209,82 @@ test('toy: test --here --dashboard on a port that is taken fails and exits, its 
   } finally {
     taken.close();
   }
+});
+
+test('toy: a suite that runs only on request runs when --suites names it exactly (plan, test --here)', { timeout: 240_000 }, () => {
+  const repo = toy('opt-in');
+  // opt-in, on an engine of its own: only its name selects it, not --engines
+  writeFileSync(join(repo, '.gate.d/50-b-on-request.mjs'), "export default g => { g.suite.replace('test/b', s => ({ ...s, optIn: true, engine: 'slow' })); };\n");
+  // the client: the planner takes it before the selection filters the plan, and it runs
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--suites', 'test/b']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /required +test\/b/);
+  assert.match(r.stdout, /^PASS .*: 3 items, 3 run/m);
+  // `plan` takes the same option
+  const planned = (args: string[]) => {
+    const p = gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'b/src/answer.txt', '--json', ...args]);
+    assert.equal(p.status, 0, p.stderr);
+    return (JSON.parse(p.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite));
+  };
+  assert.deepEqual(planned([]), []);
+  // the plan says how to ask for it: by name, not with --engines (it has no engine)
+  const text = gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'b/src/answer.txt']);
+  assert.match(text.stdout, /left out until named \(by exact name in --suites\): test\/b/);
+  assert.doesNotMatch(text.stdout, /--engines/);
+  assert.deepEqual(planned(['--suites', 'test/*']), []);
+  assert.deepEqual(planned(['--engines', 'slow']), []);
+  assert.deepEqual(planned(['--suites', 'test/b']), ['test/b']);
+});
+
+const FUZZ = `// fuzz.mjs — the toy's campaign runner: each GATED_ITEMS seed, one line per seed in GATED_RESULTS
+import { appendFileSync, readFileSync } from 'node:fs';
+const seeds = readFileSync(process.env.GATED_ITEMS, 'utf8').split('\\n').filter(Boolean);
+for (const item of seeds) appendFileSync(process.env.GATED_RESULTS, JSON.stringify({ schema: 'ctk-records/2', item, key: 'seed', outcome: 'pass', ms: 1 }) + '\\n');
+`;
+
+test('toy: a campaign with a runner (g.campaign argv) is submitted at pr and runs its seeds, by the job contract', { timeout: 240_000 }, () => {
+  const repo = toy('campaign');
+  writeFileSync(join(repo, 'a/fuzz.mjs'), FUZZ);
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'fuzz');
+  // a changed .gate.d/ script reaches what it declares: the campaign, at pr
+  writeFileSync(
+    join(repo, '.gate.d/95-fuzz.ts'),
+    `import type { GateConfig } from '@go-go-golems/ctk-gate';
+import { ARCH } from './lib.ts';
+export default (g: GateConfig) => {
+  g.campaign({ name: 'fuzz', what: 'the toy fuzzer', arch: [ARCH], jobs: 1, minutes: 0.05, timeout: 2, items: { prefix: 'seed', count: 100 }, workspaces: ['a'], argv: ['node', 'a/fuzz.mjs'], maxItems: 2 });
+  g.event.replace('pr', p => ({ ...p, campaigns: 'once', campaignItems: 5 }));
+};
+`,
+  );
+  const p = gate(repo, ['plan', 'pr', '--base', 'main', '--json']);
+  assert.equal(p.status, 0, p.stderr);
+  const fuzz = (JSON.parse(p.stdout) as RequestSpec[]).find(q => q.event === 'campaign')!.demands[0]!;
+  assert.deepEqual([fuzz.family, fuzz.items.length, fuzz.params], ['fuzz', 5, { argv: JSON.stringify(['node', 'a/fuzz.mjs']), runner: 'items' }]);
+  // its runner runs enforced on its declared inputs, as a suite does
+  assert.deepEqual(fuzz.run?.inputs?.own, ['a'], JSON.stringify(fuzz.run));
+  const r = gate(repo, ['pr', '--here', '--base', 'main', '--suites', 'fuzz']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.doesNotMatch(r.stderr, /no runner/);
+  // five seeds in jobs of at most two, every one with its own line
+  assert.match(r.stdout, /^PASS +campaign work\/fuzz .*: 5 items, 5 run/m);
+  const jobs = join(tmp, 'campaign-host', 'gated', 'jobs');
+  const runs = readdirSync(jobs).map(j => JSON.parse(readFileSync(join(jobs, j, 'job.json'), 'utf8')) as { argv?: string[]; coarse: boolean; items: string[]; enforce?: boolean });
+  assert.ok(runs.length >= 3 && runs.every(j => !j.coarse && j.argv?.join(' ') === 'node a/fuzz.mjs' && j.items.length <= 2 && !!j.enforce === haveStrace()), JSON.stringify(runs));
+});
+
+test('toy: a read outside the declared inputs is named in the text verdict, with the job\'s log where it is', { timeout: 240_000, skip: haveStrace() ? false : 'needs strace' }, () => {
+  const repo = toy('outside');
+  // a's runner reads b's answer, which a's suite does not declare
+  writeFileSync(join(repo, 'a/run.mjs'), RUNNER.replace("new URL('./src/answer.txt', import.meta.url)", "new URL('../b/src/answer.txt', import.meta.url)"));
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--suites', 'test/a']);
+  assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stdout, /test\/a on here: read outside its inputs: b\/src\/answer\.txt \(declare them in the suite's inputs in \.gate\.d\//);
+  const log = /; log here:(\S+\/log)/.exec(r.stdout)?.[1];
+  assert.ok(log, r.stdout);
+  assert.ok(existsSync(log), `${log} does not exist`);
+  assert.match(readFileSync(log, 'utf8'), /#gate read outside its inputs: b\/src\/answer\.txt/);
 });
 
 test('toy: link and unlink a ticket\'s script; .local changes what runs and the fingerprints, pr refuses it', () => {

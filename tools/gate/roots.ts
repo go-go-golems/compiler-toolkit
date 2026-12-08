@@ -1,4 +1,4 @@
-// roots.ts — what a change to a root file reaches, for the quick and affected tiers (README.md, "How a run works").
+// roots.ts — what a change to a root file reaches, for the planner (docs/user-guide.md §4.2, docs/config-api.md).
 // The conservative default stays: a changed file outside the workspaces reaches everything. Three root files are read
 // precisely instead, by simple rules, because most of their changes only register a workspace:
 //

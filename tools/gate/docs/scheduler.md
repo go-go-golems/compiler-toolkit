@@ -224,11 +224,14 @@ npm run gate -- dashboard             # watch it: a read-only page on uu's loopb
   environment and the worktree's `.local` files. A fingerprint with an unknown part ends in `?` and is keyed by tree.
 - **Toolchains:** each executor's hello carries the versions its jobs run with; the client asks the server for them
   (`toolchains`: per architecture, when every host of it is connected and they agree) before it plans.
-- **Enforced:** the server sends `enforce` with every suite's job; `job.ts` runs it in a copy of its
+- **Enforced:** the server sends `enforce` with every suite's job and every campaign runner's; `job.ts` runs it in a copy of its
   declared inputs (resolved by the client, in the job file) under strace. Only an end that says it ran enforced, with nothing read outside, makes its items count
   (`remote.ts vet`): a read outside fails every item of the job, naming the files; lines of a job without such an end
   (an agent killed outright, a host lost) are dropped and the items run again. A timed run's command is not a suite and
-  runs in its tree.
+  runs in its tree. **Only such a job's passes are evidence** (`remote.ts evidence`, `JobEnd.evidence`): one that ran
+  enforced with nothing read outside, or a suite that declares why it cannot be (`inputs.unenforced`: its fingerprint
+  covers the whole tree). A timed run, or any job on a server or `--here` without enforcement, gives its requests their
+  outcomes and proves nothing for others.
 - **The audit:** a `pr` re-runs a random 5% (at least one) of the required items it takes from another tree's
   evidence; a disagreement fails the request and drops that work's evidence.
 - **Persistence:** evidence lives in the scheduler's snapshot; `prune()` (hourly) drops evidence older than seven days

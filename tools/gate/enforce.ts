@@ -1,4 +1,4 @@
-// enforce.ts — a job run with only its declared inputs (CTK-029 design §6.6; README.md, "Declared inputs").
+// enforce.ts — a job run with only its declared inputs (CTK-029 design §6.6; docs/user-guide.md §5).
 //
 // An enforced job (agent.ts, a plan with `enforce`) runs in a copy of the tree that holds only the files its suite
 // declares (inputs.ts), its own node_modules beside them: links to the host's packages, and the workspaces' links as

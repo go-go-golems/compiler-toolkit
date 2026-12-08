@@ -93,7 +93,8 @@ export interface DemandRecords {
   deferred?: number;
   /** each item's ctk-records/2 line, from the job that proved or ran it (absent: no outcome) */
   lines: Record<string, unknown>[];
-  jobs: ({ id: string } & Partial<EndFile> & { host?: string; neighbours?: Job['neighbours'] })[];
+  /** `dir`: the job's directory on its host, under the host's root (`gated/jobs/<server id>-<job>`, hostd.ts) */
+  jobs: ({ id: string } & Partial<EndFile> & { host?: string; dir?: string; neighbours?: Job['neighbours'] })[];
 }
 
 interface HostRt {
@@ -380,7 +381,8 @@ export class Remote {
     this.coresHeld.set(j.id, got.ids);
     this.emit('job', { id: j.id, what: 'started', host });
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
-    const coarse = !!argv || !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
+    // a command runs whole (a timed run), unless it is a runner of the job contract (a campaign's: `runner: items`)
+    const coarse = argv ? j.params?.['runner'] !== 'items' : !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
     h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
@@ -389,9 +391,16 @@ export class Remote {
     }
   }
 
-  /** a suite's job, run enforced (a timed run's command is not a suite: it runs in its tree) */
+  /** a job run enforced: a suite's, and a campaign runner's (its run carries its declared inputs); a timed run's
+   * command declares none and runs in its tree */
   private enforced(j: Job): boolean {
-    return this.o.enforce !== false && !!j.suite && !j.params?.['argv'];
+    return this.o.enforce !== false && ((!!j.suite && !j.params?.['argv']) || !!j.run?.inputs);
+  }
+
+  /** whether a job's passes are evidence other requests may take: only when it ran enforced and read nothing outside
+   * its inputs, or its suite declares why it cannot be enforced (its fingerprint then covers the whole tree) */
+  private evidence(j: Job, end: EndFile | undefined): boolean {
+    return this.enforced(j) && !!end && !end.outside?.length && (!!end.enforced?.traced || !!end.unenforced);
   }
 
   /** an enforced job's lines as its end allows: all of them when it ran enforced (or its suite declares why it
@@ -430,7 +439,7 @@ export class Remote {
       const out = rec ? OUTCOME[String(rec['outcome'])] : undefined;
       if (out) results[it] = out;
     }
-    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}) }, Date.now());
+    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
     if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
     this.emit('job', { id: j.id, what: 'ended', kind: e.kind });
   }
@@ -563,7 +572,7 @@ export class Remote {
         lines,
         jobs: [...jobs].map(j => {
           const job = this.sched.jobs.get(j);
-          return { id: j, ...(job?.host ? { host: job.host } : {}), ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
+          return { id: j, ...(job?.host ? { host: job.host } : {}), dir: `gated/jobs/${this.serverId}-${j}`, ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
         }),
       };
     });

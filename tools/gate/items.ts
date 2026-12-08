@@ -1,4 +1,4 @@
-// items.ts — a suite's items, as its runner lists them (README.md, "Items"). The lister of a suite is its `list` argv
+// items.ts — a suite's items, as its runner lists them (docs/user-guide.md §3). The lister of a suite is its `list` argv
 // (the runner's own `--list-items`), run in the suite's directory with the same placeholders as its argv; it prints one
 // item per line and runs nothing. A suite without one is a single item, run whole (a workspace's npm test runs every
 // file of it; a type-check). The server lists a request's suites on a host before it submits (job.ts `--list`).

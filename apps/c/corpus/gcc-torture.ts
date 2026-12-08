@@ -211,7 +211,8 @@ items.unknown(
   i => (i.includes('/known-ub/') ? i.split('/').slice(0, 2).join('/') : i.split('/')[0]!),
 );
 const wants = (engine: Engine, name: string) => itemsOf(engine, name).some(i => items.wants(i));
-const progs = applicable.filter(p => engines.some(e => wants(e, p.name)));
+// --compile-only runs no engine (and has no items): every applicable test is compiled, for its refusals
+const progs = engines.length ? applicable.filter(p => engines.some(e => wants(e, p.name))) : applicable;
 // the tests not for this target: skipped, on every engine
 for (const e of engines) for (const [n, why] of Object.entries(skipped)) items.record({ item: `${e}/${n}`, key: e, outcome: 'skip', ms: 0, error: `not for this target: ${why}` });
 console.error(`${files.length} tests, ${applicable.length} for this target; compiling ${progs.length}`);

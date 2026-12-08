@@ -70,7 +70,7 @@ export const slowNotHung: Scenario = {
   name: 'slow-not-hung',
   title: 'A job that times out under load is given one more, longer run',
   story:
-    'suites.ts notes that xz\'s round-trip suite takes 14 minutes on a busy uu and over 20 beside Csmith; its timeout is 45. Here it runs four times slower than declared. ' +
+    'The suite\'s declaration notes that xz\'s round-trip suite takes 14 minutes on a busy uu and over 20 beside Csmith; its timeout is 45. Here it runs four times slower than declared. ' +
     'The scheduler stops it at 45 minutes, keeps the runs it had finished, and gives the rest one more job with twice the time.',
   run() {
     const c = new Checks();

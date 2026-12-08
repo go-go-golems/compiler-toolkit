@@ -1,4 +1,4 @@
-// load.ts — a repository's .gate.d/ (README.md, "Configuring a repository"; CTK-029 design-doc/02 §2, §4).
+// load.ts — a repository's .gate.d/ (docs/user-guide.md §2, docs/config-api.md; CTK-029 design-doc/02 §2, §4).
 //
 // What is loaded: every file directly in .gate.d/ named `NN-name.EXT` or `NN-name.local.EXT`, NN one or more digits,
 // EXT js, ts, mjs or mts (Node strips TypeScript's types itself: no build step). Not subdirectories, not other files
@@ -40,7 +40,7 @@ export function parseName(name: string): { n: number; rest: string; local: boole
 export function findRoot(from: string = process.cwd()): string {
   for (let d = resolve(from); ; d = dirname(d)) {
     if (existsSync(join(d, CONFIG_DIR)) && statSync(join(d, CONFIG_DIR)).isDirectory()) return d;
-    if (dirname(d) === d) throw new ConfigError(`no ${CONFIG_DIR}/ at or above ${from}: the gate is configured by numbered scripts there (README.md, "Configuring a repository")`);
+    if (dirname(d) === d) throw new ConfigError(`no ${CONFIG_DIR}/ at or above ${from}: the gate is configured by numbered scripts there (the gate's docs/user-guide.md §2 and docs/config-api.md)`);
   }
 }
 

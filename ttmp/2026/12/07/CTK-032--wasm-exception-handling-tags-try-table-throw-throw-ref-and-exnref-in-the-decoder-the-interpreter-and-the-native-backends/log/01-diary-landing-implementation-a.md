@@ -154,3 +154,13 @@ Commits: 32efddf (suite and gate), a41e6a0 (reclamation), 74715f5 (apps/c docs).
   compares the planner with the CTK-029 phase-7 snapshot, the deliberate differences named. CTK-032's redefinitions
   named as difference 4. The gate package's whole `npm test` then passed on the laptop (216 pass, 0 fail).
 - r1405 `test`: PASS (811 items, 810 already proven).
+- r1407 `checkpoint --base 9f3b7f5 --also spec/interp`: PASS on tree 416725587ea7676e after 41:40 (3,579 items). Its
+  torture corpus waited about 17 minutes: memory-heavy jobs do not run beside a timed run, and my main baseline (r1379)
+  held uu. I cancelled my timing of A's original tree (r1381) to stop it blocking further; the final tree is timed
+  instead.
+- r1421 `pr --base 9f3b7f5`: PASS on tree 416725587ea7676e after 14:07: 5,989 items, 5,844 passed, 145 known
+  failures (allowed). Lua ref 35, xz ref 20, MicroPython ref 386 (5 known failures), eh 205 in every native
+  configuration. The submission noted `csmith: no runner in the configuration (g.campaign's argv), not submitted`:
+  main's configuration. (My first `wait r1421 --md …` was refused: `wait` takes `--json`, not `--md`.)
+- Timing baseline r1379 (main 9f3b7f5, kernels and programs, clang/ours/ctkc, 5 rounds, uu CPU 15): results in hand;
+  its one failed cell is `micropython/micropython ours (malformed section id)`, the EH gap this branch closes.

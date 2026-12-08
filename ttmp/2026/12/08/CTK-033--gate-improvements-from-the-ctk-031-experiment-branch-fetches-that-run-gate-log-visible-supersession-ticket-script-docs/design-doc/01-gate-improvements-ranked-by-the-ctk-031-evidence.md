@@ -905,6 +905,22 @@ section says so.
 
 **Size.** S.
 
+**As built (2026-12-08), after D0.** The section is config-api **§11** "A suite of your own", not a subsection of §8:
+§8 holds the API's smaller functions, and a new top-level section at the end changes no section number that other pages
+cite. Its example is D's `95-eh-spec.ts` (`ctk-032/d`) rewritten as D0 allows: numbered **45** (the number
+`AGENTS.md` gives), `import { ALL, at, NODE } from '#gate/lib.ts'` instead of the inlined constants, `g.join('test',
+row)` and `g.join('checkpoint', row)` instead of two `g.event.replace` calls; D's `g.dataPins` (which imports a file
+only D's branch has) is a sentence pointing at §8.2 instead. Around it: where the file lives and how a number matters,
+imports, the fetch contract (B1, B2), inputs (copy a working list whole), a record line beside `expect` (C6's message),
+`g.join` versus `--also` (C4), and `config`/`plan` output printed for a copy of this repository's configuration with
+the script linked. The two error messages the plan lists were D0's (`config.ts` replace error naming `g.join`, `load.ts`
+import hints) and are tested there. Test: `test/suite-of-your-own.test.ts` reads the script from between the page's
+`<!-- example:suite-of-your-own -->` markers, links it into a temporary copy of the repository's tracked configuration
+(other top-level entries symlinked), loads it and plans `test` and `checkpoint` for a change to
+`apps/wasm/src/spec/main.ts`: `spec/native-eh` required, why `… (g.join in 45-eh-spec.local.ts)`; `--also
+spec/interp-eh` adds the interpreter's. With the page at HEAD the test fails (no example between markers). User guide §9
+points at §11. `types.ts`'s `expect` comment now says what C6's row in the generated table says.
+
 ### 6.2 D2 — Which event, when (rank 13)
 
 **Problem.** The judge's findings 12 and 13 are agent errors, but both show the docs leave the choice of event to

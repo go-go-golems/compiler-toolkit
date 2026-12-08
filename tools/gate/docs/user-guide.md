@@ -882,6 +882,10 @@ A ticket's script imports `.gate.d/`'s shared code by name (`import { ARCH } fro
 `g.join('test', row)`, from a file of any number; only an override of a shared definition (`replace`) needs a number
 above that definition's file (config-api §1.1, §6).
 
+**A suite of your own**, with its data fetched, its inputs, its expectations keyed by the runner's record key and its
+rows in `test` and `checkpoint`: config-api §11 has a complete ticket script for this repository (the
+exception-handling spec suite), which a test loads from that page, and what each part of it must get right.
+
 ## 10. `--here`: CI and the laptop
 
 `npm run gate -- EVENT --here` runs a request without a server. The planner, the server's scheduler driver and the

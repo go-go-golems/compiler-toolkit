@@ -46,8 +46,6 @@ export interface Deployment {
   schema: 'ctk-gate-deploy/1';
   server: ServerDef;
   hosts: Record<string, Host>;
-  /** the data jobs fetch into their tree themselves (the configuration's fetches): every host has it */
-  fetches: string[];
   /** the configuration it came from */
   config: string;
   /** where the gate is in the app (as in the repository: `tools/gate`) */

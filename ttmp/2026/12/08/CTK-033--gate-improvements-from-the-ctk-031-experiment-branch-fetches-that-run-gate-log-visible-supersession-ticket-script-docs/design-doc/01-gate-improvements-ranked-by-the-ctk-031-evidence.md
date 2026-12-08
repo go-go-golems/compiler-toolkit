@@ -193,6 +193,31 @@ runs the job; a suite whose data must already be on a host declares it in `data`
 
 **Size.** S.
 
+**Decision and as built (CTK-033 implementation, 2026-12-08).** Of the two ways out (let the job run a request's own
+fetch, or refuse at plan time a suite whose fetch no host has yet), the build takes the first. Refusing at plan time
+would only move r418's dead end earlier: the agent would still have to create the data by hand on every host, which is
+what D did and what set up B2's drains. The job already runs every fetch of its suite before the suite (`job.ts`), so
+the data a branch's `.local` script adds reaches its first request with no step by hand, on whichever host runs it, and
+a fetch that fails is the demand's error (B2), which the plan-time refusal would never have seen. What differs from the
+plan:
+
+- `needsOf` (`src/catalogue.ts`) returns only `data`; the server's data question (`src/remote.ts` `submit`) lost its
+  `data:spec` exception, and the deployment lost its `fetches` list (`src/deploy.ts` `deployment`, `remoteHosts`;
+  `src/hostd.ts` `Deployment`), as did `--here`'s host (`src/here.ts`): with fetches no longer needs, nothing reads it.
+- The submit note is the server's, so it names the fetch's `what`, not the `.gate.d/` file (the server never sees the
+  configuration's files): `spec/eh-interp: fetch NAME (WHAT) runs before its jobs, on each host that runs one: no host
+  has its data yet`. The server asks the hosts (the existing `has` op) for the fetches' names with the data needs, and
+  notes only a fetch whose data no host has, so a request on the committed `spec` fetch prints nothing new.
+- R1's interim `02-data.ts` line ("a new fetch's data must be present … until B1") was not written: B1 landed first.
+- `test/same-plans.test.ts` documents the one difference from the phase-7 snapshot: `data:spec` left the spec suites'
+  needs (difference 3).
+- Tests: `test/remote.test.ts` ("a suite's own fetch runs in its job"): a host with no data, a suite whose fetch makes
+  `$CTK_THIRD_PARTY/new-data` and whose runner exits 3 without it, passes and gets the note; with the old `needsOf` it
+  ends `incomplete` with `no x64 host has data:new-data`. `test/toy.test.ts` ("a ticket script's new fetch runs in the
+  first job"): a linked `ticket/gate/20-data.ts` declares a fetch and a suite reading its data; the first `test --here`
+  passes and prints the note, the second does not. `test/scheduler.test.ts`'s `no x64 host has data:gb-roms` case is
+  unchanged and passes.
+
 ### 4.2 B2 — A fetch's failure is the demand's error, not a host fault (rank 6)
 
 **Problem.** D's r941 ran its fetch on both hosts; the fetch failed, and the scheduler took both shared hosts out of

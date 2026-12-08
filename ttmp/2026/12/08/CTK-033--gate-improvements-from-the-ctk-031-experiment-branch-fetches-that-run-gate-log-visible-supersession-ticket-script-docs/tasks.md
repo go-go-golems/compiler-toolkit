@@ -1,7 +1,7 @@
 # Tasks
 
 ## TODO
-- [ ] 1. B1: a branch's own fetch runs: needsOf returns only data entries; drop the data:spec exception; submit note names the fetch; config-api §8.5 (design-doc/01 §4.1) <!-- t:y8p0 -->
+- [x] 1. B1: a branch's own fetch runs: needsOf returns only data entries; drop the data:spec exception; submit note names the fetch; config-api §8.5 (design-doc/01 §4.1) <!-- t:y8p0 -->
 - [ ] 2. C1: npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] through an executor tail op; ledger lists failures first with job ids; failing wait points at log; user guide §5.3/§11 (§5.1) <!-- t:68ao -->
 - [ ] 3. C2: supersession note at submit; --no-supersede; note on the requester's other active requests of the event; docs in cli.md and user guide §7.3 (§5.2) <!-- t:d0wi -->
 - [ ] 4. D1: config-api §8 "A suite of your own" with a tested 95-numbered example; config.ts:279 and load.ts import errors that name the cause (§6.1) <!-- t:qrwo -->

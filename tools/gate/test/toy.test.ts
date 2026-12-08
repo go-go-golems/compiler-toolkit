@@ -322,3 +322,34 @@ test('toy: link and unlink a ticket\'s script; .local changes what runs and the 
   assert.match(u.stderr, /removed \.gate\.d\/50-only-a\.local\.ts/);
   assert.equal(gate(repo, ['plan', 'pr', '--base', 'main']).status, 0);
 });
+
+test('toy: a ticket script\'s new fetch runs in the first job: its suite passes on the first test --here, with no step by hand (CTK-033 B1)', { timeout: 240_000 }, () => {
+  const repo = toy('fetch');
+  const tp = join(tmp, 'fetch-third-party');
+  // the fetch: the repository's command, in the tree's root; it makes $CTK_THIRD_PARTY/toy-data
+  writeFileSync(join(repo, 'a/fetch.mjs'), "import { mkdirSync, writeFileSync } from 'node:fs';\nmkdirSync(`${process.env.CTK_THIRD_PARTY}/toy-data`, { recursive: true });\nwriteFileSync(`${process.env.CTK_THIRD_PARTY}/toy-data/answer.txt`, '42\\n');\n");
+  // the suite's runner reads the data the fetch made
+  writeFileSync(join(repo, 'a/data-run.mjs'), RUNNER.replace("new URL('./src/answer.txt', import.meta.url)", 'process.env.DATA'));
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'the data suite');
+  mkdirSync(join(repo, 'ticket/gate'), { recursive: true });
+  writeFileSync(
+    join(repo, 'ticket/gate/20-data.ts'),
+    `import type { GateConfig } from '@go-go-golems/ctk-gate';
+export default (g: GateConfig) => {
+  g.fetch({ name: 'toy-data', what: 'the toy data', argv: ['node', 'a/fetch.mjs'] });
+  g.suite({ name: 'test/a-data', what: 'reads the fetched data', cwd: 'a', argv: ['node', 'data-run.mjs'], list: ['node', 'data-run.mjs', 'list'], env: { DATA: '{thirdParty}/toy-data/answer.txt' }, report: 'records', arch: [${JSON.stringify(process.arch === 'arm64' ? 'arm64' : 'x64')}], jobs: 1, minutes: 0.05, timeout: 2, workspaces: ['a'], fetch: ['toy-data'], expect: { k: { min: 3 } }, tiers: ['full'] });
+};
+`,
+  );
+  assert.equal(gate(repo, ['link', 'ticket']).status, 0);
+  const run = () => spawnSync(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'test', '--here', '--base', 'main', '--suites', 'test/a-data'], { cwd: repo, encoding: 'utf8', timeout: 120_000, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_THIRD_PARTY: tp } });
+  assert.ok(!existsSync(join(tp, 'toy-data')));
+  const r = run();
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /test\/a-data: fetch toy-data \(the toy data\) runs before its jobs, on each host that runs one: no host has its data yet/);
+  assert.match(r.stdout, /^PASS .*: 3 items, 3 run/m);
+  assert.ok(existsSync(join(tp, 'toy-data/answer.txt')));
+  // the data is there now: no note
+  assert.doesNotMatch(run().stderr, /no host has its data yet/);
+});

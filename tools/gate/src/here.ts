@@ -52,7 +52,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   const state = mkdtempSync(join(root, 'gated', `here-${process.pid}-`));
   const enforced = haveStrace();
   const remote = new Remote({
-    hosts: [{ spec: { name: host.name, arch: host.arch, cores: host.cores.length, data: Object.keys(config.fetches).map(f => `data:${f}`) }, cpus: host.cores }],
+    hosts: [{ spec: { name: host.name, arch: host.arch, cores: host.cores.length }, cpus: host.cores }],
     state,
     lister: host.name,
     enforce: enforced,

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import type { Host, Suite } from '../types.ts';
 import { haveStrace } from '../enforce.ts';
 import { resolve as resolveInputs } from '../inputs.ts';
+import { needsOf } from '../src/catalogue.ts';
 import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
@@ -49,7 +50,10 @@ const SUITES: Suite[] = [
   suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
   suite('peeker', 'peek'),
   suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
+  // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
+  suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
 ];
+const FETCH = { name: 'new-data', what: "a branch's new data", argv: ['node', '-e', "require('fs').mkdirSync(process.env.CTK_THIRD_PARTY + '/new-data', { recursive: true })"] };
 
 const TREE = 'abc123';
 /** a host root with one tree: tools/gate, and node_modules as npm would leave it for no packages */
@@ -244,6 +248,34 @@ test('remote: a job that did not run enforced leaves no evidence: the same work 
       assert.equal(again.items.run, again.items.total, dm.family);
     }
     assert.equal(proven(remote), 0);
+  } finally {
+    d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a suite\'s own fetch runs in its job: data no host has yet reaches the first request, and the note says so (CTK-033 B1)', async () => {
+  const root = hostRoot('fetch');
+  const tp = join(root, 'third-party');
+  mkdirSync(tp, { recursive: true });
+  const s = SUITES.find(x => x.name === 'fetching')!;
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: [] }], state: join(root, 'state'), enforce: false });
+  let d: Hostd | null = null;
+  const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
+  d = new Hostd({ ...HOST(root), env: { CTK_THIRD_PARTY: tp }, thirdParty: tp }, o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+  remote.attach('here', link);
+  d.start();
+  try {
+    const dm = demand('fetching', { needs: needsOf(s), itemize: false, run: { ...run('fetching')!, fetch: [FETCH] } });
+    const { id, notes } = await remote.submit(request('test', [dm]));
+    assert.match(notes.join('\n'), /fetching: fetch new-data \(a branch's new data\) runs before its jobs, on each host that runs one: no host has its data yet/);
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'pass', JSON.stringify(v.failures));
+    assert.ok(existsSync(join(tp, 'new-data')));
+    // the data is there now: no note
+    const again = await remote.submit({ ...request('test', [dm], 'bob'), tree: TREE });
+    assert.doesNotMatch(again.notes.join('\n'), /no host has its data yet/);
+    await remote.report(again.id);
   } finally {
     d.stop();
     await remote.close();

@@ -110,8 +110,8 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `timeout` | `number` | yes | killed (its process group) after this long |
 | `workspaces` | `string[]` | yes | the workspaces (directories) whose code it runs: its inputs are these and what they depend on (inputs.ts) |
 | `inputs` | `InputDecl` |  | what it reads beyond its workspaces' defaults, checked by an enforced run (inputs.ts) |
-| `data` | `string[]` |  | paths under the host's third-party directory it reads: when one is missing the job fails before it starts |
-| `fetch` | `string[]` |  | data fetched in the tree before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's pinned archive); each name is also a data pin of its fingerprint |
+| `data` | `string[]` |  | paths under the host's third-party directory it reads that must be there already: only a host that has them runs it, and with none the demand fails at submission |
+| `fetch` | `string[]` |  | data its job fetches before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's pinned archive), on whichever host runs the job: no host needs it beforehand; each name is also a data pin of its fingerprint |
 | `expect` | `Record<string, Expectation>` | yes | by runner key; a key with no record fails, and so does a passed count below `min` |
 | `failuresAllowed` | `string` |  | why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate |
 | `tiers` | `Tier[]` | yes |  |
@@ -521,8 +521,12 @@ declares; this repository's is `check/ticket-references` (`node tools/gate/refs.
 | `timeout` | `number` |  | its timeout in minutes (default 10) |
 <!-- /fields:fetch -->
 
-A command of the repository, run in the tree's root before a job of a suite that names it in `fetch`. Its name is also
-a data pin of those suites' fingerprints.
+A command of the repository, run in the tree's root before every job of a suite that names it in `fetch`, on whichever
+host runs the job. Its name is also a data pin of those suites' fingerprints. A fetch is the job's work, not something a
+host must have: a fetch a branch adds (in a `.local` script, say) makes its data on the first request, and the submission
+says so (`spec/eh: fetch eh-data (…) runs before its jobs, on each host that runs one: no host has its data yet`). Data
+that must already be on a host, because nothing in the repository can make it (the Game Boy ROMs), is a suite's `data`,
+not a `fetch`.
 
 ```ts
 g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'] });

@@ -511,22 +511,39 @@ export class Remote {
         notes.push(`items not listed, the suites run whole: ${(e as Error).message}`);
       }
     }
-    // which data the hosts have (positive answers stay known)
-    const needs = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:') && n !== 'data:spec'))];
+    // which data the hosts have (positive answers stay known): a suite's `data` must be on a host already; its fetches
+    // are no need, since its job runs them on whichever host runs it (CTK-033 B1), but a note says when one makes data
+    // that no host has yet
+    const needs = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:')))];
+    const fetches = new Map<string, { what: string; suites: Set<string> }>();
+    for (const d of spec.demands)
+      for (const f of d.run?.fetch ?? []) {
+        const e = fetches.get(f.name) ?? { what: f.what, suites: new Set<string>() };
+        e.suites.add(d.suite ?? d.family);
+        fetches.set(f.name, e);
+      }
+    const fetched = new Set<string>();
+    let asked = false;
     await Promise.all(
       [...this.hosts.entries()].map(async ([name, h]) => {
         const st = this.sched.hosts.get(name)!;
         const unknown = needs.filter(n => !st.spec.data?.includes(n));
-        if (!unknown.length || !h.link) return;
+        if ((!unknown.length && !fetches.size) || !h.link) return;
         try {
-          const r = await this.ask(name, { op: 'has', paths: unknown.map(n => n.slice(5)) }, 30_000);
-          const present = (r['present'] as string[]).map(p => `data:${p}`);
-          st.spec = { ...st.spec, data: [...(st.spec.data ?? []), ...present] };
+          const r = await this.ask(name, { op: 'has', paths: [...new Set([...unknown.map(n => n.slice(5)), ...fetches.keys()])] }, 30_000);
+          const present = r['present'] as string[];
+          const data = present.map(p => `data:${p}`).filter(n => unknown.includes(n));
+          if (data.length) st.spec = { ...st.spec, data: [...(st.spec.data ?? []), ...data] };
+          for (const p of present) fetched.add(p);
+          asked = true;
         } catch (e) {
           notes.push(`${name}: its data could not be checked (${(e as Error).message})`);
         }
       }),
     );
+    if (asked)
+      for (const [name, f] of fetches)
+        if (!fetched.has(name)) notes.push(`${[...f.suites].join(', ')}: fetch ${name} (${f.what}) runs before its jobs, on each host that runs one: no host has its data yet`);
     const id = this.sched.submit(spec, Date.now());
     this.emit('request', { id, what: 'submitted' });
     this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);

@@ -55,10 +55,10 @@ const safe = (s: string, what: string): string => {
 };
 
 /** the deployment of a configuration: its server and the hosts it names */
-export function deployment(c: Pick<Config, 'server' | 'hosts' | 'fetches' | 'hash'>, tool: string): Deployment {
+export function deployment(c: Pick<Config, 'server' | 'hosts' | 'hash'>, tool: string): Deployment {
   if (!c.server) throw new Error('the configuration declares no server (g.server in .gate.d/): gated has nowhere to run');
   const names = [...new Set([c.server.host, ...c.server.hosts])];
-  return { schema: 'ctk-gate-deploy/1', server: c.server, hosts: Object.fromEntries(names.map(n => [n, c.hosts[n]!])), fetches: Object.keys(c.fetches), config: c.hash, tool };
+  return { schema: 'ctk-gate-deploy/1', server: c.server, hosts: Object.fromEntries(names.map(n => [n, c.hosts[n]!])), config: c.hash, tool };
 }
 
 const host = (d: Deployment, name: string): Host => {
@@ -82,8 +82,6 @@ export function remoteHosts(d: Deployment, names: string[]): RemoteHost[] {
         name: h.name,
         arch: h.arch,
         cores: h.cores.length,
-        // the data a job fetches into its tree itself (the spec suite's) is everywhere
-        data: d.fetches.map(f => `data:${f}`),
         ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
         ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
       },

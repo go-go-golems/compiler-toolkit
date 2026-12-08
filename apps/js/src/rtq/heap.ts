@@ -34,8 +34,14 @@ export interface Tagging {
 export const I32_TAGGING: Tagging = { name: 'i32', type: 'i32', fieldSize: 4, smiShift: 1, smiMin: -(2 ** 30), smiMax: 2 ** 30 - 1 };
 export const I64_TAGGING: Tagging = { name: 'i64', type: 'i64', fieldSize: 8, smiShift: 32, smiMin: -(2 ** 31), smiMax: 2 ** 31 - 1 };
 export const TAGGINGS = { i32: I32_TAGGING, i64: I64_TAGGING } as const;
-/** the prototype's tagging */
-export const TAGGING = I32_TAGGING;
+/**
+ * The runtime's tagging: an i64 with 32-bit Smis, chosen by measurement (CTK-038, the ticket's scripts/04, on uu's
+ * reserved CPU): on int32 pairs, the integer code tjs speculates on, it boxes 7.3 times fewer values than an i32 with
+ * 31-bit Smis (498,935 against 3,622,552 in 2,000,000 additions) and takes 6.57 ns an addition against 10.51; on
+ * Smi-only additions it is 2 % slower (3.08 ns against 3.02), on a sum past 2^31 the same. Its cost, a tagged field of
+ * 8 bytes, comes with objects (step 6); I32_TAGGING stays as the measured alternative until then.
+ */
+export const TAGGING = I64_TAGGING;
 
 export const SMI_MIN = TAGGING.smiMin;
 export const SMI_MAX = TAGGING.smiMax;

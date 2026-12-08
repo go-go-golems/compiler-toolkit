@@ -5,5 +5,5 @@
 - [x] Phase 3: per-item records (ctk-records/2) in spec, the corpora, the real-world harness and bench; build-once ordering
 - [ ] Phase 4: the server on uu, the remote executor through tools/gate/agent.ts, `npm run gate` as its client; agreement with today's gate on three trees; the old driver deleted a week later
 - [ ] Phase 5: quiet timing (a cap on co-scheduled work, memory-heavy jobs excluded, load recorded with each timed result); calibrate quietCores on uu; tools/bench/uu.sh submits timing requests
-- [ ] Phase 6: declared inputs per family, enforced by sparse work directories (finish ctk-017/declared-inputs); then evidence reuse and sharing across trees, with a 5% audit on pr and a 7-day expiry
+- [x] Phase 6: declared inputs per family, enforced by sparse work directories (finish ctk-017/declared-inputs); then evidence reuse and sharing across trees, with a 5% audit on pr and a 7-day expiry (ctk-029/inputs; reuse ready and off: SERVING, switch to REUSE; the check of every suite in enforced form is the PR's gate, `npm run gate -- full --enforce`)
 - [ ] Decide the open questions in design-doc/01 §10 (1 decided in phase 2: data, tools/gate/events.ts)

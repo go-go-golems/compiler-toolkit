@@ -1104,3 +1104,62 @@ every cancel logged (CTK-033 §8.3)"
 
 ### Technical details
 - Refusal: `r7 is ada's, from worktree /w/ada, not yours (bo, worktree /w/bo): npm run gate -- cancel r7 --force cancels it anyway`.
+
+## Step 20: Two review comments on PR #31
+
+The coordinator relayed two P2 comments from chatgpt-codex-connector on PR #31 (its gate r1066 had passed on ed66345).
+Both were real; each is reproduced by a new test, fixed at its cause, and committed on its own.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's message: "CTK-033 is PR #31, and its PR gate r1066 passed on
+ed66345. chatgpt-codex-connector left two P2 comments. Fix them on `ctk-033/gate-improve`." (with the comments' text,
+"reproduce it; fix it at the cause; add a test that fails without the fix …; commit, one per comment; add a diary
+step", then `npm test`, push, and no server use).
+**Assistant interpretation:** Fix both comments, tested and documented, one commit each; push.
+**Inferred user intent:** The PR merges without the two holes the reviewer found.
+**Commit (code):** 9ca0840 — "gate: --also is checked against the every-suite policy after it adds its suites (PR #31
+review)"; d6fada2 — "gate log: a named demand shows all its jobs, and --job shows a passing job (PR #31 review)"
+
+### What I did
+- Comment 4842450419 (`src/plan.ts`): wrote `test/plan.test.ts` "--also cannot make test or checkpoint select every
+  suite": for each of `test` and `checkpoint`, `--also` with every default suite the plan left out. Before the fix:
+  `AssertionError [ERR_ASSERTION]: Missing expected exception.` Fix: an `everything(xs)` helper; the table check stays
+  where it was (before `--suites` narrows), and a second check runs on the final `selected` when `--also` added
+  anything. Docs: user guide §4.3's policy bullet, cli.md's `--also` row.
+- Comment 4842450438 (`src/remote.ts`): wrote `test/remote.test.ts` "log of a named demand shows every one of its
+  jobs …": a `known` demand of 20 items with `maxItems: 10`, so one job has `bad1`, `bad2` and one passes. Before the
+  fix: `actual: [ [ 'j2', true ] ]` for `logOf(id, { suite: 'known' })` (the passing job missing). Fix: the enumeration
+  of a demand's jobs runs whenever a demand or a job is named (not only when nothing failed), after the jobs with
+  failures; `src/cli.ts` renders a `--job` in full like a named demand. Docs: cli.md's `log` paragraph; design doc C1
+  and C4 notes.
+
+### Why
+- Comment 1: keeping the table check before `--suites` preserves the original rule ("a table that would select
+  everything is refused even when `--suites` narrows it"); the second check closes only the `--also` path.
+
+### What worked
+- Both new tests `✔` after the fixes; `npm test`: `ℹ tests 189 … ℹ pass 189 ℹ fail 0`. With `src/remote.ts` at HEAD the
+  log test fails again (`✖ remote: log of a named demand …`).
+
+### What didn't work
+- `docs/cli.md` held both fixes' edits; I staged the `--also` hunk alone with `git apply --cached --unidiff-zero` so the
+  commits stay one per comment.
+
+### What I learned
+- The C1 test had only checked a demand whose jobs all passed, which is the one case the old fallback handled.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- The CLI's `--job` rendering change (named) has no test of its own; the server side, which decides what is returned,
+  is tested.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 9ca0840 -- tools/gate/src/plan.ts`; `git show d6fada2 -- tools/gate/src/remote.ts`.
+
+### Technical details
+- Untracked in the worktree and not mine, left alone: `log/03-diary-vault-report-for-pr-31.md` (another agent's diary).

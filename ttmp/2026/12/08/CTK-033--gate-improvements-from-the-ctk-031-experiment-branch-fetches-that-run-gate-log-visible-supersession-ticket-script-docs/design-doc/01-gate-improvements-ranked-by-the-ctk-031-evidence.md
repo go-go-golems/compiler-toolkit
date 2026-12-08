@@ -479,7 +479,9 @@ request prints the runner's failure lines and the items' `error`; `log` for a jo
   request is refused" is enforced (`j12 is not a job of r5: log shows the jobs whose outcomes r5 has (…)`). A demand the
   request does not have is refused too, listing the ones it has.
 - Naming a demand (`log ID SUITE[@ARCH]`) shows its jobs even when they passed, so an agent can read what a passing run
-  printed; without a name, a demand whose failures its suite allows (judged by the client) is one line, `N known
+  printed (as first built, only when none of the demand's jobs failed, and `--job J` showed nothing for a passing job
+  without its suite; fixed after review of PR #31 in d6fada2: an explicit demand or job enumerates every matching job,
+  those with failures first); without a name, a demand whose failures its suite allows (judged by the client) is one line, `N known
   failures (the suite allows them; …)`, so `log` agrees with C3's vocabulary.
 - The ledger's order is `fail`/`flaky`/`timeout`, then `error`/`not-run`, then `pending`/`deferred`; each line carries
   `[jN]`, and a ledger with failures ends `why they failed: npm run gate -- log ID (a job's log: --job J)`. A failing
@@ -617,6 +619,12 @@ part of the tracked table. Tests: `test/plan.test.ts` (an interpreter suite no `
 `--suites` with the same name plans nothing and says why; `--suites` plus `--also`; `pr` refused; an unknown name) and
 `test/toy.test.ts` (`test --here --also test/b` for an opt-in `test/b`: 6 items instead of 3; `plan pr --also` exits 2).
 With `src/{plan,cli}.ts` at HEAD both fail (`actual: [ 'test/packages/mid' ]`).
+
+> **After review (PR #31, chatgpt-codex-connector, 2026-12-08):** as first built, `--also` bypassed the every-suite
+> policy: the guard ran on the table's choice before the additions, so `test --also <every remaining default suite>`
+> selected every suite. The guard now also runs on the final selection when `--also` added anything (`policy: test with
+> --also selects every suite, which only pr and above may: ask for fewer, or send pr`); 9ca0840, tested in
+> `test/plan.test.ts` ("--also cannot make test or checkpoint select every suite").
 
 ### 5.5 C5 — Server commands reject unknown options (rank 10)
 

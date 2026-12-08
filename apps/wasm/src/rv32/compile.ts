@@ -5,7 +5,7 @@
 import { decode } from '../binary.ts';
 import { validate } from '../validate.ts';
 import { translate } from '../translate.ts';
-import { WASM2 } from '@go-go-golems/ctk-mid';
+import { UnsupportedError, WASM2, usesEh } from '@go-go-golems/ctk-mid';
 import { compileRv32Mid, stopwatch } from '@go-go-golems/ctk-backend/rv32';
 import type { CompileRv32Options, CompiledRv32 } from '@go-go-golems/ctk-backend/rv32';
 
@@ -16,6 +16,9 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   const m = decode(bytes, { features });
   validate(m, features);
   lap('decode');
+  // exception handling is out of the RV32 backend's scope (CTK-032's brief): a module that uses it is unsupported,
+  // not a module whose eh ops the RV32 pipeline would trip over
+  if (usesEh(m)) throw new UnsupportedError('WebAssembly exception handling on the RV32 backend');
   const ir = translate(m, features);
   lap('translate');
   return compileRv32Mid(m, ir, opts, times);

@@ -163,6 +163,12 @@ test('the legalized module has no i64 or f64 value, and only legal ops', () => {
   }
 });
 
+/** mid's exception-handling ops (ir.ts `eh.*`): a module that has one is refused by the RV32 backend */
+const EH_OPS = [
+  'eh.begin', 'eh.arg_i32', 'eh.arg_i64', 'eh.arg_ref', 'eh.go', 'eh.throw_ref', 'eh.pending', 'eh.take', 'eh.tag_of',
+  'eh.tag_id', 'eh.get_i32', 'eh.get_i64', 'eh.get_ref',
+];
+
 test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
   const replaced = new Set([
     ...Object.keys(I64_CASES),
@@ -178,6 +184,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     ...Object.keys(V128_CASES),
     // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
     ...MID_ONLY_OPS,
+    // exception handling (CTK-032): out of the RV32 backend's scope; compileRv32Image refuses such a module
+    ...EH_OPS,
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

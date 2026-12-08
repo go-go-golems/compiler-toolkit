@@ -160,3 +160,42 @@ Commit: `99435b2 wasm: exception handling in the decoder, validator and interpre
 `expect: { eh: at(92) }`, engine `eh` so that `g.onRequest(['interp','rv32emu'])` does not keep it out). The file is
 numbered 95 so that it loads *after* `90-events.ts` and can add a take row to `test` and `checkpoint` for a suite an
 agent's own branch adds — otherwise no event names it and `test` never runs it.
+
+## 5. The gate: four requests to get one green (03:25–04:20)
+
+- **r394** (`test`): `typecheck/apps/c`, `typecheck/apps/workbench` and `typecheck/tools/bench` failed — `apps/c`'s
+  lowerer builds a `WasmModule` and `tags` is a new required field (`Property 'tags' is missing …`,
+  `apps/c/src/lower/program.ts:318`). Fixed; `apps/workbench` and `tools/bench` were the same error through the
+  dependency. `spec/eh-interp` errored: `no x64 host has data:spec-eh` (friction 03:40).
+- **r406** (`test`): same data error with the renamed name — the scheduler probes a `data:` need *at submit*, before any
+  fetch runs, so a suite whose data set is new to the hosts can never start. Worked around by extracting the EH scripts
+  as `eh/` under the *existing* spec root, fetched by the existing `spec` fetch (whose pin is now both archives'
+  sha256s), and naming `spec` in the suite.
+- **r430** (`test`): `spec/eh-interp` died with `ERR_MODULE_NOT_FOUND … p4/host/serial.ts` and
+  `#gate read outside its inputs: apps/wasm/p4/host/serial.ts`: my suite's `inputs.own` was too short (friction 03:45).
+  Fixed to the same `['package.json', 'src/**', 'p4/host/**']` the other spec suites declare.
+- **r460** (`test`): `spec/eh-interp` **passed** (record: `{"key":"eh","passed":92,"failed":0,"skipped":10}`), and
+  `test/apps/wasm` failed on both archs on one test I had not run: `every op of wasm-rv32 is legal, or legalized by a
+  pass` — the new `eh.*` ops are translated but RV32 has no implementation, and the test enumerates every op the RV32
+  pipeline may see. Fixed by making `compileRv32Image` refuse a module that uses exception handling
+  (`UnsupportedError`, the RV32 backend being explicitly out of scope) and listing the `eh.*` ops in that test's
+  replaced set with that reason.
+- **r…** (`test`, after that fix): see §6.
+
+Lesson worth writing down: run a workspace's *whole* test file set locally (`node --test test/*.test.ts`), not only the
+new file; two of these four were "green locally, red in the gate" for that reason.
+
+## 6. Final state
+
+- Last commit of this session: see `git log --oneline -1` on `ctk-032/c` (the diary cannot name its own commit).
+- What works: the decoder, validator, translator and interpreter for the final form (tag section, tag imports and
+  exports, `exnref`, `try_table` with the four clause kinds, `throw`, `throw_ref`, tail calls), the pinned spec scripts
+  green on the interpreter (92 passed, 0 failed, 2 skipped text modules, 8 unsupported typed-function-references
+  commands), 10 hand-written interpreter tests in both checks modes, and the gate suite `spec/eh-interp` green.
+- What does not: the **native backends** (x86-64, AArch64) do not select the `eh.*` ops; an EH module is unsupported
+  there, so success criterion 1 of the brief is met on the interpreter only. design/01-eh-design.md §7 is the design
+  for that part (module descriptor tags, ten `ctkw_eh_*` helpers, eleven selection cases, a host-protocol `exception`
+  reply) and it is the next step, not something half-done. Also not done: a `v128` in a tag's payload (refused), typed
+  function references (unsupported), the legacy EH instructions (the brief's optional stretch — not attempted, reason in
+  design §6), the round trip through mid, and the `checkpoint` event (the session ran out; `test` was re-sent after the
+  last fix).

@@ -1,0 +1,559 @@
+# The configuration API: `.gate.d/` scripts
+
+This is the reference for what a repository's `.gate.d/` scripts may declare. The user guide
+([`user-guide.md`](user-guide.md)) explains when and why to declare each thing; this page lists every function, every
+field, its type, whether it is required, its default, and what the checks refuse.
+
+The field tables are generated from the code: types and doc comments from `tools/gate/types.ts`, and whether a field
+is required from the `KEYS` table of `tools/gate/config.ts`, by
+`ttmp/2026/12/07/CTK-029--*/scripts/08-config-api-fields.ts --write tools/gate/docs/config-api.md`. Edit the doc
+comments in `types.ts`, not the tables. The prose around them is written by hand.
+
+## 1. A script
+
+A script is a file directly in `.gate.d/` named `NN-name.EXT` or `NN-name.local.EXT`: `NN` is one or more digits,
+`EXT` is `js`, `ts`, `mjs` or `mts`. Its default export is a function that receives a `GateConfig` and declares
+through it. The function may be `async`.
+
+```ts
+// .gate.d/10-suites.ts
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+
+export default (g: GateConfig) => {
+  g.suite({ name: 'test/a', what: "a's runner", cwd: 'a', argv: ['node', 'run.mjs'], report: 'records',
+            arch: ['x64'], jobs: 1, minutes: 0.05, timeout: 2, workspaces: ['a'], expect: { k: { min: 3 } }, tiers: ['full'] });
+};
+```
+
+- **Order.** Files load by `NN` compared as a number (`2-x` before `10-y`), a tie broken by the rest of the name.
+  Shared and `.local` files form one sequence. A later file sees what earlier ones declared and may replace or remove
+  it.
+- **Types.** The `import type` line is erased when Node strips the types, so it needs no installed package at run
+  time (the toy repository of the user guide has none). To type-check the scripts, `@go-go-golems/ctk-gate` must
+  resolve: in this repository it is a workspace, linked in `node_modules`, and `.gate.d/tsconfig.json` extends the
+  gate's own `tsconfig.json` (`test/config.test.ts` runs `tsc -p .gate.d/tsconfig.json`).
+- **Module kind.** A `.ts` file is an ES module when the nearest `package.json` says `"type": "module"`. In a
+  CommonJS repository, name the files `.mts` (or `.mjs`).
+- **What else may be in `.gate.d/`.** A helper the scripts import (`lib.ts`), a README, a `tsconfig.json`. They are
+  not loaded, and `gate config` lists them as `not loaded`. Subdirectories are not read.
+- **Errors.** Every check below throws a `ConfigError` whose message starts with the file being loaded. The command
+  prints it as one line, `gate: <file>: …`, and exits 2.
+
+### `GateConfig`
+
+| member | type | what it is |
+|---|---|---|
+| `root` | `string` (read-only) | the repository's root, where `.gate.d/` is |
+| `file` | `string` (read-only) | the name of the file being loaded |
+| `suite`, `host`, `campaign`, `timing`, `proposal`, `fetch` | `Declare<T>` | named declarations (§2) |
+| `event` | like `Declare<EventPolicy>`, keyed by event name | the event table (§6) |
+| `inputRule(workspace, globs)` | `void` | what dependents read of a workspace (§8.1) |
+| `dataPins(provider)` | `void` | third-party data pins (§8.2) |
+| `onRequest(engines)` | `void` | engines whose suites run only when asked for (§8.3) |
+| `inert(paths)` | `void` | directories no suite reads (§8.4) |
+| `server(def)` | `void` | where gated runs (§5) |
+
+## 2. Named declarations and overrides: `Declare<T>`
+
+`g.suite`, `g.host`, `g.campaign`, `g.timing`, `g.proposal` and `g.fetch` share one shape:
+
+```ts
+interface Declare<T> {
+  (def: T): void;                                   // declare a new name
+  replace(name: string, fn: (def: T) => T): void;   // change one declared earlier
+  remove(name: string): void;                       // take it away
+  get(name: string): T | undefined;                 // read what is declared so far (a copy)
+}
+```
+
+A later file builds on an earlier one by name:
+
+```ts
+// a branch's override: test/b gets a longer timeout
+export default (g: GateConfig) => {
+  g.suite.replace('test/b', s => ({ ...s, timeout: 10 }));
+};
+```
+
+What is refused, with the messages the toy repository of the user guide printed:
+
+| mistake | message |
+|---|---|
+| declaring a name twice | `20-bad.ts: suite test/a: declared already (in 10-suites.ts); a later file changes it with suite.replace` |
+| replacing or removing a name nobody declared | `20-bad.ts: suite test/c: remove of a suite nobody declared` |
+| renaming in `replace` | `20-bad.ts: suite test/a: replace may not rename it (to test/c)` |
+| a key the type does not have | ``20-bad.ts: suite test/a: unknown key `timout` (name, what, cwd, argv, …)`` |
+| a required key missing | `` …: `cwd` is required `` (the first missing one) |
+
+`replace` runs the same checks as a new declaration on the result. Values are copied in and out
+(`structuredClone`), so changing an object after declaring it changes nothing. `gate config` shows which file last
+declared or touched each name.
+
+## 3. `g.suite(def)`: a suite
+
+A suite is one command the gate runs on a tree: its argv, how it reports, where it runs, and what it must pass.
+
+<!-- fields:suite -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `name` | `string` | yes | e.g. `spec/native`, `test/apps/c`, `corpus/torture/interp` |
+| `what` | `string` | yes | what it checks, one line |
+| `prefix` | `string` |  | records are keyed `<prefix>/<runner key>` (default: the name) |
+| `cwd` | `string` | yes | relative to the repository |
+| `argv` | `string[]` | yes | argv; `{work}` (a fresh directory of the job's own), `{thirdParty}` and `{jobs}` are replaced |
+| `list` | `string[]` |  | the argv that prints its items, one per line, and runs nothing (its runner's `--list-items`; the same placeholders, in `cwd`): what GATED_ITEMS may name (items.ts, listItems). Absent: the suite is one item, run whole. |
+| `env` | `Record<string, string>` |  |  |
+| `report` | `Report` | yes |  |
+| `arch` | `Arch[]` | yes | the architectures it is checked on; each maps to one host of the run |
+| `jobs` | `number` | yes | cores it keeps busy (the scheduler packs jobs within a host's budget; the job runs pinned to that many) |
+| `minutes` | `number` | yes | expected wall time on uu, for the packing order |
+| `timeout` | `number` | yes | killed (its process group) after this long |
+| `workspaces` | `string[]` | yes | the workspaces (directories) whose code it runs: its inputs are these and what they depend on (inputs.ts) |
+| `inputs` | `InputDecl` |  | what it reads beyond its workspaces' defaults, checked by an enforced run (inputs.ts) |
+| `data` | `string[]` |  | paths under the host's third-party directory it reads: when one is missing the job fails before it starts |
+| `fetch` | `string[]` |  | data fetched in the tree before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's pinned archive); each name is also a data pin of its fingerprint |
+| `expect` | `Record<string, Expectation>` | yes | by runner key; a key with no record fails, and so does a passed count below `min` |
+| `failuresAllowed` | `string` |  | why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate |
+| `tiers` | `Tier[]` | yes |  |
+| `memoryHeavy` | `string` |  | why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) |
+| `optIn` | `boolean` |  | only when named (`--with NAME` or the suite's name): too slow for every full run |
+| `engine` | `string` |  | the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`g.onRequest`) |
+<!-- /fields:suite -->
+
+**The fields the table leaves terse:**
+
+- **`report`** is how the gate gets the suite's results:
+  - `'records'`: the runner appends one `ctk-records/2` line per item to the file `GATED_RESULTS` names (the user
+    guide, §3);
+  - `'node-test'`: `npm test` with the gate's `node:test` reporter (`reporter.ts`) injected through `NODE_OPTIONS`,
+    which writes one line per test file and checks mode (record keys `checks-off`, `checks-on`);
+  - `'exit'`: no records of its own; one record `ok` from the exit status (a type-check).
+- **`timeout`** and **`minutes`** are in minutes. `minutes` is an estimate for ordering and budgets; `timeout` stops
+  the job's process group.
+- **`tiers`** is a list of `'quick' | 'affected' | 'full'`. An event with `tier: 'full'` takes only suites whose
+  `tiers` include `full`; `quick` and `affected` are kept from the old driver and no event of this repository uses
+  them.
+- **`env`** is added to the job's environment.
+- **Placeholders in `argv` and `list`:** `{work}` (a fresh directory of the job's own), `{thirdParty}` (the host's
+  third-party directory, `$CTK_THIRD_PARTY`), `{jobs}` (the suite's `jobs`).
+- **`engine` and `optIn`.** See the note at the end of this section before relying on either.
+
+**Defaults:** `prefix` is the name; `list` absent makes the suite one item, run whole; `inputs` absent means all of
+each workspace in `workspaces` and the defaults of §4; `inputs.tools` absent means `['node']`.
+
+**What the checks refuse** (`checkSuite`, and the cross-file checks of §9):
+
+- `report` other than the three values: `suite test/a: report is records, node-test or exit`;
+- `arch` other than `x64` and `arm64`;
+- `jobs` below 1: `suite test/a, jobs: a number of at least 1`; `minutes` or `timeout` below 0;
+- `argv`, `list`, `workspaces` that are not lists of strings;
+- a `data` path that is absolute or contains `..`: `suite test/a: data ../etc is not a path under the third-party directory`;
+- no inputs at all (empty `workspaces`, no `inputs.paths`, no `inputs.unenforced`):
+  `suite test/a: no inputs (no workspaces, no inputs.paths): declare what it reads, or inputs.unenforced with why it cannot be`;
+- an expectation whose minimum is not a positive number: `suite test/a: expect.k: a positive minimum`;
+- after every script ran: a workspace that is not one (`suite test/a: c is not a workspace (a, b)`), and a `fetch`
+  that no `g.fetch` declared (`suite test/a: no fetch spec (g.fetch)`).
+
+### `Expectation`
+
+<!-- fields:expectation -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `min` | `number \| Partial<Record<Arch, number>>` | yes | at least this many passed; by architecture where they differ |
+<!-- /fields:expectation -->
+
+A suite fails when its job exits non-zero, is killed, times out or cannot start; when it wrote no records; when an
+expected key has no record or passed fewer than `min`; and when a key has a failure, unless `failuresAllowed` says why
+failures are allowed, in which case `min` alone decides. Skips are reported and never count as passes.
+
+### Example: this repository's spec suites
+
+```ts
+// .gate.d/20-suites-wasm.ts (abridged)
+function spec(name: string, engine: string, flags: string[], arch: Arch[], jobs = 1): Suite {
+  return {
+    name: `spec/${name}`,
+    what: `the WebAssembly spec suites v1 and v2 on ${name}`,
+    engine,
+    cwd: 'apps/wasm',
+    argv: [...NODE, 'src/spec/main.ts', ...flags, '--work', '{work}'],
+    list: [...NODE, 'src/spec/main.ts', ...flags, '--list-items'],
+    report: 'records',
+    arch, jobs, minutes: 0.6, timeout: 20,
+    workspaces: ['apps/wasm'],
+    inputs: { own: ['package.json', 'src/**', 'p4/host/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
+    fetch: ['spec'],
+    expect: { v1: at(18830), v2: at(52811) },
+    tiers: ALL,
+  };
+}
+
+export default (g: GateConfig) => {
+  g.suite(spec('native', 'native', ['--native', '--jobs', '{jobs}'], ['x64', 'arm64'], 2));
+};
+```
+
+> **Note: `optIn`, and on-request suites by name.** The planner admits an on-request suite only when `--engines`
+> names its `engine` (`src/plan.ts`). A suite with `optIn: true` and no `engine` therefore cannot be planned at all.
+> The doc comments above mention `--with NAME` and "the suite's exact name in `--suites`": neither selects a suite
+> today (`--with` is refused as an unknown argument, and `--suites` filters what the planner already chose). Give a
+> slow suite an `engine` listed in `g.onRequest` instead.
+
+## 4. `inputs`: what a suite reads
+
+<!-- fields:inputs -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `own` | `string[]` |  | the paths it reads inside each of its own workspaces, relative to it (globs; default: all of it) |
+| `paths` | `string[]` |  | other paths of the tree it reads, from the repository's root (globs): another workspace's files it reads without importing the workspace, a file outside the workspaces |
+| `tools` | `Tool[]` |  | toolchains its results depend on (default: node) |
+| `npm` | `boolean` |  | it runs through npm, which reads every workspace's package.json for the workspace list: the list (each workspace's directory and name) is an input, not the files' other contents (inputs.ts, NPM) |
+| `unenforced` | `string` |  | why it cannot run with only its inputs: it runs in the whole tree, and every change but ticket files selects it |
+<!-- /fields:inputs -->
+
+`Tool` is `'node' | 'cc' | 'clang' | 'gcc' | 'make' | 'wasi-sdk'`; a tool's version, as the host reports it, enters
+the suite's fingerprint.
+
+**What a suite reads, in full** (`inputs.ts`):
+
+1. its own workspaces (`workspaces`), restricted to `inputs.own` when given;
+2. every workspace those depend on (by `package.json`, transitively), each by what its dependents read of it: the
+   default rule `LIB_DEFAULT` and that workspace's `g.inputRule`s;
+3. the root files `package.json` and `package-lock.json`, and `inputs.paths`;
+4. `data` and `fetch`, by their pins (§8.2);
+5. `inputs.tools`, by version;
+6. with `inputs.npm`, the workspace list.
+
+```ts
+export const LIB_DEFAULT = ['**', '!test/**', '!tests/**', '!docs/**', '!**/*.md'];   // tools/gate/inputs.ts
+```
+
+**Globs.** `*` matches within one path segment, `**` across segments. A pattern starting with `!` takes paths away. The
+last pattern that matches a path decides. A plain directory (`src`) takes everything under it.
+
+**Checks:** unknown keys (``suite test/a, inputs: unknown key `tool` (own, paths, tools, npm, unenforced)``). Whether
+the declaration is *complete* is not checked at load time: an enforced run checks it (the user guide, §5).
+
+## 5. `g.host(def)` and `g.server(def)`: where things run
+
+<!-- fields:host -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `name` | `string` | yes |  |
+| `arch` | `Arch` | yes |  |
+| `ssh` | `string` |  | `user@host`; absent: this machine |
+| `root` | `string` | yes | copies, caches, locks and logs (`~/` is the host's home) |
+| `envFile` | `string` |  | a shell file sourced before the agent starts (a constant: no data crosses ssh in a shell string) |
+| `env` | `Record<string, string>` | yes | every job's environment on top of the host's (`~/` expanded there) |
+| `cores` | `string[]` | yes | the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The scheduler's budget is their number; a job runs pinned to as many of them as it is wide, its own while it runs. |
+| `thirdParty` | `string` |  | the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks |
+| `timing` | `boolean` |  | gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource |
+| `quietCores` | `number` |  | gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) |
+| `shared` | `boolean` |  | gated: other projects share it, so the cores it may use follow its load (design §6.5) |
+| `node` | `string` |  | gated: the node to run its executor and agents with (default `node` on its PATH) |
+| `exclusive` | `Record<string, number>` |  | gated: resources only one job at a time may hold there, and how many (a device: `board:p4`) |
+<!-- /fields:host -->
+
+A host without `ssh` is this machine: `--here` runs on the first such host (or the one `--host NAME` names), and its
+`arch` must be this machine's. **Checks:** `arch` is `x64` or `arm64` (`host here, arch: riscv is not an architecture
+(x64, arm64)`); `cores` is a non-empty list of strings (`host here: no cores`).
+
+```ts
+// .gate.d/01-hosts.ts (this repository; abridged)
+g.host({ name: 'laptop', arch: 'x64', root: '~/.cache/ctk-gate', env: {}, cores: ['0', '1', '2', '3'] });
+g.host({
+  name: 'uu', arch: 'x64', ssh: 'manuel@uu.local', root: '~/ctk-uu', envFile: '~/ctk-uu/env',
+  env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
+  cores: Array.from({ length: 12 }, (_, c) => `${c},${c + 16}`),
+  thirdParty: '~/ctk-uu/_third_party', timing: true, quietCores: 12,
+});
+g.host({ name: 'bling', arch: 'arm64', ssh: 'manuel@bling.local', root: '~/ctk-arm64',
+         env: { CTK_THIRD_PARTY: '~/ctk-arm64/_third_party' }, cores: ['0', '1', '2', '3'],
+         thirdParty: '~/ctk-arm64/_third_party', shared: true });
+```
+
+### `g.server(def)`
+
+<!-- fields:server -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `host` | `string` | yes |  |
+| `hosts` | `string[]` | yes |  |
+| `sshHosts` | `string[]` | yes |  |
+| `dir` | `string` | yes |  |
+| `socket` | `string` | yes |  |
+<!-- /fields:server -->
+
+- `host`: the host the server runs on; its executor is the server's child.
+- `hosts`: the hosts it schedules on (the server's host among them).
+- `sshHosts`: the hosts whose executors the server starts itself over ssh. A host in `hosts` but not here joins with
+  `gate server attach HOST` from a machine that reaches both.
+- `dir`: the server's directory on its host (`state/`, `server.log`, `server.pid`, `server.lock`).
+- `socket`: the socket's absolute path on the server's host, which clients forward with `ssh -L`.
+
+```ts
+g.server({ host: 'uu', hosts: ['uu', 'bling'], sshHosts: ['bling'], dir: '~/ctk-uu/gated', socket: '/home/manuel/ctk-uu/gated/gated.sock' });
+```
+
+**Checks (after every script ran):** every host named in `host` and `hosts` exists and has `ssh` (`server: host here
+has no ssh`); every `sshHosts` entry is one of the other hosts. A configuration without `g.server` can still `plan`
+and run `--here`; the server's commands refuse it (`gate: the configuration declares no server (g.server in .gate.d/):
+gated has nowhere to run`).
+
+## 6. `g.event(name, policy)`: how much each event tests
+
+The events are fixed: `test`, `checkpoint`, `pr`, `integrate`, `timing`, `sweep`, `campaign` (`no event nightly
+(test, checkpoint, pr, integrate, timing, sweep, campaign)`). A configuration declares the ones it uses; an event it
+does not declare is refused when planned. `g.event.replace`, `.remove` and `.get` work as in §2.
+
+<!-- fields:event -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `sentBy` | `string` | yes |  |
+| `runs` | `string` | yes | what it runs, in a sentence |
+| `take` | `Take[]` | yes |  |
+| `tier` | `'full' \| null` | yes | only suites of this tier (null: the patterns alone decide) |
+| `mayTakeEverything` | `boolean` | yes | may it select every suite (false below `pr`) |
+| `campaigns` | `'none' \| 'once' \| 'unless-parts' \| 'all'` | yes | the campaigns (`g.campaign`): none; once: on this tree, each whose workspaces the change reaches; unless-parts: as once, unless every part ran its own; all: it is a campaign, every one of them |
+| `campaignItems` | `number` |  | a campaign's items at this event (its seeds; default: the campaign's own count) |
+| `timing` | `boolean` | yes | a timed run (a timing family, `g.timing`) |
+| `budgetMin` | `number` |  | recommended work is cut to fit this many minutes; required work never is |
+| `preemptible` | `boolean` | yes | its long jobs may be stopped for more urgent work and continued |
+| `maxItems` | `number` |  | at most this many items in one job |
+<!-- /fields:event -->
+
+`sentBy` is who sends the event, in words (documentation). `runs` is the sentence `plan` prints in its header.
+
+### `Take`: one row of an event
+
+<!-- fields:take -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `suites` | `string[]` | yes |  |
+| `when` | `'own' \| 'reached' \| 'rest'` | yes |  |
+| `strength` | `'required' \| 'recommended'` | yes |  |
+| `why` | `string` | yes |  |
+<!-- /fields:take -->
+
+- `suites`: patterns. A pattern is a suite's name, a prefix up to a slash (`realworld/sqlite/*`), or a glob (`test/*`,
+  `*`).
+- `when`: `own` takes suites of a workspace the change edits itself (a workspace's own tests also when one of its
+  Markdown files changed); `reached` takes suites that read a changed file; `rest` takes suites the change does not
+  reach.
+- `strength`: `required` work is never cut; `recommended` work is cut to fit `budgetMin`.
+- `why`: the reason, for whoever reads the table. (`plan` does not print it today.)
+
+For each suite, the planner uses the **first** row whose patterns match it and whose condition holds. A type-check
+(`typecheck/<ws>`) is dropped where that workspace's tests (`test/<ws>`) run, because they type-check first.
+
+**Checks:**
+
+- unknown or missing keys in the policy and in each take;
+- `campaigns` other than the four values;
+- an event with `mayTakeEverything: false` and a row that takes `*` other than `own`: ``event checkpoint: a row takes
+  `*` reached, which selects every suite: only an event that mayTakeEverything may``;
+- after every script ran, a pattern that names no suite: `event checkpoint: lint/* names no suite`.
+
+At plan time, the planner also refuses a plan that takes every default suite of an event with `mayTakeEverything:
+false`, and refuses `pr` and `integrate` when a `.local` file is loaded.
+
+### Example: the `test` event of this repository
+
+```ts
+// .gate.d/90-events.ts (abridged)
+const TEST_TAKES: Take[] = [
+  { suites: ['typecheck/*'], when: 'reached', strength: 'required', why: 'the type-check of every workspace the change reaches' },
+  { suites: ['test/*'], when: 'own', strength: 'required', why: 'the tests of the workspaces it changed, checks off and on' },
+  { suites: ['spec/native', 'bench'], when: 'reached', strength: 'required', why: "for a compiler change: the spec suites natively and the benchmarks' checksums" },
+];
+
+g.event('test', {
+  sentBy: 'an agent, while iterating',
+  runs: 'the checks of the workspaces it changed, at their quick variant: …',
+  take: TEST_TAKES, tier: null, mayTakeEverything: false, campaigns: 'none', timing: false, preemptible: false,
+});
+```
+
+## 7. Families that are not suites: `g.campaign`, `g.timing`, `g.proposal`
+
+These three share the fields of `FamilyDecl` (name, variant, what, arch, jobs, minutes, timeout, items, workspaces,
+inputs, needs, engine) and add their own.
+
+### `g.campaign(def)`: long fuzzing
+
+<!-- fields:campaign -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `name` | `string` | yes |  |
+| `variant` | `string` |  | the dimensions other than the architecture (`engine=native`) |
+| `what` | `string` | yes |  |
+| `arch` | `Arch[]` | yes |  |
+| `jobs` | `number` | yes | cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) |
+| `minutes` | `number` | yes | wall time of all its items, on the reference host |
+| `timeout` | `number` | yes |  |
+| `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
+| `workspaces` | `string[]` | yes | the workspaces it reads, and what beyond them (inputs.ts) |
+| `inputs` | `InputDecl` |  |  |
+| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
+| `engine` | `string` |  |  |
+| `argv` | `string[]` |  | its runner, run in the tree's root with GATED_ITEMS; absent: it has none yet, and is planned but not submitted |
+| `maxItems` | `number` |  | at most this many items in one job |
+<!-- /fields:campaign -->
+
+An event's `campaigns` decides when a campaign runs: at `once` (this repository's `pr`), each campaign whose
+`workspaces` the change reaches is planned as a `campaign` request of its own, with `campaignItems` items. Without
+`argv`, the client prints `csmith: no runner in the configuration (g.campaign's argv), not submitted`.
+
+```ts
+// .gate.d/50-campaigns.ts
+g.campaign({
+  name: 'csmith', variant: 'engine=native', what: 'Csmith: random C programs, ctk-c against gcc, one seed per item',
+  arch: ['x64'], jobs: 2, minutes: (2_000 * 0.9) / 60, timeout: 60,
+  items: { prefix: 'seed', count: 2_000 }, workspaces: ['apps/c'], needs: [`data:${WASI_LIBC}`], engine: 'native', maxItems: 50,
+});
+```
+
+### `g.timing(def)`: the timed run
+
+<!-- fields:timing -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `name` | `string` | yes |  |
+| `variant` | `string` |  | the dimensions other than the architecture (`engine=native`) |
+| `what` | `string` | yes |  |
+| `arch` | `Arch[]` | yes |  |
+| `jobs` | `number` | yes | cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) |
+| `minutes` | `number` | yes | wall time of all its items, on the reference host |
+| `timeout` | `number` | yes |  |
+| `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
+| `workspaces` | `string[]` | yes | the workspaces it reads, and what beyond them (inputs.ts) |
+| `inputs` | `InputDecl` |  |  |
+| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
+| `engine` | `string` |  |  |
+| `argv` | `string[]` | yes | the command; `{label}`, `{commit}` are replaced, and an element `{args}` becomes the arguments after `--` |
+| `results` | `{ dir: string; files: string[]; to: string }` |  | where its results are on the server's host, and where the client copies them |
+<!-- /fields:timing -->
+
+The `timing` event plans the first timing family. `gate timing --label L -- ARGS…` replaces `{label}` with `L`,
+`{commit}` with the worktree's HEAD (with `+` when it has changes), and the element `{args}` with `ARGS…`. With
+`needs: ['timing']` the job holds the host's `timing` resource, and the scheduler keeps the host quiet beside it. A
+timed run's command is not a suite: it runs in its tree, not enforced. `results.files` may contain `{label}`.
+
+### `g.proposal(def)`: a family nothing runs yet
+
+<!-- fields:proposal -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `name` | `string` | yes |  |
+| `variant` | `string` |  | the dimensions other than the architecture (`engine=native`) |
+| `what` | `string` | yes |  |
+| `arch` | `Arch[]` | yes |  |
+| `jobs` | `number` | yes | cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) |
+| `minutes` | `number` | yes | wall time of all its items, on the reference host |
+| `timeout` | `number` | yes |  |
+| `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
+| `workspaces` | `string[]` | yes | the workspaces it reads, and what beyond them (inputs.ts) |
+| `inputs` | `InputDecl` |  |  |
+| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
+| `engine` | `string` |  |  |
+| `why` | `string` | yes |  |
+<!-- /fields:proposal -->
+
+A proposal is in the catalogue (the simulation's scenarios use it) and is never planned.
+
+**Checks for all three:** unknown and missing keys; `arch`; `jobs`, `minutes`, `timeout` at least 0; `workspaces` a
+list of strings (and, after every script ran, real workspaces); `items` a list or `{ prefix, count }` with `count` at
+least 1 (`campaign fuzz: items is a list, or { prefix, count }`); `argv`, when present, a list of strings.
+
+## 8. Rules, pins, engines and inert paths
+
+### 8.1 `g.inputRule(workspace, globs)`
+
+Appends globs, relative to the workspace, to what its *dependents* read of it, after `LIB_DEFAULT`. A `!` glob takes
+paths away. Calls accumulate.
+
+```ts
+g.inputRule('apps/c', ['!corpus/**']);                          // the corpora's runners are not the compiler
+g.inputRule('apps/wasm', ['!bench/results/**', '!p4/firmware/**']);
+```
+
+Checks: `globs` is a list of strings; after every script ran, the workspace exists (`inputRule c: not a workspace`).
+
+### 8.2 `g.dataPins(provider)`
+
+```ts
+dataPins(provider: (root: string) => Record<string, string> | Promise<Record<string, string>>): void
+```
+
+A provider returns third-party data names and their pinned sha256s. Providers run once every script has loaded, in
+order, and their answers merge (a later one wins on a name). A suite's `data` and `fetch` names are looked up there; a
+name without a pin makes the suite's fingerprint end in `?`, which keeps its evidence to its own tree.
+
+Checks: `provider` is a function (`dataPins takes a function (root) => pins`); a provider that throws stops the load
+with the file's name (`dataPins: manifest.json: no such file`). This repository's provider, in `.gate.d/02-data.ts`,
+reads the pins from `apps/c/libc/fetch.ts`, `apps/wasm/src/spec/data.ts` and the real-world manifests.
+
+### 8.3 `g.onRequest(engines)`
+
+Suites whose `engine` is listed run only when `--engines` names that engine. Calls accumulate.
+
+```ts
+g.onRequest(['interp', 'rv32emu']);   // native only by default
+```
+
+### 8.4 `g.inert(paths)`
+
+Directories no suite reads: a change there reaches nothing. Each path is relative to the root and ends in `/`
+(`inert ttmp: a directory from the root, ending in /`). The check that no code names them is a suite the repository
+declares; this repository's is `check/ticket-references` (`node tools/gate/refs.ts --inert ttmp/`).
+
+### 8.5 `g.fetch(def)`
+
+<!-- fields:fetch -->
+| field | type | required | what it is |
+|---|---|:-:|---|
+| `name` | `string` | yes |  |
+| `what` | `string` | yes |  |
+| `argv` | `string[]` | yes |  |
+| `timeout` | `number` |  | its timeout in minutes (default 10) |
+<!-- /fields:fetch -->
+
+A command of the repository, run in the tree's root before a job of a suite that names it in `fetch`. Its name is also
+a data pin of those suites' fingerprints.
+
+```ts
+g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'] });
+```
+
+## 9. Checks that run after every script
+
+Once every file has loaded, `Builder.finish` checks what depends on all of them, then runs the data-pin providers:
+
+- each suite's `workspaces` are workspaces of the repository, and each of its `fetch` names is declared;
+- each campaign's, timing family's and proposal's `workspaces` exist;
+- each `inputRule`'s workspace exists;
+- each event pattern names at least one suite;
+- the server's hosts exist and have `ssh`, and its `sshHosts` are among its other hosts.
+
+These errors name the file that last declared the thing (`10-suites.ts: suite test/a: c is not a workspace (a, b)`).
+
+## 10. The package's exports
+
+`@go-go-golems/ctk-gate` (`tools/gate/index.ts`) exports:
+
+| export | kind | what it is |
+|---|---|---|
+| `GateConfig`, `Declare`, `Config`, `ConfigFile`, `Origin` | types | the API above; the loaded configuration |
+| every type of `types.ts` | types | `Suite`, `Host`, `EventPolicy`, `Take`, `Campaign`, `Timing`, `Proposal`, `Fetch`, `ServerConfig`, `InputDecl`, `Expectation`, `Arch`, `Tool`, `Report`, `Tier`, `Event`, … |
+| `ConfigError` | class | what every check throws |
+| `itemsOf(items, count?)` | function | a family's items from a list or `{ prefix, count }` (`seed1` … `seedN`) |
+| `loadConfig(root)` | function | load `.gate.d/` and return a `Config` |
+| `listConfig(root)` | function | the files that would load, in order, and the ignored ones, without running them |
+| `findRoot(dir?)` | function | the nearest directory upward that holds `.gate.d/` |
+| `describeConfig(config)` | function | the one `config: .gate.d/ …` line every command prints |
+| `link(root, args)`, `unlink(root, names)` | functions | what `gate link` and `gate unlink` do |
+| `CONFIG_DIR` | constant | `'.gate.d'` |
+| `LIB_DEFAULT` | constant | the default of what dependents read of a workspace |
+| `Resolved` | type | a suite's inputs, resolved to globs from the root |
+
+A script imports only types from it. A program that wants a repository's configuration calls `loadConfig(findRoot())`.

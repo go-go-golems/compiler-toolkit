@@ -1,7 +1,9 @@
 # gated: one scheduler for every agent's test requests
 
 `gated` takes test requests from any number of agents and decides what runs where and when, on a set of hosts and
-other resources. It is the server CTK-020 describes, built around the ideas of the merged gate design: checks are
+other resources. This page is the design-level explanation of the scheduler; how to use the gate is
+[`user-guide.md`](user-guide.md), its commands [`cli.md`](cli.md), and a `.gate.d/` script's API
+[`config-api.md`](config-api.md). It is the server CTK-020 describes, built around the ideas of the merged gate design: checks are
 families of items, evidence is kept per item, and a request says how urgent it is.
 
 ## What is here, and what is not
@@ -12,7 +14,7 @@ families of items, evidence is kept per item, and a request says how urgent it i
 - `src/catalogue.ts`: the check families, generated from the repository's configuration (`.gate.d/`: suites,
   campaigns, the timing family, proposals; CTK-029 design §6.1 and design-doc/02).
 - `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
-  and 26 scenarios.
+  and 28 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
 - `src/plan.ts`: the planner (CTK-029 design §5). An event and a change become demands, by the configuration's event
@@ -159,7 +161,8 @@ The 28 scenarios' expectations all hold on the catalogue generated from this rep
 
 ## The comparison with today's gate
 
-Several scenarios run the same script under `TODAY` (`src/policy.ts`), a model of how `tools/gate` schedules now:
+Several scenarios run the same script under `TODAY` (`src/policy.ts`), a model of how the gate scheduled before gated
+(the old in-process driver, removed in CTK-029 phase 7):
 first come first served, no ranks, no sharing between runs, a cache keyed by the whole tree and reused per suite,
 and a host's slots as the only coordination (two on uu, one on bling, each run free to use every core).
 
@@ -167,7 +170,8 @@ Read these numbers as directions, not measurements:
 
 - When more jobs' worth of cores is asked of a host than it has, the simulation slows each job by the load **at its
   start**. Real slowdown changes as neighbours come and go.
-- Both policies get the same demand lists. Today's `affected` selects by workspace and would ask for more.
+- Both policies get the same demand lists. The old driver's `affected` tier selected by workspace and would have asked
+  for more.
 - Durations are the suites' declared minutes with a 3% deterministic jitter.
 
 What does not depend on those approximations: a third run waits for a slot; two runs on different trees share

@@ -572,6 +572,63 @@ superseded) while its agent starts runs on for up to 10 s and is then killed wit
 and deliver it once `status.json` appears (or have `job.ts` check a stop marker after writing it). It is outside this
 item's scope and is reported to the coordinator.
 
+## 7c. An eighth item: a stop asked while a job starts is delivered
+
+### 7c.1 Problem and evidence
+
+§7b.4: the executor stops a job by signalling the process group of the pid in the job's `status.json`
+(`hostd.ts` `kill`, `pidOf`). The job's agent writes that file only once node has loaded it (`job.ts` `runJob`). A
+stop that comes earlier (a preemption, a cancel, a superseded request) signals nothing; the executor's SIGKILL follows
+10 s later (`killAt`). Meanwhile the job runs, and may finish: a preempted job then holds its cores for up to 10 s
+more, and a cancelled one spends them. §7b.2's reproduction showed it: with an agent that starts 4 s late, the
+preemption at 4.0 s did nothing and the job ended `done` with all 20 items at 12.5 s.
+
+A second, smaller window is in `job.ts`. It writes `status.json` before it installs its SIGTERM handler, so a SIGTERM
+between the two kills node by the signal's default action, with no `end.json`. The executor then records `the job's
+agent … died without an end` (infra), not `stopped`.
+
+### 7c.2 Design
+
+The request to stop is kept where both sides look, the job's directory, and is checked by each side after the other
+side's write:
+
+- **The executor** (`hostd.ts` `kill`, SIGTERM): it writes `DIR/stop` first, then reads the pid and signals it if it
+  is known. A job without a pid yet keeps its stop in the file. `poll` (every 300 ms) delivers a pending stop as soon
+  as the pid appears: a tracked job whose `stop` exists and that has not been signalled is signalled once
+  (`Tracked.stopSent`). This also covers a tree whose own `job.ts` predates the marker, since jobs run the tree's copy
+  of `job.ts`.
+- **The agent** (`job.ts` `runJob`): it installs its SIGTERM, SIGINT and SIGHUP handlers before it writes
+  `status.json`. After writing it, it reads `DIR/stop`, and a stop found there is the same as a SIGTERM: it ends at
+  once with `stopped`, before it prepares the tree or runs anything.
+- **Why it cannot be missed:** each side writes, then reads the other side's file. If the executor reads no pid, its
+  marker was written before the agent wrote `status.json`, so the agent sees the marker. If the agent sees no marker,
+  `status.json` was written before the executor read it, so the executor signals a process whose handler is in place.
+  `poll` covers the executor's side when its read came too early.
+- The SIGKILL escalation is unchanged: 10 s after the stop is asked, if the job has not ended.
+
+### 7c.3 Interface
+
+- New file in a job's directory: `stop`, which holds `{"at": ISO time, "signal": "SIGTERM"}`. Its presence is what
+  counts. `job.ts`'s header documents it beside `status.json`.
+- No change to the link, the scheduler or the end file: a job stopped this way ends `stopped`, exactly like one
+  signalled while it runs.
+
+### 7c.4 Alternatives
+
+- **Send the signal again until a pid appears, without a file:** this only covers the executor's side, and it is
+  lost if the executor restarts.
+- **Have the agent write the pid sooner, or the executor record the spawned pid:** the executor spawns the agent
+  detached and the agent's own pid is the group, so `child.pid` is known at spawn time. But the agent's handlers still
+  are not in place at that point, and a signal then kills it with no end. The marker gives a clean `stopped` end.
+- **Lower the SIGKILL delay:** this kills a job that is stopping cleanly.
+
+### 7c.5 Test
+
+`test/remote.test.ts`, "a job stopped while its agent starts ends stopped at once, not after the SIGKILL". The
+executor's `node` is a wrapper that starts job agents 2 s late (listing is not delayed). The test cancels the request
+as soon as its job is started. The job's `end.json` must say `stopped`, come within 6 s of the cancel, and have no
+item lines. Without the fix, the end comes after 10 s (the SIGKILL, an infra end) or never says `stopped`.
+
 ## 8. Order of work and commits
 
 One commit per item, items 1 to 6 in order (§2 to §7), each with its test (checked to fail with the fix reverted), its `docs/cli.md` change, and its diary step. `docs/user-guide.md` is another branch's

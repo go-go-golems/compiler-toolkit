@@ -89,7 +89,8 @@ export interface DemandRecords {
   deferred?: number;
   /** each item's ctk-records/2 line, from the job that proved or ran it (absent: no outcome) */
   lines: Record<string, unknown>[];
-  jobs: ({ id: string } & Partial<EndFile> & { host?: string; neighbours?: Job['neighbours'] })[];
+  /** `dir`: the job's directory on its host, under the host's root (`gated/jobs/<server id>-<job>`, hostd.ts) */
+  jobs: ({ id: string } & Partial<EndFile> & { host?: string; dir?: string; neighbours?: Job['neighbours'] })[];
 }
 
 interface HostRt {
@@ -524,7 +525,7 @@ export class Remote {
         lines,
         jobs: [...jobs].map(j => {
           const job = this.sched.jobs.get(j);
-          return { id: j, ...(job?.host ? { host: job.host } : {}), ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
+          return { id: j, ...(job?.host ? { host: job.host } : {}), dir: `gated/jobs/${this.serverId}-${j}`, ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
         }),
       };
     });

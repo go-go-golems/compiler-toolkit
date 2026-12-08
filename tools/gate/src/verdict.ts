@@ -5,7 +5,7 @@
 // `records`):
 //   - a suite run whole: its one line carries the records its runner wrote, summed (job.ts);
 //   - a listed suite: the lines summed per key (records.ts sumItems), as the gate sums a job's;
-//   - then tools/gate's judge(): the counts against suites.ts's per-key minimums. A suite whose failures are allowed
+//   - then tools/gate's judge(): the counts against the suite's per-key minimums (.gate.d/, `expect`). A suite whose failures are allowed
 //     (the corpora, the real-world ladder: `failuresAllowed`) passes on its counts, so its known failures do not fail
 //     the request; any other suite fails on any failed item, as before;
 //   - an item with no outcome fails the demand ("not run"), whatever the suite; items the budget deferred (recommended
@@ -45,7 +45,13 @@ function asItem(o: Record<string, unknown>): ItemRecord | null {
   };
 }
 
-export function judgeDemand(d: DemandRecords, suites: Suite[]): DemandVerdict {
+/** a job's log: under its host's root (`roots`, by host name, from the configuration's hosts), its directory there */
+const logOf = (j: DemandRecords['jobs'][number], roots: Record<string, string>): string => {
+  const root = j.host ? roots[j.host] : undefined;
+  return `${j.host ?? '?'}:${root ? `${root.replace(/\/+$/, '')}/` : ''}${j.dir ?? `gated/jobs/${j.id}`}/log`;
+};
+
+export function judgeDemand(d: DemandRecords, suites: Suite[], roots: Record<string, string> = {}): DemandVerdict {
   const hosts = [...new Set(d.jobs.map(j => j.host).filter((h): h is string => !!h))];
   const where = hosts.join('+') || '?';
   const deferred = d.deferred ?? 0;
@@ -72,9 +78,11 @@ export function judgeDemand(d: DemandRecords, suites: Suite[]): DemandVerdict {
     signal: final.find(j => j.signal)?.signal ?? null,
     timedOut: final.some(j => j.timedOut),
     ms: final.reduce((n, j) => n + (j.ms ?? 0), 0),
-    log: d.jobs.map(j => `${j.host ?? '?'}:gated/jobs/${j.id}/log`).join(', '),
+    log: d.jobs.map(j => logOf(j, roots)).join(', '),
     records: raw,
     ...(raw ? {} : { error: ends[0] ?? 'no item has an outcome' }),
+    // an enforced job's reads outside its declared inputs: judge() names them
+    ...(d.jobs.some(j => j.outside?.length) ? { outside: [...new Set(d.jobs.flatMap(j => j.outside ?? []))].sort() } : {}),
   };
   const j = judge(suite, where, d.arch as 'x64' | 'arm64', r);
   verdicts.push(...(deferred ? j.verdicts.map(x => (x.ok || !/passed, expected at least|no record/.test(x.message) ? x : { ...x, ok: true, message: `${x.message} (${deferred} items deferred by the budget)` })) : j.verdicts));
@@ -84,8 +92,8 @@ export function judgeDemand(d: DemandRecords, suites: Suite[]): DemandVerdict {
 }
 
 /** every demand judged; the request passes when every demand that is not diagnostic does */
-export function judgeRequest(recs: DemandRecords[], suites: Suite[]): { ok: boolean; demands: DemandVerdict[] } {
-  const demands = recs.map(d => judgeDemand(d, suites));
+export function judgeRequest(recs: DemandRecords[], suites: Suite[], roots: Record<string, string> = {}): { ok: boolean; demands: DemandVerdict[] } {
+  const demands = recs.map(d => judgeDemand(d, suites, roots));
   return { ok: demands.every(x => x.ok || x.d.strength === 'diagnostic'), demands };
 }
 

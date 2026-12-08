@@ -243,6 +243,19 @@ export default (g: GateConfig) => {
   assert.ok(runs.length >= 3 && runs.every(j => !j.coarse && j.argv?.join(' ') === 'node a/fuzz.mjs' && j.items.length <= 2), JSON.stringify(runs));
 });
 
+test('toy: a read outside the declared inputs is named in the text verdict, with the job\'s log where it is', { timeout: 240_000, skip: haveStrace() ? false : 'needs strace' }, () => {
+  const repo = toy('outside');
+  // a's runner reads b's answer, which a's suite does not declare
+  writeFileSync(join(repo, 'a/run.mjs'), RUNNER.replace("new URL('./src/answer.txt', import.meta.url)", "new URL('../b/src/answer.txt', import.meta.url)"));
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--suites', 'test/a']);
+  assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stdout, /test\/a on here: read outside its inputs: b\/src\/answer\.txt \(declare them in the suite's inputs in \.gate\.d\//);
+  const log = /; log here:(\S+\/log)/.exec(r.stdout)?.[1];
+  assert.ok(log, r.stdout);
+  assert.ok(existsSync(log), `${log} does not exist`);
+  assert.match(readFileSync(log, 'utf8'), /#gate read outside its inputs: b\/src\/answer\.txt/);
+});
+
 test('toy: link and unlink a ticket\'s script; .local changes what runs and the fingerprints, pr refuses it', () => {
   const repo = toy('link');
   mkdirSync(join(repo, 'ticket/gate'), { recursive: true });

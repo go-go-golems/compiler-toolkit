@@ -83,7 +83,7 @@ export async function main(argv: string[]): Promise<number> {
           // the scheduler's verdict is per item; an ended request's verdict is the configuration's suites', as wait
           // prints it (known failures pass by their counts)
           if (v.state !== 'active') {
-            const judged = judgeRequest((await c.records(v.id)) ?? [], suites);
+            const judged = judgeRequest((await c.records(v.id)) ?? [], suites, rootsOf(config));
             const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
             if (!lines[0]!.startsWith(word)) {
               lines[0] = lines[0]!.replace(/^\S+/, word);
@@ -103,7 +103,7 @@ export async function main(argv: string[]): Promise<number> {
       case 'ledger':
         for (const id of ids) {
           const recs = await c.records(id);
-          const judged = recs ? judgeRequest(recs, suites).demands : [];
+          const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
           process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, suites, 50).join('\n')}\n`);
         }
         return 0;
@@ -353,7 +353,10 @@ function branch(repo: string): string | null {
 }
 
 /** wait for requests, then judge each with this tree's configuration's suites; 0 when every one passed */
-export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root'>, o: { json?: string | undefined } = {}): Promise<number> {
+/** each host's root, by name: where a job's directory is (`<root>/gated/jobs/…`) */
+const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Object.fromEntries(Object.values(config.hosts).map(h => [h.name, h.root]));
+
+export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined } = {}): Promise<number> {
   const t0 = Date.now();
   const tick = setInterval(() => {
     void Promise.all(ids.map(id => c.status(id).catch(() => null))).then(vs => {
@@ -371,7 +374,7 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   for (const v of views) {
     const recs = (await c.records(v.id)) ?? [];
     const ledger = await c.ledger(v.id);
-    const judged = judgeRequest(recs, config.suites);
+    const judged = judgeRequest(recs, config.suites, rootsOf(config));
     const pass = v.state === 'done' && judged.ok;
     ok &&= pass;
     const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';

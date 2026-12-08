@@ -511,7 +511,8 @@ $ node vendor/gate/bin/gate.ts test --here --base main
 …
 FAIL  test work (r1) on tree de08628c842f41dc after 0:00: 6 items, 6 run, 0 shared, 0 already proven
 FAIL  test/a @x64                          here      suite 0 (3 failed)
-      test/a on here: exited 1; log here:gated/jobs/j2/log
+      test/a on here: read outside its inputs: b/src/answer.txt (declare them in the suite's inputs in .gate.d/, the file `npm run gate -- config` names; docs/user-guide.md §5.3)
+      test/a on here: exited 1; log here:/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log
       test/a/k on here: no record (expected at least 3 passed)
       test/a/suite on here: 3 failed (0 passed; no expectation)
 pass  test/b @x64                          here      k 3
@@ -520,8 +521,8 @@ ledger: 6 required items: 3 passed, 0 known failures (suites that allow them), 3
   …
 ```
 
-The text verdict does not say why. The reason is on the last line of the job's log, and in the run's JSON (`--json
-FILE`), as each item's failure and the job's `outside` list:
+The verdict names the files read outside. They are also on the last line of the job's log, and in the run's JSON
+(`--json FILE`), as each item's failure and the job's `outside` list:
 
 ```
 #gate read outside its inputs: b/src/answer.txt
@@ -538,8 +539,8 @@ FILE`), as each item's failure and the job's `outside` list:
 
 Two things to know about this output:
 
-- **Find the log under the host's root, not where the verdict says.** The verdict names `here:gated/jobs/j2/log`; the
-  job's directory is `<root>/gated/jobs/<server id>-j2/` (here `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`).
+- **The log is where the verdict says:** `HOST:<the host's root>/gated/jobs/<server id>-<job>/log`, on that host (here
+  `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`).
 - **The runner itself may fail first.** The undeclared file is not in the job's copy, so here the runner crashed with
   `ENOENT … open '…/enforce/b/src/answer.txt'` and the job exited 1. A runner that copes with a missing file (an
   `existsSync` check) exits 0, and the job fails on the trace alone.
@@ -862,9 +863,9 @@ This repository's CI (`.github/workflows/test.yml`) runs `npm test` in every wor
 
 Each entry is a failure that happened, with what it looked like.
 
-**A job fails with "exited 1" and no reason.** It may be a read outside its inputs (§5.3). Look at the last line of the
-job's log, under `<host root>/gated/jobs/<server id>-<job>/log` (the path in the verdict lacks the server id), or run
-with `--json FILE` and read the demand's `detail.failing` and `jobs[].outside`.
+**A job fails with "exited 1" and no reason.** Look at the end of the job's log, at the path the verdict names
+(`HOST:<host root>/gated/jobs/<server id>-<job>/log`), or run with `--json FILE` and read the demand's
+`detail.failing`. A read outside its inputs is named in the verdict itself (§5.3).
 
 **`read outside its inputs: <files>`.** A suite read a file it does not declare. Declare it (§5.3's table) and rerun
 that suite alone (`--suites NAME`). Do not mark the suite `unenforced` to make the message go away.

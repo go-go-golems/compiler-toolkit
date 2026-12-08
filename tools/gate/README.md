@@ -71,7 +71,7 @@ Some messages and code comments name sections of this README that are now in the
 
 - **"Configuring a repository"**: the user guide, §2 (a worked example), and `docs/config-api.md`.
 - **"Declared inputs"**: the user guide, §5, which also shows what a `read outside its inputs` failure looks like and
-  where to declare the file. (The message says "declare them in suites.ts"; the declarations are in `.gate.d/` now.)
+  where to declare the file.
 - **"Items"** and **"Records"**: the user guide, §3.
 
 ## This repository's configuration

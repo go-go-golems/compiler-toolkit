@@ -177,6 +177,57 @@ export function integerFunctions(module: ModuleOf<IgnIR>): IntegerFunctions {
 const CHECKED_OP: Record<string, string> = { add: 'checked_int32_add', sub: 'checked_int32_sub', mul: 'checked_int32_mul', div: 'checked_int32_div', mod: 'checked_int32_mod', shr: 'checked_int32_shr_logical' };
 const PLAIN_OP: Record<string, string> = { bitor: 'int32_or', bitxor: 'int32_xor', bitand: 'int32_and', shl: 'int32_shl', sar: 'int32_sar' };
 
+/** What the speculation of one ign value is given: the tjs builder, the value, its operands in tjs, the function's frame
+ * state, the type of each ign value, the tjs value of any ign value, and the tjs edge of an ign edge. */
+export interface Sx {
+  readonly b: B;
+  readonly v: V;
+  readonly a: V[];
+  readonly state: V;
+  readonly ty: Map<V, Ty>;
+  readonly callees: Map<V, string>;
+  of(v: V): V;
+  edge(e: { block: Block; args: V[] }): unknown;
+}
+/** builds the tjs op of an ign value and returns its result (nothing for a terminator) */
+export type OpSpeculation = (s: Sx) => V | undefined | void;
+
+const each = <T>(names: Record<string, T>, f: (name: string, x: T) => [string, OpSpeculation]): Record<string, OpSpeculation> => Object.fromEntries(Object.entries(names).map(([n, x]) => f(n, x)));
+const checksOfOp = (op: string): string => CHECKED[op].kinds.join(',');
+
+/**
+ * The tjs op of each ign op in an integer function, by ign op: step 3's one policy (every value an int32 or a bit, every
+ * arithmetic op checked for what can leave int32). Step 9's feedback replaces entries, op by op. The ops a function's
+ * typing accepted (typeFunction) and nothing else have an entry; SKIPPED lists the values that need none.
+ */
+export const SPECULATIONS: Record<string, OpSpeculation> = {
+  // ---- constants: typing admitted only int32 numbers
+  smi: s => s.b.int32_constant(s.v.attrs.value),
+  num: s => s.b.int32_constant(s.v.attrs.value),
+  // ---- arithmetic: checked for every way its JavaScript result leaves int32; ++ and -- as ± 1
+  ...each(CHECKED_OP, (k, op) => [k, s => s.b[op](s.a[0], s.a[1], s.state, { checks: checksOfOp(op) })]),
+  inc: s => s.b.checked_int32_add(s.a[0], s.b.int32_constant(1), s.state, { checks: 'overflow' }),
+  dec: s => s.b.checked_int32_sub(s.a[0], s.b.int32_constant(1), s.state, { checks: 'overflow' }),
+  neg: s => s.b.checked_int32_neg(s.a[0], s.state, { checks: checksOfOp('checked_int32_neg') }),
+  // ---- bitwise: defined on int32, no checks; ~x as x ^ -1; ToNumeric of an int32 is itself
+  ...each(PLAIN_OP, (k, op) => [k, s => s.b[op](s.a[0], s.a[1])]),
+  bitnot: s => s.b.int32_xor(s.a[0], s.b.int32_constant(-1)),
+  to_numeric: s => s.a[0],
+  // ---- conditions: comparisons give bits; ToBoolean of a bit is itself, of an int32 its test against zero
+  ...each(COMPARE, (k, op) => [k, s => s.b[op](s.a[0], s.a[1])]),
+  not: s => s.b.bit_not(s.a[0]),
+  to_boolean: s => (s.ty.get(s.v.args[0]) === 'bool' ? s.a[0] : s.b.int32_to_bit(s.a[0])),
+  // ---- a call of a known integer function: its declared arguments only (the callee and receiver are its target)
+  call: s => s.b.call_int32(...(s.v.args.slice(2) as V[]).map(s.of), { target: s.callees.get(s.v)! }),
+  // ---- control
+  jump: s => void s.b.jump(s.edge(s.v.edges[0])),
+  br: s => void s.b.br(s.of(s.v.own[0]), s.edge(s.v.edges[0]), s.edge(s.v.edges[1])),
+  ret: s => void s.b.ret(s.of(s.v.own[0])),
+};
+/** the ign values with no tjs value of their own: block parameters (made with their block), and a call's callee, its
+ * receiver and the context they come from (the call names its target instead) */
+const SKIPPED = new Set(['arg', 'context', 'ctx_get', 'oddball']);
+
 export interface Speculation {
   /** the tjs module: one function per integer function of the ign module, with int32 parameters */
   tjs: ModuleOf<TjsIR>;
@@ -222,28 +273,12 @@ function speculateFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, ty: Map<V, Ty>, calle
     for (const blk of rpo as Block[]) {
       b.at(start.get(blk)!);
       for (const v of blk.values() as V[]) {
-        const k = v.kind;
-        // the callee and the receiver of a call, and the context they come from: the call names its target instead
-        if (k === 'arg' || k === 'context' || k === 'ctx_get' || k === 'oddball') continue;
+        if (SKIPPED.has(v.kind)) continue;
         b.origin(v);
         if (v.loc) b.loc(v.loc.where, v.loc.text);
-        const a = (v.args as V[]).map(x => out.get(x)!);
-        let r: V | undefined;
-        if (k === 'smi' || k === 'num') r = b.int32_constant(v.attrs.value);
-        else if (k in CHECKED_OP) r = b[CHECKED_OP[k]](a[0], a[1], state, { checks: CHECKED[CHECKED_OP[k]].kinds.join(',') });
-        else if (k === 'inc' || k === 'dec') r = b[k === 'inc' ? 'checked_int32_add' : 'checked_int32_sub'](a[0], b.int32_constant(1), state, { checks: 'overflow' });
-        else if (k === 'neg') r = b.checked_int32_neg(a[0], state, { checks: CHECKED.checked_int32_neg.kinds.join(',') });
-        else if (k in PLAIN_OP) r = b[PLAIN_OP[k]](a[0], a[1]);
-        else if (k === 'bitnot') r = b.int32_xor(a[0], b.int32_constant(-1));
-        else if (k === 'to_numeric') r = a[0];
-        else if (k in COMPARE) r = b[COMPARE[k]](a[0], a[1]);
-        else if (k === 'not') r = b.bit_not(a[0]);
-        else if (k === 'to_boolean') r = ty.get(v.args[0]) === 'bool' ? a[0] : b.int32_to_bit(a[0]);
-        else if (k === 'call') r = b.call_int32(...(v.args.slice(2) as V[]).map(of), { target: callees.get(v)! });
-        else if (k === 'jump') b.jump(edge(v.edges[0]));
-        else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
-        else if (k === 'ret') b.ret(of(v.own[0]));
-        else throw new Error(`${f.name}: ${k} passed the typing but has no tjs translation`);
+        const speculation = SPECULATIONS[v.kind];
+        if (!speculation) throw new Error(`${f.name}: ${v.kind} passed the typing but has no tjs translation`);
+        const r = speculation({ b, v, a: (v.args as V[]).map(x => out.get(x)!), state, ty, callees, of, edge });
         if (r) out.set(v, r);
       }
     }

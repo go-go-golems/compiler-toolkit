@@ -21,8 +21,8 @@ export { TRANSLATED, TRANSLATIONS, translate, translateFunction, UnsupportedErro
 export type { Translation, Tx } from './translate.ts';
 export { Tjs, ARG_REP, ARITH, CHECK_KINDS, Deopt, Trap, checksOf } from './tjs.ts';
 export type { CheckKind, FrameState, Rep, TjsContext, TjsIR } from './tjs.ts';
-export { integerFunctions, speculate } from './speculate.ts';
-export type { IntegerFunctions, Speculation } from './speculate.ts';
+export { SPECULATIONS, integerFunctions, speculate } from './speculate.ts';
+export type { IntegerFunctions, OpSpeculation, Speculation, Sx } from './speculate.ts';
 export { checkElimination, eliminateChecks } from './checks.ts';
 export type { CheckStats } from './checks.ts';
 export { lowerIntegers, lowerTjs } from './lower.ts';

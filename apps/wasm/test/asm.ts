@@ -3,7 +3,7 @@
 
 import { FD_OPS } from '@go-go-golems/ctk-mid';
 
-export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f } as const;
+export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 } as const;
 export type TypeName = keyof typeof T;
 
 export function uleb(n: number | bigint): number[] {
@@ -97,6 +97,26 @@ export const I = {
   'f32.neg': [0x8c],
   'i32.reinterpret_f32': [0xbc],
 };
+/** exception handling: throw, throw_ref, and try_table with its catch clauses */
+export const E = {
+  throw: (tag: number) => [0x08, ...uleb(tag)],
+  throw_ref: [0x0a],
+  /** a tag: its attribute byte and its type index */
+  tag: (type: number) => [0x00, ...uleb(type)],
+  /** try_table with a block type and catch clauses: the body follows, then `end` */
+  try_table: (bt: number | TypeName | null, clauses: { kind: 'catch' | 'catch_ref' | 'catch_all' | 'catch_all_ref'; tag?: number; label: number }[]) => [
+    0x1f,
+    ...blockType(bt),
+    ...uleb(clauses.length),
+    ...clauses.flatMap(c => {
+      const k = ['catch', 'catch_ref', 'catch_all', 'catch_all_ref'].indexOf(c.kind);
+      return [k, ...(k < 2 ? uleb(c.tag!) : []), ...uleb(c.label)];
+    }),
+  ],
+  return_call: (x: number) => [0x12, ...uleb(x)],
+  return_call_indirect: (type: number) => [0x13, ...uleb(type), 0x00],
+};
+
 /** a SIMD instruction by its name (the 0xFD prefix, its sub-opcode), followed by immediate bytes */
 export function simd(name: string, ...imm: number[]): number[] {
   const code = FD_OPS.findIndex(o => o?.name === name);
@@ -125,10 +145,19 @@ export interface GlobalDef {
   init: number[];
   export?: string;
 }
+export interface TagDef {
+  /** the type index of the tag's function type (no results) */
+  type: number;
+  export?: string;
+}
 export interface ModuleDef {
   types: [TypeName[], TypeName[]][];
   /** imported functions (numbered before `funcs`) */
   imports?: { module: string; name: string; type: number }[];
+  /** imported tags (numbered before `tags`) */
+  importTags?: { module: string; name: string; type: number }[];
+  /** the tag section (13) */
+  tags?: TagDef[];
   funcs: FuncDef[];
   memory?: number;
   /** imported globals (they come first in the global index space) */
@@ -146,6 +175,7 @@ export function wasm(m: ModuleDef): Uint8Array {
   bytes.push(...section(1, vec(m.types.map(([p, r]) => [0x60, ...vec(p.map(t => [T[t]])), ...vec(r.map(t => [T[t]]))]))));
   const imports = [
     ...(m.imports ?? []).map(im => [...name(im.module), ...name(im.name), 0x00, ...uleb(im.type)]),
+    ...(m.importTags ?? []).map(t => [...name(t.module), ...name(t.name), 0x04, ...E.tag(t.type)]),
     ...(m.importGlobals ?? []).map(g => [...name(g.module), ...name(g.name), 0x03, T[g.type], g.mutable ? 1 : 0]),
   ];
   if (imports.length) bytes.push(...section(2, vec(imports)));
@@ -153,11 +183,15 @@ export function wasm(m: ModuleDef): Uint8Array {
   if (Array.isArray(m.table)) bytes.push(...section(4, vec([[0x70, 0x01, ...uleb(m.table.length), ...uleb(m.table.length)]])));
   else if (m.table !== undefined) bytes.push(...section(4, vec([[T.funcref, 0x00, ...uleb(m.table)]])));
   if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
+  // the tag section, 13: between the memory and global sections
+  if (m.tags?.length) bytes.push(...section(13, vec(m.tags.map(t => E.tag(t.type)))));
   if (m.globals?.length) bytes.push(...section(6, vec(m.globals.map(g => [T[g.type], g.mutable ? 1 : 0, ...g.init, 0x0b]))));
   const nIG = m.importGlobals?.length ?? 0;
   const nimp = m.imports?.length ?? 0;
+  const nIT = m.importTags?.length ?? 0;
   const exports = [
     ...m.funcs.flatMap((f, i) => (f.export ? [[...name(f.export), 0x00, ...uleb(nimp + i)]] : [])),
+    ...(m.tags ?? []).flatMap((t, i) => (t.export ? [[...name(t.export), 0x04, ...uleb(nIT + i)]] : [])),
     ...(m.globals ?? []).flatMap((g, i) => (g.export ? [[...name(g.export), 0x03, ...uleb(nIG + i)]] : [])),
   ];
   bytes.push(...section(7, vec(exports)));

@@ -28,16 +28,18 @@ function ehSuite(name: string, engine: string, flags: string[], arch: Arch[], mi
     timeout: 15,
     workspaces: ['apps/wasm'],
     inputs: { own: ['package.json', 'src/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
-    fetch: ['spec-eh'],
+    // the host looks this name up under its third-party directory (the scheduler's `data:` need), so it is the
+    // directory's name, as `spec` is for v1 and v2
+    fetch: ['wasm-spectest-eh-wazero-1.12.0'],
     expect: { eh: at(min) },
     tiers: ALL,
   };
 }
 
 export default (g: GateConfig) => {
-  g.dataPins(() => ({ 'spec-eh': EH_DATA.sha256 }));
+  g.dataPins(() => ({ [EH_DATA.name]: EH_DATA.sha256 }));
   g.fetch({
-    name: 'spec-eh',
+    name: EH_DATA.name,
     what: "the WebAssembly exception-handling scripts' test data (apps/wasm/src/spec/data.ts, wazero v1.12.0)",
     argv: ['node', 'apps/wasm/src/spec/data.ts', 'eh'],
     timeout: 10,

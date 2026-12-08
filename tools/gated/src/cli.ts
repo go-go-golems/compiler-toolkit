@@ -73,7 +73,20 @@ export async function main(argv: string[]): Promise<number> {
         return await waitFor(c, ids, { json: opt(argv, '--json') });
       case 'status': {
         const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests();
-        for (const v of views) process.stdout.write(`${render(v).join('\n')}\n`);
+        for (const v of views) {
+          const lines = render(v);
+          // the scheduler's verdict is per item; an ended request's verdict is suites.ts's, as wait prints it
+          // (known failures pass by their counts)
+          if (v.state !== 'active') {
+            const judged = judgeRequest((await c.records(v.id)) ?? [], SUITES);
+            const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
+            if (!lines[0]!.startsWith(word)) {
+              lines[0] = lines[0]!.replace(/^\S+/, word);
+              lines.push(`  (by suites.ts; the scheduler's item verdict is ${v.verdict})`);
+            }
+          }
+          process.stdout.write(`${lines.join('\n')}\n`);
+        }
         if (!views.length) process.stdout.write('no requests\n');
         return 0;
       }

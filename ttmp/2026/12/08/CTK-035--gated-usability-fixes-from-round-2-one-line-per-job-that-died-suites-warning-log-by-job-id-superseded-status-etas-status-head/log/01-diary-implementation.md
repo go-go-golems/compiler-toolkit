@@ -876,3 +876,45 @@ branch".
 ### Technical details
 - Real outputs are kept in `/tmp/guide/out/NN-*.txt` (not committed). The scripts reproduce them; the ids and trees in
   the guide are from that run.
+
+## Step 13: The first session refreshed from the shared server; §8.9's reason
+
+The shared server now runs this branch. With it I refreshed the guide's first session (§1.3) and its follow-ups in §8.6
+and §8.7, using one `test` request from this worktree, so that they show the estimates. §8.9 now says why a checkpoint
+whose tree differs only in inert directories still counts.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "the shared server on uu now runs your branch (003b28b), restarted
+just now; both hosts are idle. Decisions: 1. **Guide §8.9: accepted.** A checkpoint whose tree differs only in inert
+directories counts, because the fingerprints are what the evidence rests on. Keep the text as it is; make sure it says
+*why* (the fingerprints of every suite are unchanged). 2. **Refresh the two shared-server examples** (§1.3's submission
+line and §8.6's `explain`) with this server, so they show the estimates. You may send at most two small `test` requests
+from your worktree for this (no checkpoint, no pr, no server commands). Remove anything temporary afterwards. Then run
+the doc tests and `npm test` in tools/gate, add a short diary step, commit, and push. Report the new head and the two
+captured lines."
+**Assistant interpretation:** Add the reason to §8.9. Send one `test` to refresh the session's examples, then clean up.
+**Inferred user intent:** The guide's main example shows what the server now prints.
+**Commit (code):** see below (docs only).
+
+### Evidence and commits
+- One request, `r1310`: the session's change recreated as a temporary file, `apps/typed/test/example.test.ts`
+  (`assert.equal(2 + 2, 5)`), sent with `npm run -s gate -- test --base 003b28b --detach`. The file was removed
+  afterwards; `git status` showed only the guide.
+- Captured from the server:
+  - `submitted r1310: test ctk-035/gate-usability: 1 items, expected under a minute (measured times)`;
+  - `explain r1310` → `expected to end in under a minute (measured times), if nothing more urgent arrives`;
+  - `wait` → `FAIL … after 0:06 … checks-off 35 (1 failed)`;
+  - `status`, `ledger` and `log` of `r1310` (read-only).
+- The guide: §1.3's `plan`, submission and `wait` blocks; §8.6's `explain`; §8.7's `status`, `ledger` and `log` (the
+  same request); §8.9's reason. All `r1265` references are gone except §8.9's `status` listing from another worktree,
+  which is its own example.
+- Doc tests: `ℹ tests 5 ℹ pass 5`. Type-check clean. `npm test`: `ℹ tests 212 ℹ pass 212 ℹ fail 0`.
+
+### Noteworthy decisions or failures
+- The session's narrative (plan, submit, wait, then the §8.7 reads) is one request. So all of its blocks were
+  refreshed together, not only the submission line. That way one id and one tree run through it.
+- The plan now carries `--base 003b28b` as well as the submission, since this worktree's branch is not main. The
+  sentence about `--base` moved to the plan's paragraph.
+
+### Remaining requirements and next action
+- None from this round; the coordinator runs the PR's gate.

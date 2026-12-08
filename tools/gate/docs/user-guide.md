@@ -103,16 +103,17 @@ Here is one request from start to finish, in this repository. The change is a ne
 wrong on purpose: it asserts that two and two make five.
 
 First, ask what the `test` event would run for this change. `plan` reads the configuration and the worktree's changed
-files, prints the plan and runs nothing:
+files, prints the plan and runs nothing. `--base` names the commit the branch started from, so that only this branch's
+changes count (§8.4):
 
 ```
-$ npm run -s gate -- plan test
+$ npm run -s gate -- plan test --base 003b28b
 config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 40-suites-gb.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
-plan test on tree 732674303ffd against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+plan test on tree e3720732bb0d against 003b28b: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: apps/typed
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/apps/typed                         x64        1 item       18 s on 2  1241e2891c71b110?
+    required    test/apps/typed                         x64        1 item       18 s on 2  8ff44eeef60b3fe2?
 ```
 
 The first line lists the configuration files it loaded (every command prints it). The plan has one *demand*: the suite
@@ -121,35 +122,36 @@ the reason the event's policy gives for taking it. The request line ends with ho
 configuration's hosts were idle, at the times the suites are configured with (`expected under a minute on idle hosts`);
 the server's own estimate, which counts the queue, comes with the submission (§8.6).
 
-Then send the request. `--detach` submits it and returns at once with its id; `--base` names the commit the branch
-started from, so that only this branch's changes count (§8.4):
+Then send the request. `--detach` submits it and returns at once with its id:
 
 ```
-$ npm run -s gate -- test --base 0f28126 --detach
+$ npm run -s gate -- test --base 003b28b --detach
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-test ctk-034/user-guide for user-guide on tree 732674303ffde7c3 (HEAD 0f28126 + changes): 1 demands, 1 items before listing
+test ctk-035/gate-usability for gate-usability on tree e3720732bb0dcd85 (HEAD 003b28b + changes): 1 demands, 1 items before listing
   required    test/apps/typed                     x64
   fingerprints with the toolchains of x64, arm64 (from the server's executors)
-uu: copied 2294 files of tree 732674303ffde7c3 in 1.8 s
-submitted r1265: test ctk-034/user-guide
-r1265
-npm run gate -- wait r1265   (explain ID: why one waits)
+uu: copied 2309 files of tree e3720732bb0dcd85 in 1.7 s
+submitted r1310: test ctk-035/gate-usability: 1 items, expected under a minute (measured times)
+r1310
+npm run gate -- wait r1310   (explain ID: why one waits)
 ```
 
-The request is `r1265`. Its *task* is the branch's name and its *requester* the worktree's directory name; the tree is
-the worktree as it is, uncommitted changes included. `wait` returns when the verdict is in:
+The request is `r1310`. Its *task* is the branch's name and its *requester* the worktree's directory name; the tree is
+the worktree as it is, uncommitted changes included. The `submitted` line says how many items it has and when it is
+expected to end, here from the times this suite took in earlier runs (`measured times`, §8.6). `wait` returns when the
+verdict is in:
 
 ```
-$ npm run -s gate -- wait r1265
+$ npm run -s gate -- wait r1310
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-FAIL  test ctk-034/user-guide (r1265) on tree 732674303ffde7c3 after 0:07: 1 items, 1 run, 0 shared, 0 already proven
+FAIL  test ctk-035/gate-usability (r1310) on tree e3720732bb0dcd85 after 0:06: 1 items, 1 run, 0 shared, 0 already proven
 FAIL  test/apps/typed @x64                 uu        checks-off 35 (1 failed)
-      test/apps/typed on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j1266/log
+      test/apps/typed on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j1311/log
       test/apps/typed/checks-off on uu: 1 failed (35 passed)
 ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
-  fail     test/apps/typed @x64  test/apps/typed  [j1266]
-  why they failed: npm run gate -- log r1265 (a job's log: --job J)
-  log: npm run gate -- log r1265 test/apps/typed@x64
+  fail     test/apps/typed @x64  test/apps/typed  [j1311]
+  why they failed: npm run gate -- log r1310 (a job's log: --job J)
+  log: npm run gate -- log r1310 test/apps/typed@x64
 ```
 
 The first line is the request's verdict. The next says that the suite's *record* `checks-off` counted 35 passing tests
@@ -1241,10 +1243,11 @@ While a request waits longer than you expect, `explain` says why (above it said 
 that waits names what it waits for), and `hosts` shows each host's capacity and load:
 
 ```
-$ npm run -s gate -- explain r1265
-r1265:
-  test/apps/typed @x64, 1 items: running on uu for 3 s, about 6 s left
-  nothing blocked: its jobs are running; npm run gate -- wait r1265
+$ npm run -s gate -- explain r1310
+r1310:
+  test/apps/typed @x64, 1 items: running on uu for 1 s, about 6 s left
+  expected to end in under a minute (measured times), if nothing more urgent arrives
+  nothing blocked: its jobs are running; npm run gate -- wait r1310
 $ npm run -s gate -- hosts
 uu (x64): up, executor connected; may use 12 of 12 cores; load 0.12 0.03 0.47 of 32 CPUs, sampled 9 s ago; 12 cores beside a timed run
 bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.33 0.21 0.26 of 20 CPUs, sampled 9 s ago
@@ -1262,12 +1265,12 @@ machine. Here is the failing request of §1.3.
 `status` with an id prints that request; without one, your worktree's active requests and its last ten ended ones:
 
 ```
-$ npm run -s gate -- status r1265
-FAIL after 7.1 s  test ctk-034/user-guide on 732674303ffde7c3 (r1265)
+$ npm run -s gate -- status r1310
+FAIL after 6.9 s  test ctk-035/gate-usability on e3720732bb0dcd85 (r1310)
   1 items run
   test/apps/typed @x64: fail: test/apps/typed
-  from HEAD 0f28126 (+changes) on ctk-034/user-guide, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/user-guide
-  gate code 6996fbb3986b (the server's)
+  from HEAD 003b28b (+changes) on ctk-035/gate-usability, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/gate-usability
+  gate code ec0d2d5eacf9 (the server's)
 ```
 
 `ledger` lists the required items that did not pass, causes before consequences: failures first, then jobs that died
@@ -1276,27 +1279,27 @@ failed, then what has no outcome yet. Each has its job, and items that share a d
 one line with their count:
 
 ```
-$ npm run -s gate -- ledger r1265
-r1265:
+$ npm run -s gate -- ledger r1310
+r1310:
 ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
-  fail     test/apps/typed @x64  test/apps/typed  [j1266]
-  why they failed: npm run gate -- log r1265 (a job's log: --job J)
+  fail     test/apps/typed @x64  test/apps/typed  [j1311]
+  why they failed: npm run gate -- log r1310 (a job's log: --job J)
 ```
 
 `log` prints, for each job that gave a failing outcome, its items with their errors and the last 40 lines of its log,
 read on the host by the server:
 
 ```
-$ npm run -s gate -- log r1265
-r1265 test/apps/typed @x64 (job j1266 on uu): 1 item did not pass
-  test/apps/typed: fail: test/apps/typed on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j1266/log / test/apps/typed/checks-off on uu: 1 failed (35 passed)
-  uu:~/ctk-uu/gated/jobs/0cfb9f-j1266/log, its last 40 lines:
-    | ✔ each pass alone on r0: trees kept, agrees with r0 and with its image; each changes a project (1755.369448ms)
+$ npm run -s gate -- log r1310
+r1310 test/apps/typed @x64 (job j1311 on uu): 1 item did not pass
+  test/apps/typed: fail: test/apps/typed on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j1311/log / test/apps/typed/checks-off on uu: 1 failed (35 passed)
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j1311/log, its last 40 lines:
+    | ✔ each pass alone on r0: trees kept, agrees with r0 and with its image; each changes a project (1785.594343ms)
     …
     | ✖ failing tests:
     | 
     | test at test/example.test.ts:5:1
-    | ✖ two and two (1.801385ms)
+    | ✖ two and two (2.033694ms)
     |   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
     |   
     |   4 !== 5
@@ -1439,8 +1442,11 @@ that is still running is named with its `wait` command, and its line shows its p
 with `--suites` is marked `not the event's whole plan` and proves nothing; one sent with `--also` counts.
 
 Files that no suite reads do not change what is proven. The configuration names such *inert* directories (this
-repository's `ttmp/`, where tickets and diaries live), and `status --head` also lists your requests on a tree that
-differs from this one only there, marked. After writing notes under `ttmp/`, the toy's test still counts:
+repository's `ttmp/`, where tickets and diaries live). No suite reads them, so a change there leaves the fingerprint of
+every suite as it was (§6.1), and the fingerprints are what evidence rests on: a checkpoint of the tree before the
+change proves the same about the tree after it. `status --head` therefore also lists your requests on a tree that
+differs from this one only in inert directories, marked, and counts them. After writing notes under `ttmp/`, the toy's
+test still counts:
 
 ```
 $ node vendor/gate/bin/gate.ts status --head

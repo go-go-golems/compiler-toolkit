@@ -5,6 +5,7 @@
 //   test | checkpoint | pr | integrate | sweep | campaign | timing …
 //                       plan, upload, submit to gated, wait for the verdict (src/cli.ts)
 //   wait | status | explain | ledger | cancel | hosts | server …    the server's requests and hosts (src/cli.ts)
+//   link FILE…|DIR | unlink [NAME…] | config      the repository's configuration, .gate.d/ (load.ts)
 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +14,12 @@ const USAGE = `gate: a command:
   npm run gate -- test          while working: the checks of what you changed (agents)
   npm run gate -- checkpoint    at a milestone (agents)
   npm run gate -- pr | integrate   a pull request's final tree, a combined branch (the coordinator)
+  npm run gate -- EVENT --here  run it on this machine, in-process (CI, the laptop)
   npm run gate -- plan EVENT    what an event would run; nothing runs
   npm run gate -- wait ID | status | explain ID | ledger ID | cancel ID | hosts | server up|down|status
+  npm run gate -- config        the loaded .gate.d/ files and what each declares
+  npm run gate -- link FILE…|DIR    a worktree's own .gate.d/ files, as .local symlinks (git-ignored)
+  npm run gate -- unlink [NAME…]    remove them
 `;
 
 export async function main(args: string[]): Promise<number> {

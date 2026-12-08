@@ -3,7 +3,8 @@
 //
 // The rules, checked on every .ts file of the package (not node_modules, out):
 //   1. a relative import (`from`, `import()`, `new URL(…, import.meta.url)`) stays inside the package;
-//   2. a bare import is a node built-in (`node:…`);
+//   2. a bare import is a node built-in (`node:…`), or the package's own name (its types, as a .gate.d/ script imports
+//      them);
 //   3. the gate's own code (not its tests, not the simulation, which models this repository) names no path of this
 //      repository in its code: no string that starts a path under apps/, packages/ or ttmp/ (comments are prose and
 //      may).
@@ -16,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { withoutComments } from '../refs.ts';
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SELF = (JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')) as { name: string }).name;
 
 function files(dir: string): string[] {
   const out: string[] = [];
@@ -33,7 +35,7 @@ const DATA = ['test/refs.test.ts', 'test/selfcontained.test.ts'];
 
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|new URL\(\s*)(['"])([^'"]+)\1/g;
 
-test('the gate imports nothing outside its package: relative imports stay in it, bare ones are node built-ins', () => {
+test('the gate imports nothing outside its package: relative imports stay in it, bare ones are node built-ins or itself', () => {
   const bad: string[] = [];
   let n = 0;
   for (const f of files(HERE)) {
@@ -45,7 +47,7 @@ test('the gate imports nothing outside its package: relative imports stay in it,
       if (spec.startsWith('.')) {
         const to = relative(HERE, resolve(dirname(f), spec));
         if (to.startsWith('..')) bad.push(`${relative(HERE, f)}: ${spec}`);
-      } else if (!spec.startsWith('node:') && !spec.startsWith('#') && !/^https?:/.test(spec)) bad.push(`${relative(HERE, f)}: ${spec} (not a node built-in)`);
+      } else if (!spec.startsWith('node:') && spec !== SELF && !/^https?:/.test(spec)) bad.push(`${relative(HERE, f)}: ${spec} (not a node built-in)`);
     }
   }
   assert.ok(n > 100, `found ${n} imports: the scan sees them`);

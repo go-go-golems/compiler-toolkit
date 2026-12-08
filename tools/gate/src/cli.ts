@@ -32,7 +32,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { isGit, treeInfo } from '../cache.ts';
 import type { Config } from '../config.ts';
-import { describeConfig, findRoot, loadConfig } from '../load.ts';
+import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '../load.ts';
 import { matches } from '../select.ts';
 import { EVENTS } from '../types.ts';
 import type { Event, Suite } from '../types.ts';
@@ -55,7 +55,10 @@ const clock = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.
 
 export async function main(argv: string[]): Promise<number> {
   const cmd = argv[0] ?? '';
+  // the configuration's own commands: link and unlink work on a .gate.d/ that does not load (a link gone stale)
+  if (cmd === 'link' || cmd === 'unlink') return configLinks(cmd, argv.slice(1));
   const config = await loadConfig(findRoot());
+  if (cmd === 'config') return showConfig(config, argv.slice(1));
   for (const l of describeConfig(config)) log(l);
   if (cmd === 'server') return serverCommand(argv.slice(1), config);
   if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(config, cmd as Event, argv.slice(1));
@@ -116,6 +119,75 @@ export async function main(argv: string[]): Promise<number> {
     c.close();
     fwd.close();
   }
+}
+
+/** `gate link FILE…|DIR`, `gate unlink [NAME…]`: a worktree's own configuration files (load.ts) */
+function configLinks(cmd: 'link' | 'unlink', args: string[]): number {
+  const root = findRoot();
+  if (cmd === 'link') {
+    if (!args.length) {
+      log(`gate link FILE…|DIR: link a worktree's NN-name.{js,ts,mjs,mts} files (a directory: its gate/ files) into ${CONFIG_DIR}/ as .local`);
+      return 2;
+    }
+    for (const m of link(root, args)) log(`${CONFIG_DIR}/${m.name} -> ${m.target}`);
+  } else {
+    const gone = unlink(root, args);
+    log(gone.length ? `removed ${gone.map(n => `${CONFIG_DIR}/${n}`).join(', ')}` : `no .local links in ${CONFIG_DIR}/`);
+  }
+  return 0;
+}
+
+/** `gate config [--json]`: what the configuration is, and which file declared what */
+function showConfig(c: Config, args: string[]): number {
+  const kinds = ['suite', 'campaign', 'timing', 'proposal', 'host', 'fetch', 'event', 'inputRule'];
+  const byFile = new Map<string, string[]>();
+  for (const [key, o] of c.origin) {
+    const [kind] = key.split(':');
+    if (!kinds.includes(kind!)) continue;
+    for (const f of o.files) byFile.set(f, [...(byFile.get(f) ?? []), key]);
+  }
+  if (args.includes('--json')) {
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          root: c.root,
+          hash: c.hash,
+          localHash: c.localHash,
+          files: c.files.map(({ text: _, ...f }) => ({ ...f, declares: byFile.get(f.name) ?? [] })),
+          ignored: c.ignored,
+          suites: c.suites.map(s => s.name),
+          campaigns: c.campaigns.map(x => x.name),
+          timings: c.timings.map(x => x.name),
+          proposals: c.proposals.map(x => x.name),
+          hosts: Object.keys(c.hosts),
+          events: Object.keys(c.events),
+          inputRules: c.inputRules,
+          onRequest: c.onRequest,
+          inert: c.inert,
+          server: c.server,
+          pins: c.pins,
+        },
+        null,
+        1,
+      )}\n`,
+    );
+    return 0;
+  }
+  const out = [`${CONFIG_DIR}/ of ${c.root} (config ${c.hash.slice(0, 12)}${c.localHash ? `, .local ${c.localHash.slice(0, 12)}` : ''}):`];
+  for (const f of c.files) {
+    const keys = byFile.get(f.name) ?? [];
+    const count = new Map<string, number>();
+    for (const k of keys) count.set(k.split(':')[0]!, (count.get(k.split(':')[0]!) ?? 0) + 1);
+    const what = [...count].map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
+    out.push(`  ${f.name}${f.local ? ` -> ${f.target} (this worktree's own)` : ''}: ${what || 'pins, settings'}`);
+  }
+  for (const i of c.ignored) out.push(`  not loaded: ${i}`);
+  out.push(
+    `  ${c.suites.length} suites, ${c.campaigns.length} campaigns, ${c.timings.length} timing families, ${c.proposals.length} proposals; hosts ${Object.keys(c.hosts).join(', ')}; events ${Object.keys(c.events).join(', ')}`,
+    `  on request: ${c.onRequest.join(', ') || 'none'}; inert: ${c.inert.join(', ') || 'none'}; server: ${c.server ? `${c.server.host} (hosts ${c.server.hosts.join(', ')})` : 'none'}; data pins: ${Object.keys(c.pins).length}`,
+  );
+  process.stdout.write(`${out.join('\n')}\n`);
+  return 0;
 }
 
 function opt(argv: string[], name: string): string | undefined {

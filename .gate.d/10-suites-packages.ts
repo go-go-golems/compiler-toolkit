@@ -60,8 +60,9 @@ const TESTS: TestSpec[] = [
   // roots.ts, enforce.ts, declared selection), the configuration and its loader, the scheduler's core, the simulated
   // cluster's scenarios on the catalogue, the real-process and socket tests, a toy repository end to end, and the
   // planner on the pull requests of 2026-12-07 with this repository's .gate.d/. Before the merge: tools/gate 44 and
-  // tools/gated 97 in an enforced run (the enforced tests skip there: strace does not nest)
-  { ws: 'tools/gate', expect: { 'checks-off': at(141) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+  // tools/gated 97 in an enforced run. Phase 7: 140 tests, 139 in an enforced run (remote.test.ts's enforced test skips
+  // there: strace does not nest)
+  { ws: 'tools/gate', expect: { 'checks-off': at(139) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 export default (g: GateConfig) => {

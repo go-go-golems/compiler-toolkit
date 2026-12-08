@@ -193,9 +193,7 @@ function checkEvent(name: Event, p: EventPolicy, where: string): void {
     strings(t.suites, `${where}, take[${i}].suites`);
   }
   if (!['none', 'once', 'unless-parts', 'all'].includes(p.campaigns)) throw new ConfigError(`${where}: campaigns is none, once, unless-parts or all`);
-  // the planner's rules: nothing below pr selects every suite, however far a change reaches
-  const belowPr = name === 'test' || name === 'checkpoint' || name === 'timing';
-  if (belowPr && p.mayTakeEverything) throw new ConfigError(`${where}: ${name} may not take every suite (only pr and above may)`);
+  // an event that may not take every suite (the planner refuses a plan that does) has no row that always would
   if (!p.mayTakeEverything && p.take.some(t => t.suites.includes('*') && t.when !== 'own')) throw new ConfigError(`${where}: a row takes \`*\` ${p.take.find(t => t.suites.includes('*'))!.when}, which selects every suite: only an event that mayTakeEverything may`);
 }
 

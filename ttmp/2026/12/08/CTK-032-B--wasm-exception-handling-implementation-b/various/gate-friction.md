@@ -127,3 +127,10 @@ No gate friction encountered yet.
 - **What I expected:** commit the r859 checkpoint id and tree in the diary.
 - **Cost:** one failed attempt; the entry remains saved, retrying via authorized Git metadata write.
 - **Severity:** slowed
+
+## 2026-12-08 Design-note commit hit read-only index
+- **Command:** `git add ttmp/.../design/01-module-and-decoder.md ... && git diff --cached --check && git commit -m "Refresh exception design note for current implementation"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the correction of stale design statements.
+- **Cost:** one failed attempt; updates remain in the worktree; retrying with authorized metadata write.
+- **Severity:** slowed

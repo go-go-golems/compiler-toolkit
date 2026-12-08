@@ -107,3 +107,7 @@ The commit attempt for the focused payload coverage failed exactly with `fatal: 
 Committed the official-vector payload coverage as `f4ff1d1` (`Test Wasm exception payload types`) and submitted checkpoint `r859` with `npm run gate -- checkpoint --base 203187b76a1b`. It covers tree `727733944c32330d` / HEAD `f4ff1d1`, 20 demands (3310 required items). The request is active.
 
 The diary commit attempt for request `r859` failed exactly with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`; the entry is saved, and I will retry with the authorized metadata write path.
+
+Revised the ticket's design note to match the implemented boundary: `WASM3` enables exception handling while `WASM2` remains unchanged; tag import/export feature gating is explicit; the interpreter's try_table, catch and cross-frame behavior is implemented; native lowering and round-trip remain unavailable. This fixes stale statements from the early design slice.
+
+The design-note commit attempt `git add ttmp/.../design/01-module-and-decoder.md ... && git diff --cached --check && git commit -m "Refresh exception design note for current implementation"` failed exactly with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`; the updates remain saved and I will retry through the authorized Git metadata path.

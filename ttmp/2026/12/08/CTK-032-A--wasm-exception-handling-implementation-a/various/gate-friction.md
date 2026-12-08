@@ -180,3 +180,17 @@
 - **What I expected:** The local checkout held the shipped libc extraction.
 - **Cost:** Fetch the pinned unit-test input into the private cache.
 - **Severity:** annoyed
+
+## 2026-12-08T07:07:00Z Queue estimate at zero with jobs still held
+- **Command:** `npm run gate -- explain r845`.
+- **What happened:** x86-64 jobs remained held with `waiting for 4 cores on uu, free in about 0 s` and `which starts on uu in about 0 s`.
+- **What I expected:** A nonzero estimate while work remains queued, or an explanation of what still prevents the estimated allocation.
+- **Cost:** Continued monitoring. Cancelled my r689 checkpoint after its EH fixture results because newer requests cover that code.
+- **Severity:** slowed
+
+## 2026-12-08T07:08:00Z WABT Linux release has a newer glibc requirement than uu
+- **Command:** `readelf --version-info /tmp/ctk032a-wabt-native/bin/wast2json | rg 'GLIBC_2\.3[678]'`.
+- **What happened:** The native WABT 1.0.39 asset reports `Name: GLIBC_2.38  Flags: none  Version: 17`. The local run works, while uu uses Ubuntu 22.04.
+- **What I expected:** The release asset could run directly on both gate hosts.
+- **Cost:** Used the pinned WABT 1.0.38 WASI asset and Node's WASI support. The remote fixture jobs verified it without needing a request just to reproduce a loader failure.
+- **Severity:** slowed

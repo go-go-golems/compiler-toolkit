@@ -1,0 +1,7893 @@
+{
+ "name": "micropython",
+ "rung": 9,
+ "title": "MicroPython",
+ "version": "1.29.0",
+ "licence": "MIT",
+ "homepage": "https://micropython.org/",
+ "archives": [
+  {
+   "url": "https://micropython.org/resources/source/micropython-1.29.0.tar.xz",
+   "sha256": "d925a7c664e79a2bdf3dfcb285ba5e2237041cc35a0bd4ee573b6c5711efeca0"
+  }
+ ],
+ "root": "micropython-1.29.0",
+ "include": [
+  "ours:port",
+  ".",
+  "gen:"
+ ],
+ "defines": {
+  "FFCONF_H": "\"lib/oofatfs/ffconf.h\"",
+  "MICROPY_VFS_FAT": "1",
+  "MICROPY_VFS_LFS1": "1",
+  "MICROPY_VFS_LFS2": "1",
+  "LFS1_NO_MALLOC": "1",
+  "LFS1_NO_DEBUG": "1",
+  "LFS1_NO_WARN": "1",
+  "LFS1_NO_ERROR": "1",
+  "LFS1_NO_ASSERT": "1",
+  "LFS2_NO_MALLOC": "1",
+  "LFS2_NO_DEBUG": "1",
+  "LFS2_NO_WARN": "1",
+  "LFS2_NO_ERROR": "1",
+  "LFS2_NO_ASSERT": "1",
+  "LFS2_DEFINES": "extmod/littlefs-include/lfs2_defines.h"
+ },
+ "flags": [
+  "-fgc-roots=gc_collect"
+ ],
+ "generate": "ours:genhdr.ts",
+ "programs": [
+  {
+   "name": "micropython",
+   "sources": [
+    "py/*.c",
+    "extmod/machine_adc.c",
+    "extmod/machine_adc_block.c",
+    "extmod/machine_bitstream.c",
+    "extmod/machine_can.c",
+    "extmod/machine_i2c.c",
+    "extmod/machine_i2c_target.c",
+    "extmod/machine_i2s.c",
+    "extmod/machine_mem.c",
+    "extmod/machine_pinbase.c",
+    "extmod/machine_pulse.c",
+    "extmod/machine_pwm.c",
+    "extmod/machine_signal.c",
+    "extmod/machine_spi.c",
+    "extmod/machine_timer.c",
+    "extmod/machine_uart.c",
+    "extmod/machine_usb_device.c",
+    "extmod/machine_wdt.c",
+    "extmod/modasyncio.c",
+    "extmod/modbinascii.c",
+    "extmod/modbluetooth.c",
+    "extmod/modbtree.c",
+    "extmod/modcryptolib.c",
+    "extmod/moddeflate.c",
+    "extmod/modframebuf.c",
+    "extmod/modhashlib.c",
+    "extmod/modheapq.c",
+    "extmod/modjson.c",
+    "extmod/modlwip.c",
+    "extmod/modmachine.c",
+    "extmod/modmarshal.c",
+    "extmod/modnetwork.c",
+    "extmod/modonewire.c",
+    "extmod/modopenamp.c",
+    "extmod/modopenamp_remoteproc.c",
+    "extmod/modopenamp_remoteproc_store.c",
+    "extmod/modos.c",
+    "extmod/modplatform.c",
+    "extmod/modrandom.c",
+    "extmod/modre.c",
+    "extmod/modselect.c",
+    "extmod/modsocket.c",
+    "extmod/modtime.c",
+    "extmod/modtls_axtls.c",
+    "extmod/modtls_mbedtls.c",
+    "extmod/moductypes.c",
+    "extmod/modvfs.c",
+    "extmod/modwebrepl.c",
+    "extmod/modwebsocket.c",
+    "extmod/mpbthci.c",
+    "extmod/network_cyw43.c",
+    "extmod/network_esp_hosted.c",
+    "extmod/network_lwip.c",
+    "extmod/network_ninaw10.c",
+    "extmod/network_ppp_lwip.c",
+    "extmod/network_usbd_ncm.c",
+    "extmod/network_wiznet5k.c",
+    "extmod/os_dupterm.c",
+    "extmod/vfs.c",
+    "extmod/vfs_blockdev.c",
+    "extmod/vfs_fat.c",
+    "extmod/vfs_fat_diskio.c",
+    "extmod/vfs_fat_file.c",
+    "extmod/vfs_lfs.c",
+    "extmod/vfs_lfsx.c",
+    "extmod/vfs_lfsx_file.c",
+    "extmod/vfs_reader.c",
+    "extmod/vfs_rom.c",
+    "extmod/vfs_rom_file.c",
+    "extmod/virtpin.c",
+    "ours:port/vfs_posix_wasi.c",
+    "ours:port/vfs_posix_file_wasi.c",
+    "lib/oofatfs/ff.c",
+    "lib/oofatfs/ffunicode.c",
+    "lib/littlefs/lfs1.c",
+    "lib/littlefs/lfs1_util.c",
+    "lib/littlefs/lfs2.c",
+    "lib/littlefs/lfs2_util.c",
+    "shared/runtime/gchelper_generic.c",
+    "shared/timeutils/timeutils.c",
+    "shared/libc/abort_.c",
+    "shared/libc/printf.c",
+    "ours:port/main.c",
+    "ours:port/mphal.c",
+    "ours:port/gccollect.c"
+   ],
+   "stackSize": 1048576,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "hello.py"
+     ],
+     "files": [
+      {
+       "from": "ours:tests/hello.py",
+       "to": "hello.py"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "hello 1267650600228229401496703205376 [0, 1, 4, 9, 16] {'a': 1.5} 3.142"
+      ],
+      "stderrEmpty": true
+     }
+    },
+    {
+     "name": "basics_array_micropython",
+     "args": [
+      "/tests/basics/array_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/array_micropython.py.exp"
+     }
+    },
+    {
+     "name": "basics_assign_expr_syntaxerror",
+     "args": [
+      "/tests/basics/assign_expr_syntaxerror.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/assign_expr_syntaxerror.py.exp"
+     }
+    },
+    {
+     "name": "basics_bytearray_add_self",
+     "args": [
+      "/tests/basics/bytearray_add_self.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/bytearray_add_self.py.exp"
+     }
+    },
+    {
+     "name": "basics_bytes_escape_unicode",
+     "args": [
+      "/tests/basics/bytes_escape_unicode.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/bytes_escape_unicode.py.exp"
+     }
+    },
+    {
+     "name": "basics_deque_micropython",
+     "args": [
+      "/tests/basics/deque_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/deque_micropython.py.exp"
+     }
+    },
+    {
+     "name": "basics_dict_fixed",
+     "args": [
+      "/tests/basics/dict_fixed.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/dict_fixed.py.exp"
+     }
+    },
+    {
+     "name": "basics_dict_union",
+     "args": [
+      "/tests/basics/dict_union.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/dict_union.py.exp"
+     }
+    },
+    {
+     "name": "basics_errno1",
+     "args": [
+      "/tests/basics/errno1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/errno1.py.exp"
+     }
+    },
+    {
+     "name": "basics_fun_callstar_kwarg",
+     "args": [
+      "/tests/basics/fun_callstar_kwarg.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/fun_callstar_kwarg.py.exp"
+     }
+    },
+    {
+     "name": "basics_gen_yield_from_throw_multi_arg",
+     "args": [
+      "/tests/basics/gen_yield_from_throw_multi_arg.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/gen_yield_from_throw_multi_arg.py.exp"
+     }
+    },
+    {
+     "name": "basics_generator_pend_throw",
+     "args": [
+      "/tests/basics/generator_pend_throw.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/generator_pend_throw.py.exp"
+     }
+    },
+    {
+     "name": "basics_generator_pep479",
+     "args": [
+      "/tests/basics/generator_pep479.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/generator_pep479.py.exp"
+     }
+    },
+    {
+     "name": "basics_generator_throw_multi_arg",
+     "args": [
+      "/tests/basics/generator_throw_multi_arg.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/generator_throw_multi_arg.py.exp"
+     }
+    },
+    {
+     "name": "basics_int_big_to_small",
+     "args": [
+      "/tests/basics/int_big_to_small.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/int_big_to_small.py.exp"
+     }
+    },
+    {
+     "name": "basics_int_big_to_small_int29",
+     "args": [
+      "/tests/basics/int_big_to_small_int29.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/int_big_to_small_int29.py.exp"
+     }
+    },
+    {
+     "name": "basics_int_bytes_optional_args_cp311",
+     "args": [
+      "/tests/basics/int_bytes_optional_args_cp311.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/int_bytes_optional_args_cp311.py.exp"
+     }
+    },
+    {
+     "name": "basics_io_buffered_writer",
+     "args": [
+      "/tests/basics/io_buffered_writer.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/io_buffered_writer.py.exp"
+     }
+    },
+    {
+     "name": "basics_io_bytesio_ext2",
+     "args": [
+      "/tests/basics/io_bytesio_ext2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/io_bytesio_ext2.py.exp"
+     }
+    },
+    {
+     "name": "basics_io_write_ext",
+     "args": [
+      "/tests/basics/io_write_ext.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/io_write_ext.py.exp"
+     }
+    },
+    {
+     "name": "basics_is_isnot_literal",
+     "args": [
+      "/tests/basics/is_isnot_literal.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/is_isnot_literal.py.exp"
+     }
+    },
+    {
+     "name": "basics_memoryerror",
+     "args": [
+      "/tests/basics/memoryerror.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/memoryerror.py.exp"
+     }
+    },
+    {
+     "name": "basics_module2",
+     "args": [
+      "/tests/basics/module2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/module2.py.exp"
+     }
+    },
+    {
+     "name": "basics_op_error_literal",
+     "args": [
+      "/tests/basics/op_error_literal.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/op_error_literal.py.exp"
+     }
+    },
+    {
+     "name": "basics_ordereddict_eq",
+     "args": [
+      "/tests/basics/ordereddict_eq.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/ordereddict_eq.py.exp"
+     }
+    },
+    {
+     "name": "basics_parser",
+     "args": [
+      "/tests/basics/parser.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/parser.py.exp"
+     }
+    },
+    {
+     "name": "basics_python34",
+     "args": [
+      "/tests/basics/python34.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/python34.py.exp"
+     }
+    },
+    {
+     "name": "basics_slice_op",
+     "args": [
+      "/tests/basics/slice_op.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/slice_op.py.exp"
+     }
+    },
+    {
+     "name": "basics_slice_optimise",
+     "args": [
+      "/tests/basics/slice_optimise.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/slice_optimise.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_escape_invalid",
+     "args": [
+      "/tests/basics/string_escape_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_escape_invalid.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_format_cp310",
+     "args": [
+      "/tests/basics/string_format_cp310.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_format_cp310.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_fstring_invalid",
+     "args": [
+      "/tests/basics/string_fstring_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_fstring_invalid.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_fstring_nested_py312",
+     "args": [
+      "/tests/basics/string_fstring_nested_py312.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_fstring_nested_py312.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_module_tstring",
+     "args": [
+      "/tests/basics/string_module_tstring.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_module_tstring.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_basic",
+     "args": [
+      "/tests/basics/string_tstring_basic.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_basic.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_basic1",
+     "args": [
+      "/tests/basics/string_tstring_basic1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_basic1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_constructor",
+     "args": [
+      "/tests/basics/string_tstring_constructor.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_constructor.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_constructor1",
+     "args": [
+      "/tests/basics/string_tstring_constructor1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_constructor1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_errors1",
+     "args": [
+      "/tests/basics/string_tstring_errors1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_errors1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_format1",
+     "args": [
+      "/tests/basics/string_tstring_format1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_format1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_interpolation1",
+     "args": [
+      "/tests/basics/string_tstring_interpolation1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_interpolation1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_operations",
+     "args": [
+      "/tests/basics/string_tstring_operations.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_operations.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_parser1",
+     "args": [
+      "/tests/basics/string_tstring_parser1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_parser1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_whitespace",
+     "args": [
+      "/tests/basics/string_tstring_whitespace.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_whitespace.py.exp"
+     }
+    },
+    {
+     "name": "basics_struct_micropython",
+     "args": [
+      "/tests/basics/struct_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/struct_micropython.py.exp"
+     }
+    },
+    {
+     "name": "basics_subclass_native_exc_new",
+     "args": [
+      "/tests/basics/subclass_native_exc_new.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/subclass_native_exc_new.py.exp"
+     }
+    },
+    {
+     "name": "basics_sys_stdio_buffer",
+     "args": [
+      "/tests/basics/sys_stdio_buffer.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/sys_stdio_buffer.py.exp"
+     }
+    },
+    {
+     "name": "basics_sys_tracebacklimit",
+     "args": [
+      "/tests/basics/sys_tracebacklimit.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/sys_tracebacklimit.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_except_break",
+     "args": [
+      "/tests/basics/try_except_break.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_except_break.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_break",
+     "args": [
+      "/tests/basics/try_finally_break.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_break.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_break2",
+     "args": [
+      "/tests/basics/try_finally_break2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_break2.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_continue",
+     "args": [
+      "/tests/basics/try_finally_continue.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_continue.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return2",
+     "args": [
+      "/tests/basics/try_finally_return2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return2.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return3",
+     "args": [
+      "/tests/basics/try_finally_return3.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return3.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return4",
+     "args": [
+      "/tests/basics/try_finally_return4.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return4.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return5",
+     "args": [
+      "/tests/basics/try_finally_return5.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return5.py.exp"
+     }
+    },
+    {
+     "name": "basics_weakref_multiple_refs",
+     "args": [
+      "/tests/basics/weakref_multiple_refs.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/weakref_multiple_refs.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_compress",
+     "args": [
+      "/tests/extmod/deflate_compress.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_compress.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_compress_memory_error",
+     "args": [
+      "/tests/extmod/deflate_compress_memory_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_compress_memory_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_decompress",
+     "args": [
+      "/tests/extmod/deflate_decompress.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_decompress.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_stream_error",
+     "args": [
+      "/tests/extmod/deflate_stream_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_stream_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf1",
+     "args": [
+      "/tests/extmod/framebuf1.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf1.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf16",
+     "args": [
+      "/tests/extmod/framebuf16.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf16.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf2",
+     "args": [
+      "/tests/extmod/framebuf2.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf2.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf4",
+     "args": [
+      "/tests/extmod/framebuf4.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf4.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf8",
+     "args": [
+      "/tests/extmod/framebuf8.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf8.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_blit",
+     "args": [
+      "/tests/extmod/framebuf_blit.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_blit.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_bounds",
+     "args": [
+      "/tests/extmod/framebuf_bounds.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_bounds.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_ellipse",
+     "args": [
+      "/tests/extmod/framebuf_ellipse.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_ellipse.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_palette",
+     "args": [
+      "/tests/extmod/framebuf_palette.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_palette.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_polygon",
+     "args": [
+      "/tests/extmod/framebuf_polygon.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_polygon.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_scroll",
+     "args": [
+      "/tests/extmod/framebuf_scroll.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_scroll.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_subclass",
+     "args": [
+      "/tests/extmod/framebuf_subclass.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_subclass.py.exp"
+     }
+    },
+    {
+     "name": "extmod_hashlib_final",
+     "args": [
+      "/tests/extmod/hashlib_final.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/hashlib_final.py.exp"
+     }
+    },
+    {
+     "name": "extmod_json_dumps_extra",
+     "args": [
+      "/tests/extmod/json_dumps_extra.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/json_dumps_extra.py.exp"
+     }
+    },
+    {
+     "name": "extmod_random_basic",
+     "args": [
+      "/tests/extmod/random_basic.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/random_basic.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_debug",
+     "args": [
+      "/tests/extmod/re_debug.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_debug.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_limit",
+     "args": [
+      "/tests/extmod/re_limit.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_limit.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_split_empty",
+     "args": [
+      "/tests/extmod/re_split_empty.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_split_empty.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_split_notimpl",
+     "args": [
+      "/tests/extmod/re_split_notimpl.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_split_notimpl.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_stack_overflow",
+     "args": [
+      "/tests/extmod/re_stack_overflow.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_stack_overflow.py.exp"
+     }
+    },
+    {
+     "name": "extmod_ticks_add",
+     "args": [
+      "/tests/extmod/ticks_add.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/ticks_add.py.exp"
+     }
+    },
+    {
+     "name": "extmod_ticks_diff",
+     "args": [
+      "/tests/extmod/ticks_diff.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/ticks_diff.py.exp"
+     }
+    },
+    {
+     "name": "extmod_time_ms_us",
+     "args": [
+      "/tests/extmod/time_ms_us.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/time_ms_us.py.exp"
+     }
+    },
+    {
+     "name": "extmod_time_res",
+     "args": [
+      "/tests/extmod/time_res.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/time_res.py.exp"
+     }
+    },
+    {
+     "name": "extmod_time_time_ns",
+     "args": [
+      "/tests/extmod/time_time_ns.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/time_time_ns.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_32bit_intbig",
+     "args": [
+      "/tests/extmod/uctypes_32bit_intbig.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_32bit_intbig.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_addressof",
+     "args": [
+      "/tests/extmod/uctypes_addressof.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_addressof.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_array_assign_le",
+     "args": [
+      "/tests/extmod/uctypes_array_assign_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_array_assign_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_array_assign_native_le",
+     "args": [
+      "/tests/extmod/uctypes_array_assign_native_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_array_assign_native_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_array_assign_native_le_intbig",
+     "args": [
+      "/tests/extmod/uctypes_array_assign_native_le_intbig.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_array_assign_native_le_intbig.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_bytearray",
+     "args": [
+      "/tests/extmod/uctypes_bytearray.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_bytearray.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_byteat",
+     "args": [
+      "/tests/extmod/uctypes_byteat.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_byteat.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_error",
+     "args": [
+      "/tests/extmod/uctypes_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_le",
+     "args": [
+      "/tests/extmod/uctypes_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_le_float",
+     "args": [
+      "/tests/extmod/uctypes_le_float.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_le_float.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_native_float",
+     "args": [
+      "/tests/extmod/uctypes_native_float.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_native_float.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_native_le",
+     "args": [
+      "/tests/extmod/uctypes_native_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_native_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_print",
+     "args": [
+      "/tests/extmod/uctypes_print.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_print.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_ptr_le",
+     "args": [
+      "/tests/extmod/uctypes_ptr_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_ptr_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_ptr_native_le",
+     "args": [
+      "/tests/extmod/uctypes_ptr_native_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_ptr_native_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof",
+     "args": [
+      "/tests/extmod/uctypes_sizeof.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_float",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_float.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_float.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_layout",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_layout.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_layout.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_native",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_native.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_native.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_od",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_od.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_od.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_basic",
+     "args": [
+      "/tests/extmod/vfs_basic.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_basic.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_blockdev",
+     "args": [
+      "/tests/extmod/vfs_blockdev.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_blockdev.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_blockdev_invalid",
+     "args": [
+      "/tests/extmod/vfs_blockdev_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_blockdev_invalid.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_blockdev_invalid2",
+     "args": [
+      "/tests/extmod/vfs_blockdev_invalid2.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_blockdev_invalid2.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_fileio1",
+     "args": [
+      "/tests/extmod/vfs_fat_fileio1.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_fileio1.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_fileio2",
+     "args": [
+      "/tests/extmod/vfs_fat_fileio2.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_fileio2.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_finaliser",
+     "args": [
+      "/tests/extmod/vfs_fat_finaliser.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_finaliser.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_ilistdir_del",
+     "args": [
+      "/tests/extmod/vfs_fat_ilistdir_del.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_ilistdir_del.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_more",
+     "args": [
+      "/tests/extmod/vfs_fat_more.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_more.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_mtime",
+     "args": [
+      "/tests/extmod/vfs_fat_mtime.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_mtime.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_oldproto",
+     "args": [
+      "/tests/extmod/vfs_fat_oldproto.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_oldproto.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_ramdisk",
+     "args": [
+      "/tests/extmod/vfs_fat_ramdisk.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_ramdisk.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_ramdisklarge",
+     "args": [
+      "/tests/extmod/vfs_fat_ramdisklarge.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_ramdisklarge.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs",
+     "args": [
+      "/tests/extmod/vfs_lfs.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_corrupt",
+     "args": [
+      "/tests/extmod/vfs_lfs_corrupt.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_corrupt.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_error",
+     "args": [
+      "/tests/extmod/vfs_lfs_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_file",
+     "args": [
+      "/tests/extmod/vfs_lfs_file.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_file.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_ilistdir_del",
+     "args": [
+      "/tests/extmod/vfs_lfs_ilistdir_del.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_ilistdir_del.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_mount",
+     "args": [
+      "/tests/extmod/vfs_lfs_mount.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_mount.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_mtime",
+     "args": [
+      "/tests/extmod/vfs_lfs_mtime.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_mtime.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_superblock",
+     "args": [
+      "/tests/extmod/vfs_lfs_superblock.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_superblock.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_mountinfo",
+     "args": [
+      "/tests/extmod/vfs_mountinfo.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_mountinfo.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix",
+     "args": [
+      "/tests/extmod/vfs_posix.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_enoent",
+     "args": [
+      "/tests/extmod/vfs_posix_enoent.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_enoent.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_ilistdir_del",
+     "args": [
+      "/tests/extmod/vfs_posix_ilistdir_del.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_ilistdir_del.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_ilistdir_filter",
+     "args": [
+      "/tests/extmod/vfs_posix_ilistdir_filter.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_ilistdir_filter.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_paths",
+     "args": [
+      "/tests/extmod/vfs_posix_paths.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_paths.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_readonly",
+     "args": [
+      "/tests/extmod/vfs_posix_readonly.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_readonly.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_userfs",
+     "args": [
+      "/tests/extmod/vfs_userfs.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_userfs.py.exp"
+     }
+    },
+    {
+     "name": "float_complex1_micropython",
+     "args": [
+      "/tests/float/complex1_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/complex1_micropython.py.exp"
+     }
+    },
+    {
+     "name": "float_float_format_ftoe",
+     "args": [
+      "/tests/float/float_format_ftoe.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/float_format_ftoe.py.exp"
+     }
+    },
+    {
+     "name": "float_math_domain_python311",
+     "args": [
+      "/tests/float/math_domain_python311.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/math_domain_python311.py.exp"
+     }
+    },
+    {
+     "name": "float_math_isclose",
+     "args": [
+      "/tests/float/math_isclose.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/math_isclose.py.exp"
+     }
+    },
+    {
+     "name": "float_python36",
+     "args": [
+      "/tests/float/python36.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/python36.py.exp"
+     }
+    },
+    {
+     "name": "import_builtin_ext",
+     "args": [
+      "/tests/import/builtin_ext.py"
+     ],
+     "env": [
+      "PWD=/tests/import"
+     ],
+     "files": [
+      {
+       "from": "tests/import",
+       "to": "tests/import"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/import/builtin_ext.py.exp"
+     }
+    },
+    {
+     "name": "io_file_readinto_len",
+     "args": [
+      "/tests/io/file_readinto_len.py"
+     ],
+     "env": [
+      "PWD=/tests/io"
+     ],
+     "files": [
+      {
+       "from": "tests/io",
+       "to": "tests/io"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/io/file_readinto_len.py.exp"
+     }
+    },
+    {
+     "name": "micropython_builtin_execfile",
+     "args": [
+      "/tests/micropython/builtin_execfile.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/builtin_execfile.py.exp"
+     }
+    },
+    {
+     "name": "micropython_builtin_tstring",
+     "args": [
+      "/tests/micropython/builtin_tstring.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/builtin_tstring.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const",
+     "args": [
+      "/tests/micropython/const.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const2",
+     "args": [
+      "/tests/micropython/const2.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const2.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_alltypes",
+     "args": [
+      "/tests/micropython/const_alltypes.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_alltypes.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_annotated",
+     "args": [
+      "/tests/micropython/const_annotated.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_annotated.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_error",
+     "args": [
+      "/tests/micropython/const_error.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_error.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_float",
+     "args": [
+      "/tests/micropython/const_float.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_float.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_intbig",
+     "args": [
+      "/tests/micropython/const_intbig.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_intbig.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_math",
+     "args": [
+      "/tests/micropython/const_math.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_math.py.exp"
+     }
+    },
+    {
+     "name": "micropython_decorator",
+     "args": [
+      "/tests/micropython/decorator.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/decorator.py.exp"
+     }
+    },
+    {
+     "name": "micropython_decorator_error",
+     "args": [
+      "/tests/micropython/decorator_error.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/decorator_error.py.exp"
+     }
+    },
+    {
+     "name": "micropython_emg_exc",
+     "args": [
+      "/tests/micropython/emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/emg_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_extreme_exc",
+     "args": [
+      "/tests/micropython/extreme_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/extreme_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heap_lock",
+     "args": [
+      "/tests/micropython/heap_lock.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heap_lock.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heap_locked",
+     "args": [
+      "/tests/micropython/heap_locked.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heap_locked.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc",
+     "args": [
+      "/tests/micropython/heapalloc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_bytesio",
+     "args": [
+      "/tests/micropython/heapalloc_bytesio.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_bytesio.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_bytesio2",
+     "args": [
+      "/tests/micropython/heapalloc_bytesio2.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_bytesio2.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_compressed",
+     "args": [
+      "/tests/micropython/heapalloc_exc_compressed.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_compressed.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_compressed_emg_exc",
+     "args": [
+      "/tests/micropython/heapalloc_exc_compressed_emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_compressed_emg_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_raise",
+     "args": [
+      "/tests/micropython/heapalloc_exc_raise.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_raise.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_bytearray",
+     "args": [
+      "/tests/micropython/heapalloc_fail_bytearray.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_bytearray.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_dict",
+     "args": [
+      "/tests/micropython/heapalloc_fail_dict.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_dict.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_list",
+     "args": [
+      "/tests/micropython/heapalloc_fail_list.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_list.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_memoryview",
+     "args": [
+      "/tests/micropython/heapalloc_fail_memoryview.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_memoryview.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_set",
+     "args": [
+      "/tests/micropython/heapalloc_fail_set.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_set.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_tstring",
+     "args": [
+      "/tests/micropython/heapalloc_fail_tstring.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_tstring.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_tuple",
+     "args": [
+      "/tests/micropython/heapalloc_fail_tuple.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_tuple.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_inst_call",
+     "args": [
+      "/tests/micropython/heapalloc_inst_call.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_inst_call.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_int_from_bytes",
+     "args": [
+      "/tests/micropython/heapalloc_int_from_bytes.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_int_from_bytes.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_str",
+     "args": [
+      "/tests/micropython/heapalloc_str.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_str.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_super",
+     "args": [
+      "/tests/micropython/heapalloc_super.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_super.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_traceback",
+     "args": [
+      "/tests/micropython/heapalloc_traceback.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_traceback.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_yield_from",
+     "args": [
+      "/tests/micropython/heapalloc_yield_from.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_yield_from.py.exp"
+     }
+    },
+    {
+     "name": "micropython_import_mpy_invalid",
+     "args": [
+      "/tests/micropython/import_mpy_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/import_mpy_invalid.py.exp"
+     }
+    },
+    {
+     "name": "micropython_incomplete_exc",
+     "args": [
+      "/tests/micropython/incomplete_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/incomplete_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_io_badlength",
+     "args": [
+      "/tests/micropython/io_badlength.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/io_badlength.py.exp"
+     }
+    },
+    {
+     "name": "micropython_memstats",
+     "args": [
+      "/tests/micropython/memstats.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/memstats.py.exp"
+     }
+    },
+    {
+     "name": "micropython_opt_level",
+     "args": [
+      "/tests/micropython/opt_level.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/opt_level.py.exp"
+     }
+    },
+    {
+     "name": "micropython_opt_level_lineno",
+     "args": [
+      "/tests/micropython/opt_level_lineno.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/opt_level_lineno.py.exp"
+     }
+    },
+    {
+     "name": "micropython_ringio",
+     "args": [
+      "/tests/micropython/ringio.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/ringio.py.exp"
+     }
+    },
+    {
+     "name": "micropython_ringio_big",
+     "args": [
+      "/tests/micropython/ringio_big.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/ringio_big.py.exp"
+     }
+    },
+    {
+     "name": "micropython_schedule",
+     "args": [
+      "/tests/micropython/schedule.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/schedule.py.exp"
+     }
+    },
+    {
+     "name": "micropython_schedule_sleep",
+     "args": [
+      "/tests/micropython/schedule_sleep.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/schedule_sleep.py.exp"
+     }
+    },
+    {
+     "name": "micropython_stack_use",
+     "args": [
+      "/tests/micropython/stack_use.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/stack_use.py.exp"
+     }
+    },
+    {
+     "name": "misc_non_compliant",
+     "args": [
+      "/tests/misc/non_compliant.py"
+     ],
+     "env": [
+      "PWD=/tests/misc"
+     ],
+     "files": [
+      {
+       "from": "tests/misc",
+       "to": "tests/misc"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/misc/non_compliant.py.exp"
+     }
+    },
+    {
+     "name": "misc_non_compliant_lexer",
+     "args": [
+      "/tests/misc/non_compliant_lexer.py"
+     ],
+     "env": [
+      "PWD=/tests/misc"
+     ],
+     "files": [
+      {
+       "from": "tests/misc",
+       "to": "tests/misc"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/misc/non_compliant_lexer.py.exp"
+     }
+    },
+    {
+     "name": "misc_sys_atexit",
+     "args": [
+      "/tests/misc/sys_atexit.py"
+     ],
+     "env": [
+      "PWD=/tests/misc"
+     ],
+     "files": [
+      {
+       "from": "tests/misc",
+       "to": "tests/misc"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/misc/sys_atexit.py.exp"
+     }
+    },
+    {
+     "name": "stress_bytecode_limit",
+     "args": [
+      "/tests/stress/bytecode_limit.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/bytecode_limit.py.exp"
+     }
+    },
+    {
+     "name": "stress_fun_call_limit",
+     "args": [
+      "/tests/stress/fun_call_limit.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/fun_call_limit.py.exp"
+     }
+    },
+    {
+     "name": "stress_qstr_limit",
+     "args": [
+      "/tests/stress/qstr_limit.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/qstr_limit.py.exp"
+     }
+    },
+    {
+     "name": "stress_qstr_limit_str_modulo",
+     "args": [
+      "/tests/stress/qstr_limit_str_modulo.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/qstr_limit_str_modulo.py.exp"
+     }
+    },
+    {
+     "name": "stress_recursive_data",
+     "args": [
+      "/tests/stress/recursive_data.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/recursive_data.py.exp"
+     }
+    },
+    {
+     "name": "stress_recursive_iternext",
+     "args": [
+      "/tests/stress/recursive_iternext.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/recursive_iternext.py.exp"
+     }
+    },
+    {
+     "name": "unicode_bytes_decode_encoding",
+     "args": [
+      "/tests/unicode/bytes_decode_encoding.py"
+     ],
+     "env": [
+      "PWD=/tests/unicode"
+     ],
+     "files": [
+      {
+       "from": "tests/unicode",
+       "to": "tests/unicode"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/unicode/bytes_decode_encoding.py.exp"
+     }
+    }
+   ],
+   "workload": {
+    "args": [
+     "perfbench.py",
+     "tests/perf_bench",
+     "1000",
+     "1000",
+     "3"
+    ],
+    "files": [
+     {
+      "from": "tests/perf_bench",
+      "to": "tests/perf_bench"
+     },
+     {
+      "from": "ours:bench/perfbench.py",
+      "to": "perfbench.py"
+     }
+    ],
+    "check": {
+     "exit": 0,
+     "stdoutContains": [
+      "bm_chaos 1000 0",
+      "bm_fannkuch 8 22",
+      "bm_fft 10240 (True, True)",
+      "bm_float 15000 Point(0.8944, 1.0000, 0.4472)",
+      "bm_hexiom 25 (True, '  3 4 2\\n 2 4 4 .\\n. . . 4 2\\n . 2 4 3\\n  . 2 .')",
+      "bm_nqueens 10000 40",
+      "bm_pidigits 500 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909",
+      "bm_wordcount 80 (80, 800, 640)",
+      "core_locals 80 (80, 800, 640)",
+      "core_qstr 40 None",
+      "core_str 60 ('', '\\nExplicit is better than implicit.\\nSimple is bett')",
+      "core_yield_from 200 199990000",
+      "misc_aes 1024 True",
+      "misc_mandel 6400 None",
+      "misc_pystone 4000 0",
+      "misc_raytrace 972 None"
+     ]
+    }
+   }
+  },
+  {
+   "name": "micropython-gcstress",
+   "sources": [
+    "py/*.c",
+    "extmod/machine_adc.c",
+    "extmod/machine_adc_block.c",
+    "extmod/machine_bitstream.c",
+    "extmod/machine_can.c",
+    "extmod/machine_i2c.c",
+    "extmod/machine_i2c_target.c",
+    "extmod/machine_i2s.c",
+    "extmod/machine_mem.c",
+    "extmod/machine_pinbase.c",
+    "extmod/machine_pulse.c",
+    "extmod/machine_pwm.c",
+    "extmod/machine_signal.c",
+    "extmod/machine_spi.c",
+    "extmod/machine_timer.c",
+    "extmod/machine_uart.c",
+    "extmod/machine_usb_device.c",
+    "extmod/machine_wdt.c",
+    "extmod/modasyncio.c",
+    "extmod/modbinascii.c",
+    "extmod/modbluetooth.c",
+    "extmod/modbtree.c",
+    "extmod/modcryptolib.c",
+    "extmod/moddeflate.c",
+    "extmod/modframebuf.c",
+    "extmod/modhashlib.c",
+    "extmod/modheapq.c",
+    "extmod/modjson.c",
+    "extmod/modlwip.c",
+    "extmod/modmachine.c",
+    "extmod/modmarshal.c",
+    "extmod/modnetwork.c",
+    "extmod/modonewire.c",
+    "extmod/modopenamp.c",
+    "extmod/modopenamp_remoteproc.c",
+    "extmod/modopenamp_remoteproc_store.c",
+    "extmod/modos.c",
+    "extmod/modplatform.c",
+    "extmod/modrandom.c",
+    "extmod/modre.c",
+    "extmod/modselect.c",
+    "extmod/modsocket.c",
+    "extmod/modtime.c",
+    "extmod/modtls_axtls.c",
+    "extmod/modtls_mbedtls.c",
+    "extmod/moductypes.c",
+    "extmod/modvfs.c",
+    "extmod/modwebrepl.c",
+    "extmod/modwebsocket.c",
+    "extmod/mpbthci.c",
+    "extmod/network_cyw43.c",
+    "extmod/network_esp_hosted.c",
+    "extmod/network_lwip.c",
+    "extmod/network_ninaw10.c",
+    "extmod/network_ppp_lwip.c",
+    "extmod/network_usbd_ncm.c",
+    "extmod/network_wiznet5k.c",
+    "extmod/os_dupterm.c",
+    "extmod/vfs.c",
+    "extmod/vfs_blockdev.c",
+    "extmod/vfs_fat.c",
+    "extmod/vfs_fat_diskio.c",
+    "extmod/vfs_fat_file.c",
+    "extmod/vfs_lfs.c",
+    "extmod/vfs_lfsx.c",
+    "extmod/vfs_lfsx_file.c",
+    "extmod/vfs_reader.c",
+    "extmod/vfs_rom.c",
+    "extmod/vfs_rom_file.c",
+    "extmod/virtpin.c",
+    "ours:port/vfs_posix_wasi.c",
+    "ours:port/vfs_posix_file_wasi.c",
+    "lib/oofatfs/ff.c",
+    "lib/oofatfs/ffunicode.c",
+    "lib/littlefs/lfs1.c",
+    "lib/littlefs/lfs1_util.c",
+    "lib/littlefs/lfs2.c",
+    "lib/littlefs/lfs2_util.c",
+    "shared/runtime/gchelper_generic.c",
+    "shared/timeutils/timeutils.c",
+    "shared/libc/abort_.c",
+    "shared/libc/printf.c",
+    "ours:port/main.c",
+    "ours:port/mphal.c",
+    "ours:port/gccollect.c"
+   ],
+   "stackSize": 1048576,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "hello.py"
+     ],
+     "files": [
+      {
+       "from": "ours:tests/hello.py",
+       "to": "hello.py"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "hello 1267650600228229401496703205376 [0, 1, 4, 9, 16] {'a': 1.5} 3.142"
+      ],
+      "stderrEmpty": true
+     }
+    },
+    {
+     "name": "basics_array_micropython",
+     "args": [
+      "/tests/basics/array_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/array_micropython.py.exp"
+     }
+    },
+    {
+     "name": "basics_assign_expr_syntaxerror",
+     "args": [
+      "/tests/basics/assign_expr_syntaxerror.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/assign_expr_syntaxerror.py.exp"
+     }
+    },
+    {
+     "name": "basics_bytearray_add_self",
+     "args": [
+      "/tests/basics/bytearray_add_self.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/bytearray_add_self.py.exp"
+     }
+    },
+    {
+     "name": "basics_bytes_escape_unicode",
+     "args": [
+      "/tests/basics/bytes_escape_unicode.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/bytes_escape_unicode.py.exp"
+     }
+    },
+    {
+     "name": "basics_deque_micropython",
+     "args": [
+      "/tests/basics/deque_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/deque_micropython.py.exp"
+     }
+    },
+    {
+     "name": "basics_dict_fixed",
+     "args": [
+      "/tests/basics/dict_fixed.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/dict_fixed.py.exp"
+     }
+    },
+    {
+     "name": "basics_dict_union",
+     "args": [
+      "/tests/basics/dict_union.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/dict_union.py.exp"
+     }
+    },
+    {
+     "name": "basics_errno1",
+     "args": [
+      "/tests/basics/errno1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/errno1.py.exp"
+     }
+    },
+    {
+     "name": "basics_fun_callstar_kwarg",
+     "args": [
+      "/tests/basics/fun_callstar_kwarg.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/fun_callstar_kwarg.py.exp"
+     }
+    },
+    {
+     "name": "basics_gen_yield_from_throw_multi_arg",
+     "args": [
+      "/tests/basics/gen_yield_from_throw_multi_arg.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/gen_yield_from_throw_multi_arg.py.exp"
+     }
+    },
+    {
+     "name": "basics_generator_pend_throw",
+     "args": [
+      "/tests/basics/generator_pend_throw.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/generator_pend_throw.py.exp"
+     }
+    },
+    {
+     "name": "basics_generator_pep479",
+     "args": [
+      "/tests/basics/generator_pep479.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/generator_pep479.py.exp"
+     }
+    },
+    {
+     "name": "basics_generator_throw_multi_arg",
+     "args": [
+      "/tests/basics/generator_throw_multi_arg.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/generator_throw_multi_arg.py.exp"
+     }
+    },
+    {
+     "name": "basics_int_big_to_small",
+     "args": [
+      "/tests/basics/int_big_to_small.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/int_big_to_small.py.exp"
+     }
+    },
+    {
+     "name": "basics_int_big_to_small_int29",
+     "args": [
+      "/tests/basics/int_big_to_small_int29.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/int_big_to_small_int29.py.exp"
+     }
+    },
+    {
+     "name": "basics_int_bytes_optional_args_cp311",
+     "args": [
+      "/tests/basics/int_bytes_optional_args_cp311.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/int_bytes_optional_args_cp311.py.exp"
+     }
+    },
+    {
+     "name": "basics_io_buffered_writer",
+     "args": [
+      "/tests/basics/io_buffered_writer.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/io_buffered_writer.py.exp"
+     }
+    },
+    {
+     "name": "basics_io_bytesio_ext2",
+     "args": [
+      "/tests/basics/io_bytesio_ext2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/io_bytesio_ext2.py.exp"
+     }
+    },
+    {
+     "name": "basics_io_write_ext",
+     "args": [
+      "/tests/basics/io_write_ext.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/io_write_ext.py.exp"
+     }
+    },
+    {
+     "name": "basics_is_isnot_literal",
+     "args": [
+      "/tests/basics/is_isnot_literal.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/is_isnot_literal.py.exp"
+     }
+    },
+    {
+     "name": "basics_memoryerror",
+     "args": [
+      "/tests/basics/memoryerror.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/memoryerror.py.exp"
+     }
+    },
+    {
+     "name": "basics_module2",
+     "args": [
+      "/tests/basics/module2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/module2.py.exp"
+     }
+    },
+    {
+     "name": "basics_op_error_literal",
+     "args": [
+      "/tests/basics/op_error_literal.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/op_error_literal.py.exp"
+     }
+    },
+    {
+     "name": "basics_ordereddict_eq",
+     "args": [
+      "/tests/basics/ordereddict_eq.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/ordereddict_eq.py.exp"
+     }
+    },
+    {
+     "name": "basics_parser",
+     "args": [
+      "/tests/basics/parser.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/parser.py.exp"
+     }
+    },
+    {
+     "name": "basics_python34",
+     "args": [
+      "/tests/basics/python34.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/python34.py.exp"
+     }
+    },
+    {
+     "name": "basics_slice_op",
+     "args": [
+      "/tests/basics/slice_op.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/slice_op.py.exp"
+     }
+    },
+    {
+     "name": "basics_slice_optimise",
+     "args": [
+      "/tests/basics/slice_optimise.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/slice_optimise.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_escape_invalid",
+     "args": [
+      "/tests/basics/string_escape_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_escape_invalid.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_format_cp310",
+     "args": [
+      "/tests/basics/string_format_cp310.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_format_cp310.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_fstring_invalid",
+     "args": [
+      "/tests/basics/string_fstring_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_fstring_invalid.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_fstring_nested_py312",
+     "args": [
+      "/tests/basics/string_fstring_nested_py312.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_fstring_nested_py312.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_module_tstring",
+     "args": [
+      "/tests/basics/string_module_tstring.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_module_tstring.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_basic",
+     "args": [
+      "/tests/basics/string_tstring_basic.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_basic.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_basic1",
+     "args": [
+      "/tests/basics/string_tstring_basic1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_basic1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_constructor",
+     "args": [
+      "/tests/basics/string_tstring_constructor.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_constructor.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_constructor1",
+     "args": [
+      "/tests/basics/string_tstring_constructor1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_constructor1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_errors1",
+     "args": [
+      "/tests/basics/string_tstring_errors1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_errors1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_format1",
+     "args": [
+      "/tests/basics/string_tstring_format1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_format1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_interpolation1",
+     "args": [
+      "/tests/basics/string_tstring_interpolation1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_interpolation1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_operations",
+     "args": [
+      "/tests/basics/string_tstring_operations.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_operations.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_parser1",
+     "args": [
+      "/tests/basics/string_tstring_parser1.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_parser1.py.exp"
+     }
+    },
+    {
+     "name": "basics_string_tstring_whitespace",
+     "args": [
+      "/tests/basics/string_tstring_whitespace.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/string_tstring_whitespace.py.exp"
+     }
+    },
+    {
+     "name": "basics_struct_micropython",
+     "args": [
+      "/tests/basics/struct_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/struct_micropython.py.exp"
+     }
+    },
+    {
+     "name": "basics_subclass_native_exc_new",
+     "args": [
+      "/tests/basics/subclass_native_exc_new.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/subclass_native_exc_new.py.exp"
+     }
+    },
+    {
+     "name": "basics_sys_stdio_buffer",
+     "args": [
+      "/tests/basics/sys_stdio_buffer.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/sys_stdio_buffer.py.exp"
+     }
+    },
+    {
+     "name": "basics_sys_tracebacklimit",
+     "args": [
+      "/tests/basics/sys_tracebacklimit.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/sys_tracebacklimit.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_except_break",
+     "args": [
+      "/tests/basics/try_except_break.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_except_break.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_break",
+     "args": [
+      "/tests/basics/try_finally_break.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_break.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_break2",
+     "args": [
+      "/tests/basics/try_finally_break2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_break2.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_continue",
+     "args": [
+      "/tests/basics/try_finally_continue.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_continue.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return2",
+     "args": [
+      "/tests/basics/try_finally_return2.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return2.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return3",
+     "args": [
+      "/tests/basics/try_finally_return3.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return3.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return4",
+     "args": [
+      "/tests/basics/try_finally_return4.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return4.py.exp"
+     }
+    },
+    {
+     "name": "basics_try_finally_return5",
+     "args": [
+      "/tests/basics/try_finally_return5.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/try_finally_return5.py.exp"
+     }
+    },
+    {
+     "name": "basics_weakref_multiple_refs",
+     "args": [
+      "/tests/basics/weakref_multiple_refs.py"
+     ],
+     "env": [
+      "PWD=/tests/basics"
+     ],
+     "files": [
+      {
+       "from": "tests/basics",
+       "to": "tests/basics"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/basics/weakref_multiple_refs.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_compress",
+     "args": [
+      "/tests/extmod/deflate_compress.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_compress.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_compress_memory_error",
+     "args": [
+      "/tests/extmod/deflate_compress_memory_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_compress_memory_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_decompress",
+     "args": [
+      "/tests/extmod/deflate_decompress.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_decompress.py.exp"
+     }
+    },
+    {
+     "name": "extmod_deflate_stream_error",
+     "args": [
+      "/tests/extmod/deflate_stream_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/deflate_stream_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf1",
+     "args": [
+      "/tests/extmod/framebuf1.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf1.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf16",
+     "args": [
+      "/tests/extmod/framebuf16.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf16.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf2",
+     "args": [
+      "/tests/extmod/framebuf2.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf2.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf4",
+     "args": [
+      "/tests/extmod/framebuf4.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf4.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf8",
+     "args": [
+      "/tests/extmod/framebuf8.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf8.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_blit",
+     "args": [
+      "/tests/extmod/framebuf_blit.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_blit.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_bounds",
+     "args": [
+      "/tests/extmod/framebuf_bounds.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_bounds.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_ellipse",
+     "args": [
+      "/tests/extmod/framebuf_ellipse.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_ellipse.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_palette",
+     "args": [
+      "/tests/extmod/framebuf_palette.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_palette.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_polygon",
+     "args": [
+      "/tests/extmod/framebuf_polygon.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_polygon.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_scroll",
+     "args": [
+      "/tests/extmod/framebuf_scroll.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_scroll.py.exp"
+     }
+    },
+    {
+     "name": "extmod_framebuf_subclass",
+     "args": [
+      "/tests/extmod/framebuf_subclass.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/framebuf_subclass.py.exp"
+     }
+    },
+    {
+     "name": "extmod_hashlib_final",
+     "args": [
+      "/tests/extmod/hashlib_final.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/hashlib_final.py.exp"
+     }
+    },
+    {
+     "name": "extmod_json_dumps_extra",
+     "args": [
+      "/tests/extmod/json_dumps_extra.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/json_dumps_extra.py.exp"
+     }
+    },
+    {
+     "name": "extmod_random_basic",
+     "args": [
+      "/tests/extmod/random_basic.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/random_basic.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_debug",
+     "args": [
+      "/tests/extmod/re_debug.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_debug.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_limit",
+     "args": [
+      "/tests/extmod/re_limit.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_limit.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_split_empty",
+     "args": [
+      "/tests/extmod/re_split_empty.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_split_empty.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_split_notimpl",
+     "args": [
+      "/tests/extmod/re_split_notimpl.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_split_notimpl.py.exp"
+     }
+    },
+    {
+     "name": "extmod_re_stack_overflow",
+     "args": [
+      "/tests/extmod/re_stack_overflow.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/re_stack_overflow.py.exp"
+     }
+    },
+    {
+     "name": "extmod_ticks_add",
+     "args": [
+      "/tests/extmod/ticks_add.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/ticks_add.py.exp"
+     }
+    },
+    {
+     "name": "extmod_ticks_diff",
+     "args": [
+      "/tests/extmod/ticks_diff.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/ticks_diff.py.exp"
+     }
+    },
+    {
+     "name": "extmod_time_ms_us",
+     "args": [
+      "/tests/extmod/time_ms_us.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/time_ms_us.py.exp"
+     }
+    },
+    {
+     "name": "extmod_time_res",
+     "args": [
+      "/tests/extmod/time_res.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/time_res.py.exp"
+     }
+    },
+    {
+     "name": "extmod_time_time_ns",
+     "args": [
+      "/tests/extmod/time_time_ns.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/time_time_ns.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_32bit_intbig",
+     "args": [
+      "/tests/extmod/uctypes_32bit_intbig.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_32bit_intbig.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_addressof",
+     "args": [
+      "/tests/extmod/uctypes_addressof.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_addressof.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_array_assign_le",
+     "args": [
+      "/tests/extmod/uctypes_array_assign_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_array_assign_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_array_assign_native_le",
+     "args": [
+      "/tests/extmod/uctypes_array_assign_native_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_array_assign_native_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_array_assign_native_le_intbig",
+     "args": [
+      "/tests/extmod/uctypes_array_assign_native_le_intbig.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_array_assign_native_le_intbig.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_bytearray",
+     "args": [
+      "/tests/extmod/uctypes_bytearray.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_bytearray.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_byteat",
+     "args": [
+      "/tests/extmod/uctypes_byteat.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_byteat.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_error",
+     "args": [
+      "/tests/extmod/uctypes_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_le",
+     "args": [
+      "/tests/extmod/uctypes_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_le_float",
+     "args": [
+      "/tests/extmod/uctypes_le_float.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_le_float.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_native_float",
+     "args": [
+      "/tests/extmod/uctypes_native_float.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_native_float.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_native_le",
+     "args": [
+      "/tests/extmod/uctypes_native_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_native_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_print",
+     "args": [
+      "/tests/extmod/uctypes_print.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_print.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_ptr_le",
+     "args": [
+      "/tests/extmod/uctypes_ptr_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_ptr_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_ptr_native_le",
+     "args": [
+      "/tests/extmod/uctypes_ptr_native_le.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_ptr_native_le.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof",
+     "args": [
+      "/tests/extmod/uctypes_sizeof.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_float",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_float.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_float.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_layout",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_layout.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_layout.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_native",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_native.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_native.py.exp"
+     }
+    },
+    {
+     "name": "extmod_uctypes_sizeof_od",
+     "args": [
+      "/tests/extmod/uctypes_sizeof_od.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/uctypes_sizeof_od.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_basic",
+     "args": [
+      "/tests/extmod/vfs_basic.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_basic.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_blockdev",
+     "args": [
+      "/tests/extmod/vfs_blockdev.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_blockdev.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_blockdev_invalid",
+     "args": [
+      "/tests/extmod/vfs_blockdev_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_blockdev_invalid.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_blockdev_invalid2",
+     "args": [
+      "/tests/extmod/vfs_blockdev_invalid2.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_blockdev_invalid2.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_fileio1",
+     "args": [
+      "/tests/extmod/vfs_fat_fileio1.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_fileio1.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_fileio2",
+     "args": [
+      "/tests/extmod/vfs_fat_fileio2.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_fileio2.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_finaliser",
+     "args": [
+      "/tests/extmod/vfs_fat_finaliser.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_finaliser.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_ilistdir_del",
+     "args": [
+      "/tests/extmod/vfs_fat_ilistdir_del.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_ilistdir_del.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_more",
+     "args": [
+      "/tests/extmod/vfs_fat_more.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_more.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_mtime",
+     "args": [
+      "/tests/extmod/vfs_fat_mtime.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_mtime.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_oldproto",
+     "args": [
+      "/tests/extmod/vfs_fat_oldproto.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_oldproto.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_ramdisk",
+     "args": [
+      "/tests/extmod/vfs_fat_ramdisk.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_ramdisk.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_fat_ramdisklarge",
+     "args": [
+      "/tests/extmod/vfs_fat_ramdisklarge.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_fat_ramdisklarge.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs",
+     "args": [
+      "/tests/extmod/vfs_lfs.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_corrupt",
+     "args": [
+      "/tests/extmod/vfs_lfs_corrupt.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_corrupt.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_error",
+     "args": [
+      "/tests/extmod/vfs_lfs_error.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_error.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_file",
+     "args": [
+      "/tests/extmod/vfs_lfs_file.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_file.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_ilistdir_del",
+     "args": [
+      "/tests/extmod/vfs_lfs_ilistdir_del.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_ilistdir_del.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_mount",
+     "args": [
+      "/tests/extmod/vfs_lfs_mount.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_mount.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_mtime",
+     "args": [
+      "/tests/extmod/vfs_lfs_mtime.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_mtime.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_lfs_superblock",
+     "args": [
+      "/tests/extmod/vfs_lfs_superblock.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_lfs_superblock.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_mountinfo",
+     "args": [
+      "/tests/extmod/vfs_mountinfo.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_mountinfo.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix",
+     "args": [
+      "/tests/extmod/vfs_posix.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_enoent",
+     "args": [
+      "/tests/extmod/vfs_posix_enoent.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_enoent.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_ilistdir_del",
+     "args": [
+      "/tests/extmod/vfs_posix_ilistdir_del.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_ilistdir_del.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_ilistdir_filter",
+     "args": [
+      "/tests/extmod/vfs_posix_ilistdir_filter.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_ilistdir_filter.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_paths",
+     "args": [
+      "/tests/extmod/vfs_posix_paths.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_paths.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_posix_readonly",
+     "args": [
+      "/tests/extmod/vfs_posix_readonly.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_posix_readonly.py.exp"
+     }
+    },
+    {
+     "name": "extmod_vfs_userfs",
+     "args": [
+      "/tests/extmod/vfs_userfs.py"
+     ],
+     "env": [
+      "PWD=/tests/extmod"
+     ],
+     "files": [
+      {
+       "from": "tests/extmod",
+       "to": "tests/extmod"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/extmod/vfs_userfs.py.exp"
+     }
+    },
+    {
+     "name": "float_complex1_micropython",
+     "args": [
+      "/tests/float/complex1_micropython.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/complex1_micropython.py.exp"
+     }
+    },
+    {
+     "name": "float_float_format_ftoe",
+     "args": [
+      "/tests/float/float_format_ftoe.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/float_format_ftoe.py.exp"
+     }
+    },
+    {
+     "name": "float_math_domain_python311",
+     "args": [
+      "/tests/float/math_domain_python311.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/math_domain_python311.py.exp"
+     }
+    },
+    {
+     "name": "float_math_isclose",
+     "args": [
+      "/tests/float/math_isclose.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/math_isclose.py.exp"
+     }
+    },
+    {
+     "name": "float_python36",
+     "args": [
+      "/tests/float/python36.py"
+     ],
+     "env": [
+      "PWD=/tests/float"
+     ],
+     "files": [
+      {
+       "from": "tests/float",
+       "to": "tests/float"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/float/python36.py.exp"
+     }
+    },
+    {
+     "name": "import_builtin_ext",
+     "args": [
+      "/tests/import/builtin_ext.py"
+     ],
+     "env": [
+      "PWD=/tests/import"
+     ],
+     "files": [
+      {
+       "from": "tests/import",
+       "to": "tests/import"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/import/builtin_ext.py.exp"
+     }
+    },
+    {
+     "name": "io_file_readinto_len",
+     "args": [
+      "/tests/io/file_readinto_len.py"
+     ],
+     "env": [
+      "PWD=/tests/io"
+     ],
+     "files": [
+      {
+       "from": "tests/io",
+       "to": "tests/io"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/io/file_readinto_len.py.exp"
+     }
+    },
+    {
+     "name": "micropython_builtin_execfile",
+     "args": [
+      "/tests/micropython/builtin_execfile.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/builtin_execfile.py.exp"
+     }
+    },
+    {
+     "name": "micropython_builtin_tstring",
+     "args": [
+      "/tests/micropython/builtin_tstring.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/builtin_tstring.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const",
+     "args": [
+      "/tests/micropython/const.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const2",
+     "args": [
+      "/tests/micropython/const2.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const2.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_alltypes",
+     "args": [
+      "/tests/micropython/const_alltypes.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_alltypes.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_annotated",
+     "args": [
+      "/tests/micropython/const_annotated.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_annotated.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_error",
+     "args": [
+      "/tests/micropython/const_error.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_error.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_float",
+     "args": [
+      "/tests/micropython/const_float.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_float.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_intbig",
+     "args": [
+      "/tests/micropython/const_intbig.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_intbig.py.exp"
+     }
+    },
+    {
+     "name": "micropython_const_math",
+     "args": [
+      "/tests/micropython/const_math.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/const_math.py.exp"
+     }
+    },
+    {
+     "name": "micropython_decorator",
+     "args": [
+      "/tests/micropython/decorator.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/decorator.py.exp"
+     }
+    },
+    {
+     "name": "micropython_decorator_error",
+     "args": [
+      "/tests/micropython/decorator_error.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/decorator_error.py.exp"
+     }
+    },
+    {
+     "name": "micropython_emg_exc",
+     "args": [
+      "/tests/micropython/emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/emg_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heap_lock",
+     "args": [
+      "/tests/micropython/heap_lock.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heap_lock.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heap_locked",
+     "args": [
+      "/tests/micropython/heap_locked.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heap_locked.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc",
+     "args": [
+      "/tests/micropython/heapalloc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_bytesio",
+     "args": [
+      "/tests/micropython/heapalloc_bytesio.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_bytesio.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_bytesio2",
+     "args": [
+      "/tests/micropython/heapalloc_bytesio2.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_bytesio2.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_compressed",
+     "args": [
+      "/tests/micropython/heapalloc_exc_compressed.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_compressed.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_compressed_emg_exc",
+     "args": [
+      "/tests/micropython/heapalloc_exc_compressed_emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_compressed_emg_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_raise",
+     "args": [
+      "/tests/micropython/heapalloc_exc_raise.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_raise.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_bytearray",
+     "args": [
+      "/tests/micropython/heapalloc_fail_bytearray.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_bytearray.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_dict",
+     "args": [
+      "/tests/micropython/heapalloc_fail_dict.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_dict.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_list",
+     "args": [
+      "/tests/micropython/heapalloc_fail_list.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_list.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_memoryview",
+     "args": [
+      "/tests/micropython/heapalloc_fail_memoryview.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_memoryview.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_set",
+     "args": [
+      "/tests/micropython/heapalloc_fail_set.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_set.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_tstring",
+     "args": [
+      "/tests/micropython/heapalloc_fail_tstring.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_tstring.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_fail_tuple",
+     "args": [
+      "/tests/micropython/heapalloc_fail_tuple.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_fail_tuple.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_inst_call",
+     "args": [
+      "/tests/micropython/heapalloc_inst_call.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_inst_call.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_int_from_bytes",
+     "args": [
+      "/tests/micropython/heapalloc_int_from_bytes.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_int_from_bytes.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_str",
+     "args": [
+      "/tests/micropython/heapalloc_str.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_str.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_super",
+     "args": [
+      "/tests/micropython/heapalloc_super.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_super.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_traceback",
+     "args": [
+      "/tests/micropython/heapalloc_traceback.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_traceback.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_yield_from",
+     "args": [
+      "/tests/micropython/heapalloc_yield_from.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_yield_from.py.exp"
+     }
+    },
+    {
+     "name": "micropython_import_mpy_invalid",
+     "args": [
+      "/tests/micropython/import_mpy_invalid.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/import_mpy_invalid.py.exp"
+     }
+    },
+    {
+     "name": "micropython_incomplete_exc",
+     "args": [
+      "/tests/micropython/incomplete_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/incomplete_exc.py.exp"
+     }
+    },
+    {
+     "name": "micropython_io_badlength",
+     "args": [
+      "/tests/micropython/io_badlength.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/io_badlength.py.exp"
+     }
+    },
+    {
+     "name": "micropython_memstats",
+     "args": [
+      "/tests/micropython/memstats.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/memstats.py.exp"
+     }
+    },
+    {
+     "name": "micropython_opt_level",
+     "args": [
+      "/tests/micropython/opt_level.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/opt_level.py.exp"
+     }
+    },
+    {
+     "name": "micropython_opt_level_lineno",
+     "args": [
+      "/tests/micropython/opt_level_lineno.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/opt_level_lineno.py.exp"
+     }
+    },
+    {
+     "name": "micropython_ringio",
+     "args": [
+      "/tests/micropython/ringio.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/ringio.py.exp"
+     }
+    },
+    {
+     "name": "micropython_ringio_big",
+     "args": [
+      "/tests/micropython/ringio_big.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/ringio_big.py.exp"
+     }
+    },
+    {
+     "name": "micropython_schedule",
+     "args": [
+      "/tests/micropython/schedule.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/schedule.py.exp"
+     }
+    },
+    {
+     "name": "micropython_schedule_sleep",
+     "args": [
+      "/tests/micropython/schedule_sleep.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/schedule_sleep.py.exp"
+     }
+    },
+    {
+     "name": "micropython_stack_use",
+     "args": [
+      "/tests/micropython/stack_use.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/stack_use.py.exp"
+     }
+    },
+    {
+     "name": "misc_non_compliant",
+     "args": [
+      "/tests/misc/non_compliant.py"
+     ],
+     "env": [
+      "PWD=/tests/misc"
+     ],
+     "files": [
+      {
+       "from": "tests/misc",
+       "to": "tests/misc"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/misc/non_compliant.py.exp"
+     }
+    },
+    {
+     "name": "misc_non_compliant_lexer",
+     "args": [
+      "/tests/misc/non_compliant_lexer.py"
+     ],
+     "env": [
+      "PWD=/tests/misc"
+     ],
+     "files": [
+      {
+       "from": "tests/misc",
+       "to": "tests/misc"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/misc/non_compliant_lexer.py.exp"
+     }
+    },
+    {
+     "name": "misc_sys_atexit",
+     "args": [
+      "/tests/misc/sys_atexit.py"
+     ],
+     "env": [
+      "PWD=/tests/misc"
+     ],
+     "files": [
+      {
+       "from": "tests/misc",
+       "to": "tests/misc"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/misc/sys_atexit.py.exp"
+     }
+    },
+    {
+     "name": "unicode_bytes_decode_encoding",
+     "args": [
+      "/tests/unicode/bytes_decode_encoding.py"
+     ],
+     "env": [
+      "PWD=/tests/unicode"
+     ],
+     "files": [
+      {
+       "from": "tests/unicode",
+       "to": "tests/unicode"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/unicode/bytes_decode_encoding.py.exp"
+     }
+    }
+   ],
+   "defines": {
+    "MPY_GC_STRESS": "1"
+   }
+  },
+  {
+   "name": "micropython-nothrow",
+   "sources": [
+    "py/*.c",
+    "extmod/machine_adc.c",
+    "extmod/machine_adc_block.c",
+    "extmod/machine_bitstream.c",
+    "extmod/machine_can.c",
+    "extmod/machine_i2c.c",
+    "extmod/machine_i2c_target.c",
+    "extmod/machine_i2s.c",
+    "extmod/machine_mem.c",
+    "extmod/machine_pinbase.c",
+    "extmod/machine_pulse.c",
+    "extmod/machine_pwm.c",
+    "extmod/machine_signal.c",
+    "extmod/machine_spi.c",
+    "extmod/machine_timer.c",
+    "extmod/machine_uart.c",
+    "extmod/machine_usb_device.c",
+    "extmod/machine_wdt.c",
+    "extmod/modasyncio.c",
+    "extmod/modbinascii.c",
+    "extmod/modbluetooth.c",
+    "extmod/modbtree.c",
+    "extmod/modcryptolib.c",
+    "extmod/moddeflate.c",
+    "extmod/modframebuf.c",
+    "extmod/modhashlib.c",
+    "extmod/modheapq.c",
+    "extmod/modjson.c",
+    "extmod/modlwip.c",
+    "extmod/modmachine.c",
+    "extmod/modmarshal.c",
+    "extmod/modnetwork.c",
+    "extmod/modonewire.c",
+    "extmod/modopenamp.c",
+    "extmod/modopenamp_remoteproc.c",
+    "extmod/modopenamp_remoteproc_store.c",
+    "extmod/modos.c",
+    "extmod/modplatform.c",
+    "extmod/modrandom.c",
+    "extmod/modre.c",
+    "extmod/modselect.c",
+    "extmod/modsocket.c",
+    "extmod/modtime.c",
+    "extmod/modtls_axtls.c",
+    "extmod/modtls_mbedtls.c",
+    "extmod/moductypes.c",
+    "extmod/modvfs.c",
+    "extmod/modwebrepl.c",
+    "extmod/modwebsocket.c",
+    "extmod/mpbthci.c",
+    "extmod/network_cyw43.c",
+    "extmod/network_esp_hosted.c",
+    "extmod/network_lwip.c",
+    "extmod/network_ninaw10.c",
+    "extmod/network_ppp_lwip.c",
+    "extmod/network_usbd_ncm.c",
+    "extmod/network_wiznet5k.c",
+    "extmod/os_dupterm.c",
+    "extmod/vfs.c",
+    "extmod/vfs_blockdev.c",
+    "extmod/vfs_fat.c",
+    "extmod/vfs_fat_diskio.c",
+    "extmod/vfs_fat_file.c",
+    "extmod/vfs_lfs.c",
+    "extmod/vfs_lfsx.c",
+    "extmod/vfs_lfsx_file.c",
+    "extmod/vfs_reader.c",
+    "extmod/vfs_rom.c",
+    "extmod/vfs_rom_file.c",
+    "extmod/virtpin.c",
+    "ours:port/vfs_posix_wasi.c",
+    "ours:port/vfs_posix_file_wasi.c",
+    "lib/oofatfs/ff.c",
+    "lib/oofatfs/ffunicode.c",
+    "lib/littlefs/lfs1.c",
+    "lib/littlefs/lfs1_util.c",
+    "lib/littlefs/lfs2.c",
+    "lib/littlefs/lfs2_util.c",
+    "shared/runtime/gchelper_generic.c",
+    "shared/timeutils/timeutils.c",
+    "shared/libc/abort_.c",
+    "shared/libc/printf.c",
+    "ours:port/main.c",
+    "ours:port/mphal.c",
+    "ours:port/gccollect.c"
+   ],
+   "include": [
+    "ours:nothrow"
+   ],
+   "defines": {
+    "MPY_NO_COLLECT": "1",
+    "MPY_HEAP_SIZE": "268435456"
+   },
+   "stackSize": 1048576,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "hello.py"
+     ],
+     "files": [
+      {
+       "from": "ours:tests/hello.py",
+       "to": "hello.py"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "hello 1267650600228229401496703205376 [0, 1, 4, 9, 16] {'a': 1.5} 3.142"
+      ],
+      "stderrEmpty": true
+     }
+    },
+    {
+     "name": "perfbench",
+     "args": [
+      "perfbench.py",
+      "tests/perf_bench",
+      "1000",
+      "1000",
+      "1"
+     ],
+     "files": [
+      {
+       "from": "tests/perf_bench",
+       "to": "tests/perf_bench"
+      },
+      {
+       "from": "ours:bench/perfbench.py",
+       "to": "perfbench.py"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       "bm_chaos 1000 0",
+       "bm_fannkuch 8 22",
+       "bm_fft 10240 (True, True)",
+       "bm_float 15000 Point(0.8944, 1.0000, 0.4472)",
+       "bm_hexiom 25 (True, '  3 4 2\\n 2 4 4 .\\n. . . 4 2\\n . 2 4 3\\n  . 2 .')",
+       "bm_nqueens 10000 40",
+       "bm_pidigits 500 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909",
+       "bm_wordcount 80 (80, 800, 640)",
+       "core_locals 80 (80, 800, 640)",
+       "core_qstr 40 None",
+       "core_str 60 ('', '\\nExplicit is better than implicit.\\nSimple is bett')",
+       "core_yield_from 200 199990000",
+       "misc_aes 1024 True",
+       "misc_mandel 6400 None",
+       "misc_pystone 4000 0",
+       "misc_raytrace 972 None"
+      ]
+     }
+    }
+   ],
+   "workload": {
+    "args": [
+     "perfbench.py",
+     "tests/perf_bench",
+     "1000",
+     "1000",
+     "1"
+    ],
+    "files": [
+     {
+      "from": "tests/perf_bench",
+      "to": "tests/perf_bench"
+     },
+     {
+      "from": "ours:bench/perfbench.py",
+      "to": "perfbench.py"
+     }
+    ],
+    "check": {
+     "exit": 0,
+     "stdoutContains": [
+      "bm_chaos 1000 0",
+      "bm_fannkuch 8 22",
+      "bm_fft 10240 (True, True)",
+      "bm_float 15000 Point(0.8944, 1.0000, 0.4472)",
+      "bm_hexiom 25 (True, '  3 4 2\\n 2 4 4 .\\n. . . 4 2\\n . 2 4 3\\n  . 2 .')",
+      "bm_nqueens 10000 40",
+      "bm_pidigits 500 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909",
+      "bm_wordcount 80 (80, 800, 640)",
+      "core_locals 80 (80, 800, 640)",
+      "core_qstr 40 None",
+      "core_str 60 ('', '\\nExplicit is better than implicit.\\nSimple is bett')",
+      "core_yield_from 200 199990000",
+      "misc_aes 1024 True",
+      "misc_mandel 6400 None",
+      "misc_pystone 4000 0",
+      "misc_raytrace 972 None"
+     ]
+    }
+   }
+  }
+ ],
+ "workarounds": [
+  {
+   "flag": "-fgc-roots=gc_collect",
+   "what": "ctk-c's -fgc-roots: before every call that may reach gc_collect, the values live across it are stored into the caller's frame on the shadow stack, which port/gccollect.c scans (resolving pointers into a block to its head)",
+   "why": "MicroPython's GC finds roots by scanning the C stack; compiled to Wasm (and from mid to any target) a function's values are Wasm locals or registers, invisible to a scan of memory: without the flag a collection frees live objects (with MPY_GC_STRESS even hello fails). CTK-024's design doc \u00a73"
+  },
+  {
+   "what": "py/qstrdefs.generated.h, moduledefs.h, root_pointers.h and mpversion.h are made by ours:genhdr.ts (manifest `generate`) with ctk-c's preprocessor, in gen:",
+   "why": "upstream makes them with Python scripts run on the C preprocessor's output; the harness runs nothing from the download. Checked against upstream's own (the native build of the same configuration): the same qstrs, modules and root pointers"
+  },
+  {
+   "what": "extmod/vfs_posix.c and vfs_posix_file.c are compiled through ours:port/vfs_posix_wasi.c and vfs_posix_file_wasi.c, whose wrappers of open, read, stat, mkdir, \u2026 leave Linux's errno number in errno on failure (port/errno_wasi.h); MICROPY_USE_INTERNAL_ERRNO",
+   "why": "wasi-libc numbers errors as WASI does (ENOENT 44, EINVAL 28); the tests print Linux's numbers (2, 22), which MicroPython's internal errno uses"
+  },
+  {
+   "define": "FFCONF_H",
+   "what": "\"lib/oofatfs/ffconf.h\", and extmod.mk's defines for FAT and littlefs (MICROPY_VFS_FAT, MICROPY_VFS_LFS1/2, LFS*_NO_*)",
+   "why": "what upstream's extmod.mk passes on the command line for MICROPY_VFS_FAT=1 MICROPY_VFS_LFS1=1 MICROPY_VFS_LFS2=1 (extmod/modvfs.c includes ff.h, which includes FFCONF_H, unconditionally)"
+  }
+ ],
+ "notes": [
+  "MicroPython built with ours:port, a WASI port of our own in the shape of upstream's ports/minimal and ports/unix (ROM level EVERYTHING, NLR by setjmp, VfsPosix at /, FAT and littlefs in memory; no threads, sockets, select, asyncio, machine, native emitters, SSL, REPL). The same port builds natively with upstream's Makefile machinery (ours:port/Makefile): the gcc build is the reference.",
+  "Runs: the tests of the release's tests/ (basics, micropython, misc, extmod, float, import, io, stress, unicode) that ship a .exp file and that the gcc build passes as the harness judges (all of stdout equal to the .exp, exit 0), each in a fresh copy of its directory with PWD set to it (the WASI port changes to it). CTK-024's scripts/12-manifest-runs.py writes them from upstream run-tests.py's results; its scripts/20-reproduce.sh runs run-tests.py itself on the gcc and ctk-c builds (pass, fail and skip counts in the ticket).",
+  "micropython-gcstress: the same program with MPY_GC_STRESS, a collection before every allocation (gc_alloc_threshold 0): the stress test of -fgc-roots; every run but stress/ (too slow under it).",
+  "micropython-nothrow: the one program the reference build (clang --target=wasm32, then our backend) can run, for the timing table's fourth build: clang compiles a real setjmp to Wasm exception handling, which apps/wasm does not implement ('malformed section id', a tag section; as for Lua), so its setjmp (ours:nothrow/setjmp.h) returns once and longjmp stops the program; and clang's module keeps its values in Wasm locals the GC's scan cannot see, so it never collects (MPY_NO_COLLECT, a 256 MiB heap: too small fails with MemoryError, never wrongly). Its runs raise no exception. The other programs have no reference build.",
+  "Known failures (both programs): extmod/vfs_posix_enoent.py and vfs_posix_paths.py: wasi-libc keeps the working directory as a string (chdir does not resolve '..', getcwd does not fail when the directory is gone); the gcc build passes both."
+ ]
+}

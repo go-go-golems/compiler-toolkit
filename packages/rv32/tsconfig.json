@@ -1,0 +1,22 @@
+{
+  // Type-checks the sources, the tests and the tools (npm run check). The package's own name resolves to src/index.ts
+  // through the "ctk-source" export condition, as it does for the tests under node.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "customConditions": ["ctk-source"],
+    "lib": ["es2022"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "test", "tools"]
+}

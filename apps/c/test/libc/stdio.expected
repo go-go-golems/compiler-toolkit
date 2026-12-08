@@ -1,0 +1,29 @@
+first a
+unget Z
+line 3 [bc
+]line 12 [hello world
+]line 15 [this line is lo]
+line 15 [nger than fifte]
+line 3 [en
+]line 10 [stop here
+]rest: 8 words, 38 chars, eof 1 err 0
+again 1
+cleared 0
+puts line
+puts >= 0: 1
+fputs text
+fputs 1
+Pputchar 80
+abcdeffwrite 3
+
+printf returns 0
+x12y
+fprintf returns 5
+fopen NULL errno set 1
+fileno 0 1 2
+EOF -1 BUFSIZ>0 1
+[stderr]
+to stderr 7
+more stderr
+!
+[exit 0]

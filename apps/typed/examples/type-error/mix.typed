@@ -1,0 +1,4 @@
+// mix.typed: an i32 where scale wants an f32
+function mix(a: f32, n: i32): f32 {
+    return scale(a, n) + 0.5;
+}

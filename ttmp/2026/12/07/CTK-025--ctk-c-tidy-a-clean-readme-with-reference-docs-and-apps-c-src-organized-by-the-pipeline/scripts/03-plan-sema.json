@@ -1,0 +1,22 @@
+{
+  "source": "apps/c/src/sema/sema.ts",
+  "modules": {
+    "decl.ts": ["Sema.withMode", "Sema.baseType", "Sema.baseType0", "Sema.structType", "Sema.enumType", "Sema.alignSpec", "Sema.attrAlign",
+      "Sema.innerQuals", "Sema.topQualified", "Sema.qualsKnown", "Sema.topConst", "Sema.declType", "Sema.derive", "Sema.typeName", "Sema.decl",
+      "Sema.declareFunc", "Sema.symAttrs", "Sema.declareVar", "Sema.funcDef", "adjustParam"],
+    "init.ts": ["Sema.initializer", "Sema.stringInit", "Sema.fillAggregate", "Sema.fillMember", "Sema.fillOne", "Sema.checkStaticInit", "Sema.zero",
+      "Sema.strLit", "Sema.strLitOf", "Sema.compoundLiteral", "flattenStatic", "stringOf", "isIntegerArray", "isCharArrayFor", "posOfInit", "fieldPath"],
+    "stmt.ts": ["Sema.block", "Sema.cond", "Sema.asm", "Sema.stmt", "Sema.stmt0", "Sema.loopBody"],
+    "expr.ts": ["Sema.value", "Sema.rvalue", "Sema.bitFieldPromotion", "Sema.convert", "Sema.isNullConst", "Sema.assignConv", "Sema.markAddr",
+      "Sema.intConst", "Sema.expr", "Sema.ptrAdd", "Sema.sizeExpr", "Sema.complexBinary", "Sema.binary", "Sema.checkModifiable", "Sema.assign",
+      "Sema.incdec", "Sema.unary", "Sema.conditional", "Sema.call", "Sema.defaultPromote", "isLvalue", "intLiteralType", "sideEffectFree"],
+    "builtins.ts": ["Sema.overflow", "Sema.builtin", "Sema.libCall", "LIB_BUILTINS", "OVERFLOW_FN", "CHARP"]
+  },
+  "objects": {
+    "decl.ts": { "Sema": "declMethods" },
+    "init.ts": { "Sema": "initMethods" },
+    "stmt.ts": { "Sema": "stmtMethods" },
+    "expr.ts": { "Sema": "exprMethods" },
+    "builtins.ts": { "Sema": "builtinMethods" }
+  }
+}

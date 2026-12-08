@@ -1,0 +1,135 @@
+{
+ "div": 1,
+ "rv32_opt": {},
+ "img_dir": "out/img-08-sched",
+ "layout": {
+  "heap": [
+   1341128704,
+   262144
+  ],
+  "stack": [
+   1341390848,
+   262144
+  ],
+  "hooks": 1056964608,
+  "code": [
+   1258291200,
+   1275068416
+  ],
+  "mems": [
+   1207959552,
+   1258291200
+  ]
+ },
+ "rows": [
+  {
+   "name": "matmul",
+   "n": 2,
+   "checksum": "0xb99dc787",
+   "cycles": 645867439.1639829,
+   "instret": 543124263,
+   "code_bytes": 18616,
+   "l1d_misses": 94707,
+   "l2_misses": 30,
+   "mispredicts": 1676450,
+   "cyc": {
+    "retire": 543124263,
+    "hz.load": 309501,
+    "hz.mul": 6235583,
+    "br.hit0": 16497,
+    "br.hit1": 308107,
+    "br.hit2": 8563,
+    "br.nobtb": 71904774,
+    "br.mis": 6130778,
+    "ret.hit": 2140276,
+    "ret.miss": 14918320,
+    "i.l2": 134,
+    "i.psram": 985,
+    "d.l2": 738389,
+    "d.sram": 1816,
+    "s.l2": 26419,
+    "s.psram": 2944,
+    "s.sram": 90
+   },
+   "host_s": 100.59
+  },
+  {
+   "name": "nbody",
+   "n": 8000,
+   "checksum": "0xbe83e3d3",
+   "cycles": 641893108.5216951,
+   "instret": 552355775,
+   "code_bytes": 9852,
+   "l1d_misses": 2,
+   "l2_misses": 9,
+   "mispredicts": 6348220,
+   "cyc": {
+    "retire": 552355775,
+    "hz.load": 491321,
+    "hz.mul": 5680541,
+    "br.hit0": 63729,
+    "br.hit1": 1804852,
+    "br.hit2": 47110,
+    "br.nobtb": 45859692,
+    "br.mis": 23215441,
+    "ret.hit": 1774317,
+    "ret.miss": 10599729,
+    "i.l2": 110,
+    "i.psram": 493
+   },
+   "host_s": 64.6
+  },
+  {
+   "name": "mandelbrot",
+   "n": 4,
+   "checksum": "0x183990e8",
+   "cycles": 753116294.5655864,
+   "instret": 626873904,
+   "code_bytes": 1872,
+   "l1d_misses": 0,
+   "l2_misses": 3,
+   "mispredicts": 6160060,
+   "cyc": {
+    "retire": 626873904,
+    "hz.load": 641868,
+    "hz.mul": 5789396,
+    "br.hit0": 305167,
+    "br.hit1": 1099445,
+    "br.hit2": 16389,
+    "br.nobtb": 74312206,
+    "br.mis": 22527339,
+    "ret.hit": 2809239,
+    "ret.miss": 18741341
+   },
+   "host_s": 94.897
+  },
+  {
+   "name": "jacobi2d",
+   "n": 44,
+   "checksum": "0x6cb38568",
+   "cycles": 610688985.2532655,
+   "instret": 532919761,
+   "code_bytes": 13204,
+   "l1d_misses": 203848,
+   "l2_misses": 0,
+   "mispredicts": 5376590,
+   "cyc": {
+    "retire": 532919761,
+    "hz.load": 18287,
+    "hz.mul": 3128707,
+    "br.hit0": 1522706,
+    "br.hit1": 2549122,
+    "br.hit2": 50402,
+    "br.nobtb": 30878156,
+    "br.mis": 19662190,
+    "ret.hit": 2171914,
+    "ret.miss": 16362741,
+    "i.l2": 37,
+    "d.l2": 840238,
+    "d.sram": 9,
+    "s.l2": 584715
+   },
+   "host_s": 69.781
+  }
+ ]
+}

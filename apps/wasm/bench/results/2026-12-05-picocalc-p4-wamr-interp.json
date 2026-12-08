@@ -1,0 +1,684 @@
+{
+ "date": "2026-12-05",
+ "engine": "wamr-interp",
+ "board": {
+  "fw": {
+   "project": "p4wasm",
+   "version": "v0.2.0-14-g72c834c-dirty",
+   "date": "Dec  5 2026",
+   "time": "22:31:32",
+   "idf": "v5.4.2",
+   "elf_sha256": "0faf7c50b",
+   "native_bench": false,
+   "engines": true
+  },
+  "chip": {
+   "model": 18,
+   "revision": 103,
+   "cores": 2
+  },
+  "cpu_hz": 360000000,
+  "measured_hz_core0": 360000739,
+  "measured_hz_core1": 359998210,
+  "cache": {
+   "l1i_bytes": -1,
+   "l1d_bytes": -1,
+   "l2_bytes": 262144,
+   "l2_line": 64
+  },
+  "psram": {
+   "bytes": 33554432,
+   "mhz": 200,
+   "xip": true
+  },
+  "heap": {
+   "internal_free": 273679,
+   "psram_free": 31839648,
+   "psram_largest": 31457280
+  },
+  "freertos_hz": 1000
+ },
+ "port": "by-id CH343",
+ "config": "WAMR 2.4.6 (tag WAMR-2.4.6, commit 0fa4211) fast interpreter (CONFIG_WAMR_INTERP_FAST, normal loader), the same component and build; linear memory in PSRAM, 64 KB wasm stack",
+ "modules": {
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rust_lld": "LLD 20.1.5 (/checkout/src/llvm-project/llvm c1118fdbb3024157df7f4cfe765f2b0b4339e8a2) (/home/manuel/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld)",
+  "wasm_cflags": [
+   "--target=wasm32",
+   "-O2",
+   "-nostdlib"
+  ],
+  "wasm_ldflags": [
+   "-flavor",
+   "wasm",
+   "--no-entry",
+   "--export=bench_run"
+  ],
+  "wamrc": "/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/wamr-2.4.6/wamr-compiler/build/wamrc",
+  "wamrc_version": "wamrc 2.4.6",
+  "wamrc_flags": [
+   "--target=riscv32",
+   "--target-abi=ilp32f",
+   "--cpu=generic-rv32",
+   "--cpu-features=+m,+a,+f,+c"
+  ],
+  "modules": [
+   {
+    "name": "fib",
+    "wasm_bytes": 357,
+    "aot_bytes": 880
+   },
+   {
+    "name": "sieve",
+    "wasm_bytes": 793,
+    "aot_bytes": 1344
+   },
+   {
+    "name": "matmul",
+    "wasm_bytes": 1085,
+    "aot_bytes": 2852
+   },
+   {
+    "name": "nbody",
+    "wasm_bytes": 2564,
+    "aot_bytes": 8316
+   },
+   {
+    "name": "mandelbrot",
+    "wasm_bytes": 660,
+    "aot_bytes": 1796
+   },
+   {
+    "name": "fannkuch",
+    "wasm_bytes": 1708,
+    "aot_bytes": 1860
+   },
+   {
+    "name": "sha256",
+    "wasm_bytes": 2128,
+    "aot_bytes": 5264
+   },
+   {
+    "name": "chacha20",
+    "wasm_bytes": 1465,
+    "aot_bytes": 4180
+   },
+   {
+    "name": "crc32",
+    "wasm_bytes": 679,
+    "aot_bytes": 1020
+   },
+   {
+    "name": "quicksort",
+    "wasm_bytes": 1175,
+    "aot_bytes": 2312
+   },
+   {
+    "name": "xorshift64",
+    "wasm_bytes": 464,
+    "aot_bytes": 944
+   },
+   {
+    "name": "jacobi2d",
+    "wasm_bytes": 1039,
+    "aot_bytes": 3932
+   },
+   {
+    "name": "binary_trees",
+    "wasm_bytes": 1487,
+    "aot_bytes": 3596
+   }
+  ]
+ },
+ "method": "each time is the median of 1 timed calls of bench_run(n) on core 1 after 0 untimed warm-up call(s) on one instance (loaded and instantiated once per benchmark), measured with mcycle and converted to ms with the measured clock; interrupts stay enabled (the 1 kHz FreeRTOS tick).",
+ "rows": [
+  {
+   "name": "fib",
+   "n": 48,
+   "checksum": "0x8751db89",
+   "host_checksum": "2270288777",
+   "agree": true,
+   "median_cycles": 9681376418,
+   "median_ms": 26892.845989428668,
+   "min_ms": 26892.845989428668,
+   "max_ms": 26892.845989428668,
+   "cycles": [
+    9681376418
+   ],
+   "module_bytes": 357,
+   "load_us": 587,
+   "instantiate_us": 63,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "sieve",
+   "n": 1,
+   "checksum": "0xe87734a4",
+   "host_checksum": "3900126372",
+   "agree": true,
+   "median_cycles": 6053351467,
+   "median_ms": 16814.94879377317,
+   "min_ms": 16814.94879377317,
+   "max_ms": 16814.94879377317,
+   "cycles": [
+    6053351467
+   ],
+   "module_bytes": 793,
+   "load_us": 963,
+   "instantiate_us": 33,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "matmul",
+   "n": 1,
+   "checksum": "0x18c01208",
+   "host_checksum": "415240712",
+   "agree": true,
+   "median_cycles": 9040410993,
+   "median_ms": 25112.3776226554,
+   "min_ms": 25112.3776226554,
+   "max_ms": 25112.3776226554,
+   "cycles": [
+    9040410993
+   ],
+   "module_bytes": 1085,
+   "load_us": 1451,
+   "instantiate_us": 60,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "nbody",
+   "n": 8000,
+   "checksum": "0xbe83e3d3",
+   "host_checksum": "3196314579",
+   "agree": true,
+   "median_cycles": 569892832,
+   "median_ms": 1583.0435156885917,
+   "min_ms": 1583.0435156885917,
+   "max_ms": 1583.0435156885917,
+   "cycles": [
+    569892832
+   ],
+   "module_bytes": 2564,
+   "load_us": 2601,
+   "instantiate_us": 74,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "mandelbrot",
+   "n": 1,
+   "checksum": "0xef51e9a8",
+   "host_checksum": "4015122856",
+   "agree": true,
+   "median_cycles": 2362365856,
+   "median_ms": 6562.160006295587,
+   "min_ms": 6562.160006295587,
+   "max_ms": 6562.160006295587,
+   "cycles": [
+    2362365856
+   ],
+   "module_bytes": 660,
+   "load_us": 683,
+   "instantiate_us": 31,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "fannkuch",
+   "n": 4,
+   "checksum": "0x3cc59ab9",
+   "host_checksum": "1019583161",
+   "agree": true,
+   "median_cycles": 10954168510,
+   "median_ms": 30428.397157863645,
+   "min_ms": 30428.397157863645,
+   "max_ms": 30428.397157863645,
+   "cycles": [
+    10954168510
+   ],
+   "module_bytes": 1708,
+   "load_us": 1628,
+   "instantiate_us": 31,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "sha256",
+   "n": 270,
+   "checksum": "0xe27bf5fa",
+   "host_checksum": "3799774714",
+   "agree": true,
+   "median_cycles": 8123487360,
+   "median_ms": 22565.35486662559,
+   "min_ms": 22565.35486662559,
+   "max_ms": 22565.35486662559,
+   "cycles": [
+    8123487360
+   ],
+   "module_bytes": 2128,
+   "load_us": 1899,
+   "instantiate_us": 40,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "chacha20",
+   "n": 720,
+   "checksum": "0x2e3e109f",
+   "host_checksum": "775819423",
+   "agree": true,
+   "median_cycles": 7680900566,
+   "median_ms": 21335.94099259549,
+   "min_ms": 21335.94099259549,
+   "max_ms": 21335.94099259549,
+   "cycles": [
+    7680900566
+   ],
+   "module_bytes": 1465,
+   "load_us": 1551,
+   "instantiate_us": 34,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "crc32",
+   "n": 1950,
+   "checksum": "0xc520b08a",
+   "host_checksum": "3307253898",
+   "agree": true,
+   "median_cycles": 9608756096,
+   "median_ms": 26691.12186974485,
+   "min_ms": 26691.12186974485,
+   "max_ms": 26691.12186974485,
+   "cycles": [
+    9608756096
+   ],
+   "module_bytes": 679,
+   "load_us": 693,
+   "instantiate_us": 32,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "quicksort",
+   "n": 5,
+   "checksum": "0xea43fa98",
+   "host_checksum": "3930323608",
+   "agree": true,
+   "median_cycles": 8318177564,
+   "median_ms": 23106.163677869397,
+   "min_ms": 23106.163677869397,
+   "max_ms": 23106.163677869397,
+   "cycles": [
+    8318177564
+   ],
+   "module_bytes": 1175,
+   "load_us": 1376,
+   "instantiate_us": 35,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "xorshift64",
+   "n": 10000000,
+   "checksum": "0x270079154382b90c",
+   "host_checksum": "2810379299713104140",
+   "agree": true,
+   "median_cycles": 4219847904,
+   "median_ms": 11721.858017016251,
+   "min_ms": 11721.858017016251,
+   "max_ms": 11721.858017016251,
+   "cycles": [
+    4219847904
+   ],
+   "module_bytes": 464,
+   "load_us": 705,
+   "instantiate_us": 62,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "jacobi2d",
+   "n": 1,
+   "checksum": "0xef1a492d",
+   "host_checksum": "4011477293",
+   "agree": true,
+   "median_cycles": 949514585,
+   "median_ms": 2637.553628391652,
+   "min_ms": 2637.553628391652,
+   "max_ms": 2637.553628391652,
+   "cycles": [
+    949514585
+   ],
+   "module_bytes": 1039,
+   "load_us": 1117,
+   "instantiate_us": 32,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  },
+  {
+   "name": "binary_trees",
+   "n": 1,
+   "checksum": "0x568c4a97",
+   "host_checksum": "1452034711",
+   "agree": true,
+   "median_cycles": 13558967191,
+   "median_ms": 37663.98502648111,
+   "min_ms": 37663.98502648111,
+   "max_ms": 37663.98502648111,
+   "cycles": [
+    13558967191
+   ],
+   "module_bytes": 1487,
+   "load_us": 1565,
+   "instantiate_us": 61,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0
+  }
+ ],
+ "raw": [
+  {
+   "engine": "wamr-interp",
+   "bench": "fib",
+   "n": 48,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0x8751db89",
+   "cycles": [
+    9681376418
+   ],
+   "module_bytes": 357,
+   "load_us": 587,
+   "instantiate_us": 63,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 205935,
+   "psram_free": 31640612,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "sieve",
+   "n": 1,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xe87734a4",
+   "cycles": [
+    6053351467
+   ],
+   "module_bytes": 793,
+   "load_us": 963,
+   "instantiate_us": 33,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 204863,
+   "psram_free": 23251572,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "matmul",
+   "n": 1,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0x18c01208",
+   "cycles": [
+    9040410993
+   ],
+   "module_bytes": 1085,
+   "load_us": 1451,
+   "instantiate_us": 60,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 204107,
+   "psram_free": 30067028,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "nbody",
+   "n": 8000,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xbe83e3d3",
+   "cycles": [
+    569892832
+   ],
+   "module_bytes": 2564,
+   "load_us": 2601,
+   "instantiate_us": 74,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 201743,
+   "psram_free": 31638292,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "mandelbrot",
+   "n": 1,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xef51e9a8",
+   "cycles": [
+    2362365856
+   ],
+   "module_bytes": 660,
+   "load_us": 683,
+   "instantiate_us": 31,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 205483,
+   "psram_free": 31640308,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "fannkuch",
+   "n": 4,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0x3cc59ab9",
+   "cycles": [
+    10954168510
+   ],
+   "module_bytes": 1708,
+   "load_us": 1628,
+   "instantiate_us": 31,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 203579,
+   "psram_free": 31639252,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "sha256",
+   "n": 270,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xe27bf5fa",
+   "cycles": [
+    8123487360
+   ],
+   "module_bytes": 2128,
+   "load_us": 1899,
+   "instantiate_us": 40,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 202231,
+   "psram_free": 31638804,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "chacha20",
+   "n": 720,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0x2e3e109f",
+   "cycles": [
+    7680900566
+   ],
+   "module_bytes": 1465,
+   "load_us": 1551,
+   "instantiate_us": 34,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 202951,
+   "psram_free": 31639508,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "crc32",
+   "n": 1950,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xc520b08a",
+   "cycles": [
+    9608756096
+   ],
+   "module_bytes": 679,
+   "load_us": 693,
+   "instantiate_us": 32,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 205195,
+   "psram_free": 31640276,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "quicksort",
+   "n": 5,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xea43fa98",
+   "cycles": [
+    8318177564
+   ],
+   "module_bytes": 1175,
+   "load_us": 1376,
+   "instantiate_us": 35,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 203863,
+   "psram_free": 30591188,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "xorshift64",
+   "n": 10000000,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0x270079154382b90c",
+   "cycles": [
+    4219847904
+   ],
+   "module_bytes": 464,
+   "load_us": 705,
+   "instantiate_us": 62,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 205771,
+   "psram_free": 31640516,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "jacobi2d",
+   "n": 1,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0xef1a492d",
+   "cycles": [
+    949514585
+   ],
+   "module_bytes": 1039,
+   "load_us": 1117,
+   "instantiate_us": 32,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 204407,
+   "psram_free": 27445588,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "engine": "wamr-interp",
+   "bench": "binary_trees",
+   "n": 1,
+   "warmup": 0,
+   "runs": 1,
+   "checksum": "0x568c4a97",
+   "cycles": [
+    13558967191
+   ],
+   "module_bytes": 1487,
+   "load_us": 1565,
+   "instantiate_us": 61,
+   "memory_base": "0x481d0020",
+   "memory_bytes": 65536,
+   "aot_code_bytes": 0,
+   "aot_sync_cycles": 0,
+   "internal_free": 203463,
+   "psram_free": 23250836,
+   "core": 1,
+   "checksums_agree": true
+  }
+ ]
+}

@@ -1,0 +1,112 @@
+== 
+compiled without profiling in 10243 ms -> /tmp/ctk028-doom/doom-native-plain.so
+exit 255, 5485 ms in all; timed 7117 gametics in 191 realtics (1304.162354 fps); ctkc-doom: frames 7156 ms 5465 last 9f415cb5
+== --mode calls
+compiled without profiling in 10425 ms -> /tmp/ctk028-doom/doom-native-plain.so
+exit 255, 5473 ms in all; timed 7117 gametics in 190 realtics (1311.026367 fps); ctkc-doom: frames 7156 ms 5449 last 9f415cb5
+== --mode blocks
+compiled without profiling in 11132 ms -> /tmp/ctk028-doom/doom-native-plain.so
+exit 255, 5414 ms in all; timed 7117 gametics in 188 realtics (1324.973389 fps); ctkc-doom: frames 7156 ms 5392 last 9f415cb5
+== --mode time
+compiled without profiling in 11256 ms -> /tmp/ctk028-doom/doom-native-plain.so
+exit 255, 5735 ms in all; timed 7117 gametics in 199 realtics (1251.733643 fps); ctkc-doom: frames 7156 ms 5710 last 9f415cb5
+== calls
+compiled calls in 11626 ms -> /tmp/ctk028-doom/doom-native-calls.so
+exit 255, 5660 ms in all; timed 7117 gametics in 197 realtics (1264.441650 fps); ctkc-doom: frames 7156 ms 5637 last 9f415cb5
+ctk profile (calls): 352 functions called
+      calls  function
+   13694107  R_MakeSpans
+   10634192  R_DrawColumn
+    5128044  R_GetColumn
+    4706368  R_PointOnSide
+    3465430  R_PointToAngle
+    3133749  R_DrawMaskedColumn
+    2646858  W_CacheLumpNum
+    2462298  P_MobjThinker
+    2139755  P_DivlineSide
+    1813858  R_DrawSpan
+    1813858  R_MapPlane
+    1397840  PIT_CheckLine
+    1109330  R_AddLine
+    1021437  PIT_CheckThing
+     773225  R_ScaleFromGlobalAngle
+     670476  P_CrossBSPNode
+     624654  R_CheckPlane
+     615944  R_FindPlane
+     602481  R_RenderBSPNode
+     595365  R_CheckBBox
+     408634  R_PointToDist
+     408634  R_RenderSegLoop
+     408634  R_StoreWallRange
+     350787  R_PointInSubsector
+     339032  R_Subsector
+== blocks
+compiled blocks in 12583 ms -> /tmp/ctk028-doom/doom-native-blocks.so
+exit 255, 6113 ms in all; timed 7117 gametics in 212 realtics (1174.976440 fps); ctkc-doom: frames 7156 ms 6090 last 9f415cb5
+ctk profile (blocks): 352 functions called
+      calls  function
+   13694107  R_MakeSpans
+   10634192  R_DrawColumn
+    5128044  R_GetColumn
+    4706368  R_PointOnSide
+    3465430  R_PointToAngle
+    3133749  R_DrawMaskedColumn
+    2646858  W_CacheLumpNum
+    2462298  P_MobjThinker
+    2139755  P_DivlineSide
+    1813858  R_DrawSpan
+    1813858  R_MapPlane
+    1397840  PIT_CheckLine
+    1109330  R_AddLine
+    1021437  PIT_CheckThing
+     773225  R_ScaleFromGlobalAngle
+     670476  P_CrossBSPNode
+     624654  R_CheckPlane
+     615944  R_FindPlane
+     602481  R_RenderBSPNode
+     595365  R_CheckBBox
+     408634  R_PointToDist
+     408634  R_RenderSegLoop
+     408634  R_StoreWallRange
+     350787  R_PointInSubsector
+     339032  R_Subsector
+
+      count  values  block
+  317864166      15  R_DrawColumn:loop7  /doomgeneric/r_draw.c:139 /doomgeneric/r_draw.c:141 /doomgeneric/r_draw.c:142
+  106932639      18  R_DrawSpan:loop6  /doomgeneric/r_draw.c:628 /doomgeneric/r_draw.c:629 /doomgeneric/r_draw.c:630
+   10600249      31  R_DrawColumn:join4  /doomgeneric/r_draw.c:125 /doomgeneric/r_draw.c:129 /doomgeneric/r_draw.c:130
+== time
+compiled time in 13374 ms -> /tmp/ctk028-doom/doom-native-time.so
+exit 255, 8909 ms in all; timed 7117 gametics in 310 realtics (803.532288 fps); ctkc-doom: frames 7156 ms 8887 last 9f415cb5
+ctk profile (time): 352 functions called
+      calls     self ms     incl ms  function
+       7156    3622.588    3622.588  I_FinishUpdate
+       7116    1087.654    8099.317  D_Display
+   10634192     794.359     794.359  R_DrawColumn
+       7116     331.971    1046.302  R_DrawPlanes
+   13694107     331.575     661.085  R_MakeSpans
+     408634     320.517    1080.111  R_RenderSegLoop
+    1813858     235.860     235.860  R_DrawSpan
+    3133749     232.001     425.546  R_DrawMaskedColumn
+    5128044     159.250     212.342  R_GetColumn
+    4706368     103.190     103.190  R_PointOnSide
+     350787      99.220     187.769  R_PointInSubsector
+    1813858      93.649     329.510  R_MapPlane
+    1109330      92.775    1399.421  R_AddLine
+    3465430      87.923      87.923  R_PointToAngle
+     408634      85.239    1226.100  R_StoreWallRange
+     131249      74.075     317.400  R_DrawVisSprite
+    2646858      66.810      72.920  W_CacheLumpNum
+    2462298      65.522     653.068  P_MobjThinker
+       7117      63.307     749.886  P_Ticker
+     602481      60.796   21813.837  R_RenderBSPNode
+     670476      55.064    1673.193  P_CrossBSPNode
+     339032      54.724    1511.787  R_Subsector
+     314645      54.483     115.358  P_BlockLinesIterator
+     242758      48.848     299.323  P_CheckPosition
+    2139755      47.709      47.709  P_DivlineSide
+
+      count  values  block
+  317864166      15  R_DrawColumn:loop7  /doomgeneric/r_draw.c:139 /doomgeneric/r_draw.c:141 /doomgeneric/r_draw.c:142
+  106932639      18  R_DrawSpan:loop6  /doomgeneric/r_draw.c:628 /doomgeneric/r_draw.c:629 /doomgeneric/r_draw.c:630
+   10600249      31  R_DrawColumn:join4  /doomgeneric/r_draw.c:125 /doomgeneric/r_draw.c:129 /doomgeneric/r_draw.c:130

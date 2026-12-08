@@ -1,0 +1,23 @@
+{
+  "name": "@go-go-golems/ctk-query",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Q1: a SQL subset compiled to logical plans, optimized, lowered to physical plans and executed, on the compiler toolkit",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/checks.test.ts",
+    "q1": "node --conditions=ctk-source src/cli.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "^0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

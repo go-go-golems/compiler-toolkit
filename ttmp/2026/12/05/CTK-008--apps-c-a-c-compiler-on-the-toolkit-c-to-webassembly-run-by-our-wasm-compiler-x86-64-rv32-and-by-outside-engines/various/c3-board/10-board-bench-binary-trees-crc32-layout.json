@@ -1,0 +1,157 @@
+{
+ "date": "2026-12-06T11:34:45.034Z",
+ "board": {
+  "fw": {
+   "project": "p4wasm",
+   "version": "v0.2.0-186-g7986fbb-dirty",
+   "date": "Dec  6 2026",
+   "time": "06:31:54",
+   "idf": "v5.4.2",
+   "elf_sha256": "32ea2ba18",
+   "native_bench": false,
+   "engines": true
+  },
+  "chip": {
+   "model": 18,
+   "revision": 103,
+   "cores": 2
+  },
+  "cpu_hz": 360000000,
+  "measured_hz_core0": 359998380,
+  "measured_hz_core1": 359999925,
+  "cache": {
+   "l1i_bytes": -1,
+   "l1d_bytes": -1,
+   "l2_bytes": 262144,
+   "l2_line": 64
+  },
+  "psram": {
+   "bytes": 33554432,
+   "mhz": 200,
+   "xip": true
+  },
+  "heap": {
+   "internal_free": 202071,
+   "psram_free": 30390228,
+   "psram_largest": 29884416
+  },
+  "freertos_hz": 1000
+ },
+ "dir": "/tmp/claude-1000/s/143966256292/scratchpad/c3/board5",
+ "sets": [
+  "clang",
+  "ctkc6"
+ ],
+ "runs": 5,
+ "warmup": 1,
+ "rows": [
+  {
+   "name": "crc32",
+   "set": "clang",
+   "n": 1950,
+   "checksum": "0xc520b08a",
+   "host_checksum": "3307253898",
+   "agree": true,
+   "median_cycles": 370964552,
+   "median_instret": 370256076,
+   "median_ms": 1030.4573035674937,
+   "cycles": [
+    370966952,
+    370963287,
+    370964691,
+    370963299,
+    370964552
+   ],
+   "instret": [
+    370256090,
+    370255448,
+    370256097,
+    370255455,
+    370256076
+   ],
+   "code_bytes": 4164,
+   "image_bytes": 4740
+  },
+  {
+   "name": "crc32",
+   "set": "ctkc6",
+   "n": 1950,
+   "checksum": "0xc520b08a",
+   "host_checksum": "3307253898",
+   "agree": true,
+   "median_cycles": 357044128,
+   "median_instret": 356343418,
+   "median_ms": 991.7894510672467,
+   "cycles": [
+    357044128,
+    357045264,
+    357044246,
+    357043792,
+    357043935
+   ],
+   "instret": [
+    356343432,
+    356342888,
+    356343425,
+    356343362,
+    356343418
+   ],
+   "code_bytes": 2788,
+   "image_bytes": 3672
+  },
+  {
+   "name": "binary_trees",
+   "set": "clang",
+   "n": 1,
+   "checksum": "0x568c4a97",
+   "host_checksum": "1452034711",
+   "agree": true,
+   "median_cycles": 705924929,
+   "median_instret": 530077972,
+   "median_ms": 1960.9029890770116,
+   "cycles": [
+    706000358,
+    705983435,
+    705924929,
+    705835905,
+    705852039
+   ],
+   "instret": [
+    530078140,
+    530078217,
+    530077622,
+    530077958,
+    530077972
+   ],
+   "code_bytes": 2228,
+   "image_bytes": 2948
+  },
+  {
+   "name": "binary_trees",
+   "set": "ctkc6",
+   "n": 1,
+   "checksum": "0x568c4a97",
+   "host_checksum": "1452034711",
+   "agree": true,
+   "median_cycles": 711145123,
+   "median_instret": 545824467,
+   "median_ms": 1975.4035309868468,
+   "cycles": [
+    711027252,
+    711241983,
+    711145123,
+    711232805,
+    711073953
+   ],
+   "instret": [
+    545824439,
+    545825025,
+    545824467,
+    545825144,
+    545824306
+   ],
+   "code_bytes": 1372,
+   "image_bytes": 2328
+  }
+ ]
+}

@@ -1,0 +1,111 @@
+# apps/wasm: a WebAssembly compiler on the toolkit
+
+The plan (ticket CTK-006) is a compiler from WebAssembly to native code, first x86-64 and later RV32, built on
+`@go-go-golems/compiler-toolkit`. This is **phase 1, the front end**: binary modules are decoded, validated and
+translated to an SSA IR in which every op has an `eval` with exact Wasm semantics. The toolkit's interpreter runs that
+IR, so the front end is also the reference interpreter that every later stage is checked against. Phase 1 passes the
+spec suite: all of Wasm 1.0, and Wasm 2.0 without SIMD. **Phase 2**
+adds the x86-64 backend (below), which passes the same suite natively. **SIMD** (ticket CTK-009, phase S1): the
+interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; since phase S2 so does the x86-64 backend, in
+both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, which its spec run counts as
+"unsupported".
+
+## Running it
+
+From this directory, or from the repository root (`npm test` there runs every workspace):
+
+```sh
+npm run spec:fetch          # once: the spec suite's test data (a pinned download, below)
+npm test                    # type-check, unit tests and a representative part of the spec suite, twice (the second time with TK_CHECKS=1)
+npm run spec                # the whole spec suite: v1 and v2, one line per script
+npm run spec -- v2 bulk     # one suite, some scripts; -v prints every failure, --notes the refusals with another message
+npm run spec -- --roundtrip # every valid module after Wasm → mid → Wasm (ctk-backend's wasm/), on any engine
+npm run wasm -- decode  m.wasm
+npm run wasm -- validate m.wasm [--v1]
+npm run wasm -- ir      m.wasm [function]        # the IR of every function or of one (index, export or IR name)
+npm run wasm -- run     m.wasm fac-iter 20      # call an export on the interpreter
+```
+
+The spec scripts are the official WebAssembly spec tests converted by wabt's `wast2json` (a JSON script and one
+`.wasm` per module): v1 is the spec at its wg-1.0 tag, v2 the 2.0 draft of March 2024 with SIMD. `npm run spec:fetch`
+takes them from wazero's source release v1.9.0, whose repository carries them, as a GitHub archive pinned by sha256,
+and extracts only those two directories into `$CTK_THIRD_PARTY/wasm-spectest-wazero-1.9.0/{v1,v2}` (default third-party
+directory: `_third_party` beside the repository; `CTK_SPEC_DIR` names another directory with `v1/` and `v2/`). Nothing
+else of wazero is used, and nothing needs Go (`src/spec/data.ts`). v1 runs with the 1.0 features only, v2 with sign extension, the saturating float-to-int conversions,
+multi-value, bulk memory, reference types and SIMD. An engine that cannot run a module (`UnsupportedError`: SIMD on
+RV32, until CTK-009's later phases) has it and every command on its instance counted as "unsupported", a
+column of its own; the invalid SIMD modules are still refused by the front end and checked.
+
+## Compiling to x86-64 and running natively
+
+The backend (packages/backend, `@go-go-golems/ctk-backend`) turns a module into GNU assembler text (Intel syntax) for
+x86-64 Linux; `cc` links it against the runtime library `libctkwasm.so` into a shared object. Needs a C compiler (`cc`,
+gcc or clang) and nothing else.
+
+```sh
+npm run wasm -- asm m.wasm -o m.s [--checked] [--stats]   # the assembler text; --checked adds a bounds check per access
+npm run spec:native                    # the whole spec suite natively (v1, v2): every module compiled, linked, run
+npm run spec:native -- v1 fac --checked   # some scripts, with explicit bounds checks
+(cd ../.. && node --conditions=ctk-source tools/bench/bench.ts check)   # every build of the benchmarks against clang's checksums
+# timed: tools/bench/uu.sh NAME LABEL (on uu's reserved CPU; tools/bench/README.md)
+```
+
+From TypeScript: `compileWasm(bytes, opts)` (`src/compile.ts`; from mid, ctk-backend's `compileMid`) returns the text
+and uses no node APIs; `compileToSo(bytes, so, libDir, opts)` and `buildRuntime(dir)` (`src/native/build.ts`) run `cc`.
+A host loads the `.so` with `dlopen`, finds `ctkw_module_desc`, and instantiates and calls it through the runtime's API
+(`src/native/runtime.h`; `src/native/host.c` is the spec host). With `cExports` and `initSymbol` the object also has
+SysV symbols for its exports and an `int init(void)`, which is how the benchmark driver calls `bench_run`. Native
+outputs go to `out/` (ignored). The runtime ABI (context layout, function objects, traps, calling conventions, the
+module descriptor, v128 values) is the ticket's reference document `reference/02-the-native-runtime-abi.md`. SIMD on
+x86-64 (registers, the lowering of each instruction, what AVX would add) is CTK-009's `reference/01-simd-in-the-ir.md`,
+section "x86-64 (S2)".
+
+Linear memory is an 8 GiB reservation: the default build has no bounds checks and relies on faults, which the
+runtime's signal handler turns into traps. The checked build inserts `mem.check` before every access (an op of
+mid with an `eval`, so `npm run spec -- --legalize bounds` checks the pass on the interpreter); the RV32 backend
+will rely on it.
+
+## Compiling to RV32 and running on the emulator
+
+The RV32 backend (for the ESP32-P4: RV32IMFC, ilp32f) turns a module into a `packages/rv32` code image: bounds checks
+on every access, the RV32 legalization (packages/backend's `src/rv32/legal/`), selection, the shared allocator,
+emission through `packages/rv32`'s assembler. Its `EmuRuntime` (`src/rv32/emu.ts`) instantiates and runs images on
+`packages/rv32`'s emulator, with libgcc's and newlib's helper routines linked once by packages/backend's
+`tools/rv32-helpers.ts` (which needs ESP-IDF's toolchain; its output `src/rv32/helpers-lib.ts` is checked in, so
+nothing else does). `src/rv32/engine.ts` here runs legalized modules on the interpreter (`npm run spec:rv32`).
+
+```sh
+npm run spec:rv32-emu                  # the whole spec suite on the emulator (v1, v2), one machine per script
+npm run spec:rv32-emu -- v2 bulk       # some scripts
+```
+
+From TypeScript: `compileRv32Image(bytes, opts)` (`src/rv32/compile.ts`, no node APIs; from mid, ctk-backend/rv32's
+`compileRv32Mid`) and ctk-backend/rv32's `new EmuRuntime()` (`instantiate`, `call`). The runtime ABI is CTK-007's `reference/02-the-rv32-runtime-abi.md`.
+
+## The pieces
+
+| file | what it does |
+|------|--------------|
+| `src/binary.ts` | the decoder: every section, with the reference interpreter's checks and messages (`assert_malformed`) |
+| `src/validate.ts` | the validator: the spec's algorithm with an operand-type stack and a control stack (`assert_invalid`) |
+| `packages/mid` | the `wasm` IR (`ir.ts`: `tk.frag.edges` and one op per computing instruction, each with `eval`), its semantics (`numeric.ts`, `simd.ts`), the instruction set (`opcodes.ts`), the module description (`module.ts`), the SSA builder (`ssa.ts`), the bounds legalization (`legalize.ts`) and the IR passes (`opt/`): `@go-go-golems/ctk-mid`, shared with the other front ends |
+| `src/translate.ts` | structured control flow to blocks with parameters; locals to SSA with mid's `SsaBuilder` (Braun et al. 2013) |
+| `src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking; `Instance` is mid's `MidRuntime` |
+| `src/spec/` | the spec runner over the spec suite's JSON scripts (`data.ts` fetches them), and the `spectest` host module |
+| `src/compile.ts`, `src/rv32/compile.ts` | a Wasm binary through the front end into a backend: `compileWasm`, `roundTrip`, `compileRv32Image` |
+| packages/backend `src/common/` | target-independent backend parts: register allocation (iterated register coalescing over classes and constraints given as data), edges (critical-edge splitting, parallel copies), block and frame layout |
+| packages/backend `src/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |
+| packages/backend `src/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`), the SIMD lowering table (`simd.ts`) |
+| packages/backend `src/compile.ts` | the pipeline: mid to assembler text (`compileMid`) |
+| packages/backend `src/wasm/encode.ts` | the encoder: a `WasmModule` to bytes, the decoder's inverse for all of Wasm 2.0 (tested on every spec module) |
+| packages/backend `src/wasm/` | Wasm as a target of mid (CTK-015 phase 2): `pipeline.ts` (`emitFunction`, `emitModule`), irreducible control flow made reducible (`reducible.ts`: node splitting within a budget, else a dispatch), stack operands (`stackify.ts`), out of SSA with common/regalloc.ts's unlimited classes (`locals.ts`), Ramsey's "Beyond Relooper" structuring (`structure.ts`), wasm trees (`wtree.ts`, shared with ctk-c) and their emitter (`emit.ts`) |
+| packages/backend `src/rv32/` | RV32: the legalization (`legal/`), machine ops (`ir.ts`), target (`target.ts`), selection (`select.ts`), emission (`emit.ts`), images (`module.ts`), the pipeline (`compile.ts`), the ABI (`abi.ts`), the emulator runtime (`emu.ts`), the helper library (`helpers-lib.ts`, generated) |
+| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`) |
+| `src/spec/native.ts` | the spec scripts on native code, one host process per script |
+| `src/cli.ts` | the command line above |
+
+Values in the IR: i32 is a signed JS number, i64 a signed BigInt, f32 and f64 their bit patterns (a u32 number, a
+u64 BigInt), so neg, abs, copysign, reinterpret, loads, stores and moves keep NaN payloads bit for bit; arithmetic
+that makes a NaN makes the canonical one. A v128 is a frozen array of its 16 bytes, little-endian lanes; the 236 SIMD
+instructions are 18 op kinds with attributes (`shape`, `operation`, `lane`, …), listed in CTK-009's reference document
+"SIMD in the IR". Traps are thrown `Trap` errors with the spec's messages.

@@ -1,0 +1,6 @@
+# Doom on the P4 (CTK-015 phase 4b): freedoom2 DEMO1 -timedemo, LCD off, 2026-12-07, firmware from ../p4b-doom (libc-doom e952f1d + this branch), app-flash
+# doom = 3b54c20's compiler; doom-noopt slot = libc-doom e952f1d's compiler (base); doom-nopromote = 3b54c20 with CTK_OPT_SKIP=promote; gcc = gccdoom (-O2)
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1163 realtics (80.171967 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 73.1 s on the host's clock
+doom-base (slot doom-noopt) freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1400 realtics (66.599998 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 79.9 s on the host's clock
+doom-nopromote freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1185 realtics (78.683548 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 73.7 s on the host's clock
+gcc freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 892 realtics (104.529144 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 62.6 s on the host's clock

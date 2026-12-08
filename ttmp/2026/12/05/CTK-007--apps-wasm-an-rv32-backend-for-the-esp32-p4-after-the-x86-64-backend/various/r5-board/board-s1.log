@@ -1,0 +1,389 @@
+03:59:15 flash start
+apps/wasm/p4/firmware/main/p4_sizes.cmake agrees with apps/wasm/bench/p4.ts
+fib: 357 bytes of wasm, 880 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/fib.aot was generated.
+sieve: 793 bytes of wasm, 1344 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/sieve.aot was generated.
+matmul: 1136 bytes of wasm, 3216 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/matmul.aot was generated.
+nbody: 2564 bytes of wasm, 8316 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/nbody.aot was generated.
+mandelbrot: 660 bytes of wasm, 1796 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/mandelbrot.aot was generated.
+fannkuch: 1708 bytes of wasm, 1860 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/fannkuch.aot was generated.
+sha256: 2128 bytes of wasm, 5264 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/sha256.aot was generated.
+chacha20: 1465 bytes of wasm, 4180 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/chacha20.aot was generated.
+crc32: 679 bytes of wasm, 1020 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/crc32.aot was generated.
+quicksort: 1250 bytes of wasm, 2268 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/quicksort.aot was generated.
+xorshift64: 464 bytes of wasm, 944 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/xorshift64.aot was generated.
+jacobi2d: 988 bytes of wasm, 2940 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/jacobi2d.aot was generated.
+binary_trees: 1487 bytes of wasm, 3596 of AOT
+  Create AoT compiler with:
+  target:        riscv32
+  target cpu:    generic-rv32
+  target triple: riscv32-pc-linux-ilp32f
+  cpu features:  +m,+a,+f,+c
+  opt level:     3
+  size level:    3
+  output format: AoT file
+Compile success, file /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/build/wasm/binary_trees.aot was generated.
+Activating ESP-IDF 5.4
+Setting IDF_PATH to '/home/manuel/esp/esp-idf-5.4.2'.
+* Checking python version ... 3.13.2
+* Checking python dependencies ... OK
+* Deactivating the current ESP-IDF environment (if any) ... OK
+* Establishing a new ESP-IDF environment ... OK
+* Identifying shell ... bash
+* Detecting outdated tools in system ... Found tools that are not used by active ESP-IDF version.
+For removing old versions of xtensa-esp32s3-elf, riscv32-esp-elf-gdb, openocd-esp32, xtensa-esp-elf, xtensa-esp32s2-elf, xtensa-esp32-elf, riscv32-esp-elf, xtensa-esp-elf-gdb, esp32ulp-elf, esp-rom-elfs, esp-clang use command 'python 
+/home/manuel/esp/esp-idf-5.4.2/tools/idf_tools.py uninstall'
+To free up even more space, remove installation packages of those tools.
+Use option python /home/manuel/esp/esp-idf-5.4.2/tools/idf_tools.py uninstall --remove-archives.
+* Shell completion ... Autocompletion code generated
+-- WAMR version: 2.4.6
+-- Build Configurations:
+     Build as target RISCV32_ILP32F
+     Build for platform esp-idf
+     CMAKE_BUILD_TYPE Release
+     BUILD_SHARED_LIBS 
+     WAMR Interpreter enabled
+     Fast interpreter enabled
+     WAMR AOT enabled
+     WAMR Fast JIT disabled
+     WAMR LLVM ORC JIT disabled
+     Libc builtin disabled
+     Libc WASI disabled
+     Multiple modules disabled
+     Wakeup of blocking operations enabled
+     GC performance profiling disabled
+     Quick AOT/JIT entries enabled
+     AOT intrinsics enabled
+     Shrunk memory enabled
+     Extended constant expression disabled
+-- About Wasm Proposals:
+     Always-on:
+       "Multi-value"
+       "Non-trapping float-to-int conversions"
+       "Sign-extension operators"
+       "WebAssembly C and C++ API"
+     Configurable. 0 is OFF. 1 is ON:
+       "Bulk Memory Operation" via WAMR_BUILD_BULK_MEMORY: 1
+       "Extended Constant Expressions" via WAMR_BUILD_EXTENDED_CONST_EXPR: 0
+       "Fixed-width SIMD" via WAMR_BUILD_SIMD: 
+       "Garbage collection" via WAMR_BUILD_GC: 0
+       "Legacy Exception handling" via WAMR_BUILD_EXCE_HANDLING: 0
+       "Memory64" via WAMR_BUILD_MEMORY64: 0
+       "Multiple memories" via WAMR_BUILD_MULTI_MEMORY: 0
+       "Reference Types" via WAMR_BUILD_REF_TYPES: 
+       "Reference-Typed Strings" via WAMR_BUILD_STRINGREF: 0
+       "Tail call" via WAMR_BUILD_TAIL_CALL: 0
+       "Threads" via WAMR_BUILD_SHARED_MEMORY: 0
+       "Typed Function References" via WAMR_BUILD_GC: 0
+     Unsupported (>= Phase4):
+       "Branch Hinting"
+       "Custom Annotation Syntax in the Text Format"
+       "Exception handling"
+       "Import/Export of Mutable Globals"
+       "JS String Builtins"
+       "Relaxed SIMD"
+
+ninja: Entering directory `apps/wasm/p4/firmware/build-engines'
+[1/62] Performing build step for 'bootloader'
+[1/1] cd /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/bootloader/esp-idf/esptool_py && /home/manuel/.espressif/python_env/idf5.4_py3.13_env/bin/python /home/manuel/esp/esp-idf-5.4.2/components/partition_table/check_sizes.py --offset 0x8000 bootloader 0x2000 /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/bootloader/bootloader.bin
+Bootloader binary size 0x56e0 bytes. 0x920 bytes (10%) free.
+[2/62] No install step for 'bootloader'
+[3/62] Completed 'bootloader'
+[4/62] Building C object esp-idf/esp_app_format/CMakeFiles/__idf_esp_app_format.dir/esp_app_desc.c.obj
+[5/62] Linking C static library esp-idf/esp_app_format/libesp_app_format.a
+[6/62] Generating ../../sieve.wasm.S
+[7/62] Generating ../../fib.wasm.S
+[8/62] Generating ../../fib.aot.S
+[9/62] Generating ../../sieve.aot.S
+[10/62] Generating ../../matmul.wasm.S
+[11/62] Generating ../../matmul.aot.S
+[12/62] Generating ../../nbody.wasm.S
+[13/62] Generating ../../mandelbrot.wasm.S
+[14/62] Generating ../../mandelbrot.aot.S
+[15/62] Generating ../../nbody.aot.S
+[16/62] Generating ../../fannkuch.wasm.S
+[17/62] Generating ../../fannkuch.aot.S
+[18/62] Generating ../../sha256.wasm.S
+[19/62] Generating ../../sha256.aot.S
+[20/62] Generating ../../chacha20.wasm.S
+[21/62] Generating ../../crc32.wasm.S
+[22/62] Generating ../../crc32.aot.S
+[23/62] Generating ../../quicksort.wasm.S
+[24/62] Generating ../../quicksort.aot.S
+[25/62] Generating ../../chacha20.aot.S
+[26/62] Generating ../../xorshift64.wasm.S
+[27/62] Generating ../../xorshift64.aot.S
+[28/62] Generating ../../jacobi2d.wasm.S
+[29/62] Generating ../../jacobi2d.aot.S
+[30/62] Generating ../../binary_trees.wasm.S
+[31/62] Generating ../../binary_trees.aot.S
+[32/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/fib.wasm.S.obj
+[33/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/sieve.aot.S.obj
+[34/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/fib.aot.S.obj
+[35/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/sieve.wasm.S.obj
+[36/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/matmul.wasm.S.obj
+[37/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/nbody.wasm.S.obj
+[38/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/matmul.aot.S.obj
+[39/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/nbody.aot.S.obj
+[40/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/mandelbrot.aot.S.obj
+[41/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/fannkuch.wasm.S.obj
+[42/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/fannkuch.aot.S.obj
+[43/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/mandelbrot.wasm.S.obj
+[44/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/chacha20.wasm.S.obj
+[45/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/sha256.aot.S.obj
+[46/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/chacha20.aot.S.obj
+[47/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/sha256.wasm.S.obj
+[48/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/crc32.aot.S.obj
+[49/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/crc32.wasm.S.obj
+[50/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/quicksort.wasm.S.obj
+[51/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/quicksort.aot.S.obj
+[52/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/xorshift64.wasm.S.obj
+[53/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/xorshift64.aot.S.obj
+[54/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/jacobi2d.wasm.S.obj
+[55/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/jacobi2d.aot.S.obj
+[56/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/binary_trees.wasm.S.obj
+[57/62] Building ASM object esp-idf/main/CMakeFiles/__idf_main.dir/__/__/binary_trees.aot.S.obj
+[58/62] Linking C static library esp-idf/main/libmain.a
+[59/62] Generating ld/sections.ld
+[60/62] Linking CXX executable p4wasm.elf
+[61/62] Generating binary image from built executable
+esptool.py v4.11.0
+Creating esp32p4 image...
+Merged 5 ELF sections
+Successfully created esp32p4 image.
+Generated /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/p4wasm.bin
+[62/62] cd /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/esp-idf/esptool_py && /home/manuel/.espressif/python_env/idf5.4_py3.13_env/bin/python /home/manuel/esp/esp-idf-5.4.2/components/partition_table/check_sizes.py --offset 0x8000 partition --type app /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/partition_table/partition-table.bin /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/p4wasm.bin
+p4wasm.bin binary size 0xc6170 bytes. Smallest app partition is 0x800000 bytes. 0x739e90 bytes (90%) free.
+Executing action: app-flash
+Running ninja in directory /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines
+Executing "ninja app-flash"...
+[1/2] cd /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/esp-idf/esptool_py && /home/manuel/.espressif/python_env/idf5.4_py3.13_env/bin/python /home/manuel/esp/esp-idf-5.4.2/components/partition_table/check_sizes.py --offset 0x8000 partition --type app /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/partition_table/partition-table.bin /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines/p4wasm.bin
+p4wasm.bin binary size 0xc6170 bytes. Smallest app partition is 0x800000 bytes. 0x739e90 bytes (90%) free.
+[1/2] cd /home/manuel/esp/esp-idf-5.4.2/components/esptool_py && /usr/bin/cmake -D IDF_PATH=/home/manuel/esp/esp-idf-5.4.2 -D "SERIAL_TOOL=/home/manuel/.espressif/python_env/idf5.4_py3.13_env/bin/python;;/home/manuel/esp/esp-idf-5.4.2/components/esptool_py/esptool/esptool.py;--chip;esp32p4" -D "SERIAL_TOOL_ARGS=--before=default_reset;--after=hard_reset;write_flash;@app-flash_args" -D WORKING_DIRECTORY=/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/rv32-r5/apps/wasm/p4/firmware/build-engines -P /home/manuel/esp/esp-idf-5.4.2/components/esptool_py/run_serial_tool.cmake
+esptool.py --chip esp32p4 -p /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B61091051-if00 -b 460800 --before=default_reset --after=hard_reset write_flash --flash_mode dio --flash_freq 80m --flash_size 32MB 0x10000 p4wasm.bin
+esptool.py v4.11.0
+Serial port /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B61091051-if00
+Connecting....
+Chip is ESP32-P4 (revision v1.3)
+Features: High-Performance MCU
+Crystal is 40MHz
+MAC: e8:f6:0a:e0:ec:9f
+Uploading stub...
+Running stub...
+Stub running...
+Changing baud rate to 460800
+Changed.
+Configuring flash size...
+Flash will be erased from 0x00010000 to 0x000d6fff...
+Compressed 811376 bytes to 411258...
+Writing at 0x00010000... (3 %)
+Writing at 0x0001c10d... (7 %)
+Writing at 0x000263b7... (11 %)
+Writing at 0x0002fab6... (15 %)
+Writing at 0x000381cf... (19 %)
+Writing at 0x0004284d... (23 %)
+Writing at 0x0004f63d... (26 %)
+Writing at 0x00057f78... (30 %)
+Writing at 0x0005e374... (34 %)
+Writing at 0x0006433f... (38 %)
+Writing at 0x0006a725... (42 %)
+Writing at 0x00070c52... (46 %)
+Writing at 0x00076255... (50 %)
+Writing at 0x0007cc29... (53 %)
+Writing at 0x000836d6... (57 %)
+Writing at 0x00089ca6... (61 %)
+Writing at 0x000919cc... (65 %)
+Writing at 0x00097442... (69 %)
+Writing at 0x0009f0b0... (73 %)
+Writing at 0x000a4e1e... (76 %)
+Writing at 0x000ad3ba... (80 %)
+Writing at 0x000b44e7... (84 %)
+Writing at 0x000ba762... (88 %)
+Writing at 0x000c5942... (92 %)
+Writing at 0x000cdc0b... (96 %)
+Writing at 0x000d50e2... (100 %)
+Wrote 811376 bytes (411258 compressed) at 0x00010000 in 9.9 seconds (effective 656.2 kbit/s)...
+Hash of data verified.
+
+Leaving...
+Hard resetting via RTS pin...
+Done
+rc=0
+  | #ERR unknown command: ÿ (info, isa, bench, exec, mmu, w, reboot)
+  | #OK ÿ
+  | #JSON {"fw":{"project":"p4wasm","version":"v0.2.0-155-gce56f02","date":"Dec  6 2026","time":"03:59:23","idf":"v5.4.2","elf_sha256":"786ebbf16","native_bench":false,"engines":true},"chip":{"model":18,"revision":103,"cores":2},"cpu_hz":360000000,"measured_hz_core0":360000705,"measured_hz_core1":360001615,"cache":{"l1i_bytes":-1,"l1d_bytes":-1,"l2_bytes":262144,"l2_line":64},"psram":{"bytes":33554432,"mhz":200,"xip":true},"heap":{"internal_free":204871,"psram_free":30661732,"psram_largest":29884416},"freertos_hz":1000}
+  | #OK info
+{
+  "fw": {
+    "project": "p4wasm",
+    "version": "v0.2.0-155-gce56f02",
+    "date": "Dec  6 2026",
+    "time": "03:59:23",
+    "idf": "v5.4.2",
+    "elf_sha256": "786ebbf16",
+    "native_bench": false,
+    "engines": true
+  },
+  "chip": {
+    "model": 18,
+    "revision": 103,
+    "cores": 2
+  },
+  "cpu_hz": 360000000,
+  "measured_hz_core0": 360000705,
+  "measured_hz_core1": 360001615,
+  "cache": {
+    "l1i_bytes": -1,
+    "l1d_bytes": -1,
+    "l2_bytes": 262144,
+    "l2_line": 64
+  },
+  "psram": {
+    "bytes": 33554432,
+    "mhz": 200,
+    "xip": true
+  },
+  "heap": {
+    "internal_free": 204871,
+    "psram_free": 30661732,
+    "psram_largest": 29884416
+  },
+  "freertos_hz": 1000
+}
+03:59:52 suite start
+ours fib n=48 (warm-up 1, 5 runs) ...
+  787.3 ms, checksum 0x8751db89 = host
+ours sieve n=1 (warm-up 1, 5 runs) ...
+  4301.8 ms, checksum 0xe87734a4 = host
+ours matmul n=2 (warm-up 1, 5 runs) ...
+  859.8 ms, checksum 0xb99dc787 = host
+ours nbody n=8000 (warm-up 1, 5 runs) ...
+  986.9 ms, checksum 0xbe83e3d3 = host
+ours mandelbrot n=4 (warm-up 1, 5 runs) ...
+  1042.3 ms, checksum 0x183990e8 = host
+ours fannkuch n=4 (warm-up 1, 5 runs) ...
+  1270.3 ms, checksum 0x3cc59ab9 = host
+ours sha256 n=270 (warm-up 1, 5 runs) ...
+  901.5 ms, checksum 0xe27bf5fa = host
+ours chacha20 n=720 (warm-up 1, 5 runs) ...
+  983.7 ms, checksum 0x2e3e109f = host
+ours crc32 n=1950 (warm-up 1, 5 runs) ...
+  1030.5 ms, checksum 0xc520b08a = host
+ours quicksort n=58 (warm-up 1, 5 runs) ...
+  1213.5 ms, checksum 0xb0909643 = host
+ours xorshift64 n=10000000 (warm-up 1, 5 runs) ...
+  975.7 ms, checksum 0x270079154382b90c = host
+ours jacobi2d n=44 (warm-up 1, 5 runs) ...
+  1010.2 ms, checksum 0x6cb38568 = host
+ours binary_trees n=1 (warm-up 1, 5 runs) ...
+  1414.2 ms, checksum 0x568c4a97 = host
+wrote ttmp/2026/12/05/CTK-007--apps-wasm-an-rv32-backend-for-the-esp32-p4-after-the-x86-64-backend/various/r5-board/s1-ce56f02-ours-runs.json
+rc=0
+04:01:45

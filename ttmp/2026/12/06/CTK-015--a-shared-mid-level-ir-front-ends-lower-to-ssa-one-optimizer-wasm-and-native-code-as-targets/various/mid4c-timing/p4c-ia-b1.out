@@ -1,0 +1,521 @@
+coremark: sha256 ok: coremark-v1.01.tar.gz
+coremark: extracted already: /home/manuel/ctk-uu/_third_party/coremark-1.01
+build: coremark/coremark-2k-performance clang: ok
+build: coremark/coremark-2k-performance ours: ok
+build: coremark/coremark-2k-performance ctkc: ok
+embench: sha256 ok: embench-iot-embench-1.0.tar.gz
+embench: extracted already: /home/manuel/ctk-uu/_third_party/embench-1.0
+build: embench/aha-mont64 clang: ok
+build: embench/aha-mont64 ours: ok
+build: embench/aha-mont64 ctkc: ok
+build: embench/crc32 clang: ok
+build: embench/crc32 ours: ok
+build: embench/crc32 ctkc: ok
+build: embench/cubic clang: ok
+build: embench/cubic ours: ok
+build: embench/cubic ctkc: ok
+build: embench/edn clang: ok
+build: embench/edn ours: ok
+build: embench/edn ctkc: ok
+build: embench/huffbench clang: ok
+build: embench/huffbench ours: ok
+build: embench/huffbench ctkc: ok
+build: embench/matmult-int clang: ok
+build: embench/matmult-int ours: ok
+build: embench/matmult-int ctkc: ok
+build: embench/minver clang: ok
+build: embench/minver ours: ok
+build: embench/minver ctkc: ok
+build: embench/nbody clang: ok
+build: embench/nbody ours: ok
+build: embench/nbody ctkc: ok
+build: embench/nettle-aes clang: ok
+build: embench/nettle-aes ours: ok
+build: embench/nettle-aes ctkc: ok
+build: embench/nettle-sha256 clang: ok
+build: embench/nettle-sha256 ours: ok
+build: embench/nettle-sha256 ctkc: ok
+build: embench/nsichneu clang: ok
+build: embench/nsichneu ours: ok
+build: embench/nsichneu ctkc: ok
+build: embench/picojpeg clang: ok
+build: embench/picojpeg ours: ok
+build: embench/picojpeg ctkc: ok
+build: embench/qrduino clang: ok
+build: embench/qrduino ours: ok
+build: embench/qrduino ctkc: ok
+build: embench/sglib-combined clang: ok
+build: embench/sglib-combined ours: ok
+build: embench/sglib-combined ctkc: ok
+build: embench/slre clang: ok
+build: embench/slre ours: ok
+build: embench/slre ctkc: ok
+build: embench/st clang: ok
+build: embench/st ours: ok
+build: embench/st ctkc: ok
+build: embench/statemate clang: ok
+build: embench/statemate ours: ok
+build: embench/statemate ctkc: ok
+build: embench/ud clang: ok
+build: embench/ud ours: ok
+build: embench/ud ctkc: ok
+build: embench/wikisort clang: ok
+build: embench/wikisort ours: ok
+build: embench/wikisort ctkc: ok
+zlib: sha256 ok: zlib-1.3.1.tar.gz
+zlib: extracted already: /home/manuel/ctk-uu/_third_party/zlib-1.3.1
+build: zlib/zbench clang: ok
+build: zlib/zbench ours: ok
+build: zlib/zbench ctkc: ok
+chibicc: sha256 ok: chibicc-90d1f7f.tar.gz
+chibicc: extracted already: /home/manuel/ctk-uu/_third_party/chibicc-90d1f7f-patched-a63b2a7b9226
+build: chibicc/chibicc clang: ok
+build: chibicc/chibicc ours: ok
+build: chibicc/chibicc ctkc: ok
+micropython: sha256 ok: micropython-1.29.0.tar.xz
+micropython: extracted already: /home/manuel/ctk-uu/_third_party/micropython-1.29.0
+micropython: generated headers up to date: /home/manuel/ctk-uu/p4c-ia-base/apps/c/out/realworld/micropython/gen/genhdr
+build: micropython/micropython clang: ok
+build: micropython/micropython ours: malformed section id
+build: micropython/micropython ctkc: ok
+build: micropython/micropython-nothrow clang: ok
+build: micropython/micropython-nothrow ours: ok
+build: micropython/micropython-nothrow ctkc: ok
+xz: sha256 ok: xz-5.8.4.tar.gz
+xz: extracted already: /home/manuel/ctk-uu/_third_party/xz-5.8.4
+build: xz/xzbench clang: ok
+build: xz/xzbench ours: ok
+build: xz/xzbench ctkc: ok
+zstd: sha256 ok: zstd-1.6.0.tar.gz
+zstd: extracted already: /home/manuel/ctk-uu/_third_party/zstd-1.6.0
+build: zstd/zbench clang: ok
+build: zstd/zbench ours: ok
+build: zstd/zbench ctkc: ok
+doom: sha256 ok: doomgeneric-e257a09.tar.gz
+doom: sha256 ok: freedoom-0.13.0.zip
+doom: extracted already: /home/manuel/ctk-uu/_third_party/doom-e257a09-freedoom-0.13.0
+build: doom/doom clang: ok
+build: doom/doom ours: ok
+build: doom/doom ctkc: ok
+before: load 1.19 6.20 7.09; cpu 15 at 3797 MHz; 2026-12-07T16:03:58-05:00
+coremark: sha256 ok: coremark-v1.01.tar.gz
+coremark: extracted already: /home/manuel/ctk-uu/_third_party/coremark-1.01
+build: coremark/coremark-2k-performance clang: ok
+build: coremark/coremark-2k-performance ours: ok
+build: coremark/coremark-2k-performance ctkc: ok
+embench: sha256 ok: embench-iot-embench-1.0.tar.gz
+embench: extracted already: /home/manuel/ctk-uu/_third_party/embench-1.0
+build: embench/aha-mont64 clang: ok
+build: embench/aha-mont64 ours: ok
+build: embench/aha-mont64 ctkc: ok
+build: embench/crc32 clang: ok
+build: embench/crc32 ours: ok
+build: embench/crc32 ctkc: ok
+build: embench/cubic clang: ok
+build: embench/cubic ours: ok
+build: embench/cubic ctkc: ok
+build: embench/edn clang: ok
+build: embench/edn ours: ok
+build: embench/edn ctkc: ok
+build: embench/huffbench clang: ok
+build: embench/huffbench ours: ok
+build: embench/huffbench ctkc: ok
+build: embench/matmult-int clang: ok
+build: embench/matmult-int ours: ok
+build: embench/matmult-int ctkc: ok
+build: embench/minver clang: ok
+build: embench/minver ours: ok
+build: embench/minver ctkc: ok
+build: embench/nbody clang: ok
+build: embench/nbody ours: ok
+build: embench/nbody ctkc: ok
+build: embench/nettle-aes clang: ok
+build: embench/nettle-aes ours: ok
+build: embench/nettle-aes ctkc: ok
+build: embench/nettle-sha256 clang: ok
+build: embench/nettle-sha256 ours: ok
+build: embench/nettle-sha256 ctkc: ok
+build: embench/nsichneu clang: ok
+build: embench/nsichneu ours: ok
+build: embench/nsichneu ctkc: ok
+build: embench/picojpeg clang: ok
+build: embench/picojpeg ours: ok
+build: embench/picojpeg ctkc: ok
+build: embench/qrduino clang: ok
+build: embench/qrduino ours: ok
+build: embench/qrduino ctkc: ok
+build: embench/sglib-combined clang: ok
+build: embench/sglib-combined ours: ok
+build: embench/sglib-combined ctkc: ok
+build: embench/slre clang: ok
+build: embench/slre ours: ok
+build: embench/slre ctkc: ok
+build: embench/st clang: ok
+build: embench/st ours: ok
+build: embench/st ctkc: ok
+build: embench/statemate clang: ok
+build: embench/statemate ours: ok
+build: embench/statemate ctkc: ok
+build: embench/ud clang: ok
+build: embench/ud ours: ok
+build: embench/ud ctkc: ok
+build: embench/wikisort clang: ok
+build: embench/wikisort ours: ok
+build: embench/wikisort ctkc: ok
+zlib: sha256 ok: zlib-1.3.1.tar.gz
+zlib: extracted already: /home/manuel/ctk-uu/_third_party/zlib-1.3.1
+build: zlib/zbench clang: ok
+build: zlib/zbench ours: ok
+build: zlib/zbench ctkc: ok
+chibicc: sha256 ok: chibicc-90d1f7f.tar.gz
+chibicc: extracted already: /home/manuel/ctk-uu/_third_party/chibicc-90d1f7f-patched-a63b2a7b9226
+build: chibicc/chibicc clang: ok
+build: chibicc/chibicc ours: ok
+build: chibicc/chibicc ctkc: ok
+micropython: sha256 ok: micropython-1.29.0.tar.xz
+micropython: extracted already: /home/manuel/ctk-uu/_third_party/micropython-1.29.0
+micropython: generated headers up to date: /home/manuel/ctk-uu/p4c-ia-base/apps/c/out/realworld/micropython/gen/genhdr
+build: micropython/micropython clang: ok
+build: micropython/micropython ours: malformed section id
+build: micropython/micropython ctkc: ok
+build: micropython/micropython-nothrow clang: ok
+build: micropython/micropython-nothrow ours: ok
+build: micropython/micropython-nothrow ctkc: ok
+xz: sha256 ok: xz-5.8.4.tar.gz
+xz: extracted already: /home/manuel/ctk-uu/_third_party/xz-5.8.4
+build: xz/xzbench clang: ok
+build: xz/xzbench ours: ok
+build: xz/xzbench ctkc: ok
+zstd: sha256 ok: zstd-1.6.0.tar.gz
+zstd: extracted already: /home/manuel/ctk-uu/_third_party/zstd-1.6.0
+build: zstd/zbench clang: ok
+build: zstd/zbench ours: ok
+build: zstd/zbench ctkc: ok
+doom: sha256 ok: doomgeneric-e257a09.tar.gz
+doom: sha256 ok: freedoom-0.13.0.zip
+doom: extracted already: /home/manuel/ctk-uu/_third_party/doom-e257a09-freedoom-0.13.0
+build: doom/doom clang: ok
+build: doom/doom ours: ok
+build: doom/doom ctkc: ok
+== round 1 of 3 (cpu at 3794 MHz)
+coremark/coremark-2k-performance clang: 4227.5 ms
+coremark/coremark-2k-performance ours: 4586.5 ms
+coremark/coremark-2k-performance ctkc: 5387.6 ms
+embench/aha-mont64 clang: 686.6 ms
+embench/aha-mont64 ours: 701.9 ms
+embench/aha-mont64 ctkc: 379.3 ms
+embench/crc32 clang: 1117.3 ms
+embench/crc32 ours: 1106.4 ms
+embench/crc32 ctkc: 739.5 ms
+embench/cubic clang: 40.0 ms
+embench/cubic ours: 312.5 ms
+embench/cubic ctkc: 55.4 ms
+embench/edn clang: 486.8 ms
+embench/edn ours: 572.4 ms
+embench/edn ctkc: 717.3 ms
+embench/huffbench clang: 394.2 ms
+embench/huffbench ours: 465.1 ms
+embench/huffbench ctkc: 497.9 ms
+embench/matmult-int clang: 215.2 ms
+embench/matmult-int ours: 127.1 ms
+embench/matmult-int ctkc: 641.3 ms
+embench/minver clang: 83.8 ms
+embench/minver ours: 83.4 ms
+embench/minver ctkc: 116.3 ms
+embench/nbody clang: 15.8 ms
+embench/nbody ours: 16.0 ms
+embench/nbody ctkc: 20.1 ms
+embench/nettle-aes clang: 391.4 ms
+embench/nettle-aes ours: 540.9 ms
+embench/nettle-aes ctkc: 574.9 ms
+embench/nettle-sha256 clang: 408.9 ms
+embench/nettle-sha256 ours: 484.1 ms
+embench/nettle-sha256 ctkc: 538.8 ms
+embench/nsichneu clang: 365.7 ms
+embench/nsichneu ours: 710.3 ms
+embench/nsichneu ctkc: 675.2 ms
+embench/picojpeg clang: 355.1 ms
+embench/picojpeg ours: 705.6 ms
+embench/picojpeg ctkc: 725.4 ms
+embench/qrduino clang: 882.9 ms
+embench/qrduino ours: 1073.7 ms
+embench/qrduino ctkc: 1083.9 ms
+embench/sglib-combined clang: 588.0 ms
+embench/sglib-combined ours: 713.0 ms
+embench/sglib-combined ctkc: 875.9 ms
+embench/slre clang: 473.0 ms
+embench/slre ours: 570.6 ms
+embench/slre ctkc: 567.9 ms
+embench/st clang: 35.8 ms
+embench/st ours: 34.5 ms
+embench/st ctkc: 41.3 ms
+embench/statemate clang: 274.4 ms
+embench/statemate ours: 270.2 ms
+embench/statemate ctkc: 348.4 ms
+embench/ud clang: 431.1 ms
+embench/ud ours: 461.7 ms
+embench/ud ctkc: 482.4 ms
+embench/wikisort clang: 61.4 ms
+embench/wikisort ours: 70.8 ms
+embench/wikisort ctkc: 213.6 ms
+zlib/zbench clang: 1595.3 ms
+zlib/zbench ours: 1924.0 ms
+zlib/zbench ctkc: 1895.3 ms
+chibicc/chibicc clang: 476.5 ms
+chibicc/chibicc ours: 467.7 ms
+chibicc/chibicc ctkc: 438.4 ms
+micropython/micropython clang: 1980.7 ms
+micropython/micropython ours: malformed section id
+micropython/micropython ctkc: 3933.5 ms
+micropython/micropython-nothrow clang: 709.0 ms
+micropython/micropython-nothrow ours: 905.1 ms
+micropython/micropython-nothrow ctkc: 1009.8 ms
+xz/xzbench clang: 839.4 ms
+xz/xzbench ours: 1042.3 ms
+xz/xzbench ctkc: 1884.4 ms
+zstd/zbench clang: 558.7 ms
+zstd/zbench ours: 783.5 ms
+zstd/zbench ctkc: 3693.5 ms
+doom/doom clang: 881.5 ms
+doom/doom ours: 1055.2 ms
+doom/doom ctkc: 1009.8 ms
+== round 2 of 3 (cpu at 3797 MHz)
+coremark/coremark-2k-performance clang: 4223.2 ms
+coremark/coremark-2k-performance ours: 4584.5 ms
+coremark/coremark-2k-performance ctkc: 5386.8 ms
+embench/aha-mont64 clang: 686.8 ms
+embench/aha-mont64 ours: 702.7 ms
+embench/aha-mont64 ctkc: 385.3 ms
+embench/crc32 clang: 1116.0 ms
+embench/crc32 ours: 1106.5 ms
+embench/crc32 ctkc: 739.1 ms
+embench/cubic clang: 39.6 ms
+embench/cubic ours: 313.0 ms
+embench/cubic ctkc: 57.5 ms
+embench/edn clang: 484.6 ms
+embench/edn ours: 571.7 ms
+embench/edn ctkc: 718.7 ms
+embench/huffbench clang: 397.1 ms
+embench/huffbench ours: 472.4 ms
+embench/huffbench ctkc: 486.5 ms
+embench/matmult-int clang: 215.7 ms
+embench/matmult-int ours: 127.2 ms
+embench/matmult-int ctkc: 642.3 ms
+embench/minver clang: 83.8 ms
+embench/minver ours: 82.7 ms
+embench/minver ctkc: 118.5 ms
+embench/nbody clang: 15.6 ms
+embench/nbody ours: 15.7 ms
+embench/nbody ctkc: 20.0 ms
+embench/nettle-aes clang: 391.2 ms
+embench/nettle-aes ours: 540.9 ms
+embench/nettle-aes ctkc: 574.5 ms
+embench/nettle-sha256 clang: 409.5 ms
+embench/nettle-sha256 ours: 484.6 ms
+embench/nettle-sha256 ctkc: 535.4 ms
+embench/nsichneu clang: 365.0 ms
+embench/nsichneu ours: 710.1 ms
+embench/nsichneu ctkc: 675.2 ms
+embench/picojpeg clang: 357.6 ms
+embench/picojpeg ours: 704.8 ms
+embench/picojpeg ctkc: 1201.1 ms
+embench/qrduino clang: 871.1 ms
+embench/qrduino ours: 1071.2 ms
+embench/qrduino ctkc: 1087.5 ms
+embench/sglib-combined clang: 587.8 ms
+embench/sglib-combined ours: 721.3 ms
+embench/sglib-combined ctkc: 877.8 ms
+embench/slre clang: 443.9 ms
+embench/slre ours: 572.8 ms
+embench/slre ctkc: 554.9 ms
+embench/st clang: 33.2 ms
+embench/st ours: 36.8 ms
+embench/st ctkc: 39.0 ms
+embench/statemate clang: 272.3 ms
+embench/statemate ours: 267.7 ms
+embench/statemate ctkc: 340.6 ms
+embench/ud clang: 429.5 ms
+embench/ud ours: 453.4 ms
+embench/ud ctkc: 477.8 ms
+embench/wikisort clang: 57.3 ms
+embench/wikisort ours: 69.6 ms
+embench/wikisort ctkc: 213.6 ms
+zlib/zbench clang: 1579.0 ms
+zlib/zbench ours: 1921.0 ms
+zlib/zbench ctkc: 1892.4 ms
+chibicc/chibicc clang: 481.2 ms
+chibicc/chibicc ours: 469.9 ms
+chibicc/chibicc ctkc: 439.1 ms
+micropython/micropython clang: 1981.6 ms
+micropython/micropython ctkc: 3923.0 ms
+micropython/micropython-nothrow clang: 703.0 ms
+micropython/micropython-nothrow ours: 909.7 ms
+micropython/micropython-nothrow ctkc: 1013.3 ms
+xz/xzbench clang: 832.9 ms
+xz/xzbench ours: 1035.7 ms
+xz/xzbench ctkc: 1881.2 ms
+zstd/zbench clang: 554.2 ms
+zstd/zbench ours: 785.3 ms
+zstd/zbench ctkc: 3693.7 ms
+doom/doom clang: 876.3 ms
+doom/doom ours: 1050.0 ms
+doom/doom ctkc: 1006.2 ms
+== round 3 of 3 (cpu at 3797 MHz)
+coremark/coremark-2k-performance clang: 4217.7 ms
+coremark/coremark-2k-performance ours: 4547.1 ms
+coremark/coremark-2k-performance ctkc: 5377.0 ms
+embench/aha-mont64 clang: 682.0 ms
+embench/aha-mont64 ours: 700.9 ms
+embench/aha-mont64 ctkc: 379.7 ms
+embench/crc32 clang: 1113.7 ms
+embench/crc32 ours: 1103.1 ms
+embench/crc32 ctkc: 737.1 ms
+embench/cubic clang: 36.6 ms
+embench/cubic ours: 308.5 ms
+embench/cubic ctkc: 52.6 ms
+embench/edn clang: 481.4 ms
+embench/edn ours: 569.6 ms
+embench/edn ctkc: 715.6 ms
+embench/huffbench clang: 394.8 ms
+embench/huffbench ours: 461.9 ms
+embench/huffbench ctkc: 491.0 ms
+embench/matmult-int clang: 212.8 ms
+embench/matmult-int ours: 125.4 ms
+embench/matmult-int ctkc: 639.2 ms
+embench/minver clang: 80.8 ms
+embench/minver ours: 80.1 ms
+embench/minver ctkc: 114.7 ms
+embench/nbody clang: 12.9 ms
+embench/nbody ours: 13.1 ms
+embench/nbody ctkc: 17.3 ms
+embench/nettle-aes clang: 388.9 ms
+embench/nettle-aes ours: 537.8 ms
+embench/nettle-aes ctkc: 571.6 ms
+embench/nettle-sha256 clang: 406.1 ms
+embench/nettle-sha256 ours: 479.2 ms
+embench/nettle-sha256 ctkc: 532.4 ms
+embench/nsichneu clang: 363.1 ms
+embench/nsichneu ours: 707.1 ms
+embench/nsichneu ctkc: 672.3 ms
+embench/picojpeg clang: 353.3 ms
+embench/picojpeg ours: 702.3 ms
+embench/picojpeg ctkc: 726.6 ms
+embench/qrduino clang: 878.0 ms
+embench/qrduino ours: 1065.5 ms
+embench/qrduino ctkc: 1073.8 ms
+embench/sglib-combined clang: 584.8 ms
+embench/sglib-combined ours: 715.7 ms
+embench/sglib-combined ctkc: 875.4 ms
+embench/slre clang: 453.2 ms
+embench/slre ours: 564.3 ms
+embench/slre ctkc: 569.8 ms
+embench/st clang: 32.6 ms
+embench/st ours: 31.7 ms
+embench/st ctkc: 38.6 ms
+embench/statemate clang: 271.9 ms
+embench/statemate ours: 267.4 ms
+embench/statemate ctkc: 338.6 ms
+embench/ud clang: 427.3 ms
+embench/ud ours: 459.9 ms
+embench/ud ctkc: 479.5 ms
+embench/wikisort clang: 57.6 ms
+embench/wikisort ours: 68.7 ms
+embench/wikisort ctkc: 211.7 ms
+zlib/zbench clang: 1581.9 ms
+zlib/zbench ours: 1919.3 ms
+zlib/zbench ctkc: 1885.2 ms
+chibicc/chibicc clang: 481.1 ms
+chibicc/chibicc ours: 472.4 ms
+chibicc/chibicc ctkc: 438.4 ms
+micropython/micropython clang: 1997.6 ms
+micropython/micropython ctkc: 3920.1 ms
+micropython/micropython-nothrow clang: 700.8 ms
+micropython/micropython-nothrow ours: 909.6 ms
+micropython/micropython-nothrow ctkc: 1008.2 ms
+xz/xzbench clang: 834.1 ms
+xz/xzbench ours: 1036.8 ms
+xz/xzbench ctkc: 1880.7 ms
+zstd/zbench clang: 554.0 ms
+zstd/zbench ours: 785.2 ms
+zstd/zbench ctkc: 3691.6 ms
+doom/doom clang: 876.5 ms
+doom/doom ours: 1050.4 ms
+doom/doom ctkc: 1005.6 ms
+wrote /home/manuel/ctk-uu/results/p4c-ia-b1.json (and .md, .csv)
+# Benchmarks: p4c-ia-b1
+
+- **Run:** 2026-12-07 21:09 UTC, commit cd43b1d; 3 round(s).
+- **Machine:** uu, AMD Ryzen 9 3950X 16-Core Processor (x64), 32 threads, 63 GiB; Ubuntu 22.04.4 LTS, kernel 6.5.0-41-generic; governor schedutil; load 1.16 2.91 5.36 → 1.32 2.07 4.54.
+- **Timing:** tools/uu/timed.sh, CPU 15; clock 3794–3797 MHz over the rounds; other reserved CPUs at most 0.1 % busy.
+- **Tools:** .
+- **Checks:** **1 cell(s) failed**: micropython/micropython ours host (malformed section id).
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## host: median ms
+
+| workload | clang | ours | ctkc |
+|---|---:|---:|---:|
+| coremark/coremark-2k-performance | 4223 | 4585 | 5387 |
+| embench/aha-mont64 | 687 | 702 | 380 |
+| embench/crc32 | 1116 | 1106 | 739 |
+| embench/cubic | 39.6 | 312 | 55.4 |
+| embench/edn | 485 | 572 | 717 |
+| embench/huffbench | 395 | 465 | 491 |
+| embench/matmult-int | 215 | 127 | 641 |
+| embench/minver | 83.8 | 82.7 | 116 |
+| embench/nbody | 15.6~ | 15.7~ | 20.0~ |
+| embench/nettle-aes | 391 | 541 | 574 |
+| embench/nettle-sha256 | 409 | 484 | 535 |
+| embench/nsichneu | 365 | 710 | 675 |
+| embench/picojpeg | 355 | 705 | 727~ |
+| embench/qrduino | 878 | 1071 | 1084 |
+| embench/sglib-combined | 588 | 716 | 876 |
+| embench/slre | 453 | 571 | 568 |
+| embench/st | 33.2 | 34.5~ | 39.0 |
+| embench/statemate | 272 | 268 | 341 |
+| embench/ud | 429 | 460 | 479 |
+| embench/wikisort | 57.6 | 69.6 | 214 |
+| zlib/zbench | 1582 | 1921 | 1892 |
+| chibicc/chibicc | 481 | 470 | 438 |
+| micropython/micropython | 1982 | failed | 3923 |
+| micropython/micropython-nothrow | 703 | 910 | 1010 |
+| xz/xzbench | 834 | 1037 | 1881 |
+| zstd/zbench | 554 | 785 | 3694 |
+| doom/doom | 876 | 1050 | 1006 |
+
+## host: time relative to clang (lower is faster)
+
+| workload | ours | ctkc |
+|---|---:|---:|
+| coremark/coremark-2k-performance | 1.09 | 1.28 |
+| embench/aha-mont64 | 1.02 | 0.55 |
+| embench/crc32 | 0.99 | 0.66 |
+| embench/cubic | 7.90 | 1.40 |
+| embench/edn | 1.18 | 1.48 |
+| embench/huffbench | 1.18 | 1.24 |
+| embench/matmult-int | 0.59 | 2.98 |
+| embench/minver | 0.99 | 1.39 |
+| embench/nbody | 1.01 | 1.29 |
+| embench/nettle-aes | 1.38 | 1.47 |
+| embench/nettle-sha256 | 1.18 | 1.31 |
+| embench/nsichneu | 1.95 | 1.85 |
+| embench/picojpeg | 1.98 | 2.05 |
+| embench/qrduino | 1.22 | 1.23 |
+| embench/sglib-combined | 1.22 | 1.49 |
+| embench/slre | 1.26 | 1.25 |
+| embench/st | 1.04 | 1.18 |
+| embench/statemate | 0.98 | 1.25 |
+| embench/ud | 1.07 | 1.12 |
+| embench/wikisort | 1.21 | 3.71 |
+| zlib/zbench | 1.21 | 1.20 |
+| chibicc/chibicc | 0.98 | 0.91 |
+| micropython/micropython |  | 1.98 |
+| micropython/micropython-nothrow | 1.29 | 1.44 |
+| xz/xzbench | 1.24 | 2.26 |
+| zstd/zbench | 1.42 | 6.67 |
+| doom/doom | 1.20 | 1.15 |
+| **geometric mean** | **1.254** | **1.473** |
+after: load 1.32 2.07 4.54; 2026-12-07T16:12:40-05:00; 522 s; exit 1
+other reserved CPUs during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3797 MHz before, 3797 MHz after

@@ -1,0 +1,7 @@
+# As wasm3's ESP-IDF example: the interpreter's hot code in IRAM.
+[mapping:wasm3]
+archive: libwasm3.a
+entries:
+    m3_core (noflash_text)
+    m3_exec (noflash_text)
+    m3_compile (noflash_text)

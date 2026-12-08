@@ -1,0 +1,10 @@
+aligned 16: 1
+aligned 64: 1
+aligned 256: 1
+aligned 1024: 1
+aligned 4096: 1
+realloc
+huge NULL
+calloc overflow NULL
+4000 operations, 0 errors
+[exit 0]

@@ -1,0 +1,1491 @@
+{
+ "schema": "shop",
+ "workbench": "49c5da5",
+ "queries": [
+  {
+   "name": "revenue",
+   "origin": "query revenue (ordered)  output: city ← c.city, n ← n5.n, revenue ← n5.revenue\nn6   τ revenue DESC, city ASC, n ASC, revenue ASC  [rows 40]\nn5   └ γ group c.city; n = count(*), revenue = sum(o.amount)  [rows 40]\nn4     └ σ o.day >= 3 AND c.city <> 'Oslo'  [rows 184232.14285714284]\nn3       └ ⋈ o.customer = c.id  [rows 200000]\nn1         ├ scan customers AS c (id, name, city)  [rows 5000]\nn2         └ scan orders AS o (id, customer, amount, day)  [rows 200000]",
+   "rewritten": "query revenue (ordered)  output: city ← c.city, n ← n5.n, revenue ← n5.revenue\nn6   τ revenue DESC, city ASC, n ASC, revenue ASC  [rows 40]\nn5   └ γ group c.city; n = count(*), revenue = sum(o.amount)  [rows 40]\nn3     └ ⋈ o.customer = c.id  [rows 191908.48214285713]\nn4.1     ├ σ c.city <> 'Oslo'  [rows 4631.249999999999]\nn1       │ └ scan customers AS c (id, city)  [rows 5000]\nn4       └ σ o.day >= 3  [rows 198901.0989010989]\nn2         └ scan orders AS o (customer, amount, day)  [rows 200000]",
+   "joins": {
+    "n3": {
+     "join": [
+      {
+       "leaf": "n1"
+      },
+      {
+       "leaf": "n2"
+      }
+     ]
+    }
+   },
+   "physical": "query revenue (ordered)  output: city ← c.city, n ← n5.n, revenue ← n5.revenue\nn6   sort revenue DESC, city ASC, n ASC, revenue ASC  [rows 40, cost 240]\nn5   └ hashagg group c.city; n = count(*), revenue = sum(o.amount)  [rows 40, cost 191908.48214285713]\nn3     └ hashjoin build left; keys c.id = o.customer  [rows 191908.48214285713, cost 400072.08104395604]\nn4.1     ├ filter c.city <> 'Oslo'  [rows 4631.249999999999, cost 5000]\nn1       │ └ seqscan customers AS c (id, city)  [rows 5000, cost 5000]\nn4       └ filter o.day >= 3  [rows 198901.0989010989, cost 200000]\nn2         └ seqscan orders AS o (customer, amount, day)  [rows 200000, cost 200000]\nestimated work 1002220.5631868133",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 1002220.5631868133,
+     "syntactic": 1002220.5631868133,
+     "naive": 925217215.4464284
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 3195,
+     "syntactic": 3195,
+     "naive": 25143
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",1,9]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",1,1]"
+    ],
+    [],
+    [],
+    [],
+    [
+     "[\"Bergen\",1,0]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"Bergen\",2,11]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"Bergen\",2,9]"
+    ],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "all_customers",
+   "origin": "query all_customers (bag)  output: id ← customers.id, name ← customers.name, city ← customers.city\nn1   scan customers AS customers (id, name, city)  [rows 5000]",
+   "rewritten": "query all_customers (bag)  output: id ← customers.id, name ← customers.name, city ← customers.city\nn1   scan customers AS customers (id, name, city)  [rows 5000]",
+   "joins": {},
+   "physical": "query all_customers (bag)  output: id ← customers.id, name ← customers.name, city ← customers.city\nn1   seqscan customers AS customers (id, name, city)  [rows 5000, cost 5000]\nestimated work 5000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 5000,
+     "syntactic": 5000,
+     "naive": 5000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 25,
+     "syntactic": 25,
+     "naive": 25
+    }
+   },
+   "results": [
+    [],
+    [
+     "[1,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[1,\"D'Arcy\",\"Oslo\"]",
+     "[3,\"b\",\"a\"]",
+     "[5,\"a\",\"a\"]"
+    ],
+    [
+     "[1,\"b\",null]",
+     "[10,\"a\",\"a\"]",
+     "[4,\"a\",null]",
+     "[7,\"b\",\"Bergen\"]",
+     "[9,\"b\",null]"
+    ],
+    [
+     "[0,\"a\",\"a\"]",
+     "[1,\"D'Arcy\",\"a\"]",
+     "[10,\"a\",null]",
+     "[3,\"b\",\"a\"]",
+     "[6,\"b\",\"a\"]",
+     "[7,\"b\",\"Oslo\"]"
+    ],
+    [
+     "[2,\"a\",\"b\"]"
+    ],
+    [],
+    [
+     "[10,\"b\",null]",
+     "[6,\"a\",null]"
+    ],
+    [],
+    [
+     "[6,\"D'Arcy\",\"b\"]"
+    ],
+    [],
+    [
+     "[3,\"b\",null]"
+    ],
+    [
+     "[1,\"D'Arcy\",\"b\"]",
+     "[10,\"D'Arcy\",\"a\"]",
+     "[2,\"a\",null]",
+     "[5,\"a\",null]",
+     "[7,\"D'Arcy\",\"Bergen\"]"
+    ],
+    [
+     "[0,\"b\",\"a\"]",
+     "[1,\"D'Arcy\",null]",
+     "[10,\"a\",null]"
+    ],
+    [
+     "[2,\"a\",\"Bergen\"]"
+    ],
+    [
+     "[1,\"a\",\"b\"]",
+     "[2,\"D'Arcy\",null]",
+     "[5,\"a\",\"a\"]",
+     "[6,\"D'Arcy\",\"Oslo\"]",
+     "[8,\"D'Arcy\",\"Bergen\"]",
+     "[9,\"D'Arcy\",\"b\"]"
+    ],
+    [],
+    [
+     "[2,\"a\",null]",
+     "[4,\"a\",\"b\"]",
+     "[9,\"D'Arcy\",\"a\"]"
+    ],
+    [],
+    [
+     "[0,\"b\",\"Bergen\"]",
+     "[1,\"b\",null]",
+     "[11,\"a\",\"Bergen\"]",
+     "[8,\"b\",\"a\"]"
+    ],
+    [
+     "[8,\"D'Arcy\",\"b\"]"
+    ],
+    [
+     "[0,\"b\",\"a\"]",
+     "[3,\"b\",\"Bergen\"]",
+     "[4,\"D'Arcy\",\"b\"]",
+     "[5,\"a\",\"a\"]",
+     "[8,\"a\",\"b\"]"
+    ],
+    [
+     "[1,\"b\",\"a\"]",
+     "[6,\"a\",\"Oslo\"]",
+     "[7,\"b\",\"b\"]",
+     "[8,\"D'Arcy\",\"Oslo\"]",
+     "[9,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[4,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[2,\"a\",\"Oslo\"]"
+    ],
+    [],
+    [
+     "[11,\"D'Arcy\",\"Oslo\"]",
+     "[4,\"D'Arcy\",\"b\"]"
+    ],
+    [
+     "[5,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[1,\"D'Arcy\",\"a\"]",
+     "[10,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[11,\"a\",\"a\"]",
+     "[6,\"D'Arcy\",\"b\"]",
+     "[8,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[4,\"a\",\"Oslo\"]",
+     "[6,\"a\",\"a\"]"
+    ],
+    [
+     "[1,\"b\",\"Bergen\"]",
+     "[3,\"b\",\"Oslo\"]",
+     "[7,\"D'Arcy\",\"b\"]",
+     "[8,\"a\",null]"
+    ],
+    [
+     "[0,\"D'Arcy\",\"a\"]",
+     "[10,\"a\",\"Oslo\"]",
+     "[4,\"D'Arcy\",\"Bergen\"]",
+     "[7,\"D'Arcy\",\"a\"]",
+     "[8,\"a\",null]"
+    ],
+    [
+     "[11,\"a\",\"b\"]",
+     "[2,\"b\",null]",
+     "[4,\"D'Arcy\",\"a\"]",
+     "[5,\"a\",\"a\"]",
+     "[9,\"D'Arcy\",\"a\"]"
+    ],
+    [
+     "[2,\"D'Arcy\",\"b\"]",
+     "[3,\"b\",\"Oslo\"]",
+     "[5,\"b\",\"a\"]",
+     "[7,\"a\",null]",
+     "[8,\"a\",\"a\"]"
+    ],
+    [
+     "[1,\"b\",\"b\"]",
+     "[3,\"b\",\"a\"]",
+     "[8,\"a\",\"Oslo\"]"
+    ],
+    [
+     "[1,\"b\",\"Bergen\"]",
+     "[2,\"b\",\"Bergen\"]",
+     "[4,\"b\",null]",
+     "[7,\"b\",null]",
+     "[8,\"a\",\"Bergen\"]"
+    ],
+    [
+     "[5,\"a\",null]"
+    ],
+    [
+     "[1,\"D'Arcy\",\"b\"]",
+     "[10,\"a\",\"Bergen\"]",
+     "[2,\"a\",\"a\"]",
+     "[6,\"D'Arcy\",\"b\"]",
+     "[8,\"D'Arcy\",\"Oslo\"]"
+    ],
+    [
+     "[3,\"D'Arcy\",\"a\"]",
+     "[7,\"a\",\"Bergen\"]",
+     "[9,\"a\",\"b\"]"
+    ]
+   ]
+  },
+  {
+   "name": "cities",
+   "origin": "query cities (ordered)  output: city ← customers.city\nn4   τ city ASC, city ASC  [rows 40]\nn3   └ δ  [rows 40]\nn2     └ π customers.city ← customers.city  [rows 5000]\nn1       └ scan customers AS customers (id, name, city)  [rows 5000]",
+   "rewritten": "query cities (ordered)  output: city ← customers.city\nn4   τ city ASC, city ASC  [rows 40]\nn3   └ δ  [rows 40]\nn2     └ π customers.city ← customers.city  [rows 5000]\nn1       └ scan customers AS customers (city)  [rows 5000]",
+   "joins": {},
+   "physical": "query cities (ordered)  output: city ← customers.city\nn4   sort city ASC, city ASC  [rows 40, cost 240]\nn3   └ hashdistinct  [rows 40, cost 5000]\nn2     └ project customers.city ← customers.city  [rows 5000, cost 5000]\nn1       └ seqscan customers AS customers (city)  [rows 5000, cost 5000]\nestimated work 15240",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 15240,
+     "syntactic": 15240,
+     "naive": 15240
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 135,
+     "syntactic": 135,
+     "naive": 135
+    }
+   },
+   "results": [
+    [],
+    [
+     "[\"Oslo\"]"
+    ],
+    [
+     "[\"Oslo\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[null]",
+     "[\"Bergen\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[null]",
+     "[\"Oslo\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[\"b\"]"
+    ],
+    [],
+    [
+     "[null]"
+    ],
+    [],
+    [
+     "[\"b\"]"
+    ],
+    [],
+    [
+     "[null]"
+    ],
+    [
+     "[null]",
+     "[\"Bergen\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[null]",
+     "[\"a\"]"
+    ],
+    [
+     "[\"Bergen\"]"
+    ],
+    [
+     "[null]",
+     "[\"Bergen\"]",
+     "[\"Oslo\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [],
+    [
+     "[null]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [],
+    [
+     "[null]",
+     "[\"Bergen\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[\"b\"]"
+    ],
+    [
+     "[\"Bergen\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[\"Oslo\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[\"Oslo\"]"
+    ],
+    [
+     "[\"Oslo\"]"
+    ],
+    [],
+    [
+     "[\"Oslo\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[\"Oslo\"]"
+    ],
+    [
+     "[\"Oslo\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[\"Oslo\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[\"Oslo\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[null]",
+     "[\"Bergen\"]",
+     "[\"Oslo\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[null]",
+     "[\"Bergen\"]",
+     "[\"Oslo\"]",
+     "[\"a\"]"
+    ],
+    [
+     "[null]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[null]",
+     "[\"Oslo\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[\"Oslo\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[null]",
+     "[\"Bergen\"]"
+    ],
+    [
+     "[null]"
+    ],
+    [
+     "[\"Bergen\"]",
+     "[\"Oslo\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ],
+    [
+     "[\"Bergen\"]",
+     "[\"a\"]",
+     "[\"b\"]"
+    ]
+   ]
+  },
+  {
+   "name": "top_orders",
+   "origin": "query top_orders (ordered)  output: id ← orders.id, amount ← orders.amount\nn3   λ 3  [rows 3]\nn2   └ τ amount DESC, id ASC, amount ASC  [rows 200000]\nn1     └ scan orders AS orders (id, customer, amount, day)  [rows 200000]",
+   "rewritten": "query top_orders (ordered)  output: id ← orders.id, amount ← orders.amount\nn3   λ 3  [rows 3]\nn2   └ τ amount DESC, id ASC, amount ASC  [rows 200000]\nn1     └ scan orders AS orders (id, amount)  [rows 200000]",
+   "joins": {},
+   "physical": "query top_orders (ordered)  output: id ← orders.id, amount ← orders.amount\nn3   limit 3  [rows 3, cost 3]\nn2   └ sort amount DESC, id ASC, amount ASC  [rows 200000, cost 3600000]\nn1     └ seqscan orders AS orders (id, amount)  [rows 200000, cost 200000]\nestimated work 3800003",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 3800003,
+     "syntactic": 3800003,
+     "naive": 3800003
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 11003,
+     "syntactic": 11003,
+     "naive": 11003
+    }
+   },
+   "results": [
+    [],
+    [
+     "[11,2]"
+    ],
+    [
+     "[11,9]"
+    ],
+    [
+     "[1,10]",
+     "[9,10]",
+     "[11,10]"
+    ],
+    [
+     "[6,11]",
+     "[4,9]"
+    ],
+    [
+     "[9,2]",
+     "[0,0]"
+    ],
+    [],
+    [],
+    [
+     "[10,10]",
+     "[2,9]",
+     "[3,9]"
+    ],
+    [
+     "[0,2]"
+    ],
+    [
+     "[1,11]",
+     "[4,10]"
+    ],
+    [
+     "[5,2]",
+     "[0,0]"
+    ],
+    [
+     "[3,9]",
+     "[10,9]",
+     "[0,0]"
+    ],
+    [
+     "[4,9]",
+     "[8,2]",
+     "[5,0]"
+    ],
+    [
+     "[0,10]",
+     "[4,9]"
+    ],
+    [
+     "[1,1]"
+    ],
+    [
+     "[4,10]",
+     "[3,1]",
+     "[9,1]"
+    ],
+    [
+     "[1,9]",
+     "[11,9]",
+     "[2,0]"
+    ],
+    [
+     "[5,2]",
+     "[3,1]",
+     "[6,1]"
+    ],
+    [
+     "[11,10]",
+     "[7,9]",
+     "[0,0]"
+    ],
+    [
+     "[2,11]",
+     "[11,11]",
+     "[10,1]"
+    ],
+    [
+     "[7,11]",
+     "[9,10]",
+     "[3,9]"
+    ],
+    [],
+    [
+     "[10,10]",
+     "[4,9]",
+     "[8,2]"
+    ],
+    [],
+    [
+     "[2,2]"
+    ],
+    [
+     "[11,1]"
+    ],
+    [
+     "[0,11]",
+     "[4,10]",
+     "[3,2]"
+    ],
+    [
+     "[8,11]",
+     "[6,10]",
+     "[10,10]"
+    ],
+    [],
+    [
+     "[1,2]"
+    ],
+    [
+     "[10,11]",
+     "[2,10]",
+     "[5,2]"
+    ],
+    [
+     "[5,11]",
+     "[9,10]",
+     "[8,9]"
+    ],
+    [
+     "[11,11]",
+     "[7,10]",
+     "[0,9]"
+    ],
+    [],
+    [
+     "[10,10]",
+     "[5,9]",
+     "[4,0]"
+    ],
+    [
+     "[4,9]",
+     "[5,9]",
+     "[7,1]"
+    ],
+    [
+     "[0,10]",
+     "[11,9]",
+     "[6,2]"
+    ],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "priced",
+   "origin": "query priced (ordered)  output: id ← orders.id, price ← n2.price\nn3   τ price - orders.day DESC, id ASC, id ASC, price ASC  [rows 200000]\nn2   └ π orders.id ← orders.id, n2.price ← orders.amount * 2 + 3, orders.day ← orders.day  [rows 200000]\nn1     └ scan orders AS orders (id, customer, amount, day)  [rows 200000]",
+   "rewritten": "query priced (ordered)  output: id ← orders.id, price ← n2.price\nn3   τ price - orders.day DESC, id ASC, id ASC, price ASC  [rows 200000]\nn2   └ π orders.id ← orders.id, n2.price ← orders.amount * 2 + 3, orders.day ← orders.day  [rows 200000]\nn1     └ scan orders AS orders (id, amount, day)  [rows 200000]",
+   "joins": {},
+   "physical": "query priced (ordered)  output: id ← orders.id, price ← n2.price\nn3   sort price - orders.day DESC, id ASC, id ASC, price ASC  [rows 200000, cost 3600000]\nn2   └ project orders.id ← orders.id, n2.price ← orders.amount * 2 + 3, orders.day ← orders.day  [rows 200000, cost 200000]\nn1     └ seqscan orders AS orders (id, amount, day)  [rows 200000, cost 200000]\nestimated work 4000000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 4000000,
+     "syntactic": 4000000,
+     "naive": 4000000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 12000,
+     "syntactic": 12000,
+     "naive": 12000
+    }
+   },
+   "results": [
+    [],
+    [
+     "[11,7]"
+    ],
+    [
+     "[11,21]"
+    ],
+    [
+     "[9,23]",
+     "[11,23]",
+     "[1,23]",
+     "[6,21]",
+     "[8,3]"
+    ],
+    [
+     "[6,25]",
+     "[4,21]"
+    ],
+    [
+     "[9,7]",
+     "[0,3]"
+    ],
+    [],
+    [],
+    [
+     "[3,21]",
+     "[2,21]",
+     "[10,23]",
+     "[11,21]",
+     "[1,7]",
+     "[4,7]"
+    ],
+    [
+     "[0,7]"
+    ],
+    [
+     "[1,25]",
+     "[4,23]"
+    ],
+    [
+     "[5,7]",
+     "[0,3]"
+    ],
+    [
+     "[3,21]",
+     "[10,21]",
+     "[0,3]"
+    ],
+    [
+     "[4,21]",
+     "[8,7]",
+     "[5,3]"
+    ],
+    [
+     "[0,23]",
+     "[4,21]"
+    ],
+    [
+     "[1,5]"
+    ],
+    [
+     "[4,23]",
+     "[9,5]",
+     "[3,5]"
+    ],
+    [
+     "[1,21]",
+     "[11,21]",
+     "[6,3]",
+     "[2,3]"
+    ],
+    [
+     "[6,5]",
+     "[5,7]",
+     "[3,5]"
+    ],
+    [
+     "[11,23]",
+     "[7,21]",
+     "[10,3]",
+     "[0,3]",
+     "[8,3]"
+    ],
+    [
+     "[2,25]",
+     "[11,25]",
+     "[9,3]",
+     "[10,5]"
+    ],
+    [
+     "[9,23]",
+     "[7,25]",
+     "[3,21]",
+     "[5,7]",
+     "[11,7]",
+     "[10,3]"
+    ],
+    [],
+    [
+     "[10,23]",
+     "[4,21]",
+     "[8,7]",
+     "[11,5]"
+    ],
+    [],
+    [
+     "[2,7]"
+    ],
+    [
+     "[11,5]"
+    ],
+    [
+     "[0,25]",
+     "[4,23]",
+     "[3,7]",
+     "[6,3]"
+    ],
+    [
+     "[8,25]",
+     "[6,23]",
+     "[10,23]",
+     "[0,3]"
+    ],
+    [],
+    [
+     "[1,7]"
+    ],
+    [
+     "[2,23]",
+     "[10,25]",
+     "[5,7]",
+     "[0,5]",
+     "[9,5]",
+     "[3,3]"
+    ],
+    [
+     "[5,25]",
+     "[9,23]",
+     "[8,21]"
+    ],
+    [
+     "[7,23]",
+     "[11,25]",
+     "[0,21]",
+     "[10,7]",
+     "[1,5]"
+    ],
+    [],
+    [
+     "[10,23]",
+     "[5,21]",
+     "[4,3]"
+    ],
+    [
+     "[4,21]",
+     "[5,21]",
+     "[7,5]",
+     "[9,3]",
+     "[0,3]"
+    ],
+    [
+     "[0,23]",
+     "[11,21]",
+     "[6,7]",
+     "[8,5]",
+     "[2,3]",
+     "[7,3]"
+    ],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "local_orders",
+   "origin": "query local_orders (bag)  output: name ← c.name, amount ← o.amount\nn4   σ c.id = o.customer AND (c.city = 'Bergen' OR c.city IS NULL)  [rows 14512.500000000004]\nn3   └ ×  [rows 1000000000]\nn1     ├ scan customers AS c (id, name, city)  [rows 5000]\nn2     └ scan orders AS o (id, customer, amount, day)  [rows 200000]",
+   "rewritten": "query local_orders (bag)  output: name ← c.name, amount ← o.amount\nn3   ⋈ c.id = o.customer  [rows 15117.187500000004]\nn4.1 ├ σ c.city = 'Bergen' OR c.city IS NULL  [rows 362.81250000000006]\nn1   │ └ scan customers AS c (id, name, city)  [rows 5000]\nn2   └ scan orders AS o (customer, amount)  [rows 200000]",
+   "joins": {
+    "n3": {
+     "join": [
+      {
+       "leaf": "n1"
+      },
+      {
+       "leaf": "n2"
+      }
+     ]
+    }
+   },
+   "physical": "query local_orders (bag)  output: name ← c.name, amount ← o.amount\nn3   hashjoin build left; keys c.id = o.customer  [rows 15117.187500000004, cost 215842.8125]\nn4.1 ├ filter c.city = 'Bergen' OR c.city IS NULL  [rows 362.81250000000006, cost 5000]\nn1   │ └ seqscan customers AS c (id, name, city)  [rows 5000, cost 5000]\nn2   └ seqscan orders AS o (customer, amount)  [rows 200000, cost 200000]\nestimated work 425842.8125",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 425842.8125,
+     "syntactic": 425842.8125,
+     "naive": 72772500.00000001
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 2059,
+     "syntactic": 2059,
+     "naive": 4050
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [
+     "[\"b\",10]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",9]"
+    ],
+    [
+     "[\"D'Arcy\",9]"
+    ],
+    [
+     "[\"a\",9]"
+    ],
+    [],
+    [],
+    [
+     "[\"a\",9]",
+     "[\"a\",9]"
+    ],
+    [],
+    [
+     "[\"b\",0]",
+     "[\"b\",0]",
+     "[\"b\",0]",
+     "[\"b\",10]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",0]",
+     "[\"b\",11]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",0]",
+     "[\"b\",1]",
+     "[\"b\",9]",
+     "[\"b\",9]"
+    ],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "paid_summary",
+   "origin": "query paid_summary (ordered)  output: customer ← o.customer, fees ← n5.fees, total ← n5.total, average ← n5.average\nn7   τ total DESC, customer ASC, customer ASC, fees ASC, total ASC, average ASC  [rows 1600]\nn6   └ σ n5.fees > 1  [rows 1600]\nn5     └ γ group o.customer; fees = count(p.fee), total = sum(p.fee), average = avg(p.fee)  [rows 4800]\nn4       └ σ p.settled  [rows 95000.00000000001]\nn3         └ ⋈ o.id = p.order_id  [rows 190000.00000000003]\nn1           ├ scan orders AS o (id, customer, amount, day)  [rows 200000]\nn2           └ scan payments AS p (id, order_id, fee, settled)  [rows 190000]",
+   "rewritten": "query paid_summary (ordered)  output: customer ← o.customer, fees ← n5.fees, total ← n5.total, average ← n5.average\nn7   τ total DESC, customer ASC, customer ASC, fees ASC, total ASC, average ASC  [rows 1600]\nn6   └ σ n5.fees > 1  [rows 1600]\nn5     └ γ group o.customer; fees = count(p.fee), total = sum(p.fee), average = avg(p.fee)  [rows 4800]\nn3       └ ⋈ o.id = p.order_id  [rows 95000.00000000001]\nn1         ├ scan orders AS o (id, customer)  [rows 200000]\nn4         └ σ p.settled  [rows 95000]\nn2           └ scan payments AS p (order_id, fee, settled)  [rows 190000]",
+   "joins": {
+    "n3": {
+     "join": [
+      {
+       "leaf": "n1"
+      },
+      {
+       "leaf": "n2"
+      }
+     ]
+    }
+   },
+   "physical": "query paid_summary (ordered)  output: customer ← o.customer, fees ← n5.fees, total ← n5.total, average ← n5.average\nn7   sort total DESC, customer ASC, customer ASC, fees ASC, total ASC, average ASC  [rows 1600, cost 17600]\nn6   └ filter n5.fees > 1  [rows 1600, cost 4800]\nn5     └ hashagg group o.customer; fees = count(p.fee), total = sum(p.fee), average = avg(p.fee)  [rows 4800, cost 95000.00000000001]\nn3       └ hashjoin build right; keys o.id = p.order_id  [rows 95000.00000000001, cost 485000]\nn1         ├ seqscan orders AS o (id, customer)  [rows 200000, cost 200000]\nn4         └ filter p.settled  [rows 95000, cost 190000]\nn2           └ seqscan payments AS p (order_id, fee, settled)  [rows 190000, cost 190000]\nestimated work 1182400",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 1182400,
+     "syntactic": 1182400,
+     "naive": 19002312400
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 6912,
+     "syntactic": 6912,
+     "naive": 479738
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[2,2,-10000000000000000,-5000000000000000]"
+    ],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "fee_extremes",
+   "origin": "query fee_extremes (bag)  output: lowest ← n2.lowest, highest ← n2.highest\nn2   γ global; lowest = min(payments.fee), highest = max(payments.fee)  [rows 1]\nn1   └ scan payments AS payments (id, order_id, fee, settled)  [rows 190000]",
+   "rewritten": "query fee_extremes (bag)  output: lowest ← n2.lowest, highest ← n2.highest\nn2   γ global; lowest = min(payments.fee), highest = max(payments.fee)  [rows 1]\nn1   └ scan payments AS payments (fee)  [rows 190000]",
+   "joins": {},
+   "physical": "query fee_extremes (bag)  output: lowest ← n2.lowest, highest ← n2.highest\nn2   hashagg global; lowest = min(payments.fee), highest = max(payments.fee)  [rows 1, cost 190000]\nn1   └ seqscan payments AS payments (fee)  [rows 190000, cost 190000]\nestimated work 380000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 380000,
+     "syntactic": 380000,
+     "naive": 380000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 1900,
+     "syntactic": 1900,
+     "naive": 1900
+    }
+   },
+   "results": [
+    [
+     "[null,null]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[0,1]"
+    ],
+    [
+     "[-10000000000000000,10000000000000000]"
+    ],
+    [
+     "[0,1]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[null,null]"
+    ],
+    [
+     "[1,1]"
+    ],
+    [
+     "[-10000000000000000,0.1]"
+    ],
+    [
+     "[null,null]"
+    ],
+    [
+     "[-10000000000000000,1]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[0.1,10000000000000000]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[null,null]"
+    ],
+    [
+     "[0.1,0.1]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[10000000000000000,10000000000000000]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[-10000000000000000,-10000000000000000]"
+    ],
+    [
+     "[1,1]"
+    ],
+    [
+     "[0.1,1]"
+    ],
+    [
+     "[-10000000000000000,10000000000000000]"
+    ],
+    [
+     "[0,10000000000000000]"
+    ],
+    [
+     "[0,10000000000000000]"
+    ],
+    [
+     "[-10000000000000000,0.1]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[0.1,0.1]"
+    ],
+    [
+     "[-10000000000000000,0]"
+    ],
+    [
+     "[-10000000000000000,10000000000000000]"
+    ],
+    [
+     "[-10000000000000000,10000000000000000]"
+    ],
+    [
+     "[0,1]"
+    ],
+    [
+     "[0.1,0.1]"
+    ],
+    [
+     "[0,10000000000000000]"
+    ],
+    [
+     "[0,0]"
+    ],
+    [
+     "[-10000000000000000,-10000000000000000]"
+    ],
+    [
+     "[-10000000000000000,1]"
+    ],
+    [
+     "[0,0.1]"
+    ],
+    [
+     "[0.1,0.1]"
+    ]
+   ]
+  },
+  {
+   "name": "named_customers",
+   "origin": "query named_customers (bag)  output: name ← customers.name, has_city ← n3.has_city\nn3   π customers.name ← customers.name, n3.has_city ← customers.city IS NOT NULL  [rows 4999]\nn2   └ σ NOT customers.name = 'D''Arcy'  [rows 4999]\nn1     └ scan customers AS customers (id, name, city)  [rows 5000]",
+   "rewritten": "query named_customers (bag)  output: name ← customers.name, has_city ← n3.has_city\nn3   π customers.name ← customers.name, n3.has_city ← customers.city IS NOT NULL  [rows 4999]\nn2   └ σ NOT customers.name = 'D''Arcy'  [rows 4999]\nn1     └ scan customers AS customers (name, city)  [rows 5000]",
+   "joins": {},
+   "physical": "query named_customers (bag)  output: name ← customers.name, has_city ← n3.has_city\nn3   project customers.name ← customers.name, n3.has_city ← customers.city IS NOT NULL  [rows 4999, cost 4999]\nn2   └ filter NOT customers.name = 'D''Arcy'  [rows 4999, cost 5000]\nn1     └ seqscan customers AS customers (name, city)  [rows 5000, cost 5000]\nestimated work 14999",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 14999,
+     "syntactic": 14999,
+     "naive": 14999
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 75,
+     "syntactic": 75,
+     "naive": 75
+    }
+   },
+   "results": [
+    [],
+    [],
+    [
+     "[\"a\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"a\",true]",
+     "[\"b\",false]",
+     "[\"b\",false]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"a\",true]",
+     "[\"b\",true]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",true]"
+    ],
+    [],
+    [
+     "[\"a\",false]",
+     "[\"b\",false]"
+    ],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",false]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"a\",false]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"a\",true]"
+    ],
+    [],
+    [
+     "[\"a\",false]",
+     "[\"a\",true]"
+    ],
+    [],
+    [
+     "[\"a\",true]",
+     "[\"b\",false]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [],
+    [
+     "[\"a\",true]",
+     "[\"a\",true]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [],
+    [
+     "[\"a\",true]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"a\",true]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"a\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"a\",true]",
+     "[\"b\",false]"
+    ],
+    [
+     "[\"a\",false]",
+     "[\"a\",true]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"b\",false]",
+     "[\"b\",false]",
+     "[\"b\",true]",
+     "[\"b\",true]"
+    ],
+    [
+     "[\"a\",false]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"a\",true]"
+    ],
+    [
+     "[\"a\",true]",
+     "[\"a\",true]"
+    ]
+   ]
+  },
+  {
+   "name": "range_orders",
+   "origin": "query range_orders (ordered)  output: id ← orders.id, refund ← n3.refund\nn4   τ orders.day ASC, orders.amount ASC, id ASC, refund ASC  [rows 66666.66666666666]\nn3   └ π orders.id ← orders.id, n3.refund ← 0 - orders.amount, orders.day ← orders.day, orders.amount ← orders.amount  [rows 66666.66666666666]\nn2     └ σ orders.amount < 10 OR orders.day <= 0  [rows 66666.66666666666]\nn1       └ scan orders AS orders (id, customer, amount, day)  [rows 200000]",
+   "rewritten": "query range_orders (ordered)  output: id ← orders.id, refund ← n3.refund\nn4   τ orders.day ASC, orders.amount ASC, id ASC, refund ASC  [rows 66666.66666666666]\nn3   └ π orders.id ← orders.id, n3.refund ← 0 - orders.amount, orders.day ← orders.day, orders.amount ← orders.amount  [rows 66666.66666666666]\nn2     └ σ orders.amount < 10 OR orders.day <= 0  [rows 66666.66666666666]\nn1       └ scan orders AS orders (id, amount, day)  [rows 200000]",
+   "joins": {},
+   "physical": "query range_orders (ordered)  output: id ← orders.id, refund ← n3.refund\nn4   sort orders.day ASC, orders.amount ASC, id ASC, refund ASC  [rows 66666.66666666666, cost 1133333.3333333333]\nn3   └ project orders.id ← orders.id, n3.refund ← 0 - orders.amount, orders.day ← orders.day, orders.amount ← orders.amount  [rows 66666.66666666666, cost 66666.66666666666]\nn2     └ filter orders.amount < 10 OR orders.day <= 0  [rows 66666.66666666666, cost 200000]\nn1       └ seqscan orders AS orders (id, amount, day)  [rows 200000, cost 200000]\nestimated work 1600000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 1600000,
+     "syntactic": 1600000,
+     "naive": 1600000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 2055,
+     "syntactic": 2055,
+     "naive": 2055
+    }
+   },
+   "results": [
+    [],
+    [
+     "[11,-2]"
+    ],
+    [
+     "[11,-9]"
+    ],
+    [
+     "[9,-10]",
+     "[11,-10]",
+     "[8,0]",
+     "[6,-9]"
+    ],
+    [
+     "[4,-9]"
+    ],
+    [
+     "[0,0]",
+     "[9,-2]"
+    ],
+    [],
+    [],
+    [
+     "[3,-9]",
+     "[1,-2]",
+     "[2,-9]",
+     "[11,-9]",
+     "[4,-2]"
+    ],
+    [
+     "[0,-2]"
+    ],
+    [],
+    [
+     "[5,-2]",
+     "[0,0]"
+    ],
+    [
+     "[0,0]",
+     "[3,-9]",
+     "[10,-9]"
+    ],
+    [
+     "[5,0]",
+     "[8,-2]",
+     "[4,-9]"
+    ],
+    [
+     "[4,-9]"
+    ],
+    [
+     "[1,-1]"
+    ],
+    [
+     "[9,-1]",
+     "[3,-1]"
+    ],
+    [
+     "[6,0]",
+     "[1,-9]",
+     "[11,-9]",
+     "[2,0]"
+    ],
+    [
+     "[6,-1]",
+     "[3,-1]",
+     "[5,-2]"
+    ],
+    [
+     "[11,-10]",
+     "[10,0]",
+     "[7,-9]",
+     "[0,0]",
+     "[8,0]"
+    ],
+    [
+     "[9,0]",
+     "[10,-1]"
+    ],
+    [
+     "[9,-10]",
+     "[10,0]",
+     "[5,-2]",
+     "[11,-2]",
+     "[3,-9]"
+    ],
+    [],
+    [
+     "[11,-1]",
+     "[10,-10]",
+     "[4,-9]",
+     "[8,-2]"
+    ],
+    [],
+    [
+     "[2,-2]"
+    ],
+    [
+     "[11,-1]"
+    ],
+    [
+     "[0,-11]",
+     "[4,-10]",
+     "[3,-2]",
+     "[6,0]"
+    ],
+    [
+     "[6,-10]",
+     "[10,-10]",
+     "[8,-11]",
+     "[0,0]"
+    ],
+    [],
+    [
+     "[1,-2]"
+    ],
+    [
+     "[2,-10]",
+     "[0,-1]",
+     "[9,-1]",
+     "[5,-2]",
+     "[3,0]"
+    ],
+    [
+     "[8,-9]",
+     "[9,-10]",
+     "[5,-11]"
+    ],
+    [
+     "[10,-2]",
+     "[7,-10]",
+     "[1,-1]",
+     "[0,-9]"
+    ],
+    [],
+    [
+     "[4,0]",
+     "[5,-9]"
+    ],
+    [
+     "[9,0]",
+     "[7,-1]",
+     "[4,-9]",
+     "[5,-9]",
+     "[0,0]"
+    ],
+    [
+     "[6,-2]",
+     "[2,0]",
+     "[7,0]",
+     "[11,-9]",
+     "[8,-1]"
+    ],
+    [],
+    []
+   ]
+  }
+ ]
+}

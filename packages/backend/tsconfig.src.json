@@ -1,0 +1,10 @@
+{
+  // src/ alone against plain ES2022 with no host types: a node-only API in a backend is a type error (the RV32 backend
+  // runs where node does not, as the toolkit does under QuickJS on the P4). host.d.ts declares the two host APIs src/
+  // uses, and says where.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src", "host.d.ts"]
+}

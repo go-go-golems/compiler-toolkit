@@ -1,0 +1,5 @@
+guarded(5) = -5
+sum -5994, pushes 1002, balanced 1
+outer caught 14, pushes 1003, balanced 1
+n 1, rounds 3
+[exit 0]

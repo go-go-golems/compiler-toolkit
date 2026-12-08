@@ -1,0 +1,614 @@
+// cli.ts — `npm run gate -- EVENT …`: the client of gated (CTK-029 design §7 phase 4, §9). It loads the repository's
+// configuration (.gate.d/, load.ts) and prints the files it loaded; plans with the planner (the configuration's event
+// table) with the hosts' toolchains from the server (so that the demands' fingerprints are comparable across trees: the
+// server reuses passes by them); uploads the worktree to the hosts that will run it; submits to the server, each
+// demand carrying its suite as the configuration resolved it (the executors never read a .gate.d/); and waits for the
+// verdict, which it judges with the configuration's suites (verdict.ts): the request's own tree's, since the client
+// submits the worktree it runs in. A request is judged by the suites it was submitted with (each demand carries its
+// suite), so `wait`, `status` and `ledger` agree from any checkout; `wait --as-configured` judges by this checkout's
+// instead (CTK-033 B3).
+//
+//   npm run gate -- test|checkpoint|pr|integrate|sweep|campaign [options]
+//     --base REV --changed f,g --engines a,b --parts r,s --campaigned r,s --seeds N    as for `plan`
+//     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); one named exactly
+//                      runs even when it is on request only (a slow engine's): the planner takes it (plan.ts)
+//     --also p,q       these suites too, by exact name, required, beside what the event takes (not at pr, integrate)
+//     --here [--host NAME]  run it on this machine, in-process (the same scheduler and executor; a host without ssh)
+//     --dashboard [--dashboard-port N]  with --here: serve the dashboard of the run (src/dash.ts) on 127.0.0.1:N
+//                      (default 8731) while it runs
+//     --detach         submit, print the request ids, return; `wait` picks them up
+//     --dry-run        print the plan and where the tree would go, and stop
+//     --requester W    who asks (default: this worktree's directory); --task T (default: the branch)
+//     --no-supersede   keep this requester's active request of the same task and event (by default a new one ends it)
+//     --json FILE      the views, the verdicts and the ledgers as JSON
+//   npm run gate -- timing --label L [--out DIR] [--arch x64] -- ARGS…
+//                    a timed run (the configuration's timing family, g.timing) on a reserved CPU, kept quiet (§6.4);
+//                    its results come back to DIR (default: the family's `results.to`)
+//   npm run gate -- wait ID… [--json FILE] [--as-configured]   the verdict of requests submitted earlier (judged by the
+//                                   expectations they were submitted with; --as-configured: by this checkout's)
+//   npm run gate -- status [ID] [--all]   this worktree's active requests and last ended ones (--all: everyone's), or one
+//   npm run gate -- explain ID      why a request's jobs are not running
+//   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
+//   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]
+//                                   why its items failed: each failing job's items with their errors, and the end of
+//                                   its log, read on its host by the server (no ssh)
+//   npm run gate -- cancel ID… [--force]   another requester's request from another worktree needs --force
+//   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
+//   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
+//   npm run gate -- dashboard [--port N]   the server's dashboard, forwarded to http://127.0.0.1:N/ (docs/dashboard.md)
+//   npm run gate -- link FILE…|DIR, unlink [NAME…], config   the configuration (config-cmd.ts)
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { isGit, treeInfo } from '../cache.ts';
+import type { Config } from '../config.ts';
+import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '../load.ts';
+import { EVENTS } from '../types.ts';
+import type { Event, Suite } from '../types.ts';
+import { catalogueOf, toolIn } from './catalogue.ts';
+import { connect } from './client.ts';
+import type { Client } from './client.ts';
+import { DASHBOARD_PORT, dashboardCommand, deployment, forward, serverCommand, SSH, upload } from './deploy.ts';
+import type { Deployment } from './hostd.ts';
+import { startHere } from './here.ts';
+import { planTree } from './plan.ts';
+import type { TreePlanOptions } from './plan.ts';
+import type { DemandRecords, LogPart } from './remote.ts';
+import { codeCheck, gateCode, isGateCode } from './code.ts';
+import { render, sourceLine } from './render.ts';
+import type { Allowed } from './render.ts';
+import type { Arch, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
+import { judgeRequest, renderVerdict } from './verdict.ts';
+import type { DemandVerdict } from './verdict.ts';
+
+const log = (l: string) => process.stderr.write(`${l}\n`);
+const clock = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')}`;
+
+export async function main(argv: string[]): Promise<number> {
+  const cmd = argv[0] ?? '';
+  // the configuration's own commands: link and unlink work on a .gate.d/ that does not load (a link gone stale)
+  if (cmd === 'link' || cmd === 'unlink') return configLinks(cmd, argv.slice(1));
+  const config = await loadConfig(findRoot());
+  if (cmd === 'config') return showConfig(config, argv.slice(1));
+  for (const l of describeConfig(config)) log(l);
+  if (cmd === 'server') return serverCommand(argv.slice(1), config);
+  if (cmd === 'dashboard') return dashboardCommand(deployment(config, toolIn(config.root)), argv.slice(1));
+  if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(config, cmd as Event, argv.slice(1));
+  if (!['wait', 'status', 'explain', 'ledger', 'log', 'cancel', 'hosts'].includes(cmd)) {
+    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, log, cancel, hosts, server, dashboard, link, unlink, config`);
+    return 2;
+  }
+  // the arguments first: an option the command does not take exits 2 before the server is asked (CTK-033 C5)
+  const a = serverArgs(cmd, argv.slice(1));
+  const d = deployment(config, toolIn(config.root));
+  const fwd = await forward(d);
+  const c = await connect(fwd.path);
+  const suites = config.suites;
+  try {
+    const ids = a.ids;
+    switch (cmd) {
+      case 'wait':
+        return await waitFor(c, ids, config, { json: a.json, asConfigured: a.asConfigured });
+      case 'status': {
+        // without ids: this worktree's requests (its default requester name, or sent from here under another), unless
+        // --all (CTK-033 C8)
+        const mine = { requester: basename(config.root), worktree: config.root };
+        const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests(a.all ? undefined : mine);
+        for (const v of views) {
+          const recs = (await c.records(v.id)) ?? [];
+          const judged = judgeRequest(recs, suites, rootsOf(config));
+          const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
+          // the scheduler's verdict is per item; an ended request's verdict is the configuration's suites', as wait
+          // prints it (known failures pass by their counts)
+          if (v.state !== 'active') {
+            const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
+            if (!lines[0]!.startsWith(word)) {
+              lines[0] = lines[0]!.replace(/^\S+/, word);
+              lines.push(`  (by its suites' expectations; the scheduler's item verdict is ${v.verdict})`);
+            }
+            const how = judgedNote(config, v, judged.by, false);
+            if (how) lines.push(how);
+          }
+          if (v.source) lines.push(`  from ${sourceLine(v.source)}`);
+          if (v.serverCode) {
+            const mine = gateCode(join(config.root, toolIn(config.root)));
+            lines.push(`  gate code ${v.serverCode.slice(0, 12)} (the server's)${v.serverCode === mine ? '' : `; this checkout's tools/gate is ${mine.slice(0, 12)}`}`);
+          }
+          process.stdout.write(`${lines.join('\n')}\n`);
+        }
+        if (!views.length) process.stdout.write(ids.length || a.all ? 'no requests\n' : `no requests of ${mine.requester} or from this worktree (npm run gate -- status --all: everyone's)\n`);
+        return 0;
+      }
+      case 'explain':
+        for (const id of ids) process.stdout.write(`${id}:\n  ${(await c.explain(id)).join('\n  ') || 'nothing to wait for'}\n`);
+        return 0;
+      case 'ledger':
+        for (const id of ids) {
+          const recs = await c.records(id);
+          const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
+          process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, 50, id).join('\n')}\n`);
+        }
+        return 0;
+      case 'log': {
+        const o = a.log!;
+        const recs = await c.records(o.id);
+        const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
+        // a demand or a job named: shown in full, even when its suite allows its failures
+        process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, rootsOf(config), !!(o.opts.suite || o.opts.job)).join('\n')}\n`);
+        return 0;
+      }
+      case 'cancel':
+        // who asks, so the server can refuse another requester's request from another worktree (CTK-033 §8.3)
+        for (const id of ids) await c.cancel(id, { by: { requester: basename(config.root), worktree: config.root }, ...(a.force ? { force: true } : {}) });
+        return 0;
+      case 'hosts':
+        process.stdout.write(`${hostLines((await c.hosts()) as HostView[]).join('\n')}\n`);
+        return 0;
+    }
+    return 2;
+  } finally {
+    c.close();
+    fwd.close();
+  }
+}
+
+/** `gate link FILE…|DIR`, `gate unlink [NAME…]`: a worktree's own configuration files (load.ts) */
+function configLinks(cmd: 'link' | 'unlink', args: string[]): number {
+  const root = findRoot();
+  if (cmd === 'link') {
+    if (!args.length) {
+      log(`gate link FILE…|DIR: link a worktree's NN-name.{js,ts,mjs,mts} files (a directory: its gate/ files) into ${CONFIG_DIR}/ as .local`);
+      return 2;
+    }
+    for (const m of link(root, args)) log(`${CONFIG_DIR}/${m.name} -> ${m.target}${m.already ? ' (linked already)' : ''}`);
+  } else {
+    const gone = unlink(root, args);
+    log(gone.length ? `removed ${gone.map(n => `${CONFIG_DIR}/${n}`).join(', ')}` : `no .local links in ${CONFIG_DIR}/`);
+  }
+  return 0;
+}
+
+/** `gate config [--json]`: what the configuration is, and which file declared what */
+function showConfig(c: Config, args: string[]): number {
+  const kinds = ['suite', 'campaign', 'timing', 'proposal', 'host', 'fetch', 'event', 'join', 'inputRule'];
+  const byFile = new Map<string, string[]>();
+  for (const [key, o] of c.origin) {
+    const [kind] = key.split(':');
+    if (!kinds.includes(kind!)) continue;
+    for (const f of o.files) byFile.set(f, [...(byFile.get(f) ?? []), key]);
+  }
+  if (args.includes('--json')) {
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          root: c.root,
+          hash: c.hash,
+          localHash: c.localHash,
+          files: c.files.map(({ text: _, ...f }) => ({ ...f, declares: byFile.get(f.name) ?? [] })),
+          ignored: c.ignored,
+          suites: c.suites.map(s => s.name),
+          campaigns: c.campaigns.map(x => x.name),
+          timings: c.timings.map(x => x.name),
+          proposals: c.proposals.map(x => x.name),
+          hosts: Object.keys(c.hosts),
+          events: Object.keys(c.events),
+          joins: c.joins.map(j => ({ event: j.event, suites: j.take.suites, when: j.take.when, strength: j.take.strength, file: j.file })),
+          inputRules: c.inputRules,
+          onRequest: c.onRequest,
+          inert: c.inert,
+          server: c.server,
+          pins: c.pins,
+        },
+        null,
+        1,
+      )}\n`,
+    );
+    return 0;
+  }
+  const out = [`${CONFIG_DIR}/ of ${c.root} (config ${c.hash.slice(0, 12)}${c.localHash ? `, .local ${c.localHash.slice(0, 12)}` : ''}):`];
+  for (const f of c.files) {
+    const keys = byFile.get(f.name) ?? [];
+    const count = new Map<string, number>();
+    for (const k of keys) count.set(k.split(':')[0]!, (count.get(k.split(':')[0]!) ?? 0) + 1);
+    const what = [...count].map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
+    out.push(`  ${f.name}${f.local ? ` -> ${f.target} (this worktree's own)` : ''}: ${what || 'pins, settings'}`);
+  }
+  for (const i of c.ignored) out.push(`  not loaded: ${i}`);
+  out.push(
+    `  ${c.suites.length} suites, ${c.campaigns.length} campaigns, ${c.timings.length} timing families, ${c.proposals.length} proposals; hosts ${Object.keys(c.hosts).join(', ')}; events ${Object.keys(c.events).join(', ')}${c.joins.length ? ` (${c.joins.length} row${c.joins.length === 1 ? '' : 's'} joined: ${c.joins.map(j => `${j.event} ${j.take.suites.join(',')} by ${j.file}`).join('; ')})` : ''}`,
+    `  on request: ${c.onRequest.join(', ') || 'none'}; inert: ${c.inert.join(', ') || 'none'}; server: ${c.server ? `${c.server.host} (hosts ${c.server.hosts.join(', ')})` : 'none'}; data pins: ${Object.keys(c.pins).length}`,
+  );
+  process.stdout.write(`${out.join('\n')}\n`);
+  return 0;
+}
+
+async function submitEvent(config: Config, event: Event, argv: string[]): Promise<number> {
+  const list = (v: string | undefined) => (v ?? '').split(',').filter(Boolean);
+  const dash = argv.indexOf('--');
+  const extra = dash >= 0 ? argv.slice(dash + 1) : [];
+  const args = dash >= 0 ? argv.slice(0, dash) : argv;
+  const repo = config.root;
+  const o: TreePlanOptions = { event, config };
+  let detach = false;
+  let dry = false;
+  let here = false;
+  let dashboard: number | null = null;
+  let hostName: string | undefined;
+  let json: string | undefined;
+  let label: string | undefined;
+  let out: string | undefined;
+  let keep = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    const v = () => {
+      const x = args[++i];
+      if (x === undefined) throw new Error(`${a} needs a value`);
+      return x;
+    };
+    if (a === '--base') o.base = v();
+    else if (a === '--changed') o.changed = list(v());
+    else if (a === '--engines') o.engines = list(v());
+    else if (a === '--parts') o.parts = list(v());
+    else if (a === '--campaigned') o.campaigned = list(v());
+    else if (a === '--seeds') o.seeds = Number(v());
+    else if (a === '--arch') o.arch = v() as Arch;
+    else if (a === '--requester') o.requester = v();
+    else if (a === '--task') o.task = v();
+    else if (a === '--suites') o.suites = list(v());
+    else if (a === '--also') o.also = list(v());
+    else if (a === '--detach') detach = true;
+    else if (a === '--no-supersede') keep = true;
+    else if (a === '--dry-run') dry = true;
+    else if (a === '--here') here = true;
+    else if (a === '--dashboard') dashboard ??= DASHBOARD_PORT;
+    else if (a === '--dashboard-port') dashboard = Number(v());
+    else if (a === '--host') hostName = v();
+    else if (a === '--json') json = resolve(v());
+    else if (a === '--label') label = v();
+    else if (a === '--out') out = resolve(v());
+    else throw new Error(`unknown argument ${a}`);
+  }
+  if (dashboard !== null && !here) throw new Error("--dashboard serves a --here run's dashboard; the server's: npm run gate -- dashboard");
+  if (dashboard !== null && !(Number.isInteger(dashboard) && dashboard >= 0 && dashboard < 65536)) throw new Error('--dashboard-port takes a port number');
+  if (!isGit(repo)) throw new Error('gated needs a git worktree: the tree it uploads is its hash');
+  const info = treeInfo(repo);
+  const tree = info.hash.slice(0, 16);
+  o.requester ??= basename(repo);
+  o.task ??= branch(repo) ?? 'worktree';
+  if (here) {
+    // this machine, in-process: its own toolchain and environment are the fingerprints'
+    const h = await startHere(config, repo, tree, { ...(hostName ? { host: hostName } : {}) });
+    let dash: { close(): Promise<void> } | null = null;
+    try {
+      // inside the try: a dashboard that cannot listen (its port taken) still stops the executor and its state
+      if (dashboard !== null) {
+        const { serveDashboard } = await import('./dash.ts');
+        dash = await serveDashboard(h.remote, { name: `gate --here · ${h.host.name}`, mode: 'here', pid: process.pid, config: config.hash.slice(0, 12) }, { port: dashboard, log });
+      }
+      o.toolchains = await h.client.toolchains();
+      o.env = { [h.host.arch]: [h.host.env] };
+      log(`here: ${h.host.name}, ${h.host.cores.length} cores; ${h.enforced ? 'every job enforced (strace)' : 'no strace here: jobs run in the worktree, not enforced'}`);
+      return await submitPlanned(event, o, { c: h.client, info, tree, detach: false, dry, json, label, out, extra, keep, here: h.host.arch });
+    } finally {
+      await dash?.close();
+      await h.close();
+    }
+  }
+  // the server first: its hosts' toolchains are the fingerprints' toolchain part (a dry run plans without them)
+  const d = deployment(config, toolIn(repo));
+  const fwd = dry ? null : await forward(d);
+  const c = fwd ? await connect(fwd.path) : null;
+  try {
+    if (c) o.toolchains = await c.toolchains();
+    const code = c ? { server: await c.serverCode(), mine: gateCode(join(repo, toolIn(repo))), dir: toolIn(repo) } : undefined;
+    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra, keep, ...(code ? { code } : {}) });
+  } finally {
+    c?.close();
+    fwd?.close();
+  }
+}
+
+async function submitPlanned(
+  event: Event,
+  o: TreePlanOptions,
+  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; keep?: boolean; here?: Arch; code?: { server: string | null; mine: string; dir: string } },
+): Promise<number> {
+  const { c, d, info, tree, detach, dry, json, label, extra } = a;
+  const config = o.config;
+  const pl = planTree(o);
+  const notes: string[] = [...pl.notes];
+  // the server's code against this tree's (CTK-033 B4): a pr that changes the gate is refused unless its own code runs
+  if (a.code) {
+    const dir = `${a.code.dir}/`;
+    const changesGate = pl.change.affected.files.some(f => f.startsWith(dir) && isGateCode(f.slice(dir.length)));
+    const check = codeCheck({ event, server: a.code.server, mine: a.code.mine, changesGate, dir: a.code.dir });
+    if (check.refuse) throw new Error(check.refuse);
+    if (check.warn) notes.push(check.warn);
+  }
+  const known = Object.keys(o.toolchains ?? {});
+  if (!dry) notes.push(known.length ? `fingerprints with the toolchains of ${known.join(', ')} (from ${a.here ? 'this machine' : "the server's executors"})` : "no host's toolchain is known: every fingerprint ends in `?`, and evidence is reused on this tree only");
+  const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };
+  // where it comes from (CTK-033 B5): the server knows the tree by its hash only
+  const source: RequestSource = { head: info.head, dirty: info.dirty, branch: branch(config.root), worktree: config.root };
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...(a.keep ? { supersede: false } : {}) }));
+  const timing = catalogueOf(config).timings()[0];
+  if (event === 'timing') {
+    if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');
+    const commit = `${info.head}${info.dirty ? '+' : ''}`;
+    const argv = timing!.timing!.argv.flatMap(x => (x === '{args}' ? extra : [x.replaceAll('{label}', label).replaceAll('{commit}', commit)]));
+    requests = requests.map(r => ({ ...r, task: `timing/${label}`, demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, params: { argv: JSON.stringify(argv), label, commit } } : dm)) }));
+  }
+  // what gated cannot run: a campaign without a runner (Csmith's is still CTK-011's ticket script)
+  for (const r of requests) for (const dm of r.demands) if (!dm.suite && !dm.params?.['argv']) notes.push(`${dm.family}: no runner in the configuration (g.campaign's argv), not submitted`);
+  requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => dm.suite || dm.params?.['argv']) })).filter(r => r.demands.length);
+  if (a.here) {
+    const away = requests.flatMap(r => r.demands.filter(dm => dm.arch !== a.here));
+    if (away.length) notes.push(`--here runs ${a.here} only: ${away.length} demands of other architectures left out (${[...new Set(away.map(dm => dm.suite ?? dm.family))].slice(0, 5).join(', ')}${away.length > 5 ? ', …' : ''})`);
+    requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => dm.arch === a.here) })).filter(r => r.demands.length);
+  }
+  const archs = new Set(requests.flatMap(r => r.demands.map(dm => dm.arch)));
+  const hosts = d ? [d.server.host, ...d.server.hosts.filter(h => h !== d.server.host && archs.has(d.hosts[h]!.arch) && d.hosts[h]!.arch !== d.hosts[d.server.host]!.arch)] : [];
+  for (const r of requests) {
+    const items = r.demands.reduce((n, dm) => n + dm.items.length, 0);
+    log(`${r.event} ${r.task} for ${r.requester} on tree ${tree}${info.dirty ? ` (HEAD ${info.head} + changes)` : ` (HEAD ${info.head})`}: ${r.demands.length} demands, ${items} items before listing${r.weight ? `, weight ${r.weight}` : ''}`);
+    for (const dm of r.demands) log(`  ${dm.strength.padEnd(12)}${(dm.suite ?? dm.family).padEnd(36)}${dm.arch}`);
+  }
+  for (const n of notes) log(`  ${n}`);
+  if (!requests.length) {
+    log('nothing to submit');
+    return 0;
+  }
+  if (dry || !c) {
+    log(a.here ? `would run ${requests.length} request(s) here` : `would upload the tree to ${hosts.join(', ')} and submit ${requests.length} request(s) to the server on ${d?.server.host}`);
+    return 0;
+  }
+  if (d) await upload(d, o.config.root, tree, hosts, log);
+  const ids: string[] = [];
+  for (const r of requests) {
+    const s = await c.submitNoted(r);
+    ids.push(s.id);
+    log(`submitted ${s.id}: ${r.event} ${r.task}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`);
+  }
+  if (detach) {
+    process.stdout.write(`${ids.join(' ')}\n`);
+    log(`npm run gate -- wait ${ids.join(' ')}   (explain ID: why one waits)`);
+    return 0;
+  }
+  const code = await waitFor(c, ids, config, { json });
+  const results = timing?.timing?.results;
+  if (event === 'timing' && label && results && d) {
+    const h = d.hosts[d.server.host]!;
+    const to = a.out ?? join(config.root, results.to);
+    mkdirSync(to, { recursive: true });
+    const r = spawnSync('rsync', ['-a', '-e', SSH.join(' '), ...results.files.map(f => `${h.ssh}:${results.dir}/${f.replaceAll('{label}', label)}`), `${to}/`], { encoding: 'utf8' });
+    log(r.status === 0 ? `results: ${to}/${results.files.map(f => f.replaceAll('{label}', label)).join(', ')}` : `the results could not be fetched: ${r.stderr.trim()}`);
+  }
+  return code;
+}
+
+/** how a request of another tree was judged (CTK-033 B3): by the expectations it was submitted with, or by this
+ * checkout's configuration (`--as-configured`, or a request from before B3 that carries no suites). Nothing when the
+ * request ran this checkout's tree */
+function judgedNote(config: Pick<Config, 'root'>, v: RequestView, by: 'submitted' | 'configured' | 'mixed', asConfigured: boolean): string | null {
+  let mine: string;
+  try {
+    mine = treeInfo(config.root).hash.slice(0, 16);
+  } catch {
+    return null;
+  }
+  if (v.tree === mine && by === 'submitted') return null;
+  const theirs = `the request ran tree ${v.tree}${v.config ? ` with config ${v.config.slice(0, 12)}` : ''}`;
+  if (by === 'submitted') return `  (judged by the expectations it was submitted with${v.config ? `, config ${v.config.slice(0, 12)}` : ''}; this checkout is tree ${mine})`;
+  if (asConfigured) return `  (judged by this checkout's configuration, as --as-configured asks, tree ${mine}; ${theirs})`;
+  return `  (judged with this checkout's configuration, tree ${mine}: ${by === 'mixed' ? 'some of its demands carry' : 'it carries'} no suites of its own (submitted before CTK-033 B3); ${theirs})`;
+}
+
+function branch(repo: string): string | null {
+  try {
+    const b = execFileSync('git', ['-C', repo, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return b && b !== 'HEAD' ? b : null;
+  } catch {
+    return null;
+  }
+}
+
+/** wait for requests, then judge each with this tree's configuration's suites; 0 when every one passed */
+/** each host's root, by name: where a job's directory is (`<root>/gated/jobs/…`) */
+const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Object.fromEntries(Object.values(config.hosts).map(h => [h.name, h.root]));
+
+export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined; asConfigured?: boolean } = {}): Promise<number> {
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    void Promise.all(ids.map(id => c.status(id).catch(() => null))).then(vs => {
+      for (const v of vs) if (v && v.state === 'active') log(`[${clock(Date.now() - t0)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome`);
+    });
+  }, 60_000);
+  let views: RequestView[];
+  try {
+    views = await Promise.all(ids.map(id => c.wait(id)));
+  } finally {
+    clearInterval(tick);
+  }
+  let ok = true;
+  const dump: unknown[] = [];
+  for (const v of views) {
+    const recs = (await c.records(v.id)) ?? [];
+    const ledger = await c.ledger(v.id);
+    const judged = judgeRequest(recs, config.suites, rootsOf(config), { asConfigured: !!o.asConfigured });
+    const pass = v.state === 'done' && judged.ok;
+    ok &&= pass;
+    const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
+    process.stdout.write(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}${v.state !== 'done' ? `; the request was ${v.state}` : ''}\n`);
+    const how = judgedNote(config, v, judged.by, !!o.asConfigured);
+    if (how) process.stdout.write(`${how}\n`);
+    process.stdout.write(`${renderVerdict(judged.demands).join('\n')}\n`);
+    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, pass ? 0 : 20, v.id).join('\n')}\n`);
+    // where to read why: each failing demand's jobs' logs, through the server
+    for (const x of judged.demands) if (!x.ok && x.d.strength !== 'diagnostic') process.stdout.write(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}\n`);
+    for (const d of recs) for (const j of d.jobs) if (j.neighbours) process.stdout.write(`${neighbourLines(j.id, j.neighbours).join('\n')}\n`);
+    dump.push({ view: v, verdicts: judged.demands.map(x => ({ suite: x.d.suite ?? x.d.family, arch: x.d.arch, hosts: x.hosts, ok: x.ok, records: x.records, verdicts: x.verdicts, missing: x.missing, deferred: x.deferred, jobs: x.d.jobs })), ledger });
+  }
+  if (o.json) writeFileSync(o.json, `${JSON.stringify(dump, null, 1)}\n`);
+  return ok ? 0 : 1;
+}
+
+/** the demands whose suites allow failures, for `status` (render.ts Allowed): once judged to pass, the line that stands
+ * for their failures (`N known failures (allowed; P passed, at least M required)`); while the request runs, null (its
+ * failures are marked allowed). A demand judged to fail is left out: its failures are failures (CTK-033 C3) */
+export function allowedOf(judged: DemandVerdict[], active: boolean): Allowed {
+  const out: Allowed = new Map();
+  for (const x of judged) {
+    if (!x.suite?.failuresAllowed) continue;
+    const key = `${x.d.family}|${x.d.variant}|${x.d.arch}`;
+    if (active) out.set(key, null);
+    else if (x.ok) {
+      const failed = x.records.reduce((n, r) => n + r.failed, 0);
+      const passed = x.records.reduce((n, r) => n + r.passed, 0);
+      const min = Object.values(x.suite.expect).reduce((n, e) => n + (typeof e.min === 'number' ? e.min : (e.min[x.d.arch as Arch] ?? 0)), 0);
+      out.set(key, `${failed} known failures (allowed; ${passed} passed, at least ${min} required)`);
+    }
+  }
+  return out;
+}
+
+/** the order the ledger lists what did not pass: failures, then what could not run, then what has no outcome yet */
+const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, error: 1, 'not-run': 1, pending: 2, deferred: 2 };
+
+/** a request's ledger in a few lines: the required items by outcome, known failures apart, and those that did not pass,
+ * failures first, each with the job that gave its outcome (`gate log ID --job J` shows its log) */
+export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: number, id = 'ID'): string[] {
+  const allowed = new Set(judged.filter(x => x.ok && x.suite?.failuresAllowed).map(x => `${x.d.family}|${x.d.variant}|${x.d.arch}`));
+  const req = ledger.filter(l => l.strength === 'required');
+  const known = req.filter(l => l.outcome !== 'pass' && allowed.has(`${l.family}|${l.variant}|${l.arch}`));
+  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => (LEDGER_ORDER[a.outcome] ?? 1) - (LEDGER_ORDER[b.outcome] ?? 1));
+  const by = new Map<string, number>();
+  for (const l of bad) by.set(l.outcome, (by.get(l.outcome) ?? 0) + 1);
+  const out = [`ledger: ${req.length} required items: ${req.length - known.length - bad.length} passed, ${known.length} known failures (suites that allow them)${bad.length ? `, ${[...by].map(([k, n]) => `${n} ${k}`).join(', ')}` : ''}; ${ledger.length - req.length} recommended or diagnostic`];
+  for (const l of bad.slice(0, max)) out.push(`  ${l.outcome.padEnd(8)} ${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}  ${l.item}${l.job ? `  [${l.job}]` : ''}${l.note ? `  (${l.note})` : ''}`);
+  if (bad.length > max && max) out.push(`  … and ${bad.length - max} more (npm run gate -- ledger ${id})`);
+  if (bad.some(l => (LEDGER_ORDER[l.outcome] ?? 1) < 2)) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
+  return out;
+}
+
+/** `gate log`'s arguments: the request, a demand (SUITE[@ARCH]), and its options */
+/** what each server command takes besides request ids (`log` parses its own: logOptions) */
+const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: boolean; hint?: Record<string, string> }> = {
+  wait: { flags: ['--as-configured'], values: ['--json'], ids: true, hint: { '--detach': 'to submit without waiting, pass --detach to the event' } },
+  status: { flags: ['--all'], values: [], ids: true },
+  explain: { flags: [], values: [], ids: true },
+  ledger: { flags: [], values: [], ids: true, hint: { '--verbose': "a job's log and its failing items' errors: npm run gate -- log ID" } },
+  cancel: { flags: ['--force'], values: [], ids: true },
+  hosts: { flags: [], values: [], ids: false },
+};
+
+/** a server command's arguments, checked: an option it does not take, an option without its value, or an argument
+ * `hosts` does not take throws (exit 2), naming what it does take (CTK-033 C5) */
+export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean; log?: ReturnType<typeof logOptions> } {
+  if (cmd === 'log') return { ids: [], asConfigured: false, log: logOptions(args) };
+  const spec = SERVER_OPTIONS[cmd];
+  if (!spec) throw new Error(`${cmd}: not a server command`);
+  const takes = [...spec.values.map(v => `${v} ${v === '--json' ? 'FILE' : 'VALUE'}`), ...spec.flags];
+  const what = takes.length ? `${cmd} takes ${takes.join(', ')}` : `${cmd} takes no options`;
+  const ids: string[] = [];
+  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean } = { ids, asConfigured: false };
+  for (let i = 0; i < args.length; i++) {
+    const x = args[i]!;
+    if (spec.values.includes(x)) {
+      const v = args[++i];
+      if (v === undefined || v.startsWith('-')) throw new Error(`${cmd}: ${x} needs a value (${what})`);
+      if (x === '--json') out.json = v;
+    } else if (spec.flags.includes(x)) {
+      if (x === '--as-configured') out.asConfigured = true;
+      if (x === '--all') out.all = true;
+      if (x === '--force') out.force = true;
+    } else if (x.startsWith('-')) {
+      throw new Error(`${cmd}: unknown option ${x} (${what}${spec.hint?.[x] ? `; ${spec.hint[x]}` : ''})`);
+    } else if (!spec.ids) throw new Error(`${cmd}: takes no arguments, not ${x}`);
+    else ids.push(x);
+  }
+  return out;
+}
+
+export function logOptions(args: string[]): { id: string; opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } } {
+  const pos: string[] = [];
+  const opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {};
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    const v = () => {
+      const x = args[++i];
+      if (x === undefined) throw new Error(`log: ${a} needs a value`);
+      return x;
+    };
+    if (a === '--tail') {
+      opts.tail = Number(v());
+      if (!Number.isInteger(opts.tail) || opts.tail < 1) throw new Error('log: --tail takes a number of lines');
+    } else if (a === '--item') opts.item = v();
+    else if (a === '--job') opts.job = v();
+    else if (a.startsWith('--')) throw new Error(`log: unknown option ${a} (log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J])`);
+    else pos.push(a);
+  }
+  if (!pos.length || pos.length > 2) throw new Error('log: a request id, and at most one demand: log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]');
+  if (pos[1]) {
+    const at = pos[1].lastIndexOf('@');
+    opts.suite = at > 0 ? pos[1].slice(0, at) : pos[1];
+    if (at > 0) opts.arch = pos[1].slice(at + 1);
+  }
+  return { id: pos[0]!, opts };
+}
+
+/** `gate log`'s text: per job, its demand, host and failing items (with their errors), then the end of its log. A demand
+ * whose failures its suite allows is one line unless it was named */
+export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], roots: Record<string, string>, named: boolean): string[] {
+  const allowed = new Set(judged.filter(x => x.ok && x.suite?.failuresAllowed).map(x => `${x.d.suite ?? x.d.family}@${x.d.arch}`));
+  const out: string[] = [];
+  const known = new Map<string, number>();
+  for (const p of parts) {
+    const what = `${p.suite}@${p.arch}`;
+    if (!named && allowed.has(what)) {
+      known.set(what, (known.get(what) ?? 0) + p.items.length);
+      continue;
+    }
+    const where = p.job ? `job ${p.job}${p.host ? ` on ${p.host}` : ''}` : 'no job';
+    out.push(`${id} ${p.suite} @${p.arch} (${where}${p.strength !== 'required' ? `, ${p.strength}` : ''}): ${p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} did not pass${allowed.has(what) ? ' (known failures: the suite allows them)' : ''}` : 'its items passed'}`);
+    for (const it of p.items.slice(0, 20)) out.push(`  ${it.item}: ${it.outcome}${it.error ? `: ${it.error.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : ''}`);
+    if (p.items.length > 20) out.push(`  … and ${p.items.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
+    if (p.log) {
+      const root = p.host ? roots[p.host] : undefined;
+      out.push(`  ${p.host}:${root ? `${root.replace(/\/+$/, '')}/` : ''}${p.dir}/log, its last ${p.log.length} lines:`);
+      for (const l of p.log) out.push(`    | ${l}`);
+    } else if (p.why) out.push(`  (no log: ${p.why})`);
+  }
+  for (const [what, n] of known) out.push(`${id} ${what.replace('@', ' @')}: ${n} known failures (the suite allows them; npm run gate -- log ${id} ${what} shows them)`);
+  if (!parts.length) out.push(`${id}: no item that has an outcome failed (npm run gate -- log ${id} SUITE: a demand's jobs anyway; status ${id}: what is pending)`);
+  return out;
+}
+
+function neighbourLines(job: string, n: NonNullable<DemandRecords['jobs'][number]['neighbours']>): string[] {
+  const at = (x: typeof n.start) => `${x.cores} cores of other work (${x.jobs.join('; ') || 'none'})${x.load ? `, load ${x.load.map(l => l.toFixed(2)).join(' ')}` : ''}`;
+  return [`timed job ${job}: at its start ${at(n.start)}`, ...(n.end ? [`timed job ${job}: at its end ${at(n.end)}`] : [])];
+}
+
+interface HostView {
+  name: string;
+  arch: string;
+  cores: number;
+  capacity?: number;
+  why?: string;
+  state: string;
+  executor?: string;
+  load?: number[];
+  nproc?: number;
+  sampled?: string;
+  quietCores?: number;
+  running: string[] | number;
+}
+
+function hostLines(hs: HostView[]): string[] {
+  const out: string[] = [];
+  for (const h of hs) {
+    out.push(`${h.name} (${h.arch}): ${h.state}, executor ${h.executor ?? '?'}; may use ${h.capacity ?? h.cores} of ${h.cores} cores${h.why ? ` (${h.why})` : ''}${h.load ? `; load ${h.load.join(' ')} of ${h.nproc} CPUs, sampled ${h.sampled}` : ''}${h.quietCores !== undefined ? `; ${h.quietCores} cores beside a timed run` : ''}`);
+    for (const r of Array.isArray(h.running) ? h.running : []) out.push(`  ${r}`);
+  }
+  return out;
+}

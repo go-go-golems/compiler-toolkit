@@ -1,0 +1,9 @@
+# CTK-018 integration (ctk-018/libc-doom), board session 05:46:05-05:52:55; firmware at 20d6fc2 (app-flash), image doom.img built by p4.ts build at 20d6fc2 (wasi-libc)
+## p4.ts timedemo --iwad freedoom2.wad --demo demo1 --async
+doom freedoom2.wad demo1 lcd async: exit 255; timed 2664 gametics in 1730 realtics (53.895954 fps); #DG frames 2703 draw_us 6446882 conv_us 6406708 wait_us 0 push_us 44838052 pushed 2525 dropped 178 lcd async lcd_khz 60000 cpu_hz 360000000 kbd ok; 89.3 s on the host's clock
+## p4.ts timedemo --iwad freedoom2.wad --demo demo1 --no-lcd
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1400 realtics (66.599998 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 79.9 s on the host's clock
+## p4.ts play --iwad freedoom2.wad --watch 25 -warp 1 -skill 3, then the console for 45 s (last counter lines)
+dg: FPS 52.3  TIC/S 34.6 A 52 | MS/FR DRAW  2.4 REST 16.7 | shown 52/s
+dg: FPS 52.9  TIC/S 35.9 A 52 | MS/FR DRAW  2.4 REST 16.5 | shown 51/s
+dg: FPS 52.3  TIC/S 34.5 A 53 | MS/FR DRAW  2.4 REST 16.7 | shown 53/s

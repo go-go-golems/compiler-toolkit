@@ -1,0 +1,17 @@
+{
+  "people": [
+    [1, "Ada", "Oslo", 36],
+    [2, "Brian", "Bergen", null],
+    [3, "Chen", null, 41],
+    [4, "Dana", "Oslo", 29],
+    [5, "Emil", "Bergen", 52]
+  ],
+  "visits": [
+    [1, "museum", 12.5],
+    [1, "harbour", 4.0],
+    [2, "museum", 12.5],
+    [3, "harbour", null],
+    [3, "museum", 30.0],
+    [5, "library", 0.0]
+  ]
+}

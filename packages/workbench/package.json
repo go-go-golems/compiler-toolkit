@@ -1,0 +1,39 @@
+{
+  "name": "@go-go-golems/ctk-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The compiler workbench's shell for the toolkit's front ends: a dock of views (ported from IR Workbench), projects kept in the browser, a compiler worker, the views of a compile trace (passes, IR with diffs, CFG, lineage, outputs) and the single-file HTML build; a front end plugs in through an adapter",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./page": {
+      "ctk-source": "./src/page/index.ts",
+      "default": "./src/page/index.ts"
+    },
+    "./worker": {
+      "ctk-source": "./src/worker.ts",
+      "default": "./src/worker.ts"
+    },
+    "./build": {
+      "ctk-source": "./src/build/index.ts",
+      "default": "./src/build/index.ts"
+    },
+    "./workbench.css": "./src/page/workbench.css",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,13 @@
+diff -ru a/lib/common/compiler.h b/lib/common/compiler.h
+--- a/lib/common/compiler.h
++++ b/lib/common/compiler.h
+@@ -27,7 +27,8 @@
+ #  define INLINE_KEYWORD
+ #endif
+ 
+-#if defined(__GNUC__) || defined(__IAR_SYSTEMS_ICC__)
++/* ctk-c (the compiler-toolkit port): ctk-c honours always_inline but does not define __GNUC__ */
++#if defined(__GNUC__) || defined(__IAR_SYSTEMS_ICC__) || defined(__ctk_c__)
+ #  define FORCE_INLINE_ATTR __attribute__((always_inline))
+ #elif defined(_MSC_VER)
+ #  define FORCE_INLINE_ATTR __forceinline

@@ -1,0 +1,10 @@
+settings {"compile":{"optimize":true,"options":{"hosted":true,"wrapv":true,"wrapvPointer":true},"trace":["R_DrawColumn"]},"run":["-iwad","freedoom1.wad"]}
+compile: ok true, 6780 ms
+wasm: 451644 bytes in 1093 ms
+seconds                                              20.03
+rAF callbacks/s                                      60.0
+frames drawn/s (fps)                                 35.0
+tics/s                                               34.0
+longest time between two frames put, ms              38.4
+putImageData: calls/s, ms/call, ms/s, max ms         35.0, 0.049, 1.7, 0.40
+page perf {"fps":34.98542274052478,"drawn":34.99222395033464,"tics":34.99222395033464,"game":0.3111111120217376,"convert":0.21111111115250322,"wait":0,"put":0.05833333316776487,"idle":27.997222221352985,"dropped":0,"raf":60.252672497570465,"maxLoop":1169}

@@ -1,0 +1,311 @@
+{
+ "date": "2026-12-05",
+ "native": "apps/wasm/bench/results/2026-12-05-picocalc-p4.json",
+ "engines": [
+  "wamr-aot",
+  "wamr-interp",
+  "wasm3"
+ ],
+ "table": [
+  {
+   "name": "fib",
+   "n": 48,
+   "native_ms": 1015.3027806942157,
+   "checksum": "0x8751db89",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 2963.7696280162995,
+    "ratio": 2.9190992917303102,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 26892.845989428668,
+    "ratio": 26.487513381023756,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 20896.005966892702,
+    "ratio": 20.581058541576148,
+    "agree": true
+   }
+  },
+  {
+   "name": "sieve",
+   "n": 1,
+   "native_ms": 4275.321652378181,
+   "checksum": "0xe87734a4",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 4370.251942829448,
+    "ratio": 1.0222042452404632,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 16814.94879377317,
+    "ratio": 3.933025433167051,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 10813.155391738168,
+    "ratio": 2.5292027760585607,
+    "agree": true
+   }
+  },
+  {
+   "name": "matmul",
+   "n": 1,
+   "native_ms": 8794.139914072699,
+   "checksum": "0x18c01208",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 11178.890503330103,
+    "ratio": 1.2711749656656293,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 25112.3776226554,
+    "ratio": 2.855580860439765,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 22180.940648934302,
+    "ratio": 2.5222410452487303,
+    "agree": true
+   }
+  },
+  {
+   "name": "nbody",
+   "n": 8000,
+   "native_ms": 974.2794153116863,
+   "checksum": "0xbe83e3d3",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1055.86002161329,
+    "ratio": 1.08373430149451,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 1583.0435156885917,
+    "ratio": 1.6248352277689793,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 1548.4140781534388,
+    "ratio": 1.5892915870115951,
+    "agree": true
+   }
+  },
+  {
+   "name": "mandelbrot",
+   "n": 1,
+   "native_ms": 4361.283589509957,
+   "checksum": "0xef51e9a8",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 4188.044346133531,
+    "ratio": 0.9602779228131112,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 6562.160006295587,
+    "ratio": 1.504639602450829,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 6635.344514247884,
+    "ratio": 1.521420099854925,
+    "agree": true
+   }
+  },
+  {
+   "name": "fannkuch",
+   "n": 4,
+   "native_ms": 1082.11916972035,
+   "checksum": "0x3cc59ab9",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1871.0631745403177,
+    "ratio": 1.7290731251197156,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 30428.397157863645,
+    "ratio": 28.119266351900222,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 23520.96868839666,
+    "ratio": 21.7360244107635,
+    "agree": true
+   }
+  },
+  {
+   "name": "sha256",
+   "n": 270,
+   "native_ms": 986.0486927668572,
+   "checksum": "0xe27bf5fa",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1683.939923786819,
+    "ratio": 1.7077654847466768,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 22565.35486662559,
+    "ratio": 22.884625305173415,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 16739.70359481063,
+    "ratio": 16.976548640654798,
+    "agree": true
+   }
+  },
+  {
+   "name": "chacha20",
+   "n": 720,
+   "native_ms": 992.0904816384971,
+   "checksum": "0x2e3e109f",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1213.8780139106389,
+    "ratio": 1.2235557505862231,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 21335.94099259549,
+    "ratio": 21.506043438052043,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 12071.885012593202,
+    "ratio": 12.168129052761154,
+    "agree": true
+   }
+  },
+  {
+   "name": "crc32",
+   "n": 1950,
+   "native_ms": 980.2316624345794,
+   "checksum": "0xc520b08a",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1870.8797693515723,
+    "ratio": 1.9086098124038455,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 26691.12186974485,
+    "ratio": 27.229401877769085,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 16886.61075255687,
+    "ratio": 17.22716312857715,
+    "agree": true
+   }
+  },
+  {
+   "name": "quicksort",
+   "n": 5,
+   "native_ms": 970.2907588776401,
+   "checksum": "0xea43fa98",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 2175.983200811376,
+    "ratio": 2.2426094249608135,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 23106.163677869397,
+    "ratio": 23.81364912162709,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 15305.0950226996,
+    "ratio": 15.773720281952794,
+    "agree": true
+   }
+  },
+  {
+   "name": "xorshift64",
+   "n": 10000000,
+   "native_ms": 1003.6153255362706,
+   "checksum": "0x270079154382b90c",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1017.5295843852756,
+    "ratio": 1.0138641354859443,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 11721.858017016251,
+    "ratio": 11.67963234394892,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 6426.646653135362,
+    "ratio": 6.403495930775424,
+    "agree": true
+   }
+  },
+  {
+   "name": "jacobi2d",
+   "n": 1,
+   "native_ms": 1109.5223253954648,
+   "checksum": "0xef1a492d",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 1255.536463927072,
+    "ratio": 1.1316009017480235,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 2637.553628391652,
+    "ratio": 2.3771974371507616,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 2362.3997454220594,
+    "ratio": 2.129204335370209,
+    "agree": true
+   }
+  },
+  {
+   "name": "binary_trees",
+   "n": 1,
+   "native_ms": 1014.7922052261882,
+   "checksum": "0x568c4a97",
+   "native_agree": true,
+   "wamr-aot": {
+    "ms": 5718.327085568051,
+    "ratio": 5.63497340255337,
+    "agree": true
+   },
+   "wamr-interp": {
+    "ms": 37663.98502648111,
+    "ratio": 37.11497273285238,
+    "agree": true
+   },
+   "wasm3": {
+    "ms": 27412.975747178953,
+    "ratio": 27.013388165579023,
+    "agree": true
+   }
+  }
+ ],
+ "geomean": {
+  "wamr-aot": {
+   "geomean_ratio": 1.5838303832151432,
+   "benchmarks": 13
+  },
+  "wamr-interp": {
+   "geomean_ratio": 9.699463301471825,
+   "benchmarks": 13
+  },
+  "wasm3": {
+   "geomean_ratio": 7.2114649264335835,
+   "benchmarks": 13
+  }
+ }
+}

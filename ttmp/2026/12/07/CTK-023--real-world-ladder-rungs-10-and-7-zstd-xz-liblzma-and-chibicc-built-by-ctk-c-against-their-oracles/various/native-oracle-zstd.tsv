@@ -1,0 +1,23 @@
+project	program	run	cc	verdict	detail
+zstd	zstd	compress	gcc	same	
+zstd	zstd	levels	gcc	same	
+zstd	zstd	golden	gcc	same	
+zstd	zstd	golden-decode	gcc	same	
+zstd	zstd	error-off0	gcc	same	
+zstd	zstd	error-truncated_huff_state	gcc	same	
+zstd	zstd	error-zeroSeq_extraneous	gcc	same	
+zstd	zstd	compress	clang	same	
+zstd	zstd	levels	clang	same	
+zstd	zstd	golden	clang	same	
+zstd	zstd	golden-decode	clang	same	
+zstd	zstd	error-off0	clang	same	
+zstd	zstd	error-truncated_huff_state	clang	same	
+zstd	zstd	error-zeroSeq_extraneous	clang	same	
+zstd	fuzzer	unit	gcc	same	
+zstd	fuzzer	fuzz	gcc	same	
+zstd	fuzzer	unit	clang	same	
+zstd	fuzzer	fuzz	clang	same	
+zstd	zstreamtest	fuzz	gcc	same	
+zstd	zstreamtest	fuzz	clang	same	
+zstd	decodecorpus	short	gcc	same	
+zstd	decodecorpus	short	clang	same	

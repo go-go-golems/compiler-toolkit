@@ -1,0 +1,936 @@
+{
+ "schema": "star",
+ "workbench": "49c5da5",
+ "queries": [
+  {
+   "name": "outdoor_brands",
+   "origin": "query outdoor_brands (ordered)  output: brand ← p.brand, n ← n7.n\nn8   τ n DESC, brand ASC, brand ASC, n ASC  [rows 60]\nn7   └ γ group p.brand; n = count(*)  [rows 60]\nn6     └ σ c.label = 'outdoor'  [rows 1041.6666666666665]\nn5       └ ⋈ p.category = c.id  [rows 25000]\nn3         ├ ⋈ f.product = p.id  [rows 25000]\nn1         │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ └ scan products AS p (id, category, brand)  [rows 1200]\nn4         └ scan categories AS c (id, label)  [rows 24]",
+   "rewritten": "query outdoor_brands (ordered)  output: brand ← p.brand, n ← n7.n\nn8   τ n DESC, brand ASC, brand ASC, n ASC  [rows 60]\nn7   └ γ group p.brand; n = count(*)  [rows 60]\nn5     └ ⋈ p.category = c.id  [rows 1041.6666666666665]\nn3       ├ ⋈ f.product = p.id  [rows 25000]\nn1       │ ├ scan sales AS f (product)  [rows 25000]\nn2       │ └ scan products AS p (id, category, brand)  [rows 1200]\nn6       └ σ c.label = 'outdoor'  [rows 1]\nn4         └ scan categories AS c (id, label)  [rows 24]",
+   "joins": {
+    "n5": {
+     "join": [
+      {
+       "leaf": "n1"
+      },
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query outdoor_brands (ordered)  output: brand ← p.brand, n ← n7.n\nn8   sort n DESC, brand ASC, brand ASC, n ASC  [rows 60, cost 360]\nn7   └ hashagg group p.brand; n = count(*)  [rows 60, cost 1041.6666666666667]\nn5     └ hashjoin build right; keys f.product = p.id  [rows 1041.6666666666667, cost 26141.666666666668]\nn1       ├ seqscan sales AS f (product)  [rows 25000, cost 25000]\nn3       └ nljoin p.category = c.id  [rows 50, cost 1200]\nn2         ├ seqscan products AS p (id, category, brand)  [rows 1200, cost 1200]\nn6         └ filter c.label = 'outdoor'  [rows 1, cost 24]\nn4           └ seqscan categories AS c (id, label)  [rows 24, cost 24]\nestimated work 54991.333333333336",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 54991.333333333336,
+     "syntactic": 105049.66666666667,
+     "naive": 30064108
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 139,
+     "syntactic": 270,
+     "naive": 883
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",3]",
+     "[\"b\",2]"
+    ],
+    [],
+    [
+     "[\"a\",2]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "coast_formats",
+   "origin": "query coast_formats (ordered)  output: format ← s.format, units ← n7.units\nn8   τ units DESC, format ASC, format ASC, units ASC  [rows 4]\nn7   └ γ group s.format; units = sum(f.units)  [rows 4]\nn6     └ σ r.label = 'coast'  [rows 3125]\nn5       └ ⋈ s.region = r.id  [rows 25000]\nn3         ├ ⋈ f.shop = s.id  [rows 25000]\nn1         │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ └ scan shops AS s (id, region, format)  [rows 80]\nn4         └ scan regions AS r (id, label)  [rows 8]",
+   "rewritten": "query coast_formats (ordered)  output: format ← s.format, units ← n7.units\nn8   τ units DESC, format ASC, format ASC, units ASC  [rows 4]\nn7   └ γ group s.format; units = sum(f.units)  [rows 4]\nn5     └ ⋈ s.region = r.id  [rows 3125]\nn3       ├ ⋈ f.shop = s.id  [rows 25000]\nn1       │ ├ scan sales AS f (shop, units)  [rows 25000]\nn2       │ └ scan shops AS s (id, region, format)  [rows 80]\nn6       └ σ r.label = 'coast'  [rows 1]\nn4         └ scan regions AS r (id, label)  [rows 8]",
+   "joins": {
+    "n5": {
+     "join": [
+      {
+       "leaf": "n1"
+      },
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query coast_formats (ordered)  output: format ← s.format, units ← n7.units\nn8   sort units DESC, format ASC, format ASC, units ASC  [rows 4, cost 8]\nn7   └ hashagg group s.format; units = sum(f.units)  [rows 4, cost 3125]\nn5     └ hashjoin build right; keys f.shop = s.id  [rows 3125, cost 28145]\nn1       ├ seqscan sales AS f (shop, units)  [rows 25000, cost 25000]\nn3       └ nljoin s.region = r.id  [rows 10, cost 80]\nn2         ├ seqscan shops AS s (id, region, format)  [rows 80, cost 80]\nn6         └ filter r.label = 'coast'  [rows 1, cost 8]\nn4           └ seqscan regions AS r (id, label)  [rows 8, cost 8]\nestimated work 56454",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 56454,
+     "syntactic": 103389,
+     "naive": 2090729
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 255,
+     "syntactic": 255,
+     "naive": 255
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",2]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",2]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",2]"
+    ],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "winter_brands",
+   "origin": "query winter_brands (ordered)  output: brand ← p.brand, n ← n7.n\nn8   τ n DESC, brand ASC, brand ASC, n ASC  [rows 60]\nn7   └ γ group p.brand; n = count(*)  [rows 60]\nn6     └ σ d.season = 'winter'  [rows 6250]\nn5       └ ⋈ f.day = d.id  [rows 25000]\nn3         ├ ⋈ f.product = p.id  [rows 25000]\nn1         │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ └ scan products AS p (id, category, brand)  [rows 1200]\nn4         └ scan calendar AS d (id, season)  [rows 365]",
+   "rewritten": "query winter_brands (ordered)  output: brand ← p.brand, n ← n7.n\nn8   τ n DESC, brand ASC, brand ASC, n ASC  [rows 60]\nn7   └ γ group p.brand; n = count(*)  [rows 60]\nn5     └ ⋈ f.day = d.id  [rows 6250]\nn3       ├ ⋈ f.product = p.id  [rows 25000]\nn1       │ ├ scan sales AS f (product, day)  [rows 25000]\nn2       │ └ scan products AS p (id, brand)  [rows 1200]\nn6       └ σ d.season = 'winter'  [rows 91.25]\nn4         └ scan calendar AS d (id, season)  [rows 365]",
+   "joins": {
+    "n5": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      },
+      {
+       "leaf": "n2"
+      }
+     ]
+    }
+   },
+   "physical": "query winter_brands (ordered)  output: brand ← p.brand, n ← n7.n\nn8   sort n DESC, brand ASC, brand ASC, n ASC  [rows 60, cost 360]\nn7   └ hashagg group p.brand; n = count(*)  [rows 60, cost 6250]\nn5     └ hashjoin build right; keys f.product = p.id  [rows 6250, cost 14900]\nn3       ├ hashjoin build right; keys f.day = d.id  [rows 6250, cost 31432.5]\nn1       │ ├ seqscan sales AS f (product, day)  [rows 25000, cost 25000]\nn6       │ └ filter d.season = 'winter'  [rows 91.25, cost 365]\nn4       │   └ seqscan calendar AS d (id, season)  [rows 365, cost 365]\nn2       └ seqscan products AS p (id, brand)  [rows 1200, cost 1200]\nestimated work 79872.5",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 79872.5,
+     "syntactic": 117372.5,
+     "naive": 32396040
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 266,
+     "syntactic": 272,
+     "naive": 885
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",1]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",1]"
+    ],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "member_categories",
+   "origin": "query member_categories (ordered)  output: label ← c.label, n ← n9.n\nn10  τ n DESC, label ASC, label ASC, n ASC  [rows 24]\nn9   └ γ group c.label; n = count(*)  [rows 24]\nn8     └ σ b.segment = 'member'  [rows 1250]\nn7       └ ⋈ f.buyer = b.id  [rows 25000]\nn5         ├ ⋈ p.category = c.id  [rows 25000]\nn3         │ ├ ⋈ f.product = p.id  [rows 25000]\nn1         │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ │ └ scan products AS p (id, category, brand)  [rows 1200]\nn4         │ └ scan categories AS c (id, label)  [rows 24]\nn6         └ scan buyers AS b (id, segment)  [rows 6000]",
+   "rewritten": "query member_categories (ordered)  output: label ← c.label, n ← n9.n\nn10  τ n DESC, label ASC, label ASC, n ASC  [rows 24]\nn9   └ γ group c.label; n = count(*)  [rows 24]\nn7     └ ⋈ f.buyer = b.id  [rows 1250]\nn5       ├ ⋈ p.category = c.id  [rows 25000]\nn3       │ ├ ⋈ f.product = p.id  [rows 25000]\nn1       │ │ ├ scan sales AS f (product, buyer)  [rows 25000]\nn2       │ │ └ scan products AS p (id, category)  [rows 1200]\nn4       │ └ scan categories AS c (id, label)  [rows 24]\nn8       └ σ b.segment = 'member'  [rows 300]\nn6         └ scan buyers AS b (id, segment)  [rows 6000]",
+   "joins": {
+    "n7": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "leaf": "n6"
+        }
+       ]
+      },
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query member_categories (ordered)  output: label ← c.label, n ← n9.n\nn10  sort n DESC, label ASC, label ASC, n ASC  [rows 24, cost 120]\nn9   └ hashagg group c.label; n = count(*)  [rows 24, cost 1250]\nn7     └ hashjoin build right; keys f.product = p.id  [rows 1250, cost 4900]\nn5       ├ hashjoin build right; keys f.buyer = b.id  [rows 1250, cost 26850]\nn1       │ ├ seqscan sales AS f (product, buyer)  [rows 25000, cost 25000]\nn8       │ └ filter b.segment = 'member'  [rows 300, cost 6000]\nn6       │   └ seqscan buyers AS b (id, segment)  [rows 6000, cost 6000]\nn3       └ hashjoin build right; keys p.category = c.id  [rows 1200, cost 2448]\nn2         ├ seqscan products AS p (id, category)  [rows 1200, cost 1200]\nn4         └ seqscan categories AS c (id, label)  [rows 24, cost 24]\nestimated work 73792",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 73792,
+     "syntactic": 168892,
+     "naive": 38153344
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 198,
+     "syntactic": 329,
+     "naive": 942
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "garden_regions",
+   "origin": "query garden_regions (ordered)  output: label ← r.label, units ← n11.units\nn12  τ units DESC, label ASC, label ASC, units ASC  [rows 8]\nn11  └ γ group r.label; units = sum(f.units)  [rows 8]\nn10    └ σ c.label = 'garden'  [rows 1041.6666666666665]\nn9       └ ⋈ p.category = c.id  [rows 25000]\nn7         ├ ⋈ f.product = p.id  [rows 25000]\nn5         │ ├ ⋈ s.region = r.id  [rows 25000]\nn3         │ │ ├ ⋈ f.shop = s.id  [rows 25000]\nn1         │ │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ │ │ └ scan shops AS s (id, region, format)  [rows 80]\nn4         │ │ └ scan regions AS r (id, label)  [rows 8]\nn6         │ └ scan products AS p (id, category, brand)  [rows 1200]\nn8         └ scan categories AS c (id, label)  [rows 24]",
+   "rewritten": "query garden_regions (ordered)  output: label ← r.label, units ← n11.units\nn12  τ units DESC, label ASC, label ASC, units ASC  [rows 8]\nn11  └ γ group r.label; units = sum(f.units)  [rows 8]\nn9     └ ⋈ p.category = c.id  [rows 1041.6666666666665]\nn7       ├ ⋈ f.product = p.id  [rows 25000]\nn5       │ ├ ⋈ s.region = r.id  [rows 25000]\nn3       │ │ ├ ⋈ f.shop = s.id  [rows 25000]\nn1       │ │ │ ├ scan sales AS f (product, shop, units)  [rows 25000]\nn2       │ │ │ └ scan shops AS s (id, region)  [rows 80]\nn4       │ │ └ scan regions AS r (id, label)  [rows 8]\nn6       │ └ scan products AS p (id, category)  [rows 1200]\nn10      └ σ c.label = 'garden'  [rows 1]\nn8         └ scan categories AS c (id, label)  [rows 24]",
+   "joins": {
+    "n9": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "join": [
+          {
+           "leaf": "n6"
+          },
+          {
+           "leaf": "n8"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query garden_regions (ordered)  output: label ← r.label, units ← n11.units\nn12  sort units DESC, label ASC, label ASC, units ASC  [rows 8, cost 24]\nn11  └ hashagg group r.label; units = sum(f.units)  [rows 8, cost 1041.6666666666667]\nn9     └ hashjoin build right; keys f.shop = s.id  [rows 1041.6666666666667, cost 2243.3333333333335]\nn5       ├ hashjoin build right; keys f.product = p.id  [rows 1041.6666666666667, cost 26141.666666666668]\nn1       │ ├ seqscan sales AS f (product, shop, units)  [rows 25000, cost 25000]\nn7       │ └ nljoin p.category = c.id  [rows 50, cost 1200]\nn6       │   ├ seqscan products AS p (id, category)  [rows 1200, cost 1200]\nn10      │   └ filter c.label = 'garden'  [rows 1, cost 24]\nn8       │     └ seqscan categories AS c (id, label)  [rows 24, cost 24]\nn3       └ hashjoin build right; keys s.region = r.id  [rows 80, cost 176]\nn2         ├ seqscan shops AS s (id, region)  [rows 80, cost 80]\nn4         └ seqscan regions AS r (id, label)  [rows 8, cost 8]\nestimated work 57162.66666666667",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 57162.66666666667,
+     "syntactic": 204977.6666666667,
+     "naive": 32263860
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 135,
+     "syntactic": 269,
+     "naive": 267
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "coast_brands",
+   "origin": "query coast_brands (ordered)  output: brand ← p.brand, n ← n9.n\nn10  τ n DESC, brand ASC, brand ASC, n ASC  [rows 60]\nn9   └ γ group p.brand; n = count(*)  [rows 60]\nn8     └ σ r.label = 'coast'  [rows 3125]\nn7       └ ⋈ s.region = r.id  [rows 25000]\nn5         ├ ⋈ f.shop = s.id  [rows 25000]\nn3         │ ├ ⋈ f.product = p.id  [rows 25000]\nn1         │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ │ └ scan products AS p (id, category, brand)  [rows 1200]\nn4         │ └ scan shops AS s (id, region, format)  [rows 80]\nn6         └ scan regions AS r (id, label)  [rows 8]",
+   "rewritten": "query coast_brands (ordered)  output: brand ← p.brand, n ← n9.n\nn10  τ n DESC, brand ASC, brand ASC, n ASC  [rows 60]\nn9   └ γ group p.brand; n = count(*)  [rows 60]\nn7     └ ⋈ s.region = r.id  [rows 3125]\nn5       ├ ⋈ f.shop = s.id  [rows 25000]\nn3       │ ├ ⋈ f.product = p.id  [rows 25000]\nn1       │ │ ├ scan sales AS f (product, shop)  [rows 25000]\nn2       │ │ └ scan products AS p (id, brand)  [rows 1200]\nn4       │ └ scan shops AS s (id, region)  [rows 80]\nn8       └ σ r.label = 'coast'  [rows 1]\nn6         └ scan regions AS r (id, label)  [rows 8]",
+   "joins": {
+    "n7": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "join": [
+          {
+           "leaf": "n4"
+          },
+          {
+           "leaf": "n6"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "leaf": "n2"
+      }
+     ]
+    }
+   },
+   "physical": "query coast_brands (ordered)  output: brand ← p.brand, n ← n9.n\nn10  sort n DESC, brand ASC, brand ASC, n ASC  [rows 60, cost 360]\nn9   └ hashagg group p.brand; n = count(*)  [rows 60, cost 3125]\nn7     └ hashjoin build right; keys f.product = p.id  [rows 3125, cost 8650]\nn3       ├ hashjoin build right; keys f.shop = s.id  [rows 3125, cost 28145]\nn1       │ ├ seqscan sales AS f (product, shop)  [rows 25000, cost 25000]\nn5       │ └ nljoin s.region = r.id  [rows 10, cost 80]\nn4       │   ├ seqscan shops AS s (id, region)  [rows 80, cost 80]\nn8       │   └ filter r.label = 'coast'  [rows 1, cost 8]\nn6       │     └ seqscan regions AS r (id, label)  [rows 8, cost 8]\nn2       └ seqscan products AS p (id, brand)  [rows 1200, cost 1200]\nestimated work 66656",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 66656,
+     "syntactic": 157341,
+     "naive": 32092281
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 267,
+     "syntactic": 271,
+     "naive": 884
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",2]"
+    ],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "spring_regions",
+   "origin": "query spring_regions (ordered)  output: label ← r.label, n ← n9.n\nn10  τ n DESC, label ASC, label ASC, n ASC  [rows 8]\nn9   └ γ group r.label; n = count(*)  [rows 8]\nn8     └ σ d.season = 'spring'  [rows 6250]\nn7       └ ⋈ f.day = d.id  [rows 25000]\nn5         ├ ⋈ s.region = r.id  [rows 25000]\nn3         │ ├ ⋈ f.shop = s.id  [rows 25000]\nn1         │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ │ └ scan shops AS s (id, region, format)  [rows 80]\nn4         │ └ scan regions AS r (id, label)  [rows 8]\nn6         └ scan calendar AS d (id, season)  [rows 365]",
+   "rewritten": "query spring_regions (ordered)  output: label ← r.label, n ← n9.n\nn10  τ n DESC, label ASC, label ASC, n ASC  [rows 8]\nn9   └ γ group r.label; n = count(*)  [rows 8]\nn7     └ ⋈ f.day = d.id  [rows 6250]\nn5       ├ ⋈ s.region = r.id  [rows 25000]\nn3       │ ├ ⋈ f.shop = s.id  [rows 25000]\nn1       │ │ ├ scan sales AS f (shop, day)  [rows 25000]\nn2       │ │ └ scan shops AS s (id, region)  [rows 80]\nn4       │ └ scan regions AS r (id, label)  [rows 8]\nn8       └ σ d.season = 'spring'  [rows 91.25]\nn6         └ scan calendar AS d (id, season)  [rows 365]",
+   "joins": {
+    "n7": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "leaf": "n6"
+        }
+       ]
+      },
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query spring_regions (ordered)  output: label ← r.label, n ← n9.n\nn10  sort n DESC, label ASC, label ASC, n ASC  [rows 8, cost 24]\nn9   └ hashagg group r.label; n = count(*)  [rows 8, cost 6250]\nn7     └ hashjoin build right; keys f.shop = s.id  [rows 6250, cost 12660]\nn5       ├ hashjoin build right; keys f.day = d.id  [rows 6250, cost 31432.5]\nn1       │ ├ seqscan sales AS f (shop, day)  [rows 25000, cost 25000]\nn8       │ └ filter d.season = 'spring'  [rows 91.25, cost 365]\nn6       │   └ seqscan calendar AS d (id, season)  [rows 365, cost 365]\nn3       └ hashjoin build right; keys s.region = r.id  [rows 80, cost 176]\nn2         ├ seqscan shops AS s (id, region)  [rows 80, cost 80]\nn4         └ seqscan regions AS r (id, label)  [rows 8, cost 8]\nestimated work 76360.5",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 76360.5,
+     "syntactic": 163700.5,
+     "naive": 4594592
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 258,
+     "syntactic": 258,
+     "naive": 258
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"coast\",1]"
+    ],
+    [],
+    [],
+    [
+     "[\"b\",1]"
+    ]
+   ]
+  },
+  {
+   "name": "member_shops",
+   "origin": "query member_shops (ordered)  output: format ← s.format, segment ← b.segment, n ← n9.n\nn10  τ n DESC, format ASC, segment ASC, format ASC, segment ASC, n ASC  [rows 80]\nn9   └ γ group s.format, b.segment; n = count(*)  [rows 80]\nn8     └ σ r.label = 'coast' AND b.segment = 'member'  [rows 156.25]\nn7       └ ⋈ f.buyer = b.id  [rows 25000]\nn5         ├ ⋈ s.region = r.id  [rows 25000]\nn3         │ ├ ⋈ f.shop = s.id  [rows 25000]\nn1         │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ │ └ scan shops AS s (id, region, format)  [rows 80]\nn4         │ └ scan regions AS r (id, label)  [rows 8]\nn6         └ scan buyers AS b (id, segment)  [rows 6000]",
+   "rewritten": "query member_shops (ordered)  output: format ← s.format, segment ← b.segment, n ← n9.n\nn10  τ n DESC, format ASC, segment ASC, format ASC, segment ASC, n ASC  [rows 80]\nn9   └ γ group s.format, b.segment; n = count(*)  [rows 80]\nn7     └ ⋈ f.buyer = b.id  [rows 156.25]\nn5       ├ ⋈ s.region = r.id  [rows 3125]\nn3       │ ├ ⋈ f.shop = s.id  [rows 25000]\nn1       │ │ ├ scan sales AS f (shop, buyer)  [rows 25000]\nn2       │ │ └ scan shops AS s (id, region, format)  [rows 80]\nn8       │ └ σ r.label = 'coast'  [rows 1]\nn4       │   └ scan regions AS r (id, label)  [rows 8]\nn8.1     └ σ b.segment = 'member'  [rows 300]\nn6         └ scan buyers AS b (id, segment)  [rows 6000]",
+   "joins": {
+    "n7": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "leaf": "n6"
+        }
+       ]
+      },
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "leaf": "n4"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query member_shops (ordered)  output: format ← s.format, segment ← b.segment, n ← n9.n\nn10  sort n DESC, format ASC, segment ASC, format ASC, segment ASC, n ASC  [rows 80, cost 560]\nn9   └ hashagg group s.format, b.segment; n = count(*)  [rows 80, cost 156.25]\nn7     └ hashjoin build right; keys f.shop = s.id  [rows 156.25, cost 1426.25]\nn5       ├ hashjoin build right; keys f.buyer = b.id  [rows 1250, cost 26850]\nn1       │ ├ seqscan sales AS f (shop, buyer)  [rows 25000, cost 25000]\nn8.1     │ └ filter b.segment = 'member'  [rows 300, cost 6000]\nn6       │   └ seqscan buyers AS b (id, segment)  [rows 6000, cost 6000]\nn3       └ nljoin s.region = r.id  [rows 10, cost 80]\nn2         ├ seqscan shops AS s (id, region, format)  [rows 80, cost 80]\nn8         └ filter r.label = 'coast'  [rows 1, cost 8]\nn4           └ seqscan regions AS r (id, label)  [rows 8, cost 8]\nestimated work 66168.5",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 66168.5,
+     "syntactic": 116853.5,
+     "naive": 3001562.25
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 315,
+     "syntactic": 316,
+     "naive": 316
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"a\",\"member\",1]"
+    ],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "top_winter_categories",
+   "origin": "query top_winter_categories (ordered)  output: label ← c.label, region ← r.label, units ← n13.units\nn15  λ 5  [rows 5]\nn14  └ τ units DESC, label ASC, region ASC, label ASC, region ASC, units ASC  [rows 192]\nn13    └ γ group c.label, r.label; units = sum(f.units)  [rows 192]\nn12      └ σ r.label = 'coast' AND d.season = 'winter'  [rows 781.25]\nn11        └ ⋈ f.day = d.id  [rows 25000]\nn9           ├ ⋈ s.region = r.id  [rows 25000]\nn7           │ ├ ⋈ f.shop = s.id  [rows 25000]\nn5           │ │ ├ ⋈ p.category = c.id  [rows 25000]\nn3           │ │ │ ├ ⋈ f.product = p.id  [rows 25000]\nn1           │ │ │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2           │ │ │ │ └ scan products AS p (id, category, brand)  [rows 1200]\nn4           │ │ │ └ scan categories AS c (id, label)  [rows 24]\nn6           │ │ └ scan shops AS s (id, region, format)  [rows 80]\nn8           │ └ scan regions AS r (id, label)  [rows 8]\nn10          └ scan calendar AS d (id, season)  [rows 365]",
+   "rewritten": "query top_winter_categories (ordered)  output: label ← c.label, region ← r.label, units ← n13.units\nn15  λ 5  [rows 5]\nn14  └ τ units DESC, label ASC, region ASC, label ASC, region ASC, units ASC  [rows 24]\nn13    └ γ group c.label, r.label; units = sum(f.units)  [rows 24]\nn11      └ ⋈ f.day = d.id  [rows 781.25]\nn9         ├ ⋈ s.region = r.id  [rows 3125]\nn7         │ ├ ⋈ f.shop = s.id  [rows 25000]\nn5         │ │ ├ ⋈ p.category = c.id  [rows 25000]\nn3         │ │ │ ├ ⋈ f.product = p.id  [rows 25000]\nn1         │ │ │ │ ├ scan sales AS f (product, shop, day, units)  [rows 25000]\nn2         │ │ │ │ └ scan products AS p (id, category)  [rows 1200]\nn4         │ │ │ └ scan categories AS c (id, label)  [rows 24]\nn6         │ │ └ scan shops AS s (id, region)  [rows 80]\nn12        │ └ σ r.label = 'coast'  [rows 1]\nn8         │   └ scan regions AS r (id, label)  [rows 8]\nn12.1       └ σ d.season = 'winter'  [rows 91.25]\nn10          └ scan calendar AS d (id, season)  [rows 365]",
+   "joins": {
+    "n11": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n2"
+        },
+        {
+         "join": [
+          {
+           "join": [
+            {
+             "leaf": "n1"
+            },
+            {
+             "join": [
+              {
+               "leaf": "n6"
+              },
+              {
+               "leaf": "n8"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "leaf": "n10"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "leaf": "n4"
+      }
+     ]
+    }
+   },
+   "physical": "query top_winter_categories (ordered)  output: label ← c.label, region ← r.label, units ← n13.units\nn15  limit 5  [rows 5, cost 5]\nn14  └ sort units DESC, label ASC, region ASC, label ASC, region ASC, units ASC  [rows 24, cost 120]\nn13    └ hashagg group c.label, r.label; units = sum(f.units)  [rows 24, cost 781.25]\nn11      └ hashjoin build right; keys p.category = c.id  [rows 781.25, cost 1610.5]\nn3         ├ hashjoin build right; keys p.id = f.product  [rows 781.25, cost 3543.75]\nn2         │ ├ seqscan products AS p (id, category)  [rows 1200, cost 1200]\nn5         │ └ hashjoin build right; keys f.day = d.id  [rows 781.25, cost 4088.75]\nn7         │   ├ hashjoin build right; keys f.shop = s.id  [rows 3125, cost 28145]\nn1         │   │ ├ seqscan sales AS f (product, shop, day, units)  [rows 25000, cost 25000]\nn9         │   │ └ nljoin s.region = r.id  [rows 10, cost 80]\nn6         │   │   ├ seqscan shops AS s (id, region)  [rows 80, cost 80]\nn12        │   │   └ filter r.label = 'coast'  [rows 1, cost 8]\nn8         │   │     └ seqscan regions AS r (id, label)  [rows 8, cost 8]\nn12.1       │   └ filter d.season = 'winter'  [rows 91.25, cost 365]\nn10        │     └ seqscan calendar AS d (id, season)  [rows 365, cost 365]\nn4         └ seqscan categories AS c (id, label)  [rows 24, cost 24]\nestimated work 65424.25",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 65424.25,
+     "syntactic": 209653,
+     "naive": 32945925
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 265,
+     "syntactic": 276,
+     "naive": 889
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "outdoor_members",
+   "origin": "query outdoor_members (ordered)  output: brand ← p.brand, format ← s.format, n ← n11.n\nn12  τ n DESC, brand ASC, format ASC, brand ASC, format ASC, n ASC  [rows 52.083333333333336]\nn11  └ γ group p.brand, s.format; n = count(*)  [rows 52.083333333333336]\nn10    └ σ b.segment = 'member' AND c.label = 'outdoor'  [rows 52.083333333333336]\nn9       └ ⋈ p.category = c.id  [rows 25000]\nn7         ├ ⋈ f.product = p.id  [rows 25000]\nn5         │ ├ ⋈ f.shop = s.id  [rows 25000]\nn3         │ │ ├ ⋈ f.buyer = b.id  [rows 25000]\nn1         │ │ │ ├ scan sales AS f (id, product, shop, buyer, day, units)  [rows 25000]\nn2         │ │ │ └ scan buyers AS b (id, segment)  [rows 6000]\nn4         │ │ └ scan shops AS s (id, region, format)  [rows 80]\nn6         │ └ scan products AS p (id, category, brand)  [rows 1200]\nn8         └ scan categories AS c (id, label)  [rows 24]",
+   "rewritten": "query outdoor_members (ordered)  output: brand ← p.brand, format ← s.format, n ← n11.n\nn12  τ n DESC, brand ASC, format ASC, brand ASC, format ASC, n ASC  [rows 52.08333333333333]\nn11  └ γ group p.brand, s.format; n = count(*)  [rows 52.08333333333333]\nn9     └ ⋈ p.category = c.id  [rows 52.08333333333333]\nn7       ├ ⋈ f.product = p.id  [rows 1250]\nn5       │ ├ ⋈ f.shop = s.id  [rows 1250]\nn3       │ │ ├ ⋈ f.buyer = b.id  [rows 1250]\nn1       │ │ │ ├ scan sales AS f (product, shop, buyer)  [rows 25000]\nn10      │ │ │ └ σ b.segment = 'member'  [rows 300]\nn2       │ │ │   └ scan buyers AS b (id, segment)  [rows 6000]\nn4       │ │ └ scan shops AS s (id, format)  [rows 80]\nn6       │ └ scan products AS p (id, category, brand)  [rows 1200]\nn10.1     └ σ c.label = 'outdoor'  [rows 1]\nn8         └ scan categories AS c (id, label)  [rows 24]",
+   "joins": {
+    "n9": {
+     "join": [
+      {
+       "leaf": "n4"
+      },
+      {
+       "join": [
+        {
+         "join": [
+          {
+           "leaf": "n1"
+          },
+          {
+           "join": [
+            {
+             "leaf": "n6"
+            },
+            {
+             "leaf": "n8"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "leaf": "n2"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query outdoor_members (ordered)  output: brand ← p.brand, format ← s.format, n ← n11.n\nn12  sort n DESC, brand ASC, format ASC, brand ASC, format ASC, n ASC  [rows 52.08333333333333, cost 312.5]\nn11  └ hashagg group p.brand, s.format; n = count(*)  [rows 52.08333333333333, cost 52.08333333333333]\nn9     └ hashjoin build right; keys s.id = f.shop  [rows 52.08333333333333, cost 236.25]\nn4       ├ seqscan shops AS s (id, format)  [rows 80, cost 80]\nn3       └ hashjoin build right; keys f.buyer = b.id  [rows 52.08333333333333, cost 1693.75]\nn5         ├ hashjoin build right; keys f.product = p.id  [rows 1041.6666666666667, cost 26141.666666666668]\nn1         │ ├ seqscan sales AS f (product, shop, buyer)  [rows 25000, cost 25000]\nn7         │ └ nljoin p.category = c.id  [rows 50, cost 1200]\nn6         │   ├ seqscan products AS p (id, category, brand)  [rows 1200, cost 1200]\nn10.1       │   └ filter c.label = 'outdoor'  [rows 1, cost 24]\nn8         │     └ seqscan categories AS c (id, label)  [rows 24, cost 24]\nn10        └ filter b.segment = 'member'  [rows 300, cost 6000]\nn2           └ seqscan buyers AS b (id, segment)  [rows 6000, cost 6000]\nestimated work 67964.25",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 67964.25,
+     "syntactic": 74352.58333333333,
+     "naive": 9140255.083333332
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 321,
+     "syntactic": 323,
+     "naive": 444
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  }
+ ]
+}

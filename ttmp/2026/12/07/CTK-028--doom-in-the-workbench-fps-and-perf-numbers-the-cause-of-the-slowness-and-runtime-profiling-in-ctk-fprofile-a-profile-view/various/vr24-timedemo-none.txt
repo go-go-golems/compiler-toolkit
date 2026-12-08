@@ -1,0 +1,6 @@
+settings {"compile":{"optimize":true,"options":{"hosted":true,"wrapv":true,"wrapvPointer":true},"trace":["R_DrawColumn"]},"run":["-iwad","freedoom1.wad"]}
+compile: ok true, 8201 ms
+wasm: 451644 bytes in 1614 ms
+timedemo: 7156 frames in 1271 ms, 5631.1 frames/s; ms/frame: Doom 0.015, convert 0.005, wait 0.157
+timedemo demo1: exit 255, 7156 frames in 1271 ms of frames (5631.1 frames/s); timed 7117 gametics in 84 realtics (2965.416748 fps)
+  putImageData: 116 calls, 6 ms

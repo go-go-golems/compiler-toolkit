@@ -1,0 +1,17 @@
+{
+  "sml": {
+    "title": "Super Mario Land",
+    "rom": "Super Mario Land (World) (Rev 1).gb",
+    "start": "100:start:5"
+  },
+  "metroid2": {
+    "title": "Metroid II: Return of Samus",
+    "rom": "Metroid II - Return of Samus (World).gb",
+    "start": "300:start:5,400:start:5"
+  },
+  "sml2": {
+    "title": "Super Mario Land 2: 6 Golden Coins",
+    "rom": "Super Mario Land 2 - 6 Golden Coins (USA, Europe) (Rev 2).gb",
+    "start": "200:start:5,300:a:5,400:start:5"
+  }
+}

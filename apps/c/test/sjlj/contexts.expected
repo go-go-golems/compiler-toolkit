@@ -1,0 +1,44 @@
+if: first
+if: landed
+negated: first
+negated: landed
+compared ==: first
+compared ==: after
+compared > (constant on the left): first
+compared >: after
+compared <: round 1
+compared <: round 2
+compared <: round 3
+compared <: after 3 rounds
+while: round 1
+while: round 2
+while: round 3
+while: round 4
+while: done after 4
+for: round 1
+for: round 2
+for: round 3
+for: done after 3
+do: body 1
+do: body 2
+do: body 3
+do: done after 3
+switch: 0
+switch: 7
+switch: 8
+statement: pass 1
+statement: pass 2
+statement: pass 3
+statement (void): pass 4
+statement (void): pass 5
+assigned: r = 0
+assigned: r = 1
+assigned: r = 2
+declared: s = 0
+declared: s = -5
+assign in the condition: t = 99
+zero: r = 0
+zero: r = 1
+ret_value: 0
+calls = 27
+[exit 0]

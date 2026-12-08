@@ -1,0 +1,69 @@
+project	program	run	cc	verdict	detail
+zstd	roundtrip	small	gcc	same	
+zstd	roundtrip	full	gcc	same	
+zstd	roundtrip	small	clang	same	
+zstd	roundtrip	full	clang	same	
+zstd	zbench	small	gcc	same	
+zstd	zbench	small	clang	same	
+zstd	zstd	compress	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	levels	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	golden	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	golden-decode	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	error-off0	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	error-truncated_huff_state	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	error-zeroSeq_extraneous	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstd	compress	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	zstd	levels	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	zstd	golden	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	zstd	golden-decode	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	zstd	error-off0	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	zstd	error-truncated_huff_state	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	zstd	error-zeroSeq_extraneous	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/benchzstd.c:22: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:132: /usr/include/unistd.h:493:12: error: expected identifier or '('
+zstd	fuzzer	unit	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	fuzzer	fuzz	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	fuzzer	unit	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/util.c:20: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/util.h:17: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:93:
+zstd	fuzzer	fuzz	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/util.c:20: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/util.h:17: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:93:
+zstd	zstreamtest	fuzz	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	zstreamtest	fuzz	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/tests/zstreamtest.c:41: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/util.h:17: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:93:
+zstd	decodecorpus	short	gcc	build failed	<command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant <command-line>: error: expected identifier or ‘(’ before numeric constant
+zstd	decodecorpus	short	clang	build failed	In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/tests/decodecorpus.c:19: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/util.h:17: In file included from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/zstd-1.6.0/zstd-1.6.0/programs/platform.h:93:
+xz	roundtrip	small	gcc	same	
+xz	roundtrip	full	gcc	same	
+xz	roundtrip	small	clang	same	
+xz	roundtrip	full	clang	same	
+xz	xzbench	small	gcc	same	
+xz	xzbench	small	clang	same	
+xz	xzfiles	files	gcc	same	
+xz	xzfiles	files	clang	same	
+xz	test_stream_buffer_decode	run	gcc	same	
+xz	test_stream_buffer_decode	run	clang	same	
+xz	test_stream_buffer_encode	run	gcc	same	
+xz	test_stream_buffer_encode	run	clang	same	
+xz	test_stream_flags	run	gcc	same	
+xz	test_stream_flags	run	clang	same	
+xz	test_filter_flags	run	gcc	same	
+xz	test_filter_flags	run	clang	same	
+xz	test_filter_str	run	gcc	same	
+xz	test_filter_str	run	clang	same	
+xz	test_block_header	run	gcc	same	
+xz	test_block_header	run	clang	same	
+xz	test_index	run	gcc	same	
+xz	test_index	run	clang	same	
+xz	test_index_hash	run	gcc	same	
+xz	test_index_hash	run	clang	same	
+xz	test_bcj_exact_size	run	gcc	same	
+xz	test_bcj_exact_size	run	clang	same	
+xz	test_alone_decoder	run	gcc	same	
+xz	test_alone_decoder	run	clang	same	
+xz	test_lzip_decoder	run	gcc	same	
+xz	test_lzip_decoder	run	clang	same	
+xz	test_vli	run	gcc	same	
+xz	test_vli	run	clang	same	
+xz	test_microlzma	run	gcc	same	
+xz	test_microlzma	run	clang	same	
+xz	test_check	run	gcc	same	
+xz	test_check	run	clang	same	
+xz	test_hardware	run	gcc	same	
+xz	test_hardware	run	clang	same	
+xz	test_memlimit	run	gcc	same	
+xz	test_memlimit	run	clang	same	

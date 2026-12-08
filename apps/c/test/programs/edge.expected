@@ -1,0 +1,41 @@
+p.a = 7
+3.5
+bump = 107
+p.a after = 7
+ac
+pick = 25
+-3 -1 6148914691236517205
+-9223372036854775808
+-1
+1
+4611686018427387904
+u>>31 = 1
+(int)u>>31 = -1
+shift neg = -4
+sizeof side = 4
+count_side = 0
+promote = 260
+ternary promote = 200
+u cmp = 1
+char cmp = 1
+d2uc = 200
+neg mod = -3
+neg div = -2
+bool ptr = 1
+ptr_into = 3
+parr = 4
+refs = 124
+union = 21
+INT_MAX+1 wraps = 1
+x = 20
+arr0 = 11
+*q = 2
+tab	here "quoted" back\slash AB
+sizeof L = 12
+u8 = 3
+sw = 2
+sw = 3
+ij = 10
+ij = 307
+2.5
+[exit 0]

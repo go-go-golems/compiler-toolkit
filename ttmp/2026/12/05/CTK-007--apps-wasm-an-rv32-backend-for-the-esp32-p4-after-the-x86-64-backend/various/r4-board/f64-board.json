@@ -1,0 +1,116 @@
+{
+ "board": {
+  "base": {
+   "n": 200000,
+   "cycles": 603428,
+   "instret": 601884,
+   "checksum": "0xa8164160"
+  },
+  "add": {
+   "n": 200000,
+   "cycles": 17347281,
+   "instret": 15430993,
+   "checksum": "0x851f85c0"
+  },
+  "sub": {
+   "n": 200000,
+   "cycles": 18260295,
+   "instret": 15832870,
+   "checksum": "0x7ae07a40"
+  },
+  "mul": {
+   "n": 200000,
+   "cycles": 18862536,
+   "instret": 15233000,
+   "checksum": "0x4c9064bc"
+  },
+  "div": {
+   "n": 200000,
+   "cycles": 57506485,
+   "instret": 48166740,
+   "checksum": "0x019feab2"
+  },
+  "sqrt": {
+   "n": 200000,
+   "cycles": 145793475,
+   "instret": 136336156,
+   "checksum": "0x00000000"
+  },
+  "lt": {
+   "n": 200000,
+   "cycles": 7427663,
+   "instret": 6613891,
+   "checksum": "0x00030d40"
+  },
+  "from-i32": {
+   "n": 200000,
+   "cycles": 14961287,
+   "instret": 13213433,
+   "checksum": "0x00000000"
+  },
+  "to-i32": {
+   "n": 200000,
+   "cycles": 23215446,
+   "instret": 19441511,
+   "checksum": "0x00030d40"
+  }
+ },
+ "rows": [
+  {
+   "kernel": "add",
+   "board_cycles": 83.719265,
+   "board_instret": 74.145545,
+   "model_cycles": 119.17706284950467,
+   "model_instret": 113.00055
+  },
+  {
+   "kernel": "sub",
+   "board_cycles": 88.284335,
+   "board_instret": 76.15493,
+   "model_cycles": 123.58422559939248,
+   "model_instret": 117.00055
+  },
+  {
+   "kernel": "mul",
+   "board_cycles": 91.29554,
+   "board_instret": 73.15558,
+   "model_cycles": 228.68936959910155,
+   "model_instret": 217.36935
+  },
+  {
+   "kernel": "div",
+   "board_cycles": 284.515285,
+   "board_instret": 237.82428,
+   "model_cycles": 237.15264789878196,
+   "model_instret": 225.79325
+  },
+  {
+   "kernel": "sqrt",
+   "board_cycles": 725.950235,
+   "board_instret": 678.67136,
+   "model_cycles": 752.2041887192763,
+   "model_instret": 677.1893
+  },
+  {
+   "kernel": "lt",
+   "board_cycles": 34.121175,
+   "board_instret": 30.060035,
+   "model_cycles": 44.62393810006319,
+   "model_instret": 37.00095
+  },
+  {
+   "kernel": "from-i32",
+   "board_cycles": 71.789295,
+   "board_instret": 63.057745,
+   "model_cycles": 60.2473732499599,
+   "model_instret": 53.9995
+  },
+  {
+   "kernel": "to-i32",
+   "board_cycles": 113.06009,
+   "board_instret": 94.198135,
+   "model_cycles": 166.05479529985507,
+   "model_instret": 118.00105
+  }
+ ]
+}

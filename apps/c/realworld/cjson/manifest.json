@@ -1,0 +1,135 @@
+{
+ "name": "cjson",
+ "rung": 3,
+ "title": "cJSON",
+ "version": "1.7.18",
+ "licence": "MIT",
+ "homepage": "https://github.com/DaveGamble/cJSON",
+ "archives": [
+  {
+   "url": "https://github.com/DaveGamble/cJSON/archive/refs/tags/v1.7.18.tar.gz",
+   "sha256": "3aa806844a03442c00769b83e99970be70fbef03735ff898f4811dd03b9f5ee5",
+   "file": "cJSON-v1.7.18.tar.gz"
+  }
+ ],
+ "root": "cJSON-1.7.18",
+ "programs": [
+  {
+   "name": "{}",
+   "each": [
+    "parse_examples",
+    "parse_number",
+    "parse_hex4",
+    "parse_string",
+    "parse_array",
+    "parse_object",
+    "parse_value",
+    "print_string",
+    "print_number",
+    "print_array",
+    "print_object",
+    "print_value",
+    "misc_tests",
+    "parse_with_opts",
+    "compare_tests",
+    "cjson_add",
+    "readme_examples",
+    "minify_tests"
+   ],
+   "sources": [
+    "tests/{}.c",
+    "tests/unity/src/unity.c",
+    "tests/unity_setup.c"
+   ],
+   "include": [
+    "tests"
+   ],
+   "runs": [
+    {
+     "name": "unity",
+     "files": [
+      {
+       "from": "tests/inputs",
+       "to": "inputs"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       " 0 Failures ",
+       "\nOK"
+      ],
+      "reference": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "{}",
+   "each": [
+    "json_patch_tests",
+    "old_utils_tests",
+    "misc_utils_tests"
+   ],
+   "sources": [
+    "tests/{}.c",
+    "tests/unity/src/unity.c",
+    "tests/unity_setup.c",
+    "cJSON_Utils.c"
+   ],
+   "include": [
+    "tests"
+   ],
+   "runs": [
+    {
+     "name": "unity",
+     "files": [
+      {
+       "from": "tests/json-patch-tests",
+       "to": "json-patch-tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       " 0 Failures ",
+       "\nOK"
+      ],
+      "reference": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "test",
+   "sources": [
+    "test.c",
+    "cJSON.c"
+   ],
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    }
+   ]
+  }
+ ],
+ "defines": {
+  "UNITY_EXCLUDE_SETJMP_H": "1"
+ },
+ "workarounds": [
+  {
+   "define": "UNITY_EXCLUDE_SETJMP_H",
+   "what": "Unity's TEST_PROTECT/TEST_ABORT without setjmp: a failed assertion returns from the test function instead of longjmp-ing out of it",
+   "why": "ctk-c has no setjmp/longjmp yet (CTK-011 P2 adds them); the tests count and report failures the same way"
+  }
+ ],
+ "notes": [
+  "The programs are those of cJSON's tests/CMakeLists.txt: each Unity test (tests/NAME.c, which includes ../cJSON.c through common.h) with Unity (tests/unity/src/unity.c), the cJSON_Utils tests with cJSON_Utils.c, and cJSON's own test.c; CMake itself is not run.",
+  "Each Unity program also gets tests/unity_setup.c (setUp and tearDown), as cJSON's CMakeLists.txt does for MSVC: Unity's own stubs are weak symbols, enabled only under __GNUC__, which ctk-c does not define.",
+  "The oracle is cJSON's own: Unity's summary (`N Tests 0 Failures 0 Ignored`, `OK`) and the exit code (the number of failures), and the output equals the reference build's. parse_examples reads tests/inputs (copied into the run's directory as inputs/), json_patch_tests reads tests/json-patch-tests."
+ ]
+}

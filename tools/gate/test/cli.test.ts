@@ -1,0 +1,70 @@
+// cli.test.ts — what the client prints and parses without a server (src/cli.ts): the ledger leads with failures and
+// names each item's job; `gate log`'s arguments and text.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { allowedOf, ledgerLines, logLines, logOptions, serverArgs } from '../src/cli.ts';
+import { render } from '../src/render.ts';
+import type { LedgerLine, RequestView } from '../src/types.ts';
+import type { Suite } from '../types.ts';
+import type { DemandVerdict } from '../src/verdict.ts';
+
+const line = (item: string, outcome: LedgerLine['outcome'], job?: string): LedgerLine => ({ family: 'spec/x', variant: '', arch: 'x64', item, strength: 'required', outcome, ...(job ? { job } : {}) });
+
+test('ledger: failures first, then what could not run, then what is pending; each with its job (CTK-033 C1)', () => {
+  const out = ledgerLines([line('p1', 'pending'), line('e1', 'error', 'j2'), line('ok', 'pass', 'j1'), line('f1', 'fail', 'j1'), line('n1', 'not-run'), line('f2', 'timeout', 'j3')], [], 50, 'r7');
+  assert.deepEqual(out.slice(1, 6).map(l => l.trim().split(/\s+/)[0]), ['fail', 'timeout', 'error', 'not-run', 'pending']);
+  assert.match(out[1]!, /f1 +\[j1\]/);
+  assert.match(out.at(-1)!, /why they failed: npm run gate -- log r7/);
+  // nothing failed: no pointer at log
+  assert.doesNotMatch(ledgerLines([line('p1', 'pending')], [], 50, 'r7').join('\n'), /gate -- log/);
+});
+
+test('log: arguments; a demand by SUITE@ARCH; unknown options refused (CTK-033 C1)', () => {
+  assert.deepEqual(logOptions(['r7']), { id: 'r7', opts: {} });
+  assert.deepEqual(logOptions(['r7', 'spec/eh@arm64', '--tail', '5', '--item', 'tag', '--job', 'j3']), { id: 'r7', opts: { suite: 'spec/eh', arch: 'arm64', tail: 5, item: 'tag', job: 'j3' } });
+  assert.throws(() => logOptions(['r7', '--verbose']), /log: unknown option --verbose/);
+  assert.throws(() => logOptions([]), /a request id/);
+  assert.throws(() => logOptions(['r7', '--tail', 'x']), /--tail takes a number/);
+  const out = logLines('r7', [{ suite: 'spec/x', arch: 'x64', strength: 'required', job: 'j3', host: 'uu', dir: 'gated/jobs/ab-j3', items: [{ item: 'tag', outcome: 'fail', error: 'expected 6' }], log: ['boom'] }], [], { uu: '~/ctk-uu' }, false);
+  assert.deepEqual(out, ['r7 spec/x @x64 (job j3 on uu): 1 item did not pass', '  tag: fail: expected 6', '  uu:~/ctk-uu/gated/jobs/ab-j3/log, its last 1 lines:', '    | boom']);
+});
+
+test('status: a demand whose suite allows its failures is known failures, never fail; while active they are marked allowed (CTK-033 C3)', () => {
+  const view = (state: RequestView['state']): RequestView => ({
+    id: 'r9', requester: 'c', task: 't', event: 'checkpoint', tree: 'T', state, verdict: state === 'done' ? 'fail' : null, submittedAt: 0, firstStartAt: 0, finishedAt: state === 'done' ? 1 : null,
+    items: { total: 30, cached: 0, shared: 0, run: 30, pending: 0, deferred: 0 }, savedMs: 0,
+    failures: [
+      ...['a', 'b'].map(item => ({ family: 'realworld/lua', variant: 'engine=native', arch: 'x64' as const, item, outcome: 'fail' as const })),
+      { family: 'spec/x', variant: '', arch: 'x64', item: 'z', outcome: 'fail' },
+    ],
+  });
+  const lua = { name: 'realworld/lua/native', failuresAllowed: 'programs it refuses', expect: { k: { min: { x64: 20 } } } } as unknown as Suite;
+  const judged = [{ d: { family: 'realworld/lua', variant: 'engine=native', arch: 'x64', suite: lua.name, strength: 'required', items: 30, lines: [], jobs: [] }, suite: lua, by: 'submitted', ok: true, hosts: ['uu'], records: [{ runnerKey: 'k', passed: 28, failed: 2, skipped: 0 }], verdicts: [], missing: 0, deferred: 0 }] as unknown as DemandVerdict[];
+  const ended = render(view('done'), { allowed: allowedOf(judged, false) });
+  assert.ok(!ended.some(l => l.includes('realworld/lua') && /: fail/.test(l)), ended.join('\n'));
+  assert.ok(ended.includes('  realworld/lua engine=native @x64: 2 known failures (allowed; 28 passed, at least 20 required)'), ended.join('\n'));
+  assert.ok(ended.includes('  spec/x @x64: fail: z'), 'a suite that allows nothing still fails');
+  const active = render(view('active'), { allowed: allowedOf(judged, true) });
+  assert.ok(active.includes('  realworld/lua engine=native @x64: fail (allowed): a, b'), active.join('\n'));
+});
+
+test('server commands take only their own options: anything else is a usage error that names what they take (CTK-033 C5)', () => {
+  assert.throws(() => serverArgs('wait', ['r766', '--detach']), { message: 'wait: unknown option --detach (wait takes --json FILE, --as-configured; to submit without waiting, pass --detach to the event)' });
+  assert.throws(() => serverArgs('ledger', ['r929', '--verbose']), /^Error: ledger: unknown option --verbose \(ledger takes no options; a job's log and its failing items' errors: npm run gate -- log ID\)$/);
+  assert.throws(() => serverArgs('wait', ['r1', '--json']), /wait: --json needs a value/);
+  assert.throws(() => serverArgs('hosts', ['uu']), /hosts: takes no arguments, not uu/);
+  assert.deepEqual(serverArgs('wait', ['r1', '--json', 'f.json', 'r2', '--as-configured']), { ids: ['r1', 'r2'], json: 'f.json', asConfigured: true });
+  assert.deepEqual(serverArgs('explain', ['r859']).ids, ['r859']);
+  assert.throws(() => serverArgs('log', ['r1', '--verbose']), /log: unknown option --verbose/);
+  assert.deepEqual(serverArgs('cancel', ['r7', '--force']), { ids: ['r7'], asConfigured: false, force: true });
+});
+
+test('an active request\'s status names wait; an ended one does not (CTK-033 C7)', () => {
+  const v = (state: RequestView['state']): RequestView => ({
+    id: 'r617', requester: 'c', task: 't', event: 'checkpoint', tree: 'T', state, verdict: state === 'done' ? 'pass' : null, submittedAt: 0, firstStartAt: 0, finishedAt: state === 'done' ? 1 : null,
+    items: { total: 3, cached: 0, shared: 0, run: 3, pending: state === 'done' ? 0 : 3, deferred: 0 }, savedMs: 0, failures: [],
+  });
+  assert.equal(render(v('active')).at(-1), '  (npm run gate -- wait r617: returns with the verdict; progress every minute)');
+  assert.ok(!render(v('done')).some(l => l.includes('gate -- wait')));
+});

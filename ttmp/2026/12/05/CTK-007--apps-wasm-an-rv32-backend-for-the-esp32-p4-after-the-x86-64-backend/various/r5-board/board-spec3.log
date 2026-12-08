@@ -1,0 +1,31 @@
+05:03:05 spec start
+
+> @go-go-golems/ctk-wasm@0.1.0 spec:rv32-board
+> node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-board v2 address memory_trap call call_indirect fac i32 i64 f32 f64 conversions loop br_table memory memory_fill memory_copy left_to_right block if traps endianness int_exprs
+
+== v2 (rv32 on the ESP32-P4)
+script                              passed  failed skipped  msg≠      ms
+address                                259       0       1     0    3615
+block                                  208       0      15     0    1296
+br_table                               174       0       0     0   40264
+call                                    91       0       0     0    2184
+call_indirect                          159       0      11     0    4757
+conversions                            619       0       0     0    6509
+endianness                              69       0       0     0    1150
+f32                                   2512       0       2     0   24986
+f64                                   2512       0       2     0   27156
+fac                                      8       0       0     0     364
+i32                                    458       0       2     0    3621
+i64                                    414       0       2     0    4359
+if                                     217       0      24     0    1883
+int_exprs                              108       0       0     0    3288
+loop                                   105       0      15     0    1556
+memory                                  73       0       6     0    1266
+memory_copy                           4450       0       0     0   29584
+memory_fill                            100       0       0     0    1513
+memory_trap                            182       0       0     0    1743
+traps                                   36       0       0     0    1189
+v2: 12754 passed, 0 failed, 80 skipped (text-format modules and unsupported values), 0 refused with another message
+v2: scripts failing: none
+rc=0
+05:05:48

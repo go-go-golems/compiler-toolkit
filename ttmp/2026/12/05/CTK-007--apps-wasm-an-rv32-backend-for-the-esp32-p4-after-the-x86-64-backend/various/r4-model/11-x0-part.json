@@ -1,0 +1,133 @@
+{
+ "div": 8,
+ "rv32_opt": {},
+ "img_dir": "out/img-11-x0",
+ "layout": {
+  "heap": [
+   1341128704,
+   262144
+  ],
+  "stack": [
+   1341390848,
+   262144
+  ],
+  "hooks": 1056964608,
+  "code": [
+   1258291200,
+   1275068416
+  ],
+  "mems": [
+   1207959552,
+   1258291200
+  ]
+ },
+ "rows": [
+  {
+   "name": "sieve",
+   "n": 1,
+   "checksum": "0xe87734a4",
+   "cycles": 1375041590.5339437,
+   "instret": 180540904,
+   "code_bytes": 1600,
+   "l1d_misses": 7314715,
+   "l2_misses": 7297616,
+   "mispredicts": 894,
+   "cyc": {
+    "retire": 180540904,
+    "hz.load": 2100047,
+    "hz.mul": 418,
+    "br.hit2": 111107,
+    "br.nobtb": 2,
+    "br.mis": 3269,
+    "ret.hit": 1,
+    "ret.miss": 4,
+    "i.psram": 1642,
+    "d.l2": 863,
+    "d.psram": 20283042,
+    "d.sram": 18,
+    "s.l2": 97875,
+    "s.psram": 1171902393,
+    "s.sram": 6
+   },
+   "host_s": 17.305
+  },
+  {
+   "name": "fannkuch",
+   "n": 1,
+   "checksum": "0x91ce352d",
+   "cycles": 121569354.77308416,
+   "instret": 110346846,
+   "code_bytes": 1876,
+   "l1d_misses": 4,
+   "l2_misses": 21,
+   "mispredicts": 2673276,
+   "cyc": {
+    "retire": 110346846,
+    "hz.load": 623529,
+    "hz.mul": 1,
+    "br.hit1": 777227,
+    "br.hit2": 28619,
+    "br.nobtb": 13506,
+    "br.mis": 9776170,
+    "ret.miss": 4,
+    "i.psram": 2955,
+    "s.psram": 491,
+    "s.sram": 6
+   },
+   "host_s": 10.505
+  },
+  {
+   "name": "sha256",
+   "n": 34,
+   "checksum": "0xacc5f6a6",
+   "cycles": 42183346.24007656,
+   "instret": 41534351,
+   "code_bytes": 10844,
+   "l1d_misses": 0,
+   "l2_misses": 0,
+   "mispredicts": 10037,
+   "cyc": {
+    "retire": 41534351,
+    "hz.load": 568005,
+    "br.hit0": 4648,
+    "br.hit1": 16168,
+    "br.hit2": 1185,
+    "br.nobtb": 17500,
+    "br.mis": 36705,
+    "ret.hit": 4780,
+    "ret.miss": 4
+   },
+   "host_s": 3.77
+  },
+  {
+   "name": "binary_trees",
+   "n": 1,
+   "checksum": "0x568c4a97",
+   "cycles": 725962115.8766608,
+   "instret": 528839309,
+   "code_bytes": 2948,
+   "l1d_misses": 1160901,
+   "l2_misses": 623349,
+   "mispredicts": 12590415,
+   "cyc": {
+    "retire": 528839309,
+    "hz.load": 37421081,
+    "br.hit0": 955888,
+    "br.hit1": 1750384,
+    "br.hit2": 122343,
+    "br.nobtb": 349530,
+    "br.mis": 46043148,
+    "ret.hit": 7473018,
+    "ret.miss": 160810,
+    "i.psram": 4761,
+    "d.l2": 2190899,
+    "d.psram": 48095757,
+    "d.sram": 8891,
+    "s.l2": 1551419,
+    "s.psram": 50992400,
+    "s.sram": 2478
+   },
+   "host_s": 47.51
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_clang
+doom/doom,clang,host,ns,,922202463,903808662,945942518,0.0457,false,true,1
+doom/doom,gcc,host,ns,,871145250,866284990,882502498,0.0186,false,true,0.9446
+doom/doom,ours,host,ns,,1093010281,1081492021,1099417779,0.0164,false,true,1.1852
+doom/doom,ctkc,host,ns,,1038833895,1030417793,1043752991,0.0128,false,true,1.1265

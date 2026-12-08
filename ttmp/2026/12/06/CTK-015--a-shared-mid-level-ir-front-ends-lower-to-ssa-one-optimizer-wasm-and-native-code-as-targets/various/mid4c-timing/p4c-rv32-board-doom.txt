@@ -1,0 +1,30 @@
+# Doom on the P4 (CTK-015 phase 4c, RV32 rematerialization): freedoom2 DEMO1 -timedemo, LCD off, 2026-12-07 13:28-13:50 (lease p4c-rv32)
+# firmware: p4c-rv32-remat apps/wasm/p4/firmware build-doom (P4_DOOM=1), app-flash; doom-noopt slot = cd43b1d's compiler (base); doom = 6de3371 (first line), then d028039
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1147 realtics (81.290321 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 72.3 s on the host's clock
+doom-noopt freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1162 realtics (80.240967 fps); #DG frames 2703 draw_us 0 conv_us 0 wait_us 0 push_us 0 pushed 0 dropped 0 lcd off lcd_khz 60000 cpu_hz 360000000 kbd ok; 72.7 s on the host's clock
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1138 realtics (81.933220 fps); #DG frames 2
+doom-noopt freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1162 realtics (80.240967 fps); #DG fr
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1138 realtics (81.933220 fps); #DG frames 2
+doom-noopt freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1162 realtics (80.240967 fps); #DG fr
+gcc freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 888 realtics (105.000000 fps); #DG frames 27
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1138 realtics (81.933220 fps); #DG frames 2
+doom-noopt freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1162 realtics (80.240967 fps); #DG fr
+doom freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1138 realtics (81.933220 fps); #DG frames 2
+doom-noopt freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 1162 realtics (80.240967 fps); #DG fr
+gcc freedoom2.wad demo1 lcd off: exit 255; timed 2664 gametics in 888 realtics (105.000000 fps); #DG frames 27
+13:47:53
+
+[exited with code 0]
+# frame hashes: scripts/26-p4-doom-hashes.ts run (the headless program, -ctkquiet -ctkskip undefined.txt); reference final 2702 a565931c
+doom: hlnew2.img: on the card already
+doom: undefined.txt: on the card already
+hlnew2 freedoom2.wad demo1: exit 255; 96.1 s
+timed 2664 gametics in 2703 realtics (34.495007 fps)
+final 2702 a565931c
+digest 100 e0d8b0ee; digest 200 70510be8; digest 300 788f96db; digest 400 92d76424; digest 500 779c1303; digest 600 cf5d1080; digest 700 14471a7f; digest 800 e9182c14; digest 900 2b2d6af4; digest 1000 03191cd6; digest 1100 0e574b7d; digest 1200 b340fd76; digest 1300 7e703de3; digest 1400 adb49083; digest 1500 7ee182c6; digest 1600 57ccd86e; digest 1700 6cacc9aa; digest 1800 115079b3; digest 1900 13d604d3; digest 2000 d0a699cb; digest 2100 fea9cb1e; digest 2200 293115c0; digest 2300 689434cd; digest 2400 c5b64dc0; digest 2500 9f31b0e3; digest 2600 992e5dbf; digest 2700 33a62a7b
+doom: hlbase.img: #RECV {"path":"hlbase.img","bytes":926868,"crc":"361c1da6","baud":4000000,"naks":0,"kbs":141} (8.1 s)
+doom: undefined.txt: on the card already
+hlbase freedoom2.wad demo1: exit 255; 99.5 s
+timed 2664 gametics in 2703 realtics (34.495007 fps)
+final 2702 a565931c
+digest 100 e0d8b0ee; digest 200 70510be8; digest 300 788f96db; digest 400 92d76424; digest 500 779c1303; digest 600 cf5d1080; digest 700 14471a7f; digest 800 e9182c14; digest 900 2b2d6af4; digest 1000 03191cd6; digest 1100 0e574b7d; digest 1200 b340fd76; digest 1300 7e703de3; digest 1400 adb49083; digest 1500 7ee182c6; digest 1600 57ccd86e; digest 1700 6cacc9aa; digest 1800 115079b3; digest 1900 13d604d3; digest 2000 d0a699cb; digest 2100 fea9cb1e; digest 2200 293115c0; digest 2300 689434cd; digest 2400 c5b64dc0; digest 2500 9f31b0e3; digest 2600 992e5dbf; digest 2700 33a62a7b

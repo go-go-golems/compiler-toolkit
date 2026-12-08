@@ -1,0 +1,21 @@
+# Tasks
+
+- [x] Records: `--json` (or direct record output) for spec/main.ts, the corpus runners, tools/bench check, the real-world harness; a node:test reporter for npm test (both checks modes, per workspace)
+- [x] Move CTK-008's c-testsuite and GCC torture runners (scripts 12, 13) into the repository (git mv), the ticket copies left as history
+- [x] tools/gate workspace: suites.ts, hosts.ts (laptop, uu, bling), expectations (today's gates.expected), records, verdicts
+- [x] Remote execution: per-run copies, npm ci keyed by lockfile hash, spec data by sha256, a JSON plan over stdin to agent.ts, process groups
+- [x] Scheduler: jobs packed within each host's budget, hosts in parallel, a per-host lock or queue across agents
+- [x] Tree-hash cache (worktree tree incl. untracked + suite definition + toolchain versions); --no-cache
+- [x] Tiers: quick, affected (workspace graph, conservative), full
+- [x] Output: summary table, run JSON, --md block; exit status
+- [x] Tests: unit tests, fault injection with fake runners, an end-to-end quick run
+- [x] Prove parity: same counts as gates.sh and bling's suite on the same tree; faults fail with clear messages
+- [x] Switch-over (moved ahead of CTK-015 phases 2 and 3 by the user's decision): delete tools/uu/{gates.sh,gates.expected,sync.sh}; update AGENTS.md, tools/uu/README.md, READMEs
+  - [x] Merge origin/main (no change: main was still the base) and ctk-docs/coordinator; phase 3 keeps its behaviour in the corpus runners when it merges main (PR body)
+  - [x] Expectations stay main's counts (torture 1455 ×3, c-testsuite 216/217/217); phase 3 raises or explains its own when it merges (on mid3 the agent saw c-testsuite 217/218/218 and torture 1454/1454/1449)
+  - [x] Parity on the merged tree: the new full run passed with main's counts; the old scripts' rerun was stopped before its corpora, by the coordinator (diary Step 11)
+  - [x] Delete tools/uu/gates.sh, gates.expected, sync.sh
+  - [x] tools/bench/uu.sh gets its own rsync (not yet run end to end: that takes uu's timing lock)
+  - [x] AGENTS.md "Where" line, tools/uu/README.md, the root README, apps/c/README; pointers to the gate in CTK-012's and CTK-015's suite scripts
+  - [ ] A clean full timing with whole cores per job on a quiet uu (the design's ~7 min target is still open)
+- [ ] Follow-up on ctk-017/declared-inputs (c7d6541, WIP): the two expected lists, then declared inputs per suite, per-suite cache keys, enforcement on uu and bling

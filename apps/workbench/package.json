@@ -1,0 +1,29 @@
+{
+  "name": "@go-go-golems/ctk-c-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The compiler workbench for ctk-c: one self-contained HTML page that compiles C (SQLite, Doom, small examples) with ctk-c in the browser, shows every stage and optimizer pass, and runs the result",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts",
+    "build": "node --conditions=ctk-source --stack-size=4000 build/build.ts",
+    "smoke": "node --conditions=ctk-source build/smoke.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-c": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-workbench": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

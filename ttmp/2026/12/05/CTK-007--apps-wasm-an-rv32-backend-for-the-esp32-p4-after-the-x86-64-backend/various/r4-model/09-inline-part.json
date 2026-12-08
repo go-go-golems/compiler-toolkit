@@ -1,0 +1,77 @@
+{
+ "div": 8,
+ "rv32_opt": {},
+ "img_dir": "out/img-09-inline",
+ "layout": {
+  "heap": [
+   1341128704,
+   262144
+  ],
+  "stack": [
+   1341390848,
+   262144
+  ],
+  "hooks": 1056964608,
+  "code": [
+   1258291200,
+   1275068416
+  ],
+  "mems": [
+   1207959552,
+   1258291200
+  ]
+ },
+ "rows": [
+  {
+   "name": "fib",
+   "n": 6,
+   "checksum": "0x9204c5d6",
+   "cycles": 47064808.759622134,
+   "instret": 44492598,
+   "code_bytes": 816,
+   "l1d_misses": 0,
+   "l2_misses": 0,
+   "mispredicts": 384542,
+   "cyc": {
+    "retire": 44492598,
+    "br.hit1": 418184,
+    "br.hit2": 12973,
+    "br.nobtb": 2,
+    "br.mis": 1406270,
+    "ret.hit": 630922,
+    "ret.miss": 103860
+   },
+   "host_s": 66.321
+  },
+  {
+   "name": "binary_trees",
+   "n": 1,
+   "checksum": "0x568c4a97",
+   "cycles": 741035946.122423,
+   "instret": 543912591,
+   "code_bytes": 2940,
+   "l1d_misses": 1160901,
+   "l2_misses": 623352,
+   "mispredicts": 12590415,
+   "cyc": {
+    "retire": 543912591,
+    "hz.load": 37421080,
+    "br.hit0": 955888,
+    "br.hit1": 1750384,
+    "br.hit2": 122343,
+    "br.nobtb": 349530,
+    "br.mis": 46043148,
+    "ret.hit": 7473018,
+    "ret.miss": 160810,
+    "i.psram": 4925,
+    "d.l2": 2190949,
+    "d.psram": 48094831,
+    "d.sram": 8891,
+    "s.l2": 1551373,
+    "s.psram": 50993708,
+    "s.sram": 2478
+   },
+   "host_s": 97.17
+  }
+ ]
+}

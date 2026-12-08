@@ -1,0 +1,33 @@
+{
+ "tree": "b6ffacb",
+ "hello": [
+  {
+   "library": "ctk-c (hand-written)",
+   "firstMs": 778,
+   "againMs": 221,
+   "wasmBytes": 12644,
+   "functions": 44,
+   "processMs": 1620
+  },
+  {
+   "library": "ctk-c (hand-written)",
+   "firstMs": 776,
+   "againMs": 220,
+   "wasmBytes": 12644,
+   "functions": 44,
+   "processMs": 1618
+  },
+  {
+   "library": "ctk-c (hand-written)",
+   "firstMs": 780,
+   "againMs": 218,
+   "wasmBytes": 12644,
+   "functions": 44,
+   "processMs": 1619
+  }
+ ],
+ "sqlite": [
+  "sqlite/speedtest1: ctk-c 239978 bytes, 289303 lines, 12493 ms",
+  "sqlite/sqltest: ctk-c 230941 bytes, 285983 lines, 9995 ms"
+ ]
+}

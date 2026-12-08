@@ -1,0 +1,6 @@
+timedemo demo1: exit 255, 7156 frames in 4173 ms of frames (1715.0 frames/s); timed 7117 gametics in 186 realtics (1339.220459 fps)
+  putImageData: 286 calls, 24 ms
+timedemo demo1: exit 255, 7156 frames in 2568 ms of frames (2786.6 frames/s); timed 7117 gametics in 129 realtics (1930.968994 fps)
+  putImageData: 194 calls, 12 ms
+timedemo demo1: exit 255, 7156 frames in 6110 ms of frames (1171.2 frames/s); timed 7117 gametics in 253 realtics (984.565247 fps)
+  putImageData: 370 calls, 26 ms

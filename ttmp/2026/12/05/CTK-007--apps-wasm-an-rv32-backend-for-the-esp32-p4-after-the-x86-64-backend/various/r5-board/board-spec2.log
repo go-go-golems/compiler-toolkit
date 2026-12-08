@@ -1,0 +1,23 @@
+04:39:09 spec start
+
+> @go-go-golems/ctk-wasm@0.1.0 spec:rv32-board
+> node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-board v2 address memory_trap call fac i32 loop br_table memory memory_fill memory_copy left_to_right block if
+
+== v2 (rv32 on the ESP32-P4)
+script                              passed  failed skipped  msg≠      ms
+address                                259       0       1     0    3634
+block                                  208       0      15     0    1328
+br_table                               174       0       0     0   40351
+call                                    91       0       0     0    2249
+fac                                      8       0       0     0     363
+i32                                    458       0       2     0    3519
+if                                     217       0      24     0    1844
+loop                                   105       0      15     0    1536
+memory                                  73       0       6     0    1256
+memory_copy                           4450       0       0     0   29255
+memory_fill                            100       0       0     0    1521
+memory_trap                            182       0       0     0    1726
+v2: 6325 passed, 0 failed, 63 skipped (text-format modules and unsupported values), 0 refused with another message
+v2: scripts failing: none
+rc=0
+04:40:39

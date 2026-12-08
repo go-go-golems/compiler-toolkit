@@ -1,0 +1,146 @@
+
+> gate
+> node tools/gate/gate.ts affected --base origin/main
+
+changed: 130 files; workspaces apps/c, apps/wasm, packages/backend, packages/mid, reaching apps/c, apps/wasm, packages/backend, packages/mid, apps/workbench, tools/bench
+gate affected: tree afb73938dd22 (HEAD 92b3a67); uu: 37 suites, bling: 5 suites; run p4c-combined-20261207-223038-c1a5
+native only: 57 suites on interp and rv32emu not run (--engines interp,rv32emu adds them)
+[         2 s] uu     copied 2128 files in 2 s to ~/ctk-uu/gate-p4c-combined-20261207-223038-c1a5/tree
+[         5 s] bling  copied 2128 files in 3 s to ~/ctk-arm64/gate-p4c-combined-20261207-223038-c1a5/tree
+[         5 s] uu     agent 3590323: node v24.18.0, Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144)
+[         5 s] uu     slot 0; cores on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27
+[         5 s] uu     ready node_modules: node_modules copied from the host's cache (lockfile 93c74aba42eb1865-linux-x64-node24) (0 s)
+[         5 s] uu     ready spec data: /home/manuel/ctk-uu/_third_party/wasm-spectest-wazero-1.9.0 (0 s)
+[         5 s] uu     start  realworld/xz/native
+[         5 s] uu     start  realworld-rt/xz/native
+[         5 s] uu     start  realworld/micropython/native
+[         5 s] uu     start  realworld-rt/micropython/native
+[         5 s] uu     start  realworld/zstd/native
+[         5 s] uu     start  realworld-rt/zstd/native
+[         6 s] bling  agent 797383: node v26.8.1, Ubuntu clang version 18.1.3 (1ubuntu1)
+[         6 s] bling  slot 0; cores on CPUs 0,1,2,3
+[         6 s] bling  ready node_modules: node_modules copied from the host's cache (lockfile 93c74aba42eb1865-linux-arm64-node26) (0 s)
+[         6 s] bling  ready spec data: /home/manuel/ctk-arm64/_third_party/wasm-spectest-wazero-1.9.0 (0 s)
+[         6 s] bling  start  bench
+[         6 s] bling  start  spec/native
+[        46 s] bling  pass   spec/native: v1 18830, v2 52811 (40 s)
+[        46 s] bling  start  spec/native-checked
+[  1 min 24 s] bling  pass   spec/native-checked: v1 18830, v2 52811 (38 s)
+[  2 min 19 s] bling  pass   bench: clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 (2 min 13 s)
+[  2 min 19 s] bling  start  test/apps/wasm
+[  3 min 39 s] bling  pass   test/apps/wasm: checks-off 266, checks-on 266 (1 min 21 s)
+[  3 min 39 s] bling  start  spec/rt-native
+[  4 min 20 s] bling  pass   spec/rt-native: v1 18830, v2 52811 (40 s)
+[  5 min 06 s] uu     pass   realworld/micropython/native: micropython/native 387 (4 known failures), micropython/ref 2 (389 known failures) (5 min 03 s)
+[  5 min 06 s] uu     start  test/apps/workbench
+[  5 min 29 s] uu     pass   realworld-rt/micropython/native: micropython/native 387 (4 known failures), micropython/ref 2 (389 known failures) (5 min 26 s)
+[  5 min 29 s] uu     start  realworld/chibicc/native
+[  5 min 41 s] uu     pass   realworld/xz/native: xz/native 20, xz/ref 4 (16 known failures) (5 min 38 s)
+[  5 min 41 s] uu     start  spec/native
+[  5 min 54 s] uu     pass   realworld/chibicc/native: chibicc/native 52, chibicc/ref 52 (25 s)
+[  5 min 54 s] uu     start  test/packages/mid
+[  6 min 08 s] uu     pass   test/packages/mid: checks-off 63, checks-on 63 (14 s)
+[  6 min 59 s] uu     pass   spec/native: v1 18830, v2 52811 (1 min 18 s)
+[  6 min 59 s] uu     start  test/apps/c
+[  9 min 30 s] uu     pass   test/apps/workbench: checks-off 16, checks-on 16 (4 min 24 s)
+[ 14 min 56 s] uu     pass   test/apps/c: checks-off 220, checks-on 220 (7 min 57 s)
+[ 14 min 56 s] uu     start  corpus/torture/native
+[ 14 min 56 s] uu     start  libc-test/native
+[ 15 min 14 s] uu     pass   realworld/zstd/native: zstd/native 14, zstd/ref 14 (15 min 11 s)
+[ 15 min 14 s] uu     start  bench
+[ 16 min 40 s] uu     pass   realworld-rt/xz/native: xz/native 20, xz/ref 4 (16 known failures) (16 min 36 s)
+[ 16 min 47 s] uu     pass   realworld-rt/zstd/native: zstd/native 14, zstd/ref 14 (16 min 44 s)
+[ 16 min 47 s] uu     start  test/apps/wasm
+[ 17 min 37 s] uu     pass   bench: clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 (2 min 22 s)
+[ 17 min 37 s] uu     start  realworld/doom/native
+[ 18 min 25 s] uu     pass   test/apps/wasm: checks-off 264, checks-on 264 (1 min 38 s)
+[ 18 min 25 s] uu     start  realworld/sqlite/native
+[ 18 min 25 s] uu     start  realworld-rt/chibicc/native
+[ 18 min 36 s] uu     pass   realworld/doom/native: doom/native 8, doom/ref 9 (59 s)
+[ 18 min 36 s] uu     start  realworld-rt/doom/native
+[ 18 min 52 s] uu     pass   realworld-rt/chibicc/native: chibicc/native 52, chibicc/ref 52 (28 s)
+[ 18 min 52 s] uu     start  realworld-rt/sqlite/native
+[ 19 min 05 s] uu     pass   libc-test/native: native 120 (4 min 09 s)
+[ 19 min 05 s] uu     start  corpus/c-testsuite/native
+[ 19 min 44 s] uu     pass   realworld-rt/doom/native: doom/native 8, doom/ref 9 (1 min 08 s)
+[ 19 min 44 s] uu     start  spec/native-checked
+[ 19 min 53 s] uu     pass   corpus/torture/native: native 1518 (126 known failures) (4 min 57 s)
+[ 19 min 53 s] uu     start  spec/rt-native
+[ 19 min 53 s] uu     start  realworld/lua/native
+[ 20 min 45 s] uu     pass   spec/native-checked: v1 18830, v2 52811 (1 min 01 s)
+[ 20 min 45 s] uu     start  realworld-rt/lua/native
+[ 20 min 45 s] uu     pass   corpus/c-testsuite/native: native 219 (1 known failures) (1 min 40 s)
+[ 20 min 45 s] uu     start  realworld/cjson/native
+[ 21 min 02 s] uu     pass   spec/rt-native: v1 18830, v2 52811 (1 min 08 s)
+[ 21 min 02 s] uu     start  realworld/quickjs/native
+[ 21 min 43 s] uu     pass   realworld/lua/native: lua/native 8, lua/ref 5 (30 known failures) (1 min 50 s)
+[ 21 min 43 s] uu     start  realworld/zlib/native
+[ 22 min 59 s] uu     pass   realworld/zlib/native: zlib/native 7, zlib/ref 7 (1 min 16 s)
+[ 22 min 59 s] uu     start  realworld-rt/cjson/native
+[ 23 min 01 s] uu     pass   realworld/cjson/native: cjson/native 22, cjson/ref 22 (2 min 16 s)
+[ 23 min 01 s] uu     start  realworld-rt/quickjs/native
+[ 23 min 02 s] uu     pass   realworld-rt/lua/native: lua/native 8, lua/ref 5 (30 known failures) (2 min 17 s)
+[ 23 min 02 s] uu     start  realworld-rt/zlib/native
+[ 23 min 07 s] uu     pass   realworld/quickjs/native: quickjs/native 8, quickjs/ref 8 (2 min 05 s)
+[ 23 min 07 s] uu     start  test/packages/backend
+[ 23 min 11 s] uu     pass   test/packages/backend: checks-off 12, checks-on 12 (4 s)
+[ 23 min 11 s] uu     start  test/tools/bench
+[ 23 min 17 s] uu     pass   test/tools/bench: checks-off 4 (6 s)
+[ 23 min 17 s] uu     start  realworld/coremark/native
+[ 23 min 47 s] uu     pass   realworld/coremark/native: coremark/native 5, coremark/ref 5 (30 s)
+[ 23 min 47 s] uu     start  realworld/embench/native
+[ 23 min 57 s] uu     pass   realworld/sqlite/native: sqlite/native 4, sqlite/ref 5 (5 min 32 s)
+[ 23 min 57 s] uu     start  realworld-rt/coremark/native
+[ 24 min 28 s] uu     pass   realworld/embench/native: embench/native 19, embench/ref 19 (41 s)
+[ 24 min 28 s] uu     start  realworld-rt/embench/native
+[ 24 min 29 s] uu     pass   realworld-rt/zlib/native: zlib/native 7, zlib/ref 7 (1 min 27 s)
+[ 24 min 36 s] uu     pass   realworld-rt/coremark/native: coremark/native 5, coremark/ref 5 (39 s)
+[ 24 min 44 s] uu     pass   realworld-rt/sqlite/native: sqlite/native 4, sqlite/ref 5 (5 min 52 s)
+[ 25 min 08 s] uu     pass   realworld-rt/embench/native: embench/native 19, embench/ref 19 (40 s)
+[ 25 min 12 s] uu     pass   realworld-rt/quickjs/native: quickjs/native 8, quickjs/ref 8 (2 min 11 s)
+[ 25 min 28 s] uu     pass   realworld-rt/cjson/native: cjson/native 22, cjson/ref 22 (2 min 29 s)
+pass   uu     test/packages/mid                checks-off 63, checks-on 63  14 s
+pass   uu     test/packages/backend            checks-off 12, checks-on 12  4 s
+pass   uu     test/apps/c                      checks-off 220 (1 skipped), checks-on 220 (1 skipped)  7 min 57 s
+pass   uu     test/apps/wasm                   checks-off 264 (2 skipped), checks-on 264 (2 skipped)  1 min 38 s
+pass   uu     test/apps/workbench              checks-off 16, checks-on 16  4 min 24 s
+pass   uu     test/tools/bench                 checks-off 4  6 s
+pass   uu     spec/native                      v1 18830 (430 skipped), v2 52811 (1112 skipped)  1 min 18 s
+pass   uu     spec/native-checked              v1 18830 (430 skipped), v2 52811 (1112 skipped)  1 min 01 s
+pass   uu     spec/rt-native                   v1 18830 (430 skipped), v2 52811 (1112 skipped)  1 min 08 s
+pass   uu     corpus/c-testsuite/native        native 219 (1 known failures)  1 min 40 s
+pass   uu     corpus/torture/native            native 1518 (126 known failures, 57 skipped)  4 min 57 s
+pass   uu     libc-test/native                 native 120  4 min 09 s
+pass   uu     bench                            clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  2 min 22 s
+pass   uu     realworld/chibicc/native         chibicc/native 52, chibicc/ref 52  25 s
+pass   uu     realworld/cjson/native           cjson/native 22, cjson/ref 22  2 min 16 s
+pass   uu     realworld/coremark/native        coremark/native 5, coremark/ref 5  30 s
+pass   uu     realworld/doom/native            doom/native 8, doom/ref 9  59 s
+pass   uu     realworld/embench/native         embench/native 19, embench/ref 19  41 s
+pass   uu     realworld/lua/native             lua/native 8, lua/ref 5 (30 known failures)  1 min 50 s
+pass   uu     realworld/micropython/native     micropython/native 387 (4 known failures), micropython/ref 2 (389 known failures)  5 min 03 s
+pass   uu     realworld/quickjs/native         quickjs/native 8, quickjs/ref 8  2 min 05 s
+pass   uu     realworld/sqlite/native          sqlite/native 4, sqlite/ref 5  5 min 32 s
+pass   uu     realworld/xz/native              xz/native 20, xz/ref 4 (16 known failures)  5 min 38 s
+pass   uu     realworld/zlib/native            zlib/native 7, zlib/ref 7  1 min 16 s
+pass   uu     realworld/zstd/native            zstd/native 14, zstd/ref 14  15 min 11 s
+pass   uu     realworld-rt/chibicc/native      chibicc/native 52, chibicc/ref 52  28 s
+pass   uu     realworld-rt/cjson/native        cjson/native 22, cjson/ref 22  2 min 29 s
+pass   uu     realworld-rt/coremark/native     coremark/native 5, coremark/ref 5  39 s
+pass   uu     realworld-rt/doom/native         doom/native 8, doom/ref 9  1 min 08 s
+pass   uu     realworld-rt/embench/native      embench/native 19, embench/ref 19  40 s
+pass   uu     realworld-rt/lua/native          lua/native 8, lua/ref 5 (30 known failures)  2 min 17 s
+pass   uu     realworld-rt/micropython/native  micropython/native 387 (4 known failures), micropython/ref 2 (389 known failures)  5 min 26 s
+pass   uu     realworld-rt/quickjs/native      quickjs/native 8, quickjs/ref 8  2 min 11 s
+pass   uu     realworld-rt/sqlite/native       sqlite/native 4, sqlite/ref 5  5 min 52 s
+pass   uu     realworld-rt/xz/native           xz/native 20, xz/ref 4 (16 known failures)  16 min 36 s
+pass   uu     realworld-rt/zlib/native         zlib/native 7, zlib/ref 7  1 min 27 s
+pass   uu     realworld-rt/zstd/native         zstd/native 14, zstd/ref 14  16 min 44 s
+pass   bling  test/apps/wasm                   checks-off 266, checks-on 266  1 min 21 s
+pass   bling  spec/native                      v1 18830 (430 skipped), v2 52811 (1112 skipped)  40 s
+pass   bling  spec/native-checked              v1 18830 (430 skipped), v2 52811 (1112 skipped)  38 s
+pass   bling  spec/rt-native                   v1 18830 (430 skipped), v2 52811 (1112 skipped)  40 s
+pass   bling  bench                            clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  2 min 13 s
+
+gate affected: PASS: 42 jobs on uu, bling, 102 records, 435139 passed, 9315 skipped; 25 min 38 s; tree afb73938dd22 (HEAD 92b3a67)
+run record: /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/p4c-combined/tools/gate/out/runs/p4c-combined-20261207-223038-c1a5.json

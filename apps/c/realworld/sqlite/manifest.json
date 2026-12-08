@@ -1,0 +1,190 @@
+{
+ "name": "sqlite",
+ "rung": 5,
+ "title": "SQLite + speedtest1",
+ "version": "3.54.1",
+ "licence": "public domain",
+ "homepage": "https://sqlite.org",
+ "archives": [
+  {
+   "url": "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
+   "sha256": "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+  },
+  {
+   "url": "https://sqlite.org/2026/sqlite-src-3540100.zip",
+   "sha256": "387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b"
+  }
+ ],
+ "root": "",
+ "include": [
+  "0/sqlite-amalgamation-3540100"
+ ],
+ "defines": {
+  "SQLITE_OS_OTHER": "1",
+  "SQLITE_THREADSAFE": "0",
+  "SQLITE_OMIT_LOAD_EXTENSION": "1"
+ },
+ "programs": [
+  {
+   "name": "speedtest1",
+   "sources": [
+    "1/sqlite-src-3540100/test/speedtest1.c",
+    "0/sqlite-amalgamation-3540100/sqlite3.c",
+    "ours:vfs.c"
+   ],
+   "runs": [
+    {
+     "name": "memdb",
+     "args": [
+      "--verify",
+      "--size",
+      "5",
+      "--memdb"
+     ],
+     "engines": [
+      "native"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "Verification Hash: "
+      ],
+      "ignoreLines": [
+       "^ *[0-9]+ - .*\\.\\.\\. *[0-9.]+s$",
+       "^ +TOTAL\\.+ *[0-9.]+s$"
+      ]
+     }
+    },
+    {
+     "name": "memdb-small",
+     "args": [
+      "--verify",
+      "--size",
+      "1",
+      "--memdb"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 3600000,
+      "rv32emu": 3600000
+     },
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "Verification Hash: "
+      ],
+      "ignoreLines": [
+       "^ *[0-9]+ - .*\\.\\.\\. *[0-9.]+s$",
+       "^ +TOTAL\\.+ *[0-9.]+s$"
+      ]
+     },
+     "rv32Steps": 100000000000
+    },
+    {
+     "name": "file",
+     "args": [
+      "--verify",
+      "--size",
+      "2",
+      "--testset",
+      "main,orm,json",
+      "speed.db"
+     ],
+     "engines": [
+      "native",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 3600000,
+      "rv32emu": 3600000
+     },
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "Verification Hash: "
+      ],
+      "ignoreLines": [
+       "^ *[0-9]+ - .*\\.\\.\\. *[0-9.]+s$",
+       "^ +TOTAL\\.+ *[0-9.]+s$"
+      ]
+     },
+     "rv32Steps": 100000000000
+    }
+   ]
+  },
+  {
+   "name": "sqltest",
+   "sources": [
+    "ours:sqltest.c",
+    "0/sqlite-amalgamation-3540100/sqlite3.c",
+    "ours:vfs.c"
+   ],
+   "runs": [
+    {
+     "name": "known-memory",
+     "args": [
+      ":memory:",
+      "known.sql"
+     ],
+     "files": [
+      {
+       "from": "ours:known.sql"
+      }
+     ],
+     "timeout": {
+      "interp": 1800000,
+      "rv32emu": 3600000
+     },
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "sqltest: 71 statements, 71 checked, 0 failed, 0 unexpected errors"
+      ]
+     },
+     "rv32Steps": 100000000000
+    },
+    {
+     "name": "known-file",
+     "args": [
+      "known.db",
+      "known.sql"
+     ],
+     "files": [
+      {
+       "from": "ours:known.sql"
+      }
+     ],
+     "timeout": {
+      "interp": 1800000,
+      "rv32emu": 3600000
+     },
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "sqltest: 71 statements, 71 checked, 0 failed, 0 unexpected errors"
+      ],
+      "outputs": [
+       "known.db",
+       "aux1.db"
+      ]
+     },
+     "rv32Steps": 100000000000
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "Two pinned archives: the amalgamation (sqlite3.c, sqlite3.h) and the source tree, for test/speedtest1.c only. sqlite.org publishes their SHA3-256 (877c6f49\u2026 for the source zip, 92281c86\u2026 for the amalgamation); both were checked before their sha256 went into this manifest.",
+  "Configuration: SQLITE_OS_OTHER=1 with our VFS (vfs.c: POSIX calls of ctk-c's C library over WASI's preopened directory, locks always granted, no shared memory, a fixed random sequence), SQLITE_THREADSAFE=0, no extension loading.",
+  "Oracles: speedtest1's --verify hash and its whole output against the reference build (timings dropped); known.sql's 71 statements with results worked out by hand (sqltest checks each `-- expect:` and ends with PRAGMA integrity_check), its output and the database files it leaves against the reference's. The native gcc build with SQLite's own unix VFS gave the same 71/71 (CTK-011 diary 05, Step 4).",
+  "Sizes: --size 5 in memory on native; on the interpreter and rv32emu --size 1 (about 8 minutes on the interpreter); a file database at --size 2 for the main, orm and json test sets (the journal, the VFS's reads, writes and truncation)."
+ ]
+}

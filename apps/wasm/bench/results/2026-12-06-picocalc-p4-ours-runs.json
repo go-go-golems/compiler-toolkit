@@ -1,0 +1,1137 @@
+{
+ "date": "2026-12-06",
+ "engine": "ours",
+ "board": {
+  "fw": {
+   "project": "p4wasm",
+   "version": "v0.2.0-62-gad52972-dirty",
+   "date": "Dec  6 2026",
+   "time": "00:47:06",
+   "idf": "v5.4.2",
+   "elf_sha256": "c55c37721",
+   "native_bench": false,
+   "engines": true
+  },
+  "chip": {
+   "model": 18,
+   "revision": 103,
+   "cores": 2
+  },
+  "cpu_hz": 360000000,
+  "measured_hz_core0": 359999635,
+  "measured_hz_core1": 359998380,
+  "cache": {
+   "l1i_bytes": -1,
+   "l1d_bytes": -1,
+   "l2_bytes": 262144,
+   "l2_line": 64
+  },
+  "psram": {
+   "bytes": 33554432,
+   "mhz": 200,
+   "xip": true
+  },
+  "heap": {
+   "internal_free": 204587,
+   "psram_free": 30661732,
+   "psram_largest": 29884416
+  },
+  "freertos_hz": 1000
+ },
+ "port": "by-id CH343",
+ "config": "CTK-007's RV32 backend (apps/wasm/src/backend/rv32, compileRv32Image: bounds checks always on, RVC) on the firmware's runtime (wasmrt.c): code in a PSRAM arena behind an executable alias, contexts in SRAM, linear memory in a fixed-base MMU window over PSRAM, f64 helpers from the firmware's libgcc (ROM) and libm",
+ "sizes": {
+  "fib": [],
+  "sieve": [],
+  "matmul": [
+   "-DN=96"
+  ],
+  "nbody": [],
+  "mandelbrot": [
+   "-DW=64"
+  ],
+  "fannkuch": [],
+  "sha256": [],
+  "chacha20": [],
+  "crc32": [],
+  "quicksort": [
+   "-DLEN=32768"
+  ],
+  "xorshift64": [],
+  "jacobi2d": [
+   "-DN=96"
+  ],
+  "binary_trees": []
+ },
+ "images": {
+  "compiler": "apps/wasm compileRv32Image (backend/rv32), v0.2.0-62-gad52972-dirty",
+  "images": [
+   {
+    "name": "fib",
+    "defines": [],
+    "wasm_bytes": 357,
+    "image_bytes": 780,
+    "code_bytes": 152,
+    "compile_ms": 34,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "sieve",
+    "defines": [],
+    "wasm_bytes": 793,
+    "image_bytes": 1596,
+    "code_bytes": 896,
+    "compile_ms": 22,
+    "bench_run": 1,
+    "memory": {
+     "min": 130
+    },
+    "imports": 0
+   },
+   {
+    "name": "matmul",
+    "defines": [
+     "-DN=96"
+    ],
+    "wasm_bytes": 1136,
+    "image_bytes": 3004,
+    "code_bytes": 1944,
+    "compile_ms": 38,
+    "bench_run": 1,
+    "memory": {
+     "min": 5
+    },
+    "imports": 0
+   },
+   {
+    "name": "nbody",
+    "defines": [],
+    "wasm_bytes": 2564,
+    "image_bytes": 8888,
+    "code_bytes": 6124,
+    "compile_ms": 115,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "mandelbrot",
+    "defines": [
+     "-DW=64"
+    ],
+    "wasm_bytes": 660,
+    "image_bytes": 1868,
+    "code_bytes": 744,
+    "compile_ms": 17,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "fannkuch",
+    "defines": [],
+    "wasm_bytes": 1708,
+    "image_bytes": 2588,
+    "code_bytes": 2012,
+    "compile_ms": 26,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "sha256",
+    "defines": [],
+    "wasm_bytes": 2128,
+    "image_bytes": 5116,
+    "code_bytes": 3996,
+    "compile_ms": 36,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "chacha20",
+    "defines": [],
+    "wasm_bytes": 1465,
+    "image_bytes": 2808,
+    "code_bytes": 2232,
+    "compile_ms": 35,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "crc32",
+    "defines": [],
+    "wasm_bytes": 679,
+    "image_bytes": 1160,
+    "code_bytes": 584,
+    "compile_ms": 9,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "quicksort",
+    "defines": [
+     "-DLEN=32768"
+    ],
+    "wasm_bytes": 1250,
+    "image_bytes": 2148,
+    "code_bytes": 1444,
+    "compile_ms": 14,
+    "bench_run": 1,
+    "memory": {
+     "min": 4
+    },
+    "imports": 0
+   },
+   {
+    "name": "xorshift64",
+    "defines": [],
+    "wasm_bytes": 464,
+    "image_bytes": 1020,
+    "code_bytes": 476,
+    "compile_ms": 8,
+    "bench_run": 1,
+    "memory": {
+     "min": 2
+    },
+    "imports": 0
+   },
+   {
+    "name": "jacobi2d",
+    "defines": [
+     "-DN=96"
+    ],
+    "wasm_bytes": 988,
+    "image_bytes": 2616,
+    "code_bytes": 1616,
+    "compile_ms": 18,
+    "bench_run": 1,
+    "memory": {
+     "min": 4
+    },
+    "imports": 0
+   },
+   {
+    "name": "binary_trees",
+    "defines": [],
+    "wasm_bytes": 1487,
+    "image_bytes": 2024,
+    "code_bytes": 1304,
+    "compile_ms": 27,
+    "bench_run": 1,
+    "memory": {
+     "min": 130
+    },
+    "imports": 0
+   }
+  ]
+ },
+ "method": "each time is the median of 5 timed calls of bench_run(n) on core 1 after 1 untimed warm-up call(s) on one instance (uploaded and instantiated once per benchmark, after w reset), measured with mcycle around ctkw_enter and converted to ms with the measured clock; interrupts stay enabled (the 1 kHz FreeRTOS tick).",
+ "rows": [
+  {
+   "name": "fib",
+   "n": 48,
+   "checksum": "0x8751db89",
+   "host_checksum": "2270288777",
+   "agree": true,
+   "median_cycles": 451358031,
+   "median_ms": 1253.7779503341098,
+   "min_ms": 1253.7745503188098,
+   "max_ms": 1253.7842309179282,
+   "cycles": [
+    451359772,
+    451357980,
+    451356807,
+    451358031,
+    451360292
+   ],
+   "instret": [
+    439206975,
+    439206709,
+    439206646,
+    439206151,
+    439206793
+   ],
+   "image_bytes": 780,
+   "code_bytes": 152,
+   "upload_ms": 103,
+   "instantiate_us": 2023,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "sieve",
+   "n": 1,
+   "checksum": "0xe87734a4",
+   "host_checksum": "3900126372",
+   "agree": true,
+   "median_cycles": 1592788726,
+   "median_ms": 4424.433037726448,
+   "min_ms": 4424.266364754197,
+   "max_ms": 4424.458854509289,
+   "cycles": [
+    1592752314,
+    1592728724,
+    1592798020,
+    1592788726,
+    1592791387
+   ],
+   "instret": [
+    218132843,
+    218133557,
+    218134388,
+    218133144,
+    218134381
+   ],
+   "image_bytes": 1596,
+   "code_bytes": 896,
+   "upload_ms": 196,
+   "instantiate_us": 73627,
+   "memory_base": "0x4a420000",
+   "memory_pages": 130
+  },
+  {
+   "name": "matmul",
+   "n": 2,
+   "checksum": "0xb99dc787",
+   "host_checksum": "3114125191",
+   "agree": true,
+   "median_cycles": 351842555,
+   "median_ms": 977.3448286072843,
+   "min_ms": 977.0273327341084,
+   "max_ms": 978.2495549007748,
+   "cycles": [
+    351746612,
+    351728257,
+    351878987,
+    351842555,
+    352168255
+   ],
+   "instret": [
+    286593383,
+    286593201,
+    286593479,
+    286592977,
+    286594345
+   ],
+   "image_bytes": 3004,
+   "code_bytes": 1944,
+   "upload_ms": 362,
+   "instantiate_us": 3938,
+   "memory_base": "0x4a420000",
+   "memory_pages": 5
+  },
+  {
+   "name": "nbody",
+   "n": 8000,
+   "checksum": "0xbe83e3d3",
+   "host_checksum": "3196314579",
+   "agree": true,
+   "median_cycles": 365817173,
+   "median_ms": 1016.1633866241286,
+   "min_ms": 1015.5848284650615,
+   "max_ms": 1016.4587073975166,
+   "cycles": [
+    365923488,
+    365608893,
+    365759801,
+    365817173,
+    365859981
+   ],
+   "instret": [
+    297827275,
+    297826493,
+    297827317,
+    297827387,
+    297828126
+   ],
+   "image_bytes": 8888,
+   "code_bytes": 6124,
+   "upload_ms": 1056,
+   "instantiate_us": 2597,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "mandelbrot",
+   "n": 4,
+   "checksum": "0x183990e8",
+   "host_checksum": "406425832",
+   "agree": true,
+   "median_cycles": 373085738,
+   "median_ms": 1036.3539358149335,
+   "min_ms": 1036.3306857103078,
+   "max_ms": 1036.3702081103809,
+   "cycles": [
+    373088866,
+    373091596,
+    373077368,
+    373085738,
+    373084812
+   ],
+   "instret": [
+    310714630,
+    310714819,
+    310715209,
+    310714518,
+    310714672
+   ],
+   "image_bytes": 1868,
+   "code_bytes": 744,
+   "upload_ms": 226,
+   "instantiate_us": 1965,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "fannkuch",
+   "n": 4,
+   "checksum": "0x3cc59ab9",
+   "host_checksum": "1019583161",
+   "agree": true,
+   "median_cycles": 629394838,
+   "median_ms": 1748.3268619153232,
+   "min_ms": 1748.318984102095,
+   "max_ms": 1748.3314286025397,
+   "cycles": [
+    629392002,
+    629396482,
+    629394838,
+    629394400,
+    629396178
+   ],
+   "instret": [
+    576775119,
+    576775775,
+    576775273,
+    576775308,
+    576775859
+   ],
+   "image_bytes": 2588,
+   "code_bytes": 2012,
+   "upload_ms": 313,
+   "instantiate_us": 1951,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "sha256",
+   "n": 270,
+   "checksum": "0xe27bf5fa",
+   "host_checksum": "3799774714",
+   "agree": true,
+   "median_cycles": 458536308,
+   "median_ms": 1273.7176983963095,
+   "min_ms": 1273.642689725437,
+   "max_ms": 1273.770362522187,
+   "cycles": [
+    458536308,
+    458555267,
+    458522337,
+    458542421,
+    458509305
+   ],
+   "instret": [
+    435829604,
+    435828878,
+    435829597,
+    435829534,
+    435828983
+   ],
+   "image_bytes": 5116,
+   "code_bytes": 3996,
+   "upload_ms": 614,
+   "instantiate_us": 2292,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "chacha20",
+   "n": 720,
+   "checksum": "0x2e3e109f",
+   "host_checksum": "775819423",
+   "agree": true,
+   "median_cycles": 384378563,
+   "median_ms": 1067.7230353092143,
+   "min_ms": 1067.720671409688,
+   "max_ms": 1067.7275547739964,
+   "cycles": [
+    384377712,
+    384380190,
+    384378367,
+    384378563,
+    384379730
+   ],
+   "instret": [
+    378621961,
+    378621954,
+    378621326,
+    378621961,
+    378621954
+   ],
+   "image_bytes": 2808,
+   "code_bytes": 2232,
+   "upload_ms": 339,
+   "instantiate_us": 1958,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "crc32",
+   "n": 1950,
+   "checksum": "0xc520b08a",
+   "host_checksum": "3307253898",
+   "agree": true,
+   "median_cycles": 593370994,
+   "median_ms": 1648.2601782819133,
+   "min_ms": 1648.2599782810134,
+   "max_ms": 1648.2782394742999,
+   "cycles": [
+    593377496,
+    593370928,
+    593370922,
+    593370994,
+    593372768
+   ],
+   "instret": [
+    576348784,
+    576348051,
+    576348107,
+    576348121,
+    576348770
+   ],
+   "image_bytes": 1160,
+   "code_bytes": 584,
+   "upload_ms": 144,
+   "instantiate_us": 1895,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "quicksort",
+   "n": 58,
+   "checksum": "0xb0909643",
+   "host_checksum": "2962265667",
+   "agree": true,
+   "median_cycles": 464654404,
+   "median_ms": 1290.7124859839646,
+   "min_ms": 1290.3855372904734,
+   "max_ms": 1290.92499527359,
+   "cycles": [
+    464654404,
+    464604449,
+    464721747,
+    464536703,
+    464730907
+   ],
+   "instret": [
+    384787821,
+    384788470,
+    384788477,
+    384787849,
+    384788477
+   ],
+   "image_bytes": 2148,
+   "code_bytes": 1444,
+   "upload_ms": 258,
+   "instantiate_us": 3222,
+   "memory_base": "0x4a420000",
+   "memory_pages": 4
+  },
+  {
+   "name": "xorshift64",
+   "n": 10000000,
+   "checksum": "0x270079154382b90c",
+   "host_checksum": "2810379299713104140",
+   "agree": true,
+   "median_cycles": 411457636,
+   "median_ms": 1142.9430210213725,
+   "min_ms": 1142.917693129619,
+   "max_ms": 1142.9466404821044,
+   "cycles": [
+    411453286,
+    411457636,
+    411458939,
+    411448518,
+    411458851
+   ],
+   "instret": [
+    390720441,
+    390721801,
+    390722443,
+    390720861,
+    390722429
+   ],
+   "image_bytes": 1020,
+   "code_bytes": 476,
+   "upload_ms": 131,
+   "instantiate_us": 1939,
+   "memory_base": "0x4a420000",
+   "memory_pages": 2
+  },
+  {
+   "name": "jacobi2d",
+   "n": 44,
+   "checksum": "0x6cb38568",
+   "host_checksum": "1823704424",
+   "agree": true,
+   "median_cycles": 379976527,
+   "median_ms": 1055.4951025057392,
+   "min_ms": 1055.372646399131,
+   "max_ms": 1055.9349267071702,
+   "cycles": [
+    379944450,
+    380134863,
+    380009639,
+    379976527,
+    379932443
+   ],
+   "instret": [
+    325450739,
+    325451248,
+    325451255,
+    325450669,
+    325451486
+   ],
+   "image_bytes": 2616,
+   "code_bytes": 1616,
+   "upload_ms": 319,
+   "instantiate_us": 3159,
+   "memory_base": "0x4a420000",
+   "memory_pages": 4
+  },
+  {
+   "name": "binary_trees",
+   "n": 1,
+   "checksum": "0x568c4a97",
+   "host_checksum": "1452034711",
+   "agree": true,
+   "median_cycles": 853388589,
+   "median_ms": 2370.534525738699,
+   "min_ms": 2368.892007236255,
+   "max_ms": 2371.20160374055,
+   "cycles": [
+    853628736,
+    853294619,
+    853424041,
+    853388589,
+    852797285
+   ],
+   "instret": [
+    691719197,
+    691719169,
+    691718576,
+    691719344,
+    691717864
+   ],
+   "image_bytes": 2024,
+   "code_bytes": 1304,
+   "upload_ms": 246,
+   "instantiate_us": 73623,
+   "memory_base": "0x4a420000",
+   "memory_pages": 130
+  }
+ ],
+ "raw": [
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 48,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x8751db89",
+   "result": "i32",
+   "cycles": [
+    451359772,
+    451357980,
+    451356807,
+    451358031,
+    451360292
+   ],
+   "instret": [
+    439206975,
+    439206709,
+    439206646,
+    439206151,
+    439206793
+   ],
+   "us": [
+    1253779,
+    1253773,
+    1253770,
+    1253773,
+    1253780
+   ],
+   "code_bytes": 152,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 1,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0xe87734a4",
+   "result": "i32",
+   "cycles": [
+    1592752314,
+    1592728724,
+    1592798020,
+    1592788726,
+    1592791387
+   ],
+   "instret": [
+    218132843,
+    218133557,
+    218134388,
+    218133144,
+    218134381
+   ],
+   "us": [
+    4424314,
+    4424248,
+    4424440,
+    4424414,
+    4424422
+   ],
+   "code_bytes": 896,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 130,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 2,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0xb99dc787",
+   "result": "i32",
+   "cycles": [
+    351746612,
+    351728257,
+    351878987,
+    351842555,
+    352168255
+   ],
+   "instret": [
+    286593383,
+    286593201,
+    286593479,
+    286592977,
+    286594345
+   ],
+   "us": [
+    977076,
+    977024,
+    977443,
+    977341,
+    978246
+   ],
+   "code_bytes": 1944,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 5,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 8000,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0xbe83e3d3",
+   "result": "i32",
+   "cycles": [
+    365923488,
+    365608893,
+    365759801,
+    365817173,
+    365859981
+   ],
+   "instret": [
+    297827275,
+    297826493,
+    297827317,
+    297827387,
+    297828126
+   ],
+   "us": [
+    1016456,
+    1015581,
+    1016000,
+    1016160,
+    1016279
+   ],
+   "code_bytes": 6124,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 4,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x183990e8",
+   "result": "i32",
+   "cycles": [
+    373088866,
+    373091596,
+    373077368,
+    373085738,
+    373084812
+   ],
+   "instret": [
+    310714630,
+    310714819,
+    310715209,
+    310714518,
+    310714672
+   ],
+   "us": [
+    1036359,
+    1036367,
+    1036327,
+    1036350,
+    1036347
+   ],
+   "code_bytes": 744,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 4,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x3cc59ab9",
+   "result": "i32",
+   "cycles": [
+    629392002,
+    629396482,
+    629394838,
+    629394400,
+    629396178
+   ],
+   "instret": [
+    576775119,
+    576775775,
+    576775273,
+    576775308,
+    576775859
+   ],
+   "us": [
+    1748312,
+    1748324,
+    1748320,
+    1748319,
+    1748323
+   ],
+   "code_bytes": 2012,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 270,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0xe27bf5fa",
+   "result": "i32",
+   "cycles": [
+    458536308,
+    458555267,
+    458522337,
+    458542421,
+    458509305
+   ],
+   "instret": [
+    435829604,
+    435828878,
+    435829597,
+    435829534,
+    435828983
+   ],
+   "us": [
+    1273714,
+    1273765,
+    1273674,
+    1273730,
+    1273638
+   ],
+   "code_bytes": 3996,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 720,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x2e3e109f",
+   "result": "i32",
+   "cycles": [
+    384377712,
+    384380190,
+    384378367,
+    384378563,
+    384379730
+   ],
+   "instret": [
+    378621961,
+    378621954,
+    378621326,
+    378621961,
+    378621954
+   ],
+   "us": [
+    1067718,
+    1067724,
+    1067719,
+    1067720,
+    1067722
+   ],
+   "code_bytes": 2232,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 1950,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0xc520b08a",
+   "result": "i32",
+   "cycles": [
+    593377496,
+    593370928,
+    593370922,
+    593370994,
+    593372768
+   ],
+   "instret": [
+    576348784,
+    576348051,
+    576348107,
+    576348121,
+    576348770
+   ],
+   "us": [
+    1648271,
+    1648254,
+    1648253,
+    1648253,
+    1648259
+   ],
+   "code_bytes": 584,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 58,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0xb0909643",
+   "result": "i32",
+   "cycles": [
+    464654404,
+    464604449,
+    464721747,
+    464536703,
+    464730907
+   ],
+   "instret": [
+    384787821,
+    384788470,
+    384788477,
+    384787849,
+    384788477
+   ],
+   "us": [
+    1290708,
+    1290569,
+    1290895,
+    1290380,
+    1290920
+   ],
+   "code_bytes": 1444,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 4,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 10000000,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x270079154382b90c",
+   "result": "i64",
+   "cycles": [
+    411453286,
+    411457636,
+    411458939,
+    411448518,
+    411458851
+   ],
+   "instret": [
+    390720441,
+    390721801,
+    390722443,
+    390720861,
+    390722429
+   ],
+   "us": [
+    1142926,
+    1142939,
+    1142942,
+    1142913,
+    1142942
+   ],
+   "code_bytes": 476,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 2,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 44,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x6cb38568",
+   "result": "i32",
+   "cycles": [
+    379944450,
+    380134863,
+    380009639,
+    379976527,
+    379932443
+   ],
+   "instret": [
+    325450739,
+    325451248,
+    325451255,
+    325450669,
+    325451486
+   ],
+   "us": [
+    1055403,
+    1055931,
+    1055583,
+    1055491,
+    1055369
+   ],
+   "code_bytes": 1616,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 4,
+   "core": 1,
+   "checksums_agree": true
+  },
+  {
+   "bench": "bench_run",
+   "engine": "ours",
+   "instance": 1,
+   "n": 1,
+   "warmup": 1,
+   "runs": 5,
+   "checksum": "0x568c4a97",
+   "result": "i32",
+   "cycles": [
+    853628736,
+    853294619,
+    853424041,
+    853388589,
+    852797285
+   ],
+   "instret": [
+    691719197,
+    691719169,
+    691718576,
+    691719344,
+    691717864
+   ],
+   "us": [
+    2371193,
+    2370264,
+    2370623,
+    2370525,
+    2368882
+   ],
+   "code_bytes": 1304,
+   "code_at": "0x4bd10000",
+   "memory_base": "0x4a420000",
+   "memory_pages": 130,
+   "core": 1,
+   "checksums_agree": true
+  }
+ ]
+}

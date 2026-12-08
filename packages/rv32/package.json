@@ -1,0 +1,62 @@
+{
+  "name": "@go-go-golems/rv32",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RV32IMFC for the ESP32-P4 in TypeScript: ISA tables, an encoder with RVC and relaxation byte-identical to GNU as + ld, a decoder and disassembler, an emulator with exact binary32, relocatable code images, and the calibrated P4 cycle model",
+  "keywords": [
+    "assembler",
+    "disassembler",
+    "emulator",
+    "esp32-p4",
+    "quickjs",
+    "risc-v",
+    "rv32",
+    "rvc",
+    "typescript"
+  ],
+  "license": "MIT",
+  "author": "Manuel Odendahl",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/go-go-golems/compiler-toolkit.git",
+    "directory": "packages/rv32"
+  },
+  "homepage": "https://github.com/go-go-golems/compiler-toolkit/tree/main/packages/rv32#readme",
+  "bugs": "https://github.com/go-go-golems/compiler-toolkit/issues",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.src.json",
+    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts",
+    "test:dist": "npm run build && tsc -p tsconfig.dist.json && node --test test/*.test.ts",
+    "gas-check": "node --conditions=ctk-source tools/gas-check.ts",
+    "fixtures": "node --conditions=ctk-source tools/build-fixtures.ts",
+    "prepack": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

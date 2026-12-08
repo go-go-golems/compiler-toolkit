@@ -1,0 +1,20 @@
+csmith batch: seeds 46000..46399, 4 jobs, engines native, rv32emu every 0, work /home/manuel/ctk-uu/results/libcdoom-csmith-46000/work
+  25/400 (33 s)
+  50/400 (68 s)
+  75/400 (97 s)
+  100/400 (123 s)
+  125/400 (152 s)
+  150/400 (182 s)
+  175/400 (212 s)
+  200/400 (240 s)
+  225/400 (269 s)
+  250/400 (297 s)
+  275/400 (328 s)
+  300/400 (358 s)
+  325/400 (387 s)
+  350/400 (418 s)
+  375/400 (451 s)
+  400/400 (480 s)
+
+csmith: 400 generated, 64 discarded, 336 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out (/home/manuel/ctk-uu/results/libcdoom-csmith-46000/work)
+  discarded: {"slow":46,"sanitizer":13,"ILP32":5}

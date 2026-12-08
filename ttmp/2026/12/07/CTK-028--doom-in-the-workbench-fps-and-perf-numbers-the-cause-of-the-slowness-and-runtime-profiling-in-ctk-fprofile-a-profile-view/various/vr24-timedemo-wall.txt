@@ -1,0 +1,9 @@
+{
+ "wallMs": 2721.2999999970198,
+ "firstFrameMs": 241.20000000298023,
+ "timedemoMs": 1342.7000000029802,
+ "frames": 7156,
+ "timed": "timed 7117 gametics in 87 realtics",
+ "split": "timedemo: 7156 frames in 1343 ms, 5329.6 frames/s; ms/frame: Doom 0.025, convert 0.004, wait 0.158"
+}
+first frame to exit: 2480 ms; worker's loop: 1343 ms; realtics: 87 (2486 ms); outside the loop: 1137 ms

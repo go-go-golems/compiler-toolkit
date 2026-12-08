@@ -1,0 +1,81 @@
+== base
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1245 20 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0xa8164160","result":"i32","cycles":[602344,603462,603438,602103,603428],"instret":[601249,601884,601884,601242,601884],"us":[1675,1677,1677,1673,1678],"code_bytes":20,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== add
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1180 80 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x851f85c0","result":"i32","cycles":[17403678,17422164,17251777,17062357,17347281],"instret":[15431621,15430993,15430965,15430365,15431579],"us":[48344,48395,47923,47397,48187],"code_bytes":80,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== sub
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1175 80 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x7ae07a40","result":"i32","cycles":[18232408,18099707,18260295,18390913,18764285],"instret":[15832870,15832186,15832884,15832800,15833470],"us":[50646,50278,50724,51087,52124],"code_bytes":80,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== mul
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1175 76 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x4c9064bc","result":"i32","cycles":[19036212,19166621,18862536,18227130,18785902],"instret":[15233628,15233635,15232965,15232351,15233000],"us":[52880,53241,52397,50632,52184],"code_bytes":76,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== div
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1166 76 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x019feab2","result":"i32","cycles":[57250354,57437805,57506485,57877055,57642251],"instret":[48165826,48165847,48166740,48167493,48166754],"us":[159030,159550,159741,160771,160118],"code_bytes":76,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== sqrt
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1173 64 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x00000000","result":"i32","cycles":[145882910,145612376,146205654,145793475,145632125],"instret":[136336352,136335368,136337900,136336156,136335655],"us":[405231,404479,406128,404983,404534],"code_bytes":64,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== lt
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1171 96 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x00030d40","result":"i32","cycles":[7428058,7426535,7427767,7426480,7427663],"instret":[6613954,6613263,6613912,6613270,6613891],"us":[20634,20631,20634,20630,20633],"code_bytes":96,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== from-i32
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1170 68 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x00000000","result":"i32","cycles":[14957704,14961287,14971703,14951025,14974315],"instret":[13213489,13212819,13213433,13212833,13213496],"us":[41550,41560,41589,41532,41596],"code_bytes":68,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w
+== to-i32
+  | #JSON {"wasmrt":true,"abi_hash":"0xaa9c120f","window":"0x4a400000","window_pages":384,"window_used":2,"window_err":"ESP_OK","arena":"0x4bd10000","arena_bytes":1048576,"arena_used":0,"arena_err":"ESP_OK","instances":1,"memories":1,"types":7,"stack_limit":"0x4ff487c0","host_calls":0,"moves":0,"internal_free":204871,"psram_free":30642264}
+  | #OK w
+  | #OK w
+  | #OK w
+  | #I 1 1188 204 60 1
+  | #OK w
+  | #JSON {"bench":"bench_run","engine":"ours","instance":1,"n":200000,"warmup":1,"runs":5,"checksum":"0x00030d40","result":"i32","cycles":[23215446,23196042,23263855,23227023,23207645],"instret":[19441525,19440883,19441511,19440890,19441525],"us":[64489,64434,64622,64521,64466],"code_bytes":204,"code_at":"0x4bd10000","memory_base":"0x4a420000","memory_pages":1,"core":1,"checksums_agree":true}
+  | #OK w

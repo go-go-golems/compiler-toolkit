@@ -1,0 +1,131 @@
+{
+  "source": "apps/c/src/lower/lower.ts",
+  "modules": {
+    "layout.ts": [
+      "DATA_BASE",
+      "STACK_SIZE",
+      "G_SP",
+      "G_HEAP_BASE",
+      "G_JTOK",
+      "G_JSITE",
+      "G_JVAL",
+      "G_JSP",
+      "G_JCTR",
+      "SJLJ_GLOBALS",
+      "JB_TOKEN",
+      "JB_SITE",
+      "JB_SP",
+      "wt",
+      "vt",
+      "f32Bits",
+      "f64Bits"
+    ],
+    "program.ts": [
+      "ProgramLower",
+      "LINKER_SYMS",
+      "trapStub",
+      "isZeroInit",
+      "writeUnits",
+      "segments"
+    ],
+    "function.ts": [
+      "Value",
+      "Block",
+      "Storage",
+      "inFrame",
+      "FuncLower"
+    ],
+    "memory.ts": [
+      "LV",
+      "log2",
+      "isPow2",
+      "FuncLower.lvalue",
+      "FuncLower.lvalue_",
+      "FuncLower.address",
+      "FuncLower.load",
+      "FuncLower.addrOf",
+      "FuncLower.access",
+      "FuncLower.loadNode",
+      "FuncLower.storeNode",
+      "FuncLower.unit",
+      "FuncLower.loadBits",
+      "FuncLower.storeBits",
+      "FuncLower.bitsValue",
+      "FuncLower.store",
+      "FuncLower.copy"
+    ],
+    "expr.ts": [
+      "vaAlign",
+      "mayHaveEffects",
+      "promoteInt",
+      "FuncLower.convert",
+      "FuncLower.toBool",
+      "FuncLower.cond",
+      "FuncLower.condBranch",
+      "FuncLower.bool01",
+      "FuncLower.gen",
+      "FuncLower.gen_",
+      "FuncLower.cplx",
+      "FuncLower.scale",
+      "FuncLower.binop",
+      "FuncLower.binopValues",
+      "FuncLower.assign",
+      "FuncLower.rmw",
+      "FuncLower.opassign",
+      "FuncLower.incdec",
+      "FuncLower.call",
+      "FuncLower.vaArg",
+      "FuncLower.genVoid",
+      "FuncLower.genVoid_"
+    ],
+    "builtins.ts": [
+      "FuncLower.sync",
+      "FuncLower.builtin"
+    ],
+    "stmt.ts": [
+      "labelCache",
+      "hasLabels",
+      "vlaScopes",
+      "coversAll",
+      "FuncLower.initObject",
+      "FuncLower.initItem",
+      "FuncLower.stmt",
+      "FuncLower.stmt_",
+      "FuncLower.returnStmt",
+      "FuncLower.decl",
+      "FuncLower.loop",
+      "FuncLower.switch_",
+      "FuncLower.dispatch"
+    ],
+    "sjlj.ts": [
+      "ProgramLower.isDirect",
+      "ProgramLower.indirectKey",
+      "ProgramLower.unwindAnalysis",
+      "FuncLower.padBlock",
+      "FuncLower.unwindTest",
+      "FuncLower.lowerPad",
+      "FuncLower.unwindAction",
+      "FuncLower.sjSplit",
+      "FuncLower.longjmp",
+      "findSetjmp"
+    ]
+  },
+  "objects": {
+    "memory.ts": {
+      "FuncLower": "memoryMethods"
+    },
+    "expr.ts": {
+      "FuncLower": "exprMethods"
+    },
+    "builtins.ts": {
+      "FuncLower": "builtinMethods"
+    },
+    "stmt.ts": {
+      "FuncLower": "stmtMethods"
+    },
+    "sjlj.ts": {
+      "FuncLower": "sjljMethods",
+      "ProgramLower": "unwindMethods"
+    }
+  }
+}

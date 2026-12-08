@@ -1,0 +1,86 @@
+{
+  "name": "@go-go-golems/ctk-c",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ctk-c, a C compiler on the compiler toolkit: C11 to mid, then to WebAssembly, x86-64, AArch64 and RV32, with wasi-libc as its C library",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./wasi-host": {
+      "ctk-source": "./src/run/wasi-host.ts",
+      "default": "./src/run/wasi-host.ts"
+    },
+    "./libc": {
+      "ctk-source": "./libc/library.ts",
+      "default": "./libc/library.ts"
+    },
+    "./libc/members": {
+      "ctk-source": "./libc/members.ts",
+      "default": "./libc/members.ts"
+    },
+    "./libc/pack": {
+      "ctk-source": "./libc/pack.ts",
+      "default": "./libc/pack.ts"
+    },
+    "./libc/fetch": {
+      "ctk-source": "./libc/fetch.ts",
+      "default": "./libc/fetch.ts"
+    },
+    "./resolve": {
+      "ctk-source": "./src/front/resolve.ts",
+      "default": "./src/front/resolve.ts"
+    },
+    "./realworld/manifest": {
+      "ctk-source": "./realworld/manifest.ts",
+      "default": "./realworld/manifest.ts"
+    },
+    "./realworld/fetch": {
+      "ctk-source": "./realworld/fetch.ts",
+      "default": "./realworld/fetch.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "include/",
+    "native/",
+    "libc/*.ts",
+    "libc/members.json",
+    "libc/overlay/",
+    "libc/dist/",
+    "README.md",
+    "docs/"
+  ],
+  "bin": {
+    "ctk-c": "./bin/ctk-c.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts",
+    "ctk-c": "node --conditions=ctk-source --stack-size=4000 src/cli.ts",
+    "libc:fetch": "node libc/fetch.ts",
+    "libc:check": "node --conditions=ctk-source --stack-size=4000 libc/build.ts --check",
+    "libc:test": "node --conditions=ctk-source --stack-size=4000 libc/test.ts",
+    "libc:pack": "node --conditions=ctk-source --stack-size=4000 libc/pack.ts",
+    "prepack": "npm run libc:pack"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-wasm": "0.1.0",
+    "@go-go-golems/rv32": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

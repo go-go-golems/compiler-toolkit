@@ -455,3 +455,74 @@ new §10 "As built" records where the work departs from the design. tasks.md and
 
 ### Remaining requirements and next action
 - The final gate: `server up` with this tree's code and `deploy.json`, then one `pr` request (Step 7).
+
+## Step 7: The PR's gate through gated
+
+This step deploys the new gate to uu and bling and runs the pull request's gate once. `server up` first failed because
+of a path bug. After the fix, the server started and launched both executors, and one `pr` request (r129) ran every
+item of the tree: nothing could be reused, since every fingerprint changed (Step 4). r129 failed on one suite,
+test/tools/gate: 137 passed against my minimum of 139. The miscount is mine, not a lost test. It was corrected, and a
+second `pr` request reruns only what changed (Step 8).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (the coordinator's brief: "At the end, once: `npm run gate -- server up` …
+then one final `pr` request. Report its exact line … Fix and rerun only what fails, then stop the server and
+executors.").
+**Assistant interpretation:** one real `pr` request through the new client, server and executors; fix what fails;
+rerun only that.
+**Inferred user intent:** prove phase 7 on the real cluster, without overtesting.
+**Commit (code):** c9debee — "gate: server up starts the server with absolute paths ("$HOME"/ctk-uu/gated): its
+command changes into app/ first"; 87fbfbf — "gate: test/tools/gate expects 137 in a gated job, not 139"
+
+### What I did
+- `npm run -s gate -- server status` → `the server is not running` (its log ends at r127 and a SIGTERM).
+- `npm run -s gate -- server up` (twice; the first failed, below).
+- `npm run -s gate -- pr --json /tmp/ctk029-p7-pr.json` on HEAD c9debee.
+
+### Why
+- The brief's final check.
+
+### What worked
+- Second `server up`: `uu: the code and deploy.json (config 919e5c23a43fc157) are in ~/ctk-uu/gated/app`, the same for
+  bling, then `uu: executor connected`, `bling: executor connected`, `gated: listening on
+  /home/manuel/ctk-uu/gated/gated.sock (pid 4006277)`, `the server runs on uu (pid 4006277); it starts the executors
+  of bling over ssh`.
+- The client: `pr ctk-029/gated for gated-a on tree 405af80a4890d9ea (HEAD c9debee): 54 demands, 54 items before
+  listing`, `fingerprints with the toolchains of x64, arm64 (from the server's executors)`, `csmith: no runner in the
+  configuration (g.campaign's argv), not submitted`, `submitted r129: pr ctk-029/gated`, `listed 31 of 31 suites'
+  items on uu in 2.3 s`.
+- The verdict line: `FAIL  pr ctk-029/gated (r129) on tree 405af80a4890d9ea after 20:21: 5957 items, 5957 run, 0
+  shared, 0 already proven`. Ledger: `5957 required items: 4951 passed, 1005 known failures (suites that allow them),
+  1 fail`. Every other suite passed at its counts on uu and bling (spec v1 18830 / v2 52811 on both architectures,
+  torture 1518 with 126 known failures, the whole native real-world ladder and its round trips, bench on both, gb).
+- No job read outside its declared inputs; the jobs ran from the job file's `run`, with the tree's own
+  `tools/gate/agent.ts`.
+
+### What didn't work
+- First `server up`: `bash: line 1: ctk-uu/gated/server.log: No such file or directory`, `tail: cannot open
+  'ctk-uu/gated/server.log' for reading: No such file or directory`, `the server did not start: see the log above`.
+  `remote()` strips `~/` for ssh, and the start command changes into `app/` first, so the log, pid and state paths
+  were relative to the wrong directory. The old code wrote `~/ctk-uu/gated` and let the shell expand it. Now it uses
+  `"$HOME"/<dir>` (c9debee).
+- r129: `FAIL  test/tools/gate @x64  uu  checks-off 137 (3 skipped)` / `test/tools/gate/checks-off on uu: 137 passed,
+  expected at least 139, 3 skipped`. Three tests skip in a gated job: remote.test.ts's enforced test (strace does not
+  nest) and plan.test.ts's two git-history tests (the uploaded tree is not a git checkout). I had counted only the
+  first. Minimum set to 137 (87fbfbf).
+
+### What I learned
+- r129 took 20:21 for all 5,957 items with nothing reused; r62 took 21:48 for nearly the same work.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Fingerprints changed for every suite, as Step 4 said; r129 confirms it (`0 shared, 0 already proven`).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show c9debee 87fbfbf`.
+
+### Technical details
+- The request's JSON (views, verdicts, ledgers): `/tmp/ctk029-p7-pr.json` on the laptop (not committed).

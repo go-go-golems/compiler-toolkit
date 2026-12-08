@@ -6,6 +6,7 @@
 import { FC_OPS, FD_OPS, OPS, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
+  CatchClause,
   Data,
   Elem,
   Export,
@@ -21,6 +22,7 @@ import type {
   MemType,
   RefType,
   TableType,
+  TagType,
   ValType,
   WasmModule,
 } from '@go-go-golems/ctk-mid';
@@ -142,6 +144,7 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
     tables: [],
     mems: [],
     globals: [],
+    tags: [],
     exports: [],
     start: null,
     elems: [],
@@ -152,13 +155,15 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
     customs: [],
   };
   const d = new Decoder(r, m, features);
-  // the order of the sections that are not custom (the data count section, 12, comes between 9 and 10)
-  const ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 10, 11];
+  // the order of the sections that are not custom (the tag section, 13, comes between memory and global; the data
+  // count section, 12, between 9 and 10)
+  const ORDER = [0, 1, 2, 3, 4, 5, 13, 6, 7, 8, 9, 12, 10, 11];
   let last = 0;
   let sawCode = false;
   while (r.pos < bytes.length) {
     const id = r.u8();
-    if (id > 12 || (id === 12 && !features.bulkMemory)) throw malformed('malformed section id');
+    if (id > 13 || (id === 12 && !features.bulkMemory) || (id === 13 && !features.exceptions))
+      throw malformed('malformed section id');
     const size = r.len();
     const start = r.pos;
     const end = start + size;
@@ -234,6 +239,9 @@ class Decoder {
       case 6:
         m.globals = this.vec(() => this.global());
         return;
+      case 13:
+        m.tags = this.vec(() => this.tag());
+        return;
       case 7:
         m.exports = this.vec(() => this.export());
         return;
@@ -286,6 +294,9 @@ class Decoder {
       case 0x6f:
         if (this.f.referenceTypes) return 'externref';
         break;
+      case 0x69:
+        if (this.f.exceptions) return 'exnref';
+        break;
     }
     throw malformed('malformed value type');
   }
@@ -293,6 +304,7 @@ class Decoder {
     const b = this.typeCode();
     if (b === 0x70) return 'funcref';
     if (b === 0x6f && this.f.referenceTypes) return 'externref';
+    if (b === 0x69 && this.f.exceptions) return 'exnref';
     throw malformed('malformed reference type');
   }
   funcType(): FuncType {
@@ -332,15 +344,23 @@ class Decoder {
         return { module, name, desc: { kind: 'memory', mem: this.memType() } };
       case 3:
         return { module, name, desc: { kind: 'global', global: this.globalType() } };
+      case 4:
+        if (this.f.exceptions) return { module, name, desc: { kind: 'tag', tag: this.tag() } };
+        break;
     }
     throw malformed('malformed import kind');
   }
   export(): Export {
     const name = this.r.name();
     const k = this.r.u8();
-    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global'];
-    if (k > 3) throw malformed('malformed export kind');
+    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global', 'tag'];
+    if (k > 4 || (k === 4 && !this.f.exceptions)) throw malformed('malformed export kind');
     return { name, kind: kinds[k], index: this.r.u32() };
+  }
+  /** a tag: its attribute byte (0) and the type index of a type with no results */
+  tag(): TagType {
+    if (this.r.u8() !== 0x00) throw malformed('malformed tag attribute');
+    return { type: this.r.u32() };
   }
   global(): Global {
     const type = this.globalType();
@@ -443,6 +463,22 @@ class Decoder {
   zero(): void {
     if (this.r.u8() !== 0x00) throw malformed('zero byte expected');
   }
+  /** one of a try_table's catch clauses */
+  catchClause(): CatchClause {
+    const r = this.r;
+    const at = r.u8();
+    switch (at) {
+      case 0x00:
+        return { kind: 'catch', tag: r.u32(), label: r.u32() };
+      case 0x01:
+        return { kind: 'catch_ref', tag: r.u32(), label: r.u32() };
+      case 0x02:
+        return { kind: 'catch_all', label: r.u32() };
+      case 0x03:
+        return { kind: 'catch_all_ref', label: r.u32() };
+    }
+    throw malformed('malformed catch clause');
+  }
   /** instructions until the `end` or `else` that closes the current block (not consumed) */
   instrs(out: Instr[], depth: number): void {
     const r = this.r;
@@ -478,6 +514,19 @@ class Decoder {
           out.push({ op: 'end', at: endAt });
           continue;
         }
+        case 'try_table': {
+          ins.bt = this.blockType();
+          ins.catches = this.vec(() => this.catchClause());
+          out.push(ins);
+          this.instrs(out, depth + 1);
+          const endAt = r.pos;
+          this.expectEnd();
+          out.push({ op: 'end', at: endAt });
+          continue;
+        }
+        case 'tag':
+          ins.x = r.u32();
+          break;
         case 'label':
         case 'func':
         case 'local':

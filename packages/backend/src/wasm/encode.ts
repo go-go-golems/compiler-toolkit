@@ -268,6 +268,10 @@ export function encode(m: WasmModule): Uint8Array {
         } else if (d.kind === 'memory') {
           o.byte(2);
           limits(o, d.mem.limits);
+        } else if (d.kind === 'tag') {
+          o.byte(4);
+          o.byte(0);
+          o.u32(d.tag.type);
         } else {
           o.byte(3);
           valType(o, d.global.type);
@@ -284,6 +288,13 @@ export function encode(m: WasmModule): Uint8Array {
       }),
     );
   if (m.mems.length) section(out, 5, o => o.vec(m.mems, mm => limits(o, mm.limits)));
+  if (m.tags.length)
+    section(out, 13, o =>
+      o.vec(m.tags, t => {
+        o.byte(0);
+        o.u32(t.type);
+      }),
+    );
   if (m.globals.length)
     section(out, 6, o =>
       o.vec(m.globals, g => {
@@ -296,7 +307,7 @@ export function encode(m: WasmModule): Uint8Array {
     section(out, 7, o =>
       o.vec(m.exports, e => {
         o.name(e.name);
-        o.byte({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]);
+        o.byte({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]);
         o.u32(e.index);
       }),
     );

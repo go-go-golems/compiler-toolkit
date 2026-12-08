@@ -17,7 +17,7 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, UnsupportedError, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
 import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
@@ -220,6 +220,12 @@ class FuncTranslator {
         b.unreachable();
         this.setUnreachable();
         return;
+      case 'throw':
+      case 'throw_ref':
+      case 'try_table':
+        // decoded and validated (binary.ts, validate.ts); no execution yet: not in the interpreter's IR, and neither
+        // native backend unwinds exceptions (see the ticket's design)
+        throw new UnsupportedError(`exception handling is not implemented by the interpreter: ${ins.op}`);
       case 'block': {
         const sig = blockSig(this.meta.types, ins.bt, this.features);
         this.ctrls.push({ kind: 'block', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [] });

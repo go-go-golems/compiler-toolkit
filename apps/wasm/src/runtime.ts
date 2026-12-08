@@ -121,6 +121,14 @@ export class Global {
   }
 }
 
+/** a tag: the function type of what its exceptions carry */
+export class Tag {
+  declare type: FuncType;
+  constructor(type: FuncType) {
+    this.type = type;
+  }
+}
+
 /** a host function: arguments and results in the IR's representation (see numeric.ts) */
 export type HostFn = (args: unknown[]) => unknown[];
 
@@ -159,7 +167,8 @@ export type Extern =
   | { kind: 'func'; value: FuncInst }
   | { kind: 'table'; value: Table }
   | { kind: 'memory'; value: Memory }
-  | { kind: 'global'; value: Global };
+  | { kind: 'global'; value: Global }
+  | { kind: 'tag'; value: Tag };
 
 /** finds an import: by module and field name */
 export type Resolver = (module: string, name: string) => Extern | undefined;
@@ -208,6 +217,7 @@ export class Instance implements MidRuntime {
   declare tables: Table[];
   declare mems: Memory[];
   declare globals: Global[];
+  declare tags: Tag[];
   declare elems: (Ref[] | null)[];
   declare datas: (Uint8Array | null)[];
   declare exports: Map<string, Extern>;
@@ -223,6 +233,7 @@ export class Instance implements MidRuntime {
     this.tables = [];
     this.mems = [];
     this.globals = [];
+    this.tags = [];
     this.elems = [];
     this.datas = [];
     this.exports = new Map();
@@ -365,6 +376,14 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
         inst.globals.push(g);
         break;
       }
+      case 'tag': {
+        const t = ext.value as Tag;
+        const want = m.types[im.desc.tag.type];
+        if (want && !sameFuncType(t.type, want))
+          throw new LinkError(`incompatible import type: ${im.module}.${im.name} is ${funcTypeText(t.type)}, not ${funcTypeText(want)}`);
+        inst.tags.push(t);
+        break;
+      }
     }
   }
   const nImported = inst.funcs.length;
@@ -372,8 +391,9 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
   for (const t of m.tables) inst.tables.push(new Table(t.elem, t.limits));
   for (const mt of m.mems) inst.mems.push(new Memory(mt.limits));
   for (const g of m.globals) inst.globals.push(new Global(g.type, inst.evalConst(g.init)));
+  for (const t of m.tags) inst.tags.push(new Tag(m.types[t.type]));
   for (const e of m.exports) {
-    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals }[e.kind];
+    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals, tag: inst.tags }[e.kind];
     inst.exports.set(e.name, { kind: e.kind, value: space[e.index] } as Extern);
   }
   inst.elems = m.elems.map(e => e.init.map(x => inst.evalConst(x) as Ref));

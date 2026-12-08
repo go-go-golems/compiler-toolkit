@@ -3,7 +3,7 @@
 
 import { FD_OPS } from '@go-go-golems/ctk-mid';
 
-export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f } as const;
+export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 } as const;
 export type TypeName = keyof typeof T;
 
 export function uleb(n: number | bigint): number[] {
@@ -64,6 +64,16 @@ export const I = {
   /** table.copy of table 0 to itself */
   'table.copy': [0xfc, 14, 0x00, 0x00],
   return: [0x0f],
+  /** throw tag */
+  throw: (tag: number) => [0x08, ...uleb(tag)],
+  throw_ref: [0x0a],
+  /** try_table bt [catches] … end (the body's instructions and the end follow) */
+  try_table: (bt: number | TypeName | null, catches: number[][]) => [0x1f, ...blockType(bt), ...uleb(catches.length), ...catches.flat()],
+  /** try_table's catch clauses */
+  catch: (tag: number, label: number) => [0x00, ...uleb(tag), ...uleb(label)],
+  catch_ref: (tag: number, label: number) => [0x01, ...uleb(tag), ...uleb(label)],
+  catch_all: (label: number) => [0x02, ...uleb(label)],
+  catch_all_ref: (label: number) => [0x03, ...uleb(label)],
   load: (offset = 0) => [0x28, 0x02, ...uleb(offset)],
   store: (offset = 0) => [0x36, 0x02, ...uleb(offset)],
   store8: (offset = 0) => [0x3a, 0x00, ...uleb(offset)],
@@ -131,6 +141,10 @@ export interface ModuleDef {
   imports?: { module: string; name: string; type: number }[];
   funcs: FuncDef[];
   memory?: number;
+  /** the tag section: each tag's type index (and an optional export name) */
+  tags?: { type: number; export?: string }[];
+  /** an imported tag (kind 4), numbered before `tags` in the tag index space */
+  importTags?: { module: string; name: string; type: number }[];
   /** imported globals (they come first in the global index space) */
   importGlobals?: { module: string; name: string; type: TypeName; mutable?: boolean }[];
   globals?: GlobalDef[];
@@ -146,6 +160,7 @@ export function wasm(m: ModuleDef): Uint8Array {
   bytes.push(...section(1, vec(m.types.map(([p, r]) => [0x60, ...vec(p.map(t => [T[t]])), ...vec(r.map(t => [T[t]]))]))));
   const imports = [
     ...(m.imports ?? []).map(im => [...name(im.module), ...name(im.name), 0x00, ...uleb(im.type)]),
+    ...(m.importTags ?? []).map(t => [...name(t.module), ...name(t.name), 0x04, 0x00, ...uleb(t.type)]),
     ...(m.importGlobals ?? []).map(g => [...name(g.module), ...name(g.name), 0x03, T[g.type], g.mutable ? 1 : 0]),
   ];
   if (imports.length) bytes.push(...section(2, vec(imports)));
@@ -153,12 +168,15 @@ export function wasm(m: ModuleDef): Uint8Array {
   if (Array.isArray(m.table)) bytes.push(...section(4, vec([[0x70, 0x01, ...uleb(m.table.length), ...uleb(m.table.length)]])));
   else if (m.table !== undefined) bytes.push(...section(4, vec([[T.funcref, 0x00, ...uleb(m.table)]])));
   if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
+  if (m.tags?.length) bytes.push(...section(13, vec(m.tags.map(t => [0x00, ...uleb(t.type)]))));
   if (m.globals?.length) bytes.push(...section(6, vec(m.globals.map(g => [T[g.type], g.mutable ? 1 : 0, ...g.init, 0x0b]))));
   const nIG = m.importGlobals?.length ?? 0;
+  const nIT = m.importTags?.length ?? 0;
   const nimp = m.imports?.length ?? 0;
   const exports = [
     ...m.funcs.flatMap((f, i) => (f.export ? [[...name(f.export), 0x00, ...uleb(nimp + i)]] : [])),
     ...(m.globals ?? []).flatMap((g, i) => (g.export ? [[...name(g.export), 0x03, ...uleb(nIG + i)]] : [])),
+    ...(m.tags ?? []).flatMap((t, i) => (t.export ? [[...name(t.export), 0x04, ...uleb(nIT + i)]] : [])),
   ];
   bytes.push(...section(7, vec(exports)));
   if (Array.isArray(m.table)) bytes.push(...section(9, vec([[0x00, 0x41, 0x00, 0x0b, ...vec(m.table.map(f => uleb(f)))]])));

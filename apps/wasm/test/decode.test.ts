@@ -51,8 +51,10 @@ test('malformed binaries', () => {
     'malformed',
     'integer representation too long',
   );
-  // a section id past the last one
-  refuses(() => decode(new Uint8Array([...head, 0x0d, 0x00])), 'malformed', 'malformed section id');
+  // a section id past the last one (14; 13 is the tag section, exception handling)
+  refuses(() => decode(new Uint8Array([...head, 0x0e, 0x00])), 'malformed', 'malformed section id');
+  refuses(() => decode(new Uint8Array([...head, 0x0d, 0x00]), { features: WASM1 }), 'malformed', 'malformed section id');
+  decode(new Uint8Array([...head, 0x0d, 0x01, 0x00]), { features: WASM2 });
   // the data count section is 2.0 (bulk memory)
   refuses(() => decode(new Uint8Array([...head, 0x0c, 0x01, 0x00]), { features: WASM1 }), 'malformed', 'malformed section id');
   decode(new Uint8Array([...head, 0x0c, 0x01, 0x00]), { features: WASM2 });

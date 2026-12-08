@@ -180,14 +180,21 @@ agent's own branch adds — otherwise no event names it and `test` never runs it
   pipeline may see. Fixed by making `compileRv32Image` refuse a module that uses exception handling
   (`UnsupportedError`, the RV32 backend being explicitly out of scope) and listing the `eh.*` ops in that test's
   replaced set with that reason.
-- **r…** (`test`, after that fix): see §6.
+- **r580** (`test`, after that fix): **PASS after 6.3 min — 786 items run, 2 already proven.** The whole of
+  `test`: `test/packages/mid`, `test/packages/backend`, `test/apps/wasm` on x64 and arm64 (both checks modes),
+  the type-checks of apps/c, apps/workbench and tools/bench, `spec/native` and `bench` on both architectures, and
+  `spec/eh-interp` (92 passed, 0 failed).
 
 Lesson worth writing down: run a workspace's *whole* test file set locally (`node --test test/*.test.ts`), not only the
 new file; two of these four were "green locally, red in the gate" for that reason.
 
 ## 6. Final state
 
-- Last commit of this session: see `git log --oneline -1` on `ctk-032/c` (the diary cannot name its own commit).
+- Last commit of this session: `be3f7bb rv32: a module that uses exception handling is unsupported; the legal-op test
+  knows the eh ops` (plus this diary commit after it).
+- Gate requests: `r394` (fail: type-checks; the data name), `r406` (fail: the data probe), `r430` (fail: the suite's
+  inputs), `r460` (fail: `test/apps/wasm`'s RV32 legal-op test), `r580` (**PASS**, 786 items, everything the `test`
+  event takes, `spec/eh-interp` included).
 - What works: the decoder, validator, translator and interpreter for the final form (tag section, tag imports and
   exports, `exnref`, `try_table` with the four clause kinds, `throw`, `throw_ref`, tail calls), the pinned spec scripts
   green on the interpreter (92 passed, 0 failed, 2 skipped text modules, 8 unsupported typed-function-references

@@ -12,7 +12,7 @@
 - [x] Phase 6: declared inputs per family, enforced by sparse work directories (finish ctk-017/declared-inputs); then evidence reuse and sharing across trees, with a 5% audit on pr and a 7-day expiry (ctk-029/inputs; the check of every suite in enforced form is the PR's gate)
   - [x] The switch (integration, log/05 Step 3): every suite's job enforced through gated's executor (tools/gate/job.ts), the hosts' toolchains to the planner, the server on REUSE, evidence kept (with the jobs whose lines it needs) for 7 days, fingerprints that include the suite's definition and tools/gate's harness
   - [x] The PR's one gate through gated, enforced (log/05 Steps 4-5)
-- [ ] Phase 7 (design-doc/02, log/06): the gate as a self-contained tool configured by .gate.d/
+- [x] Phase 7 (design-doc/02, log/06): the gate as a self-contained tool configured by .gate.d/
   - [x] One package: tools/gated merged into tools/gate (`@go-go-golems/ctk-gate`, log/06 Step 2)
   - [x] The legacy in-process runner removed; `npm run gate -- EVENT --here` is the local run (Steps 3, 5)
   - [x] The .gate.d/ loader (numbered .js/.ts/.mjs/.mts by number then name, `.local` symlinks in the sequence, `.gate.d/*.local.*` git-ignored) and the config API (Step 4)
@@ -21,5 +21,5 @@
   - [x] `gate link`, `unlink`, `config`; `pr` and `integrate` refuse `.local` files (Step 5)
   - [x] Tests: same plans before and after (the PR fixtures and phase 6's single files), the import scan, the loader and API, a toy repository end to end (Steps 4-5)
   - [x] Docs: the gate's README, docs/scheduler.md, AGENTS.md, tools/uu/README.md, design-doc/02 §9-§10 (Step 6)
-  - [ ] The PR's final gate through gated (`server up`, one `pr` request) (Step 7)
+  - [x] The PR's final gate through gated (`server up`, one `pr` request): r129 failed on one miscounted minimum, r184 PASS (5957 items, 2905 run, 3052 already proven, 161 audited, 0 disagreed) (Steps 7-8)
 - [ ] Decide the open questions in design-doc/01 §10 (1 decided in phase 2: data, tools/gate/events.ts)

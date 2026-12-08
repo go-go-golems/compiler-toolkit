@@ -526,3 +526,70 @@ command changes into app/ first"; 87fbfbf — "gate: test/tools/gate expects 137
 
 ### Technical details
 - The request's JSON (views, verdicts, ledgers): `/tmp/ctk029-p7-pr.json` on the laptop (not committed).
+
+## Step 8: The rerun passes; the server stopped; the user's questions and CTK-030
+
+With the minimum corrected, a second `pr` request (r184) reran what had to run and passed in 5:38. The server and
+both executors were then stopped. While these requests ran, the user asked how long the run would take, how to see
+the queue, whether there is a dashboard or HTTP server, and where gated runs. Then they asked for a dashboard design in
+a new ticket, which became CTK-030 (design only, committed on this branch).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 7 for the gate; during the run: "how long do you think it should last?", "can I
+view queued jobs / currently ongoing work on the server?", "is there a dashboard I can view? is it an HTTP server?",
+"so there's a gated socket on bling and uu and such?", "so there's a gated server on bling and uu and such?", and "I
+see. Can we add a nice HTTP dashboard to view what is going on as things are scheduled. Use the style CSS / widgets
+of @~/Downloads/Scheduling Verification.zip . ? Make a new docmgr ticket and design document."
+**Assistant interpretation:** finish the gate; answer the questions from what the code does; open CTK-030 with a
+design, not an implementation.
+**Inferred user intent:** see gated at work, live and in their own visual style.
+**Commit (code):** 87fbfbf (the minimum); d2a7c03 — "CTK-030: a new ticket for gated's dashboard …"
+
+### What I did
+- `npm run -s gate -- pr --json /tmp/ctk029-p7-pr2.json` on 87fbfbf → r184.
+- Answers given: about 22-25 minutes for r129 (r62 took 21:48; nothing reusable after the fingerprint change); the
+  views are `npm run gate -- status [ID]`, `hosts`, `explain ID`, `ledger ID`, `server status`; there is no HTTP
+  server, only one unix socket on uu (`~/ctk-uu/gated/gated.sock`), reached by `ssh -L`; one server, on uu; bling runs
+  only an executor, started by the server over ssh.
+- CTK-030: ticket, design-doc/01, diary, tasks (its log/01 Step 1 has the details).
+- `npm run -s gate -- server down`, then checked both hosts for executors until none were left.
+
+### Why
+- The brief: "Fix and rerun only what fails, then stop the server and executors."
+
+### What worked
+- The final line: `PASS  pr ctk-029/gated (r184) on tree fba289379364074a after 5:38: 5957 items, 2905 run, 0
+  shared, 3052 already proven`; audit `{'checked': 161, 'disagreed': []}`; ledger `5957 required items: 4952 passed,
+  1005 known failures (suites that allow them)`; `pass  test/tools/gate @x64  uu  checks-off 137 (3 skipped)`; all 54
+  demands pass.
+- Why 2,905 ran, not only test/tools/gate: c-testsuite, torture and gb's image check read data without a pin, so their
+  fingerprints end in `?` and are keyed by tree (the commit made a new tree), and known failures are never evidence.
+  `status r184` said `about 62.5 min of job time not spent`.
+- `server down`: `stopped the server (pid 4006277); its state is in ~/ctk-uu/gated/state`. The executors outlived it
+  at first (uu's hostd pid 4006286 and its ssh to bling, bling's hostd pid 1262609). An executor keeps its jobs for 30
+  s after its input ends; both were gone after about 20 s of polling (`uu=0 bling=0`).
+
+### What didn't work
+- N/A
+
+### What I learned
+- The client notes `judged with this checkout's configuration, tree 7a78be2ea9e3aab3; the request ran tree
+  fba289379364074a`, because I committed the diary after submitting. The suites are equal; ttmp/ is inert.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- CTK-030 is committed on this branch; the coordinator may keep it in CTK-029's PR or move it.
+
+### What should be done in the future
+- On uu and bling: `~/ctk-uu/gated/app/tools/gated` and `~/ctk-arm64/gated/app/tools/gated` remain from before the
+  merge (rsync does not delete excluded paths); the old driver's `~/ctk-uu/gate-<run>/`, `gate-locks/` and
+  `gate-cache/results/` are unused.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- `/tmp/ctk029-p7-pr2.json` (laptop, not committed): `items: {'total': 5957, 'cached': 3052, 'shared': 0, 'run':
+  2905}`, `savedMs: 3752580`.

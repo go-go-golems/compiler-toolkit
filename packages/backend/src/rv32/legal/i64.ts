@@ -21,6 +21,11 @@ const I = (b: AnyBuilder, op: string, ...a: AnyValue[]): AnyValue => b[`i32.${op
 type Pair = [AnyValue, AnyValue];
 
 const bin = (f: (b: AnyBuilder, a: Pair, c: Pair) => AnyValue[]): Case => (v, b, cx) => f(b, cx.pair(v.arg(0)), cx.pair(v.arg(1)));
+/** whether hi is lo's sign word (i64.extend_i32_s's pair: hi = lo >> 31, arithmetic) */
+const sext32 = (lo: AnyValue, hi: AnyValue): boolean =>
+  hi.is('i32.shr_s') && hi.arg(0) === lo && hi.arg(1).is('i32.const') && (hi.arg(1).attrs.value & 31) === 31;
+/** whether a word is the constant 0 (i64.extend_i32_u's high word) */
+const zero = (x: AnyValue): boolean => x.is('i32.const') && (x.attrs.value | 0) === 0;
 
 // ------------------------------------------------------------------ shifts and rotations
 /** the shift count of a source i64 shift: a constant (0-63) if the count is an i64.const, else null */
@@ -193,6 +198,10 @@ export const I64_CASES: Record<string, Case> = {
     return [I(b, 'sub', al, cl), I(b, 'sub', I(b, 'sub', ah, ch), borrow)];
   }),
   'i64.mul': bin((b, [al, ah], [cl, ch]) => {
+    // two sign-extended words (Doom's FixedMul: (int64_t)a * b >> 16): the high word is mulh's, one instruction instead
+    // of three multiplies and two adds; two zero-extended ones, mulhu's
+    if (sext32(al, ah) && sext32(cl, ch)) return [I(b, 'mul', al, cl), b['rv.mulh'](al, cl)];
+    if (zero(ah) && zero(ch)) return [I(b, 'mul', al, cl), b['rv.mulhu'](al, cl)];
     const cross = I(b, 'add', I(b, 'mul', al, ch), I(b, 'mul', ah, cl));
     return [I(b, 'mul', al, cl), I(b, 'add', b['rv.mulhu'](al, cl), cross)];
   }),

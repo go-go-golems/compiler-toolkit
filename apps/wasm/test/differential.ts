@@ -33,10 +33,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 /**
  * Run the calls as a spec script (out/test-<name>/<name>.json) with the reference outcomes as assertions: on the
- * interpreter after the legalizations (`bounds,checks` by default), and natively, plain and checked. Every assertion
- * must pass.
+ * interpreter after the legalizations (`bounds,checks` by default), and natively, plain and checked (`opt` false: without
+ * the IR optimizations). Every assertion must pass.
  */
-export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls, expected: Outcome[], legalize = ['bounds', 'checks']): Promise<void> {
+export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls, expected: Outcome[], legalize = ['bounds', 'checks'], opt?: boolean): Promise<void> {
   const dir = join(here, `../out/test-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${name}.wasm`), bytes);
@@ -56,7 +56,7 @@ export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls
   const work = join(here, '../out/native');
   const host = buildHost(work);
   for (const checked of [false, true]) {
-    const r = await runScriptNative(name, { suite: 'v2', dir, checked, work: join(dir, checked ? 'checked' : 'plain'), libDir: work, host, verify: true });
+    const r = await runScriptNative(name, { suite: 'v2', dir, checked, work: join(dir, checked ? 'checked' : 'plain'), libDir: work, host, verify: true, opt });
     assert.deepEqual(r.failures, [], checked ? 'checked build' : 'plain build');
     assert.equal(r.passed, calls.length + 1);
   }

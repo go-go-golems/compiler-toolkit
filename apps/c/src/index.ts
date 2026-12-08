@@ -178,6 +178,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   let program!: Lowered;
   tk.stage('lower', () => (program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted })).ir);
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  const warnings = users.flatMap(u => u.unit.warnings);
   // the named collectors stay calls through the optimizer, so the gc-roots pass finds them
   if (Array.isArray(opts.gcRoots)) keepCollectorsCalled(program.ir, opts.gcRoots);
   if (opts.optimize !== false) {
@@ -186,6 +187,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     // escape is reached only at its own address (alias.ts)
     optimizeMid(program.ir, {
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
+      log: m => warnings.push(`warning: ${m}`),
     });
     // the functions every call of which was inlined, and the others nothing reaches
     program.ir.apply(tk.pass('dead').module(m => removeDeadFunctions(program.module, m as ModuleOf<MidIR>)));
@@ -203,7 +205,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];
-  return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };
+  return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings };
 }
 
 /** just the preprocessor's output, as text (-E) */

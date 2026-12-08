@@ -14,6 +14,8 @@ export interface FnAttrs {
   visibility: string | null;
   /** noinline or noipa: the optimizer copies no call of it into its caller (mid's inliner, meta.noinline) */
   noinline: boolean;
+  /** always_inline: the optimizer copies every call of it into its caller, whatever its size (meta.alwaysInline) */
+  alwaysInline: boolean;
   /**
    * __attribute__((weak)): a definition that a strong one elsewhere replaces (musl's `weak_alias` defaults), or a
    * declaration whose symbol may stay undefined (its address is then null); and the C library's archive does not take a
@@ -73,7 +75,7 @@ export interface Sym {
 
 /** the number of symbols made so far: each symbol's id, and the suffix of hidden objects' names (`__vla3`) */
 export let symIds = 0;
-const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, noinline: false, weak: false, alias: null, ctor: null });
+const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, noinline: false, alwaysInline: false, weak: false, alias: null, ctor: null });
 
 /** a new symbol (sema makes every one), with the next id */
 export function newSym(name: string, kind: Sym['kind'], type: CType, pos: Pos, storage: Sym['storage'], linkage: Sym['linkage']): Sym {

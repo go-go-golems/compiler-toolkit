@@ -324,6 +324,8 @@ export interface OptOptions {
   wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
   /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
   globals?: GlobalEscapes;
+  /** optimizeMid: where what the optimizer could not do as asked is reported (an always_inline call left as a call) */
+  log?: (message: string) => void;
 }
 
 const LOAD_SET: ReadonlySet<string> = new Set([...LOADS, 'v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero', 'v128.load_lane']);

@@ -111,7 +111,8 @@ const addrCalls: Calls = [['init', 0], ['chain', 0], ['chain', 400], ['chain', 4
 
 test('a64 addressing: loads as indices, displacements in registers, out of loops; natively on this machine', () => {
   for (const checked of [false, true]) compileWasm(addrBytes, { target: 'a64', checked, verify: true });
-  const asm = compileWasm(addrBytes, { target: 'a64' }).asm;
+  // the scalar loop's addresses: the vectorizer (which takes `sum` since CTK-015 phase 4c) is off
+  const asm = compileWasm(addrBytes, { target: 'a64', vectorize: false }).asm;
   assert.match(asm, /add (x\d+), x28, #16, lsl #12\n(?:.*\n)*?\.L__ctkw_f2_1:\n(?:.*\n)*?  ldr w\d+, \[\1, x\d+\]/, 'sum: [kbase, 4i], the kbase made before the loop');
   return scriptAgrees('a64-addressing', addrBytes, addrCalls, outcomes(compile(addrBytes), addrCalls));
 });

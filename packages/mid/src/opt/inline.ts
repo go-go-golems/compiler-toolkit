@@ -8,6 +8,10 @@
 //
 //   - replaces a call to a small function (at most `maxCallee` values) that is not recursive by a copy of the callee;
 //     never a call to a function marked `meta.noinline` (C's noinline and noipa attributes);
+//   - replaces a call to a function marked `meta.alwaysInline` (C's always_inline) whatever the callee's size, as clang
+//     and gcc do: zstd's `FORCE_INLINE_TEMPLATE` functions are "templates" whose constant arguments must fold through
+//     the copy. Two limits: a recursive callee is not copied (clang refuses it too), and a caller grows by such copies
+//     to at most `maxAlwaysCaller` values; a call left out for either reason is reported (`log`: ctk-c's warnings);
 //   - replaces a function's calls to itself (direct recursion, at most MAX_SELF values) by copies of its body as it was
 //     before (`selfLevels` levels: 1 inlines one level of the recursion per copy, each further level the copies' own
 //     calls; a binary recursion with 3 makes about an eighth of its calls).
@@ -40,6 +44,8 @@ export const MAX_CALLEE = 30;
 export const MAX_SELF = 80;
 /** no function grows past this many values by inlining (default) */
 export const MAX_CALLER = 4000;
+/** no function grows past this many values by inlining always_inline callees (default) */
+export const MAX_ALWAYS_CALLER = 40000;
 
 const size = (f: Fn<any>): number => f.blocks.reduce((n, b) => n + (b.values() as V[]).length, 0);
 
@@ -140,6 +146,10 @@ function wire({ c, entry, K, rs }: Copy): void {
 export interface InlineStats {
   calls: number;
   self: number;
+  /** calls of always_inline callees copied (also counted in `calls`) */
+  always: number;
+  /** calls of always_inline callees left as calls: the callee is recursive, or the caller would grow too large */
+  alwaysRefused: number;
 }
 
 export interface InlineOptions {
@@ -149,6 +159,10 @@ export interface InlineOptions {
   maxCallee?: number;
   /** no function grows past this many values by inlining (default MAX_CALLER) */
   maxCaller?: number;
+  /** no function grows past this many values by inlining always_inline callees (default MAX_ALWAYS_CALLER) */
+  maxAlwaysCaller?: number;
+  /** where a call of an always_inline callee left as a call is reported (default: nowhere), once per callee and reason (a caller too large: per caller) */
+  log?: (message: string) => void;
   /** run on each function after its calls are inlined (and on those with none), before its callers measure it */
   after?: (f: Fn<any>) => void;
 }
@@ -177,11 +191,21 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
   const selfLevels = opts.selfLevels ?? 1;
   const maxCallee = opts.maxCallee ?? MAX_CALLEE;
   const maxCaller = opts.maxCaller ?? MAX_CALLER;
+  const maxAlways = opts.maxAlwaysCaller ?? MAX_ALWAYS_CALLER;
+  const log = opts.log ?? (() => {});
+  const logged = new Set<string>();
+  const refuse = (g: Fn<any>, why: string): void => {
+    stats.alwaysRefused++;
+    const key = `${g.name}\0${why}`;
+    if (logged.has(key)) return;
+    logged.add(key);
+    log(`inline: always_inline function ${g.name} not inlined: ${why}`);
+  };
   const fns = ir.fns as Fn<any>[];
   const byIndex = new Map<number, Fn<any>>(fns.map(f => [f.meta.index as number, f]));
   const { order, recursive } = calleesFirst(fns, byIndex);
   const sizes = new Map<Fn<any>, number>();
-  const stats: InlineStats = { calls: 0, self: 0 };
+  const stats: InlineStats = { calls: 0, self: 0, always: 0, alwaysRefused: 0 };
   for (const f of order) {
     const sites = (f.values() as V[]).filter(v => v.kind === 'call' && byIndex.has(v.attrs.func));
     const body = snapshot(f);
@@ -191,14 +215,27 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
     for (const c of sites) {
       const g = byIndex.get(c.attrs.func)!;
       const self = g === f;
-      if (g.meta.noinline || (self ? selfLevels < 1 : recursive.has(g))) continue;
+      const always = !self && !!g.meta.alwaysInline;
+      if (g.meta.noinline) continue;
+      if (self ? selfLevels < 1 : recursive.has(g)) {
+        if (always) refuse(g, 'it is recursive');
+        continue;
+      }
       const n = self ? n0 : sizes.get(g)!;
-      if (self ? n > MAX_SELF : n > maxCallee) continue;
-      if (grown + n > maxCaller) continue;
+      if (always) {
+        if (grown + n > maxAlways) {
+          refuse(g, `a caller (${f.name}) would grow past ${maxAlways} values`);
+          continue;
+        }
+      } else {
+        if (self ? n > MAX_SELF : n > maxCallee) continue;
+        if (grown + n > maxCaller) continue;
+      }
       copies.push(copyCallee(f, c, g, self ? body : snapshot(g)));
       grown += n;
       if (self) stats.self++;
       else stats.calls++;
+      if (always) stats.always++;
     }
     // further levels: the copies' own calls to f
     let level = copies.filter(k => byIndex.get(k.c.attrs.func) === f);

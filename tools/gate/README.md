@@ -154,7 +154,8 @@ plain directory takes what is under it.
 **The fingerprint** (`fingerprint`, the one function the gate and gated's catalogue use): sha256 over `ctk-inputs/3`,
 the git object id of each declared file of the tree, how the suite runs (a hash of its definition in `suites.ts`: cwd,
 argv, lister, environment, report, jobs, timeout, engine; not its expectations, which judge the records afterwards),
-the harness every job runs through (`HARNESS`: the git ids of `tools/gate/*.ts` but `suites.ts` and `events.ts`), the
+the harness every job runs through (`HARNESS_FILES`: the git ids of the tools/gate files a job imports, the reporter and
+`hosts.ts`; a test keeps the list equal to the import closure of `agent.ts` and `job.ts`), the
 workspace list (npm suites), the data's pins and the declared tools' versions on the host; 16 hex digits. gated reuses
 one tree's passes on another with an equal fingerprint, so everything that decides a job's outcome is in it. A part that is not known (data without a pin: the c-testsuite and torture
 checkouts, gb-roms; no toolchain given) adds a trailing `?`: such a fingerprint is not compared across trees.

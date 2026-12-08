@@ -23,7 +23,7 @@
 // The fingerprint is a hash of the tree's git object ids of the declared files, the data's pins and the declared
 // tools' versions, and of how the suite is run: its definition in suites.ts (argv, lister, environment, cwd, report,
 // timeout; not its expectations, which the verdict applies to the records afterwards) and the harness every job runs
-// through (HARNESS: tools/gate's code but suites.ts and events.ts). Equal fingerprints are the same work, so gated may
+// through (HARNESS_FILES: the code a job imports, the reporter, hosts.ts). Equal fingerprints are the same work, so gated may
 // reuse one tree's passes on another (CTK-029 design §6.6). One that misses a part (data without a pin, a toolchain not
 // known) ends in `?`: it is not comparable across trees, and gated keys such a demand by tree.
 
@@ -76,9 +76,13 @@ export interface Resolved {
 /** the fields of a suite that say how it runs; the rest (expectations, minutes, tiers) judge or schedule it */
 const DEFINITION = ['cwd', 'argv', 'list', 'env', 'report', 'jobs', 'timeout', 'engine', 'prefix'] as const;
 
-/** the harness every job runs through, by path: tools/gate's code (job.ts, the reporter, the records, hosts' env…), not
- * the suite table or the planner's events, whose parts that matter are each suite's definition */
-export const HARNESS = (path: string): boolean => /^tools\/gate\/[^/]+\.ts$/.test(path) && path !== 'tools/gate/suites.ts' && path !== 'tools/gate/events.ts';
+/** the harness every job runs through: what `agent.ts --job` (job.ts) and the old driver's agent import, the node:test
+ * reporter they load, and hosts.ts (the hosts' environment for jobs). Not suites.ts (each suite's definition stands
+ * for it), nor the driver, the planner's events, the ticket-reference check or the reports. A test keeps this list
+ * equal to the import closure (test/enforce.test.ts). */
+export const HARNESS_FILES = ['agent', 'enforce', 'hosts', 'inputs', 'items', 'job', 'lock', 'prepare', 'proc', 'reap', 'records', 'reporter', 'roots', 'schedule', 'select', 'types', 'verdict'].map(f => `tools/gate/${f}.ts`);
+const HARNESS_SET = new Set(HARNESS_FILES);
+export const HARNESS = (path: string): boolean => HARNESS_SET.has(path);
 
 const esc = (s: string) => s.replace(/[.+^$()|[\]\\{}?]/g, '\\$&');
 

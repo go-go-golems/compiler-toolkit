@@ -4,14 +4,14 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { haveStrace, missedPaths, outsideReads, readTraces } from '../enforce.ts';
 import { runGate } from '../gate.ts';
-import { fingerprint, globRe, matcher, resolve } from '../inputs.ts';
+import { fingerprint, globRe, HARNESS_FILES, matcher, resolve } from '../inputs.ts';
 import { SUITES } from '../suites.ts';
 import type { Host, Suite } from '../types.ts';
 import { coresAllowed } from './helpers.ts';
@@ -60,7 +60,21 @@ test('declarations: every suite resolves; its own workspace and the root files a
   assert.notEqual(fp(def), fp({ ...def, argv: [...def.argv, '--opt'] }));
   assert.equal(fp(def), fp({ ...def, expect: {}, minutes: 99, tiers: [] }));
   assert.notEqual(fp(def), fp(def, new Map([...index, ['tools/gate/job.ts', 'a']])));
-  assert.equal(fp(def), fp(def, new Map([...index, ['tools/gate/suites.ts', 'a'], ['tools/gate/events.ts', 'b'], ['tools/gate/test/x.test.ts', 'c']])));
+  assert.equal(fp(def), fp(def, new Map([...index, ['tools/gate/suites.ts', 'a'], ['tools/gate/events.ts', 'b'], ['tools/gate/refs.ts', 'c'], ['tools/gate/test/x.test.ts', 'd']])));
+});
+
+test('the harness in the fingerprint is what a job runs: the import closure of agent.ts and job.ts, the reporter, hosts.ts', () => {
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const seen = new Set<string>();
+  const todo = ['agent.ts', 'job.ts'];
+  for (let f = todo.pop(); f !== undefined; f = todo.pop()) {
+    if (seen.has(f)) continue;
+    seen.add(f);
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/(?:from|import\()\s*'\.\/([\w.-]+\.ts)'/g)) todo.push(m[1]!);
+  }
+  seen.delete('suites.ts'); // each suite's definition stands for it
+  const want = [...seen, 'reporter.ts', 'hosts.ts'].map(f => `tools/gate/${f}`).sort();
+  assert.deepEqual([...HARNESS_FILES].sort(), want);
 });
 
 test("strace's failed calls: absolute, relative to a directory descriptor or to the job's directory; only the tree's files count", () => {

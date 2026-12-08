@@ -213,8 +213,8 @@ npm run gate -- server down           # stop it (it saves its state)
 - **What is the same work:** a demand's key is its family, variant, architecture, parameters and the fingerprint of
   its suite's declared inputs on the request's tree (`tools/gate/inputs.ts fingerprint`): the git ids of the files it
   reads, the workspace list for npm's suites, the data's pins, the toolchain versions it declares, its definition in
-  `suites.ts` (argv, lister, environment; not its expectations) and the harness every job runs through (tools/gate's
-  code but `suites.ts` and `events.ts`). A fingerprint with an unknown part ends in `?` and is keyed by tree.
+  `suites.ts` (argv, lister, environment; not its expectations) and the harness every job runs through (`HARNESS_FILES`:
+  the tools/gate code a job imports, its node:test reporter, `hosts.ts`). A fingerprint with an unknown part ends in `?` and is keyed by tree.
 - **Toolchains:** each executor's hello carries the versions its jobs run with; the client asks the server for them
   (`toolchains`: per architecture, when every host of it is connected and they agree) before it plans.
 - **Enforced:** the server sends `enforce` with every suite's job; `tools/gate/job.ts` runs it in a copy of its

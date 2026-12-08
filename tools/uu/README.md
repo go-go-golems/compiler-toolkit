@@ -58,8 +58,9 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 1. It takes the lock `~/ctk-uu/.timing.lock` (flock) for the whole run, so timed runs never overlap. CTK-011's
    `19-uu-timed.sh` takes the same lock. Timed runs go through gated (`tools/bench/uu.sh` submits a `timing`
    request), whose `timing` resource is the queue and the lock's real holder; while a timed run holds it, the rest of
-   uu keeps to `quietCores` (4, `tools/gate/hosts.ts`, calibrated by CTK-029's `scripts/02-quiet-calibration.sh`) and
-   no memory-heavy job (`suites.ts` `memoryHeavy`) starts. The flock stays as the guard against a timed run started
+   uu keeps to `quietCores` (`tools/gate/hosts.ts`; 12, gated's whole share of uu: CTK-029's
+   `scripts/02-quiet-calibration.sh` measured no effect of 4 or 12 cores of gate work on the reserved CPU) and no
+   memory-heavy job (`suites.ts` `memoryHeavy`) starts. The flock stays as the guard against a timed run started
    outside gated, and timed.sh says when one holds it.
 2. It re-pins every process of this user that is not a timed one to the throughput CPUs, before the run and every 5 s
    during it: jobs started without the env file move away too.

@@ -39,8 +39,10 @@ export const HOSTS: Record<string, Host> = {
     copy: true,
     thirdParty: '~/ctk-uu/_third_party',
     timing: true,
-    // calibrated in CTK-029 phase 5 (ttmp/2026/12/07/CTK-029--*/scripts/02-quiet-calibration.sh)
-    quietCores: 4,
+    // CTK-029 phase 5's calibration (ttmp/2026/12/07/CTK-029--*/scripts/02-quiet-calibration.sh): clang kernels on the
+    // reserved CPU moved by no more than the machine's own drift (<= 2.7 %) beside 4 or 12 cores of gate work, the
+    // torture corpus included. So all 12 of gated's cores may run beside a timed run; memory-heavy jobs still wait.
+    quietCores: 12,
   },
   bling: {
     name: 'bling',

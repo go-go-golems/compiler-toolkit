@@ -309,6 +309,27 @@ reference; `apps/wasm/src/items.ts` implements the contract for the runners, `to
 - **Cleanup:** `tools/gate/reap.ts` handles what a killed agent leaves.
 - **Preemption** sends a signal to the job's process group.
 
+**As built (phase 4, branch `ctk-029/server`).** `tools/gated/README.md`, "Running it on uu and bling", is the
+reference.
+- **A job** is `node TREE/tools/gate/agent.ts --job DIR` (`tools/gate/job.ts`), run from the tree under test, in a
+  directory of its own; a suite with a lister gets `GATED_ITEMS`, one without is one item judged whole.
+- **An executor per host** (`tools/gated/src/hostd.ts`), JSON lines to the server. uu cannot ssh to bling and bling's
+  key is not trusted on uu, so executors dial in: uu's is the server's child, bling's is joined by `npm run gate --
+  server attach bling` from a machine that reaches both (the laptop). Letting bling reach uu itself is the user's
+  decision about ssh trust and is not made here.
+- **The server** (`src/server.ts` with `src/remote.ts`) is a user process under `~/ctk-uu/gated/`; clients reach its
+  unix socket through `ssh -L`. State: the scheduler's `snapshot()` written whole after each change (at most once a
+  second) and each job's item lines in a file of their own, not node:sqlite: `restore()` and the `scheduler-restart`
+  scenario already exist, and `prune()` bounds the snapshot. SQLite becomes worth it for phase 6's evidence, which
+  outlives requests.
+- **Items are listed on uu** before a request is submitted (the suites' `--list-items`, in the request's tree): 0.6 s.
+- **Results are keyed by tree** until phase 6.
+- **The verdict** is the client's, by the tree's `suites.ts` (`src/verdict.ts`): known failures pass by their per-key
+  minimums; an item with no outcome fails.
+- **Live (2026-12-07):** a `test` of 19 demands passed in 2:15 on uu and bling; the same five suites through gated
+  and through the old driver on one tree gave the same 37 records; a preemption, and bling's executor stopped (lost
+  after 45 s, its items run again once it was back). Diary `log/03-…`, Steps 4 and 5.
+
 ### 6.4 Quiet timing
 
 **Not enough:** in the prototype, `timing` is an exclusive resource that uses none of the gate's cores, so gate jobs keep running beside a timed run.
@@ -328,10 +349,20 @@ On 2026-12-07 that wasn't enough:
 - a scenario;
 - a calibration script that runs the same timed workload three ways (alone, at the cap, and unconstrained) and records the spread.
 
+**As built (phase 5).** The rule above is `scheduler.ts` (`HostSpec.quietCores`, block kind `quiet`), the scenario
+`quiet-timing`, and `suites.ts` `memoryHeavy` (the torture corpus, xz and MicroPython). `tools/bench/uu.sh LABEL …`
+submits a `timing` request; its job records the other jobs' cores and the load at its start and end, and the client
+prints them. The calibration, `scripts/02-quiet-calibration.sh` (diary `log/03-…`, Step 6), found no effect of 4 or 12
+cores of gate work on the reserved CPU, so uu's `quietCores` is 12 (question 3 below).
+
 ### 6.5 Capacity that follows the host
 
 - **bling** is shared with other projects of the user's. Its capacity is what `hosts.ts` declares, minus what it is already doing, sampled before a job is placed.
 - **The laptop** joins as a host for `test` work only, and only when the requester is on it. Today's limit of `-j4` becomes its capacity.
+
+**As built (phase 4).** bling's executor samples `/proc/loadavg` every 10 s; the server sets its capacity to what the
+load leaves of its 4 cores (load less gated's own cores there). A host without an executor has capacity 0. The laptop
+is not a host yet (question 5).
 
 ### 6.6 Declared inputs, enforced: finishing `ctk-017/declared-inputs`
 
@@ -413,6 +444,13 @@ Each phase is useful on its own, and each is one PR.
      sets of the pull requests of 2026-12-07.
 2. **Should `checkpoint` include one real-world round trip, such as SQLite's?** It is one of the slowest steps a backend change can break.
 3. **What should `quietCores` be?** The timing cap needs a calibration run on uu before it is set; 4 is a guess.
+   - **Answered (phase 5): 12 on uu**, all of gated's cores there. Four clang kernels (matmul, jacobi2d, sieve, fib),
+     5 rounds on the reserved CPU, alone / beside 4 cores of spec / beside 12 cores (spec and the torture corpus) /
+     alone again: the medians beside work were within 2.1 % of alone's, and alone again was within 2.7 % (sieve, whose
+     spread is 5.6 % even alone). The reserved L3 group (`tools/uu/timed.sh`) already isolates a timed run from
+     gated's 12 cores; the 2.5× of 2026-12-07 came at load 37, which gated, holding uu to 12 cores, cannot reach. The
+     cap stays in the scheduler for hosts that need it; memory-heavy jobs still wait beside a timed run (cheap, and not
+     separately measured). Not measured: real-world programs as the timed workload.
 4. **Is a full re-run on toolchain upgrades acceptable?** A Node or clang upgrade invalidates every fingerprint. That's correct, but it makes the day of an upgrade a full re-run.
 5. **Should the laptop be a host?**
    - For: it's useful for an agent's `test` events, at most `-j4`.

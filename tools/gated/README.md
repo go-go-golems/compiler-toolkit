@@ -78,7 +78,7 @@ Nothing below `pr` selects every suite (the planner refuses a table that would);
 | When is running work stopped? | A `test`, `checkpoint`, `integrate` or `pr` job that has waited two seconds for cores stops preemptible jobs of a worse rank: lowest rank first, then least often stopped, then latest started. Finished items are kept; a new job takes the rest. |
 | What if a request is replaced? | A new request for the same requester, task and event supersedes the old one. Its queued jobs are cancelled and its running jobs stopped, unless another request waits for them. |
 | What about a budget? | Recommended work is cut to fit and the rest reported as deferred. Required work is never cut. |
-| What runs beside a timed run? | On its host, at most `quietCores` cores of other work (4 on uu) and no memory-heavy job; preemptible work above that is stopped, the rest waited for, and `explain` says so. The timed job records the jobs and load beside it at its start and end. |
+| What runs beside a timed run? | On its host, at most `quietCores` cores of other work and no memory-heavy job (on uu `quietCores` is 12, all of gated's cores there: a calibration found no effect of 4 or 12 cores beside the reserved CPU; the scenarios model 4); preemptible work above that is stopped, the rest waited for, and `explain` says so. The timed job records the jobs and load beside it at its start and end. |
 | What may a shared host use? | bling's cores follow its load: what the user's other projects leave, sampled every 10 s. |
 | What about devices and data? | A job names what it needs. Data limits which hosts can take it; an exclusive resource (the P4 board, the timing CPUs) is held by one job at a time. |
 

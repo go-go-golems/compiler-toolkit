@@ -315,3 +315,157 @@ cancelled request's wait returns"
 
 ### Technical details
 - r1's server log: `ssh uu.local 'grep 2026-12-08T01:0 ~/ctk-uu/gated/server.log'`.
+
+## Step 5: The PR's gate (r62): every suite enforced, no read outside; one merge-made failure, fixed and rerun
+
+The PR's one gate ran through the new client, enforced, in 21 minutes 48 seconds: 55 demands, 5,958 items, all run.
+Every suite passed but `check/ticket-references`, which phases 5 and 6 broke between them without a textual
+conflict. No job read outside its inputs, so the twenty suites that had never run enforced (the gb checks, the
+corpora, libc-test, spec checked and rt, the real-world suites, realworld-rt, apps/workbench's tests) needed no
+declaration. I fixed the reference check, narrowed the fingerprint's harness so that the fix did not make all
+evidence stale, and reran only the suites those two changes reach.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** the gate through gated (`server up`, a `pr` request with enforcement on); rerun only
+failing suites; report the full gate's line and the reruns'; compare counts with main's last gate records.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 4e56940 — "refs.ts: drop the NAMES entry for tools/bench/uu.sh's rsync exclude, which phase 5
+removed"; ea1576f — "gate: the fingerprint's harness is what a job runs (its import closure, the reporter,
+hosts.ts)".
+
+### What I did
+- **The path:** gated, the new client (not the old driver's fallback): `npm run -s gate -- pr --detach` → r62, then
+  `npm run -s gate -- wait r62 --json /tmp/ctk029-pr-r62.json`. Every suite's job enforced (the server sends
+  `enforce`); bling's executor started by uu's server over ssh.
+- **The gate's line:**
+  `FAIL  pr ctk-029/gated (r62) on tree 3cd21d50cca1dcf7 after 21:48: 5958 items, 5958 run, 0 shared, 0 already proven`
+  and `ledger: 5956 required items: 4950 passed, 1005 known failures (suites that allow them), 1 fail; 2 recommended or
+  diagnostic`. 54 of 55 demands pass; the failure:
+  `FAIL  check/ticket-references @x64  uu  ok 0 (1 failed)` — its log: `stale: tools/bench/uu.sh no longer has
+  "--exclude 'ttmp/**/sources'" (refs.ts NAMES)`.
+- **Enforcement held everywhere:** the server log has no `read outside` and no dropped lines for r62; all 68 job ends
+  of r62 and the reruns say `enforced: {…, traced: true}`, none has `outside` (the 5 others are r1's crashed jobs).
+- **The failure is not a missing declaration:** phase 6 declared `tools/bench/uu.sh`'s rsync exclude as the one line of
+  workspace code that names `ttmp/`; phase 5, in parallel, replaced that rsync with a gated `timing` request. Fixed by
+  dropping the stale entry (4e56940); `node tools/gate/refs.ts` → `No workspace's code names a path under ttmp/`.
+- **The harness, narrowed:** the fix touches `tools/gate/refs.ts`, which Step 3's harness (every `tools/gate/*.ts` but
+  `suites.ts`, `events.ts`) counted, so every suite's evidence would have gone stale for a file no job loads. The
+  harness is now `HARNESS_FILES`: the import closure of `agent.ts` and `job.ts` (less `suites.ts`), the reporter and
+  `hosts.ts`, with a test that keeps it equal to the closure. tools/gate: 45 tests (minimum 44, enforced).
+- **What the fixes reach** (`npm run -s gate -- plan pr --changed tools/gate/inputs.ts,tools/gate/refs.ts,
+  tools/gate/test/enforce.test.ts,tools/gate/suites.ts`): required `test/tools/gate`, `test/tools/gated`,
+  `check/ticket-references`. The other suites' jobs run no changed code (`inputs.ts`'s change is the harness list,
+  which only the fingerprint reads).
+- **Reruns of only those** (`npm run -s gate -- pr --suites check/ticket-references,test/tools/gate,test/tools/gated`):
+  - after the refs fix: `PASS  pr ctk-029/gated (r118) on tree 232926bae12e2948 after 0:24: 3 items, 3 run, 0 shared, 0
+    already proven` (test/tools/gate 43 (1 skipped), test/tools/gated 97 (3 skipped), ticket-references ok 1);
+  - after the harness change, on the final code: `PASS  pr ctk-029/gated (r122) on tree d940393b7bf78641 after 0:24:
+    3 items, 3 run, 0 shared, 0 already proven` (`test/tools/gate checks-off 44 (1 skipped)`, `test/tools/gated
+    checks-off 97 (3 skipped)`, `check/ticket-references ok 1`);
+  - the same request again on the same tree: `PASS … (r126) … after 0:00: 3 items, 0 run, 0 shared, 3 already proven`.
+- **The snapshot** after the gate: `scheduler.json` 2,388,412 bytes, 71 evidence keys, 5,791 proven items; `lines/`
+  1.4 MB for 144 files. Seven days of several `pr`s a day stays in the tens of MB: the snapshot is enough for now.
+- **Counts against main** (`scripts/05-counts-vs-main.ts /tmp/ctk029-pr-r62.json` with main's last records: phase
+  4c's combined gate `p4c-combined-gate.log` (92b3a67, main's #27 but its review fix), then CTK-028's
+  `gate-affected-c7c2754.txt`, CTK-025's `gate-affected-1b27196.md`, `-9dffe63.md` and `gate-full-45ed44d.md` for the
+  suites 4c's gate did not run): **50 equal, 3 different, 2 without a record on main.**
+  - `test/packages/toolkit`: 51/51 here, 36/36 in CTK-025's record (and 49 in CTK-027's diary). CTK-029 changes
+    nothing in packages/toolkit (`git diff --stat origin/main -- packages/toolkit`: empty): main's own count grew
+    after those records; 51 is main's.
+  - `test/tools/gate`: 43 (1 skipped) against 31 (1 skipped): CTK-029's tests of refs, roots, inputs, enforcement, items.
+  - `corpus/torture/native`: `native 1518 (126 known failures)` here, `native 1518 (126 known failures, 57 skipped)`
+    on main: the same passes and known failures; gated asks only for the items its lister lists, and a program that
+    does not apply to native (a `skip`) is never listed (§6.2: "counted as skipped, never listed"), so nothing is
+    skipped. A counting difference of the item contract, not a result.
+  - New: `test/tools/gated` 97 (3 skipped), `check/ticket-references` (phase 6's).
+
+The full table:
+
+| suite | gated (this PR) | main | same |
+|---|---|---|---|
+| test/packages/toolkit@x64 | checks-off 51, checks-on 51 | checks-off 36, checks-on 36 (gate-full-45ed44d.md) | **no** |
+| test/packages/mid@x64 | checks-off 63, checks-on 63 | checks-off 63, checks-on 63 (p4c-combined-gate.log) | yes |
+| test/packages/rv32@x64 | checks-off 43 | checks-off 43 (gate-full-45ed44d.md) | yes |
+| test/packages/backend@x64 | checks-off 12, checks-on 12 | checks-off 12, checks-on 12 (p4c-combined-gate.log) | yes |
+| test/apps/c@x64 | checks-off 220 (1 skipped), checks-on 220 (1 skipped) | checks-off 220 (1 skipped), checks-on 220 (1 skipped) (p4c-combined-gate.log) | yes |
+| test/apps/query@x64 | checks-off 36, checks-on 4 | checks-off 36, checks-on 4 (gate-full-45ed44d.md) | yes |
+| test/apps/tensor@x64 | checks-on 31 | checks-on 31 (gate-full-45ed44d.md) | yes |
+| test/apps/typed@x64 | checks-off 35 | checks-off 35 (gate-full-45ed44d.md) | yes |
+| test/apps/gb@x64 | checks-off 13, checks-on 13 | checks-off 13, checks-on 13 (gate-full-45ed44d.md) | yes |
+| test/apps/wasm@x64 | checks-off 264 (2 skipped), checks-on 264 (2 skipped) | checks-off 264 (2 skipped), checks-on 264 (2 skipped) (p4c-combined-gate.log) | yes |
+| test/apps/wasm@arm64 | checks-off 266, checks-on 266 | checks-off 266, checks-on 266 (p4c-combined-gate.log) | yes |
+| test/packages/workbench@x64 | checks-off 10, checks-on 10 | checks-off 10, checks-on 10 (gate-affected-c7c2754.txt) | yes |
+| test/apps/workbench@x64 | checks-off 16, checks-on 16 | checks-off 16, checks-on 16 (p4c-combined-gate.log) | yes |
+| test/tools/bench@x64 | checks-off 4 | checks-off 4 (p4c-combined-gate.log) | yes |
+| test/tools/gate@x64 | checks-off 43 (1 skipped) | checks-off 31 (1 skipped) (gate-affected-9dffe63.md) | **no** |
+| test/tools/gated@x64 | checks-off 97 (3 skipped) | not in the records | – |
+| check/ticket-references@x64 (FAIL) | ok 0 (1 failed) | not in the records | – |
+| spec/native@x64 | v1 18830 (430 skipped), v2 52811 (1112 skipped) | v1 18830 (430 skipped), v2 52811 (1112 skipped) (p4c-combined-gate.log) | yes |
+| spec/native@arm64 | v1 18830 (430 skipped), v2 52811 (1112 skipped) | v1 18830 (430 skipped), v2 52811 (1112 skipped) (p4c-combined-gate.log) | yes |
+| spec/native-checked@x64 | v1 18830 (430 skipped), v2 52811 (1112 skipped) | v1 18830 (430 skipped), v2 52811 (1112 skipped) (p4c-combined-gate.log) | yes |
+| spec/native-checked@arm64 | v1 18830 (430 skipped), v2 52811 (1112 skipped) | v1 18830 (430 skipped), v2 52811 (1112 skipped) (p4c-combined-gate.log) | yes |
+| spec/rt-native@x64 | v1 18830 (430 skipped), v2 52811 (1112 skipped) | v1 18830 (430 skipped), v2 52811 (1112 skipped) (p4c-combined-gate.log) | yes |
+| spec/rt-native@arm64 | v1 18830 (430 skipped), v2 52811 (1112 skipped) | v1 18830 (430 skipped), v2 52811 (1112 skipped) (p4c-combined-gate.log) | yes |
+| corpus/c-testsuite/native@x64 | native 219 (1 failed) | native 219 (1 failed) (p4c-combined-gate.log) | yes |
+| corpus/torture/native@x64 | native 1518 (126 failed) | native 1518 (126 failed) (57 skipped) (p4c-combined-gate.log) | **no** |
+| libc-test/native@x64 | native 120 | native 120 (p4c-combined-gate.log) | yes |
+| bench@x64 | clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 | clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 (p4c-combined-gate.log) | yes |
+| bench@arm64 | clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 | clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 (p4c-combined-gate.log) | yes |
+| realworld/chibicc/native@x64 | chibicc/native 52, chibicc/ref 52 | chibicc/native 52, chibicc/ref 52 (p4c-combined-gate.log) | yes |
+| realworld/cjson/native@x64 | cjson/native 22, cjson/ref 22 | cjson/native 22, cjson/ref 22 (p4c-combined-gate.log) | yes |
+| realworld/coremark/native@x64 | coremark/native 5, coremark/ref 5 | coremark/native 5, coremark/ref 5 (p4c-combined-gate.log) | yes |
+| realworld/doom/native@x64 | doom/native 8, doom/ref 9 | doom/native 8, doom/ref 9 (p4c-combined-gate.log) | yes |
+| realworld/embench/native@x64 | embench/native 19, embench/ref 19 | embench/native 19, embench/ref 19 (p4c-combined-gate.log) | yes |
+| realworld/lua/native@x64 | lua/native 8, lua/ref 5 (30 failed) | lua/native 8, lua/ref 5 (30 failed) (p4c-combined-gate.log) | yes |
+| realworld/micropython/native@x64 | micropython/native 387 (4 failed), micropython/ref 2 (389 failed) | micropython/native 387 (4 failed), micropython/ref 2 (389 failed) (p4c-combined-gate.log) | yes |
+| realworld/quickjs/native@x64 | quickjs/native 8, quickjs/ref 8 | quickjs/native 8, quickjs/ref 8 (p4c-combined-gate.log) | yes |
+| realworld/sqlite/native@x64 | sqlite/native 4, sqlite/ref 5 | sqlite/native 4, sqlite/ref 5 (p4c-combined-gate.log) | yes |
+| realworld/xz/native@x64 | xz/native 20, xz/ref 4 (16 failed) | xz/native 20, xz/ref 4 (16 failed) (p4c-combined-gate.log) | yes |
+| realworld/zlib/native@x64 | zlib/native 7, zlib/ref 7 | zlib/native 7, zlib/ref 7 (p4c-combined-gate.log) | yes |
+| realworld/zstd/native@x64 | zstd/native 14, zstd/ref 14 | zstd/native 14, zstd/ref 14 (p4c-combined-gate.log) | yes |
+| realworld-rt/chibicc/native@x64 | chibicc/native 52, chibicc/ref 52 | chibicc/native 52, chibicc/ref 52 (p4c-combined-gate.log) | yes |
+| realworld-rt/cjson/native@x64 | cjson/native 22, cjson/ref 22 | cjson/native 22, cjson/ref 22 (p4c-combined-gate.log) | yes |
+| realworld-rt/coremark/native@x64 | coremark/native 5, coremark/ref 5 | coremark/native 5, coremark/ref 5 (p4c-combined-gate.log) | yes |
+| realworld-rt/doom/native@x64 | doom/native 8, doom/ref 9 | doom/native 8, doom/ref 9 (p4c-combined-gate.log) | yes |
+| realworld-rt/embench/native@x64 | embench/native 19, embench/ref 19 | embench/native 19, embench/ref 19 (p4c-combined-gate.log) | yes |
+| realworld-rt/lua/native@x64 | lua/native 8, lua/ref 5 (30 failed) | lua/native 8, lua/ref 5 (30 failed) (p4c-combined-gate.log) | yes |
+| realworld-rt/micropython/native@x64 | micropython/native 387 (4 failed), micropython/ref 2 (389 failed) | micropython/native 387 (4 failed), micropython/ref 2 (389 failed) (p4c-combined-gate.log) | yes |
+| realworld-rt/quickjs/native@x64 | quickjs/native 8, quickjs/ref 8 | quickjs/native 8, quickjs/ref 8 (p4c-combined-gate.log) | yes |
+| realworld-rt/sqlite/native@x64 | sqlite/native 4, sqlite/ref 5 | sqlite/native 4, sqlite/ref 5 (p4c-combined-gate.log) | yes |
+| realworld-rt/xz/native@x64 | xz/native 20, xz/ref 4 (16 failed) | xz/native 20, xz/ref 4 (16 failed) (p4c-combined-gate.log) | yes |
+| realworld-rt/zlib/native@x64 | zlib/native 7, zlib/ref 7 | zlib/native 7, zlib/ref 7 (p4c-combined-gate.log) | yes |
+| realworld-rt/zstd/native@x64 | zstd/native 14, zstd/ref 14 | zstd/native 14, zstd/ref 14 (p4c-combined-gate.log) | yes |
+| gb/cpu-test@x64 | ok 1 | ok 1 (gate-full-45ed44d.md) | yes |
+| gb/pie-test@x64 | ok 1 | ok 1 (gate-full-45ed44d.md) | yes |
+| gb/image-check@x64 | ok 1 | ok 1 (gate-full-45ed44d.md) | yes |
+
+50 equal, 3 different, 2 without a record on main
+
+### Why
+- One gate per PR, through the scheduler the PR brings, enforced: the first run of every suite with only its inputs.
+
+### What worked
+- Every suite enforced and traced, with nothing read outside its inputs; 21:48 for the whole PR on uu and bling.
+
+### What didn't work
+- `check/ticket-references`, as above (a semantic merge conflict between phases 5 and 6).
+
+### What I learned
+- The twenty never-enforced suites' declarations were complete; the risk the coordinator flagged (libc-test above
+  all) did not materialize.
+
+### What was tricky to build
+- Keeping the rerun narrow while changing the harness: the narrowing itself is what made it narrow.
+
+### What warrants a second pair of eyes
+- The torture corpus's skipped count (57 on main, 0 through gated): see above.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `npm run gate -- wait r62` from a checkout of tree 3cd21d50cca1dcf7 (it is in uu's state until it is pruned).
+
+### Technical details
+- r62's JSON: `/tmp/ctk029-pr-r62.json` on the laptop (not committed).

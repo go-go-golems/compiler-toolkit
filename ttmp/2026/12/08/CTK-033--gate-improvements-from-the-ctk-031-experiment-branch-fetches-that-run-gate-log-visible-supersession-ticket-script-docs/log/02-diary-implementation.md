@@ -413,3 +413,28 @@ checkpoints.
 - Note forms: `supersedes rA (ada, milestone-1, checkpoint): its queued jobs are cancelled and its running jobs
   stopped, unless this request shares them (--no-supersede keeps it)`; `ada has 1 other active checkpoint (rB
   milestone-1: N items to go): each runs to its own end`.
+
+## Step 7: R1 — the instructions and `.gate.d/` comments say how to compose
+
+With D0 and B1 built, R1 became text only: `AGENTS.md`'s ticket-configuration bullet keeps `45-name.ts` and adds the
+`#gate/lib.ts` import, `g.join`, and that a new fetch needs nothing prepared on the hosts; `.gate.d/90-events.ts`,
+`lib.ts` and `02-data.ts` say the same where the configuration is read.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the D0 change to R1 is the user's request quoted in Step 3.
+**Assistant interpretation:** R1 as redefined by D0: describe `#gate/*` and `join`.
+**Inferred user intent:** Agents find the composition rules where they look first.
+
+### Evidence and commits
+- 14a8f9b — "AGENTS.md and .gate.d/ comments: #gate/lib.ts imports, g.join, fetches that need no host preparation
+  (CTK-033 R1)".
+- `npm run -s gate -- config` loads (120 suites, 7 events); `node --test test/config.test.ts test/same-plans.test.ts`:
+  nine `✔`, including the `.gate.d/` type-check.
+
+### Noteworthy decisions or failures
+- The plan's interim `02-data.ts` line ("must be present on every host until B1") was never written; the header states
+  the fetch rule as built (B1) and the contract B2 documents.
+- No test can fail without a comment change; recorded in R1's As-built note.
+
+### Remaining requirements and next action
+- Next: B2 (a fetch's failure is the demand's error, not a host fault).

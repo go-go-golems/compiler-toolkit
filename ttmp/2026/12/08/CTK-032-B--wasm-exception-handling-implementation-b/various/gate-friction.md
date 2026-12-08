@@ -169,3 +169,10 @@ No gate friction encountered yet.
 - **What I expected:** x64 to start shortly after the AArch64 job.
 - **Cost:** delayed checkpoint verdict; request remains active.
 - **Severity:** slowed
+
+## 2026-12-08 r894 pass diary commit hit read-only index
+- **Command:** `git add ttmp/.../log/01-diary.md && git diff --cached --check && git commit -m "Record passing catch_all_ref checkpoint"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** record the r894 pass result in a commit.
+- **Cost:** one failed attempt; diary entry saved; retrying with authorized metadata writes.
+- **Severity:** slowed

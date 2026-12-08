@@ -127,3 +127,7 @@ Submitted checkpoint `r894` for commit `45ea027` with `npm run gate -- checkpoin
 The r894 diary commit failed exactly with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`; the entry is saved and will be committed through authorized Git metadata access.
 
 At nine minutes, `r894` still has 1415 outcomes; `npm run gate -- explain r894` shows the x64 Wasm suite queued for four cores. The request has no known failures, and the AArch64 suite already completed.
+
+Checkpoint `r894` passed on tree `f8b80dbdb10210d1` after 13:17: 3310 required items, 1896 run, 0 shared, 1414 already proven. x64 Wasm tests passed checks-off/on (275 each, 2 skipped); AArch64 passed checks-off/on (277 each); every other required demand passed as in r859. This qualifies the added catch_all_ref/rethrow identity coverage. No optional legacy exception extension was started because native EH lowering and full official exception-suite integration remain incomplete.
+
+The r894 pass-record commit failed exactly with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`; the diary entry is saved, and I will retry with authorized metadata writes.

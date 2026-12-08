@@ -213,6 +213,15 @@ plan:
   has its data yet`. The server asks the hosts (the existing `has` op) for the fetches' names with the data needs, and
   notes only a fetch whose data no host has, so a request on the committed `spec` fetch prints nothing new.
 - R1's interim `02-data.ts` line ("a new fetch's data must be present … until B1") was not written: B1 landed first.
+
+> **Correction (the same implementer, during the final `test --here`, 2026-12-08):** the sentence above, "so a request
+> on the committed `spec` fetch prints nothing new", was wrong as first built. The note looked for the data under the
+> fetch's *name* (`_third_party/spec`), but the spec fetch's data is `_third_party/wasm-spectest-wazero-1.9.0`, so every
+> request with `spec/native` printed `spec/native: fetch spec (…) runs before its jobs, …: no host has its data yet`
+> even where the data was present (seen in the final `--here` run's output). Fixed: `Fetch` has an optional `dir`
+> (default the name) that the note looks for, and `.gate.d/02-data.ts` sets the spec fetch's `dir` from
+> `SPEC_DATA.name` in `apps/wasm/src/spec/data.ts`. `test/remote.test.ts`'s B1 case checks a fetch whose data is under
+> its `dir` (fails with the old `src/remote.ts`).
 - `test/same-plans.test.ts` documents the one difference from the phase-7 snapshot: `data:spec` left the spec suites'
   needs (difference 3).
 - Tests: `test/remote.test.ts` ("a suite's own fetch runs in its job"): a host with no data, a suite whose fetch makes

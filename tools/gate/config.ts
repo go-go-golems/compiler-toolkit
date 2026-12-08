@@ -149,7 +149,7 @@ const KEYS = {
   campaign: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces'], optional: ['variant', 'inputs', 'needs', 'engine', 'argv', 'maxItems'] },
   timing: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'argv'], optional: ['variant', 'inputs', 'needs', 'engine', 'results'] },
   proposal: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'why'], optional: ['variant', 'inputs', 'needs', 'engine'] },
-  fetch: { required: ['name', 'what', 'argv'], optional: ['timeout'] },
+  fetch: { required: ['name', 'what', 'argv'], optional: ['timeout', 'dir'] },
   event: { required: ['sentBy', 'runs', 'take', 'tier', 'mayTakeEverything', 'campaigns', 'timing', 'preemptible'], optional: ['campaignItems', 'budgetMin', 'maxItems'] },
   server: { required: ['host', 'hosts', 'sshHosts', 'dir', 'socket'], optional: ['dashboard'] },
   inputs: { required: [], optional: ['own', 'paths', 'tools', 'npm', 'unenforced'] },

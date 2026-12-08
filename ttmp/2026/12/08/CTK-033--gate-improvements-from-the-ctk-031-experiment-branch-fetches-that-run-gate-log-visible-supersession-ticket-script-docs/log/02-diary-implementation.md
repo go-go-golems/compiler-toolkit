@@ -959,3 +959,65 @@ headroom and overrun jobs; link DIR links what is new (CTK-033 C8, C9, C10)"
 
 ### Technical details
 - `waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates`.
+
+## Step 17: the final `test --here`, and a false note in B1 it exposed
+
+The brief's final check, `npm run gate -- test --here --base origin/main` with `CTK_THIRD_PARTY` set, printed B1's
+note for the committed `spec` fetch although the spec data was on this machine. B1's note looked for a fetch's data
+under the fetch's name, and the spec fetch's data has another name. Fixed with an optional `Fetch.dir`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("Once at the end: `npm run gate -- test --here --base origin/main` …").
+**Assistant interpretation:** Run the final check and report what it selected and its verdict line.
+**Inferred user intent:** The branch's own gate passes on its own tree.
+**Commit (code):** see Step 18 for the fix's commit.
+
+### What I did
+- `plan test --base origin/main` (tree e87f5c52e7d4): 18 demands: `test/tools/gate`, 13 type-checks (every workspace,
+  because `.gate.d/` and `package.json` changed: "reaches every suite"), `spec/native` and `bench` on x64 and arm64.
+- Started `CTK_THIRD_PARTY=…/_third_party npm run -s gate -- test --here --base origin/main` in the background (stdout
+  `/tmp/ctk033-final-here.out`, stderr `/tmp/ctk033-final-here.err`). Its stderr: `--here runs x64 only: 2 demands of
+  other architectures left out (spec/native, bench)`, `submitted r1: test ctk-033/gate-improve`, and
+  `spec/native: fetch spec (the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)) runs before its jobs,
+  on each host that runs one: no host has its data yet`, though `…/_third_party/wasm-spectest-wazero-1.9.0` exists.
+- Cause: `src/remote.ts` asked the hosts (`has`) for `_third_party/<fetch name>`; the spec fetch is named `spec`.
+- Fix: `types.ts` `Fetch.dir?` (config.ts `KEYS.fetch` optional), `src/remote.ts` looks for `f.dir ?? f.name`,
+  `.gate.d/02-data.ts` sets `dir` from `SPEC_DATA.name` (its default export is now `async`, loading
+  `apps/wasm/src/spec/data.ts` with the same helper as the pins). `loadConfig` gives `fetches.spec.dir =
+  "wasm-spectest-wazero-1.9.0"`. Test: the B1 remote case submits a fetch named `named-otherwise` with `dir: 'new-data'`
+  (present): no note; with the old `src/remote.ts` the case fails. Docs: config-api §8.5 (field row and prose); design
+  doc B1 correction note.
+
+### Why
+- The note is B1's promise that a branch's new data is announced; a note that fires on every request is noise that
+  teaches agents to ignore it.
+
+### What worked
+- The fetch table row I added by hand is what the generator writes (`08-config-api-fields.ts --write` differs only in
+  the pre-existing `dashboard` row, restored).
+
+### What didn't work
+- My B1 as-built claim ("a request on the committed `spec` fetch prints nothing new") was false; corrected in the
+  design doc with an attributed note.
+- The first `--here` run's jobs read the live worktree (`--here` uses the worktree as the tree), and I edited files
+  while it ran, so its verdict is not a verdict of one tree. It is left to finish; the final check is run again after
+  the fix is committed, with the worktree untouched.
+
+### What I learned
+- B1's tests used fetches whose names equal their directories, which hid the mismatch; only real configuration showed it.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- `.gate.d/02-data.ts`'s default export is now `async` and imports `apps/wasm/src/spec/data.ts` at load (the pins
+  provider already did, later).
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show <Step 18's commit> -- tools/gate/src/remote.ts .gate.d/02-data.ts tools/gate/types.ts`.
+
+### Technical details
+- N/A.

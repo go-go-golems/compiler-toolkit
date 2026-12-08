@@ -540,10 +540,11 @@ export class Remote {
     // are no need, since its job runs them on whichever host runs it (CTK-033 B1), but a note says when one makes data
     // that no host has yet
     const needs = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:')))];
-    const fetches = new Map<string, { what: string; suites: Set<string> }>();
+    const fetches = new Map<string, { what: string; dir: string; suites: Set<string> }>();
     for (const d of spec.demands)
       for (const f of d.run?.fetch ?? []) {
-        const e = fetches.get(f.name) ?? { what: f.what, suites: new Set<string>() };
+        // its data's directory: the fetch's `dir`, or its name (the spec fetch's data is wasm-spectest-wazero-1.9.0)
+        const e = fetches.get(f.name) ?? { what: f.what, dir: f.dir ?? f.name, suites: new Set<string>() };
         e.suites.add(d.suite ?? d.family);
         fetches.set(f.name, e);
       }
@@ -555,7 +556,7 @@ export class Remote {
         const unknown = needs.filter(n => !st.spec.data?.includes(n));
         if ((!unknown.length && !fetches.size) || !h.link) return;
         try {
-          const r = await this.ask(name, { op: 'has', paths: [...new Set([...unknown.map(n => n.slice(5)), ...fetches.keys()])] }, 30_000);
+          const r = await this.ask(name, { op: 'has', paths: [...new Set([...unknown.map(n => n.slice(5)), ...[...fetches.values()].map(f => f.dir)])] }, 30_000);
           const present = r['present'] as string[];
           const data = present.map(p => `data:${p}`).filter(n => unknown.includes(n));
           if (data.length) st.spec = { ...st.spec, data: [...(st.spec.data ?? []), ...data] };
@@ -568,7 +569,7 @@ export class Remote {
     );
     if (asked)
       for (const [name, f] of fetches)
-        if (!fetched.has(name)) notes.push(`${[...f.suites].join(', ')}: fetch ${name} (${f.what}) runs before its jobs, on each host that runs one: no host has its data yet`);
+        if (!fetched.has(f.dir)) notes.push(`${[...f.suites].join(', ')}: fetch ${name} (${f.what}) runs before its jobs, on each host that runs one: no host has its data yet`);
     const id = this.sched.submit(spec, Date.now());
     notes.push(...this.supersession(id));
     this.emit('request', { id, what: 'submitted' });

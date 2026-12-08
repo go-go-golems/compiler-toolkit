@@ -279,6 +279,12 @@ test('remote: a suite\'s own fetch runs in its job: data no host has yet reaches
     const again = await remote.submit({ ...request('test', [dm], 'bob'), tree: TREE });
     assert.doesNotMatch(again.notes.join('\n'), /no host has its data yet/);
     await remote.report(again.id);
+    // a fetch whose data is not under its name says where it is (Fetch.dir, as the spec fetch's
+    // wasm-spectest-wazero-1.9.0): present there, no note; under its name only, the note
+    const named = { ...FETCH, name: 'named-otherwise', dir: 'new-data' };
+    const dir = await remote.submit({ ...request('test', [demand('fetching', { needs: needsOf(s), itemize: false, run: { ...run('fetching')!, fetch: [named] } })], 'cy'), tree: TREE });
+    assert.doesNotMatch(dir.notes.join('\n'), /no host has its data yet/);
+    remote.cancel(dir.id);
   } finally {
     d.stop();
     await remote.close();

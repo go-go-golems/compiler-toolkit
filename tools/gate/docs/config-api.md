@@ -585,6 +585,7 @@ declares; this repository's is `check/ticket-references` (`node tools/gate/refs.
 | `what` | `string` | yes |  |
 | `argv` | `string[]` | yes |  |
 | `timeout` | `number` |  | its timeout in minutes (default 10) |
+| `dir` | `string` |  | where its data is under the host's third-party directory, when that is not its name: what a submission looks for to say whether any host has the data yet (default: the name) |
 <!-- /fields:fetch -->
 
 A command of the repository, run in the tree's root before every job of a suite that names it in `fetch`, on whichever
@@ -598,7 +599,9 @@ that job are `error` with the message `fetch NAME failed on HOST (exit N): <its 
 retried, and the host is not blamed (no drain). `npm run gate -- log ID` shows the fetch's output, at the top of the
 job's log. A fetch is the job's work, not something a
 host must have: a fetch a branch adds (in a `.local` script, say) makes its data on the first request, and the submission
-says so (`spec/eh: fetch eh-data (…) runs before its jobs, on each host that runs one: no host has its data yet`). Data
+says so (`spec/eh: fetch eh-data (…) runs before its jobs, on each host that runs one: no host has its data yet`); it
+looks for the data under the host's third-party directory by the fetch's `dir`, or its name. This repository's `spec`
+fetch sets `dir` to `wasm-spectest-wazero-1.9.0`, read from `apps/wasm/src/spec/data.ts` (`.gate.d/02-data.ts`). Data
 that must already be on a host, because nothing in the repository can make it (the Game Boy ROMs), is a suite's `data`,
 not a `fetch`.
 

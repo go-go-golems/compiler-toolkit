@@ -214,6 +214,9 @@ export interface Fetch {
   argv: string[];
   /** its timeout in minutes (default 10) */
   timeout?: number;
+  /** where its data is under the host's third-party directory, when that is not its name: what a submission looks
+   * for to say whether any host has the data yet (default: the name) */
+  dir?: string;
 }
 
 /** where gated runs (src/deploy.ts): the server's host, the hosts it schedules on, those whose executors it starts over

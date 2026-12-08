@@ -350,4 +350,141 @@ server's start and in `db report`.
 
 ## 9. The analysis
 
-Filled in when the backfill has run: the numbers behind CTK-036's facts, and the questions of §2.
+### 9.1 Source and method
+
+The numbers below come from an import of the copy of gated's state taken on uu at 2026-12-08 21:23 UTC
+(`~/ctk-uu/gate-history/20261208T2123Z/`: `state/`, `state.phase4-20261207/`, `jobs/`):
+
+```text
+node tools/gate/src/db.ts import --db gate.db --state state.phase4-20261207 --state state --jobs jobs
+  state.phase4-20261207: server fd8d59, 1993 rows in 0.0 s
+  state: server 0cfb9f, 136855 rows in 1.3 s          (88 requests, 1,411 jobs, 130,686 items; a 15 MB file)
+python3 -I scripts/01-analysis.py gate.db              (its output: scripts/01-analysis.out.md)
+```
+
+Server 0cfb9f ran 1,178 jobs from 2026-12-08 01:00 to 21:22 UTC. Every figure is a query over recorded times, slots
+and item lines; none is estimated.
+
+A note on units: a **slot** is what the scheduler counts as a core. On uu it is a physical core with its SMT sibling,
+for example CPUs `0,16` (`.gate.d/01-hosts.ts`), so a job given 2 slots may run 4 hardware threads. On bling a slot is
+one CPU.
+
+The import has no CPU figures, and no block history beyond each job's last reason. Those accrue only once the server
+records live (§9.5).
+
+### 9.2 CTK-036's placeholders
+
+| placeholder (CTK-036 §6–7, §21) | value | from |
+|---|---|---|
+| `R1454_END` | 21:14:58 UTC | `requests.finished_at` |
+| `R1454_TOOK`, `R1454_HELD` | 56.8 min (submitted 20:18:12) | the same |
+| `R1454_VERDICT` | FAIL, **not** for the expected reason. The one failed cell was `micropython/micropython ours: trap: wasm trap: unreachable`, a real bug: tools/bench built clang's MicroPython without the manifest's `-fgc-roots=gc_collect`, so its collector freed live objects. Fixed on `ctk-032/eh` in b9110ee (CTK-032). r1379's FAIL, on main, was the expected one (`malformed section id`) | the job's log, `bench.ts check` |
+| `J1456_BUILD` | 20:38:12 → 20:44:08 (5.9 min) | `#gate in …` and timed.sh's `before:` (15:44:08 −05:00) |
+| `J1456_REBUILD` | 20:44:08 → 20:50:12 (6.1 min) | the results' `started` |
+| `J1456_ROUNDS` | 5 rounds of 296.7–297.7 s, 20:50:12 → 21:14:58 (24.8 min) | the results' rounds |
+| `J1456_END`, `J1456_HOW` | 21:14:58; exit 1 after 2,206.3 s (the cell above) | `end.json`, timed.sh's `after:` |
+| `BUILD_TOTAL` | 6.2 + 6.0 + 6.4 + 5.9 = 24.5 min of single-threaded build holding `timing` | the four jobs' build phases |
+| `J1456_USE` | 0.0 of 441.3 gate core-minutes (0 %) | other uu jobs' slots × overlap |
+| `IDLE_TOTAL` | 1,280 of 1,360 gate core-minutes not given to any job during j1380, j1420, j1455 and j1456 | the same, summed |
+| `ACTUAL_J1456` | 36.8 min, against "about 11.2 min left" at its start | `jobs` |
+| `TODAY_HELD` | 56.5 + 56.8 = 113.3 min | r1379, r1454 |
+| `FIRST_TO_BOTH` | 129.8 min (19:05:12 → 21:14:58) | r1379 submitted, r1454 ended |
+
+CTK-036's own measured values check out against the database: j1380 used 64.5 of 240.1 gate core-minutes beside it,
+j1420 14.9 of 438.1, j1455 0.0 of 240.0; r1407's torture job waited 39.7 min and delayed the verdict 32.0 min.
+
+### 9.3 What the record shows beyond CTK-036
+
+1. **Requests wait in the queue, not on their work.**
+
+   | event | requests | mean latency | the last job's mean wait | the last job's mean run |
+   |---|---|---|---|---|
+   | checkpoint | 16 | 22.3 min | 19.4 min | 3.7 min |
+   | pr | 19 | 9.7 min | 8.0 min | 1.7 min |
+   | test | 28 | 3.1 min | 0.7 min | 2.3 min |
+
+   On uu, jobs spent 9,138 minutes queued for 1,687 minutes of running (bling: 450 for 251).
+
+2. **While jobs queued for uu, its slots were booked; most of the free ones were held for `test`.** In the 375 minutes in
+   which jobs were queued for uu:
+   - 10–12 of its 12 slots were given out for 291 minutes;
+   - 76 % of its slot-minutes were given out in all;
+   - the commonest state, 10 given for 259 minutes, is the headroom policy
+     (`headroom: {share: 0.17, forRankAtMost: 1}`). Jobs waiting in it say "waiting for 2 cores on uu (and 2 kept for
+     test work)": two slots stay free for `test` requests while checkpoint and pr jobs wait (pr 4,338 and checkpoint
+     3,331 of the waiting job-minutes in that state, test 19);
+   - in 36 of the 43 minutes in which a timed run held uu and jobs waited, at most 3 slots were given out (the
+     memory-heavy and quiet rules).
+
+   The hourly averages of given slots (`db report`'s last table: 1.5–9.8 on uu) look low because the queues come in
+   bursts: eight agents' checkpoints at once (the CTK-031 experiment) fill uu for an hour, then it idles.
+
+3. **The memory-heavy rule's cost, measured.** In two timed runs it held back 13 jobs for 59 queue-minutes (3 minutes of
+   their work):
+   - r1407's torture job waited 39.7 min for a 1.9-min run, which put its request's verdict 32.0 min late;
+   - during j1380, twelve test jobs waited 1.5–1.9 min each under the cap of other work beside a timed run.
+
+   Any timed run that overlaps a checkpoint repeats this. CTK-036's D6 (recalibrate, then relax) is supported by the
+   data.
+
+4. **Inside a job, the item times account for about one item at a time.** For a suite whose runner times its items, the
+   sum of item times over the job's own run time is about 1 when it runs one item at a time throughout, and about the
+   slots it was given when it keeps them busy:
+
+   | family (uu unless noted) | slots | jobs | run min | item time / own time |
+   |---|---|---|---|---|
+   | spec/native | 2 | 37 | 45 | 1.0 |
+   | spec/native (bling) | 2 | 43 | 54 | 1.0 |
+   | bench | 2 | 43 | 79 | 0.8 |
+   | corpus/c-testsuite | 2 | 28 | 30 | 1.1 |
+   | realworld/xz, realworld-rt/xz | 2 | 22, 16 | 96, 101 | 0.5 |
+   | libc-test | 1 | 22 | 55 | 0.4 |
+   | corpus/torture | 4 | 29 | 63 | 2.1 |
+   | realworld/micropython, -rt | 2 | 22, 16 | 104, 71 | 13.6, 17.4 (many items at once, inside its 2 slots) |
+
+   (Suites run whole report one item; zstd and sqlite time only part of an item, 0.0–0.1. Both are left out.)
+
+   If CPU follows item time, most suites keep one of the 2–4 hardware threads they hold busy, which is the user's
+   observation, and their `jobs:` could be smaller, letting uu run twice the jobs at once. This is not proven: item
+   time is not CPU, and a runner's work outside its items (startup, compiling a module before the items) does not
+   count. The CPU samples will settle it (§9.5).
+
+5. **Preparing jobs costs nothing that matters.** The run minus the job's own work (its tree, node_modules, the
+   enforcement copy) is 7 of 1,909 job-minutes (0.4 %). The largest is MicroPython's at 2.8 s a job.
+
+6. **The estimates are off by factors, for every kind of job, not only timed runs.** Run time over estimate:
+
+   | family | jobs | run / estimate |
+   |---|---|---|
+   | realworld-rt/sqlite | 9 | 4.3 |
+   | bench/timed | 5 | 3.8 |
+   | realworld/sqlite | 23 | 3.1 |
+   | spec/native-checked (bling) | 25 | 2.0 |
+   | spec/native | 41, 48 | 1.9 |
+   | realworld/xz | 25 | 0.4 |
+   | test/apps/workbench | 23 | 0.4 |
+
+   The scheduler's reservations, its backfilling and every forecast use them. CTK-036's F4 is a general problem, not
+   one of timing.
+
+### 9.4 What this changes in CTK-036
+
+- **Confirmed:**
+  - F1–F3: the build inside the timed job, the second build, and the job counted as one item;
+  - F8's cost;
+  - the placeholders (§9.2).
+- **Corrected:** r1454's FAIL was a real bug, not the expected failure, which is what CTK-036 assumed of r1379.
+  F10's point stands: a measurement's FAIL conflates the two, which is why nobody looked.
+- **Generalized:** F4 (§9.3 item 6) applies beyond timed runs.
+- **Added:** the headroom's share of the queue (§9.3 item 2) and the single-item-at-a-time pattern (§9.3 item 4). Both
+  cost more checkpoint latency than timed runs do, and both are configuration, not code.
+
+### 9.5 What needs the live record
+
+Three questions need the server to record live:
+- CPU used against slots given, per family (item 4);
+- how a wait splits between reasons (block history);
+- host load against slots given.
+
+Recording live needs the server redeployed from this branch, which is the user's decision. After a day of ordinary
+work, `npm run gate -- db report --since 24h` answers all three; this section will be extended with that day's numbers.

@@ -101,7 +101,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `wait_ms` | `started_at − queued_at` |
 | `run_ms` | `ended_at − started_at` |
 | `prep_ms` | `run_ms − own_ms`: preparing its tree, node_modules and enforcement copy |
-| `given` | `max(width, cores, 1)`: the cores it held |
+| `given` | `max(width, cores, 1)`: the core slots it held. A slot is what the host's configuration calls a core: on uu a physical core with its SMT sibling (`0,16`), so `used_cores` can reach twice `given` there; on bling one CPU |
 | `used_cores` | `cpu_ms / run_ms`: the cores it kept busy on average |
 | `use` | `used_cores / given` |
 

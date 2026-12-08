@@ -486,7 +486,7 @@ class Decoder {
         const sub = r.u32();
         info = FD_OPS[sub];
       }
-      if (!info || (info.proposal && !this.f[info.proposal])) { console.error('ILLEGAL opcode', b.toString(16), 'at offset', at); throw malformed('illegal opcode'); }
+      if (!info || (info.proposal && !this.f[info.proposal])) throw malformed('illegal opcode');
       const ins: Instr = { op: info.name, at };
       switch (info.imm) {
         case 'none':

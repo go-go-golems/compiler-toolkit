@@ -136,9 +136,12 @@ Spec chapter 3, with the reference algorithm's messages:
 
 ## 6. What this branch does not do
 
-- **The native backends do not select the `eh.*` ops.** The x86-64 and AArch64 backends throw on a tag import and know
-  nothing of `eh.*`. So the EH scripts run on the interpreter only; `spec/native` keeps passing because the v1/v2
-  suites have no EH module. §7 is the design for that part of the work, deliberately left whole rather than half-done.
+- ~~The native backends do not select the `eh.*` ops.~~ **Done in the continuation** (§7 below is what was built):
+  both backends select the thirteen `eh.*` ops as `ctkw_eh_*` runtime calls, the descriptor carries the tags, and an
+  uncaught exception is the host protocol's `exception` answer. The scripts pass on x86-64 and AArch64, plain and
+  checked. What a reader should know: the runtime's exception state is a thread-local, exceptions are never freed (an
+  `exnref` may outlive its handler), and a tag is linked by its type's canonical id *and* its rec-group key
+  (`abi.ts` `recKey`), because the spec's type identity tells a rec group's member from a standalone type.
 - **A `v128` in a tag's parameters**: the translator refuses the module (`UnsupportedError`), because a payload slot is
   one 8-byte word and a v128 is two.
 - **Typed function references** (0x63/0x64 value types, `(ref $t)`): one module of `try_table.wast` needs them; the
@@ -153,7 +156,7 @@ Spec chapter 3, with the reference algorithm's messages:
 - **The round trip through mid** (`--roundtrip`, the structurizer): the Wasm emitter writes no tag section and no
   `eh.*` op, so an EH module does not round-trip. The suite does not ask for it.
 
-## 7. What the native backends need (the next step, designed here and not implemented)
+## 7. The native backends (what was built)
 
 1. **A tag in the module descriptor.** `ctkw_module` (`apps/wasm/src/native/runtime.h`, `packages/backend/src/abi.ts`,
    `src/x64/module.ts`, `src/a64/module.ts`) gains `ntags` and a `ctkw_tag { uint32_t id; }` array: the instantiation
@@ -173,7 +176,13 @@ Spec chapter 3, with the reference algorithm's messages:
    of a thread-local via the call, then a compare and a jump); the unwind block is `ret` of zeros; the dispatch is a
    chain of compare-and-branch. No new calling convention, no new terminator, no change to the register allocator.
 5. **The suite**: `spec/eh-native` and `spec/eh-native-checked` on x64 and arm64, in the ticket's gate file next to
-   `spec/eh-interp`, with the counts the scripts give.
+   `spec/eh-interp`, with the counts the scripts give. `apps/wasm/test/native.test.ts` has a small script of its own
+   (payload, `catch_ref`, `throw_ref`, an uncaught exception, and a call after it) so the compiled engine is covered by
+   the package tests too, not only by the spec suite.
+
+Everything else in that list is what the code does; one correction to it, found while implementing: the tag import
+carries the rec-group key in the descriptor's spare `c` field (there is no room for a new field without moving every
+other offset), and the tag section's entries are `ctkw_tagdecl { type, reckey }`.
 
 ## 8. Tests
 

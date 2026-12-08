@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHost } from '../src/native/build.ts';
 import { runScriptNative } from '../src/spec/native.ts';
-import { wasm, I } from './asm.ts';
+import { E, wasm, I } from './asm.ts';
 
 const work = join(dirname(fileURLToPath(import.meta.url)), '../out/native');
 const host = buildHost(work);
@@ -53,6 +53,57 @@ for (const [name, checked] of [
     assert.deepEqual(r.failures, []);
     assert.ok(r.passed > 0 && r.unsupported === 0, `passed ${r.passed}, unsupported ${r.unsupported}`);
   });
+
+test('native: exception handling — a payload, catch_ref, throw_ref, and an uncaught exception', async () => {
+  // the same small script on the compiled engine: the tag section, a throw with an i32 payload caught by try_table,
+  // a catch_ref whose exnref is dropped, a catch_all_ref whose exnref is thrown again, and an exception nobody catches
+  const dir = join(work, '../test-eh-native');
+  mkdirSync(dir, { recursive: true });
+  const mod = wasm({
+    types: [
+      [[], []], // 0
+      [['i32'], []], // 1: the tag's type
+      [[], ['i32']], // 2
+      [[], ['i32', 'exnref']], // 3: a catch_ref's label type: the tag's parameters, then the exception
+      [[], ['exnref']], // 4: a catch_all_ref's label type
+    ],
+    tags: [{ type: 1 }],
+    funcs: [
+      // $throw: (result i32) (throw $e (i32.const 42)) — never returns
+      { type: 2, body: [I.i32(42), E.throw(0)] },
+      // caught: (result i32) (block (result i32) (try_table (result i32) (catch $e 0) (call $throw)) (return))
+      { type: 2, body: [I.block('i32'), E.try_table('i32', [{ kind: 'catch', tag: 0, label: 0 }]), I.call(0), I.end, I.return, I.end], export: 'caught' },
+      // uncaught: (call $throw)
+      { type: 0, body: [I.call(0), I.drop], export: 'uncaught' },
+      // ref: (result i32) the exnref of a catch_ref, dropped
+      {
+        type: 2,
+        body: [I.block(3), E.try_table(null, [{ kind: 'catch_ref', tag: 0, label: 0 }]), I.i32(7), E.throw(0), I.end, I.unreachable, I.end, I.drop],
+        export: 'ref',
+      },
+      // rethrow: (block (result exnref) (try_table (catch_all_ref 0) (throw $e (i32.const 9)) …)) (throw_ref)
+      {
+        type: 0,
+        body: [I.block(4), E.try_table(null, [{ kind: 'catch_all_ref', label: 0 }]), I.i32(9), E.throw(0), I.end, I.unreachable, I.end, E.throw_ref],
+        export: 'rethrow',
+      },
+    ],
+  });
+  writeFileSync(join(dir, 'eh.0.wasm'), mod);
+  const commands = [
+    { type: 'module', line: 1, filename: 'eh.0.wasm' },
+    { type: 'assert_return', line: 2, action: { type: 'invoke', field: 'caught', args: [] }, expected: [{ type: 'i32', value: '42' }] },
+    { type: 'assert_exception', line: 3, action: { type: 'invoke', field: 'uncaught', args: [] } },
+    { type: 'assert_return', line: 4, action: { type: 'invoke', field: 'ref', args: [] }, expected: [{ type: 'i32', value: '7' }] },
+    { type: 'assert_exception', line: 5, action: { type: 'invoke', field: 'rethrow', args: [] } },
+    // a second call after an exception left the module: the state is clean
+    { type: 'assert_return', line: 6, action: { type: 'invoke', field: 'caught', args: [] }, expected: [{ type: 'i32', value: '42' }] },
+  ];
+  writeFileSync(join(dir, 'eh.json'), JSON.stringify({ commands }));
+  const r = await runScriptNative('eh', { suite: 'eh', dir, work: join(dir, 'plain'), libDir: work, host, verify: true });
+  assert.deepEqual(r.failures, []);
+  assert.equal(r.passed, 6);
+});
 
 test('an assert_return whose call traps is a failure of that assertion; the script goes on (PR #5 review)', async () => {
   // the host replies `trap 1 unreachable` to f(); decoding that as result words threw and lost the whole script

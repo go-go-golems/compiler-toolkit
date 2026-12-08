@@ -728,6 +728,23 @@ against them.
 
 **Size.** S.
 
+**As built (2026-12-08).** As designed, with these details the design did not fix:
+
+- `checkTake` (`config.ts`) checks a row's `when` and `strength` values as well as its keys, for an event's own rows and
+  for joined ones alike (before, a misspelt `when` was accepted and the row never held).
+- `config`'s summary line names each joined row with its file (`events test, pr (1 row joined: test extra/a by
+  45-x.local.ts)`), besides the per-file count and `--json`'s `joins`.
+- `test/selfcontained.test.ts` lists `#gate/lib.ts` as a specifier `test/toy.test.ts` holds as data (the text of the
+  toy's scripts), so the scan still checks that file's own imports.
+- The user guide's worked example (§2.2) imports `#gate/lib.ts` and its `package.json` declares the entry; CTK-029's
+  `scripts/07-toy-repository.sh`, which writes that example out, is that ticket's history and was left as it is (its
+  `./lib.ts` inside `.gate.d/` still works).
+- Tests, each failing without the change (config.ts, load.ts, plan.ts, cli.ts, index.ts restored to HEAD):
+  `test/config.test.ts` "g.join adds a row … from a file of any number" (`05-join.mjs: g.join is not a function`) and
+  "a join to an event nobody declares …"; `test/toy.test.ts` "a ticket script numbered 45 imports #gate/lib.ts and
+  joins its suite to test" (without the change, the relative import's error has no hint and `g.join` does not exist).
+  `test/same-plans.test.ts` passes unchanged after this repository's `.gate.d/` moved to `#gate/lib.ts`.
+
 ### 6.1 D1 — "A suite of your own" (rank 4)
 
 *Depends on D0 (section 6.0): the section is written around imports by name and `g.join`, not around numbering; the

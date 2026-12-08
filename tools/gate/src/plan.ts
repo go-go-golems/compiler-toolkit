@@ -126,6 +126,8 @@ export function plan(o: PlanOptions): Plan {
   const own = (f: Family) => reachOf(c.affected, f.inputs).own;
   const reached = (f: Family) => reachOf(c.affected, f.inputs).reached || configured(f);
   const holds = { own, reached, rest: (f: Family) => !reached(f) };
+  // a row g.join added names its file in the reason it gives (config.joins holds the same row objects)
+  const joinedBy = new Map((o.table ? [] : (cat.config.joins ?? [])).map(j => [j.take, j.file]));
   const picks: Choice[] = [];
   const onRequest: string[] = [];
   const askFor = { engines: new Set<string>(), named: new Set<string>() };
@@ -144,7 +146,8 @@ export function plan(o: PlanOptions): Plan {
       }
       continue;
     }
-    picks.push({ family: f, strength: take.strength, why: take.why });
+    const by = joinedBy.get(take);
+    picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why });
   }
   // a type-check is redundant where the workspace's tests run: they type-check first
   const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));

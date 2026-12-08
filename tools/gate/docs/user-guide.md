@@ -97,7 +97,9 @@ That is the whole contract between the gate and a runner (§3).
 
 ### 2.2 The configuration
 
-Three scripts and a helper. The numbers order them; a file not named `NN-name.{js,ts,mjs,mts}` is not loaded.
+Three scripts and a helper. The numbers order them; a file not named `NN-name.{js,ts,mjs,mts}` is not loaded. A number
+only matters between definitions of the same name (a later `replace` wins); the helper is imported by name,
+`#gate/lib.ts`, which the repository's `package.json` maps to `.gate.d/` (config-api §1.1).
 
 ```ts
 // .gate.d/01-hosts.ts — one host: this machine (no ssh), two cores, its scratch space under root
@@ -111,7 +113,7 @@ export default (g: GateConfig) => {
 ```ts
 // .gate.d/10-suites.ts — one suite per workspace: its runner, its items, what it must pass
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ARCH } from './lib.ts';
+import { ARCH } from '#gate/lib.ts';
 
 const suite = (ws: string): Suite => ({
   name: `test/${ws}`,
@@ -156,7 +158,8 @@ export default (g: GateConfig) => {
 
 `lib.ts` exports `ARCH`. (The script writes this machine's architecture into `01-hosts.ts` and `lib.ts`, and `DIR-host`,
 beside the repository, into `root`.) The repository's `package.json` says `"type": "module"`, which makes the `.ts` files ES
-modules; in a CommonJS repository name them `.mts`.
+modules (in a CommonJS repository name them `.mts`), and declares `"imports": { "#gate/*": "./.gate.d/*" }`, which lets
+any script, in `.gate.d/` or in a ticket's folder, import the helper as `#gate/lib.ts`.
 
 Every suite declares `workspaces`, and with them what it reads (§5). `expect: { k: { min: 3 } }` says that the record
 key `k` must count at least three passes.
@@ -851,6 +854,11 @@ Three rules keep overrides contained:
 
 `unlink` removes the links (`removed .gate.d/50-slow-b.local.ts`). `link` refuses a file outside the worktree and a name
 that is already taken.
+
+A ticket's script imports `.gate.d/`'s shared code by name (`import { ARCH } from '#gate/lib.ts'`: a relative
+`./lib.ts` would resolve in the ticket's folder, where the file lives), and adds its own suite to an event with
+`g.join('test', row)`, from a file of any number; only an override of a shared definition (`replace`) needs a number
+above that definition's file (config-api §1.1, §6).
 
 ## 10. `--here`: CI and the laptop
 

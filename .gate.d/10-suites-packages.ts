@@ -9,7 +9,7 @@
 // enforced: a job that reads a file of the tree outside them fails, naming it.
 
 import type { Arch, Expectation, GateConfig, InputDecl } from '@go-go-golems/ctk-gate';
-import { ALL, at, byArch, COMPILER_RT, GATE_READS, NATIVE_TOOLS, NODE, WASI_LIBC, WORKSPACE_PACKAGES } from './lib.ts';
+import { ALL, at, byArch, COMPILER_RT, GATE_READS, NATIVE_TOOLS, NODE, WASI_LIBC, WORKSPACE_PACKAGES } from '#gate/lib.ts';
 
 interface TestSpec {
   ws: string;

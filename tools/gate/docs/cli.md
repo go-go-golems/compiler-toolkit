@@ -275,9 +275,13 @@ $ npm run -s gate -- config
   on request: interp, rv32emu; inert: ttmp/; server: uu (hosts uu, bling); data pins: 18
 ```
 
+A file that adds rows to events with `g.join` counts them (`45-eh.local.ts -> ttmp/…/gate/45-eh.ts (this worktree's own):
+1 suite, 1 join`), and the summary line names each joined row with its file (`events test, …, campaign (1 row joined:
+test spec/eh by 45-eh.local.ts)`).
+
 `--json` prints the same as an object: `root`, `hash`, `localHash`, `files` (each with `declares`), `ignored`, the
-names of the suites, campaigns, timing families, proposals, hosts and events, `inputRules`, `onRequest`, `inert`,
-`server` and `pins`.
+names of the suites, campaigns, timing families, proposals, hosts and events, `joins` (each `{ event, suites, when,
+strength, file }`), `inputRules`, `onRequest`, `inert`, `server` and `pins`.
 
 ## `link FILE…|DIR` and `unlink [NAME…]`
 

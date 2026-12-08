@@ -108,3 +108,36 @@ test("this repository's .gate.d/ type-checks against the package's types", () =>
   const tsc = join(REPO, 'node_modules/.bin/tsc');
   execFileSync(tsc, ['-p', join(REPO, '.gate.d/tsconfig.json')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 });
+
+// ------------------------------------------------------------------ composition (CTK-033 D0)
+
+const EVENT = (take: string) =>
+  `g.event('test', { sentBy: 'a', runs: 'b', tier: null, mayTakeEverything: false, campaigns: 'none', timing: false, preemptible: false, take: [${take}] });`;
+const OWN = "{ suites: ['s1'], when: 'reached', strength: 'required', why: 'its own row' }";
+const JOIN = "g.suite(" + SUITE('s2') + "); g.join('test', { suites: ['s2'], when: 'reached', strength: 'recommended', why: 'joined' });";
+
+test('config: g.join adds a row to an event from a file of any number, after its own rows; its file is known', async () => {
+  const at = async (name: string) => load({ '10-s.mjs': `g.suite(${SUITE('s1')}); ${EVENT(OWN)}`, [name]: JOIN, '50-r.mjs': `g.event.replace('test', p => ({ ...p, runs: 'c' }));` });
+  const early = await at('05-join.mjs');
+  const late = await at('95-join.mjs');
+  // the same rows in the same order whatever the joining file's number: its own rows first, as the last replace left them
+  assert.deepEqual(early.events, late.events);
+  assert.deepEqual(late.events.test!.take.map(t => [t.suites.join(), t.why]), [['s1', 'its own row'], ['s2', 'joined']]);
+  assert.equal(late.events.test!.runs, 'c');
+  assert.deepEqual(late.joins.map(j => [j.event, j.file]), [['test', '95-join.mjs']]);
+  assert.equal(late.origin.get('join:test:0')?.file, '95-join.mjs');
+  // joins are not visible while the files load
+  await load({ '05-j.mjs': JOIN, '10-s.mjs': `g.suite(${SUITE('s1')}); ${EVENT(OWN)} if (g.event.get('test').take.length !== 1) throw new Error('a join is visible');` });
+});
+
+test('config: a join to an event nobody declares, or naming no suite, fails with the event and the file', async () => {
+  const bad = async (files: Record<string, string>, re: RegExp) => assert.rejects(load(files), re);
+  await bad({ '45-j.mjs': JOIN }, /45-j\.mjs: join test: no file declares event test \(events: none\)/);
+  await bad({ '10-s.mjs': `g.suite(${SUITE('s1')}); ${EVENT(OWN)}`, '45-j.mjs': JOIN, '95-gone.mjs': "g.event.remove('test');" }, /45-j\.mjs: join test: no file declares event test/);
+  await bad({ '10-s.mjs': `g.suite(${SUITE('s1')}); ${EVENT(OWN)}`, '45-j.mjs': "g.join('test', { suites: ['nothing/*'], when: 'reached', strength: 'required', why: 'w' });" }, /45-j\.mjs: join test: nothing\/\* names no suite/);
+  await bad({ '10-s.mjs': `g.suite(${SUITE('s1')}); ${EVENT(OWN)}`, '45-j.mjs': "g.join('test', { suites: ['*'], when: 'rest', strength: 'required', why: 'w' });" }, /45-j\.mjs: join test: a row takes `\*` rest, which selects every suite/);
+  await bad({ '45-j.mjs': "g.join('tset', { suites: ['s'], when: 'reached', strength: 'required', why: 'w' });" }, /45-j\.mjs: join tset: no event tset \(test, checkpoint/);
+  await bad({ '45-j.mjs': "g.join('test', { suites: ['s'], when: 'reached', strength: 'required' });" }, /45-j\.mjs: join test, its row: `why` is required/);
+  // replace still needs the event declared before it, and now says what to do instead
+  await bad({ '45-r.mjs': "g.event.replace('test', p => p);", '90-e.mjs': `g.suite(${SUITE('s1')}); ${EVENT(OWN)}` }, /45-r\.mjs: event test: replace of an event no file before this one declared \(files load by number; to add a suite to an event from a file of any number: g\.join\('test', row\)\)/);
+});

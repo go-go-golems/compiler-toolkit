@@ -143,7 +143,7 @@ function configLinks(cmd: 'link' | 'unlink', args: string[]): number {
 
 /** `gate config [--json]`: what the configuration is, and which file declared what */
 function showConfig(c: Config, args: string[]): number {
-  const kinds = ['suite', 'campaign', 'timing', 'proposal', 'host', 'fetch', 'event', 'inputRule'];
+  const kinds = ['suite', 'campaign', 'timing', 'proposal', 'host', 'fetch', 'event', 'join', 'inputRule'];
   const byFile = new Map<string, string[]>();
   for (const [key, o] of c.origin) {
     const [kind] = key.split(':');
@@ -165,6 +165,7 @@ function showConfig(c: Config, args: string[]): number {
           proposals: c.proposals.map(x => x.name),
           hosts: Object.keys(c.hosts),
           events: Object.keys(c.events),
+          joins: c.joins.map(j => ({ event: j.event, suites: j.take.suites, when: j.take.when, strength: j.take.strength, file: j.file })),
           inputRules: c.inputRules,
           onRequest: c.onRequest,
           inert: c.inert,
@@ -187,7 +188,7 @@ function showConfig(c: Config, args: string[]): number {
   }
   for (const i of c.ignored) out.push(`  not loaded: ${i}`);
   out.push(
-    `  ${c.suites.length} suites, ${c.campaigns.length} campaigns, ${c.timings.length} timing families, ${c.proposals.length} proposals; hosts ${Object.keys(c.hosts).join(', ')}; events ${Object.keys(c.events).join(', ')}`,
+    `  ${c.suites.length} suites, ${c.campaigns.length} campaigns, ${c.timings.length} timing families, ${c.proposals.length} proposals; hosts ${Object.keys(c.hosts).join(', ')}; events ${Object.keys(c.events).join(', ')}${c.joins.length ? ` (${c.joins.length} row${c.joins.length === 1 ? '' : 's'} joined: ${c.joins.map(j => `${j.event} ${j.take.suites.join(',')} by ${j.file}`).join('; ')})` : ''}`,
     `  on request: ${c.onRequest.join(', ') || 'none'}; inert: ${c.inert.join(', ') || 'none'}; server: ${c.server ? `${c.server.host} (hosts ${c.server.hosts.join(', ')})` : 'none'}; data pins: ${Object.keys(c.pins).length}`,
   );
   process.stdout.write(`${out.join('\n')}\n`);

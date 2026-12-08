@@ -3,7 +3,7 @@
 // wants that nothing runs yet (the simulation's scenarios use them).
 
 import type { GateConfig } from '@go-go-golems/ctk-gate';
-import { WASI_LIBC } from './lib.ts';
+import { WASI_LIBC } from '#gate/lib.ts';
 
 /** the timed run of a timing request: build on a throughput core, then the timed run under tools/uu/timed.sh on uu's
  * reserved CPU (tools/uu/README.md); `tools/bench/uu.sh LABEL …` submits it (`npm run gate -- timing --label …`) */

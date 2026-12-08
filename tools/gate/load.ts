@@ -13,7 +13,10 @@
 //
 // Each file's default export is a function of a GateConfig (config.ts); it may be async. A file is imported by its
 // real path (a `.local` link's target), with its content's hash in the URL, so that its own relative imports resolve
-// where it lives and a changed file is loaded again in the same process.
+// where it lives and a changed file is loaded again in the same process. Shared code is imported by name, not by a
+// relative path: `import { ALL } from '#gate/lib.ts'`, a subpath import the repository's package.json declares
+// (`"imports": { "#gate/*": "./.gate.d/*" }`), which Node resolves from the importing file's real path, so the same
+// line works in .gate.d/ and in a ticket's folder (docs/config-api.md §1.1). A failed import says so.
 
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
@@ -96,7 +99,7 @@ export async function loadConfig(root: string, o: LoadOptions = {}): Promise<Con
     try {
       mod = (await import(`${pathToFileURL(f.path).href}?sha256=${f.sha256.slice(0, 16)}`)) as { default?: unknown };
     } catch (e) {
-      throw new ConfigError(`${CONFIG_DIR}/${f.name}: ${(e as Error).message.split('\n')[0]}`);
+      throw new ConfigError(`${CONFIG_DIR}/${f.name}: ${(e as Error).message.split('\n')[0]}${importHint(f, e as Error & { code?: string })}`);
     }
     if (typeof mod.default !== 'function') throw new ConfigError(`${CONFIG_DIR}/${f.name}: its default export is not a function of the configuration (export default (g: GateConfig) => { … })`);
     try {
@@ -112,6 +115,16 @@ export async function loadConfig(root: string, o: LoadOptions = {}): Promise<Con
     ignored,
     o.workspaces,
   );
+}
+
+/** what to do about an import that failed: a `#` import the repository's package.json does not declare, or a `.local`
+ * file's relative import (it resolves from the file's own directory, the ticket's, not from .gate.d/) */
+function importHint(f: ConfigFile, e: Error & { code?: string }): string {
+  if (e.code === 'ERR_PACKAGE_IMPORT_NOT_DEFINED')
+    return ` (the repository's package.json declares no such subpath import: "imports": { "#gate/*": "./${CONFIG_DIR}/*" } lets every script import ${CONFIG_DIR}/'s shared code as #gate/NAME)`;
+  if (e.code === 'ERR_MODULE_NOT_FOUND' && f.local && !/Cannot find (module|package) '#/.test(e.message))
+    return ` (a linked file's relative imports resolve from its own directory, ${f.target ? `${dirname(f.target)}/` : 'where it lives'}, not from ${CONFIG_DIR}/: import ${CONFIG_DIR}/'s shared code by name, as '#gate/lib.ts')`;
+  return '';
 }
 
 // ------------------------------------------------------------------ link and unlink

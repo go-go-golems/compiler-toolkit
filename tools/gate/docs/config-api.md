@@ -27,7 +27,7 @@ export default (g: GateConfig) => {
 
 - **Order.** Files load by `NN` compared as a number (`2-x` before `10-y`), a tie broken by the rest of the name.
   Shared and `.local` files form one sequence. A later file sees what earlier ones declared and may replace or remove
-  it.
+  it. That is all a number means (§1.1).
 - **Types.** The `import type` line is erased when Node strips the types, so it needs no installed package at run
   time (the toy repository of the user guide has none). To type-check the scripts, `@go-go-golems/ctk-gate` must
   resolve: in this repository it is a workspace, linked in `node_modules`, and `.gate.d/tsconfig.json` extends the
@@ -39,6 +39,48 @@ export default (g: GateConfig) => {
 - **Errors.** Every check below throws a `ConfigError` whose message starts with the file being loaded. The command
   prints it as one line, `gate: <file>: …`, and exits 2.
 
+### 1.1 How a configuration is composed
+
+A configuration is many small files, some shared (`.gate.d/`), some a worktree's own (a ticket's `gate/` folder,
+linked as `.local`). Three principles keep them composable; every change to the API keeps them (CTK-033
+design-doc/01 §6.0, which also says what was considered instead).
+
+1. **A file's number is only precedence between definitions of the same name.** A `replace` or `remove` sees what
+   earlier files declared, and of two the later wins: a ticket's `.local` file numbered above a shared one overrides it
+   that way. Nothing else depends on a number.
+2. **Shared code is imported by name**, never by a path relative to where a file happens to live. The repository's
+   root `package.json` declares a subpath import, and every script uses it:
+
+   ```json
+   "imports": { "#gate/*": "./.gate.d/*" }
+   ```
+
+   ```ts
+   import { ALL, at, NODE } from '#gate/lib.ts';   // in .gate.d/10-suites.ts and in ttmp/…/CTK-123/gate/45-mine.ts alike
+   ```
+
+   Node resolves `#gate/…` from the importing file's real path, and a `.local` link is loaded by its target's real
+   path, so the line works in a ticket's folder too (a relative `./lib.ts` there would look in the ticket's folder). The
+   mapping is the repository's, not the gate's; `#gate/` is the name this repository and these docs use. An import
+   that fails says what to do: a `.local` file's relative import names the folder it resolved in and suggests
+   `#gate/…`; a `#gate/…` import in a repository without the entry names the entry to add.
+3. **Adding to something never requires replacing it.** A suite joins an event with `g.join(event, row)` (§6), from a
+   file of any number: joins are collected while the files load and appended to the event's own rows after the last
+   file. `g.event.replace` is for changing an event itself.
+
+So a ticket's script needs no particular number unless it overrides a shared definition:
+
+```ts
+// ttmp/2026/12/08/CTK-123--…/gate/45-eh.ts, linked as .gate.d/45-eh.local.ts
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+import { at, NODE } from '#gate/lib.ts';
+
+export default (g: GateConfig) => {
+  g.suite({ name: 'spec/eh', … });
+  g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: 'the EH spec suites (CTK-123)' });
+};
+```
+
 ### `GateConfig`
 
 | member | type | what it is |
@@ -47,6 +89,7 @@ export default (g: GateConfig) => {
 | `file` | `string` (read-only) | the name of the file being loaded |
 | `suite`, `host`, `campaign`, `timing`, `proposal`, `fetch` | `Declare<T>` | named declarations (§2) |
 | `event` | like `Declare<EventPolicy>`, keyed by event name | the event table (§6) |
+| `join(event, take)` | `void` | add a row to an event from a file of any number (§6) |
 | `inputRule(workspace, globs)` | `void` | what dependents read of a workspace (§8.1) |
 | `dataPins(provider)` | `void` | third-party data pins (§8.2) |
 | `onRequest(engines)` | `void` | engines whose suites run only when asked for (§8.3) |
@@ -357,6 +400,29 @@ For each suite, the planner uses the **first** row whose patterns match it and w
 At plan time, the planner also refuses a plan that takes every default suite of an event with `mayTakeEverything:
 false`, and refuses `pr` and `integrate` when a `.local` file is loaded.
 
+### `g.join(event, take)`: a row added to an event
+
+```ts
+g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: 'the EH spec suites (CTK-123)' });
+```
+
+Adds one `Take` to an event without replacing the event, whichever file declares the event and whatever the joining
+file's number (§1.1). Joins are collected while the files load; after the last file each is appended to its event's
+own rows (as the last `g.event.replace` left them), in the order the joins were declared. Since the planner uses the
+first row that takes a suite, a join adds a suite where the event's own rows do not take it for the change, and never
+changes the strength they give it. `g.event.get` during loading returns the event's own rows, without joins.
+
+`plan` prints a joined row's reason with its file (`why: the EH spec suites (CTK-123) (g.join in 45-eh.local.ts)`, also
+in each demand's `why`); `config` counts joins per file (`45-eh.local.ts -> …: 1 suite, 1 join`), names them in its
+summary, and lists them in `--json` (`joins`). A changed file reaches the suites it declares, not those it joins (as a
+changed event table reaches none).
+
+**Checks:** at the call, an event the gate knows (`join tset: no event tset (test, checkpoint, …)`) and a row with the
+keys and values of a `Take` (`join test, its row: \`why\` is required`); after every script ran, an event some file
+declares (`45-eh.local.ts: join test: no file declares event test (events: checkpoint, pr)`, also when a later file
+removed it), patterns that name a suite (`join test: spec/eh names no suite`), and no `*` row in an event that may not
+take everything. Each error names the joining file.
+
 ### Example: the `test` event of this repository
 
 ```ts
@@ -540,6 +606,8 @@ Once every file has loaded, `Builder.finish` checks what depends on all of them,
 - each campaign's, timing family's and proposal's `workspaces` exist;
 - each `inputRule`'s workspace exists;
 - each event pattern names at least one suite;
+- each `g.join` is to an event some file declares, and its patterns name suites; then the joins are appended to their
+  events' rows;
 - the server's hosts exist and have `ssh`, and its `sshHosts` are among its other hosts.
 
 These errors name the file that last declared the thing (`10-suites.ts: suite test/a: c is not a workspace (a, b)`).
@@ -550,7 +618,7 @@ These errors name the file that last declared the thing (`10-suites.ts: suite te
 
 | export | kind | what it is |
 |---|---|---|
-| `GateConfig`, `Declare`, `Config`, `ConfigFile`, `Origin` | types | the API above; the loaded configuration |
+| `GateConfig`, `Declare`, `Config`, `ConfigFile`, `Origin`, `Join` | types | the API above; the loaded configuration (`Config.joins`: the rows `g.join` added, each with its file) |
 | every type of `types.ts` | types | `Suite`, `Host`, `EventPolicy`, `Take`, `Campaign`, `Timing`, `Proposal`, `Fetch`, `ServerConfig`, `InputDecl`, `Expectation`, `Arch`, `Tool`, `Report`, `Tier`, `Event`, … |
 | `ConfigError` | class | what every check throws |
 | `itemsOf(items, count?)` | function | a family's items from a list or `{ prefix, count }` (`seed1` … `seedN`) |

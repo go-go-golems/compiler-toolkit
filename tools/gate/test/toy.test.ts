@@ -52,7 +52,7 @@ export default g => {
 
 const SUITES = `// 10-suites.ts — one suite per workspace
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ARCH } from './lib.ts';
+import { ARCH } from '#gate/lib.ts';
 
 const suite = (ws: string): Suite => ({
   name: \`test/\${ws}\`,
@@ -105,8 +105,9 @@ function toy(name: string): string {
     writeFileSync(join(repo, p), text);
   };
   const lock = { name: 'toy', lockfileVersion: 3, requires: true, packages: { '': { name: 'toy', workspaces: ['a', 'b'] }, a: { name: 'a' }, b: { name: 'b', dependencies: { a: '*' } }, 'node_modules/a': { resolved: 'a', link: true }, 'node_modules/b': { resolved: 'b', link: true } } };
-  // .gate.d/'s TypeScript is an ES module as the nearest package.json says (`.mts` in a CommonJS repository)
-  w('package.json', `${JSON.stringify({ name: 'toy', private: true, type: 'module', workspaces: ['a', 'b'] })}\n`);
+  // .gate.d/'s TypeScript is an ES module as the nearest package.json says (`.mts` in a CommonJS repository); its shared
+  // code is imported by name, #gate/lib.ts, from .gate.d/ and from a ticket's folder alike
+  w('package.json', `${JSON.stringify({ name: 'toy', private: true, type: 'module', workspaces: ['a', 'b'], imports: { '#gate/*': './.gate.d/*' } })}\n`);
   w('package-lock.json', `${JSON.stringify(lock)}\n`);
   w('.gitignore', 'node_modules/\n.gate.d/*.local.*\n');
   for (const ws of ['a', 'b']) {
@@ -352,4 +353,40 @@ export default (g: GateConfig) => {
   assert.ok(existsSync(join(tp, 'toy-data/answer.txt')));
   // the data is there now: no note
   assert.doesNotMatch(run().stderr, /no host has its data yet/);
+});
+
+test('toy: a ticket script numbered 45 imports #gate/lib.ts and joins its suite to test; test --here runs it (CTK-033 D0)', { timeout: 240_000 }, () => {
+  const repo = toy('join');
+  mkdirSync(join(repo, 'ticket/gate'), { recursive: true });
+  const script = (imports: string, adds: string) => `import type { GateConfig } from '@go-go-golems/ctk-gate';
+${imports}
+export default (g: GateConfig) => {
+  g.suite({ name: 'extra/a', what: "the ticket's suite", cwd: 'a', argv: ['node', 'run.mjs'], list: ['node', 'run.mjs', 'list'], report: 'records', arch: [ARCH], jobs: 1, minutes: 0.05, timeout: 2, workspaces: ['a'], expect: { k: { min: 3 } }, tiers: ['full'] });
+  ${adds}
+};
+`;
+  const JOIN = "g.join('test', { suites: ['extra/a'], when: 'reached', strength: 'required', why: \"the ticket's suite\" });";
+  const plan = () => gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'a/src/answer.txt']);
+  // the old ways fail, and their errors say what to do: a relative import resolves in the ticket's folder; a replace of
+  // an event the later 90-events.ts declares
+  writeFileSync(join(repo, 'ticket/gate/45-x.ts'), script("import { ARCH } from './lib.ts';", JOIN));
+  assert.equal(gate(repo, ['link', 'ticket']).status, 0);
+  assert.match(plan().stderr, /45-x\.local\.ts: Cannot find module .*ticket\/gate\/lib\.ts.* \(a linked file's relative imports resolve from its own directory, ticket\/gate\/, not from \.gate\.d\/: import \.gate\.d\/'s shared code by name, as '#gate\/lib\.ts'\)/);
+  writeFileSync(join(repo, 'ticket/gate/45-x.ts'), script("import { ARCH } from '#gate/lib.ts';", "g.event.replace('test', p => ({ ...p, take: [...p.take, { suites: ['extra/a'], when: 'reached', strength: 'required', why: 'w' }] }));"));
+  assert.match(plan().stderr, /45-x\.local\.ts: event test: replace of an event no file before this one declared .*g\.join\('test', row\)/);
+  // by name and joined: number 45 is fine
+  writeFileSync(join(repo, 'ticket/gate/45-x.ts'), script("import { ARCH } from '#gate/lib.ts';", JOIN));
+  const p = plan();
+  assert.equal(p.status, 0, p.stderr);
+  assert.match(p.stdout, /why: the ticket's suite \(g\.join in 45-x\.local\.ts\)\n +required +extra\/a/);
+  const c = gate(repo, ['config']);
+  assert.match(c.stdout, /45-x\.local\.ts -> ticket\/gate\/45-x\.ts \(this worktree's own\): 1 suite, 1 join\n/);
+  assert.match(c.stdout, /1 row joined: test extra\/a by 45-x\.local\.ts/);
+  const r = gate(repo, ['test', '--here', '--base', 'main']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /required +extra\/a/);
+  assert.match(r.stdout, /^pass +extra\/a /m);
+  // a repository without the imports entry is told which one to add
+  writeFileSync(join(repo, 'package.json'), `${JSON.stringify({ name: 'toy', private: true, type: 'module', workspaces: ['a', 'b'] })}\n`);
+  assert.match(plan().stderr, /10-suites\.ts: .*#gate\/lib\.ts.* \(the repository's package\.json declares no such subpath import: "imports": \{ "#gate\/\*": "\.\/\.gate\.d\/\*" \}/);
 });

@@ -12,9 +12,15 @@
 //     g.onRequest(['interp', 'rv32emu']);            // engines whose suites run only when asked for
 //     g.inert(['ttmp/']);                            // paths no suite reads: a change there reaches nothing
 //     g.event('checkpoint', { ... });
+//     g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: '…' });   // any file's number
 //     g.suite.replace('spec/native', s => ({ ...s, expect: { ... } }));    // a later file builds on an earlier one
 //     g.suite.remove('gb/image-check');
 //   };
+//
+// How a configuration is composed (docs/config-api.md §1.1; CTK-033 design-doc/01 §6.0): a file's number only orders
+// definitions of the same name (a replace or remove sees what earlier files declared; of two, the later wins); shared
+// code is imported by name (`#gate/lib.ts`, the repository's package.json `imports`); and a suite joins an event with
+// g.join, whose rows are collected while the files load and appended to the event's own rows after the last one.
 //
 // The gate itself knows no repository: everything about one is declared here. What is checked: unknown keys, missing
 // or ill-typed required keys, a name declared twice (a later file replaces by name instead), a replace or remove of a
@@ -26,7 +32,7 @@ import { createHash } from 'node:crypto';
 import { matches, readWorkspaces } from './select.ts';
 import type { Workspace } from './select.ts';
 import { EVENTS } from './types.ts';
-import type { Campaign, Event, EventPolicy, Fetch, Host, Proposal, ServerConfig, Suite, Timing } from './types.ts';
+import type { Campaign, Event, EventPolicy, Fetch, Host, Proposal, ServerConfig, Suite, Take, Timing } from './types.ts';
 
 /** g.server's definition: where gated runs (ServerConfig, types.ts), and its dashboard (src/dash.ts): the port it
  * listens on, on the server host's loopback interface (default 8731), or false for none. The dashboard is declared here
@@ -43,6 +49,13 @@ export interface ConfigFile {
   target?: string;
   sha256: string;
   text: string;
+}
+
+/** a row g.join added to an event, and the file that added it */
+export interface Join {
+  event: Event;
+  take: Take;
+  file: string;
 }
 
 /** what a declaration is, with the file that last set it and every file that touched it */
@@ -77,6 +90,11 @@ export interface GateConfig {
     remove(name: Event): void;
     get(name: Event): EventPolicy | undefined;
   };
+  /** add a row to an event, whichever file declares the event and whatever this file's number: joins are collected
+   * while the files load and appended to the event's own rows after the last file, in the order they were declared.
+   * The planner takes a suite by the first row that takes it, so a join adds a suite where the event's own rows do not
+   * take it, and never changes the strength they give it. `event.get` does not show joins */
+  join(event: Event, take: Take): void;
   /** what a workspace's dependents read of it, beyond the default (inputs.ts LIB_DEFAULT): globs relative to it,
    * appended (a `!` one takes paths away) */
   inputRule(workspace: string, globs: string[]): void;
@@ -110,8 +128,11 @@ export interface Config {
   server: ServerDef | null;
   /** third-party data by name → its pinned sha256 (the providers' answers, merged in order) */
   pins: Record<string, string>;
-  /** by `kind:name` (`suite:spec/native`, `event:pr`, `inputRule:apps/c`) */
+  /** by `kind:name` (`suite:spec/native`, `event:pr`, `inputRule:apps/c`, `join:test:0`) */
   origin: Map<string, Origin>;
+  /** the rows g.join added, with the file that joined each: `events` holds them already, after each event's own rows
+   * (the same objects: `take` identifies a joined row) */
+  joins: Join[];
   /** the workspaces of the repository */
   workspaces: Workspace[];
   /** a hash of every loaded file (name, local, content) */
@@ -190,16 +211,25 @@ function checkFamily(kind: 'campaign' | 'timing' | 'proposal', f: Campaign | Tim
   if ('argv' in f && f.argv !== undefined) strings(f.argv, `${where}, argv`);
 }
 
+function checkTake(t: Take, where: string): void {
+  checkKeys('take', t, where);
+  strings(t.suites, `${where}.suites`);
+  if (!['own', 'reached', 'rest'].includes(t.when)) throw new ConfigError(`${where}: when is own, reached or rest`);
+  if (!['required', 'recommended'].includes(t.strength)) throw new ConfigError(`${where}: strength is required or recommended`);
+}
+
+/** an event that may not take every suite (the planner refuses a plan that does) has no row that always would */
+function checkEverything(p: EventPolicy, rows: Take[], where: string): void {
+  const all = rows.find(t => t.suites.includes('*') && t.when !== 'own');
+  if (!p.mayTakeEverything && all) throw new ConfigError(`${where}: a row takes \`*\` ${all.when}, which selects every suite: only an event that mayTakeEverything may`);
+}
+
 function checkEvent(name: Event, p: EventPolicy, where: string): void {
   if (!EVENTS.includes(name)) throw new ConfigError(`${where}: no event ${name} (${EVENTS.join(', ')})`);
   checkKeys('event', p, where);
-  for (const [i, t] of p.take.entries()) {
-    checkKeys('take', t, `${where}, take[${i}]`);
-    strings(t.suites, `${where}, take[${i}].suites`);
-  }
+  for (const [i, t] of p.take.entries()) checkTake(t, `${where}, take[${i}]`);
   if (!['none', 'once', 'unless-parts', 'all'].includes(p.campaigns)) throw new ConfigError(`${where}: campaigns is none, once, unless-parts or all`);
-  // an event that may not take every suite (the planner refuses a plan that does) has no row that always would
-  if (!p.mayTakeEverything && p.take.some(t => t.suites.includes('*') && t.when !== 'own')) throw new ConfigError(`${where}: a row takes \`*\` ${p.take.find(t => t.suites.includes('*'))!.when}, which selects every suite: only an event that mayTakeEverything may`);
+  checkEverything(p, p.take, where);
 }
 
 // ------------------------------------------------------------------ the builder
@@ -222,6 +252,7 @@ export class Builder {
   private slow: string[] = [];
   private inertPaths: string[] = [];
   private srv: ServerDef | null = null;
+  private joins: Join[] = [];
   readonly origin = new Map<string, Origin>();
 
   constructor(root: string) {
@@ -276,7 +307,7 @@ export class Builder {
     }) as GateConfig['event'];
     ev.replace = (name, f) => {
       const old = events.get(name);
-      if (!old) throw new ConfigError(`${b.file}: event ${name}: replace of an event nobody declared`);
+      if (!old) throw new ConfigError(`${b.file}: event ${name}: replace of an event no file before this one declared (files load by number; to add a suite to an event from a file of any number: g.join('${name}', row))`);
       const p = f(structuredClone(old));
       checkEvent(name, p, `${b.file}: event ${name}`);
       events.set(name, structuredClone(p));
@@ -310,6 +341,13 @@ export class Builder {
         strings(f.argv, `${where}, argv`);
       }),
       event: ev,
+      join(event, take) {
+        const where = `${b.file}: join ${event}`;
+        if (!EVENTS.includes(event)) throw new ConfigError(`${where}: no event ${event} (${EVENTS.join(', ')})`);
+        checkTake(take, `${where}, its row`);
+        b.joins.push({ event, take: structuredClone(take), file: b.file });
+        b.touch(`join:${event}:${b.joins.length - 1}`);
+      },
       inputRule(workspace, globs) {
         strings(globs, `${b.file}: inputRule ${workspace}`);
         b.rules.set(workspace, [...(b.rules.get(workspace) ?? []), ...globs]);
@@ -358,6 +396,16 @@ export class Builder {
       for (const t of p.take)
         for (const pat of t.suites)
           if (!suites.some(s => matches(s.name, pat))) throw new ConfigError(`${at('event', name)}: event ${name}: ${pat} names no suite`);
+    // the joins, after every file: each to an event some file declared, appended to its own rows in declaration order
+    const events = new Map([...this.kinds.event].map(([name, p]) => [name, { ...p, take: [...p.take] }]));
+    for (const j of this.joins) {
+      const where = `${j.file}: join ${j.event}`;
+      const p = events.get(j.event);
+      if (!p) throw new ConfigError(`${where}: no file declares event ${j.event} (events: ${[...events.keys()].join(', ') || 'none'})`);
+      for (const pat of j.take.suites) if (!suites.some(s => matches(s.name, pat))) throw new ConfigError(`${where}: ${pat} names no suite`);
+      checkEverything(p, [j.take], where);
+      p.take.push(j.take);
+    }
     if (this.srv) {
       for (const h of [this.srv.host, ...this.srv.hosts]) {
         const host = this.kinds.host.get(h);
@@ -381,7 +429,7 @@ export class Builder {
       ignored,
       suites,
       hosts: Object.fromEntries(this.kinds.host),
-      events: Object.fromEntries(this.kinds.event) as Partial<Record<Event, EventPolicy>>,
+      events: Object.fromEntries(events) as Partial<Record<Event, EventPolicy>>,
       campaigns: [...this.kinds.campaign.values()],
       timings: [...this.kinds.timing.values()],
       proposals: [...this.kinds.proposal.values()],
@@ -392,6 +440,7 @@ export class Builder {
       server: this.srv,
       pins,
       origin: this.origin,
+      joins: this.joins,
       workspaces: ws,
       hash: h(files),
       localHash: local.length ? h(local) : null,

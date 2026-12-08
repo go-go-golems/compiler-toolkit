@@ -20,4 +20,4 @@
 - [ ] 17. C9: explain's cores estimate names headroom and jobs past their estimates (§5.9) <!-- t:n64l -->
 - [ ] 18. C10: link DIR skips links that already point to the same file (§5.10) <!-- t:rz8t -->
 - [ ] 19. Design questions §8.1-8.3 (job directories, visibility of others' work, requester identity): decide with the user before any isolation change <!-- t:a1lk -->
-- [ ] 0. D0: how a configuration is composed: #gate/* subpath imports; g.join(event, take) applied after the last file; numbers only order same-name definitions; config/plan show a join's file; docs (config-api, README); this repo's .gate.d on #gate/* (design-doc/01 §6.0) <!-- t:26ka -->
+- [x] 0. D0: how a configuration is composed: #gate/* subpath imports; g.join(event, take) applied after the last file; numbers only order same-name definitions; config/plan show a join's file; docs (config-api, README); this repo's .gate.d on #gate/* (design-doc/01 §6.0) <!-- t:26ka -->

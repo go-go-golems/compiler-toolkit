@@ -75,6 +75,9 @@ export interface Demand {
   params?: Record<string, string>;
   /** it uses much memory (the xz and MicroPython round trips, the torture corpus): not admitted beside a timed run */
   memoryHeavy?: boolean;
+  /** why the planner chose it (its event row's `why`, the event's campaigns, its timed run): shown, not part of the
+   * work */
+  why?: string;
 }
 
 /** what a job needs to run on a host, as the client's configuration resolved it (CTK-029 design-doc/02 §5): the job

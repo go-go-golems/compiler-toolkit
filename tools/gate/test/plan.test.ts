@@ -13,7 +13,7 @@ import { EVENTS } from '../types.ts';
 import type { Event, EventPolicy } from '../types.ts';
 import { catalogue, CONFIG, REPO, SUITES } from './repo.ts';
 import { fingerprinter, treeOf } from '../src/inputs.ts';
-import { changeOf, defaultFamilies, plan, planTree } from '../src/plan.ts';
+import { changeOf, defaultFamilies, plan, planTree, render } from '../src/plan.ts';
 import type { Change } from '../src/plan.ts';
 import { Scheduler } from '../src/scheduler.ts';
 import type { HostSpec, RequestSpec } from '../src/types.ts';
@@ -75,6 +75,20 @@ test('--suites: a suite on request named exactly is taken; a prefix or a glob on
   assert.ok(t.notes.some(n => n.includes('corpus/torture/interp: named in --suites, but test does not take it')), t.notes.join('\n'));
   // what --suites filters out is not counted as left out for its engine
   assert.deepEqual(planFor('checkpoint', c, { suites: ['corpus/torture'] }).onRequest.sort(), ['corpus/torture/interp', 'corpus/torture/rv32emu']);
+});
+
+test('each demand says why the planner chose it, in the JSON and in the table', () => {
+  const p = planFor('checkpoint', changeFor(['apps/c/src/x.ts']));
+  const why = (suite: string) => p.requests[0]!.demands.find(d => d.suite === suite)?.why;
+  const rows = POLICY.checkpoint.take;
+  assert.equal(why('test/apps/c'), rows.find(t => t.suites.includes('test/*') && t.when === 'own')!.why);
+  assert.equal(why('corpus/torture/native'), rows.find(t => t.suites.includes('corpus/*'))!.why);
+  const text = render(p, POLICY);
+  for (const d of p.requests[0]!.demands) assert.ok(text.includes(`    why: ${d.why}`), d.suite);
+  // once per run of demands with the same reason
+  assert.equal(text.filter(l => l.startsWith('    why: ')).length, new Set(p.requests[0]!.demands.map(d => d.why)).size);
+  const pr = planFor('pr', changeFor(['apps/c/src/x.ts']));
+  assert.match(pr.requests.find(r => r.event === 'campaign')!.demands[0]!.why!, /^a campaign the change reaches \(apps\/c\), once at pr$/);
 });
 
 test('Csmith once, at pr, on the final tree; none extra at integrate when every part ran its campaign', () => {

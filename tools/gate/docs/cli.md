@@ -83,10 +83,12 @@ config: .gate.d/ 01-hosts.ts, 02-data.ts, …, 90-events.ts
 plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+    why: the tests of the workspaces it changed, checks off and on
     required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
 ```
 
-Each demand line gives its strength, its suite (or family and variant), the architecture, the items known before
+A `why:` line gives the event row's reason (its `why`) for the demands under it; `--json` has it as each demand's
+`why`. Each demand line gives its strength, its suite (or family and variant), the architecture, the items known before
 listing, the estimated time and cores, and its fingerprint. A suite with a lister shows one item here; the server
 lists its real items before it submits.
 

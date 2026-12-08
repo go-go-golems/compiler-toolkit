@@ -158,13 +158,13 @@ export function plan(o: PlanOptions): Plan {
       // a fingerprint that misses a part (`?`) says nothing about another tree
       const same = inputs.endsWith('?') ? [] : (o.parts ?? []).filter(pt => pt.inputs && pt.inputs(x.family, arch) === inputs).map(pt => pt.name);
       if (o.event === 'integrate' && same.length) fromParts.set(demands.length, same);
-      demands.push(cat.demand(x.family, arch, { inputs, strength: x.strength, ...(p.preemptible ? { preemptible: true } : {}), ...(p.maxItems ? { maxItems: p.maxItems } : {}) }));
+      demands.push({ ...cat.demand(x.family, arch, { inputs, strength: x.strength, ...(p.preemptible ? { preemptible: true } : {}), ...(p.maxItems ? { maxItems: p.maxItems } : {}) }), why: x.why });
     }
   if (p.timing) {
     const timings = cat.timings();
     if (timings.length !== 1) throw new Error(`${o.event}: a timed run needs one timing family (g.timing), and the configuration has ${timings.length}`);
     const f = timings[0]!;
-    if (kept(f)) demands.push(cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }));
+    if (kept(f)) demands.push({ ...cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }), why: `${o.event} is a timed run (the timing family, g.timing)` });
   }
   const requests: RequestSpec[] = [];
   if (demands.length || p.campaigns !== 'all') {
@@ -189,7 +189,10 @@ export function plan(o: PlanOptions): Plan {
       task: `${task}/${f.name}`,
       event: 'campaign',
       tree: o.tree,
-      demands: f.archs.map(arch => cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) })),
+      demands: f.archs.map(arch => ({
+        ...cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) }),
+        why: p.campaigns === 'all' ? `${o.event} runs every campaign` : `a campaign the change reaches (${f.workspaces.join(', ')}), once at ${o.event}`,
+      })),
     });
   }
   return { event: o.event, tree: o.tree, change: c, picks: selected, requests, onRequest, fromParts, notes };
@@ -284,7 +287,10 @@ export function render(pl: Plan & { base?: string }, table: Partial<Record<Event
     const items = r.demands.reduce((n, d) => n + d.items.length, 0);
     const work = r.demands.reduce((n, d) => n + d.cores * (d.fixedMs + d.perItemMs * d.items.length), 0);
     out.push(`  request ${i + 1}: ${r.event} ${r.task}: ${r.demands.length} demands, ${items} items, about ${(work / MIN).toFixed(0)} core-minutes${r.budgetMs ? `; recommended work within ${minutes(r.budgetMs)}` : ''}`);
+    let why: string | undefined;
     for (const [j, d] of r.demands.entries()) {
+      // the event row's reason, once for the demands it chose
+      if (d.why && d.why !== why) out.push(`    why: ${(why = d.why)}`);
       const from = i === 0 ? pl.fromParts.get(j) : undefined;
       out.push(`    ${d.strength.padEnd(12)}${`${d.family}${d.variant ? ` ${d.variant}` : ''}`.padEnd(40)}${d.arch.padEnd(7)}${String(d.items.length).padStart(5)} item${d.items.length === 1 ? ' ' : 's'}  ${minutes(d.fixedMs + d.perItemMs * d.items.length).padStart(8)} on ${d.cores}  ${d.inputs}${from ? `  same inputs on ${from.join(', ')}` : ''}`);
     }

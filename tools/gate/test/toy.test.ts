@@ -157,7 +157,10 @@ test('toy: plan by the toy\'s table; b depends on a; a changed .gate.d/ script r
     const r = gate(repo, ['plan', 'test', '--base', 'main', '--changed', changed, '--json']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
-    return (JSON.parse(r.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite)).sort();
+    const demands = (JSON.parse(r.stdout) as RequestSpec[]).flatMap(q => q.demands);
+    // the toy's row says why
+    for (const d of demands) assert.equal(d.why, 'reached');
+    return demands.map(d => d.suite).sort();
   };
   assert.deepEqual(planned('a/src/answer.txt'), ['test/a', 'test/b']);
   assert.deepEqual(planned('b/src/answer.txt'), ['test/b']);

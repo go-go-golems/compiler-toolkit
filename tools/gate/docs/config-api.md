@@ -341,7 +341,8 @@ does not declare is refused when planned. `g.event.replace`, `.remove` and `.get
   Markdown files changed); `reached` takes suites that read a changed file; `rest` takes suites the change does not
   reach.
 - `strength`: `required` work is never cut; `recommended` work is cut to fit `budgetMin`.
-- `why`: the reason, for whoever reads the table. (`plan` does not print it today.)
+- `why`: the reason, for whoever reads the table. `plan` prints it above the demands it chose (`why: …`), and each
+  demand carries it in `--json`.
 
 For each suite, the planner uses the **first** row whose patterns match it and whose condition holds. A type-check
 (`typecheck/<ws>`) is dropped where that workspace's tests (`test/<ws>`) run, because they type-check first.

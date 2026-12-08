@@ -24,6 +24,7 @@ import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate, WasmException } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { specDir } from './data.ts';
+import { EH_SPEC } from './ehdata.ts';
 import { readModule } from './modules.ts';
 
 export { specDir } from './data.ts';
@@ -38,6 +39,8 @@ export function outOfScope(_suite: SpecSuite, _file: string): string | null {
 }
 
 export function listScripts(suite: SpecSuite): string[] {
+  // the eh suite's scripts are fixed (ehdata.ts converts exactly these), so its list needs no data on the machine
+  if (suite === 'eh') return Object.keys(EH_SPEC.scripts).sort();
   return readdirSync(specDir(suite))
     .filter(f => f.endsWith('.json'))
     .map(f => f.slice(0, -5))

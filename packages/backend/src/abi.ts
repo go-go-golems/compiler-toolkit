@@ -106,3 +106,7 @@ export function layout(m: WasmModule): Layout {
     nImportGlobals: nIG,
   };
 }
+
+
+/** Native exception payload layout, matching ctkw_exception in apps/wasm/src/native/runtime.c. */
+export const exnPayloadOffset = (index: number): number => 32 + 16 * index;

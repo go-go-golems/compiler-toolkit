@@ -103,3 +103,10 @@
 - **What I expected:** Link the newly added numbered script while keeping the existing link.
 - **Cost:** Linked only the new file.
 - **Severity:** annoyed
+
+## 2026-12-08T06:31:26Z A later checkpoint superseded an active milestone
+- **Command:** `npm run gate -- wait r591 --json /tmp/ctk032a-r591.json`
+- **What happened:** `3330 items, 12 run, 0 shared, 0 already proven; the request was superseded` after submission of r644.
+- **What I expected:** The legacy compiler milestone and the clang reference checkpoint would keep running independently.
+- **Cost:** The first checkpoint lost its independent verdict. r644 contains the same compiler changes and the reference suites. Waiting for that verdict before submitting the next checkpoint under the same task.
+- **Severity:** slowed

@@ -55,8 +55,8 @@ test('exceptions unwind calls, preserve local state and can be rethrown', () => 
 test('mixed payloads and saved exception references agree across the interpreter and native engine', async () => {
   const bytes = Array.from({ length: 16 }, (_, i) => i * 13);
   const m = decode(wasm({
-    types: [[['v128', 'i64', 'f64'], []], [[], ['v128', 'i64', 'f64']], [[], []], [[], ['exnref']]],
-    tags: [{ type: 0 }, { type: 2 }],
+    types: [[['v128', 'i64', 'f64'], []], [[], ['v128', 'i64', 'f64']], [[], []], [[], ['exnref']], [['exnref'], []], [[], ['i32']]],
+    tags: [{ type: 0 }, { type: 2 }, { type: 4 }],
     funcs: [
       { type: 0, body: [I.get(0), I.get(1), I.get(2), [0x08, 0]] },
       { type: 1, body: [
@@ -71,6 +71,20 @@ test('mixed payloads and saved exception references agree across the interpreter
         [0x1f, 0x40, 1, 3, 0], [0x08, 1], I.end, I.unreachable,
         I.end, I.set(0), I.i32(0), I.get(0), [0x26, 0],
       ], export: 'save' },
+      { type: 2, locals: ['exnref'], body: [
+        I.block('exnref'), [0x1f, 0x40, 1, 3, 0],
+        I.i32(0), [0x25, 0], [0x08, 2], I.end, I.unreachable, I.end,
+        I.set(0), I.i32(0), I.get(0), [0x26, 0],
+      ], export: 'wrap' },
+      { type: 2, body: [
+        I.block('exnref'), [0x1f, 0x40, 1, 3, 0], [0x08, 1], I.end, I.unreachable, I.end, I.drop,
+      ], export: 'discard' },
+      { type: 5, body: [
+        I.block(), [0x1f, 0x40, 1, 0, 1, 0],
+        I.block('exnref'), [0x1f, 0x40, 1, 0, 2, 0], I.i32(0), [0x25, 0], [0x0a],
+        I.end, I.unreachable, I.end, [0x0a],
+        I.end, I.unreachable, I.end, I.i32(42),
+      ], export: 'unwrap' },
       { type: 2, body: [I.i32(0), [0x25, 0], [0x0a]], export: 'rethrow' },
       { type: 3, body: [[0xd0, 0x69]], export: 'null_ref' },
     ],
@@ -89,8 +103,12 @@ test('mixed payloads and saved exception references agree across the interpreter
     ]),
     call(4, 'save', 'assert_return', []),
     call(5, 'rethrow', 'assert_exception'),
-    call(6, 'rethrow', 'assert_exception'),
-    call(7, 'null_ref', 'assert_return', [{ type: 'exnref', value: 'null' }]),
+    call(6, 'wrap', 'assert_return', []),
+    // Enough dropped references to trigger a native collection before the next call reads the table.
+    ...Array.from({ length: 300 }, (_, index) => call(7 + index, 'discard', 'assert_return', [])),
+    call(307, 'unwrap', 'assert_return', [{ type: 'i32', value: '42' }]),
+    call(308, 'unwrap', 'assert_return', [{ type: 'i32', value: '42' }]),
+    call(309, 'null_ref', 'assert_return', [{ type: 'exnref', value: 'null' }]),
   ];
   const dir = mkdtempSync(join(tmpdir(), 'ctkw-exception-'));
   try {

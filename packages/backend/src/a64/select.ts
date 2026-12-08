@@ -40,7 +40,7 @@ import {
   analyzeRanges,
 } from '@go-go-golems/ctk-mid';
 import type { MidIR, FuncType, ModuleMeta, ValType, Range, Ranges } from '@go-go-golems/ctk-mid';
-import { CTX, TRAP } from '../abi.ts';
+import { exnPayloadOffset, CTX, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { FLOAT_ARGS, INT_ARGS, SRET } from './abi.ts';
@@ -512,7 +512,7 @@ export function makeSelect(ctx: SelectContext) {
   // ------------------------------------------------------------------ tables and references
   const imm32 = (b: B, x: number) => b.imm({ w: 32, value: x });
   // The runtime header is followed by one 16-byte slot per payload field.
-  const payload = (index: number, type: string) => ({ ty: GLOBAL_KIND[type], disp: 16 * (1 + index), base: 'ea' });
+  const payload = (index: number, type: string) => ({ ty: GLOBAL_KIND[type], disp: exnPayloadOffset(index), base: 'ea' });
   op('exn.new', (v, b, args) => {
     const exn = rtcall(b, 'ctkw_exn_new', [imm32(b, v.attrs.tag)], 'g');
     args.forEach((arg, index) => b.exnstore(exn, arg, payload(index, v.args[index].type)));

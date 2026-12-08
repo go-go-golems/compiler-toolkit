@@ -73,7 +73,7 @@ typedef struct ctkw_module {
   uint64_t ndatas;
   const ctkw_dataseg *datas;
   int64_t start;
-  uint64_t features; // bit 0: Wasm 2.0 (bulk memory) instantiation
+  uint64_t features; // bit 0: bulk memory instantiation, bit 1: raw C exports
   uint64_t off_import_funcs, off_tables, off_globals, off_typeids, off_funcobjs;
   void *text_start, *text_end;
   uint64_t nimport_funcs, nimport_tables, nimport_mems, nimport_globals;
@@ -117,7 +117,7 @@ typedef struct ctkw_global {
   uint64_t type, mutable_;
 } ctkw_global;
 
-typedef struct { uint64_t typeid, nparams; } ctkw_tag;
+typedef struct { uint64_t typeid; const ctkw_type *type; } ctkw_tag;
 typedef struct ctkw_exception ctkw_exception;
 typedef struct { int kind; void *ptr; } ctkw_extern;
 
@@ -132,6 +132,7 @@ typedef struct ctkw_instance {
   uint64_t **elem_refs;
   uint64_t *elem_len;
   int *data_dropped;
+  struct ctkw_instance *next;
 } ctkw_instance;
 
 // ------------------------------------------------------------------ the API for hosts

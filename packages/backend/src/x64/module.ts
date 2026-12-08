@@ -479,7 +479,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(m.datas.length),
     q(datas),
     q(m.start === null ? -1n : BigInt(m.start)),
-    q(opts.features.bulkMemory ? 1 : 0),
+    q((opts.features.bulkMemory ? 1 : 0) | (opts.cExports ? 2 : 0)),
     q(layout.importFunc(0)),
     q(layout.table(0)),
     q(layout.global(0)),

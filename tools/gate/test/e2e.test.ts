@@ -19,7 +19,9 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 
 test('quick, end to end: a change to apps/typed runs its tests and passes', async () => {
   const laptop = { ...HOSTS['laptop']!, root: join(tmp, 'host'), cores: coresAllowed().slice(0, 4) };
-  const run = await runGate({ repo: REPO, tier: 'quick', changed: ['apps/typed/src/index.ts'], hosts: { laptop }, out: join(tmp, 'out'), noCache: true });
+  // only apps/typed's tests (the quick tier would add check/ticket-references, which reads every workspace's code: the
+  // gate's own tests declare apps/typed and the toolkit as their inputs, suites.ts)
+  const run = await runGate({ repo: REPO, tier: 'quick', changed: ['apps/typed/src/index.ts'], only: ['test/apps/typed'], hosts: { laptop }, out: join(tmp, 'out'), noCache: true });
   assert.equal(run.verdict, 'pass', summary(run));
   assert.deepEqual(
     run.jobs.map(j => j.suite),

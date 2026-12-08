@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Scheduler } from './scheduler.ts';
+import { SERVING } from './policy.ts';
 import type { HostSpec, Job, JobEnd, Outcome, Policy, RequestSpec, RequestView } from './types.ts';
 
 export interface Command {
@@ -29,6 +30,7 @@ export interface LocalOptions {
   command: (job: Job) => Command;
   /** the host this machine is, as the scheduler sees it (default: `local`, every core, both data and devices none) */
   host?: HostSpec;
+  /** default SERVING (policy.ts): evidence keyed by tree until reuse across trees is switched on (REUSE) */
   policy?: Partial<Policy>;
   /** the jobs' item and result files (default: a temporary directory, removed by close()) */
   dir?: string;
@@ -53,7 +55,7 @@ export class Local {
     this.dir = opts.dir ?? mkdtempSync(join(tmpdir(), 'gated-'));
     mkdirSync(this.dir, { recursive: true });
     const host = opts.host ?? { name: 'local', arch: process.arch === 'arm64' ? 'arm64' : 'x64', cores: availableParallelism() };
-    this.sched = new Scheduler([host], opts.policy, Date.now());
+    this.sched = new Scheduler([host], opts.policy ?? SERVING, Date.now());
     this.sched.onReport = v => {
       if (v.interim) return;
       this.done.set(v.id, v);

@@ -15,7 +15,7 @@
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
 import { policy as makePolicy } from './policy.ts';
-import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, RequestSpec, RequestView } from './types.ts';
+import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView } from './types.ts';
 
 /** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
 export const TIMING = 'timing';
@@ -52,6 +52,8 @@ interface DemandState {
   /** recommended items left out for the budget */
   deferred: string[];
   savedMs: number;
+  /** items re-run to check another tree's evidence (Policy.audit): item -> the proof it checks */
+  audits?: Map<string, Proof>;
 }
 
 interface RequestState {
@@ -91,6 +93,9 @@ export interface Stats {
   confirmations: number;
   superseded: number;
   drains: number;
+  /** items re-run by the audit, and those whose re-run did not pass */
+  audited: number;
+  disagreements: number;
 }
 
 const estimateOf = (j: Pick<Job, 'fixedMs' | 'perItemMs' | 'items'>): number => j.fixedMs + j.perItemMs * j.items.length;
@@ -101,15 +106,17 @@ export class Scheduler {
   hosts = new Map<string, HostState>();
   requests = new Map<string, RequestState>();
   jobs = new Map<string, Job>();
-  /** key -> item -> the job that proved it (passes only) */
-  evidence = new Map<string, Map<string, string>>();
+  /** key -> item -> the job that proved it, when, on which tree (passes only) */
+  evidence = new Map<string, Map<string, Proof>>();
+  /** the audit's sample (Policy.audit); a seeded one makes a scenario repeatable */
+  random: () => number = Math.random;
   /** `key#item`: failed and then passed on the same inputs */
   flaky = new Set<string>();
   /** a requester's decayed core-milliseconds */
   usage = new Map<string, { v: number; at: number }>();
   /** observed time per item, by family|variant|arch */
   history = new Map<string, { perItemMs: number; n: number }>();
-  stats: Stats = { jobsStarted: 0, jobsCancelled: 0, preemptions: 0, retries: 0, lost: 0, infra: 0, timeouts: 0, confirmations: 0, superseded: 0, drains: 0 };
+  stats: Stats = { jobsStarted: 0, jobsCancelled: 0, preemptions: 0, retries: 0, lost: 0, infra: 0, timeouts: 0, confirmations: 0, superseded: 0, drains: 0, audited: 0, disagreements: 0 };
   log: LogLine[] = [];
   /** fair queueing: the start tag of the request being served, and each requester's finish tag */
   vtime = 0;
@@ -228,6 +235,26 @@ export class Scheduler {
     let made = 0;
     spec = { ...spec, demands: spec.demands.map(d => (new Set(d.items).size === d.items.length ? d : { ...d, items: [...new Set(d.items)] })) };
     r.spec = spec;
+    // evidence: what is proven on each demand's key, and not too old
+    const maxAge = this.policy.evidenceMaxAgeMs;
+    const usable = spec.demands.map(d => {
+      const proven = this.evidence.get(this.keyOf(d, spec.tree));
+      const known = proven ? d.items.filter(it => proven.has(it) && (!maxAge || now - proven.get(it)!.at <= maxAge)) : [];
+      return this.policy.itemEvidence || known.length === d.items.length ? known : [];
+    });
+    // the audit: a random share of the required items this request would take from another tree's evidence runs again
+    const audit = new Map<number, Set<string>>();
+    const a = this.policy.audit;
+    if (a.share > 0 && a.events.includes(spec.event)) {
+      const foreign = spec.demands.flatMap((d, i) =>
+        d.strength !== 'required' ? [] : usable[i]!.filter(it => this.evidence.get(this.keyOf(d, spec.tree))!.get(it)!.tree !== spec.tree).map(it => [i, it] as const),
+      );
+      for (let n = foreign.length ? Math.max(1, Math.round(foreign.length * a.share)) : 0; n > 0; n--) {
+        const [i, it] = foreign.splice(Math.floor(this.random() * foreign.length), 1)[0]!;
+        if (!audit.has(i)) audit.set(i, new Set());
+        audit.get(i)!.add(it);
+      }
+    }
     spec.demands.forEach((d, i) => {
       if (this.policy.rank[spec.event] <= this.policy.headroom.forRankAtMost) this.lastUrgent.set(d.arch, now);
       const key = this.keyOf(d, spec.tree);
@@ -236,10 +263,17 @@ export class Scheduler {
       // 1. evidence
       const proven = this.evidence.get(key);
       let todo = d.items;
-      const known = proven ? d.items.filter(it => proven.has(it)) : [];
-      if (known.length && (this.policy.itemEvidence || known.length === d.items.length)) {
-        for (const it of known) ds.results.set(it, { outcome: 'pass', via: 'cache', job: proven!.get(it) });
-        todo = d.items.filter(it => !proven!.has(it));
+      const checked = audit.get(i);
+      const known = usable[i]!.filter(it => !checked?.has(it));
+      if (checked) {
+        ds.audits = new Map([...checked].map(it => [it, proven!.get(it)!]));
+        this.stats.audited += checked.size;
+        this.note(now, 'audit', `${id} re-runs ${checked.size} of the items of ${d.family} @${d.arch} proven on another tree (${[...new Set([...checked].map(it => proven!.get(it)!.tree))].join(', ')})`);
+      }
+      if (known.length) {
+        const k = new Set(known);
+        for (const it of known) ds.results.set(it, { outcome: 'pass', via: 'cache', job: proven!.get(it)!.job });
+        todo = d.items.filter(it => !k.has(it));
         ds.savedMs += known.length * d.perItemMs + (todo.length ? 0 : d.fixedMs);
         cached += known.length;
       }
@@ -351,11 +385,11 @@ export class Scheduler {
     if (r && r.state === 'active') this.endRequest(r, 'cancelled', now);
   }
 
-  /** evidence from before the scheduler started: a demand's items are known to pass on a tree */
-  learn(d: Demand, tree: string, by = 'earlier'): void {
+  /** evidence from before the scheduler started: a demand's items are known to pass on a tree (proven at `at`) */
+  learn(d: Demand, tree: string, by = 'earlier', at = 0): void {
     const key = this.keyOf(d, tree);
-    const proven = this.evidence.get(key) ?? new Map<string, string>();
-    for (const it of d.items) proven.set(it, by);
+    const proven = this.evidence.get(key) ?? new Map<string, Proof>();
+    for (const it of d.items) proven.set(it, { job: by, at, tree });
     this.evidence.set(key, proven);
   }
 
@@ -376,7 +410,8 @@ export class Scheduler {
 
   private keyOf(d: Demand, tree: string): string {
     const params = d.params && Object.keys(d.params).length ? `|${JSON.stringify(Object.entries(d.params).sort())}` : '';
-    return `${d.family}|${d.variant}|${d.arch}|${this.policy.keyBy === 'tree' ? tree : d.inputs}${params}`;
+    // a fingerprint that misses a part (`?`) says nothing about another tree: keyed by tree
+    return `${d.family}|${d.variant}|${d.arch}|${this.policy.keyBy === 'tree' || d.inputs.endsWith('?') ? `tree:${tree}` : d.inputs}${params}`;
   }
 
   private requesterOf(request: string): string {
@@ -494,7 +529,16 @@ export class Scheduler {
       for (const it of list)
         if (ds.awaiting.get(it) === j.id) {
           ds.awaiting.delete(it);
-          ds.results.set(it, { ...result(it), via: j.createdFor === ref.request ? 'run' : 'shared', job: j.id });
+          let res = result(it);
+          const proof = ds.audits?.get(it);
+          // the audit: another tree's evidence said pass; a re-run that does not pass is a disagreement
+          if (proof && res.outcome !== 'pass' && res.outcome !== 'error' && res.outcome !== 'not-run') {
+            this.stats.disagreements++;
+            this.evidence.delete(ds.key);
+            res = { ...res, outcome: res.outcome === 'flaky' ? 'flaky' : 'fail', note: `audit: ${proof.job} proved it on ${proof.tree}, with the same inputs; here it is ${res.outcome}${res.note ? ` (${res.note})` : ''}` };
+            this.note(j.endedAt ?? 0, 'audit', `${ref.request} ${ds.spec.family} @${ds.spec.arch} ${it}: ${proof.job} proved it on ${proof.tree}, ${j.id} on ${j.tree} did not (${result(it).outcome}): that work's evidence is dropped`);
+          }
+          ds.results.set(it, { ...res, via: j.createdFor === ref.request ? 'run' : 'shared', job: j.id });
         }
     }
   }
@@ -626,9 +670,9 @@ export class Scheduler {
         end.results[it] === 'pass' ? { outcome: 'flaky', note: `failed in ${j.confirmOf}, passed in ${j.id} on the same inputs` } : { outcome: 'fail', note: have.has(it) ? `failed twice (${j.confirmOf}, ${j.id})` : `failed in ${j.confirmOf}; the confirming run did not finish` },
       );
     } else {
-      const proven = this.evidence.get(j.key) ?? new Map<string, string>();
+      const proven = this.evidence.get(j.key) ?? new Map<string, Proof>();
       this.evidence.set(j.key, proven);
-      for (const it of have) if (end.results[it] === 'pass' && !this.flaky.has(`${j.key}#${it}`)) proven.set(it, j.id);
+      for (const it of have) if (end.results[it] === 'pass' && !this.flaky.has(`${j.key}#${it}`)) proven.set(it, { job: j.id, at: now, tree: j.tree });
       const wanted = j.dependents.some(d => this.requests.get(d.request)!.spec.confirmFailures);
       const confirm = end.kind === 'done' && wanted && failed.length > 0 && failed.length <= this.policy.confirmMax ? new Set(failed) : new Set<string>();
       this.deliver(j, [...have].filter(it => !confirm.has(it)), it => ({ outcome: end.results[it]! }));
@@ -1056,7 +1100,25 @@ export class Scheduler {
         if (res.outcome !== 'pass') failures.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, outcome: res.outcome, ...(res.note ? { note: res.note } : {}) });
       }
     }
-    return { id, requester: r.spec.requester, task: r.spec.task, event: r.spec.event, tree: r.spec.tree, state: r.state, verdict: r.verdict, submittedAt: r.submittedAt, firstStartAt: r.firstStartAt, finishedAt: r.finishedAt, items, savedMs, failures };
+    let checked = 0;
+    for (const ds of r.demands) checked += ds.audits?.size ?? 0;
+    const disagreed = failures.filter(f => f.note?.startsWith('audit: '));
+    return {
+      id,
+      requester: r.spec.requester,
+      task: r.spec.task,
+      event: r.spec.event,
+      tree: r.spec.tree,
+      state: r.state,
+      verdict: r.verdict,
+      submittedAt: r.submittedAt,
+      firstStartAt: r.firstStartAt,
+      finishedAt: r.finishedAt,
+      items,
+      savedMs,
+      failures,
+      ...(checked ? { audit: { checked, disagreed } } : {}),
+    };
   }
 
   /** every item a request asked for, with its outcome: a `pr` verdict lists them all (CTK-029 design §5). An item

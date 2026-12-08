@@ -3,12 +3,12 @@
 // that the tests run in a gate's copy and in CI's shallow checkout; plan.test.ts compares the fixture with git where
 // the commits are there.
 //
-// Files under ttmp/ are left out of the fixture and counted instead: naming a ticket folder here would make this file
-// one of the folder's readers (select.ts), so that every later edit of those diaries would reach tools/gated. No code
-// reads the ticket folders these pull requests changed (pullRequestChanges checks it), so they reach nothing.
+// Files under ttmp/ are left out of the fixture and counted instead: they reach nothing (no workspace's code reads a
+// ticket folder, tools/gate/refs.ts). What the root files among the changes reach (tools/gate/roots.ts) is in the
+// fixture too, read from git between each merge base and head.
 
-import { ticketOf, ticketReaders } from '../../gate/select.ts';
-import { changedBetween } from '../src/plan.ts';
+import type { Reach } from '../../gate/roots.ts';
+import { changeAgainst } from '../../gate/select.ts';
 
 export interface PrCase {
   name: string;
@@ -34,15 +34,14 @@ export interface PrChanges extends PrCase {
   files: string[];
   /** how many files under ttmp/ changed */
   ticketFiles: number;
+  /** what the changed root files reach (roots.ts) */
+  roots: Record<string, Reach>;
 }
 
 export function pullRequestChanges(repo: string, cases: PrCase[]): PrChanges[] {
-  const readers = ticketReaders(repo);
   return cases.map(c => {
-    const all = changedBetween(repo, c.base, c.head);
-    const tickets = all.filter(f => f.startsWith('ttmp/'));
-    const read = tickets.filter(f => (readers.get(ticketOf(f) ?? '') ?? []).some(r => !r.startsWith('tools/gated/test/fixtures/')));
-    if (read.length) throw new Error(`${c.name}: ${read[0]} is in a ticket folder that code reads; the fixture would have to keep it`);
-    return { ...c, files: all.filter(f => !f.startsWith('ttmp/')), ticketFiles: tickets.length };
+    const ch = changeAgainst(repo, { base: c.base, head: c.head, git: true });
+    const tickets = ch.files.filter(f => f.startsWith('ttmp/'));
+    return { ...c, files: ch.files.filter(f => !f.startsWith('ttmp/')), ticketFiles: tickets.length, roots: Object.fromEntries(ch.roots) };
   });
 }

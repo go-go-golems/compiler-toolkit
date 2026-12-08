@@ -794,7 +794,7 @@ The tests:
   provenance traces, the join planner's refusal and its greedy fallback, JSON databases, and the CLI.
 - `test/checks.test.ts` runs the whole compiler with the toolkit's checks on.
 - `test/readme.test.ts` checks that every output block and code excerpt in this README is what the code currently
-  prints and contains. The ticket script `scripts/03-readme-blocks.mjs --write` regenerates them.
+  prints and contains. `scripts/readme-blocks.mjs --write` regenerates them.
 
 ## Source layout
 

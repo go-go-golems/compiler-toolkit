@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { AUDIT, REUSE, SERVING } from '../src/policy.ts';
 import { render } from '../src/render.ts';
 import { Scheduler } from '../src/scheduler.ts';
 import { BLING, Driver, UU, demand, items } from './helpers.ts';
@@ -25,6 +26,67 @@ test('evidence: what passed on the same inputs is not run again, item by item', 
   // other inputs: all of it
   d.submit({ demands: [demand('torture', 100, { inputs: 'in2' })] });
   assert.equal(d.started[2]!.items.length, 100);
+});
+
+test('evidence by tree or by inputs: SERVING keys by tree, REUSE by inputs; a fingerprint ending in ? always by tree', () => {
+  const tree = new Driver([UU], SERVING);
+  tree.submit({ demands: [demand('torture', 10)], tree: 'A' });
+  tree.end(tree.started[0]!);
+  tree.submit({ demands: [demand('torture', 10)], tree: 'B' });
+  assert.equal(tree.started.length, 2, 'SERVING: another tree runs it again');
+  const reuse = new Driver([UU], { ...REUSE, audit: { share: 0, events: [] } });
+  reuse.submit({ demands: [demand('torture', 10)], tree: 'A' });
+  reuse.end(reuse.started[0]!);
+  const b = reuse.submit({ demands: [demand('torture', 10)], tree: 'B' });
+  assert.deepEqual([reuse.started.length, reuse.view(b).items.cached], [1, 10], 'REUSE: the same inputs on another tree are proven');
+  reuse.submit({ demands: [demand('torture', 10, { inputs: 'in1?' })], tree: 'A' });
+  reuse.end(reuse.started[1]!);
+  reuse.submit({ demands: [demand('torture', 10, { inputs: 'in1?' })], tree: 'B' });
+  assert.equal(reuse.started.length, 3, 'a fingerprint that misses a part is not compared across trees');
+});
+
+test('evidence older than evidenceMaxAgeMs (7 days) is not used', () => {
+  const d = new Driver([UU]);
+  d.submit({ demands: [demand('torture', 10)] });
+  d.end(d.started[0]!);
+  d.tick(7 * 24 * 3600_000);
+  const fresh = d.submit({ demands: [demand('torture', 10)] });
+  assert.equal(d.view(fresh).items.cached, 10, 'seven days old: still used');
+  d.tick(1);
+  d.submit({ demands: [demand('torture', 10)] });
+  assert.equal(d.started.length, 2, 'older: run again');
+});
+
+test('the audit: a pr re-runs 5% (at least one) of the required items it would take from another tree\'s evidence; a disagreement fails it and drops the evidence', () => {
+  assert.deepEqual(AUDIT, { share: 0.05, events: ['pr'] });
+  const d = new Driver([UU], REUSE);
+  let k = 0;
+  d.sched.random = () => ((k = (k * 7 + 3) % 100) / 100);
+  d.submit({ demands: [demand('torture', 100), demand('spec', 3)], tree: 'A' });
+  for (const j of [...d.started]) d.end(j);
+  // the same tree: nothing is audited; a checkpoint is not audited; recommended items are not
+  const same = d.submit({ demands: [demand('torture', 100), demand('spec', 3)], tree: 'A', event: 'pr' });
+  assert.deepEqual([d.view(same).audit, d.started.length], [undefined, 2]);
+  d.submit({ demands: [demand('torture', 100)], tree: 'B' });
+  assert.equal(d.started.length, 2);
+  const rec = d.submit({ demands: [demand('spec', 3, { strength: 'recommended' })], tree: 'B', event: 'pr', task: 'rec' });
+  assert.equal(d.view(rec).audit, undefined);
+  // a pr on tree B: 5 of the 103 items run again (round(5.15)); they pass
+  const pr = d.submit({ demands: [demand('torture', 100), demand('spec', 3)], tree: 'B', event: 'pr', task: 'pr' });
+  const audited = d.started.slice(2).flatMap(j => j.items);
+  assert.equal(audited.length, 5);
+  for (const j of d.started.slice(2)) d.end(j);
+  assert.deepEqual([d.view(pr).verdict, d.view(pr).audit?.checked, d.view(pr).audit?.disagreed, d.view(pr).items.cached], ['pass', 5, [], 98]);
+  // tree C: the audited items fail there: the request fails, says why, and the evidence is gone
+  const bad = d.submit({ demands: [demand('torture', 100)], tree: 'C', event: 'pr', task: 'bad' });
+  const jobs = d.started.slice(-d.queued().length - d.running().length);
+  for (const j of jobs) d.end(j, () => 'fail');
+  const v = d.view(bad);
+  assert.equal(v.verdict, 'fail');
+  assert.ok(v.audit!.disagreed.length >= 1 && v.audit!.disagreed.every(f => /^audit: j\d+ proved it on [AB], with the same inputs; here it is fail$/.test(f.note!)), JSON.stringify(v.audit));
+  assert.equal(d.sched.stats.disagreements, v.audit!.disagreed.length);
+  d.submit({ demands: [demand('torture', 100)], tree: 'C', task: 'again' });
+  assert.equal(d.started.at(-1)!.items.length, 100, 'no evidence left for that work');
 });
 
 test('evidence: a failed item is not evidence, and fails the request', () => {

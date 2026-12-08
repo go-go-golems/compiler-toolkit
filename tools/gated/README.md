@@ -69,7 +69,9 @@ Nothing below `pr` selects every suite (the planner refuses a table that would);
 | Question | Rule |
 |---|---|
 | Does this need to run at all? | Not if every item already passed on the same inputs (evidence), and not if a queued or running job covers it (the request attaches). Otherwise a job for the remainder only. |
-| What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree. Two branches that differ in unrelated files share work. |
+| What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree (`tools/gate/inputs.ts`), or the tree itself: the policy's `keyBy`. `SERVING` (what the server runs now) keys by tree; `REUSE` keys by inputs, so two branches that differ in unrelated files share work. A fingerprint ending in `?` (unpinned data, unknown toolchain) is always keyed by tree. |
+| How old may evidence be? | Seven days (`evidenceMaxAgeMs`); older evidence is not used. |
+| Is evidence from another tree trusted? | Under `REUSE`, a `pr` request re-runs a random 5% (at least one) of the required items it would take from another tree's evidence (`audit`). An item that does not pass fails the request, with a note naming who proved it on which tree (`view.audit.disagreed`), and drops that work's evidence. |
 | Who goes first? | The rank of the most urgent request waiting for a job: `timing`, `test`, `checkpoint`, `integrate`/`pr`, `sweep`, `campaign`. |
 | Among equal ranks? | Start-time fair queueing over requests. Of two that arrive together the one with less work left per unit of weight goes first (an `integrate` of n parts weighs n); a requester's next request queues behind other requesters'. |
 | Can a class starve? | No. Each five minutes a job waits raises it one rank. |
@@ -120,7 +122,7 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
-The 26 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
+The 28 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
 
 | Scenario | What it shows |
 |---|---|
@@ -148,6 +150,8 @@ The 26 scenarios' expectations all hold on the catalogue generated from `suites.
 | `quiet-timing` | A timed run beside a full gate: the rest of uu keeps to four cores (ten without the cap), no memory-heavy job beside it, its neighbours recorded |
 | `a-machine-joins` | A second x86-64 machine without corpora takes what it can run |
 | `build-once` | The corpus compiled once for three engines; a failed build stops them |
+| `audit` | Reuse across trees with the 5% audit at `pr`: a planted failure behind another tree's evidence is caught, the evidence dropped |
+| `undeclared-input` | A check that reads an undeclared input: a false green in the whole tree, a failure at once when enforced |
 | `merge-day` | Five agents and a campaign, against a model of today's gate |
 | `phase-4c` | The phase 4c day of 2026-12-07, as it happened and as planned, under both policies: the planner finds the remat bug at an agent's checkpoint, runs Csmith once, and spends about 40% fewer core-minutes |
 
@@ -205,7 +209,7 @@ npm run gate -- server down           # stop it (it saves its state)
 | Path | What it is |
 |---|---|
 | `src/types.ts` | Hosts, demands, requests, policy, jobs, reports |
-| `src/policy.ts` | The default policy, and `TODAY` |
+| `src/policy.ts` | The default policy, `TODAY`, and `SERVING` / `REUSE` (evidence by tree, or by inputs with the audit) |
 | `src/scheduler.ts` | The core: `submit`, `schedule`, `jobEnded`, `hostLost`, `hostBack`, `addHost`, `nextWake`, `view`, `explain`, `snapshot`, `restore`, `prune` |
 | `src/render.ts` | A report as bounded text |
 | `src/plan.ts`, `src/inputs.ts` | The planner (`npm run gate -- plan`), and the fingerprint of a family's inputs on a tree |
@@ -226,7 +230,7 @@ npm run gate -- server down           # stop it (it saves its state)
 
 ## What is left
 
-1. **Enforced inputs** (CTK-029 phase 6): sharing and evidence across trees are as sound as the input fingerprints.
-   Then `keyBy: 'inputs'`, with a 5% audit on `pr` and a 7-day expiry.
+1. **Enforced inputs** (done, CTK-029 phase 6): every suite declares its inputs, and an enforced run puts each job in
+   a copy of them (`tools/gate/README.md`, "Declared inputs"). REUSE-WIRING-TBD
 2. **Build once** across the per-engine corpus suites: a build job whose output the engine jobs read.
 3. **The old driver** (`npm run gate -- --local`) is deleted once gated has been in use for a while.

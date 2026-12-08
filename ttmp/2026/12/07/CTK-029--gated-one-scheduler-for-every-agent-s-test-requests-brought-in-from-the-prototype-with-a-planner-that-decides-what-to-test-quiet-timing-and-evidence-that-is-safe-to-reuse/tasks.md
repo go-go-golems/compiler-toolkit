@@ -9,5 +9,5 @@
   - [ ] bling's executor without the laptop: bling dials uu itself (needs the user's decision on ssh trust between bling and uu)
   - [ ] Keep the results of jobs that ended while their host was lost, when its executor comes back
 - [x] Phase 5: quiet timing (a cap on co-scheduled work, memory-heavy jobs excluded, load recorded with each timed result); calibrate quietCores on uu (12: log/03, Step 6); tools/bench/uu.sh submits timing requests
-- [ ] Phase 6: declared inputs per family, enforced by sparse work directories (finish ctk-017/declared-inputs); then evidence reuse and sharing across trees, with a 5% audit on pr and a 7-day expiry
+- [x] Phase 6: declared inputs per family, enforced by sparse work directories (finish ctk-017/declared-inputs); then evidence reuse and sharing across trees, with a 5% audit on pr and a 7-day expiry (ctk-029/inputs; reuse ready and off: SERVING, switch to REUSE; the check of every suite in enforced form is the PR's gate, `npm run gate -- full --enforce`)
 - [ ] Decide the open questions in design-doc/01 §10 (1 decided in phase 2: data, tools/gate/events.ts)

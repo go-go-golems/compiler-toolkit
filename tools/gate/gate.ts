@@ -18,6 +18,8 @@
 //   --base REF       what quick and affected compare the tree with (default origin/main, from its merge base)
 //   --changed f,g    the changed files instead of git's
 //   --no-cache       run every suite, even those that passed on this tree, definition and toolchain before
+//   --enforce        run each job in a copy of the tree holding only its declared inputs (inputs.ts), traced: a job
+//                    that reads another file of the tree fails, naming it (enforce.ts; README.md "Declared inputs")
 //   --keep           keep the remote copies and the work directories
 //   --json FILE      also write the run record to FILE (it is always in tools/gate/out/runs/<id>.json)
 //   --md FILE        write the run as Markdown to FILE (`-`: stdout), for a diary or a pull request
@@ -32,12 +34,13 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { expand, fileName } from './agent.ts';
-import { isGit, treeFiles, treeInfo } from './cache.ts';
+import { isGit, treeFiles, treeIndex, treeInfo } from './cache.ts';
+import { dataPins, fingerprint } from './inputs.ts';
 import type { TreeInfo } from './cache.ts';
 import { HOSTS, TIER_HOSTS } from './hosts.ts';
 import type { GateRecord } from './records.ts';
 import { duration, markdown, summary } from './report.ts';
-import { affected as affectedBy, changedFiles, ON_REQUEST, readWorkspaces, select, ticketReaders } from './select.ts';
+import { affected as affectedBy, changeAgainst, inputsOf, ON_REQUEST, readWorkspaces, select } from './select.ts';
 import { SUITES } from './suites.ts';
 import { TIERS } from './types.ts';
 import type { AgentEvent, Arch, Host, HostRun, JobResult, JobRun, Plan, ReapRequest, Run, Suite, Tier, Verdict } from './types.ts';
@@ -60,6 +63,8 @@ export interface GateOptions {
   changed?: string[];
   noCache?: boolean;
   keep?: boolean;
+  /** each job in a copy of its declared inputs, traced (enforce.ts) */
+  enforce?: boolean;
   /** tools/gate/out */
   out?: string;
   /** how the agents treat node_modules (default: npm-ci in a copy, check in place) */
@@ -184,6 +189,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
       noCache: !!o.noCache,
       commit: tree ? `${tree.head}${tree.dirty ? '+' : ''}` : 'unknown',
       keep: !!o.keep,
+      ...(o.enforce ? { enforce: true } : {}),
     };
     const argv = ssh
       ? [...ssh, host.ssh!, `${host.envFile ? `. ${safe(host.envFile, 'env file')} && ` : ''}cd ${safe(remote(treeDir), 'path')} && exec node tools/gate/agent.ts`]
@@ -232,6 +238,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
           break;
         case 'end': {
           results.set(e.result.suite, e.result);
+          if (e.result.outside?.length) say(`READ OUTSIDE ITS INPUTS ${e.result.suite}: ${e.result.outside.slice(0, 5).join(', ')}${e.result.outside.length > 5 ? ', …' : ''}`);
           const s = suites.find(x => x.name === e.result.suite);
           const v = s ? judge(s, host.name, host.arch, e.result) : null;
           const bad = v?.verdicts.filter(x => !x.ok) ?? [];
@@ -308,15 +315,19 @@ export async function runGate(o: GateOptions): Promise<Run> {
       log(`no tree hash (${(e as Error).message.split('\n')[0]}): nothing is cached`);
     }
   let changed: string[] | undefined = o.changed;
-  if (!changed && o.tier !== 'full' && git) changed = changedFiles(o.repo, o.base ?? 'origin/main');
-  const aff = changed && o.tier !== 'full' ? affectedBy(readWorkspaces(o.repo), changed, git ? ticketReaders(o.repo) : null) : null;
+  let aff: ReturnType<typeof affectedBy> | null = null;
+  if (o.tier !== 'full' && (changed || git)) {
+    const c = changeAgainst(o.repo, { base: o.base ?? 'origin/main', changed, git });
+    changed = c.files;
+    aff = affectedBy(readWorkspaces(o.repo), c.files, c.roots);
+  }
   const sel = select(suites, { tier: o.tier, affected: aff, only: o.only, with: o.with, engines: o.engines, hostOf: hostMap(o.tier, hosts, o.hostNames) });
   const id = `${basename(o.repo).replace(/[^\w-]+/g, '_')}-${stamp(started)}-${Math.random().toString(16).slice(2, 6)}`;
   const outDir = o.out ?? join(o.repo, 'tools/gate/out');
   const local = join(outDir, 'runs', id);
   if (aff) {
-    log(`changed: ${changed!.length} files${aff.all ? ` (outside the workspaces: ${aff.outside.slice(0, 3).join(', ')}${aff.outside.length > 3 ? ', …' : ''}: everything)` : `; workspaces ${[...aff.direct].join(', ') || 'none'}, reaching ${[...aff.dirs].join(', ') || 'none'}${aff.docs.size ? `; documents of ${[...aff.docs].join(', ')} (their tests)` : ''}`}`);
-    for (const t of aff.tickets.slice(0, 3)) log(`  ticket file ${t}`);
+    log(`changed: ${changed!.length} files; workspaces ${[...aff.direct].join(', ') || 'none'}${aff.docs.size ? `; documents of ${[...aff.docs].join(', ')}` : ''}${aff.all ? `; everything (${aff.outside.filter(x => x.includes(' (')).slice(0, 2).join(', ')})` : aff.outside.length ? `; outside the workspaces ${aff.outside.slice(0, 3).join(', ')}${aff.outside.length > 3 ? ', …' : ''} (what declares them)` : ''}`);
+    for (const r of aff.roots) log(`  ${r}`);
   }
   log(`gate ${o.tier}: tree ${tree?.hash.slice(0, 12) ?? '(no git)'}${tree ? ` (HEAD ${tree.head}${tree.dirty ? ' + changes' : ''})` : ''}; ${sel.runs.map(r => `${r.host.name}: ${r.suites.length} suites`).join(', ') || 'nothing to run'}; run ${id}`);
   // with --hosts, suites of an architecture none of the named hosts has are left out, as asked; otherwise a suite
@@ -333,6 +344,18 @@ export async function runGate(o: GateOptions): Promise<Run> {
   const records: GateRecord[] = [];
   const verdicts: Verdict[] = [];
   const jobs: JobRun[] = [];
+  // each job's fingerprint: its declared inputs on this tree, with its host's toolchain (inputs.ts), so that two trees'
+  // results can be compared
+  let fp: ((s: Suite, tc: HostRun['toolchain']) => string) | null = null;
+  if (tree && outcomes.length)
+    try {
+      const index = treeIndex(o.repo, tree.hash);
+      const pins = dataPins(o.repo);
+      const ws = readWorkspaces(o.repo);
+      fp = (s, tc) => fingerprint(inputsOf(s, ws), index, pins, tc ? { node: tc.node, ...tc.tools } : null);
+    } catch (e) {
+      log(`no fingerprints (${(e as Error).message.split('\n')[0]})`);
+    }
   sel.runs.forEach((r, i) => {
     const oc = outcomes[i];
     if (!oc) return;
@@ -341,7 +364,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
       const j = judge(s, r.host.name, r.host.arch, res);
       records.push(...j.records);
       verdicts.push(...j.verdicts);
-      jobs.push({ ...res, host: r.host.name, ...(s.failuresAllowed ? { failuresAllowed: true } : {}) });
+      jobs.push({ ...res, host: r.host.name, ...(s.failuresAllowed ? { failuresAllowed: true } : {}), ...(fp ? { inputs: fp(s, oc.hr.toolchain) } : {}) });
     }
   });
   if (!o.dryRun && !jobs.length && !sel.notRun.length) log('nothing to run: the change reaches no suite');
@@ -388,6 +411,7 @@ function parseArgs(argv: string[]): GateOptions & { json?: string; md?: string }
     else if (a === '--changed') o.changed = list(v());
     else if (a === '--no-cache') o.noCache = true;
     else if (a === '--keep') o.keep = true;
+    else if (a === '--enforce') o.enforce = true;
     else if (a === '--json') o.json = resolve(v());
     else if (a === '--md') o.md = v();
     else if (a === '--dry-run') o.dryRun = true;

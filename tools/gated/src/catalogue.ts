@@ -12,18 +12,19 @@
 // (design §6.2, phase 3). An item lister given for a suite replaces that one item with the suite's own items; phase 3
 // registers its listers in items.ts, and nothing else of the catalogue changes when it does.
 //
-// A family's inputs are the workspaces it declares (suites.ts `workspaces`) and, transitively, the workspaces those
-// depend on (their package.json dependencies, as select.ts reads them). Declared inputs finer than a workspace are
-// phase 6 (design §6.6).
+// A family's inputs are its suite's declared inputs (tools/gate/inputs.ts, design §6.6): its workspaces or the parts of
+// them it reads, what they depend on, root files, data and toolchains. A proposed family declares its own.
 //
 // Four families are not suites of tools/gate and are marked `proposed`, each with the part of the design that wants it.
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolve as resolveInputs } from '../../gate/inputs.ts';
+import type { Resolved } from '../../gate/inputs.ts';
 import { matches, ON_REQUEST, readWorkspaces } from '../../gate/select.ts';
 import type { Workspace } from '../../gate/select.ts';
 import { SUITES } from '../../gate/suites.ts';
-import type { Suite, Tier } from '../../gate/types.ts';
+import type { InputDecl, Suite, Tier } from '../../gate/types.ts';
 import { LISTERS } from './items.ts';
 import type { Arch, Demand, Strength } from './types.ts';
 
@@ -49,8 +50,10 @@ export interface Family {
   items: string[];
   /** whether `items` came from a lister (false: the one coarse item) */
   itemized: boolean;
-  /** the workspaces it declares; its inputs are these and their dependencies (`inputsOf`) */
+  /** the workspaces it declares */
   workspaces: string[];
+  /** what it reads (tools/gate/inputs.ts): its suite's declaration resolved, or a proposed family's own */
+  inputs: Resolved;
   /** host data (`data:<name>` under the host's third-party directory, `data:spec`) and exclusive resources it needs */
   needs: string[];
   engine?: string;
@@ -75,7 +78,7 @@ export function familyName(s: Suite): { name: string; variant: string } {
 export const needsOf = (s: Suite): string[] => [...(s.specData ? ['data:spec'] : []), ...(s.data ?? []).map(d => `data:${d}`)];
 
 /** the families gated proposes beyond tools/gate's suites (design §5, §6.2, §1); `proposed` says which part wants each */
-const PROPOSED: Omit<Family, 'itemized'>[] = [
+const PROPOSED: (Omit<Family, 'itemized' | 'inputs'> & { declare?: InputDecl })[] = [
   {
     name: 'csmith',
     variant: 'engine=native',
@@ -103,6 +106,7 @@ const PROPOSED: Omit<Family, 'itemized'>[] = [
     timeoutMin: 20,
     items: ['timed'],
     workspaces: ['tools/bench'],
+    declare: { paths: ['tools/uu/timed.sh', 'tools/uu/calib.c'], tools: ['node', 'cc', 'clang', 'gcc', 'make'] },
     needs: ['timing'],
     tiers: [],
     onRequest: true,
@@ -181,6 +185,7 @@ export class Catalogue {
         items: listed ?? [s.name],
         itemized: !!listed,
         workspaces: [...s.workspaces],
+        inputs: resolveInputs(s, this.workspaces),
         needs: needsOf(s),
         ...(s.engine ? { engine: s.engine } : {}),
         tiers: [...s.tiers],
@@ -193,9 +198,11 @@ export class Catalogue {
       this.bySuite.set(s.name, f);
     }
     if (o.proposed ?? true)
-      for (const p of PROPOSED) {
+      for (const { declare, ...p } of PROPOSED) {
         const items = o.proposedItems?.[keyOf(p.name, p.variant)];
-        const f: Family = { ...p, ...(items ? { items } : {}), itemized: true };
+        const data = p.needs.filter(n => n.startsWith('data:')).map(n => n.slice(5));
+        const inputs = resolveInputs({ name: p.name, workspaces: p.workspaces, data, ...(declare ? { inputs: declare } : {}) }, this.workspaces);
+        const f: Family = { ...p, inputs, ...(items ? { items } : {}), itemized: true };
         out.push(f);
         this.byKey.set(keyOf(f.name, f.variant), f);
       }

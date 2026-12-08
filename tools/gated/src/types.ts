@@ -114,8 +114,15 @@ export interface Policy {
    * answer does not wait behind long jobs. Preemptible work of rank fillRankAtLeast or worse may use them: it can be
    * stopped at once. windowMs > 0: only while an urgent request arrived within that long. share 0: never */
   headroom: { share: number; forRankAtMost: number; windowMs: number; fillRankAtLeast: number };
-  /** what makes two jobs the same work: the check's declared inputs, or the whole tree (today's cache key) */
+  /** what makes two jobs the same work: the check's declared inputs, or the whole tree (today's cache key). A demand
+   * whose fingerprint misses a part (ends in `?`: data without a pin, a toolchain not known) is keyed by tree either way */
   keyBy: 'inputs' | 'tree';
+  /** evidence from another tree is checked: a request of one of `events` re-runs this share of the required items it
+   * would take from another tree's evidence (at least one), chosen at random; a re-run that does not pass fails the
+   * request, is reported (RequestView.audit), and the evidence of that work is dropped. share 0: no audit */
+  audit: { share: number; events: EventClass[] };
+  /** evidence older than this is not used (0: no limit) */
+  evidenceMaxAgeMs: number;
   /** a request attaches to queued or running jobs that cover its items */
   attachInFlight: boolean;
   /** evidence is kept and reused per item; false: only when every item of a demand is known (suite-level, as today) */
@@ -214,6 +221,13 @@ export interface JobEnd {
 
 export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string };
 
+/** an item proven to pass: by which job, when, on which tree */
+export interface Proof {
+  job: string;
+  at: number;
+  tree: string;
+}
+
 export interface ItemResult {
   outcome: ItemOutcome;
   /** cache: evidence existed. shared: a job made for another request proved it. run: a job made for this one did */
@@ -250,6 +264,8 @@ export interface RequestView {
   failures: Failure[];
   /** set on the report a deadline produced: the request is still active */
   interim?: boolean;
+  /** items re-run to check another tree's evidence (Policy.audit), and those whose re-run did not pass */
+  audit?: { checked: number; disagreed: Failure[] };
 }
 
 /** one item of a request and what became of it (Scheduler.ledger) */

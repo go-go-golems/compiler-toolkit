@@ -387,6 +387,33 @@ Evidence and sharing are only as sound as the input fingerprints.
   - A `pr` request re-runs a random 5% of the required items it would take from evidence. A disagreement fails the request and is reported.
   - Evidence older than 7 days isn't used.
 
+**As built (phase 6, branch `ctk-029/inputs`):**
+- `tools/gate/refs.ts` and `roots.ts` from c7d6541. Ticket folders reach nothing; a new suite,
+  `check/ticket-references`, fails when a workspace's code names `ttmp/` (the declared exception: `tools/bench/uu.sh`'s
+  rsync exclude). The CTK-003 reader moved into apps/query (`scripts/readme-blocks.mjs`); CTK-007 needed nothing.
+  roots.ts gained rule 4: the workspace list npm reads (a workspace added, removed, renamed or unparseable).
+- **Declarations** (`Suite.inputs` in `suites.ts`, resolved by `tools/gate/inputs.ts`): own workspaces with paths
+  inside them (`own`), dependency workspaces by what dependents read of them (`LIB`), root files, other paths
+  (`paths`), `npm` (the workspace list), data by name, tools (`node`, `cc`, `clang`, `gcc`, `make`, `wasi-sdk`), and an
+  `unenforced` reason (none is used).
+- **The fingerprint** (`inputs.ts fingerprint`): sha256 over the declared files' git object ids, the workspace list,
+  the data's pins (from `apps/c/libc/fetch.ts`, `apps/wasm/src/spec/data.ts`, the real-world manifests) and the
+  declared tools' versions; a `?` suffix when a part is unknown. The gate reports it per job (`inputs` in the run
+  record); gated's catalogue uses the same function (`tools/gated/src/inputs.ts`).
+- **Enforcement** (`--enforce`, `tools/gate/enforce.ts`): a sparse copy of the declared files outside every tree, a
+  `node_modules` link farm in which an undeclared workspace's link dangles, the job under `strace` (failed `%file`
+  calls); a miss that names a file or directory of the tree fails the job: "`<suite> on <host>: read outside its
+  inputs: <files>`". It caught, on the first runs: npm reading every workspace's package.json, the real-world
+  projects' shared `realworld/wasi/`, the spec runner's import of `apps/wasm/p4/host`, a patch named in a manifest,
+  the gate's end-to-end test reading apps/typed, and gated's model listing other workspaces' tests.
+- **Selection** follows the declarations: `affected` takes the suites whose inputs a change reaches. The six pull
+  requests of 2026-12-07 select about as much as before (they change shared code), while a change to one test file, a
+  manifest, the benchmark results or `tools/uu` now selects a few suites instead of 31-49
+  (`scripts/04-selection-before-after.ts`).
+- **The switch** (gated `policy.ts`): `SERVING` keys evidence by tree (what the server runs now); `REUSE` keys it by
+  inputs, with the audit (`AUDIT`: 5% at `pr`). Every policy has the 7-day expiry. Scenarios `audit` and
+  `undeclared-input` (§8).
+
 ## 7. Phases
 
 Each phase is useful on its own, and each is one PR.
@@ -452,6 +479,8 @@ Each phase is useful on its own, and each is one PR.
      cap stays in the scheduler for hosts that need it; memory-heavy jobs still wait beside a timed run (cheap, and not
      separately measured). Not measured: real-world programs as the timed workload.
 4. **Is a full re-run on toolchain upgrades acceptable?** A Node or clang upgrade invalidates every fingerprint. That's correct, but it makes the day of an upgrade a full re-run.
+   - Phase 6: a suite's fingerprint holds only the tools it declares (`inputs.tools`; most suites only `node`), so a
+     clang upgrade re-runs the native suites, not apps/query's tests. A Node upgrade still re-runs everything.
 5. **Should the laptop be a host?**
    - For: it's useful for an agent's `test` events, at most `-j4`.
    - Against: it sleeps, and its toolchain differs from uu's.

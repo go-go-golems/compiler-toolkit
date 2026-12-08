@@ -87,14 +87,12 @@ never counted as passes.
 
 1. **Selection** (`select.ts`): the tier's suites, each on the host of each of its architectures (`hosts.ts`).
    *quick* and *affected* compare the tree with `--base` (default `origin/main`, from the merge base), untracked files
-   included. A change in a workspace reaches it and every workspace that depends on it (the `package.json`
-   dependencies, transitively). A Markdown file in a workspace reaches that workspace's own tests (a test may check
-   its documents: apps/query's checks its README); one outside the workspaces reaches nothing. A file in a ticket
-   folder (`ttmp/YYYY/MM/DD/ID--…`) reaches the workspaces whose files name that folder's path (`git grep`: apps/query's
-   README test runs a CTK-003 script), everything when a file outside the workspaces names it, and nothing otherwise
-   (diaries, designs). Any other change (`tools/uu`, the root `package.json` or lockfile …) reaches everything.
-   Nothing traces which files a run reads: a wrong impact graph would be a new source of false greens. `full` runs
-   everything, and a pull request is gated on `full`.
+   included. A changed file reaches the suites that declare it as an input (inputs.ts; "Declared inputs" below). A
+   file in a ticket folder (`ttmp/`) reaches nothing: no suite may read one (`check/ticket-references`, refs.ts). The
+   root files are read by `roots.ts`: a root `package.json` change reaches the workspaces whose resolved dependencies
+   changed (everything when its scripts, overrides or engines did), a `package-lock.json` change the workspaces whose
+   installed packages changed, a `.gitignore` change the files whose ignore status changed. `full` runs everything,
+   and a pull request is gated on `full`.
 2. **The copy** (remote hosts): exactly the tree's files (`git ls-files`, tracked and untracked, not ignored) into a
    directory of the run's own, `<root>/gate-<run>/tree`, by rsync. The laptop runs in the worktree itself.
 3. **The agent** (`agent.ts`): the driver starts `node tools/gate/agent.ts` in the tree (over ssh: one constant
@@ -129,6 +127,52 @@ never counted as passes.
    so (`uu lost: the connection dropped (ssh exit 255) before the run ended; …`) and asks the host, through the same
    agent command, what it left: nothing, or what it reaped now, or that the agent still runs and will clean up.
 
+## Declared inputs (`inputs.ts`, `enforce.ts`)
+
+Each suite declares what it reads (CTK-029 design §6.6), in `suites.ts`:
+
+```ts
+{ name: 'realworld/zlib/native', workspaces: ['apps/c'], data: ['zlib-1.3.1'],
+  inputs: { own: ['package.json', 'src/**', 'include/**', 'libc/**', 'native/**', 'realworld/*.ts', 'realworld/wasi/**', 'realworld/zlib/**'],
+            tools: ['node', 'cc', 'clang'] } }
+```
+
+- `workspaces` with `inputs.own`: the paths it reads in its own workspaces (default: all of each);
+- the workspaces those depend on (package.json, transitively), each by what its dependents read of it (`LIB`: by
+  default everything but tests and documents; apps/c without `corpus/`, apps/wasm without its results and firmware);
+- the root files (`package.json`, `package-lock.json`) and `inputs.paths`: other paths of the tree, globs from the root;
+- `inputs.npm`: it runs through npm, which reads every workspace's package.json for the workspace list. Those files are
+  in its copy; the input is the list (each workspace's directory and name), which `roots.ts` rule 4 says changed;
+- `data` and `specData`: third-party data, by the sha256 its manifest pins (`dataPins`);
+- `inputs.tools` (default `node`): toolchains, by the host's versions;
+- `inputs.unenforced`: why it cannot run in a copy of its inputs. Its selection then takes every change but `ttmp/`.
+  None is marked today.
+
+Globs: `*` within a path segment, `**` across segments, `!` takes paths away (the last pattern that decides wins), a
+plain directory takes what is under it.
+
+**The fingerprint** (`fingerprint`, the one function the gate and gated's catalogue use): sha256 over `ctk-inputs/2`,
+the git object id of each declared file of the tree, the workspace list (npm suites), the data's pins and the declared
+tools' versions on the host; 16 hex digits. A part that is not known (data without a pin: the c-testsuite and torture
+checkouts, gb-roms; no toolchain given) adds a trailing `?`: such a fingerprint is not compared across trees.
+
+**Enforcement** (`--enforce`, `plan.enforce`). Each job runs in a sparse copy of the tree that holds only its declared
+files (on the laptop under `~/.cache/ctk-gate/enforce/<run>/<suite>`, outside every tree; on a copy host beside the
+copy), with a `node_modules` of links: packages by their real paths, workspace links as npm made them (relative), so a
+workspace the suite does not declare is not there either. The job runs under `strace -ff --seccomp-bpf -e trace=%file`;
+afterwards each failed call (ENOENT, ENOTDIR) whose path is a file or directory of the whole tree, not declared, is a
+read outside its inputs and fails the job by name, even when the job coped with the miss:
+
+```
+failures:
+  realworld/doom/native on laptop: read outside its inputs: apps/c/realworld/wasi/missing.c (declare them in suites.ts, inputs; README.md "Declared inputs")
+```
+
+The log's first lines say how many of the tree's files the job had (`#gate enforced: …`). Limits: a directory listing
+that returns fewer entries is not a failed call, so it goes unseen; third-party data and toolchains are not confined
+(they enter the fingerprint by pin and version); strace does not nest, so the gate's own enforced-run test skips inside
+an enforced run. `npm run gate -- full --enforce --no-cache` is the check that every suite runs in enforced form.
+
 ## Hosts (`hosts.ts`)
 
 | host | how | root | budget |
@@ -143,7 +187,7 @@ suites before they start, naming the path.
 ## Tests
 
 `npm test` here: the unit tests (records, verdicts, the reporter's counting, packing, affected selection, the tree
-hash and the cache key), fault injection with fake runners (`test/fixtures/fake-runner.ts`: a runner that dies, one
+hash and the cache key, root files, ticket references, declarations, globs and the fingerprint, an enforced run), fault injection with fake runners (`test/fixtures/fake-runner.ts`: a runner that dies, one
 that writes nothing or garbage, a failing test, a count below expectation, a timeout whose grandchild must die,
 missing data, missing spec data, missing `node_modules`, an unreachable host, the driver going away, an agent killed
 outright whose orphans must be reaped, a plan the agent cannot use; each must fail with a clear message) and one
@@ -154,3 +198,4 @@ the gate reports them.
 
 The gate replaced `tools/uu/gates.sh`, `gates.expected` and `sync.sh` (CTK-016) and the ticket suite scripts
 (CTK-012's `05-suite.sh`, CTK-015's `06-a64-suite.sh`), CTK-017. Its design: `ttmp/2026/12/06/CTK-017--*/design-doc/`.
+Declared, enforced inputs replaced whole-workspace selection and ticket readers in CTK-029 (phase 6).

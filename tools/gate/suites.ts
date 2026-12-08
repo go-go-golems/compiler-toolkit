@@ -5,10 +5,14 @@
 // Every suite is checked on the architectures it lists; `minutes` is its wall time on uu (the packing order) and
 // `jobs` the cores it keeps busy. A suite's `engine` decides whether it runs by default: native does, the interpreter
 // and the RV32 emulator only when asked for (`--engines interp,rv32emu`; select.ts).
+//
+// What a suite reads is declared (inputs.ts, README.md "Declared inputs"): its workspaces, the parts of them it reads
+// (`inputs.own`), other paths (`inputs.paths`), its data and its toolchains. Selection follows the declarations, and an
+// enforced run (`--enforce`) checks them: a job that reads a file of the tree outside them fails, naming it.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import type { Arch, Expectation, Suite, Tier } from './types.ts';
+import type { Arch, Expectation, InputDecl, Suite, Tier, Tool } from './types.ts';
 
 const NODE = ['node', '--conditions=ctk-source', '--stack-size=4000'];
 /** what a hosted C program needs under $CTK_THIRD_PARTY (apps/c/libc/fetch.ts's pinned names; `npm run libc:fetch -w
@@ -18,6 +22,17 @@ const WASI_LIBC = 'wasi-libc-wasi-sdk-34',
   COMPILER_RT = 'compiler-rt-18.1.8',
   LIBC_TEST = 'libc-test-18e28496';
 const ALL: Tier[] = ['affected', 'full'];
+/** the toolchains of a suite that compiles or links native code (a C compiler, the clang reference, gcc's builds, make) */
+const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
+/** what the gate's own definition reads beyond tools/gate, when it runs: the real-world manifests and patches (the
+ * suites and the data's pins) and the two files that pin the other data (inputs.ts dataPins) */
+const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts'];
+/** what the gate's end-to-end test runs: apps/typed's tests, on the toolkit (test/e2e.test.ts) */
+const E2E = ['apps/typed/**', 'packages/toolkit/package.json', 'packages/toolkit/src/**'];
+/** every workspace's package.json: the gate and gated read the workspace graph (select.ts readWorkspaces) */
+const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
+/** ctk-c as its runners read it: the compiler, its headers, its C library and native runtime */
+const C_CORE = ['package.json', 'src/**', 'include/**', 'libc/**', 'native/**'];
 const at = (min: number): Expectation => ({ min });
 const byArch = (min: Partial<Record<Arch, number>>): Expectation => ({ min });
 
@@ -30,10 +45,15 @@ interface TestSpec {
   jobs?: number;
   minutes?: number;
   data?: string[];
+  /** beyond the workspace, what it depends on and the root files (inputs.ts) */
+  inputs?: InputDecl;
+  /** what its type-check reads beyond the workspace's sources, when that differs (tsc reads modules, not data) */
+  typecheck?: InputDecl;
 }
 
 /** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
- * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on` */
+ * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on`. npm itself
+ * reads every workspace's package.json for the workspace list: every suite run through npm declares `npm` */
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
@@ -41,33 +61,38 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
   // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
-  { ws: 'packages/backend', expect: { 'checks-off': at(12), 'checks-on': at(12) } },
+  { ws: 'packages/backend', expect: { 'checks-off': at(12), 'checks-on': at(12) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
-  { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
   // CTK-022: gb-riscv32 as apps/gb, in TypeScript since GBRV-013 (the compiler on a synthetic program, liveness, the
   // checked inputs, the image writer and C loader); its typecheck/ suite is tsc
-  { ws: 'apps/gb', expect: { 'checks-off': at(13), 'checks-on': at(13) } },
+  { ws: 'apps/gb', expect: { 'checks-off': at(13), 'checks-on': at(13) }, inputs: { tools: NATIVE_TOOLS } },
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
   // CTK-015 phase 4b added 5 (layout.test.ts); CTK-021 moved 10 to packages/backend
-  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
+  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1, inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
-  { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'] },
-  { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
-  { ws: 'tools/gate', expect: { 'checks-off': at(32) }, minutes: 0.5 }, // 33 in a git checkout; a gate's copy skips the one that reads git (CTK-029: two for items.ts, one fewer for the merged records)
+  { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
+  // CTK-029 phase 6: 43 (refs.ts 3, roots.ts 4, enforce.ts 4, declared selection; the test that read git's ticket
+  // readers is gone); 42 in an enforced run, which skips the enforced run inside it (strace does not nest). Its
+  // type-check follows gate.ts's import of gated's planner (`gate plan`) into tools/gated/src
+  { ws: 'tools/gate', expect: { 'checks-off': at(42) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES, 'tools/gated/src/**', ...E2E] }, typecheck: { paths: ['tools/gated/package.json', 'tools/gated/src/**'] } },
   // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
   // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
-  // 2026-12-07); 84 in a git checkout with those commits, 82 in a gate's copy (it skips the two that read git history)
-  { ws: 'tools/gated', expect: { 'checks-off': at(91) }, minutes: 0.5 }, // 93 in a git checkout (two read git history)
+  // 2026-12-07); phases 4-5 added the server's driver, host capacity, the timing cap and their scenarios; phase 6 the
+  // audit, the expiry, keying by tree or inputs, and two scenarios: 98 in a git checkout, 96 in a gate's copy or an
+  // enforced run (it skips the two that read git history)
+  { ws: 'tools/gated', expect: { 'checks-off': at(96) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({
@@ -82,6 +107,7 @@ const testSuites: Suite[] = TESTS.map(t => ({
   timeout: 20,
   workspaces: [t.ws],
   ...(t.data ? { data: t.data } : {}),
+  inputs: { ...t.inputs, npm: true },
   expect: t.expect,
   tiers: ['quick', ...ALL],
 }));
@@ -98,9 +124,29 @@ const typecheckSuites: Suite[] = TESTS.map(t => ({
   minutes: 0.2,
   timeout: 10,
   workspaces: [t.ws],
+  // its sources and configuration, not its documents
+  inputs: { ...(t.typecheck ?? t.inputs), own: ['**', '!**/*.md'], npm: true },
   expect: { ok: at(1) },
   tiers: ['quick'],
 }));
+
+/** the rule that makes ticket folders inert (refs.ts): no workspace's code names a path under ttmp/. It reads every
+ * workspace's code, so a change to any selects it (a tenth of a minute) */
+const ticketReferences: Suite = {
+  name: 'check/ticket-references',
+  what: "no workspace's code names a path under ttmp/ (so a change there selects nothing)",
+  cwd: '.',
+  argv: [...NODE, 'tools/gate/refs.ts'],
+  report: 'exit',
+  arch: ['x64'],
+  jobs: 1,
+  minutes: 0.1,
+  timeout: 5,
+  workspaces: TESTS.map(t => t.ws),
+  inputs: { own: ['**', '!**/*.md'], paths: GATE_READS },
+  expect: { ok: at(1) },
+  tiers: ['quick', 'affected', 'full'],
+};
 
 // ------------------------------------------------------------------ the WebAssembly spec suites
 
@@ -122,6 +168,9 @@ function spec(name: string, engine: string, flags: string[], arch: Arch[], jobs 
     minutes: 0.6,
     timeout: 20,
     workspaces: ['apps/wasm'],
+    // the runner and the compiler it drives (and the P4 board's host side, which the runner imports for --rv32-board),
+    // not apps/wasm's tests, benchmarks or P4 firmware
+    inputs: { own: ['package.json', 'src/**', 'p4/host/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
     specData: true,
     expect: SPEC,
     tiers: ALL,
@@ -188,6 +237,7 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       minutes: c.minutes[engine],
       timeout: 30,
       workspaces: ['apps/c'],
+      inputs: { own: [...C_CORE, 'corpus/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
       data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
       failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/docs/testing.md lists them): the pass count is the gate',
@@ -215,6 +265,7 @@ const libcTestSuite: Suite = {
   minutes: 2,
   timeout: 15,
   workspaces: ['apps/c'],
+  inputs: { own: C_CORE, tools: ['node', 'cc'] },
   data: [WASI_LIBC, LIBC_TEST],
   expect: { native: at(120) },
   tiers: ALL,
@@ -238,6 +289,7 @@ const benchSuite: Suite = {
   minutes: 1.6,
   timeout: 20,
   workspaces: ['tools/bench'],
+  inputs: { tools: NATIVE_TOOLS },
   expect: Object.fromEntries(BENCH_BUILDS.map(b => [b, at(13)])),
   tiers: ALL,
 };
@@ -317,6 +369,9 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
       timeout: r.timeout ?? (engine === 'native' ? 20 : 150),
       workspaces: ['apps/c'],
+      // ctk-c, the harness, this project's directory and the projects' shared sources (realworld/wasi, `ours:../wasi/…`):
+      // not the other projects'
+      inputs: { own: [...C_CORE, 'realworld/*.ts', 'realworld/wasi/**', `realworld/${name}/**`], tools: engine === 'native' ? ['node', 'cc', 'clang'] : ['node'] },
       data: [extraction, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
@@ -349,6 +404,7 @@ const gb = (name: string, what: string, argv: string[], minutes: number, data?: 
   minutes,
   timeout: 15,
   workspaces: ['apps/gb'],
+  inputs: { own: ['**', '!**/*.md', '!docs/**'], tools: ['node', 'cc', 'make'], ...(argv[0] === 'npm' ? { npm: true } : {}) },
   ...(data ? { data } : {}),
   expect: { ok: at(1) },
   tiers: ALL,
@@ -359,4 +415,4 @@ const gbSuites: Suite[] = [
   gb('image-check', "apps/gb: each game's code image placed by the C loader at three bases equals direct encoding (the ROMs)", ['npm', 'run', 'image-check', '--', '--require-roms'], 1.7, ['gb-roms']),
 ];
 
-export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites, ...gbSuites];
+export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ticketReferences, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites, ...gbSuites];

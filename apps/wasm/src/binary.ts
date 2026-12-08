@@ -470,11 +470,15 @@ class Decoder {
     if (this.r.u8() !== 0x00) throw malformed('zero byte expected');
   }
   /** instructions until the `end` or `else` that closes the current block (not consumed) */
-  instrs(out: Instr[], depth: number): void {
+  instrs(out: Instr[], depth: number, legacyTry = false): void {
     const r = this.r;
     for (;;) {
       const b = r.peek();
       if (b === 0x0b || b === 0x05) return;
+      if (this.f.exceptionHandling && (b === 0x07 || b === 0x18 || b === 0x19)) {
+        if (legacyTry) return;
+        throw malformed('illegal opcode');
+      }
       const at = r.pos;
       r.pos++;
       let info = OPS[b];
@@ -504,7 +508,24 @@ class Decoder {
             });
           }
           out.push(ins);
-          this.instrs(out, depth + 1);
+          const isTry = info.name === 'try';
+          this.instrs(out, depth + 1, isTry);
+          if (isTry && r.peek() === 0x18) {
+            const delegateAt = r.pos++;
+            out.push({ op: 'delegate', x: r.u32(), at: delegateAt });
+            continue;
+          }
+          if (isTry) {
+            while (r.peek() === 0x07) {
+              const catchAt = r.pos++;
+              out.push({ op: 'catch', x: r.u32(), at: catchAt });
+              this.instrs(out, depth + 1, true);
+            }
+            if (r.peek() === 0x19) {
+              out.push({ op: 'catch_all', at: r.pos++ });
+              this.instrs(out, depth + 1, true);
+            }
+          }
           if (info.name === 'if' && r.peek() === 0x05) {
             out.push({ op: 'else', at: r.pos });
             r.pos++;

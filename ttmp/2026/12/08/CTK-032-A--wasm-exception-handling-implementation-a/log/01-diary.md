@@ -102,3 +102,15 @@ Early r554 records show all four fixture items passing on the interpreter, x86-6
 - Gate request history: r350 was the decoder checkpoint before the shared schema was integrated. r418 could not schedule branch-local data. r443 found intermediate diagnostics and RV32 unit regressions. I cancelled r484 because it selected unrelated interpreter workloads and r516 before it ran because the CLI fix superseded it. r554 qualified implementation commit 93d3dd9. Only ticket notes differed when reading the verdict.
 
 The agent checkpoint verifies benchmark checksums. There are no reserved-CPU timing or size measurements in this ticket. Legacy EH and its setjmp reference builds remain an optional extension. Native references exposed to Wasm survive for the process lifetime.
+
+## 7. Continuation
+
+> Your session ended before its time did. The implementation turn runs until 09:21 UTC, about 2 hours 56 minutes from now, so continue the work in this session.
+>
+> First, the items your own summary lists as not working or not done. Then the brief's remaining requirements (§1, items 1 and 2), sending a `checkpoint` at each milestone as the brief's §3 says. If items 1 and 2 are complete, go on to the optional stretch (§1, item 3).
+>
+> Use the gate as the brief says, and keep your diary and friction log as you go. Commit working states. When you finish, or when the time ends, end with the same kind of summary: what works, what does not, your last commit, and the gate requests you made in this continuation.
+
+Resumed at 6307ddc. Checkpoint r554 established the scoped mandatory tests. Beginning with legacy EH, which was named first in the earlier summary and also unlocks the real-world stretch. The legacy addendum distinguishes an implicit delegate target from a rethrow's caught-exception operand. Implement both using the existing SSA exception edges.
+
+Implemented legacy try, catch, catch_all, rethrow, and delegate using the [legacy execution rules](https://webassembly.github.io/exception-handling/legacy/exceptions/core/exec.html). Catch arms use the same pending object as try_table, with only rethrow-capable legacy scopes retaining a reference. File-global EH support stays inside the WASM3 decoding preset. The focused unit file passed all three tests, and the Wasm type-check passed. Submitting the legacy compiler milestone before changing the reference C build.

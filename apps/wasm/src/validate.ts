@@ -200,6 +200,7 @@ class CodeValidator {
         this.popExpect('exnref');
         this.unreachable();
         return;
+      case 'try':
       case 'try_table':
       case 'block':
       case 'loop': {
@@ -230,6 +231,28 @@ class CodeValidator {
         const f = this.popCtrl();
         if (f.op !== 'if') throw invalid('else without if');
         this.pushCtrl('else', f.start, f.end);
+        return;
+      }
+      case 'catch':
+      case 'catch_all': {
+        const f = this.popCtrl();
+        if (f.op !== 'try' && f.op !== 'catch') throw invalid('catch without try');
+        const tag = op === 'catch' ? this.c.tags[ins.x!] : undefined;
+        if (op === 'catch' && !tag) throw invalid(`unknown tag ${ins.x}`);
+        this.pushCtrl(op, tag?.params ?? [], f.end);
+        return;
+      }
+      case 'delegate': {
+        const f = this.popCtrl();
+        if (f.op !== 'try') throw invalid('delegate without try');
+        this.label(ins.x!);
+        this.pushVals(f.end);
+        return;
+      }
+      case 'rethrow': {
+        const label = this.label(ins.x!);
+        if (label.op !== 'catch' && label.op !== 'catch_all') throw invalid('rethrow requires a catch label');
+        this.unreachable();
         return;
       }
       case 'end': {

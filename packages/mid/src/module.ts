@@ -250,7 +250,7 @@ export function usesSimd(m: WasmModule): boolean {
 export function usesExceptionHandling(m: WasmModule): boolean {
   const ref = (types: ValType[]) => types.includes('exnref');
   const code = (body: Instr[]) => body.some(i =>
-    i.op === 'throw' || i.op === 'throw_ref' || i.op === 'try_table' || i.bt === 'exnref' ||
+    i.op === 'throw' || i.op === 'throw_ref' || i.op === 'try_table' || i.op === 'try' || i.bt === 'exnref' ||
     i.ref === 'exnref' || i.types?.includes('exnref'));
   return m.tags.length > 0 ||
     m.types.some(t => ref(t.params) || ref(t.results)) ||

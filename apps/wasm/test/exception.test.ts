@@ -107,3 +107,35 @@ test('mixed payloads and saved exception references agree across the interpreter
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('legacy catches, rethrow and delegate use the same exception edges', () => {
+  const tryI32 = [0x06, 0x7f];
+  const catchTag = [0x07, 0];
+  const catchAll = [0x19];
+  const raise = [0x08, 0];
+  const data = wasm({
+    types: [[['i32'], []], [[], ['i32']]],
+    tags: [{ type: 0 }],
+    funcs: [
+      { type: 1, export: 'payload', body: [tryI32, I.i32(42), raise, catchTag, I.end] },
+      { type: 1, export: 'delegate', body: [
+        tryI32, tryI32, tryI32, I.i32(42), raise, [0x18, 1],
+        catchAll, I.i32(0), I.end,
+        catchTag, I.end,
+      ] },
+      { type: 1, export: 'rethrow', body: [
+        tryI32, tryI32, I.i32(42), raise,
+        catchAll, I.block(), [0x09, 1], I.end, I.unreachable, I.end,
+        catchTag, I.end,
+      ] },
+      { type: 1, export: 'plain', body: [tryI32, I.i32(42), catchAll, I.i32(0), I.end] },
+    ],
+  });
+  const compiled = compile(data);
+  compiled.ir.apply(tk.std.verifySSA);
+  compiled.ir.apply(verifyMid);
+  const inst = instantiate(compiled);
+  for (const name of ['payload', 'delegate', 'rethrow', 'plain']) assert.deepEqual(inst.invoke(name, []), [42], name);
+  const bad = wasm({ types: [[[], []]], funcs: [{ type: 0, body: [[0x09, 0]] }] });
+  assert.throws(() => compile(bad), /rethrow requires a catch label/);
+});

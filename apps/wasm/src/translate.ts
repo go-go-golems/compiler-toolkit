@@ -36,6 +36,9 @@ interface Frame {
   params: Value[];
   handlers?: { clause: CatchClause; target: Frame }[];
   dispatch?: Block;
+  legacyTry?: boolean;
+  retainCaught?: boolean;
+  caught?: Value;
 }
 
 /** the IR functions' names: from the name section when unique, else f<index> */
@@ -59,7 +62,7 @@ function throwingFunctions(m: WasmModule, imports: number): Set<number> {
     const func = i + imports;
     for (const ins of code.body) {
       if (ins.op === 'call') callers[ins.x!].push(func);
-      else if (ins.op === 'call_indirect' || ins.op === 'throw' || ins.op === 'throw_ref') work.push(func);
+      else if (ins.op === 'call_indirect' || ins.op === 'throw' || ins.op === 'throw_ref' || ins.op === 'rethrow') work.push(func);
     }
   });
   const result = new Set<number>();
@@ -181,18 +184,21 @@ class FuncTranslator {
     const b = this.b;
     this.ctrls.push({ kind: 'func', sig: this.type, height: 0, label: null, elseBlock: null, params: [] });
     const body = this.code.body;
-    const hasElse = elsePositions(body);
+    const { hasElse, rethrows } = controlPositions(body);
     for (let i = 0; i < body.length; i++) {
       const ins = body[i];
       if (!this.reachable) {
         // skipped code: only the structure matters
-        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') this.dead++;
-        else if (ins.op === 'end' && this.dead > 0) this.dead--;
-        else if ((ins.op === 'else' || ins.op === 'end') && this.dead === 0) this.control(ins, hasElse.has(i));
+        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table' || ins.op === 'try') this.dead++;
+        else if ((ins.op === 'end' || ins.op === 'delegate') && this.dead > 0) this.dead--;
+        else if (this.dead === 0) {
+          if (ins.op === 'catch' || ins.op === 'catch_all') this.legacyCatch(ins);
+          else if (ins.op === 'else' || ins.op === 'end' || ins.op === 'delegate') this.control(ins);
+        }
         continue;
       }
       b.loc(`${this.name}@0x${(ins.at ?? 0).toString(16)}`, ins.op);
-      this.instr(ins, hasElse.has(i));
+      this.instr(ins, hasElse.has(i), rethrows.has(i));
     }
     // the function's own end
     b.loc(null);
@@ -206,7 +212,7 @@ class FuncTranslator {
   }
 
   /** else and end, whether or not the code before them is reachable */
-  control(ins: Instr, _hasElse: boolean): void {
+  control(ins: Instr): void {
     const f = this.ctrls[this.ctrls.length - 1];
     if (ins.op === 'else') {
       if (this.reachable) this.jump(this.target(f), this.popN(f.sig.results.length));
@@ -217,7 +223,14 @@ class FuncTranslator {
       return;
     }
     this.ctrls.pop();
-    this.finishHandlers(f);
+    if (f.handlers) this.finishHandlers(f);
+    else if (f.dispatch) {
+      const body = this.b.current;
+      this.ssa.seal(f.dispatch);
+      this.b.at(f.dispatch);
+      this.jump(this.exceptionTarget(this.ctrls.length - 1 - (ins.x ?? 0)), []);
+      this.b.at(body);
+    }
     this.end(f);
   }
 
@@ -247,10 +260,10 @@ class FuncTranslator {
     this.reachable = true;
   }
 
-  exceptionTarget(): Block {
-    for (let i = this.ctrls.length - 1; i >= 0; i--) {
+  exceptionTarget(from = this.ctrls.length - 1): Block {
+    for (let i = from; i >= 0; i--) {
       const f = this.ctrls[i];
-      if (f.handlers?.length) return f.dispatch ??= this.ssa.newBlock('dispatch');
+      if (f.legacyTry || f.handlers?.length) return f.dispatch ??= this.ssa.newBlock('dispatch');
     }
     return this.uncaught ??= this.ssa.newBlock('uncaught');
   }
@@ -299,7 +312,38 @@ class FuncTranslator {
     b.at(body);
   }
 
-  instr(ins: Instr, hasElse: boolean): void {
+  legacyCatch(ins: Instr): void {
+    const b = this.b;
+    const f = this.ctrls[this.ctrls.length - 1];
+    if (this.reachable) this.jump(this.target(f), this.popN(f.sig.results.length));
+    f.legacyTry = false;
+    this.stack.length = f.height;
+    const dispatch = f.dispatch;
+    if (!dispatch) {
+      this.reachable = false;
+      return;
+    }
+    this.ssa.seal(dispatch);
+    b.at(dispatch);
+    const exn = b['exn.pending']();
+    const tag = ins.x;
+    f.dispatch = undefined;
+    if (tag !== undefined) {
+      const hit = this.ssa.newBlock('catch');
+      const miss = this.ssa.newBlock('next_catch');
+      b.br(b['exn.match'](exn, tag), hit.to(), miss.to());
+      this.ssa.edgesOut();
+      this.ssa.seal(hit);
+      f.dispatch = miss;
+      b.at(hit);
+      this.meta.tags![tag].params.forEach((ty, index) => this.push(b['exn.payload'](exn, { ty, index })));
+    }
+    b['exn.clear'](!!f.retainCaught);
+    f.caught = exn;
+    this.reachable = true;
+  }
+
+  instr(ins: Instr, hasElse: boolean, retainCaught: boolean): void {
     const b = this.b;
     const op = ins.op;
     switch (op) {
@@ -321,11 +365,23 @@ class FuncTranslator {
         this.jump(this.exceptionTarget(), []);
         this.setUnreachable();
         return;
+      case 'rethrow': {
+        const frame = this.ctrls[this.ctrls.length - 1 - ins.x!];
+        b['exn.raise'](frame.caught!);
+        this.jump(this.exceptionTarget(), []);
+        this.setUnreachable();
+        return;
+      }
+      case 'catch':
+      case 'catch_all':
+        this.legacyCatch(ins);
+        return;
+      case 'try':
       case 'try_table':
       case 'block': {
         const sig = blockSig(this.meta.types, ins.bt, this.features);
         const handlers = ins.catches?.map(clause => ({ clause, target: this.ctrls[this.ctrls.length - 1 - clause.label] }));
-        this.ctrls.push({ kind: 'block', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], handlers });
+        this.ctrls.push({ kind: 'block', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], handlers, legacyTry: op === 'try', retainCaught });
         return;
       }
       case 'loop': {
@@ -358,7 +414,8 @@ class FuncTranslator {
       }
       case 'else':
       case 'end':
-        this.control(ins, hasElse);
+      case 'delegate':
+        this.control(ins);
         return;
       case 'br': {
         const f = this.ctrls[this.ctrls.length - 1 - ins.x!];
@@ -524,13 +581,30 @@ class FuncTranslator {
 }
 
 /** the positions of the `if`s that have an `else` */
-function elsePositions(body: Instr[]): Set<number> {
-  const out = new Set<number>();
+function controlPositions(body: Instr[]): { hasElse: Set<number>; rethrows: Set<number> } {
+  const hasElse = new Set<number>();
+  const rethrows = new Set<number>();
   const open: number[] = [];
   body.forEach((ins, i) => {
-    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') open.push(i);
-    else if (ins.op === 'else') out.add(open[open.length - 1]);
-    else if (ins.op === 'end') open.pop();
+    switch (ins.op) {
+      case 'if':
+      case 'block':
+      case 'loop':
+      case 'try':
+      case 'try_table':
+        open.push(i);
+        break;
+      case 'end':
+      case 'delegate':
+        open.pop();
+        break;
+      case 'else':
+        hasElse.add(open[open.length - 1]);
+        break;
+      case 'rethrow':
+        rethrows.add(open[open.length - 1 - ins.x!]);
+        break;
+    }
   });
-  return out;
+  return { hasElse, rethrows };
 }

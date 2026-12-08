@@ -28,7 +28,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `status --head` | what is proven about this tree (HEAD and its changes): the requests on it by event, and what the next event lacks | yes |
 | `explain ID…` | why a request's jobs are not running | yes |
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
-| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j1226`) | yes |
+| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j2`) | yes |
 | `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
@@ -87,11 +87,11 @@ Example, in this repository (a change to one test file of `packages/mid`):
 ```
 $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 config: .gate.d/ 01-hosts.ts, 02-data.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/mid                       x64        1 item       18 s on 2  3d21efb3df31da4b?
+    required    test/packages/mid                       x64        1 item       18 s on 2  278fb7a80ad5c8ea?
 ```
 
 Each request's line ends with how long it would take: `expected about 7 min on idle hosts (configured times)`. That
@@ -159,19 +159,19 @@ per request, one line per demand, and for `pr`, `integrate` or a failure the led
 The estimates are the server's: its scheduler run forward on a copy of its state (the queue as it is, ranks, fair
 queueing, the hosts' capacity, the packer), every job taking its measured time per item (the scheduler's history of
 its suite on that architecture) or, never measured, its configured time, every item passing and nothing new
-submitted. What they come from follows in parentheses (the form `test/cli.test.ts` checks; `--here` in the toy
-repository printed the second):
+submitted. What they come from follows in parentheses. In a small repository: its first request, a later one once
+its suites had run, and `wait` on a request whose job takes a while:
 
 ```
-submitted r1150: test ctk-032/f: 787 items, expected about 4 min (measured times)
 submitted r1: test work: 6 items, expected under a minute (configured times: no run of these suites measured yet)
-[2:00] r1150: 444 of 787 items have an outcome; about 2 min more (measured times)
+submitted r4: test work: 6 items, expected under a minute (measured times)
+[1:00] r3: 0 of 3 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
 ```
 
 `(measured, and configured for 2 of 9 demands not measured yet)` when some are new; `; some of its jobs have run past
 their estimates` when it waits for such a job (one is then assumed to need a tenth of its estimate more); `no estimate:
-x @arm64: bling unreachable` when its jobs can start nowhere. A server from before CTK-035 gives no estimate and the
-lines are as before.
+x @arm64: bling unreachable` when its jobs can start nowhere. An older server gives no estimate, and the lines end
+before it.
 
 A `pr` verdict of this repository, shortened:
 
@@ -322,8 +322,8 @@ every minute)`.
   before it ended follows under `before it ended:` as a ledger; otherwise nothing more:
 
   ```
-  SUPERSEDED by r2  checkpoint t (r1) on tree T after 0:01: 40 items, 0 run, 0 shared, 0 already proven, 40 not run
-    its verdict is r2's: npm run gate -- wait r2
+  SUPERSEDED by r3  test work (r1) on tree 77442ccfa9cf8828 after 0:01: 3 items, 0 run, 0 shared, 0 already proven, 3 not run
+    its verdict is r3's: npm run gate -- wait r3
   ```
 - **`status [ID…] [--all]`** prints this worktree's active requests and its last ten ended ones (those of the
   requester name it submits under by default, the worktree's directory name, and any it sent under another
@@ -345,42 +345,43 @@ every minute)`.
 - **`status --head`** answers "what has the gate said about the tree I am about to hand over?". The tree is the one an
   event command would submit now (HEAD and its uncommitted and untracked files, one hash). It lists every request on
   that tree, whoever sent it, and this worktree's requests on a tree that differs from it only in the configuration's
-  inert directories (`ttmp/`: a diary written after a checkpoint does not hide the checkpoint; the client compares the
-  trees with `git diff`, so a tree this repository does not have is not listed). They are sorted by event (test,
-  checkpoint, pr, then the rest), newest first, each with its word as `status` judges it, how long it took, how long
-  ago it ended, and for a FAIL its failing demands; a running one, its progress and estimate. Then `proven on this
-  tree:` (each event with a passing request of its whole plan) and `missing:`, the next event up test → checkpoint → pr.
-  A request sent with `--suites` ran part of its event's plan: it is marked and proves nothing; `--also` narrows
-  nothing. The form (`test/cli.test.ts` checks this text; `test/toy.test.ts` the selection of requests):
+  inert directories (notes written after a test do not hide it; the client compares the trees with `git diff`, so a
+  tree this repository does not have is not listed). They are sorted by event (test, checkpoint, pr, then the rest),
+  newest first, each with its word as `status` judges it, how long it took, how long ago it ended, and for a FAIL its
+  failing demands (three, then `and N more`); a running one, its progress and estimate. Notes follow on the line:
+  `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(--suites …: not the event's whole
+  plan)` for a request sent with `--suites`, which proves nothing (`--also` narrows nothing: it counts). Then `proven on
+  this tree:` (each event with a passing request of its whole plan, the newest) and `missing:`, the next event up the
+  ladder test → checkpoint → pr, of those the configuration declares, with who sends it (its `sentBy`): `no passing
+  test on this tree (npm run gate -- test; sent by …)`, `(rN is running: npm run gate -- wait rN; …)` when one runs,
+  `nothing: pr passed on this tree (rN)` at the top. With nothing on the tree: `no request ran this tree (the server
+  keeps requests two days after they end)`. It takes no ids and no `--all` (exit 2). In a repository that declares
+  test and pr, after a passing test, and again once a file under the inert `ttmp/` was written:
 
   ```
-  $ npm run gate -- status --head
-  tree 77a9965f1112abcd: HEAD 3c5034f with changes, on ctk-035/gate-usability
-    test        PASS        r1162  after 4:18, 787 items; 12 min ago
-    test        FAIL        r1150  after 2:07, 787 items; 20 min ago: typecheck/tools/bench @x64, bench @x64, bench @arm64
-    test        PASS        r1217  after 0:41, 15 items; 25 min ago (--suites spec/native-eh-g: not the event's whole plan)
-    checkpoint  RUNNING     r1263  1200 of 1351 items have an outcome; about 2 min more (measured times)
-    checkpoint  SUPERSEDED  r1174  by r1221; 18 min ago: 1 of 3310 items run
-  proven on this tree: test (r1162)
-  missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- wait r1263)
+  $ node vendor/gate/bin/gate.ts status --head
+  tree cfaa415e7940477e: HEAD f407f2c with changes, on work
+    test        PASS        r3     after 1:10, 3 items; under a minute ago
+  proven on this tree: test (r3)
+  missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)
+  $ node vendor/gate/bin/gate.ts status --head
+  tree f2dc1ca365b7c91e: HEAD f407f2c with changes, on work
+    test        PASS        r3     after 1:10, 3 items; under a minute ago (its tree differs only in ttmp/)
+  proven on this tree: test (r3)
+  missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)
   ```
 
-  Other notes on a line: `(sent by coordinator)`, `(its tree differs only in ttmp/)`. The other `missing:` lines: `no
-  passing test on this tree (npm run gate -- test --base REV)`; `nothing an agent sends: a checkpoint passed on this
-  tree (r1263); pr is the coordinator's`; `nothing: pr passed on this tree (r1300)`. With nothing on the tree: `no
-  request ran this tree (the server keeps requests two days after they end)`. It takes no ids and no `--all` (exit 2).
-  The toy repository, a test by the coordinator on the tree and this worktree's checkpoint from before its diary:
+  While a test runs (another run of the same toy repository):
 
   ```
-  tree 4518b64e5316afa5: HEAD 0bec31a with changes, on work
-    test        PASS        r1     after 0:00, 3 items; under a minute ago (sent by coordinator)
-    checkpoint  PASS        r3     after 0:00, 3 items; under a minute ago (its tree differs only in ttmp/)
-  proven on this tree: test (r1), checkpoint (r3)
-  missing: nothing an agent sends: a checkpoint passed on this tree (r3); pr is the coordinator's
+  tree 260cf5425b128436: HEAD 7b8607b with changes, on work
+    test        RUNNING     r3     0 of 3 items have an outcome; about 1 min more (configured times: no run of these suites measured yet)
+  proven on this tree: nothing
+  missing: no passing test on this tree (r3 is running: npm run gate -- wait r3; sent by an agent)
   ```
 
-  A server from before CTK-035 ignores the tree filter: the client filters what it returns (the active requests and
-  the last ten ended), so the list may be short, never wrong.
+  An older server ignores the tree filter: the client filters what it returns (the active requests and the last ten
+  ended), so the list may be short, never wrong.
 - **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
   `r1265 ended (done); its verdict: npm run gate -- status r1265`, then `items: 0 passed, 1 did not pass (known
   failures included: status judges them by their suites)`; for a superseded one, `rN was superseded by rM: its verdict
@@ -411,7 +412,7 @@ every minute)`.
   are skipped) and the job is one line, with how it ended, that line, and the command that shows its log:
 
   ```
-    crashing @x64: did not report (20 items): exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [j2] npm run gate -- log r1 --job j2
+    test/a @x64: did not report (3 items): exited 1: TypeError: Cannot read properties of undefined (reading 'split')  [j2] npm run gate -- log r1 --job j2
   ```
 
   A suite run whole whose runner wrote no records (`npm test` stopped by its type-check) is the same case, `did not
@@ -428,20 +429,29 @@ every minute)`.
   is refused (`j12 is not a job of r5: …`), as is a demand the request does not have (exit 2). A failing `wait` ends
   with one `log:` line per failing demand.
 
-  **A job id for ID** (`log j1226`, as the ledger prints it, `[j1226]`) is that job's log in the request that has its
+  **A job id for ID** (`log j2`, as the ledger prints it, `[j2]`) is that job's log in the request that has its
   outcomes: the server answers which (yours first, by requester name or worktree; else the request the job was made
-  for), and the first line says so, then the log follows as for `log r1221 --job j1226`:
+  for), and the first line says so, then the log follows as for `log r1 --job j2`:
 
   ```
-  j1226 is a job of r1221: npm run gate -- log r1221 --job j1226
+  $ node vendor/gate/bin/gate.ts log j2
+  j2 is a job of r1: npm run gate -- log r1 --job j2
+  r1 test/a @x64 (job j2 on here): 3 items did not pass
+    3 items (one, two, three): error: did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'split')
+    here:/tmp/guide/toy-host/gated/jobs/7b6e38-j2/log, its last 15 lines:
+      | #gate node_modules ready
+      | #gate test/a: node run.mjs
+      …
+      | TypeError: Cannot read properties of undefined (reading 'split')
+      …
   ```
 
-  A job that another request shared names it too (`… (its outcomes are also r1230's)`). With `--job` as well it is
-  refused (`log: j1226 is a job id; give it alone (log j1226), or a request id with --job`, exit 2); a job the server
-  does not know, `no job j999 (the server keeps a job two days after the requests that wait for it end)`; one still
-  queued or running, `j1226 has no outcomes yet (running): its request is r1221 (npm run gate -- explain r1221)`. A
-  server from before CTK-035 does not look jobs up; the client then says `j1226 is a job id, and this server does not
-  look jobs up: npm run gate -- log REQUEST --job j1226 (the ledger of the request names its jobs)`.
+  A job that another request shared names it too (`… (its outcomes are also r5's)`). With `--job` as well it is
+  refused (`log: j2 is a job id; give it alone (log j2), or a request id with --job`, exit 2); a job the server does
+  not know, `no job j999 (the server keeps a job two days after the requests that wait for it end)`; one still queued
+  or running, `j2 has no outcomes yet (running): its request is r1 (npm run gate -- explain r1)`. An older server does
+  not look jobs up; the client then says `j2 is a job id, and this server does not look jobs up: npm run gate -- log
+  REQUEST --job j2 (the ledger of the request names its jobs)`.
 
   Its form, as `test/cli.test.ts` checks it (one failing item, a one-line log):
 

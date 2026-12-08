@@ -513,6 +513,12 @@ missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- w
 - **Inert-only trees are compared** with `git diff --name-only -z <their tree> <this tree>`; the configuration's
   inert list empty or git failing (a tree the repository lacks) means "not listed".
 - The help (`bin/gate.ts`) gains a `status --head` line.
+- **The ladder is the configuration's** (commit 2e82407, after the first push). The user guide's toy repository
+  declares only `test` and `pr`, and `missing:` told it to send a `checkpoint`. The ladder is now the events among
+  test, checkpoint and pr that the configuration declares. `missing:` names the next one with its `sentBy` instead of
+  this repository's wording: `no passing pr on this tree (npm run gate -- pr; sent by the coordinator)`, not `nothing an
+  agent sends: …; pr is the coordinator's`. `proven on this tree:` lists every event with a passing request, not only
+  the ladder's.
 
 ### 7.4 Alternatives
 
@@ -571,6 +577,8 @@ The executor's late stop is a behaviour of `hostd.ts`, not only of the test: a j
 superseded) while its agent starts runs on for up to 10 s and is then killed with SIGKILL. A fix would keep the stop
 and deliver it once `status.json` appears (or have `job.ts` check a stop marker after writing it). It is outside this
 item's scope and is reported to the coordinator.
+
+*(Note, later: the coordinator asked for the fix; it is §7c, commit b3ce163.)*
 
 ## 7c. An eighth item: a stop asked while a job starts is delivered
 

@@ -124,7 +124,7 @@ p4/spec @x64, 240 items: queued 50 s, rank 2: board:p4 on uu is held by j55
 spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 ```
 
-`forecast(request, now)` says when it is expected to end (CTK-035, its design-doc/01 §6.3). The scheduler has no clock,
+`forecast(request, now)` says when it is expected to end. The scheduler has no clock,
 so it can run itself forward: on a copy of its live state (the hosts as they are, the active requests and the live
 jobs, fair queueing's tags, the history; not the evidence) it schedules, ends every running job at its estimate with
 every item passing, schedules again, and so on until the request has ended. The order is the real one: ranks, aging,

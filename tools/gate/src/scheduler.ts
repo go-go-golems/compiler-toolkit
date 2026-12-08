@@ -1173,6 +1173,15 @@ export class Scheduler {
     return out;
   }
 
+  /** the requests that have outcomes from a job (their results name it): the one it was made for first, then those that
+   * shared it or took its evidence, in submission order (`gate log jN`, CTK-035) */
+  requestsOf(job: string): string[] {
+    const out: string[] = [];
+    for (const r of this.requests.values()) if (r.demands.some(ds => [...ds.results.values()].some(res => res.job === job))) out.push(r.id);
+    const made = this.jobs.get(job)?.createdFor;
+    return [...out.filter(x => x === made), ...out.filter(x => x !== made)];
+  }
+
   /** why a request is not done: one line per job it waits for */
   explain(id: string, now: number): string[] {
     const r = this.requests.get(id);

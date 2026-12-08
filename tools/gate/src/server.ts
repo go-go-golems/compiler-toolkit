@@ -25,6 +25,9 @@
 //   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
 //   {"re":11,"op":"log","id":"r7","opts":{…}}      -> {"re":11,"parts":[…]}   failing items and their jobs' logs (remote.ts logOf)
 //   {"re":12,"op":"code"}                          -> {"re":12,"code":"9f2c…"}  the gate code it runs (code.ts; null: not known)
+//   {"re":13,"op":"job","id":"j7","by":{…}}       -> {"re":13,"request":"r3","requests":["r3","r5"]}  the requests that
+//                                                    have the job's outcomes; `request`: the caller's own first, else the
+//                                                    one it was made for (`gate log jN`, CTK-035)
 //
 // A submitted request records the server's gate code (RequestSpec.serverCode), whatever the client sent.
 //
@@ -123,6 +126,23 @@ export class Server {
     return true;
   }
 
+  /** the request whose log a job id stands for (`gate log j7`, CTK-035): of the requests that have its outcomes, the
+   * caller's own (by requester name, or sent from the same worktree), else the one it was made for, else the first */
+  private jobRequest(job: string, by: Message['by']): { request: string; requests: string[] } {
+    const sched = this.local.sched;
+    const requests = sched.requestsOf(job);
+    if (!requests.length) {
+      const j = sched.jobs.get(job);
+      if (!j) throw new Error(`no job ${job} (the server keeps a job two days after the requests that wait for it end)`);
+      throw new Error(`${job} has no outcomes yet (${j.state}): its request is ${j.createdFor} (npm run gate -- explain ${j.createdFor})`);
+    }
+    const mine = by ? requests.find(id => {
+      const v = sched.view(id);
+      return v.requester === by.requester || v.source?.worktree === by.worktree;
+    }) : undefined;
+    return { request: mine ?? requests[0]!, requests };
+  }
+
   private serve(socket: Socket): void {
     this.sockets.add(socket);
     socket.on('close', () => this.sockets.delete(socket));
@@ -163,6 +183,7 @@ export class Server {
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
         else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
         else if (m.op === 'code') say({ re, code: this.code });
+        else if (m.op === 'job') say({ re, ...this.jobRequest(m.id!, m.by) });
         else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
         else if (m.op === 'log') {
           if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });

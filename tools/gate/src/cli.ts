@@ -31,7 +31,8 @@
 //   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
 //   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]
 //                                   why its items failed: each failing job's items with their errors, and the end of
-//                                   its log, read on its host by the server (no ssh)
+//                                   its log, read on its host by the server (no ssh); ID may be a job's (`log j1226`:
+//                                   the log of that job, in the request the server says has its outcomes)
 //   npm run gate -- cancel ID… [--force]   another requester's request from another worktree needs --force
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
@@ -132,6 +133,21 @@ export async function main(argv: string[]): Promise<number> {
         return 0;
       case 'log': {
         const o = a.log!;
+        // a job id stands for its request's log of that job (CTK-035): the server says which request has its outcomes
+        if (JOB_ID.test(o.id)) {
+          const job = o.id;
+          let found: { request: string; requests: string[] };
+          try {
+            found = await c.job(job, { requester: basename(config.root), worktree: config.root });
+          } catch (e) {
+            if (/unknown op job/.test((e as Error).message)) throw new Error(`${job} is a job id, and this server does not look jobs up: npm run gate -- log REQUEST --job ${job} (the ledger of the request names its jobs)`);
+            throw e;
+          }
+          const others = found.requests.filter(x => x !== found.request);
+          process.stdout.write(`${job} is a job of ${found.request}${others.length ? ` (its outcomes are also ${others.join(', ')}'s)` : ''}: npm run gate -- log ${found.request} --job ${job}\n`);
+          o.id = found.request;
+          o.opts.job = job;
+        }
         const recs = await c.records(o.id);
         const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
         // a demand or a job named: shown in full, even when its suite allows its failures
@@ -559,6 +575,9 @@ export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?:
   return out;
 }
 
+/** a job's id (`j1226`), as the ledger prints it */
+const JOB_ID = /^j\d+$/;
+
 export function logOptions(args: string[]): { id: string; opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } } {
   const pos: string[] = [];
   const opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {};
@@ -578,6 +597,8 @@ export function logOptions(args: string[]): { id: string; opts: { suite?: string
     else pos.push(a);
   }
   if (!pos.length || pos.length > 2) throw new Error('log: a request id, and at most one demand: log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]');
+  // a job id alone is its request's log of that job (CTK-035); with --job it would name two jobs
+  if (JOB_ID.test(pos[0]!) && opts.job) throw new Error(`log: ${pos[0]} is a job id; give it alone (log ${pos[0]}), or a request id with --job`);
   if (pos[1]) {
     const at = pos[1].lastIndexOf('@');
     opts.suite = at > 0 ? pos[1].slice(0, at) : pos[1];

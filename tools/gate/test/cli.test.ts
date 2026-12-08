@@ -94,3 +94,9 @@ test('ledger: a job that did not report is one line with its cause and its log; 
   const parts = logLines('r1150', [{ suite: 'bench', arch: 'x64', strength: 'required', job: 'j1160', host: 'uu', dir: 'gated/jobs/ab-j1160', items: dead('x64', 'j1160').map(l => ({ item: l.item, outcome: l.outcome, error: l.note! })), log: ["TypeError: Cannot read properties of undefined (reading 'tags')"] }], [], { uu: '~/ctk-uu' }, false);
   assert.deepEqual(parts.slice(0, 2), ['r1150 bench @x64 (job j1160 on uu): 169 items did not pass', "  169 items (clang/k0, clang/k1, clang/k2, …): error: did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')"]);
 });
+
+test('log: a job id alone stands for its request\'s log of that job; with --job it is refused (CTK-035 item 3)', () => {
+  assert.deepEqual(logOptions(['j1226']), { id: 'j1226', opts: {} });
+  assert.deepEqual(logOptions(['j1226', 'spec/eh@x64', '--tail', '5']), { id: 'j1226', opts: { suite: 'spec/eh', arch: 'x64', tail: 5 } });
+  assert.throws(() => logOptions(['j1226', '--job', 'j1225']), { message: 'log: j1226 is a job id; give it alone (log j1226), or a request id with --job' });
+});

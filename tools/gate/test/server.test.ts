@@ -118,3 +118,33 @@ test('cancel: another requester\'s request from another worktree is refused unle
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('job: a job id stands for the request that has its outcomes, the asker\'s own first, else the one it was made for (CTK-035 item 3)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '20'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const spec = (requester: string, worktree: string) => ({ requester, task: requester, event: 'test' as const, tree: 'T', source: { head: 'abc1234', dirty: false, branch: 'b', worktree }, demands: [demand('suite', items(5), { fixedMs: 10, perItemMs: 20, cores: 1 })] });
+    const ada = await c.submit(spec('ada', '/w/ada'));
+    // bo asks for the same work while ada's job runs: it waits for that job, which gives both their outcomes
+    const bo = await c.submit(spec('bo', '/w/bo'));
+    await Promise.all([c.wait(ada), c.wait(bo)]);
+    const job = (await c.ledger(ada))[0]!.job!;
+    assert.equal((await c.ledger(bo))[0]!.job, job, 'bo shared ada\'s job');
+    assert.deepEqual(await c.job(job, { requester: 'bo', worktree: '/w/bo' }), { request: bo, requests: [ada, bo] });
+    assert.deepEqual(await c.job(job, { requester: 'cy', worktree: '/w/cy' }), { request: ada, requests: [ada, bo] });
+    await assert.rejects(c.job('j999'), /no job j999 \(the server keeps a job two days/);
+    // a job still running has no outcomes yet: its request is named
+    const later = await c.submit({ ...spec('ada', '/w/ada'), task: 'later', demands: [demand('slow', items(50), { fixedMs: 10, perItemMs: 20, cores: 1, inputs: 'later' })] });
+    const running = (await c.ledger(later))[0]!;
+    const queued = [...((server.local.sched.jobs as Map<string, { id: string; createdFor: string }>).values())].find(j => j.createdFor === later)!.id;
+    assert.equal(running.job, undefined);
+    await assert.rejects(c.job(queued), new RegExp(`${queued} has no outcomes yet \\((queued|running)\\): its request is ${later}`));
+    await c.cancel(later);
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

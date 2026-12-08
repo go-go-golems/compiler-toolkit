@@ -27,7 +27,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `status [ID…] [--all]` | this worktree's active and recently ended requests (`--all`: everyone's), or the named ones | yes |
 | `explain ID…` | why a request's jobs are not running | yes |
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
-| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server | yes |
+| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j1226`) | yes |
 | `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
@@ -258,7 +258,7 @@ timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
 (CTK-029 `log/03`, Step 6, through `tools/bench/uu.sh ctk029-check --workloads fib,sieve --builds clang --rounds 2`,
 which calls `gate timing --label ctk029-check -- …`.)
 
-## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID… [--force]`, `hosts`
+## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID|JOB`, `cancel ID… [--force]`, `hosts`
 
 These talk to the server through its socket (§ "The server's socket" below). Each takes only the options listed
 here; anything else exits 2 before the server is asked, naming what the command takes:
@@ -335,6 +335,21 @@ every minute)`.
   jobs whose outcomes the request has (its own, those it shared, those whose evidence it took): another request's job
   is refused (`j12 is not a job of r5: …`), as is a demand the request does not have (exit 2). A failing `wait` ends
   with one `log:` line per failing demand.
+
+  **A job id for ID** (`log j1226`, as the ledger prints it, `[j1226]`) is that job's log in the request that has its
+  outcomes: the server answers which (yours first, by requester name or worktree; else the request the job was made
+  for), and the first line says so, then the log follows as for `log r1221 --job j1226`:
+
+  ```
+  j1226 is a job of r1221: npm run gate -- log r1221 --job j1226
+  ```
+
+  A job that another request shared names it too (`… (its outcomes are also r1230's)`). With `--job` as well it is
+  refused (`log: j1226 is a job id; give it alone (log j1226), or a request id with --job`, exit 2); a job the server
+  does not know, `no job j999 (the server keeps a job two days after the requests that wait for it end)`; one still
+  queued or running, `j1226 has no outcomes yet (running): its request is r1221 (npm run gate -- explain r1221)`. A
+  server from before CTK-035 does not look jobs up; the client then says `j1226 is a job id, and this server does not
+  look jobs up: npm run gate -- log REQUEST --job j1226 (the ledger of the request names its jobs)`.
 
   Its form, as `test/cli.test.ts` checks it (one failing item, a one-line log):
 

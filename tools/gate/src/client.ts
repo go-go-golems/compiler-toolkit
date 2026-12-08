@@ -24,6 +24,9 @@ export interface Client {
   log(id: string, o?: { suite?: string; arch?: string; item?: string; job?: string; tail?: number }): Promise<LogPart[]>;
   /** the active requests and the last ended, of the filter's requester or worktree (none: everyone's) */
   requests(filter?: RequestFilter): Promise<RequestView[]>;
+  /** the requests that have a job's outcomes, and the one to show for it: the asker's own first (`by`), else the one it
+   * was made for (`gate log jN`, CTK-035) */
+  job(id: string, by?: { requester: string; worktree: string }): Promise<{ request: string; requests: string[] }>;
   /** the request's final report */
   wait(id: string): Promise<RequestView>;
   status(id: string): Promise<RequestView>;
@@ -71,6 +74,10 @@ export function connect(path: string): Promise<Client> {
         records: async id => (await ask({ op: 'records', id }))['records'] as DemandRecords[] | null,
         log: async (id, o = {}) => (await ask({ op: 'log', id, opts: o }))['parts'] as LogPart[],
         requests: async filter => (await ask({ op: 'requests', ...(filter ? { filter } : {}) }))['views'] as RequestView[],
+        job: async (id, by) => {
+          const r = await ask({ op: 'job', id, ...(by ? { by } : {}) });
+          return { request: r['request'] as string, requests: r['requests'] as string[] };
+        },
         wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
         status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,
         explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],

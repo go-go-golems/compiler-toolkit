@@ -522,3 +522,33 @@ test('toy: status without ids lists this worktree\'s requests; --all lists every
     await server.close();
   }
 });
+
+test('toy: log with a job id asks the server which request has its outcomes, and says so first (CTK-035 item 3)', { timeout: 120_000 }, async () => {
+  const repo = toy('log-job');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  const sock = join(tmp, 'log-job.sock');
+  const server = new Server(new Local({ command: () => ({ argv: ['true'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    const id = await c.submit({ requester: 'log-job', task: 't', event: 'test', tree: 'T', demands: [demand('f', items(1), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    await c.wait(id);
+    const job = (await c.ledger(id))[0]!.job!;
+    c.close();
+    const r = await new Promise<{ out: string; err: string; code: number | null }>(res => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'log', job], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => res({ out, err, code }));
+    });
+    assert.equal(r.out.split('\n')[0], `${job} is a job of ${id}: npm run gate -- log ${id} --job ${job}`, `${r.out}\n${r.err}`);
+    // this test's server runs jobs on this machine and reads no logs: what follows is that server's answer, not "no request jN"
+    assert.doesNotMatch(r.err, /no request j/);
+  } finally {
+    await server.close();
+  }
+});

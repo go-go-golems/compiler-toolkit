@@ -76,7 +76,8 @@ if (cmd === 'bytecode') {
     }
     if (flag('--stats')) {
       const interpreted = [...rt.calls].map(([f, n]) => `${f} ${n}`).join(', ');
-      console.error(`interpreted calls: ${interpreted || 'none'}; compiled calls: ${rt.compiledCalls}; bailouts: ${rt.bailouts}`);
+      const by = [...rt.bailoutsOf].map(([f, n]) => `${f} ${n}${n >= rt.maxBailouts ? ', given up' : ''}`).join('; ');
+      console.error(`interpreted calls: ${interpreted || 'none'}; compiled calls: ${rt.compiledCalls}; bailouts: ${rt.bailouts}${by ? ` (${by})` : ''}`);
     }
     if (flag('--check')) {
       const same = out.join('') === cap.stdout;

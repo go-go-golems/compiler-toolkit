@@ -9,7 +9,7 @@ import { HostRuntime, Ign, compileIntegers, importProgram, parseConstant, parseL
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** run a translated program with a console that collects what it prints */
-export function interpret(listing: string, compiled = false): { out: string; runtime: HostRuntime } {
+export function interpret(listing: string, compiled = false, configure?: (rt: HostRuntime) => void): { out: string; runtime: HostRuntime } {
   const { module, skipped } = translate(importProgram(listing));
   assert.deepEqual(skipped.map(s => s.error.message), []);
   module.apply(tk.std.verifySSA);
@@ -22,6 +22,7 @@ export function interpret(listing: string, compiled = false): { out: string; run
   });
   const runtime = new HostRuntime(module, Object.create(globalThis, { console: { value: new Console(sink) } }));
   if (compiled) runtime.compiled = compileIntegers(module);
+  configure?.(runtime);
   runtime.runMain(text => (out += text));
   return { out, runtime };
 }
@@ -79,4 +80,20 @@ test('compiled code runs first, and a bailout falls back to the interpreter', ()
   // sum.js: sum(10) fits int32; sum(100000) overflows on the way, bails out, and the interpreter computes it
   const sum = interpret(fixture('sum.js').listing, true).runtime;
   assert.deepEqual([sum.compiledCalls, sum.bailouts, sum.calls.get('sum')], [1, 1, 1]);
+});
+
+test('a function whose compiled code keeps bailing out is tried a bounded number of times', () => {
+  // bailouts.js: scaled(i) leaves int32 for every i; square(i * 500) from i = 93 on, and square(46341)
+  const { out, runtime: rt } = interpret(fixture('bailouts.js').listing, true);
+  assert.equal(out, fixture('bailouts.js').stdout);
+  assert.equal(rt.maxBailouts, 3);
+  // scaled: three bailouts, then every call goes straight to the interpreter; square: 92 compiled calls, then three
+  // bailouts (i = 93, 94, 95), then the interpreter for the rest, square(46340) included, which would have fit
+  assert.deepEqual(Object.fromEntries(rt.bailoutsOf), { scaled: 3, square: 3 });
+  assert.deepEqual([rt.compiledCalls, rt.bailouts, rt.calls.get('scaled'), rt.calls.get('square')], [92, 6, 100, 10]);
+  // without the bound, every call of scaled tries the compiled code first
+  const { out: unbounded, runtime: all } = interpret(fixture('bailouts.js').listing, true, r => (r.maxBailouts = Infinity));
+  assert.equal(unbounded, fixture('bailouts.js').stdout);
+  assert.deepEqual(Object.fromEntries(all.bailoutsOf), { scaled: 100, square: 9 });
+  assert.deepEqual([all.compiledCalls, all.bailouts], [93, 109]);
 });

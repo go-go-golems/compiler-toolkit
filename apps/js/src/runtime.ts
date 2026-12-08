@@ -52,9 +52,14 @@ export class HostRuntime implements IgnRuntime {
   declare fuel: number;
   /** compiled code by function (tier.ts): tried first when every argument is an int32; a trap falls back to the IR */
   declare compiled: Map<string, (...args: number[]) => number>;
-  /** calls that ran compiled code to the end, and calls whose compiled code bailed out */
+  /** calls that ran compiled code to the end, and calls whose compiled code bailed out, in all and by function (the
+   * function whose compiled code was entered: a trap deeper in compiled code it called unwinds to it) */
   declare compiledCalls: number;
   declare bailouts: number;
+  declare bailoutsOf: Map<string, number>;
+  /** a function's compiled code is tried until it has bailed out this many times, then no more: each bailout repeats
+   * the work done before it, and a function whose arguments keep leaving int32 would pay that on every call */
+  declare maxBailouts: number;
   /** whether the program is strict code (translate.ts records it in the module's meta): a strict function sees its
    * receiver as it is passed, and a failed assignment throws; a sloppy one sees the global object for undefined or
    * null and an object for a primitive, and a failed assignment is ignored */
@@ -68,6 +73,8 @@ export class HostRuntime implements IgnRuntime {
     this.compiled = new Map();
     this.compiledCalls = 0;
     this.bailouts = 0;
+    this.bailoutsOf = new Map();
+    this.maxBailouts = 3;
     this.top = { parent: null, slots: [] };
     this.calls = new Map();
   }
@@ -126,9 +133,9 @@ export class HostRuntime implements IgnRuntime {
     const rt = this;
     const closure = function (this: unknown, ...args: unknown[]): unknown {
       // compiled code first, under its one assumption: every declared argument is an int32 (and not -0); not for `new`,
-      // which ignores a number the function returns
+      // which ignores a number the function returns, nor once the function has bailed out maxBailouts times
       const fast = new.target === undefined ? rt.compiled.get(fn) : undefined;
-      if (fast && args.length >= declared && args.every((a, i) => i >= declared || isInt32(a))) {
+      if (fast && args.length >= declared && args.every((a, i) => i >= declared || isInt32(a)) && (rt.bailoutsOf.get(fn) ?? 0) < rt.maxBailouts) {
         try {
           const r = fast(...(args.slice(0, declared) as number[]));
           rt.compiledCalls++;
@@ -137,6 +144,7 @@ export class HostRuntime implements IgnRuntime {
           // a trap is a bailout: the call starts again on the interpreter (sound: compiled code has no effects)
           if (!isTrap(e)) throw e;
           rt.bailouts++;
+          rt.bailoutsOf.set(fn, (rt.bailoutsOf.get(fn) ?? 0) + 1);
         }
       }
       rt.calls.set(fn, (rt.calls.get(fn) ?? 0) + 1);

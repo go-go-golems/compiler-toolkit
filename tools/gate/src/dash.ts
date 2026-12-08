@@ -76,7 +76,8 @@ export interface DashSource {
   now?(): number;
   /** the virtual milliseconds per wall millisecond (default 1; 0 when a replay has ended) */
   rate?(): number;
-  /** the first time it knows of (the replay's start, the server's start) */
+  /** when the process (or a replay's clock) started: shown, never the history's limit (that is the oldest time the
+   * scheduler retained) */
   startedAt?: number;
   /** false: every state is a slice, never the scheduler's live fields (a replay) */
   live?: boolean;
@@ -433,7 +434,8 @@ export function dashState(src: DashSource, meta: DashMeta, o: { windowMs?: numbe
   const sched = src.sched;
   const now = nowOf(src);
   const windowMs = Math.min(o.windowMs ?? WINDOWS['1h']!, KEEP_MS);
-  const since = Math.max(src.startedAt ?? 0, oldest(sched, now));
+  // the history is what the scheduler retained (restored across a restart), not the process's uptime
+  const since = oldest(sched, now);
   const t = Math.min(now, Math.max(o.at ?? now, since));
   const live = src.live !== false && t >= now - 1_000;
   const from = t - windowMs;

@@ -197,3 +197,21 @@ test('dash: a request whose only failure is a diagnostic demand is PASS, as `gat
     await remote.close();
   }
 });
+
+test('dash: after a restart, the history goes back to the restored requests, not to the new process', async () => {
+  const first = quickRemote('restart', new Set());
+  const { id } = await first.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T', demands: [demand('one', ['o1'])] });
+  const v = await first.report(id);
+  await first.close();
+  await new Promise(r => setTimeout(r, 30));
+  const second = quickRemote('restart', new Set());
+  try {
+    assert.ok(second.startedAt > v.finishedAt!, 'the new process started after the request ended');
+    const s = dashState(second, { name: 't', mode: 'live' }, { at: v.submittedAt, windowMs: 60_000 });
+    assert.ok(s.since <= v.submittedAt, `the history starts at ${s.since}, after the restored request (${v.submittedAt})`);
+    assert.equal(s.at, v.submittedAt, 'a time before the restart is not moved to it');
+    assert.deepEqual(s.requests.map(r => r.id), [id]);
+  } finally {
+    await second.close();
+  }
+});

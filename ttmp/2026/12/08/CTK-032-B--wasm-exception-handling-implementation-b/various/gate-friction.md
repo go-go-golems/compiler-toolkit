@@ -120,3 +120,10 @@ No gate friction encountered yet.
 - **What I expected:** commit the focused official-vector coverage and its diary.
 - **Cost:** one failed attempt; changes remain in the worktree. Retrying with the approved Git metadata write path.
 - **Severity:** slowed
+
+## 2026-12-08 Checkpoint request diary commit hit read-only index
+- **Command:** `git add ttmp/2026/12/08/CTK-032-B--wasm-exception-handling-implementation-b/log/01-diary.md && git diff --cached --check && git commit -m "Record exception payload checkpoint request"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the r859 checkpoint id and tree in the diary.
+- **Cost:** one failed attempt; the entry remains saved, retrying via authorized Git metadata write.
+- **Severity:** slowed

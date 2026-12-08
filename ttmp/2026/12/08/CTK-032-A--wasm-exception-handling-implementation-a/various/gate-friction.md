@@ -152,3 +152,31 @@
 - **What I expected:** Loading only the suite or listing items would be quiet.
 - **Cost:** The warning is cosmetic. The first AArch64 legacy fixture run passed.
 - **Severity:** annoyed
+
+## 2026-12-08T06:56:00Z Looking for the real-world reference engine and reports
+- **Command:** `rg -n -C3 'nativeModule' apps/c/realworld/{engines,realworld}.ts` followed by `rg -n 'reference|nothrow' apps/c/realworld/micropython/report.md apps/c/realworld/lua/README.md apps/c/realworld/xz/README.md`.
+- **What happened:** ripgrep reported `No such file or directory (os error 2)` for engines.ts and for each proposed report path.
+- **What I expected:** Project directories to contain standalone reports or READMEs.
+- **Cost:** Under a minute. Actual harness entry is in run.ts, and apps/c/docs/testing.md and the manifests hold the descriptions.
+- **Severity:** annoyed
+
+## 2026-12-08T07:01:00Z Patch context mismatch in reference flag comment
+- **Command:** `tools.apply_patch` for reference root stores in apps/c/realworld/build.ts, realworld.ts and run.ts.
+- **What happened:** `apply_patch verification failed: Failed to find expected lines in .../apps/c/realworld/build.ts`.
+- **What I expected:** A single patch would update the comment and the native reference pipeline.
+- **Cost:** Under a minute. Read the exact lines and retried with narrow context.
+- **Severity:** annoyed
+
+## 2026-12-08T07:02:00Z Local single-file test defaults to an absent out-of-worktree cache
+- **Command:** `node --conditions=ctk-source --test --test-name-pattern='native reference compilation' apps/c/test/gcroots.test.ts`.
+- **What happened:** `ENOENT: no such file or directory, mkdir '/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/ctk-c-libc-4120e88c3bc9a828f17c.tmp-394/include'`.
+- **What I expected:** The program could prepare its libc cache using the shipped inputs.
+- **Cost:** One local unit test retry. Set the test command's CTK_THIRD_PARTY explicitly to a private directory in /tmp.
+- **Severity:** annoyed
+
+## 2026-12-08T07:03:00Z Local unit test's pinned libc input is missing
+- **Command:** `CTK_THIRD_PARTY=/tmp/ctk032a-third-party node --conditions=ctk-source --test --test-name-pattern='native reference compilation' apps/c/test/gcroots.test.ts`.
+- **What happened:** `no wasi-libc-wasi-sdk-34 in /tmp/ctk032a-third-party/wasi-libc-wasi-sdk-34`.
+- **What I expected:** The local checkout held the shipped libc extraction.
+- **Cost:** Fetch the pinned unit-test input into the private cache.
+- **Severity:** annoyed

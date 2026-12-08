@@ -20,7 +20,7 @@ WhenToUse: ""
 
 ## Overview
 
-Implements tag definitions, imports and exports, nullable exception references, and final-form exception control flow. The same SSA lowering drives the interpreter and both native backends.
+Implements tag definitions, imports and exports, nullable exception references, and both final-form and legacy exception control flow. The same SSA lowering drives the interpreter and both native backends.
 
 The ticket's gate configuration adds pinned exception-handling fixtures to the native checkpoint. Request the ticket's interpreter suite with `--engines eh-interp`.
 
@@ -33,7 +33,7 @@ The ticket's gate configuration adds pinned exception-handling fixtures to the n
 
 ## Status
 
-Implementation passed gate checkpoint **r554** on commit `93d3dd9`. See the diary for the counts and scope of the pinned suite.
+The continuation restored the complete final EH fixtures and added the legacy fixtures. Checkpoint **r738** passed all 119 final-form assertions on the interpreter and in both native modes on x86-64 and AArch64. The diary records the subsequent checkpoints and previous regression verdicts.
 
 ## Topics
 

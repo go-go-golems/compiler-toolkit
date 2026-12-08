@@ -45,3 +45,7 @@ Legacy try uses the same exception edges as final-form try_table. On a match, a 
 ## Conformance inputs
 
 The ticket gate verifies SHA-256 for the four complete final WAST files and the four legacy WAST files from WebAssembly/spec revision `4be0857b2e017869ed4c1e7e834a08bdada5caf8`. It uses pinned wasm-tools 1.264.0 for the final encoding and WABT 1.0.38's portable WASI build for the legacy syntax. Each converter also validates the quoted malformed text for its own suite. [Final fixtures](https://github.com/WebAssembly/spec/tree/4be0857b2e017869ed4c1e7e834a08bdada5caf8/test/core/exceptions), [Legacy fixtures](https://github.com/WebAssembly/spec/tree/4be0857b2e017869ed4c1e7e834a08bdada5caf8/test/legacy/exceptions/core)
+
+## Clang reference builds
+
+Clang 18 implements WebAssembly setjmp and longjmp with legacy exception instructions. The pinned wasi-libc archive supplies the longjmp throw. The reference link includes a small lazy object for the table helpers that clang 18 emits. A table entry maps a unique jump-buffer cookie to the resume label in the current function activation. If a caught exception names a cookie from an outer activation, the compiler-generated catch rethrows it there. The ctk-c frontend continues to use its existing setjmp lowering.

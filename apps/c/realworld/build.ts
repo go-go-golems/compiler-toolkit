@@ -59,8 +59,8 @@ const SHARED_FLAGS: Record<string, { ctkc: (o: FlagOptions) => void; clang: stri
 };
 
 /**
- * -fgc-roots[=F,G] (ctk-c's; MicroPython's conservative GC): clang has no such mode, so the reference build gets nothing
- * and keeps its values in Wasm locals, which a collection cannot see (CTK-024's design doc, §3)
+ * -fgc-roots[=F,G] for MicroPython's conservative GC. The reference inserts the same root stores after translating
+ * clang's Wasm to mid, where the values that clang kept in Wasm locals are visible.
  */
 const gcRootsFlag = (f: string): { ctkc: (o: FlagOptions) => void; clang: string[] } | null =>
   f === '-fgc-roots' ? { ctkc: o => void (o.gcRoots = true), clang: [] } : f.startsWith('-fgc-roots=') ? { ctkc: o => void (o.gcRoots = f.slice(11).split(',').filter(Boolean)), clang: [] } : null;
@@ -162,7 +162,8 @@ export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDi
     const stack = Math.max(prog.stackSize ?? 0, 1 << 20);
     // the library's archives: a member is linked only when needed, so a program may define a name the library also
     // defines (Embench's statemate has a variable `time`), as with a static libc
-    await run(findRustLld(), ['-flavor', 'wasm', '-z', `stack-size=${stack}`, '-o', out, ...objs, ...libc.linkArgs], { maxBuffer: 1 << 24 });
+    const linkFlags = sharedOptions(shared).gcRoots ? ['--export=__stack_pointer'] : [];
+    await run(findRustLld(), ['-flavor', 'wasm', '-z', `stack-size=${stack}`, ...linkFlags, '-o', out, ...objs, ...libc.linkArgs], { maxBuffer: 1 << 24 });
     return { ok: true, wasm: out, bytes: statSync(out).size, ms: performance.now() - t0 };
   } catch (e) {
     const err = String((e as { stderr?: string }).stderr || (e as Error).message).trim();

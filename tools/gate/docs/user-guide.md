@@ -400,7 +400,9 @@ Two rules hold for every row:
 
 - **Nothing below `pr` selects every suite.** `test` and `checkpoint` have `mayTakeEverything: false`. The planner
   refuses a plan that would take every suite of such an event (`gate: policy: test selects every suite, which only pr
-  and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so.
+  and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so. Suites
+  added with `--also` count too: `gate: policy: test with --also selects every suite, which only pr and above may:
+  ask for fewer, or send pr`.
 - **The slow engines only on request.** Suites on the interpreter and the RV32 emulator run only with `--engines
   interp,rv32emu`, or when `--suites` names one exactly (`g.onRequest` in `.gate.d/60-inputs.ts`).
 - **One more suite, without changing the plan: `--also NAME`.** `test --also spec/eh-interp` runs the event's plan and

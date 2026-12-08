@@ -160,11 +160,14 @@ export function plan(o: PlanOptions): Plan {
   // a type-check is redundant where the workspace's tests run: they type-check first
   const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));
   const chosen = picks.filter(x => !(x.family.name.startsWith('typecheck/') && x.family.workspaces.every(w => tested.has(w))));
-  if (!p.mayTakeEverything) {
+  // an event that may not take every suite: neither its table (checked here, before --suites narrows it) nor its final
+  // selection with --also's additions (checked below) may select them all
+  const everything = (xs: Choice[]): boolean => {
     const all = defaultFamilies(cat);
-    const taken = new Set(chosen.map(x => x.family));
-    if (all.length && all.every(f => taken.has(f))) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
-  }
+    const taken = new Set(xs.map(x => x.family));
+    return !p.mayTakeEverything && all.length > 0 && all.every(f => taken.has(f));
+  };
+  if (everything(chosen)) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
   const notes: string[] = [];
   const selected = only.length ? chosen.filter(x => kept(x.family)) : chosen;
   // --also: added after the selection, so --suites never filters them out
@@ -173,6 +176,7 @@ export function plan(o: PlanOptions): Plan {
     if (selected.some(x => x.family === f)) notes.push(`--also ${n}: ${o.event} takes it already`);
     else selected.push({ family: f, strength: 'required', why: 'asked for with --also' });
   }
+  if (also.length && everything(selected)) throw new Error(`policy: ${o.event} with --also selects every suite, which only pr and above may: ask for fewer, or send pr`);
   for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);
   const requester = o.requester ?? 'agent';
   const task = o.task ?? o.event;

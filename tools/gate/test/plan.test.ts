@@ -296,3 +296,16 @@ test('--also adds a suite to the event\'s plan, filtering nothing; --suites alon
   assert.throws(() => planFor('pr', change, { also: [extra] }), /--also: pr's plan is the tracked event table/);
   assert.throws(() => planFor('test', change, { also: ['spec/nowhere'] }), /--also spec\/nowhere: no such suite/);
 });
+
+test('--also cannot make test or checkpoint select every suite: the policy is checked on the final selection (PR #31 review)', () => {
+  const all = defaultFamilies(cat).map(f => f.suite!.name);
+  for (const event of ['test', 'checkpoint'] as const) {
+    const change = changeFor(['packages/mid/test/opt.test.ts']);
+    const taken = new Set(suitesOf(planFor(event, change)));
+    const rest = all.filter(n => !taken.has(n));
+    assert.ok(rest.length > 1, `${event}: the plan leaves suites out`);
+    assert.throws(() => planFor(event, change, { also: rest }), new RegExp(`policy: ${event} with --also selects every suite, which only pr and above may`));
+    // short of every suite, --also is taken as before
+    assert.deepEqual(suitesOf(planFor(event, change, { also: rest.slice(1) })).length, all.length - 1);
+  }
+});

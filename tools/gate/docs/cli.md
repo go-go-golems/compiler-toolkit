@@ -75,7 +75,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--changed f,g` | paths | these changed files instead of git's |
 | `--engines a,b` | engines | also the suites on these on-request engines (`interp`, `rv32emu`) |
 | `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one) |
-| `--also p,q` | exact suite names | these suites too, `required`, beside what the event takes (`why: asked for with --also`): whether or not they run on request, whether or not a row takes them; nothing is filtered, and `--suites` does not filter them. Refused at `pr` and `integrate` (exit 2), and for a name that is no suite |
+| `--also p,q` | exact suite names | these suites too, `required`, beside what the event takes (`why: asked for with --also`): whether or not they run on request, whether or not a row takes them; nothing is filtered, and `--suites` does not filter them. Refused at `pr` and `integrate` (exit 2), for a name that is no suite, and when the plan with them would select every suite of an event that may not (`policy: test with --also selects every suite, …`) |
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
 | `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |

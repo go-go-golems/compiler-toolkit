@@ -73,6 +73,8 @@ interface RequestState {
   work: number;
   /** the requests it superseded when it was submitted (the server's submit notes name them, CTK-033 C2) */
   supersedes?: string[];
+  /** the request that superseded it (CTK-035): its verdict is that one's */
+  supersededBy?: string;
 }
 
 interface Reservation {
@@ -349,6 +351,7 @@ export class Scheduler {
       for (const o of this.requests.values())
         if (o !== r && o.state === 'active' && o.spec.requester === spec.requester && o.spec.task === spec.task && o.spec.event === spec.event) {
           this.stats.superseded++;
+          o.supersededBy = id;
           this.endRequest(o, 'superseded', now);
           this.note(now, 'supersede', `${o.id} superseded by ${id}`);
           r.supersedes = [...(r.supersedes ?? []), o.id];
@@ -1134,6 +1137,8 @@ export class Scheduler {
     let checked = 0;
     for (const ds of r.demands) checked += ds.audits?.size ?? 0;
     const disagreed = failures.filter(f => f.note?.startsWith('audit: '));
+    // who superseded it: recorded since CTK-035; before, only the successor knew (its `supersedes`)
+    const by = r.state === 'superseded' ? (r.supersededBy ?? [...this.requests.values()].find(o => o.supersedes?.includes(id))?.id) : undefined;
     return {
       id,
       requester: r.spec.requester,
@@ -1144,6 +1149,7 @@ export class Scheduler {
       ...(r.spec.serverCode ? { serverCode: r.spec.serverCode } : {}),
       ...(r.spec.source ? { source: r.spec.source } : {}),
       state: r.state,
+      ...(by ? { supersededBy: by } : {}),
       verdict: r.verdict,
       submittedAt: r.submittedAt,
       firstStartAt: r.firstStartAt,
@@ -1162,12 +1168,16 @@ export class Scheduler {
     const r = this.requests.get(id);
     if (!r) throw new Error(`no request ${id}`);
     const out: LedgerLine[] = [];
+    // a request that ended before its items had outcomes (superseded, cancelled): they will never run, so they are
+    // `not-run`, never `pending` (CTK-035)
+    const gone = r.state === 'superseded' || r.state === 'cancelled' ? (r.state === 'superseded' ? `superseded by ${this.view(id).supersededBy ?? 'a newer request'}` : 'the request was cancelled') : null;
     for (const ds of r.demands) {
       const deferred = new Set(ds.deferred);
       for (const item of ds.spec.items) {
         const res = ds.results.get(item);
-        const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : 'pending');
-        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(res?.note ? { note: res.note } : {}), ...(res?.unreported ? { unreported: res.unreported } : {}) });
+        const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : gone ? 'not-run' : 'pending');
+        const note = res?.note ?? (!res && outcome === 'not-run' ? gone! : undefined);
+        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(note ? { note } : {}), ...(res?.unreported ? { unreported: res.unreported } : {}) });
       }
     }
     return out;
@@ -1188,10 +1198,18 @@ export class Scheduler {
     if (!r) throw new Error(`no request ${id}`);
     if (r.state !== 'active') {
       // its verdict is the suites' (known failures pass by their counts), which only `status` and `wait` judge: the
-      // scheduler's per-item word would contradict them (CTK-033 C3)
+      // scheduler's per-item word would contradict them (CTK-033 C3). Counted by outcome: a superseded or cancelled
+      // request's items that never ran are not passes (CTK-035)
       const v = this.view(id);
-      const counted = v.items.total - v.items.pending - v.items.deferred;
-      return [`${id} ended (${r.state}); its verdict: npm run gate -- status ${id}`, `items: ${counted - v.failures.length} passed, ${v.failures.length} did not pass (known failures included: status judges them by their suites)`];
+      const outcomes = v.items.cached + v.items.shared + v.items.run;
+      const never = v.items.total - outcomes - v.items.deferred;
+      const head =
+        r.state === 'superseded'
+          ? `${id} was superseded by ${v.supersededBy ?? 'a newer request'}${v.supersededBy ? `: its verdict is that one's (npm run gate -- wait ${v.supersededBy})` : ''}`
+          : r.state === 'cancelled'
+            ? `${id} was cancelled`
+            : `${id} ended (${r.state}); its verdict: npm run gate -- status ${id}`;
+      return [head, `items: ${outcomes - v.failures.length} passed, ${v.failures.length} did not pass${never ? `, ${never} not run (it was ${r.state})` : ''} (known failures included: status judges them by their suites)`];
     }
     const lines: string[] = [];
     const seen = new Set<string>();

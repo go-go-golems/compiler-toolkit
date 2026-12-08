@@ -17,13 +17,16 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   const per = o.itemsPerCause ?? 4;
   const out: string[] = [];
   const took = v.finishedAt === null ? '' : ` after ${seconds(v.finishedAt - v.submittedAt)}`;
-  const head = v.state === 'done' ? `${v.verdict!.toUpperCase()}${took}` : v.interim ? 'NO VERDICT YET' : v.state.toUpperCase();
+  // superseded or cancelled: neither a pass nor a fail (CTK-035); a superseded one names the request whose verdict it is
+  const head = v.state === 'done' ? `${v.verdict!.toUpperCase()}${took}` : v.interim ? 'NO VERDICT YET' : v.state === 'superseded' ? `SUPERSEDED${v.supersededBy ? ` by ${v.supersededBy}` : ''}${took}` : `${v.state.toUpperCase()}${took}`;
   out.push(`${head}  ${v.event} ${v.task} on ${v.tree} (${v.id})`);
   const parts = [`${v.items.run} items run`];
   if (v.items.cached) parts.push(`${v.items.cached} already proven`);
   if (v.items.shared) parts.push(`${v.items.shared} from jobs other requests had asked for`);
   if (v.items.pending) parts.push(`${v.items.pending} still owed`);
   if (v.items.deferred) parts.push(`${v.items.deferred} left for next time (budget)`);
+  const never = notRun(v);
+  if (never) parts.push(`${never} not run (${v.state})`);
   out.push(`  ${parts.join(', ')}${v.savedMs > 1000 ? `; about ${seconds(v.savedMs)} of job time not spent` : ''}`);
   // one line per cause: the same check, outcome and reason
   const groups = new Map<string, Failure[]>();
@@ -45,6 +48,11 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   // polling status is what agents did instead (CTK-033 C7): name the command that returns when the verdict is in
   if (v.state === 'active') out.push(`  (npm run gate -- wait ${v.id}: returns with the verdict; progress every minute)`);
   return out;
+}
+
+/** the items of a request that ended without them (superseded, cancelled): no outcome, not deferred, not owed */
+export function notRun(v: RequestView): number {
+  return v.state === 'active' ? 0 : Math.max(0, v.items.total - v.items.cached - v.items.shared - v.items.run - v.items.deferred - v.items.pending);
 }
 
 /** real failures first, then what could not be run */

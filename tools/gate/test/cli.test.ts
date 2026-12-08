@@ -100,3 +100,24 @@ test('log: a job id alone stands for its request\'s log of that job; with --job 
   assert.deepEqual(logOptions(['j1226', 'spec/eh@x64', '--tail', '5']), { id: 'j1226', opts: { suite: 'spec/eh', arch: 'x64', tail: 5 } });
   assert.throws(() => logOptions(['j1226', '--job', 'j1225']), { message: 'log: j1226 is a job id; give it alone (log j1226), or a request id with --job' });
 });
+
+test('status and wait show a superseded request as SUPERSEDED by its successor, with its counts when it ended; never FAIL (CTK-035 item 4)', async () => {
+  const { statusLines, verdictLines } = await import('../src/cli.ts');
+  const v: RequestView = {
+    id: 'r1174', requester: 'g', task: 'ctk-032/g', event: 'checkpoint', tree: 'T', state: 'superseded', supersededBy: 'r1221', verdict: null, submittedAt: 0, firstStartAt: 80_000, finishedAt: 488_000,
+    items: { total: 3310, cached: 0, shared: 0, run: 1, pending: 0, deferred: 0 }, savedMs: 0, failures: [],
+  };
+  // what the client judges of it: every demand short of its items, so `ok` is false
+  const judged = [{ d: { family: 'spec/native', variant: '', arch: 'x64', suite: 'spec/native', strength: 'required', items: 3309, lines: [], jobs: [] }, by: 'submitted', ok: false, hosts: [], records: [], verdicts: [], missing: 3309, deferred: 0 }] as unknown as DemandVerdict[];
+  const status = statusLines(v, { ok: false, demands: judged });
+  assert.deepEqual(status.slice(0, 2), ['SUPERSEDED by r1221 after 8.1 min  checkpoint ctk-032/g on T (r1174)', '  1 items run, 3309 not run (superseded)']);
+  assert.ok(!status.some(l => /FAIL|item verdict/.test(l)), status.join('\n'));
+  const ledger: LedgerLine[] = [{ family: 'first', variant: '', arch: 'x64', item: 'one', strength: 'required', outcome: 'pass', via: 'run', job: 'j1' }, ...Array.from({ length: 3309 }, (_, k): LedgerLine => ({ family: 'spec/native', variant: '', arch: 'x64', item: `t${k}`, strength: 'required', outcome: 'not-run', note: 'superseded by r1221' }))];
+  const wait = verdictLines(v, judged, ledger, null);
+  assert.deepEqual(wait, ['SUPERSEDED by r1221  checkpoint ctk-032/g (r1174) on tree T after 8:08: 3310 items, 1 run, 0 shared, 0 already proven, 3309 not run', "  its verdict is r1221's: npm run gate -- wait r1221"]);
+  // a failure before it ended is still a finding
+  const failed = verdictLines({ ...v, failures: [{ family: 'first', variant: '', arch: 'x64', item: 'one', outcome: 'fail' }] }, judged, [{ ...ledger[0]!, outcome: 'fail' }, ...ledger.slice(1)], null);
+  assert.deepEqual(failed.slice(2, 5), ['  before it ended:', 'ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic', '  fail     first @x64  one  [j1]']);
+  // a done request is still PASS or FAIL by its suites
+  assert.match(statusLines({ ...v, state: 'done', verdict: 'fail', supersededBy: undefined }, { ok: true, demands: [] })[0]!, /^PASS after/);
+});

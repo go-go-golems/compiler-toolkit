@@ -552,3 +552,40 @@ test('toy: log with a job id asks the server which request has its outcomes, and
     await server.close();
   }
 });
+
+test('toy: status and wait of a superseded request say SUPERSEDED by its successor, never FAIL; wait exits 1 (CTK-035 item 4)', { timeout: 120_000 }, async () => {
+  const repo = toy('superseded');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  const sock = join(tmp, 'superseded.sock');
+  const server = new Server(new Local({ command: () => ({ argv: ['sleep', '30'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    const spec = (inputs: string) => ({ requester: 'superseded', task: 't', event: 'checkpoint' as const, tree: 'T', demands: [demand('f', items(40), { fixedMs: 10, perItemMs: 5, cores: 1, inputs })] });
+    const old = await c.submit(spec('a'));
+    const next = await c.submit(spec('b'));
+    assert.equal((await c.status(old)).state, 'superseded');
+    await c.cancel(next);
+    c.close();
+    const run = (args: string[]) =>
+      new Promise<{ out: string; code: number | null }>(res => {
+        const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), ...args], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+        let out = '';
+        p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+        p.stderr.resume();
+        p.on('close', code => res({ out, code }));
+      });
+    const status = await run(['status', old]);
+    assert.match(status.out, new RegExp(`^SUPERSEDED by ${next} after .* checkpoint t on T \\(${old}\\)\\n  0 items run, 40 not run \\(superseded\\)`), status.out);
+    assert.doesNotMatch(status.out, /FAIL/);
+    const wait = await run(['wait', old]);
+    assert.equal(wait.code, 1, 'a superseded request did not pass');
+    assert.match(wait.out, new RegExp(`^SUPERSEDED by ${next}  checkpoint t \\(${old}\\) on tree T after .*: 40 items, 0 run, 0 shared, 0 already proven, 40 not run\\n  its verdict is ${next}'s: npm run gate -- wait ${next}\\n$`), wait.out);
+    const ledger = await run(['ledger', old]);
+    assert.match(ledger.out, new RegExp(`40 not-run;.*\\n  not-run  f @x64  40 items \\(i1, i2, i3, …\\)  \\(superseded by ${next}\\)`), ledger.out);
+  } finally {
+    await server.close();
+  }
+});

@@ -57,7 +57,7 @@ import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
-import { render, sourceLine } from './render.ts';
+import { notRun, render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
 import type { Arch, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
 import { judgeRequest, renderVerdict, unreportedText } from './verdict.ts';
@@ -99,15 +99,8 @@ export async function main(argv: string[]): Promise<number> {
         for (const v of views) {
           const recs = (await c.records(v.id)) ?? [];
           const judged = judgeRequest(recs, suites, rootsOf(config));
-          const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
-          // the scheduler's verdict is per item; an ended request's verdict is the configuration's suites', as wait
-          // prints it (known failures pass by their counts)
-          if (v.state !== 'active') {
-            const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
-            if (!lines[0]!.startsWith(word)) {
-              lines[0] = lines[0]!.replace(/^\S+/, word);
-              lines.push(`  (by its suites' expectations; the scheduler's item verdict is ${v.verdict})`);
-            }
+          const lines = statusLines(v, judged);
+          if (v.state === 'done') {
             const how = judgedNote(config, v, judged.by, false);
             if (how) lines.push(how);
           }
@@ -454,19 +447,53 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
     const judged = judgeRequest(recs, config.suites, rootsOf(config), { asConfigured: !!o.asConfigured });
     const pass = v.state === 'done' && judged.ok;
     ok &&= pass;
-    const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
-    process.stdout.write(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}${v.state !== 'done' ? `; the request was ${v.state}` : ''}\n`);
-    const how = judgedNote(config, v, judged.by, !!o.asConfigured);
-    if (how) process.stdout.write(`${how}\n`);
-    process.stdout.write(`${renderVerdict(judged.demands).join('\n')}\n`);
-    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, pass ? 0 : 20, v.id).join('\n')}\n`);
-    // where to read why: each failing demand's jobs' logs, through the server
-    for (const x of judged.demands) if (!x.ok && x.d.strength !== 'diagnostic') process.stdout.write(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}\n`);
+    process.stdout.write(`${verdictLines(v, judged.demands, ledger, v.state === 'done' ? judgedNote(config, v, judged.by, !!o.asConfigured) : null).join('\n')}\n`);
     for (const d of recs) for (const j of d.jobs) if (j.neighbours) process.stdout.write(`${neighbourLines(j.id, j.neighbours).join('\n')}\n`);
     dump.push({ view: v, verdicts: judged.demands.map(x => ({ suite: x.d.suite ?? x.d.family, arch: x.d.arch, hosts: x.hosts, ok: x.ok, records: x.records, verdicts: x.verdicts, missing: x.missing, deferred: x.deferred, jobs: x.d.jobs })), ledger });
   }
   if (o.json) writeFileSync(o.json, `${JSON.stringify(dump, null, 1)}\n`);
   return ok ? 0 : 1;
+}
+
+/** `status`'s lines for one request: render's, with the word of a request that ended `done` judged by its suites, as
+ * wait judges it (known failures pass by their counts; the scheduler's verdict is per item). A superseded or cancelled
+ * request is neither a pass nor a fail: render's word stands, never FAIL (CTK-035) */
+export function statusLines(v: RequestView, judged: { ok: boolean; demands: DemandVerdict[] }): string[] {
+  const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
+  if (v.state === 'done') {
+    const word = judged.ok ? 'PASS' : 'FAIL';
+    if (!lines[0]!.startsWith(word)) {
+      lines[0] = lines[0]!.replace(/^\S+/, word);
+      lines.push(`  (by its suites' expectations; the scheduler's item verdict is ${v.verdict})`);
+    }
+  }
+  return lines;
+}
+
+/** what `wait` prints for a request that ended: its verdict line, how it was judged, its demands, the ledger (at `pr`,
+ * `integrate`, or when it failed) and where to read why. A superseded or cancelled request is neither a pass nor a fail
+ * (CTK-035): its word, its counts when it ended, the request whose verdict stands for it, and what failed before it
+ * ended, if anything did */
+export function verdictLines(v: RequestView, judged: DemandVerdict[], ledger: LedgerLine[], how: string | null): string[] {
+  const out: string[] = [];
+  const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
+  const counts = `${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}`;
+  if (v.state === 'superseded' || v.state === 'cancelled') {
+    const never = notRun(v);
+    out.push(`${v.state === 'superseded' ? `SUPERSEDED${v.supersededBy ? ` by ${v.supersededBy}` : ''}` : 'CANCELLED'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${counts}${never ? `, ${never} not run` : ''}`);
+    if (v.supersededBy) out.push(`  its verdict is ${v.supersededBy}'s: npm run gate -- wait ${v.supersededBy}`);
+    // what failed before it ended is a finding all the same: the ledger of what has an outcome
+    if (v.failures.length) out.push('  before it ended:', ...ledgerLines(ledger.filter(l => l.via), judged, 20, v.id));
+    return out;
+  }
+  const pass = v.state === 'done' && judged.every(x => x.ok || x.d.strength === 'diagnostic');
+  out.push(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${counts}`);
+  if (how) out.push(how);
+  out.push(...renderVerdict(judged));
+  if (v.event === 'pr' || v.event === 'integrate' || !pass) out.push(...ledgerLines(ledger, judged, pass ? 0 : 20, v.id));
+  // where to read why: each failing demand's jobs' logs, through the server
+  for (const x of judged) if (!x.ok && x.d.strength !== 'diagnostic') out.push(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}`);
+  return out;
 }
 
 /** the demands whose suites allow failures, for `status` (render.ts Allowed): once judged to pass, the line that stands

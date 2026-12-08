@@ -511,3 +511,35 @@ test('a job that ran to its end without reporting its items: each is an error th
   d.sched.jobEnded(d.running()[0]!.id, { kind: 'done', results: {}, error: 'exited 3' }, d.now);
   assert.deepEqual(d.sched.ledger(b).map(l => l.note), ['did not report: exited 3', 'did not report: exited 3']);
 });
+
+test('a superseded request names its successor; explain counts no item it never ran as passed; its ledger says not-run, not pending (CTK-035 item 4)', () => {
+  const d = new Driver([UU]);
+  // G's r1174: a checkpoint of 3310 items, one of which had run when r1221 superseded it
+  const a = d.submit({ requester: 'g', task: 't', demands: [demand('spec/native', 3309, { cores: 12 }), demand('first', 1, { cores: 12, inputs: 'f' })] });
+  const [j] = d.running();
+  d.end(j!);
+  d.tick(408_000);
+  const b = d.submit({ requester: 'g', task: 't', demands: [demand('other', 1, { inputs: 'o' })] });
+  const v = d.view(a);
+  assert.deepEqual([v.state, v.supersededBy, v.verdict], ['superseded', b, null]);
+  const ran = j!.family === 'first' ? 1 : 3309;
+  assert.deepEqual(d.sched.explain(a, d.now), [
+    `${a} was superseded by ${b}: its verdict is that one's (npm run gate -- wait ${b})`,
+    `items: ${ran} passed, 0 did not pass, ${3310 - ran} not run (it was superseded) (known failures included: status judges them by their suites)`,
+  ]);
+  const ledger = d.sched.ledger(a);
+  assert.ok(!ledger.some(l => l.outcome === 'pending'));
+  assert.deepEqual([...new Set(ledger.filter(l => !l.via).map(l => `${l.outcome} ${l.note}`))], [`not-run superseded by ${b}`]);
+  // a request superseded before CTK-035 recorded its successor: the successor's `supersedes` names it
+  delete (d.sched.requests.get(a) as { supersededBy?: string }).supersededBy;
+  assert.equal(d.view(a).supersededBy, b);
+  // render (status): the word and the counts when it ended, never FAIL
+  const text = render(d.view(a));
+  assert.match(text[0]!, new RegExp(`^SUPERSEDED by ${b} after 6\\.8 min  checkpoint t on T \\(${a}\\)$`));
+  assert.equal(text[1], `  ${ran} items run, ${3310 - ran} not run (superseded)`);
+  // a cancelled one says so the same way
+  const c = d.submit({ requester: 'h', task: 'u', demands: [demand('x', 4, { inputs: 'x', cores: 12 })] });
+  d.sched.cancel(c, d.now);
+  assert.match(render(d.view(c))[0]!, /^CANCELLED after 0\.0 s  checkpoint u on T/);
+  assert.deepEqual(d.sched.explain(c, d.now)[0], `${c} was cancelled`);
+});

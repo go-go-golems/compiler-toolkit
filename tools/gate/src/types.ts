@@ -330,6 +330,8 @@ export interface RequestView {
   /** where it came from (RequestSpec.source) */
   source?: RequestSource;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
+  /** superseded: the request that superseded it, whose verdict stands for it (CTK-035) */
+  supersededBy?: string;
   /** pass: every required and recommended item passed. fail: one failed, timed out or flaked. incomplete: none
    * failed but some could not be run. null while active */
   verdict: 'pass' | 'fail' | 'incomplete' | null;

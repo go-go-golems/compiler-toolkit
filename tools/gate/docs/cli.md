@@ -280,12 +280,24 @@ every minute)`.
   checkout's suites instead, for the question "does an old request meet a minimum raised since?": `(judged by this
   checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`. A request
   submitted before CTK-033 carries no suites and is judged by this checkout's, with a note saying so.
+
+  A request that was superseded or cancelled is neither a pass nor a fail: `wait` prints its word, its counts when it
+  ended and, when superseded, the request whose verdict stands for it, and exits 1 (it did not pass). What failed
+  before it ended follows under `before it ended:` as a ledger; otherwise nothing more (the form `test/toy.test.ts`
+  checks):
+
+  ```
+  SUPERSEDED by r1221  checkpoint ctk-032/g (r1174) on tree … after 8:08: 3310 items, 1 run, 0 shared, 0 already proven, 3309 not run
+    its verdict is r1221's: npm run gate -- wait r1221
+  ```
 - **`status [ID…] [--all]`** prints this worktree's active requests and its last ten ended ones (those of the
   requester name it submits under by default, the worktree's directory name, and any it sent under another
   `--requester`), or the named ones; `--all` lists everyone's. Without any: `no requests of NAME or from this worktree
-  (npm run gate -- status --all: everyone's)`. An ended request is judged
+  (npm run gate -- status --all: everyone's)`. A request that ended `done` is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
-  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. A request
+  `(by its suites' expectations; the scheduler's item verdict is fail)`. A superseded request is never PASS or FAIL: it
+  is `SUPERSEDED by r1221 after 6.8 min  checkpoint …`, with its counts when it ended (`1 items run, 3309 not run
+  (superseded)`); a cancelled one, `CANCELLED after …`. `no requests` when there are none. A request
   names where it came from, as its client said, `from HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /…/eh-a` (the
   server's log line for the request says the same), and the gate code of the server that took it, `gate code 9f2c4e0b1a7d (the server's)`, and this checkout's when
   it differs. Its
@@ -295,7 +307,9 @@ every minute)`.
   that misses its minimums prints its failures as failures.
 - **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
   `r283 ended (done); its verdict: npm run gate -- status r283`, then `items: P passed, F did not pass (known failures
-  included: status judges them by their suites)`; when every job it waits for is running, `nothing blocked: its jobs
+  included: status judges them by their suites)`; for a superseded one, `r1174 was superseded by r1221: its verdict is
+  that one's (npm run gate -- wait r1221)` and `items: 1 passed, 0 did not pass, 3309 not run (it was superseded) (…)`:
+  items it never ran are not counted as passed; when every job it waits for is running, `nothing blocked: its jobs
   are running; npm run gate -- wait r859`):
 
   ```
@@ -306,7 +320,8 @@ every minute)`.
 - **`ledger ID…`** prints the required items by outcome, then up to 50 lines of what did not pass, root causes first:
   failures (`fail`, `flaky` one line per item; `timeout`), then each job that did not report (below), then what could
   not run for another reason (`error`), then the consequences (`not-run`: work that runs after a job that did not
-  pass), then what has no outcome yet (`pending`, `deferred`). A failure is a line of its own with the job that gave it
+  pass; a superseded or cancelled request's items that never ran, `not-run (superseded by r1221)`, never `pending`),
+  then what has no outcome yet (`pending`, `deferred`). A failure is a line of its own with the job that gave it
   (`[j421]`) and its note; other items that share a demand, a job, an outcome and a note are one line with their count
   and first three items (`not-run  spec/eh @x64  20 items (t0, t1, t2, …)  (bench, which it runs after, did not
   pass)`). When some failed it ends with `why they failed: npm run gate -- log ID (a job's log: --job J)`. A failing

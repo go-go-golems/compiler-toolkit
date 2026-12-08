@@ -99,3 +99,10 @@ No gate friction encountered yet.
 - **What I expected:** commit the exact r826 request id and tree in the diary.
 - **Cost:** one failed attempt; the diary entry is saved in the worktree. Retrying with the authorized Git metadata write path.
 - **Severity:** slowed
+
+## 2026-12-08 Passing checkpoint diary commit hit read-only index
+- **Command:** `git add ttmp/2026/12/08/CTK-032-B--wasm-exception-handling-implementation-b/log/01-diary.md && git diff --cached --check && git commit -m "Record passing exception checkpoint"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** record the r826 pass in a separate diary commit.
+- **Cost:** one failed attempt; entry remains in the worktree; retrying through authorized Git metadata write.
+- **Severity:** slowed

@@ -602,3 +602,28 @@ setting explained, the toy ticket's script shown, the host-lost entry completed"
 ### Technical details
 
 - The guide is 2,050 lines; reference pages: `cli.md` 457, `config-api.md` 755, `scheduler.md` 273, `dashboard.md` 127; README 145.
+
+## Step 7: The final test, and the push
+
+The third and last request of the brief's allowance ran `test` on the finished tree. Its plan took only the gate's own
+tests, because the branch's changes are documentation of `tools/gate` and files under `ttmp/`, and it passed.
+
+### Evidence and commits
+
+- `npm run -s gate -- plan test --base 0f28126` → `changed: none; documents of tools/gate`, one demand,
+  `test/tools/gate x64 … 6b8cf6cd07785000?`.
+- `npm run -s gate -- test --base 0f28126` on HEAD f3c6959 with a clean worktree → `submitted r1297`; `PASS  test
+  ctk-034/user-guide (r1297) on tree fdf757ee0090dce5 after 0:37: 1 items, 1 run, 0 shared, 0 already proven`; `pass
+  test/tools/gate @x64 uu checks-off 184 (5 skipped)`.
+- Commits on `ctk-034/user-guide`: 06daa89, 299d172 (design, toy script, diary), 594089f (the draft), 5ce9591,
+  a59bf56, 143d66f, 5546712, f3c6959, and this step's.
+
+### Noteworthy decisions or failures
+
+- This entry is under `ttmp/`, an inert path, so the commit that adds it changes the tree's hash but no suite's
+  fingerprint: a `checkpoint` on the pushed tree takes `test/tools/gate` from r1297's evidence.
+- No `.local` links remain in `.gate.d/` (`ls .gate.d/ | grep local` prints nothing).
+
+### Remaining requirements and next action
+
+- The `pr` and any `checkpoint` are the coordinator's. Pushed with `git push -u origin ctk-034/user-guide`.

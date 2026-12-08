@@ -905,3 +905,57 @@ worktree under another requester name, as C2's plan intended.
 
 ### Technical details
 - Log form: `r1: ada checkpoint milestone-1 on <tree> (HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /w/eh-a) …`.
+
+## Step 16: C8, C9, C10 — own requests, the cores wait, link again
+
+The last three CLI items, in one commit (each is a few lines). `status` lists this worktree's requests unless asked for
+everyone's; a job waiting for cores says how many are kept for `test` work and when the estimate is stale; `link DIR`
+can be run again after adding a file.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Items C8, C9, C10, with tests and docs.
+**Inferred user intent:** Small frictions the agents logged, removed.
+**Commit (code):** 19ad955 — "gate: status lists this worktree's requests (--all: everyone's); a cores wait names the
+headroom and overrun jobs; link DIR links what is new (CTK-033 C8, C9, C10)"
+
+### What I did
+- C8: `RequestFilter` (`src/types.ts`), `listRequests` (`src/render.ts`), the `requests` op's `filter`
+  (`src/server.ts`, `src/client.ts`, `src/here.ts`), `status --all` and the default filter (`src/cli.ts`).
+- C9: `src/scheduler.ts` reservation loop (`said.keep`, `said.overrun`).
+- C10: `load.ts` `link` (`already`), `src/cli.ts` `(linked already)`.
+- Tests: `test/server.test.ts` (C8), `test/toy.test.ts` (C8 `status`/`status --all` against an in-process server;
+  C10 in the existing link test), `test/scheduler.test.ts` (C9). Docs: cli.md `status`, `link`; user guide §7.4.
+
+### Why
+- C8 matches by worktree too (B5), so an agent that used `--requester` still sees its own.
+- C10 for named files as well as directories (the plan said directories): linking the same file twice is idempotent
+  either way.
+
+### What worked
+- All `✔`; with the sources at HEAD: `✖` C9 (`The input did not match … (and 2 kept for test work), free in about 20 s$/`),
+  `✖` both C8 tests, `✖` the link test. `npm test`: `ℹ tests 186 … ℹ pass 186 ℹ fail 0`.
+
+### What didn't work
+- My first `listRequests` was in `src/types.ts`, which held only types until then; moved to `src/render.ts`.
+- My first toy C8 test built a `Demand` by hand without `fixedMs`/`perItemMs`/`timeoutMs`; it uses `sched-helpers`'
+  `demand()` now.
+
+### What I learned
+- The headroom applies to ranks above `forRankAtMost: 1` (`timing` 0, `test` 1), so "kept for test work" is exact for
+  this repository's policy (timing would also take it).
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- One commit for three items; each item's hunks are separate files except `src/cli.ts` (C8 and C10 both touch it).
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 19ad955 -- tools/gate/src/scheduler.ts tools/gate/load.ts tools/gate/src/render.ts`.
+
+### Technical details
+- `waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates`.

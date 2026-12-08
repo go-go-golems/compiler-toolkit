@@ -783,3 +783,86 @@ covers each kind of refusal real input can reach. Each open question of the guid
 - `apps/js/src/speculate.ts` (`SPECULATIONS`), `.gate.d/10-suites-packages.ts`, `tools/gate/test/same-plans.test.ts`
   (difference 5), `tools/gate/test/plan.test.ts` (the comment above `EXPECTED`).
 - `npm run gate -- test --base 7f56903`.
+
+## Step 11: Phase A's checkpoint passes; Phase B step 1, the width of a tagged value, measured and decided
+
+Phase A's final tree passed the gate's `checkpoint` on uu and bling: every workspace's tests, apps/js and apps/wasm on
+both architectures. Following the user's standing preference of one PR per ticket (the handoff asked for one per phase),
+Phase B continues on the same branch. Its first step is a measured decision: the library's tagging became a parameter,
+the same NumberAdd was built both ways, and a timed run on uu's reserved CPU decided for an i64 with 32-bit Smis.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2.
+**Assistant interpretation:** Close Phase A with the checkpoint; handoff Phase B step 1.
+**Inferred user intent:** Same as Step 2; one PR for the ticket ([[progress-over-prs]] in the assistant's memory: "The
+default is one PR per ticket, opened when the ticket is finished").
+**Commits (code):** e5bcc46 (the tagging parameter, the measurement script), cb66c7e (the decision).
+
+### What I did
+- `npm run gate -- checkpoint --base 7f56903` on 9424106's tree (r1568).
+- `src/rtq/heap.ts`: `Tagging`, `I32_TAGGING`, `I64_TAGGING`, `TAGGINGS`, `TAGGING` (now i64), `fieldsOf`,
+  `isSmiNumber`; `HeapView` takes a tagging and holds tagged values as numbers or BigInts.
+- `src/rtq/lib.ts`: `RuntimeModule(tagging)`, `m.tagged`; the tag helpers build i32 or i64 ops: `isSmi`,
+  `smiUntag`, `smiTag` (new), `trySmiAdd`, `address`, `tagPointer`, `loadTaggedField`, `numberFromInt32` (new), the
+  map store in `allocateHeapNumber`. `number.ts`: NumberAdd's signature is `[m.tagged, m.tagged]`.
+- `test/rtq.test.ts`: its four tests under each tagging; the grid has both Smi ranges' bounds.
+- `ttmp/2026/12/08/CTK-038--apps-js-a-javascript-engine-in-v8-s-shape-on-the-toolkit-the-ctk-js-handoff-milestone-1-spike-tjs-rtq/scripts/04-tagged-width.ts`: three loops in mid beside NumberAdd (sum, int32 pairs from an LCG, Smi-only), compiled
+  through `optimizeMid` and the Wasm backend, timed; each loop's count of boxed values checked against a replica.
+- The timed run: a temporary `.gate.d/55-ctk038-tagged-width.ts` (not committed, removed after) replaced the timing
+  family's command with the script under `tools/uu/timed.sh`; then `OUT=… bash tools/bench/uu.sh ctk038-tagged-width-1
+  --n 2000000 --repeats 9`. The results are in `sources/timing/`.
+
+### Why
+- **Loops inside WebAssembly**: an i64 export takes and returns BigInts from JavaScript, which would charge the i64
+  layout for a conversion no compiled caller pays.
+- **Counts checked before times**: a loop that does not do what it claims would time nothing useful.
+- **i32 kept as an alternative**: the wider value's cost is memory per tagged field, which needs objects (step 6) to
+  measure; the parameter keeps that measurement one script away.
+
+### What worked
+- r1568: `PASS checkpoint ctk-038/js … after 5:40: 17 items`, among them `test/apps/js @x64 uu checks-off 106 (24
+  skipped), checks-on 106`, the same `@arm64 bling`, `test/apps/wasm @arm64 bling 274`, `test/apps/c @x64 223 (1
+  skipped)`, `test/tools/gate 211 (5 skipped)`.
+- r1652 on uu: `cpu 15 at 3794 MHz`, before and after; `other reserved CPUs during the run: cpu12 1.8% …`; 9 repeats,
+  spread (max/min) at most 1.007.
+
+  | tagging | workload | boxed values | bytes allocated | ns/iteration (median) | min |
+  |---|---|---:|---:|---:|---:|
+  | i32 | sum | 1,953,659 | 31,258,544 | 4.83 | 4.83 |
+  | i32 | int32 pairs | 3,622,552 | 57,960,832 | 10.51 | 10.48 |
+  | i32 | small | 0 | 0 | 3.02 | 3.01 |
+  | i64 | sum | 1,934,464 | 30,951,424 | 4.81 | 4.81 |
+  | i64 | int32 pairs | 498,935 | 7,982,960 | 6.57 | 6.57 |
+  | i64 | small | 0 | 0 | 3.08 | 3.07 |
+
+  Module bytes: i32 766, i64 667 (`numberFromInt32` is one shift with i64).
+- `npm test` after the parameter: `ℹ pass 110 / ℹ fail 0 / ℹ skipped 24` in each mode (node 24).
+
+### What didn't work
+- The script's first local run: `Error: i32 pairs: 362122 boxed values, the replica says 311962`. The replica boxed a
+  result only when the sum left the Smi range; NumberAdd returns a HeapNumber whenever an operand is one (V8's rule, as
+  rtq.test.ts asserts). The replica was wrong, the loop right; with the rule applied, every count matched.
+
+### What I learned
+- The sum workload is no discriminator at this size: past 2³¹ both layouts box every result. The int32-pairs workload
+  is where the layouts differ, and it is the case that matters for code tjs compiles.
+- An i64 layout makes `numberFromInt32` a shift with no branch and no allocation; that is where most of the 1.6× comes
+  from (the i32 layout boxes about half of the random int32 inputs before adding them).
+
+### What was tricky to build
+- `trySmiAdd` on i64 Smis: the tag bits of both operands are zero, so the tagged sum is the tagged result, and the Smi
+  range overflows exactly when the i64 addition does; the xor-and-sign test carries over unchanged.
+
+### What warrants a second pair of eyes
+- Keeping `I32_TAGGING` alive is a choice against the repository's "replace, don't keep old options" rule; the reason
+  is the open memory question. Dropping it is a two-line change if the reviewer prefers.
+- The timing family was replaced through an uncommitted `.gate.d/` file; the command is in this step, the script and
+  the results are committed.
+
+### What should be done in the future
+- rtq phase 1 (subtraction, multiplication, division, remainder, Float64ToNumber, ToInt32, comparisons, Oddballs, the
+  harness, the native host), then phase 2.
+
+### Code review instructions
+- `apps/js/src/rtq/heap.ts` (Tagging), `apps/js/src/rtq/lib.ts` (the tag helpers), `ttmp/2026/12/08/CTK-038--apps-js-a-javascript-engine-in-v8-s-shape-on-the-toolkit-the-ctk-js-handoff-milestone-1-spike-tjs-rtq/scripts/04-tagged-width.ts`.
+- `node --conditions=ctk-source ttmp/2026/12/08/CTK-038--apps-js-a-javascript-engine-in-v8-s-shape-on-the-toolkit-the-ctk-js-handoff-milestone-1-spike-tjs-rtq/scripts/04-tagged-width.ts --n 200000 --repeats 3` checks the counts anywhere.

@@ -7889,6 +7889,7 @@
   "micropython-gcstress: the same program with MPY_GC_STRESS, a collection before every allocation (gc_alloc_threshold 0): the stress test of -fgc-roots; every run but stress/ (too slow under it).",
   "The clang reference lowers setjmp to legacy Wasm exception instructions. Root stores are added to the translated module using the same collector selection as the ctk-c build.",
   "micropython-nothrow is the shared timing build. Its setjmp (ours:nothrow/setjmp.h) returns once and longjmp stops the program. It disables automatic collection (MPY_NO_COLLECT) and uses a 256 MiB heap. Its runs raise no exceptions.",
-  "Known failures (both programs): extmod/vfs_posix_enoent.py and vfs_posix_paths.py: wasi-libc keeps the working directory as a string (chdir does not resolve '..', getcwd does not fail when the directory is gone); the gcc build passes both."
+  "Known failures (both programs): extmod/vfs_posix_enoent.py and vfs_posix_paths.py: wasi-libc keeps the working directory as a string (chdir does not resolve '..', getcwd does not fail when the directory is gone); the gcc build passes both.",
+  "Known failure (the clang reference's micropython-gcstress only): extmod/vfs_fat_finaliser.py prints no x0 (the first unclosed file's finaliser has not flushed it at the test's forced collection). The test itself notes that a conservative collector may keep a file alive through a stale stack value; this is consistent with that, under clang's code and the root stores the reference runner adds after translation (realworld/run.ts), but the value that keeps it alive has not been found (CTK-032). The regular reference build and ctk-c's builds pass it."
  ]
 }

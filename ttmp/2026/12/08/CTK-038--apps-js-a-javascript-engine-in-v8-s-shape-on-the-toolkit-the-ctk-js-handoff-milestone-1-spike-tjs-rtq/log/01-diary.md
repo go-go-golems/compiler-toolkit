@@ -138,3 +138,109 @@ also proves the committed corpus listings equal fresh captures.
 ### Technical details
 - Worktree: `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js`, branch `ctk-038/js` from `7f56903`.
 - Under node 22 the test runner prints TAP (`# pass 49`), under node 24 the spec reporter (`ℹ pass 42`).
+
+## Step 3: Tasks 2 to 4 — the table is V8's, the translator is a table, and the corpus executes it
+
+Task 2 regenerated the bytecode table from V8's own header and found no difference. Task 4 turned `translateFunction`'s
+chain of `if`s into `TRANSLATIONS`, a table from bytecode name to a translation function, and added the test the table
+makes possible: every translated bytecode appears in a corpus program. It failed for 30 of the 113: the seven
+programs were chosen per family of bytecodes, not per bytecode. Four new programs cover 29; `JumpIfJSReceiver` is only
+ever emitted inside iteration code that needs `GetIterator` (task 5), so the test pins it as pending; `CallAnyReceiver`
+cannot be exercised before `with`, private methods or `super` exist, so it left the table. On the way, V8's sources
+showed that the spike computes the target of a jump with a `Wide` or `ExtraWide` prefix one byte short.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2. (Mid-step the session crashed; the user wrote "continue", then "(we crashed, btw)". Nothing was lost: the three commits and the uncommitted work were intact, checked with `git log` and `git status`.)
+**Assistant interpretation:** Carry on with Phase A from where the crash left it.
+**Inferred user intent:** Same as Step 2.
+**Commit (code):** ca3bfd3 — "apps/js: guide tasks 2 and 4, the translator as a table and a corpus that executes it"
+
+### What I did
+- Task 2: `scripts/02-regenerate-bytecode-table.sh` fetches `src/interpreter/bytecodes.h` at tag 12.4.254.21 from
+  raw.githubusercontent.com (one file instead of the guide's blob-filtered clone) into `~/.cache/ctk-js/v8-12.4.254.21/`,
+  prints its sha256 and diffs `gen-bytecodes.mjs`'s output against `src/bytecodes.ts`.
+- Task 3 (node 24): the suite passes on the laptop's node v24.18.0 (Step 2); the gate hosts' node 24 is checked by the
+  gate run at the end of Phase A.
+- Task 4: `src/translate.ts` rewritten around `TRANSLATIONS: Record<string, (t: Tx, operands) => void>` and
+  `successors(t)` (where control goes: null for ordinary instructions, the targets for jumps). `Tx` carries the
+  instruction, `get`/`set`/`list` for registers, `acc`/`setAcc`, `ctx`/`setCtx`, `constant`/`name`, `next`,
+  `jump`/`branch` (which also do the SSA builder's sealing), and `unsupported`. Exported `TRANSLATED` and `TRANSLATIONS`.
+- `test/coverage.test.ts`: the union of instruction names over the functions of every corpus listing must contain
+  `TRANSLATED` (minus `PENDING`).
+- Four corpus programs: `closures.js` (three nested functions; context slots read and written at depth 2, an immutable
+  one, a block context per loop iteration), `logic.js` (true/false, `!` on booleans, `||` as a value, `=== true`,
+  decrements, a postfix increment whose value is used, `**` and `^` with small constants, calls with 0 and 3 arguments,
+  a method call without arguments, a global created by assignment, `typeof` of globals), `nullish.js` (`===`/`!==`
+  against null and undefined as conditions and as values, `== null`, `??`, `?.`), `throw.js` (an uncaught throw).
+- `src/driver.cjs` catches what the program does not and prints `uncaught <String(e)>` to the program's output;
+  `HostRuntime.runMain(write)` does the same; the interpreter test and `npm run js -- run` use it.
+- Probes under node 22 to learn which source constructs produce the bytecodes of task 5 (scratch programs, captured
+  with `npm run js -- bytecode probe.js`), and V8's sources at the tag, fetched into the same cache with their sha256:
+  `interpreter-generator.cc` (b9871c88…), `bytecode-flags.h` (ba33e2fa…), `bytecode-generator.cc` (cc2ef1eb…),
+  `ast.h` (7996247b…), `regexp-flags.h` (8e27b6da…), `bytecode-array-iterator.cc`/`.h`, `bytecode-array-writer.cc`,
+  `bytecode-array-builder.cc`.
+
+### Why
+- One file from the tag instead of a clone: the generator reads only `bytecodes.h`; the checksum makes it reproducible.
+- `uncaught …` in the driver rather than leaving `Throw` untested: a `Throw` can only execute by ending the program, and
+  the capture refused a program that exits non-zero. Printing it into the compared output tests the exception's path
+  through the interpreter, the closures and `Reflect.apply` (guide §8.1).
+- Dropping `CallAnyReceiver` instead of keeping an untested case: the coverage rule is the point of the table, and V8's
+  `VisitCall` emits it only for `WITH_CALL`, `PRIVATE_CALL` and the super calls.
+
+### What worked
+- `02-regenerate-bytecode-table.sh`: `2406c4e18238d3fa1aa596b671b16575789f92085eb91aaa31abf64b0e2aef67` and "no difference".
+- The restructured translator kept all 49 tests passing; with the four programs, `npm test` under node 22: `# tests 66
+  / # pass 66 / # fail 0` in both modes. `TRANSLATED.size` is 112.
+- Re-capturing the seven old programs changed only addresses (checked by comparing the listings with `0x…` erased);
+  the old files were restored to keep the diff clean.
+
+### What didn't work
+- First run of the coverage test listed 30 bytecodes no corpus program contains: `BitwiseXorSmi, CallAnyReceiver,
+  CallProperty0, CallUndefinedReceiver, CallUndefinedReceiver0, CreateBlockContext, Dec, ExpSmi, JumpIfJSReceiver,
+  JumpIfNotNull, JumpIfNotUndefined, JumpIfNull, JumpIfToBooleanTrue, JumpIfUndefined, JumpIfUndefinedOrNull,
+  LdaContextSlot, LdaFalse, LdaGlobalInsideTypeof, LdaImmutableContextSlot, LdaTrue, LogicalNot, PopContext,
+  StaContextSlot, StaGlobal, TestNull, TestReferenceEqual, TestUndefined, TestUndetectable, Throw, ToNumeric`.
+- After the four programs, `JumpIfJSReceiver` alone remained (`+ [ 'JumpIfJSReceiver' ]`); pinned in `PENDING`.
+
+### What I learned
+- **Jump targets with a prefix.** V8's `BytecodeArrayIterator::GetAbsoluteOffset` is `current_offset() +
+  relative_offset + prefix_size_`, and `BytecodeArrayWriter::PatchJump` subtracts 1 from the delta of a prefixed jump.
+  The spike's `jumpTarget` is `offset + operand`, one byte short for `.Wide`/`.ExtraWide` jumps; no corpus function has
+  one. Task 7's verifier will compare every computed target with the `(0x… @ N)` V8 prints.
+- **`%DebugPrint` of the program's function prints its whole source text** (` - source code: …`). The capture already
+  holds the source; that bears on guide §11.2 (where exact constants come from), which recommends reading constants from
+  the source.
+- **The language mode is visible.** A sloppy function's `%DebugPrint` lists own `#arguments` and `#caller` accessors;
+  a strict one's does not. Settles how the runtime can know it (guide §11.5, strict and sloppy).
+- **Where the task 5 bytecodes come from** (all probed): `TestTypeOf #k` from `typeof x === 'lit'` (k indexes V8's
+  `TYPEOF_LITERAL_LIST`: number, string, symbol, boolean, bigint, undefined, function, object, other); `ToBoolean` from
+  `!!x`; `ToNumber` from unary `+`; `ToString` from template literals; `ToName` from computed keys; `ToObject` only from
+  for-in and `with`; `DefineNamedOwnProperty` after `CloneObject` in `{...o, a: v}`; `DefineKeyedOwnPropertyInLiteral`
+  after `CreateObjectLiteral` of an empty boilerplate (`<ObjectBoilerplateDescription[0]>`, `{[k]: v}`; flag 16 is a
+  null prototype); `DefineKeyedOwnProperty` only in classes; `CreateArrayFromIterable` from `[...xs]`; `GetIterator`
+  from a later spread, `[...xs, ...ys]`, always with `CallRuntime [ThrowIteratorResultNotAnObject]` and
+  `JumpIfJSReceiver`; `SwitchOnSmiNoFeedback` from a switch over 7 dense integer cases (behind V8's own type and range
+  tests); `Jump…Constant` from forward jumps longer than 255 bytes; `IncBlockCounter` only with block coverage on, which
+  the driver can turn on through `node:inspector` before compiling the program; `CreateUnmappedArguments` from
+  `arguments` in strict code (sloppy code makes `CreateMappedArguments`).
+
+### What was tricky to build
+- Block discovery calls `successors` for every instruction, reachable or not, so an unsupported jump form in dead code
+  now refuses the function where the spike only refused it when reached. Only functions that were refused anyway are
+  affected.
+
+### What warrants a second pair of eyes
+- `uncaught <String(e)>` changes the capture's semantics for programs that throw: the output compared is no longer
+  only what the program printed. Only the program's own thrown values should end a corpus program, since the messages
+  of errors the runtime throws (`x is not a function`) differ from V8's.
+
+### What should be done in the future
+- Task 5 (next), with `JumpIfJSReceiver` taken out of `PENDING`; task 7 fixes the prefixed jump target.
+
+### Code review instructions
+- `src/translate.ts`: `TRANSLATIONS`, `successors`, `Tx`, then `translateFunction`. `test/coverage.test.ts`.
+- `PATH=$(ttmp/.../scripts/01-fetch-node-22.23.5.sh):$PATH npm test` in `apps/js`: 66/66 per mode.
+
+### Technical details
+- Gate registration moved to `.gate.d/10-suites-packages.ts` (Step 2); task 9 will add `apps/js` there.

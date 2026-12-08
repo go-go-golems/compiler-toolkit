@@ -222,3 +222,77 @@ than by documented accident.
 ### Technical details
 - The gate's docs section ("How a configuration is composed", config-api.md, linked from the README) is written with the
   code in the next step, so the docs never describe an interface that does not exist yet.
+
+## Step 4: D0 built — `g.join`, `#gate/*` imports, and this repository's `.gate.d/` on them
+
+D0 as designed in Step 3: `g.join(event, take)` in `config.ts`, applied in `Builder.finish` after every file; the
+planner and `config` name a joined row's file; `load.ts` explains failed imports; the root `package.json` declares
+`#gate/*` and `.gate.d/` imports `#gate/lib.ts`. The same-plans test passes unchanged after the switch. Three new tests
+fail without the change and pass with it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 3 (the user's words on D0) and Step 1.
+**Assistant interpretation:** Build D0 to its design; keep the design doc truthful (As built).
+**Inferred user intent:** As Step 3.
+**Commit (code):** 7aaaad5 — "gate: a configuration composed by name, not by number: #gate/* imports and g.join (CTK-033 D0)"
+
+### What I did
+- `config.ts`: `GateConfig.join`, `Join`, `Config.joins`; `checkTake` and `checkEverything` split out of `checkEvent`;
+  joins stored with their file and touched as `join:<event>:<n>`; `finish` copies each event, checks each join (event
+  declared, patterns name suites, the `*` rule) and appends it; `event.replace`'s error now points at `g.join`.
+- `src/plan.ts`: a map from joined row (the same object as in `config.joins`) to its file; such a pick's `why` gets
+  `(g.join in FILE)`. `src/cli.ts` `showConfig`: `join` counted per file, the summary names joined rows, `--json`
+  `joins`. `index.ts` exports `Join`.
+- `load.ts` `importHint`: `ERR_PACKAGE_IMPORT_NOT_DEFINED` → the entry to add; `ERR_MODULE_NOT_FOUND` in a `.local`
+  file (not a `#` import) → the folder it resolved in, and `#gate/lib.ts`.
+- Root `package.json` `"imports": { "#gate/*": "./.gate.d/*" }`; seven `.gate.d/*.ts` from `'./lib.ts'` to
+  `'#gate/lib.ts'`.
+- Tests: two in `test/config.test.ts`, one in `test/toy.test.ts` (the toy's `package.json` gained the entry and its
+  `10-suites.ts` imports by name); `test/selfcontained.test.ts` `DATA_SPECS`.
+- Docs: config-api §1.1 (new), §1 order bullet, `GateConfig` table, §6 "`g.join(event, take)`", §9, §10; README
+  paragraph and the `lib.ts` row; cli.md `config`; user guide §2.2 and a §9 paragraph.
+
+### Why
+- Identity of the row object (not a new `from` field on `Take`) marks a joined row, so `Take` stays exactly what a
+  script may write and `checkKeys('take')` keeps refusing anything else.
+
+### What worked
+- `node --test test/same-plans.test.ts test/config.test.ts` after the `.gate.d/` switch: both same-plans tests and the
+  `.gate.d/` type-check pass.
+- New tests: `✔ config: g.join adds a row …`, `✔ config: a join to an event nobody declares …`, `✔ toy: a ticket script
+  numbered 45 imports #gate/lib.ts and joins its suite to test; test --here runs it (CTK-033 D0)` (1.6 s).
+- With `config.ts load.ts src/plan.ts src/cli.ts index.ts` restored to HEAD (`git checkout HEAD -- …`, copies in
+  `/tmp/d0bak`): `Error: .gate.d/05-join.mjs: g.join is not a function`; the toy shows the bare error C saw, `gate:
+  .gate.d/45-x.local.ts: Cannot find module '/tmp/ctk-gate-toy-yBozYF/join/ticket/gate/lib.ts' imported from
+  /tmp/ctk-gate-toy-yBozYF/join/ticket/gate/45-x.ts`. Restored.
+- `npm test`: `ℹ tests 158 … ℹ pass 158 ℹ fail 0`. `npm run gate -- config` in the worktree loads.
+
+### What didn't work
+- First full run: `✖ the gate imports nothing outside its package …` with `'test/toy.test.ts: #gate/lib.ts (not a node
+  built-in)'` three times: the scan reads the toy's script text. Fixed with `DATA_SPECS` naming that one specifier for
+  that one file, rather than skipping the file.
+
+### What I learned
+- The root `package.json`'s `imports` change falls under `roots.ts`'s conservative rule ("any other difference:
+  everything"), so this PR's own `test` plan sees the change reach every suite. Left as is: a different mapping could
+  change how `.gate.d/` resolves, which no per-file rule sees.
+
+### What was tricky to build
+- Keeping `g.event.get` and `replace` unchanged while joins are pending: joins live in their own list until `finish`,
+  which works on copies of the events, so no script ever sees a joined row.
+
+### What warrants a second pair of eyes
+- `checkTake` now refuses a `when` or `strength` outside the type's values in event rows too; this repository's table
+  passes, and a configuration that relied on a misspelling now fails to load (it was silently never taking anything).
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 7aaaad5 -- tools/gate/config.ts tools/gate/load.ts tools/gate/src/plan.ts`; run
+  `cd tools/gate && node --test --test-name-pattern="join" test/config.test.ts test/toy.test.ts`.
+
+### Technical details
+- Error texts: `45-j.mjs: join test: no file declares event test (events: none)`; `45-j.mjs: join test: nothing/* names
+  no suite`; `45-r.mjs: event test: replace of an event no file before this one declared (files load by number; to add
+  a suite to an event from a file of any number: g.join('test', row))`.

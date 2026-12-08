@@ -26,7 +26,7 @@ const MOVES_BASE: ReadonlySet<string> = new Set(['call', 'calli', 'callr', 'relo
 const fits12 = (k: number): boolean => k >= -2048 && k <= 2047;
 
 /** a block that runs just before the loop's header on entry, made on the entry edge if the loop has none */
-function preheader(fn: Fn<any>, header: AnyBlock, body: Set<AnyBlock>, given: AnyBlock | null): AnyBlock | null {
+export function preheader(fn: Fn<any>, header: AnyBlock, body: Set<AnyBlock>, given: AnyBlock | null): AnyBlock | null {
   if (given) return given;
   const outside = (header.preds as AnyBlock[]).filter(p => !body.has(p));
   if (outside.length !== 1) return null;

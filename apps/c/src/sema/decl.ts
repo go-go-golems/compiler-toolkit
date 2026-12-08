@@ -366,6 +366,7 @@ export const declMethods = {
       else if (a.name === 'import_module') s.attrs.importModule = str;
       else if (a.name === 'import_name') s.attrs.importName = str;
       else if (a.name === 'noinline' || a.name === 'noipa') s.attrs.noinline = true;
+      else if (a.name === 'always_inline') s.attrs.alwaysInline = true;
       else if (a.name === 'weak') s.attrs.weak = true;
       else if (a.name === 'alias') {
         if (str === null) fail(a.pos, "the argument of __attribute__((alias)) must be a string");

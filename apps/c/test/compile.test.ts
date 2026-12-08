@@ -243,6 +243,48 @@ test("whole program: doomgeneric's cmap_to_fb settles its settings once (non-esc
   }
 });
 
+test('always_inline reaches the optimizer: a callee too large to inline otherwise is copied into its callers', () => {
+  // the same body twice, one marked (spelled both ways, on a declaration and on the definition): the plain one is too
+  // large for the inliner's size limit and stays a call
+  const body = `{
+      for (int k = 0; k < n; k++) {
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5; x += (unsigned)k * 2654435761u;
+        x = (x << 7) | (x >> 25); x *= 0x9e3779b1u; x ^= x >> 15; x += 0x7f4a7c15u ^ (unsigned)k;
+        x ^= x << 11; x = (x >> 3) | (x << 29); x *= 0x85ebca6bu; x ^= x >> 13;
+      }
+      return x;
+    }`;
+  const r = c(`
+    #if !__has_attribute(always_inline) || !__has_attribute(__always_inline__)
+    #error always_inline
+    #endif
+    static unsigned forced(unsigned x, int n) __attribute__((__always_inline__));
+    static inline __attribute__((always_inline)) unsigned forced(unsigned x, int n) ${body}
+    static unsigned plain(unsigned x, int n) ${body}
+    int main(void) { return (int)((forced(1, 3) ^ plain(1, 3) ^ forced(2, 4)) & 0x7f); }`);
+  const ir = r.program.ir;
+  const called = ir.fn('main').values('call').map((v: any) => ir.meta.fnNames[v.attrs.func]);
+  assert.deepEqual(called, ['plain']);
+  const expect = (x: number, n: number) => {
+    for (let k = 0; k < n; k++) {
+      x = (x ^ (x << 13)) >>> 0; x = (x ^ (x >>> 17)) >>> 0; x = (x ^ (x << 5)) >>> 0; x = (x + Math.imul(k, 2654435761)) >>> 0;
+      x = ((x << 7) | (x >>> 25)) >>> 0; x = Math.imul(x, 0x9e3779b1) >>> 0; x = (x ^ (x >>> 15)) >>> 0; x = (x + ((0x7f4a7c15 ^ k) >>> 0)) >>> 0;
+      x = (x ^ (x << 11)) >>> 0; x = ((x >>> 3) | (x << 29)) >>> 0; x = Math.imul(x, 0x85ebca6b) >>> 0; x = (x ^ (x >>> 13)) >>> 0;
+    }
+    return x;
+  };
+  assert.equal(run(r.program).code, ((expect(1, 3) ^ expect(1, 3) ^ expect(2, 4)) >>> 0) & 0x7f);
+  assert.deepEqual(r.warnings, []);
+});
+
+test('always_inline on a recursive function: its calls stay calls, with a warning', () => {
+  const r = c(`
+    __attribute__((always_inline)) static int down(int n) { return n <= 0 ? 0 : 1 + down(n - 1); }
+    int main(void) { return down(5) + down(6); }`);
+  assert.equal(run(r.program).code, 11);
+  assert.deepEqual(r.warnings, ['warning: inline: always_inline function down not inlined: it is recursive']);
+});
+
 test('provenance: values trace back to their C line', () => {
   // the lowering's output (-O0): the optimizer would fold x * 7
   const r = c('int main(void) {\n  int x = 6;\n  return x * 7;\n}', { optimize: false });

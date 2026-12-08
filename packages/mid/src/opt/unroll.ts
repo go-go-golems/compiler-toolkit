@@ -18,6 +18,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Loop } from '@go-go-golems/compiler-toolkit';
 import { analyzeRanges } from './ranges.ts';
 import { canClone, cloneLoop } from './clone.ts';
+import { vectorBodies } from './vectorize.ts';
 
 type V = AnyValue;
 type AnyBlock = Block<any>;
@@ -46,7 +47,7 @@ function unrollOne(fn: Fn<any>, tried: Set<AnyBlock>): boolean {
   const { rpo } = tk.std.depthFirst(fn);
   for (const L of R.loops.all as Loop<AnyBlock>[]) {
     const H = L.header;
-    if (tried.has(H) || L.body.length !== 1) continue;
+    if (tried.has(H) || L.body.length !== 1 || vectorBodies.has(H)) continue;
     tried.add(H);
     const t = H.terminator as V | null;
     if (!t || t.kind !== 'br') continue;

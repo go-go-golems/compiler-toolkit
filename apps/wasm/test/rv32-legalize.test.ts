@@ -259,7 +259,7 @@ test('inlining (mid opt/inline.ts): small calls and one level of recursion, same
   const reference = outcomes(compile(bytes), calls);
   assert.ok(reference.some(o => 'trap' in o));
   const c = compile(bytes);
-  assert.deepEqual(inlineCalls(c.ir), { calls: 3, self: 2 });
+  assert.deepEqual(inlineCalls(c.ir), { calls: 3, self: 2, always: 0, alwaysRefused: 0 });
   c.ir.apply(tk.std.verifySSA);
   assert.deepEqual(outcomes(c, calls), reference);
   assert.equal(c.ir.fns.find(f => f.name.includes('use') || f.meta.index === 2)!.values().filter(v => v.kind === 'call').length, 0);
@@ -291,7 +291,7 @@ test('inlining (mid opt/inline.ts): further levels of direct recursion, same res
   const reference = outcomes(compile(bytes), calls);
   for (const [levels, self] of [[2, 2 + 4 + 1 + 1], [3, 2 + 4 + 8 + 1 + 1 + 1]] as const) {
     const c = compile(bytes);
-    assert.deepEqual(inlineCalls(c.ir, { selfLevels: levels }), { calls: 0, self });
+    assert.deepEqual(inlineCalls(c.ir, { selfLevels: levels }), { calls: 0, self, always: 0, alwaysRefused: 0 });
     c.ir.apply(tk.std.verifySSA);
     assert.deepEqual(outcomes(c, calls), reference);
   }

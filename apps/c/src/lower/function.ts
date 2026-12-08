@@ -347,6 +347,7 @@ export class FuncLower {
       fnv.meta.results = sig.results;
       fnv.meta.locals = [];
       if (f.sym.attrs.noinline) fnv.meta.noinline = true;
+      if (f.sym.attrs.alwaysInline) fnv.meta.alwaysInline = true;
       // a restrict pointer parameter: noalias
       const first = ft.ret.k === 'struct' ? 1 : 0;
       const facts: (ParamFacts | undefined)[] = sig.params.map(() => undefined);

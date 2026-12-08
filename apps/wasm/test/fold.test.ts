@@ -118,7 +118,8 @@ test('address folding: the cases trap where expected and read distinct words', (
 });
 
 test('folding happens where it may', () => {
-  const asm = compileWasm(bytes, { checked: false, verify: true }).asm;
+  // the scalar loops' addresses: the vectorizer (which takes ivneg's and ivscaled's sums since CTK-015 phase 4c) is off
+  const asm = compileWasm(bytes, { checked: false, verify: true, vectorize: false }).asm;
   assert.match(asm, /PTR \[r15 \+ \w+\*4 \+ 64\]/, 'scaled: [r15 + y*4 + 64]');
   assert.match(asm, /PTR \[r15 \+ \w+\*8 \+ 8\]/, 'ivscaled: [r15 + i*8 + 8]');
   assert.match(asm, /PTR \[r15 \+ \w+ - 16\]/, 'ivneg: [r15 + i - 16]');

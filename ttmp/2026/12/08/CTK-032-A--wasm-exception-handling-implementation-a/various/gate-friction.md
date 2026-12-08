@@ -194,3 +194,24 @@
 - **What I expected:** The release asset could run directly on both gate hosts.
 - **Cost:** Used the pinned WABT 1.0.38 WASI asset and Node's WASI support. The remote fixture jobs verified it without needing a request just to reproduce a loader failure.
 - **Severity:** slowed
+
+## 2026-12-08T07:18:00Z Standalone longjmp compile needs the exception target feature
+- **Command:** `clang-18 --target=wasm32-wasip1 -ffreestanding -O2 -c /tmp/ctk032a-third-party/wasi-libc-wasi-sdk-34/libc-top-half/musl/src/setjmp/wasm32/rt.c -o /tmp/ctk032a-sjlj-unit/longjmp.o`.
+- **What happened:** `error: '__builtin_wasm_throw' needs target feature exception-handling`.
+- **What I expected:** The target triple by itself would accept the exception builtin.
+- **Cost:** Recompiled the unit's object with the target feature that the pinned libc build uses.
+- **Severity:** annoyed
+
+## 2026-12-08T07:18:00Z General exception target option lacks the clang 18 SjLj tag definition
+- **Command:** `clang-18 --target=wasm32-wasip1 -ffreestanding -O2 -mexception-handling -c /tmp/ctk032a-third-party/wasi-libc-wasi-sdk-34/libc-top-half/musl/src/setjmp/wasm32/rt.c -o /tmp/ctk032a-sjlj-unit/longjmp.o`.
+- **What happened:** `fatal error: error in backend: undefined tag symbol cannot be weak`.
+- **What I expected:** Enabling exception instructions would also configure the longjmp tag.
+- **Cost:** Checked the pinned libc-top-half CMake flags and used `-mllvm -wasm-enable-sjlj` for this object.
+- **Severity:** annoyed
+
+## 2026-12-08T07:18:00Z Unit expectation omitted the volatile loop counter
+- **Command:** `node --conditions=ctk-source --input-type=module` with `assert.deepEqual(inst.invoke('run', [0]), [1])` on the linked C unit.
+- **What happened:** `AssertionError [ERR_ASSERTION]` with actual `[7]` and expected `[1]`.
+- **What I expected:** The value to reflect only the restored setjmp result.
+- **Cost:** Correct the unit expectation to include the volatile loop index of six, which is live across longjmp.
+- **Severity:** annoyed

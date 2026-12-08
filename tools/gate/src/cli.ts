@@ -482,8 +482,17 @@ export interface HeadEntry {
   mine: boolean;
 }
 
-/** the events an agent and the coordinator climb, in order: what `missing:` names the next of */
+/** the events `missing:` climbs, in this order, of those the configuration declares */
 const LADDER = ['test', 'checkpoint', 'pr'] as const;
+
+/** a step of the ladder: an event the configuration declares, and who sends it (its `sentBy`) */
+export interface Rung {
+  event: string;
+  sentBy: string;
+}
+
+/** the configuration's ladder: test, checkpoint, pr, those it declares */
+export const ladderOf = (events: Partial<Record<string, { sentBy: string }>>): Rung[] => LADDER.filter(e => events[e]).map(e => ({ event: e, sentBy: events[e]!.sentBy }));
 const EVENT_ORDER = ['test', 'checkpoint', 'pr', 'integrate', 'timing', 'sweep', 'campaign'];
 
 const ago = (ms: number): string => {
@@ -491,9 +500,9 @@ const ago = (ms: number): string => {
   return min < 1 ? 'under a minute ago' : min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min ago`;
 };
 
-/** `status --head`'s text: the tree, each request on it by event (newest first), what is proven, and what is missing
- * for the next event up test → checkpoint → pr */
-export function headLines(tree: { hash: string; head: string; dirty: boolean; branch: string | null }, entries: HeadEntry[], now: number): string[] {
+/** `status --head`'s text: the tree, each request on it by event (newest first), what is proven, and what is missing:
+ * the next event up the configuration's ladder (test, checkpoint, pr; those it declares) */
+export function headLines(tree: { hash: string; head: string; dirty: boolean; branch: string | null }, entries: HeadEntry[], now: number, ladder: Rung[]): string[] {
   const out = [`tree ${tree.hash}: HEAD ${tree.head}${tree.dirty ? ' with changes' : ''}, on ${tree.branch ?? 'a detached HEAD'}`];
   const rank = (e: string) => (EVENT_ORDER.includes(e) ? EVENT_ORDER.indexOf(e) : EVENT_ORDER.length);
   const sorted = [...entries].sort((a, b) => rank(a.v.event) - rank(b.v.event) || b.v.submittedAt - a.v.submittedAt);
@@ -524,19 +533,19 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
     out.push(`  ${v.event.padEnd(11)} ${word.padEnd(11)} ${v.id.padEnd(6)} ${what}${notes.length ? ` (${notes.join('; ')})` : ''}`);
   }
   if (!entries.length) out.push('  no request ran this tree (the server keeps requests two days after they end)');
-  // proven: each event of the ladder with a passing request of its whole plan, the newest
+  // proven: each event with a passing request of its whole plan, the newest (in the order of events)
   const proof = new Map<string, HeadEntry>();
   for (const e of sorted) if (passed(e) && whole(e) && !proof.has(e.v.event)) proof.set(e.v.event, e);
-  const proven = LADDER.filter(ev => proof.has(ev));
-  out.push(`proven on this tree: ${proven.length ? proven.map(ev => `${ev} (${proof.get(ev)!.v.id})`).join(', ') : 'nothing'}`);
-  const top = Math.max(-1, ...proven.map(ev => LADDER.indexOf(ev)));
-  if (top === LADDER.length - 1) out.push(`missing: nothing: pr passed on this tree (${proof.get('pr')!.v.id})`);
+  out.push(`proven on this tree: ${proof.size ? [...proof].map(([ev, e]) => `${ev} (${e.v.id})`).join(', ') : 'nothing'}`);
+  // missing: the event above the highest one of the ladder proven, and who sends it
+  if (!ladder.length) return out;
+  const top = Math.max(-1, ...ladder.map((r, i) => (proof.has(r.event) ? i : -1)));
+  if (top === ladder.length - 1) out.push(`missing: nothing: ${ladder[top]!.event} passed on this tree (${proof.get(ladder[top]!.event)!.v.id})`);
   else {
-    const next = LADDER[top + 1]!;
-    const running = sorted.find(e => e.v.event === next && e.v.state === 'active');
-    const also = running ? ` (${running.v.id} is running: npm run gate -- wait ${running.v.id})` : '';
-    if (next === 'pr') out.push(`missing: nothing an agent sends: a checkpoint passed on this tree (${proof.get('checkpoint')!.v.id}); pr is the coordinator's${also}`);
-    else out.push(`missing: no passing ${next} on this tree${also || ` (npm run gate -- ${next} --base REV)`}`);
+    const next = ladder[top + 1]!;
+    const running = sorted.find(e => e.v.event === next.event && e.v.state === 'active');
+    const how = running ? `${running.v.id} is running: npm run gate -- wait ${running.v.id}` : `npm run gate -- ${next.event}`;
+    out.push(`missing: no passing ${next.event} on this tree (${how}; sent by ${next.sentBy})`);
   }
   return out;
 }
@@ -572,7 +581,7 @@ async function headStatus(c: Client, config: Config): Promise<string[]> {
     const differs = near.get(v.tree);
     entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
   }
-  return headLines({ hash: tree, head: info.head, dirty: info.dirty, branch: branch(config.root) }, entries, Date.now());
+  return headLines({ hash: tree, head: info.head, dirty: info.dirty, branch: branch(config.root) }, entries, Date.now(), ladderOf(config.events));
 }
 
 /** the line after a submission: its id, event and task, and once the server says so, its items and when it is expected
@@ -691,7 +700,9 @@ export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: 
   };
   for (const e of entries.slice(0, max)) out.push(lineOf(e));
   if (entries.length > max && max) out.push(`  … and ${entries.slice(max).reduce((n, e) => n + e.lines.length, 0)} more items (npm run gate -- ledger ${id})`);
-  if (bad.some(l => rankOf(l.outcome) < 4)) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
+  // a log to read: an item that failed or could not run, or did not run after a job that did not pass; not one that
+  // never ran because its request ended (superseded, cancelled: no job)
+  if (bad.some(l => rankOf(l.outcome) < 3 || (l.outcome === 'not-run' && l.job))) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
   return out;
 }
 
@@ -787,7 +798,7 @@ export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], 
     const err = (e: string | undefined): string => (e ? `: ${e.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : '');
     const same = new Map<string, LogPart['items']>();
     for (const it of p.items) same.set(`${it.outcome}|${it.error ?? ''}`, [...(same.get(`${it.outcome}|${it.error ?? ''}`) ?? []), it]);
-    const rows = [...same.values()].flatMap(g => (g.length >= 3 ? [`  ${g.length} items (${g.slice(0, 3).map(x => x.item).join(', ')}, …): ${g[0]!.outcome}${err(g[0]!.error)}`] : g.map(it => `  ${it.item}: ${it.outcome}${err(it.error)}`)));
+    const rows = [...same.values()].flatMap(g => (g.length >= 3 ? [`  ${g.length} items (${g.slice(0, 3).map(x => x.item).join(', ')}${g.length > 3 ? ', …' : ''}): ${g[0]!.outcome}${err(g[0]!.error)}`] : g.map(it => `  ${it.item}: ${it.outcome}${err(it.error)}`)));
     for (const r of rows.slice(0, 20)) out.push(r);
     if (rows.length > 20) out.push(`  … and ${rows.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
     if (p.log) {

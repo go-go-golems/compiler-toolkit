@@ -638,7 +638,8 @@ test('toy: status --head lists the requests on this tree, anyone\'s, and this wo
     assert.match(r.out, new RegExp(`^ {2}test {8}PASS {8}${exact} .*\\(sent by coordinator\\)$`, 'm'));
     assert.match(r.out, new RegExp(`^ {2}checkpoint {2}PASS {8}${near} .*\\(its tree differs only in ttmp/\\)$`, 'm'));
     assert.doesNotMatch(r.out, new RegExp(`${notNear}|${notMine}`));
-    assert.deepEqual(lines.slice(-2), [`proven on this tree: test (${exact}), checkpoint (${near})`, `missing: nothing an agent sends: a checkpoint passed on this tree (${near}); pr is the coordinator's`]);
+    // the toy declares test and pr (no checkpoint): pr is next, sent by the coordinator
+    assert.deepEqual(lines.slice(-2), [`proven on this tree: test (${exact}), checkpoint (${near})`, 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)']);
   } finally {
     await server.close();
   }

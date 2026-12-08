@@ -20,6 +20,17 @@ test('ledger: failures first, then what could not run, then what is pending; eac
   assert.doesNotMatch(ledgerLines([line('p1', 'pending')], [], 50, 'r7').join('\n'), /gate -- log/);
 });
 
+test('ledger and log: items that never ran because their request ended point at no log; three items fold without an ellipsis (CTK-035)', () => {
+  const superseded = ['one', 'two', 'three'].map(item => ({ ...line(item, 'not-run'), note: 'superseded by r3' }));
+  const out = ledgerLines(superseded, [], 50, 'r1');
+  assert.deepEqual(out.slice(1), ['  not-run  spec/x @x64  3 items (one, two, three)  (superseded by r3)']);
+  // not run after a job that did not pass: its job's log says why
+  assert.match(ledgerLines([{ ...line('n1', 'not-run', 'j4'), note: 'bench, which it runs after, did not pass' }], [], 50, 'r1').at(-1)!, /why they failed: npm run gate -- log r1/);
+  const items = ['one', 'two', 'three'].map(item => ({ item, outcome: 'error' as const, error: 'did not report: exited 1' }));
+  const log = logLines('r1', [{ suite: 'test/a', arch: 'x64', strength: 'required', job: 'j2', host: 'here', dir: 'gated/jobs/ab-j2', items, log: [] }], [], { here: '/tmp/h' }, false);
+  assert.equal(log[1], '  3 items (one, two, three): error: did not report: exited 1');
+});
+
 test('log: arguments; a demand by SUITE@ARCH; unknown options refused (CTK-033 C1)', () => {
   assert.deepEqual(logOptions(['r7']), { id: 'r7', opts: {} });
   assert.deepEqual(logOptions(['r7', 'spec/eh@arm64', '--tail', '5', '--item', 'tag', '--job', 'j3']), { id: 'r7', opts: { suite: 'spec/eh', arch: 'arm64', tail: 5, item: 'tag', job: 'j3' } });
@@ -142,8 +153,11 @@ test('estimates in words: rounded, "about", and what they come from; the submiss
 });
 
 test('status --head: the requests on this tree by event, newest first; what is proven; what the next event lacks (CTK-035 item 6)', async () => {
-  const { headLines } = await import('../src/cli.ts');
+  const { headLines, ladderOf } = await import('../src/cli.ts');
   const MIN = 60_000;
+  // the configuration's ladder: its test, checkpoint and pr, with who sends each
+  const ladder = ladderOf({ test: { sentBy: 'an agent, while iterating' }, checkpoint: { sentBy: 'an agent, at a milestone' }, pr: { sentBy: 'the coordinator' }, timing: { sentBy: 'anyone' } });
+  assert.deepEqual(ladder.map(r => r.event), ['test', 'checkpoint', 'pr']);
   const now = 1_000 * MIN;
   const tree = { hash: '77a9965f1112abcd', head: '3c5034f', dirty: true, branch: 'ctk-035/gate-usability' };
   const view = (id: string, event: string, o: Partial<RequestView> & { took?: number; ago?: number; total?: number } = {}): RequestView => {
@@ -164,6 +178,7 @@ test('status --head: the requests on this tree by event, newest first; what is p
       { v: view('r1263', 'checkpoint', { took: 3 * MIN, state: 'active', verdict: null, items: { total: 1351, cached: 0, shared: 0, run: 1200, pending: 151, deferred: 0 } }), eta: { remainingMs: 2 * MIN, measured: 4, configured: [], overrun: false }, mine: true },
     ],
     now,
+    ladder,
   );
   assert.equal(
     lines.join('\n'),
@@ -175,31 +190,34 @@ test('status --head: the requests on this tree by event, newest first; what is p
       '  checkpoint  RUNNING     r1263  1200 of 1351 items have an outcome; about 2 min more (measured times)',
       '  checkpoint  SUPERSEDED  r1174  by r1221; 18 min ago: 1 of 3310 items run',
       'proven on this tree: test (r1162)',
-      'missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- wait r1263)',
+      'missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- wait r1263; sent by an agent, at a milestone)',
     ].join('\n'),
   );
   // nothing on this tree
-  assert.deepEqual(headLines({ ...tree, dirty: false, branch: null }, [], now), [
+  assert.deepEqual(headLines({ ...tree, dirty: false, branch: null }, [], now, ladder), [
     'tree 77a9965f1112abcd: HEAD 3c5034f, on a detached HEAD',
     '  no request ran this tree (the server keeps requests two days after they end)',
     'proven on this tree: nothing',
-    'missing: no passing test on this tree (npm run gate -- test --base REV)',
+    'missing: no passing test on this tree (npm run gate -- test; sent by an agent, while iterating)',
   ]);
   // a narrowed test proves nothing; a test whose tree differs only in ttmp/ does
-  const narrowed = headLines(tree, [{ v: view('r1', 'test', { selection: { suites: ['a'] } }), judged: pass, mine: true }], now);
-  assert.deepEqual(narrowed.slice(-2), ['proven on this tree: nothing', 'missing: no passing test on this tree (npm run gate -- test --base REV)']);
-  const near = headLines(tree, [{ v: view('r2', 'test', { selection: { also: ['x'] } }), judged: pass, mine: true, differs: 'ttmp/' }], now);
+  const narrowed = headLines(tree, [{ v: view('r1', 'test', { selection: { suites: ['a'] } }), judged: pass, mine: true }], now, ladder);
+  assert.deepEqual(narrowed.slice(-2), ['proven on this tree: nothing', 'missing: no passing test on this tree (npm run gate -- test; sent by an agent, while iterating)']);
+  const near = headLines(tree, [{ v: view('r2', 'test', { selection: { also: ['x'] } }), judged: pass, mine: true, differs: 'ttmp/' }], now, ladder);
   assert.match(near[1]!, /r2 +after 1:00, 787 items; 1 min ago \(its tree differs only in ttmp\/\)$/);
   assert.equal(near[2], 'proven on this tree: test (r2)', '--also narrows nothing');
-  // a passing checkpoint: nothing more an agent sends
-  const cp = headLines(tree, [{ v: view('r3', 'test'), judged: pass, mine: true }, { v: view('r4', 'checkpoint'), judged: pass, mine: true }], now);
-  assert.deepEqual(cp.slice(-2), ['proven on this tree: test (r3), checkpoint (r4)', "missing: nothing an agent sends: a checkpoint passed on this tree (r4); pr is the coordinator's"]);
+  // a passing checkpoint: the pr is next, and who sends it says whose it is
+  const cp = headLines(tree, [{ v: view('r3', 'test'), judged: pass, mine: true }, { v: view('r4', 'checkpoint'), judged: pass, mine: true }], now, ladder);
+  assert.deepEqual(cp.slice(-2), ['proven on this tree: test (r3), checkpoint (r4)', 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)']);
+  // a configuration without a checkpoint event: after test comes pr
+  const two = headLines(tree, [{ v: view('r7', 'test'), judged: pass, mine: true }], now, ladderOf({ test: { sentBy: 'an agent' }, pr: { sentBy: 'the coordinator' } }));
+  assert.equal(two.at(-1), 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)');
   // another requester's pr: named, and it is the top of the ladder
-  const pr = headLines(tree, [{ v: view('r5', 'pr', { requester: 'coordinator' }), judged: pass, mine: false }], now);
+  const pr = headLines(tree, [{ v: view('r5', 'pr', { requester: 'coordinator' }), judged: pass, mine: false }], now, ladder);
   assert.match(pr[1]!, /^ {2}pr {10}PASS {8}r5 +after 1:00, 787 items; 1 min ago \(sent by coordinator\)$/);
   assert.deepEqual(pr.slice(-2), ['proven on this tree: pr (r5)', 'missing: nothing: pr passed on this tree (r5)']);
   // a FAIL names three failing demands, then how many more
-  const many = headLines(tree, [{ v: view('r6', 'test', { verdict: 'fail' }), judged: { ok: false, demands: fail('a @x64', 'b @x64', 'c @x64', 'd @x64', 'e @arm64') }, mine: true }], now);
+  const many = headLines(tree, [{ v: view('r6', 'test', { verdict: 'fail' }), judged: { ok: false, demands: fail('a @x64', 'b @x64', 'c @x64', 'd @x64', 'e @arm64') }, mine: true }], now, ladder);
   assert.match(many[1]!, /: a @x64, b @x64, c @x64, and 2 more$/);
   // --head takes no ids and no --all
   assert.throws(() => serverArgs('status', ['--head', 'r1']), /--head takes no request ids and no --all/);

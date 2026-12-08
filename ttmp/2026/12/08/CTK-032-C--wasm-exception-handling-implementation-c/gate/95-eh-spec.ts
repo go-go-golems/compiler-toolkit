@@ -3,12 +3,14 @@
 // `npm run gate -- link ttmp/2026/12/08/CTK-032-C--*/gate`; it is not part of .gate.d/ yet.
 //
 // The data: apps/wasm/src/spec/data.ts's EH_DATA, wazero v1.12.0's copy of wabt's wast2json output for the four
-// scripts, pinned by the archive's sha256 and fetched with `node apps/wasm/src/spec/data.ts eh`. The scripts are not in
-// the v1/v2 directories the spec suite already pins (those are the 1.0 spec and the 2.0 draft: no exception handling).
+// scripts (pinned by the archive's sha256), extracted under the spec data's root as `eh/` by the *same* `spec` fetch —
+// a data name of its own would be a `data:` need no host has until something fetched it, and the scheduler probes that
+// before the fetch runs (friction log, 03:40). So this suite names `spec` and pins it as both archives' sha256s, and the
+// scripts are not in the v1/v2 directories (those are the 1.0 spec and the 2.0 draft: no exception handling).
 
 import type { Arch, GateConfig, Suite, Take } from '@go-go-golems/ctk-gate';
 import { ALL, at, NODE } from '../../../../../../.gate.d/lib.ts';
-import { EH_DATA } from '../../../../../../apps/wasm/src/spec/data.ts';
+import { EH_DATA, SPEC_DATA } from '../../../../../../apps/wasm/src/spec/data.ts';
 
 /** what the interpreter passes today: 8 + 13 + 15 + 56 of the scripts' 100 commands, 2 text-format modules skipped,
  * 8 unsupported (one module of try_table.wast uses typed function references, a proposal the engine does not have) */
@@ -28,22 +30,16 @@ function ehSuite(name: string, engine: string, flags: string[], arch: Arch[], mi
     timeout: 15,
     workspaces: ['apps/wasm'],
     inputs: { own: ['package.json', 'src/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
-    // the host looks this name up under its third-party directory (the scheduler's `data:` need), so it is the
-    // directory's name, as `spec` is for v1 and v2
-    fetch: ['wasm-spectest-eh-wazero-1.12.0'],
+    fetch: ['spec'],
     expect: { eh: at(min) },
     tiers: ALL,
   };
 }
 
 export default (g: GateConfig) => {
-  g.dataPins(() => ({ [EH_DATA.name]: EH_DATA.sha256 }));
-  g.fetch({
-    name: EH_DATA.name,
-    what: "the WebAssembly exception-handling scripts' test data (apps/wasm/src/spec/data.ts, wazero v1.12.0)",
-    argv: ['node', 'apps/wasm/src/spec/data.ts', 'eh'],
-    timeout: 10,
-  });
+  // the `spec` fetch (02-data.ts) gets the exception-handling scripts as well, so its pin is both archives. A later
+  // provider wins on a name (config-api.md §8.2).
+  g.dataPins(() => ({ spec: `${SPEC_DATA.sha256}+${EH_DATA.sha256}` }));
   g.suite(ehSuite('spec/eh-interp', 'eh', [], ['x64'], PASSED));
   // this is an agent's ticket file, loaded after 90-events.ts: `test` and `checkpoint` take the new suite when apps/wasm
   // changed (its workspace). The coordinator moves these lines into 90-events.ts (or 20-suites-wasm.ts's takes) when

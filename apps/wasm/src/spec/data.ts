@@ -69,10 +69,11 @@ export function specDir(suite: 'v1' | 'v2' | 'eh'): string {
   return dir;
 }
 
-/** the exception-handling scripts' directory */
+/** the exception-handling scripts' directory: under the spec data's root (the `spec` fetch gets it too, so that a
+ * suite that names the `spec` data finds it without a data name of its own) */
 export function ehDir(): string {
   if (process.env['CTK_EH_SPEC_DIR']) return process.env['CTK_EH_SPEC_DIR'];
-  return join(thirdParty(), EH_DATA.name);
+  return join(specRoot(), 'eh');
 }
 
 /** download (unless there), check and extract the data; returns what happened, one line each. An extraction that is
@@ -124,6 +125,7 @@ export function fetchEhData(): string[] {
     return [`extracted already: ${root}`];
   }
   if (process.env['CTK_EH_SPEC_DIR']) throw new Error(`CTK_EH_SPEC_DIR is ${root}, which does not exist`);
+  mkdirSync(dirname(root), { recursive: true });
   const file = archive(EH_DATA.url, EH_DATA.archive, EH_DATA.sha256, log);
   const tmp = `${root}.tmp-${process.pid}`;
   rmSync(tmp, { recursive: true, force: true });
@@ -147,6 +149,12 @@ export function fetchSpecData(): string[] {
       const n = existsSync(dir) ? readdirSync(dir).length : 0;
       if (n !== SPEC_DATA.files[suite] && !process.env['CTK_SPEC_DIR'])
         throw new Error(`${dir}: ${n} files, expected ${SPEC_DATA.files[suite]}: remove ${root} and fetch again`);
+    }
+    // the exception-handling scripts live under the same root, and are fetched when they are not there yet
+    const eh = ehDir();
+    if (!existsSync(eh) && !process.env['CTK_SPEC_DIR'] && !process.env['CTK_EH_SPEC_DIR']) {
+      log.push(...fetchEhData());
+      return log;
     }
     return [`extracted already: ${root}`];
   }

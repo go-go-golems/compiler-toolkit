@@ -162,7 +162,7 @@ end of the data block, C11 6.5.6p8) and Embench's huffbench (`heap_adjust`'s `--
 index from 1). clang 18 has no `-fwrapv-pointer`; the reference build gets nothing for it.
 
 The gate's baseline minimum counts of passing runs per project are in `.gate.d/36-suites-realworld.ts`. The
-CTK-032-A checkpoint raises the reference minima for Lua, xz and MicroPython to cover clang 18 setjmp builds.
+CTK-032-A checkpoint requires 35 Lua, 20 xz and 386 MicroPython reference passes to cover clang 18 setjmp builds.
 
 | project | native | interp | rv32emu | ref |
 |---|---:|---:|---:|---:|
@@ -212,6 +212,9 @@ fail, 121 skip; ctk-c 210, 15, 121. CTK-024's `various/01-oracle-run-tests.md` c
 compiles setjmp to legacy Wasm exception instructions. The native reference runner stores the values live in the
 translated Wasm at collecting calls so the MicroPython collector can scan them. The four timing builds share
 `micropython-nothrow`, which uses a setjmp that returns once and disables automatic collection.
+
+The clang reference passes 196 regular checks, 188 GC-stress checks and both no-throw checks. Its GC-stress build
+also differs from the expected output of `extmod/vfs_fat_finaliser.py`.
 
 ## Wrong code the corpora found
 

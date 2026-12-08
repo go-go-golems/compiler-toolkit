@@ -222,3 +222,17 @@
 - **What I expected:** Clang's setjmp helpers would unlock normal exception-using runs. The root instrumentation is needed for stress, but I needed an integration result to identify the independent issues.
 - **Cost:** Waiting for the r845 rerun with root instrumentation. The uninstrumented run isolates the root visibility issue from EH.
 - **Severity:** slowed
+
+## 2026-12-08T07:43:00Z Wrong native host command in the standalone root-plus-SjLj unit
+- **Command:** `ctkw-host` with stdin `load 1 /tmp/ctk032a-sjlj-unit/with-roots.so` followed by two `invoke` commands.
+- **What happened:** `error unknown command load` followed by `error no exported function` twice.
+- **What I expected:** Load the module before invoking it.
+- **Cost:** Inspect the host's protocol and retry the same already linked module.
+- **Severity:** annoyed
+
+## 2026-12-08T07:48:00Z One remaining MicroPython GC-stress oracle mismatch
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --task ctk-032/a-reference-roots --detach` (r845).
+- **What happened:** `micropython/ref/micropython-gcstress/extmod_vfs_fat_finaliser` reported `wrong output: stdout differs from tests/extmod/vfs_fat_finaliser.py.exp, line 2: got "", expected "x0"`. The regular clang reference passes it.
+- **What I expected:** The existing root-store pass would preserve the test's expected finalizer behavior under both collection schedules.
+- **Cost:** One reference run remains below the ctk-c passing count. Reviewing the source of the oracle while preserving the existing check.
+- **Severity:** slowed

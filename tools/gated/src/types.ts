@@ -261,6 +261,8 @@ export interface LedgerLine {
   strength: Strength;
   outcome: ItemOutcome | 'pending' | 'deferred';
   via?: ItemResult['via'];
+  /** the job that gave its outcome (or the evidence's) */
+  job?: string;
   note?: string;
 }
 

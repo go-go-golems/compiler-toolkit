@@ -86,6 +86,14 @@ export interface Host {
   copy: boolean;
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
   thirdParty?: string;
+  /** gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource */
+  timing?: boolean;
+  /** gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) */
+  quietCores?: number;
+  /** gated: other projects share it, so the cores it may use follow its load (design §6.5) */
+  shared?: boolean;
+  /** gated: the node to run its executor and agents with (default `node` on its PATH) */
+  node?: string;
 }
 
 /** what the driver sends the agent, one JSON line on stdin (stdin stays open: its end means the driver is gone) */

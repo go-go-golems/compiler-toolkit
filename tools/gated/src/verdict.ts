@@ -1,0 +1,102 @@
+// verdict.ts — a finished request judged as the gate judges a run (CTK-029 design §5, §6.2), by the client, with its
+// own tree's tools/gate/suites.ts: the tree the request ran.
+//
+// Per demand (a suite on an architecture), from its items' ctk-records/2 lines and its jobs' ends (the server's
+// `records`):
+//   - a suite run whole: its one line carries the records its runner wrote, summed (job.ts);
+//   - a listed suite: the lines summed per key (records.ts sumItems), as the gate sums a job's;
+//   - then tools/gate's judge(): the counts against suites.ts's per-key minimums. A suite whose failures are allowed
+//     (the corpora, the real-world ladder: `failuresAllowed`) passes on its counts, so its known failures do not fail
+//     the request; any other suite fails on any failed item, as before;
+//   - an item with no outcome fails the demand ("not run"), whatever the suite; items the budget deferred (recommended
+//     work) do not, and are listed.
+// A demand without a suite (a timed run's command) passes when every item passed.
+
+import { sumItems } from '../../gate/records.ts';
+import type { GateRecord, ItemRecord, RunnerRecord } from '../../gate/records.ts';
+import type { JobResult, Suite, Verdict } from '../../gate/types.ts';
+import { judge } from '../../gate/verdict.ts';
+import type { DemandRecords } from './remote.ts';
+
+export interface DemandVerdict {
+  d: DemandRecords;
+  ok: boolean;
+  hosts: string[];
+  records: GateRecord[];
+  verdicts: Verdict[];
+  /** items without an outcome, and those the budget deferred */
+  missing: number;
+  deferred: number;
+}
+
+const OUTCOMES = new Set(['pass', 'fail', 'timeout', 'error', 'not-run', 'skip']);
+
+function asItem(o: Record<string, unknown>): ItemRecord | null {
+  if (typeof o['item'] !== 'string' || typeof o['key'] !== 'string' || !OUTCOMES.has(String(o['outcome']))) return null;
+  return {
+    item: o['item'],
+    key: o['key'],
+    outcome: o['outcome'] as ItemRecord['outcome'],
+    ms: Number(o['ms'] ?? 0),
+    ...(typeof o['passed'] === 'number' ? { passed: o['passed'] } : {}),
+    ...(typeof o['failed'] === 'number' ? { failed: o['failed'] } : {}),
+    ...(typeof o['skipped'] === 'number' ? { skipped: o['skipped'] } : {}),
+    ...(typeof o['error'] === 'string' ? { error: o['error'] } : {}),
+  };
+}
+
+export function judgeDemand(d: DemandRecords, suites: Suite[]): DemandVerdict {
+  const hosts = [...new Set(d.jobs.map(j => j.host).filter((h): h is string => !!h))];
+  const where = hosts.join('+') || '?';
+  const deferred = d.deferred ?? 0;
+  const missing = Math.max(0, d.items - d.lines.length - deferred);
+  const suite = d.suite ? suites.find(s => s.name === d.suite) : undefined;
+  const items = d.lines.map(asItem).filter((x): x is ItemRecord => !!x);
+  const verdicts: Verdict[] = [];
+  const name = d.suite ?? `${d.family}${d.variant ? ` ${d.variant}` : ''}`;
+  const v = (key: string, ok: boolean, message: string) => verdicts.push({ suite: name, host: where, key, ok, message });
+  if (!suite) {
+    const bad = items.filter(i => i.outcome !== 'pass' && i.outcome !== 'skip');
+    v(name, !bad.length && !missing, `${name} @${d.arch} on ${where}: ${items.length - bad.length} of ${d.items} items passed${bad.length ? `; ${bad.slice(0, 3).map(i => `${i.item} ${i.outcome}${i.error ? `: ${i.error.split('\n')[0]}` : ''}`).join(', ')}` : ''}${missing ? `; ${missing} not run` : ''}`);
+    return { d, ok: verdicts.every(x => x.ok), hosts, records: [], verdicts, missing, deferred };
+  }
+  // the jobs that ran to their end (not those stopped for more urgent work, lost, or unable to run)
+  const final = d.jobs.filter(j => j.exit !== undefined && !j.stopped && !j.infra);
+  const exit = final.find(j => j.exit !== 0)?.exit ?? (final.length ? 0 : null);
+  const coarse = items.length === 1 && items[0]!.key === 'suite' ? (d.lines[0]!['records'] as RunnerRecord[] | undefined) : undefined;
+  const raw: RunnerRecord[] | null = coarse ?? (items.length ? sumItems(items) : null);
+  const ends = d.jobs.filter(j => j.infra).map(j => j.infra!);
+  const r: JobResult = {
+    suite: suite.name,
+    exit: exit ?? (raw ? 0 : null),
+    signal: final.find(j => j.signal)?.signal ?? null,
+    timedOut: final.some(j => j.timedOut),
+    ms: final.reduce((n, j) => n + (j.ms ?? 0), 0),
+    log: d.jobs.map(j => `${j.host ?? '?'}:gated/jobs/${j.id}/log`).join(', '),
+    records: raw,
+    ...(raw ? {} : { error: ends[0] ?? 'no item has an outcome' }),
+  };
+  const j = judge(suite, where, d.arch as 'x64' | 'arm64', r);
+  verdicts.push(...(deferred ? j.verdicts.map(x => (x.ok || !/passed, expected at least|no record/.test(x.message) ? x : { ...x, ok: true, message: `${x.message} (${deferred} items deferred by the budget)` })) : j.verdicts));
+  if (coarse && items[0]!.outcome !== 'pass' && !verdicts.some(x => !x.ok)) v(suite.name, false, `${suite.name} on ${where}: its job judged it a failure: ${items[0]!.error ?? ''}`);
+  if (missing) v(suite.name, false, `${suite.name} @${d.arch} on ${where}: ${missing} of ${d.items} items not run${ends.length ? ` (${ends[0]})` : ''}`);
+  return { d, ok: verdicts.every(x => x.ok), hosts, records: j.records, verdicts, missing, deferred };
+}
+
+/** every demand judged; the request passes when every demand that is not diagnostic does */
+export function judgeRequest(recs: DemandRecords[], suites: Suite[]): { ok: boolean; demands: DemandVerdict[] } {
+  const demands = recs.map(d => judgeDemand(d, suites));
+  return { ok: demands.every(x => x.ok || x.d.strength === 'diagnostic'), demands };
+}
+
+/** one line per demand, as the gate prints a suite; failing verdicts' messages after it */
+export function renderVerdict(demands: DemandVerdict[]): string[] {
+  const out: string[] = [];
+  for (const x of demands) {
+    const counts = x.records.map(r => `${r.runnerKey} ${r.passed}${r.failed ? ` (${r.failed} ${x.d.suite && x.verdicts.every(v => v.ok) ? 'known failures' : 'failed'})` : ''}${r.skipped ? ` (${r.skipped} skipped)` : ''}`).join(', ');
+    const what = `${x.d.suite ?? x.d.family} @${x.d.arch}`;
+    out.push(`${x.ok ? 'pass' : 'FAIL'}  ${what.padEnd(36)} ${x.hosts.join('+').padEnd(9)} ${counts || `${x.d.lines.length} of ${x.d.items} items`}${x.deferred ? `; ${x.deferred} deferred` : ''}${x.d.strength !== 'required' ? ` [${x.d.strength}]` : ''}`);
+    for (const v of x.verdicts.filter(v => !v.ok)) out.push(`      ${v.message.split('\n').slice(0, 6).join('\n      ')}`);
+  }
+  return out;
+}

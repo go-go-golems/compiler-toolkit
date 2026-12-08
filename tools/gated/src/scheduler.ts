@@ -1071,7 +1071,7 @@ export class Scheduler {
       for (const item of ds.spec.items) {
         const res = ds.results.get(item);
         const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : 'pending');
-        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.note ? { note: res.note } : {}) });
+        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(res?.note ? { note: res.note } : {}) });
       }
     }
     return out;

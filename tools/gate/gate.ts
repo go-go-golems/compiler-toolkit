@@ -8,6 +8,9 @@
 //   plan EVENT       what an event (test, checkpoint, pr, integrate, timing, sweep, campaign) requires of this tree,
 //                    by the planner's table (events.ts; tools/gated/src/plan.ts has its options); nothing runs
 //
+// This header is the old in-process driver, reachable as `npm run gate -- --local quick|affected|full …` until it is
+// deleted (CTK-029). Without --local, `npm run gate -- EVENT` is gated's client: tools/gated/src/cli.ts.
+//
 //   --hosts a,b      the hosts of this run (laptop, uu, bling): each runs the suites of its architecture
 //   --suites p,q     only these suites: names, prefixes (`spec`, `corpus/torture`) or globs; names opt-in ones too
 //   --with p,q       add opt-in suites to the tier
@@ -438,9 +441,24 @@ async function main(): Promise<number> {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!existsSync(REPO)) throw new Error(`no repository at ${REPO}`);
   try {
+    const args = process.argv.slice(2);
     // `plan EVENT`: the demands an event requires of this tree (tools/gated's planner; the policy is events.ts)
-    if (process.argv[2] === 'plan') process.exitCode = await (await import('../gated/src/plan.ts')).main(process.argv.slice(3));
-    else process.exitCode = await main();
+    if (args[0] === 'plan') process.exitCode = await (await import('../gated/src/plan.ts')).main(args.slice(1));
+    // the old in-process driver, until it is deleted (CTK-029 tasks.md): quick, affected, full
+    else if (args.includes('--local')) {
+      process.argv = process.argv.filter(a => a !== '--local');
+      process.exitCode = await main();
+    } else if (!args.length || (TIERS as readonly string[]).includes(args[0]!) || args[0]!.startsWith('-')) {
+      process.stderr.write(
+        `gate: ${args[0] ? `\`${args[0]}\`` : 'no command'}: the gate is gated's client now (tools/gated/src/cli.ts):\n` +
+          '  npm run gate -- test          while working: the checks of what you changed (agents)\n' +
+          '  npm run gate -- checkpoint    at a milestone (agents)\n' +
+          '  npm run gate -- pr | integrate   a pull request\'s final tree, a combined branch (the coordinator)\n' +
+          '  npm run gate -- plan EVENT    what an event would run; hosts, explain ID, wait ID, status\n' +
+          '  npm run gate -- --local quick|affected|full …   the old in-process driver, until it is deleted\n',
+      );
+      process.exitCode = 2;
+    } else process.exitCode = await (await import('../gated/src/cli.ts')).main(args);
   } catch (e) {
     // a usage error (an unknown host, a --suites pattern that names no suite): one line, not a stack, and a failure
     process.stderr.write(`gate: ${e instanceof Error ? e.message : String(e)}\n`);

@@ -280,3 +280,28 @@ doubles to string and back, 200,000 random strings, 100,000 parseInt cases.
   cookie: regexp, clone_object; semver: instance_of 7, regexp 5, array_literal 2; picomatch: clone_object 5, regexp 2,
   array_literal 1; acorn: new_array 8, array_literal 6, regexp 5, to_object 1, instance_of 1; react: new_array 4,
   array_literal 5, to_object 3, regexp 1, define_own_keyed 1).
+
+## Step 6: The final tree: tests, the checkpoint, and what remains
+
+After the second merge of origin/main (a6f8edc, PR #42: package versions only), apps/js's suite: `ℹ tests 296 / ℹ
+pass 296 / ℹ fail 0` with TK_CHECKS off and on (the run before it, on the first main merge, gave the same). The gate
+expects 296. `npm run gate -- checkpoint --base acf9d63 --detach` → r2254 (3366 items).
+
+### What remains (none of it blocks this ticket's done-when)
+- try/catch is connected and runs on every engine (trycatch.js: the six finally shapes, rethrow, catch contexts,
+  runtime errors). Not done: `x is not a function` with the callee's source text (open question 8), stack overflow as
+  a RangeError (open question 9), printing an error object with node's stack (open question 11).
+- The ladder's compiled columns report; no rung compiles whole before CTK-JS-004 (arrays, `instanceof`, ToObject,
+  CloneObject, rest parameters) and CTK-JS-006 (regular expressions). When a column first passes, its key goes into
+  the suite's `expect` and the ladder's take in .gate.d/90-events.ts moves from `own` to `reached` (the coordinator's
+  note on the gate jobs, PR #44).
+- Case mapping is code for Latin-1, Greek and Cyrillic; CTK-JS-006's generated table replaces it (§13 change 13).
+
+### Open questions (new)
+- The front end names a never-compiled function `anonymous (never compiled)` when it has no name, and runtime.ts and
+  whole.ts map `anonymous` back to '': a function really named `anonymous` loses its name (format.js renamed its
+  variable).
+- Node 22's `parseInt` of long digit strings in radixes other than 10 and powers of two differs between x86-64 and
+  AArch64 (V8 accumulates in doubles; FMA): the corpus avoids it; compiled code gives the x86-64 answer everywhere.
+- The whole-program tests take about 4 minutes on the laptop under load (19 programs × 3 engines, the runtime lowered
+  for each): if the gate's apps/js job needs less, the mid-interpreter runs can be cut to a subset.

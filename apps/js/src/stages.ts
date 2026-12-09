@@ -6,14 +6,16 @@
 //
 // The format, `ctk-stages/1`, one JSON document per program:
 //
-//   functions  one per function of the program: `key` (BytecodeFunction.key: name#digest of its bytecode, the key
+//   functions  one per function of the program (with a selection: the selected ones, and those their sites name):
+//              `key` (BytecodeFunction.key: name#digest of its bytecode, the key
 //              trace-repl computes from V8's listing), our `id`, its name, whether it is the program's top level,
 //              whether it compiled, and its instructions
 //              (offset and text as V8 prints them: the sites a stage's ops name)
 //   stages     one per function per step that changed it, in order: `track` (ign, tjs or mid: one per IR), the step's
 //              `name` (translate; speculate-whole; `lower`, then each of mid's passes that changed it: `inline`, `gvn`,
 //              …), the function's `key`, and its `ops`
-//   events     `refused`: a function the whole-program compiler does not compile, why, and the op it stopped at
+//   events     `refused`: a function the whole-program compiler does not compile, why, and the op it stopped at (with
+//              a selection: the selected functions' refusals)
 //
 // An op is `{id, ref, op, block, args, attrs, label, site}`. `site` is `<function key>@<bytecode offset>`, the site key
 // trace-repl gives the same instruction, or null. ign's ops carry their instruction (`b.loc` in translate.ts); the
@@ -151,12 +153,22 @@ export function recordStages(input: StagesInput): StagesFile {
     if (id !== undefined && s.changed && s.ir) add('mid', s.pass === 'input' ? 'lower' : s.pass, id, s.ir.ops);
   }
 
+  // refusals of the selected functions only, as their stages are
   const events: StageEvent[] = [];
-  for (const s of input.skipped) events.push({ kind: 'refused', type: 'translate', fn: keyOf(s.fn), site: null, reason: s.error.message });
+  for (const s of input.skipped)
+    if (wanted(s.fn)) events.push({ kind: 'refused', type: 'translate', fn: keyOf(s.fn), site: null, reason: s.error.message });
   for (const [id, why] of whole.rejected) {
+    if (!wanted(id)) continue;
     const loc = whole.rejectedAt.get(id);
     events.push({ kind: 'refused', type: 'speculate-whole', fn: keyOf(id), site: loc ? siteOf(loc.where) : null, reason: why });
   }
+  // the functions: the selected ones, and every other one a recorded site names (an op of a selected function inlined
+  // from another keeps that function's instruction), so that no site names a function the file does not list
+  const listed = new Set<string>();
+  for (const f of program.functions.values()) if (wanted(f.id)) listed.add(f.key);
+  const named = (site: string | null) => site !== null && listed.add(site.slice(0, site.lastIndexOf('@')));
+  for (const st of stages) for (const o of st.ops) named(o.site);
+  for (const e of events) named(e.site);
   const compiled = new Set(whole.compiled);
   return {
     format: STAGES_FORMAT,
@@ -167,7 +179,7 @@ export function recordStages(input: StagesInput): StagesFile {
       : { file: null, sha256: null, bytes: null },
     listing: { sha256: sha256(input.listing), bytes: Buffer.byteLength(input.listing) },
     functions: [...program.functions.values()]
-      .filter(f => wanted(f.id))
+      .filter(f => listed.has(f.key))
       .map(f => ({ key: f.key, id: f.id, name: f.name, top: f === program.root, compiled: compiled.has(f.id), instructions: f.instrs.map(i => ({ offset: i.offset, text: printInstr(i) })) })),
     stages,
     events,

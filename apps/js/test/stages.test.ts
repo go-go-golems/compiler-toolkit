@@ -108,3 +108,25 @@ test('a refused function is an event at the op it stopped at', () => {
   assert.equal(doc.functions.find(g => g.key === ops.key)!.compiled, false);
   assert.equal(doc.stages.some(s => s.track !== 'ign' && s.fn === ops.key), false, 'a refused function has no tjs or mid');
 });
+
+// a selection (`stages <program> run`, `fns`) keeps the file self-consistent: its events are the selected functions'
+// refusals, and every site it records names a function it lists (CTK-JS-TRACE-REPL review on #55)
+test("a selection's events and sites name only functions the file lists", () => {
+  const f = fixture('bits.js');
+  const program = importProgram(f.listing, f.source);
+  const { module, skipped } = translate(program);
+  const main = recordStages({ program, module, skipped, listing: f.listing, source: { file: 'bits.js', text: f.source }, fns: ['main'] });
+  assert.deepEqual(main.events, [], 'ops is refused, main is not: no event');
+  const listed = (doc: StagesFile) => new Set(doc.functions.map(g => g.key));
+  const names = (doc: StagesFile) => [...doc.stages.flatMap(s => s.ops.map(o => o.site)), ...doc.events.map(e => e.site)]
+    .filter((x): x is string => x !== null).map(x => x.slice(0, x.lastIndexOf('@')));
+  for (const k of names(main)) assert.ok(listed(main).has(k), `bits.js main: a site names ${k}`);
+  // run alone. Today mid does not inline one JavaScript function into another (their calls are not direct), so run's
+  // ops carry run's instructions only; once they are, an inlined op keeps its function's instruction, and that function
+  // is listed (without stages of its own)
+  const run = mandel().program;
+  const m = recordStages({ program: run, module: translate(run).module, skipped: [], listing: readFileSync(join(FIXTURES, 'mandel-900.listing'), 'utf8'), fns: ['run'] });
+  for (const k of names(m)) assert.ok(listed(m).has(k), `mandel run: a site names ${k}`);
+  assert.ok(m.functions.some(g => g.id === 'run'));
+  assert.deepEqual([...new Set(m.stages.map(s => s.fn))], ['run#59edf467919f']);
+});

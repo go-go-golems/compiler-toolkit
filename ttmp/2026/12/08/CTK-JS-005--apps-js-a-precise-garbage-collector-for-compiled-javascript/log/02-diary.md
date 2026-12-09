@@ -380,3 +380,15 @@ was still 71681a1.
 `npm run gate -- wait r2589`: **PASS** after 35:03 (two arm64 jobs waited on bling, busy with other branches' runs).
 test/apps/js 313/313 in both modes on x64 and arm64; test/packages/mid 74/74; test/tools/gate 253 (5 skipped);
 ladder/js interp 7 on both; spec/native and bench on both; every type-check.
+
+### Gate: checkpoint r2646
+
+`npm run gate -- checkpoint --base 71681a1 --detach` gave **r2646** (926 items, 821 already proven by r2589 and
+others), `npm run gate -- wait r2646`: **PASS** after 12:22. stress/js-gc `checks-off 60 (30 skipped)` on x64 (uu) and
+arm64 (bling); test/apps/js 313 both modes on both; every package and app test, ladder/js, spec/native, bench, and the
+real-world native suites the plan took (doom, lua, sqlite, zstd) pass.
+
+stress/js-gc's sizes from `gate db` (jobs, newest first): arm64 124 s, cpu_p90 1.25, 980 MB; x64 149 s, cpu_p90 1.49,
+1183 MB (r2213's: x64 264 s, arm64 115 s). The declared jobs 2 and minutes 4.5 still cover the slowest run measured, so
+they stay. origin/main was still 71681a1 when the checkpoint passed: CTK-JS-009 (PR #47) had not merged, so no second
+merge.

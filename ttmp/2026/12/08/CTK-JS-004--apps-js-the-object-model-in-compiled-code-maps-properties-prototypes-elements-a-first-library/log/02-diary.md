@@ -491,3 +491,41 @@ overwritten), finding 2 lines 5 to 7 (length 0, the non-configurable elements de
   and marks its values in side tables (GC_ROOT) keyed by value identity that a copy would have to carry. A cache needs
   a fixed image prefix for the runtime and a module copy with its side tables; and it would save at most the lowering
   part of 1-2 s per program out of 10-20 s. The larger costs are mid's optimizer run once per engine and the backends.
+
+## Step 11: main again, the narrowed checkpoint
+
+### What I did
+
+- The coordinator (mid-task): the final verdict for JS PRs is a narrowed checkpoint, planned with `npm run gate -- plan
+  checkpoint --base origin/main` and submitted with `--suites` listing every suite the plan reaches, not `pr`; main
+  now has #47, #48, #49 and #51, so merge it again; the gate server restarted at 18:39Z. And: CI (run 48378383472 on
+  7c957e0) failed the four tests of step 10; the next push must be green.
+- whole.test.ts alone after 368f090, `/usr/bin/time -v node --max-old-space-size=4096 --conditions=ctk-source --test
+  test/whole.test.ts`: `tests 36, pass 36, fail 0`, `Maximum resident set size (kbytes): 2717824`, 6:05.95 wall.
+- `git merge --no-edit origin/main` (032d0b0: #49, #51, #53): no conflicts (2b2d114); `npm install`; tsc and rtq check
+  clean; `npm test -w tools/gate`: `tests 260, pass 260, fail 0`.
+- `.gate.d/10-suites-packages.ts`: apps/js `checks-off` 365, `checks-on` 364 (d567f88); pushed d567f88.
+- `npm run gate -- plan checkpoint --base origin/main`: 24 items, every one required: the tests of apps/js and of the
+  workspaces it reaches (toolkit, mid, rv32, backend, apps/c, query, tensor, typed, gb, wasm on both, workbench and
+  apps/workbench, tools/bench, tools/bench-js, tools/gate), ladder/js, bench-js and stress/js-gc on both
+  architectures; no real-world C suite. Submitted with exactly those suites: `submitted r2930: checkpoint
+  ctk-js-004/objects: 232 items, expected about 15 min`.
+- r2930's verdict (`npm run gate -- wait r2930`): `FAIL checkpoint ctk-js-004/objects (r2930) on tree
+  d3cd0c2a14e15e91 after 37:31: 232 items, 232 run`; `ledger: 232 required items: 181 passed, 24 known failures
+  (suites that allow them), 27 fail`. Passed: `test/apps/js @x64 … checks-off 365, checks-on 364 (1 skipped)`, the
+  same on arm64; `ladder/js … interp 7, mid 3 (4 known failures), wasm 3 (4 known failures), native 3 (4 known
+  failures)` on both; `stress/js-gc … checks-off 88 (12 skipped)` on both; every other workspace's tests. Failed:
+  `bench-js … ours-wasm 0 (13 failed)` on both and `test/tools/bench-js … checks-off 4 (1 failed)`: PR #51's Wasm
+  runner (`tools/bench-js/js/wasm-run.mjs`) imports only fd_write, and a whole program now also imports
+  clock_time_get (`new WebAssembly.Instance(…)` threw at instantiation). GitHub Actions on d567f88 (run 48387044242)
+  failed the same bench-js test and passed apps/js.
+- Fixed in 8aac064 (clock_time_get in the runner: Date.now for the realtime clock, hrtime for the others);
+  `npm test -w tools/bench-js`: `tests 5, pass 5, fail 0`.
+- The job database (`npm run gate -- db "SELECT … FROM jobs WHERE created_for='r2930' …"`): test/apps/js j2942 on uu
+  `stopped SIGTERM … stop_reason timeout` at 1200 s (every test suite's 20-minute timeout), rerun as j2955: 1050 s,
+  7282 MB peak RSS, cpu p90 7.41 (elastic up to 8 workers); arm64 j2943 1189 s, 4188 MB. ladder/js 310 s (uu) and
+  172 s (bling); stress/js-gc 599 s and 442 s; bench-js 181 s and 96 s. 3b9d3dd: `TestSpec.timeout` (default 20), apps/js
+  `minutes: 19, timeout: 35`; ladder/js `minutes: 5.5, timeout: 15`; stress/js-gc `minutes: 10`; tools/gate's tests
+  260 of 260.
+- Re-planned (`plan checkpoint --base origin/main`: the same 24 suites, tools/bench-js now among the changed) and
+  submitted with the same `--suites`: r2956.

@@ -1,0 +1,34 @@
+{
+ "driver": "picomatch.cjs",
+ "calls": {
+  "Array.isArray": 1,
+  "Array.prototype.join": 1,
+  "Array.prototype.map": 1,
+  "Array.prototype.pop": 2,
+  "Array.prototype.push": 13,
+  "Boolean()": 4,
+  "console.[kFormatForStdout]": 2,
+  "console.[kWriteToConsole]": 2,
+  "console.log": 2,
+  "Function.prototype.bind": 2,
+  "Function.prototype.call": 3,
+  "new RegExp": 2,
+  "Object.assign": 1,
+  "RegExp.prototype.exec": 12,
+  "RegExp.prototype.test": 4,
+  "String.prototype.slice": 8,
+  "String.prototype.startsWith": 2,
+  "String.prototype.toString": 8
+ },
+ "regexps": {
+  "new RegExp /^(?:(?!\\.)(?=.)[^/]*?\\.md\\/?)$/": 1,
+  "new RegExp /^(?:src(?:\\/(?!\\.)(?:(?:(?!(?:^|\\/)\\.).)*?)\\/|\\/|$)(?!\\.)(?=.)[^/]*?\\.(js|ts))$/": 1,
+  "RegExp.prototype.exec /(^[*!]|[/()[\\]{}\"])/": 1,
+  "RegExp.prototype.exec /^(?:src(?:\\/(?!\\.)(?:(?:(?!(?:^|\\/)\\.).)*?)\\/|\\/|$)(?!\\.)(?=.)[^/]*?\\.(js|ts))$/": 4,
+  "RegExp.prototype.exec /^(.*?)\\.(\\w+)$/": 1,
+  "RegExp.prototype.exec /^[^@![\\].,$*+?^{}()|\\\\/]+/": 3,
+  "RegExp.prototype.exec /^\\([^?]/": 3,
+  "RegExp.prototype.test /(^[*!]|[/()[\\]{}\"])/": 1,
+  "RegExp.prototype.test /^\\([^?]/": 3
+ }
+}

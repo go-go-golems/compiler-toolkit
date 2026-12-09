@@ -1,0 +1,32 @@
+{
+ "driver": "cookie.cjs",
+ "calls": {
+  "console.[kFormatForStdout]": 2,
+  "console.[kWriteToConsole]": 2,
+  "console.log": 2,
+  "Function.prototype.bind": 2,
+  "Function.prototype.call": 3,
+  "globalThis.decodeURIComponent": 1,
+  "globalThis.encodeURIComponent": 1,
+  "JSON.stringify": 1,
+  "Number.isInteger": 1,
+  "Object.create": 1,
+  "Object.defineProperty": 1,
+  "RegExp.prototype.exec": 3,
+  "RegExp.prototype.test": 3,
+  "String.prototype.charCodeAt": 14,
+  "String.prototype.indexOf": 9,
+  "String.prototype.slice": 6,
+  "String.prototype.toLowerCase": 1,
+  "String.prototype.toString": 2,
+  "String()": 1
+ },
+ "regexps": {
+  "RegExp.prototype.exec /^[\\u0020-\\u003A\\u003D-\\u007E]*$/": 1,
+  "RegExp.prototype.exec /^[\\u0021-\\u003A\\u003C-\\u007E]*$/": 1,
+  "RegExp.prototype.exec /^[\\u0021-\\u003A\\u003C\\u003E-\\u007E]+$/": 1,
+  "RegExp.prototype.test /^[\\u0020-\\u003A\\u003D-\\u007E]*$/": 1,
+  "RegExp.prototype.test /^[\\u0021-\\u003A\\u003C-\\u007E]*$/": 1,
+  "RegExp.prototype.test /^[\\u0021-\\u003A\\u003C\\u003E-\\u007E]+$/": 1
+ }
+}

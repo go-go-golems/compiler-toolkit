@@ -1,0 +1,24 @@
+
+semver.js: 54 of 86 functions run; 23830 of 44287 characters in run blocks
+construct           in run code   in file
+try                           5         8
+catch                         0         8
+throw                         1        17
+arrow =>                      8        11
+for-in                        0         1
+template `                   24        28
+switch                        2         4
+do-while                      0         2
+arguments                     0         1
+this                         94       168
+new                          22        64
+typeof                        8        18
+instanceof                   11        15
+in operator                   8        11
+regexp literal                8        11
+.call(                        0         1
+.apply(                       0         1
+Array.                        0         1
+Error(                        0         2
+float literal                82       130
+static library names in run code: Number.MAX:1

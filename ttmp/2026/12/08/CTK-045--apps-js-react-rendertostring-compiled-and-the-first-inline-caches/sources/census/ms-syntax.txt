@@ -1,0 +1,14 @@
+
+index.js: 6 of 6 functions run; 2139 of 3024 characters in run blocks
+construct           in run code   in file
+throw                         1         2
+template `                   10        10
+switch                        1         1
+new                           0         1
+typeof                        1         1
+regexp literal                1         1
+Math.                         4         7
+JSON.                         0         1
+Error(                        0         1
+float literal                 2         2
+static library names in run code: Math.abs:2 Math.round:2

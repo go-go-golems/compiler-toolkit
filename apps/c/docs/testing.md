@@ -203,7 +203,7 @@ ladder's pinned releases are built natively (the user's decision of 2026-12-06),
 
 **MicroPython** (rung 9, CTK-024) is 1.29.0 on a WASI port of our own ([`realworld/micropython/port`](../realworld/micropython/port):
 ROM level EVERYTHING, nlr by setjmp, VfsPosix at `/`, no REPL), built with `-fgc-roots=gc_collect`
-([internals](internals.md#gc-roots--fgc-roots)). Its generated headers (qstrs, modules, root pointers) come from
+([internals](internals.md#gc-roots--fgc-roots)) except `micropython-nothrow`, which never collects. Its generated headers (qstrs, modules, root pointers) come from
 `genhdr.ts`, a manifest `generate` step that reads the sources with ctk-c's preprocessor. Its oracle is the release's
 own tests that ship a `.exp`: the harness runs the 197 that the gcc -O2 build of the same port passes (all of stdout
 against the `.exp`, a `stdoutFile` check), and again (190) as `micropython-gcstress`, with a collection before every
@@ -218,7 +218,8 @@ stores as `-fgc-roots` to the translated module (`realworld/run.ts`, `nativeModu
 finaliser has not run at the forced collection (`x0` missing). The test itself notes that a conservative collector may
 keep a file alive through a stale stack value, which fits, but the value has not been found; the regular reference
 build passes it (the manifest's notes). The four timing builds
-share `micropython-nothrow`, whose setjmp returns once and which never collects.
+share `micropython-nothrow`, whose setjmp returns once and which never collects, so it has no root stores in any build
+(CTK-039: they kept nothing alive, and made the reference's timing 11 % slower).
 
 ## Wrong code the corpora found
 

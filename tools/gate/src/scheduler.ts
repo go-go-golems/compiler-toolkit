@@ -280,19 +280,112 @@ export class Scheduler {
 
   /** what a job would count on a host: its charge in cores (design §3.1), its predicted memory (§3.2), and whether the
    * charge comes from a measurement */
-  predict(j: Job, h: HostState, width: number): { charge: number; memKb?: number; measured: boolean } {
+  predict(j: Job, h: HostState, width: number, workers = j.state === 'running' ? (j.workers ?? j.cores) : j.cores): { charge: number; memKb?: number; measured: boolean } {
     const o = this.policy.overcommit;
     const u = o.enabled ? this.use?.(j.family, j.variant, h.spec.name) : undefined;
+    // the model's figures are for `u.workers` workers (per worker, CTK-041 design §4.2), or for the job's cores
+    const n = Math.max(1, workers) / Math.max(1, u?.workers ?? j.cores);
     // what the family was measured to use here, in cores: it may exceed the width (a runner that sizes itself from the
     // CPUs it sees uses more than it was given once jobs float, design §3.1), never the host
-    const m = u?.threads !== undefined ? Math.min(h.spec.cores, Math.max(o.minCharge, Math.round(((o.margin * u.threads) / (h.spec.threadsPerCore ?? 1)) * 100) / 100)) : undefined;
+    const m = u?.threads !== undefined ? Math.min(h.spec.cores, Math.max(o.minCharge, Math.round(((o.margin * u.threads * n) / (h.spec.threadsPerCore ?? 1)) * 100) / 100)) : undefined;
     const timed = j.needs.includes(TIMING);
     // a paused or quiet host does not overcommit, and never charges less than a job was measured to use
     const charge = m === undefined || timed ? width : h.paused || this.quiet.has(h.spec.name) ? Math.max(width, m) : m;
     const measured = charge !== width;
     const budget = this.memBudget(h);
-    const memKb = u?.memKb !== undefined ? Math.round(o.margin * u.memKb) : budget !== null ? Math.round((budget / h.spec.cores) * width) : undefined;
+    const memKb = u?.memKb !== undefined ? Math.round(o.margin * u.memKb * n) : budget !== null ? Math.round((budget / h.spec.cores) * width) : undefined;
     return { charge, ...(memKb !== undefined ? { memKb } : {}), measured };
+  }
+
+  /** whether a job may be granted workers beyond its least on a host now: overcommit on, the host neither paused nor
+   * quiet for a timed run (or building for one), and no other job of its architecture queued and ready (CTK-041 §4.1) */
+  private extrasAllowed(j: Job, h: HostState): boolean {
+    if (!this.policy.overcommit.enabled || h.paused || this.quiet.has(h.spec.name) || this.preparing.has(h.spec.name)) return false;
+    for (const x of this.jobs.values()) if (x !== j && x.state === 'queued' && x.arch === h.spec.arch && this.depsReady(x)) return false;
+    return true;
+  }
+
+  /** a running job's grant changes: its charge and memory follow, and the executor is told (CTK-041 design §4.3) */
+  private regrant(x: Job, h: HostState, workers: number): void {
+    const p = this.predict(x, h, Math.min(workers, this.cap(h)), workers);
+    x.workers = workers;
+    x.workersMost = Math.max(x.workersMost ?? 0, workers);
+    x.width = Math.min(workers, this.cap(h));
+    x.charge = p.charge;
+    if (p.memKb !== undefined) x.memKb = p.memKb;
+    this.outbox.push({ type: 'resize', job: x.id, host: h.spec.name, workers });
+  }
+
+  /** grow batched elastic jobs into spare capacity, or take their extras back when a job waits for cores on their host;
+   * true when something was taken back (the queue is tried again) */
+  private resize(now: number): boolean {
+    let shrunk = false;
+    for (const h of this.hosts.values()) {
+      if (h.state !== 'up') continue;
+      const elastic = h.running.map(id => this.jobs.get(id)!).filter(x => x.state === 'running' && x.batch && x.upTo && x.upTo > x.cores);
+      if (!elastic.length) continue;
+      const extras = (x: Job) => (x.workers ?? x.cores) - x.cores;
+      const name = h.spec.name;
+      if (!this.policy.overcommit.enabled || h.paused || this.quiet.has(name) || this.preparing.has(name)) {
+        for (const x of elastic)
+          if (extras(x) > 0) {
+            this.regrant(x, h, x.cores);
+            this.note(now, 'job', `${x.id} back to ${x.cores} workers: ${h.paused ? 'CPU pressure' : 'a timed run'} on ${name}`);
+          }
+        continue;
+      }
+      const waiting = [...this.jobs.values()].filter(x => x.state === 'queued' && x.arch === h.spec.arch && this.depsReady(x) && x.needs.every(n => this.has(h, n)));
+      const blocked = waiting.filter(x => x.blockKind === 'cores' || x.blockKind === 'memory');
+      if (blocked.length) {
+        // the first that waits for this host's cores or memory gets them back from the extras, most extras first: one
+        // worker at a time, until it fits by both
+        const w = blocked.sort((a, b) => this.baseRank(a) - this.baseRank(b) || a.queuedAt - b.queuedAt)[0]!;
+        const want = this.predict(w, h, Math.min(w.cores, this.cap(h)));
+        const fits = () => this.busy(h) + want.charge + this.headroom(h, w, want.charge, now) <= this.cap(h) && !this.memoryShort(w, h, want.memKb);
+        for (const x of [...elastic].sort((a, b) => extras(b) - extras(a))) {
+          if (fits()) break;
+          const was = { workers: x.workers ?? x.cores, charge: x.charge, memKb: x.memKb, width: x.width };
+          let n = was.workers;
+          while (n > x.cores && !fits()) {
+            n--;
+            const p = this.predict(x, h, Math.min(n, this.cap(h)), n);
+            x.charge = p.charge;
+            x.width = Math.min(n, this.cap(h));
+            if (p.memKb !== undefined) x.memKb = p.memKb;
+          }
+          Object.assign(x, { charge: was.charge, memKb: was.memKb, width: was.width });
+          if (n !== was.workers) {
+            this.regrant(x, h, n);
+            this.note(now, 'job', `${x.id} gives workers back: ${n} now, for ${w.id} waiting on ${name}`);
+            shrunk = true;
+          }
+        }
+        continue;
+      }
+      if (waiting.length) continue;
+      // nobody waits for this host: one more worker at a time, to the job with the least of its range
+      for (;;) {
+        const x = elastic.filter(e => (e.workers ?? e.cores) < e.upTo!).sort((a, b) => extras(a) / (a.upTo! - a.cores) - extras(b) / (b.upTo! - b.cores))[0];
+        if (!x) break;
+        const n = (x.workers ?? x.cores) + 1;
+        const p = this.predict(x, h, Math.min(n, this.cap(h)), n);
+        const room = this.cap(h) - (this.busy(h) - this.chargeOf(x, h)) - this.headroom(h, x, p.charge, now);
+        if (p.charge > room || this.memoryShortGrowing(x, h, p.memKb)) break;
+        this.regrant(x, h, n);
+      }
+    }
+    return shrunk;
+  }
+
+  /** whether a running job may grow to a predicted `memKb` on its host: the plan less its own share, plus the new one,
+   * fits the budget, and the free memory less the growth keeps the reserve */
+  private memoryShortGrowing(x: Job, h: HostState, memKb: number | undefined): boolean {
+    const budget = this.memBudget(h);
+    if (!this.policy.overcommit.enabled || memKb === undefined || budget === null) return false;
+    const cur = x.memKb ?? (budget / h.spec.cores) * this.widthOf(x, h);
+    if (this.memPlanned(h) - cur + memKb > budget) return true;
+    const avail = h.signals?.memAvailKb;
+    return avail !== undefined && avail - (memKb - cur) < this.policy.overcommit.memReserveKb;
   }
 
   /** the memory the host's running jobs are predicted to reach, KiB */
@@ -577,6 +670,8 @@ export class Scheduler {
       ...(d.params ? { params: d.params } : {}),
       ...(d.run ? { run: d.run } : {}),
       ...(d.memoryHeavy ? { memoryHeavy: true } : {}),
+      ...(d.upTo ? { upTo: d.upTo } : {}),
+      ...(d.batch ? { batch: d.batch } : {}),
       state: 'queued',
       createdFor: r.id,
       dependents: [],
@@ -947,6 +1042,9 @@ export class Scheduler {
       .map(j => ({ j, rank: this.rankOf(j, now), ...place(j), est: this.estimate(j) }))
       .sort((a, b) => a.rank - b.rank || a.tag - b.tag || a.work - b.work || a.first - b.first || b.est - a.est || a.j.queuedAt - b.j.queuedAt);
     for (const { j } of queue) this.tryStart(j, now, reserved);
+    // elastic jobs that run in batches grow into what nobody waits for, and give extras back when work waits; what they
+    // gave back is admitted in the same pass (CTK-041 design §4.3)
+    if (this.resize(now)) for (const { j } of queue) if (j.state === 'queued') this.tryStart(j, now, reserved);
     if (this.policy.preempt.enabled) this.preempt(now);
     const out = this.outbox;
     this.outbox = [];
@@ -1010,7 +1108,7 @@ export class Scheduler {
     const fresh = open.filter(h => !j.avoid.includes(h.spec.name));
     const hosts = fresh.length ? fresh : open;
 
-    const fits: { h: HostState; free: number; width: number; charge: number; memKb: number | undefined; viaExtra: boolean }[] = [];
+    const fits: { h: HostState; free: number; width: number; charge: number; memKb: number | undefined; workers: number; viaExtra: boolean }[] = [];
     const short: { h: HostState; width: number; charge: number; keep: number }[] = [];
     let why = '';
     const timed = j.needs.includes(TIMING);
@@ -1086,6 +1184,22 @@ export class Scheduler {
         j.blockKind = 'memory';
         continue;
       }
+      // elastic (CTK-041 design §4.3): its least fits; extras from what is spare, if nobody else waits
+      let workers = j.cores;
+      let grown = { width, charge, memKb };
+      if (!this.policy.slots && j.upTo && j.upTo > j.cores && reserved.get(j.arch)?.host !== h.spec.name && this.extrasAllowed(j, h))
+        for (let w = j.cores + 1; w <= j.upTo; w++) {
+          const ww = Math.min(w, capH);
+          const p = this.predict(j, h, ww, w);
+          // a job sized only at its start holds its extras until it ends: it gets them only when its family was
+          // measured, and at most half of what is spare beside its least, so that work arriving later finds room; a
+          // batched one gives them back when work waits, and may take all of it (CTK-041 design §4.3)
+          const startOnly = !j.batch;
+          if (startOnly && (!p.measured || p.charge - charge > (free - keep - charge) / 2)) break;
+          if (free - keep < p.charge || this.memoryShort(j, h, p.memKb)) break;
+          workers = w;
+          grown = { width: ww, charge: p.charge, memKb: p.memKb };
+        }
       const res = reserved.get(j.arch);
       if (res && res.host === h.spec.name && res.job !== j.id && now + est > res.at) {
         if (charge > res.extra) {
@@ -1093,12 +1207,12 @@ export class Scheduler {
           j.blockKind = 'cores';
           continue;
         }
-        fits.push({ h, free, width, charge, memKb, viaExtra: true });
-      } else fits.push({ h, free, width, charge, memKb, viaExtra: false });
+        fits.push({ h, free, width, charge, memKb, workers: j.cores, viaExtra: true });
+      } else fits.push({ h, free, ...grown, workers, viaExtra: false });
     }
     if (fits.length) {
       fits.sort((a, b) => b.free - b.charge - (a.free - a.charge) || (a.h.spec.name < b.h.spec.name ? -1 : 1));
-      const { h, width, charge, memKb, viaExtra } = fits[0]!;
+      const { h, width, charge, memKb, workers, viaExtra } = fits[0]!;
       if (viaExtra) reserved.get(j.arch)!.extra -= charge;
       this.account(h, now);
       if (h.drainedUntil) h.probeAt = now;
@@ -1109,6 +1223,10 @@ export class Scheduler {
       j.blockKind = undefined;
       j.width = width;
       j.charge = charge;
+      if (j.upTo) {
+        j.workers = workers;
+        j.workersMost = Math.max(j.workersMost ?? 0, workers);
+      } else delete j.workers;
       if (memKb !== undefined) j.memKb = memKb;
       else delete j.memKb;
       if (timed) {

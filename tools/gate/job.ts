@@ -18,6 +18,8 @@
 //                  absent while it runs, or when the agent was killed outright (then reap.ts, run by the next agent
 //                  on the host, cleans up)
 //   enforce/       an enforced job's copy of its declared inputs (enforce.ts), removed at its end; trace/ its strace
+//   workers        an elastic job's allowance (CTK-041): the batches that may run at once, rewritten by the executor
+//   batches/       a batched job's batches: each one's items, results and log (batches.ts)
 //
 // Enforced (`enforce` in job.json; gated sends it for every suite): the runner runs in a copy of the tree that holds
 // only the suite's declared inputs (`run.inputs`, resolved by the client: inputs.ts), under strace; end.json says `enforced: {files, traced}` and lists the
@@ -36,6 +38,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameS
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runBatches } from './batches.ts';
 import { haveStrace, outsideReads, readTraces, sparseTree, traceArgv, treeList } from './enforce.ts';
 import { filesOf } from './inputs.ts';
 import type { Resolved } from './inputs.ts';
@@ -71,6 +74,11 @@ export interface GatedJob {
   env: Record<string, string>;
   /** the CPUs it runs on (taskset), or none */
   cpus?: string;
+  /** elastic (CTK-041): the workers it was granted at start: its `{jobs}`, or with `batch` its batches at once (the
+   * allowance file `workers` then overrides it as the grant changes) */
+  workers?: number;
+  /** run the items in runner processes of at most this many items each (batches.ts) */
+  batch?: number;
   /** a backstop: the scheduler stops a job at its timeout; this stops it a minute later if nobody did */
   timeoutMs: number;
   /** CTK_COMMIT for runners that record one */
@@ -221,7 +229,11 @@ export async function runJob(dirArg: string): Promise<number> {
   for (const d of suite?.data ?? []) if (!existsSync(join(thirdParty, d))) return infra(`missing data on ${j.host}: ${join(thirdParty, d)}`);
 
   // the job contract: GATED_ITEMS names its items; GATED_RESULTS gets a line per finished item
-  const sub = (a: string) => a.replaceAll('{work}', work).replaceAll('{thirdParty}', thirdParty).replaceAll('{jobs}', String(suite?.jobs ?? 1));
+  // a batched job's runner is one worker; parallelism is its batches at once (CTK-041 design §3)
+  const batched = !!(j.batch && suite && !j.coarse && j.items.length > 1);
+  const jobs = batched ? 1 : (j.workers ?? suite?.jobs ?? 1);
+  const subIn = (w: string) => (a: string) => a.replaceAll('{work}', w).replaceAll('{thirdParty}', thirdParty).replaceAll('{jobs}', String(jobs));
+  const sub = subIn(work);
   const argv = suite ? suite.argv.map(sub) : (j.argv ?? []).map(sub);
   if (!argv.length) return infra('the job names neither a suite nor a command');
   const jenv: NodeJS.ProcessEnv = { ...env, ...Object.fromEntries(Object.entries(suite?.env ?? {}).map(([k, v]) => [k, sub(expand(v))])) };
@@ -255,13 +267,37 @@ export async function runJob(dirArg: string): Promise<number> {
   }
   const command = enforced ? [...traceArgv(join(enforced.trace, 't')), ...argv] : argv;
   say(`${j.suite ?? 'command'}: ${argv.join(' ')}`);
-  say(`in ${cwd}${j.cpus ? ` on CPUs ${j.cpus}` : ''}; ${j.coarse ? 'whole' : `${j.items.length} items`}; ${new Date().toISOString()}`);
+  say(`in ${cwd}${j.cpus ? ` on CPUs ${j.cpus}` : ''}; ${j.coarse ? 'whole' : `${j.items.length} items`}${batched ? ` in batches of at most ${j.batch}, ${j.workers ?? suite!.jobs} at once to start` : j.workers ? ` with ${j.workers} workers` : ''}; ${new Date().toISOString()}`);
   if (enforced) say(`enforced: ${enforced.files.length} of the tree's ${enforced.all.length} files (its declared inputs), traced`);
   else if (unenforced) say(`not enforced: ${unenforced}`);
   if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
   // where the runner's output starts in the log: its first error line is looked for from there (not in a fetch's)
   const from = existsSync(log) ? statSync(log).size : 0;
-  const e = await spawnGroup(j.cpus ? ['taskset', '-c', j.cpus, ...command] : command, { cwd, env: jenv, log, timeoutMs: j.timeoutMs + 60_000 }).done;
+  const e = batched
+    ? await runBatches({
+        items: j.items,
+        batch: j.batch!,
+        workers: j.workers ?? suite!.jobs,
+        allowance: join(dir, 'workers'),
+        argv: w => suite!.argv.map(subIn(w)),
+        wrap: a => {
+          const c = enforced ? [...traceArgv(join(enforced.trace, 't')), ...a] : a;
+          return j.cpus ? ['taskset', '-c', j.cpus, ...c] : c;
+        },
+        cwd,
+        env: jenv,
+        dir: join(dir, 'batches'),
+        work,
+        results,
+        log,
+        deadline: t0 + j.timeoutMs + 60_000,
+        stopped: () => stopped,
+        say,
+      }).then(b => {
+        say(`batches: ${b.batches} runner processes, at most ${b.most} at once${b.requeued ? `, ${b.requeued} items run again after a batch was stopped for the allowance` : ''}`);
+        return b;
+      })
+    : await spawnGroup(j.cpus ? ['taskset', '-c', j.cpus, ...command] : command, { cwd, env: jenv, log, timeoutMs: j.timeoutMs + 60_000 }).done;
   if (e.error) return infra(e.error);
   let outside: string[] = [];
   if (enforced) {

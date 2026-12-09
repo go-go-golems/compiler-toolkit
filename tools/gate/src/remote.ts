@@ -470,7 +470,7 @@ export class Remote {
     // with overcommit, a job floats over the host's gate CPUs and the kernel spreads its threads (CTK-040 design §3.5);
     // the cores taken stay its lanes on the dashboard. A shared host keeps jobs on their cores: its other work is beside
     const float = this.sched.policy.overcommit.enabled && !h.cfg.shared;
-    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: float ? h.cores.all : got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
+    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: float ? h.cores.all : got.cpus, ...(j.upTo ? { workers: j.workers ?? j.cores, ...(j.batch ? { batch: j.batch } : {}) } : {}), timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
       h.link.send({ op: 'sample' });
@@ -531,7 +531,7 @@ export class Remote {
     this.db?.end(j, { kind: e.kind, ...(e.error ? { error: e.error } : {}), ...(end ? { exit: end.exit, signal: end.signal, timedOut: end.timedOut, ms: end.ms, ...(end.usage ? { usage: end.usage } : {}) } : {}) }, this.coresHeld.get(j.id));
     // what it used joins its family's measurement (CTK-040 design §3.3): jobs of 30 s and more
     if (end?.usage && j.host && j.startedAt !== undefined && (j.endedAt ?? Date.now()) - j.startedAt >= 30_000)
-      this.measured.add(j.family, j.variant, j.host, j.endedAt ?? Date.now(), p90Threads(end.usage.samples), end.usage.peakRssKb || null);
+      this.measured.add(j.family, j.variant, j.host, j.endedAt ?? Date.now(), p90Threads(end.usage.samples), end.usage.peakRssKb || null, j.workersMost ?? j.cores);
     this.emit('job', { id: j.id, what: 'ended', kind: e.kind });
   }
 
@@ -558,7 +558,13 @@ export class Remote {
     const now = Date.now();
     for (const a of this.sched.schedule(now)) {
       if (a.type === 'start') this.start(a.job, a.host);
-      else {
+      else if (a.type === 'resize') {
+        // an elastic job's grant changed (CTK-041): the executor rewrites its allowance file, job.ts follows it
+        const j = this.sched.jobs.get(a.job)!;
+        this.hosts.get(a.host)?.link?.send({ op: 'resize', id: this.hostId(j), workers: a.workers });
+        this.log(`resize ${a.job} on ${a.host}: ${a.workers} workers`);
+        this.emit('job', { id: a.job, what: 'resized', workers: a.workers });
+      } else {
         this.killAsked.add(a.job);
         const j = this.sched.jobs.get(a.job)!;
         this.hosts.get(a.host)?.link?.send({ op: 'kill', id: this.hostId(j) });
@@ -799,7 +805,7 @@ export class Remote {
           const j = this.sched.jobs.get(id)!;
           const who = [...new Set(j.dependents.map(d => this.sched.requests.get(d.request)?.spec.requester ?? '?'))];
           const w = j.width ?? j.cores;
-          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${w} cores${j.charge !== undefined && j.charge !== w ? ` (charged ${j.charge}, as measured)` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
+          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${w} cores${j.upTo ? `, ${j.cores}–${j.upTo} workers, ${j.workers ?? j.cores} now${j.batch ? ` (batches of ${j.batch})` : ''}` : ''}${j.charge !== undefined && j.charge !== w ? ` (charged ${j.charge}${j.upTo ? '' : ', as measured'})` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
         }),
       };
     });

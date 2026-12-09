@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { Scheduler } from './scheduler.ts';
 import type { Job, LogLine } from './types.ts';
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** columns added after version 1 (CTK-040): a version-1 file gains them when it opens */
 const ADDED: [table: string, column: string, type: string][] = [
@@ -39,6 +39,8 @@ const ADDED: [table: string, column: string, type: string][] = [
   ['host_samples', 'mem_avail_kb', 'INTEGER'],
   ['host_samples', 'mem_total_kb', 'INTEGER'],
   ['host_samples', 'charged', 'REAL'],
+  // version 3 (CTK-041): the most workers an elastic job was granted (its measured use is per these)
+  ['jobs', 'workers', 'INTEGER'],
 ];
 
 const TABLES = `
@@ -63,7 +65,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   end_kind TEXT, exit INTEGER, signal TEXT, timed_out INTEGER, stop_reason TEXT, own_ms INTEGER, error TEXT,
   bad INTEGER, preemptions INTEGER, replaced_by TEXT, last_block_kind TEXT, last_block_why TEXT, neighbours TEXT,
   argv TEXT, cpus TEXT, cpu_ms INTEGER, peak_rss_kb INTEGER, peak_procs INTEGER, samples INTEGER,
-  cpu_p90 REAL, charge REAL, mem_kb INTEGER,
+  cpu_p90 REAL, charge REAL, mem_kb INTEGER, workers INTEGER,
   PRIMARY KEY (server, id));
 CREATE TABLE IF NOT EXISTS job_requests (
   server TEXT NOT NULL, job TEXT NOT NULL, request TEXT NOT NULL, demand INTEGER NOT NULL,
@@ -203,7 +205,7 @@ export function jobRow(server: string, j: Job, held?: number[]): Row {
     confirm_of: j.confirmOf, after: json(j.after.length ? j.after : undefined), state: j.state, host: j.host,
     queued_at: j.queuedAt, started_at: j.startedAt, ended_at: j.endedAt, stop_reason: j.stopReason, bad: j.bad,
     preemptions: j.preemptions, replaced_by: j.replacedBy, last_block_kind: j.lastBlock?.kind ?? j.blockKind,
-    last_block_why: j.lastBlock?.why ?? j.blocked, neighbours: json(j.neighbours), charge: j.charge, mem_kb: j.memKb,
+    last_block_why: j.lastBlock?.why ?? j.blocked, neighbours: json(j.neighbours), charge: j.charge, mem_kb: j.memKb, workers: j.workersMost ?? null,
   });
 }
 
@@ -401,7 +403,7 @@ export class Recorder {
           this.seen.set(k, sig);
         }
         for (const j of sched.jobs.values()) {
-          const sig = `${j.state}|${j.startedAt}|${j.endedAt}|${j.attempt}|${j.host}|${j.width}|${j.dependents.length}|${j.bad}|${j.preemptions}|${j.replacedBy}|${j.lastBlock?.kind}|${reasonOf(j.lastBlock?.why)}`;
+          const sig = `${j.state}|${j.startedAt}|${j.endedAt}|${j.attempt}|${j.host}|${j.width}|${j.workers}|${j.dependents.length}|${j.bad}|${j.preemptions}|${j.replacedBy}|${j.lastBlock?.kind}|${reasonOf(j.lastBlock?.why)}`;
           const k = `j:${j.id}`;
           if (this.seen.get(k) !== sig) {
             w.put(jobRow(this.server, j, held(j.id)), 'upsert');

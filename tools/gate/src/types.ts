@@ -77,6 +77,10 @@ export interface Demand {
   /** what the job is given beyond its items (a timed run's command); part of what makes two jobs the same work */
   params?: Record<string, string>;
   /** it uses much memory (the xz and MicroPython round trips, the torture corpus): not admitted beside a timed run */
+  /** elastic (CTK-041): the most workers a job of it may be granted (its `cores` is the least) */
+  upTo?: number;
+  /** elastic while running: its items run in runner processes of at most this many items, as many as the grant */
+  batch?: number;
   memoryHeavy?: boolean;
   /** why the planner chose it (its event row's `why`, the event's campaigns, its timed run): shown, not part of the
    * work */
@@ -238,6 +242,13 @@ export interface Job {
   params?: Record<string, string>;
   /** what it runs (Demand.run), from the request it was made for */
   run?: JobRun;
+  /** elastic (CTK-041): the most workers it may be granted, and its batch size when it grows and shrinks while running */
+  upTo?: number;
+  batch?: number;
+  /** the workers it was granted (its runner's `{jobs}`, or its batches at once); absent: its `cores` */
+  workers?: number;
+  /** the most it was granted (the job database's `workers`: its measured use is divided by it) */
+  workersMost?: number;
   memoryHeavy?: boolean;
   state: JobState;
   /** the request it was made for */
@@ -308,7 +319,7 @@ export interface JobEnd {
   firstError?: string;
 }
 
-export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string };
+export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string } | { type: 'resize'; job: string; host: string; workers: number };
 
 /** an item proven to pass: by which job, when, on which tree */
 export interface Proof {

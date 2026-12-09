@@ -52,3 +52,104 @@ parallelises the compile phase too, winds down by starting no batch, and can sto
 what it did not report. The design doc was written before any code.
 
 Branch `ctk-041/elastic`, from `ctk-040/overcommit` f1b1a5b (it needs the charges).
+
+## 2. The implementation
+
+**Scheduler** (`src/scheduler.ts`).
+- A demand and a job carry `upTo` and `batch` from the suite (`catalogue.ts`), and a job its grant `workers` and its
+  largest grant `workersMost`.
+- `predict` takes a number of workers; a queued job is predicted at its least. At start, `tryStart` grants extras one
+  worker at a time while the charge and the memory plan fit and `extrasAllowed` holds:
+  - overcommit is on;
+  - the host is not paused, quiet or preparing for a timed run;
+  - no other job of the architecture is queued and ready;
+  - no reservation is on that host.
+- A new `resize` pass runs after the queue in each `schedule`:
+  - on a paused or quiet host, batched jobs go back to their least;
+  - when a job waits for cores or memory, extras are taken back one worker at a time until it fits, and the queue is
+    tried again;
+  - when nobody waits, the job with the least of its range grows by one, repeatedly, while it fits.
+- Each change is a new action, `{type: 'resize', job, host, workers}`. The driver sends `{op: 'resize'}`, the executor
+  rewrites `DIR/workers`, and `local.ts` and the simulator ignore it.
+
+**The model** (`src/use.ts`). Figures are per worker. `add` takes the job's workers (`workersMost`, or its cores), and
+`fromDb` divides by `COALESCE(workers, cores, 1)`. `get` returns `workers: 1`. `predict` scales by `workers / (u.workers
+?? j.cores)`, so a fixed job's charge is what CTK-040 computed.
+
+**Database.** Schema 3 adds `jobs.workers`, the largest grant. A file of schema 2 gains the column when it opens.
+
+**Harness.**
+- `batches.ts` holds `runBatches`, `readAllowance` and `writeAllowance`.
+- `job.ts` calls `runBatches` for a suite with `batch` and more than one item, wrapped like a whole job (taskset,
+  strace). Its `{jobs}` is 1 batched, otherwise the grant.
+- The executor writes the allowance at start and on `resize`.
+- `batches.ts` is now part of the harness fingerprint (`HARNESS_FILES`).
+
+**Displays.**
+- `hosts` adds `2–12 workers, 7 now (batches of 100)`.
+- The dashboard's job data carries `workers` and `upTo`.
+- `config.ts` validates `upTo` (at least `jobs`) and `batch` (needs a lister and `report: 'records'`).
+
+**Two changes to the design while building.** Both were written into the design doc after the code; it is truthful
+again now.
+1. **Start-time extras.** A job sized at start holds its extras until it ends, and they are part of its charge. So a
+   job arriving later can wait behind them, and the design's line that "a later arrival is still admitted beside it"
+   was wrong. Such a job now gets extras only when its family was measured, and only up to half of what is spare
+   beside its least.
+2. **Shrinking for memory.** The first shrink counted only cores. The scheduler test "late job" then waited for
+   memory: with no measured memory, the plan books a job's share of the budget by its width, so the grown job held all
+   of it. The shrink now takes workers back until the waiting job fits by cores and memory.
+
+**Measurements for batch sizes.** Laptop, rough sizing figures, not timings.
+- `gcc-torture.ts --engines native --jobs 1` took 2.09 s wall on one program and 3.28 s on forty.
+- `libc/test.ts --engines native` took 6.58 s on one test.
+- Item counts: torture 1,644, c-testsuite 220, libc-test 120.
+- Resulting batches: torture 100, c-testsuite 40, libc-test 30.
+
+**Requester side.**
+- `node --test` refuses `--test-concurrency` in `NODE_OPTIONS`:
+
+      $ NODE_OPTIONS=--test-concurrency=3 node -e …
+      node: --test-concurrency= is not allowed in NODE_OPTIONS
+
+- So the 14 workspaces' test scripts now pass `${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS}`, and the
+  `npm test` suites set `CTK_TEST_JOBS: '{jobs}'` and `upTo: 8`.
+- The torture suite is now `jobs: 2, upTo: 12, batch: 100`, c-testsuite `jobs: 2, upTo: 8, batch: 40`, and libc-test
+  `jobs: 1, upTo: 4, batch: 30`.
+
+**Tests.**
+- `test/elastic.test.ts` has 7 tests: grants at start, growth and shrink before preemption, the per-worker model,
+  batches split, the allowance raised and lowered, a crash and a stop, and the allowance file.
+- `test/remote.test.ts` has a batched job end to end through a real executor and `job.ts`, enforced and traced: 20
+  items, 4 at once.
+- The fixture runner can now crash on an item (`die…`).
+
+**A failing test, by load.** In the full suite, "remote: a preempted job keeps what it finished" failed twice:
+
+    AssertionError [ERR_ASSERTION]: the slow suite ran in 1 jobs
+
+- It passes alone, and with four test files at once (twice).
+- The CTK-040 branch passed 240 of 240 in the same full run.
+- The test's slow job is 20 items of 400 ms. The test job is submitted after the first line and preempts 2 s later,
+  after its items are listed on the host by a node process. Under the full suite's load, now heavier with the batch
+  tests' runner processes, the slow job ended before it was preempted.
+- The items are now 800 ms, which doubles the margin.
+
+**First full runs.**
+- 248 tests: 246 pass. The second failure was the harness-closure test, which lacked `batches.ts`, now added.
+- After that fix: 247 of 248.
+
+**The plan snapshot.** `same-plans.test.ts` compares every family and plan with the phase-7 snapshot and accepts only
+the differences it lists. CTK-041's changes were added as its difference 4:
+- the elastic families' definitions;
+- the torture families' cores;
+- the demands' `upTo` and `batch`.
+
+Its test passes, and the full suite passes 248 of 248 (three runs in all after the 800-ms change; the preemption test
+passed in each).
+
+**`CTK_TEST_JOBS`.** Six test files of 400 ms, through the scripts' expansion:
+- unset, they started at 0 0 7 12 15 15 ms;
+- with `CTK_TEST_JOBS=2`, at 0 5 444 447 889 902 ms.
+
+`tools/bench`'s `npm test` passes with the variable set and unset.

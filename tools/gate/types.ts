@@ -59,8 +59,16 @@ export interface Suite {
   report: Report;
   /** the architectures it is checked on; each maps to one host of the run */
   arch: Arch[];
-  /** cores it keeps busy (the scheduler packs jobs within a host's budget; the job runs pinned to that many) */
+  /** the cores a job of it is given and its runner's parallelism (`{jobs}`); the least it is granted when it has a range
+   * (`upTo`). The scheduler charges what the suite was measured to use (CTK-040) */
   jobs: number;
+  /** elastic (CTK-041): the most workers a job of it may be granted when a host has room nobody waits for. Without
+   * `batch` the grant is fixed at the job's start and is its `{jobs}`; with `batch` it changes while the job runs */
+  upTo?: number;
+  /** elastic while running (CTK-041): run the items in runner processes of at most this many items each, with `{jobs}`
+   * 1 and a work directory each, as many at once as the job's grant; the runner must run exactly GATED_ITEMS, write only
+   * into `{work}`, and be safe beside another process of itself */
+  batch?: number;
   /** expected wall time on uu, for the packing order */
   minutes: number;
   /** killed (its process group) after this long */

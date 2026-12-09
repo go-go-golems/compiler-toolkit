@@ -504,7 +504,8 @@ every minute)`.
 - **`hosts`** prints each host's state, how many cores gated may use there and why, how many its running jobs are
   charged (CTK-040: what their suites were measured to use), its load, its CPU pressure and free memory (from the
   executor's 10-s sample), whether the overcommit is paused by CPU pressure or a timed run measures, and its jobs, each
-  with its charge when it differs from the cores it was given:
+  with its charge when it differs from the cores it was given, and an elastic job's range of workers and its grant now
+  (CTK-041: `2–12 workers, 7 now (batches of 100)`):
 
   ```
   uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run

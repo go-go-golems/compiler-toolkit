@@ -395,7 +395,16 @@ urgent needed its cores or its host went away, keeps the lines it wrote, and a n
 Before a request is submitted, the server runs each suite's lister on one host to learn its items, so that each job
 knows exactly which items it runs. A suite without `list` is one item, run whole; its own records then ride on that one
 item's line. The placeholders `{work}` (a fresh directory of the job's own), `{thirdParty}` (the host's third-party
-data directory) and `{jobs}` (the suite's `jobs`) are replaced in `argv` and `list`.
+data directory) and `{jobs}` (the suite's `jobs`, or the workers an elastic job was granted) are replaced in `argv` and
+`list`.
+
+Because a runner runs exactly the items `GATED_ITEMS` names, the gate may also run one job's items in several processes
+of the runner. A suite that declares `batch` (and `upTo`, CTK-041) is run so: its job starts runner processes of at most
+`batch` items each, each with its own `GATED_ITEMS`, its own results file and its own `{work}`, with `{jobs}` 1, and as
+many at once as the job's grant allows. The grant grows while the host is idle and shrinks when other work waits
+(§7.2). Such a runner must write only into `{work}` (or a temporary directory of its own) and be safe beside another
+process of itself on the same host. Its lines reach the job's results as each batch writes them, so a stopped job keeps
+what its batches finished.
 
 ### 3.2 How a suite reports
 
@@ -1001,6 +1010,7 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
 | **backfilling**: the first job that cannot start reserves its start; smaller jobs fill gaps only if they do not delay it | a wide job is not starved by a stream of narrow ones |
 | **headroom**: about a sixth of a large host's cores (two of uu's twelve) is kept for `test` work | a short `test` rarely waits behind long runs |
 | **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU pressure and the free memory, `explain` a wait for `memory` |
+| **elastic jobs** (CTK-041): a suite with `upTo` is granted more workers from capacity no ready job could use; with `batch` its runner processes grow and shrink while it runs, and give workers back before anything is preempted | a corpus uses an idle uu, and makes room for your `test` within a batch's time; `hosts` shows `2–12 workers, 7 now` |
 | **preemption**: a `test`, `checkpoint`, `pr` or `integrate` job that has waited two seconds for cores stops preemptible jobs of a worse rank | stopped jobs keep their finished items; a new job continues them |
 
 `npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for (with
@@ -1622,7 +1632,16 @@ A runner of your own keeps the contract of §3.1. In practice:
   `os.availableParallelism() - 1` test files at once unless given `--test-concurrency`. On bling a job is pinned to its
   cores, and the same runner runs one file at a time. Pass `--jobs {jobs}` (or `--test-concurrency={jobs}`) so the
   suite's `jobs:` says what it uses everywhere. The scheduler charges what a suite was measured to use either way, so a
-  runner that goes wider than its `jobs:` is not a fault, only a suite whose `jobs:` says less than it does.
+  runner that goes wider than its `jobs:` is not a fault, only a suite whose `jobs:` says less than it does. This
+  repository's `npm test` scripts pass `CTK_TEST_JOBS` to `node --test` as `--test-concurrency` (its own option, which
+  `NODE_OPTIONS` may not carry), and their suites set it to `{jobs}`.
+- **Let it use an idle machine** (CTK-041). Give the suite `upTo:` (the most workers) beside `jobs:` (the least): it
+  is granted more from capacity nobody waits for, as its `{jobs}`, at its start. If its processes can run side by side
+  (each writing only into its `{work}`), add `batch:`, the most items one runner process takes: the gate then runs its
+  items in several processes of the runner, as many at once as the grant, which grows and shrinks while the job runs.
+  Size a batch from the runner's start-up: the C corpus runners take about 2 s to start and 30 ms a program, so the
+  torture corpus uses batches of 100; libc-test takes about 6 s to start, and uses 30. A batched runner gains most when
+  it has a serial phase of its own (the torture corpus compiled every program on one thread before running any).
 - **Write the lines only from the runner's command line.** Library code that a package test calls inside a gated job
   must not write to `GATED_RESULTS`; this repository's runners read the two variables in one place
   (`apps/wasm/src/items.ts`, `Items.fromEnv`) for that reason.
@@ -1634,7 +1653,7 @@ A runner of your own keeps the contract of §3.1. In practice:
 - A new suite starts as a ticket script, linked with `gate link`, checked with `config` and `plan`, run with `test`
   (`--also` when no row takes it), and moves into `.gate.d/` or is dropped before the pull request.
 - A runner lists without fetched data, runs what `GATED_ITEMS` names, appends a line per item as it goes, and takes its
-  parallelism from `{jobs}`.
+  parallelism from `{jobs}`; with `upTo` and `batch` the gate runs it in several processes when a host is idle.
 
 ## 10. Task-specific gate setups
 

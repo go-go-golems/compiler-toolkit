@@ -144,7 +144,7 @@ export interface Config {
 // ------------------------------------------------------------------ checks
 
 const KEYS = {
-  suite: { required: ['name', 'what', 'cwd', 'argv', 'report', 'arch', 'jobs', 'minutes', 'timeout', 'workspaces', 'expect', 'tiers'], optional: ['prefix', 'list', 'env', 'inputs', 'data', 'fetch', 'failuresAllowed', 'memoryHeavy', 'optIn', 'engine'] },
+  suite: { required: ['name', 'what', 'cwd', 'argv', 'report', 'arch', 'jobs', 'minutes', 'timeout', 'workspaces', 'expect', 'tiers'], optional: ['prefix', 'list', 'env', 'inputs', 'data', 'fetch', 'failuresAllowed', 'memoryHeavy', 'optIn', 'engine', 'upTo', 'batch'] },
   host: { required: ['name', 'arch', 'root', 'env', 'cores'], optional: ['ssh', 'envFile', 'thirdParty', 'timing', 'exclusive', 'quietCores', 'shared', 'node'] },
   campaign: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces'], optional: ['variant', 'inputs', 'needs', 'engine', 'argv', 'maxItems'] },
   timing: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'argv'], optional: ['variant', 'inputs', 'needs', 'engine', 'results'] },
@@ -188,6 +188,15 @@ function checkSuite(s: Suite, where: string): void {
   if (!['records', 'node-test', 'exit'].includes(s.report)) throw new ConfigError(`${where}: report is records, node-test or exit`);
   archs(s.arch, `${where}, arch`);
   number(s.jobs, `${where}, jobs`, 1);
+  if (s.upTo !== undefined) {
+    number(s.upTo, `${where}, upTo`, 1);
+    if (s.upTo < s.jobs) throw new ConfigError(`${where}: upTo (${s.upTo}) is less than jobs (${s.jobs}): it is the most a job may be granted`);
+  }
+  if (s.batch !== undefined) {
+    number(s.batch, `${where}, batch`, 1);
+    if (!s.list) throw new ConfigError(`${where}: batch needs items (a list): a batch is a runner process on some of them`);
+    if (s.report !== 'records') throw new ConfigError(`${where}: batch needs report: 'records' (the job contract: a line per item in GATED_RESULTS)`);
+  }
   number(s.minutes, `${where}, minutes`);
   number(s.timeout, `${where}, timeout`);
   strings(s.workspaces, `${where}, workspaces`);

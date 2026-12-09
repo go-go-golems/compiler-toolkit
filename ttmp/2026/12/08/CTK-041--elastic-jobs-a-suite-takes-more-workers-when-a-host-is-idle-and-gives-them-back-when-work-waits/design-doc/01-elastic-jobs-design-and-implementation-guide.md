@@ -68,9 +68,10 @@ each on a batch of items, are therefore as correct as one process on all of them
 | grows | no | yes: `job.ts` starts more batches when the allowance rises |
 | shrinks | no: its extras end with it | yes: no new batch beyond the allowance (wind-down); after 60 s over the allowance, the youngest batch is stopped and its unreported items go back into the queue |
 
-A sized-at-start job is granted extras only from capacity nobody waits for (§4.1), and a later arrival is still
-admitted beside it under CTK-040's overcommit: CPU is compressible, so the wide job slows rather than blocks. A
-resized job gives its extras back as soon as work waits.
+A sized-at-start job holds its extras until it ends, and its charge includes them, so a job that arrives later can
+wait behind them. It is therefore granted extras only when its family was measured (unmeasured, it would be charged
+its width) and only up to half of what is spare beside its least, which leaves the other half for arrivals. A resized
+(batched) job gives its extras back as soon as work waits, and may take all of what is spare.
 
 ## 4. The scheduler
 
@@ -97,10 +98,11 @@ figures do not change meaning.
   most `upTo`.
 - **Growing** (batched jobs only): each scheduling pass, while §4.1's conditions hold, the batched job with the fewest
   extras relative to its range gets one more worker, until spare capacity runs out.
-- **Shrinking** (batched jobs only): when a job waits for cores on a host, the scheduler takes extras back from that
-  host's batched jobs, most extras first, until the waiting job fits; the capacity counts as free at once (CPU is
-  compressible, and the batches running over the allowance end or are stopped within §3's 60 s). This comes before
-  preemption, which stops whole jobs. A host that becomes paused or quiet takes every batched job back to its minimum.
+- **Shrinking** (batched jobs only): when a job waits for cores or memory on a host, the scheduler takes extras back
+  from that host's batched jobs, one worker at a time, most extras first, until the waiting job fits by both; the
+  capacity counts as free at once (CPU is compressible, and the batches running over the allowance end or are stopped
+  within §3's 60 s), and the queue is tried again in the same pass. This comes before preemption, which stops whole
+  jobs. A host that becomes paused or quiet takes every batched job back to its minimum.
 
 Every change of a grant is an action `{type: 'resize', job, workers}` to the driver, which sends `{op: 'resize'}` to
 the executor and records it (`job_blocks`-like rows are not needed: the job row's `workers` and the log suffice).
@@ -114,7 +116,8 @@ queue := the job's items
 while queue or running:
   allowance := read DIR/workers (the grant at start if unreadable)
   while running < allowance and queue:
-    take n := min(batch, ceil(|queue| / allowance)) items        # smaller batches near the end, to finish together
+    take n := min(batch, ceil(|queue| / allowance)) items        # one size for the batches started together;
+                                                                  # smaller near the end, to finish together
     start the runner with GATED_ITEMS = those, GATED_RESULTS = its own file, {work} = WORK/b<k>, {jobs} = 1
   forward complete lines from every batch's results file to the job's results file (the executor follows that one)
   when a batch ends:
@@ -123,8 +126,11 @@ while queue or running:
   if running > allowance for 60 s: stop the youngest batch (its process group), requeue its unreported items
 ```
 
-The batches run under the same wrapper as a whole job: in the enforced copy of the suite's inputs, traced, on the
-job's CPUs. A batch's results file is its own, so lines from different processes never interleave.
+The batches run under the same wrapper as a whole job: in the enforced copy of the suite's inputs, traced (one trace
+prefix: strace names each file by pid), on the job's CPUs. A batch's results file and log are its own, so lines from
+different processes never interleave; its log is appended to the job's when it ends, after a line that says how many
+of its items it reported and how it ended. The loop is `batches.ts` (`runBatches`), so it is tested without a job
+directory; `job.ts` calls it for a suite with `batch` and more than one item.
 
 ## 6. What a requester declares
 
@@ -133,16 +139,26 @@ g.suite({ name: 'torture', …, jobs: 2, upTo: 12, batch: 40, argv: [ …, '--jo
 ```
 
 - `upTo` alone: the runner takes `{jobs}`, nothing else changes.
-- `upTo` with `batch`: the runner must run exactly `GATED_ITEMS`, write only into `{work}`, and be safe beside another
-  process of itself on the same host. The corpus runners, the libc test runner and the spec runner already do; the
-  real-world runner builds a program per process and gains nothing from batches.
-- The runners' own cap of 4 workers (`gcc-torture.ts`, `c-testsuite.ts`, `realworld.ts`, an undocumented echo of
-  "the laptop runs at most `-j4`") goes: the gate's grant is the cap, and the laptop's host has 4 cores.
+- `upTo` with `batch`: the runner must run exactly `GATED_ITEMS`, write only into `{work}` (or a temporary directory
+  of its own), and be safe beside another process of itself on the same host. The corpus runners and the libc test
+  runner already do. The spec suites could too (`--work {work}`), but take about 0.6 minutes each and are left as they
+  are; the real-world runner builds a program per process and gains nothing from batches.
+- Batch sizes come from the runners' start-up, measured on the laptop (a sizing figure, not a timing): the torture
+  runner takes 2.1 s for one program and 3.3 s for forty (about 2 s to start, 30 ms a program, compile and native run),
+  so the torture corpus uses batches of 100 (17 processes for 1,644 programs) and c-testsuite of 40 (6 for 220);
+  libc-test takes 6.6 s for one test, and uses batches of 30 (4 for 120).
+- The corpus runners' cap of 4 workers (`Math.min(4, …)`) stays: a batch runs with `{jobs}` 1, so the cap no longer
+  limits the gate, and it still bounds a run by hand.
+- The `npm test` suites are sized at start (`upTo: 8`). `node --test` takes its concurrency only from its command line
+  (`--test-concurrency` is refused in `NODE_OPTIONS`), so each workspace's test script passes
+  `${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS}` and the suites set `CTK_TEST_JOBS` to `{jobs}`. Unset (by
+  hand), the script runs as before.
 
 ## 7. What users see
 
-`hosts` shows a ranged job as `2–12 workers, 7 now`; `explain` a grant taken back; the dashboard's job data carries the
-grant; the database `jobs.workers`. The scheduler doc, config API, user guide (§3.1 the batch contract, §9.3 writing a
+`hosts` shows a ranged job as `2–12 workers, 7 now (batches of 100)`; the server's log and the dashboard's events a
+grant changed (`resize j7 on uu: 5 workers`); the dashboard's job data carries `workers` and `upTo`; the database
+`jobs.workers`, the largest grant. The scheduler doc, config API, user guide (§3.1 the batch contract, §9.3 writing a
 runner) and CLI doc describe it.
 
 ## 8. Alternatives considered
@@ -173,7 +189,6 @@ runner) and CLI doc describe it.
 1. Design (this), config `upTo` and `batch`, catalogue to demand, schema 3.
 2. Scheduler: grants, growth, shrink, charges per worker; the driver's `resize`; the executor's allowance file.
 3. `job.ts` batches.
-4. Suites: torture, c-testsuite, libc-test and the spec suites batched; `npm test` suites `upTo` with
-   `--test-concurrency={jobs}`; the runners' cap of 4 removed.
+4. Suites: torture, c-testsuite and libc-test batched; `npm test` suites `upTo: 8` with `CTK_TEST_JOBS`.
 5. Docs; tests; deploy; measure with the database (jobs' run times and requests' latency on an idle uu, before and
    after).

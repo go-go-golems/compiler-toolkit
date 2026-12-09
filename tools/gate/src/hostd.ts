@@ -43,6 +43,7 @@ import { cpus, homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { writeAllowance } from '../batches.ts';
 import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
@@ -84,6 +85,9 @@ export interface StartJob {
   commit?: string;
   /** run it in a copy of its suite's declared inputs, traced (tools/gate/job.ts, enforce.ts) */
   enforce?: boolean;
+  /** elastic (CTK-041): its grant at start, and its batch size when it runs in batches (job.ts, batches.ts) */
+  workers?: number;
+  batch?: number;
 }
 
 export interface Tracked {
@@ -178,6 +182,13 @@ export class Hostd {
           return this.startJob(m['job'] as StartJob);
         case 'kill':
           return this.kill(String(m['id']));
+        case 'resize': {
+          // an elastic job's grant changed: its allowance file, which its job.ts reads every half second (CTK-041)
+          const dir = join(this.jobsDir, String(m['id']));
+          const n = Number(m['workers']);
+          if (existsSync(dir) && Number.isInteger(n) && n >= 1) writeAllowance(join(dir, 'workers'), n);
+          return;
+        }
         case 'forget': {
           const dir = join(this.jobsDir, String(m['id']));
           if (existsSync(dir)) writeFileSync(join(dir, 'collected'), '');
@@ -250,6 +261,7 @@ export class Hostd {
     const now = new Date();
     if (!this.trees[j.tree]) utimesSync(join(tree, '.complete'), now, now); // in use: not pruned
     writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env: this.host.env }));
+    if (j.batch && j.workers) writeAllowance(join(dir, 'workers'), j.workers);
     const log = openSync(join(dir, 'agent.log'), 'a');
     // detached: a session of its own (setsid), so it outlives this process and the connection
     const child = spawn(this.node, [join(tree, j.run.tool, 'agent.ts'), '--job', dir], { cwd: tree, detached: true, stdio: ['ignore', log, log] });

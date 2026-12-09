@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { openDb, query } from '../src/db.ts';
+import { DB_VERSION, openDb, query } from '../src/db.ts';
 import { Remote } from '../src/remote.ts';
 import { TIMING } from '../src/scheduler.ts';
 import type { Demand, HostSpec, RequestSpec } from '../src/types.ts';
@@ -162,7 +162,7 @@ test('use model: the largest of the last five figures per family and host, from 
   const m = new UseModel(5);
   for (let k = 0; k < 7; k++) m.add('rw/zstd', '', 'uu', k, k === 0 ? 9 : 1 + k / 10, 1000 * k);
   // the first (9 threads) fell out of the window of five
-  assert.deepEqual(m.get('rw/zstd', '', 'uu'), { threads: 1.6, memKb: 6000, n: 5 });
+  assert.deepEqual(m.get('rw/zstd', '', 'uu'), { threads: 1.6, memKb: 6000, n: 5, workers: 1 });
   assert.equal(m.get('rw/zstd', '', 'bling'), undefined);
   m.add('x', '', 'uu', 1, null, null);
   assert.equal(m.get('x', '', 'uu'), undefined, 'a job with no figures adds nothing');
@@ -176,8 +176,8 @@ test('use model: the largest of the last five figures per family and host, from 
   ins.run('j4', 'rw/lua', null, 0, 60_000, 1.2, null);
   db.close();
   const fromDb = UseModel.fromDb(f);
-  assert.deepEqual(fromDb.get('rw/zstd', 'engine=native', 'uu'), { threads: 1.7, memKb: 3_300_000, n: 2 });
-  assert.deepEqual(fromDb.get('rw/lua', '', 'uu'), { threads: 1.2, n: 1 });
+  assert.deepEqual(fromDb.get('rw/zstd', 'engine=native', 'uu'), { threads: 1.7, memKb: 3_300_000, n: 2, workers: 1 });
+  assert.deepEqual(fromDb.get('rw/lua', '', 'uu'), { threads: 1.2, n: 1, workers: 1 });
 });
 
 test('db: a version-1 file gains the new columns and each sampled job its 90th percentile', () => {
@@ -195,7 +195,7 @@ test('db: a version-1 file gains the new columns and each sampled job its 90th p
   const again = openDb(f);
   const r = again.prepare(`SELECT cpu_p90, charge FROM jobs WHERE id = 'j1'`).get() as { cpu_p90: number; charge: number | null };
   assert.deepEqual([r.cpu_p90, r.charge], [1.5, null]);
-  assert.equal((again.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 2);
+  assert.equal((again.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, DB_VERSION);
   again.close();
 });
 
@@ -206,7 +206,8 @@ const req = (demands: Demand[]): RequestSpec => ({ requester: 'ada', task: 't', 
 test('remote: the model comes from the database at the start and from ends; jobs float over the gate CPUs; load samples carry pressure and memory', async () => {
   const dbFile = join(tmp, 'remote.db');
   const seed = openDb(dbFile);
-  const ins = seed.prepare(`INSERT INTO jobs (server, id, family, variant, host, started_at, ended_at, cpu_p90, peak_rss_kb) VALUES ('old', ?, ?, '', 'here', 0, 600000, 1.0, 1000000)`);
+  // jobs of two cores (the model keeps figures per worker: 0.5 thread and 500,000 KiB each)
+  const ins = seed.prepare(`INSERT INTO jobs (server, id, family, variant, host, started_at, ended_at, cores, cpu_p90, peak_rss_kb) VALUES ('old', ?, ?, '', 'here', 0, 600000, 2, 1.0, 1000000)`);
   for (const f of ['w1', 'w2', 'w3']) ins.run(`j-${f}`, f);
   seed.close();
   const log: string[] = [];
@@ -235,7 +236,7 @@ test('remote: the model comes from the database at the start and from ends; jobs
     j1.startedAt = Date.now() - 60_000;
     const samples = Array.from({ length: 61 }, (_, k) => [Date.now() - 60_000 + k * 1000, k * 2000, 500_000, 2]);
     remote.event('here', { ev: 'end', id: started.find(s => s.id.endsWith(j1.id) || s.id === j1.id)!.id, end: { exit: 0, signal: null, timedOut: false, ms: 60_000, usage: { cpuMs: 120_000, peakRssKb: 500_000, peakProcs: 2, samples } } });
-    assert.deepEqual(remote.sched.use!('w1', '', 'here'), { threads: 2, memKb: 1_000_000, n: 2 });
+    assert.deepEqual(remote.sched.use!('w1', '', 'here'), { threads: 1, memKb: 500_000, n: 2, workers: 1 });
     // pressure above the high mark pauses the host's overcommit, and the sample is recorded
     remote.event('here', { ev: 'load', load: [3, 2, 1], nproc: 4, at: Date.now(), cpuSome: 0.3, memTotalKb: 64 * GiB, memAvailKb: 59 * GiB });
     assert.equal(remote.sched.hosts.get('here')!.paused, true);

@@ -105,6 +105,9 @@ export interface DashJob {
   width: number;
   /** what it counts against its host's cores, when its family was measured to use other than its width (CTK-040) */
   charge?: number;
+  /** elastic (CTK-041): the workers it has now, and the most it may be granted */
+  workers?: number;
+  upTo?: number;
   state: Job['state'];
   queuedAt: number;
   startedAt?: number;
@@ -297,6 +300,7 @@ function jobOf(src: DashSource, j: Job, t: number, live: boolean, outs: ReturnTy
     ...(started && facts.cores ? { cores: facts.cores } : {}),
     width: Math.max(1, j.width ?? j.cores),
     ...(j.charge !== undefined && j.charge !== (j.width ?? j.cores) ? { charge: j.charge } : {}),
+    ...(j.upTo ? { workers: j.workers ?? j.cores, upTo: j.upTo } : {}),
     state,
     queuedAt: j.queuedAt,
     ...(started ? { startedAt: j.startedAt } : {}),

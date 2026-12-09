@@ -94,6 +94,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `cpu_ms`, `peak_rss_kb`, `peak_procs`, `samples` | the host's measurement of its process tree (below); NULL when it was not sampled |
 | `cpu_p90` | the 90th percentile of its busy hardware threads over sliding 10-second windows of its samples: its bursts (schema 2, CTK-040; computed for older jobs when a version-1 file opens). NULL with fewer than 5 windows |
 | `charge`, `mem_kb` | what the scheduler counted it as on its host, in cores, and the memory it predicted for it (CTK-040; the scheduler's `docs/scheduler.md`) |
+| `workers` | an elastic job's largest grant of workers (schema 3, CTK-041); NULL for a fixed job. The scheduler's model divides a job's `cpu_p90` and `peak_rss_kb` by it (by `cores` when NULL) to predict per worker |
 
 ### The views
 
@@ -168,7 +169,7 @@ server restarts; the gate itself goes on.
 
 A file of a newer schema (`PRAGMA user_version`) is not written. Start the server with `--no-db` to record nothing, or
 `--db FILE` for another file. An older one is migrated when it opens: schema 2 (CTK-040) adds the columns marked so
-above and computes `cpu_p90` for every job that has samples.
+above and computes `cpu_p90` for every job that has samples; schema 3 (CTK-041) adds `jobs.workers`.
 
 The server also reads the file once at its start: each family's last five measured jobs per host are what the scheduler
 charges (`docs/scheduler.md`, "How much of a host does a job count?"). Without a database every job is charged its

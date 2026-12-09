@@ -6,7 +6,8 @@ The gate (`@go-go-golems/ctk-gate`) decides what a tree must pass at a given mom
   final tree, and a few more) and the tree's change into the checks that event requires.
 - **gated, one scheduler** for every agent's requests, on a server with executors on the test machines. Identical
   work runs once, an agent's short test is not stuck behind a long run, a job counts the cores its suite was measured
-  to use rather than those it declares (CTK-040), and a timed benchmark gets a quiet machine while it measures.
+  to use rather than those it declares (CTK-040), a suite with a range of workers grows into an idle machine and gives
+  them back when work waits (CTK-041), and a timed benchmark gets a quiet machine while it measures.
 - **Evidence that is safe to reuse.** Every check declares what it reads, every job runs in a copy of only those files
   under `strace`, and an item proven on the same inputs is not run again.
 
@@ -143,6 +144,7 @@ jobs (on the laptop, uu and bling). gated's server and executors use `ssh`, `rsy
 `npm test` here runs the type-check and the tests: the records, verdicts and reporter; root files, ticket references,
 globs and fingerprints; the configuration and its loader; the scheduler's core and the simulated cluster's 28 scenarios;
 the server and executor with real processes; charges, memory planning, CPU pressure and quiet timing by phase
-(`test/overcommit.test.ts`); the planner on recorded pull requests' changes; the plans of
+(`test/overcommit.test.ts`); elastic jobs' grants and the batches that follow them (`test/elastic.test.ts`); the planner
+on recorded pull requests' changes; the plans of
 `.gate.d/` against a snapshot; the import scan; and a toy repository end to end (`test/toy.test.ts`). `npm run
 scenarios` prints the scenarios; `npm run report` writes them to `out/SCENARIOS.md`.

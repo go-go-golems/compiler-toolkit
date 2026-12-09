@@ -4,6 +4,9 @@
 // memory. The model keeps each family's last `window` figures per host and predicts the largest of them: the bursts of
 // the recent past, conservative against a single quiet run. It is filled from the job database at the server's start
 // (fromDb) and from each job's end afterwards (add); the scheduler only reads it.
+//
+// Figures are kept per worker (CTK-041 design §4.2): a job's threads and memory divided by the workers it had (its
+// largest grant, or its cores), so an elastic job is predicted at any grant; a fixed job's prediction is unchanged.
 
 import { DatabaseSync } from 'node:sqlite';
 
@@ -14,6 +17,8 @@ export interface Use {
   memKb?: number;
   /** how many jobs the figures come from */
   n: number;
+  /** the workers the figures are for (the model's: 1, per worker); absent: the job's cores */
+  workers?: number;
 }
 
 interface Figure {
@@ -32,11 +37,12 @@ export class UseModel {
   }
 
   /** one ended job's figures; a job without any (too short, or unsampled) adds nothing */
-  add(family: string, variant: string, host: string, at: number, threads: number | null | undefined, memKb: number | null | undefined): void {
+  add(family: string, variant: string, host: string, at: number, threads: number | null | undefined, memKb: number | null | undefined, workers = 1): void {
     if ((threads ?? null) === null && (memKb ?? null) === null) return;
     const k = key(family, variant, host);
     const list = this.figures.get(k) ?? [];
-    list.push({ at, threads: threads ?? null, memKb: memKb ?? null });
+    const w = Math.max(1, workers);
+    list.push({ at, threads: threads == null ? null : threads / w, memKb: memKb == null ? null : Math.round(memKb / w) });
     list.sort((a, b) => a.at - b.at);
     while (list.length > this.window) list.shift();
     this.figures.set(k, list);
@@ -47,7 +53,7 @@ export class UseModel {
     if (!list?.length) return undefined;
     const t = list.map(f => f.threads).filter((x): x is number => x !== null);
     const m = list.map(f => f.memKb).filter((x): x is number => x !== null);
-    return { ...(t.length ? { threads: Math.max(...t) } : {}), ...(m.length ? { memKb: Math.max(...m) } : {}), n: list.length };
+    return { ...(t.length ? { threads: Math.max(...t) } : {}), ...(m.length ? { memKb: Math.max(...m) } : {}), n: list.length, workers: 1 };
   }
 
   get size(): number {
@@ -61,15 +67,15 @@ export class UseModel {
     try {
       const rows = db
         .prepare(
-          `SELECT family, variant, host, ended_at, cpu_p90, peak_rss_kb FROM (
-             SELECT family, COALESCE(variant, '') AS variant, host, ended_at, cpu_p90, peak_rss_kb,
+          `SELECT family, variant, host, ended_at, cpu_p90, peak_rss_kb, workers FROM (
+             SELECT family, COALESCE(variant, '') AS variant, host, ended_at, cpu_p90, peak_rss_kb, COALESCE(workers, cores, 1) AS workers,
                ROW_NUMBER() OVER (PARTITION BY family, COALESCE(variant, ''), host ORDER BY ended_at DESC) AS k
              FROM jobs WHERE host IS NOT NULL AND ended_at IS NOT NULL AND (cpu_p90 IS NOT NULL OR peak_rss_kb IS NOT NULL)
                AND ended_at - started_at >= 30000)
            WHERE k <= ?`,
         )
-        .all(window) as { family: string; variant: string; host: string; ended_at: number; cpu_p90: number | null; peak_rss_kb: number | null }[];
-      for (const r of rows) model.add(r.family, r.variant, r.host, r.ended_at, r.cpu_p90, r.peak_rss_kb);
+        .all(window) as { family: string; variant: string; host: string; ended_at: number; cpu_p90: number | null; peak_rss_kb: number | null; workers: number }[];
+      for (const r of rows) model.add(r.family, r.variant, r.host, r.ended_at, r.cpu_p90, r.peak_rss_kb, r.workers);
     } finally {
       db.close();
     }

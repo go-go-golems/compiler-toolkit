@@ -13,10 +13,14 @@
 //
 // A tree is a version of each workspace (a unit) that differs from main. The hosts are .gate.d/01-hosts.ts's, with the
 // data every suite of their architecture needs; `vv` is an imagined second x86-64 machine.
+//
+// The configuration is a snapshot, sim/config.json (written by sim/freeze-config.ts), not the live .gate.d/: the
+// scenarios test the scheduler, and a suite a branch adds must not change what they claim (see that script).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { findRoot, loadConfig } from '../load.ts';
+import { findRoot } from '../load.ts';
+import type { Config } from '../config.ts';
 import type { Suite } from '../types.ts';
 import { Catalogue, MIN } from '../src/catalogue.ts';
 import type { Family } from '../src/catalogue.ts';
@@ -44,8 +48,10 @@ export const MODEL_LISTERS = {
   '*': (s: Suite) => (s.report === 'records' ? named(expected(s), PREFIX.find(([p]) => s.name.startsWith(p))?.[1] ?? 'item') : ['ok']),
 };
 
-/** the configuration of the repository this copy of the gate is in (.gate.d/) */
-export const CONFIG = await loadConfig(findRoot(fileURLToPath(new URL('.', import.meta.url))));
+/** the configuration the scenarios simulate: a snapshot of .gate.d/ (sim/config.json; see the header), with the root
+ * of the repository this copy of the gate is in */
+const FROZEN = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8')) as Omit<Config, 'root' | 'origin'> & { origin: [string, Config['origin'] extends Map<string, infer O> ? O : never][] };
+export const CONFIG: Config = { ...FROZEN, root: findRoot(fileURLToPath(new URL('.', import.meta.url))), origin: new Map(FROZEN.origin) };
 
 export const CAT = new Catalogue({
   config: CONFIG,

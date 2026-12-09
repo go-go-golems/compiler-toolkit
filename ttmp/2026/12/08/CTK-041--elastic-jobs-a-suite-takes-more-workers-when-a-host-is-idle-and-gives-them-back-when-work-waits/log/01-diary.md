@@ -181,3 +181,11 @@ means jobs ran on every gate CPU, and `node --test` then ran up to 23 files at o
 
 The floating runs are few and ran beside more work, but none was faster. Running 23 files at once bought nothing and
 used 12 threads, so `--test-concurrency={jobs}` with `upTo: 8` costs these suites nothing measurable.
+
+**The real torture runner in batches (laptop).** I ran 300 programs (lines 400–699 of the native list) in one process
+(`--jobs 1`), and through `runBatches` with batches of 100, three at once:
+- one process: 40.44 s;
+- batched: 24.99 s, `{"code":0,…,"batches":3,"most":3,"requeued":0}`;
+- 300 lines each, the same keys and the same outcomes (292 pass, 8 fail).
+
+The times are a rough laptop figure; the measurement that counts is on uu, from the job database.

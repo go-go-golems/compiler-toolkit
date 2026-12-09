@@ -58,7 +58,7 @@ const TESTS: TestSpec[] = [
   // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
   // V8 and are skipped on the hosts' node (28 of them)
-  { ws: 'apps/js', expect: { 'checks-off': at(179), 'checks-on': at(179) }, arch: ['x64', 'arm64'], minutes: 2, inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/js', expect: { 'checks-off': at(180), 'checks-on': at(180) }, arch: ['x64', 'arm64'], minutes: 2, inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

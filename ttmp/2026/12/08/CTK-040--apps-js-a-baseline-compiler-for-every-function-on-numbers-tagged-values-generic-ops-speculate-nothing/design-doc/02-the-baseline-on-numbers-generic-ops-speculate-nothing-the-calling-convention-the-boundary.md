@@ -181,8 +181,8 @@ Three entries, of which this ticket builds the first and the third and fixes the
    refused). A function with `argv` (rest, `arguments`) adds `(argc: i32, argv: i32)`, the address of the actual
    arguments as for the uniform entry; this ticket refuses such functions.
 2. **Uniform entry** (a call of a function value, CTK-041): `f#call(closure, receiver, newTarget, argc: i32, argv:
-   i32) → tagged`, where `argv` is the address of `argc` tagged words in a caller-allocated area of the caller's mid
-   frame (`stack.slot`). It is one function type for every function, so a function value's code index is an index
+   i32) → tagged`, where `argv` is the address of `argc` tagged words in a caller-allocated area ~~of the caller's mid
+   frame (`stack.slot`)~~ **on CTK-043's root stack (§4.9, decision 1)**. It is one function type for every function, so a function value's code index is an index
    into one table of this type (Wasm's table; natively the module's table) and `call_indirect` calls it. Each
    function's uniform entry is an adapter: it loads the declared parameters (undefined past `argc`) and calls the
    direct entry; a function with `argv` passes `argc` and `argv` on. `new` passes `newTarget` (the callee otherwise
@@ -248,6 +248,48 @@ calls went: int32 calls, generic calls, int32 bailouts that the generic version 
 > host (`instantiate`, `invoke … f#int32` when it applies, `invoke … f#entry`, `get … abort`), reading the int32
 > version's answer first. A process per call is slow but simple and right; the call counts of the corpus programs are
 > small. A persistent host (FIFOs) is the improvement when it matters.
+
+### 4.9 What CTK-041 and CTK-043 ask of this convention (added 2026-12-08, after their designs)
+
+The designs of CTK-041 (strings, function values, exceptions, whole programs) and CTK-043 (a precise copying
+collector) were finished while this ticket was being built; the coordinator relayed three requests. All three are
+accepted. Decisions 1 and 2 change no code of this ticket (it builds no uniform entry and no collector); decision 3
+adds an option.
+
+1. **The uniform call's argument area is on the root stack** (CTK-043 design-doc/01 §5.3 "Arguments", §12 change 1).
+   A callee may read its arguments after a collection has moved objects (a rest array or an `arguments` object
+   allocates), so the area must be a region the collector scans. The caller reserves the `argc` words in its own
+   root-stack area and passes their address as `argv`; the callee reads them there. `argv` is an address into the
+   root stack, which never moves, not into the heap. §4.5 item 2 is changed accordingly (the frame slot is struck).
+   *Alternative not taken:* a mid frame slot registered with the collector by the precise `gcroots` pass: the same
+   information in two places, and a frame slot is not visible to a collector written in rtq without a frame walk.
+   *Invariant this ticket states for CTK-043 to enforce:* **no raw address into the movable heap is live across a
+   call that may allocate.** Compiled JavaScript holds heap values only as tagged values (SSA values of
+   representation `tagged`, which the precise pass spills and reloads); untagged addresses exist only inside a
+   builtin, between computing a field's address and the load or store that uses it, and `runtime/*.rtq` today
+   never calls an allocating function between the two (an allocating builtin allocates last: `Float64ToNumber`,
+   `NumberAdd`'s result). CTK-043's stress mode (a collection at every allocation) is the test of this invariant.
+2. **The uniform signature returns a tagged value** (CTK-041 design-doc/01 §5.6.4 and §5.7.1), so the `exception`
+   sentinel passes through every call. It already does (§4.5 item 2), and so does the direct entry, so a direct call
+   propagates the sentinel the same way. Not tagged, and never called through the function table: int32 versions
+   (i32; §4.2: a function that may throw is not in the number world, and an int32 version that bails out traps, see
+   decision 3), builtins that return `bool` or machine values (CTK-041 §5.7 handles those by testing
+   `pending_exception`), and the boundary entry (`(kind, f64)`, for the interpreter only).
+   *Globals:* CTK-041 renumbers the runtime module's globals (`pending_exception` at 2, `gc_interval` at 3) and
+   CTK-043 adds `root_sp` and its limit (4, 5); this ticket put `abort` at 2 (§4.6). Every use goes through
+   `GLOBAL` in `src/rtq/lib.ts`, so the renumbering is one table; `abort` keeps a global of its own until the host
+   import of CTK-041 (§5.8, `proc_exit`) replaces it.
+3. **A bailout target that is not the interpreter, for whole programs** (CTK-041 design-doc/01 §5.9, and its §12
+   change 3, which allows either answer below). In this ticket an int32 version that leaves int32 traps, and the tier (in the host) calls the generic
+   version with the same arguments. That needs a host between the two. The hook: **`lowerProgram(module, { int32:
+   false })` compiles generic versions only**; every function then has exactly one version, the direct entry, and
+   nothing bails out. CTK-041's whole-program mode starts with that. The better target, CTK-041's proposal, kept for
+   when int32 versions are worth it in whole programs (open question 1): the int32 version's bail block calls the generic
+   direct entry with its original arguments (tagged: they were Smis) and returns its result, so the int32 version
+   returns `tagged` too and the caller cannot tell. Restarting from the start is sound only for a version with no
+   effect before its bailout; the number world has none, and CTK-041's effects (output, stores) would make the int32
+   policy refuse such functions or bail only before the first effect. In both, the bail block is built in one place
+   (`lowerBody`'s `bail`), which is where the change goes.
 
 ## 5. Invariants
 
@@ -318,7 +360,9 @@ Their doubles come from computation, not constants (node's listing prints six di
 
 ## 11. Open questions
 
-- Whether the int32 version is worth keeping once representation selection (step 9) mixes policies per op.
+- Whether the int32 version is worth keeping once representation selection (step 9) mixes policies per op, and in
+  whole programs (§4.9, decision 3).
+- The globals' numbering after CTK-041 and CTK-043 (§4.9, decision 2): one table, `GLOBAL`, to agree on at merge.
 - The arena size (16 MiB) before CTK-043's collector, once whole programs run compiled.
 - Whether builtins that return `bool` should return oddballs for callers that need values (today `bit_to_tagged` in
   the caller does it).

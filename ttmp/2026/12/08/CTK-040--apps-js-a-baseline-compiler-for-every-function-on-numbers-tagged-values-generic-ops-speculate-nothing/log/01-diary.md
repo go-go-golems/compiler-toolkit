@@ -311,3 +311,62 @@ pass on every engine; planted faults in the lowering fail them.
 - `npm run js -- run corpus/oddballs.listing --compiled --engine native --stats --check`.
 - After the fix: `npm test`: `ℹ tests 207 / ℹ pass 179 / ℹ fail 0 / ℹ skipped 28` in each mode (three engine tests
   became two), the checks-on mode `ℹ duration_ms 90188`. The gate's expectation is 179.
+
+## Step 6: what CTK-041 and CTK-043 ask of the calling convention
+
+While the first gate request ran, the coordinator relayed three requests from the finished designs of CTK-041 and
+CTK-043. All three are accepted and written into design-doc/02 as a new §4.9 before any code; only the third
+changes code (an option), since this ticket builds neither the uniform entry nor a collector.
+
+### Prompt Context
+**Coordinator's message (verbatim):** "Coordinator note for CTK-040: the designs of CTK-041 to CTK-045 are finished
+(branch ctk-js/plan, `git show ctk-js/plan:ttmp/2026/12/08/CTK-041--…/design-doc/01-…`, likewise CTK-043). They ask
+three things of your calling convention and policies; please take them into your design document (design first)
+unless you find a reason not to, and record the decision either way:
+1. CTK-043 (a copying collector, Cheney, precise roots on a root stack of tagged words kept by a new precise mode of
+mid's gcroots): the uniform call's argument area must live on that root stack (or be a region the collector scans),
+because a callee may read its arguments after a collection moves objects. No raw pointer may stay live across an
+allocation.
+2. CTK-041 (exceptions as a returned `exception` sentinel with the value in a `pending_exception` global, not mid's
+exn ops, since the mid→Wasm emitter has no exn emission): the uniform signature must return a tagged value, so that
+the sentinel can pass through every call.
+3. CTK-041 (whole programs compiled, no interpreter beside them): a function compiled under the int32 policy needs a
+bailout target that is not the interpreter — falling back to its own generic compiled version — or else compile
+everything generically in whole-program mode. Leave a clean hook for that.
+These are not timing questions; no timing still holds."
+**Assistant interpretation:** record decisions in design-doc/02 first; change code only where a hook is needed.
+
+### What I did
+- Read CTK-041 design-doc/01 §2 (what it assumes from CTK-040), §5.1 (globals), §5.6.4, §5.7.1, §12 (its proposed
+  changes, number 3 being the bailout target) and CTK-043 design-doc/01 §5.3 (root stack, "Arguments") on
+  `ctk-js/plan`.
+- design-doc/02: §4.9 with the three decisions, their alternatives and the invariant "no raw address into the
+  movable heap is live across a call that may allocate"; §4.5 item 2's "caller's mid frame (`stack.slot`)" struck
+  and pointed at §4.9; two open questions (int32 versions in whole programs; the globals' numbering).
+- `lowerProgram(module, { int32: false })` and `compileProgram(…, { int32 })`: generic versions only.
+  `test/generic.test.ts`: the ten numbers-only programs run on Wasm with int32 versions off, with node's output, no
+  `#int32` function in the module, no int32 call, no bailout.
+
+### Why
+- Decision 1: `argv` pointing into the root stack (which never moves) keeps the uniform entry's signature; a frame
+  slot would need a frame walk the rtq collector cannot do.
+- Decision 2 needed nothing: both the uniform and direct entries already return `tagged`.
+- Decision 3: generic-only is the hook that works today with no new lowering; the int32 → generic bail block
+  (CTK-041's proposal) needs int32 versions to return tagged and is sound only before the first effect; recorded as
+  the path when int32 versions earn their place.
+
+### What warrants a second pair of eyes
+- **The globals conflict**: this ticket put `abort` at global 2; CTK-041 §5.1 puts `pending_exception` at 2 and
+  `gc_interval` at 3, CTK-043 `root_sp` and its limit at 4 and 5. All uses go through `GLOBAL` in
+  `apps/js/src/rtq/lib.ts`, so it is one table to renumber when CTK-041 lands; recorded as an open question.
+
+### Code review instructions
+- design-doc/02 §4.9; `apps/js/src/lower.ts` (`LowerOptions.int32`), `apps/js/test/generic.test.ts` (the new test).
+
+### What worked
+- `npm run gate -- test --base fdea7d4` on 4c6c61e (before this step): **r1769 PASS** after 4:30, 16 items (6 run, 10
+  already proven): `test/apps/js @x64 uu checks-off 179 (28 skipped), checks-on 179 (28 skipped)`, the same on
+  `@arm64 bling`, and the 14 typechecks. (My client's `timeout 120` cut its wait; `npm run gate -- wait r1769` gave
+  the verdict.)
+- After this step: `npm test` in apps/js: `ℹ tests 208 / ℹ pass 180 / ℹ fail 0 / ℹ skipped 28`, each mode. The
+  gate's expectation is 180.

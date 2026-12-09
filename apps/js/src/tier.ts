@@ -144,9 +144,9 @@ export interface Tier {
 const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) === a && !Object.is(a, -0);
 
 /** Compile a program for an engine (by default WebAssembly in this process); `optimize` runs mid's optimizer first
- * (default on). */
-export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; optimize?: boolean } = {}): Tier {
-  const program = lowerProgram(module);
+ * (default on); `int32: false` compiles the generic versions only (lowerProgram's option). */
+export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; optimize?: boolean; int32?: boolean } = {}): Tier {
+  const program = lowerProgram(module, { int32: opts.int32 });
   if (opts.optimize !== false) optimizeMid(program.ir);
   const engine = engineFor(program, opts.engine ?? 'wasm');
   const stats: TierStats = { int32Calls: 0, int32Bailouts: new Map(), genericCalls: 0, declined: 0, aborts: new Map() };

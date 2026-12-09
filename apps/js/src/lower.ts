@@ -30,7 +30,8 @@ import { declaredParams } from './ir.ts';
 import { defineEntry } from './boundary.ts';
 import { checkElimination } from './checks.ts';
 import { speculate, speculateGeneric } from './speculate.ts';
-import { ARG_REP, ARITH, INT32_MIN, checksOf } from './tjs.ts';
+import type { Speculation } from './speculate.ts';
+import { ARG_REP, ARITH, INT32_MIN, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
 import { RuntimeModule } from './rtq/lib.ts';
@@ -116,6 +117,10 @@ export interface Lowered {
 export interface LowerOptions {
   /** remove the checks tjs's facts make impossible (checks.ts); default on */
   eliminate?: boolean;
+  /** lowerProgram: compile int32 versions beside the generic ones (default on). Off, every function has one version,
+   * the generic one, and nothing bails out: what a whole program with no interpreter beside it uses until int32
+   * versions bail out to their generic version (design-doc/02 §4.9, decision 3) */
+  int32?: boolean;
 }
 
 /** ign to mid for every integer function of the module: speculate, eliminate checks, lower. Function i of the module is
@@ -170,7 +175,7 @@ export const entryName = (f: string): string => `${f}#entry`;
 
 /** ign to one mid module for a whole program: both policies, the builtins, the heap, the entries. */
 export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): CompiledProgram {
-  const int32 = speculate(module);
+  const int32: Speculation = opts.int32 === false ? { tjs: Tjs.module(), rejected: new Map() } : speculate(module);
   if (opts.eliminate !== false) int32.tjs.apply(checkElimination);
   const generic = speculateGeneric(module);
   // the constant pool: a HeapNumber for each number constant that is not a Smi, after the fixed objects' space

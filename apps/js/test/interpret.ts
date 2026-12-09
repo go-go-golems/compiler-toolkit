@@ -9,7 +9,7 @@ import type { EngineName, Tier } from '../src/index.ts';
 
 /** run a translated program with a console that collects what it prints; `compiled`: with its compiled code first, on
  * this engine (CTK-040's tier: int32 versions, then generic versions) */
-export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void): { out: string; runtime: HostRuntime; tier: Tier | null } {
+export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void, int32 = true): { out: string; runtime: HostRuntime; tier: Tier | null } {
   const { module, skipped } = translate(importProgram(listing));
   assert.deepEqual(skipped.map(s => s.error.message), []);
   module.apply(tk.std.verifySSA);
@@ -21,7 +21,7 @@ export function interpret(listing: string, compiled: false | EngineName = false,
     },
   });
   const runtime = new HostRuntime(module, Object.create(globalThis, { console: { value: new Console(sink) } }));
-  const tier = compiled ? compileProgram(module, { engine: compiled }) : null;
+  const tier = compiled ? compileProgram(module, { engine: compiled, int32 }) : null;
   if (tier) runtime.compiled = tier.compiled;
   configure?.(runtime, tier);
   try {

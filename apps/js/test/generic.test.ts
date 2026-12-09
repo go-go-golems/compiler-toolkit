@@ -124,6 +124,18 @@ for (const [engine, skip] of [['wasm', false], ['native', NO_NATIVE]] as [Engine
     }
   });
 
+test('with int32 versions off (whole programs, design-doc/02 §4.9), the generic versions alone run every numbers-only program', () => {
+  for (const program of NUMBERS_ONLY) {
+    const { out, runtime, tier } = interpret(fixture(program).listing, 'wasm', undefined, false);
+    assert.equal(out, fixture(program).stdout, program);
+    assert.ok([...tier!.program.functions.values()].every(f => f.int32 === null), program);
+    assert.ok(!tier!.program.names.some(n => n.endsWith('#int32')), program);
+    assert.deepEqual([tier!.stats.int32Calls, runtime.bailouts, [...runtime.calls.keys()]], [0, 0, ['main']], program);
+    assert.equal(tier!.stats.genericCalls, runtime.compiledCalls, program);
+    tier!.close();
+  }
+});
+
 /** how each corpus function is compiled: int32 and generic, generic only, or refused */
 function coverage(): { int32: number; generic: number; refused: number; functions: number; reasons: Map<string, number> } {
   const c = { int32: 0, generic: 0, refused: 0, functions: 0, reasons: new Map<string, number>() };

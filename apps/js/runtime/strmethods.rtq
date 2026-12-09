@@ -444,12 +444,18 @@ transitioning builtin StringPrototypeConcat(closure: Object, receiver: Object, n
 }
 
 transitioning builtin StringPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (Is<JSPrimitiveWrapper>(receiver) && Is<String>(UnsafeCast<JSPrimitiveWrapper>(receiver).value)) {
+    return UnsafeCast<JSPrimitiveWrapper>(receiver).value;
+  }
   if (!Is<String>(receiver)) {
     ThrowTypeError("String.prototype.toString requires that 'this' be a String");
   }
   return receiver;
 }
 transitioning builtin StringPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (Is<JSPrimitiveWrapper>(receiver) && Is<String>(UnsafeCast<JSPrimitiveWrapper>(receiver).value)) {
+    return UnsafeCast<JSPrimitiveWrapper>(receiver).value;
+  }
   if (!Is<String>(receiver)) {
     ThrowTypeError("String.prototype.valueOf requires that 'this' be a String");
   }

@@ -9,27 +9,134 @@ extern transitioning macro Call2(Object, Object, Object, Object): Object;
 extern macro GetArgument(int32, int32, int32): Object;
 
 // ---------------------------------------------------------------- calls (§5.6.4)
-// a call of any value with the uniform signature: a function's code through the function table, anything else a
-// TypeError (`x is not a function`, x as the interpreter names it: V8 names the callee's source text, open question 8)
+// a call of any value with the uniform signature: a function's code through the function table, a bound function's
+// target with its bound receiver and arguments first, anything else a TypeError (`x is not a function`, x as the
+// interpreter names it: V8 names the callee's source text, CTK-JS-003's open question 8)
 transitioning builtin CallFunction(callee: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   typeswitch (callee) {
     case (f: JSFunction): return CallCode(f.code, f, receiver, newTarget, argc, argv);
+    case (b: JSBoundFunction): return CallBound(b, newTarget, argc, argv);
     case (o: JSReceiver): ThrowTypeError("object is not a function");
     case (Object): ThrowTypeError(StringAdd(ToString(callee), " is not a function"));
   }
 }
 
-// new callee(...args) with new.target: a built-in constructor (shared function info flag 8) makes its object itself;
-// a constructor written in JavaScript needs the object model of CTK-JS-004
+// the root stack (CTK-JS-003 design-doc/01 §13.2): n words reserved (their address), released, written
+extern macro ReserveRootStack(int32): int32;
+extern macro ReleaseRootStack(int32): void;
+extern macro StoreRootStack(int32, int32, Object): void;
+
+// a call with the arguments in a FixedArray: copied to the root stack for the call, released after it (also when it
+// threw)
+transitioning builtin CallWithArgumentArray(f: Object, receiver: Object, newTarget: Object, args: FixedArray): Object {
+  const n: int32 = args.length;
+  const base: int32 = ReserveRootStack(n);
+  let i: int32 = 0;
+  while (i < n) {
+    StoreRootStack(base, i, args.objects[i]);
+    i = i + 1;
+  }
+  let r: Object = UndefinedConstant();
+  try {
+    r = CallFunction(f, receiver, newTarget, n, base);
+  } catch (e: Object) {
+    ReleaseRootStack(base);
+    Throw(e);
+  }
+  ReleaseRootStack(base);
+  return r;
+}
+
+// Construct with the arguments in a FixedArray
+transitioning builtin ConstructWithArgumentArray(f: Object, newTarget: Object, args: FixedArray): Object {
+  const n: int32 = args.length;
+  const base: int32 = ReserveRootStack(n);
+  let i: int32 = 0;
+  while (i < n) {
+    StoreRootStack(base, i, args.objects[i]);
+    i = i + 1;
+  }
+  let r: Object = UndefinedConstant();
+  try {
+    r = Construct(f, newTarget, n, base);
+  } catch (e: Object) {
+    ReleaseRootStack(base);
+    Throw(e);
+  }
+  ReleaseRootStack(base);
+  return r;
+}
+
+// a bound function's target called with its bound arguments then argc arguments at argv
+transitioning builtin CallBound(b: JSBoundFunction, newTarget: Object, argc: int32, argv: int32): Object {
+  const bound: FixedArray = b.boundArguments;
+  const args: FixedArray = new FixedArray{length: bound.length + argc};
+  let i: int32 = 0;
+  while (i < bound.length) {
+    args.objects[i] = bound.objects[i];
+    i = i + 1;
+  }
+  let k: int32 = 0;
+  while (k < argc) {
+    args.objects[i + k] = GetArgument(argc, argv, k);
+    k = k + 1;
+  }
+  if (newTarget == UndefinedConstant()) {
+    return CallWithArgumentArray(b.target, b.boundThis, UndefinedConstant(), args);
+  }
+  // new on a bound function: new.target is the target when it was the bound function
+  let nt: Object = newTarget;
+  if (nt == b) {
+    nt = b.target;
+  }
+  return ConstructWithArgumentArray(b.target, nt, args);
+}
+
+// whether x is a constructor: a function whose map says so (the closures), a built-in constructor (shared function info
+// flag 16), a bound function of a constructor
+builtin IsConstructor(x: Object): bool {
+  typeswitch (x) {
+    case (f: JSFunction): return (f.map.bitField & 2) != 0 || (f.shared.flags & 16) != 0;
+    case (b: JSBoundFunction): return IsConstructor(b.target);
+    case (Object): return false;
+  }
+}
+
+// new callee(...args) with new.target (CTK-JS-004 design-doc/01 §5.3): a built-in constructor (shared function info
+// flag 8) makes its object itself; a function written in JavaScript is called with a new object of its initial map
+// (newTarget's), and gives its result when that is an object, else the new object
 transitioning builtin Construct(callee: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!IsConstructor(callee)) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(callee), " is not a constructor"));
+  }
   typeswitch (callee) {
     case (f: JSFunction): {
-      if ((f.shared.flags & 8) == 0) {
-        Abort(5);
+      if ((f.shared.flags & 8) != 0) {
+        return CallCode(f.code, f, UndefinedConstant(), newTarget, argc, argv);
       }
-      return CallCode(f.code, f, UndefinedConstant(), newTarget, argc, argv);
+      let nt: JSFunction = f;
+      if (Is<JSFunction>(newTarget)) {
+        nt = UnsafeCast<JSFunction>(newTarget);
+      }
+      const receiver: JSObject = AllocateJSObjectFromMap(InitialMap(nt));
+      const r: Object = CallCode(f.code, f, receiver, newTarget, argc, argv);
+      if (Is<JSReceiver>(r)) {
+        return r;
+      }
+      return receiver;
     }
-    case (Object): ThrowTypeError(StringAdd(ToString(callee), " is not a constructor"));
+    case (b: JSBoundFunction): return CallBound(b, newTarget, argc, argv);
+    case (Object): Abort(6);
+  }
+}
+
+// a value named in a message: a function by its name, anything else by ToString (a TypeError message must not run
+// JavaScript twice; objects as V8 names them: #<Object>)
+transitioning macro ToStringForMessage(x: Object): String {
+  typeswitch (x) {
+    case (f: JSFunction): return f.shared.name;
+    case (JSReceiver): return "#<Object>";
+    case (Object): return ToString(x);
   }
 }
 
@@ -40,8 +147,7 @@ macro IsCallable(x: Object): bool {
   }
 }
 
-// the receiver a sloppy function sees: the global object for undefined and null; a primitive would become a wrapper
-// object, which CTK-JS-004 adds (until then it aborts)
+// the receiver a sloppy function sees: the global object for undefined and null, a wrapper object for a primitive
 builtin ConvertReceiver(receiver: Object): Object {
   if (receiver == UndefinedConstant() || receiver == NullConstant()) {
     return GlobalObject();
@@ -49,7 +155,63 @@ builtin ConvertReceiver(receiver: Object): Object {
   if (Is<JSReceiver>(receiver)) {
     return receiver;
   }
-  Abort(5);
+  return WrapPrimitive(receiver);
+}
+
+// ---------------------------------------------------------------- ToObject, instanceof (§5.3, §5.4)
+extern macro StringWrapperMap(): Map;
+extern macro NumberWrapperMap(): Map;
+extern macro BooleanWrapperMap(): Map;
+
+// a primitive's wrapper object (new String("a"), Object(1))
+builtin WrapPrimitive(x: Object): JSPrimitiveWrapper {
+  let map: Map = NumberWrapperMap();
+  if (Is<String>(x)) {
+    map = StringWrapperMap();
+  } else if (x == TrueConstant() || x == FalseConstant()) {
+    map = BooleanWrapperMap();
+  }
+  return new JSPrimitiveWrapper{map: map, properties: EmptyFixedArrayConstant(), elements: EmptyFixedArrayConstant(), value: x};
+}
+
+// ToObject: an object is itself, a primitive its wrapper; undefined and null throw
+transitioning builtin ToObject(x: Object): JSReceiver {
+  typeswitch (x) {
+    case (r: JSReceiver): return r;
+    case (Object): {
+      if (x == UndefinedConstant() || x == NullConstant()) deferred {
+        ThrowTypeError("Cannot convert undefined or null to object");
+      }
+      return WrapPrimitive(x);
+    }
+  }
+}
+
+// o instanceof c (Symbol.hasInstance comes with CTK-JS-006): c must be callable; a bound function's target stands for
+// it; else OrdinaryHasInstance: c.prototype along o's prototype chain
+transitioning builtin InstanceOf(o: Object, c: Object): Boolean {
+  if (!IsCallable(c)) deferred {
+    ThrowTypeError("Right-hand side of 'instanceof' is not callable");
+  }
+  let callable: Object = c;
+  while (Is<JSBoundFunction>(callable)) {
+    callable = UnsafeCast<JSBoundFunction>(callable).target;
+  }
+  if (!Is<JSReceiver>(o)) {
+    return FalseConstant();
+  }
+  const p: Object = GetProperty(callable, "prototype");
+  if (!Is<JSReceiver>(p)) deferred {
+    ThrowTypeError("Function has non-object prototype 'undefined' in instanceof check");
+  }
+  let q: Object = PrototypeOf(UnsafeCast<JSReceiver>(o));
+  while (q != NullConstant()) {
+    if (q == p) {
+      return TrueConstant();
+    }
+    q = PrototypeOf(UnsafeCast<JSReceiver>(q));
+  }
+  return FalseConstant();
 }
 
 // ---------------------------------------------------------------- primitives

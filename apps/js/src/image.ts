@@ -13,7 +13,7 @@
 // `finish` writes the string table last, when every string is known.
 
 import { classLayout, fieldOffset, instanceType, runtimeClass, stringHashField } from './rtq/classes.ts';
-import { HEAP_OBJECT_TAG, LAYOUT, MAP_BITS, ROOT_ADDRESS, ROOT_MAPS, TAGGING, fixedObjects, isSmiNumber, root } from './rtq/heap.ts';
+import { ELEMENTS_KIND, HEAP_OBJECT_TAG, LAYOUT, MAP_BITS, ROOT_ADDRESS, ROOT_MAPS, TAGGING, bitField2, fixedObjects, isSmiNumber, root } from './rtq/heap.ts';
 import { lineage } from './rtq/types.ts';
 import type { ImageRefs } from './rtq/lib.ts';
 
@@ -35,11 +35,27 @@ const oneByte = (s: string): boolean => {
 /** the smallest power of two at least n */
 const pow2 = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(n, 1)));
 
-/** a property for a dictionary: its key (a string), its value (a tagged value), its attributes */
+/** a property for a dictionary: its key (a string), its value (a tagged value), its attributes (and the kind bit 8:
+ * an accessor, whose value is an AccessorPair or an AccessorInfo) */
 export interface Property {
   key: string;
   value: number;
   attrs?: number;
+}
+
+/** a descriptor of a fast map (CTK-JS-004 design-doc/01 §5.2): a native accessor (its AccessorInfo id) or a field */
+export type Descriptor = { key: string; attrs: number } & ({ accessor: number } | { field: number });
+/** descriptor details: attributes bits 0-2, kind bit 3, location bit 4, field index bits 8-23 */
+export const detailsOf = (d: Descriptor): number => ('accessor' in d ? d.attrs | 8 | 16 : d.attrs | (d.field << 8));
+/** the native accessors (runtime/objects.rtq NativeAccessorGet) */
+export const ACCESSOR = { functionName: 0, functionLength: 1, functionPrototype: 2, arrayLength: 3, stringWrapperLength: 4 } as const;
+
+/** a map of the image: its class, prototype, bits, elements kind, in-object slots and descriptors */
+export interface MapSpec {
+  bits?: number;
+  kind?: number;
+  inObject?: number;
+  descriptors?: Descriptor[];
 }
 
 /** the image objects made on demand, by name: the first `object(name)` of an image makes it (tables of the runtime,
@@ -195,19 +211,53 @@ export class Image implements ImageRefs {
     return this.fixedArray(slots);
   }
 
-  /** a map of a class with several maps (JSObject's, JSFunction's), with its prototype and bits */
-  map(cls: string, prototype: number, bits: number = MAP_BITS.dictionary | MAP_BITS.extensible): number {
+  /** a map of a class with several maps (JSObject's, JSFunction's), with its prototype and bits: a dictionary map by
+   * default; a fast map with in-object slots and descriptors when the spec gives them */
+  map(cls: string, prototype: number, bits: number = MAP_BITS.dictionary | MAP_BITS.extensible, spec: MapSpec = {}): number {
     const at = this.make('Map', root('Map'));
+    const inObject = spec.inObject ?? 0;
+    const ds = spec.descriptors ?? [];
     this.set(at, 'Map', 'instanceType', instanceType(cls));
-    this.set(at, 'Map', 'instanceSize', classLayout(cls).size);
+    this.set(at, 'Map', 'instanceSize', classLayout(cls).size + inObject * TAGGING.fieldSize);
     this.set(at, 'Map', 'bitField', bits);
+    this.set(at, 'Map', 'bitField2', bitField2(spec.kind ?? ELEMENTS_KIND.holey, inObject));
     this.set(at, 'Map', 'prototype', prototype);
+    this.set(at, 'Map', 'ownDescriptors', ds.length);
+    this.set(at, 'Map', 'numberOfFields', ds.filter(d => 'field' in d).length);
+    this.set(at, 'Map', 'descriptors', ds.length ? this.descriptorArray(ds) : root('empty_fixed_array'));
+    this.set(at, 'Map', 'transitions', root('undefined'));
+    this.set(at, 'Map', 'backPointer', root('undefined'));
+    this.set(at, 'Map', 'prototypeInfo', root('undefined'));
     return tag(at);
+  }
+  /** a DescriptorArray: the number of descriptors, then (key, details, value) triples (an accessor's value its
+   * AccessorInfo, a field's the_hole) */
+  descriptorArray(ds: Descriptor[]): number {
+    const slots = [smi(ds.length)];
+    for (const d of ds) slots.push(this.string(d.key), smi(detailsOf(d)), 'accessor' in d ? this.accessorInfo(d.accessor) : root('the_hole'));
+    return this.fixedArray(slots, root('DescriptorArray'));
+  }
+  /** the AccessorInfo of a native accessor (one per id) */
+  accessorInfo(id: number): number {
+    return this.named_(`AccessorInfo${id}`, () => {
+      const at = this.make('AccessorInfo');
+      this.set(at, 'AccessorInfo', 'id', smi(id));
+      return tag(at);
+    });
+  }
+  /** record a transition of an image map (a TransitionArray of (key, details, target) triples): the elements-kind
+   * transitions between the image's array maps */
+  transitions(map: number, entries: [key: number, details: number, target: number][]): void {
+    this.set(map - HEAP_OBJECT_TAG, 'Map', 'transitions', this.fixedArray(entries.flatMap(([k, d, t]) => [k, smi(d), t]), root('TransitionArray')));
+  }
+  /** set a map's back pointer */
+  backPointer(map: number, back: number): void {
+    this.set(map - HEAP_OBJECT_TAG, 'Map', 'backPointer', back);
   }
 
   /** a JSObject (or subclass) in dictionary mode with these properties: its tagged pointer. Its dictionary may be given
    * later (`setProperties`), so that objects that point to each other can be made. */
-  jsObject(cls: 'JSObject' | 'JSGlobalObject', map: number, props: Property[] = []): number {
+  jsObject(cls: 'JSObject' | 'JSGlobalObject' | 'JSArray', map: number, props: Property[] = []): number {
     const at = this.make(cls, map);
     this.set(at, cls, 'properties', this.dictionary(props));
     this.set(at, cls, 'elements', root('empty_fixed_array'));
@@ -221,13 +271,14 @@ export class Image implements ImageRefs {
     this.set(o - HEAP_OBJECT_TAG, cls, 'properties', this.dictionary(props));
   }
 
-  /** a shared function info */
-  sharedFunctionInfo(name: string, length: number, flags: number, code: number): number {
+  /** a shared function info (expected: the distinct `this.x =` stores of its code) */
+  sharedFunctionInfo(name: string, length: number, flags: number, code: number, expected = 0): number {
     const at = this.make('SharedFunctionInfo');
     this.set(at, 'SharedFunctionInfo', 'name', this.string(name));
     this.set(at, 'SharedFunctionInfo', 'formalParameterCount', smi(length));
     this.set(at, 'SharedFunctionInfo', 'flags', flags);
     this.set(at, 'SharedFunctionInfo', 'code', code);
+    this.set(at, 'SharedFunctionInfo', 'expectedProperties', expected);
     return tag(at);
   }
 
@@ -239,6 +290,7 @@ export class Image implements ImageRefs {
     this.set(at, 'JSFunction', 'shared', sfi);
     this.set(at, 'JSFunction', 'context', context);
     this.set(at, 'JSFunction', 'code', code);
+    this.set(at, 'JSFunction', 'prototypeOrInitialMap', root('the_hole'));
     return tag(at);
   }
 

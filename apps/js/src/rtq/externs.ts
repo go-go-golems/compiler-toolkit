@@ -8,6 +8,7 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
+import { LAYOUT } from './heap.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
 
@@ -20,6 +21,9 @@ export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 
 /** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext',
+  // the object model's maps that may change at run time (CTK-JS-004 design-doc/01 §13.1), the root maps of object
+  // literals by in-object count, the array prototype
+  'ObjectFunctionMap', 'FunctionMap', 'PackedArrayMap', 'HoleyArrayMap', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
@@ -77,8 +81,34 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   EmptyFixedArrayConstant: rt => rt.root('empty_fixed_array'),
   ObjectMapConstant: rt => rt.root('ObjectMap'),
   NullPrototypeObjectMapConstant: rt => rt.root('NullPrototypeObjectMap'),
-  SloppyFunctionMapConstant: rt => rt.root('SloppyFunctionMap'),
-  StrictFunctionMapConstant: rt => rt.root('StrictFunctionMap'),
+  // the object model (CTK-JS-004 design-doc/01 §13.2): an object of a map's instanceSize, its words past the map Smi
+  // zero; tagged fields at offsets computed at run time (StoreTaggedField: CTK-JS-005's write barrier goes here); the
+  // roots' maps never change
+  AllocateFromMap: (rt, [map]) => {
+    const b = rt.b as unknown as Record<string, (...a: unknown[]) => V>;
+    const size = rt.loadInt32Field(map, fieldOffset('Map', 'instanceSize', rt.tagging));
+    const at = rt.allocate(size);
+    rt.store({ addr: at, offset: 0 }, rt.module.tagged, map);
+    rt.fillWords(b['i32.add'](at, rt.int32(rt.tagging.fieldSize)), b['i32.add'](at, size), rt.taggedConst(0));
+    return rt.tagPointer(at);
+  },
+  LoadTaggedField: (rt, [o, offset]) => rt.load({ addr: rt.b['i32.add'](rt.address(o), rt.b['i32.sub'](offset, rt.int32(1))), offset: 0 }, rt.module.tagged),
+  StoreTaggedField: (rt, [o, offset, v]) => {
+    rt.store({ addr: rt.b['i32.add'](rt.address(o), rt.b['i32.sub'](offset, rt.int32(1))), offset: 0 }, rt.module.tagged, v);
+    return undefined;
+  },
+  TaggedSize: rt => rt.int32(rt.tagging.fieldSize),
+  IsRootMap: (rt, [map]) => rt.b['i32.lt_u'](rt.address(map), rt.int32(LAYOUT.allocationStart)),
+  // the root stack, for calls whose arguments are counted at run time (Function.prototype.apply, bound functions)
+  ReserveRootStack: (rt, [n]) => rt.reserveRootsDynamic(n),
+  ReleaseRootStack: (rt, [base]) => {
+    rt.releaseRoots(base);
+    return undefined;
+  },
+  StoreRootStack: (rt, [base, i, v]) => {
+    rt.store({ addr: rt.b['i32.add'](base, rt.b['i32.shl'](i, rt.int32(3))), offset: 0 }, rt.module.tagged, v);
+    return undefined;
+  },
   // the program: whether it is strict code (sloppy when a module has no program)
   StrictMode: rt => rt.int32(rt.module.strict ? 1 : 0),
   // between int32 and uint32: the same bits

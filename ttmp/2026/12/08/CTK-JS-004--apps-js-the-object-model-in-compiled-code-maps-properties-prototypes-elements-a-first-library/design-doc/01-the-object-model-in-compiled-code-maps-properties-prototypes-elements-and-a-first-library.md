@@ -542,3 +542,55 @@ The index says: the whole corpus compiles; fast-deep-equal runs compiled, native
    for safe integers, `typeof`, `ToString`, `===`), and full BigInt arithmetic waits for a package that needs it.
 4. **Minimal Date and RegExp objects here**, because fast-deep-equal's driver compares two Dates and two regular
    expressions without matching. RegExp matching stays CTK-JS-006's.
+
+## 13. Changes made while building (2026-12-09)
+
+The decisions above stand except where this section says otherwise; each entry names the section it changes, what is
+built instead, and why. Superseded text above is left as it was written.
+
+1. **§5.1, §5.7 the roots are immutable; mutable maps live in the image.** CTK-JS-005's card table covers only the
+   image (`[allocationStart, image end)`): the roots region must never point into the heap. A map that may gain a
+   transition or a PrototypeInfo at run time is therefore never a root: the `{}` map, the array maps, the closures'
+   function map and every built-in object's own map are image objects (named, through `IMAGE_OBJECTS`). The roots keep
+   the maps that never change: one per class with a single map (strings, FixedArray and its subclasses, the new
+   `DescriptorArray`, `TransitionArray`, `PropertyArray`, `AccessorPair`, `AccessorInfo`, `PrototypeInfo`), the
+   dictionary maps `ObjectMap` and `NullPrototypeObjectMap`, the global object's, and `BuiltinFunctionMap` (CTK-JS-003's
+   strict function map, a dictionary map, renamed: the built-in functions'). A PrototypeInfo is never stored on a root
+   map (§5.4's cache is skipped for a prototype whose map is a root). The `Map` grows to 72 bytes, so the roots no
+   longer fit below 2048: the host space moves to 4096 and the image to 8192 (`LAYOUT`).
+2. **§5.2 fields: offsets and allocation.** The collector visits a JSObject's words from its class's size up to its
+   map's `instanceSize` (CTK-JS-005 §5.9), so in-object slots follow the class's own fields and field index f < the
+   in-object count n is at `instanceSize - 8 × (n - f)` (V8's `GetInObjectPropertyOffset`), not `24 + 8f`: a subclass
+   (`JSArgumentsObject`, `JSRegExp`) keeps its fields and has in-object slots after them. rtq's `new` allocates a
+   class's size, so an object of a map with in-object slots is made by the extern macro `AllocateFromMap(map)`: the
+   map's `instanceSize` bytes from rtq's allocation path (`Rt.allocate`), the map stored, every other word Smi zero
+   (a valid tagged value for the collector; an in-object slot beyond `numberOfFields` is never read), then the class's
+   fields stored by rtq. A field at an offset computed at run time is read and written by the extern macros
+   `LoadTaggedField(o, offset)` and `StoreTaggedField(o, offset, v)` (§5.9's macro): the latter is the one store of a
+   tagged value that rtq's lowering does not see, so CTK-JS-005's `writeBarrier` is called in its binding at the merge.
+3. **§5.1 `unusedFields` → `numberOfFields`.** The map records how many of its descriptors are fields (the next
+   field's index) instead of the free slots. Whether the property array must grow is decided per object by its
+   length: a field index f ≥ n needs `f - n < properties.length`, else the array grows by 3 (V8's `kFieldsAdded`). Two
+   objects with one map may have property arrays of different lengths (after a delete of the last property moved one
+   back); both are correct.
+4. **§5.2 transitions: a TransitionArray or nothing.** `Map.transitions` is `undefined` or a TransitionArray (a FixedArray
+   of (key, details Smi, target map) triples); the single-transition encoding (a Map in the field) is a memory
+   optimization and is left out (principle 1). An elements-kind transition has the key Smi(kind) and details -1.
+5. **§5.2 accessor pairs live in dictionary mode.** Defining an accessor property (`get x() {}` in a literal,
+   `Object.defineProperty`, `defineProperties`) normalizes a fast-mode object first; descriptors of fast maps hold only
+   fields and the image's native accessors (AccessorInfo). V8 keeps AccessorPairs in descriptors; doing so here would
+   need accessor transitions, which exist for speed. acorn's `Parser.prototype` is therefore a dictionary.
+6. **§5.7 the built-in objects stay in dictionary mode** (CTK-JS-003's), each with its own image map. V8 makes them
+   fast after bootstrapping; that is unobservable and speeds lookups only. The program's own prototypes
+   (`Vec.prototype`) are fast.
+7. **§5.2 native accessors for functions.** Closures have the image map `FunctionMap` (fast, callable, constructor)
+   with three descriptors: `length` and `name` (AccessorInfo FunctionLength, FunctionName; read-only, not enumerable,
+   configurable) and `prototype` (AccessorInfo FunctionPrototype; writable, not enumerable, not configurable).
+   CTK-JS-003's hard-wired case in `GetOwnProperty` goes. The built-in functions (dictionary mode) get `length` and
+   `name` as data properties of their dictionaries in the image. An AccessorInfo shows as a data property (its value
+   read through its getter), as V8 shows its own.
+8. **§5.5 element indices are Smis.** An integer index is an element when it is in [0, 2^31 - 2]; an array index from
+   2^31 - 1 to 2^32 - 2 is stored as a named property (so it does not extend an array's `length`): a known difference
+   from the specification, for indices no corpus program or ladder package uses. Indexed accessors and read-only
+   indexed properties on prototypes are not consulted by element stores (V8's "no elements" protector assumes the
+   same, and invalidates when a program defines one; here such a program would see a difference).

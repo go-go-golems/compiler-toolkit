@@ -126,7 +126,8 @@ for (const [engine, make] of [['interpreter', onInterpreter], ['WebAssembly', on
     });
 
     test('VerifyDictionary holds after additions, growth and deletions, and finds a wrong count or a misplaced key', () => {
-      const o = run.call('JSNewObject', [0]);
+      // an object in dictionary mode (`{ __proto__: null }`: `{}` is in fast mode since CTK-JS-004)
+      const o = run.call('JSNewObject', [1]);
       const props = () => {
         const p = run.heap().dv.getBigInt64(run.heap().address(o as bigint) + fieldOffset('JSObject', 'properties'), true);
         return p;

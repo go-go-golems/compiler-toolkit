@@ -1,0 +1,294 @@
+// keys.rtq — key order and what uses it (CTK-JS-004 design-doc/01 §5.6): OwnPropertyKeys (integer indices ascending,
+// then string keys in the order they were added), for-in, CopyDataProperties (object spread, CloneObject), and the
+// call's arguments as objects (rest parameters, unmapped arguments objects).
+
+// keys are collected into an array (a JSArray: the list grows as an array does)
+transitioning builtin JSArrayPush(a: Object, v: Object): Object {
+  const arr: JSArray = UnsafeCast<JSArray>(a);
+  SetElement(arr, ArrayLengthInt(arr), v);
+  return UndefinedConstant();
+}
+macro ListPush(a: JSArray, v: Object): void {
+  AddElement(a, ArrayLengthInt(a), v);
+}
+
+// an index as a property key (a string)
+macro IndexKey(i: int32): String {
+  return NumberToString(SmiTag(i));
+}
+
+// the entries of a dictionary (a NameDictionary or a NumberDictionary) sorted by `order`: 0 by enumeration index
+// (insertion order), 1 by key (indices ascending); with `enumerableOnly`, the enumerable ones: a FixedArray of their
+// entry numbers
+builtin SortedDictionaryEntries(d: FixedArray, order: int32, enumerableOnly: bool): FixedArray {
+  const capacity: int32 = DictCapacity(d);
+  let n: int32 = 0;
+  let e: int32 = 0;
+  while (e < capacity) {
+    const k: Object = d.objects[EntrySlot(e)];
+    if (k != UndefinedConstant() && k != TheHoleConstant() && (!enumerableOnly || (DetailsAt(d, e) & DontEnum()) == 0)) {
+      n = n + 1;
+    }
+    e = e + 1;
+  }
+  const r: FixedArray = new FixedArray{length: n};
+  let m: int32 = 0;
+  e = 0;
+  while (e < capacity) {
+    const k: Object = d.objects[EntrySlot(e)];
+    if (k != UndefinedConstant() && k != TheHoleConstant() && (!enumerableOnly || (DetailsAt(d, e) & DontEnum()) == 0)) {
+      // insertion sort by the order's value
+      let rank: int32 = DetailsAt(d, e) >> 8;
+      if (order == 1) {
+        rank = SmiUntag(UnsafeCast<Smi>(k));
+      }
+      let j: int32 = m;
+      while (j > 0 && EntryRank(d, SmiUntag(UnsafeCast<Smi>(r.objects[j - 1])), order) > rank) {
+        r.objects[j] = r.objects[j - 1];
+        j = j - 1;
+      }
+      r.objects[j] = SmiTag(e);
+      m = m + 1;
+    }
+    e = e + 1;
+  }
+  return r;
+}
+macro EntryRank(d: FixedArray, e: int32, order: int32): int32 {
+  if (order == 1) {
+    return SmiUntag(UnsafeCast<Smi>(d.objects[EntrySlot(e)]));
+  }
+  return DetailsAt(d, e) >> 8;
+}
+
+// o's own property keys as strings (OrdinaryOwnPropertyKeys; symbols come with CTK-JS-006): its element indices
+// ascending, then its named keys in the order they were added; with enumerableOnly, the enumerable ones
+transitioning builtin OwnPropertyKeys(o: JSObject, enumerableOnly: bool): JSArray {
+  const keys: JSArray = AllocateJSArray(0, 0, false);
+  // elements
+  const s: Object = WrappedString(o);
+  if (s != NullConstant()) {
+    let i: int32 = 0;
+    while (i < UnsafeCast<String>(s).length) {
+      ListPush(keys, IndexKey(i));
+      i = i + 1;
+    }
+  }
+  if (HasDictionaryElements(o)) {
+    const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    const entries: FixedArray = SortedDictionaryEntries(d, 1, enumerableOnly);
+    let i: int32 = 0;
+    while (i < entries.length) {
+      ListPush(keys, IndexKey(SmiUntag(UnsafeCast<Smi>(d.objects[EntrySlot(SmiUntag(UnsafeCast<Smi>(entries.objects[i])))]))));
+      i = i + 1;
+    }
+  } else {
+    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    let n: int32 = el.length;
+    if (Is<JSArray>(o) && ArrayLengthInt(UnsafeCast<JSArray>(o)) < n) {
+      n = ArrayLengthInt(UnsafeCast<JSArray>(o));
+    }
+    let i: int32 = 0;
+    while (i < n) {
+      if (el.objects[i] != TheHoleConstant()) {
+        ListPush(keys, IndexKey(i));
+      }
+      i = i + 1;
+    }
+  }
+  // named properties
+  const m: Map = o.map;
+  if (MapIsDictionary(m)) {
+    const d: FixedArray = o.properties;
+    if (d.length >= 5) {
+      const entries: FixedArray = SortedDictionaryEntries(d, 0, enumerableOnly);
+      let i: int32 = 0;
+      while (i < entries.length) {
+        ListPush(keys, d.objects[EntrySlot(SmiUntag(UnsafeCast<Smi>(entries.objects[i])))]);
+        i = i + 1;
+      }
+    }
+  } else {
+    const d: FixedArray = m.descriptors;
+    let i: int32 = 0;
+    while (i < m.ownDescriptors) {
+      if (!enumerableOnly || (DescriptorDetails(d, i) & DontEnum()) == 0) {
+        ListPush(keys, DescriptorKey(d, i));
+      }
+      i = i + 1;
+    }
+  }
+  return keys;
+}
+
+// ---------------------------------------------------------------- for-in (§5.6)
+// whether a list of keys has one equal to key
+macro ListHasKey(list: JSArray, key: String): bool {
+  const el: FixedArray = UnsafeCast<FixedArray>(list.elements);
+  const n: int32 = ArrayLengthInt(list);
+  let i: int32 = 0;
+  while (i < n) {
+    const k: Object = el.objects[i];
+    if (k == key || StringEqual(UnsafeCast<String>(k), key)) {
+      return true;
+    }
+    i = i + 1;
+  }
+  return false;
+}
+
+// the keys for-in visits: o's own enumerable string keys, then each prototype's that no object before it had
+// (enumerable or not); nothing for null and undefined
+transitioning builtin ForInEnumerate(x: Object): JSArray {
+  const result: JSArray = AllocateJSArray(0, 0, false);
+  if (x == UndefinedConstant() || x == NullConstant()) {
+    return result;
+  }
+  const o: JSReceiver = ToObject(x);
+  const visited: JSArray = AllocateJSArray(0, 0, false);
+  let holder: Object = o;
+  let first: bool = true;
+  while (holder != NullConstant()) {
+    const h: JSObject = UnsafeCast<JSObject>(holder);
+    const own: JSArray = OwnPropertyKeys(h, false);
+    const n: int32 = ArrayLengthInt(own);
+    let i: int32 = 0;
+    while (i < n) {
+      const k: String = UnsafeCast<String>(GetElement(own, i));
+      if (first || !ListHasKey(visited, k)) {
+        ListPush(visited, k);
+        const attrs: int32 = OwnPropertyAttributes(h, Internalize(k));
+        if (attrs >= 0 && (attrs & DontEnum()) == 0) {
+          ListPush(result, k);
+        }
+      }
+      i = i + 1;
+    }
+    first = false;
+    holder = PrototypeOf(h);
+  }
+  return result;
+}
+
+builtin ForInLength(keys: Object): Object {
+  return UnsafeCast<JSArray>(keys).length;
+}
+
+// the key at i, when o still has it (else undefined: a key deleted during the loop is skipped)
+transitioning builtin ForInNext(o: Object, i: Object, keys: Object): Object {
+  const k: Object = GetElement(keys, SmiUntag(UnsafeCast<Smi>(i)));
+  if (HasProperty(Internalize(UnsafeCast<String>(k)), o) == TrueConstant()) {
+    return k;
+  }
+  return UndefinedConstant();
+}
+
+// ---------------------------------------------------------------- CopyDataProperties
+// the own enumerable properties of source (string keys in order), each read and defined on target, except the keys
+// in `excluded` (an array of keys, or undefined)
+transitioning builtin CopyDataProperties(target: JSObject, source: Object, excluded: Object): void {
+  if (source == UndefinedConstant() || source == NullConstant()) {
+    return;
+  }
+  const from: JSObject = UnsafeCast<JSObject>(ToObject(source));
+  const keys: JSArray = OwnPropertyKeys(from, false);
+  const n: int32 = ArrayLengthInt(keys);
+  let i: int32 = 0;
+  while (i < n) {
+    const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+    let skip: bool = false;
+    if (excluded != UndefinedConstant()) {
+      skip = ListHasKey(UnsafeCast<JSArray>(excluded), key);
+    }
+    if (!skip) {
+      const attrs: int32 = OwnPropertyAttributes(from, key);
+      if (attrs >= 0 && (attrs & DontEnum()) == 0) {
+        DefineDataProperty(target, key, GetProperty(from, key), 0);
+      }
+    }
+    i = i + 1;
+  }
+}
+
+// {...source} into a literal
+transitioning builtin JSCopyDataProperties(target: Object, source: Object): Object {
+  CopyDataProperties(UnsafeCast<JSObject>(target), source, UndefinedConstant());
+  return target;
+}
+
+// an object rest ({a, ...rest} = source): a new object with source's other properties
+transitioning builtin JSCopyDataPropertiesExcluding(source: Object, excluded: Object): Object {
+  if (source == UndefinedConstant() || source == NullConstant()) deferred {
+    ThrowTypeError(Concat3("Cannot destructure '", ToString(source), "' as it is undefined."));
+  }
+  const keys: JSArray = UnsafeCast<JSArray>(excluded);
+  // the excluded keys as property keys
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(keys)) {
+    SetElement(keys, i, ToName(GetElement(keys, i)));
+    i = i + 1;
+  }
+  const target: JSObject = AllocateEmptyObject();
+  CopyDataProperties(target, source, keys);
+  return target;
+}
+
+// {...source} as V8's CloneObject bytecode makes it (flags bit 4: a null prototype)
+transitioning builtin CloneObject(source: Object, flags: int32): Object {
+  let target: JSObject = AllocateEmptyObject();
+  if ((flags & 16) != 0) {
+    target = AllocateDictionaryObject(true);
+  }
+  CopyDataProperties(target, source, UndefinedConstant());
+  return target;
+}
+
+// an accessor of an object literal (V8's DefineAccessorPropertyUnchecked): a getter or setter null is not given
+transitioning builtin JSDefineAccessor(o: Object, k: Object, getter: Object, setter: Object, attrs: Object): Object {
+  let g: Object = getter;
+  let s: Object = setter;
+  if (g == NullConstant()) {
+    g = TheHoleConstant();
+  }
+  if (s == NullConstant()) {
+    s = TheHoleConstant();
+  }
+  DefineAccessorProperty(UnsafeCast<JSObject>(o), ToName(k), g, s, SmiUntag(UnsafeCast<Smi>(attrs)) & 7);
+  return UndefinedConstant();
+}
+
+// ---------------------------------------------------------------- the call's arguments (§5.5)
+// a rest parameter: the arguments from `from` on, as a new array
+builtin CreateRestParameter(argc: int32, argv: int32, from: int32): Object {
+  let n: int32 = argc - from;
+  if (n <= 0) {
+    return AllocateJSArray(0, 0, false);
+  }
+  const el: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    el.objects[i] = GetArgument(argc, argv, from + i);
+    i = i + 1;
+  }
+  return ArrayFromFixedArray(el);
+}
+
+// an unmapped arguments object (strict code): the arguments as its elements, `length` its in-object field 0
+extern macro ArgumentsMap(): Map;
+builtin CreateUnmappedArguments(argc: int32, argv: int32): Object {
+  let elements: FixedArrayBase = EmptyFixedArrayConstant();
+  if (argc > 0) {
+    const el: FixedArray = new FixedArray{length: argc};
+    let i: int32 = 0;
+    while (i < argc) {
+      el.objects[i] = GetArgument(argc, argv, i);
+      i = i + 1;
+    }
+    elements = el;
+  }
+  const o: JSObject = AllocateFromMap(ArgumentsMap());
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = elements;
+  StoreField(o, 0, SmiTag(argc));
+  return o;
+}

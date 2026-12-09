@@ -1,0 +1,125 @@
+// arrays.rtq — Array and Array.prototype (CTK-JS-004 design-doc/01 §5.8): each method the specification's algorithm on
+// any object (Get, Set, HasProperty in its order), with a fast path for arrays where nothing observable differs.
+
+// the length of an array-like object: ToLength(Get(o, "length")), as an int32 (§13.8: at most 2^31 - 1)
+transitioning macro LengthOfArrayLike(o: JSReceiver): int32 {
+  if (Is<JSArray>(o)) {
+    return ArrayLengthInt(UnsafeCast<JSArray>(o));
+  }
+  const d: float64 = ToFloat64(GetProperty(o, "length"));
+  if (!(d > 0.0)) {
+    return 0;
+  }
+  if (d >= 2147483647.0) {
+    return 2147483647;
+  }
+  return TruncateFloat64ToInt32(d);
+}
+
+// a length as a Number
+macro LengthNumber(n: int32): Number {
+  return SmiTag(n);
+}
+
+// Array(...) and new Array(...): one number argument is a length (RangeError unless a uint32), anything else the
+// elements
+transitioning builtin ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (argc == 1) {
+    const n: Object = GetArgument(argc, argv, 0);
+    if (IsNumber(n)) {
+      const d: float64 = NumberValue(n);
+      if (!(d >= 0.0 && d <= 4294967295.0 && Float64Floor(d) == d)) deferred {
+        ThrowRangeError("Invalid array length");
+      }
+      const a: JSArray = AllocateJSArray(0, 0, true);
+      ArraySetLength(a, n);
+      return a;
+    }
+  }
+  const el: FixedArray = new FixedArray{length: argc};
+  let i: int32 = 0;
+  while (i < argc) {
+    el.objects[i] = GetArgument(argc, argv, i);
+    i = i + 1;
+  }
+  return ArrayFromFixedArray(el);
+}
+
+builtin ArrayIsArray(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SelectBooleanConstant(Is<JSArray>(GetArgument(argc, argv, 0)));
+}
+
+// push(...items): each item Set at the length, then the length
+transitioning builtin ArrayPrototypePush(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  if (Is<JSArray>(o)) {
+    const a: JSArray = UnsafeCast<JSArray>(o);
+    let i: int32 = 0;
+    while (i < argc) {
+      SetElement(a, ArrayLengthInt(a), GetArgument(argc, argv, i));
+      i = i + 1;
+    }
+    return a.length;
+  }
+  let n: int32 = LengthOfArrayLike(o);
+  let i: int32 = 0;
+  while (i < argc) {
+    SetElement(o, n, GetArgument(argc, argv, i));
+    n = n + 1;
+    i = i + 1;
+  }
+  SetProperty(o, "length", SmiTag(n));
+  return SmiTag(n);
+}
+
+// pop(): the last element, deleted, and the length one less
+transitioning builtin ArrayPrototypePop(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  if (n == 0) {
+    SetProperty(o, "length", SmiTag(0));
+    return UndefinedConstant();
+  }
+  const v: Object = GetElement(o, n - 1);
+  DeleteElement(o, n - 1, true);
+  SetProperty(o, "length", SmiTag(n - 1));
+  return v;
+}
+
+// join(separator): the elements' ToString (undefined and null as empty strings) between separators ("," by default)
+transitioning builtin ArrayPrototypeJoin(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  let sep: String = ",";
+  const s: Object = GetArgument(argc, argv, 0);
+  if (s != UndefinedConstant()) {
+    sep = ToString(s);
+  }
+  return JoinElements(o, n, sep);
+}
+
+transitioning builtin JoinElements(o: JSReceiver, n: int32, sep: String): String {
+  let r: String = EmptyStringConstant();
+  let i: int32 = 0;
+  while (i < n) {
+    if (i > 0) {
+      r = StringAdd(r, sep);
+    }
+    const v: Object = GetElement(o, i);
+    if (v != UndefinedConstant() && v != NullConstant()) {
+      r = StringAdd(r, ToString(v));
+    }
+    i = i + 1;
+  }
+  return r;
+}
+
+// toString(): join() when there is a callable join, else Object.prototype.toString
+transitioning builtin ArrayPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const join: Object = GetProperty(o, "join");
+  if (IsCallable(join)) {
+    return Call0(join, o);
+  }
+  return ObjectPrototypeToString(closure, o, newTarget, 0, argv);
+}

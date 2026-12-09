@@ -82,7 +82,6 @@ export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
 
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number): void {
   const at = (v: V, why: string): string => `${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`;
-  if (f.meta.argv) throw new Refusal('argv is not compiled yet (the function reads its arguments: a rest parameter or `arguments`, CTK-JS-004)');
   const fn = tjs.fn(f.name, ['closure', 'receiver', 'new_target', 'argc', 'argv'], (b0: unknown, closure: V, receiver0: V, _newTarget: V, argc: V, argv: V) => {
     const b = b0 as B;
     const out = new Map<V, V>();
@@ -92,6 +91,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     // a sloppy function that uses `this` sees the global object for undefined and null
     out.set(igReceiver, !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
     declaredParams(f).forEach((p: V, i: number) => out.set(p, b.argument(argc, argv, { index: i })));
+    // ign's argv parameter: only rest_args and arguments_object read it, from the call's argc and argv
+    if (f.meta.argv) out.set((f.params as V[])[f.params.length - 1], b.oddball_constant({ which: 'undefined' }));
     const { rpo } = tk.std.depthFirst(f);
     const start = new Map<Block, Block>();
     for (const blk of rpo as Block[]) {
@@ -118,15 +119,24 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     const i32 = (n: number): V => b.int32_constant({ value: n });
     const call = (builtin: string, ...args: V[]): V => b.runtime_call(...args, { builtin });
     const edge = (e: { block: Block; args: V[] }) => start.get(e.block)!.to(...e.args.map(tagged));
-    /** a literal's value (object literals: CTK-JS-004 makes them from boilerplates with maps) */
+    /** a literal's value (CTK-JS-004 design-doc/01 §5.3): the object allocated with the root map of literals of its
+     * size, then each property defined in order; an array of its length, then each element stored; nested literals
+     * first; a computed value (stored by the code after the literal) undefined until then */
     const literal = (lv: LiteralValue, v: V): V => {
       if (lv.kind === 'computed' || lv.kind === 'hole') return undef();
       if (lv.kind === 'object') {
-        const o = call('JSNewObject', i32(lv.nullProto ? 1 : 0));
+        const o = lv.nullProto ? call('JSNewObject', i32(1)) : call('JSAllocateObjectLiteral', i32(lv.properties.length));
         for (const [k, x] of lv.properties) call('JSDefineOwn', o, str(k), literal(x, v));
         return o;
       }
-      if (lv.kind === 'array') throw new Refusal(at(v, 'array_literal is not compiled yet (an array inside an object literal: CTK-JS-004)'));
+      if (lv.kind === 'array') {
+        const holey = lv.elements.some(e => e.kind === 'hole');
+        const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(holey ? 1 : 0));
+        lv.elements.forEach((e, i) => {
+          if (e.kind !== 'hole') call('JSStoreLiteralElement', a, i32(i), literal(e, v));
+        });
+        return a;
+      }
       const x = lv.value;
       if (typeof x === 'number') return b.tagged_constant({ value: x });
       if (typeof x === 'string') return str(x);
@@ -170,22 +180,40 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'ctx_get') set(call('LoadContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot)));
         else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
         else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
-        // ---- objects (dictionary mode: CTK-JS-004 gives them maps)
+        // ---- objects (CTK-JS-004 design-doc/01 §5)
         else if (k === 'new_object') set(call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
+        else if (k === 'new_array') set(call('JSNewArray'));
         else if (k === 'object_literal') set(literal({ kind: 'object', properties: v.attrs.properties, nullProto: !!v.attrs.null_proto }, v));
+        else if (k === 'array_literal') set(literal({ kind: 'array', elements: v.attrs.elements }, v));
+        else if (k === 'clone_object') set(call('CloneObject', a(0), i32(v.attrs.flags)));
+        else if (k === 'instance_of') set(call('InstanceOf', a(0), a(1)));
+        else if (k === 'to_object') set(call('ToObject', a(0)));
+        else if (k === 'for_in_keys') set(call('ForInEnumerate', a(0)));
+        else if (k === 'for_in_length') set(call('ForInLength', a(0)));
+        else if (k === 'for_in_continue') condition(v, b.generic_compare(a(0), a(1), { operator: 'lt' }));
+        else if (k === 'for_in_next') set(call('ForInNext', a(0), a(1), a(2)));
+        else if (k === 'for_in_step') set(b.generic_unary(a(0), { operator: 'inc' }));
+        else if (k === 'rest_args') set(call('CreateRestParameter', argc, argv, i32(v.attrs.from)));
+        else if (k === 'arguments_object') set(call('CreateUnmappedArguments', argc, argv));
+        else if (k === 'runtime' && v.attrs.target === 'DefineAccessorPropertyUnchecked') set(call('JSDefineAccessor', a(0), a(1), a(2), a(3), a(4)));
+        else if (k === 'runtime' && v.attrs.target === '_CopyDataProperties') set(call('JSCopyDataProperties', a(0), a(1)));
+        else if (k === 'runtime' && v.attrs.target === '_CopyDataPropertiesWithExcludedPropertiesOnStack') {
+          const keys = call('JSNewArray');
+          for (let i = 1; i < v.args.length; i++) call('JSArrayPush', keys, a(i));
+          set(call('JSCopyDataPropertiesExcluding', a(0), keys));
+        }
         else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
         else if (k === 'set_named') call('JSSetNamed', a(0), str(v.attrs.key), a(1));
         else if (k === 'get_keyed') set(call('JSGetKeyed', a(0), a(1)));
         else if (k === 'set_keyed') call('JSSetKeyed', a(0), a(1), a(2));
         else if (k === 'define_own') call('JSDefineOwn', a(0), str(v.attrs.key), a(1));
-        else if (k === 'define_own_keyed') {
-          if (v.attrs.set_name) throw new Refusal(at(v, 'define_own_keyed is not compiled yet (with set_name: a function under a computed key takes its name from the key, CTK-JS-004)'));
-          call('JSDefineOwnKeyed', a(0), a(1), a(2));
-        } else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
+        else if (k === 'define_own_keyed') call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
+        else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
         else if (k === 'has') set(call('JSHas', a(0), a(1)));
         // ---- calls
         else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
-        // new: the built-in constructors (Error and its kin); constructors written in JavaScript are CTK-JS-004's
+        // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
+        // map)
         else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
         // ---- exceptions
         else if (k === 'caught') set(b.take_exception());
@@ -253,7 +281,7 @@ export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
     if (!f) withoutIR.push(target);
     const code = compiled ? m.tableIndex(callName(target)) : m.tableIndex(f ? 'NotCompiledStub' : 'NoIRStub');
     const flags = (m.strict ? 1 : 0) | (f?.meta.argv ? 2 : 0) | (f ? 0 : 4);
-    s = image.sharedFunctionInfo(jsName(module, target), f ? declaredParams(f).length : 0, flags, code);
+    s = image.sharedFunctionInfo(jsName(module, target), f ? declaredParams(f).length : 0, flags, code, f ? expectedProperties(f) : 0);
     sfis.set(target, s);
     return s;
   };
@@ -281,6 +309,15 @@ export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
   const { ir, shell, names } = m.finish();
   removeDeadFunctions(shell, ir);
   return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR };
+}
+
+/** the distinct `this.x = …` stores of a function: the in-object slots of the objects `new` makes with it (V8's
+ * parser estimates the same, CTK-JS-004 design-doc/01 §5.3) */
+function expectedProperties(f: AnyFn): number {
+  const receiver = (f.params as V[])[1];
+  const keys = new Set<string>();
+  for (const v of f.values() as V[]) if (v.kind === 'set_named' && v.args[0] === receiver) keys.add(v.attrs.key as string);
+  return keys.size;
 }
 
 interface WholeLowering {

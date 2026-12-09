@@ -1,0 +1,352 @@
+// maps.rtq — fast-mode objects (CTK-JS-004 design-doc/01 §5.1, §5.2, §13): maps with descriptor arrays, in-object and
+// out-of-object fields, transitions from map to map as properties are added, normalization to dictionary mode, and
+// prototype maps. objects.rtq's property operations use these for objects whose map is not a dictionary map.
+//
+// A descriptor array (base.rtq) lists a map's own properties in the order they were added: slot 0 their number, then
+// (key, details, value) triples. Details: attributes in bits 0-2 (1 read-only, 2 not enumerable, 4 not configurable),
+// the kind in bit 3 (1 accessor), the location in bit 4 (1: the value is the descriptor's own, an AccessorInfo; 0: a
+// field of the object), the field index in bits 8-23. Field index f < n (the map's in-object slots) is the in-object
+// slot at instanceSize - 8 (n - f); a larger one is slot f - n of the property array (§13.2).
+
+// an object of a map with in-object slots: the map's instanceSize bytes, the map stored, every other word Smi zero
+// (CTK-JS-004 design-doc/01 §13.2); the class's own fields are stored by the caller before anything else allocates
+extern macro AllocateFromMap(Map): JSObject;
+// a tagged field at a byte offset computed at run time (in-object property slots): the store is the one store of a
+// tagged value rtq's lowering does not see, so its binding carries CTK-JS-005's write barrier
+extern macro LoadTaggedField(HeapObject, int32): Object;
+extern macro StoreTaggedField(HeapObject, int32, Object): void;
+// the bytes of a tagged field (8: the runtime's i64 tagging)
+extern macro TaggedSize(): int32;
+// the `{}` map (the image's: a fast map with 4 in-object slots whose prototype is Object.prototype)
+extern macro ObjectFunctionMap(): Map;
+
+// ---------------------------------------------------------------- the map's bits
+macro MapIsDictionary(m: Map): bool {
+  return (m.bitField & 4) != 0;
+}
+macro MapIsExtensible(m: Map): bool {
+  return (m.bitField & 8) != 0;
+}
+macro MapIsPrototypeMap(m: Map): bool {
+  return (m.bitField & 16) != 0;
+}
+macro MapElementsKind(m: Map): int32 {
+  return m.bitField2 & 15;
+}
+macro InObjectProperties(m: Map): int32 {
+  return (m.bitField2 >> 8) & 255;
+}
+// the most out-of-object fields a fast-mode object has before it goes to dictionary mode (§5.2, open question 2)
+macro MaxOutOfObjectFields(): int32 {
+  return 128;
+}
+// the elements kinds (§5.5)
+macro PackedElements(): int32 {
+  return 0;
+}
+macro HoleyElements(): int32 {
+  return 1;
+}
+macro DictionaryElements(): int32 {
+  return 2;
+}
+
+// ---------------------------------------------------------------- details
+macro DetailsAttributes(details: int32): int32 {
+  return details & 7;
+}
+macro DetailsIsAccessor(details: int32): bool {
+  return (details & 8) != 0;
+}
+macro DetailsIsField(details: int32): bool {
+  return (details & 16) == 0;
+}
+macro DetailsFieldIndex(details: int32): int32 {
+  return (details >> 8) & 65535;
+}
+macro FieldDetails(attrs: int32, index: int32): int32 {
+  return attrs | (index << 8);
+}
+// an accessor whose value is the descriptor's (an AccessorInfo)
+macro AccessorConstantDetails(attrs: int32): int32 {
+  return attrs | 8 | 16;
+}
+
+// ---------------------------------------------------------------- descriptor arrays
+macro DescriptorCount(d: FixedArray): int32 {
+  if (d.length == 0) {
+    return 0;
+  }
+  return SmiUntag(UnsafeCast<Smi>(d.objects[0]));
+}
+macro DescriptorKey(d: FixedArray, i: int32): Object {
+  return d.objects[1 + 3 * i];
+}
+macro DescriptorDetails(d: FixedArray, i: int32): int32 {
+  return SmiUntag(UnsafeCast<Smi>(d.objects[2 + 3 * i]));
+}
+macro DescriptorValue(d: FixedArray, i: int32): Object {
+  return d.objects[3 + 3 * i];
+}
+
+// the descriptor of key among a map's own descriptors, or -1 (keys are internalized: compared by pointer)
+builtin DescriptorLookup(m: Map, key: Object): int32 {
+  const d: FixedArray = m.descriptors;
+  const n: int32 = m.ownDescriptors;
+  let i: int32 = 0;
+  while (i < n) {
+    if (d.objects[1 + 3 * i] == key) {
+      return i;
+    }
+    i = i + 1;
+  }
+  return -1;
+}
+
+// a descriptor array with the first n descriptors of d and one more
+builtin CopyDescriptorsAppend(d: FixedArray, n: int32, key: Object, details: int32, value: Object): FixedArray {
+  const r: DescriptorArray = new DescriptorArray{length: 1 + 3 * (n + 1)};
+  r.objects[0] = SmiTag(n + 1);
+  let i: int32 = 1;
+  while (i < 1 + 3 * n) {
+    r.objects[i] = d.objects[i];
+    i = i + 1;
+  }
+  r.objects[1 + 3 * n] = key;
+  r.objects[2 + 3 * n] = SmiTag(details);
+  r.objects[3 + 3 * n] = value;
+  return r;
+}
+
+// ---------------------------------------------------------------- fields
+// the byte offset of in-object field f of an object of map m (f < its in-object slots)
+macro InObjectOffset(m: Map, f: int32): int32 {
+  return m.instanceSize - (InObjectProperties(m) - f) * TaggedSize();
+}
+
+builtin LoadField(o: JSObject, f: int32): Object {
+  const m: Map = o.map;
+  const n: int32 = InObjectProperties(m);
+  if (f < n) {
+    return LoadTaggedField(o, InObjectOffset(m, f));
+  }
+  return o.properties.objects[f - n];
+}
+
+builtin StoreField(o: JSObject, f: int32, v: Object): void {
+  const m: Map = o.map;
+  const n: int32 = InObjectProperties(m);
+  if (f < n) {
+    StoreTaggedField(o, InObjectOffset(m, f), v);
+    return;
+  }
+  o.properties.objects[f - n] = v;
+}
+
+// ---------------------------------------------------------------- maps
+// a new root map of plain objects with n in-object slots whose prototype is proto
+builtin NewObjectMap(proto: Object, n: int32): Map {
+  const base: Map = ObjectFunctionMap();
+  const header: int32 = base.instanceSize - InObjectProperties(base) * TaggedSize();
+  return new Map{instanceType: base.instanceType, instanceSize: header + n * TaggedSize(), bitField: 8, bitField2: HoleyElements() | (n << 8), prototype: proto, ownDescriptors: 0, numberOfFields: 0, descriptors: EmptyFixedArrayConstant(), transitions: UndefinedConstant(), backPointer: UndefinedConstant(), prototypeInfo: UndefinedConstant()};
+}
+
+// a copy of m: the same layout, descriptors and bits; no transitions, no back pointer; a prototype map's copy keeps its
+// PrototypeInfo
+builtin CopyMap(m: Map): Map {
+  return new Map{instanceType: m.instanceType, instanceSize: m.instanceSize, bitField: m.bitField, bitField2: m.bitField2, prototype: m.prototype, ownDescriptors: m.ownDescriptors, numberOfFields: m.numberOfFields, descriptors: m.descriptors, transitions: UndefinedConstant(), backPointer: UndefinedConstant(), prototypeInfo: m.prototypeInfo};
+}
+
+// the transition from m by a key (a Name, or Smi(kind) for an elements kind) and details: the target map, or undefined
+builtin FindTransition(m: Map, key: Object, details: int32): Object {
+  const t: Object = m.transitions;
+  if (t == UndefinedConstant()) {
+    return t;
+  }
+  const a: FixedArray = UnsafeCast<FixedArray>(t);
+  const d: Object = SmiTag(details);
+  let i: int32 = 0;
+  while (i < a.length) {
+    if (a.objects[i] == key && a.objects[i + 1] == d) {
+      return a.objects[i + 2];
+    }
+    i = i + 3;
+  }
+  return UndefinedConstant();
+}
+
+// record the transition from m by (key, details) to target (§13.4: a TransitionArray, grown by one triple)
+builtin AddTransition(m: Map, key: Object, details: int32, target: Map): void {
+  const t: Object = m.transitions;
+  let n: int32 = 0;
+  if (t != UndefinedConstant()) {
+    n = UnsafeCast<FixedArray>(t).length;
+  }
+  const r: TransitionArray = new TransitionArray{length: n + 3};
+  let i: int32 = 0;
+  while (i < n) {
+    r.objects[i] = UnsafeCast<FixedArray>(t).objects[i];
+    i = i + 1;
+  }
+  r.objects[n] = key;
+  r.objects[n + 1] = SmiTag(details);
+  r.objects[n + 2] = target;
+  m.transitions = r;
+}
+
+// the map of m plus a data field (V8's CopyAddDescriptor): its field index the next free one, its back pointer m, the
+// transition recorded. A prototype map is not shared, so its successor is one too and no transition is recorded (V8's
+// rule): the object keeps its PrototypeInfo.
+builtin CopyAddField(m: Map, key: String, attrs: int32): Map {
+  const f: int32 = m.numberOfFields;
+  const d: FixedArray = CopyDescriptorsAppend(m.descriptors, m.ownDescriptors, key, FieldDetails(attrs, f), TheHoleConstant());
+  if (MapIsPrototypeMap(m)) {
+    return new Map{instanceType: m.instanceType, instanceSize: m.instanceSize, bitField: m.bitField, bitField2: m.bitField2, prototype: m.prototype, ownDescriptors: m.ownDescriptors + 1, numberOfFields: f + 1, descriptors: d, transitions: UndefinedConstant(), backPointer: UndefinedConstant(), prototypeInfo: m.prototypeInfo};
+  }
+  const r: Map = new Map{instanceType: m.instanceType, instanceSize: m.instanceSize, bitField: m.bitField, bitField2: m.bitField2, prototype: m.prototype, ownDescriptors: m.ownDescriptors + 1, numberOfFields: f + 1, descriptors: d, transitions: UndefinedConstant(), backPointer: m, prototypeInfo: UndefinedConstant()};
+  AddTransition(m, key, attrs, r);
+  return r;
+}
+
+// the map of an object whose elements change kind: a transition under Smi(kind), made once per map (a prototype map's
+// is not recorded)
+builtin MapWithElementsKind(m: Map, kind: int32): Map {
+  const found: Object = FindTransition(m, SmiTag(kind), -1);
+  if (found != UndefinedConstant()) {
+    return UnsafeCast<Map>(found);
+  }
+  const r: Map = CopyMap(m);
+  r.bitField2 = (m.bitField2 & -16) | kind;
+  if (!MapIsPrototypeMap(m)) {
+    r.backPointer = m;
+    AddTransition(m, SmiTag(kind), -1, r);
+  }
+  return r;
+}
+
+// give an object's elements another kind (only toward more general kinds: packed, holey, dictionary)
+macro TransitionElementsKind(o: JSObject, kind: int32): void {
+  const m: Map = o.map;
+  if (MapElementsKind(m) < kind) {
+    o.map = MapWithElementsKind(m, kind);
+  }
+}
+
+// ---------------------------------------------------------------- adding a field
+// add a data property that o does not have (fast mode: by a transition; dictionary mode: to the dictionary)
+builtin AddDataProperty(o: JSObject, key: String, value: Object, attrs: int32): void {
+  const m: Map = o.map;
+  if (MapIsDictionary(m)) {
+    DictionaryAdd(o, key, value, attrs);
+    return;
+  }
+  let target: Object = FindTransition(m, key, attrs);
+  if (target == UndefinedConstant()) {
+    if (m.numberOfFields - InObjectProperties(m) >= MaxOutOfObjectFields()) {
+      NormalizeProperties(o);
+      DictionaryAdd(o, key, value, attrs);
+      return;
+    }
+    target = CopyAddField(m, key, attrs);
+  }
+  const t: Map = UnsafeCast<Map>(target);
+  const f: int32 = t.numberOfFields - 1;
+  const n: int32 = InObjectProperties(t);
+  if (f >= n) {
+    const p: int32 = f - n;
+    const old: FixedArray = o.properties;
+    if (p >= old.length) {
+      // V8's kFieldsAdded: three slots at a time
+      const grown: PropertyArray = new PropertyArray{length: old.length + 3};
+      let i: int32 = 0;
+      while (i < old.length) {
+        grown.objects[i] = old.objects[i];
+        i = i + 1;
+      }
+      while (i < grown.length) {
+        grown.objects[i] = UndefinedConstant();
+        i = i + 1;
+      }
+      o.properties = grown;
+    }
+  }
+  o.map = t;
+  StoreField(o, f, value);
+}
+
+// ---------------------------------------------------------------- dictionary mode
+// a dictionary map like m (the same prototype, layout, elements kind and bits), without descriptors
+builtin CopyNormalizedMap(m: Map): Map {
+  return new Map{instanceType: m.instanceType, instanceSize: m.instanceSize, bitField: m.bitField | 4, bitField2: m.bitField2, prototype: m.prototype, ownDescriptors: 0, numberOfFields: 0, descriptors: EmptyFixedArrayConstant(), transitions: UndefinedConstant(), backPointer: UndefinedConstant(), prototypeInfo: m.prototypeInfo};
+}
+
+// move a fast-mode object to dictionary mode (V8's NormalizeProperties): its properties into a NameDictionary in
+// descriptor order (their enumeration indices keep the order), its map a fresh dictionary map
+builtin NormalizeProperties(o: JSObject): void {
+  const m: Map = o.map;
+  if (MapIsDictionary(m)) {
+    return;
+  }
+  const n: int32 = m.ownDescriptors;
+  let capacity: int32 = 4;
+  while (capacity * 2 < (n + 1) * 3) {
+    capacity = capacity * 2;
+  }
+  let dict: FixedArray = AllocateNameDictionary(capacity);
+  const d: FixedArray = m.descriptors;
+  let i: int32 = 0;
+  while (i < n) {
+    const details: int32 = DescriptorDetails(d, i);
+    let value: Object = DescriptorValue(d, i);
+    if (DetailsIsField(details)) {
+      value = LoadField(o, DetailsFieldIndex(details));
+    }
+    dict = DictionaryAddEntry(dict, UnsafeCast<String>(DescriptorKey(d, i)), value, details & 15);
+    i = i + 1;
+  }
+  const nm: Map = CopyNormalizedMap(m);
+  // the in-object slots are unused from now on
+  let f: int32 = 0;
+  while (f < InObjectProperties(m)) {
+    StoreTaggedField(o, InObjectOffset(m, f), SmiTag(0));
+    f = f + 1;
+  }
+  o.properties = dict;
+  o.map = nm;
+}
+
+// ---------------------------------------------------------------- prototypes (§5.4)
+// make o's map a prototype map of its own (V8's JSObject::OptimizeAsPrototype): prototype maps are never shared, so a
+// PrototypeInfo on one belongs to one object. A root map is left as it is (the roots never change: §13.1).
+builtin MakePrototypeMap(o: JSObject): Map {
+  const m: Map = o.map;
+  if (MapIsPrototypeMap(m) || IsRootMap(m)) {
+    return m;
+  }
+  const r: Map = CopyMap(m);
+  r.bitField = m.bitField | 16;
+  r.prototypeInfo = UndefinedConstant();
+  o.map = r;
+  return r;
+}
+
+// the map of the objects Object.create(proto) makes: cached in proto's PrototypeInfo
+builtin ObjectCreateMap(proto: JSObject): Map {
+  const m: Map = MakePrototypeMap(proto);
+  if (IsRootMap(m)) {
+    return NewObjectMap(proto, 4);
+  }
+  let info: Object = m.prototypeInfo;
+  if (info == UndefinedConstant()) {
+    info = new PrototypeInfo{objectCreateMap: UndefinedConstant(), validityCell: UndefinedConstant()};
+    m.prototypeInfo = info;
+  }
+  const pi: PrototypeInfo = UnsafeCast<PrototypeInfo>(info);
+  if (pi.objectCreateMap == UndefinedConstant()) {
+    pi.objectCreateMap = NewObjectMap(proto, 4);
+  }
+  return UnsafeCast<Map>(pi.objectCreateMap);
+}
+
+// whether a map is one of the roots (below the image: CTK-JS-004 design-doc/01 §13.1)
+extern macro IsRootMap(Map): bool;

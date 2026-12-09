@@ -4,8 +4,17 @@
 // roots' contents, the image's objects, HeapView's readers). heap.ts holds only the roots' addresses.
 
 @abstract class HeapObject { map: Map; }
-// a map: bitField bit 0 callable, 1 constructor, 2 dictionary map, 3 extensible; prototype: a JSReceiver or null
-class Map extends HeapObject { instanceType: int32; instanceSize: int32; bitField: int32; prototype: Object; }
+// a map (CTK-JS-004 design-doc/01 §5.1, §13): bitField bit 0 callable, 1 constructor, 2 dictionary map, 3 extensible,
+// 4 prototype map, 5 deprecated; bitField2 bits 0-3 the elements kind (0 packed, 1 holey, 2 dictionary), bits 8-15 the
+// number of in-object property slots; prototype: a JSReceiver or null; ownDescriptors: how many of descriptors are this
+// map's; numberOfFields: how many of them are fields (the next field's index); descriptors: a DescriptorArray, or the
+// empty fixed array; transitions: undefined or a TransitionArray; backPointer: the map this one was reached from by one
+// transition, or undefined; prototypeInfo: a PrototypeInfo (a prototype map's) or undefined
+class Map extends HeapObject {
+  instanceType: int32; instanceSize: int32; bitField: int32; bitField2: int32; prototype: Object;
+  ownDescriptors: int32; numberOfFields: int32; descriptors: FixedArray; transitions: Object; backPointer: Object;
+  prototypeInfo: Object;
+}
 class Oddball extends HeapObject { toNumber: float64; kind: int32; }
 
 // ---------------------------------------------------------------- names and strings (design-doc/01 §5.2)
@@ -27,16 +36,48 @@ class FixedArray extends FixedArrayBase { objects[length]: Object; }
 class ByteArray extends FixedArrayBase { bytes[length]: uint8; }
 // slot 0 V8's scope info (undefined here), slot 1 the enclosing context, slots 2… the variables
 class Context extends FixedArray {}
+// a map's descriptors (CTK-JS-004 design-doc/01 §5.2): slot 0 their number (a Smi), then for each descriptor i the key
+// (slot 1 + 3i, a Name), the details (2 + 3i, a Smi: attributes bits 0-2, kind bit 3 (1 accessor), location bit 4
+// (1: the value is the descriptor's), field index bits 8-23) and the value (3 + 3i: the_hole for a field)
+class DescriptorArray extends FixedArray {}
+// a map's transitions: (key, details Smi, target map) triples; an elements-kind transition's key is Smi(kind), its
+// details -1
+class TransitionArray extends FixedArray {}
+// the out-of-object fields of a fast-mode object
+class PropertyArray extends FixedArray {}
 
 // ---------------------------------------------------------------- objects and functions (design-doc/01 §5.5, §5.6)
-// properties: the empty fixed array or a NameDictionary (a FixedArray: design-doc/01 §5.5)
+// properties: the empty fixed array, a PropertyArray (fast mode) or a NameDictionary (dictionary mode: a FixedArray,
+// CTK-JS-003 design-doc/01 §5.5); elements: a FixedArray (the_hole for a hole) or a NumberDictionary. A JSObject's
+// in-object property slots follow its class's fields, up to its map's instanceSize (CTK-JS-004 design-doc/01 §13.2)
 @abstract class JSReceiver extends HeapObject { properties: FixedArray; }
 class JSObject extends JSReceiver { elements: FixedArrayBase; }
 class JSGlobalObject extends JSObject {}
-// flags: bit 0 strict, bit 1 reads its arguments (argv), bit 2 has no IR (a stub), bit 3 built-in; code: its index in
-// the function table
-class SharedFunctionInfo extends HeapObject { name: String; formalParameterCount: Smi; flags: int32; code: int32; }
-class JSFunction extends JSObject { shared: SharedFunctionInfo; context: Context; code: int32; }
+// flags: bit 0 strict, bit 1 reads its arguments (argv), bit 2 has no IR (a stub), bit 3 built-in, bit 4 a built-in
+// that is a constructor; code: its index in the function table; expectedProperties: the distinct `this.x =` stores of
+// its code (the in-object slots of the objects `new` makes with it)
+class SharedFunctionInfo extends HeapObject { name: String; formalParameterCount: Smi; flags: int32; code: int32; expectedProperties: int32; }
+// prototypeOrInitialMap: the_hole (no prototype made yet), the `prototype` object, or the initial map of the objects
+// `new` makes (whose prototype is the `prototype` object)
+class JSFunction extends JSObject { shared: SharedFunctionInfo; context: Context; code: int32; prototypeOrInitialMap: Object; }
+// an array: length is a Number (CTK-JS-004 design-doc/01 §5.5)
+class JSArray extends JSObject { length: Object; }
+// new String("a"), Object(1), a sloppy function's primitive receiver
+class JSPrimitiveWrapper extends JSObject { value: Object; }
+// an unmapped arguments object: `length` is its in-object field 0
+class JSArgumentsObject extends JSObject {}
+class JSBoundFunction extends JSObject { target: Object; boundThis: Object; boundArguments: FixedArray; }
+// a Date: its time value (a Number)
+class JSDate extends JSObject { value: Object; }
+// a regular expression: data a RegExpData (CTK-JS-006; undefined until it compiles the pattern), flags V8's bits (g 1,
+// i 2, m 4, y 8, u 16, s 32, d 128, v 256); lastIndex is its in-object field 0
+class JSRegExp extends JSObject { data: Object; source: String; flags: Smi; }
+// a getter and a setter (each a callable or undefined): the value of an accessor property
+class AccessorPair extends HeapObject { getter: Object; setter: Object; }
+// a native accessor (CTK-JS-004 design-doc/01 §5.2): its id says which (NativeAccessorGet)
+class AccessorInfo extends HeapObject { id: Smi; }
+// what a prototype map knows: the map of the objects Object.create makes with this prototype; validityCell: CTK-JS-007's
+class PrototypeInfo extends HeapObject { objectCreateMap: Object; validityCell: Object; }
 
 type Object = Smi | HeapObject;
 type Boolean = Oddball;

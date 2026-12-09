@@ -59,7 +59,7 @@ test('the other corpus programs: what keeps each from compiling whole is reporte
   }
   // the message is written without allocating (ReportAbort, WriteRaw)
   for (const engine of ['mid', 'wasm'] as const) {
-    const r = runWhole(whole('arrays'), engine);
+    const r = runWhole(whole('boilerplates'), engine);
     assert.equal(r.code, 134, engine);
     assert.match(r.stderr, /^ctk-js: abort: a feature this build does not support yet\n/, engine);
   }

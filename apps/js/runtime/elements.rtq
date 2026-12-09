@@ -1,0 +1,531 @@
+// elements.rtq — elements and arrays (CTK-JS-004 design-doc/01 §5.5, §13.8): the integer-indexed part of every object.
+// An object's elements are a FixedArray, where the_hole marks an absent index (the map's elements kind is packed when
+// an array has none below its length, holey otherwise), or a NumberDictionary (the dictionary kind: sparse elements, or
+// elements with attributes or accessors) whose keys are Smi indices. A JSArray's `length` is a field, read and written
+// through the native accessor ArrayLength. A string wrapper's characters are its read-only elements.
+
+extern macro ArrayPrototype(): JSObject;
+
+// V8's kMaxGap: a store this far past the capacity makes the elements a dictionary
+macro MaxGap(): int32 {
+  return 1024;
+}
+// the most slots fast elements may have (2^28)
+macro MaxFastElements(): int32 {
+  return 268435456;
+}
+
+macro HasDictionaryElements(o: JSObject): bool {
+  return MapElementsKind(o.map) == DictionaryElements();
+}
+
+// an array's length as an int32 (a length past 2^31 - 1 is clamped: §13.8)
+macro ArrayLengthInt(a: JSArray): int32 {
+  typeswitch (a.length) {
+    case (s: Smi): return SmiUntag(s);
+    case (HeapObject): return 2147483647;
+  }
+}
+
+// the string a string wrapper holds, or null
+macro WrappedString(o: JSObject): Object {
+  typeswitch (o) {
+    case (w: JSPrimitiveWrapper): {
+      if (Is<String>(w.value)) {
+        return w.value;
+      }
+      return NullConstant();
+    }
+    case (JSObject): return NullConstant();
+  }
+}
+
+// ---------------------------------------------------------------- own elements
+// element i of o's own elements: its value (a getter called with o as the receiver), or the_hole when there is none
+transitioning builtin GetOwnElement(o: JSObject, i: int32): Object {
+  const s: Object = WrappedString(o);
+  if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
+    return StringFromCharCode(StringCharCodeAt(UnsafeCast<String>(s), i));
+  }
+  if (HasDictionaryElements(o)) {
+    const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    const e: int32 = DictionaryFind(d, SmiTag(i));
+    if (e < 0) {
+      return TheHoleConstant();
+    }
+    const v: Object = d.objects[EntrySlot(e) + 1];
+    if (DetailsIsAccessor(DetailsAt(d, e))) {
+      return AccessorValue(v, o, o);
+    }
+    return v;
+  }
+  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+  if (i < el.length) {
+    return el.objects[i];
+  }
+  return TheHoleConstant();
+}
+
+builtin HasOwnElement(o: JSObject, i: int32): bool {
+  const s: Object = WrappedString(o);
+  if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
+    return true;
+  }
+  if (HasDictionaryElements(o)) {
+    return DictionaryFind(UnsafeCast<FixedArray>(o.elements), SmiTag(i)) >= 0;
+  }
+  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+  return i < el.length && el.objects[i] != TheHoleConstant();
+}
+
+// the attributes of an own element (0 for fast elements; -1 when there is none)
+builtin OwnElementDetails(o: JSObject, i: int32): int32 {
+  const s: Object = WrappedString(o);
+  if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
+    return ReadOnly() | DontDelete();
+  }
+  if (HasDictionaryElements(o)) {
+    const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    const e: int32 = DictionaryFind(d, SmiTag(i));
+    if (e < 0) {
+      return -1;
+    }
+    return DetailsAt(d, e) & 255;
+  }
+  if (HasOwnElement(o, i)) {
+    return 0;
+  }
+  return -1;
+}
+
+// ---------------------------------------------------------------- reading
+// receiver[i]: the own element, else along the prototype chain; undefined when none
+transitioning builtin GetElement(receiver: Object, i: int32): Object {
+  let holder: Object = receiver;
+  typeswitch (receiver) {
+    case (s: String): {
+      if (i < s.length) {
+        return StringFromCharCode(StringCharCodeAt(s, i));
+      }
+      holder = StringPrototype();
+    }
+    case (JSReceiver): {}
+    case (Object): {
+      holder = PrototypeForPrimitive(receiver);
+      if (holder == NullConstant()) deferred {
+        ThrowTypeError(Concat5("Cannot read properties of ", ToStringOfOddball(receiver), " (reading '", NumberToString(SmiTag(i)), "')"));
+      }
+    }
+  }
+  while (true) {
+    const o: JSObject = UnsafeCast<JSObject>(holder);
+    if (HasDictionaryElements(o)) {
+      const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+      const e: int32 = DictionaryFind(d, SmiTag(i));
+      if (e >= 0) {
+        const v: Object = d.objects[EntrySlot(e) + 1];
+        if (DetailsIsAccessor(DetailsAt(d, e))) {
+          return AccessorValue(v, o, receiver);
+        }
+        return v;
+      }
+    } else {
+      const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+      if (i < el.length) {
+        const v: Object = el.objects[i];
+        if (v != TheHoleConstant()) {
+          return v;
+        }
+      }
+      const s: Object = WrappedString(o);
+      if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
+        return StringFromCharCode(StringCharCodeAt(UnsafeCast<String>(s), i));
+      }
+    }
+    holder = PrototypeOf(o);
+    if (holder == NullConstant()) {
+      return UndefinedConstant();
+    }
+  }
+}
+
+// i in receiver
+transitioning builtin HasElement(i: int32, receiver: Object): Boolean {
+  typeswitch (receiver) {
+    case (o: JSReceiver): {
+      let holder: Object = o;
+      while (true) {
+        const r: JSObject = UnsafeCast<JSObject>(holder);
+        if (HasOwnElement(r, i)) {
+          return TrueConstant();
+        }
+        holder = PrototypeOf(r);
+        if (holder == NullConstant()) {
+          return FalseConstant();
+        }
+      }
+    }
+    case (Object): {
+      ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", NumberToString(SmiTag(i)), "' in a primitive"));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the dictionary kind
+// a NumberDictionary with o's fast elements (V8's NormalizeElements), and the dictionary kind
+builtin NormalizeElements(o: JSObject): FixedArray {
+  if (HasDictionaryElements(o)) {
+    return UnsafeCast<FixedArray>(o.elements);
+  }
+  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+  let d: FixedArray = AllocateNameDictionary(4);
+  let i: int32 = 0;
+  while (i < el.length) {
+    const v: Object = el.objects[i];
+    if (v != TheHoleConstant()) {
+      d = DictionaryAddEntry(d, SmiTag(i), v, 0);
+    }
+    i = i + 1;
+  }
+  o.elements = d;
+  TransitionElementsKind(o, DictionaryElements());
+  return d;
+}
+
+// ---------------------------------------------------------------- writing
+// a new element i of o (o has none at i, and is extensible): stored in the fast elements, grown to i + 1 + (i + 1) / 2
+// + 16 when needed (V8's NewElementsCapacity applied to the length the store needs); a store far past the capacity
+// makes the elements a dictionary. An array's length follows.
+builtin AddElement(o: JSObject, i: int32, v: Object): void {
+  let length: int32 = 0;
+  const isArray: bool = Is<JSArray>(o);
+  if (isArray) {
+    length = ArrayLengthInt(UnsafeCast<JSArray>(o));
+  }
+  if (!HasDictionaryElements(o)) {
+    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    const capacity: int32 = el.length;
+    if (i < capacity) {
+      el.objects[i] = v;
+    } else if (i - capacity < MaxGap() && i < MaxFastElements()) {
+      const n: int32 = i + 1;
+      const grown: FixedArray = new FixedArray{length: n + (n >> 1) + 16};
+      let k: int32 = 0;
+      while (k < capacity) {
+        grown.objects[k] = el.objects[k];
+        k = k + 1;
+      }
+      while (k < grown.length) {
+        grown.objects[k] = TheHoleConstant();
+        k = k + 1;
+      }
+      grown.objects[i] = v;
+      o.elements = grown;
+    } else {
+      o.elements = DictionaryAddEntry(NormalizeElements(o), SmiTag(i), v, 0);
+    }
+  } else {
+    o.elements = DictionaryAddEntry(UnsafeCast<FixedArray>(o.elements), SmiTag(i), v, 0);
+  }
+  if (isArray) {
+    if (i > length) {
+      TransitionElementsKind(o, HoleyElements());
+    }
+    if (i >= length) {
+      UnsafeCast<JSArray>(o).length = SmiTag(i + 1);
+    }
+  }
+}
+
+// a failed assignment to an element
+macro FailReadOnlyElement(i: int32): void {
+  if (StrictMode()) {
+    ThrowTypeError(Concat3("Cannot assign to read only property '", NumberToString(SmiTag(i)), "' of object"));
+  }
+}
+
+// receiver[i] = value
+transitioning builtin SetElement(receiver: Object, i: int32, value: Object): void {
+  typeswitch (receiver) {
+    case (r: JSReceiver): {
+      const o: JSObject = UnsafeCast<JSObject>(r);
+      if (HasDictionaryElements(o)) {
+        const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+        const e: int32 = DictionaryFind(d, SmiTag(i));
+        if (e >= 0) {
+          const details: int32 = DetailsAt(d, e);
+          if (DetailsIsAccessor(details)) {
+            SetThroughAccessor(d.objects[EntrySlot(e) + 1], o, receiver, NumberToString(SmiTag(i)), value);
+            return;
+          }
+          if ((details & ReadOnly()) != 0) deferred {
+            FailReadOnlyElement(i);
+            return;
+          }
+          d.objects[EntrySlot(e) + 1] = value;
+          return;
+        }
+      } else {
+        const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+        if (i < el.length && el.objects[i] != TheHoleConstant()) {
+          el.objects[i] = value;
+          return;
+        }
+        const s: Object = WrappedString(o);
+        if (s != NullConstant() && i < UnsafeCast<String>(s).length) deferred {
+          FailReadOnlyElement(i);
+          return;
+        }
+      }
+      if (!MapIsExtensible(o.map)) deferred {
+        if (StrictMode()) {
+          ThrowTypeError(Concat3("Cannot add property ", NumberToString(SmiTag(i)), ", object is not extensible"));
+        }
+        return;
+      }
+      AddElement(o, i, value);
+      return;
+    }
+    case (s: String): {
+      if (StrictMode()) deferred {
+        if (i < s.length) {
+          ThrowTypeError(Concat5("Cannot assign to read only property '", NumberToString(SmiTag(i)), "' of string '", s, "'"));
+        }
+        ThrowTypeError(Concat3("Cannot create property '", NumberToString(SmiTag(i)), "' on a primitive"));
+      }
+      return;
+    }
+    case (Object): {
+      if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+        ThrowTypeError(Concat5("Cannot set properties of ", ToStringOfOddball(receiver), " (setting '", NumberToString(SmiTag(i)), "')"));
+      }
+      if (StrictMode()) deferred {
+        ThrowTypeError(Concat3("Cannot create property '", NumberToString(SmiTag(i)), "' on a primitive"));
+      }
+      return;
+    }
+  }
+}
+
+// define an own data element with these attributes (fast elements when the attributes are the default ones). False
+// when the object is not extensible or the element cannot be redefined.
+builtin DefineDataElement(o: JSObject, i: int32, value: Object, attrs: int32): bool {
+  if (WrappedString(o) != NullConstant() && i < UnsafeCast<String>(WrappedString(o)).length) {
+    return false;
+  }
+  if (!HasDictionaryElements(o) && attrs == 0) {
+    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    if (i < el.length && el.objects[i] != TheHoleConstant()) {
+      el.objects[i] = value;
+      return true;
+    }
+    if (!MapIsExtensible(o.map)) {
+      return false;
+    }
+    AddElement(o, i, value);
+    return true;
+  }
+  const d: FixedArray = NormalizeElements(o);
+  const e: int32 = DictionaryFind(d, SmiTag(i));
+  if (e < 0) {
+    if (!MapIsExtensible(o.map)) {
+      return false;
+    }
+    AddElement(o, i, value);
+    const d2: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    const f: int32 = DictionaryFind(d2, SmiTag(i));
+    d2.objects[EntrySlot(f) + 2] = SmiTag((DetailsAt(d2, f) & -256) | attrs);
+    return true;
+  }
+  const details: int32 = DetailsAt(d, e) & 255;
+  if ((details & DontDelete()) != 0 && (DetailsIsAccessor(details) || (details & ReadOnly()) != 0 || details != attrs)) {
+    return false;
+  }
+  d.objects[EntrySlot(e) + 1] = value;
+  d.objects[EntrySlot(e) + 2] = SmiTag((DetailsAt(d, e) & -256) | attrs);
+  return true;
+}
+
+// define an own accessor element (getter and setter as DefineAccessorProperty takes them)
+builtin DefineAccessorElement(o: JSObject, i: int32, getter: Object, setter: Object, attrs: int32): bool {
+  const d: FixedArray = NormalizeElements(o);
+  const e: int32 = DictionaryFind(d, SmiTag(i));
+  let g: Object = getter;
+  let s: Object = setter;
+  if (e >= 0) {
+    const details: int32 = DetailsAt(d, e) & 255;
+    if ((details & DontDelete()) != 0) {
+      return false;
+    }
+    const old: Object = d.objects[EntrySlot(e) + 1];
+    if (DetailsIsAccessor(details) && Is<AccessorPair>(old)) {
+      if (g == TheHoleConstant()) {
+        g = UnsafeCast<AccessorPair>(old).getter;
+      }
+      if (s == TheHoleConstant()) {
+        s = UnsafeCast<AccessorPair>(old).setter;
+      }
+    }
+  } else if (!MapIsExtensible(o.map)) {
+    return false;
+  }
+  if (g == TheHoleConstant()) {
+    g = UndefinedConstant();
+  }
+  if (s == TheHoleConstant()) {
+    s = UndefinedConstant();
+  }
+  const pair: AccessorPair = new AccessorPair{getter: g, setter: s};
+  if (e < 0) {
+    AddElement(o, i, pair);
+    const d2: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    const f: int32 = DictionaryFind(d2, SmiTag(i));
+    d2.objects[EntrySlot(f) + 2] = SmiTag((DetailsAt(d2, f) & -256) | attrs | 8);
+    return true;
+  }
+  d.objects[EntrySlot(e) + 1] = pair;
+  d.objects[EntrySlot(e) + 2] = SmiTag((DetailsAt(d, e) & -256) | attrs | 8);
+  return true;
+}
+
+// delete receiver[i]
+transitioning builtin DeleteElement(receiver: Object, i: int32, strict: bool): Boolean {
+  typeswitch (receiver) {
+    case (r: JSReceiver): {
+      const o: JSObject = UnsafeCast<JSObject>(r);
+      const s: Object = WrappedString(o);
+      if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
+        if (strict) {
+          ThrowTypeError(Concat3("Cannot delete property '", NumberToString(SmiTag(i)), "' of [object String]"));
+        }
+        return FalseConstant();
+      }
+      if (HasDictionaryElements(o)) {
+        const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+        const e: int32 = DictionaryFind(d, SmiTag(i));
+        if (e < 0) {
+          return TrueConstant();
+        }
+        if ((DetailsAt(d, e) & DontDelete()) != 0) {
+          if (strict) {
+            ThrowTypeError(Concat3("Cannot delete property '", NumberToString(SmiTag(i)), "' of object"));
+          }
+          return FalseConstant();
+        }
+        DictionaryRemove(d, e);
+        return TrueConstant();
+      }
+      const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+      if (i < el.length && el.objects[i] != TheHoleConstant()) {
+        el.objects[i] = TheHoleConstant();
+        TransitionElementsKind(o, HoleyElements());
+      }
+      return TrueConstant();
+    }
+    case (s: String): {
+      if (i < s.length) {
+        if (strict) {
+          ThrowTypeError(Concat3("Cannot delete property '", NumberToString(SmiTag(i)), "' of [object String]"));
+        }
+        return FalseConstant();
+      }
+      return TrueConstant();
+    }
+    case (Object): {
+      if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+        ThrowTypeError("Cannot convert undefined or null to object");
+      }
+      return TrueConstant();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- arrays
+// a new array of `capacity` holes and the given length, packed or holey (an array literal's; new_array's is 0, 0)
+builtin AllocateJSArray(capacity: int32, length: int32, holey: bool): JSArray {
+  let map: Map = PackedArrayMap();
+  if (holey) {
+    map = HoleyArrayMap();
+  }
+  let elements: FixedArrayBase = EmptyFixedArrayConstant();
+  if (capacity > 0) {
+    const el: FixedArray = new FixedArray{length: capacity};
+    let i: int32 = 0;
+    while (i < capacity) {
+      el.objects[i] = TheHoleConstant();
+      i = i + 1;
+    }
+    elements = el;
+  }
+  return new JSArray{map: map, properties: EmptyFixedArrayConstant(), elements: elements, length: SmiTag(length)};
+}
+extern macro PackedArrayMap(): Map;
+extern macro HoleyArrayMap(): Map;
+
+// a new array with these elements (a FixedArray of exactly them, no holes): packed
+builtin ArrayFromFixedArray(el: FixedArray): JSArray {
+  if (el.length == 0) {
+    return AllocateJSArray(0, 0, false);
+  }
+  return new JSArray{map: PackedArrayMap(), properties: EmptyFixedArrayConstant(), elements: el, length: SmiTag(el.length)};
+}
+
+// a.length = value (the native setter of ArrayLength): a RangeError unless value is a uint32; a shorter length deletes
+// the elements past it, a longer one makes the array holey
+transitioning builtin ArraySetLength(a: JSArray, value: Object): void {
+  const d: float64 = ToFloat64(value);
+  if (!(d >= 0.0 && d <= 4294967295.0 && Float64Floor(d) == d)) deferred {
+    ThrowRangeError("Invalid array length");
+  }
+  const old: int32 = ArrayLengthInt(a);
+  if (d < 2147483647.0) {
+    const n: int32 = TruncateFloat64ToInt32(d);
+    if (n < old) {
+      if (HasDictionaryElements(a)) {
+        const dict: FixedArray = UnsafeCast<FixedArray>(a.elements);
+        let e: int32 = 0;
+        const capacity: int32 = DictCapacity(dict);
+        while (e < capacity) {
+          const k: Object = dict.objects[EntrySlot(e)];
+          if (Is<Smi>(k) && SmiUntag(UnsafeCast<Smi>(k)) >= n) {
+            DictionaryRemove(dict, e);
+          }
+          e = e + 1;
+        }
+      } else {
+        const el: FixedArray = UnsafeCast<FixedArray>(a.elements);
+        let i: int32 = n;
+        while (i < old && i < el.length) {
+          el.objects[i] = TheHoleConstant();
+          i = i + 1;
+        }
+      }
+    } else if (n > old) {
+      TransitionElementsKind(a, HoleyElements());
+    }
+  } else {
+    TransitionElementsKind(a, HoleyElements());
+  }
+  a.length = Float64ToNumber(d);
+}
+
+// ---------------------------------------------------------------- the keyed operations compiled code calls
+// o[k], o[k] = v, …: an element when k is an index (a Smi from 0 to 2^31 - 2, or -0), else a property by ToPropertyKey
+macro KeyedIndex(k: Object): int32 {
+  typeswitch (k) {
+    case (s: Smi): {
+      const v: int32 = SmiUntag(s);
+      if (v >= 0 && v != 2147483647) {
+        return v;
+      }
+      return -1;
+    }
+    case (h: HeapNumber): {
+      if (h.value == 0.0) {
+        return 0;
+      }
+      return -1;
+    }
+    case (HeapObject): return -1;
+  }
+}

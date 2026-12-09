@@ -595,6 +595,38 @@ export class Rt {
     b['global.set'](next, { global: GLOBAL.root_sp });
     return base;
   }
+  /** reserve n words of the root stack, n an i32 computed at run time */
+  reserveRootsDynamic(n: V): V {
+    const b = this.b;
+    const base = b['global.get']({ global: GLOBAL.root_sp, ty: 'i32' });
+    const next = b['i32.add'](base, b['i32.shl'](n, this.int32(3)));
+    const over = this.label('root_stack_overflow');
+    this.markCold(over);
+    this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.root_limit, ty: 'i32' })), over);
+    const here = b.current;
+    this.bind(over);
+    this.abort(ABORT.rootStackOverflow);
+    b.at(here);
+    b['global.set'](next, { global: GLOBAL.root_sp });
+    return base;
+  }
+  /** store the tagged value v in every word from address `from` to `to` (both i32, `to` - `from` a multiple of a
+   * tagged field's size) */
+  fillWords(from: V, to: V, v: V): void {
+    const b = this.b;
+    const step = this.tagging.fieldSize;
+    const head = this.label('fill', ['i32'], true);
+    const each = this.label('fill_each');
+    const exit = this.label('filled');
+    this.goto(head, from);
+    const [at] = this.bind(head);
+    this.branch(b['i32.lt_u'](at, to), each, exit);
+    this.bind(each);
+    this.store({ addr: at, offset: 0 }, this.module.tagged, v);
+    this.goto(head, b['i32.add'](at, this.int32(step)));
+    this.seal(head);
+    this.bind(exit);
+  }
   releaseRoots(base: V): void {
     this.b['global.set'](base, { global: GLOBAL.root_sp });
   }

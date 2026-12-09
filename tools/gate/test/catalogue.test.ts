@@ -4,9 +4,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Catalogue, familyName } from '../src/catalogue.ts';
+import { Catalogue, catalogueOf, familyName } from '../src/catalogue.ts';
 import { catalogue, CONFIG, SUITES } from './repo.ts';
-import { CAT, CLUSTER, HOSTS } from '../sim/model.ts';
+import { CAT, CLUSTER, CONFIG as SIM_CONFIG, HOSTS } from '../sim/model.ts';
 
 test('every suite of the configuration has a family, and no two suites the same one', () => {
   const cat = catalogue();
@@ -80,8 +80,10 @@ test("inputs: a family's workspaces and, transitively, what they depend on", () 
   assert.deepEqual(cat.closure(cat.family('test/apps/query')), ['apps/query', 'packages/toolkit']);
 });
 
-test('the simulation reads the catalogue: its hosts have the data of every suite of their architecture', () => {
-  assert.equal(CAT.families.length, catalogue().families.length);
+// the simulation's catalogue is the frozen configuration's (sim/config.json), not the live .gate.d/'s, so a branch that
+// adds or removes a suite does not change it (PR #45 review)
+test('the simulation reads its frozen catalogue: its hosts have the data of every suite of their architecture', () => {
+  assert.equal(CAT.families.length, catalogueOf(SIM_CONFIG).families.length);
   for (const f of CAT.families.filter(x => x.suite)) assert.ok(CAT.ofSuite(f.suite!.name));
   const has = (h: (typeof CLUSTER)[number], n: string) => (h.data ?? []).includes(n) || n in (h.exclusive ?? {});
   for (const f of CAT.families) for (const arch of f.archs) for (const n of f.needs) assert.ok(CLUSTER.some(h => h.arch === arch && has(h, n)), `${f.name} @${arch}: ${n}`);

@@ -322,3 +322,17 @@ test --base 71681a1`, then `checkpoint --base 71681a1`; native engines only; no 
   fixed CTK-JS-003's AArch64 parseInt oracle and the planner test.)
 
 ## Step 8: The checkpoint
+
+- Commit `7eabb5b` (the diary of r2616), pushed. `npm run gate -- checkpoint --base 71681a1 --detach` → **r2665** (tree
+  f51a0c5acf9ef707), `npm run gate -- wait r2665`: `PASS checkpoint ctk-js-006/regexp (r2665) on tree f51a0c5acf9ef707
+  after 1:26: 31 items, 1 run, 0 shared, 30 already proven` (the diary commit changed only the inert ttmp/, so r2616's
+  items stood). Among them `test/apps/js @x64`/`@arm64` `checks-off 312, checks-on 311 (1 skipped)`, the other
+  workspaces' tests (toolkit 52/52, mid 67/67, apps/c 223/223, apps/wasm 276/276 and 278/278 on bling, tools/gate 253
+  (5 skipped), …) and `ladder/js` `interp 7` on both machines.
+
+### What remains (for the pull request and later)
+
+- Phases A–C and E–G, and D's rest (`JSRegExp`, `exec`, the Symbol methods, the string methods) wait on CTK-JS-004's
+  objects; the entry points they build on are unchanged (design §5.1.1).
+- toLowerCase's final sigma and the supplementary planes' case mappings are not done (case.rtq's header, design
+  §5.1.4); both were so before the merge, and neither touches Canonicalize without `u`.

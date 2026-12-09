@@ -124,6 +124,9 @@ export const OPS: Record<string, OpDesc> = {
   setcci: { args: 1, attrs: { w: 'int', cc: 'str', imm: 'int' }, cls: 'g' },
   settest: { args: 1, attrs: { w: 'int', cc: 'str' }, cls: 'g' }, // test a, a
   fsetcc: { args: 2, attrs: { w: 'int', cc: 'str' }, cls: 'g' }, // cc: eq ne lt gt le ge
+  // mid's overflow predicates (i32.add_overflow, …): o is add, sub or mul; the operation on r11 (sub: a cmp), seto.
+  // With imm, the right operand is the immediate (one argument).
+  ovf: { args: '*', attrs: { w: 'int', o: 'str', imm: 'int?' }, cls: 'g' },
   // select: d = c ? a : b, d tied to b
   cmov: { args: 3, attrs: { w: 'int' }, cls: 'g', tied: 0 }, // [b, a, c]
   cmovc: { args: 4, attrs: { w: 'int', cw: 'int', cc: 'str' }, cls: 'g', tied: 0 }, // [b, a, x, y]: cmp x, y
@@ -196,6 +199,7 @@ export const OPS: Record<string, OpDesc> = {
   brc: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // cmp a, b; j<cc> then
   brci: { args: '*', attrs: { w: 'int', cc: 'str', imm: 'int' }, cls: null, terminator: true }, // cmp a, imm
   brf: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // float compare a, b
+  bro: { args: '*', attrs: { w: 'int', o: 'str', imm: 'int?' }, cls: null, terminator: true }, // ovf's operation; jo then
   brinb: { args: '*', attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, terminator: true }, // address + end <= memory size: then
   trapc: { args: 0, attrs: { code: 'int' }, cls: null, terminator: true }, // trap with a code
 };

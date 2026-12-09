@@ -66,6 +66,9 @@ export const COLD = tk.attr<true>('mid.cold');
 /** whether a block is marked cold */
 export const isCold = (blk: object): boolean => COLD.has(blk);
 
+/** the overflow predicates (`i32.add_overflow`, …), and the plain op each one tests */
+export const OVERFLOW_OPS: ReadonlySet<string> = new Set(['i32.add_overflow', 'i32.sub_overflow', 'i32.mul_overflow']);
+
 /** the types of block parameters (`arg` values), which the toolkit's `arg` op has no attribute for */
 export const ARG_TYPE = tk.attr('mid.arg-type', { follows: 'replace' });
 
@@ -526,9 +529,13 @@ const pointers = tk
     });
   });
 
-/** the ops only mid has: the translator never makes them, and `legalizeMid` (legalize.ts) removes them */
+/**
+ * the ops only mid has: the translator never makes them, and `legalizeMid` (legalize.ts) removes them (the overflow
+ * predicates: unless a backend asks to keep those used only as branch conditions)
+ */
 export const MID_ONLY_OPS: ReadonlySet<string> = new Set([
   'ptr.add', 'ptr.fromint', 'ptr.toint', 'global.addr', 'func.addr', 'frame.enter', 'stack.slot', 'frame.leave',
+  ...OVERFLOW_OPS,
 ]);
 
 /** a call's results: one value, or an array that `proj` takes apart */
@@ -562,6 +569,16 @@ export const Mid = tk
     type: (v: AnyValue) => v.args[0].type,
     eval: ([a, b, c]) => (c === POISON ? POISON : c !== 0 ? a : b),
   })
+  // i32.add_overflow(x, y), i32.sub_overflow, i32.mul_overflow: 1 when the exact sum, difference or product of the
+  // two i32s is outside int32, else 0. The wrapped result is the plain op beside it (i32.add, …): a front end with
+  // checked arithmetic makes both (apps/js's tjs lowering), and every pass treats each as an ordinary pure op.
+  // `legalizeMid` expands them into the sign test (mul: the i64 product); a backend that selects them as an
+  // arithmetic instruction and a branch on its overflow flag keeps those used only as branch conditions
+  // (`legalizeMidWith({ overflow: 'branches' })`: x86-64's add/sub/imul and jo).
+  .op('i32.add_overflow', { args: 2, type: 'i32', eval: ([x, y]) => +(x + y !== ((x + y) | 0)) })
+  .op('i32.sub_overflow', { args: 2, type: 'i32', eval: ([x, y]) => +(x - y !== ((x - y) | 0)) })
+  // the exact product is below 2^62 in magnitude: a double holds it exactly up to 2^53, and anything larger overflows
+  .op('i32.mul_overflow', { args: 2, type: 'i32', eval: ([x, y]) => (Number.isSafeInteger(x * y) && x * y === (x * y | 0) ? 0 : 1) })
   .op('global.get', {
     attrs: { global: 'int', ty: 'str' },
     effect: 'read',

@@ -215,6 +215,6 @@ test('random arguments: every integer function of the corpus, through tjs before
   // answered: the skipped ones are loops and recursions the bounds cut short (collatz from 0 or below, sum and countdown
   // of large counts, fib of large arguments)
   if (process.env.CTK_JS_RANDOM_STATS) console.log(`random arguments: ${functions} functions, ${ran} inputs ran, ${skipped} skipped`);
-  assert.equal(functions, 26);
+  assert.equal(functions, 34);
   assert.ok(ran > skipped * 4, `${ran} inputs ran, ${skipped} skipped`);
 });

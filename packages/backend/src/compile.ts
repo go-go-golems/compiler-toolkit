@@ -5,7 +5,7 @@
 // machine IR after selection. The result is a string; assembling and linking it with the runtime is apps/wasm's
 // native/build.ts's job (the compiler core uses no node APIs, so it can run elsewhere).
 
-import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
+import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, legalizeMidWith, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
@@ -46,6 +46,11 @@ export interface CompileOptions {
   verify?: boolean;
   /** the target (default x64) */
   target?: NativeTarget;
+  /**
+   * x86-64: a branch on one of mid's overflow predicates (i32.add_overflow, …) as add, sub (cmp) or imul and jo
+   * (default on); false expands the predicates into sign tests, as for the other targets (for comparisons)
+   */
+  overflowBranches?: boolean;
 }
 
 export interface Compiled {
@@ -66,7 +71,9 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const lap = (stage: string) => timer(stage);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
-  ir.apply(legalizeMid);
+  // x86-64 selects a branch on an overflow predicate (bro); AArch64 expands them for now
+  const keepOverflow = opts.target !== 'a64' && opts.overflowBranches !== false;
+  ir.apply(keepOverflow ? legalizeMidWith({ overflow: 'branches' }) : legalizeMid);
   verify();
   lap('legalize');
   if (opts.opt !== false) {

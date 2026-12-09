@@ -4,7 +4,8 @@
 //
 //   int32 ops            the mid op of the same name (int32_add: i32.add, int32_lt: i32.lt_s, …); bit is an i32, 0 or 1
 //   checked ops          the mid op, and for each check the op still makes, a test that branches to the function's
-//                        `bail` block when it fails (CHECK_TESTS)
+//                        `bail` block when it fails (CHECK_TESTS); an overflow check of add, sub or mul is mid's
+//                        overflow predicate (i32.add_overflow, …), which x86-64 selects as the operation and jo
 //   frame_state          nothing: in step 3 a failed check restarts the call in the interpreter, which needs no state
 //                        from compiled code. Step 10 lowers it to the side exit's values.
 //   call_int32           a direct call
@@ -54,16 +55,15 @@ const MID: Record<string, string> = {
  * operation (it would make the machine instruction trap) or `after` it (it reads the result r).
  */
 const CHECK_TESTS: Record<string, Partial<Record<CheckKind, { when: 'before' | 'after'; test: (b: B, x: V, y: V, r: V) => V }>>> = {
+  // add, sub, mul: mid's overflow predicates, after the result (legalizeMid's expansion reuses it on other targets)
   checked_int32_add: {
-    // the sum overflowed when both operands differ in sign from it
-    overflow: { when: 'after', test: (b, x, y, r) => b['i32.lt_s'](b['i32.and'](b['i32.xor'](x, r), b['i32.xor'](y, r)), b['i32.const'](0)) },
+    overflow: { when: 'after', test: (b, x, y) => b['i32.add_overflow'](x, y) },
   },
   checked_int32_sub: {
-    // the difference overflowed when the operands differ in sign and the result's sign is not the left one's
-    overflow: { when: 'after', test: (b, x, y, r) => b['i32.lt_s'](b['i32.and'](b['i32.xor'](x, y), b['i32.xor'](x, r)), b['i32.const'](0)) },
+    overflow: { when: 'after', test: (b, x, y) => b['i32.sub_overflow'](x, y) },
   },
   checked_int32_mul: {
-    overflow: { when: 'after', test: (b, x, y, r) => b['i64.ne'](b['i64.extend_i32_s'](r), b['i64.mul'](b['i64.extend_i32_s'](x), b['i64.extend_i32_s'](y))) },
+    overflow: { when: 'after', test: (b, x, y) => b['i32.mul_overflow'](x, y) },
     minus_zero: { when: 'after', test: (b, x, y, r) => b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](b['i32.or'](x, y), b['i32.const'](0))) },
   },
   checked_int32_div: {
@@ -185,7 +185,7 @@ function lowerFunction(ir: ModuleOf<MidIR>, f: AnyFn, index: Map<string, number>
           const tests = CHECK_TESTS[k];
           const checks = checksOf(v);
           for (const c of checks) if (tests[c]!.when === 'before') bailIf(tests[c]!.test(b, x, y, x));
-          r = k === 'checked_int32_mul' ? b['i32.wrap_i64'](b['i64.mul'](b['i64.extend_i32_s'](x), b['i64.extend_i32_s'](y))) : k === 'checked_int32_neg' ? b['i32.sub'](b['i32.const'](0), x) : b[MID[ARITH[k].plain]](x, y);
+          r = k === 'checked_int32_neg' ? b['i32.sub'](b['i32.const'](0), x) : b[MID[ARITH[k].plain]](x, y);
           for (const c of checks) if (tests[c]!.when === 'after') bailIf(tests[c]!.test(b, x, y, r!));
         } else if (k === 'int32_constant') r = b['i32.const'](v.attrs.value);
         else if (k === 'int32_neg') r = b['i32.sub'](b['i32.const'](0), of(v.args[0]));

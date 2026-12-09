@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
+import { compileMid } from '@go-go-golems/ctk-backend';
 import { spawnSync } from 'node:child_process';
 import { HostRuntime, importProgram, lowerIntegers, nativeModule, translate } from '../src/index.ts';
 import { fixture } from './corpus.ts';
@@ -21,6 +22,15 @@ const CASES: [string, string, number[][]][] = [
   ['bits.js', 'popcount', [[0], [255], [-1], [-2147483648]]],
   // a bailout three calls deep: the trap unwinds every compiled frame
   ['nested.js', 'outer', [[-2147483647], [-1073741824], [0], [1], [-5]]],
+  // the overflow checks in every operand form (x86-64: the operation and jo), at the edges of int32
+  ['overflow.js', 'add', [[1, 2], [2147483647, 0], [2147483647, 1], [-2147483648, -1], [-2147483648, 2147483647], [1073741824, 1073741824]]],
+  ['overflow.js', 'sub', [[1, 2], [-2147483648, 1], [2147483647, -1], [-1, 2147483647], [0, -2147483648], [-2147483648, -2147483648]]],
+  ['overflow.js', 'mul', [[3, 4], [46340, 46340], [46341, 46341], [-2147483648, -1], [-2147483648, 1], [65536, 32768], [65536, -32768], [0, -5], [-1, 0]]],
+  ['overflow.js', 'inc', [[0], [2147483646], [2147483647], [-2147483648]]],
+  ['overflow.js', 'dec', [[0], [-2147483647], [-2147483648], [2147483647]]],
+  ['overflow.js', 'rsub', [[0], [1], [-2147483646], [-2147483647], [-2147483648], [2147483647]]],
+  ['overflow.js', 'triple', [[0], [715827882], [715827883], [-715827882], [-715827883]]],
+  ['overflow.js', 'square', [[0], [46340], [46341], [-46341], [-1]]],
 ];
 
 for (const optimize of [false, true])
@@ -105,3 +115,16 @@ test('integer functions as native code: the same numbers, the same traps', { ski
     for (const args of argLists) assert.equal(attempt(() => native.call(name, args)), attempt(() => (low.ir.run(name, args, ctx) as number[])[0]), `${name}(${args})`);
   }
 });
+
+test('x86-64 branches on an overflow check with jo; with overflowBranches off, the sign test instead', () => {
+  const low = lowerIntegers(translate(importProgram(fixture('overflow.js').listing)).module);
+  optimizeMid(low.ir);
+  const jumps = (overflowBranches: boolean) =>
+    compileMid(low.shell, low.ir.clone(), { target: 'x64', overflowBranches })
+      .asm.split('\n')
+      .filter(l => /^\s+jn?o\s/.test(l)).length;
+  // one per function: each has one checked add, sub or mul
+  assert.equal(jumps(true), 8);
+  assert.equal(jumps(false), 0);
+});
+

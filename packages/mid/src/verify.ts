@@ -33,6 +33,9 @@ const OPERANDS: Record<string, readonly string[]> = {
   'table.get': ['i32'],
   'frame.leave': ['ptr'],
   'stack.slot': ['ptr'],
+  'i32.add_overflow': ['i32', 'i32'],
+  'i32.sub_overflow': ['i32', 'i32'],
+  'i32.mul_overflow': ['i32', 'i32'],
 };
 const PARAM_FACT_KEYS: ReadonlySet<string> = new Set(['noalias', 'nonnull', 'deref']);
 

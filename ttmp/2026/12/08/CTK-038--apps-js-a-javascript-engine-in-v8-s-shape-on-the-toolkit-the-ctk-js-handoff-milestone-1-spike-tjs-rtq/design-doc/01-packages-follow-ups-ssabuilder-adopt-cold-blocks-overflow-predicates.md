@@ -155,14 +155,18 @@ Three mid ops, each `(i32, i32) → i32`, pure, with exact evals:
 They are in a table of their own, not in mid's numeric tables, because every backend selects the numeric tables
 generically.
 
-`legalizeMid` expands them, exactly as the tjs lowering does today, into `i32.add`/`i32.sub` plus the sign test, and
-for `mul` into `i64.mul` of the sign-extended operands plus a range test. GVN then shares the `i32.add` with the one
-that computes the sum. `legalizeMidWith({ overflow: 'branches' })` keeps an overflow op whose every use is the
+`legalizeMid` expands them, as the tjs lowering did before, into `i32.add`/`i32.sub` plus the sign test, and for
+`mul` into `i64.mul` of the sign-extended operands compared with the wrapped product. No GVN runs after legalization,
+so the expansion itself reuses the plain op (`i32.add x, y`, or `i32.mul`, or the extensions and the `i64.mul`) when
+the predicate's block computes it earlier, which is where a front end that makes both puts it; otherwise it makes a
+new one. It runs after the facts are dropped, so a reused op is never one whose `nsw` would make it poison. `legalizeMidWith({ overflow: 'branches' })` keeps an overflow op whose every use is the
 condition of a `br`, and expands the others. `legalizeMid` is `legalizeMidWith({})`.
 
 **x86-64.** `compileMid` legalizes with `{ overflow: 'branches' }` for x64; `CompileOptions.overflowBranches: false`
-turns this off, which is how the measurement compares the two. Selection turns `br(i32.add_overflow x, y)` into a new
-terminator `bro` (`{ o: 'add' | 'sub' | 'mul', w: 32 }`), emitted as:
+turns this off, which is how the measurement compares the two. Selection makes a value op `ovf` (`{ o, w, imm? }`)
+for each predicate, emitted as the operation and `seto` should a use other than a branch survive. A branch on an `ovf`
+always fuses it (like a compare: the operands dominate the branch, so it can compute the flag again, and dce removes
+the `ovf`), into a new terminator `bro` (`{ o: 'add' | 'sub' | 'mul', w: 32, imm? }`), emitted as:
 
 ```
 add: mov r11d, x ; add  r11d, y ; jo then
@@ -171,14 +175,16 @@ mul: mov r11d, x ; imul r11d, y ; jo then
 ```
 
 `r11` is the emitter's reserved scratch register in the g class (x64/target.ts), so the terminator writes no allocated
-register. The sum itself is the ordinary `i32.add` (selected as `lea` or `add`) that the tjs lowering emits beside the
+register (`brinb` already uses it the same way). A constant right operand is an immediate (`add r11d, 1`,
+`cmp x, 1`, `imul r11d, x, 3`); a constant left operand of `add` or `mul` is swapped to the right. The sum itself is the ordinary `i32.add` (selected as `lea` or `add`) that the tjs lowering emits beside the
 predicate.
 
 **AArch64** keeps expanding at first; its selection (`adds wzr, x, y; b.vs`, and `smull` with a compare for `mul`) is
 a follow-up of the same shape.
 
 **tjs lowering** (apps/js/src/lower.ts): a check `overflow` on `checked_int32_add`, `_sub` or `_mul` becomes
-`br(i32.<op>_overflow x, y) → bail`, with the plain op for the result.
+`br(i32.<op>_overflow x, y) → bail`, after the plain op for the result (the multiplication's result is now `i32.mul`,
+not the wrapped `i64.mul`).
 
 ### Principles
 
@@ -193,18 +199,20 @@ a follow-up of the same shape.
   call (`inline: a tuple call used other than by proj`). The backends' `proj` selection assumes call results in
   memory, and GVN and DCE would all have to learn a tuple-valued arithmetic op. With two values, the same machine code
   comes out (the x86-64 selection fuses the predicate into the branch, and the arithmetic is its own instruction), and
-  nothing else has to change. The cost is that a target computes the addition twice (`lea` for the value, `add` in
-  the branch). On x86-64 that is one instruction more than the ideal `add; jo`, and still four fewer than today.
+  nothing else has to change. The cost is that a target computes the addition twice: in `sum`'s loop,
+  `lea ecx, [rax + rdx]` for the value and `mov r11d, eax; add r11d, edx; jno` for the branch: four instructions
+  where the ideal `add; jo` is two, and where the expanded sign test took seven (`lea`, `xor`, `mov`, `xor`, `and`,
+  `cmp`, `jge`).
 - **Fusing the sum into the branch.** No x86-64 machine terminator defines a value. A terminator that defines the sum
   on its fall-through edge would need the allocator to support definitions on terminators.
 
 ### Measurement (task 6's definition of done)
 
-Measure `sum` on uu's reserved CPU, through the repository's benchmark protocol. A module exports `bench_run(n)`, which
-calls the compiled `sum(65535)` (the largest argument whose sum fits in int32) n times. It is compiled natively with
-`overflowBranches` on and off, from one tree, and timed with apps/wasm's `bench-native` driver under
-`tools/uu/timed.sh`. Report the time per call and per loop iteration, and convert to cycles with the clock that the run
-records.
+Measure `sum` on uu's reserved CPU, through the repository's benchmark protocol. A shared object exports
+`bench_run(n)` (a C function linked with the compiled module), which calls the compiled `sum(65536)` n times; 65536 is
+the largest argument whose sum, 65536 × 65535 / 2, fits in int32. It is compiled natively with `overflowBranches` on and
+off, from one tree, and timed with apps/wasm's `bench-native` driver under `tools/uu/timed.sh` (scripts/05). Report the
+time per call and per loop iteration, and convert to cycles with the clock that the run records.
 
 ### Tests
 
@@ -213,7 +221,10 @@ records.
 - backend: x64 assembly for a `br(i32.add_overflow)` contains `jo`, and the native result agrees with the
   interpreter on a grid including the boundaries (apps/js's tjs and native tests already run every integer function
   of the corpus natively, on x86-64 and AArch64).
-- apps/js: the tjs lowering's output contains the predicates; all existing differential tests still pass.
+- apps/js: a corpus program (corpus/overflow.js) with a checked add, sub and mul in each operand form (two registers,
+  a constant on the right, on the left), run natively against the interpreter at the edges of int32; its x86-64 code
+  has one `jo` or `jno` per function, and none with `overflowBranches: false`. All existing differential tests still
+  pass.
 
 ## Implementation plan
 

@@ -7,6 +7,7 @@
 //                                                      a child, those of sshHosts over ssh, the others dialling in
 //   … --http 127.0.0.1:8731                            also serve the dashboard (dash.ts), read-only, on a loopback
 //                                                      address (`server up` passes it unless g.server's dashboard is false)
+//   … --db FILE | --no-db                              the job database (db.ts, CTK-037); default: gate.db in --state
 //
 // A client writes one JSON object per line and gets one line back for each, with the same `re`:
 //
@@ -30,6 +31,10 @@
 //                                                    one it was made for (`gate log jN`, CTK-035)
 //   {"re":14,"op":"estimate","id":"r7"}            -> {"re":14,"eta":{…}|null}  when it is expected to end
 //                                                    (Scheduler.forecast, CTK-035); null: it is not active
+//   {"re":15,"op":"db","sql":"SELECT …","limit":N} -> {"re":15,"columns":[…],"rows":[[…]…],"truncated":false}  a query
+//                                                    of the job database (db.ts, CTK-037) on a read-only connection
+//   {"re":16,"op":"db-snapshot"}                   -> {"re":16,"path":"…/gate.snapshot.db","bytes":N}  a consistent
+//                                                    copy beside the database, for `db pull` to fetch
 //
 // A submission's answer carries its items once listed and its forecast: {"re":1,"id":"r7","notes":[…],"items":787,
 // "eta":{…}} (CTK-035).
@@ -41,12 +46,13 @@
 // A client that goes away changes nothing: its requests run on, and anyone may wait for them later.
 
 import { spawn } from 'node:child_process';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { Server as NetServer, Socket } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { query, snapshot } from './db.ts';
 import { Local } from './local.ts';
 import type { LocalOptions } from './local.ts';
 import type { Dashboard, DashMeta, DashSource } from './dash.ts';
@@ -79,6 +85,8 @@ export interface Backend {
   logOf?(id: string, o: Record<string, unknown>): Promise<unknown>;
   hostsView?(): unknown[];
   toolchains?(): unknown;
+  /** the job database's file (db.ts), or null when nothing is recorded */
+  readonly db?: { path: string; active: boolean } | null;
   attach?(name: string, link: Link): void;
   detach?(name: string, link: Link): void;
   event?(name: string, m: Record<string, unknown>): void;
@@ -210,6 +218,16 @@ export class Server {
           if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });
           else this.local.logOf(m.id!, m.opts ?? {}).then(parts => say({ re, parts }), e => say({ re, error: (e as Error).message }));
         }
+        else if (m.op === 'db' || m.op === 'db-snapshot') {
+          const db = this.local.db;
+          if (!db?.active) say({ re, error: 'this server records no job database (started with --no-db, or its file could not be opened: see its log)' });
+          else if (m.op === 'db') say({ re, ...query(db.path, String((m as { sql?: unknown }).sql ?? ''), [], Number((m as { limit?: unknown }).limit) || 10_000) });
+          else {
+            const to = join(dirname(db.path), 'gate.snapshot.db');
+            snapshot(db.path, to);
+            say({ re, path: to, bytes: statSync(to).size });
+          }
+        }
         else if (m.op === 'requests') say({ re, views: listRequests([...sched.requests.keys()].map(id => sched.view(id)), m.filter ?? {}) });
         else if (m.op === 'hosts')
           say({ re, hosts: this.local.hostsView ? this.local.hostsView() : [...sched.hosts.values()].map(h => ({ name: h.spec.name, arch: h.spec.arch, cores: h.spec.cores, state: h.state, running: h.running.length, busy: sched.utilization(h.spec.name, Date.now()).share })) });
@@ -292,7 +310,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const deploy = resolve(arg('--deploy'));
     const d = readDeploy(deploy);
     log(`deployment from config ${d.config}: the server on ${d.server.host}, hosts ${d.server.hosts.join(', ')}`);
-    const remote = new Remote({ hosts: remoteHosts(d, d.server.hosts), state: resolve(arg('--state')), lister: d.server.host, log });
+    const db = process.argv.includes('--no-db') ? undefined : resolve(opt('--db') ?? join(arg('--state'), 'gate.db'));
+    const remote = new Remote({ hosts: remoteHosts(d, d.server.hosts), state: resolve(arg('--state')), lister: d.server.host, log, ...(db ? { db } : {}) });
     backend = remote;
     source = remote;
     meta = { ...meta, name: `gated · ${d.server.host}`, config: d.config };

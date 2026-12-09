@@ -1,0 +1,143 @@
+// values.rtq — the conversions between JavaScript values that may run JavaScript (CTK-JS-003 design-doc/01 §5.3): calls
+// of function values, ToPrimitive and OrdinaryToPrimitive, ToString, ToName, typeof. Number to string and string to
+// number are conversions.rtq's.
+
+extern transitioning macro CallCode(int32, Object, Object, Object, int32, int32): Object;
+extern transitioning macro Call0(Object, Object): Object;
+extern transitioning macro Call1(Object, Object, Object): Object;
+extern transitioning macro Call2(Object, Object, Object, Object): Object;
+extern macro GetArgument(int32, int32, int32): Object;
+
+// ---------------------------------------------------------------- calls (§5.6.4)
+// a call of any value with the uniform signature: a function's code through the function table, anything else a
+// TypeError (`x is not a function`, x as the interpreter names it: V8 names the callee's source text, open question 8)
+transitioning builtin CallFunction(callee: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  typeswitch (callee) {
+    case (f: JSFunction): return CallCode(f.code, f, receiver, newTarget, argc, argv);
+    case (o: JSReceiver): ThrowTypeError("object is not a function");
+    case (Object): ThrowTypeError(StringAdd(ToString(callee), " is not a function"));
+  }
+}
+
+macro IsCallable(x: Object): bool {
+  typeswitch (x) {
+    case (r: JSReceiver): return (r.map.bitField & 1) != 0;
+    case (Object): return false;
+  }
+}
+
+// the receiver a sloppy function sees: the global object for undefined and null; a primitive would become a wrapper
+// object, which CTK-JS-004 adds (until then it aborts)
+builtin ConvertReceiver(receiver: Object): Object {
+  if (receiver == UndefinedConstant() || receiver == NullConstant()) {
+    return GlobalObject();
+  }
+  if (Is<JSReceiver>(receiver)) {
+    return receiver;
+  }
+  Abort(5);
+}
+
+// ---------------------------------------------------------------- primitives
+// ToPrimitive with a hint: 0 default, 1 number, 2 string; Symbol.toPrimitive comes with CTK-JS-006
+transitioning builtin ToPrimitive(x: Object, hint: int32): Object {
+  typeswitch (x) {
+    case (o: JSReceiver): return OrdinaryToPrimitive(o, hint);
+    case (Object): return x;
+  }
+}
+
+// valueOf then toString (toString then valueOf for the string hint): the first that gives a primitive
+transitioning builtin OrdinaryToPrimitive(o: JSReceiver, hint: int32): Object {
+  let first: String = "valueOf";
+  let second: String = "toString";
+  if (hint == 2) {
+    first = "toString";
+    second = "valueOf";
+  }
+  const f: Object = GetProperty(o, first);
+  if (IsCallable(f)) {
+    const r: Object = Call0(f, o);
+    if (!Is<JSReceiver>(r)) {
+      return r;
+    }
+  }
+  const g: Object = GetProperty(o, second);
+  if (IsCallable(g)) {
+    const r: Object = Call0(g, o);
+    if (!Is<JSReceiver>(r)) {
+      return r;
+    }
+  }
+  ThrowTypeError("Cannot convert object to primitive value");
+}
+
+macro OddballToString(o: Oddball): String {
+  if (o == UndefinedConstant()) {
+    return "undefined";
+  }
+  if (o == NullConstant()) {
+    return "null";
+  }
+  if (o == TrueConstant()) {
+    return "true";
+  }
+  return "false";
+}
+
+transitioning builtin ToString(x: Object): String {
+  typeswitch (x) {
+    case (s: String): return s;
+    case (n: Smi): return NumberToString(n);
+    case (h: HeapNumber): return NumberToString(h);
+    case (o: Oddball): return OddballToString(o);
+    case (r: JSReceiver): return ToString(ToPrimitive(r, 2));
+    case (HeapObject): Abort(6);
+  }
+}
+
+// ToPropertyKey: an internalized string (symbols are names from CTK-JS-006 on)
+transitioning builtin ToName(x: Object): String {
+  return Internalize(ToString(x));
+}
+
+// typeof x
+builtin Typeof(x: Object): String {
+  const k: int32 = TypeofKind(x);
+  if (k == 0) {
+    return "number";
+  }
+  if (k == 1) {
+    return "undefined";
+  }
+  if (k == 2) {
+    return "boolean";
+  }
+  if (k == 5) {
+    return "function";
+  }
+  if (k == 6) {
+    return "string";
+  }
+  return "object";
+}
+
+// ToIntegerOrInfinity of a value as an int32, clamped (for indices and counts: at most 2^31 - 1 in magnitude)
+transitioning macro ToIntegerClamped(x: Object): int32 {
+  typeswitch (x) {
+    case (s: Smi): return SmiUntag(s);
+    case (HeapObject): {
+      const d: float64 = ToFloat64(x);
+      if (d != d) {
+        return 0;
+      }
+      if (d >= 2147483647.0) {
+        return 2147483647;
+      }
+      if (d <= -2147483648.0) {
+        return -2147483648;
+      }
+      return TruncateFloat64ToInt32(d);
+    }
+  }
+}

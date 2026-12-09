@@ -31,6 +31,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j2`) | yes |
 | `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
+| `db "SELECT …"`, `db report`, `db pull [FILE]`, `db schema` | the job database: every request, job, wait, item, end and CPU sample the server recorded ([db.md](db.md)); `--file FILE` reads a local copy | yes, or `--file` |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
 | `dashboard [--port N]` | forwards the server's read-only dashboard to `http://127.0.0.1:N/` until Ctrl-C ([dashboard.md](dashboard.md)) | yes |
 | `config [--json]` | the loaded `.gate.d/` files and what each declared | no |
@@ -511,6 +512,24 @@ every minute)`.
   requests are read with `status`, `explain`, `ledger` and `log`.
 
 All of them exit 0, except `wait` as above, and 2 when the server cannot be reached.
+
+## `db "SELECT …"`, `db report [--since T] [--md FILE]`, `db pull [FILE]`, `db schema`
+
+The server's job database (`state/gate.db`, [db.md](db.md)): a SQLite record of every request, demand, job and
+attempt, every change of a waiting job's reason, every item, every end, each host's load samples, and each job's CPU
+time and memory as its host sampled them.
+
+- `db "SELECT …" [--json]`: a query on a read-only connection; the rows as a table, or as `{columns, rows, truncated}`
+  (at most 10,000 rows).
+- `db report [--since 24h|7d|90m|ISO] [--md FILE]`: the canned reports: requests by event, where job time went, waits by
+  reason, families by cost (cores given and used, memory, run time against the estimate), the longest waits and
+  requests, timed runs and what waited for them, cores given and used by hour.
+- `db pull [FILE]`: a consistent copy of the whole file (default `gate.db`), for `sqlite3` or Python.
+- `db schema`: the tables and views.
+- `--file FILE`, with any of them: a local database (one `db pull` fetched, or one
+  `node tools/gate/src/db.ts import --db FILE --state DIR` filled from a saved state), without the server.
+
+A statement that writes fails. A server started with `--no-db` answers `this server records no job database`.
 
 ## `server up | down | status | attach HOST`
 

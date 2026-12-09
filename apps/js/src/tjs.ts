@@ -267,9 +267,33 @@ const generic = tk.fragment('tjs-generic').define(ir => {
   ir.op('call_tagged', { args: '*', attrs: { target: 'str' }, effect: 'call', rep: 'tagged', eval: (args: unknown[], { target }: { target: string }, ctx: TjsContext) => ctx.call(target, args) });
 });
 
+/** a whole program's ops (CTK-JS-003 design-doc/01 §5.10): strings, contexts, closures, calls of any value, the runtime's
+ * builtins, exceptions. They have no evals: a whole program runs compiled, and its reference is node's output. */
+const notEvaluable = (): never => {
+  throw new Error('a whole program\'s tjs has no evals: run it compiled');
+};
+const whole = tk.fragment('tjs-whole').define(ir => {
+  const show = (v: AnyValue) => (v.args as AnyValue[]).map(x => x.ref).join(', ');
+  ir.op('string_constant', { attrs: { value: 'str' }, rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `string_constant ${JSON.stringify(v.attrs.value)}` });
+  // argument i of a uniform call (argc, argv): undefined past argc
+  ir.op('argument', { args: 2, attrs: { index: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });
+  // a call of an rtq builtin whose result is tagged: the `exception` root when it threw
+  ir.op('runtime_call', { args: '*', attrs: { builtin: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `runtime_call ${v.attrs.builtin} ${show(v)}` });
+  // a call of any value: (callee, receiver, arguments…), through CallFunction and the function table
+  ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('create_closure', { args: 1, attrs: { target: 'str' }, effect: 'write', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `create_closure ${v.attrs.target} ${show(v)}` });
+  // exceptions: raise makes a value pending (a jump to the handler follows); take_exception, a handler's first op,
+  // takes it; throw leaves the function with it; catch_branch ends a block whose throwing ops go to edge 0 when they
+  // throw, and continues on edge 1
+  ir.op('raise', { args: 1, effect: 'write', result: false, eval: notEvaluable });
+  ir.op('take_exception', { effect: 'write', rep: 'tagged', eval: notEvaluable });
+  ir.op('throw', { args: 1, terminator: true, control: notEvaluable });
+  ir.op('catch_branch', { terminator: true, control: notEvaluable });
+});
+
 export const Tjs = tk
   .ir('tjs')
-  .use(tk.frag.edges, repMember, ops, generic)
+  .use(tk.frag.edges, repMember, ops, generic, whole)
   .op('int32_constant', { attrs: { value: 'i32' }, constant: true, rep: 'int32', eval: (_, { value }) => value })
   .op('bit_not', { args: 1, rep: 'bit', eval: ([b]) => !b })
   .op('int32_to_bit', { args: 1, rep: 'bit', eval: ([x]) => x !== 0 })

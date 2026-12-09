@@ -125,7 +125,8 @@ export function buildKernels(work: string, builds: readonly string[], kernels: r
         const src = join(benchDir, 'src', `${k}.c`);
         run(process.env['GCC'] ?? 'gcc', [...nativeCflags, ...warnings, '-o', so, src]);
       } else {
-        compileToSo(asBuilt(b!, loadModule(modulePath(work, b!.module!, k))), so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', name: `${k}-${name}` });
+        // the driver instantiates a kernel with no imports (ctkw_init_standalone): none can throw
+        compileToSo(asBuilt(b!, loadModule(modulePath(work, b!.module!, k))), so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', importsThrow: false, name: `${k}-${name}` });
       }
     }
     log(`build: ${name}, ${kernels.length} objects, ${((performance.now() - t0) / 1000).toFixed(1)} s`);

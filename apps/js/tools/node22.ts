@@ -1,7 +1,7 @@
 // node22.ts — `npm run node22 -w apps/js`: install node v22.23.5, the node whose V8 (12.4.254.21) the bytecode table is
 // for and the only one that can capture (capture.ts), into the third-party directory ($CTK_THIRD_PARTY, else
 // _third_party beside the repository): nodejs.org's official build for this machine, checked against the sha256 of its
-// SHASUMS256.txt pinned here (read 2026-12-08; CTK-038's scripts/01-fetch-node-22.23.5.sh, graduated), extracted into a
+// SHASUMS256.txt pinned in node22.json (read 2026-12-08; CTK-038's scripts/01-fetch-node-22.23.5.sh, graduated), extracted into a
 // new directory and renamed into place when complete, then checked to report that V8. It exits 0 when the node is in
 // place already, so the gate runs it before every job that captures (.gate.d/02-data.ts, the fetch `node-22.23.5`).
 // It prints the node's path.
@@ -9,15 +9,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { NODE_RELEASE, nodeDir, thirdParty } from '../src/capture.ts';
 import { V8_VERSION } from '../src/bytecodes.ts';
 
-/** the archives' sha256s, by architecture (nodejs.org/dist/v22.23.5/SHASUMS256.txt) */
-export const NODE22_SHA256: Record<string, string> = {
-  x64: 'cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8',
-  arm64: '2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09',
-};
+/** the archives' sha256s, by architecture (node22.json: the gate's data pins read it too) */
+const PINS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'node22.json'), 'utf8')) as { release: string; sha256: Record<string, string> };
+if (PINS.release !== NODE_RELEASE) throw new Error(`node22.json pins node ${PINS.release}, capture.ts needs ${NODE_RELEASE}`);
+export const NODE22_SHA256: Record<string, string> = PINS.sha256;
 
 export function installNode22(tp: string = thirdParty()): string {
   const sha = NODE22_SHA256[process.arch];

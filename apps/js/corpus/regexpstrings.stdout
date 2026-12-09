@@ -1,0 +1,24 @@
+[ 'o', 'o', 'o', 'o' ] [
+  'quick',
+  'qu',
+  'ick',
+  index: 4,
+  input: 'The quick brown fox jumps over the lazy dog',
+  groups: undefined
+] null [ '', '', '', '' ] 16 40 -1
+The quick br0wn f0x jumps 0ver the lazy d0g The quick brown fox jumps over THE lazy dog quick The brown fox jumps over the lazy dog a[a|b|c|$|$0|$1]c
+a<-15>b<-35>c x(1,undefined)y(2,2)z
+bbb aaaaaa -a-b-a-b- a1b3c
+String.prototype.replaceAll called with a non-global RegExp argument
+[ 'a', 'b', 'c' ] [ 'a', 'b', 'c', '' ] [
+  'a', '1', 'b',
+  '2', 'c', '3',
+  ''
+] [ 'a', 'b', 'c' ] [ '' ] [] [ 'a', 'b' ]
+[ '1@1', '22@3', '333@6' ] 1
+12 13 43 0
+quick 9 false 0
+replaced abc with x [ 'a', 'b' ] AbC
+exec called
+exec called
+abc false x$y

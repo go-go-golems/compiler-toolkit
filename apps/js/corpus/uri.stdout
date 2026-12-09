@@ -1,0 +1,19 @@
+abc abc true true abc
+a%20b%26c%3Dd%2Fe%3Ff%23g a%20b&c=d/e?f#g true true a b%26c%3Dd%2Fe%3Ff%23g
+%C3%A9%20%C3%BC%20%C3%B1 %C3%A9%20%C3%BC%20%C3%B1 true true é ü ñ
+%E6%97%A5%E6%9C%AC%E8%AA%9E %E6%97%A5%E6%9C%AC%E8%AA%9E true true 日本語
+%F0%9F%98%80%20smile %F0%9F%98%80%20smile true true 😀 smile
+-_.!~*'() -_.!~*'() true true -_.!~*'()
+%3B%2F%3F%3A%40%26%3D%2B%24%2C%23 ;/?:@&=+$,# true true %3B%2F%3F%3A%40%26%3D%2B%24%2C%23
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed true true
+URIError URI malformed
+URIError URI malformed
+A/日 A%2f日%23 URIError URIError: x

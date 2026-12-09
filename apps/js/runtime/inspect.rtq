@@ -688,24 +688,34 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
 // does not move: formatSetIterInner's values, formatMapIterInner's `[ k, v ]`)
 transitioning builtin FormatCollection(ctx: FixedArray, o: JSObject, recurseTimes: int32, formatter: int32): JSArray {
   const output: JSArray = AllocateJSArray(0, 0, false);
-  let it: JSCollectionIterator = UnsafeCast<JSCollectionIterator>(o);
+  // a new iterator over the entries (for an iterator: a copy, which the preview steps instead of the iterator)
   let entrySize: int32 = 2;
   let pairs: bool = false;
+  let map: Map = SetIteratorMap();
+  let table: Object = UndefinedConstant();
+  let kind: int32 = 1;
+  let index: Smi = SmiTag(0);
   if (formatter == 4) {
     const live: JSCollectionIterator = UnsafeCast<JSCollectionIterator>(o);
     if (o.map == MapIteratorMap()) {
       entrySize = 3;
     }
-    pairs = SmiUntag(live.kind) == 2;
-    it = NewCollectionIterator(o.map, live.table, SmiUntag(live.kind));
-    it.index = live.index;
+    map = o.map;
+    table = live.table;
+    kind = SmiUntag(live.kind);
+    index = live.index;
+    pairs = kind == 2;
   } else if (formatter == 3) {
     entrySize = 3;
     pairs = true;
-    it = NewCollectionIterator(MapIteratorMap(), UnsafeCast<JSMap>(o).table, 2);
+    map = MapIteratorMap();
+    table = UnsafeCast<JSMap>(o).table;
+    kind = 2;
   } else {
-    it = NewCollectionIterator(SetIteratorMap(), UnsafeCast<JSSet>(o).table, 1);
+    table = UnsafeCast<JSSet>(o).table;
   }
+  const it: JSCollectionIterator = NewCollectionIterator(map, table, kind);
+  it.index = index;
   CtxAddIndentation(ctx, 2);
   let n: int32 = 0;
   while (true) {

@@ -313,3 +313,38 @@ Name. The new builtins enter the function table through the image's built-in obj
 ## 8. Changes made while building
 
 (Each entry names the section it changes, what is built instead, and why; superseded text above is left as written.)
+
+1. **§4.1, own keys.** `OwnPropertyKeys(o, filter)` takes a bit set: 1 enumerable only, 2 strings, 4 symbols
+   (KeysEnumerableOnly, KeysStrings, KeysSymbols in keys.rtq); for-in and `Object.keys` ask for strings, `Object.assign`
+   and spread for both, `getOwnPropertySymbols` for symbols. Private symbols are never listed.
+2. **§4.2, the message of a value that is not iterable.** Spread, destructuring and for-of name the value as
+   ToStringForMessage shows it (`#<Object> is not iterable`); V8 names the expression's source text (`notFn is not
+   iterable`), which compiled code does not have. The corpus prints only the message's end there. The Map and Set
+   constructors use V8's built-in form, `number 5 is not iterable (cannot read property Symbol(Symbol.iterator))`,
+   which needs no source text and is matched.
+3. **§4.3, the iterator classes.** One class, `JSCollectionIterator { table; index; kind }`, for both: its map
+   (MapIteratorMap or SetIteratorMap, image maps whose prototypes are the two iterator prototypes) tells which, and
+   each `next` checks the map. Two classes of one layout would only double the visitors.
+4. **§4.3 and §6, the iterators' preview is built.** The inspector prints `[Map Entries] { [ k, v ], … }`, `[Map
+   Iterator] { … }`, `[Set Iterator] { … }` as node does: it steps a copy of the iterator (same table, index and kind),
+   so the read does not advance it. The row of §6 no longer applies.
+5. **§4.3 and the inspector, Symbol.toStringTag.** With symbols, an object's tag is real: getPrefix takes it (`Object
+   [JSON] {}`, `Object [Array Iterator] {}`, `K [KT] {}`, `[Object: null prototype] [N] {}`), and so do the function
+   and boxed-primitive bases (`[Symbol: Symbol(q)]`), as node's formatRaw reads it (a string, not an own enumerable
+   property).
+6. **§4.3, subclasses.** `new Map` and `new Set` ignore `new.target`: a subclass's instance gets the plain Map or Set
+   map, as the Error constructors already do. No ladder package subclasses them; it joins §6.
+7. **§4.3, the heap verifier.** VerifyMap and VerifyDictionary accept symbol keys; VerifyObject checks that a
+   PropertyArray's slot 0 (the identity hash) is a Smi and counts fields from slot 1.
+8. **§4.4, the circular message's names.** The constructor name follows V8's JSReceiver::GetConstructorName as far as
+   the messages show it: a string `@@toStringTag` along the chain first, then (from the prototype on) a `constructor`
+   function's name other than "" and "Object", else the class's name (`Object`, `Array`, `Function`); data properties
+   only, no getter runs.
+9. **§4.4, left out of JSON.** node 22's third argument of a reviver (`{ source }`, the JSON.parse source text access
+   proposal) and `JSON.rawJSON` / `JSON.isRawJSON`: no package uses them. A reviver gets two arguments.
+10. **§4.6, the RegExp string iterator.** Its `flags` has a third bit, 4 unicode (AdvanceStringIndex by code point
+    after an empty match), besides 1 global and 2 done.
+11. **§5, where the whole programs run.** CTK-JS-011's corpus programs and the five that waited for the library run in
+    `test/whole-library.test.ts`, a file of its own (the list is `LIBRARY` in test/corpus.ts), not in whole.test.ts's
+    list: two files run in parallel and neither grows into a long pole (tools/gate/docs/playbook-feature-tests.md §2.5).
+    `CTK_JS_ENGINES` narrows its engines for tiers 0 and 1.

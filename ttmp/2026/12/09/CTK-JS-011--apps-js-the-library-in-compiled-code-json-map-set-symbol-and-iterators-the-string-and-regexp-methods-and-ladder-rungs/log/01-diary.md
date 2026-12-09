@@ -160,3 +160,112 @@ function it calls.
 The corpus programs that do not yet print node's output whole (`npm run js -- run corpus/<n>.listing --whole --engine
 wasm --check`): boilerplates, exceptions, strings (`JSON is not defined`), construct (`Set is not defined`),
 conversions (`Symbol is not defined`), literals (`undefined is not a function`: `s.replace(/o/g, '0')`).
+
+## Step 3: Symbols and iteration (commit f08ee4b)
+
+Symbols first, since every regexp-aware String method dispatches through a well-known symbol.
+
+- `class Symbol extends Name { flags; description }` (base.rtq), a root map; the thirteen well-known symbols are image
+  objects named `Symbol<Name>` (src/rtq/symbols.ts lists them, in a module of its own: keeping the list in externs.ts
+  made `rtq check` fail with `ReferenceError: Cannot access 'WELL_KNOWN_SYMBOLS' before initialization`, a circular
+  import between heap.ts and externs.ts). The built-in table writes `@@iterator` for a key; `Image.key` resolves it.
+- Property keys are `Name` everywhere in objects.rtq, maps.rtq, keys.rtq, objectlib.rtq; a symbol's hash is its hash
+  field (made from RuntimeState slot 1, a counter, through IntegerHash). Messages use `KeyText(key)`.
+- Failure on the way: `sed '500,840s/, key, /, KeyText(key), /'` in objects.rtq also rewrote calls that are not
+  messages (SetThroughAccessor, AddDataProperty, DictionaryAdd, DefineDataProperty), so symbol keys were stored as the
+  strings `Symbol(desc)`; I reverted those six lines by hand.
+- Iteration: GetIterator through `@@iterator` (iterate.rtq), Array.prototype's `@@iterator` the same function object as
+  `values`, an unchanged-array fast path guarded by IsArrayIterationUnchanged, Array.from, the arguments object's
+  `@@iterator` field.
+- Front-end limits met in scratch programs (CTK-JS-001's, not changed here): sloppy-mode `arguments` (mapped arguments
+  are not translated: test programs are strict), and literals with nested arrays/objects in some positions
+  (`[['p',1],['q',2]].entries()`) that whole compilation cannot recover from the source.
+
+## Step 4: The string methods with regular expressions, JSON, the URI functions (commit 2f931d5)
+
+- regexp-methods.rtq: String.prototype.match, matchAll, replace, replaceAll, search, split dispatch to the argument's
+  `@@…` method (GetMethod), else the string algorithm; RegExp.prototype[@@match … @@split] through RegExpExec;
+  GetSubstitution; SpeciesConstructor; the RegExp string iterator. A scratch program (`re1.js`: `$` patterns, function
+  replacements, split with captures and limits, sticky and global lastIndex, a user `exec` and a user `@@replace`)
+  prints node's output on Wasm.
+- `npm run ladder -- --offline --work $S/ladder semver acorn literals`: semver and acorn pass compiled on mid, Wasm and
+  native.
+- json.rtq: stringify and parse as design §4.4. One mismatch on the first run of `json1.js` (a table of 28 bad texts
+  against node): I had appended " in JSON" to every caller message, giving `Unexpected non-whitespace character after
+  JSON in JSON at position 7`; node's template already ends in "JSON". Fixed; then the program printed node's output.
+- uri.rtq and URIError (an error constructor, `URIErrorMap`, `ThrowURIError`). `uri1.js` matches node.
+- `npm run ladder -- --offline --work $S/ladder cookie`: cookie passes compiled on the three engines.
+
+## Step 5: Map and Set (commit e33b34f)
+
+- collections.rtq: V8's ordered hash tables as design §4.3, forwarding records for live iterators; identity hashes in
+  PropertyArray slot 0 / dictionary slot 4 (maps.rtq: LoadField/StoreField index from 1, the growth copies the hash,
+  NormalizeProperties carries it, GrowNameDictionary copies slot 4).
+- The scratch program `coll1.js` (every key kind, 1000 entries with half deleted, iteration across deletes, a rehash
+  and a clear, forEach adding entries, V8's messages, objects as keys in fast mode, dictionary mode and with a grown
+  property array) printed node's output on Wasm the first time, and on mid and native.
+- Stress mode found a verifier gap: `run … --whole --engine wasm --gc-interval 1 --verify-heap --check` on sym1.js
+  printed `ctk-js: heap verifier: broken rule 4 at address 10224` / `wasm trap: unreachable`. VerifyMap (and
+  VerifyDictionary) accepted only internalized strings as keys; a symbol key in a descriptor broke rule 4. Both accept
+  symbols now, and VerifyObject checks the hash slot. Then coll1, json1, uri1, re1, sym1 and sym2 pass under stress.
+- The inspector: formatMap, formatSet, formatIterator (with the preview: a copy of the iterator is stepped), and the
+  tag in getPrefix (design §8 items 4, 5). `insp1.js` found one bug, the cap of 100 entries (`if (n == 100)` skipped
+  only the 101st entry); with `n >= 100` it prints node's output.
+- `npm run ladder -- --offline --work $S/ladder react cookie`: React passes compiled on mid, Wasm and native.
+
+The coordinator's message arrived here: PR #50 merged into main as 10e9f8e; merge origin/main from now on and use
+`--base origin/main`; read tools/gate/docs/playbook-feature-tests.md (PR #54). Merged origin/main (7c497c6, no
+conflicts, no file changed beyond #50, which the branch had).
+
+## Step 6: Corpus programs and tests
+
+- Six corpus programs, from the scratch programs: symbols.js, iterators.js, collections.js, json.js,
+  regexpstrings.js, uri.js. Two needed changes before capture: symbols.js read `Reflect` (left out, design §6), and
+  iterators.js printed `notFn is not iterable`, V8's source-text form (design §8 item 2); it prints the message's end.
+- **Failure:** `npm run corpus -- symbols iterators …` ignores its arguments and recaptures every program, under the
+  npm's node (v24.18.0): every existing listing changed (the header line `under node v24.18.0`, and addresses). I
+  reverted them (`git checkout -- corpus`), deleted the six new listings, and ran the script under node 22.23.5
+  itself (`~/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node --conditions=ctk-source tools/capture-corpus.ts`). That too
+  rewrote every listing, with only addresses changed (`- shared_info: 0x0c8ff19bca31` → `0x20c98f47ca41`); I reverted
+  the existing ones again, so the branch adds the six new captures only, all `under node v22.23.5`.
+- Whole: the six, and strings, exceptions, boilerplates, literals, construct (which waited for the library), print
+  node's output on Wasm; conversions stops at `BigInt is not defined` (left out).
+- Tests (playbook §2): the eleven run whole in a new file, `test/whole-library.test.ts` (list `LIBRARY` in
+  test/corpus.ts; whole.test.ts's "other programs" test skips them), so it runs in parallel with whole.test.ts.
+  `test/library-builtins.test.ts`: QuoteJSONString, URIEncode and URIDecode against the host on 2000 random strings
+  each, on Wasm, 7 s locally.
+- Coverage of the corpus (generic.test.ts, `CTK_JS_COVERAGE=1`): 335 functions, 74 with an int32 version, 106 with a
+  generic one (was 294, 70, 98 with 40 programs).
+- **Planted fault** (playbook §4.4): JsonHex4's lower-case digits made upper case (`StringFromCharCode(55 + d)`):
+  `node --conditions=ctk-source --test test/library-builtins.test.ts` failed, `✖ QuoteJSONString is JSON.stringify of
+  a string (seed 20261209)`, `actual: '"\\u001F中\\b\\\\/"'`. Reverted.
+- Gate configuration: apps/js 378 / 377 (checks off / on: 11 whole-library tests and 2 library-builtins tests more; see step 7
+  for the measured count), ladder/js's compiled minimums 7 on each engine (failuresAllowed removed), stress/js-gc 110.
+
+## Step 7: What the other test files said, and TK_CHECKS
+
+- **The interpreter runs in node's realm.** `node --conditions=ctk-source --test test/tjs.test.ts` failed with
+  `RangeError: Maximum call stack size exceeded` (`Module.run` → `runtime.ts:213` → `new Map` → `Module.run` …):
+  iterators.js replaced `Array.prototype[Symbol.iterator]`, and the ign interpreter, which runs the program's objects
+  as node's own, then ran the patched function for node's own `new Map(array)` inside the interpreter, recursively.
+  iterators.js now gives one array its own `@@iterator` (the fast path's other guard) instead.
+- **node 24's util.inspect differs from node 22's.** `npm run js -- run corpus/symbols.js --check` (the interpreter, on
+  the host's node v24.18.0) printed `{ a: 1, b: 3, Symbol(desc): 2 }` where node 22 prints `[Symbol(desc)]: 2`
+  (checked: `node -e 'console.log({[Symbol("a")]:1})'` prints `{ Symbol(a): 1 }` on v24.18.0, `{ [Symbol(a)]: 1 }` on
+  v22.23.5). interp.test.ts compares the interpreter's output, printed by the host's node, with node 22's capture, so
+  the corpus prints no object with symbol keys; the compiled inspector's `[Symbol(…)]: v` is checked by the scratch
+  program sym1.js only. Likewise the interpreter's spread names its own variable (`x is not iterable`): the programs
+  print only the error's name there. After these changes, `--test-name-pattern '^(symbols|…|construct)\.js'
+  test/interp.test.ts`: 22 pass.
+- Counts that follow the corpus: tjs.test.ts's integer functions 70 → 74 (`74 !== 70`).
+- Recaptured the three changed programs under node 22.23.5 (and reverted the other listings again, as in step 6).
+- `test/whole-library.test.ts` took 281 s (checks off, 3 engines) on the busy laptop: over the playbook's 90 s, so it is
+  two files now, whole-library-new.test.ts (the six) and whole-library-old.test.ts (the five), sharing
+  test/whole-library.ts.
+- **TK_CHECKS found four programs aborting** (`TK_CHECKS=1 node --conditions=ctk-source --test
+  test/whole-library.test.ts`: symbols, collections, json, boilerplates failed with `wasm: standard error`, `+
+  'ctk-js: abort: an internal error\nwasm trap: unreachable\n'`). To find the site I numbered every checked
+  UnsafeCast's abort (a temporary change to src/rtq/lower.ts printing `castsite N: <position>` at compile time, and
+  ReportAbort printing the reason with RawMessage; both reverted). Reason 567: `json.rtq:273`, `let keys: JSArray =
+  UnsafeCast<JSArray>(st.objects[4])` before the test for undefined. The second, by reading: FormatCollection cast a
+  Map to JSCollectionIterator to initialize a variable. Both fixed (the cast only where the type holds).

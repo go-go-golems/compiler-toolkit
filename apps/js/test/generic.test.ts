@@ -192,4 +192,4 @@ test('coverage of the corpus: functions with an int32 version, with a generic ve
 });
 
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-const COVERAGE = { functions: 294, int32: 70, generic: 98 };
+const COVERAGE = { functions: 335, int32: 74, generic: 106 };

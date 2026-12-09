@@ -9,6 +9,9 @@ import type { Capture } from '../src/index.ts';
 
 export const CORPUS = join(dirname(fileURLToPath(import.meta.url)), '..', 'corpus');
 export const PROGRAMS = readdirSync(CORPUS).filter(f => f.endsWith('.js')).sort();
+/** the programs whole-library-new.test.ts (the first six) and whole-library-old.test.ts run whole: CTK-JS-011's (the library: Symbol, iteration, Map and Set, JSON, the
+ * URI functions, the string methods with regular expressions) and the corpus programs that needed it */
+export const LIBRARY = ['symbols', 'iterators', 'collections', 'json', 'uri', 'regexpstrings', 'strings', 'exceptions', 'boilerplates', 'literals', 'construct'];
 
 /** false, or why a test that captures cannot run here */
 export const NO_CAPTURE =

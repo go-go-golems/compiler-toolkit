@@ -9,7 +9,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
 import { NO_NATIVE, compileWhole, importProgram, runWhole, translate } from '../src/index.ts';
 import type { WholeEngine, WholeProgram } from '../src/index.ts';
-import { PROGRAMS, fixture } from './corpus.ts';
+import { LIBRARY, PROGRAMS, fixture } from './corpus.ts';
 
 /** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
 export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs', 'coercions',
@@ -61,12 +61,12 @@ test("whole programs without mid's optimizer print the same (mid's interpreter)"
   }
 });
 
-// the others need CTK-JS-006's library (JSON, Symbol, regular-expression matching) or Math: they compile whole and run to
-// an end (an uncaught error printed, not a trap); their output is reported, not gated (design-doc/01 §9)
+// the others (whole-library.test.ts runs CTK-JS-011's) need what the runtime does not have yet (BigInt): they compile
+// whole and run to an end (an uncaught error printed, not a trap); their output is reported, not gated (design-doc/01 §9)
 test('the other corpus programs compile whole and run to an end', () => {
   for (const file of PROGRAMS) {
     const name = file.slice(0, -3);
-    if (WHOLE.includes(name)) continue;
+    if (WHOLE.includes(name) || LIBRARY.includes(name)) continue;
     const p = whole(name);
     assert.deepEqual([...p.rejected], [], `${name}: every function compiles`);
     const r = runWhole(p, 'wasm');

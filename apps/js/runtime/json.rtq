@@ -270,9 +270,11 @@ transitioning builtin JsonSerializeObject(st: FixedArray, value: JSReceiver, key
   JsonEnter(st, value, key);
   const stepback: String = JsonIndent(st);
   st.objects[2] = StringAdd(stepback, JsonGap(st));
-  let keys: JSArray = UnsafeCast<JSArray>(st.objects[4]);
+  let keys: JSArray = AllocateJSArray(0, 0, false);
   if (st.objects[4] == UndefinedConstant()) {
     keys = OwnPropertyKeys(UnsafeCast<JSObject>(value), KeysEnumerableOnly() | KeysStrings());
+  } else {
+    keys = UnsafeCast<JSArray>(st.objects[4]);
   }
   const partial: JSArray = AllocateJSArray(0, 0, false);
   let colon: String = ":";

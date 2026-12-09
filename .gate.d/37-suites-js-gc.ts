@@ -23,15 +23,17 @@ export default (g: GateConfig) => {
     // measured on its first run (checkpoint r2213, the job database): 264 s on uu (x64), 115 s on bling (arm64), cpu
     // p90 1.48 and 1.0 (the C compiler beside node for the native column), peak RSS about 1 GB. CTK-JS-004: 88 tests,
     // and every program carries the object model's runtime: 599 s and 2.1 GB on uu, 442 s on bling (j2953, j2954,
-    // checkpoint r2930, 2026-12-09)
+    // checkpoint r2930, 2026-12-09). CTK-JS-011: 110 tests, eleven more programs whole (the library's); its eleven on
+    // Wasm alone took 558 s on a busy laptop, so about 14 minutes on uu is the estimate until a job measures it
     jobs: 2,
-    minutes: 10,
+    minutes: 14,
     timeout: 25,
     workspaces: ['apps/js'],
     inputs: { tools: NATIVE_TOOLS },
     // 20 programs whole (whole.test.ts's) and 10 mixed, on two engines; CTK-JS-004: 34 programs whole (the 40 corpus
-    // programs less the six that stop at CTK-JS-006's library) and the 10 mixed, on two engines
-    expect: { 'checks-off': at(88) },
+    // programs less the six that stop at CTK-JS-006's library) and the 10 mixed, on two engines; CTK-JS-011: 45 programs
+    // whole (the 46 less conversions.js, which stops at BigInt) and the 10 mixed
+    expect: { 'checks-off': at(110) },
     // every tier, so `pr` takes it where a change reaches it. apps/js depends on apps/c (its WASI runners), so changes to
     // mid, the backends and apps/c reach it too. (tools/gate's scheduler scenarios simulate a frozen copy of the
     // configuration since PR #45, so a suite added here does not change what they claim.)

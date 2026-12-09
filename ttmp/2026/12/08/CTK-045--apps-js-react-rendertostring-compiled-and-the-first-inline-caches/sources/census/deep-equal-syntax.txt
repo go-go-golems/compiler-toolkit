@@ -1,0 +1,8 @@
+
+index.js: 2 of 2 functions run; 1080 of 1177 characters in run blocks
+construct           in run code   in file
+typeof                        2         2
+.call(                        1         1
+Object.                       5         5
+Array.                        1         1
+static library names in run code: Array.isArray:1 Object.keys:2 Object.prototype:3

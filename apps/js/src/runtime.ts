@@ -219,7 +219,10 @@ export class HostRuntime implements IgnRuntime {
   }
   set(object: unknown, key: unknown, value: unknown): void {
     if (object === null || object === undefined) throw new TypeError(`Cannot set properties of ${object} (setting '${String(key)}')`);
-    if (!Reflect.set(Object(object), key as PropertyKey, value, object) && this.strict) throw new TypeError(`Cannot assign to read only property '${String(key)}' of ${typeof object}`);
+    // strict code: the host's own strict assignment (this module is strict), whose refusals are V8's TypeErrors with
+    // V8's texts; sloppy code: Reflect.set, whose refusals are silent
+    if (this.strict) (object as Record<PropertyKey, unknown>)[key as PropertyKey] = value;
+    else Reflect.set(Object(object), key as PropertyKey, value, object);
   }
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown {
     if (typeof callee !== 'function') throw new TypeError(`${typeof callee === 'object' ? 'object' : String(callee)} is not a function`);

@@ -244,9 +244,9 @@ const objects = tk.fragment('ign-objects').define(ir => {
     effect: 'call',
     eval: ([o, k], { strict }) => {
       if (o === null || o === undefined) throw new TypeError('Cannot convert undefined or null to object');
-      const done = Reflect.deleteProperty(Object(o), toName(k) as PropertyKey);
-      if (!done && strict) throw new TypeError(`Cannot delete property '${String(k)}' of ${String(o)}`);
-      return done;
+      // strict code: the host's own strict delete (this module is strict), which throws V8's TypeError and text
+      if (strict) return delete (Object(o) as Record<PropertyKey, unknown>)[toName(k) as PropertyKey];
+      return Reflect.deleteProperty(Object(o), toName(k) as PropertyKey);
     },
   });
   ir.op('has', {

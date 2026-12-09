@@ -18,7 +18,10 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   // the integration with CTK-JS-006's engine (design-doc/01 §13.15) and PR #50's review (§13.17, §13.18)
   'regexps', 'indexed'];
 
+// a program compiled once for the tests that use it, and dropped after its last use: a whole program carries the whole
+// runtime, and the corpus's programs together outgrow the test process's heap (4 GB)
 const compiled = new Map<string, WholeProgram>();
+const KEPT = ['counter', 'trycatch', 'strmethods'];
 function whole(name: string): WholeProgram {
   let p = compiled.get(name);
   if (!p) {
@@ -48,10 +51,11 @@ for (const name of WHOLE)
       assert.equal(r.stdout, want, `${e}: standard output`);
       assert.equal(r.code, 0, `${e}: exit status`);
     }
+    if (!KEPT.includes(name)) compiled.delete(name);
   });
 
 test("whole programs without mid's optimizer print the same (mid's interpreter)", () => {
-  for (const name of ['counter', 'trycatch', 'strmethods']) {
+  for (const name of KEPT) {
     const r = runWhole(whole(name), 'mid', { optimize: false });
     assert.equal(r.stdout, fixture(`${name}.js`).stdout, name);
   }
@@ -66,6 +70,7 @@ test('the other corpus programs compile whole and run to an end', () => {
     const p = whole(name);
     assert.deepEqual([...p.rejected], [], `${name}: every function compiles`);
     const r = runWhole(p, 'wasm');
+    compiled.delete(name);
     assert.equal(r.code, 0, `${name}: ${r.stderr}`);
   }
 });

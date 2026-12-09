@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -297,6 +297,28 @@ const chain = (name: string, steps: number): FnSpec => ({
     for (let k = 1; k <= steps; k++) v = b['i32.add'](b['i32.mul'](v, b['i32.const'](2 * k + 1)), b['i32.const'](k));
     b.ret(v);
   },
+});
+
+test('inline: blocks marked cold do not count toward a callee\'s size, and their copies stay cold', () => {
+  // g(x) = x < 0 ? a chain of 40 values : x + 1; over maxCallee whole, under it without the chain's block
+  const callee = (cold: boolean): FnSpec => ({
+    name: 'g', params: ['i32'], results: ['i32'],
+    body: (b, x) => {
+      const slow = b.block('slow'), fast = b.block('fast');
+      if (cold) COLD.set(slow, true);
+      b.br(b['i32.lt_s'](x, b['i32.const'](0)), slow.to(), fast.to()).at(slow);
+      let v = x;
+      for (let k = 1; k <= 10; k++) v = b['i32.add'](b['i32.mul'](v, b['i32.const'](2 * k + 1)), b['i32.const'](k));
+      b.ret(v).at(fast);
+      b.ret(b['i32.add'](x, b['i32.const'](1)));
+    },
+  });
+  for (const cold of [false, true]) {
+    const mod = module({ name: 'f', params: ['i32'], results: ['i32'], body: (b, x) => b.ret(b.call(x, { func: 1, ty: 'i32' })) }, callee(cold));
+    const opt = differential(mod, [[0], [5], [-3], [-1000]], m => void inlineCalls(m, { selfLevels: 0, maxCallee: 12 }));
+    assert.equal(count(fnOf(opt), 'call'), cold ? 0 : 1, cold ? 'marked: inlined' : 'unmarked: too large');
+    if (cold) assert.deepEqual((fnOf(opt).blocks as { name: string }[]).filter(blk => COLD.has(blk)).map(blk => blk.name.split('.')[1]), ['slow']);
+  }
 });
 
 test('inline: an always_inline callee is copied whatever its size; a recursive one is not, and is reported once', () => {

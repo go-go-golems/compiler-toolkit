@@ -2,6 +2,7 @@
 // epilogue (callee-saved pushes, the frame), each op as an instruction or a short fixed sequence, the parallel copies
 // of the edges, branches laid out with inversion, jump tables, and the function's trap stubs.
 
+import { isCold } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
 import { CTX, FUNC, TABLE, TRAP } from '../abi.ts';
@@ -141,7 +142,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     return b;
   };
   for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
-  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
+  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc' || isCold(b)).filter(b => !forward.has(b));
   const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
   /** blocks that start a loop: aligned to 16 bytes, as clang does (common/layout.ts) */
   const tops = loopTops(f, order);

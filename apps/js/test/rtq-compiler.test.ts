@@ -8,6 +8,8 @@ import { describe, test } from 'node:test';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
+import { compileMid } from '@go-go-golems/ctk-backend';
+import { COLD } from '@go-go-golems/ctk-mid';
 import { RtqError, RuntimeModule, TAGGINGS, check, compileRtq, fieldsOf, interpreterContext, layout, parse, runtimeSources } from '../src/index.ts';
 import type { Tagging } from '../src/index.ts';
 import { GRID, NO_NATIVE, SPECS, buildProbeModule, checkAgainstHost, defineLibraryBuiltins, interpreterEngine, nativeEngine, operandLists, randomValues, wasmEngine } from './rtq-harness.ts';
@@ -363,3 +365,56 @@ describe('rtq checker: the message for each common mistake', () => {
     );
   });
 });
+
+describe('deferred', () => {
+  /** F(a) = a >= 0 ? a + 1 : a * 3, with the slow region (the label, or the if's body) marked deferred or not */
+  const sources = {
+    label: (d: string) => `builtin F(a: int32): int32 {
+  try {
+    if (a >= 0) { return a + 1; }
+    goto Slow;
+  } label Slow ${d}{
+    let b: int32 = a * 3;
+    if (b < -9) { b = b + 1; b = b - 1; }
+    return b;
+  }
+}`,
+    if: (d: string) => `builtin F(a: int32): int32 {
+  if (a < 0) ${d}{
+    let b: int32 = a * 3;
+    if (b < -9) { b = b + 1; b = b - 1; }
+    return b;
+  }
+  return a + 1;
+}`,
+  };
+  const compile = (src: string) => {
+    const m = new RuntimeModule();
+    compileRtq([...RUNTIME.filter(s => s.file === 'base.rtq'), { file: 'f.rtq', source: src }], m);
+    return m.finish();
+  };
+  for (const [form, source] of Object.entries(sources))
+    test(`a deferred ${form}: its blocks, and only they, are cold; x86-64 lays them out after the hot path's ret`, () => {
+      const hot = compile(source(''));
+      const cold = compile(source('deferred '));
+      assert.equal(hot.ir.fn('F').blocks.filter(b => COLD.has(b)).length, 0);
+      const marked = cold.ir.fn('F').blocks.filter(b => COLD.has(b));
+      // the region's entry and the blocks of the if inside it; never the entry block, never the fast path's
+      assert.ok(marked.length >= 2, `${marked.length} cold blocks`);
+      assert.ok(!marked.includes(cold.ir.fn('F').entry));
+      const text = (r: ReturnType<typeof compile>) => {
+        const asm = compileMid(r.shell, r.ir, { target: 'x64' }).asm;
+        return asm.split('__ctkw_text_start:')[1].split('__ctkw_text_end')[0];
+      };
+      const order = (t: string) => ({ lea: t.indexOf('lea eax, [rdi + 1]'), imul: t.search(/imul \w+, \w+, 3/) });
+      const h = order(text(hot)), c = order(text(cold));
+      assert.ok(h.lea >= 0 && h.imul >= 0 && c.lea >= 0 && c.imul >= 0, JSON.stringify({ h, c }));
+      assert.ok(c.lea < c.imul, 'deferred: the fast path comes first');
+      if (form === 'label') assert.ok(h.imul < h.lea, 'not deferred: reverse postorder puts the slow region first');
+      for (const a of [5, 0, -1, -4, -1000]) {
+        const want = a >= 0 ? a + 1 : a * 3;
+        assert.equal(cold.ir.run('F', [a])[0], want);
+      }
+    });
+});
+

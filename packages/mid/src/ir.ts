@@ -56,6 +56,16 @@ export type MidType = ValType | 'ptr';
 /** the type of a value: a mid type, 'tuple' (a call with several results), or undefined (no result) */
 export type IrType = MidType | 'tuple' | undefined;
 
+/**
+ * Blocks marked as rarely run (rtq's `deferred`): the backends lay them out after the others, and the inliner does not
+ * count them when it decides whether a callee is small enough. A mark is a hint and never changes what a program
+ * computes; a pass that copies or splits blocks may drop it, which costs only layout. The toolkit carries a block's
+ * side-table entries through clones and lowerings, so the mark reaches the machine IR the backends lay out.
+ */
+export const COLD = tk.attr<true>('mid.cold');
+/** whether a block is marked cold */
+export const isCold = (blk: object): boolean => COLD.has(blk);
+
 /** the types of block parameters (`arg` values), which the toolkit's `arg` op has no attribute for */
 export const ARG_TYPE = tk.attr('mid.arg-type', { follows: 'replace' });
 

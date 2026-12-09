@@ -13,7 +13,7 @@
 // allocation returns) are the only code that knows which.
 
 import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
@@ -151,6 +151,8 @@ export class Rt {
   ssa: SsaBuilder | null = null;
   /** labels not sealed when bound */
   private readonly open = new Set<Block<any>>();
+  /** while above zero, every label made is marked cold (mid's COLD): the inside of an rtq `deferred` region */
+  private coldDepth = 0;
   readonly b: B;
   readonly module: RuntimeModule;
   readonly tagging: Tagging;
@@ -416,7 +418,21 @@ export class Rt {
     const params = types.length ? typedParams(this.b, block, types) : [];
     this.ssa?.adopt(block);
     if (open) this.open.add(block);
+    if (this.coldDepth > 0) COLD.set(block, true);
     return { block, types, params };
+  }
+  /** build with every label made meanwhile marked cold: the backends lay them out last, the inliner does not count them */
+  cold<T>(body: () => T): T {
+    this.coldDepth++;
+    try {
+      return body();
+    } finally {
+      this.coldDepth--;
+    }
+  }
+  /** mark one label cold: a deferred region's entry, made before the region is built */
+  markCold(l: Label): void {
+    COLD.set(l.block, true);
   }
   /** continue building at a label: its parameters */
   bind(l: Label): readonly V[] {

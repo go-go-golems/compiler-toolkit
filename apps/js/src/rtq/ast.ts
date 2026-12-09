@@ -2,7 +2,7 @@
 // starts, and its source offsets, so that an error names the place and provenance (`b.loc`) can show the text.
 //
 // The tree holds everything the grammar of §8 accepts, the parts later phases give meaning to included (implicit
-// parameters, type parameters, `transitioning`, `transient`, indexed fields, `deferred`, `extern runtime`): the parser
+// parameters, type parameters, `transitioning`, `transient`, indexed fields, `extern runtime`): the parser
 // accepts the whole language, and the checker says which phase a construct belongs to.
 
 export interface Pos {

@@ -1283,10 +1283,12 @@ g  5 -> 3 values
 `diff` returns `{ events, toString(), print() }`; `events` are the log entries since the snapshot. Only a snapshot of
 the module itself can be compared against.
 
-A side table attaches data to values without changing the IR: `tk.attr(name)` makes one, with `set(v, x)` (which
-returns the table), `get(v)`, `has(v)` and `delete(v)`. With `{ follows: 'replace' }`, an entry follows its value to
-the value that replaces it through `replaceWith`, unless the replacement has an entry of its own. Clones copy every
-side table's entries to the copied values.
+A side table attaches data to values or blocks without changing the IR: `tk.attr(name)` makes one, with `set(v, x)`
+(which returns the table), `get(v)`, `has(v)` and `delete(v)`. With `{ follows: 'replace' }`, an entry follows its
+value to the value that replaces it through `replaceWith`, unless the replacement has an entry of its own. Clones copy
+every side table's entries to the copied values and blocks. A lowering (`tk.lower`, section 10) copies the entries of
+each block to the block it makes for it, and not those of values, since it makes values of another IR: mid marks
+rarely run blocks this way (`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
 
 ```js
 const home = tk.attr('home', { follows: 'replace' });
@@ -2029,7 +2031,8 @@ its JavaScript name and with an optional `on` property.
 
 ### Side table (`tk.attr(name, { follows })`)
 
-`set(value, x)` (returns the table), `get(value)`, `has(value)`, `delete(value)`, `name`. Entries are held weakly.
+`set(key, x)` (returns the table), `get(key)`, `has(key)`, `delete(key)`, `name`; a key is a value or a block (any
+object). Entries are held weakly. Clones copy the entries of values and blocks; lowerings, those of blocks.
 
 ### Stage graph (`tk.graph(name)`)
 

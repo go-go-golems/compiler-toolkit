@@ -14,6 +14,7 @@
 //   let                       an SSA variable (mid's SsaBuilder, given Rt's labels with adopt); const and parameters are
 //                             values
 //   if, while                 labels and branches; a loop's header is an open label, sealed after the back edge
+//   deferred                  the region's labels marked cold (mid's COLD): laid out last, not counted by the inliner
 //
 // Before each statement the lowering sets `b.loc` to the statement's position and text, so `trace()` on any mid value
 // of a builtin names the rtq line it came from, through macros as well.
@@ -147,7 +148,9 @@ class Lowering {
         const toJoin = () => rt.goto((join ??= rt.label('endif')));
         rt.branch(c, then, els ?? join!);
         rt.bind(then);
-        if (this.stmt(s.then, { ...f, env: new Env(f.env) })) toJoin();
+        if (s.deferred) rt.markCold(then);
+        const thenFalls = s.deferred ? rt.cold(() => this.stmt(s.then, { ...f, env: new Env(f.env) })) : this.stmt(s.then, { ...f, env: new Env(f.env) });
+        if (thenFalls) toJoin();
         if (els) {
           rt.bind(els);
           if (this.stmt(s.else!, { ...f, env: new Env(f.env) })) toJoin();
@@ -190,7 +193,9 @@ class Lowering {
           const ps = rt.bind(labels[k]);
           const env = new Env<Binding>(f.env);
           l.params.forEach((p, i) => env.map.set(p.name!, { kind: 'value', v: ps[i] }));
-          if (this.stmt(l.body, { ...f, env })) rt.goto((join ??= rt.label('endtry')));
+          if (l.deferred) rt.markCold(labels[k]);
+          const falls = l.deferred ? rt.cold(() => this.stmt(l.body, { ...f, env })) : this.stmt(l.body, { ...f, env });
+          if (falls) rt.goto((join ??= rt.label('endtry')));
         });
         if (!join) return false;
         rt.bind(join);

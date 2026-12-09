@@ -223,3 +223,14 @@ jobs submitted just before the restart were carried over (`2 job directories, 2 
   another agent's tests had pushed to `some avg10=61.96` (`/proc/pressure/cpu`), past the 20 % at which grants pause.
   The test is about batches, so it now passes a policy with the pressure guard out of reach (`pressureHigh: 2`);
   `elastic.test.ts` tests the guard itself. It then passed 3 times in a row at 62 %. The full suite: 256 of 256.
+
+## 7. The final `pr` gate and the pull request
+
+r1939, the `pr` gate on 309d12f (main merged in):
+
+    PASS  pr ctk-042/two-timing-cpus (r1939) on tree 1c671223dbd61c75 after 27:36: 5991 items, 5991 run, 0 shared, 0 already proven
+
+Nothing counted as already proven: main's merge changed the inputs of every item. The gate accepted the request
+without a redeploy, since the merge changed no gate code.
+
+The pull request is go-go-golems/compiler-toolkit#42, with CTK-040, CTK-041 and CTK-042.

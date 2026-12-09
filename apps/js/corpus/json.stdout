@@ -46,33 +46,30 @@ Converting circular structure to JSON
     --- property 'list' closes the circle
 { '1': 0, a: [ 1, 2, { b: null } ], c: 'A\n', d: -1500, e: true } [] x -0
 { a: 101, b: [ 101, <1 empty item> ], c: {} }
-SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
-SyntaxError: Unexpected end of JSON input
-SyntaxError: Unexpected token ']', "[1,]" is not valid JSON
-SyntaxError: Unexpected end of JSON input
-SyntaxError: Unexpected non-whitespace character after JSON at position 7 (line 1 column 8)
-SyntaxError: Unterminated string in JSON at position 4 (line 1 column 5)
-SyntaxError: Unexpected end of JSON input
-SyntaxError: Expected ':' after property name in JSON at position 5 (line 1 column 6)
-SyntaxError: Unexpected number in JSON at position 1 (line 1 column 2)
-SyntaxError: Bad escaped character in JSON at position 2 (line 1 column 3)
-SyntaxError: No number after minus sign in JSON at position 1 (line 1 column 2)
-SyntaxError: Exponent part is missing a number in JSON at position 2 (line 1 column 3)
-SyntaxError: Bad control character in string literal in JSON at position 2 (line 1 column 3)
-SyntaxError: Expected double-quoted property name in JSON at position 55 (line 1 column 56)
-SyntaxError: "undefined" is not valid JSON
-SyntaxError: Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)
-SyntaxError: Expected ',' or ']' after array element in JSON at position 2 (line 1 column 3)
-SyntaxError: Bad Unicode escape in JSON at position 5 (line 1 column 6)
-SyntaxError: Unexpected token ']', "[tru]" is not valid JSON
-SyntaxError: Unexpected token 'x', "trux" is not valid JSON
-SyntaxError: Unexpected token ',', "[,]" is not valid JSON
-SyntaxError: Unterminated fractional number in JSON at position 2 (line 1 column 3)
-SyntaxError: Expected double-quoted property name in JSON at position 7 (line 1 column 8)
-SyntaxError: Unexpected token 'x', "
-
-  [1,
-  x]" is not valid JSON
-SyntaxError: Unexpected token 'x', ..."aaaaaa": tx}" is not valid JSON
-SyntaxError: Unexpected token 'x', ...",13,14,15,x]" is not valid JSON
+SyntaxError: "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+SyntaxError: "Unexpected end of JSON input"
+SyntaxError: "Unexpected token ']', \"[1,]\" is not valid JSON"
+SyntaxError: "Unexpected end of JSON input"
+SyntaxError: "Unexpected non-whitespace character after JSON at position 7 (line 1 column 8)"
+SyntaxError: "Unterminated string in JSON at position 4 (line 1 column 5)"
+SyntaxError: "Unexpected end of JSON input"
+SyntaxError: "Expected ':' after property name in JSON at position 5 (line 1 column 6)"
+SyntaxError: "Unexpected number in JSON at position 1 (line 1 column 2)"
+SyntaxError: "Bad escaped character in JSON at position 2 (line 1 column 3)"
+SyntaxError: "No number after minus sign in JSON at position 1 (line 1 column 2)"
+SyntaxError: "Exponent part is missing a number in JSON at position 2 (line 1 column 3)"
+SyntaxError: "Bad control character in string literal in JSON at position 2 (line 1 column 3)"
+SyntaxError: "Expected double-quoted property name in JSON at position 55 (line 1 column 56)"
+SyntaxError: "\"undefined\" is not valid JSON"
+SyntaxError: "Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)"
+SyntaxError: "Expected ',' or ']' after array element in JSON at position 2 (line 1 column 3)"
+SyntaxError: "Bad Unicode escape in JSON at position 5 (line 1 column 6)"
+SyntaxError: "Unexpected token ']', \"[tru]\" is not valid JSON"
+SyntaxError: "Unexpected token 'x', \"trux\" is not valid JSON"
+SyntaxError: "Unexpected token ',', \"[,]\" is not valid JSON"
+SyntaxError: "Unterminated fractional number in JSON at position 2 (line 1 column 3)"
+SyntaxError: "Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+SyntaxError: "Unexpected token 'x', \"\n\n  [1,\r\n  x]\" is not valid JSON"
+SyntaxError: "Unexpected token 'x', ...\"aaaaaa\": tx}\" is not valid JSON"
+SyntaxError: "Unexpected token 'x', ...\",13,14,15,x]\" is not valid JSON"
 [object JSON] {"key":"é😀"} true

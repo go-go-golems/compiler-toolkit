@@ -26,6 +26,7 @@ console.log(JSON.parse('{"a":[1,2,{"b":null}],"c":"\\u0041\\n","d":-1.5e3,"e":tr
 console.log(JSON.parse('{"a":1,"b":[1,2],"c":{"d":2}}', (k, v) => (typeof v === 'number' ? (v === 2 ? undefined : v + 100) : v)));
 const bad = ['{x', '', '[1,]', 'tru', '{"a":1}x', '"abc', '[1,2\n,3,', '{"a" 1}', '01', '"\\x"', '-', '1e', '"a\u0001"', '{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1, x', 'undefined', '{"a":1', '[1', '"\\u12x4"', '[tru]', 'trux', '[,]', '1.', '{"a":1,}', '\n\n  [1,\r\n  x]', '{"aaaaaaaaaaaaaaaaaaaa": tx}', '[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,x]'];
 for (const t of bad) {
-  try { JSON.parse(t); console.log('parsed', t); } catch (e) { console.log(e.name + ': ' + e.message); }
+  // the message through JSON.stringify: a text with a carriage return stays on one line (no CR in json.stdout)
+  try { JSON.parse(t); console.log('parsed', t); } catch (e) { console.log(e.name + ': ' + JSON.stringify(e.message)); }
 }
 console.log(Object.prototype.toString.call(JSON), JSON.stringify({ key: 'é😀' }), JSON.stringify(JSON.parse(JSON.stringify(o))) === JSON.stringify(o));

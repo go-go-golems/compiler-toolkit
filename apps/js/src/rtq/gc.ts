@@ -312,7 +312,7 @@ export function heapObjectSize(rt: Rt, a: V): V {
   return rt.bind(done)[0];
 }
 
-/** stop inside the collector: the reason in `abort`, and a trap, with no message (ReportAbort allocates) */
+/** stop inside generated code (an object of no known class): the reason in `abort`, and a trap, with no message */
 function quietAbort(rt: Rt, reason: number): void {
   const b = rt.b as unknown as B;
   b['global.set'](rt.int32(reason), { global: GLOBAL.abort });
@@ -407,6 +407,7 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   MemoryGrow: (rt, [pages]) => (rt.b as unknown as B)['memory.grow'](pages),
   WordToAddress: (rt, [w]) => (rt.b as unknown as B)['i32.wrap_i64'](w),
   AddressToWord: (rt, [a]) => (rt.b as unknown as B)['i64.extend_i32_u'](a),
+  ObjectAt: (rt, [a]) => rt.tagPointer(a),
   StringCharsAddress: (rt, [s]) => (rt.b as unknown as B)['i32.add'](rt.address(s), rt.int32(fieldOffset('SeqOneByteString', 'chars') - 1)),
   // the heap's globals
   HeapTop: g32('top'),
@@ -455,11 +456,12 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   VerifyObjectFields: (rt, [a]) => void visitTaggedFields(rt, a, slot => rt.call('VerifySlot', slot)),
   VerifyImageObjectFields: (rt, [a]) => void visitTaggedFields(rt, a, slot => rt.call('VerifyImageSlot', slot)),
   ForEachRootObject: (rt, [which]) => {
-    // which: 0 mark each root's start, 1 verify each root's fields
+    // which: 0 mark each root's start, 1 verify each root's fields, 2 each root's invariants
     for (const at of rootObjects()) rt.call('VerifyRootObject', rt.int32(at), which);
     return undefined;
   },
-  // stopping inside the collector: no message through the heap (ReportAbort allocates)
+  // stopping inside the collector: its own message first (gc.rtq's RawMessage, which writes the rule and the address as
+  // digits; ReportAbort allocates nothing either since CTK-JS-003's WriteRaw, but says only the reason)
   GcAbort: (rt, [reason]) => {
     (rt.b as unknown as B)['global.set'](reason, { global: GLOBAL.abort });
     return undefined;

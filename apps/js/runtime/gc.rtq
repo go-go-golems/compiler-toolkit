@@ -55,6 +55,7 @@ extern macro EvacuateImageObjectFields(int32): void;
 extern macro VerifyObjectFields(int32): void;
 extern macro VerifyImageObjectFields(int32): void;
 extern macro ForEachRootObject(int32): void;
+extern macro ObjectAt(int32): HeapObject;
 extern macro GcAbort(int32): never;
 
 // ---------------------------------------------------------------- allocation
@@ -258,8 +259,10 @@ macro PrepareNextSpace(live: int32, size: int32, request: int32): void {
 // Walks the roots region, the image and the current space object by object, and checks: (1) every object is 8-aligned
 // and its map word points to a Map whose map is the meta map; (2) every tagged field is a Smi or points to the start of
 // an object of the roots, the image or the current space; (3) no word is a forwarding word, none points into the other
-// space; (5) an image field that points into the heap is on a dirty card; (6) every word of the root stack is a Smi or a
-// valid pointer, and so is the pending exception. Object starts are recorded first in two bitmaps (one bit per 8 bytes:
+// space; (4) each object keeps its class's invariants (CTK-JS-003's VerifyString on a string, VerifyDictionary on a
+// receiver's properties), checked once rules 1 to 3 hold for every object, since the invariants follow fields; (5) an
+// image field that points into the heap is on a dirty card; (6) every word of the root stack is a Smi or a valid
+// pointer, and so is the pending exception. Object starts are recorded first in two bitmaps (one bit per 8 bytes:
 // one for addresses below the image's end, one for the current space), written into the other space, which is free
 // before a collection and holds only garbage after one. `phase`: 0 before a collection, 1 after.
 builtin VerifyHeap(phase: int32): void {
@@ -302,15 +305,46 @@ builtin VerifyHeap(phase: int32): void {
     r = r + 8;
   }
   VerifyWord(PendingWord(), -1);
+  // the invariants
+  ForEachRootObject(2);
+  o = ImageStart();
+  while (o < ImageEnd()) {
+    VerifyInvariants(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = GcSpace();
+  while (o < HeapTop()) {
+    VerifyInvariants(o);
+    o = o + HeapObjectSize(o);
+  }
 }
 
-// a root object: which 0 checks its header and records its start, 1 checks its fields
+// rule 4: the invariants of the object at o, by its class (CTK-JS-004's VerifyObject joins here)
+builtin VerifyInvariants(o: int32): void {
+  typeswitch (ObjectAt(o)) {
+    case (s: String): {
+      if (!VerifyString(s)) {
+        VerifyFailed(4, o);
+      }
+    }
+    case (r: JSReceiver): {
+      if (!VerifyDictionary(r.properties)) {
+        VerifyFailed(4, o);
+      }
+    }
+    case (HeapObject): {}
+  }
+}
+
+// a root object: which 0 checks its header and records its start, 1 checks its fields, 2 its invariants
 builtin VerifyRootObject(o: int32, which: int32): void {
   if (which == 0) {
     VerifyHeader(o);
     MarkStart(o);
-  } else {
+  } else if (which == 1) {
     VerifyObjectFields(o);
+  } else {
+    VerifyInvariants(o);
   }
 }
 

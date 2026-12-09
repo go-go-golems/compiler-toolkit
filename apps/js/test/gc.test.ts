@@ -170,17 +170,28 @@ function allInSpace(r: Running, t: bigint, seen = new Set<number>()): boolean {
   return true;
 }
 
-/** a random graph of numbers, strings, cons strings and arrays (cycles included); its roots */
+/** a random graph of numbers, strings, cons strings and arrays (cycles included); its roots. The strings keep their
+ * invariants (the verifier's rule 4): a cons string's halves are strings and its length their sum, at least 13 */
 function randomGraph(mk: Maker, g: Rng, n: number): bigint[] {
   const objs: bigint[] = [];
   const arrays: bigint[] = [];
+  const strings = new Map<bigint, number>();
+  const string = (s: string) => {
+    const t = mk.string(s);
+    strings.set(t, s.length);
+    return t;
+  };
   for (let i = 0; i < n; i++) {
     const k = g.int(4);
     if (k === 0) objs.push(mk.number(g.next() * 1000 - 500));
-    else if (k === 1) objs.push(mk.string(`s${i}-${'x'.repeat(g.int(20))}`));
-    else if (k === 2 && objs.length > 1) {
-      const a = mk.string(`a${i}`);
-      objs.push(mk.cons(a, objs[g.int(objs.length)] ?? a, 13));
+    else if (k === 1) objs.push(string(`s${i}-${'x'.repeat(g.int(20))}`));
+    else if (k === 2 && strings.size > 0) {
+      const a = string(`a${i}`.padEnd(13, '-'));
+      const halves = [...strings.keys()];
+      const b = halves[g.int(halves.length)]!;
+      const c = mk.cons(a, b, 13 + strings.get(b)!);
+      strings.set(c, 13 + strings.get(b)!);
+      objs.push(c);
     } else {
       const a = mk.array(1 + g.int(5));
       objs.push(a);
@@ -315,18 +326,28 @@ for (const [name, run] of ENGINES)
     h = fresh();
     setWord(h.r.dv(), Number(h.s) - 1, h.a);
     assert.equal(verify(h.r), BROKEN, 'a map word that points to a FixedArray');
+    // rule 4, a class's invariants: a cons string whose length is not its halves' sum (VerifyString)
+    h = fresh();
+    const mk = new Maker(h.r);
+    const c = mk.cons(mk.string('first half'), mk.string('second half'), 21);
+    setWord(h.r.dv(), Number(h.a) - 1 + OBJECTS + 8, c);
+    assert.equal(verify(h.r), 'ok', 'a sound cons string');
+    h.r.dv().setInt32(Number(c) - 1 + fieldOffset('ConsOneByteString', 'length'), 22, true);
+    assert.equal(verify(h.r), BROKEN, "a cons string's length that is not the sum of its halves'");
   });
 
 test('a class whose visitor misses a field: the field is left pointing into the zapped space, where its first use traps', () => {
   // a visitor generated from a declaration that lost ConsOneByteString.second (shapes are generated once and cached).
-  // The verifier walks fields with the same visitors, so it cannot see the field either: what catches the mistake is the
-  // zap (design-doc/01 §5.6), which makes the stale pointer's first use trap in the stress mode.
+  // The verifier walks fields with the same visitors, so its rules 2 and 3 cannot see the field either: what catches
+  // the mistake is the zap (design-doc/01 §5.6), which makes the stale pointer's first use trap in the stress mode, and
+  // for a class with invariants that read the field, rule 4 (a cons string's length is its halves'). Built without the
+  // verifier around collections, so that the collection completes and the zap can be seen.
   const cons = classShapes().find(s => s.name === 'ConsOneByteString')!;
   const saved = cons.tagged;
   cons.tagged = saved.slice(0, -1);
   let broken: GcModule;
   try {
-    broken = gcModule();
+    broken = gcModule(false);
   } finally {
     cons.tagged = saved;
   }
@@ -341,6 +362,7 @@ test('a class whose visitor misses a field: the field is left pointing into the 
   const second = Number(word(r.dv(), moved + fieldOffset('ConsOneByteString', 'second'))) - 1;
   assert.ok(second >= r.global(GLOBAL.gc_other) && second < r.global(GLOBAL.gc_other_end), 'second still points into the old space');
   assert.equal(word(r.dv(), second), 0xf1f1f1f1f1f1f1f1n - 2n ** 64n, 'which is zapped: its map word is a pointer past memory');
+  assert.equal(verify(r), BROKEN, "rule 4: the cons string's second half is no string of the length it needs");
   // the sound visitors update both halves
   const sound = onInterpreter(module);
   const mk2 = new Maker(sound);

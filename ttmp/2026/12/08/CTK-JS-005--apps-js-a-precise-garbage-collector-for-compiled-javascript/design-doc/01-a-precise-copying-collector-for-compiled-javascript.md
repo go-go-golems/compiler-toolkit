@@ -355,12 +355,15 @@ pass), `packages/mid/src/opt/gcroots.ts` (the precise mode).
   in the same function); the tier calls `#reset-roots` after a trap instead.
 - **The verifier** records object starts in two bitmaps written into the free semispace (one for addresses below the
   image's end, one for the current space), walks the roots region by a generated list of root addresses, and checks
-  rules 1, 2, 3, 5 and 6 (and the pending exception). Rule 4 (class invariants) waits for CTK-JS-003's `VerifyString`
-  and `VerifyDictionary`, which do not exist yet. The verifier walks fields with the same generated visitors as the
-  collector, so a class whose visitor misses a field is caught by the zap (its first use traps under stress), not by
-  the verifier (test: gc.test.ts).
-- **Stopping inside the collector.** CTK-JS-003's `ReportAbort` allocates (it builds a string and a ByteArray), which a
-  collection must not do. The collector's aborts (a broken heap: reason 7; memory exhausted: reason 1) set `abort`
+  rules 1, 2, 3, 5 and 6 (and the pending exception). Rule 4 (class invariants, added when CTK-JS-003's PR #46 merged)
+  is a last walk, once rules 1 to 3 hold for every object, since invariants follow fields: `VerifyInvariants(o)` calls
+  CTK-JS-003's `VerifyString` on a string and `VerifyDictionary` on a receiver's properties (CTK-JS-004's
+  `VerifyObject` joins there). The verifier walks fields with the same generated visitors as the collector, so a class
+  whose visitor misses a field is caught by the zap (its first use traps under stress), not by rules 2 and 3; rule 4
+  sees it only where an invariant reads the field (a cons string's length is its halves'; test: gc.test.ts).
+- **Stopping inside the collector.** CTK-JS-003's `ReportAbort` allocated when this was built (it built a string and a
+  ByteArray), which a collection must not do; since PR #46 it writes image strings through `WriteRaw` and allocates
+  nothing, but says only the reason, so the collector keeps its own messages, which carry numbers. The collector's aborts (a broken heap: reason 7; memory exhausted: reason 1) set `abort`
   and trap, after writing their message to standard error from image strings and digits gathered in the scratch area
   (`RawMessage`, only in modules with an image and WASI output).
 - **The tagging.** The collector reads every tagged field as a 64-bit word: it supports the runtime's i64 tagging

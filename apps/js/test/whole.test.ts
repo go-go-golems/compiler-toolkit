@@ -13,8 +13,6 @@ import { PROGRAMS, fixture } from './corpus.ts';
 
 /** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
 export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs'];
-/** waiting for StringToNumber, parseInt and parseFloat (design-doc/01 §5.4) */
-const WAITING = new Set(['numtext', 'format']);
 
 const compiled = new Map<string, WholeProgram>();
 function whole(name: string): WholeProgram {
@@ -31,7 +29,7 @@ function whole(name: string): WholeProgram {
 const engines: WholeEngine[] = ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
 
 for (const name of WHOLE)
-  test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, { todo: WAITING.has(name) ? 'the number conversions (design-doc/01 §5.4)' : undefined }, () => {
+  test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, () => {
     const p = whole(name);
     assert.deepEqual([...p.rejected], [], 'every function compiles');
     p.ir.apply(tk.std.verifySSA);

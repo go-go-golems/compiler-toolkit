@@ -133,7 +133,8 @@ GROUP BY at / 3600000, host ORDER BY at / 3600000, host`,
     what: 'per host and hour: the cores the gate gave its jobs (average over the hour), the CPU its sampled jobs used, and the load average',
     sql: from => `
 WITH RECURSIVE hours(h) AS (
-  SELECT (COALESCE((SELECT MIN(started_at) FROM jobs WHERE started_at >= ${from}), 0) / 3600000) * 3600000
+  -- from the hour of the window's first job; no job in the window, no hours (not every hour since 1970)
+  SELECT h FROM (SELECT (MIN(started_at) / 3600000) * 3600000 AS h FROM jobs WHERE started_at >= ${from}) WHERE h IS NOT NULL
   UNION ALL SELECT h + 3600000 FROM hours WHERE h + 3600000 <= (SELECT MAX(COALESCE(ended_at, started_at)) FROM jobs))
 SELECT strftime('%m-%d %H:00', h / 1000, 'unixepoch') AS hour_utc, j.host,
   round(sum(MAX(0, MIN(j.ended_at, h + 3600000) - MAX(j.started_at, h)) * j.given) / 3600000.0, 1) AS given_cores,

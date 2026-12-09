@@ -209,6 +209,8 @@ test('db command: a query as a table or JSON, every report on a small database, 
   assert.match(text, /spec\/native\s+uu\s+1\s+8\s+2/);
   // 2 of 12 slots given, 3 of 24 gate threads busy
   assert.match(text, /01-01 00:00\s+uu\s+17\s+13\s+2\s+12\s+3\s+24\s+0.5\s+2.5\s+1/);
+  // a window after the only job: no hours, rather than every hour since 1970 with the old job in them
+  assert.match(await report(ask, 3_600_000), /== Given and used cores by hour: [^\n]*\n\(none\)/);
   const md = await report(ask, null, true);
   assert.match(md, /^## Requests by event$/m);
   assert.match(md, /^\| event \| requests \|/m);
@@ -242,6 +244,24 @@ test('usage: the host\'s busy CPUs between two readings of /proc/stat, all and t
   assert.deepEqual(cpuList('0-3,16-17'), [0, 1, 2, 3, 16, 17]);
   assert.deepEqual(cpuList('5,21'), [5, 21]);
   if (process.platform === 'linux') assert.ok(readCpuTimes().size > 0);
+});
+
+test('db: a recorder that is not recording keeps nothing: a database that did not open, or recording stopped', () => {
+  const queued = (r: Recorder) => (r as unknown as { queue: unknown[] }).queue.length;
+  const off = new Recorder(tmp); // a directory: it does not open
+  assert.equal(off.active, false);
+  off.item('j1', { item: 'a', outcome: 'pass' }, 0);
+  off.usage('j1', [{ at: 0, cpuMs: 1, rssKb: 1, procs: 1 }] as never);
+  off.load('uu', 0, [1, 1, 1], 32, 2, 1);
+  assert.equal(queued(off), 0);
+  const on = new Recorder(join(tmp, 'stopped.db'));
+  assert.equal(on.active, true);
+  on.item('j1', { item: 'a', outcome: 'pass' }, 0);
+  assert.equal(queued(on), 1);
+  on.close(); // as five failures in a row do: what was queued is written, nothing more is kept
+  assert.equal(queued(on), 0);
+  on.load('uu', 0, [1, 1, 1], 32, 2, 1);
+  assert.equal(queued(on), 0);
 });
 
 test('db: an idle server writes what arrives within a second, with no save to carry it', async () => {

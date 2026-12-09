@@ -5,7 +5,7 @@
 
 export { BYTECODES, V8_VERSION } from './bytecodes.ts';
 export type { BytecodeRow, Implicit, OperandType } from './bytecodes.ts';
-export { capture, checkVersion, VersionError } from './capture.ts';
+export { NODE_RELEASE, capture, captureNode, checkVersion, nodeDir, thirdParty, VersionError } from './capture.ts';
 export type { Capture } from './capture.ts';
 export { parseListing, ListingError } from './listing.ts';
 export type { LanguageMode, Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';

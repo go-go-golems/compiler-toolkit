@@ -257,6 +257,8 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   // flag 1 of DefineKeyedOwnPropertyInLiteral is kSetFunctionName: an anonymous function defined under a computed key
   // takes the key as its name
   DefineKeyedOwnPropertyInLiteral: (t, o) => t.b.define_own_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { set_name: (o[2] & 1) !== 0, slot: o[3] }),
+  // a store to an own property of an object literal under an index key (`{5: v}`), and of a class field
+  DefineKeyedOwnProperty: (t, o) => t.b.define_own_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { set_name: (o[2] & 1) !== 0, slot: o[3] }),
   StaInArrayLiteral: (t, o) => t.b.define_own_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { slot: o[2] }),
   DeletePropertyStrict: (t, o) => t.setAcc(t.b.delete(t.get(o[0]), t.acc(), { strict: true })),
   DeletePropertySloppy: (t, o) => t.setAcc(t.b.delete(t.get(o[0]), t.acc(), { strict: false })),

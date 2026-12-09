@@ -1,0 +1,148 @@
+// ladder.ts — `npm run ladder -w apps/js [rung…]`: the package ladder (CTK-039 design §7). For each rung of
+// manifest.json, its driver (drivers/<rung>.js) is bundled with its packages by esbuild into one program, the program is
+// captured under node v22.23.5 (capture.ts: the bytecode of every function that ran, and what it printed), and the
+// captured bytecode is imported, translated to ign and interpreted with the host's values; the rung runs when the
+// interpreter prints exactly what node printed. For each rung it reports that, the functions of the program (those
+// node compiled during the capture), how many were translated, and what kept the others from it, by bytecode.
+//
+//   --work DIR        where the bundles go (default: a new directory under the system's temporary one; kept)
+//   --offline         do not download: the packages must be in place (node ladder/fetch.ts)
+//   --records FILE    append one ctk-records/2 line per rung (key `interp`); $GATED_RESULTS does the same
+//   --list-items      print the rungs, one per line, and run nothing (the gate's lister)
+// $GATED_ITEMS names a file of the rungs to run (the gate's contract); rungs given as arguments do the same.
+// It exits 0 when every rung ran to a verdict, whatever the verdicts: the records carry them.
+
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { Console } from 'node:console';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
+import { buildSync } from 'esbuild';
+import { capture, HostRuntime, importProgram, isInternal, translate } from '../src/index.ts';
+import { fetchLadder, LADDER, MANIFEST } from './fetch.ts';
+import type { Rung } from './fetch.ts';
+
+export interface RungResult {
+  rung: string;
+  /** pass: node's output; fail: a different output, or the program could not run; error: the harness failed */
+  outcome: 'pass' | 'fail' | 'error';
+  why: string;
+  /** the program's functions (node compiled them during the capture) and those translated to ign */
+  functions: number;
+  translated: number;
+  /** what refused the others: by bytecode, the functions it refused and one example */
+  refused: Map<string, { count: number; example: string }>;
+  ms: number;
+}
+
+/** what refused a function: its bytecode's name and the reason, from an UnsupportedError's message */
+function refusal(message: string): [string, string] {
+  // `<fn> @<offset>: <instruction>: <why>`
+  const m = /^.*? @\d+: ([A-Za-z.]+)[^:]*: (.*)$/.exec(message);
+  return m ? [m[1], m[2]] : ['?', message];
+}
+
+/** the first line where two outputs differ, for a report */
+function firstDifference(got: string, want: string): string {
+  const a = got.split('\n'), b = want.split('\n');
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    if (a[i] !== b[i]) return `line ${i + 1}: printed ${JSON.stringify((a[i] ?? '<nothing>').slice(0, 200))}, node ${JSON.stringify((b[i] ?? '<nothing>').slice(0, 200))}`;
+  return 'the same lines';
+}
+
+export function bundle(rung: Rung, modules: string, work: string): string {
+  const entry = join(work, `${rung.name}.driver.js`);
+  copyFileSync(join(LADDER, 'drivers', `${rung.name}.js`), entry);
+  const out = join(work, `${rung.name}.bundle.js`);
+  // production builds: a package's index chooses one by process.env.NODE_ENV, and esbuild drops the other
+  const alias = Object.fromEntries(Object.entries(rung.alias ?? {}).map(([k, v]) => [k, join(modules, v)]));
+  buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'iife', nodePaths: [modules], outfile: out, absWorkingDir: work, logLevel: 'silent', define: { 'process.env.NODE_ENV': '"production"' }, alias });
+  return out;
+}
+
+export function runRung(rung: Rung, modules: string, work: string): RungResult {
+  const t0 = Date.now();
+  const r: RungResult = { rung: rung.name, outcome: 'fail', why: '', functions: 0, translated: 0, refused: new Map(), ms: 0 };
+  try {
+    const file = bundle(rung, modules, work);
+    const c = capture(file, { timeout: 120000 });
+    if (c.status !== 0) throw new Error(`node exited with ${c.status}: ${c.stderr.slice(0, 500)}`);
+    const program = importProgram(c.listing, readFileSync(file, 'utf8'));
+    const { module, skipped } = translate(program);
+    r.functions = program.functions.size;
+    r.translated = module.fns.length;
+    for (const s of skipped) {
+      const [bytecode, why] = refusal(s.error.message);
+      const e = r.refused.get(bytecode) ?? { count: 0, example: `${s.fn}: ${why}` };
+      e.count++;
+      r.refused.set(bytecode, e);
+    }
+    let out = '';
+    const sink = new Writable({
+      write(chunk, _encoding, done) {
+        out += chunk;
+        done();
+      },
+    });
+    const rt = new HostRuntime(module, Object.create(globalThis, { console: { value: new Console(sink) } }));
+    try {
+      rt.runMain(text => (out += text));
+    } catch (e) {
+      if (!isInternal(e)) throw e;
+      r.why = `the interpreter stopped: ${String(e).split('\n')[0]}`;
+      return r;
+    }
+    if (out === c.stdout) {
+      r.outcome = 'pass';
+      r.why = 'node\'s output';
+    } else r.why = `a different output: ${firstDifference(out, c.stdout)}`;
+    writeFileSync(join(work, `${rung.name}.stdout`), c.stdout);
+    return r;
+  } catch (e) {
+    r.outcome = 'error';
+    r.why = String((e as Error)?.stack ?? e).split('\n').slice(0, 3).join(' | ');
+    return r;
+  } finally {
+    r.ms = Date.now() - t0;
+  }
+}
+
+/** the coverage table (design §7.2) */
+export function report(results: RungResult[]): string {
+  const lines = ['rung             runs  functions  translated  refused by (functions)'];
+  for (const r of results) {
+    const by = [...r.refused].sort((a, b) => b[1].count - a[1].count).map(([k, v]) => `${k} ${v.count}`).join(', ');
+    lines.push(`${r.rung.padEnd(16)} ${(r.outcome === 'pass' ? 'yes' : r.outcome === 'error' ? 'ERROR' : 'no').padEnd(5)} ${String(r.functions).padStart(9)}  ${String(r.translated).padStart(10)}  ${by || '-'}`);
+  }
+  lines.push('');
+  for (const r of results) {
+    lines.push(`${r.rung}: ${r.why}`);
+    for (const [k, v] of r.refused) lines.push(`  ${k}: ${v.example}`);
+  }
+  return lines.join('\n');
+}
+
+if (process.argv[1] && import.meta.filename === process.argv[1]) {
+  const args = process.argv.slice(2);
+  const opt = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  if (args.includes('--list-items')) {
+    for (const r of MANIFEST.rungs) console.log(r.name);
+    process.exit(0);
+  }
+  const named = args.filter((a, i) => !a.startsWith('--') && !['--work', '--records'].includes(args[i - 1]));
+  const items = process.env['GATED_ITEMS'] && existsSync(process.env['GATED_ITEMS']) ? readFileSync(process.env['GATED_ITEMS'], 'utf8').split('\n').filter(Boolean) : named;
+  const rungs = items.length ? MANIFEST.rungs.filter(r => items.includes(r.name)) : MANIFEST.rungs;
+  const work = opt('--work') ?? mkdtempSync(join(tmpdir(), 'ctk-js-ladder-'));
+  mkdirSync(work, { recursive: true });
+  const modules = fetchLadder({ offline: args.includes('--offline'), log: s => console.error(s) });
+  const records = opt('--records') ?? process.env['GATED_RESULTS'];
+  const results: RungResult[] = [];
+  for (const rung of rungs) {
+    const r = runRung(rung, modules, work);
+    results.push(r);
+    console.error(`${r.rung}: ${r.outcome} (${r.translated}/${r.functions} functions translated) ${r.why}`);
+    if (records) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: 'interp', outcome: r.outcome, ms: r.ms, ...(r.outcome === 'pass' ? {} : { error: r.why }) }) + '\n');
+  }
+  console.log(report(results));
+  console.log(`\nbundles in ${work}`);
+}

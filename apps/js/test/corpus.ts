@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { V8_VERSION, capture } from '../src/index.ts';
+import { NODE_RELEASE, capture, captureNode } from '../src/index.ts';
 import type { Capture } from '../src/index.ts';
 
 export const CORPUS = join(dirname(fileURLToPath(import.meta.url)), '..', 'corpus');
@@ -14,9 +14,9 @@ export const PROGRAMS = readdirSync(CORPUS).filter(f => f.endsWith('.js')).sort(
 export const NO_CAPTURE =
   process.env['CTK_JS_CAPTURE'] === '0'
     ? 'captures are turned off (CTK_JS_CAPTURE=0)'
-    : process.versions.v8.startsWith(V8_VERSION)
+    : captureNode()
       ? false
-      : `captures need V8 ${V8_VERSION} (node 22); this is ${process.versions.v8}`;
+      : `captures need node ${NODE_RELEASE}, and none was found (npm run node22 -w apps/js installs one)`;
 
 export interface Fixture {
   listing: string;

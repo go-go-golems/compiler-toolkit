@@ -53,9 +53,10 @@ const isTrap = (e: unknown): boolean => e instanceof Error && (e.name === 'Runti
 export const isInternal = (e: unknown): boolean => e instanceof InternalError || e instanceof TkError || e instanceof UnsupportedError || (e instanceof RangeError && /Maximum call stack size exceeded/.test(e.message));
 
 const NONE: unique symbol = Symbol('no pending exception') as never;
-const FN = Symbol('ign.fn');
-const CONTEXT = Symbol('ign.context');
-type Closure = ((...args: unknown[]) => unknown) & { [FN]: string; [CONTEXT]: HostContext };
+/** the context each closure was made in: beside the function object, not on it, where a program could see it
+ * (`Object.assign(f, g)` copies symbol-keyed properties too: picomatch does it) */
+const CONTEXTS = new WeakMap<object, HostContext>();
+type Closure = (...args: unknown[]) => unknown;
 
 export class HostRuntime implements IgnRuntime {
   declare module: ModuleOf<IgnIR>;
@@ -150,7 +151,7 @@ export class HostRuntime implements IgnRuntime {
     (this.global as Record<string, unknown>)[name] = value;
   }
   contextOf(closure: unknown): unknown {
-    return (closure as Closure)[CONTEXT];
+    return CONTEXTS.get(closure as object);
   }
   newContext(parent: unknown, _slots: number): unknown {
     return { parent: parent as HostContext, slots: [] } satisfies HostContext;
@@ -167,11 +168,16 @@ export class HostRuntime implements IgnRuntime {
   }
   newClosure(fn: string, context: unknown): unknown {
     const f = this.module.fns.find(g => g.name === fn);
-    // a function node never called has no listing: making its closure is fine, calling it is the error
-    if (!f)
-      return () => {
+    // a function node never called has no listing: making its closure is fine, and so is using it as an object (its
+    // prototype, its name: `Component.prototype.isReactComponent = {}` in React); calling it is the error. Its `length`
+    // is not in the listing (0 here)
+    if (!f) {
+      const never = function (): never {
         throw new InternalError(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
       };
+      Object.defineProperty(never, 'name', { value: fn.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, ''), configurable: true });
+      return never;
+    }
     const declared = declaredParams(f).length;
     const argv = !!f.meta.argv;
     const rt = this;
@@ -198,8 +204,7 @@ export class HostRuntime implements IgnRuntime {
       if (argv) actual.push(args);
       return rt.module.run(fn, actual, rt);
     } as Closure;
-    closure[FN] = fn;
-    closure[CONTEXT] = context as HostContext;
+    CONTEXTS.set(closure, context as HostContext);
     Object.defineProperty(closure, 'name', { value: (f.meta.name as string | undefined) ?? '', configurable: true });
     Object.defineProperty(closure, 'length', { value: declared, configurable: true });
     return closure;

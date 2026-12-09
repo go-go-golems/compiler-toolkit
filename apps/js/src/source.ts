@@ -102,22 +102,40 @@ const oneByteChar = (c: number): string => (c === 0x0a ? '\\n' : c === 0x0d ? '\
 /**
  * Whether V8 could have printed the string `s` as the constant `text` (String::StringShortPrint of an internalized
  * string, read as latin1 bytes: capture.ts). A character over 0xff is printed by `std::isprint(c)`, which glibc answers
- * for such values by reading past its table: either `\x` and its hex digits, or the character's low byte put out raw.
- * Both are accepted; a string over 1024 characters is printed by its length only.
+ * for such values by reading past its table: either `\x` and its hex digits, or the character's low byte put out raw;
+ * a raw zero byte ends the C string V8 builds, so the print stops there, without its closing `>` (acorn's
+ * identifier tables: U+FE00). A string over 1024 characters is printed by its length only.
  */
 export function printsAs(s: string, text: string): boolean {
   let twoByte = false;
   for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0xff) twoByte = true;
   const head = `<String[${s.length}]: ${twoByte ? 'u#' : '#'}`;
-  if (!text.startsWith(head) || !text.endsWith('>')) return false;
+  if (!text.startsWith(head)) return false;
   if (s.length > 1024) return text === `${head}...<truncated>>>`;
-  let re = '';
-  const esc = (x: string): string => x.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-  for (let i = 0; i < s.length; i++) {
+  const seen = new Set<number>();
+  // character i of s at position pos of text: depth first over the two forms of a character over 0xff
+  const work: [number, number][] = [[0, head.length]];
+  while (work.length) {
+    const [i, pos] = work.pop()!;
+    if (seen.has(i * 65536 + pos)) continue;
+    seen.add(i * 65536 + pos);
+    if (i === s.length) {
+      if (text.slice(pos) === '>') return true;
+      continue;
+    }
     const c = s.charCodeAt(i);
-    re += c <= 0xff ? esc(oneByteChar(c)) : `(?:${esc(`\\x${c.toString(16)}`)}|${esc(String.fromCharCode(c & 0xff))})`;
+    if (c <= 0xff) {
+      const f = oneByteChar(c);
+      if (text.startsWith(f, pos)) work.push([i + 1, pos + f.length]);
+      continue;
+    }
+    const hex = `\\x${c.toString(16)}`;
+    if (text.startsWith(hex, pos)) work.push([i + 1, pos + hex.length]);
+    if ((c & 0xff) === 0) {
+      if (pos === text.length) return true;
+    } else if (text.charCodeAt(pos) === (c & 0xff)) work.push([i + 1, pos + 1]);
   }
-  return new RegExp(`^${re}>$`, 's').test(text.slice(head.length));
+  return false;
 }
 
 // ---------------------------------------------------------------- the source's functions

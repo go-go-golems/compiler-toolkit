@@ -5,6 +5,7 @@ function shapes(n, k, v) {
   const computed = { x: 1, [k]: 2, y: 3 };
   const indexed = { 1: 'a', x: 2, 0x10: 3, 1.5: 4, 'q r': 5 };
   const twice = { x: 1, x: v };
+  const indexedComputed = { 5: n, five: n, 6: k };
   const accessors = { get g() { return n * 2; }, h: 2, set s(w) { this.h = w; } };
   const bare = { m() { return 'm'; }, __proto__: null, n: 1 };
   const spread = { a: 1, ...v };
@@ -13,7 +14,7 @@ function shapes(n, k, v) {
   const spreadArray = [1, ...v, 2];
   const deep = { list: [{ a: [1, { b: 2 }] }, [[3]]], empty: {}, none: [] };
   accessors.s = 9;
-  return [plain, computed, indexed, twice, accessors.g, accessors.h, bare.m(), bare.n, Object.getPrototypeOf(bare), spread, holes, holes.length, doubles, spreadArray, deep];
+  return [plain, computed, indexed, indexedComputed, twice, accessors.g, accessors.h, bare.m(), bare.n, Object.getPrototypeOf(bare), spread, holes, holes.length, doubles, spreadArray, deep];
 }
 function numbers(x) {
   const third = 0.3333333333333333;

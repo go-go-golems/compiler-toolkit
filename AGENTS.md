@@ -68,6 +68,14 @@ several targets, and freezing one target's output blocks improvements for all of
   - **the coordinator:** `npm run gate -- pr` once per pull request, on its final tree, and `npm run gate --
     integrate --parts A,B,…` on a combined branch. A `pr` verdict lists every required item; one that was not run is
     `not-run`, never a pass;
+  - **a pull request that reaches no shared compiler code** (no `packages/`, no lowering an app shares; for example
+    apps/js work, tools, a new workspace): its final verdict is a narrowed checkpoint instead of `pr`. `pr` also runs
+    every suite the change does not reach, as recommended work for up to 30 minutes (the real-world C programs among
+    them), which such a change does not need. Run `npm run gate -- plan checkpoint --base origin/main`, then `npm run
+    gate -- checkpoint --base origin/main --suites <every suite the plan says the change reaches>`, on x86-64 and
+    AArch64; the verdict on the PR says it was narrowed and why. When the change reaches `packages/mid`, the backends or
+    another app's lowering, the real-world suites are among the reached ones: keep them. "we don't need the realworld
+    tests for js relevant work, except if we modify the mid IR or lowering" (the user, 2026-12-09);
   - native only by default: the interpreter and the RV32 emulator run only when the user asks (`--engines
     interp,rv32emu`). "skip the rv32 emulator and interpreter unless explicitly requested", "native only by
     default" (the user, 2026-12-07);

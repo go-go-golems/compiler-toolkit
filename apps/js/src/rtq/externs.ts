@@ -7,6 +7,7 @@
 // exits (a zero divisor, -0, a quotient that is no Smi), since a Number division takes the float path for all three.
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import { fieldOffset } from './classes.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
 
@@ -18,7 +19,9 @@ export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
 export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 
 /** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
-export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext'] as const;
+export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext',
+  // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
+  'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
@@ -78,4 +81,11 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
     rt.setPending(v);
     return undefined;
   },
+  // the number conversions (runtime/conversions.rtq): element i of a ByteArray read as a little-endian uint64 (bytes
+  // 8i to 8i + 7), and machine conversions mid has as single ops
+  ByteArrayUint64: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'i64'),
+  ChangeUint64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_u'](x),
+  ChangeInt64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_s'](x),
+  CountLeadingZeros64: (rt, [x]) => rt.b['i32.wrap_i64'](rt.b['i64.clz'](x)),
+  Float64Sqrt: (rt, [x]) => rt.b['f64.sqrt'](x),
 };

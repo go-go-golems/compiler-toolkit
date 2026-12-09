@@ -56,3 +56,5 @@ export type { ExternMacro } from './rtq/externs.ts';
 export { layout } from './rtq/types.ts';
 export { RUNTIME_DIR, runtimeSources } from './rtq/sources.ts';
 export { CONSTANT_OPERAND, booleanBranchProblems, constantIndices, jumpDestination, registerOperands, switchTable, verifyFunction } from './verify.ts';
+// the number conversions' tables (runtime/conversions.rtq), registered as image objects
+import './numtables.ts';

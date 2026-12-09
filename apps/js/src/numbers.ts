@@ -1,0 +1,234 @@
+// numbers.ts — static number types of a whole program (CTK-JS-013 design-doc/01 §3.2, §3.4): what every ign value is known
+// to be without a profile, so that whole.ts can keep it unboxed. No guess is made: a type here is a fact of JavaScript
+// (`a - b` is a Number whatever a and b are) or of the closed world of a whole program (a function called only by
+// direct calls has the parameters its call sites pass).
+//
+//   types        ⊥ (none yet) < int32 < number < any, and ⊥ < bool < any. int32: an integer in [-2^31, 2^31), never
+//                -0 or NaN; number: any Number; bool: true or false; any: anything
+//   the rules    §3.2's table: `-`, `*`, `/`, `%`, `**`, `++`, `--`, unary `-`, ToNumber give a Number whatever their
+//                operands (apps/js has no BigInt: runtimeHasNoBigInt); the bitwise operators an int32; `>>>` a Number; `+`
+//                a Number only of two Numbers; the comparisons and tests a bool; a block parameter the join of its
+//                incoming values; a closed function's declared parameter the join of its call sites' arguments; a
+//                direct call its callee's result
+//   closed       a function whose closure is made at one `closure` op and is used only as the callee of calls that
+//                resolve to it: directly, or through one immutable context slot every load of which is such a callee
+//                (speculate.ts knownCallee). Nothing else can call it, so nothing else passes it arguments
+//   direct       a function with a direct entry: every compiled function without `arguments` or a rest parameter
+//
+// The pass is an optimistic fixed point over the module: every value starts at ⊥ and only rises.
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { declaredParams } from './ir.ts';
+import type { IgnIR } from './ir.ts';
+import { creationSites, knownCallee } from './speculate.ts';
+import type { Rep } from './tjs.ts';
+
+type V = AnyValue;
+type Block = TkBlock<any>;
+type AnyFn = Fn<any>;
+
+export type NumType = 'none' | 'int32' | 'number' | 'bool' | 'any';
+
+/** the least type above both */
+export function join(a: NumType, b: NumType): NumType {
+  if (a === b || b === 'none') return a;
+  if (a === 'none') return b;
+  if ((a === 'int32' && b === 'number') || (a === 'number' && b === 'int32')) return 'number';
+  return 'any';
+}
+
+/** the representation of a type: int32, float64 for any other Number, bit for a boolean, tagged otherwise */
+export const repOf = (t: NumType): Rep => (t === 'int32' ? 'int32' : t === 'number' ? 'float64' : t === 'bool' ? 'bit' : 'tagged');
+
+/** a Number type: int32 or number */
+export const isNum = (t: NumType): boolean => t === 'int32' || t === 'number';
+
+/** an int32 constant: an integer of int32's range that is not -0 */
+export const isInt32Constant = (x: number): boolean => Number.isInteger(x) && x >= -(2 ** 31) && x < 2 ** 31 && !Object.is(x, -0);
+
+/** the operators whose result is a Number, whatever their operands (no BigInt) */
+export const NUMBER_RESULT = new Set(['sub', 'mul', 'div', 'mod', 'exp', 'inc', 'dec', 'neg', 'to_number', 'to_numeric']);
+/** the operators whose result is an int32 */
+export const INT32_RESULT = new Set(['bitand', 'bitor', 'bitxor', 'shl', 'sar', 'bitnot']);
+/** the ops whose result is a boolean */
+const BOOL_RESULT = new Set(['lt', 'gt', 'le', 'ge', 'eq', 'strict_eq', 'ref_eq', 'not', 'to_boolean', 'is', 'for_in_continue']);
+
+export interface NumberTypes {
+  /** the type of an ign value */
+  of(v: V): NumType;
+  /** the function a call's callee is known to be (directly a closure op, or knownCallee), when it is compiled */
+  callees: Map<V, string>;
+  /** the functions with a direct entry */
+  direct: Set<string>;
+  /** the closed functions (§3.4): called only by direct calls */
+  closed: Set<string>;
+  /** the declared parameters' types of each function with a direct entry (any unless closed) */
+  params: Map<string, NumType[]>;
+  /** the result type of each function with a direct entry */
+  results: Map<string, NumType>;
+}
+
+/** The types of every value of a program's functions; `skip`: functions that are not compiled (refused). */
+export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> = new Set()): NumberTypes {
+  const fns = module.fns.filter(f => !skip.has(f.name));
+  const byName = new Map(fns.map(f => [f.name, f]));
+  const sites = creationSites(module);
+  const direct = new Set(fns.filter(f => !f.meta.argv && f !== module.fns[0]).map(f => f.name));
+  // the ctx_new op whose context a context value is, when it is known (a ctx_new, or a function's own context when the
+  // function is made at one site); the parent of a context is the context its ctx_new extends
+  const contextOf = (c: V, depth: number): V | null => {
+    let x: V | null = c;
+    if (x.kind === 'context') {
+      const site = sites.get(x.fn.name);
+      x = (x.args[0] as V) === x.fn.params[0] && site ? site.context : null;
+    }
+    if (!x || x.kind !== 'ctx_new') return null;
+    return depth === 0 ? x : contextOf(x.args[0] as V, depth - 1);
+  };
+  /** whether a context access may be to slot `slot` of contexts made by `ctx` */
+  const mayBe = (access: V, ctx: V): boolean => {
+    const at = contextOf(access.args[0] as V, access.attrs.depth as number);
+    return at === null || at === ctx;
+  };
+  const ctxSetsAll = module.fns.flatMap(f => f.values('ctx_set') as V[]);
+  /** an immutable slot's closure: the load's context is known, and exactly one store of that slot may write to it (V8
+   * marks a slot immutable when nothing assigns it again) */
+  const slotCallee = (load: V): string | null => {
+    if (load.kind !== 'ctx_get' || !load.attrs.immutable) return null;
+    const ctx = contextOf(load.args[0] as V, load.attrs.depth as number);
+    if (!ctx) return null;
+    const stores = ctxSetsAll.filter(x => x.attrs.slot === load.attrs.slot && mayBe(x, ctx));
+    if (stores.length !== 1 || contextOf(stores[0].args[0] as V, stores[0].attrs.depth as number) !== ctx) return null;
+    const stored = stores[0].args[1] as V;
+    return stored.kind === 'closure' ? (stored.attrs.target as string) : null;
+  };
+  // ---- known callees
+  const callees = new Map<V, string>();
+  for (const f of fns)
+    for (const c of f.values('call') as V[]) {
+      const callee = c.args[0] as V;
+      // a closure op's value, the function's own closure (a named function expression calling itself), or knownCallee's
+      const target = callee.kind === 'closure' ? (callee.attrs.target as string) : callee === f.params[0] ? f.name : (slotCallee(callee) ?? knownCallee(c, sites));
+      if (target && byName.has(target)) callees.set(c, target);
+    }
+  // ---- closed functions
+  const closed = new Set<string>();
+  const onlyCallee = (x: V, target: string): boolean =>
+    (x.uses as V[]).every(u => u.kind === 'throw_if_hole' || (u.kind === 'call' && u.args[0] === x && u.args.indexOf(x, 1) < 0 && callees.get(u) === target));
+  const closures = new Map<string, V[]>();
+  for (const f of module.fns) for (const c of f.values('closure') as V[]) closures.set(c.attrs.target, [...(closures.get(c.attrs.target) ?? []), c]);
+  const ctxGets = new Map<number, V[]>();
+  const ctxSets = new Map<number, V[]>();
+  for (const f of module.fns) {
+    for (const g of f.values('ctx_get') as V[]) ctxGets.set(g.attrs.slot, [...(ctxGets.get(g.attrs.slot) ?? []), g]);
+    for (const s of f.values('ctx_set') as V[]) ctxSets.set(s.attrs.slot, [...(ctxSets.get(s.attrs.slot) ?? []), s]);
+  }
+  for (const name of direct) {
+    const f = byName.get(name)!;
+    const made = closures.get(name) ?? [];
+    if (made.length !== 1) continue;
+    const c = made[0];
+    // the function's own closure (a named function expression's name) is used only for its context
+    if (!((f.params[0] as V).uses as V[]).every(u => u.kind === 'context' || (u.kind === 'call' && u.args[0] === f.params[0] && u.args.indexOf(f.params[0], 1) < 0))) continue;
+    let ok = true;
+    for (const u of c.uses as V[]) {
+      if (u.kind === 'call' && u.args[0] === c && u.args.indexOf(c, 1) < 0 && callees.get(u) === name) continue;
+      if (u.kind === 'ctx_set' && u.args[1] === c && u.args[0] !== c && (u.args[0] as V).kind === 'ctx_new' && u.attrs.depth === 0) {
+        const slot = u.attrs.slot as number;
+        const ctx = u.args[0] as V;
+        if ((ctxSets.get(slot) ?? []).filter(x => mayBe(x, ctx)).length !== 1 || !(ctxGets.get(slot) ?? []).every(g => !mayBe(g, ctx) || onlyCallee(g, name))) ok = false;
+        continue;
+      }
+      ok = false;
+    }
+    if (ok) closed.add(name);
+  }
+  // ---- the fixed point
+  const types = new Map<V, NumType>();
+  const params = new Map<string, NumType[]>();
+  const results = new Map<string, NumType>();
+  for (const name of direct) {
+    params.set(name, declaredParams(byName.get(name)!).map(() => (closed.has(name) ? 'none' : 'any')));
+    results.set(name, 'none');
+  }
+  const paramIndex = new Map<V, [string, number]>();
+  for (const name of direct) declaredParams(byName.get(name)!).forEach((p, i) => paramIndex.set(p as V, [name, i]));
+  const of = (v: V): NumType => {
+    if (v.kind === 'param') {
+      const at = paramIndex.get(v);
+      return at ? params.get(at[0])![at[1]] : 'any';
+    }
+    return types.get(v) ?? 'none';
+  };
+  const rule = (v: V): NumType => {
+    const k = v.kind;
+    const a = (i: number) => of(v.args[i] as V);
+    if (k === 'smi') return 'int32';
+    if (k === 'num') return isInt32Constant(v.attrs.value) ? 'int32' : 'number';
+    if (k === 'oddball') return v.attrs.which === 'true' || v.attrs.which === 'false' ? 'bool' : 'any';
+    if (k === 'add') {
+      const [x, y] = [a(0), a(1)];
+      if (x === 'none' || y === 'none') return 'none';
+      return isNum(x) && isNum(y) ? 'number' : 'any';
+    }
+    if ((k === 'to_number' || k === 'to_numeric') && a(0) === 'int32') return 'int32';
+    if (NUMBER_RESULT.has(k) || k === 'shr') return 'number';
+    if (INT32_RESULT.has(k)) return 'int32';
+    if (BOOL_RESULT.has(k)) return 'bool';
+    if (k === 'call') {
+      const target = callees.get(v);
+      return target && direct.has(target) ? results.get(target)! : 'any';
+    }
+    return 'any';
+  };
+  const incoming = (blk: Block, j: number): V[] => {
+    const out: V[] = [];
+    for (const pred of blk.preds as Block[]) for (const e of (pred.terminator as V).edges as { block: Block; args: V[] }[]) if (e.block === blk) out.push(e.args[j]);
+    return out;
+  };
+  const orders = new Map(fns.map(f => [f, tk.std.depthFirst(f).rpo as Block[]]));
+  for (let changed = true; changed; ) {
+    changed = false;
+    const raise = (v: V, t: NumType): void => {
+      const old = types.get(v) ?? 'none';
+      const n = join(old, t);
+      if (n !== old) {
+        types.set(v, n);
+        changed = true;
+      }
+    };
+    for (const f of fns) {
+      for (const blk of orders.get(f)!) {
+        (blk.params as V[]).forEach((p, j) => {
+          for (const x of incoming(blk, j)) raise(p, of(x));
+        });
+        for (const v of blk.values() as V[]) {
+          if (v.kind === 'arg') continue;
+          if (v.kind === 'ret' && direct.has(f.name)) {
+            const r = join(results.get(f.name)!, of(v.own[0] as V));
+            if (r !== results.get(f.name)) {
+              results.set(f.name, r);
+              changed = true;
+            }
+          }
+          if (v.kind === 'call') {
+            const target = callees.get(v);
+            if (target && closed.has(target)) {
+              const ps = params.get(target)!;
+              ps.forEach((t, i) => {
+                const n = join(t, 2 + i < v.args.length ? of(v.args[2 + i] as V) : 'any');
+                if (n !== t) {
+                  ps[i] = n;
+                  changed = true;
+                }
+              });
+            }
+          }
+          raise(v, rule(v));
+        }
+      }
+    }
+  }
+  return { of, callees, direct, closed, params, results };
+}

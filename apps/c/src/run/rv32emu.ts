@@ -8,10 +8,10 @@ import { EmuRuntime, P4_LAYOUT, Trap32, compileRv32Mid, stubF64Helpers } from '@
 import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-backend/rv32';
 import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
 import type { FuncType } from '@go-go-golems/ctk-mid';
-import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
-import { profileFuncs, profileOf } from './profile.ts';
-import type { MidProgram } from '../lower/lower.ts';
-import type { WasiOptions, WasiResult } from './wasi-host.ts';
+import { TRAP_EXIT, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
+import { profileFuncs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';
+import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { WasiOptions, WasiResult } from '@go-go-golems/ctk-wasm/wasi';
 
 /** the board's map as CTK-007's model scripts have it: code in PSRAM (the firmware's code arena), memories in PSRAM */
 export const BOARD_LAYOUT: EmuLayout = { ...P4_LAYOUT, code: [0x4b000000, 0x4c000000], mems: [0x48000000, 0x4b000000] };

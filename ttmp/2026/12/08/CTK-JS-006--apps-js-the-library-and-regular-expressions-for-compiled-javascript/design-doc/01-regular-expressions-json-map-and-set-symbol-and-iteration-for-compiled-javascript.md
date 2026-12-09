@@ -132,14 +132,23 @@ irregexp interpreter and of QuickJS's `libregexp`, whose instruction set the one
 #### 5.1.1 Objects
 
 ```
-class RegExpData extends HeapObject {
-  program: ByteArray;          // @8   the instructions (§5.1.3)
-  classes: FixedArray;         // @16  one ByteArray of sorted [from, to] u16 pairs per character class
-  captureCount: Smi;           // @24  capturing groups, plus 1 for the whole match
-  counterCount: Smi;           // @32  registers for counted quantifiers
-  flags: Smi;                  // @40  the parsed flags (bit per flag, CTK-JS-004's encoding in JSRegExp.flags)
+class RegExpData extends HeapObject {   // runtime/regexp.rtq; a root map (heap.ts ROOT_MAPS)
+  source: String;              // the pattern, flat, as given (error messages and RegExp.prototype.source)
+  program: FixedArray;         // the instructions (§5.1.3): one Smi per word
+  flags: int32;                // the parsed flags, V8's bits: g 1, i 2, m 4, y 8, u 16, s 32, d 128, v 256
+  captureCount: int32;         // capturing groups, plus 1 for the whole match
+  registerCount: int32;        // 2 × captureCount, then the counters and saved positions of quantifiers
 }
+class RegExpCompiler extends HeapObject { … }   // the parser's state while compiling (§5.1.2), garbage afterwards
 ```
+
+*Changed while building (phase D, round 1), from the first version of this design:* the program is a `FixedArray` of
+Smis, not a `ByteArray` of u16/i32 operands, and character classes are inline in it (an instruction `CLASS n` followed
+by its n ranges), not a separate `classes` array. A word is read with one load and one shift where a byte array needs
+four loads; inline ranges keep a program one object and make a class's instruction self-contained. Registers and the
+backtrack stack are a `FixedArray` of Smis too. All three are declared classes the collector already visits (a Smi is
+skipped), so no new layout is needed for them; `RegExpData` and `RegExpCompiler` are the two new classes, each with a
+root map.
 
 `JSRegExp.data` (CTK-JS-004 §5.3) holds the `RegExpData`. `new RegExp(pattern, flags)` and the `regexp` op compile at
 once, so that a bad pattern throws `SyntaxError` when the object is made, as the specification requires. A literal is
@@ -147,78 +156,127 @@ compiled once per site: each `regexp` op has an image slot (initially `undefined
 after the first evaluation, and each evaluation makes a new `JSRegExp` sharing it (V8 shares its boilerplate's data the
 same way). The slot is in the image, so storing into it goes through CTK-JS-005's barrier.
 
+**Entry points** (runtime/regexp.rtq), for phases A–C and E–G:
+
+| Builtin | What it does |
+|---|---|
+| `RegExpParseFlags(flags: String): int32` | the flag bits, or -1 when a letter is not a flag or is repeated, or `u` and `v` are both given |
+| `RegExpCompile(pattern: String, flags: String): RegExpData` | parses the flags and compiles; throws `SyntaxError` with V8's message (§5.1.2, §5.1.5) |
+| `RegExpExecRaw(data: RegExpData, subject: String, start: int32): Object` | the match at or after `start` (only at `start` with `y`), retried from each later position: a `FixedArray` of 2 × captureCount Smis (start and end of each capture, -1 when unset; capture 0 the whole match), or `null`; `null` when `start` is past the end. It flattens the subject and allocates its stack before matching and the result after it, never during |
+
+`g` does not change a raw match: `lastIndex` is RegExpBuiltinExec's (§5.2), which passes it as `start`.
+
 #### 5.1.2 The parser and compiler
 
 Two passes over the flattened pattern, in rtq:
 
 1. **Scan**: count capturing groups (needed before parsing, because in the Annex B grammar `\5` is a backreference
-   only when there are at least five groups, and otherwise an octal escape), and find the end of each group.
+   only when there are at least five groups, and otherwise an octal escape or, for `\8` and `\9`, the digit itself).
 2. **Parse and emit**: recursive descent over the grammar of ECMA-262 §22.2.1 with Annex B.1.2 (the grammar node
-   applies without `u`), emitting instructions directly into a growable byte array, with jump targets patched when
-   their position is known. Character classes are collected as range lists, sorted and merged, and stored in
-   `classes`; the escapes `\d \D \w \W \s \S` are predefined range lists (`\s` is the specification's White Space and
-   Line Terminator set: U+0009–000D, U+0020, U+00A0, U+1680, U+2000–200A, U+2028, U+2029, U+202F, U+205F, U+3000,
-   U+FEFF). Recursion depth is bounded by the group nesting of the pattern; deeper than 256 is a `SyntaxError`
-   ("Regular expression too large").
+   applies without `u`), emitting instructions directly into a growable `FixedArray`. Jumps are **relative** to their
+   instruction, so that a quantifier or a `|` found after its operand is compiled by inserting its instruction before
+   the operand's code, which moves unchanged. Character classes are collected as range lists, sorted and merged; the
+   escapes `\d \D \w \W \s \S` are predefined range lists (`\s` is the specification's White Space and Line Terminator
+   set: U+0009–000D, U+0020, U+00A0, U+1680, U+2000–200A, U+2028, U+2029, U+202F, U+205F, U+3000, U+FEFF). With `i`,
+   a class's list is closed under canonicalization (§5.1.4) before it is emitted. Recursion depth is bounded by the
+   group nesting of the pattern; deeper than 256 is a `SyntaxError` ("Regular expression too large"), where V8, whose
+   parser keeps its own stack, accepts any depth.
 
 Error messages are V8's text, `Invalid regular expression: /<pattern>/<flags>: <reason>` with V8's reasons for the
-cases the grammar has (`Unterminated group`, `Nothing to repeat`, `Unterminated character class`, `Invalid escape`,
-`numbers out of order in {} quantifier`, `Range out of order in character class`, `Lone quantifier brackets`), and
-`Invalid flags supplied to RegExp constructor '<flags>'`.
+cases the non-Unicode grammar has (`Unterminated group`, `Unmatched ')'`, `Invalid group`, `Nothing to repeat`,
+`numbers out of order in {} quantifier`, `Unterminated character class`, `Range out of order in character class`,
+`\ at end of pattern`, `Invalid capture group name`, `Too many captures`), and `Invalid flags supplied to RegExp
+constructor '<flags>'`. Each is checked against node's message (§7.3).
 
 #### 5.1.3 The program
 
-Each instruction is an opcode byte followed by its operands (u16 or i32, little-endian). `pc` is the instruction's
-offset; `L` is a jump target.
+Each instruction is an opcode word followed by its operand words. `L` is a jump target, stored relative to the
+instruction's own position; `r` a register (captures first: capture `n` is registers 2n and 2n+1).
 
-| Instruction | Meaning |
-|---|---|
-| `CHAR c` | the subject's code unit at the position is `c`: advance; else fail |
-| `CHAR_I c` | the same after case canonicalization (§5.1.4) of the subject's unit; `c` is canonical |
-| `ANY` / `ANY_ALL` | any code unit except a line terminator (without `s`) / any code unit (`[^]`, or `.` with `s`) |
-| `CLASS k` / `NOT_CLASS k` | the unit is (not) in class `k` (binary search over its ranges); with `i`, also tried in canonical form |
-| `LINE_START` / `LINE_END` | `^` / `$`; with `m`, also after / before a line terminator |
-| `WORD_BOUNDARY` / `NOT_WORD_BOUNDARY` | `\b` / `\B` |
-| `SAVE n` | capture register `n` := position |
-| `RESET_CAPTURES a b` | registers `a…b` := unset (entering a quantified group, as the specification requires) |
-| `SPLIT_GREEDY L` / `SPLIT_LAZY L` | a choice point: continue at `pc + 1` and on failure at `L` / the reverse |
-| `JUMP L` | continue at `L` |
-| `SET_COUNTER r v` / `LOOP r min max L_body` | counted quantifiers `{min,max}` without unrolling: increment counter `r`; below `min` jump to the body, at `max` fall through, in between a greedy or lazy choice (a flag bit) |
-| `PUSH_POSITION` / `CHECK_PROGRESS` | the empty-match check of a quantifier: an iteration that consumed nothing ends the loop (ECMA-262's RepeatMatcher step) |
-| `LOOKAHEAD L_end` / `NEGATIVE_LOOKAHEAD L_end` / `LOOKAHEAD_END` | run the body as a sub-match from the current position; on its success continue (positive) or fail (negative) at `L_end`, keeping the body's captures only for a positive lookahead |
-| `BACKREF n` / `BACKREF_I n` | the text of capture `n` follows (case-insensitively); an unset capture matches empty |
-| `MATCH` | success |
+| Opcode | Instruction | Meaning |
+|---|---|---|
+| 0 | `MATCH` | success |
+| 1 | `CHAR c` | the subject's code unit at the position is `c`: advance; else fail |
+| 2 | `CHAR_I c` | the same after case canonicalization (§5.1.4) of the subject's unit; `c` is canonical |
+| 3, 4 | `ANY` / `ANY_ALL` | any code unit except a line terminator (`.` without `s`) / any code unit (`.` with `s`) |
+| 5, 6 | `CLASS n ranges…` / `NOT_CLASS n ranges…` | the unit is (not) in one of the n sorted ranges `[from, to]` (binary search) |
+| 7, 8 | `CLASS_I n …` / `NOT_CLASS_I n …` | the same for the unit's canonical form, the ranges closed under canonicalization |
+| 9, 10 | `LINE_START` / `LINE_START_M` | `^`; with `m`, also after a line terminator |
+| 11, 12 | `LINE_END` / `LINE_END_M` | `$`; with `m`, also before a line terminator |
+| 13, 14 | `WORD_BOUNDARY` / `NOT_WORD_BOUNDARY` | `\b` / `\B` |
+| 15 | `SAVE r` | register r := position |
+| 16 | `RESET a b` | registers a … b-1 := unset (-1): a quantified group's captures, at each iteration |
+| 17, 18 | `SPLIT_GREEDY L` / `SPLIT_LAZY L` | a choice point: continue after it and on failure at L / the reverse |
+| 19 | `JUMP L` | continue at L |
+| 20 | `SET_COUNTER r` | register r := 0, entering a counted loop |
+| 21 | `LOOP r min max lazy L_exit` | the head of a counted loop `{min,max}`: below `min` iterations into the body; at `max` to L_exit; in between a choice, the body first unless `lazy` |
+| 22 | `LOOP_BACK r L_head` | after the body: register r += 1, continue at L_head |
+| 23 | `SAVE_POSITION r` | register r := position (before a quantifier's body that may match empty) |
+| 24 | `CHECK_PROGRESS r c min` | fail when the position is still register r's and the iteration was not one of the `min` required ones (counter c, or -1 when every iteration is optional): ECMA-262's RepeatMatcher step that ends an iteration matching empty |
+| 25, 26 | `LOOKAHEAD L_end` / `NEGATIVE_LOOKAHEAD L_end` | push a lookahead frame and run the body from the current position |
+| 27 | `LOOKAHEAD_END` | the body matched: drop the frames it pushed and its own frame; positive: back to its position, keeping the body's captures, continue at its L_end; negative: fail |
+| 28, 29 | `BACKREF n` / `BACKREF_I n` | the text of capture n follows (case-insensitively); an unset capture matches empty |
+
+`x?` and `x*` compile to a split (and a jump back); every other quantifier to `SET_COUNTER`, `LOOP` and `LOOP_BACK` with
+a counter register, so `{0,256}` costs one loop, not 256 copies. `SAVE_POSITION`/`CHECK_PROGRESS` are emitted only when
+the operand can match empty, `RESET` only when it holds captures. A quantifier `{n,m}` whose numbers exceed 2^30 - 1 is
+clamped to it, which no string can reach (V8 clamps to 2^31 - 1).
 
 #### 5.1.4 The matcher
 
-`RegExpExecRaw(data, subject, start) → bool` runs the program on `Flatten(subject)`, reading code units by the
-subject's encoding. Its state is the position, `pc`, the capture registers and the counters; its **backtrack stack**
-holds, per choice point, `pc`, the position, and a copy of the capture registers and counters (copying all of them at
-each choice point, as QuickJS does, is the simplest correct way to restore them; it costs time proportional to the
-number of groups, which does not matter now).
+`RegExpExecRaw` runs the program on `Flatten(subject)`, reading code units by the subject's encoding. Its state is the
+position, `pc`, and the registers (captures, counters, saved positions); its **backtrack stack** holds frames of
+(`pc` and kind, position, a copy of every register): a choice point's, or a lookahead's, which a failure of the body
+pops (positive: keep failing; negative: restore and continue after it) and `LOOKAHEAD_END` finds as the topmost
+lookahead frame. Copying all registers at each choice point, as QuickJS does, is the simplest correct way to restore
+them; it costs time proportional to the number of registers, which does not matter now.
 
 The matcher **does not allocate** while it runs, so that the collector cannot move the subject under it (CTK-JS-005
-§5.5): its registers and backtrack stack live in a `ByteArray` allocated before the match. When the stack is full, the
+§5.5): its registers and backtrack stack live in a `FixedArray` allocated before the match. When the stack is full, the
 match is abandoned, a twice-larger array is allocated, and the match is run again from the same start position; the
 result is the same, since matching has no side effects. Past 64 MiB of stack the match throws `RangeError: Maximum call
 stack size exceeded`, V8's behaviour for a regular expression whose backtracking exhausts its stack.
 
 Case-insensitive matching without `u` uses the specification's Canonicalize: a code unit maps to its upper case when
-that is one code unit and does not take a non-ASCII unit to an ASCII one. The table comes from CTK-JS-003's case-mapping
-tables (generated from the pinned node, so they agree with it); for classes, the compiler precomputes for each range
-whether it is closed under case equivalence, and the matcher tests the subject's unit and its equivalents for ranges
-that are not.
+that is one code unit and does not take a non-ASCII unit to an ASCII one. The case mapping is **one table for the
+runtime**, `runtime/case.rtq`, generated from the pinned node 22.23.5 by `apps/js/tools/gen-case-table.mjs`:
+toUpperCase's and toLowerCase's one-unit mappings as runs (from, to, delta, stride) in rtq string constants,
+binary-searched (186 and 173 runs), and the mappings longer than one unit (102 for toUpperCase, such as `ß` → `SS`; one
+for toLowerCase, `İ`) as sorted entries. `String.prototype.toUpperCase`/`toLowerCase` (strmethods.rtq's `ToUpperUnit`,
+`ToLowerUnit`, `MapCase`) read all four; Canonicalize is `ToUpperUnit` with the ASCII rule (ſ and ı stay). The
+generator checks that the tables give node's `toUpperCase` and `toLowerCase` of every code unit back, that
+Canonicalize is idempotent, and that node's own `/c/i` agrees with it on every unit and its case relatives (67969
+pairs). Not in the table: the final sigma (node's `toLowerCase` maps `Σ` to `ς` at a word's end) and letters of the
+supplementary planes (a surrogate pair maps as two units); neither matters to Canonicalize without `u`.
+For classes, the compiler adds to the range list the canonical form of every member whose canonical form differs (the
+units the upper table moves, but for a non-ASCII unit to an ASCII one: 1169 units); since Canonicalize is idempotent,
+"the canonical form of the unit is in the closed list" is exactly the specification's "some member has the same
+canonical form".
+
+*Changed at the merge with CTK-JS-003 (step 7 of the diary):* the first version generated `runtime/regexp-case.rtq`,
+Canonicalize's runs alone, while CTK-JS-003's `ToUpperUnit`/`ToLowerUnit` mapped Latin-1, Greek and Cyrillic by hand;
+the two are now the one table above (CTK-JS-003 design-doc/01 §13 change 13 left the reconciliation to this merge).
 
 A match from position `p` that fails is retried from `p + 1` unless the flag `y` (sticky) is set, as RegExpBuiltinExec
-does; a pattern that starts with `^` (without `m`) is tried only at the start.
+does; a program that starts with `LINE_START` (a pattern whose every match starts with `^`, without `m`) is tried only
+at position 0.
 
 #### 5.1.5 What is refused
 
-The `u` and `v` flags, lookbehind (`(?<=`, `(?<!`), named groups (`(?<name>`), `\k<name>`, `\p{…}` and the `d` flag
-compile to a `SyntaxError` whose message is V8's form with the reason `<feature> is not supported by this engine`. A
-program that uses one fails visibly at the pattern's construction, the error naming the feature; none of the probes
-does (§3.1). Each is a known addition: lookbehind runs the body backward (QuickJS's `prev` instructions), named groups
-need a `groups` object, `u` reads code points instead of units and needs Unicode case folding and property tables.
+The `u`, `v` and `d` flags, lookbehind (`(?<=`, `(?<!`) and named groups (`(?<name>`) compile to a `SyntaxError` whose
+message is V8's form with the reason `<feature> is not supported by this engine` (`The 'u' flag`, `The 'v' flag`, `The
+'d' flag`, `Lookbehind`, `Named capture groups`). A program that uses one fails visibly at the pattern's construction,
+the error naming the feature; none of the probes does (§3.1). Without named groups, `\k` is the letter `k` and
+`\p{…}` the letters `p{…}`, as in node, so neither needs a refusal of its own. Each is a known addition: lookbehind runs
+the body backward (QuickJS's `prev` instructions), named groups need a `groups` object, `u` reads code points instead
+of units and needs Unicode case folding and property tables, `d` an `indices` array in `exec`'s result.
+
+**A known difference from V8: group nesting deeper than 256.** The parser recurses once per group, so a pattern whose
+groups nest deeper than 256 is a `SyntaxError` with V8's form and its "too large" reason, `Invalid regular expression:
+/<pattern>/<flags>: Regular expression too large`, where V8 (whose parser keeps its own stack) accepts any depth. A
+program that hits it fails visibly at the pattern's construction; none of the census's patterns nests deeper than a few
+levels. 256 levels are accepted (tested). Removing the limit means an explicit parser stack; kept for now (the
+coordinator, 2026-12-08).
 
 ### 5.2 RegExp and the string methods that use it
 

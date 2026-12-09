@@ -19,6 +19,7 @@
     "@go-go-golems/ctk-backend": "0.1.0",
     "@go-go-golems/ctk-c": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-wasm": "0.1.0",
     "@go-go-golems/ctk-workbench": "0.1.0"
   },
   "devDependencies": {

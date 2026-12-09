@@ -1,4 +1,4 @@
-// doom.test.ts — CTK-019's playable Doom on its native host (ctkc-doom: ctk-c's native WASI host with the ctk_dg imports
+// doom.test.ts — CTK-019's playable Doom on its native host (ctkc-doom: apps/wasm's native WASI host with the ctk_dg imports
 // on SDL2), with SDL's dummy video driver: no window. Skipped unless the harness fetched Doom (realworld.ts fetch doom),
 // SDL2's pkg-config is there and a C compiler is. The rung's frame hashes are realworld.ts's business (doom/manifest.json);
 // this checks the playable module and its host: a timedemo runs to Doom's own result, and scripted keys move the player.

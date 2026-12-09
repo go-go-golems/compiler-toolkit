@@ -1,16 +1,15 @@
-// interp.ts — the interpreter engine: runWasi instantiates a WASI command (a lowered program) on apps/wasm's
+// interp.ts — the interpreter engine: runWasi instantiates a WASI command (a lowered program) on this app's
 // interpreter (mid's eval) with the host of wasi-host.ts and calls its `_start`. Node-free. (A freestanding program
-// runs on the same interpreter with test-host.ts's functions instead.)
+// runs on the same interpreter with apps/c's test-host.ts functions instead.)
 
-import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from '../lower/lower.ts';
 import { Trap } from '@go-go-golems/ctk-mid';
-import type { Extern } from '@go-go-golems/ctk-wasm';
+import { hostFunc, instantiate } from '../runtime.ts';
+import type { Extern, MidProgram } from '../runtime.ts';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
 import { profileFuncs, profileOf } from './profile.ts';
 import type { WasiOptions, WasiResult } from './wasi-host.ts';
 
-/** run a WASI command (a module exporting `_start`) on apps/wasm's interpreter */
+/** run a WASI command (a module exporting `_start`) on the interpreter */
 export function runWasi(prog: MidProgram, opts: WasiOptions = {}): WasiResult {
   let stdout = '';
   let stderr = '';

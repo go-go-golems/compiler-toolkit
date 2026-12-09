@@ -147,18 +147,15 @@ src/
     builtins.ts    the builtins sema leaves to the lowering
     stmt.ts        statements and local initializers
     sjlj.ts        setjmp and longjmp
-  run/           running a compiled program
-    interp.ts      a WASI command on mid's interpreter
-    native.ts      the native engine: ctk-backend's x86-64 or AArch64 code with native/wasi-host.c
-    rv32emu.ts     the RV32 engine: ctk-backend's RV32 code on packages/rv32's emulator (optionally its P4 cycle model)
-    wasi-host.ts   the WASI preview1 host of interp and rv32emu (and of Doom in a browser), with an in-memory
-                   file system
-    memdir.ts      a directory loaded into that file system and written back
+  run/           running a compiled program (the WASI host and the interpreter's and native engines are apps/wasm's:
+                 @go-go-golems/ctk-wasm/wasi, /run/interp, /run/native, /run/profile)
+    rv32emu.ts     the RV32 engine: ctk-backend's RV32 code on packages/rv32's emulator (optionally its P4 cycle model),
+                   with apps/wasm's WASI host on the emulated memory
+    memdir.ts      a directory loaded into the WASI host's in-memory file system and written back
     test-host.ts   a freestanding program on the interpreter, with the tests' putchar and print_* functions
     midfile.ts     a program in mid's text format, so one process compiles and others run it
 libc/          wasi-libc as ctk-c's C library: the pinned release, its member list, ctk-c's overlay, the clang reference
 include/       ctk-c's freestanding headers (stddef.h, stdint.h, stdarg.h, …)
-native/        the native engine's WASI host, in C
 test/          the tests and their C programs, with expected outputs from clang
 corpus/        c-testsuite and GCC's torture tests, compiled from $CTK_THIRD_PARTY
 realworld/     the real-world ladder: pinned projects, their manifests and port layers, the harness
@@ -168,7 +165,7 @@ docs/          the reference pages below
 
 The compiler itself (`index.ts`, `diag.ts`, `front/` but for `resolve.ts`, `sema/`, `link/`, `lower/`) uses no node
 APIs, so it runs wherever the toolkit does; where files come from is the caller's business. The modules that use node
-are `cli.ts`, `front/resolve.ts`, and `run/`'s `native.ts`, `memdir.ts` and `midfile.ts`.
+are `cli.ts`, `front/resolve.ts`, and `run/`'s `memdir.ts` and `midfile.ts`.
 
 ## Where to go next
 

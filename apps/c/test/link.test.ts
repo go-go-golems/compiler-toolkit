@@ -8,7 +8,7 @@ import { compileProgram, CError } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import type { SourceFile } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { run } from '../src/run/test-host.ts';
 
 const files = (srcs: Record<string, string>): SourceFile[] => Object.entries(srcs).map(([path, text]) => ({ path, text }));

@@ -1,5 +1,5 @@
-// Programs linked with wasi-libc (libc/library.ts), on both WASI hosts: the interpreter's (src/run/wasi-host.ts, also the RV32
-// emulator's) and the native one (native/wasi-host.c). test/wasi/*.c with their *.expected outputs. Needs the pinned
+// Programs linked with wasi-libc (libc/library.ts), on both WASI hosts: the interpreter's (apps/wasm's src/run/wasi-host.ts, also the RV32
+// emulator's) and the native one (apps/wasm's src/native/wasi-host.c). test/wasi/*.c with their *.expected outputs. Needs the pinned
 // wasi-libc (`npm run libc:fetch -w apps/c`); the native part needs x86-64 Linux and cc.
 
 import { test } from 'node:test';
@@ -11,9 +11,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '../src/run/interp.ts';
-import { memFS } from '../src/run/wasi-host.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { memFS } from '@go-go-golems/ctk-wasm/wasi';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 import { pinnedDir, WASI_LIBC } from '../libc/fetch.ts';
 import { wasiLibc } from '../libc/library.ts';
 

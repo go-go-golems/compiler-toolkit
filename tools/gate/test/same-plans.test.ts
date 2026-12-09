@@ -26,9 +26,9 @@
 //      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
 //      pick them is the same.
 //   7. the timed family's timeout is 60 minutes (CTK-042): a full run takes about 36, and 20 killed each one once.
-//   8. CTK-JS-008 (the JS benchmarks against node): tools/bench depends on apps/js, so the families of tools/bench's
-//      workspace read apps/js too, and its tests fetch node 22.23.5; bench-js, tools/bench's check of the JS kernels,
-//      is new (difference 5's way: taken out of the plans).
+//   8. CTK-JS-009 moved apps/c's native/ (the native WASI host, in C) to apps/wasm's src/native/: apps/c's suites read
+//      it as part of apps/wasm, a dependency they already read whole, so `apps/c/native/**` left their inputs. Taken
+//      out, their inputs are as before.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -51,14 +51,7 @@ const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
 /** difference 5: the workspace CTK-038 added, its families and its entry in the npm workspace list */
-const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js', 'bench-js'];
-/** difference 8: what tools/bench's families read of apps/js, and the node its tests fetch */
-function benchJs(f: Record<string, unknown>): Record<string, unknown> {
-  if (!(f['workspaces'] as string[] | undefined)?.includes('tools/bench')) return f;
-  const i = f['inputs'] as { globs: string[]; workspaces: string[]; data: string[] };
-  const js = (g: string) => g === 'apps/js' || g.replace(/^!/, '').startsWith('apps/js/');
-  return { ...f, inputs: { ...i, globs: i.globs.filter(g => !js(g)), workspaces: i.workspaces.filter(w => !js(w)), data: i.data.filter(d => d !== 'node-22.23.5') } };
-}
+const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js'];
 const ADDED_NPM = 'apps/js=@go-go-golems/ctk-js';
 /** difference 4: redefined by CTK-032 */
 const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];
@@ -68,6 +61,8 @@ const needs = (n: unknown) => (n as string[]).filter(x => !FETCHED.includes(x));
 /** the families CTK-041 made elastic (difference 6) */
 const ELASTIC = (key: string) => key.startsWith('test/') || key.startsWith('corpus/') || key.startsWith('libc-test');
 const TORTURE = (key: string) => key.startsWith('corpus/torture');
+/** difference 8: the glob CTK-JS-009 took out of apps/c's suites' inputs */
+const MOVED_GLOB = 'apps/c/native/**';
 function elastic(key: string, f: Record<string, unknown>): Record<string, unknown> {
   if (!ELASTIC(key)) return f;
   const { upTo: _u, batch: _b, ...rest } = f as Record<string, unknown>;
@@ -89,8 +84,9 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
     .filter(f => !GONE.includes(f['key'] as string) && !ADDED.includes(f['key'] as string))
     .map(f => {
       if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
-      const i = f['inputs'] as { npm: string[] | null };
-      const g = benchJs(elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } }));
+      const i = f['inputs'] as { globs?: string[]; npm: string[] | null };
+      const globs = i.globs ? { globs: i.globs.filter(g => g !== MOVED_GLOB) } : {};
+      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, ...globs, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } });
       return f['key'] === 'bench/timed' ? { ...g, timeoutMin: '(CTK-042)' } : g;
     });
   const demand = (j: number) => {
@@ -130,4 +126,7 @@ test('the differences the move meant are the only ones', () => {
   assert.notEqual(def(a, 'check/ticket-references'), def(BEFORE, 'check/ticket-references'));
   const globs = (s: Snap, k: string) => (s.families.find(f => f['key'] === k)!['inputs'] as { globs: string[] }).globs;
   assert.ok(globs(a, 'test/tools/gate').includes('.gate.d/**'), 'the gate tests read the configuration');
+  // difference 8: apps/c's suites no longer name apps/c/native/ (its C host is apps/wasm's, which they read whole)
+  const c = 'corpus/c-testsuite#engine=interp';
+  assert.ok(globs(BEFORE, c).includes(MOVED_GLOB) && !globs(a, c).includes(MOVED_GLOB) && globs(a, c).includes('apps/wasm/**'));
 });

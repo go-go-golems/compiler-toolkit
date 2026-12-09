@@ -58,6 +58,8 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // stopping: the reason in the global `abort`, then a trap (lib.ts ABORT)
   Abort: (rt, [reason]) => {
     rt.b['global.set'](reason, { global: GLOBAL.abort });
+    // a whole program says why on standard error (runtime/js.rtq's ReportAbort)
+    if (rt.module.has('fd_write') && rt.module.has('ReportAbort')) rt.call('ReportAbort', reason);
     return undefined;
   },
   // Oddballs

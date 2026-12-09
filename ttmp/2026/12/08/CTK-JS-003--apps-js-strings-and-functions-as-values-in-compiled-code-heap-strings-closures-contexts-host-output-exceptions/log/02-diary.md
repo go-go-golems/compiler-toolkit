@@ -242,3 +242,41 @@ runtime, the image, the function table, and `_start`. It runs as a WASI command 
   are values from before the throwing op (CTK-JS-001's translator writes the op's result after the split), which I
   rely on.
 - `ConvertReceiver` aborts on a primitive receiver of a sloppy function (wrappers: CTK-JS-004).
+
+## Step 5: The number conversions merged, the first gate, and main merged
+
+The helper's branch `ctk-js-003/numbers` landed in two merges (27ee54c: NumberToString by Ryu, Float64Pow; 1c4d125:
+StringToNumber, ParseFloat, ParseInt), and runtime/temporary-numbers.rtq went. All 16 done-when programs then print
+node's output on mid's interpreter, Wasm and native x86-64; doubles.js, mixed.js and oddballs.js compile whole too
+(Object.is was the only thing doubles.js lacked). The helper's report is in log/03-diary-numbers.md; its checks against
+node 22.23.5: tables identical to Ryu's and Go's, pow bit-identical on 201,140 pairs, 0 failures over 10^6 random
+doubles to string and back, 200,000 random strings, 100,000 parseInt cases.
+
+### What I did
+- Fixed the helper's finding 1: an identity extern (`Signed(x)`) on a builtin's own parameter crashed the lowering
+  (`v.fn.meta.params[...]` read before RuntimeModule.define sets it): the result-type check takes a parameter's type
+  as the declared one. Test in rtq-classes.test.ts. Finding 8: test/rtq-harness.ts builds natively in the checkout's
+  own directory (NATIVE_DIR), as src/native.ts already did.
+- `npm run gate -- test --base acf9d63 --detach` → **r2129** (tree 99f3503e, before the second numbers merge): 811 of
+  813 required items passed; 2 failed:
+  - `test/apps/js @arm64`: `checks-off 277 passed, expected at least 280; 3 failed`: the three numtext.js tests (ign
+    interpreter, fresh capture, compiled tier): node 22.23.5 on AArch64 prints `parseInt('123456789012345678901234567890',
+    36)` as `1.436287679432363e+45`, on x86-64 `1.4362876794323633e+45` (V8 accumulates in doubles). numtext.js no
+    longer prints radix-36 parses of more than 20 digits; recaptured.
+  - `test/tools/gate @x64`: `✖ scenario no-class-starves: The lowest rank still gets its turn`: the load-sensitive test
+    the coordinator named (tools/gate is untouched by this branch).
+- Merged origin/main (CTK-JS-001, CTK-JS-002 and the designs, with their review fixes). Conflicts resolved with this
+  branch's side in apps/js and main's side in CTK-JS-005/007's designs and in this ticket's design (its §13 appended
+  again). whole.ts sets `fn.meta.result = 'tagged'` (main's resultRep reads it).
+- Ticket script 04-whole-coverage.ts (the helper's 03 took that number).
+
+### Coverage before and after (scripts/04-whole-coverage.ts; COVERAGE in test/generic.test.ts)
+- Before (CTK-JS-002, mixed mode, the corpus of 34 programs): 90 of 240 functions have a generic version, 65 an int32
+  one; no program runs without the interpreter (the top level is always interpreted).
+- After: 195 of 240 functions compile in whole programs; 19 programs compile whole and print node's output on every
+  engine. Refused: new_array 24, array_literal 4, to_object 4, argv 4, array_from 3, clone_object 2, regexp 2,
+  instance_of 1, define_own_keyed 1 (all CTK-JS-004's or CTK-JS-006's).
+- The ladder: every rung runs on the interpreter; none compiles whole (ms: regexp 1; fast-deep-equal: array_literal 1;
+  cookie: regexp, clone_object; semver: instance_of 7, regexp 5, array_literal 2; picomatch: clone_object 5, regexp 2,
+  array_literal 1; acorn: new_array 8, array_literal 6, regexp 5, to_object 1, instance_of 1; react: new_array 4,
+  array_literal 5, to_object 3, regexp 1, define_own_keyed 1).

@@ -61,5 +61,8 @@ translated, and the program compiled whole on each engine (columns `mid`, `wasm`
 from compiling. The rungs, in order: ms, fast-deep-equal, cookie, semver, picomatch, acorn, React's `renderToString`.
 The gate runs it as the suite `ladder/js` on every `test` (and later events) of a change that reaches apps/js.
 
+**The benchmark set** (`bench/`, CTK-JS-008): JavaScript kernels that compile whole, each printing a checksum, timed
+against node 22.23.5 at V8's tiers by tools/bench (`--workloads js`; its README says how).
+
 `corpus/<name>.js` is a program, `<name>.listing` the listing of its own functions and `<name>.stdout` what node
 printed for it; `npm run corpus` makes the last two again.

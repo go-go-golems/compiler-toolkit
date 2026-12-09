@@ -154,8 +154,14 @@ process** of the program alone:
 - node builds: compiling and running the program (`vm.compileFunction` to its return), without node's bootstrap;
 - `ours-wasm`: compiling, instantiating and running the module, without node's bootstrap;
 - `ign`: the interpreter's run (`runMain`), without importing the toolkit and translating the listing;
-- `ours`: no clock inside; its run time is its wall time less the median wall time of the `startup` program on `ours`
-  (about 3 ms: process start, `dlopen`, the image).
+- `ours`: no clock inside.
+
+A build's **run time** of a kernel is its measure (the median of the in-process times, or natively of the wall times)
+less the same measure of the build's `js/startup`, the empty program. Natively that removes process start, `dlopen`
+and the image (about 3 ms); inside node it removes the first `console.log`, which under `--max-opt=1` and
+`--jitless` costs about 11 ms against 5 ms under the default flags (node's code cache for its internal modules is
+not used under other V8 flags, it seems; measured on the laptop with `bench.ts check`, 2026-12-09). *Refined while
+building:* the first form subtracted the startup only natively.
 
 The run times go into the cell's `detail.run_ns` (one per round). The Markdown report gets a JS section with three
 tables: the wall-time medians (raw, what a user waits), the **run-time** medians (startup excluded), and the ratios of

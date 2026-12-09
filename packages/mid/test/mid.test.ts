@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { MID_ONLY_OPS, Mid, POISON, SsaBuilder, Trap, UBError, checkParamFacts, legalizeMid, midProblems, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { MID_ONLY_OPS, Mid, OVERFLOW_OPS, POISON, SsaBuilder, Trap, UBError, checkParamFacts, legalizeMid, legalizeMidWith, midProblems, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta, ParamFacts } from '@go-go-golems/ctk-mid';
 
 /** a runtime with one page of memory and global 0 as the stack pointer, at 32768 */
@@ -334,3 +334,57 @@ test('the SSA builder gives a ptr variable the null pointer as its zero', () => 
   assert.deepEqual(mod.run('f', [], runtime()), [0]);
   assert.equal(POISON.toString(), 'Symbol(poison)');
 });
+
+// ------------------------------------------------------------------ overflow predicates
+
+const I32_EDGES = [0, 1, -1, 2, -2, 3, 46341, -46341, 65535, 65536, -65536, 0x3fffffff, 0x40000000, -0x40000000, 0x7ffffffe, 0x7fffffff, -0x7fffffff, -0x80000000];
+const EXACT: Record<string, (x: bigint, y: bigint) => bigint> = {
+  'i32.add_overflow': (x, y) => x + y,
+  'i32.sub_overflow': (x, y) => x - y,
+  'i32.mul_overflow': (x, y) => x * y,
+};
+const outside = (r: bigint) => +(r < -(2n ** 31n) || r > 2n ** 31n - 1n);
+const first = (mod: Parameters<typeof run>[0], args: number[]) => (run(mod, args) as number[])[0];
+
+test('the overflow predicates are 1 exactly when the exact result is outside int32', () => {
+  for (const op of OVERFLOW_OPS) {
+    const { mod } = fn1(['i32', 'i32'], ['i32'], (b, x, y) => b.ret(b[op](x, y)));
+    for (const x of I32_EDGES)
+      for (const y of I32_EDGES) assert.equal(first(mod, [x, y]), outside(EXACT[op](BigInt(x), BigInt(y))), `${op} ${x} ${y}`);
+  }
+});
+
+test('legalizeMid expands the overflow predicates; with overflow: branches it keeps those that only branch', () => {
+  // f(x, y, k): op k's predicate as a value (returned), and each op's predicate as a branch condition
+  const build = () =>
+    fn1(['i32', 'i32'], ['i32'], (b, x, y) => {
+      let acc = b['i32.const'](0);
+      for (const [k, op] of [...OVERFLOW_OPS].entries()) {
+        const plain = b[op.replace('_overflow', '')](x, y); // the checked op's result, before its predicate
+        const over = b.block(`over${k}`), ok = b.block(`ok${k}`);
+        b.br(b[op](x, y), over.to(), ok.to());
+        b.at(over).ret(b['i32.const'](-1 - k));
+        b.at(ok);
+        acc = b['i32.add'](acc, b['i32.add'](plain, b[op](y, x))); // a predicate as a value: always expanded
+      }
+      b.ret(acc);
+    });
+  const want = (() => {
+    const { mod } = build();
+    return I32_EDGES.flatMap(x => I32_EDGES.map(y => first(mod, [x, y])));
+  })();
+  for (const opts of [undefined, { overflow: 'branches' as const }]) {
+    const { mod, f } = build();
+    mod.apply(opts ? legalizeMidWith(opts) : legalizeMid);
+    f.apply(tk.std.verifySSA);
+    f.apply(verifyMid);
+    const kept = (f.values() as AnyValue[]).filter(v => OVERFLOW_OPS.has(v.kind));
+    assert.deepEqual(kept.map(v => v.kind), opts ? [...OVERFLOW_OPS] : [], 'kept: exactly the branch conditions');
+    assert.ok(kept.every(v => v.uses.length === 1 && v.uses[0].kind === 'br'));
+    assert.deepEqual(I32_EDGES.flatMap(x => I32_EDGES.map(y => first(mod, [x, y]))), want);
+    // an expansion reuses the plain op its block computed before it: one i32.add per x + y, not two
+    const adds = (f.values() as AnyValue[]).filter(v => v.is('i32.add') && v.args[0] === f.params[0] && v.args[1] === f.params[1]);
+    assert.equal(adds.length, 1);
+  }
+});
+

@@ -58,7 +58,8 @@ export interface SideTable<T = any> {
   has(v: object): boolean;
   delete(v: object): boolean;
 }
-/** Side tables (tk.attr) whose entries follow a value to its replacement, and all side tables (copied by clones). */
+/** Side tables (tk.attr) whose entries follow a value to its replacement, and all side tables (copied by clones and,
+ * for blocks, by lowerings). */
 export const FOLLOWING: Set<SideTable> = new Set();
 export const ALL_ATTRS: Set<SideTable> = new Set();
 
@@ -923,6 +924,7 @@ export class Fn<S extends Shape = any> {
       const nb = new Block<S>(g, b.name);
       g.blocks.push(nb);
       bmap.set(b, nb);
+      for (const a of ALL_ATTRS) if (a.has(b)) a.set(nb, a.get(b));
     }
     g.entry = bmap.get(this.entry)!;
     const copy = (v: Value<any>): Val<S> => {

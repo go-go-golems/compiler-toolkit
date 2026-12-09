@@ -11,9 +11,10 @@ lowerings change the IR; and every change is recorded, so any output can be trac
 
 The rest of this repository is the toolkit in use, each part a test of how far it carries:
 
-- **Front ends** for several kinds of language: C ([`apps/c`](apps/c)), WebAssembly ([`apps/wasm`](apps/wasm)), a
-  small typed language ([`apps/typed`](apps/typed)), a SQL subset ([`apps/query`](apps/query)), a tensor notation
-  ([`apps/tensor`](apps/tensor)), and Game Boy machine code ([`apps/gb`](apps/gb)).
+- **Front ends** for several kinds of language: C ([`apps/c`](apps/c)), WebAssembly ([`apps/wasm`](apps/wasm)),
+  JavaScript through V8's bytecode ([`apps/js`](apps/js)), a small typed language ([`apps/typed`](apps/typed)), a SQL
+  subset ([`apps/query`](apps/query)), a tensor notation ([`apps/tensor`](apps/tensor)), and Game Boy machine code
+  ([`apps/gb`](apps/gb)).
 - **A shared IR**, mid ([`packages/mid`](packages/mid)), with one optimizer: C and WebAssembly lower to it today, so an
   optimization written once serves both.
 - **Backends** for mid ([`packages/backend`](packages/backend)): WebAssembly, x86-64, AArch64 and RV32. Other
@@ -27,6 +28,7 @@ The rest of this repository is the toolkit in use, each part a test of how far i
 | [`packages/toolkit`](packages/toolkit) | [`@go-go-golems/compiler-toolkit`](https://www.npmjs.com/package/@go-go-golems/compiler-toolkit): IRs, passes, rewrite rules, lowerings, a standard library of compiler algorithms, and provenance from every output back to the source. Start with its [README](packages/toolkit/README.md) and [guide](packages/toolkit/docs/guide.md). |
 | [`apps/`](apps) | Real compilers written with the toolkit, each its own package. |
 | [`apps/c`](apps/c) | ctk-c, a C11 compiler: preprocessor, parser and type checker, lowered to mid with provenance to C lines, then through mid's optimizer and packages/backend to WebAssembly, x86-64, AArch64 and RV32; wasi-libc as its C library; it builds SQLite, Lua, QuickJS, Doom and other real programs. |
+| [`apps/js`](apps/js) | ctk-js, a JavaScript engine in V8's shape: node 22's Ignition bytecode imported and checked, ign (an SSA IR with one op per JavaScript operation, whose evals are the interpreter, tested against node's output on a corpus), tjs (typed, speculated int32 with checks and check elimination), lowered to mid and run as Wasm and native code; rtq, a runtime language for its builtins. |
 | [`apps/gb`](apps/gb) | gb-riscv32: a binary translator. Game Boy (SM83) games compiled to RV32 on the host (discovery from training runs, regions, an SSA IR with an O2 pipeline, linear-scan allocation, a byte-exact encoder) into code images that the ESP32-P4 of a PicoCalc loads from its SD card, beside an interpreter; the ROMs stay outside git. |
 | [`apps/query`](apps/query) | Q1, a SQL subset: parsed, optimized (rewrite rules, DPccp join ordering, a cost model), lowered to physical plans and executed. |
 | [`apps/tensor`](apps/tensor) | Tix, tensor index notation (`y[i,j] = sum(k) a[i,k] * b[k,j]`) compiled to CUDA: kernels and their tiled variants, chosen at run time by problem size, that compute the language's meaning bit for bit. |

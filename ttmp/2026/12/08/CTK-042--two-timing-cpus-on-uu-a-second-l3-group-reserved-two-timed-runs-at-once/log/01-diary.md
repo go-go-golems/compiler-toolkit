@@ -199,3 +199,27 @@ jobs submitted just before the restart were carried over (`2 job directories, 2 
       cpu 15 clock: 3795 MHz before, 3791 MHz after
 
 **The final `pr` gate:** r1828, on 83b96dc.
+
+## 6. PR #36's review fix merged in, r1884, PR #36 merged, and main merged in
+
+- **PR #36's fix merged in.** Codex's review of PR #36 led to 1e62d68 (CTK-037 diary). The live server runs this branch,
+  and PR #36's own gate code cannot write the database's current schema, so its `pr` gate could not run on its tree
+  alone: `gate: pr: this branch changes tools/gate and the server runs other gate code 758b6adcb362; this tree's is
+  dc1d6fc66874`. Instead, ctk-037/gate-db was merged into this branch (40407a8), which contains all of PR #36.
+  r1828, on the tree before that merge, was cancelled after 7.5 minutes. The server was redeployed on 40407a8 once
+  CTK-038's checkpoint r1807 had passed.
+- **r1884, the `pr` gate on 40407a8:**
+
+      PASS  pr ctk-042/two-timing-cpus (r1884) on tree f041386fd83914cc after 18:45: 5989 items, 5224 run, 0 shared, 765 already proven
+
+- **The user merged PR #36** (94188c8, with 1e62d68).
+- **Main merged in.** Main had also gained PR #37 (CTK-038, apps/js) and PR #38 (CTK-039). One conflict, in
+  `same-plans.test.ts`: both sides had added a difference 5. CTK-038's keeps it, and CTK-041's and CTK-042's become 6
+  and 7.
+- **apps/js's test script** gains `${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS}`. It was the only workspace
+  without it. Its tests pass with `CTK_TEST_JOBS=2`: 156 pass, 0 fail, in both modes.
+- **A flaky test.** In the merged tree's first full run, `remote: an elastic job runs its items in batches…` failed with
+  `alone on the host: its most`, `1 !== 4`. The executor in that test reports the laptop's real CPU pressure, which
+  another agent's tests had pushed to `some avg10=61.96` (`/proc/pressure/cpu`), past the 20 % at which grants pause.
+  The test is about batches, so it now passes a policy with the pressure guard out of reach (`pressureHigh: 2`);
+  `elastic.test.ts` tests the guard itself. It then passed 3 times in a row at 62 %. The full suite: 256 of 256.

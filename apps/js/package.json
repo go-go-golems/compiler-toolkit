@@ -1,0 +1,34 @@
+{
+  "name": "@go-go-golems/ctk-js",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A JavaScript engine on the compiler toolkit, in the shape of V8. Milestone 1: an importer for the bytecode node prints, an SSA IR of it whose ops have evals (the interpreter), and the integer subset lowered to mid",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+    "js": "node --conditions=ctk-source src/cli.ts",
+    "corpus": "node --conditions=ctk-source tools/capture-corpus.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-wasm": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

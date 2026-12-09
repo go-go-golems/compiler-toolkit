@@ -6,8 +6,9 @@
 // cannot see through it (chacha20's `rotl`, called 32 times per double round, is one instruction once inlined). This
 // pass:
 //
-//   - replaces a call to a small function (at most `maxCallee` values) that is not recursive by a copy of the callee;
-//     never a call to a function marked `meta.noinline` (C's noinline and noipa attributes);
+//   - replaces a call to a small function (at most `maxCallee` values, not counting its cold blocks: ir.ts, COLD) that
+//     is not recursive by a copy of the callee; never a call to a function marked `meta.noinline` (C's noinline and
+//     noipa attributes). The limits on a caller's growth count every value, cold or not: copied code is code;
 //   - replaces a call to a function marked `meta.alwaysInline` (C's always_inline) whatever the callee's size, as clang
 //     and gcc do: zstd's `FORCE_INLINE_TEMPLATE` functions are "templates" whose constant arguments must fold through
 //     the copy. Two limits: a recursive callee is not copied (clang refuses it too), and a caller grows by such copies
@@ -32,7 +33,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { typedParams, ARG_TYPE } from '../ir.ts';
+import { typedParams, ARG_TYPE, COLD } from '../ir.ts';
 import type { ValType } from '../module.ts';
 import { copyTerminator, copyValue } from './util.ts';
 
@@ -48,6 +49,8 @@ export const MAX_CALLER = 4000;
 export const MAX_ALWAYS_CALLER = 40000;
 
 const size = (f: Fn<any>): number => f.blocks.reduce((n, b) => n + (b.values() as V[]).length, 0);
+/** the values of the blocks not marked cold: what decides whether a callee is small enough to copy */
+const hotSize = (f: Fn<any>): number => f.blocks.reduce((n, b) => n + (COLD.has(b) ? 0 : (b.values() as V[]).length), 0);
 
 /**
  * A snapshot of a function's blocks (those the entry reaches, in reverse postorder, so a value is copied before its
@@ -84,6 +87,7 @@ function copyCallee(fn: Fn<any>, c: V, callee: Fn<any>, body: Body): Copy {
   let last = B;
   for (const b of body.blocks) {
     const n = fn.addBlock(`${callee.name}.${b.name}.i${++copied}`, { after: last });
+    if (COLD.has(b)) COLD.set(n, true);
     blocks.set(b, n);
     last = n;
   }
@@ -205,6 +209,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
   const byIndex = new Map<number, Fn<any>>(fns.map(f => [f.meta.index as number, f]));
   const { order, recursive } = calleesFirst(fns, byIndex);
   const sizes = new Map<Fn<any>, number>();
+  const hotSizes = new Map<Fn<any>, number>();
   const stats: InlineStats = { calls: 0, self: 0, always: 0, alwaysRefused: 0 };
   for (const f of order) {
     const sites = (f.values() as V[]).filter(v => v.kind === 'call' && !v.attrs.eh && byIndex.has(v.attrs.func));
@@ -222,13 +227,14 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
         continue;
       }
       const n = self ? n0 : sizes.get(g)!;
+      const hot = self ? n0 : hotSizes.get(g)!;
       if (always) {
         if (grown + n > maxAlways) {
           refuse(g, `a caller (${f.name}) would grow past ${maxAlways} values`);
           continue;
         }
       } else {
-        if (self ? n > MAX_SELF : n > maxCallee) continue;
+        if (self ? n > MAX_SELF : hot > maxCallee) continue;
         if (grown + n > maxCaller) continue;
       }
       copies.push(copyCallee(f, c, g, self ? body : snapshot(g)));
@@ -266,6 +272,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
     }
     opts.after?.(f);
     sizes.set(f, size(f));
+    hotSizes.set(f, hotSize(f));
   }
   return stats;
 }

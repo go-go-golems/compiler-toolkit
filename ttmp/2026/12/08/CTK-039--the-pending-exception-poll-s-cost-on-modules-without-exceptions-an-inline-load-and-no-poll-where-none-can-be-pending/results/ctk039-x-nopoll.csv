@@ -1,0 +1,15 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_clang
+coremark/coremark-2k-performance,clang,host,ns,,4224129971,4215764443,4321387575,0.025,false,true,1
+coremark/coremark-2k-performance,ours,host,ns,,4572016306,4549935640,4588575133,0.0085,false,true,1.0824
+embench/huffbench,clang,host,ns,,395134293,392089840,398214450,0.0155,false,true,1
+embench/huffbench,ours,host,ns,,466762706,463668148,469647125,0.0128,false,true,1.1813
+embench/picojpeg,clang,host,ns,,349688068,349449067,357329862,0.0225,false,true,1
+embench/picojpeg,ours,host,ns,,700635874,699157458,722577643,0.0334,false,true,2.0036
+embench/wikisort,clang,host,ns,,56032710,55922266,57414200,0.0266,false,true,1
+embench/wikisort,ours,host,ns,,69218917,67544706,71715418,0.0603,false,true,1.2353
+zlib/zbench,clang,host,ns,,1575662540,1560686376,1593114540,0.0206,false,true,1
+zlib/zbench,ours,host,ns,,1913800649,1902423735,1917005373,0.0076,false,true,1.2146
+chibicc/chibicc,clang,host,ns,,478563285,472045281,494667084,0.0473,false,true,1
+chibicc/chibicc,ours,host,ns,,462161388,458991140,465810001,0.0148,false,true,0.9657
+micropython/micropython-nothrow,clang,host,ns,,698932178,695015627,702201683,0.0103,false,true,1
+micropython/micropython-nothrow,ours,host,ns,,977559227,973876616,980746016,0.007,false,true,1.3986

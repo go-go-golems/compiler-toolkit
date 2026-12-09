@@ -65,6 +65,15 @@
   "tests/compiler/rom0.test.ts",
   "tests/image/image.test.ts"
  ],
+ "apps/js": [
+  "test/coverage.test.ts",
+  "test/import.test.ts",
+  "test/interp.test.ts",
+  "test/lower.test.ts",
+  "test/rtq.test.ts",
+  "test/tjs.test.ts",
+  "test/verify.test.ts"
+ ],
  "apps/query": [
   "test/checks.test.ts",
   "test/differential.test.ts",

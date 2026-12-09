@@ -1,0 +1,6 @@
+src/bytecodes.ts is generated from V8's src/interpreter/bytecodes.h (version 12.4.254.21) by tools/gen-bytecodes.mjs,
+and src/decode.ts follows the operand encoding and the printing of V8's src/interpreter/bytecode-decoder.cc and
+bytecode-register.cc.
+
+V8 is Copyright the V8 project authors and is licensed under the BSD 3-Clause License:
+https://github.com/v8/v8/blob/12.4.254.21/LICENSE.v8

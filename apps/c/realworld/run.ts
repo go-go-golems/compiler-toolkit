@@ -28,7 +28,7 @@ import {
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { globalTypes, keepGcRoots } from "@go-go-golems/ctk-mid";
+import { WASM3, globalTypes, keepGcRoots } from "@go-go-golems/ctk-mid";
 import type { ModuleMeta } from "@go-go-golems/ctk-mid";
 import { compile as compileWasm } from "@go-go-golems/ctk-wasm";
 import { runWasi } from "../src/run/interp.ts";
@@ -297,7 +297,8 @@ export function nativeModule(file: string, so: string, gcRoots?: boolean | strin
     if (file.endsWith(".wasm")) {
       const bytes = new Uint8Array(readFileSync(file));
       if (gcRoots) {
-        const program = compileWasm(bytes);
+        // for the WASI host's imports, which cannot throw (as compileNative compiles a binary)
+        const program = compileWasm(bytes, WASM3, { importsThrow: false });
         const stack = program.module.exports.find(e => e.kind === "global" && e.name === "__stack_pointer");
         const type = stack && globalTypes(program.module)[stack.index];
         if (!stack || type?.type !== "i32" || !type.mutable)

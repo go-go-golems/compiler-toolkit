@@ -1,0 +1,473 @@
+// lib.ts — the library layer of rtq: TypeScript that builds mid for the engine's runtime. Every rtq construct lowers
+// to calls on this layer, and every `extern macro` of rtq is bound to one of its methods, so the layer is the whole
+// contract between the rtq compiler and mid. Runtime code can be written against it by hand before the compiler
+// exists, which is what number.ts does.
+//
+//   RuntimeModule   a mid module of runtime functions: declare and define them by name, then `finish` gives the
+//                   module with its description (one page of memory, globals top and limit) for the Wasm backend
+//   Rt              one function being built: tagged values, Smis, heap fields, allocation, labels
+//   Label           a mid block with typed parameters: rtq's labels, typeswitch cases and the join after an if
+//
+// Values are mid values: a tagged value is an i32 or an i64 by the module's Tagging (heap.ts), an rtq `bool` an i32 that
+// is 0 or 1, `float64` an f64. The tag helpers below (the Smi section, field addresses, the map and the tagged pointer
+// allocation returns) are the only code that knows which.
+
+import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
+import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects } from './heap.ts';
+import type { OddballName, Tagging } from './heap.ts';
+
+type V = AnyValue;
+type B = AnyBuilder & Record<string, any>;
+
+/** the globals of a runtime module */
+export const GLOBAL = { top: 0, limit: 1 } as const;
+
+export interface Label {
+  readonly block: Block<any>;
+  readonly types: readonly MidType[];
+  readonly params: readonly V[];
+}
+
+interface Sig {
+  params: MidType[];
+  results: MidType[];
+}
+
+export class RuntimeModule {
+  readonly ir: ModuleOf<MidIR> = Mid.module();
+  private readonly sigs = new Map<string, Sig>();
+  private readonly order: string[] = [];
+  /** how wide a tagged value is; `tagged` is its mid type, for signatures */
+  readonly tagging: Tagging;
+  readonly tagged: MidType;
+  constructor(tagging: Tagging = TAGGING) {
+    this.tagging = tagging;
+    this.tagged = tagging.type;
+  }
+
+  /** declare a function, so that calls to it can be built before its body */
+  declare(name: string, params: MidType[], results: MidType[]): number {
+    if (!this.sigs.has(name)) {
+      this.sigs.set(name, { params, results });
+      this.order.push(name);
+    }
+    return this.index(name);
+  }
+
+  index(name: string): number {
+    const i = this.order.indexOf(name);
+    if (i < 0) throw new Error(`no runtime function ${name}`);
+    return i;
+  }
+
+  sig(name: string): Sig {
+    return this.sigs.get(name)!;
+  }
+
+  /** build a function's body with an Rt */
+  define(name: string, params: MidType[], results: MidType[], body: (rt: Rt, ...params: V[]) => void): void {
+    const index = this.declare(name, params, results);
+    const fn = this.ir.fn(name, params.map(() => null), (b0: unknown, ...ps: V[]) => body(new Rt(b0 as B, this), ...ps));
+    Object.assign(fn.meta, { index, params, results, locals: [] });
+  }
+
+  /** the module with its description, ready for the interpreter (`context`) or the Wasm backend */
+  finish(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
+    const names = [...this.order];
+    for (const n of names) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
+    const types: FuncType[] = [];
+    const typeIndex = (s: Sig) => {
+      const key = JSON.stringify(s);
+      let i = types.findIndex(t => JSON.stringify(t) === key);
+      if (i < 0) i = types.push({ params: s.params, results: s.results } as FuncType) - 1;
+      return i;
+    };
+    const funcs = names.map(n => typeIndex(this.sig(n)));
+    const globals = [
+      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: LAYOUT.allocationStart }] },
+      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: LAYOUT.allocationLimit }] },
+    ];
+    const meta: ModuleMeta = { fnNames: names, funcTypes: funcs.map(i => types[i]), types, imports: 0, globals: globals.map(g => g.type), tables: [] } as ModuleMeta;
+    Object.assign(this.ir.meta, meta);
+    const shell = {
+      types,
+      imports: [],
+      funcs,
+      tables: [],
+      tags: [],
+      mems: [{ limits: { min: 1, max: 1 } }],
+      globals,
+      exports: [...names.map((n, i) => ({ name: n, kind: 'func', index: i })), { name: 'memory', kind: 'memory', index: 0 }],
+      start: null,
+      elems: [],
+      datas: [],
+      codes: funcs.map(t => ({ type: t, locals: [], body: [] })),
+      dataCount: null,
+      names: new Map(names.map((n, i) => [i, n])),
+      customs: [],
+    } as unknown as WasmModule;
+    return { ir: this.ir, shell, names };
+  }
+}
+
+/** a context for mid's interpreter: one page of memory, the two globals, calls between the module's functions */
+export function interpreterContext(ir: ModuleOf<MidIR>, names: string[]): MidRuntime & { dv: DataView } {
+  const buf = new ArrayBuffer(LAYOUT.allocationLimit);
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  const fail = (what: string) => () => {
+    throw new Error(`${what} is not part of the rtq prototype`);
+  };
+  const ctx: MidRuntime & { dv: DataView } = {
+    dv,
+    mem0: () => ({ u8, dv, size: buf.byteLength, pages: 1, grow: () => -1, fill: fail('memory.fill'), copyWithin: fail('memory.copy') }),
+    strictBounds: false,
+    globals: [{ value: LAYOUT.allocationStart }, { value: LAYOUT.allocationLimit }],
+    stackPointer: null,
+    tables: [],
+    funcs: [],
+    call: (func, args) => ir.run(names[func], args, ctx) as unknown[],
+    callIndirect: fail('call_indirect'),
+    memoryInit: fail('memory.init'),
+    dataDrop: fail('data.drop'),
+    tableInit: fail('table.init'),
+    elemDrop: fail('elem.drop'),
+    tableCopy: fail('table.copy'),
+  };
+  return ctx;
+}
+
+/** one runtime function being built */
+export class Rt {
+  private labels = 0;
+  /**
+   * set by rtq's lowering: mid's SSA builder, which keeps the lowering's variables and gives block parameters where a
+   * variable's value differs between predecessors. Rt makes its blocks itself, so it hands each label to the builder
+   * (`adopt`), records every edge after building it, and seals a label when it is bound: by then every jump to it is
+   * built, except to a label made open (a loop's header), which the lowering seals after the loop's back edge.
+   */
+  ssa: SsaBuilder | null = null;
+  /** labels not sealed when bound */
+  private readonly open = new Set<Block<any>>();
+  /** while above zero, every label made is marked cold (mid's COLD): the inside of an rtq `deferred` region */
+  private coldDepth = 0;
+  readonly b: B;
+  readonly module: RuntimeModule;
+  readonly tagging: Tagging;
+  /** the prefix of the mid ops on tagged values: `i32.` or `i64.` */
+  private readonly t: string;
+  constructor(b: B, module: RuntimeModule) {
+    this.b = b;
+    this.module = module;
+    this.tagging = module.tagging;
+    this.t = `${module.tagging.type}.`;
+  }
+
+  // ---------------------------------------------------------------- constants and machine values
+  int32(n: number): V {
+    return this.b['i32.const'](n | 0);
+  }
+  float64(x: number): V {
+    const dv = new DataView(new ArrayBuffer(8));
+    dv.setFloat64(0, x, true);
+    return this.b['f64.const']({ bits: dv.getBigUint64(0, true) });
+  }
+
+  // ---------------------------------------------------------------- tagged values (the tag helpers)
+  /** a constant of the tagged width */
+  taggedConst(n: number): V {
+    return this.tagging.type === 'i32' ? this.int32(n) : this.b['i64.const'](BigInt(n));
+  }
+  /** an op on tagged values: `add` is i32.add or i64.add */
+  private op(name: string, ...args: V[]): V {
+    return this.b[`${this.t}${name}`](...args);
+  }
+  /** 1 when t is a Smi */
+  isSmi(t: V): V {
+    return this.op('eqz', this.op('and', t, this.taggedConst(1)));
+  }
+  /** a Smi's integer value, an i32 */
+  smiUntag(t: V): V {
+    return this.tagging.type === 'i32' ? this.b['i32.shr_s'](t, this.int32(1)) : this.b['i32.wrap_i64'](this.b['i64.shr_s'](t, this.b['i64.const'](32n)));
+  }
+  smiToFloat64(t: V): V {
+    return this.b['f64.convert_i32_s'](this.smiUntag(t));
+  }
+  /** the Smi sum of two Smis; leaves for `overflow` when the sum is outside the Smi range. Two tagged Smis add to the
+   * tagged sum (their tag bits are zero), and the Smi range overflows exactly when the addition of the tagged width
+   * does: a sign change that neither operand has. */
+  trySmiAdd(a: V, c: V, overflow: Label): V {
+    const r = this.op('add', a, c);
+    const failed = this.op('lt_s', this.op('and', this.op('xor', a, r), this.op('xor', c, r)), this.taggedConst(0));
+    this.branchOut(failed, overflow);
+    return r;
+  }
+  /** the Smi of an i32 that the caller knows is in the Smi range */
+  smiTag(x: V): V {
+    return this.tagging.type === 'i32' ? this.b['i32.shl'](x, this.int32(1)) : this.b['i64.shl'](this.b['i64.extend_i32_s'](x), this.b['i64.const'](32n));
+  }
+  /** an int32 as a Number: a Smi when the Smi range holds it (always, with an i64 tagging), else a new HeapNumber */
+  numberFromInt32(x: V): V {
+    if (this.tagging.type === 'i64') return this.smiTag(x);
+    const b = this.b;
+    const smi = this.smiTag(x);
+    const done = this.label('Number', [this.module.tagged]);
+    const boxed = this.label('boxed');
+    // x fits 31 bits when shifting it left and back gives it again
+    this.branchOut(b['i32.ne'](b['i32.shr_s'](smi, this.int32(1)), x), boxed);
+    this.goto(done, smi);
+    this.bind(boxed);
+    this.goto(done, this.allocateHeapNumber(b['f64.convert_i32_s'](x)));
+    return this.bind(done)[0];
+  }
+  /** the Smi difference of two Smis; leaves for `overflow` when it is outside the Smi range: the operands' signs differ
+   * and the result's differs from the first's */
+  trySmiSub(a: V, c: V, overflow: Label): V {
+    const r = this.op('sub', a, c);
+    const failed = this.op('lt_s', this.op('and', this.op('xor', a, c), this.op('xor', a, r)), this.taggedConst(0));
+    this.branchOut(failed, overflow);
+    return r;
+  }
+  /** 1 when an i64 holds a value of the Smi range (it survives a round trip through the Smi's width) */
+  private fitsSmi(p: V): V {
+    const b = this.b;
+    const k = b['i64.const'](BigInt(64 - (this.tagging.smiShift === 1 ? 31 : 32)));
+    return b['i64.eq'](b['i64.shr_s'](b['i64.shl'](p, k), k), p);
+  }
+  /** the Smi product of two Smis; leaves for `overflow` when it is outside the Smi range, or -0 (a zero product with a
+   * negative operand), which no Smi holds. The product of two int32s is exact in an i64. */
+  trySmiMul(a: V, c: V, overflow: Label): V {
+    const b = this.b;
+    const x = this.smiUntag(a);
+    const y = this.smiUntag(c);
+    const p = b['i64.mul'](b['i64.extend_i32_s'](x), b['i64.extend_i32_s'](y));
+    this.branchOut(b['i32.eqz'](this.fitsSmi(p)), overflow);
+    const r = b['i32.wrap_i64'](p);
+    this.branchOut(b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](b['i32.or'](x, y), this.int32(0))), overflow);
+    return this.smiTag(r);
+  }
+  /** the Smi quotient of two Smis when it is one; leaves for `zero` on a zero divisor, for `minusZero` when the quotient
+   * is -0 (a zero dividend, a negative divisor), for `notSmi` when it is not an integer or leaves the Smi range (only
+   * the smallest Smi divided by -1 does, on which i32.div_s would trap with an i64 tagging) */
+  smiDiv(a: V, c: V, labels: { zero: Label; minusZero: Label; notSmi: Label }): V {
+    const b = this.b;
+    const x = this.smiUntag(a);
+    const y = this.smiUntag(c);
+    this.branchOut(b['i32.eqz'](y), labels.zero);
+    this.branchOut(b['i32.and'](b['i32.eqz'](x), b['i32.lt_s'](y, this.int32(0))), labels.minusZero);
+    this.branchOut(b['i32.and'](b['i32.eq'](x, this.int32(this.tagging.smiMin)), b['i32.eq'](y, this.int32(-1))), labels.notSmi);
+    const q = b['i32.div_s'](x, y);
+    this.branchOut(b['i32.ne'](b['i32.mul'](q, y), x), labels.notSmi);
+    return this.smiTag(q);
+  }
+  /** the Smi remainder of two Smis; leaves for `zero` on a zero divisor (NaN), for `minusZero` when the remainder is 0
+   * and the dividend negative (-0). |remainder| < |divisor|, so it is a Smi. */
+  smiMod(a: V, c: V, labels: { zero: Label; minusZero: Label }): V {
+    const b = this.b;
+    const x = this.smiUntag(a);
+    const y = this.smiUntag(c);
+    this.branchOut(b['i32.eqz'](y), labels.zero);
+    const r = b['i32.rem_s'](x, y);
+    this.branchOut(b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](x, this.int32(0))), labels.minusZero);
+    return this.smiTag(r);
+  }
+  /** the address of the object a tagged pointer points to, as memory takes it (an i32) */
+  address(o: V): V {
+    return this.tagging.type === 'i32' ? o : this.b['i32.wrap_i64'](o);
+  }
+  /** the tagged pointer of the object at an (i32) address */
+  tagPointer(at: V): V {
+    const tagged = this.tagging.type === 'i32' ? at : this.b['i64.extend_i32_u'](at);
+    return this.op('add', tagged, this.taggedConst(HEAP_OBJECT_TAG));
+  }
+
+  // ---------------------------------------------------------------- heap objects
+  /** where field k of the object at tagged pointer o is: the pointer as the address and k - 1 as the constant offset,
+   * or, for the field at 0 (the map), the address less one (a memory offset is never negative) */
+  private fieldAt(o: V, k: number): { addr: V; offset: number } {
+    const offset = k - HEAP_OBJECT_TAG;
+    const addr = this.address(o);
+    return offset >= 0 ? { addr, offset } : { addr: this.b['i32.add'](addr, this.int32(offset)), offset: 0 };
+  }
+  /** the i32 field at byte offset k of the object at tagged pointer o */
+  loadInt32Field(o: V, k: number): V {
+    const { addr, offset } = this.fieldAt(o, k);
+    return this.b['i32.load'](addr, { offset, align: 2 });
+  }
+  loadFloat64Field(o: V, k: number): V {
+    const { addr, offset } = this.fieldAt(o, k);
+    return this.b['f64.load'](addr, { offset, align: 3 });
+  }
+  /** the tagged field at byte offset k */
+  loadTaggedField(o: V, k: number): V {
+    const { addr, offset } = this.fieldAt(o, k);
+    return this.b[`${this.t}load`](addr, { offset, align: this.tagging.type === 'i32' ? 2 : 3 });
+  }
+  /** an Oddball, a constant */
+  oddball(name: OddballName): V {
+    return this.taggedConst(ODDBALL[name]);
+  }
+  /** true or false (the Oddballs) from an rtq bool, an i32 0 or 1 */
+  booleanFrom(c: V): V {
+    return this.b.select(this.oddball('true'), this.oddball('false'), c);
+  }
+  /** a comparison of two tagged values as signed integers: for two Smis, the comparison of their values (the tag
+   * shifts them, which keeps the order) */
+  compareTagged(op: 'lt_s' | 'le_s' | 'gt_s' | 'ge_s' | 'eq' | 'ne', a: V, c: V): V {
+    return this.op(op, a, c);
+  }
+
+  // ---------------------------------------------------------------- numbers from machine values
+  /** a double as a Number: a Smi when it is an integer in the Smi range and not -0, else a new HeapNumber */
+  float64ToNumber(x: V): V {
+    const b = this.b;
+    const i = b['i32.trunc_sat_f64_s'](x);
+    const done = this.label('Number', [this.module.tagged]);
+    const box = this.label('box');
+    // an int32 exactly (NaN fails the test, and the infinities, which truncation saturates)
+    this.branchOut(b['f64.ne'](b['f64.convert_i32_s'](i), x), box);
+    // -0: zero with the sign bit
+    this.branchOut(b['i32.and'](b['i32.eqz'](i), b['i64.lt_s'](b['i64.reinterpret_f64'](x), b['i64.const'](0n))), box);
+    // the Smi range: all of int32 with an i64 tagging
+    if (this.tagging.type === 'i32') this.branchOut(b['i32.ne'](b['i32.shr_s'](b['i32.shl'](i, this.int32(1)), this.int32(1)), i), box);
+    this.goto(done, this.smiTag(i));
+    this.bind(box);
+    this.goto(done, this.allocateHeapNumber(x));
+    return this.bind(done)[0];
+  }
+  /** ToInt32 of a double: 0 for NaN and the infinities; otherwise the value truncated, modulo 2^32, as a signed int32.
+   * Every step is exact: t / 2^32 (a power of two), its floor, that times 2^32, and the difference, which is
+   * t mod 2^32 in [0, 2^32), an integer a double holds. */
+  float64ToInt32(x: V): V {
+    const b = this.b;
+    const done = this.label('int32', ['i32']);
+    const nonfinite = this.label('nonfinite');
+    this.branchOut(b['f64.ne'](b['f64.sub'](x, x), this.float64(0)), nonfinite);
+    const t = b['f64.trunc'](x);
+    const two32 = this.float64(2 ** 32);
+    const r = b['f64.sub'](t, b['f64.mul'](b['f64.floor'](b['f64.div'](t, two32)), two32));
+    this.goto(done, b['i32.wrap_i64'](b['i64.trunc_sat_f64_s'](r)));
+    this.bind(nonfinite);
+    this.goto(done, this.int32(0));
+    return this.bind(done)[0];
+  }
+  /** ToInt32 of a Number: a Smi's value, or a HeapNumber's value through float64ToInt32 */
+  numberToInt32(t: V): V {
+    const done = this.label('int32', ['i32']);
+    const smi = this.label('Smi');
+    const heapNumber = this.label('HeapNumber');
+    this.branch(this.isSmi(t), smi, heapNumber);
+    this.bind(smi);
+    this.goto(done, this.smiUntag(t));
+    this.bind(heapNumber);
+    this.goto(done, this.float64ToInt32(this.heapNumberValue(t)));
+    return this.bind(done)[0];
+  }
+
+  /** write the objects at fixed addresses (heap.ts, fixedObjects): what a module's memory needs before any runtime
+   * function reads a map or an Oddball */
+  initHeap(): void {
+    const b = this.b;
+    for (const { at, fields } of fixedObjects(this.tagging))
+      for (const [offset, kind, value] of fields) {
+        const addr = this.int32(at);
+        if (kind === 'tagged') b[`${this.t}store`](addr, this.taggedConst(value), { offset, align: this.tagging.type === 'i32' ? 2 : 3 });
+        else if (kind === 'i32') b['i32.store'](addr, this.int32(value), { offset, align: 2 });
+        else b['f64.store'](addr, this.float64(value), { offset, align: 3 });
+      }
+  }
+  loadMap(o: V): V {
+    return this.loadTaggedField(o, fieldsOf(this.tagging).map);
+  }
+  heapNumberValue(o: V): V {
+    return this.loadFloat64Field(o, fieldsOf(this.tagging).heapNumberValue);
+  }
+
+  /** `size` bytes from the allocation space: their address, untagged. The prototype traps when the space is used up;
+   * the real allocator calls the collector there (step 6). */
+  allocateRaw(size: number): V {
+    const b = this.b;
+    const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
+    const next = b['i32.add'](top, this.int32(size));
+    const full = this.label('heap_full');
+    this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.limit, ty: 'i32' })), full);
+    b['global.set'](next, { global: GLOBAL.top });
+    const here = b.current;
+    this.bind(full);
+    b.unreachable();
+    b.at(here);
+    return top;
+  }
+
+  /** a new HeapNumber holding the f64 x: its tagged pointer */
+  allocateHeapNumber(x: V): V {
+    const b = this.b;
+    const f = fieldsOf(this.tagging);
+    const at = this.allocateRaw(SIZE.heapNumber);
+    b[`${this.t}store`](at, this.taggedConst(HEAP_NUMBER_MAP), { offset: f.map, align: this.tagging.type === 'i32' ? 2 : 3 });
+    b['f64.store'](at, x, { offset: f.heapNumberValue, align: 3 });
+    return this.tagPointer(at);
+  }
+
+  // ---------------------------------------------------------------- control
+  /** a new label with parameters of these types; an open one is not sealed when bound (see LabelSsa) */
+  label(name: string, types: MidType[] = [], open = false): Label {
+    const block = this.b.block(`${name}${++this.labels}`) as Block<any>;
+    const params = types.length ? typedParams(this.b, block, types) : [];
+    this.ssa?.adopt(block);
+    if (open) this.open.add(block);
+    if (this.coldDepth > 0) COLD.set(block, true);
+    return { block, types, params };
+  }
+  /** build with every label made meanwhile marked cold: the backends lay them out last, the inliner does not count them */
+  cold<T>(body: () => T): T {
+    this.coldDepth++;
+    try {
+      return body();
+    } finally {
+      this.coldDepth--;
+    }
+  }
+  /** mark one label cold: a deferred region's entry, made before the region is built */
+  markCold(l: Label): void {
+    COLD.set(l.block, true);
+  }
+  /** continue building at a label: its parameters */
+  bind(l: Label): readonly V[] {
+    this.b.at(l.block);
+    if (this.ssa && !this.open.has(l.block) && !this.ssa.sealed.has(l.block)) this.ssa.seal(l.block);
+    return l.params;
+  }
+  /** an open label's jumps are all built */
+  seal(l: Label): void {
+    this.open.delete(l.block);
+    this.ssa?.seal(l.block);
+  }
+  goto(l: Label, ...args: V[]): void {
+    if (args.length !== l.types.length) throw new Error(`${l.block.name} takes ${l.types.length} values, not ${args.length}`);
+    this.b.jump(l.block.to(...args));
+    this.ssa?.edgesOut();
+  }
+  /** to `then` when c is not zero, else to `otherwise` */
+  branch(c: V, then: Label, otherwise: Label): void {
+    this.b.br(c, then.block.to(), otherwise.block.to());
+    this.ssa?.edgesOut();
+  }
+  /** to `out` when c is not zero; building goes on in a new block otherwise */
+  branchOut(c: V, out: Label, ...args: V[]): void {
+    const cont = this.label('ok');
+    this.b.br(c, out.block.to(...args), cont.block.to());
+    this.ssa?.edgesOut();
+    this.bind(cont);
+  }
+  ret(...vs: V[]): void {
+    this.b.ret(...vs);
+  }
+  /** a call to another runtime function: its result */
+  call(name: string, ...args: V[]): V {
+    const { results } = this.module.sig(name);
+    return this.b.call(...args, { func: this.module.index(name), ty: results.join(',') });
+  }
+}

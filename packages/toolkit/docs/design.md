@@ -704,6 +704,12 @@ build.runs('opt');                  // 2
   not change the IR, so the pipeline that runs is the one written. A middleware that may transform the IR was
   considered and rejected: the pipeline would no longer say what runs. Per-compiler `observe` callbacks, which this
   replaces, had to be threaded through every driver by hand.
+- **A block's side-table entries cross a lowering; a value's do not** (added 2026-12-08, CTK-038). A lowering makes
+  one block for each block of its source and keeps the block structure, so data about a block (a front end's mark
+  that the block rarely runs, which the backends use to lay it out last) still describes the new block. It makes
+  values of another IR, often several per source value, so data about a value would not describe any one of them; a
+  value is reached from its lowered values through provenance instead. Copying the entries in `tk.lower` saves every
+  lowering from having to know which side tables exist. Clones copy both kinds, since a clone is the same IR.
 - **Plain ES modules, no dependencies.** The toolkit must also run on the ESP32-P4 under QuickJS, and it does, with
   the P4's 56 KB stack.
 

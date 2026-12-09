@@ -5,7 +5,9 @@
 //   mid      mid → the Wasm subset the backends select from and the Wasm emitter writes (design §6): `ptr` becomes
 //            i32, `global.addr` and `func.addr` constants (a static object's address in the offset of an access at an
 //            `inbounds` index into it), frames `__stack_pointer` arithmetic with each frame laid out from the slots
-//            that remain, and facts are dropped. A translated module is in the subset already.
+//            that remain, facts are dropped, and the overflow predicates (`i32.add_overflow`, …) become sign tests.
+//            A translated module is in the subset already. `legalizeMidWith({ overflow: 'branches' })` keeps the
+//            predicates used only as branch conditions, for a backend that selects them (x86-64: add and jo).
 //   bounds   an explicit `mem.check` before every load and store, for targets without a guard region (RV32 always,
 //            x86-64's `ours-checked` build). The access itself is unchanged: on x86-64 the guard region stays. The
 //            module is marked `meta.boundsChecked`: the interpreter then runs its accesses in strict mode (an access
@@ -17,7 +19,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { ARG_TYPE, accessWidth } from './ir.ts';
+import { ARG_TYPE, OVERFLOW_OPS, accessWidth } from './ir.ts';
 import type { MidIR, MidType } from './ir.ts';
 import { NUMERIC_FACTS } from './facts.ts';
 import { LOADS, STORES } from './opcodes.ts';
@@ -127,90 +129,143 @@ function layoutFrame(fn: any, enter: AnyValue, sp: number): void {
   enter.erase();
 }
 
-/** mid → the Wasm subset (the header): pointers, symbols, frames and facts */
-export const legalizeMid = tk
-  .pass('legalize-mid')
-  .about('mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped')
-  .run(fn => {
-    const f = fn as any;
-    const enters = (f.values() as AnyValue[]).filter(v => v.is('frame.enter'));
-    if (enters.length) {
-      const sp = f.module?.meta.stackPointer;
-      if (sp === undefined) throw new Error(`legalize-mid: ${f.name} has a frame, but the module no meta.stackPointer`);
-      for (const e of enters) layoutFrame(f, e, sp);
+/**
+ * An overflow predicate as ops of the Wasm subset: the two's-complement sign test of the wrapped sum or difference
+ * (overflow when both operands differ in sign from the sum; when the operands differ in sign and the difference's
+ * sign is not the left one's), and for a product the i64 product against its wrapped value (i32.mul, or the i64
+ * product wrapped). The wrapped op is the one the block computes before the predicate when there is one (a checked
+ * op's result: the front end makes it beside the predicate, and no GVN runs after legalization), else a new one.
+ */
+function expandOverflow(v: AnyValue): void {
+  const [x, y] = v.args as AnyValue[];
+  const order = v.block!.values() as AnyValue[];
+  const at = order.indexOf(v);
+  const earlier = (kind: string, args: AnyValue[]): AnyValue | undefined =>
+    (args[0].uses as AnyValue[]).find(
+      u => u.kind === kind && u.block === v.block && !u.attrs.nsw && !u.attrs.nuw && u.args.length === args.length && u.args.every((a, i) => a === args[i]) && order.indexOf(u) < at,
+    );
+  v.replaceWith((b: AnyBuilder) => {
+    const op = (kind: string, ...args: AnyValue[]): AnyValue => earlier(kind, args) ?? b[kind](...args);
+    const zero = () => b['i32.const'](0);
+    if (v.kind === 'i32.add_overflow') {
+      const r = op('i32.add', x, y);
+      return b['i32.lt_s'](b['i32.and'](b['i32.xor'](x, r), b['i32.xor'](y, r)), zero());
     }
-    // an access to a static object at an index, `ptr.add(global.addr, x) {inbounds}` (or a chain of such sums, a row
-    // and a column): every sum stays in the object, so x (the indices' sum) is in 0..size and does not wrap, and the
-    // object's address joins the access's offset with x the address (Wasm's memarg, which the backends fold into the
-    // instruction)
-    // An access at the object's address itself reads address 0 with the object's address in its offset, a zero
-    // shared by the block's accesses (main's form, and clang's: one register cleared instead of one address loaded
-    // per access, statemate's flags).
-    const chains: AnyValue[] = [];
-    const zeros = new Map<unknown, AnyValue>();
-    const sums = new Map<unknown, Map<string, AnyValue>>();
-    for (const u of f.values() as AnyValue[]) {
-      if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
-      let p = u.args[0] as AnyValue;
-      if (p.kind === 'global.addr') {
-        const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
-        if (off > 0xffffffff) continue;
-        let z = zeros.get(u.block);
-        if (!z) zeros.set(u.block, (z = (f.builder(u) as AnyBuilder)['i32.const'](0)));
-        u.setArg(0, z!);
-        u.setAttr('offset', off);
-        continue;
-      }
-      const idx: AnyValue[] = [];
-      while (p.kind === 'ptr.add' && p.attrs.inbounds) {
-        chains.push(p);
-        idx.push(p.args[1] as AnyValue);
-        p = p.args[0] as AnyValue;
-      }
-      if (p.kind !== 'global.addr' || !idx.length) continue;
+    if (v.kind === 'i32.sub_overflow') {
+      const r = op('i32.sub', x, y);
+      return b['i32.lt_s'](b['i32.and'](b['i32.xor'](x, y), b['i32.xor'](x, r)), zero());
+    }
+    const p = op('i64.mul', op('i64.extend_i32_s', x), op('i64.extend_i32_s', y));
+    const r = earlier('i32.mul', [x, y]) ?? op('i32.wrap_i64', p);
+    return b['i64.ne'](b['i64.extend_i32_s'](r), p);
+  });
+}
+
+/** an overflow predicate whose every use is the condition of a branch (and only that operand of it) */
+const onlyBranches = (v: AnyValue): boolean =>
+  (v.uses as AnyValue[]).every(u => u.kind === 'br' && u.args[0] === v && u.args.indexOf(v, 1) < 0);
+
+export interface LegalizeMidOptions {
+  /**
+   * the overflow predicates: expand every one (`'expand'`, the default), or keep those used only as branch
+   * conditions (`'branches'`), for a backend that selects an arithmetic instruction and a branch on its overflow flag
+   */
+  overflow?: 'expand' | 'branches';
+}
+
+/** mid → the Wasm subset (the header), with options: `legalizeMid` is `legalizeMidWith({})` */
+export const legalizeMidWith = (opts: LegalizeMidOptions = {}) =>
+  tk
+    .pass('legalize-mid')
+    .about('mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped, overflow predicates expanded')
+    .run(fn => legalizeFunction(fn, opts));
+
+/** mid → the Wasm subset (the header): pointers, symbols, frames, facts and overflow predicates */
+export const legalizeMid = legalizeMidWith();
+
+function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
+  const f = fn as any;
+  const enters = (f.values() as AnyValue[]).filter(v => v.is('frame.enter'));
+  if (enters.length) {
+    const sp = f.module?.meta.stackPointer;
+    if (sp === undefined) throw new Error(`legalize-mid: ${f.name} has a frame, but the module no meta.stackPointer`);
+    for (const e of enters) layoutFrame(f, e, sp);
+  }
+  // an access to a static object at an index, `ptr.add(global.addr, x) {inbounds}` (or a chain of such sums, a row
+  // and a column): every sum stays in the object, so x (the indices' sum) is in 0..size and does not wrap, and the
+  // object's address joins the access's offset with x the address (Wasm's memarg, which the backends fold into the
+  // instruction)
+  // An access at the object's address itself reads address 0 with the object's address in its offset, a zero
+  // shared by the block's accesses (main's form, and clang's: one register cleared instead of one address loaded
+  // per access, statemate's flags).
+  const chains: AnyValue[] = [];
+  const zeros = new Map<unknown, AnyValue>();
+  const sums = new Map<unknown, Map<string, AnyValue>>();
+  for (const u of f.values() as AnyValue[]) {
+    if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
+    let p = u.args[0] as AnyValue;
+    if (p.kind === 'global.addr') {
       const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
       if (off > 0xffffffff) continue;
-      // one sum per block and indices: a load and the store back to it share their address (matmul's C[i][j] += …)
-      const key = idx.map(x => x.id).join(',');
-      let sum = sums.get(u.block)?.get(key);
-      if (!sum) {
-        const b = f.builder(u) as AnyBuilder;
-        sum = idx.reduceRight((s: AnyValue | null, x) => (s ? b['i32.add'](s, x) : x), null)!;
-        if (!sums.has(u.block)) sums.set(u.block, new Map());
-        sums.get(u.block)!.set(key, sum);
-      }
-      u.setArg(0, sum);
+      let z = zeros.get(u.block);
+      if (!z) zeros.set(u.block, (z = (f.builder(u) as AnyBuilder)['i32.const'](0)));
+      u.setArg(0, z!);
       u.setAttr('offset', off);
+      continue;
     }
-    for (let again = true; again; ) {
-      again = false;
-      for (const p of chains)
-        if (!p.erased && !p.uses.length) {
-          p.erase();
-          again = true;
-        }
+    const idx: AnyValue[] = [];
+    while (p.kind === 'ptr.add' && p.attrs.inbounds) {
+      chains.push(p);
+      idx.push(p.args[1] as AnyValue);
+      p = p.args[0] as AnyValue;
     }
-    for (const v of f.values() as AnyValue[]) {
-      const k = v.kind,
-        a = v.attrs;
-      if (k === 'ptr.add') v.replaceWith((b: AnyBuilder) => b['i32.add'](v.args[0], v.args[1]));
-      else if (k === 'ptr.fromint' || k === 'ptr.toint') v.replaceWith(v.args[0]);
-      else if (k === 'global.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.addr | 0));
-      else if (k === 'func.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.index));
-      else if (NUMERIC_FACTS.has(k) && (a.nsw || a.nuw || a.exact)) v.replaceWith((b: AnyBuilder) => b[k](...v.args));
-      else if (LOAD_KINDS.has(k) && (a.volatile || a.nontrap))
-        v.replaceWith((b: AnyBuilder) => b[k](v.args[0], { offset: a.offset, align: a.align }));
-      else if (STORE_KINDS.has(k) && a.volatile) {
-        (f.builder(v) as AnyBuilder)[k](v.args[0], v.args[1], { offset: a.offset, align: a.align });
-        v.erase();
-      } else if ((k === 'call' || k === 'call_indirect' || k === 'proj') && a.ty.split(',').includes('ptr'))
-        v.replaceWith((b: AnyBuilder) => b[k](...v.args, { ...a, ty: legalTy(a.ty) }));
-      else if (k === 'arg' && ARG_TYPE.get(v) === 'ptr') ARG_TYPE.set(v, 'i32');
+    if (p.kind !== 'global.addr' || !idx.length) continue;
+    const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
+    if (off > 0xffffffff) continue;
+    // one sum per block and indices: a load and the store back to it share their address (matmul's C[i][j] += …)
+    const key = idx.map(x => x.id).join(',');
+    let sum = sums.get(u.block)?.get(key);
+    if (!sum) {
+      const b = f.builder(u) as AnyBuilder;
+      sum = idx.reduceRight((s: AnyValue | null, x) => (s ? b['i32.add'](s, x) : x), null)!;
+      if (!sums.has(u.block)) sums.set(u.block, new Map());
+      sums.get(u.block)!.set(key, sum);
     }
-    if (f.meta.params) f.meta.params = f.meta.params.map(legalType);
-    if (f.meta.results) f.meta.results = f.meta.results.map(legalType);
-    delete f.meta.paramFacts;
-  });
+    u.setArg(0, sum);
+    u.setAttr('offset', off);
+  }
+  for (let again = true; again; ) {
+    again = false;
+    for (const p of chains)
+      if (!p.erased && !p.uses.length) {
+        p.erase();
+        again = true;
+      }
+  }
+  for (const v of f.values() as AnyValue[]) {
+    const k = v.kind,
+      a = v.attrs;
+    if (k === 'ptr.add') v.replaceWith((b: AnyBuilder) => b['i32.add'](v.args[0], v.args[1]));
+    else if (k === 'ptr.fromint' || k === 'ptr.toint') v.replaceWith(v.args[0]);
+    else if (k === 'global.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.addr | 0));
+    else if (k === 'func.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.index));
+    else if (NUMERIC_FACTS.has(k) && (a.nsw || a.nuw || a.exact)) v.replaceWith((b: AnyBuilder) => b[k](...v.args));
+    else if (LOAD_KINDS.has(k) && (a.volatile || a.nontrap))
+      v.replaceWith((b: AnyBuilder) => b[k](v.args[0], { offset: a.offset, align: a.align }));
+    else if (STORE_KINDS.has(k) && a.volatile) {
+      (f.builder(v) as AnyBuilder)[k](v.args[0], v.args[1], { offset: a.offset, align: a.align });
+      v.erase();
+    } else if ((k === 'call' || k === 'call_indirect' || k === 'proj') && a.ty.split(',').includes('ptr'))
+      v.replaceWith((b: AnyBuilder) => b[k](...v.args, { ...a, ty: legalTy(a.ty) }));
+    else if (k === 'arg' && ARG_TYPE.get(v) === 'ptr') ARG_TYPE.set(v, 'i32');
+  }
+  // after the facts are dropped: an expansion reuses a plain op of its block, which must not be poison when it wraps
+  for (const v of f.values() as AnyValue[])
+    if (OVERFLOW_OPS.has(v.kind) && !(opts.overflow === 'branches' && onlyBranches(v))) expandOverflow(v);
+  if (f.meta.params) f.meta.params = f.meta.params.map(legalType);
+  if (f.meta.results) f.meta.results = f.meta.results.map(legalType);
+  delete f.meta.paramFacts;
+}
 
 /** the legalizations, by the name the command lines use */
 export const LEGALIZATIONS: Record<string, (ir: ModuleOf<MidIR>) => void> = {

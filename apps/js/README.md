@@ -1,0 +1,44 @@
+# ctk-js: a JavaScript engine on the compiler toolkit, in the shape of V8
+
+Milestone 1 of a JavaScript engine built piece by piece after V8's design: it takes the bytecode V8 generates (node
+prints it), interprets it with the toolkit, and compiles its integer functions through mid. Nothing here parses
+JavaScript yet, and values, objects and the library are still those of the process that runs the toolkit; the later
+milestones replace those borrowed parts one at a time.
+
+```sh
+npm run js -- bytecode corpus/sum.listing sum   # the bytecode as imported from node's listing
+npm run js -- ir       corpus/sum.listing sum   # ign: the bytecode as SSA, one op per operation
+npm run js -- run      corpus/sum.listing --check   # interpreted with the host's values; compared with node's output
+npm run js -- run      corpus/fib.listing --compiled --stats   # integer functions run as compiled code first
+npm run js -- tjs      corpus/sum.listing sum   # tjs: the integer functions typed, after check elimination (--raw: before)
+npm run js -- mid      corpus/sum.listing sum   # the integer functions lowered to mid (-O: after mid's optimizer)
+npm run js -- trace    corpus/sum.listing sum i32.add   # a mid value back through tjs and ign to its bytecode
+npm run js -- asm      corpus/sum.listing sum   # its assembler text for this machine
+npm run js -- call     corpus/sum.listing sum 10   # one call on every engine: ign, mid, Wasm, native
+npm run js -- wasm     corpus/sum.listing -o sum.wasm
+npm run js -- rtq check                          # check the runtime's rtq sources (runtime/), or the files given
+npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq to mid (--tagging i32|i64)
+```
+
+| Stage | File | What it does |
+|---|---|---|
+| capture | `src/capture.ts`, `src/driver.cjs` | runs a program under node with `--print-bytecode`; keeps V8's text and the program's output |
+| listing | `src/listing.ts` | V8's text to one record per function: instructions as bytes and text, constants, handlers |
+| decode | `src/bytecodes.ts`, `src/decode.ts` | bytes to bytecodes and operands, and back to V8's text (the importer's own check) |
+| program | `src/program.ts` | the program's functions among everything node compiled, linked through constant pools |
+| ign | `src/ir.ts`, `src/translate.ts` | the bytecode as SSA on blocks with parameters; every op has an eval over host values |
+| run | `src/runtime.ts` | the host runtime: globals, contexts, closures and calls for the interpreter |
+| tjs | `src/tjs.ts`, `src/speculate.ts` | the integer functions as typed JavaScript: int32 ops, and checked ops that deoptimize where JavaScript leaves int32 |
+| checks | `src/checks.ts` | removes the checks that the facts of dominating branches make impossible |
+| mid | `src/lower.ts` | tjs to mid: each op a fixed sequence of mid ops, each failed check a trap |
+| tier | `src/tier.ts` | the integer functions as WebAssembly in this process, for the interpreter to call first |
+| native | `src/native.ts` | mid as a shared object of this machine, called through apps/wasm's host |
+| rtq library | `src/rtq/heap.ts`, `lib.ts`, `number.ts` | the runtime's object model (Smis, HeapNumbers, Oddballs; a tagged value is an i64 with 32-bit Smis) and mid builders for it; the Number builtins built by hand |
+| rtq compiler | `src/rtq/ast.ts`, `syntax.ts`, `types.ts`, `check.ts`, `externs.ts`, `lower.ts` | the runtime language (step 4, phase 2): parser, checker, and lowering to the library; `runtime/*.rtq` is the runtime in it |
+
+The bytecode table is that of V8 12.4.254.21, which node 22 contains. A capture (`npm run corpus`, or the commands above
+on a `.js` file) needs that node; everything else, the tests included, reads the listings kept in `corpus/` and runs
+on any node from 22.18.
+
+`corpus/<name>.js` is a program, `<name>.listing` the listing of its own functions and `<name>.stdout` what node
+printed for it; `npm run corpus` makes the last two again.

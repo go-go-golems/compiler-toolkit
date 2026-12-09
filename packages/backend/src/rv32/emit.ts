@@ -8,6 +8,7 @@
 // words are above it, at sp + F + 4k. Every function that calls, or whose frame is larger than STACK_RESERVE, checks
 // the new sp against the context's stack limit; a leaf with a smaller frame relies on the reserve below the limit.
 
+import { isCold } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
 import { F, X } from '@go-go-golems/rv32';
@@ -95,7 +96,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     return b;
   };
   for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
-  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
+  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc' || isCold(b)).filter(b => !forward.has(b));
   const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `b${i}`]));
   const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
   const incoming = incomingEdges(f);

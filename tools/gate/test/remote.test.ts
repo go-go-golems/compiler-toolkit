@@ -18,7 +18,8 @@ import { needsOf } from '../src/catalogue.ts';
 import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
-import type { Demand, RequestSpec } from '../src/types.ts';
+import type { Demand, Policy, RequestSpec } from '../src/types.ts';
+import { DEFAULT as DEFAULT_POLICY } from '../src/policy.ts';
 import { judgeRequest, renderVerdict } from '../src/verdict.ts';
 import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
@@ -87,9 +88,9 @@ const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}
 
 /** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would); `node`: the
  * executor's node for its jobs and listers */
-function cluster(root: string, lostAfterMs = 60_000, node?: string) {
+function cluster(root: string, lostAfterMs = 60_000, node?: string, policy?: Partial<Policy>) {
   // enforced where strace runs: not inside an enforced gate's job, which is traced already (strace does not nest)
-  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace() });
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace(), ...(policy ? { policy } : {}) });
   const join_ = () => {
     let d: Hostd | null = null;
     const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
@@ -312,7 +313,9 @@ test("remote: the executor samples a job's CPU and memory, its end carries them,
 
 test('remote: an elastic job runs its items in batches, as many at once as its grant; every item reported once (CTK-041)', async () => {
   const root = hostRoot('elastic');
-  const { remote, join: attach } = cluster(root);
+  // the executor reports this machine's real CPU pressure, which other work on it can push past the pause (20 %):
+  // this test is about batches, so the pressure guard is out of reach (its own tests are in elastic.test.ts)
+  const { remote, join: attach } = cluster(root, 60_000, undefined, { overcommit: { ...DEFAULT_POLICY.overcommit, pressureHigh: 2, pressureLow: 2 } });
   const ex = attach();
   try {
     const { id } = await remote.submit(request('checkpoint', [demand('batched', { upTo: 4, batch: 4 })]));

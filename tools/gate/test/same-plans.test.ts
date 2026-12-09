@@ -17,11 +17,14 @@
 //      also run the eh scripts (another fetch, another definition), and the clang references of Lua, xz and
 //      MicroPython pass, so their native suites expect more runs (more items). These must still be picked in the same
 //      places, with the same strength, on the same architectures.
-//   5. elastic jobs (CTK-041): the npm test suites set CTK_TEST_JOBS and declare a range of workers, the corpus and
+//   5. CTK-038 added a workspace, apps/js: its two families are new, the npm workspace list names it, and the plans
+//      take its suites where a change reaches it (its type-check at `test`, its tests from `checkpoint` on). Taken out,
+//      every family and plan is as before.
+//   6. elastic jobs (CTK-041): the npm test suites set CTK_TEST_JOBS and declare a range of workers, the corpus and
 //      libc-test suites a range and batches, and the torture corpus's least is 2 cores (it was 4). Their definitions
 //      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
 //      pick them is the same.
-//   6. the timed family's timeout is 60 minutes (CTK-042): a full run takes about 36, and 20 killed each one once.
+//   7. the timed family's timeout is 60 minutes (CTK-042): a full run takes about 36, and 20 killed each one once.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,12 +46,15 @@ const PRS = JSON.parse(readFileSync(new URL('./fixtures/prs-2026-12-07.json', im
 const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
+/** difference 5: the workspace CTK-038 added, its families and its entry in the npm workspace list */
+const ADDED = ['test/apps/js', 'typecheck/apps/js'];
+const ADDED_NPM = 'apps/js=@go-go-golems/ctk-js';
 /** difference 4: redefined by CTK-032 */
 const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];
 /** the fetches of the snapshot's time, which were needs then (difference 3) */
 const FETCHED = ['data:spec'];
 const needs = (n: unknown) => (n as string[]).filter(x => !FETCHED.includes(x));
-/** the families CTK-041 made elastic (difference 5) */
+/** the families CTK-041 made elastic (difference 6) */
 const ELASTIC = (key: string) => key.startsWith('test/') || key.startsWith('corpus/') || key.startsWith('libc-test');
 const TORTURE = (key: string) => key.startsWith('corpus/torture');
 function elastic(key: string, f: Record<string, unknown>): Record<string, unknown> {
@@ -69,11 +75,11 @@ function after(): Snap {
 /** a snapshot with the move's differences taken out (see the header) */
 function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[] } {
   const families = s.families
-    .filter(f => !GONE.includes(f['key'] as string))
+    .filter(f => !GONE.includes(f['key'] as string) && !ADDED.includes(f['key'] as string))
     .map(f => {
       if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
       const i = f['inputs'] as { npm: string[] | null };
-      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM) ?? null } });
+      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } });
       return f['key'] === 'bench/timed' ? { ...g, timeoutMin: '(CTK-042)' } : g;
     });
   const demand = (j: number) => {
@@ -85,8 +91,8 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
   };
   const plans = s.plans.map(p => ({
     ...p,
-    ...(p.onRequest ? { onRequest: p.onRequest.filter(n => !GONE.includes(n)) } : {}),
-    ...(p.requests ? { requests: p.requests.map(r => ({ ...r, demands: r.demands.map(demand).filter(d => !GONE.includes(d['family'] as string)) })) } : {}),
+    ...(p.onRequest ? { onRequest: p.onRequest.filter(n => !GONE.includes(n) && !ADDED.includes(n)) } : {}),
+    ...(p.requests ? { requests: p.requests.map(r => ({ ...r, demands: r.demands.map(demand).filter(d => !GONE.includes(d['family'] as string) && !ADDED.includes(d['family'] as string)) })) } : {}),
   }));
   return { families, plans };
 }
@@ -107,7 +113,7 @@ test('the differences the move meant are the only ones', () => {
   const a = after();
   const keys = (s: Snap) => s.families.map(f => f['key'] as string);
   assert.deepEqual(keys(BEFORE).filter(k => !keys(a).includes(k)), GONE);
-  assert.deepEqual(keys(a).filter(k => !keys(BEFORE).includes(k)), []);
+  assert.deepEqual(keys(a).filter(k => !keys(BEFORE).includes(k)), ADDED);
   const def = (s: Snap, k: string) => (s.families.find(f => f['key'] === k)!['inputs'] as { definition: string }).definition;
   // ticket-references' command names the inert directory now (refs.ts --inert ttmp/)
   assert.notEqual(def(a, 'check/ticket-references'), def(BEFORE, 'check/ticket-references'));

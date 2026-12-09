@@ -305,3 +305,28 @@ expects 296. `npm run gate -- checkpoint --base acf9d63 --detach` → r2254 (336
   AArch64 (V8 accumulates in doubles; FMA): the corpus avoids it; compiled code gives the x86-64 answer everywhere.
 - The whole-program tests take about 4 minutes on the laptop under load (19 programs × 3 engines, the runtime lowered
   for each): if the gate's apps/js job needs less, the mid-interpreter runs can be cut to a subset.
+
+## Step 7: Checkpoints r2254, r2290 and r2325
+
+### What happened
+- **r2254** (checkpoint on b5e96d4), cancelled once its failures were known: `ladder/js` on both machines failed every
+  rung's compiled columns with `read outside its inputs: apps/js/runtime` (`ENOENT … scandir …/enforce/apps/js/runtime/`):
+  the suite declared `src/**` but not `runtime/**`. It now declares `runtime/**` and the native tools. `test/apps/js
+  @arm64`: 5 failures, numtext.js ×3 (node 22.23.5 on AArch64 prints `parseInt('9007199254740993', 36)` as
+  `1.9896986116031812e+24`, on x86-64 `…807e+24`) and the conversions test's `ParseInt` ×2 (the host's parseInt as the
+  oracle on bling). The port gives x86-64's answer on every engine of both machines (Wasm and mid's interpreter have no
+  fused multiply-add; the native tests passed on AArch64): the difference is V8's own, its C++ accumulating in doubles
+  with the AArch64 compiler's contraction. numtext.js keeps radix 36 to 10 digits (below 2^53, exact); the ParseInt
+  test does not take a non-x86-64 host's parseInt as the oracle past 2^53 in radixes other than 10 and powers of two.
+- **r2290** (checkpoint on 9ffaf0a): 3366 required items, 3238 passed, 127 known failures (allowed suites), 1 fail:
+  `test/tools/gate @x64`, plan test #26: `+ 'bench t:apps/c tc:apps/js tc:apps/workbench tc:tools/bench'` against `-
+  'bench t:apps/c tc:apps/workbench tc:tools/bench'`: apps/js now depends on apps/c (its WASI runners), so a change to
+  apps/c reaches apps/js's type-check and tests. The expectation is updated (test and checkpoint); `npm test -w
+  tools/gate` alone: `ℹ tests 258 / ℹ pass 258`. apps/js passed on both machines (296, both modes); the ladder's
+  interp 7 on both.
+- CTK-JS-006's findings, fixed here: an rtq macro of result `never` called as a statement left its inlined return
+  block without a terminator (`verify-ssa: UsesRefuse: 1 problem / Refuse_return5 has no terminator`); and
+  package-lock.json lacked apps/js's `@go-go-golems/ctk-c` (`npm install` adds it). Tests: rtq-classes.test.ts. Its
+  case table (runtime/regexp-case.rtq, generated from node 22.23.5) is the one to keep: at its merge strmethods.rtq's
+  `ToLowerUnit`/`ToUpperUnit` should read it.
+- **r2325**: the checkpoint on the final tree (after these fixes).

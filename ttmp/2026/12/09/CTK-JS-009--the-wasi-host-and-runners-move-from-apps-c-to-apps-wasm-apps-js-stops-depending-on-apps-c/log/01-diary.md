@@ -186,3 +186,37 @@ pass  spec/native @x64 / @arm64                      v1 18830 (430 skipped), v2 
 pass  bench @x64 / @arm64                            13 per build
 (and the nine type-checks: ok)
 ```
+
+## 2026-12-09 — `checkpoint` on the final tree: r2497 PASS
+
+`npm run -s gate -- checkpoint --base 71681a1 --detach` → `submitted r2497: checkpoint ctk-js-009/wasi-runners: 3366
+items` (tree be4a88edef88c7f9, HEAD 6c5…, the diary commit after fb46d19; ttmp/ is no suite's input). Two of my
+`timeout 580 … wait r2497` calls ran out (exit 124) while zstd ran; the third returned:
+
+```
+PASS  checkpoint ctk-js-009/wasi-runners (r2497) on tree be4a88edef88c7f9 after 10:40: 3366 items, 2548 run, 0 shared, 818 already proven
+pass  test/apps/c @x64          checks-off 223 (1 skipped), checks-on 223 (1 skipped)
+pass  test/apps/wasm @x64       checks-off 276 (2 skipped), checks-on 276 (2 skipped);  @arm64 278, 278
+pass  test/apps/js @x64/@arm64  checks-off 306, checks-on 306
+pass  test/apps/workbench @x64  checks-off 16, checks-on 16
+pass  test/tools/bench 4, test/tools/gate 253 (5 skipped), every other workspace's tests
+pass  ladder/js @x64/@arm64     interp 7
+pass  spec/native, spec/native-checked @x64/@arm64   v1 18830, v2 52811, eh 205
+pass  corpus/c-testsuite/native 219 (1 known), corpus/torture/native 1518 (126 known), libc-test/native 120
+pass  bench @x64/@arm64         13 per build
+pass  realworld/doom/native 8+9 ref, lua 8+35 ref, sqlite 4+5 ref, zstd 14+14 ref
+```
+
+The real-world suites ran once, as the brief expected (the move changes apps/c's sources and apps/wasm's).
+
+### For the branches that merge this
+
+- CTK-JS-008 (`ctk-js-008/bench`): `tools/bench/js.ts` imports `@go-go-golems/ctk-c/run/native` → `@go-go-golems/ctk-wasm/run/native`.
+- CTK-JS-005 (`ctk-js-005/collector`): its `stress/js-gc` suite (`when: 'reached'` at checkpoint) is the "collector
+  stress suite"; an apps/c-only change no longer reaches it. Its plan.test.ts edits conflict with case #26 here: #26
+  becomes `test: 'bench t:apps/c tc:apps/workbench tc:tools/bench'`, `checkpoint:` without `stress/js-gc`, `t:apps/js`,
+  `ladder/js`. Every other case keeps its `stress/js-gc`.
+- All four (004, 005, 006, 008): `apps/js/src/engines.ts`, the workbench workers and libc test, `tools/bench/programs.ts`
+  and `kernels.ts` have the old import lines from main; git takes this branch's lines unless they edited them.
+  Anything new must import from `@go-go-golems/ctk-wasm/{wasi,run/interp,run/native,run/profile}` and `MidProgram` from
+  `@go-go-golems/ctk-wasm`; apps/js must not re-add `@go-go-golems/ctk-c`.

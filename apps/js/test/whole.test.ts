@@ -11,8 +11,8 @@ import { NO_NATIVE, compileWhole, importProgram, runWhole, translate } from '../
 import type { WholeEngine, WholeProgram } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 
-/** the done-when's programs (design-doc/01 §9) */
-export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format'];
+/** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
+export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs'];
 /** waiting for StringToNumber, parseInt and parseFloat (design-doc/01 §5.4) */
 const WAITING = new Set(['numtext', 'format']);
 

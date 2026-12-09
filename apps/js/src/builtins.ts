@@ -107,7 +107,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     kind: 'function',
     prototype: 'FunctionPrototype',
     fn: { builtin: 'ObjectConstructor', length: 1, name: 'Object' },
-    props: [constant('prototype', { object: 'ObjectPrototype' })],
+    props: [constant('prototype', { object: 'ObjectPrototype' }), method('is', 'ObjectIs', 2)],
   },
   {
     name: 'FunctionConstructor',

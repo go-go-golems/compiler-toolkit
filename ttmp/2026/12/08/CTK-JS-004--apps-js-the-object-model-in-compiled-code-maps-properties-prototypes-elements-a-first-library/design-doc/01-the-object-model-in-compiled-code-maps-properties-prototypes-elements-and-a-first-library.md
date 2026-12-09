@@ -608,3 +608,21 @@ built instead, and why. Superseded text above is left as it was written.
    `stack`, when a program sets one, is printed as node prints it. Symbol keys, `Symbol.toStringTag`, Map, Set, typed
    arrays and class constructors (`[class A]`) come with the tickets that add them (CTK-JS-006 for symbols and
    collections).
+12. **§9, §12.2 iteration over arrays and strings comes here.** "Every corpus program compiles whole" needs the ops
+   `get_iterator`, `array_from`, `call_spread` and `construct_spread`, and V8's runtime functions
+   `ThrowIteratorResultNotAnObject` and `ThrowPatternAssignmentNonCoercible`. They are built without symbols
+   (`runtime/iterate.rtq`): an array, an arguments object, a string (or its wrapper) and the two iterator kinds
+   (`JSArrayIterator`, `JSStringIterator`, with %ArrayIteratorPrototype% and %StringIteratorPrototype% and their
+   `next`) are iterable as `Symbol.iterator` would make them; anything else is a TypeError "… is not iterable".
+   Array.prototype `keys`, `values` and `entries` return array iterators. CTK-JS-006 replaces `GetIterator`'s
+   type switch by the `Symbol.iterator` lookup and adds Set and Map. `[...array]` reads the array by index (its
+   iterator cannot have been changed without symbols).
+13. **§5.8 the library's extras and limits.** Built-in objects may have accessor properties (an AccessorPair in the
+   image: RegExp.prototype's getters). `Date` without `new`, with several arguments or with a string argument aborts
+   ("a feature this build does not support yet"), as does `String.prototype.split` with a RegExp separator and
+   console.log's `%j`, `%o`, `%O`. Math is the helper branch's (log/03-diary-math.md: V8's ieee754.cc, bit for bit).
+14. **§7.4 maps.js.** The pair "delete the last property" is left out: this runtime rolls the map back to the parent
+   (V8's rule), and node 22.23.5 prints `false` for it. maps.js builds no array or object literal: whole compilation
+   recovers a literal's boilerplate from the source, which a parser without V8's natives syntax (`%HaveSameMap`)
+   cannot read. The interpreter's `%HaveSameMap` compares the prototype, own keys in order with their attributes, and
+   extensibility.

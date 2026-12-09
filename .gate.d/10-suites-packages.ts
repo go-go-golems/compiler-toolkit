@@ -65,7 +65,7 @@ const TESTS: TestSpec[] = [
   // as WASI commands on mid's interpreter, Wasm and native code). CPU-bound differential tests, each file twice (checks
   // off, on); 4 workers (PR #44, from the job database: node --test ran 6 to 9 files at once on uu before CTK_TEST_JOBS
   // bounded it), about 4 minutes with CTK-JS-003's tests
-  { ws: 'apps/js', expect: { 'checks-off': at(306), 'checks-on': at(306) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/js', expect: { 'checks-off': at(340), 'checks-on': at(340) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

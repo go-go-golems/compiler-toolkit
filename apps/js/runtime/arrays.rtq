@@ -509,10 +509,8 @@ transitioning builtin ArrayIterate(receiver: Object, argc: int32, argv: int32, k
   const n: int32 = LengthOfArrayLike(o);
   const f: JSReceiver = CallbackArgument(GetArgument(argc, argv, 0));
   const thisArg: Object = GetArgument(argc, argv, 1);
-  let a: JSArray = UnsafeCast<JSArray>(TheHoleConstant());
-  if (kind == 1 || kind == 2) {
-    a = NewResultArray();
-  }
+  // the result (map and filter; an empty array that is not used for the others)
+  const a: JSArray = NewResultArray();
   if (kind == 1) {
     ArraySetLength(a, SmiTag(n));
   }

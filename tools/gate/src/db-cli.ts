@@ -123,8 +123,8 @@ FROM job_times t WHERE t.needs LIKE '%"timing"%' AND t.started_at >= ${from} ORD
     sql: from => `
 SELECT strftime('%m-%d %H:00', (at / 3600000) * 3600, 'unixepoch') AS hour_utc, host,
   round(avg(allotted) * 100.0 / max(slots)) AS given_pct, round(avg(busy_gate) * 100.0 / max(gate_cpus)) AS busy_pct,
-  round(avg(allotted), 1) AS given_slots, max(slots) AS slots, round(avg(busy_gate), 1) AS busy_threads, max(gate_cpus) AS threads,
-  round(avg(busy - busy_gate), 1) AS busy_outside, round(avg(load1), 1) AS load1, count(*) AS samples
+  round(avg(allotted), 1) AS given_slots, round(avg(charged), 1) AS charged_slots, max(slots) AS slots, round(avg(busy_gate), 1) AS busy_threads, max(gate_cpus) AS threads,
+  round(avg(busy - busy_gate), 1) AS busy_outside, round(avg(cpu_some) * 100) AS pressure_pct, round(avg(load1), 1) AS load1, count(*) AS samples
 FROM host_samples WHERE at >= ${from} AND busy IS NOT NULL
 GROUP BY at / 3600000, host ORDER BY at / 3600000, host`,
   },

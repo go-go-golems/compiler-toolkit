@@ -91,6 +91,10 @@ export default (g: GateConfig) => {
       report: 'node-test',
       arch: t.arch ?? ['x64'],
       jobs: t.jobs ?? 2,
+      // elastic at its start (CTK-041): up to 8 test files at once when the host has room nobody waits for; each
+      // workspace's test script passes CTK_TEST_JOBS to node --test as --test-concurrency
+      upTo: 8,
+      env: { CTK_TEST_JOBS: '{jobs}' },
       minutes: t.minutes ?? 0.3,
       timeout: 20,
       workspaces: [t.ws],

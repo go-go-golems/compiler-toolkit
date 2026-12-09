@@ -10,7 +10,7 @@
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "test": "npm run check && node --conditions=ctk-source --test tests/compiler/*.test.ts tests/image/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test tests/compiler/*.test.ts tests/image/*.test.ts",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} tests/compiler/*.test.ts tests/image/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} tests/compiler/*.test.ts tests/image/*.test.ts",
     "golden": "node --conditions=ctk-source tests/golden/check.ts",
     "cpu-test": "make cpu-test",
     "pie-test": "make pie-test",

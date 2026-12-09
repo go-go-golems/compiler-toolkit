@@ -33,6 +33,7 @@ export const DEFAULT: Policy = {
   drainMs: 2 * MIN,
   probeMs: 20_000,
   budgetFill: 0.8,
+  overcommit: { enabled: true, margin: 1.1, minCharge: 0.25, memShare: 0.8, memReserveKb: 4 * 1024 * 1024, pressureHigh: 0.2, pressureLow: 0.1 },
 };
 
 /** today's behaviour, as a policy: no classes, first come first served, each run for itself, runs sharing a host
@@ -53,6 +54,7 @@ export const TODAY: Policy = {
   maxInfraRetries: 0,
   retryTimeout: false,
   suspectAfter: 1_000_000,
+  overcommit: { ...DEFAULT.overcommit, enabled: false },
 };
 
 /** the audit while reuse across trees is new (design §6.6): a `pr` re-runs a random 5% of the required items it would
@@ -73,5 +75,6 @@ export function policy(over: Partial<Policy> = {}): Policy {
     preempt: { ...DEFAULT.preempt, ...over.preempt },
     headroom: { ...DEFAULT.headroom, ...over.headroom },
     audit: { ...DEFAULT.audit, ...over.audit },
+    overcommit: { ...DEFAULT.overcommit, ...over.overcommit },
   };
 }

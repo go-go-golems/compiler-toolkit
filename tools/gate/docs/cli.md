@@ -30,7 +30,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
 | `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j2`) | yes |
 | `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
-| `hosts` | each host's cores, capacity, load and jobs | yes |
+| `hosts` | each host's cores, capacity, charges, load, CPU pressure, free memory and jobs | yes |
 | `db "SELECT …"`, `db report`, `db pull [FILE]`, `db schema` | the job database: every request, job, wait, item, end and CPU sample the server recorded ([db.md](db.md)); `--file FILE` reads a local copy | yes, or `--file` |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
 | `dashboard [--port N]` | forwards the server's read-only dashboard to `http://127.0.0.1:N/` until Ctrl-C ([dashboard.md](dashboard.md)) | yes |
@@ -501,11 +501,19 @@ every minute)`.
   the client's word for who it is. Every cancel is in the server's log, refused or not, with
   who asked and whether `--force` was given: `cancel r7 by bo (worktree /w/bo) with --force: the request was ada's,
   from worktree /w/ada`.
-- **`hosts`** prints each host's state, how many cores gated may use there and why, its load, and its jobs:
+- **`hosts`** prints each host's state, how many cores gated may use there and why, how many its running jobs are
+  charged (CTK-040: what their suites were measured to use), its load, its CPU pressure and free memory (from the
+  executor's 10-s sample), whether the overcommit is paused by CPU pressure or a timed run measures, and its jobs, each
+  with its charge when it differs from the cores it was given, and an elastic job's range of workers and its grant now
+  (CTK-041: `2–12 workers, 7 now (batches of 100)`):
 
   ```
-  uu (x64): up, executor connected; may use 12 of 12 cores; load 0.12 0.03 0.47 of 32 CPUs, sampled 9 s ago; 12 cores beside a timed run
-  bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.33 0.21 0.26 of 20 CPUs, sampled 9 s ago
+  uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run
+    j1535 realworld-rt/micropython engine=native @x64, 393 items, 2 cores (charged 1.01, as measured), 9 s, for overcommit
+    j1530 corpus/torture engine=native @x64, 1644 items, 4 cores (charged 1.24, as measured), 9 s, for overcommit
+    j1527 test/tools/gate @x64, 1 items, 2 cores (charged 1.54, as measured), 9 s, for overcommit
+    …
+  bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU pressure 0 %; 84.2 of 121.7 GiB free
   ```
 
   Under each host it lists the jobs running there, everyone's. It is for seeing capacity and why work waits; your own

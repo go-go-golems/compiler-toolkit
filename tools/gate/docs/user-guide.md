@@ -46,7 +46,7 @@ A repository like this one has many checks. Each workspace has unit tests, run t
 checks off and on). There are conformance suites (the WebAssembly specification's test scripts, two C test corpora),
 real-world programs compiled and run, and benchmark checksums, on two architectures and on several engines. Running all
 of it costs hours of machine time. Several agents and a person work at once, each in a git worktree of its own, and
-they share a small number of test machines: here `uu`, an x86-64 machine with twelve cores for tests, and `bling`, an
+they share a small number of test machines: here `uu`, an x86-64 machine with sixteen cores for tests, of which a timed run takes four while it runs, and `bling`, an
 AArch64 machine with four cores that other projects use too.
 
 Three questions follow from that situation. Left to whoever happens to run the tests, each is answered badly:
@@ -270,7 +270,7 @@ export default (g: GateConfig) => {
 ```
 
 A suite is data: the command to run (`argv` in `cwd`), the command that lists its items (`list`), how it reports
-(`report`), the architectures it runs on, the cores it keeps busy (`jobs`), its expected and maximum minutes, the
+(`report`), the architectures it runs on, the cores it is given and its runner's parallelism (`jobs`), its expected and maximum minutes, the
 workspaces whose code it runs, and what it must pass (`expect`: the record `k` must count at least three passes).
 A helper such as `suite(ws)` is ordinary TypeScript: a configuration is a program. The `import type` lines are erased
 when Node strips the types, so the scripts need no installed package to run.
@@ -395,7 +395,16 @@ urgent needed its cores or its host went away, keeps the lines it wrote, and a n
 Before a request is submitted, the server runs each suite's lister on one host to learn its items, so that each job
 knows exactly which items it runs. A suite without `list` is one item, run whole; its own records then ride on that one
 item's line. The placeholders `{work}` (a fresh directory of the job's own), `{thirdParty}` (the host's third-party
-data directory) and `{jobs}` (the suite's `jobs`) are replaced in `argv` and `list`.
+data directory) and `{jobs}` (the suite's `jobs`, or the workers an elastic job was granted) are replaced in `argv` and
+`list`.
+
+Because a runner runs exactly the items `GATED_ITEMS` names, the gate may also run one job's items in several processes
+of the runner. A suite that declares `batch` (and `upTo`, CTK-041) is run so: its job starts runner processes of at most
+`batch` items each, each with its own `GATED_ITEMS`, its own results file and its own `{work}`, with `{jobs}` 1, and as
+many at once as the job's grant allows. The grant grows while the host is idle and shrinks when other work waits
+(§7.2). Such a runner must write only into `{work}` (or a temporary directory of its own) and be safe beside another
+process of itself on the same host. Its lines reach the job's results as each batch writes them, so a stopped job keeps
+what its batches finished.
 
 ### 3.2 How a suite reports
 
@@ -999,11 +1008,15 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
 | **aging**: each five minutes a job waits raises it one rank | nothing starves |
 | **fair share** among equal ranks | another requester's long queue does not hold up yours |
 | **backfilling**: the first job that cannot start reserves its start; smaller jobs fill gaps only if they do not delay it | a wide job is not starved by a stream of narrow ones |
-| **headroom**: about a sixth of a large host's cores (two of uu's twelve) is kept for `test` work | a short `test` rarely waits behind long runs |
+| **headroom**: about a sixth of a large host's cores (two of uu's sixteen) is kept for `test` work | a short `test` rarely waits behind long runs |
+| **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU pressure and the free memory, `explain` a wait for `memory` |
+| **elastic jobs** (CTK-041): a suite with `upTo` is granted more workers from capacity no ready job could use; with `batch` its runner processes grow and shrink while it runs, and give workers back before anything is preempted | a corpus uses an idle uu, and makes room for your `test` within a batch's time; `hosts` shows `2–12 workers, 7 now` |
 | **preemption**: a `test`, `checkpoint`, `pr` or `integrate` job that has waited two seconds for cores stops preemptible jobs of a worse rank | stopped jobs keep their finished items; a new job continues them |
 
-`npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for, the
-host it waits for, the resource another job holds.
+`npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for (with
+its charge, when it was measured: `waiting for 0.94 cores on uu (charged 0.94, given 2, as measured)`), the memory it
+waits for (`waiting for memory on uu: …`), the host it waits for, the resource another job holds, a timed run it waits
+behind.
 
 ### 7.3 Supersession
 
@@ -1067,12 +1080,21 @@ ended, `wait` lists them under `before it ended:`.
 
 ### 7.5 Quiet timing
 
-A timed benchmark needs a quiet machine. The `timing` event therefore has the best rank and holds a host's `timing`
-resource, uu's reserved CPUs. While a timed job holds it, other work on that host keeps to the host's `quietCores`,
-no job of a `memoryHeavy` suite starts there, and preemptible jobs above the cap are stopped. The verdict is followed by
+A timed benchmark needs a quiet machine. The `timing` event therefore has the best rank and holds a unit of a host's
+`timing` resource: on uu one of two timing CPUs, each in an L3 group of its own (CTK-042), so two timed runs measure at
+once and a third waits. While a timed job holds it, other work on that host keeps to the host's `quietCores`,
+no job of a `memoryHeavy` suite starts there, and preemptible jobs above the cap are stopped. These rules hold while the
+run measures, from when `tools/uu/timed.sh` takes uu's timing lock to its end, not while the timed job builds its
+benchmarks before it: then preemptible work runs, memory-heavy included, and is stopped when the lock is taken
+(CTK-040; `hosts` says "a timed run measures"). The verdict is followed by
 what ran beside the timed job at its start and end, so a noisy result can be explained afterwards. On uu, `quietCores`
-is 12, all of the gate's cores there: the timed CPU sits in a reserved L3 group, and a calibration found that gate work
-beside it moved the timings no more than uu drifts on its own. The memory-heavy exclusion stays.
+is 16, all of the gate's cores there, and each timed run holds its CPU's L3 group, 4 cores, while it runs
+(`timing.holds`, CTK-042): the gate has 16 cores without a timed run, 12 beside one and 8 beside two. Work already on
+the group when the run starts keeps running, moved off it by `tools/uu/timed.sh`; `hosts` says
+`may use 12 of 16 cores (timed runs hold 4)`. A calibration found that gate work beside a timing CPU moved the timings
+no more than uu drifts on its own. The memory-heavy exclusion stays. A run's state file
+says which timing CPU it used (`tools/uu/README.md`). The timed family's timeout is 60 minutes: a full run (40
+workloads, 3 builds, 5 rounds) takes about 36.
 
 `test` and `checkpoint` are the only events an agent sends for a verdict. A `timing` request is not a verdict but a
 measurement: an agent or the coordinator sends one when the work calls for speed numbers, through the bench's wrapper,
@@ -1262,10 +1284,16 @@ r1310:
   expected to end in under a minute (measured times), if nothing more urgent arrives
   nothing blocked: its jobs are running; npm run gate -- wait r1310
 $ npm run -s gate -- hosts
-uu (x64): up, executor connected; may use 12 of 12 cores; load 0.12 0.03 0.47 of 32 CPUs, sampled 9 s ago; 12 cores beside a timed run
-bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.33 0.21 0.26 of 20 CPUs, sampled 9 s ago
+uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run
+  j1535 realworld-rt/micropython engine=native @x64, 393 items, 2 cores (charged 1.01, as measured), 9 s, for overcommit
+  j1530 corpus/torture engine=native @x64, 1644 items, 4 cores (charged 1.24, as measured), 9 s, for overcommit
+  j1527 test/tools/gate @x64, 1 items, 2 cores (charged 1.54, as measured), 9 s, for overcommit
+  …
+bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU pressure 0 %; 84.2 of 121.7 GiB free
 ```
 
+(Nine jobs of one `pr` on uu, during CTK-040's first live minutes; three are shown.) A job's cores are what it was
+given, its charge what its suite was measured to use, and the host's `charged` the sum the scheduler admits against.
 `hosts` lists every requester's running jobs under each host. It is for understanding capacity and why your job waits;
 what you read and act on are your own requests (`status`, `explain`, `ledger`, `log`).
 
@@ -1605,6 +1633,21 @@ A runner of your own keeps the contract of §3.1. In practice:
 - **Choose record keys for the expectations you want.** One key per suite variant (`v1`, `v2`; `native`), not per
   test.
 - **Put the failure's first lines in `error`.** They appear in the ledger and in `log`.
+- **Take your parallelism from `{jobs}`, not from the CPU count.** On uu a job may run on every gate CPU (CTK-040), so a
+  runner that sizes itself from what it sees runs as wide as the machine: `node --test` runs
+  `os.availableParallelism() - 1` test files at once unless given `--test-concurrency`. On bling a job is pinned to its
+  cores, and the same runner runs one file at a time. Pass `--jobs {jobs}` (or `--test-concurrency={jobs}`) so the
+  suite's `jobs:` says what it uses everywhere. The scheduler charges what a suite was measured to use either way, so a
+  runner that goes wider than its `jobs:` is not a fault, only a suite whose `jobs:` says less than it does. This
+  repository's `npm test` scripts pass `CTK_TEST_JOBS` to `node --test` as `--test-concurrency` (its own option, which
+  `NODE_OPTIONS` may not carry), and their suites set it to `{jobs}`.
+- **Let it use an idle machine** (CTK-041). Give the suite `upTo:` (the most workers) beside `jobs:` (the least): it
+  is granted more from capacity nobody waits for, as its `{jobs}`, at its start. If its processes can run side by side
+  (each writing only into its `{work}`), add `batch:`, the most items one runner process takes: the gate then runs its
+  items in several processes of the runner, as many at once as the grant, which grows and shrinks while the job runs.
+  Size a batch from the runner's start-up: the C corpus runners take about 2 s to start and 30 ms a program, so the
+  torture corpus uses batches of 100; libc-test takes about 6 s to start, and uses 30. A batched runner gains most when
+  it has a serial phase of its own (the torture corpus compiled every program on one thread before running any).
 - **Write the lines only from the runner's command line.** Library code that a package test calls inside a gated job
   must not write to `GATED_RESULTS`; this repository's runners read the two variables in one place
   (`apps/wasm/src/items.ts`, `Items.fromEnv`) for that reason.
@@ -1615,7 +1658,8 @@ A runner of your own keeps the contract of §3.1. In practice:
   counts by record key, and names its known failures.
 - A new suite starts as a ticket script, linked with `gate link`, checked with `config` and `plan`, run with `test`
   (`--also` when no row takes it), and moves into `.gate.d/` or is dropped before the pull request.
-- A runner lists without fetched data, runs what `GATED_ITEMS` names, and appends a line per item as it goes.
+- A runner lists without fetched data, runs what `GATED_ITEMS` names, appends a line per item as it goes, and takes its
+  parallelism from `{jobs}`; with `upTo` and `batch` the gate runs it in several processes when a host is idle.
 
 ## 10. Task-specific gate setups
 
@@ -1985,7 +2029,8 @@ failure you see is the failure anyone can reproduce.
 ### 10.5 Timing families: measured, not gated
 
 A timing family (`g.timing`) is the command a `timing` request runs on a reserved CPU (§7.5): its `argv` with
-`{label}`, `{commit}` and an `{args}` element replaced, and the results it copies back. It is measured, never gated: a
+`{label}`, `{commit}`, `{work}` (the job's own directory, where its builds go: two timed runs of one tree may run at
+once) and an `{args}` element replaced, and the results it copies back. It is measured, never gated: a
 timed job does not run enforced, its result is numbers in files, and speed is reported in a diary, not judged. There is
 exactly one timing family; a second makes the `timing` event fail to plan:
 

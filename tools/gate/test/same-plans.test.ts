@@ -21,6 +21,11 @@
 //      take its suites where a change reaches it (its type-check at `test`, its tests from `checkpoint` on). Taken out,
 //      every family and plan is as before. CTK-JS-001 added apps/js's package ladder, ladder/js (from `checkpoint` on,
 //      where a change edits apps/js), the same way.
+//   6. elastic jobs (CTK-041): the npm test suites set CTK_TEST_JOBS and declare a range of workers, the corpus and
+//      libc-test suites a range and batches, and the torture corpus's least is 2 cores (it was 4). Their definitions
+//      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
+//      pick them is the same.
+//   7. the timed family's timeout is 60 minutes (CTK-042): a full run takes about 36, and 20 killed each one once.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,6 +55,15 @@ const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua
 /** the fetches of the snapshot's time, which were needs then (difference 3) */
 const FETCHED = ['data:spec'];
 const needs = (n: unknown) => (n as string[]).filter(x => !FETCHED.includes(x));
+/** the families CTK-041 made elastic (difference 6) */
+const ELASTIC = (key: string) => key.startsWith('test/') || key.startsWith('corpus/') || key.startsWith('libc-test');
+const TORTURE = (key: string) => key.startsWith('corpus/torture');
+function elastic(key: string, f: Record<string, unknown>): Record<string, unknown> {
+  if (!ELASTIC(key)) return f;
+  const { upTo: _u, batch: _b, ...rest } = f as Record<string, unknown>;
+  const i = rest['inputs'];
+  return { ...rest, ...(i && typeof i === 'object' ? { inputs: { ...(i as object), definition: '(CTK-041)' } } : {}), ...(TORTURE(key) ? { cores: '(CTK-041)' } : {}) };
+}
 
 function after(): Snap {
   const cat = catalogue();
@@ -66,12 +80,15 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
     .map(f => {
       if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
       const i = f['inputs'] as { npm: string[] | null };
-      return { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } };
+      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } });
+      return f['key'] === 'bench/timed' ? { ...g, timeoutMin: '(CTK-042)' } : g;
     });
   const demand = (j: number) => {
     const d = JSON.parse(s.demands[j]!) as Record<string, unknown>;
     if (REDEFINED.includes(d['family'] as string)) return { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], suite: d['suite'] };
-    return CHANGED.includes(d['family'] as string) ? { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] } : { ...d, needs: needs(d['needs']) };
+    if (CHANGED.includes(d['family'] as string)) return { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] };
+    const e = elastic(d['family'] as string, { ...d, needs: needs(d['needs']) });
+    return d['family'] === 'bench/timed' ? { ...e, timeoutMs: '(CTK-042)' } : e;
   };
   const plans = s.plans.map(p => ({
     ...p,

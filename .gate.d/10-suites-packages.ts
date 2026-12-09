@@ -63,7 +63,7 @@ const TESTS: TestSpec[] = [
   // and the corpus's boilerplates.js and exceptions.js). CTK-JS-003: rtq's classes, the string core and the number
   // conversions against the host, and whole programs (19 corpus programs compiled with the runtime and the image, run
   // as WASI commands on mid's interpreter, Wasm and native code)
-  { ws: 'apps/js', expect: { 'checks-off': at(297), 'checks-on': at(297) }, arch: ['x64', 'arm64'], minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/js', expect: { 'checks-off': at(299), 'checks-on': at(299) }, arch: ['x64', 'arm64'], minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

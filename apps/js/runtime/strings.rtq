@@ -237,7 +237,13 @@ builtin StringHashField(s: String): uint32 {
   if (s.hashField != 0) {
     return s.hashField;
   }
-  const flat: String = Flatten(s);
+  const field: uint32 = ComputeHashField(Flatten(s));
+  s.hashField = field;
+  return field;
+}
+
+// the hash field of a flat string's code units, not stored
+macro ComputeHashField(flat: String): uint32 {
   let h: uint32 = 625341585;
   let i: int32 = 0;
   const n: int32 = flat.length;
@@ -258,7 +264,6 @@ builtin StringHashField(s: String): uint32 {
   if (IsArrayIndexString(flat)) {
     field = field | 2;
   }
-  s.hashField = field;
   return field;
 }
 
@@ -408,4 +413,43 @@ builtin GrowStringTable(old: FixedArray): void {
     i = i + 1;
   }
   RuntimeState().objects[0] = table;
+}
+
+// ---------------------------------------------------------------- the invariants (§5.2.1)
+// whether one string keeps the invariants of §5.2.1: a sequential string's encoding is canonical (two-byte only with a
+// code unit above 0xFF) and its length at most StringMaxLength; a cons string's halves are non-empty, its length their
+// sum and at least ConsMinLength, a one-byte cons has one-byte halves and a two-byte one a two-byte half, or it is
+// flattened (second the empty string, first sequential of the same length and encoding); a stored hash field is the
+// one the characters give (sequential strings and flattened cons strings). It allocates nothing and looks one level
+// deep: CTK-JS-005's heap verifier calls it on every string it visits; the tests call it on what builtins return.
+builtin VerifyString(s: String): bool {
+  if (s.length < 0 || s.length > StringMaxLength()) {
+    return false;
+  }
+  typeswitch (s) {
+    case (c: ConsOneByteString): {
+      if (c.second.length == 0) {
+        return Is<SeqOneByteString>(c.first) && c.first.length == c.length && (c.hashField == 0 || c.hashField == ComputeHashField(c.first));
+      }
+      return c.first.length > 0 && c.length == c.first.length + c.second.length && c.length >= ConsMinLength() && IsOneByte(c.first) && IsOneByte(c.second);
+    }
+    case (c: ConsTwoByteString): {
+      if (c.second.length == 0) {
+        return Is<SeqTwoByteString>(c.first) && c.first.length == c.length && (c.hashField == 0 || c.hashField == ComputeHashField(c.first));
+      }
+      return c.first.length > 0 && c.length == c.first.length + c.second.length && c.length >= ConsMinLength() && !(IsOneByte(c.first) && IsOneByte(c.second));
+    }
+    case (t: SeqTwoByteString): {
+      let wide: bool = false;
+      let i: int32 = 0;
+      while (i < t.length) {
+        if (t.chars[i] > 255) {
+          wide = true;
+        }
+        i = i + 1;
+      }
+      return wide && (t.hashField == 0 || t.hashField == ComputeHashField(t));
+    }
+    case (String): return s.hashField == 0 || s.hashField == ComputeHashField(s);
+  }
 }

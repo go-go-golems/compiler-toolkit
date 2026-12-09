@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { GLOBAL, root, stringHashField } from '../src/index.ts';
+import { fieldOffset, GLOBAL, root, stringHashField } from '../src/index.ts';
 import type { HeapView } from '../src/index.ts';
 import { imageModule, onInterpreter, onWasm, place } from './image-harness.ts';
 import type { Running } from './image-harness.ts';
@@ -93,5 +93,69 @@ for (const [engine, make] of [['interpreter', onInterpreter], ['WebAssembly', on
       assert.equal(run.call('Internalize', [str('length')]), BigInt(built.image.string('length')));
       assert.equal(run.call('Internalize', [str('')]), BigInt(root('empty_string')));
       assert.equal(run.global(GLOBAL.pending_exception), BigInt(root('the_hole')));
+    });
+
+    test('VerifyString holds for what the builtins make, and finds a broken encoding, cons length or hash field', () => {
+      for (const [a, b] of pairs) {
+        const s = run.call('StringAdd', [str(a), str(b)]);
+        assert.equal(run.call('VerifyString', [s]), 1, JSON.stringify(a + b));
+        run.call('StringHashField', [s]);
+        assert.equal(run.call('VerifyString', [s]), 1);
+        const flat = run.call('Flatten', [s]);
+        assert.equal(run.call('VerifyString', [s]), 1);
+        assert.equal(run.call('VerifyString', [flat]), 1);
+        assert.equal(run.call('VerifyString', [run.call('Internalize', [s])]), 1);
+        if ((a + b).length > 2) assert.equal(run.call('VerifyString', [run.call('SubString', [s, 1, (a + b).length - 1])]), 1);
+      }
+      const dv = run.heap().dv;
+      const at = (t: unknown) => run.heap().address(t as bigint);
+      // a two-byte string whose code units all fit in a byte
+      const wide = str('Āabc');
+      dv.setUint16(at(wide) + fieldOffset('SeqTwoByteString', 'chars'), 0x61, true);
+      assert.equal(run.call('VerifyString', [wide]), 0);
+      // a cons string whose length is not its halves'
+      const cons = run.call('StringAdd', [str('abcdefgh'), str('ijklmnop')]);
+      assert.equal(run.heap().classOf(cons as bigint), 'ConsOneByteString');
+      dv.setInt32(at(cons) + fieldOffset('ConsOneByteString', 'length'), 17, true);
+      assert.equal(run.call('VerifyString', [cons]), 0);
+      // a hash field the characters do not give
+      const hashed = str('hash me');
+      run.call('StringHashField', [hashed]);
+      dv.setUint32(at(hashed) + fieldOffset('SeqOneByteString', 'hashField'), (stringHashField('hash me') ^ 4) >>> 0, true);
+      assert.equal(run.call('VerifyString', [hashed]), 0);
+    });
+
+    test('VerifyDictionary holds after additions, growth and deletions, and finds a wrong count or a misplaced key', () => {
+      const o = run.call('JSNewObject', [0]);
+      const props = () => {
+        const p = run.heap().dv.getBigInt64(run.heap().address(o as bigint) + fieldOffset('JSObject', 'properties'), true);
+        return p;
+      };
+      const key = (i: number) => run.call('Internalize', [str(`key${i}`)]);
+      for (let i = 0; i < 40; i++) {
+        run.call('JSSetNamed', [o, key(i), BigInt(i) << 32n]);
+        assert.equal(run.call('VerifyDictionary', [props()]), 1, `after adding key${i}`);
+      }
+      for (let i = 0; i < 40; i += 3) {
+        run.call('JSDelete', [o, key(i), 0]);
+        assert.equal(run.call('VerifyDictionary', [props()]), 1, `after deleting key${i}`);
+      }
+      const d = run.heap().address(props());
+      const slot = (k: number) => d + fieldOffset('FixedArray', 'objects') + 8 * k;
+      const count = run.heap().dv.getBigInt64(slot(0), true);
+      run.heap().dv.setBigInt64(slot(0), count + (1n << 32n), true);
+      assert.equal(run.call('VerifyDictionary', [props()]), 0);
+      run.heap().dv.setBigInt64(slot(0), count, true);
+      // swap two live entries' keys: each is then where a lookup does not find it
+      const capacity = Number(run.heap().dv.getBigInt64(slot(2), true) >> 32n);
+      const live = Array.from({ length: capacity }, (_, e) => e).filter(e => {
+        const k = run.heap().dv.getBigInt64(slot(5 + 3 * e), true);
+        return k !== BigInt(root('undefined')) && k !== BigInt(root('the_hole'));
+      });
+      const [e1, e2] = live;
+      const k1 = run.heap().dv.getBigInt64(slot(5 + 3 * e1), true);
+      run.heap().dv.setBigInt64(slot(5 + 3 * e1), run.heap().dv.getBigInt64(slot(5 + 3 * e2), true), true);
+      run.heap().dv.setBigInt64(slot(5 + 3 * e2), k1, true);
+      assert.equal(run.call('VerifyDictionary', [props()]), 0);
     });
   });

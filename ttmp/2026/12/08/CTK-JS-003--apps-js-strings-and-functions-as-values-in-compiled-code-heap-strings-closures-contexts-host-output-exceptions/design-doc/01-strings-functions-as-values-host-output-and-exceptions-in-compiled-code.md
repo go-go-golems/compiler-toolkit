@@ -867,4 +867,15 @@ built instead, and why. Superseded text above is left as it was written.
     working and `checkpoint` at the end (the coordinator, 2026-12-08).
 17. **the ladder** — the compiled columns are record keys `mid`, `wasm` and `native` beside `interp`; a rung whose
     program does not compile whole fails each column with the ops that refused its functions (`regexp 5, array_literal
-    2, …`), and the gate expects 0 passes in them for now.
+    2, …`), and the gate expects 0 passes in them for now. *Corrected (2026-12-09):* the gate's `expect` takes only
+    positive minimums, so the compiled columns are not in it until one passes; the ladder suite declares `runtime/**`
+    and the native tools as inputs, and its take in checkpoints is `reached`, not `own` (a change to apps/c, mid, a
+    backend or the toolkit changes what the compiled columns measure).
+18. **§5.2.1 and §8 the invariants** — `VerifyString(s): bool` and `VerifyDictionary(d): bool` are builtins that check
+    one object, look one level deep and allocate nothing. They are not called after every string builtin or dictionary
+    mutation under `TK_CHECKS` (as §8 item 2 said): that would make every checked run quadratic in a rope's depth. The
+    tests call them on what the builtins return (strings-builtins.test.ts, with corrupted objects for the negative
+    cases), and CTK-JS-005's heap verifier calls them on every string and properties dictionary it visits (its rule 4).
+19. **the abort path allocates nothing** — `ReportAbort` writes its message with `WriteRaw(fd, s)`, which copies a
+    one-byte image string into the image's `AbortScratch` (an iovec and 244 bytes) and calls `fd_write`; the collector
+    can report through it (CTK-JS-005 asked: `WriteString` allocates the UTF-8 copy and the iovec).

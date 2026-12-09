@@ -88,6 +88,45 @@ builtin DictionaryFind(d: FixedArray, key: String): int32 {
   }
 }
 
+// whether a NameDictionary keeps its invariants: its size is five slots and `capacity` entries, a power of two; the
+// counts of entries and deleted entries are those of its keys, and leave an empty entry (probing ends); every key is an
+// internalized string that DictionaryFind finds at its own entry, with a Smi details below the next enumeration index.
+// It allocates nothing: CTK-JS-005's heap verifier calls it on an object's properties, the tests after mutations.
+builtin VerifyDictionary(d: FixedArray): bool {
+  if (d.length < 5) {
+    return d.length == 0;
+  }
+  const capacity: int32 = DictCapacity(d);
+  if (capacity <= 0 || (capacity & (capacity - 1)) != 0 || d.length != 5 + capacity * 3) {
+    return false;
+  }
+  const next: int32 = SmiUntag(UnsafeCast<Smi>(d.objects[3]));
+  let count: int32 = 0;
+  let deleted: int32 = 0;
+  let e: int32 = 0;
+  while (e < capacity) {
+    const at: int32 = EntrySlot(e);
+    const k: Object = d.objects[at];
+    if (k == TheHoleConstant()) {
+      deleted = deleted + 1;
+    } else if (k != UndefinedConstant()) {
+      count = count + 1;
+      if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k)) {
+        return false;
+      }
+      if (DictionaryFind(d, UnsafeCast<String>(k)) != e) {
+        return false;
+      }
+      const details: Object = d.objects[at + 2];
+      if (!Is<Smi>(details) || (SmiUntag(UnsafeCast<Smi>(details)) >> 8) >= next) {
+        return false;
+      }
+    }
+    e = e + 1;
+  }
+  return count == DictCount(d) && deleted == DictDeleted(d) && count + deleted < capacity;
+}
+
 // a free entry for a key with this hash: an empty or a deleted one
 macro DictionaryFreeEntry(d: FixedArray, h: uint32): int32 {
   const mask: uint32 = Uint32(DictCapacity(d) - 1);

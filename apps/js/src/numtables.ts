@@ -96,3 +96,5 @@ registerImageObject('RyuPow5Split', image => image.byteArray(u128s(ryuPow5Split(
 registerImageObject('EiselLemirePow10', image => image.byteArray(u128s(eiselLemirePow10())));
 registerImageObject('DecimalLeftCheats', image => image.byteArray(decimalLeftCheats()));
 registerImageObject('DecimalScratch', image => image.byteArray(new Uint8Array(801)));
+// not a table either: runtime/builtins.rtq's WriteRaw's buffer, an iovec and 244 bytes of text (the abort path)
+registerImageObject('AbortScratch', image => image.byteArray(new Uint8Array(256)));

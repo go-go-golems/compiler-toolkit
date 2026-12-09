@@ -57,7 +57,10 @@ test('the other corpus programs: what keeps each from compiling whole is reporte
     const p = whole(name);
     for (const [fn, why] of p.rejected) assert.match(why, /is not compiled yet|CTK-JS-00[46]/, `${name}: ${fn}`);
   }
-  const r = runWhole(whole('arrays'), 'wasm');
-  assert.equal(r.code, 134);
-  assert.match(r.stderr, /^ctk-js: abort: a feature this build does not support yet\n/);
+  // the message is written without allocating (ReportAbort, WriteRaw)
+  for (const engine of ['mid', 'wasm'] as const) {
+    const r = runWhole(whole('arrays'), engine);
+    assert.equal(r.code, 134, engine);
+    assert.match(r.stderr, /^ctk-js: abort: a feature this build does not support yet\n/, engine);
+  }
 });

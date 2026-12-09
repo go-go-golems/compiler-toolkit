@@ -21,6 +21,8 @@ export function imageModule(extra: { file: string; source: string }[] = [], defi
   const m = new RuntimeModule(undefined, { pages, maxPages: pages, start: 0 });
   const image = new Image();
   m.image = image;
+  // the built-ins' functions: their table index when the runtime defines them (a test module need not call them)
+  image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);
   compileRtq([...runtimeSources(), ...extra], m);
   define?.(m, image);
   const { datas, end } = image.finish();

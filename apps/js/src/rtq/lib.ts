@@ -124,6 +124,11 @@ export class RuntimeModule {
     return this.index(name);
   }
 
+  /** whether a function is declared */
+  has(name: string): boolean {
+    return this.sigs.has(name);
+  }
+
   index(name: string): number {
     const i = this.order.indexOf(name);
     if (i < 0) throw new Error(`no runtime function ${name}`);

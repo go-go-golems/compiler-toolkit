@@ -38,6 +38,8 @@ export { CLASS_MAPS, FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGG
 export type { FixedField, OddballName, Tagged, Tagging } from './rtq/heap.ts';
 export { ABORT, ABORT_REASONS, GLOBAL, PAGE, Rt, RuntimeModule, interpreterContext } from './rtq/lib.ts';
 export type { ImageRefs, MemoryPlan } from './rtq/lib.ts';
+export { BUILTIN_OBJECTS, ERROR_NAMES, builtinFunctionNames, installBuiltins } from './builtins.ts';
+export type { BuiltinObject, BuiltinProperty, BuiltinValue } from './builtins.ts';
 export { ATTR, DICT, Image, STATE, STRING_TABLE, registerImageObject } from './image.ts';
 export type { Property } from './image.ts';
 export { checkedRuntime, classLayout, classOfInstanceType, fieldOffset, instanceType, oneAtATime, runtimeClass, stringHashField } from './rtq/classes.ts';

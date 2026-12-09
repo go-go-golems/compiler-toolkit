@@ -1,0 +1,165 @@
+---
+Title: Diary
+Ticket: CTK-JS-005
+Status: active
+Topics:
+    - compiler
+    - javascript
+    - typescript
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "The building agent's diary for CTK-JS-005: the precise gcroots mode, marks, generated visitors, the verifier, the copying collector and the stress mode."
+LastUpdated: 2026-12-08T22:22:40.290437034-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+The building agent's diary for CTK-JS-005 (design-doc/01 is the contract; log/01-diary-design.md is how it was designed).
+Steps are chronological.
+
+## Step 1: The brief, the reading, the first merge of CTK-JS-003, and the state of whole programs
+
+### Prompt Context
+
+**User prompt (verbatim, 2026-12-08, as the coordinator's brief quotes it):** "can we compile ign tough?", "exactly,
+lower ign into mid and then generate native code / wasm", "how would you break this into tickets?", "ok, create the
+tickets and their design docs, and then send off agents to build them (and have them keep diaries and all)", and "we
+don't care about timing for any of this work, only once significantly bigger packages start working".
+
+**The coordinator's brief, its Scope section (verbatim):**
+
+> ## Scope now
+> The collector's design has phases A–E (§8). Build all of them **for the heap that exists on your base**: numbers (HeapNumbers), the oddballs, and what CTK-JS-003 has landed (heap strings in `apps/js/runtime/base.rtq` / `strings.rtq`, and closures, contexts and the rest as they land on its branch). Concretely:
+> - **A.** `keepGcRoots({ mode: 'precise' })` in `packages/mid`: the root stack, reloads, SSA repair, the derived-pointer check, with its tests in both modes; the guide's section changes in the same commit.
+> - **B.** Marks in the tjs and rtq lowerings; apps/js runs the pass (every program still prints the same).
+> - **C.** Generated sizes and visitors from the rtq class declarations; the heap verifier; zapping.
+> - **D.** The collector: semispaces, evacuation, scanning, growth; the card table and `StoreTaggedField`'s barrier as far as the heap needs them; `pending_exception` as a root.
+> - **E.** `--gc-interval N` and `--verify-heap`; then every program that compiles whole today under `--gc-interval 1 --verify-heap` on mid's interpreter, Wasm and native x86-64.
+> **Done for this round:** CTK-JS-002's ten numbers-only corpus programs, and every corpus program CTK-JS-003's branch compiles whole at the time you finish (merge it, below), print node's output with a collection forced at every allocation, on mid, Wasm and native; the precise pass's tests pass in packages/mid in both modes; apps/js's tests pass in both modes; `npm run gate -- affected --base 4b99dd9` passes. The object model's classes (CTK-JS-004) come later: leave the visitors generated from declarations so its classes are covered when they are declared.
+
+**The rest of the brief (summary):** worktree `compiler-toolkit-wt/js-005`, branch `ctk-js-005/collector` from 4b99dd9;
+merge `origin/ctk-js-003/strings-functions` regularly (before B, before D, before the final round) and record each
+merge; keep changes to `lower.ts`, `tier.ts`, `rtq/lib.ts` small; do not edit CTK-JS-003's ticket or branch; CTK-JS-006's
+matcher must not allocate while it runs; design first; toolkit/mid rules (erasable TS, both modes, guide); native
+engines only; no full gate; no timing of any kind; diary; small commits, push with an explicit refspec, no PR.
+
+**Correction from the coordinator (during this step):** the gate has no `affected` event. While working, run
+`npm run gate -- test --base 4b99dd9`, and `npm run gate -- checkpoint --base 4b99dd9` at the final round
+(`--detach`, then `npm run gate -- wait rN`); read tools/gate/docs/user-guide.md chapters 1 and 8 and
+tools/gate/docs/cli.md first. The done-when's `gate -- affected` means `test`/`checkpoint`.
+
+**Assistant interpretation:** build phases A to E of design-doc/01 on the heap that exists (numbers, oddballs, CTK-JS-003's
+strings, functions, contexts, dictionary objects), and prove it by running the programs that compile today with a
+collection at every allocation on mid, Wasm and native.
+
+### What I did
+
+- Read design-doc/01 in full, the design diary, CTK-JS-003's design-doc/01 (§5.1 heap, §5.6 functions, §5.8 host, §5.9
+  whole programs, §9 done-when) and its working diary, CTK-JS-002's design-doc/02 (§4.4 to §4.9, §8: the ten programs
+  are run *mixed*, the interpreter calling compiled code through boundary entries).
+- Read the code: `packages/mid/src/opt/gcroots.ts`, `ssa.ts` (the updater), `ir.ts` (`COLD`, `tk.attr`);
+  apps/js `src/rtq/{lib,heap,classes,externs,lower,types}.ts`, `src/{image,whole,engines,lower,boundary,tier}.ts`,
+  `runtime/base.rtq`.
+- Merged `origin/ctk-js-003/strings-functions` (35f5a8e) before writing code: merge commit de0f0e0, no conflicts (this
+  branch had no commits yet). It brings `whole.ts` (whole programs), `engines.ts` (runWhole on mid, wasm, native),
+  `values.rtq`, `builtins.rtq`, `strmethods.rtq`, and the root stack (globals 4 and 5) for the uniform call's arguments.
+- Wrote `scripts/01-whole-status.ts`: compiles each corpus program whole and runs it on the engines given.
+
+### What worked
+
+`node --conditions=ctk-source --stack-size=4000 scripts/01-whole-status.ts --engines wasm` (run from apps/js) on the merged tree:
+twelve programs compile whole and print node's output on Wasm: bailouts, counter, coverage, fib, gcd, longjumps,
+nested, nullish, oddballs, overflow, sum, throw. Three compile whole and abort at run time (`ctk-js: abort: a feature
+this build does not support yet`: CTK-JS-003's temporary number conversions): doubles, logic, mixed. The other fifteen
+do not compile whole (arrays, construct, for-in, `arguments`: CTK-JS-004).
+
+### What I learned
+
+- CTK-JS-003 already reserves argument areas on the root stack (`Rt.reserveRoots`, `callJS`) with `root_sp` at global 4
+  and its limit at 5, as design-doc/01 §5.3 asks.
+- Allocation is inline in every rtq builtin (`Rt.allocate`, used by rtq's `new` and `allocateHeapNumber`): its cold path
+  grows memory. The collector hooks in there: the cold path becomes a call of `AllocateRawSlow`.
+- `lower.ts`'s mixed mode (CTK-JS-002) resets `top` at every boundary entry and has no root stack; its memory does
+  not grow (256 pages). The stress mode must cover it too, since the ten programs run mixed.
+- `rtq/lower.ts` computes an element's address before evaluating the value stored there (`a.objects[i] = f()`): a
+  derived pointer live across a call if `f` allocates. To fix in phase B.
+- The toolkit's guide (`packages/toolkit/docs/guide.md`) has no section on mid or `keepGcRoots`; the pass is documented
+  by its module header and by apps/c's `docs/internals.md` ("GC roots"). Those are what phase A updates.
+
+### What was tricky to build
+
+- Nothing built yet.
+
+### What warrants a second pair of eyes
+
+- The mixed mode's boundary reset of `top` must become a reset to the start of the current semispace.
+
+### What should be done in the future
+
+- Phase A next.
+
+## Step 2: Phase A, the precise mode of keepGcRoots (commit 64d4c59)
+
+### What I did
+
+- `packages/mid/src/opt/gcroots.ts`: `keepGcRoots(ir, { mode: 'precise', isRoot, collectors, rootStack: { sp, limit,
+  overflow } })`, and a side table `GC_ROOT` that is `isRoot`'s default. Per function with a collecting call: the
+  roots (`isRoot`'s values and function parameters, closed under block parameters and `select`, no constants), live
+  across each collecting call (the conservative mode's liveness); a reservation in the entry (the entry's values move
+  to a new block; the entry compares `base + 8n` with `limit` and branches to a cold block that calls `overflow` and
+  traps); stores before each call (zeros in the unused words); volatile reloads after it; `sp` restored before `ret`,
+  tail calls and `exn.propagate`; the SSA repair with `SsaBuilder.updater` (each saved value a variable defined at its
+  definition and at each reload; a use in a block with a definition before it takes that one, otherwise the value at
+  the block's start, which for a block holding a definition is a parameter built over its predecessors); under
+  TK_CHECKS the derived-pointer check.
+- `packages/mid/test/gcroots-precise.test.ts`: a mock moving collector in mid (it moves every cell of a toy heap to the
+  other half, poisons the old cell, and updates the roots on the root stack), seven tests.
+- Design doc §5.3 and §7.1: the interface as built.
+
+### What worked
+
+- `npm test` in packages/mid: `ℹ tests 74 / ℹ pass 74 / ℹ fail 0` with TK_CHECKS off and on.
+
+### What didn't work
+
+- The first mock collector moved only the cells the roots named, so without the pass nothing moved and "missed without
+  the pass" failed (`actual: 90n, expected: 90n, operator: 'notStrictEqual'`); with two roots naming one cell it moved
+  the cell twice. Rewritten to move every cell of the current half.
+- `precise: an inlined callee …` gave `570056n !== 56n` even before inlining: a function's parameters are not values of
+  any block (`fn.params`), so `rootsOf` never saw them and the repair had no block for their definition. Fixed: roots
+  include `fn.params`, and a parameter is defined where the entry begins.
+
+### What I learned
+
+- The toolkit's guide has no section on mid's passes; `keepGcRoots` is documented by its module header (both modes now)
+  and apps/c's internals page (the conservative mode, unchanged).
+- packages/mid cannot reach the backends (they depend on it), so the pass's Wasm and native coverage comes from apps/js.
+
+## Step 3: Phase B, marks and the root pass in apps/js (commit 864b57f), and the second merge of CTK-JS-003
+
+### What I did
+
+- Merged `origin/ctk-js-003/strings-functions` (011c921: try/catch, new corpus programs trycatch, numtext, strmethods,
+  format) before phase B: merge commit f5460a4, no conflicts.
+- `src/rtq/gc.ts` (new): `tagged(v)`, the allocator's slow path behind `Rt.allocate`, `keepRoots`. Marks in
+  `rtq/lower.ts` (tagged expressions, parameters, catch bindings), `lower.ts` and `whole.ts` (values of representation
+  tagged), `boundary.ts` (arguments). An element store now evaluates the stored value before the element's address.
+
+### What worked
+
+- Every whole program printed what it printed before on mid, Wasm and native (`scripts/01-whole-status.ts`).
+
+### What didn't work
+
+- `npm test` in apps/js: 8 failures (generic.test.ts ×3: `TypeError: ref.get(...) is not a function`, coverage,
+  format.js ×2, trycatch.js ×2). The same 8 fail on CTK-JS-003's head without my changes (checked with `git stash -u`
+  at f5460a4): not mine. Because `npm test` chains the two modes with `&&`, its TK_CHECKS run never starts while they
+  fail; I run the two modes separately (`node --test` and `TK_CHECKS=1 node --test`).
+- ign's `trycatch` fails `verifySSA` (`jump (jump) in b11 uses %7, which does not dominate it`): CTK-JS-001/003's
+  translation, not mine; my status script no longer verifies ign before compiling whole.
+

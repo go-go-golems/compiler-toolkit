@@ -1,0 +1,8 @@
+not translated: f0 @20: CreateObjectLiteral [4], [4], #41: the literal's boilerplate: its contents are not in the listing
+not translated: __require @3: its handler table: try, catch and finally are not translated yet
+not translated: ../../../../../../home/manuel/code/wesen/2026-06-15--learn-grids/site/node_modules/ms/index.js @66: LdaConstant [5]: the constant is a number that is not integral (V8 prints six digits)
+not translated: plural @0: LdaConstant [0]: the constant is a number that is not integral (V8 prints six digits)
+uncaught Error: function f0 has no IR: node never called it during the capture, or it uses a bytecode the translator does not support
+DIFFERENT from node, which printed:
+172800000 3600000 -210000 1m 2 minutes 1 day
+

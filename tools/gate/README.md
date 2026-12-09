@@ -108,6 +108,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 | `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>`, `libc-test/<engine>` | c-testsuite, GCC's torture tests and wasi-libc's tests compiled by ctk-c | x64 |
 | `bench` | every build of every kernel against clang's checksum | x64 and arm64 |
 | `realworld/<project>/<engine>`, `realworld-rt/<project>/<engine>` | the real-world ladder (`apps/c/realworld`), one suite per project and engine | x64 |
+| `ladder/js` | apps/js's package ladder: pinned npm packages (ms … acorn, React's `renderToString`) captured under node 22 (fetched: `node-22.23.5`, `js-ladder`) and run on ign's interpreter against node's output; from `checkpoint` on, when a change edits apps/js | x64 and arm64 |
 | `gb/cpu-test`, `gb/pie-test`, `gb/image-check` | apps/gb: the interpreter against the SM83 specification, the P4's PIE renderer, each game's code image | x64 |
 
 **Native only by default.** Suites on the `interp` and `rv32emu` engines run only when asked for: with `--engines
@@ -123,6 +124,7 @@ emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a chan
 | wasi-libc's tests | (engine, test) | `native/libc_test_functional_argv.wasm` |
 | real-world harness (`apps/c/realworld`) | (project, engine, program, run) | `zlib/native/example/run`, key `zlib/native` |
 | bench check (`tools/bench`) | (build, kernel) | `ours/fib`, key `ours` |
+| the package ladder (`apps/js/ladder/ladder.ts`) | (rung) | `picomatch`, key `interp` |
 | package tests | none: `npm test` runs every file, one item | |
 
 **The hosts:**

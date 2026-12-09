@@ -113,7 +113,7 @@ for (const optimize of [false, true])
 for (const [engine, skip] of [['wasm', false], ['native', NO_NATIVE]] as [EngineName, string | false][])
   test(`the numbers-only programs print node's output with every function but the top level compiled (${engine})`, { skip }, () => {
     for (const program of NUMBERS_ONLY) {
-      const { out, runtime, tier } = interpret(fixture(program).listing, engine);
+      const { out, runtime, tier } = interpret(fixture(program).listing, engine, undefined, { source: fixture(program).source });
       assert.equal(out, fixture(program).stdout, program);
       const { module } = translate(importProgram(fixture(program).listing));
       // every function but the top level has a generic version, and the interpreter ran none of them
@@ -126,7 +126,7 @@ for (const [engine, skip] of [['wasm', false], ['native', NO_NATIVE]] as [Engine
 
 test('with int32 versions off (whole programs, design-doc/02 §4.9), the generic versions alone run every numbers-only program', () => {
   for (const program of NUMBERS_ONLY) {
-    const { out, runtime, tier } = interpret(fixture(program).listing, 'wasm', undefined, false);
+    const { out, runtime, tier } = interpret(fixture(program).listing, 'wasm', undefined, { int32: false, source: fixture(program).source });
     assert.equal(out, fixture(program).stdout, program);
     assert.ok([...tier!.program.functions.values()].every(f => f.int32 === null), program);
     assert.ok(!tier!.program.names.some(n => n.endsWith('#int32')), program);
@@ -168,4 +168,4 @@ test('coverage of the corpus: functions with an int32 version, with a generic ve
 });
 
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-const COVERAGE = { functions: 186, int32: 65, generic: 88 };
+const COVERAGE = { functions: 203, int32: 65, generic: 88 };

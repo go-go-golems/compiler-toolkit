@@ -19,7 +19,8 @@
 //      places, with the same strength, on the same architectures.
 //   5. CTK-038 added a workspace, apps/js: its two families are new, the npm workspace list names it, and the plans
 //      take its suites where a change reaches it (its type-check at `test`, its tests from `checkpoint` on). Taken out,
-//      every family and plan is as before.
+//      every family and plan is as before. CTK-039 added apps/js's package ladder, ladder/js (from `checkpoint` on,
+//      where a change edits apps/js), the same way.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -42,7 +43,7 @@ const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
 /** difference 5: the workspace CTK-038 added, its families and its entry in the npm workspace list */
-const ADDED = ['test/apps/js', 'typecheck/apps/js'];
+const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js'];
 const ADDED_NPM = 'apps/js=@go-go-golems/ctk-js';
 /** difference 4: redefined by CTK-032 */
 const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];

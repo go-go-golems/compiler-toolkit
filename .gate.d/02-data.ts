@@ -18,6 +18,12 @@ interface Pin {
  * them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts and ehdata.ts, apps/c/realworld/<project>/manifest.json */
 const loadIn = async (root: string, f: string): Promise<Record<string, unknown>> => (existsSync(join(root, f)) ? ((await import(pathToFileURL(join(root, f)).href)) as Record<string, unknown>) : {});
 
+/** the ladder's pin, as apps/js/ladder/fetch.ts's ladderPin computes it (the extraction is ctk-js-ladder-<its first 12>) */
+function ladderPin(manifest: string): string {
+  const m = JSON.parse(readFileSync(manifest, 'utf8')) as { packages: { name: string; version: string; sha256: string }[] };
+  return createHash('sha256').update(m.packages.map(p => `${p.name}@${p.version}:${p.sha256}`).join('\n')).digest('hex');
+}
+
 async function pins(root: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const load = (f: string) => loadIn(root, f);
@@ -30,6 +36,12 @@ async function pins(root: string): Promise<Record<string, string>> {
   if (spec) out['spec'] = spec.sha256;
   const eh = (await load('apps/wasm/src/spec/ehdata.ts'))['EH_DATA'] as Pin | undefined;
   if (eh) out['eh-spec'] = eh.sha256;
+  // apps/js (CTK-039): node v22.23.5, the node that captures (both architectures' archives), and the package ladder's
+  // tarballs; read as JSON, so that reading the configuration runs none of apps/js's code
+  const node22 = join(root, 'apps/js/tools/node22.json');
+  if (existsSync(node22)) out['node-22.23.5'] = Object.values((JSON.parse(readFileSync(node22, 'utf8')) as { sha256: Record<string, string> }).sha256).join('+');
+  const ladder = join(root, 'apps/js/ladder/manifest.json');
+  if (existsSync(ladder)) out['js-ladder'] = ladderPin(ladder);
   const dir = join(root, 'apps/c/realworld');
   if (existsSync(dir))
     for (const p of readdirSync(dir).sort()) {
@@ -59,6 +71,11 @@ export default async (g: GateConfig) => {
   // pinned WASI builds of wasm-tools and wabt, run under node:wasi; $CTK_THIRD_PARTY/<EH_DATA.name>
   const eh = (await loadIn(g.root, 'apps/wasm/src/spec/ehdata.ts'))['EH_DATA'] as Pin | undefined;
   g.fetch({ name: 'eh-spec', what: "the WebAssembly exception-handling spec scripts (apps/wasm/src/spec/ehdata.ts)", argv: ['node', 'apps/wasm/src/spec/ehdata.ts'], ...(eh ? { dir: eh.name } : {}) });
+  // apps/js (CTK-039): node v22.23.5 for the captures (apps/js/tools/node22.ts; the host's architecture's build, in
+  // node-v22.23.5-linux-<arch>: the x64 name is the one a submission looks for), and the package ladder's packages
+  g.fetch({ name: 'node-22.23.5', what: 'node v22.23.5, the node whose V8 apps/js captures with (apps/js/tools/node22.ts)', argv: ['node', 'apps/js/tools/node22.ts'], dir: 'node-v22.23.5-linux-x64' });
+  const ladder = join(g.root, 'apps/js/ladder/manifest.json');
+  g.fetch({ name: 'js-ladder', what: "apps/js's package ladder: pinned npm tarballs (apps/js/ladder/fetch.ts)", argv: ['node', 'apps/js/ladder/fetch.ts'], ...(existsSync(ladder) ? { dir: `ctk-js-ladder-${ladderPin(ladder).slice(0, 12)}` } : {}) });
   // ticket folders hold history (designs, diaries, one-off scripts): no workspace's code names one (refs.ts, the suite
   // check/ticket-references), so a change there reaches nothing
   g.inert(['ttmp/']);

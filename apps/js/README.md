@@ -30,6 +30,7 @@ npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq t
 | listing | `src/listing.ts` | V8's text to one record per function: instructions as bytes and text, constants, handlers |
 | decode | `src/bytecodes.ts`, `src/decode.ts` | bytes to bytecodes and operands, and back to V8's text (the importer's own check) |
 | program | `src/program.ts` | the program's functions among everything node compiled, linked through constant pools |
+| source | `src/source.ts` | what the listing does not print, recovered from the program's source (acorn): object and array literals' boilerplates, non-integral numbers, two-byte and long strings; refused when not exactly one candidate fits |
 | ign | `src/ir.ts`, `src/translate.ts` | the bytecode as SSA on blocks with parameters; every op has an eval over host values |
 | run | `src/runtime.ts` | the host runtime: globals, contexts, closures and calls for the interpreter |
 | tjs | `src/tjs.ts`, `src/speculate.ts` | typed JavaScript under two policies: int32 ops and checked ops that deoptimize where JavaScript leaves int32; and generic ops on tagged values (speculate nothing) for every function of the number world |
@@ -41,9 +42,18 @@ npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq t
 | rtq library | `src/rtq/heap.ts`, `lib.ts`, `number.ts` | the runtime's object model (Smis, HeapNumbers, Oddballs; a tagged value is an i64 with 32-bit Smis) and mid builders for it; the Number builtins built by hand |
 | rtq compiler | `src/rtq/ast.ts`, `syntax.ts`, `types.ts`, `check.ts`, `externs.ts`, `lower.ts` | the runtime language (step 4, phase 2): parser, checker, and lowering to the library; `runtime/*.rtq` is the runtime in it: `number.rtq` (Numbers) and `generic.rtq` (the generic operations on any value of the number world) |
 
-The bytecode table is that of V8 12.4.254.21, which node 22 contains. A capture (`npm run corpus`, or the commands above
-on a `.js` file) needs that node; everything else, the tests included, reads the listings kept in `corpus/` and runs
-on any node from 22.18.
+The bytecode table is that of V8 12.4.254.21, which node v22.23.5 contains. A capture (`npm run corpus`, the commands
+above on a `.js` file, the ladder, a few tests) needs that node: the running one when it is that version, else
+`$CTK_JS_NODE`, the third-party directory's (`$CTK_THIRD_PARTY`, else `_third_party` beside the repository) or
+`~/.cache/ctk-js`'s. `npm run node22` installs it into the third-party directory (pinned sha256s, `tools/node22.json`).
+Everything else reads the listings kept in `corpus/` and runs on any node from 22.18.
+
+**The package ladder** (`ladder/`): pinned npm packages (`ladder/manifest.json`, sha256 of each tarball), each rung a
+driver (`ladder/drivers/<rung>.js`) bundled with its packages by esbuild, captured under node 22 and run on ign's
+interpreter; a rung runs when the interpreter prints what node printed. `npm run ladder [rung…]` downloads the packages
+into the third-party directory (never into the repository) and prints, per rung, whether it runs and the functions
+translated. The rungs, in order: ms, fast-deep-equal, cookie, semver, picomatch, acorn, React's `renderToString`. The
+gate runs it as the suite `ladder/js`.
 
 `corpus/<name>.js` is a program, `<name>.listing` the listing of its own functions and `<name>.stdout` what node
 printed for it; `npm run corpus` makes the last two again.

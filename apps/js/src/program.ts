@@ -21,6 +21,7 @@
 import { decodeAll, printInstr } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { parseListing } from './listing.ts';
+import { recoverConstants } from './source.ts';
 import type { RawFunction, RawHandler } from './listing.ts';
 import { verifyFunction } from './verify.ts';
 
@@ -32,7 +33,19 @@ export type Constant =
   | { kind: 'smi'; value: number }
   /** the boilerplate of an object literal without properties in it (`{[k]: v}`: its properties are defined after) */
   | { kind: 'empty-object' }
+  /** a literal's boilerplate, recovered from the program's source (source.ts): its properties or elements */
+  | { kind: 'object-literal'; properties: [string, LiteralValue][] }
+  | { kind: 'array-literal'; elements: LiteralValue[] }
   | { kind: 'inexact'; what: string; text: string };
+
+/** one value of a boilerplate: a primitive, a hole (arrays), a nested boilerplate (copied anew each time), or a value
+ * the bytecode stores right after the literal is made (V8's `uninitialized`) */
+export type LiteralValue =
+  | { kind: 'value'; value: number | string | boolean | null | bigint }
+  | { kind: 'hole' }
+  | { kind: 'computed' }
+  | { kind: 'object'; properties: [string, LiteralValue][]; nullProto: boolean }
+  | { kind: 'array'; elements: LiteralValue[] };
 
 export interface BytecodeFunction {
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
@@ -176,8 +189,11 @@ export function programListing(listing: string, note = ''): string {
   return out.join('\n') + '\n';
 }
 
-/** The program of a capture's listing. */
-export function importProgram(listing: string): Program {
+/**
+ * The program of a capture's listing. With the program's source text (what the capture ran), the constants the listing
+ * does not give exactly are recovered from it where they can be (source.ts); without it they stay inexact.
+ */
+export function importProgram(listing: string, source?: string): Program {
   const { functions: raws, marked, modes } = parseListing(listing);
   if (marked.length !== 1) throw new ImportError(`expected one function marked by %DebugPrint, found ${marked.length}`);
   if (!modes[0]) throw new ImportError('the listing does not show whether the program is strict code (capture it again)');
@@ -195,16 +211,21 @@ export function importProgram(listing: string): Program {
     ids.add(id);
     return id;
   };
+  /** each function's parent: the function whose constant pool names it first */
+  const parents = new Map<string, string>();
   const visit = (raw: RawFunction, id: string): BytecodeFunction => {
     const f = importFunction(raw, id);
     functions.set(f.address, f);
     for (const c of f.constants) {
       if (c.kind !== 'function' || functions.has(c.address)) continue;
       const child = byAddress.get(c.address);
-      if (child) visit(child, idOf(child.name));
+      if (!child) continue;
+      parents.set(c.address, f.address);
+      visit(child, idOf(child.name));
     }
     return f;
   };
   const root = visit(rootRaw, 'main');
+  if (source !== undefined) recoverConstants(functions, root, parents, source);
   return { strict: modes[0] === 'strict', root, functions };
 }

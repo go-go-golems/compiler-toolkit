@@ -8,9 +8,11 @@ import { HostRuntime, compileProgram, importProgram, translate } from '../src/in
 import type { EngineName, Tier } from '../src/index.ts';
 
 /** run a translated program with a console that collects what it prints; `compiled`: with its compiled code first, on
- * this engine (CTK-040's tier: int32 versions, then generic versions) */
-export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void, int32 = true): { out: string; runtime: HostRuntime; tier: Tier | null } {
-  const { module, skipped } = translate(importProgram(listing));
+ * this engine (CTK-040's tier: int32 versions, then generic versions); `source`: the program's source, from which
+ * CTK-039 recovers constants */
+export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void, opts: { int32?: boolean; source?: string } = {}): { out: string; runtime: HostRuntime; tier: Tier | null } {
+  const int32 = opts.int32 !== false;
+  const { module, skipped } = translate(importProgram(listing, opts.source));
   assert.deepEqual(skipped.map(s => s.error.message), []);
   module.apply(tk.std.verifySSA);
   let out = '';

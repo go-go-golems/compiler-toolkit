@@ -121,7 +121,8 @@ export default (g: GateConfig) => {
   // apps/js's package ladder (CTK-JS-001): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
   // driver, captured under node v22.23.5 and run on the ign interpreter; a rung passes when the interpreter prints what
   // node printed. One item per rung, record key `interp` (ign's interpreter: not one of the slow engines of
-  // g.onRequest, which are apps/wasm's and the RV32 emulator)
+  // g.onRequest, which are apps/wasm's and the RV32 emulator), and keys `mid`, `wasm`, `native` for the program compiled
+  // whole (CTK-JS-003), which fail with the ops that keep it from compiling until CTK-JS-004
   g.suite({
     name: 'ladder/js',
     what: "apps/js's package ladder on the ign interpreter, against node 22",
@@ -136,7 +137,8 @@ export default (g: GateConfig) => {
     workspaces: ['apps/js'],
     inputs: { own: ['package.json', 'src/**', 'ladder/**', 'tools/node22.*'], tools: ['node'] },
     fetch: ['node-22.23.5', 'js-ladder'],
-    expect: { interp: at(7) },
+    // CTK-JS-003: the program compiled whole, per engine (no rung compiles whole before CTK-JS-004)
+    expect: { interp: at(7), mid: at(0), wasm: at(0), native: at(0) },
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

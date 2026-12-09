@@ -227,3 +227,23 @@ differences (a generated pattern with `\777`). All 12 planted faults now fail th
   refused by the permission classifier, rightly: other agents run such tests).
 - `CTK_TEST_JOBS=4 npm test` in apps/js after the fix: checks off `tests 300, pass 300, fail 0`; checks on
   `tests 300, pass 299, skipped 1` (mid's regexp run, by design), `EXIT 0`.
+
+## Step 6: The gate
+
+### What I did
+
+- `npm run gate -- plan test --base 4b99dd9`: 21 demands. The merges of CTK-JS-003's branch (and through it main)
+  count as this branch's changes against 4b99dd9, so the plan takes every workspace main changed.
+- `npm run gate -- test --base 4b99dd9 --detach` → **r2310** (tree 093affd3be58e4f7, HEAD 931c11e), waited with
+  `npm run gate -- wait r2310`. Verdict **FAIL** after 16:00: 813 items, 811 passed, 2 failed:
+  - `test/apps/js @arm64` (bling, j2312): checks-off 295 passed, 5 failed, all CTK-JS-003's: `numtext.js` (interpreted,
+    fresh capture, compiled) and `ParseInt: radixes, prefixes, long digit strings` / `strings to numbers` on the
+    interpreter and Wasm: `parseInt("9007199254740993", 36)`-like long digit strings print `1.9896986116031812e+24`
+    where node printed `1.9896986116031807e+24` (interp.test.ts:66). Checks-on did not run (the first mode failed).
+  - `test/tools/gate @x64` (uu, j2313): one planner test, `#26 (the sema/lower split (CTK-025), merged as 6e334e7):
+    test and checkpoint as expected …`: from main's gate changes.
+  - Every regexp test passed on both hosts: on bling (AArch64) Wasm 3.5 s, native 4.1 s, mid 11.4 s; on uu (x64) both
+    modes. `test/apps/js @x64`: checks-off 300, checks-on 299 (1 skipped).
+- No `checkpoint`: the guide says to send one only on a tree whose `test` passed, and both failures are outside this
+  ticket's files (CTK-JS-003's conversions and main's gate). CTK-JS-003 has a checkpoint running on a later head
+  (r2290 on 9ffaf0a, not yet on origin when I fetched; I merged b5e96d4).

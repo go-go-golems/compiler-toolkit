@@ -1,13 +1,45 @@
-// base.rtq — the object model every runtime file uses (the rtq document §4). Smi and the machine types are built into
-// the compiler; the classes here are the heap layouts of src/rtq/heap.ts, which phase 3 generates from them (until then
-// test/rtq-compiler.test.ts checks that the two agree under both taggings).
+// base.rtq — the object model every runtime file uses (the rtq document §4, CTK-041 design-doc/01 §5). Smi and the
+// machine types are built into the compiler; the classes here are the heap's layouts: the checker numbers their
+// instance types (subclasses contiguous), and classes.ts generates from them what the host and the image need (the
+// roots' contents, the image's objects, HeapView's readers). heap.ts holds only the roots' addresses.
 
-class HeapObject { map: Map; }
-class Map extends HeapObject { instanceType: int32; }
+@abstract class HeapObject { map: Map; }
+// a map: bitField bit 0 callable, 1 constructor, 2 dictionary map, 3 extensible; prototype: a JSReceiver or null
+class Map extends HeapObject { instanceType: int32; instanceSize: int32; bitField: int32; prototype: Object; }
 class Oddball extends HeapObject { toNumber: float64; kind: int32; }
+
+// ---------------------------------------------------------------- names and strings (design-doc/01 §5.2)
+// hashField: 0 until computed; then bit 0 set, bit 1 "a canonical array index", bits 2 to 31 the hash
+@abstract class Name extends HeapObject { hashField: uint32; }
+@abstract class String extends Name { length: int32; }
+@abstract class OneByteString extends String {}
+class SeqOneByteString extends OneByteString { chars[length]: uint8; }
+class InternalizedOneByteString extends SeqOneByteString {}
+class ConsOneByteString extends OneByteString { first: String; second: String; }
+@abstract class TwoByteString extends String {}
+class SeqTwoByteString extends TwoByteString { chars[length]: uint16; }
+class InternalizedTwoByteString extends SeqTwoByteString {}
+class ConsTwoByteString extends TwoByteString { first: String; second: String; }
+
+// ---------------------------------------------------------------- arrays
+@abstract class FixedArrayBase extends HeapObject { length: int32; }
+class FixedArray extends FixedArrayBase { objects[length]: Object; }
+class ByteArray extends FixedArrayBase { bytes[length]: uint8; }
+// slot 0 V8's scope info (undefined here), slot 1 the enclosing context, slots 2… the variables
+class Context extends FixedArray {}
+
+// ---------------------------------------------------------------- objects and functions (design-doc/01 §5.5, §5.6)
+// properties: the empty fixed array or a NameDictionary (a FixedArray: design-doc/01 §5.5)
+@abstract class JSReceiver extends HeapObject { properties: FixedArray; }
+class JSObject extends JSReceiver { elements: FixedArrayBase; }
+class JSGlobalObject extends JSObject {}
+// flags: bit 0 strict, bit 1 reads its arguments (argv), bit 2 has no IR (a stub); code: its index in the function table
+class SharedFunctionInfo extends HeapObject { name: String; formalParameterCount: Smi; flags: int32; code: int32; }
+class JSFunction extends JSObject { shared: SharedFunctionInfo; context: Context; code: int32; }
 
 type Object = Smi | HeapObject;
 type Boolean = Oddball;
+type JSAny = Object;
 
 extern macro SmiTag(int32): Smi;
 extern macro SmiUntag(Smi): int32;
@@ -18,4 +50,8 @@ extern macro UndefinedConstant(): Oddball;
 extern macro NullConstant(): Oddball;
 extern macro TrueConstant(): Boolean;
 extern macro FalseConstant(): Boolean;
+extern macro TheHoleConstant(): Oddball;
+extern macro ExceptionConstant(): Oddball;
+extern macro EmptyStringConstant(): String;
+extern macro EmptyFixedArrayConstant(): FixedArray;
 extern macro SelectBooleanConstant(bool): Boolean;

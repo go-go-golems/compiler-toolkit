@@ -13,6 +13,10 @@ import type { Label, Rt } from './lib.ts';
 type V = AnyValue;
 export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
 
+/** the extern macros that may throw a JavaScript exception (besides every transitioning one): after a call of one, the
+ * lowering tests for a pending exception (design-doc/01 §5.7.2) */
+export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
+
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),
@@ -54,4 +58,13 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   TrueConstant: rt => rt.oddball('true'),
   FalseConstant: rt => rt.oddball('false'),
   SelectBooleanConstant: (rt, [c]) => rt.booleanFrom(c),
+  TheHoleConstant: rt => rt.root('the_hole'),
+  ExceptionConstant: rt => rt.root('exception'),
+  EmptyStringConstant: rt => rt.root('empty_string'),
+  EmptyFixedArrayConstant: rt => rt.root('empty_fixed_array'),
+  // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
+  Throw: (rt, [v]) => {
+    rt.setPending(v);
+    return undefined;
+  },
 };

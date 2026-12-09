@@ -17,8 +17,15 @@
 // to global 1 (`limit`). The fixed objects are one table (fixedObjects), which the host's view and the runtime's
 // InitHeap (lib.ts) both write.
 //
+// CTK-041 (design-doc/01 §5.1) grows this to the heap of rtq's classes: the roots (ROOT_MAPS, the oddballs with the_hole
+// and exception, the empty string and fixed array) at fixed addresses from 16, the host space from 2048, a program's
+// image from 4096 (image.ts), then the root stack and the allocation space. What the roots hold is generated from the
+// classes of runtime/*.rtq (classes.ts); the comments above describe the number world's three classes.
+//
 // Field offsets follow V8's convention: a field at byte offset k of an object at tagged pointer o is at o + k - 1, so
 // a load can take the tagged pointer as its address and k - 1 as its constant offset.
+
+import { classInfo, emptyStringHashField } from './classes.ts';
 
 /**
  * How wide a tagged value is (the rtq document's first open question, §11): what it costs is a field's size, and what
@@ -51,12 +58,14 @@ export const SMI_MIN = TAGGING.smiMin;
 export const SMI_MAX = TAGGING.smiMax;
 export const HEAP_OBJECT_TAG = 1;
 
-export const InstanceType = { Map: 1, HeapNumber: 2, Oddball: 3 } as const;
-/** an Oddball's kind field */
-export const OddballKind = { undefined: 0, null: 1, true: 2, false: 3 } as const;
+/** an Oddball's kind field (the_hole: a variable in its temporal dead zone and a deleted dictionary key; exception: the
+ * sentinel a call returns when it threw, CTK-041 design-doc/01 §5.7, never a value JavaScript sees) */
+export const OddballKind = { undefined: 0, null: 1, true: 2, false: 3, the_hole: 4, exception: 5 } as const;
 export type OddballName = keyof typeof OddballKind;
+/** the oddballs a program can see as values */
+export const VALUE_ODDBALLS = ['undefined', 'null', 'true', 'false'] as const;
 
-/** byte offsets of fields, from the object's address, for a tagging */
+/** byte offsets of fields, from the object's address, for a tagging (they agree with base.rtq's classes: a test) */
 export const fieldsOf = (t: Tagging) =>
   ({
     map: 0,
@@ -69,53 +78,140 @@ export const FIELD = fieldsOf(TAGGING);
 
 export const SIZE = { heapNumber: 16, oddball: 24 } as const;
 
+/**
+ * The roots: the objects at fixed addresses (CTK-041 design-doc/01 §5.1). Each map of ROOT_MAPS takes a 32-byte slot
+ * from 16 (a Map is 32 bytes with an i64 tagging), then each oddball a 32-byte slot, then the empty string and the empty
+ * fixed array, 16 bytes each. What the objects hold (instance types, sizes) comes from rtq's classes (classes.ts); only
+ * their addresses are fixed here, so that compiled code and the host can name them as constants.
+ *
+ * A map named after a class is the one map of that class; the others are maps of classes with several (JSFunction's
+ * sloppy and strict maps, the dictionary maps of plain objects), with the bits and the prototype the image gives them.
+ */
+export interface RootMap {
+  /** the class of the objects that have this map */
+  cls: string;
+  /** Map.bitField: 1 callable, 2 constructor, 4 dictionary map, 8 extensible */
+  bits: number;
+  /** the image object that is the prototype of objects with this map (null: none, or not a JSReceiver) */
+  prototype: string | null;
+}
+export const MAP_BITS = { callable: 1, constructor: 2, dictionary: 4, extensible: 8 } as const;
+const plain = (cls: string): RootMap => ({ cls, bits: 0, prototype: null });
+export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
+  Map: plain('Map'),
+  HeapNumber: plain('HeapNumber'),
+  Oddball: plain('Oddball'),
+  SeqOneByteString: plain('SeqOneByteString'),
+  InternalizedOneByteString: plain('InternalizedOneByteString'),
+  ConsOneByteString: plain('ConsOneByteString'),
+  SeqTwoByteString: plain('SeqTwoByteString'),
+  InternalizedTwoByteString: plain('InternalizedTwoByteString'),
+  ConsTwoByteString: plain('ConsTwoByteString'),
+  FixedArray: plain('FixedArray'),
+  ByteArray: plain('ByteArray'),
+  Context: plain('Context'),
+  SharedFunctionInfo: plain('SharedFunctionInfo'),
+  JSGlobalObject: { cls: 'JSGlobalObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'ObjectPrototype' },
+  SloppyFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
+  StrictFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
+  ObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'ObjectPrototype' },
+  NullPrototypeObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: null },
+};
+const MAP_SLOT = 32;
+const ODDBALL_SLOT = 32;
+const rootMapNames = Object.keys(ROOT_MAPS);
+const oddballBase = 16 + rootMapNames.length * MAP_SLOT;
+const emptyBase = oddballBase + Object.keys(OddballKind).length * ODDBALL_SLOT;
+/** the address (not the tagged pointer) of each root */
+export const ROOT_ADDRESS: Readonly<Record<string, number>> = {
+  ...Object.fromEntries(rootMapNames.map((n, i) => [n, 16 + i * MAP_SLOT])),
+  ...Object.fromEntries(Object.keys(OddballKind).map((n, i) => [n, oddballBase + i * ODDBALL_SLOT])),
+  empty_string: emptyBase,
+  empty_fixed_array: emptyBase + 16,
+};
+/** the tagged pointer of a root */
+export const root = (name: string): number => {
+  const at = ROOT_ADDRESS[name];
+  if (at === undefined) throw new Error(`no root ${name}`);
+  return at + HEAP_OBJECT_TAG;
+};
+
 export const LAYOUT = {
-  metaMap: 16,
-  heapNumberMap: 32,
-  oddballMap: 48,
-  undefined: 64,
-  null: 96,
-  true: 128,
-  false: 160,
-  hostSpace: 1024,
+  metaMap: ROOT_ADDRESS.Map,
+  heapNumberMap: ROOT_ADDRESS.HeapNumber,
+  oddballMap: ROOT_ADDRESS.Oddball,
+  undefined: ROOT_ADDRESS.undefined,
+  null: ROOT_ADDRESS.null,
+  true: ROOT_ADDRESS.true,
+  false: ROOT_ADDRESS.false,
+  /** the end of the roots */
+  rootsEnd: emptyBase + 32,
+  hostSpace: 2048,
   allocationStart: 4096,
   allocationLimit: 65536,
 } as const;
+if (LAYOUT.rootsEnd > LAYOUT.hostSpace) throw new Error(`the roots (to ${LAYOUT.rootsEnd}) overlap the host space`);
 
-export const META_MAP = LAYOUT.metaMap + HEAP_OBJECT_TAG;
-export const HEAP_NUMBER_MAP = LAYOUT.heapNumberMap + HEAP_OBJECT_TAG;
-export const ODDBALL_MAP = LAYOUT.oddballMap + HEAP_OBJECT_TAG;
+export const META_MAP = root('Map');
+export const HEAP_NUMBER_MAP = root('HeapNumber');
+export const ODDBALL_MAP = root('Oddball');
 /** the classes whose every object has one map, at a fixed address: a typeswitch tells them apart by comparing the map
- * (rtq's map tests; the rtq document §4). The other classes get maps with phase 3's generated heap constants. */
-export const CLASS_MAPS: Readonly<Record<string, number>> = { Map: META_MAP, HeapNumber: HEAP_NUMBER_MAP, Oddball: ODDBALL_MAP };
+ * (rtq's map tests; the rtq document §4). Other classes are told apart by their instance types. */
+export const CLASS_MAPS: Readonly<Record<string, number>> = Object.fromEntries(rootMapNames.filter(n => ROOT_MAPS[n].cls === n).map(n => [n, root(n)]));
 /** the tagged pointer of each Oddball */
-export const ODDBALL: Readonly<Record<OddballName, number>> = {
-  undefined: LAYOUT.undefined + HEAP_OBJECT_TAG,
-  null: LAYOUT.null + HEAP_OBJECT_TAG,
-  true: LAYOUT.true + HEAP_OBJECT_TAG,
-  false: LAYOUT.false + HEAP_OBJECT_TAG,
-};
-const ODDBALL_TO_NUMBER: Readonly<Record<OddballName, number>> = { undefined: NaN, null: 0, true: 1, false: 0 };
-const ODDBALL_VALUE: Readonly<Record<OddballName, unknown>> = { undefined: undefined, null: null, true: true, false: false };
+export const ODDBALL: Readonly<Record<OddballName, number>> = Object.fromEntries(Object.keys(OddballKind).map(n => [n, root(n)])) as Record<OddballName, number>;
+const ODDBALL_TO_NUMBER: Readonly<Record<OddballName, number>> = { undefined: NaN, null: 0, true: 1, false: 0, the_hole: NaN, exception: NaN };
+const ODDBALL_VALUE: Readonly<Record<OddballName, unknown>> = { undefined: undefined, null: null, true: true, false: false, the_hole: Symbol.for('the_hole'), exception: Symbol.for('exception') };
+
+/** what the roots' contents need from rtq's classes: each class's instance type and layout (classes.ts gives it) */
+export interface ClassInfo {
+  instanceType(cls: string): number;
+  /** a class's fixed size in bytes, 0 for a class with an indexed field */
+  instanceSize(cls: string): number;
+  /** a field's offset */
+  offset(cls: string, field: string): number;
+}
 
 /** a field of a fixed object: its byte offset, how it is stored, its value (a tagged field holds a tagged pointer) */
 export type FixedField = [offset: number, kind: 'tagged' | 'i32' | 'f64', value: number];
-/** the objects at fixed addresses, field by field: the maps and the Oddballs */
-export function fixedObjects(t: Tagging): { at: number; fields: FixedField[] }[] {
+/** the objects at fixed addresses, field by field: the maps, the Oddballs, the empty string and fixed array. A map's
+ * prototype is null here; the image of a program writes the real one (image.ts). */
+export function fixedObjects(t: Tagging, info: ClassInfo = classInfo()): { at: number; fields: FixedField[] }[] {
   const f = fieldsOf(t);
-  const map = (at: number, type: number) => ({ at, fields: [[f.map, 'tagged', META_MAP], [f.mapInstanceType, 'i32', type]] as FixedField[] });
+  const nul = root('null');
+  const map = (name: string) => {
+    const m = ROOT_MAPS[name];
+    return {
+      at: ROOT_ADDRESS[name],
+      fields: [
+        [f.map, 'tagged', META_MAP],
+        [info.offset('Map', 'instanceType'), 'i32', info.instanceType(m.cls)],
+        [info.offset('Map', 'instanceSize'), 'i32', info.instanceSize(m.cls)],
+        [info.offset('Map', 'bitField'), 'i32', m.bits],
+        [info.offset('Map', 'prototype'), 'tagged', nul],
+      ] as FixedField[],
+    };
+  };
   return [
-    map(LAYOUT.metaMap, InstanceType.Map),
-    map(LAYOUT.heapNumberMap, InstanceType.HeapNumber),
-    map(LAYOUT.oddballMap, InstanceType.Oddball),
+    ...rootMapNames.map(map),
     ...(Object.keys(OddballKind) as OddballName[]).map(name => ({
-      at: LAYOUT[name],
+      at: ROOT_ADDRESS[name],
       fields: [
         [f.map, 'tagged', ODDBALL_MAP],
         [f.oddballToNumber, 'f64', ODDBALL_TO_NUMBER[name]],
         [f.oddballKind, 'i32', OddballKind[name]],
       ] as FixedField[],
     })),
+    // the empty string: internalized, one-byte, its hash computed (the hash of no code units: classes.ts STRING_HASH)
+    {
+      at: ROOT_ADDRESS.empty_string,
+      fields: [
+        [f.map, 'tagged', root('InternalizedOneByteString')],
+        [info.offset('Name', 'hashField'), 'i32', emptyStringHashField()],
+        [info.offset('String', 'length'), 'i32', 0],
+      ] as FixedField[],
+    },
+    { at: ROOT_ADDRESS.empty_fixed_array, fields: [[f.map, 'tagged', root('FixedArray')], [info.offset('FixedArrayBase', 'length'), 'i32', 0]] as FixedField[] },
   ];
 }
 
@@ -148,7 +244,7 @@ export class HeapView {
     return this.tagging.type === 'i32' ? at + HEAP_OBJECT_TAG : BigInt(at + HEAP_OBJECT_TAG);
   }
 
-  /** write the fixed objects: the maps and the Oddballs */
+  /** write the fixed objects: the maps, the Oddballs, the empty string and fixed array */
   init(): this {
     for (const { at, fields } of fixedObjects(this.tagging))
       for (const [offset, kind, value] of fields)

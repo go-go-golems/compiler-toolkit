@@ -15,23 +15,53 @@
 import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
-import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects } from './heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects, root } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
 
 type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
 
-/** the globals of a runtime module: the allocation pointer and its limit, and the reason of the last abort (0: none),
- * exported as `abort` so that every engine can read it after a trap */
-export const GLOBAL = { top: 0, limit: 1, abort: 2 } as const;
+/**
+ * The globals of a runtime module (CTK-041 design-doc/01 §5.1; CTK-043 design-doc/01 §5.3):
+ *
+ *   0 top                the allocation pointer (i32)
+ *   1 limit              the end of the allocation space (i32)
+ *   2 pending_exception  the value being thrown (tagged), the_hole when none (design-doc/01 §5.7)
+ *   3 gc_interval        CTK-043's stress interval (i32), declared now so that the numbering stays
+ *   4 root_sp            the root stack's pointer (i32): the arguments of calls in progress (CTK-040 design-doc/02 §4.9)
+ *   5 root_limit         the root stack's end (i32)
+ *   6 abort              the reason of the last abort (i32, 0: none), exported as `abort` so that every engine can read
+ *                        it after a trap (CTK-040 design-doc/02 §4.6; it was global 2 there)
+ */
+export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6 } as const;
 
 /** why compiled code aborted: the value of the global `abort` after its trap (the CTK-040 design §4.6) */
-export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3 } as const;
+export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6 } as const;
 export const ABORT_REASONS: Readonly<Record<number, string>> = {
-  [ABORT.heapExhausted]: 'the allocation space is used up (there is no collector before CTK-043)',
+  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow (there is no collector before CTK-043)',
   [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-041 and CTK-042)',
   [ABORT.boundaryValue]: 'a result that is not a number or an oddball crossed to the interpreter',
+  [ABORT.rootStackOverflow]: 'the root stack overflowed (too deep a recursion)',
+  [ABORT.unsupported]: 'a feature compiled code does not have yet was reached (objects and the library beyond CTK-041: CTK-042, CTK-044)',
+  [ABORT.internal]: 'an internal error of the runtime',
 };
+
+/** the memory of a runtime module: its first size in 64 KiB pages and the most it may grow to, where the allocation
+ * space starts (it ends where the memory ends, and grows with it), and the root stack */
+export interface MemoryPlan {
+  pages: number;
+  /** the most pages memory.grow may reach; equal to `pages` for a memory that does not grow */
+  maxPages?: number;
+  start: number;
+  rootStack?: { base: number; size: number };
+}
+
+/** what rtq's lowering asks of a program's image (image.ts): the tagged pointer of an internalized string, of a named
+ * image object */
+export interface ImageRefs {
+  string(s: string): number;
+  object(name: string): number;
+}
 
 export interface Label {
   readonly block: Block<any>;
@@ -52,15 +82,35 @@ export class RuntimeModule {
   readonly tagging: Tagging;
   readonly tagged: MidType;
   /** the memory: its size in 64 KiB pages, and where the allocation space starts (it ends with the memory) */
-  readonly memory: { pages: number; start: number };
+  readonly memory: MemoryPlan;
+  /** the imported functions, which come first in the function index space */
+  readonly imports: { module: string; name: string }[] = [];
+  /** the function table (table 0): function names, by table index */
+  readonly table: string[] = [];
+  /** the program's image, for string constants and named image objects (none in a module of builtins alone) */
+  image: ImageRefs | null = null;
   /** the bytes the module's memory starts with: active data segments */
   readonly datas: { at: number; bytes: Uint8Array }[] = [];
   /** which functions the module exports (by default every one) */
   exported: (name: string) => boolean = () => true;
-  constructor(tagging: Tagging = TAGGING, memory: { pages: number; start: number } = { pages: 1, start: LAYOUT.allocationStart }) {
+  constructor(tagging: Tagging = TAGGING, memory: MemoryPlan = { pages: 1, start: LAYOUT.allocationStart }) {
     this.tagging = tagging;
     this.tagged = tagging.type;
     this.memory = memory;
+  }
+
+  /** import a function (before any function is declared: imports come first in the index space) */
+  importFunction(module: string, name: string, params: MidType[], results: MidType[]): number {
+    if (this.order.length > this.imports.length) throw new Error(`import ${module}.${name}: imports come before every declared function`);
+    this.imports.push({ module, name });
+    return this.declare(name, params, results);
+  }
+
+  /** a function's index in the table, adding it the first time */
+  tableIndex(name: string): number {
+    let i = this.table.indexOf(name);
+    if (i < 0) i = this.table.push(name) - 1;
+    return i;
   }
 
   /** declare a function, so that calls to it can be built before its body */
@@ -92,7 +142,8 @@ export class RuntimeModule {
   /** the module with its description, ready for the interpreter (`context`) or the Wasm backend */
   finish(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
     const names = [...this.order];
-    for (const n of names) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
+    const nImports = this.imports.length;
+    for (const n of names.slice(nImports)) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
     const types: FuncType[] = [];
     const typeIndex = (s: Sig) => {
       const key = JSON.stringify(s);
@@ -100,25 +151,23 @@ export class RuntimeModule {
       if (i < 0) i = types.push({ params: s.params, results: s.results } as FuncType) - 1;
       return i;
     };
-    const funcs = names.map(n => typeIndex(this.sig(n)));
-    const globals = [
-      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: this.memory.start }] },
-      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: this.memory.pages * PAGE }] },
-      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] },
-    ];
-    const meta: ModuleMeta = { fnNames: names, funcTypes: funcs.map(i => types[i]), types, imports: 0, globals: globals.map(g => g.type), tables: [] } as ModuleMeta;
+    const allTypes = names.map(n => typeIndex(this.sig(n)));
+    const funcs = allTypes.slice(nImports);
+    const globals = moduleGlobals(this);
+    const tables = this.table.length ? [{ elem: 'funcref', limits: { min: this.table.length, max: this.table.length } }] : [];
+    const meta: ModuleMeta = { fnNames: names, funcTypes: allTypes.map(i => types[i]), types, imports: nImports, globals: globals.map(g => g.type), tables } as ModuleMeta;
     Object.assign(this.ir.meta, meta);
     const shell = {
       types,
-      imports: [],
+      imports: this.imports.map((im, k) => ({ module: im.module, name: im.name, desc: { kind: 'func', type: allTypes[k] } })),
       funcs,
-      tables: [],
+      tables,
       tags: [],
-      mems: [{ limits: { min: this.memory.pages, max: this.memory.pages } }],
+      mems: [{ limits: { min: this.memory.pages, max: this.memory.maxPages ?? this.memory.pages } }],
       globals,
       exports: [...names.filter(this.exported).map(n => ({ name: n, kind: 'func', index: names.indexOf(n) })), { name: 'memory', kind: 'memory', index: 0 }, { name: 'abort', kind: 'global', index: GLOBAL.abort }],
       start: null,
-      elems: [],
+      elems: this.table.length ? [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 0 }], init: this.table.map(n => [{ op: 'ref.func', x: this.index(n) }]) }] : [],
       datas: this.datas.map(d => ({ mode: 'active', memory: 0, offset: [{ op: 'i32.const', value: d.at }], bytes: d.bytes })),
       codes: funcs.map(t => ({ type: t, locals: [], body: [] })),
       dataCount: null,
@@ -131,6 +180,22 @@ export class RuntimeModule {
 
 /** the bytes of a Wasm page */
 export const PAGE = 65536;
+
+/** a module's globals (GLOBAL), with their first values */
+function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): { type: { type: MidType; mutable: boolean }; init: { op: string; value: number | bigint }[] }[] {
+  const i32 = (value: number) => ({ type: { type: 'i32' as MidType, mutable: true }, init: [{ op: 'i32.const', value }] });
+  const hole = root('the_hole');
+  const rs = m.memory.rootStack ?? { base: 0, size: 0 };
+  return [
+    i32(m.memory.start),
+    i32(m.memory.pages * PAGE),
+    m.tagging.type === 'i64' ? { type: { type: 'i64', mutable: true }, init: [{ op: 'i64.const', value: BigInt(hole) }] } : i32(hole),
+    i32(0),
+    i32(rs.base),
+    i32(rs.base + rs.size),
+    i32(0),
+  ];
+}
 
 /** a context for mid's interpreter: the module's memory with its data written, its globals, calls between its
  * functions (a module of a RuntimeModule: by default one page, as the probes use) */
@@ -146,7 +211,7 @@ export function interpreterContext(ir: ModuleOf<MidIR>, names: string[], m?: Run
     dv,
     mem0: () => ({ u8, dv, size: buf.byteLength, pages: 1, grow: () => -1, fill: fail('memory.fill'), copyWithin: fail('memory.copy') }),
     strictBounds: false,
-    globals: [{ value: memory.start }, { value: memory.pages * PAGE }, { value: 0 }],
+    globals: moduleGlobals({ memory, tagging: m?.tagging ?? TAGGING }).map(g => ({ value: g.init[0].value })),
     stackPointer: null,
     tables: [],
     funcs: [],
@@ -415,18 +480,103 @@ export class Rt {
   /** `size` bytes from the allocation space: their address, untagged. The prototype traps when the space is used up;
    * the real allocator calls the collector there (step 6). */
   allocateRaw(size: number): V {
+    return this.allocate(this.int32(size));
+  }
+
+  /** `size` bytes (an i32, a multiple of 8) from the allocation space: their address, untagged. When they do not fit, a
+   * memory that may grow grows by at least the request and at least 1 MiB (design-doc/01 §5.1); one that may not, or
+   * whose growth fails, aborts. There is no collector before CTK-043. */
+  allocate(size: V): V {
     const b = this.b;
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
-    const next = b['i32.add'](top, this.int32(size));
+    const next = b['i32.add'](top, size);
     const full = this.label('heap_full');
+    const done = this.label('allocated');
     this.markCold(full);
-    this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.limit, ty: 'i32' })), full);
-    b['global.set'](next, { global: GLOBAL.top });
-    const here = b.current;
+    // past the limit, or wrapped around 2^32
+    this.branchOut(b['i32.or'](b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.limit, ty: 'i32' })), b['i32.lt_u'](next, top)), full);
+    this.goto(done);
     this.bind(full);
-    this.abort(ABORT.heapExhausted);
-    b.at(here);
+    const grows = (this.module.memory.maxPages ?? this.module.memory.pages) > this.module.memory.pages;
+    if (grows) {
+      this.cold(() => {
+        const limit = b['global.get']({ global: GLOBAL.limit, ty: 'i32' });
+        const short = b['i32.sub'](next, limit);
+        const want = b['i32.shr_u'](b['i32.add'](short, this.int32(PAGE - 1)), this.int32(16));
+        const pages = b.select(want, this.int32(16), b['i32.gt_u'](want, this.int32(16)));
+        const failed = this.label('grow_failed');
+        this.branchOut(b['i32.or'](b['i32.lt_u'](next, top), b['i32.eq'](b['memory.grow'](pages), this.int32(-1))), failed);
+        b['global.set'](b['i32.add'](limit, b['i32.shl'](pages, this.int32(16))), { global: GLOBAL.limit });
+        this.goto(done);
+        this.bind(failed);
+        this.abort(ABORT.heapExhausted);
+      });
+    } else this.abort(ABORT.heapExhausted);
+    this.bind(done);
+    b['global.set'](next, { global: GLOBAL.top });
     return top;
+  }
+
+  // ---------------------------------------------------------------- roots, fields of any class, exceptions (CTK-041)
+  /** a root (heap.ts ROOT_ADDRESS) as a tagged constant */
+  root(name: string): V {
+    return this.taggedConst(root(name));
+  }
+  /** the address of byte offset k of the object at tagged pointer o, for a load or store: its base and constant offset */
+  at(o: V, k: number): { addr: V; offset: number } {
+    return this.fieldAt(o, k);
+  }
+  /** load a field of mid type `type` (narrow: 'u8' or 'u16', zero-extended to an i32) at byte offset k of o, or at
+   * `addr` + offset when the address is computed */
+  load(where: { addr: V; offset: number }, type: MidType | 'u8' | 'u16'): V {
+    const b = this.b;
+    const { addr, offset } = where;
+    if (type === 'u8') return b['i32.load8_u'](addr, { offset, align: 0 });
+    if (type === 'u16') return b['i32.load16_u'](addr, { offset, align: 1 });
+    if (type === 'f64') return b['f64.load'](addr, { offset, align: 3 });
+    if (type === 'i64') return b['i64.load'](addr, { offset, align: 3 });
+    return b['i32.load'](addr, { offset, align: 2 });
+  }
+  store(where: { addr: V; offset: number }, type: MidType | 'u8' | 'u16', v: V): void {
+    const b = this.b;
+    const { addr, offset } = where;
+    if (type === 'u8') b['i32.store8'](addr, v, { offset, align: 0 });
+    else if (type === 'u16') b['i32.store16'](addr, v, { offset, align: 1 });
+    else if (type === 'f64') b['f64.store'](addr, v, { offset, align: 3 });
+    else if (type === 'i64') b['i64.store'](addr, v, { offset, align: 3 });
+    else b['i32.store'](addr, v, { offset, align: 2 });
+  }
+  /** where element i (an i32) of an indexed field is: the field's first element at byte offset k, `size` bytes each */
+  element(o: V, k: number, i: V, size: number): { addr: V; offset: number } {
+    const b = this.b;
+    const scaled = size === 1 ? i : b['i32.shl'](i, this.int32(Math.log2(size)));
+    return { addr: b['i32.add'](this.address(o), scaled), offset: k - HEAP_OBJECT_TAG };
+  }
+  /** a heap object's instance type (its map's) */
+  instanceType(o: V, mapInstanceType: number): V {
+    return this.loadInt32Field(this.loadMap(o), mapInstanceType);
+  }
+  /** 1 when the instance type t is in [lo, hi] */
+  inRange(t: V, lo: number, hi: number): V {
+    const b = this.b;
+    return b['i32.le_u'](b['i32.sub'](t, this.int32(lo)), this.int32(hi - lo));
+  }
+  /** the value being thrown (the_hole when none) */
+  pending(): V {
+    return this.b['global.get']({ global: GLOBAL.pending_exception, ty: this.module.tagged });
+  }
+  setPending(v: V): void {
+    this.b['global.set'](v, { global: GLOBAL.pending_exception });
+  }
+  /** 1 when an exception is pending */
+  hasPending(): V {
+    return this.compareTagged('ne', this.pending(), this.root('the_hole'));
+  }
+  /** the value being thrown, which stops being pending (a handler's first act) */
+  takePending(): V {
+    const v = this.pending();
+    this.setPending(this.root('the_hole'));
+    return v;
   }
 
   /** stop: record why in the global `abort`, and trap (the block ends here) */

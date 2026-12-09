@@ -69,6 +69,8 @@ export interface ClassDecl {
   pos: Pos;
   name: string;
   transient: boolean;
+  /** `@abstract class …`: no object is of the class itself */
+  abstract: boolean;
   extends: string | null;
   fields: FieldDecl[];
 }
@@ -116,7 +118,8 @@ export interface LetStmt {
 export interface AssignStmt {
   kind: 'assign';
   pos: Pos;
-  name: string;
+  /** a variable, a field (`o.f = v`) or an element of an indexed field (`s.chars[i] = c`) */
+  target: NameExpr | FieldExpr | IndexExpr;
   value: Expr;
 }
 export interface IfStmt {
@@ -151,11 +154,19 @@ export interface TryLabel {
   deferred: boolean;
   body: BlockStmt;
 }
+/** `catch (e: JSAny) { … }`: a JavaScript exception thrown by a call inside the try block (Torque's form) */
+export interface CatchClause {
+  pos: Pos;
+  name: string;
+  type: TypeExpr;
+  body: BlockStmt;
+}
 export interface TryStmt {
   kind: 'try';
   pos: Pos;
   body: BlockStmt;
   labels: TryLabel[];
+  catch: CatchClause | null;
 }
 export interface Case {
   pos: Pos;
@@ -189,6 +200,26 @@ export interface NumberLit {
   text: string;
   /** a literal with a point or an exponent: float64 only */
   float: boolean;
+}
+/** a string constant: an internalized string of the program's image */
+export interface StringLit {
+  kind: 'string';
+  pos: Pos;
+  value: string;
+}
+/** element `index` of an indexed field: `s.chars[i]` */
+export interface IndexExpr {
+  kind: 'index';
+  pos: Pos;
+  field: FieldExpr;
+  index: Expr;
+}
+/** `new C{f: v, …}`: a new object of class C, its fields initialized (an indexed field's elements are not) */
+export interface NewExpr {
+  kind: 'new';
+  pos: Pos;
+  class: string;
+  inits: { pos: Pos; name: string; value: Expr }[];
 }
 export interface BoolLit {
   kind: 'bool';
@@ -232,7 +263,7 @@ export interface BinaryExpr {
   left: Expr;
   right: Expr;
 }
-export type Expr = NumberLit | BoolLit | NameExpr | CallExpr | FieldExpr | UnaryExpr | BinaryExpr;
+export type Expr = NumberLit | StringLit | BoolLit | NameExpr | CallExpr | FieldExpr | IndexExpr | NewExpr | UnaryExpr | BinaryExpr;
 
 /** a position as an error message names it */
 export const where = (p: Pos): string => `${p.file}:${p.line}:${p.col}`;

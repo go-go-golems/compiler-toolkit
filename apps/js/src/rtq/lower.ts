@@ -19,17 +19,20 @@
 // Before each statement the lowering sets `b.loc` to the statement's position and text, so `trace()` on any mid value
 // of a builtin names the rtq line it came from, through macros as well.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { where } from './ast.ts';
-import type { CallExpr, CallableDecl, Expr, Pos, Stmt } from './ast.ts';
-import type { Callable, Checked } from './check.ts';
+import type { CallExpr, CallableDecl, Expr, IndexExpr, NewExpr, Pos, Stmt } from './ast.ts';
+import type { Callable, Checked, TypeTest } from './check.ts';
+import { ABORT } from './lib.ts';
+import { CLASS_MAPS } from './heap.ts';
 import { check } from './check.ts';
 import { EXTERN_MACROS } from './externs.ts';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import type { Label, Rt, RuntimeModule } from './lib.ts';
 import { parse } from './syntax.ts';
-import { layout, midType, show } from './types.ts';
-import type { Type } from './types.ts';
+import { NARROW, layout, midType, objectSize, show } from './types.ts';
+import type { ClassType, Type } from './types.ts';
 
 type V = AnyValue;
 type Binding = { kind: 'value'; v: V } | { kind: 'var'; x: number };
@@ -58,6 +61,9 @@ interface Frame {
   ret: (v: V | null) => void;
   /** the position and text of the statement being lowered */
   loc: [string, string];
+  /** where a JavaScript exception thrown by a call goes: a catch clause's label, or the builtin's propagation (made
+   * when first needed) */
+  handler: () => Label;
 }
 
 class Lowering {
@@ -73,9 +79,6 @@ class Lowering {
   get b(): Record<string, (...a: unknown[]) => V> {
     return this.rt.b as Record<string, (...a: unknown[]) => V>;
   }
-  type(e: Expr): Type {
-    return this.c.typeOf.get(e)!;
-  }
   text(p: Pos): string {
     const src = this.c.files.find(f => f.file === p.file)?.source ?? '';
     const t = src.slice(p.start, p.end);
@@ -90,8 +93,22 @@ class Lowering {
   builtin(c: Callable, params: V[]): void {
     const env = new Env<Binding>(null);
     c.params.forEach((p, k) => env.map.set(p.name!, { kind: 'value', v: params[k] }));
-    const frame: Frame = { callable: c, env, labels: new Env(null), loops: [], ret: v => (v ? this.rt.ret(v) : this.rt.ret()), loc: ['', ''] };
+    // a builtin that may throw propagates by returning: the exception sentinel when its result is tagged, any value
+    // otherwise (its caller then tests pending_exception), design-doc/01 §5.7.1
+    let propagate: Label | null = null;
+    const handler = () => {
+      if (!propagate) this.rt.markCold((propagate = this.rt.label('propagate')));
+      return propagate;
+    };
+    const frame: Frame = { callable: c, env, labels: new Env(null), loops: [], ret: v => (v ? this.rt.ret(v) : this.rt.ret()), loc: ['', ''], handler };
     if (this.stmt((c.decl as CallableDecl).body!, frame)) this.rt.ret();
+    if (propagate) {
+      this.rt.bind(propagate);
+      const m = this.mid(c.result);
+      if (c.result.kind === 'tagged') this.rt.ret(this.rt.root('exception'));
+      else if (m === null) this.rt.ret();
+      else this.rt.ret(m === 'f64' ? this.rt.float64(0) : m === 'i64' ? this.b['i64.const'](0n) : this.rt.int32(0));
+    }
     this.rt.b.loc(null);
   }
 
@@ -103,7 +120,7 @@ class Lowering {
     c.labels.forEach((l, k) => lenv.map.set(l.name, labels[k]));
     const m = this.mid(c.result);
     const done = this.rt.label(`${c.name}_return`, m ? [m as never] : []);
-    const frame: Frame = { callable: c, env, labels: lenv, loops: [], ret: v => this.rt.goto(done, ...(v ? [v] : [])), loc: caller.loc };
+    const frame: Frame = { callable: c, env, labels: lenv, loops: [], ret: v => this.rt.goto(done, ...(v ? [v] : [])), loc: caller.loc, handler: caller.handler };
     if (this.stmt((c.decl as CallableDecl).body!, frame)) frame.ret(null);
     const [r] = this.rt.bind(done);
     this.rt.b.loc(...caller.loc);
@@ -134,10 +151,21 @@ class Lowering {
         return true;
       }
       case 'assign': {
-        const v = this.expr(s.value, f);
-        const binding = f.env.get(s.name);
-        if (binding.kind !== 'var') throw new Error(`rtq lowering: ${s.name} is not a variable`);
-        this.ssa.writeVar(binding.x, rt.b.current, v);
+        const t = s.target;
+        if (t.kind === 'name') {
+          const v = this.expr(s.value, f);
+          const binding = f.env.get(t.name);
+          if (binding.kind !== 'var') throw new Error(`rtq lowering: ${t.name} is not a variable`);
+          this.ssa.writeVar(binding.x, rt.b.current, v);
+        } else if (t.kind === 'field') {
+          const cls = this.c.fields.get(t)!;
+          const o = this.expr(t.object, f);
+          const v = this.expr(s.value, f);
+          rt.store(rt.at(o, layout(cls, rt.tagging).offsets.get(t.name)!), this.memType(this.type(t, true)), v);
+        } else {
+          const where = this.element(t, f);
+          rt.store(where.at, where.type, this.expr(s.value, f));
+        }
         return true;
       }
       case 'if': {
@@ -188,7 +216,15 @@ class Lowering {
         const lenv = new Env<Label>(f.labels);
         s.labels.forEach((l, k) => lenv.map.set(l.name, labels[k]));
         let join: Label | null = null;
-        if (this.stmt(s.body, { ...f, labels: lenv })) rt.goto((join ??= rt.label('endtry')));
+        const caught = s.catch ? rt.label('catch') : null;
+        if (caught) rt.markCold(caught);
+        if (this.stmt(s.body, { ...f, labels: lenv, handler: caught ? () => caught : f.handler })) rt.goto((join ??= rt.label('endtry')));
+        if (s.catch && caught) {
+          rt.bind(caught);
+          const env = new Env<Binding>(f.env);
+          env.map.set(s.catch.name, { kind: 'value', v: rt.takePending() });
+          if (rt.cold(() => this.stmt(s.catch!.body, { ...f, env }))) rt.goto((join ??= rt.label('endtry')));
+        }
         s.labels.forEach((l, k) => {
           const ps = rt.bind(labels[k]);
           const env = new Env<Binding>(f.env);
@@ -220,7 +256,8 @@ class Lowering {
                 rt.branch(rt.isSmi(v), next, heap);
                 rt.bind(heap);
               }
-              rt.branch(rt.hasMap(v, test.map), match, next);
+              if ('map' in test) rt.branch(rt.hasMap(v, test.map), match, next);
+              else rt.branch(rt.inRange(this.instanceType(v), test.range[0], test.range[1]), match, next);
             }
             rt.bind(match);
             if (this.caseBody(c.name, c.body, v, f)) rt.goto((join ??= rt.label('endtypeswitch')));
@@ -241,7 +278,8 @@ class Lowering {
         const callee = s.expr.kind === 'call' ? this.c.callees.get(s.expr) : undefined;
         this.expr(s.expr, f);
         if (callee && callee.result.kind === 'machine' && callee.result.name === 'never') {
-          rt.b.unreachable();
+          // a call that never returns normally: it threw (the lowering already went to the handler), or it trapped
+          if (!this.c.throws.has(callee.name)) rt.b.unreachable();
           return false;
         }
         return true;
@@ -253,6 +291,78 @@ class Lowering {
     const env = new Env<Binding>(f.env);
     if (name !== null) env.map.set(name, { kind: 'value', v });
     return this.stmt(body, { ...f, env });
+  }
+
+  // ---------------------------------------------------------------- heap objects
+  /** the type of an expression; a field of a narrow type as stored (`stored`) or as loaded (an int32) */
+  type(e: Expr, stored: boolean): Type;
+  type(e: Expr): Type;
+  type(e: Expr, stored = false): Type {
+    if (stored && e.kind === 'field') {
+      const cls = this.c.fields.get(e)!;
+      for (let k: ClassType | null = cls; k; k = k.parent) {
+        const fld = k.fields.find(x => x.name === e.name);
+        if (fld) return fld.type;
+      }
+    }
+    return this.c.typeOf.get(e)!;
+  }
+  /** how a value of type t is held in memory */
+  memType(t: Type): 'i32' | 'i64' | 'f64' | 'u8' | 'u16' {
+    if (t.kind === 'machine' && NARROW.has(t.name)) return t.name === 'uint8' ? 'u8' : 'u16';
+    return this.mid(t) as 'i32' | 'i64' | 'f64';
+  }
+  /** an element of an indexed field: where it is and how it is held */
+  element(e: IndexExpr, f: Frame): { at: { addr: V; offset: number }; type: 'i32' | 'i64' | 'f64' | 'u8' | 'u16' } {
+    const cls = this.c.indexes.get(e)!;
+    const l = layout(cls, this.rt.tagging);
+    const o = this.expr(e.field.object, f);
+    const i = this.expr(e.index, f);
+    return { at: this.rt.element(o, l.indexed!.offset, i, l.indexed!.elementSize), type: this.memType(l.indexed!.type) };
+  }
+  instanceType(v: V): V {
+    const map = this.c.classes.get('Map')!;
+    return this.rt.instanceType(v, layout(map, this.rt.tagging).offsets.get('instanceType')!);
+  }
+  /** a new object: allocated, its map and fields stored (an indexed field's elements are not) */
+  newObject(e: NewExpr, f: Frame): V {
+    const rt = this.rt;
+    const b = this.b;
+    const cls = this.c.news.get(e)!;
+    const l = layout(cls, rt.tagging);
+    const values = new Map(e.inits.map(i => [i.name, this.expr(i.value, f)]));
+    let size: V;
+    if (l.indexed) {
+      const n = values.get(l.indexed.length)!;
+      const bytes = b['i32.add'](rt.int32(l.size + 7), l.indexed.elementSize === 1 ? n : b['i32.shl'](n, rt.int32(Math.log2(l.indexed.elementSize))));
+      size = b['i32.and'](bytes, rt.int32(-8));
+    } else size = rt.int32(objectSize(l));
+    const at = rt.allocate(size);
+    const o = rt.tagPointer(at);
+    rt.store(rt.at(o, 0), rt.module.tagged, values.get('map') ?? rt.taggedConst(CLASS_MAPS[cls.name]));
+    for (const k of [cls, ...ancestors(cls)])
+      for (const fld of k.fields) if (fld.name !== 'map') rt.store(rt.at(o, l.offsets.get(fld.name)!), this.memType(fld.type), values.get(fld.name)!);
+    return o;
+  }
+  /** 1 when v (of type `test`'s source) passes a type test */
+  typeTest(v: V, test: TypeTest): V {
+    const rt = this.rt;
+    const heap = (): V => {
+      if (test.heap === 'all') return rt.int32(1);
+      if (test.heap === 'none') return rt.int32(0);
+      if ('map' in test.heap) return rt.hasMap(v, test.heap.map);
+      return rt.inRange(this.instanceType(v), test.heap.range[0], test.heap.range[1]);
+    };
+    if (!test.mayBeSmi) return heap();
+    const done = rt.label('is', ['i32']);
+    const smi = rt.label('is_smi');
+    const obj = rt.label('is_heap');
+    rt.branch(rt.isSmi(v), smi, obj);
+    rt.bind(smi);
+    rt.goto(done, rt.int32(test.acceptSmi ? 1 : 0));
+    rt.bind(obj);
+    rt.goto(done, heap());
+    return rt.bind(done)[0];
   }
 
   // ---------------------------------------------------------------- expressions
@@ -273,12 +383,18 @@ class Lowering {
         const cls = this.c.fields.get(e)!;
         const o = this.expr(e.object, f);
         const offset = layout(cls, rt.tagging).offsets.get(e.name)!;
-        const t = this.type(e);
-        const m = this.mid(t);
-        if (t.kind === 'tagged') return rt.loadTaggedField(o, offset);
-        if (m === 'f64') return rt.loadFloat64Field(o, offset);
-        if (m === 'i32') return rt.loadInt32Field(o, offset);
-        throw new Error(`${where(e.pos)}: a field of type ${show(t)} is loaded with classes (phase 3)`);
+        return rt.load(rt.at(o, offset), this.memType(this.type(e, true)));
+      }
+      case 'index': {
+        const where = this.element(e, f);
+        return rt.load(where.at, where.type);
+      }
+      case 'new':
+        return this.newObject(e, f);
+      case 'string': {
+        const image = rt.module.image;
+        if (!image) throw new Error(`${where(e.pos)}: the string constant ${JSON.stringify(e.value)} needs a program's image`);
+        return rt.taggedConst(image.string(e.value));
       }
       case 'unary': {
         const x = this.expr(e.operand, f);
@@ -335,8 +451,51 @@ class Lowering {
     return rt.bind(join)[0];
   }
 
+  /** UnsafeCast (a test under TK_CHECKS that traps), Cast (a test that leaves for its otherwise), Is (the test's bit) */
+  intrinsic(e: CallExpr, f: Frame): V {
+    const rt = this.rt;
+    const x = this.c.intrinsics.get(e)!;
+    const v = this.expr(e.args[0], f);
+    if (x.kind === 'Is') return this.typeTest(v, x.test);
+    if (x.kind === 'UnsafeCast') {
+      if (tk.checks() && x.test.heap !== 'all') {
+        const bad = rt.label('bad_cast');
+        rt.markCold(bad);
+        rt.branchOut(this.b['i32.eqz'](this.typeTest(v, x.test)), bad);
+        const here = rt.b.current;
+        rt.bind(bad);
+        rt.abort(ABORT.internal);
+        rt.b.at(here);
+      }
+      return v;
+    }
+    const o = e.otherwise!;
+    const fail = rt.label('cast_failed');
+    rt.branchOut(this.b['i32.eqz'](this.typeTest(v, x.test)), fail);
+    const here = rt.b.current;
+    rt.bind(fail);
+    if (o.kind === 'label') rt.goto(f.labels.get(o.label));
+    else if (o.kind === 'goto') rt.goto(f.labels.get(o.label), ...o.args.map(a => this.expr(a, f)));
+    else f.ret(o.value ? this.expr(o.value, f) : null);
+    rt.b.at(here);
+    return v;
+  }
+
+  /** after a call of a callable that may throw: to the handler when it threw (the sentinel for a tagged result, a
+   * pending exception otherwise; always, for a callable that never returns) */
+  afterThrowing(c: Callable, v: V | null, f: Frame): void {
+    const rt = this.rt;
+    if (c.result.kind === 'machine' && c.result.name === 'never') {
+      rt.goto(f.handler());
+      return;
+    }
+    const threw = c.result.kind === 'tagged' && v ? rt.compareTagged('eq', v, rt.root('exception')) : rt.hasPending();
+    rt.branchOut(threw, f.handler());
+  }
+
   call(e: CallExpr, f: Frame): V {
     const rt = this.rt;
+    if (this.c.intrinsics.has(e)) return this.intrinsic(e, f);
     const c = this.c.callees.get(e)!;
     const args = e.args.map(a => this.expr(a, f));
     const labels: Label[] = [];
@@ -365,8 +524,16 @@ class Lowering {
     } else if (c.kind === 'builtin') v = rt.call(c.name, ...args);
     else v = this.inline(c, args, labels, f);
     elsewhere?.();
+    if (c.kind !== 'macro' && this.c.throws.has(c.name)) this.afterThrowing(c, v, f);
     return v as V;
   }
+}
+
+/** a class's ancestors, nearest first */
+function ancestors(c: ClassType): ClassType[] {
+  const out: ClassType[] = [];
+  for (let k = c.parent; k; k = k.parent) out.push(k);
+  return out;
 }
 
 /** the mid signature of a callable under a module's tagging */

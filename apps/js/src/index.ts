@@ -34,7 +34,7 @@ export { NO_NATIVE, NativeTrap, nativeInstance } from './native.ts';
 export type { NativeInstance } from './native.ts';
 export { CompiledTrap, compileProgram, engineFor } from './tier.ts';
 export type { Engine, EngineName, Tier, TierStats } from './tier.ts';
-export { CLASS_MAPS, FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, I64_TAGGING, InstanceType, LAYOUT, META_MAP, ODDBALL, ODDBALL_MAP, OddballKind, SIZE, SMI_MAX, SMI_MIN, TAGGING, TAGGINGS, fieldsOf, fixedObjects, isSmiNumber } from './rtq/heap.ts';
+export { CLASS_MAPS, FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, I64_TAGGING, LAYOUT, META_MAP, ODDBALL, ODDBALL_MAP, OddballKind, ROOT_ADDRESS, ROOT_MAPS, SIZE, VALUE_ODDBALLS, root, SMI_MAX, SMI_MIN, TAGGING, TAGGINGS, fieldsOf, fixedObjects, isSmiNumber } from './rtq/heap.ts';
 export type { FixedField, OddballName, Tagged, Tagging } from './rtq/heap.ts';
 export { ABORT, ABORT_REASONS, GLOBAL, PAGE, Rt, RuntimeModule, interpreterContext } from './rtq/lib.ts';
 export type { Label } from './rtq/lib.ts';

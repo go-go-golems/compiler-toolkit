@@ -56,9 +56,14 @@ test('a typeswitch tells a class with a fixed map from other heap objects by its
     .map(v => Number(v.attrs.value));
   assert.ok(consts.includes(CLASS_MAPS.HeapNumber) && consts.includes(CLASS_MAPS.Oddball), `${consts}`);
   assert.equal(CLASS_MAPS.HeapNumber, HEAP_NUMBER_MAP);
-  // a class that a program extends has no fixed map: its objects may have the subclass's
+  // a class that a program extends has no fixed map: its objects may have the subclass's, so its cases test the range
+  // of instance types of the class and its subclasses (CTK-041: rtq phase 3)
   const sources = [...RUNTIME, { file: 'sub.rtq', source: 'class Sub extends Oddball { extra: int32; }' }];
-  assert.throws(() => check(sources.map(s => parse(s.file, s.source))), /case \(Oddball\): telling Oddball from HeapObject takes a map test, which comes with classes \(phase 3\) for classes without a fixed map/);
+  const c = check(sources.map(s => parse(s.file, s.source)));
+  const odd = c.classes.get('Oddball')!;
+  assert.deepEqual([odd.types.first, odd.types.last], [odd.types.own, c.classes.get('Sub')!.types.own]);
+  const tests = [...c.tests.entries()].filter(([k]) => k.pos.file === 'generic.rtq' && k.name === 'o').map(([, t]) => t);
+  assert.ok(tests.some(t => t !== null && typeof t === 'object' && 'range' in t && t.range[0] === odd.types.first && t.range[1] === odd.types.last), JSON.stringify(tests));
 });
 
 test('an operand that is not a number or an oddball aborts, with the reason in the global abort', () => {

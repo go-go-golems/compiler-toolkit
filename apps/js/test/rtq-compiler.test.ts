@@ -360,10 +360,10 @@ describe('rtq checker: the message for each common mistake', () => {
   });
   test('16. constructs of later phases name their phase', () => {
     assert.equal(errorOf('extern runtime Print(Object): void;'), 'mistake.rtq:1:1: extern runtime Print: extern runtime functions are module imports, which come in phase 4');
-    // HeapNumber has a fixed map (heap.ts CLASS_MAPS), a class declared here does not
+    // a case of one class is one test (its map, or its instance types); a case of two classes would take two
     assert.equal(
-      errorOf('class Box extends HeapObject { value: int32; }\nbuiltin F(o: Object): int32 {\n  typeswitch (o) {\n    case (Box): return 1;\n    case (Object): return 0;\n  }\n}'),
-      'mistake.rtq:4:5: case (Box): telling Box from Smi | HeapObject takes a map test, which comes with classes (phase 3) for classes without a fixed map',
+      errorOf('class Box extends HeapObject { value: int32; }\nbuiltin F(o: Object): int32 {\n  typeswitch (o) {\n    case (Box | HeapNumber): return 1;\n    case (Object): return 0;\n  }\n}'),
+      'mistake.rtq:4:5: case (Box | HeapNumber): telling Box | HeapNumber from Smi | HeapObject takes more than one test (a case of one class, Smi, or every heap object)',
     );
   });
 });

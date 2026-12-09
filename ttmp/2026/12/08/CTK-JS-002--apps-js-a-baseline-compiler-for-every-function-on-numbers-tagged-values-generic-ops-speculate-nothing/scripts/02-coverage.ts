@@ -1,7 +1,7 @@
-// 02-coverage.ts — CTK-040's coverage report: for every corpus program, its functions, how many have an int32 version
-// (the int32 policy, as before CTK-040), how many have a generic version (the speculate-nothing policy), how many are
+// 02-coverage.ts — CTK-JS-002's coverage report: for every corpus program, its functions, how many have an int32 version
+// (the int32 policy, as before CTK-JS-002), how many have a generic version (the speculate-nothing policy), how many are
 // refused, and the reasons, grouped by kind. Run from apps/js:
-//   node --conditions=ctk-source ../../ttmp/2026/12/08/CTK-040--*/scripts/02-coverage.ts
+//   node --conditions=ctk-source ../../ttmp/2026/12/08/CTK-JS-002--*/scripts/02-coverage.ts
 import { readdirSync, readFileSync } from 'node:fs';
 import { importProgram, lowerProgram, translate } from '../../../../../../apps/js/src/index.ts';
 const dir = new URL('../../../../../../apps/js/corpus/', import.meta.url).pathname;

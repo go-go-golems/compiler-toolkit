@@ -1,6 +1,6 @@
 ---
 Title: 'apps/js: real npm packages on the ign interpreter, the package ladder and the front end''s gaps'
-Ticket: CTK-039
+Ticket: CTK-JS-001
 Status: active
 Topics:
     - compiler
@@ -25,9 +25,9 @@ The package ladder and the front end's gaps. A script downloads pinned npm packa
 
 **Done when:** The ladder through acorn (ideally React renderToString) runs on the ign interpreter with node's output.
 
-**Depends on:** nothing (runs beside CTK-040).
+**Depends on:** nothing (runs beside CTK-JS-002).
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

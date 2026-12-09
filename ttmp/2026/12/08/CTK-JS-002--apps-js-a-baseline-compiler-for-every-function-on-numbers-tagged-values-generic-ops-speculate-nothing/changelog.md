@@ -6,7 +6,7 @@
 
 ## 2026-12-08
 
-The baseline on numbers: generic versions of every number-world function compiled to mid, Wasm and native code, with rtq generic builtins, a boundary with the interpreter, three corpus programs; calling-convention decisions for CTK-041/043 (design-doc/02 §4.9)
+The baseline on numbers: generic versions of every number-world function compiled to mid, Wasm and native code, with rtq generic builtins, a boundary with the interpreter, three corpus programs; calling-convention decisions for CTK-JS-003/043 (design-doc/02 §4.9)
 
 ### Related Files
 

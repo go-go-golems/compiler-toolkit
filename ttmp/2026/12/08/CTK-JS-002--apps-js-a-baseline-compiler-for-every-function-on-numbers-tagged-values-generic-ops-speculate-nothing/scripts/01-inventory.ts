@@ -1,5 +1,5 @@
-// 01-inventory.ts — the ign ops of every corpus function, and which are int32 functions (CTK-040 design-doc/02 §2).
-// Run from apps/js: node --conditions=ctk-source ../../ttmp/2026/12/08/CTK-040--*/scripts/01-inventory.ts
+// 01-inventory.ts — the ign ops of every corpus function, and which are int32 functions (CTK-JS-002 design-doc/02 §2).
+// Run from apps/js: node --conditions=ctk-source ../../ttmp/2026/12/08/CTK-JS-002--*/scripts/01-inventory.ts
 import { readdirSync, readFileSync } from 'node:fs';
 import { importProgram, translate, integerFunctions } from '../../../../../../apps/js/src/index.ts';
 const dir = new URL("../../../../../../apps/js/corpus/", import.meta.url).pathname;

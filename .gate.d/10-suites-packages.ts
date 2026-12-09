@@ -54,7 +54,7 @@ const TESTS: TestSpec[] = [
   // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code, the rtq Number
   // builtins against the host on the interpreter, Wasm and native code, the rtq compiler and runtime/number.rtq against
   // the library (the native tests run on both architectures), the cold layout of rtq's deferred, and x86-64's
-  // overflow branches. CTK-040: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
+  // overflow branches. CTK-JS-002: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
   // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
   // V8 and are skipped on the hosts' node (28 of them)

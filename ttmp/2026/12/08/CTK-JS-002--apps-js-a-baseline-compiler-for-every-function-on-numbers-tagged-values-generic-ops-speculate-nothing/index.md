@@ -1,6 +1,6 @@
 ---
 Title: 'apps/js: a baseline compiler for every function, on numbers (tagged values, generic ops, speculate nothing)'
-Ticket: CTK-040
+Ticket: CTK-JS-002
 Status: active
 Topics:
     - compiler
@@ -25,9 +25,9 @@ The baseline compiler's foundation: the tagged representation in tjs, the generi
 
 **Done when:** Every function of every numbers-only corpus program compiles, natively and to Wasm, with node's output.
 
-**Depends on:** nothing (runs beside CTK-039).
+**Depends on:** nothing (runs beside CTK-JS-001).
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

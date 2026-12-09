@@ -1,6 +1,6 @@
 ---
 Title: 'The baseline on numbers: generic ops, speculate nothing, the calling convention, the boundary'
-Ticket: CTK-040
+Ticket: CTK-JS-002
 Status: active
 Topics:
     - compiler
@@ -13,7 +13,7 @@ RelatedFiles: []
 ExternalSources: []
 Summary: "How every function on numbers, booleans, undefined and null compiles: tagged values and generic ops in tjs, the speculate-nothing policy beside the int32 one, generic builtins in rtq, one program module (heap, constants, builtins, functions), the direct and uniform calling conventions, and the boundary with the interpreter."
 LastUpdated: 2026-12-08T20:47:09.346870252-05:00
-WhatFor: "The design of CTK-040, written before its code; CTK-041 builds on its calling convention, builtins and heap constants."
+WhatFor: "The design of CTK-JS-002, written before its code; CTK-JS-003 builds on its calling convention, builtins and heap constants."
 WhenToUse: "Reviewing or extending the generic policy, the program module, the calling convention or the interpreter boundary of apps/js."
 ---
 
@@ -36,19 +36,19 @@ An inventory of the 24 corpus programs (ign ops per function; the script is the 
 
 - **Programs whose every function other than the top level is in the number world:** `sum`, `fib`, `gcd`, `nested`,
   `overflow`, `bailouts`, `coverage`. All their functions are int32 functions already; none computes with doubles,
-  because the listing cannot give a non-integral constant exactly (CTK-039 recovers them from the source).
+  because the listing cannot give a non-integral constant exactly (CTK-JS-001 recovers them from the source).
 - **Number-world functions in other programs:** `bits.js` `hash` (its constant 2166136261 is past int32, so it is a
   HeapNumber; `>>>` makes values past int32) besides `popcount` and `div`; `logic.js` `between`, `isTrue` (an
   oddball compared by reference), `sawTwo` (booleans in block parameters); `longjumps.js` `ifNull`, `ifUndefined` and
   their negations (the `is` tests); `conversions.js` `never`, `number`, `truthy`, `kind` (`typeof x === 'number'`).
 - **What stays outside:** every top level (it calls `console.log`, a host function, with strings), and everything
   with strings, objects, arrays, closures over mutable context slots, globals, `this`, `arguments` and exceptions:
-  CTK-041 and CTK-042. `**` appears in `logic.js` `powers` and `bits.js` `ops`; V8 computes it with its own port of
+  CTK-JS-003 and CTK-JS-004. `**` appears in `logic.js` `powers` and `bits.js` `ops`; V8 computes it with its own port of
   fdlibm's `pow`, which this ticket does not port (§10).
 
 So the done-when's "numbers-only corpus programs" are the seven above plus three new ones this ticket adds
 (`doubles.js`, `mixed.js`, `oddballs.js`, §9), and "every function" means every function but the top-level code, which
-calls the host and compiles with whole programs in CTK-041.
+calls the host and compiles with whole programs in CTK-JS-003.
 
 ## 3. Principles
 
@@ -138,7 +138,7 @@ One builtin per generic op, each on `Object` (any tagged value) and each with th
 | `TypeofIs<literal>`, `IsReceiver` → `bool` | by tag and map | — |
 
 `ToNumber` of a heap object reads the double at offset 8, where a HeapNumber has its value and an oddball its ToNumber
-(heap.ts placed them so); any other heap object aborts with "not a number or an oddball (strings: CTK-041)". The
+(heap.ts placed them so); any other heap object aborts with "not a number or an oddball (strings: CTK-JS-003)". The
 `is` tests against oddballs are word comparisons and need no builtin.
 
 Two pieces of rtq phase 3 and 4 come forward, in the smallest form these builtins need:
@@ -175,14 +175,14 @@ Three entries, of which this ticket builds the first and the third and fixes the
 
 1. **Direct entry** (a call whose callee is known when compiling): `f(closure, receiver, a0, …, an-1) → tagged`, one
    tagged value per ign parameter, the declared parameters in order. It is ign's own parameter list, so contexts
-   (CTK-041) read `closure` and methods read `receiver` without a change of signature. A caller passes exactly the
+   (CTK-JS-003) read `closure` and methods read `receiver` without a change of signature. A caller passes exactly the
    callee's declared count, `undefined` for a missing argument; extra arguments are evaluated and dropped. In this
    ticket `closure` and the receiver are `undefined` (no function objects exist; a function that reads either is
    refused). A function with `argv` (rest, `arguments`) adds `(argc: i32, argv: i32)`, the address of the actual
    arguments as for the uniform entry; this ticket refuses such functions.
-2. **Uniform entry** (a call of a function value, CTK-041): `f#call(closure, receiver, newTarget, argc: i32, argv:
+2. **Uniform entry** (a call of a function value, CTK-JS-003): `f#call(closure, receiver, newTarget, argc: i32, argv:
    i32) → tagged`, where `argv` is the address of `argc` tagged words in a caller-allocated area ~~of the caller's mid
-   frame (`stack.slot`)~~ **on CTK-043's root stack (§4.9, decision 1)**. It is one function type for every function, so a function value's code index is an index
+   frame (`stack.slot`)~~ **on CTK-JS-005's root stack (§4.9, decision 1)**. It is one function type for every function, so a function value's code index is an index
    into one table of this type (Wasm's table; natively the module's table) and `call_indirect` calls it. Each
    function's uniform entry is an adapter: it loads the declared parameters (undefined past `argc`) and calls the
    direct entry; a function with `argv` passes `argc` and `argv` on. `new` passes `newTarget` (the callee otherwise
@@ -195,7 +195,7 @@ Three entries, of which this ticket builds the first and the third and fixes the
    has to read our heap from outside. The entry first resets `top` to the start of the allocation space and `abort`
    to 0: no heap value survives a boundary call in this ticket (arguments and the result cross as machine values, and
    compiled code has no other place to keep one), so the arena is empty at each entry. That is this ticket's whole
-   memory management; CTK-041, compiling whole programs, replaces it with the arena of design-doc/01 §3.1.
+   memory management; CTK-JS-003, compiling whole programs, replaces it with the arena of design-doc/01 §3.1.
 
 Alternatives for the uniform entry, as design-doc/01 §3.3 asked:
 
@@ -218,11 +218,11 @@ The host interface of design-doc/01 §3.4 names "abort with a message" as an imp
 global; native: the host's `get` command; mid's interpreter: the context's globals). The host turns the code into a
 message (`ABORT_REASONS`: 1 the arena is exhausted, 2 an operand that is not a number or an oddball, 3 a value of a
 kind compiled code does not know at the boundary). An import can replace the global when the native host gains one
-(CTK-041's output needs host imports anyway).
+(CTK-JS-003's output needs host imports anyway).
 
 ### 4.7 The boundary with the interpreter (`src/tier.ts`, `src/runtime.ts`)
 
-`runtime.ts` changes in one place, kept small for the merge with CTK-039: `HostRuntime.compiled` becomes a map from
+`runtime.ts` changes in one place, kept small for the merge with CTK-JS-001: `HostRuntime.compiled` becomes a map from
 function to `CompiledCode = (args: unknown[]) => unknown`, given the declared arguments (`undefined` for missing ones);
 it returns the result, or `DECLINE` when it does not take these arguments (a string, an object), and throws a trap
 when it bails out, which the closure counts and answers by running the interpreter (sound: compiled code has no
@@ -249,45 +249,45 @@ calls went: int32 calls, generic calls, int32 bailouts that the generic version 
 > version's answer first. A process per call is slow but simple and right; the call counts of the corpus programs are
 > small. A persistent host (FIFOs) is the improvement when it matters.
 
-### 4.9 What CTK-041 and CTK-043 ask of this convention (added 2026-12-08, after their designs)
+### 4.9 What CTK-JS-003 and CTK-JS-005 ask of this convention (added 2026-12-08, after their designs)
 
-The designs of CTK-041 (strings, function values, exceptions, whole programs) and CTK-043 (a precise copying
+The designs of CTK-JS-003 (strings, function values, exceptions, whole programs) and CTK-JS-005 (a precise copying
 collector) were finished while this ticket was being built; the coordinator relayed three requests. All three are
 accepted. Decisions 1 and 2 change no code of this ticket (it builds no uniform entry and no collector); decision 3
 adds an option.
 
-1. **The uniform call's argument area is on the root stack** (CTK-043 design-doc/01 §5.3 "Arguments", §12 change 1).
+1. **The uniform call's argument area is on the root stack** (CTK-JS-005 design-doc/01 §5.3 "Arguments", §12 change 1).
    A callee may read its arguments after a collection has moved objects (a rest array or an `arguments` object
    allocates), so the area must be a region the collector scans. The caller reserves the `argc` words in its own
    root-stack area and passes their address as `argv`; the callee reads them there. `argv` is an address into the
    root stack, which never moves, not into the heap. §4.5 item 2 is changed accordingly (the frame slot is struck).
    *Alternative not taken:* a mid frame slot registered with the collector by the precise `gcroots` pass: the same
    information in two places, and a frame slot is not visible to a collector written in rtq without a frame walk.
-   *Invariant this ticket states for CTK-043 to enforce:* **no raw address into the movable heap is live across a
+   *Invariant this ticket states for CTK-JS-005 to enforce:* **no raw address into the movable heap is live across a
    call that may allocate.** Compiled JavaScript holds heap values only as tagged values (SSA values of
    representation `tagged`, which the precise pass spills and reloads); untagged addresses exist only inside a
    builtin, between computing a field's address and the load or store that uses it, and `runtime/*.rtq` today
    never calls an allocating function between the two (an allocating builtin allocates last: `Float64ToNumber`,
-   `NumberAdd`'s result). CTK-043's stress mode (a collection at every allocation) is the test of this invariant.
-2. **The uniform signature returns a tagged value** (CTK-041 design-doc/01 §5.6.4 and §5.7.1), so the `exception`
+   `NumberAdd`'s result). CTK-JS-005's stress mode (a collection at every allocation) is the test of this invariant.
+2. **The uniform signature returns a tagged value** (CTK-JS-003 design-doc/01 §5.6.4 and §5.7.1), so the `exception`
    sentinel passes through every call. It already does (§4.5 item 2), and so does the direct entry, so a direct call
    propagates the sentinel the same way. Not tagged, and never called through the function table: int32 versions
    (i32; §4.2: a function that may throw is not in the number world, and an int32 version that bails out traps, see
-   decision 3), builtins that return `bool` or machine values (CTK-041 §5.7 handles those by testing
+   decision 3), builtins that return `bool` or machine values (CTK-JS-003 §5.7 handles those by testing
    `pending_exception`), and the boundary entry (`(kind, f64)`, for the interpreter only).
-   *Globals:* CTK-041 renumbers the runtime module's globals (`pending_exception` at 2, `gc_interval` at 3) and
-   CTK-043 adds `root_sp` and its limit (4, 5); this ticket put `abort` at 2 (§4.6). Every use goes through
+   *Globals:* CTK-JS-003 renumbers the runtime module's globals (`pending_exception` at 2, `gc_interval` at 3) and
+   CTK-JS-005 adds `root_sp` and its limit (4, 5); this ticket put `abort` at 2 (§4.6). Every use goes through
    `GLOBAL` in `src/rtq/lib.ts`, so the renumbering is one table; `abort` keeps a global of its own until the host
-   import of CTK-041 (§5.8, `proc_exit`) replaces it.
-3. **A bailout target that is not the interpreter, for whole programs** (CTK-041 design-doc/01 §5.9, and its §12
+   import of CTK-JS-003 (§5.8, `proc_exit`) replaces it.
+3. **A bailout target that is not the interpreter, for whole programs** (CTK-JS-003 design-doc/01 §5.9, and its §12
    change 3, which allows either answer below). In this ticket an int32 version that leaves int32 traps, and the tier (in the host) calls the generic
    version with the same arguments. That needs a host between the two. The hook: **`lowerProgram(module, { int32:
    false })` compiles generic versions only**; every function then has exactly one version, the direct entry, and
-   nothing bails out. CTK-041's whole-program mode starts with that. The better target, CTK-041's proposal, kept for
+   nothing bails out. CTK-JS-003's whole-program mode starts with that. The better target, CTK-JS-003's proposal, kept for
    when int32 versions are worth it in whole programs (open question 1): the int32 version's bail block calls the generic
    direct entry with its original arguments (tagged: they were Smis) and returns its result, so the int32 version
    returns `tagged` too and the caller cannot tell. Restarting from the start is sound only for a version with no
-   effect before its bailout; the number world has none, and CTK-041's effects (output, stores) would make the int32
+   effect before its bailout; the number world has none, and CTK-JS-003's effects (output, stores) would make the int32
    policy refuse such functions or bail only before the first effect. In both, the bail block is built in one place
    (`lowerBody`'s `bail`), which is where the change goes.
 
@@ -335,7 +335,7 @@ and after is reported per policy (int32, generic, refused with the reason).
 
 ## 9. The new corpus programs
 
-Their doubles come from computation, not constants (node's listing prints six digits; CTK-039 recovers constants):
+Their doubles come from computation, not constants (node's listing prints six digits; CTK-JS-001 recovers constants):
 
 - `doubles.js`: halves, thirds and averages (`x / 2`, `1 / 3`), a mean over a loop, a Newton square root, NaN and the
   infinities from `0 / 0` and `1 / 0`, -0 from `-x * 0`, `%` on doubles.
@@ -356,13 +356,13 @@ Their doubles come from computation, not constants (node's listing prints six di
 - **Host values written into our heap by the host (HeapView).** Works for Wasm in this process, not for the native
   host's process; machine values at the boundary work for both.
 - **`**`.** V8's `Math.pow` is fdlibm's `pow` as ported to `base/ieee754.cc`; a function using `**` stays refused
-  until the library (CTK-044) has that port, since any other `pow` differs from node in the last bit for some inputs.
+  until the library (CTK-JS-006) has that port, since any other `pow` differs from node in the last bit for some inputs.
 
 ## 11. Open questions
 
 - Whether the int32 version is worth keeping once representation selection (step 9) mixes policies per op, and in
   whole programs (§4.9, decision 3).
-- The globals' numbering after CTK-041 and CTK-043 (§4.9, decision 2): one table, `GLOBAL`, to agree on at merge.
-- The arena size (16 MiB) before CTK-043's collector, once whole programs run compiled.
+- The globals' numbering after CTK-JS-003 and CTK-JS-005 (§4.9, decision 2): one table, `GLOBAL`, to agree on at merge.
+- The arena size (16 MiB) before CTK-JS-005's collector, once whole programs run compiled.
 - Whether builtins that return `bool` should return oddballs for callers that need values (today `bit_to_tagged` in
   the caller does it).

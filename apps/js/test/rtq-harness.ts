@@ -83,7 +83,7 @@ export const SPECS: Spec[] = [
   { builtin: 'Float64ToNumber', operands: 'f64', result: 'tagged', host: x => x, smi: (t, xs) => isSmiNumber(xs[0], t) },
 ];
 
-/** the generic builtins of runtime/generic.rtq (CTK-040), with the host's operations: on any value of the number world */
+/** the generic builtins of runtime/generic.rtq (CTK-JS-002), with the host's operations: on any value of the number world */
 const generic = (builtin: string, operands: 'number' | 'number2', result: Spec['result'], host: Spec['host']): Spec => ({ builtin, operands, result, host, generic: true });
 const TYPEOF_KIND: Record<string, number> = { number: 0, undefined: 1, boolean: 2, object: 3 };
 export const GENERIC_SPECS: Spec[] = [

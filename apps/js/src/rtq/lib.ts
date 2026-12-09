@@ -25,11 +25,11 @@ type B = AnyBuilder & Record<string, any>;
  * exported as `abort` so that every engine can read it after a trap */
 export const GLOBAL = { top: 0, limit: 1, abort: 2 } as const;
 
-/** why compiled code aborted: the value of the global `abort` after its trap (the CTK-040 design §4.6) */
+/** why compiled code aborted: the value of the global `abort` after its trap (the CTK-JS-002 design §4.6) */
 export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3 } as const;
 export const ABORT_REASONS: Readonly<Record<number, string>> = {
-  [ABORT.heapExhausted]: 'the allocation space is used up (there is no collector before CTK-043)',
-  [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-041 and CTK-042)',
+  [ABORT.heapExhausted]: 'the allocation space is used up (there is no collector before CTK-JS-005)',
+  [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-JS-003 and CTK-JS-004)',
   [ABORT.boundaryValue]: 'a result that is not a number or an oddball crossed to the interpreter',
 };
 

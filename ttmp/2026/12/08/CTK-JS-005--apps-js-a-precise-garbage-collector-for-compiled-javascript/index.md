@@ -1,6 +1,6 @@
 ---
-Title: 'apps/js: the object model in compiled code (maps, properties, prototypes, elements, a first library)'
-Ticket: CTK-042
+Title: 'apps/js: a precise garbage collector for compiled JavaScript'
+Ticket: CTK-JS-005
 Status: active
 Topics:
     - compiler
@@ -11,23 +11,23 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "The object model in compiled code: maps and transitions, named properties, prototypes, elements and arrays, the global object; generic property access; a first library (Object."
-LastUpdated: 2026-12-08T20:36:58.279413881-05:00
+Summary: "A precise garbage collector for compiled JavaScript, written in rtq, with roots through mid's gcroots on Wasm and native code."
+LastUpdated: 2026-12-08T20:36:58.361345088-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
-# apps/js: the object model in compiled code (maps, properties, prototypes, elements, a first library)
+# apps/js: a precise garbage collector for compiled JavaScript
 
 ## Overview
 
-The object model in compiled code: maps and transitions, named properties, prototypes, elements and arrays, the global object; generic property access; a first library (Object.keys, Array.prototype basics, Math).
+A precise garbage collector for compiled JavaScript, written in rtq, with roots through mid's gcroots on Wasm and native code.
 
-**Done when:** The whole corpus compiles; fast-deep-equal runs compiled, natively, with node's output.
+**Done when:** Every compiled program gives node's output with a collection forced at every allocation.
 
-**Depends on:** CTK-041.
+**Depends on:** CTK-JS-004 (beside CTK-JS-006).
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

@@ -1,6 +1,6 @@
 ---
 Title: Diary
-Ticket: CTK-040
+Ticket: CTK-JS-002
 Status: active
 Topics:
     - compiler
@@ -42,7 +42,7 @@ abort import) changed and is recorded there.
 code / wasm", then for the tickets: "ok, create the tickets and their design docs, and then send off agents to build
 them (and have them keep diaries and all)." And: "we don't care about timing for any of this work, only once
 significantly bigger packages start working".
-**Brief (summary, from the coordinator):** build CTK-040 alone in worktree js-040 on branch `ctk-040/baseline` (from
+**Brief (summary, from the coordinator):** build CTK-JS-002 alone in worktree js-040 on branch `ctk-js-002/baseline` (from
 fdea7d4): design first (design-doc/02); the baseline on numbers (tagged values in tjs, generic ops lowered to rtq
 builtins with cold slow paths, the speculate-nothing policy beside the int32 one, the calling convention, mixed
 execution with the interpreter for numbers, booleans, undefined, null); engines mid's interpreter, Wasm, native x86-64
@@ -52,8 +52,8 @@ per policy before and after. Rules: AGENTS.md; no timing; gate `test --base fdea
 the end; native engines only; own speculate/tjs/checks/lower/tier/native/src/rtq/runtime/*.rtq, a small separated change
 in runtime.ts; diary; commit and push, no PR.
 **Assistant interpretation:** A second speculation policy over tjs plus the runtime, module and boundary it needs.
-**Inferred user intent:** The first step from "integer functions compile" to "ign compiles", with every layer CTK-041
-to CTK-045 build on fixed now.
+**Inferred user intent:** The first step from "integer functions compile" to "ign compiles", with every layer CTK-JS-003
+to CTK-JS-007 build on fixed now.
 
 ### What I did
 - Baseline: `npm test` in apps/js on node 24.18.0: `ℹ tests 181 / ℹ pass 156 / ℹ fail 0 / ℹ skipped 25`, each mode.
@@ -69,7 +69,7 @@ to CTK-045 build on fixed now.
 - **Machine values at the boundary** (kind, f64 pairs, as rtq's probes): the native engine runs in another process and
   cannot have host values written into its heap; the same calls then serve all three engines.
 - **Reset of the arena at every boundary entry**: in this ticket no heap value outlives a boundary call, so this is a
-  sound memory manager until CTK-041 compiles whole programs.
+  sound memory manager until CTK-JS-003 compiles whole programs.
 - **Abort as global + trap**: the native host links imports only against spectest (apps/wasm/src/native/host.c).
 
 ### What worked
@@ -89,7 +89,7 @@ to CTK-045 build on fixed now.
   shared by a64); the host has a `get` command for globals.
 
 ### What warrants a second pair of eyes
-- design-doc/02 §4.5: the direct entry carries `closure` and `receiver` now, unused in this ticket, so CTK-041 needs no
+- design-doc/02 §4.5: the direct entry carries `closure` and `receiver` now, unused in this ticket, so CTK-JS-003 needs no
   signature change; the uniform entry is fixed in the document but not built here.
 
 ### What should be done in the future
@@ -161,7 +161,7 @@ three engines on the first run; planted faults showed the tests have teeth, and 
 
 ### What warrants a second pair of eyes
 - `TypeofKind` and `IsNumber` abort on an unknown heap object rather than answering: right while only numbers and
-  oddballs exist; CTK-041/042 must extend them (strings, objects, functions), not inherit a wrong `false`.
+  oddballs exist; CTK-JS-003/042 must extend them (strings, objects, functions), not inherit a wrong `false`.
 - `Signed`/`Unsigned` are identity bindings: the checker's types are the only difference.
 
 ### Code review instructions
@@ -219,7 +219,7 @@ smoke runs on mid's interpreter matched node on fib, hash (HeapNumber constant 2
   as a pair; anything else aborts with reason 3).
 
 ### What didn't work
-- `src/index.ts(15,43): error TS2300: Duplicate identifier 'Program'.` — program.ts (CTK-039's side) already exports a
+- `src/index.ts(15,43): error TS2300: Duplicate identifier 'Program'.` — program.ts (CTK-JS-001's side) already exports a
   `Program`; mine is `CompiledProgram`.
 - A `sed` meant to add exports to index.ts matched nothing (quotes); the smoke script then failed with `SyntaxError:
   The requested module './src/index.ts' does not provide an export named 'fromBoundary'`. Edited with Python instead.
@@ -247,7 +247,7 @@ pass on every engine; planted faults in the lowering fail them.
 **Commit (code):** see the commit after this step.
 
 ### What I did
-- `src/runtime.ts` (**the one change on CTK-039's side, for the coordinator's merge**): `CompiledCode = (args) =>
+- `src/runtime.ts` (**the one change on CTK-JS-001's side, for the coordinator's merge**): `CompiledCode = (args) =>
   unknown`, `DECLINE`; `HostRuntime.compiled` is a `Map<string, CompiledCode>`; the closure passes the declared
   arguments (undefined for missing ones) and counts a call compiled unless the code returns `DECLINE`; the int32 test
   moved to tier.ts. Nothing else in the file changed.
@@ -302,7 +302,7 @@ pass on every engine; planted faults in the lowering fail them.
   lowering and one optimization per program shared by the engines.
 
 ### What warrants a second pair of eyes
-- runtime.ts's change (above), for the merge with CTK-039.
+- runtime.ts's change (above), for the merge with CTK-JS-001.
 - `nativeInstance` relies on apps/wasm's host flushing after each answer (host.c's main loop: `fflush(stdout)`).
 - The arena reset at each boundary entry (boundary.ts) is sound only while no heap value outlives a boundary call.
 
@@ -312,33 +312,33 @@ pass on every engine; planted faults in the lowering fail them.
 - After the fix: `npm test`: `ℹ tests 207 / ℹ pass 179 / ℹ fail 0 / ℹ skipped 28` in each mode (three engine tests
   became two), the checks-on mode `ℹ duration_ms 90188`. The gate's expectation is 179.
 
-## Step 6: what CTK-041 and CTK-043 ask of the calling convention
+## Step 6: what CTK-JS-003 and CTK-JS-005 ask of the calling convention
 
-While the first gate request ran, the coordinator relayed three requests from the finished designs of CTK-041 and
-CTK-043. All three are accepted and written into design-doc/02 as a new §4.9 before any code; only the third
+While the first gate request ran, the coordinator relayed three requests from the finished designs of CTK-JS-003 and
+CTK-JS-005. All three are accepted and written into design-doc/02 as a new §4.9 before any code; only the third
 changes code (an option), since this ticket builds neither the uniform entry nor a collector.
 
 ### Prompt Context
-**Coordinator's message (verbatim):** "Coordinator note for CTK-040: the designs of CTK-041 to CTK-045 are finished
-(branch ctk-js/plan, `git show ctk-js/plan:ttmp/2026/12/08/CTK-041--…/design-doc/01-…`, likewise CTK-043). They ask
+**Coordinator's message (verbatim):** "Coordinator note for CTK-JS-002: the designs of CTK-JS-003 to CTK-JS-007 are finished
+(branch ctk-js/plan, `git show ctk-js/plan:ttmp/2026/12/08/CTK-JS-003--…/design-doc/01-…`, likewise CTK-JS-005). They ask
 three things of your calling convention and policies; please take them into your design document (design first)
 unless you find a reason not to, and record the decision either way:
-1. CTK-043 (a copying collector, Cheney, precise roots on a root stack of tagged words kept by a new precise mode of
+1. CTK-JS-005 (a copying collector, Cheney, precise roots on a root stack of tagged words kept by a new precise mode of
 mid's gcroots): the uniform call's argument area must live on that root stack (or be a region the collector scans),
 because a callee may read its arguments after a collection moves objects. No raw pointer may stay live across an
 allocation.
-2. CTK-041 (exceptions as a returned `exception` sentinel with the value in a `pending_exception` global, not mid's
+2. CTK-JS-003 (exceptions as a returned `exception` sentinel with the value in a `pending_exception` global, not mid's
 exn ops, since the mid→Wasm emitter has no exn emission): the uniform signature must return a tagged value, so that
 the sentinel can pass through every call.
-3. CTK-041 (whole programs compiled, no interpreter beside them): a function compiled under the int32 policy needs a
+3. CTK-JS-003 (whole programs compiled, no interpreter beside them): a function compiled under the int32 policy needs a
 bailout target that is not the interpreter — falling back to its own generic compiled version — or else compile
 everything generically in whole-program mode. Leave a clean hook for that.
 These are not timing questions; no timing still holds."
 **Assistant interpretation:** record decisions in design-doc/02 first; change code only where a hook is needed.
 
 ### What I did
-- Read CTK-041 design-doc/01 §2 (what it assumes from CTK-040), §5.1 (globals), §5.6.4, §5.7.1, §12 (its proposed
-  changes, number 3 being the bailout target) and CTK-043 design-doc/01 §5.3 (root stack, "Arguments") on
+- Read CTK-JS-003 design-doc/01 §2 (what it assumes from CTK-JS-002), §5.1 (globals), §5.6.4, §5.7.1, §12 (its proposed
+  changes, number 3 being the bailout target) and CTK-JS-005 design-doc/01 §5.3 (root stack, "Arguments") on
   `ctk-js/plan`.
 - design-doc/02: §4.9 with the three decisions, their alternatives and the invariant "no raw address into the
   movable heap is live across a call that may allocate"; §4.5 item 2's "caller's mid frame (`stack.slot`)" struck
@@ -352,13 +352,13 @@ These are not timing questions; no timing still holds."
   slot would need a frame walk the rtq collector cannot do.
 - Decision 2 needed nothing: both the uniform and direct entries already return `tagged`.
 - Decision 3: generic-only is the hook that works today with no new lowering; the int32 → generic bail block
-  (CTK-041's proposal) needs int32 versions to return tagged and is sound only before the first effect; recorded as
+  (CTK-JS-003's proposal) needs int32 versions to return tagged and is sound only before the first effect; recorded as
   the path when int32 versions earn their place.
 
 ### What warrants a second pair of eyes
-- **The globals conflict**: this ticket put `abort` at global 2; CTK-041 §5.1 puts `pending_exception` at 2 and
-  `gc_interval` at 3, CTK-043 `root_sp` and its limit at 4 and 5. All uses go through `GLOBAL` in
-  `apps/js/src/rtq/lib.ts`, so it is one table to renumber when CTK-041 lands; recorded as an open question.
+- **The globals conflict**: this ticket put `abort` at global 2; CTK-JS-003 §5.1 puts `pending_exception` at 2 and
+  `gc_interval` at 3, CTK-JS-005 `root_sp` and its limit at 4 and 5. All uses go through `GLOBAL` in
+  `apps/js/src/rtq/lib.ts`, so it is one table to renumber when CTK-JS-003 lands; recorded as an open question.
 
 ### Code review instructions
 - design-doc/02 §4.9; `apps/js/src/lower.ts` (`LowerOptions.int32`), `apps/js/test/generic.test.ts` (the new test).
@@ -374,7 +374,7 @@ These are not timing questions; no timing still holds."
 ## Step 7: coverage before and after
 
 The coverage report is `scripts/02-coverage.ts` (run from apps/js: `node --conditions=ctk-source
-../../ttmp/2026/12/08/CTK-040--*/scripts/02-coverage.ts`). Before this ticket, the int32 policy compiled 34 of the
+../../ttmp/2026/12/08/CTK-JS-002--*/scripts/02-coverage.ts`). Before this ticket, the int32 policy compiled 34 of the
 141 functions of the 25 programs the corpus had (tjs.test.ts's random test pinned 34), and nothing else. After it, on
 those same 25 programs, 34 have an int32 version and 46 a generic one (12 more functions compiled, all from bits,
 conversions, logic, longjumps and nullish); with doubles.js, mixed.js and oddballs.js, 186 functions: 65 int32, 88
@@ -423,14 +423,14 @@ fib, gcd, mixed, nested, oddballs, overflow, sum) is compiled, which is the done
 | refused because | functions |
 |---|---:|
 | closure is outside the number world | 25 |
-| a string (strings: CTK-041) | 16 |
+| a string (strings: CTK-JS-003) | 16 |
 | new_array is outside the number world | 8 |
 | get_named is outside the number world | 7 |
 | new_object is outside the number world | 7 |
 | ctx_new is outside the number world | 6 |
 | uses `this` | 6 |
 | reads its arguments (a rest parameter or `arguments`) | 4 |
-| reads a variable of an outer function (contexts: CTK-041) | 3 |
+| reads a variable of an outer function (contexts: CTK-JS-003) | 3 |
 | array_from is outside the number world | 3 |
 | global_get is outside the number world | 2 |
 | clone_object is outside the number world | 2 |
@@ -440,12 +440,12 @@ fib, gcd, mixed, nested, oddballs, overflow, sum) is compiled, which is the done
 | to_string is outside the number world | 1 |
 | to_object is outside the number world | 1 |
 | regexp is outside the number world | 1 |
-| ** (V8's pow is not ported yet: CTK-044) | 1 |
+| ** (V8's pow is not ported yet: CTK-JS-006) | 1 |
 | calls a function which is not in the number world | 1 |
 
 ### What I learned
 - The largest refusal is `closure` (25): every top level, and functions that make closures; then strings (16), then
-  objects and arrays. CTK-041 (closures, strings) and CTK-042 (objects, arrays) remove most of them.
+  objects and arrays. CTK-JS-003 (closures, strings) and CTK-JS-004 (objects, arrays) remove most of them.
 
 ## Step 8: the checkpoint
 

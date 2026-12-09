@@ -1,6 +1,6 @@
 ---
-Title: 'Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045'
-Ticket: CTK-040
+Title: 'Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007'
+Ticket: CTK-JS-002
 Status: active
 Topics:
     - compiler
@@ -13,11 +13,11 @@ RelatedFiles: []
 ExternalSources: []
 Summary: "How ign is compiled to mid for native code and Wasm: values and heap in linear memory, the generic ops and the speculate-nothing policy, the calling convention, the host interface, the boundary with the interpreter, and the seven tickets that build it."
 LastUpdated: 2026-12-08T20:37:04.903934051-05:00
-WhatFor: "The shared architecture every ticket from CTK-039 to CTK-045 builds on; each ticket's own design document refines its part."
+WhatFor: "The shared architecture every ticket from CTK-JS-001 to CTK-JS-007 builds on; each ticket's own design document refines its part."
 WhenToUse: "Before designing or building any part of compiled JavaScript in apps/js."
 ---
 
-# Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045
+# Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007
 
 ## 1. Purpose
 
@@ -33,7 +33,7 @@ one when a decision here changes (design first; a change is written down with it
 superseded, never silently rewritten).
 
 The user's request, 2026-12-08: "can we compile ign tough?", then "exactly, lower ign into mid and then generate native
-code / wasm", then, for the breakdown into CTK-039 to CTK-045: "ok, create the tickets and their design docs, and then
+code / wasm", then, for the breakdown into CTK-JS-001 to CTK-JS-007: "ok, create the tickets and their design docs, and then
 send off agents to build them".
 
 ## 2. Where this starts
@@ -71,7 +71,7 @@ causes: literal boilerplates (node prints `<ObjectBoilerplateDescription[n]>`, n
 - **The heap is ours on every target.** On Wasm it is memory 0; natively it is the module's memory, laid out by the
   same `LAYOUT` (fixed objects first, then allocation). Compiled code never holds a host value. This is what makes
   native code possible: no JavaScript engine is present in a native process.
-- **Allocation** is a bump pointer until CTK-043 adds the collector. Until then a program that runs out of its arena
+- **Allocation** is a bump pointer until CTK-JS-005 adds the collector. Until then a program that runs out of its arena
   fails with a clear message, not a wrong result.
 - **Fixed objects and constants** (maps, oddballs, the empty string, later the root maps and the global object) are
   generated into the module's data, as rtq's phase 5 planned ("generated heap constants").
@@ -86,7 +86,7 @@ fast paths (Smi + Smi) are inlined or cold-split by mid. A function is then alwa
 
 The int32 policy of CTK-038 stays: a function that speculates int32 throughout still compiles as now. Mixing the two
 in one function (speculated where feedback says so, generic elsewhere) is step 9's policy and needs representation
-selection (tjs §5.2); it is not part of these tickets except where CTK-045 starts inline caches.
+selection (tjs §5.2); it is not part of these tickets except where CTK-JS-007 starts inline caches.
 
 ### 3.3 Calling convention
 
@@ -95,7 +95,7 @@ resolution) and **through one uniform signature** otherwise: a JavaScript functi
 code index (an index into a function table: Wasm's table, natively an array of code pointers) and a context. The
 uniform signature passes the callee, the receiver, `new.target`, the argument count and the arguments (in a
 caller-allocated area of mid's frame, so that a callee can read any number of them and build `arguments` and rest
-parameters). Missing arguments read as `undefined`. CTK-040 fixes the exact signature in its design document, with the
+parameters). Missing arguments read as `undefined`. CTK-JS-002 fixes the exact signature in its design document, with the
 alternatives (fixed arity plus an overflow area; arguments in registers up to a count).
 
 ### 3.4 The boundary with the interpreter and with the host
@@ -103,41 +103,41 @@ alternatives (fixed arity plus an overflow area; arguments in registers up to a 
 - **The interpreter stays the reference.** It runs on host values; compiled code runs on our heap. A program is
   checked by running it both ways and comparing its output with node's.
 - **Mixed execution** (an interpreted function calling a compiled one and back) converts values at the boundary. In
-  CTK-040 only numbers, booleans, `undefined` and `null` cross, so a function is compiled when its values are of those
-  kinds; from CTK-041 on, the target is whole programs compiled, the program's top level included, with no boundary.
+  CTK-JS-002 only numbers, booleans, `undefined` and `null` cross, so a function is compiled when its values are of those
+  kinds; from CTK-JS-003 on, the target is whole programs compiled, the program's top level included, with no boundary.
 - **The host interface** is a small set of imports, the same on Wasm (node provides them) and natively (the C runtime
   provides them): write bytes to the output (`console.log` formats in rtq and writes), abort with a message, and
   later the clock. Nothing else of the host is reachable from compiled code; library functions are ours (rtq).
 
-  > **Changed by CTK-040 (design-doc/02 §4.6, 2026-12-08):** "abort with a message" is not an import in CTK-040.
+  > **Changed by CTK-JS-002 (design-doc/02 §4.6, 2026-12-08):** "abort with a message" is not an import in CTK-JS-002.
   > apps/wasm's native host links imports only against the spec test module, so compiled code stores a reason code
   > in an exported global `abort` and traps; each engine reads the global after the trap and the host names the
-  > reason. Output (CTK-041) needs real imports, and the abort can become one then.
+  > reason. Output (CTK-JS-003) needs real imports, and the abort can become one then.
 
 ### 3.5 Exceptions
 
 A `throw` in compiled code uses mid's exception ops (Wasm exception handling; the native backends' implementation,
-which apps/wasm's tests already exercise). Handler tables of ign (CTK-039 translates them for the interpreter) become
-mid try regions. CTK-041 designs the details: what a JavaScript exception value is in mid, and how `finally` is
+which apps/wasm's tests already exercise). Handler tables of ign (CTK-JS-001 translates them for the interpreter) become
+mid try regions. CTK-JS-003 designs the details: what a JavaScript exception value is in mid, and how `finally` is
 lowered.
 
 ### 3.6 Collector
 
 Precise: mid's `gcroots` names the tagged values live across a call; the collector (rtq) scans roots, the fixed objects
-and the heap by maps. CTK-043 chooses the algorithm (copying or mark-compact) and how roots are found on each target.
+and the heap by maps. CTK-JS-005 chooses the algorithm (copying or mark-compact) and how roots are found on each target.
 
 ### 3.7 The library and regular expressions
 
 The parts of the standard library packages use are ours: written in rtq (or, where a design document argues it,
 written in JavaScript and compiled by this pipeline, self-hosted). Regular expressions need an engine of our own
-(CTK-044), since native code has no host RegExp; every probed package except fast-deep-equal uses one.
+(CTK-JS-006), since native code has no host RegExp; every probed package except fast-deep-equal uses one.
 
 ## 4. Gates and measures
 
 - **Correct output, not identical code** (AGENTS.md): every ticket gates on apps/js's tests in both modes and on its
   programs' output against node, on every engine it touches (mid's interpreter, Wasm on node, x86-64; AArch64 in the
   gate on bling).
-- **The package ladder** (CTK-039 builds it): pinned npm packages, downloaded by one script with sha256s into a cache
+- **The package ladder** (CTK-JS-001 builds it): pinned npm packages, downloaded by one script with sha256s into a cache
   outside the repository, bundled by esbuild, each with a driver whose output node gives. A gate suite runs it: first
   "runs on the interpreter", then one column per compiled engine as tickets add them.
 - **Progress is coverage**: how many corpus programs and ladder packages run, and the share of functions and of calls
@@ -148,25 +148,25 @@ written in JavaScript and compiled by this pipeline, self-hosted). Regular expre
 
 | Ticket | Builds | Done when | Depends on |
 |---|---|---|---|
-| CTK-039 | the ladder harness and its gate suite; node 22.23.5 on the gate hosts; the front end's gaps: literal boilerplates and non-integral numbers recovered from the source, `CreateArrayLiteral`, handler tables (try/catch/finally) in the interpreter, then classes and `super`, mapped `arguments`, catch contexts, as the ladder needs them | the ladder through acorn (ideally React `renderToString`) runs on the interpreter with node's output | — |
-| CTK-040 | the tagged representation in tjs, the generic ops, the speculate-nothing policy, their lowering to rtq builtins; the calling convention; mixed execution for numbers | every function of every numbers-only corpus program compiles, natively and to Wasm | — |
-| CTK-041 | heap strings and their builtins, number↔string; closures, contexts and function values; the host output; exceptions in compiled code; whole programs compiled | the corpus programs with strings and closures compile completely | CTK-040 |
-| CTK-042 | maps and transitions, properties, prototypes, elements and arrays, the global object; generic property access; a first library | the whole corpus compiles; fast-deep-equal runs compiled, natively | CTK-041 |
-| CTK-043 | the precise collector | every compiled program gives node's output with a collection forced at every allocation | CTK-042 |
-| CTK-044 | a regular-expression engine; RegExp, the string methods that use it, JSON, Map and Set, Symbol | ms, cookie, semver, picomatch and acorn run compiled | CTK-042 |
-| CTK-045 | what React's `renderToString` still needs; the first inline caches | React `renderToString` runs compiled, natively, with node's output | CTK-043, CTK-044 |
+| CTK-JS-001 | the ladder harness and its gate suite; node 22.23.5 on the gate hosts; the front end's gaps: literal boilerplates and non-integral numbers recovered from the source, `CreateArrayLiteral`, handler tables (try/catch/finally) in the interpreter, then classes and `super`, mapped `arguments`, catch contexts, as the ladder needs them | the ladder through acorn (ideally React `renderToString`) runs on the interpreter with node's output | — |
+| CTK-JS-002 | the tagged representation in tjs, the generic ops, the speculate-nothing policy, their lowering to rtq builtins; the calling convention; mixed execution for numbers | every function of every numbers-only corpus program compiles, natively and to Wasm | — |
+| CTK-JS-003 | heap strings and their builtins, number↔string; closures, contexts and function values; the host output; exceptions in compiled code; whole programs compiled | the corpus programs with strings and closures compile completely | CTK-JS-002 |
+| CTK-JS-004 | maps and transitions, properties, prototypes, elements and arrays, the global object; generic property access; a first library | the whole corpus compiles; fast-deep-equal runs compiled, natively | CTK-JS-003 |
+| CTK-JS-005 | the precise collector | every compiled program gives node's output with a collection forced at every allocation | CTK-JS-004 |
+| CTK-JS-006 | a regular-expression engine; RegExp, the string methods that use it, JSON, Map and Set, Symbol | ms, cookie, semver, picomatch and acorn run compiled | CTK-JS-004 |
+| CTK-JS-007 | what React's `renderToString` still needs; the first inline caches | React `renderToString` runs compiled, natively, with node's output | CTK-JS-005, CTK-JS-006 |
 
-CTK-039 runs beside CTK-040 from the start (it is the reference the compiled tiers are checked against), and CTK-043
-beside CTK-044.
+CTK-JS-001 runs beside CTK-JS-002 from the start (it is the reference the compiled tiers are checked against), and CTK-JS-005
+beside CTK-JS-006.
 
 ## 6. Open questions for the ticket designs
 
-- The uniform call signature (CTK-040), and how `arguments`, rest parameters and `new` use it.
-- Whether library functions are rtq or self-hosted JavaScript (CTK-042, CTK-044).
+- The uniform call signature (CTK-JS-002), and how `arguments`, rest parameters and `new` use it.
+- Whether library functions are rtq or self-hosted JavaScript (CTK-JS-004, CTK-JS-006).
 - String representation: one-byte and two-byte sequential strings, and when ropes (cons strings) and slices pay
-  (CTK-041).
+  (CTK-JS-003).
 - Number-to-string: the shortest round-trip digits of a double are an algorithm of their own (Ryu or Grisu); in rtq
-  (CTK-041).
-- How compiled code finds the global object and the built-in prototypes (CTK-042).
+  (CTK-JS-003).
+- How compiled code finds the global object and the built-in prototypes (CTK-JS-004).
 - The collector's root finding on Wasm, where the stack is not scannable (a shadow stack of roots, as apps/c does) and
-  natively (CTK-043).
+  natively (CTK-JS-005).

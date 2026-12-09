@@ -1,4 +1,4 @@
-// generic-builtins.test.ts — the generic builtins of runtime/generic.rtq (CTK-040 design-doc/02 §4.3), against the
+// generic-builtins.test.ts — the generic builtins of runtime/generic.rtq (CTK-JS-002 design-doc/02 §4.3), against the
 // host on every engine: mid's interpreter, WebAssembly and native code, under each tagging. Their operands are any value
 // of the number world: the Number grid of rtq-harness (boxed and not), seeded random values, and the four oddballs.
 // The remainder of doubles (Float64Mod, musl's fmod on the bits) is checked through GenericModulus on every pair.

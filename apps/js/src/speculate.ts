@@ -289,7 +289,7 @@ function speculateFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, ty: Map<V, Ty>, calle
   fn.meta.name = f.name;
 }
 
-// ---------------------------------------------------------------- the speculate-nothing policy (CTK-040)
+// ---------------------------------------------------------------- the speculate-nothing policy (CTK-JS-002)
 // Every function whose values are all of the number world (numbers, undefined, null, booleans) gets a generic version:
 // every ign op becomes a generic op on tagged values, and nothing is assumed, so nothing is checked and nothing
 // deoptimizes. Which functions qualify is decided as for the int32 policy, over the whole module to a fixed point: a
@@ -327,7 +327,7 @@ function numberWorldProblem(f: AnyFn, candidates: Set<string>, sites: Map<string
     const k = v.kind;
     if (k === 'arg' || k === 'jump' || k === 'br' || k === 'ret' || k === 'smi' || k === 'num' || k === 'to_boolean' || k === 'not' || k === 'is') continue;
     if (GENERIC_BINARY_OPS.has(k) || GENERIC_UNARY_OPS.has(k) || GENERIC_COMPARE_OPS.has(k)) continue;
-    if (k === 'exp') return at(v, "** (V8's pow is not ported yet: CTK-044)");
+    if (k === 'exp') return at(v, "** (V8's pow is not ported yet: CTK-JS-006)");
     if (k === 'oddball') {
       if (!NUMBER_ODDBALLS.has(v.attrs.which)) return at(v, `the ${v.attrs.which} (a variable before its declaration)`);
       continue;
@@ -340,11 +340,11 @@ function numberWorldProblem(f: AnyFn, candidates: Set<string>, sites: Map<string
     if (k === 'typeof' || k === 'str') {
       // only as one side of `typeof x === 'literal'`
       if ((v.uses as V[]).every(u => u.kind === 'ref_eq' && fusedTypeof(u))) continue;
-      return at(v, k === 'typeof' ? 'uses the string typeof gives (strings: CTK-041)' : 'a string (strings: CTK-041)');
+      return at(v, k === 'typeof' ? 'uses the string typeof gives (strings: CTK-JS-003)' : 'a string (strings: CTK-JS-003)');
     }
     if (k === 'call') {
       const target = knownCallee(v, sites);
-      if (!target) return at(v, 'the callee is not a function known when compiling (function values: CTK-041)');
+      if (!target) return at(v, 'the callee is not a function known when compiling (function values: CTK-JS-003)');
       if (!candidates.has(target)) return at(v, `calls ${target}, which is not in the number world`);
       callees.set(v, target);
       continue;
@@ -355,7 +355,7 @@ function numberWorldProblem(f: AnyFn, candidates: Set<string>, sites: Map<string
     }
     if (k === 'ctx_get') {
       // only as the callee of a call, which `call` checks
-      for (const u of v.uses as V[]) if (u.kind !== 'call' || u.args[0] !== v) return at(u, 'reads a variable of an outer function (contexts: CTK-041)');
+      for (const u of v.uses as V[]) if (u.kind !== 'call' || u.args[0] !== v) return at(u, 'reads a variable of an outer function (contexts: CTK-JS-003)');
       continue;
     }
     return at(v, `${k} is outside the number world`);
@@ -384,7 +384,7 @@ export function numberFunctions(module: ModuleOf<IgnIR>): NumberFunctions {
   }
 }
 
-/** the generic op of each ign op (CTK-040): every operand and result tagged, conditions bits */
+/** the generic op of each ign op (CTK-JS-002): every operand and result tagged, conditions bits */
 const GENERIC_OP: Record<string, string> = Object.fromEntries([...GENERIC_BINARY_OPS].map(k => [k, 'generic_binary']));
 
 /** Translate every function of the number world to tjs under the speculate-nothing policy: generic versions. */

@@ -1,4 +1,4 @@
-// generic.test.ts — the speculate-nothing policy (CTK-040 design-doc/02). Its oracle at each stage is the stage before:
+// generic.test.ts — the speculate-nothing policy (CTK-JS-002 design-doc/02). Its oracle at each stage is the stage before:
 // a generic version in tjs, run on the toolkit's interpreter with its evals over host values, gives what the ign
 // interpreter gives; the mid lowered from it, run through its boundary entry on mid's interpreter (before and after mid's
 // optimizer), on WebAssembly and as native code, gives what tjs gives. Arguments are hand-picked and seeded random values

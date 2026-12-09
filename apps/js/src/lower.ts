@@ -9,7 +9,7 @@
 //   frame_state          nothing: in step 3 a failed check restarts the call in the interpreter, which needs no state
 //                        from compiled code. Step 10 lowers it to the side exit's values.
 //   call_int32           a direct call
-//   generic ops          (CTK-040) a call of the rtq builtin of the operation (runtime/generic.rtq: GenericAdd, …), whose
+//   generic ops          (CTK-JS-002) a call of the rtq builtin of the operation (runtime/generic.rtq: GenericAdd, …), whose
 //                        Smi case mid's inliner may take into the caller; constants are Smis, or HeapNumbers in the
 //                        program's constant pool; oddballs are their fixed addresses; `is` tests compare words
 //   call_tagged          a direct call of the callee's generic version
@@ -18,7 +18,7 @@
 // call again on the interpreter (runtime.ts), which is sound because compiled functions have no effects.
 //
 // `lowerIntegers` is the whole path for the int32 policy alone, ign to a module of int32 functions; `lowerProgram` is the
-// path of a program (CTK-040): both policies, the runtime's builtins compiled from rtq, the heap's fixed objects and the
+// path of a program (CTK-JS-002): both policies, the runtime's builtins compiled from rtq, the heap's fixed objects and the
 // program's constants as data, and a boundary entry per function for the interpreter (boundary.ts).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -138,7 +138,7 @@ export function lowerTjs(tjs: ModuleOf<TjsIR>): { ir: ModuleOf<MidIR>; shell: Wa
   return m.finish();
 }
 
-// ---------------------------------------------------------------- a program (CTK-040)
+// ---------------------------------------------------------------- a program (CTK-JS-002)
 /** the memory of a program: 16 MiB, the arena of one boundary call (design-doc/02 §4.4) */
 export const HEAP_PAGES = 256;
 

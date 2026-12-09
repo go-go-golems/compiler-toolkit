@@ -14,7 +14,7 @@
 //   evals             a checked op computes the exact JavaScript result on host numbers; a remaining check that fails
 //                     throws `Deopt`; otherwise it returns what the machine operation returns. So a check that a pass
 //                     removed wrongly shows up as a wrong number, exactly as it would in compiled code.
-//   generic ops       the speculate-nothing policy's ops (CTK-040): `generic_binary {operator}` and its kin on `tagged` values,
+//   generic ops       the speculate-nothing policy's ops (CTK-JS-002): `generic_binary {operator}` and its kin on `tagged` values,
 //                     whatever their type. Their evals do what JavaScript does on host values of the number world
 //                     (numbers, undefined, null, booleans) and throw `Abort` on any other value, as compiled code aborts.
 //                     Conditions stay bits (`generic_compare`, `generic_to_boolean`); `bit_to_tagged` makes a boolean of
@@ -69,7 +69,7 @@ export class Abort extends Error {
   }
 }
 
-/** whether a host value is of the number world: a number, undefined, null or a boolean (what generic code holds in CTK-040) */
+/** whether a host value is of the number world: a number, undefined, null or a boolean (what generic code holds in CTK-JS-002) */
 export const isNumberWorld = (x: unknown): boolean => typeof x === 'number' || typeof x === 'boolean' || x === undefined || x === null;
 const world = (xs: unknown[], what: string): void => {
   for (const x of xs) if (!isNumberWorld(x)) throw new Abort(`${what}: ${typeof x} is not a number or an oddball`);
@@ -84,7 +84,7 @@ export const GENERIC_UNARY: Record<string, (a: any) => unknown> = {
   to_numeric: a => +a,
   to_number: a => +a,
 };
-/** the generic binary operators: ign's, but `exp` (V8's pow is not ported: CTK-044) */
+/** the generic binary operators: ign's, but `exp` (V8's pow is not ported: CTK-JS-006) */
 export const GENERIC_BINARY: Record<string, (a: any, b: any) => unknown> = Object.fromEntries(Object.entries(BINARY).filter(([k]) => k !== 'exp'));
 /** the tests of ign's `is` */
 export const GENERIC_IS: Record<string, (a: unknown) => boolean> = {
@@ -214,7 +214,7 @@ const ops = tk.fragment('tjs-ops').define(ir => {
   for (const [name, f] of Object.entries(COMPARE)) ir.op(name, { args: 2, rep: 'bit', eval: ([x, y]: number[]) => f(x, y) });
 });
 
-/** the generic ops: tagged operands, whatever their type (the speculate-nothing policy, CTK-040) */
+/** the generic ops: tagged operands, whatever their type (the speculate-nothing policy, CTK-JS-002) */
 const generic = tk.fragment('tjs-generic').define(ir => {
   const fmt = (v: AnyValue, attr: string) => `${v.kind} ${v.attrs[attr]} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')}`;
   ir.op('tagged_constant', { attrs: { value: 'num' }, rep: 'tagged', eval: (_: unknown, { value }: { value: number }) => value });

@@ -1,6 +1,6 @@
-# apps/js: real npm packages on the ign interpreter, the package ladder and the front end's gaps
+# apps/js: a precise garbage collector for compiled JavaScript
 
-This is the document workspace for ticket CTK-039.
+This is the document workspace for ticket CTK-JS-005.
 
 ## Structure
 
@@ -16,6 +16,6 @@ This is the document workspace for ticket CTK-039.
 
 Use docmgr commands to manage this workspace:
 
-- Add documents: `docmgr doc add --ticket CTK-039 --doc-type design-doc --title "My Design"`
-- Import sources: `docmgr import file --ticket CTK-039 --file /path/to/doc.md`
-- Update metadata: `docmgr meta update --ticket CTK-039 --field Status --value review`
+- Add documents: `docmgr doc add --ticket CTK-JS-005 --doc-type design-doc --title "My Design"`
+- Import sources: `docmgr import file --ticket CTK-JS-005 --file /path/to/doc.md`
+- Update metadata: `docmgr meta update --ticket CTK-JS-005 --field Status --value review`

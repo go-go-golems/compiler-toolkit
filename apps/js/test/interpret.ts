@@ -1,5 +1,5 @@
 // interpret.ts — a corpus program run on the ign interpreter with a console that collects what it prints, optionally
-// with its compiled code first (CTK-040's tier).
+// with its compiled code first (CTK-JS-002's tier).
 import assert from 'node:assert/strict';
 import { Console } from 'node:console';
 import { Writable } from 'node:stream';
@@ -8,7 +8,7 @@ import { HostRuntime, compileProgram, importProgram, translate } from '../src/in
 import type { EngineName, Tier } from '../src/index.ts';
 
 /** run a translated program with a console that collects what it prints; `compiled`: with its compiled code first, on
- * this engine (CTK-040's tier: int32 versions, then generic versions) */
+ * this engine (CTK-JS-002's tier: int32 versions, then generic versions) */
 export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void, int32 = true): { out: string; runtime: HostRuntime; tier: Tier | null } {
   const { module, skipped } = translate(importProgram(listing));
   assert.deepEqual(skipped.map(s => s.error.message), []);

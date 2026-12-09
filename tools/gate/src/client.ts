@@ -41,6 +41,10 @@ export interface Client {
   toolchains(): Promise<Partial<Record<Arch, ToolVersions>>>;
   /** the gate code the server runs (code.ts), or null when it does not say (a server from before CTK-033 B4) */
   serverCode(): Promise<string | null>;
+  /** a read-only query of the server's job database (db.ts, CTK-037) */
+  db(sql: string, limit?: number): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }>;
+  /** a consistent copy of the job database, beside it on the server's host: its path there and its size */
+  dbSnapshot(): Promise<{ path: string; bytes: number }>;
   close(): void;
 }
 
@@ -95,6 +99,14 @@ export function connect(path: string): Promise<Client> {
           m => (typeof m['code'] === 'string' ? m['code'] : null),
           () => null, // `unknown op code`: an older server
         ),
+        db: async (sql, limit) => {
+          const r = await ask({ op: 'db', sql, ...(limit ? { limit } : {}) });
+          return { columns: r['columns'] as string[], rows: r['rows'] as unknown[][], truncated: !!r['truncated'] };
+        },
+        dbSnapshot: async () => {
+          const r = await ask({ op: 'db-snapshot' });
+          return { path: String(r['path']), bytes: Number(r['bytes']) };
+        },
         close: () => socket.end(),
       }),
     );

@@ -74,6 +74,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 | [`docs/config-api.md`](docs/config-api.md) | every `g.*` function of a `.gate.d/` script and every field it takes, with types, defaults and checks |
 | [`docs/scheduler.md`](docs/scheduler.md) | how gated decides: ranks, fair share, backfilling, preemption, failures, evidence across trees; the simulation and its scenarios |
 | [`docs/dashboard.md`](docs/dashboard.md) | the dashboard: a read-only page of what gated runs and why jobs wait |
+| [`docs/db.md`](docs/db.md) | the job database: every request, job, wait, item and each job's CPU and memory, in SQLite (`gate db`) |
 
 ## This repository's configuration
 

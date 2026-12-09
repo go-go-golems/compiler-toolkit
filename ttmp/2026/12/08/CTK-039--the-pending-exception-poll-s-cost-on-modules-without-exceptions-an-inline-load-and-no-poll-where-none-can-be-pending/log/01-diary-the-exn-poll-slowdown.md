@@ -282,3 +282,18 @@ exn-poll-main). (A first loop over them in zsh failed: `cd: no such file or dire
 ctk039-full-base-9f3b7f5`; zsh does not split `$spec`; run again under `bash -c`.) The branch's upload had one
 untracked file, `scripts/05-table.py` (ttmp, inert), so its tree is 003c0219330d70da, not the `pr` gate's 289c6c14;
 the code is the same.
+
+## 12. The full timings shortened (the user's decision, 2026-12-08)
+
+The coordinator relayed the user's request: cancel r1665 (main) and resubmit r1663 (the branch) with `--builds
+clang,ours`, leaving r1661 (the base, measuring then) as it is. The reason given: the runs share uu's one timing CPU,
+one after another; main's slowdown was measured already (r1454; this ticket's narrow r1543); the slowdown concerns only
+`ours`, and clang is the control for uu's drift, so ctkc is not needed in the branch run.
+
+- `npm run gate -- cancel r1665` (from exn-poll-main) and `cancel r1663` (from this worktree): `status` then showed
+  `CANCELLED after 33.6 min … (r1663)`, `CANCELLED after 33.5 min … (r1665)`, both `0 items run, 1 not run
+  (cancelled)`; r1661 ACTIVE.
+- Resubmitted: `npm run gate -- timing --label ctk039-full-branch-57ed1bf-co --detach -- --workloads kernels,programs
+  --builds clang,ours --rounds 5` → `submitted r1672` (tree 5ff33e21337e593b, HEAD c8cef7d: the code of 57ed1bf, only
+  ticket files since).
+- Consequence: ctkc's micropython-nothrow without root stores (6232b43) is not timed; the PR says so.

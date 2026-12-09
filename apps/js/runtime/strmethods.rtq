@@ -419,8 +419,10 @@ transitioning builtin StringPrototypePadEnd(closure: Object, receiver: Object, n
 transitioning builtin StringPrototypeRepeat(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const s: String = ThisString(receiver, "repeat");
   const c: Object = GetArgument(argc, argv, 0);
+  // ToIntegerOrInfinity first (PR #46 review): NaN and undefined count 0, and a count in (-1, 0) truncates to -0,
+  // which is no error; a count of -1 or less, or an infinity, is a RangeError that names the count as given
   const d: float64 = ToFloat64(c);
-  if (d < 0.0 || d - d != 0.0) deferred {
+  if (d <= -1.0 || (d == d && d - d != 0.0)) deferred {
     ThrowRangeError(StringAdd("Invalid count value: ", ToString(Float64ToNumber(d))));
   }
   const n: int32 = ToIntegerClamped(Float64ToNumber(d));

@@ -365,3 +365,39 @@ expects 296. `npm run gate -- checkpoint --base acf9d63 --detach` → r2254 (336
 - After this step: `npm test` in apps/js: `ℹ tests 301 / ℹ pass 301 / ℹ fail 0`, both modes; the gate expects 301.
 - **r2358** (checkpoint on the final tree, 4d905e0, tree da4663c3): **PASS**, 3366 items (1881 run, 1485 already
   proven); apps/js 301 on x64 and arm64 in both modes, tools/gate 253, ladder/js interp 7 on both.
+
+## Step 9: PR #46's review (the coordinator, 2026-12-09)
+
+The user: "Address code review comments: https://github.com/go-go-golems/compiler-toolkit/pull/46". Codex's review
+had three findings, all real; node 22.23.5 gave the expected outputs.
+
+1. **`++x` concatenated** (`runtime/generic.rtq`): `GenericIncrement` was `GenericAdd(a, 1)`, so `let x = '1'; ++x`
+   gave `'11'` (node: `2`), and an object took ToPrimitive's default hint. Now `GenericAdd(ToNumber(a), 1)`.
+   `GenericDecrement` (`GenericSubtract`) and `GenericNegate` (`GenericMultiply`) already convert.
+2. **`'abc'['4294967294']` read out of bounds** (`runtime/objects.rtq`): `ArrayIndexOf` accumulated in an int32, so
+   an index past 2^31 - 1 wrapped (`4294967294` to `-2`) and passed `i < s.length`; `hasOwnProperty` said `true`.
+   `ArrayIndexOf` now returns -1 past 2^31 - 1, and both callers (`GetProperty`, `ObjectPrototypeHasOwnProperty`
+   in builtins.rtq) check `i >= 0`.
+3. **`repeat` checked the count before ToIntegerOrInfinity** (`runtime/strmethods.rtq`): `'x'.repeat()`,
+   `repeat(NaN)` and `repeat(-0.5)` threw; node returns `''`. The check is now `d <= -1.0` or an infinity
+   (`d == d && d - d != 0`); NaN counts 0, (-1, 0) truncates to -0. The message still names the count as given
+   (`Invalid count value: -1.5`, as node).
+
+A new corpus program, `corpus/coercions.js`, holds the cases (`++`/`--` on strings, an object, booleans, undefined,
+null; seven index keys from `'2'` to `'99999999999'`; repeat's counts) and compiles whole (it is in `WHOLE`). On the
+unfixed runtime its whole run on Wasm ends `wasm trap: out of bounds memory access`; fixed, it prints node's output
+on mid, Wasm and native.
+
+### What went wrong
+- `npm run corpus -- coercions` recaptures **every** corpus program (it takes no argument) and ran under the
+  laptop's node 24: the 34 committed listings were rewritten (headers `node v24.18.0`, new addresses). I restored them
+  from HEAD (`git restore --source=HEAD` on the 34 paths) and captured `coercions` alone under node 22.23.5 with
+  `capture`/`programListing` (header `node v22.23.5 (V8 12.4.254.21-node.57)`).
+- The first `coercions.js` used two array literals (`for (const k of [...])`); whole compilation refused `main`
+  (`array_literal is not compiled yet`, CTK-JS-004). Rewritten with calls.
+- The corpus's counts moved with the new program's 10 functions: `COVERAGE` 240/65/90 → 250/69/94
+  (generic.test.ts), the random-arguments count 65 → 69 (tjs.test.ts).
+
+### Results
+- `npm test` in apps/js before the count fix: `ℹ tests 306 / pass 303 / fail 3` (the three counts); after it,
+  generic.test.ts and tjs.test.ts pass (13). `.gate.d/`: apps/js expects 306.

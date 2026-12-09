@@ -119,11 +119,13 @@ function copyCallee(fn: Fn<any>, c: V, callee: Fn<any>, body: Body): Copy {
       }
       // the copy keeps the callee's source position (a profile maps inlined code to the callee's lines, CTK-028)
       bb.loc(v.loc?.where ?? null, v.loc?.text);
+      bb.origin(c);
       values.set(v, copyValue(bb, v, map));
     }
   }
   for (const [t, b] of pending) {
     b.loc(t.loc?.where ?? null, t.loc?.text);
+    b.origin(c);
     copyTerminator(b, t, blk => blocks.get(blk)!, map, rs => b.jump(K.to(...rs)));
   }
   return { c, entry: blocks.get(callee.entry)!, blocks: [...blocks.values()], K, rs };

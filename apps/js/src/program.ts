@@ -18,6 +18,7 @@
 // A constant that is not exact is kept as `{ kind: 'inexact' }` with its text; the translator refuses an instruction
 // that needs its value.
 
+import { createHash } from 'node:crypto';
 import { decodeAll, printInstr } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { parseListing } from './listing.ts';
@@ -50,6 +51,13 @@ export type LiteralValue =
 export interface BytecodeFunction {
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;
+  /**
+   * the function's key shared with V8's own records (trace-repl's v8 domain, TRACE-002): its name, `#` and the first 12
+   * hex digits of the SHA-256 of its bytecode as V8 printed it (`point#55160ecf8fad`); when a name and a digest repeat
+   * in a program, `.1`, `.2`… in the order of each function's first source position. Addresses and `id` differ between
+   * runs and tools; the bytecode does not, so trace-repl computes the same key from the same listing.
+   */
+  key: string;
   name: string;
   address: string;
   /** the number of parameters, the receiver included (V8's "Parameter count") */
@@ -154,7 +162,8 @@ export function importFunction(raw: RawFunction, id: string): BytecodeFunction {
     if (got !== want) throw new ImportError(`${id} @${ins.offset}: decoded as «${got}», V8 printed «${want}»`);
     if (line.pos !== null) positions.set(ins.offset, line.pos);
   });
-  const f: BytecodeFunction = { id, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
+  const digest = createHash('sha256').update(Uint8Array.from(bytes)).digest('hex').slice(0, 12);
+  const f: BytecodeFunction = { id, key: `${raw.name}#${digest}`, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
   // the instructions fit together: jumps, registers, constants and handlers (verify.ts)
   const problems = verifyFunction(f, raw.instrs.map(i => i.text));
   if (problems.length) throw new ImportError(`${id} ${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`);
@@ -227,6 +236,7 @@ export function importProgram(listing: string, source?: string): Program {
   };
   const root = visit(rootRaw, 'main');
   if (source !== undefined) recoverConstants(functions, root, parents, source);
+  rankKeys(functions.values());
   return { strict: modes[0] === 'strict', root, functions };
 }
 
@@ -237,4 +247,16 @@ export function importProgram(listing: string, source?: string): Program {
 export function functionNameOf(listed: string): string {
   const name = listed.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
   return /^[\w$<>]+(\.[\w$<>]+)+$/.test(name) ? '' : name;
+}
+
+/** `.1`, `.2`… on keys that repeat, in the order of each function's first source position (both tools have it) */
+function rankKeys(fns: Iterable<BytecodeFunction>): void {
+  const by = new Map<string, BytecodeFunction[]>();
+  for (const f of fns) by.set(f.key, [...(by.get(f.key) ?? []), f]);
+  const first = (f: BytecodeFunction): number => Math.min(...f.positions.values());
+  for (const same of by.values()) {
+    if (same.length < 2) continue;
+    same.sort((a, b) => first(a) - first(b));
+    same.forEach((f, i) => (f.key = `${f.key}.${i + 1}`));
+  }
 }

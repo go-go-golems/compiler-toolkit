@@ -1,0 +1,148 @@
+---
+Title: Diary
+Ticket: CTK-JS-TRACE-REPL
+Status: active
+Topics:
+    - compiler
+    - javascript
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-09T15:52:14.797686995-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+<!-- Log entries in reverse chronological order (newest first) -->
+
+## 2026-12-09 - Entry Title
+
+<!-- Log entry content -->
+
+## 2026-12-09 - Entry Title
+
+<!-- Previous log entry -->
+
+The diary of CTK-JS-TRACE-REPL: apps/js writes its stages for trace-repl (phase 4 of trace-repl's TRACE-002, the ctk
+join). design-doc/01 is the contract. Steps are chronological.
+
+## Step 1: The stages file, the shared function key, and sites that survive inlining
+
+This step builds the compiler-toolkit side of phase 4 of trace-repl's TRACE-002: apps/js writes, for one program,
+every function after each step of its whole-program compiler (ign, tjs, mid and each of mid's passes), with each op
+keyed by the bytecode instruction it came from, under the same function key trace-repl gives V8's records of the same
+program. `npm run js -- stages <program.js> -o FILE` writes it (src/stages.ts, format `ctk-stages/1`, design-doc/01).
+
+The keys agree: for mandel-900.js (trace-repl's capture-v8 fixture, variant mandel), apps/js and trace-repl both give
+`#496eb512800b`, `point#55160ecf8fad` and `run#59edf467919f`. Two small changes in packages/mid give an origin to ops
+that had none (an inlined builtin's copy, and the root stack's stores and reloads), which takes `point`'s ops with a
+site after inlining from 65 of 1122 to 1036 of 1122.
+
+### Prompt Context
+**User prompt (verbatim, 2026-12-09):** "can we stasrt phase 4?", then, while the ticket was being created: "call it
+CTK-JS-TRACE-REPL". The standing instruction from earlier in the session: "Implement, commit at appropriate intervals
+and keep a detailed diary as you work (using the diary format from the skill)".
+**Assistant interpretation:** build the compiler-toolkit side of TRACE-002's phase 4 (TRACE-002 design-doc 01 §6.3:
+apps/js writes its stages keyed by V8's bytecode) in a compiler-toolkit ticket named CTK-JS-TRACE-REPL, with a diary,
+committing as milestones land; then the trace-repl side (`pkg/ctk`).
+**Inferred user intent:** give apps/js's speculation work (CTK-JS-003's `speculate.ts` step 9, which will use recorded
+feedback) a table of reference answers: for each instruction, V8's feedback and TurboFan's operation next to ours.
+**Commit (code):** see the end of this step.
+
+### What I did
+- Worktree `../compiler-toolkit-wt/js-trace-repl`, branch `ctk-js-trace-repl/stages`, from origin/main 032d0b0 (first
+  named ctk-js-013/stages; renamed when the user named the ticket). `npm install` there.
+- Read: AGENTS.md; apps/js/README.md; src/{cli,program,listing,translate,whole,speculate,lower,engines,tier}.ts;
+  packages/toolkit/src/{ir,instrument}.ts; packages/mid/src/opt/{pipeline,inline,gcroots,util}.ts.
+- `src/program.ts`: `BytecodeFunction.key` = name `#` first 12 hex digits of sha256(instruction bytes), ranked `.1`,
+  `.2`… by first source position when a name and a digest repeat (`rankKeys`).
+- `src/whole.ts`: `Refusal` keeps the refused op's `loc`; `speculateWhole` and `compileWhole` return `rejectedAt`.
+- `src/stages.ts` (new): `recordStages` translates nothing itself; it records ign from the module, runs `compileWhole`
+  and `optimizeMid` under `tk.instrument(tk.instruments.trace({fns: ['<id>#call', …], print, same}))`, and writes
+  tjs and every mid step that changed a function; `siteOfValue` walks `loc` and `origin()` breadth first.
+- `src/cli.ts`: the `stages` command; `src/index.ts` exports.
+- `packages/mid/src/opt/inline.ts`: `bb.origin(c)` before each copied value and terminator.
+- `packages/mid/src/opt/gcroots.ts` (precise mode): the stores before a call are built with `origin(c)`, each reload
+  with `origin(c, x)`.
+- `apps/js/test/fixtures/trace-repl/mandel-900.{js,listing,stdout}`, made by `scripts/01-make-mandel-fixture.ts`
+  under node v22.23.5; `apps/js/test/stages.test.ts` (6 tests).
+- design-doc/01: the format, the key, sites through origins, refusals, open questions.
+
+### Why
+- **The key from the bytecode.** apps/js's `id` depends on the importer's walk of constant pools, and V8's addresses
+  change per run. The bytes V8 printed are the one thing both tools hold. trace-repl already keys functions this way
+  (`pkg/v8/model.go`), so apps/js adopts its rule rather than inventing one; the rank order is trace-repl's too
+  (source start), which needed no change on its side.
+- **The trace instrument for mid.** It already records a function after every step that changed it, with a custom
+  print; a structured print gives the ops with their sites without a second walk of the pipeline.
+- **Origins in packages/mid rather than in stages.ts.** Only the inliner knows which call a copied value is for, and
+  only the root-stack pass knows which call a store is for. Without them, after inlining, 94% of `point`'s ops had no
+  site. Both changes are metadata: no pass reads `origin()`; only the toolkit's `trace()` and this file do (checked:
+  `grep -rn "\.origin()"` over packages and apps finds only speculate/lower/whole's resets, `b.origin()`, and stages.ts).
+
+### What worked
+- `npm run js -- stages test/fixtures/trace-repl/mandel-900.js -o …`: "3 functions (3 compiled), stages: ign 3, tjs 3,
+  mid 12; 0 refused", 1,471,993 bytes.
+- trace-repl's keys for the same program, asked of its fixture capture with `a.variant("mandel")` and
+  `["(top)", "point", "run"].map(n => m.function(n).id)`: `{"ok":true,"value":["#496eb512800b","point#55160ecf8fad",
+  "run#59edf467919f"]}`, the keys apps/js computes.
+- Sites, `point`, mid stages (sited ops / ops), before and after the two origin changes:
+
+  | stage | before | inline.ts only | both |
+  |---|---|---|---|
+  | lower | 71 / 267 | 71 / 267 | 224 / 267 |
+  | inline | 65 / 1122 | 883 / 1122 | 1036 / 1122 |
+  | gvn | 56 / 1064 | 842 / 1064 | 995 / 1064 |
+
+- Every refused function in the corpus has a site: a sweep of corpus/ found 15 programs with refusals, all with a
+  `loc` except strict.js's 4 (refused before any op: `argv`).
+- `node --conditions=ctk-source --test test/stages.test.ts`: 6 pass. `npm run check` in apps/js and packages/mid:
+  no errors. These are local development runs; the verdict is the gate's (next step).
+
+### What didn't work
+- The first inlining test asserted that `point@21` (`Mul r1, [3]`) gains ops in `inline`:
+  `AssertionError [ERR_ASSERTION]: inline: 16 ops at @21, lower: 16`. GenericMultiply is larger than mid's inliner
+  takes, so it stays a call; GenericAdd, GenericSubtract, the comparisons and GenericIncrement are inlined
+  (`@24`: 16 → 143 ops). The test now checks `@24` (`zr * zr + zi * zi`).
+- The first fixture header said `under node v24.18.0 (V8 13.6.233.17-node.50)`: it printed the node running the
+  script, not the node `capture()` runs (v22.23.5). The fixture script now writes `NODE_RELEASE` and `V8_VERSION`.
+
+### What I learned
+- In whole-program mode mid's inliner copies the small generic builtins (add, subtract, compare, increment) into
+  `point`, not GenericMultiply. In TurboFan's compile of `point` the same multiply is a `Float64Mul` (TRACE-002
+  design-doc 01 §2.7); here it is a call of a builtin that is not even inlined.
+- `optimizeMid` changes `point` in three passes only (inline, simplify, gvn); the other passes leave it as it is, so
+  the trace records no stage for them.
+
+### What was tricky to build
+- **Which `loc` is a site.** A runtime builtin copied into a function may carry its own `loc`; a site must name an
+  instruction of the program. `siteOf` accepts a `where` only when its function id is one of the program's, and the
+  walk goes on through origins when a `loc` is not a site.
+- **The builder's origin is sticky** (`Builder.origin` sets it for every value made after it). The inliner sets it
+  before each copied value of a block builder, and gcroots sets it once per call for the stores and once per reload.
+
+### What warrants a second pair of eyes
+- The two packages/mid changes: they change what `Value.trace()` prints for inlined builtins and root-stack code
+  (the call now appears as an origin). No test prints such a trace that I found; the gate's suites decide.
+- The gate scope: touching packages/mid puts the real-world suites in scope (AGENTS.md: "except if we modify the mid IR
+  or lowering"). These changes are metadata, not IR or lowering, but the planner decides, not me.
+
+### What should be done in the future
+- trace-repl's `pkg/ctk` domain reads this file (TRACE-002 phase 4, the trace-repl side).
+- CTK-JS-012's profiles could key by the same `key@offset`.
+
+### Code review instructions
+- Start at `apps/js/src/stages.ts` (`recordStages`, `siteOfValue`), then `program.ts` (`key`, `rankKeys`), the
+  `Refusal` change in `whole.ts`, and the two origin calls in `packages/mid/src/opt/{inline,gcroots}.ts`.
+- `npm run js -- stages apps/js/test/fixtures/trace-repl/mandel-900.js -o /tmp/m.json` (from apps/js), then
+  `npm run gate -- test --base 032d0b0`.
+
+### Technical details
+- Op record: `{id, ref, op, block, args, attrs, label, site}`; site `key@offset`, e.g. `point#55160ecf8fad@21`.
+- Stage record: `{seq, track: ign|tjs|mid, name, fn: key, ops}`; mid's first stage is `lower` (the trace's `input`).
+- Event: `{kind: 'refused', type: 'translate'|'speculate-whole', fn, site, reason}`.

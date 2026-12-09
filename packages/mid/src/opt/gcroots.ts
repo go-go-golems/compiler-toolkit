@@ -376,7 +376,9 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
     // the definitions of each saved value: the value itself, then a reload after each call that keeps it
     const reloads = new Map<V, V[]>();
     for (const [c, keep] of plans) {
-      const b = fn.builder(c) as unknown as Record<string, any>;
+      // the stores are made for the call (their origin, which a trace follows: a profile or trace-repl charges them to
+      // the call's source position)
+      const b = (fn.builder(c) as unknown as AnyBuilder).origin(c) as unknown as Record<string, any>;
       keep.forEach((x, i) => {
         if (wide(x)) b['i64.store'](base, x, { offset: 8 * i, align: 3, volatile: true });
         else b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
@@ -389,8 +391,10 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
       // after the call: the reloads, in the call's block right after it
       const blk = c.block as AnyBlock;
       const next = (blk.values() as V[])[(blk.values() as V[]).indexOf(c) + 1];
-      const a = fn.builder(next) as unknown as Record<string, any>;
+      const a = fn.builder(next) as unknown as AnyBuilder & Record<string, any>;
       keep.forEach((x, i) => {
+        // a reload stands for x, and is made for the call: both are its origin, the call first
+        a.origin(c, x);
         let r: V;
         if (wide(x)) r = a['i64.load'](base, { offset: 8 * i, align: 3, volatile: true });
         else {

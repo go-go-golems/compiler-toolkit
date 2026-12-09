@@ -22,9 +22,13 @@
 //                                      compiled code on mid's interpreter, WebAssembly and native code (--no-native
 //                                      skips it); values are JSON (1.5, true, null) or undefined
 //   coverage <program.js>              which functions each policy compiles, and why the others are refused
+//   stages   <program.js> [function…] -o FILE   every function after each step of the whole-program compiler (ign,
+//                                      tjs, mid and each of mid's passes), keyed by its bytecode instructions, as JSON
+//                                      for trace-repl (`ctk-stages/1`, src/stages.ts); without -o, to stdout
 //   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { compileMid } from '@go-go-golems/ctk-backend';
@@ -45,6 +49,7 @@ import { compileWhole } from './whole.ts';
 import { runWhole } from './engines.ts';
 import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
+import { recordStages } from './stages.ts';
 import { translate } from './translate.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
@@ -54,7 +59,7 @@ const flag = (name: string): boolean => rest.includes(name);
 const value = (name: string): string | undefined => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
 const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o');
 if (!cmd || !file) {
-  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
+  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm|stages <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
   process.exit(2);
 }
 
@@ -85,6 +90,15 @@ if (cmd === 'bytecode') {
   const gcOptions = () => ({ interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined });
   if (cmd === 'ir') {
     for (const f of module.fns) if (!positional[0] || f.name === positional[0]) f.print();
+  } else if (cmd === 'stages') {
+    const source = existsSync(sourceFile) ? { file: basename(sourceFile), text: readFileSync(sourceFile, 'utf8') } : undefined;
+    const doc = recordStages({ program, module, skipped, listing: cap.listing, source, fns: positional.length ? positional : undefined });
+    const text = JSON.stringify(doc) + '\n';
+    const out = value('-o');
+    if (out) writeFileSync(out, text);
+    else process.stdout.write(text);
+    const by = (t: string) => doc.stages.filter(s => s.track === t).length;
+    console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
   } else if (cmd === 'run' && flag('--whole')) {
     const p = compileWhole(module, { gc: gcOptions() });
     if (flag('--stats')) {

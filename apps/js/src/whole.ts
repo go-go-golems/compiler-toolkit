@@ -14,7 +14,7 @@
 // `exception` root to the caller.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
@@ -55,18 +55,28 @@ const BINARY_OPS = new Set([...Object.keys(GENERIC_BINARY), 'exp']);
 const UNARY_OPS = new Set(Object.keys(GENERIC_UNARY));
 const COMPARE_OPS = new Set(['eq', 'strict_eq', 'lt', 'gt', 'le', 'ge']);
 
-class Refusal extends Error {}
+/** why a function is not compiled, and the op it stopped at (its bytecode instruction), when there is one */
+class Refusal extends Error {
+  declare loc: Loc | null;
+  constructor(message: string, loc: Loc | null = null) {
+    super(message);
+    this.loc = loc;
+  }
+}
 
 export interface WholeSpeculation {
   tjs: ModuleOf<TjsIR>;
   /** the functions not compiled, and why (the first op each refuses) */
   rejected: Map<string, string>;
+  /** where each refused function stopped: the refused op's source position (its bytecode instruction), when it has one */
+  rejectedAt: Map<string, Loc | null>;
 }
 
 /** Translate every function of a program to tjs for a whole program. */
 export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
+  const rejectedAt = new Map<string, Loc | null>();
   // block and catch contexts: ign does not know their size; the most slots any function uses
   let maxSlot = 2;
   for (const f of module.fns) for (const v of f.values() as V[]) if (v.kind === 'ctx_get' || v.kind === 'ctx_set') maxSlot = Math.max(maxSlot, v.attrs.slot as number);
@@ -78,13 +88,14 @@ export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
       rejected.set(f.name, e.message);
+      rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected };
+  return { tjs, rejected, rejectedAt };
 }
 
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number): void {
-  const at = (v: V, why: string): string => `${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`;
+  const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
   const fn = tjs.fn(f.name, ['closure', 'receiver', 'new_target', 'argc', 'argv'], (b0: unknown, closure: V, receiver0: V, _newTarget: V, argc: V, argv: V) => {
     const b = b0 as B;
     const out = new Map<V, V>();
@@ -145,7 +156,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       if (typeof x === 'string') return str(x);
       if (typeof x === 'boolean') return b.oddball_constant({ which: String(x) });
       if (x === null) return b.oddball_constant({ which: 'null' });
-      throw new Refusal(at(v, 'bigint is not compiled yet (a BigInt in a literal: CTK-JS-006)'));
+      throw refuse(v, 'bigint is not compiled yet (a BigInt in a literal: CTK-JS-006)');
     };
     for (const blk of rpo as Block[]) {
       b.at(start.get(blk)!);
@@ -244,7 +255,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
           const cases = v.attrs.cases as number[];
           b.switch(tagged(v.own[0] as V), cases.map((c, i) => [c, edge(v.edges[i])]), edge(v.edges[cases.length]));
         } else if (k === 'ret') b.ret(tagged(v.own[0] as V));
-        else throw new Refusal(at(v, `${k}${v.kind === 'runtime' ? ` ${v.attrs.target}` : ''} is not compiled yet`));
+        else throw refuse(v, `${k}${v.kind === 'runtime' ? ` ${v.attrs.target}` : ''} is not compiled yet`);
       }
     }
     b.origin();
@@ -266,6 +277,7 @@ export interface WholeProgram {
   /** the program's functions: compiled, refused (and why), and named by closures without IR */
   compiled: string[];
   rejected: Map<string, string>;
+  rejectedAt: Map<string, Loc | null>;
   withoutIR: string[];
 }
 
@@ -281,7 +293,7 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
 /** Compile a whole program: ign to one mid module with `_start` (WASI). `gc`: the collector's options (rtq/gc.ts: the
  * stress mode's interval, the heap verifier). */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } = {}): WholeProgram {
-  const { tjs, rejected } = speculateWhole(module);
+  const { tjs, rejected, rejectedAt } = speculateWhole(module);
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -331,7 +343,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
   const { ir, shell, names } = m.finish();
   keepRoots(ir, m);
   removeDeadFunctions(shell, ir);
-  return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR };
+  return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR };
 }
 
 

@@ -56,9 +56,12 @@ const TESTS: TestSpec[] = [
   // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code, the rtq Number
   // builtins against the host on the interpreter, Wasm and native code, the rtq compiler and runtime/number.rtq against
   // the library (the native tests run on both architectures), the cold layout of rtq's deferred, and x86-64's
-  // overflow branches. Its capturing tests need node 22's V8: the job fetches node v22.23.5 (CTK-JS-001, which also added
-  // 14: literals and constants from the source, exceptions, and the corpus's boilerplates.js and exceptions.js)
-  { ws: 'apps/js', expect: { 'checks-off': at(196), 'checks-on': at(196) }, arch: ['x64', 'arm64'], minutes: 1, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // overflow branches. CTK-JS-002: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
+  // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
+  // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
+  // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source,
+  // exceptions, and the corpus's boilerplates.js and exceptions.js)
+  { ws: 'apps/js', expect: { 'checks-off': at(224), 'checks-on': at(224) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

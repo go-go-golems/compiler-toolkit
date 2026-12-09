@@ -7,6 +7,7 @@
 // exits (a zero divisor, -0, a quotient that is no Smi), since a Number division takes the float path for all three.
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
 
 type V = AnyValue;
@@ -30,6 +31,23 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   Float64ToNumber: (rt, [x]) => rt.float64ToNumber(x),
   TruncateFloat64ToInt32: (rt, [x]) => rt.float64ToInt32(x),
   ChangeInt32ToFloat64: (rt, [x]) => rt.b['f64.convert_i32_s'](x),
+  NumberToInt32: (rt, [n]) => rt.numberToInt32(n),
+  ChangeUint32ToFloat64: (rt, [x]) => rt.b['f64.convert_i32_u'](x),
+  ChangeInt32ToNumber: (rt, [x]) => rt.numberFromInt32(x),
+  SmiMod: (rt, [a, b], [notSmi]) => rt.smiMod(a, b, { zero: notSmi, minusZero: notSmi }),
+  // bits
+  Signed: (_rt, [x]) => x,
+  Unsigned: (_rt, [x]) => x,
+  Float64ToBits: (rt, [x]) => rt.b['i64.reinterpret_f64'](x),
+  BitsToFloat64: (rt, [x]) => rt.b['f64.reinterpret_i64'](x),
+  ChangeInt32ToInt64: (rt, [x]) => rt.b['i64.extend_i32_s'](x),
+  ChangeUint32ToUint64: (rt, [x]) => rt.b['i64.extend_i32_u'](x),
+  TruncateInt64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  // stopping: the reason in the global `abort`, then a trap (lib.ts ABORT)
+  Abort: (rt, [reason]) => {
+    rt.b['global.set'](reason, { global: GLOBAL.abort });
+    return undefined;
+  },
   // Oddballs
   UndefinedConstant: rt => rt.oddball('undefined'),
   NullConstant: rt => rt.oddball('null'),

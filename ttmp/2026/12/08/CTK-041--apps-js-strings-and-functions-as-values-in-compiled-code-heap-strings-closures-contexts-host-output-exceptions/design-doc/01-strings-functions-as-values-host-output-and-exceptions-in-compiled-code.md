@@ -727,6 +727,9 @@ node's output. Made concrete:
     named and anonymous, and the closures of counter.js and closures.js rewritten without arrays (closures in loops
     over captured `let` bindings, three levels deep);
 - apps/js's tests pass in both modes (`TK_CHECKS` off and on), and `npm run gate -- affected` passes;
+- CTK-039's ladder suite gains its compiled columns (mid's interpreter, Wasm, native), which this ticket fills in:
+  no ladder package is expected to compile whole before CTK-042 (every bundle needs `Object.getOwnPropertyNames` and
+  object literals in fast mode), so the columns report, per package, the ops that keep it from compiling;
 - the remaining corpus programs are reported by `run --stats` with the ops that keep them from compiling whole (all of
   them CTK-042's or CTK-044's, section 3.1).
 

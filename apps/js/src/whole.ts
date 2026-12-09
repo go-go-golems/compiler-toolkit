@@ -230,7 +230,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
           set(call(k === 'call_spread' ? 'JSCallSpread' : 'JSConstructSpread', a(0), a(1), args));
         } else if (k === 'array_from') set(call('CreateArrayFromIterable', a(0)));
         else if (k === 'get_iterator') set(call('GetIterator', a(0)));
-        else if (k === 'regexp') set(call('JSCreateRegExpLiteral', str(v.attrs.pattern), i32(regexpBits(v.attrs.flags))));
+        else if (k === 'regexp') set(call('JSCreateRegExpLiteral', str(v.attrs.pattern), str(v.attrs.flags)));
         // ---- exceptions
         else if (k === 'caught') set(b.take_exception());
         else if (k === 'raise') b.raise(a(0));
@@ -334,8 +334,6 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
   return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR };
 }
 
-/** V8's flag bits (JSRegExp::Flags) of a flags string */
-const regexpBits = (flags: string): number => [...flags].reduce((bits, c) => bits | ({ g: 1, i: 2, m: 4, y: 8, u: 16, s: 32, l: 64, d: 128, v: 256 } as Record<string, number>)[c], 0);
 
 /** the distinct `this.x = …` stores of a function: the in-object slots of the objects `new` makes with it (V8's
  * parser estimates the same, CTK-JS-004 design-doc/01 §5.3) */

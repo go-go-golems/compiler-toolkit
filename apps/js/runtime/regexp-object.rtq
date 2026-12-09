@@ -1,7 +1,9 @@
-// regexp.rtq — RegExp objects without matching (CTK-JS-004 design-doc/01 §5.8, §12.4): the literal, the constructor,
-// RegExp.prototype's flag getters, `source`, `flags` and toString. A JSRegExp's `data` stays undefined until
-// CTK-JS-006's RegExpCompile; its `source` is the escaped source (V8's EscapeRegExpSource); lastIndex its in-object
-// field 0.
+// regexp-object.rtq — RegExp objects (CTK-JS-004 design-doc/01 §5.8, §13.15): the literal, the constructor,
+// RegExp.prototype's flag getters, `source`, `flags`, toString, exec and test. A JSRegExp's `data` is the RegExpData
+// that CTK-JS-006's engine (regexp.rtq) compiled from the pattern when the object was made, so a bad pattern throws
+// the engine's SyntaxError (V8's message) then; `flags` its flag bits (V8's); `source` the escaped source (V8's
+// EscapeRegExpSource); lastIndex its in-object field 0. exec and test match with the engine's RegExpExecRaw; the
+// string methods that take a regular expression (match, replace, split, …) are CTK-JS-006's.
 
 extern macro RegExpMap(): Map;
 extern macro RegExpPrototype(): JSObject;
@@ -67,64 +69,58 @@ macro EscapedLineTerminator(c: int32): String {
   return "\\u2029";
 }
 
-// the flags of a string as V8's bits, or -1 when one is unknown or repeated (or u with v)
-macro ParseRegExpFlags(f0: String): int32 {
-  const f: String = Flatten(f0);
-  let bits: int32 = 0;
-  let i: int32 = 0;
-  while (i < f.length) {
-    const c: int32 = SeqCharAt(f, i);
-    let bit: int32 = 0;
-    if (c == 103) {
-      bit = 1;
-    } else if (c == 105) {
-      bit = 2;
-    } else if (c == 109) {
-      bit = 4;
-    } else if (c == 121) {
-      bit = 8;
-    } else if (c == 117) {
-      bit = 16;
-    } else if (c == 115) {
-      bit = 32;
-    } else if (c == 100) {
-      bit = 128;
-    } else if (c == 118) {
-      bit = 256;
-    } else {
-      return -1;
-    }
-    if ((bits & bit) != 0) {
-      return -1;
-    }
-    bits = bits | bit;
-    i = i + 1;
+// a flags string of V8's flag bits, in the order `flags` prints them (d g i m s u v y)
+macro RegExpFlagsText(bits: int32): String {
+  let r: String = EmptyStringConstant();
+  if ((bits & 128) != 0) {
+    r = StringAdd(r, "d");
   }
-  if ((bits & 16) != 0 && (bits & 256) != 0) {
-    return -1;
+  if ((bits & 1) != 0) {
+    r = StringAdd(r, "g");
   }
-  return bits;
+  if ((bits & 2) != 0) {
+    r = StringAdd(r, "i");
+  }
+  if ((bits & 4) != 0) {
+    r = StringAdd(r, "m");
+  }
+  if ((bits & 32) != 0) {
+    r = StringAdd(r, "s");
+  }
+  if ((bits & 16) != 0) {
+    r = StringAdd(r, "u");
+  }
+  if ((bits & 256) != 0) {
+    r = StringAdd(r, "v");
+  }
+  if ((bits & 8) != 0) {
+    r = StringAdd(r, "y");
+  }
+  return r;
 }
 
-// a new JSRegExp (each evaluation of a literal makes one)
-builtin AllocateJSRegExp(source: String, flags: int32): JSRegExp {
+// a new JSRegExp of a compiled pattern (each evaluation of a literal makes one) and its escaped source
+builtin AllocateJSRegExp(source: String, data: RegExpData): JSRegExp {
   const o: JSObject = AllocateFromMap(RegExpMap());
   o.properties = EmptyFixedArrayConstant();
   o.elements = EmptyFixedArrayConstant();
   const re: JSRegExp = UnsafeCast<JSRegExp>(o);
-  re.data = UndefinedConstant();
+  re.data = data;
   re.source = source;
-  re.flags = SmiTag(flags);
+  re.flags = SmiTag(data.flags);
   StoreField(re, 0, SmiTag(0));
   return re;
 }
 
-// the regexp op: a literal /pattern/flags
-builtin JSCreateRegExpLiteral(pattern: Object, flags: int32): Object {
-  return AllocateJSRegExp(EscapeRegExpSource(UnsafeCast<String>(pattern)), flags);
+// the regexp op: a literal /pattern/flags, compiled at each evaluation (CTK-JS-006 keeps a site's RegExpData)
+transitioning builtin JSCreateRegExpLiteral(pattern: Object, flags: Object): Object {
+  const p: String = UnsafeCast<String>(pattern);
+  const data: RegExpData = RegExpCompile(p, UnsafeCast<String>(flags));
+  return AllocateJSRegExp(EscapeRegExpSource(p), data);
 }
 
-// RegExp(pattern, flags) and new RegExp(pattern, flags)
+// RegExp(pattern, flags) and new RegExp(pattern, flags): the pattern and flags as strings (a RegExp's own when it is
+// one), compiled by the engine, which throws SyntaxError for bad flags or a bad pattern
 transitioning builtin RegExpConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const pattern: Object = GetArgument(argc, argv, 0);
   const flags: Object = GetArgument(argc, argv, 1);
@@ -133,22 +129,123 @@ transitioning builtin RegExpConstructor(closure: Object, receiver: Object, newTa
       return pattern;
     }
   }
-  let source: String = "(?:)";
-  let bits: int32 = 0;
+  let p: String = EmptyStringConstant();
+  let f: String = EmptyStringConstant();
   if (Is<JSRegExp>(pattern)) {
-    source = UnsafeCast<JSRegExp>(pattern).source;
-    bits = SmiUntag(UnsafeCast<JSRegExp>(pattern).flags);
+    const data: RegExpData = UnsafeCast<RegExpData>(UnsafeCast<JSRegExp>(pattern).data);
+    p = data.source;
+    f = RegExpFlagsText(data.flags);
   } else if (pattern != UndefinedConstant()) {
-    source = EscapeRegExpSource(ToString(pattern));
+    p = ToString(pattern);
   }
   if (flags != UndefinedConstant()) {
-    const f: String = ToString(flags);
-    bits = ParseRegExpFlags(f);
-    if (bits < 0) deferred {
-      ThrowSyntaxError(Concat3("Invalid flags supplied to RegExp constructor '", f, "'"));
+    f = ToString(flags);
+  }
+  const data: RegExpData = RegExpCompile(p, f);
+  return AllocateJSRegExp(EscapeRegExpSource(p), data);
+}
+
+// ---------------------------------------------------------------- matching (ECMA-262 §22.2.7)
+// ToLength of a lastIndex as an int32 (past 2^31 - 1 clamped: no string is that long)
+transitioning macro LastIndexLength(x: Object): int32 {
+  typeswitch (x) {
+    case (s: Smi): {
+      const n: int32 = SmiUntag(s);
+      if (n < 0) {
+        return 0;
+      }
+      return n;
+    }
+    case (HeapObject): {
+      const d: float64 = ToFloat64(x);
+      if (!(d > 0.0)) {
+        return 0;
+      }
+      if (d >= 2147483647.0) {
+        return 2147483647;
+      }
+      return TruncateFloat64ToInt32(d);
     }
   }
-  return AllocateJSRegExp(source, bits);
+}
+
+// RegExpBuiltinExec: lastIndex read (and used with g or y), the engine's first match at or after it (only at it with
+// y), lastIndex written back with g or y; the result an array of the captures (strings, or undefined when unset) with
+// `index`, `input` and `groups` (undefined: named groups are CTK-JS-006's)
+transitioning builtin RegExpBuiltinExec(re: JSRegExp, s: String): Object {
+  const data: RegExpData = UnsafeCast<RegExpData>(re.data);
+  let last: int32 = LastIndexLength(GetProperty(re, "lastIndex"));
+  const globalOrSticky: bool = (data.flags & 9) != 0;
+  if (!globalOrSticky) {
+    last = 0;
+  }
+  let m: Object = NullConstant();
+  if (last <= s.length) {
+    m = RegExpExecRaw(data, s, last);
+  }
+  if (m == NullConstant()) {
+    if (globalOrSticky) {
+      SetProperty(re, "lastIndex", SmiTag(0));
+    }
+    return NullConstant();
+  }
+  const raw: FixedArray = UnsafeCast<FixedArray>(m);
+  if (globalOrSticky) {
+    SetProperty(re, "lastIndex", raw.objects[1]);
+  }
+  const n: int32 = data.captureCount;
+  const el: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    el.objects[i] = UndefinedConstant();
+    i = i + 1;
+  }
+  i = 0;
+  while (i < n) {
+    const from: int32 = SmiUntag(UnsafeCast<Smi>(raw.objects[2 * i]));
+    if (from >= 0) {
+      const to: int32 = SmiUntag(UnsafeCast<Smi>(raw.objects[2 * i + 1]));
+      const capture: String = SubString(s, from, to);
+      el.objects[i] = capture;
+    }
+    i = i + 1;
+  }
+  const a: JSArray = ArrayFromFixedArray(el);
+  DefineDataProperty(a, "index", raw.objects[0], 0);
+  DefineDataProperty(a, "input", s, 0);
+  DefineDataProperty(a, "groups", UndefinedConstant(), 0);
+  return a;
+}
+
+transitioning builtin RegExpPrototypeExec(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSRegExp>(receiver)) deferred {
+    ThrowTypeError(Concat3("Method RegExp.prototype.exec called on incompatible receiver ", ToStringForMessage(receiver), ""));
+  }
+  return RegExpBuiltinExec(UnsafeCast<JSRegExp>(receiver), ToString(GetArgument(argc, argv, 0)));
+}
+
+// RegExpExec: the receiver's own `exec` when it is callable (its result an object or null), else the built-in one
+transitioning builtin RegExpExec(r: JSReceiver, s: String): Object {
+  const exec: Object = GetProperty(r, "exec");
+  if (IsCallable(exec)) {
+    const result: Object = Call1(exec, r, s);
+    if (!Is<JSReceiver>(result) && result != NullConstant()) deferred {
+      ThrowTypeError("RegExp exec method returned something other than an Object or null");
+    }
+    return result;
+  }
+  if (!Is<JSRegExp>(r)) deferred {
+    ThrowTypeError(Concat3("Method RegExp.prototype.exec called on incompatible receiver ", ToStringForMessage(r), ""));
+  }
+  return RegExpBuiltinExec(UnsafeCast<JSRegExp>(r), s);
+}
+
+transitioning builtin RegExpPrototypeTest(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSReceiver>(receiver)) deferred {
+    ThrowTypeError(Concat3("Method RegExp.prototype.test called on incompatible receiver ", ToStringForMessage(receiver), ""));
+  }
+  const s: String = ToString(GetArgument(argc, argv, 0));
+  return SelectBooleanConstant(RegExpExec(UnsafeCast<JSReceiver>(receiver), s) != NullConstant());
 }
 
 // a flag getter: undefined on RegExp.prototype itself, a TypeError on anything else that is not a RegExp

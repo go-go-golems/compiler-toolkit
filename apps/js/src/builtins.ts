@@ -330,6 +330,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     prototype: 'ObjectPrototype',
     props: [
       { key: 'constructor', value: { object: 'RegExpConstructor' }, attrs: DE },
+      method('exec', 'RegExpPrototypeExec', 1),
       getter('dotAll', 'RegExpPrototypeDotAll'),
       getter('flags', 'RegExpPrototypeFlags'),
       getter('global', 'RegExpPrototypeGlobal'),
@@ -339,8 +340,9 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       getter('source', 'RegExpPrototypeSource'),
       getter('sticky', 'RegExpPrototypeSticky'),
       getter('unicode', 'RegExpPrototypeUnicode'),
-      getter('unicodeSets', 'RegExpPrototypeUnicodeSets'),
       method('toString', 'RegExpPrototypeToString', 0),
+      method('test', 'RegExpPrototypeTest', 1),
+      getter('unicodeSets', 'RegExpPrototypeUnicodeSets'),
     ],
   },
   {

@@ -1,0 +1,19 @@
+[
+  '2026-12',
+  '2026',
+  '12',
+  undefined,
+  index: 3,
+  input: 'on 2026-12 or so',
+  groups: undefined
+] null 0
+[ 'a', index: 1, input: 'xabc', groups: undefined ] [ 'b', undefined, 'b', index: 0, input: 'b', groups: undefined ]
+oo@1/3 oo@5/7 oo@9/11 a@0/1 a@1/2
+false 0 true 1 true 2 false 0
+null 0 true 1
+true false true true true
+SyntaxError: Invalid regular expression: /a(b/: Unterminated group SyntaxError: Invalid flags supplied to RegExp constructor 'gg' SyntaxError: Invalid flags supplied to RegExp constructor 'q' SyntaxError: Invalid regular expression: /[z-a]/: Range out of order in character class SyntaxError: Invalid regular expression: /x{2,1}/: numbers out of order in {} quantifier
+/a\/b/gim /(?:)/ /x+/i /y/m g
+true false
+Method RegExp.prototype.exec called on incompatible receiver #<Object>
+3 a a undefined 0 a b undefined [ '0', '1', '2', 'index', 'input', 'groups' ] 1

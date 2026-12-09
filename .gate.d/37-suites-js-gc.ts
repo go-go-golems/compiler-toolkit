@@ -20,8 +20,10 @@ export default (g: GateConfig) => {
     report: 'node-test',
     // both architectures: the root pass's reloads must survive each native backend's register allocation
     arch: ['x64', 'arm64'],
-    jobs: 1,
-    minutes: 3,
+    // measured on its first run (checkpoint r2213, the job database): 264 s on uu (x64), 115 s on bling (arm64), cpu
+    // p90 1.48 and 1.0 (the C compiler beside node for the native column), peak RSS about 1 GB
+    jobs: 2,
+    minutes: 4.5,
     timeout: 15,
     workspaces: ['apps/js'],
     inputs: { tools: NATIVE_TOOLS },

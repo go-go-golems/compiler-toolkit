@@ -40,7 +40,8 @@ test('config-api §11: the page\'s own script loads from a ticket\'s folder at n
     ['spec/native-m64', ['m64-spec'], { m64: { min: 98 } }],
     ['spec/interp-m64', ['m64-spec'], { m64: { min: 98 } }],
   ]);
-  assert.deepEqual(config.joins.map(j => [j.event, j.file]), [['test', '45-m64-spec.local.ts'], ['checkpoint', '45-m64-spec.local.ts']]);
+  // the script's own joins (the tracked configuration may join suites of its own, e.g. 37-suites-js-gc.ts)
+  assert.deepEqual(config.joins.filter(j => j.file.endsWith('.local.ts')).map(j => [j.event, j.file]), [['test', '45-m64-spec.local.ts'], ['checkpoint', '45-m64-spec.local.ts']]);
   const cat = catalogueOf(config);
   const change = changeOf(cat, ['apps/wasm/src/spec/main.ts'], new Map());
   const at = (event: 'test' | 'checkpoint' | 'pr', o: { also?: string[] } = {}) => plan({ event, change, inputs: () => 'in', tree: 'T', cat, ...o });

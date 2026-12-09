@@ -7,18 +7,13 @@
   "Array.prototype.pop": 2,
   "Array.prototype.push": 13,
   "Boolean()": 4,
-  "console.[kFormatForStdout]": 2,
-  "console.[kWriteToConsole]": 2,
   "console.log": 2,
-  "Function.prototype.bind": 2,
-  "Function.prototype.call": 3,
   "new RegExp": 2,
   "Object.assign": 1,
   "RegExp.prototype.exec": 12,
   "RegExp.prototype.test": 4,
   "String.prototype.slice": 8,
-  "String.prototype.startsWith": 2,
-  "String.prototype.toString": 8
+  "String.prototype.startsWith": 2
  },
  "regexps": {
   "new RegExp /^(?:(?!\\.)(?=.)[^/]*?\\.md\\/?)$/": 1,

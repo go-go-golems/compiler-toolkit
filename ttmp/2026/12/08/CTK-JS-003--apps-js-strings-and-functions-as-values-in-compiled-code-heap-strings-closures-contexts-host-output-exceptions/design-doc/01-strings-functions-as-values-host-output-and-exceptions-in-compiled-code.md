@@ -726,7 +726,7 @@ node's output. Made concrete:
   - `format.js`: `console.log` with format strings (`%s %d %i %f %c %%`, missing and extra arguments), -0, functions
     named and anonymous, and the closures of counter.js and closures.js rewritten without arrays (closures in loops
     over captured `let` bindings, three levels deep);
-- apps/js's tests pass in both modes (`TK_CHECKS` off and on), and `npm run gate -- affected` passes;
+- apps/js's tests pass in both modes (`TK_CHECKS` off and on), and `npm run gate -- checkpoint --base <the commit the branch started from>` passes at the ticket's milestone (`npm run gate -- test --base …` while working, AGENTS.md), and the coordinator's `npm run gate -- pr` on the pull request's final tree;
 - CTK-JS-001's ladder suite gains its compiled columns (mid's interpreter, Wasm, native), which this ticket fills in:
   no ladder package is expected to compile whole before CTK-JS-004 (every bundle needs `Object.getOwnPropertyNames` and
   object literals in fast mode), so the columns report, per package, the ops that keep it from compiling;

@@ -385,7 +385,7 @@ The index says: ms, cookie, semver, picomatch and acorn run compiled, natively, 
   that all 25 corpus programs are compiled whole with node's output;
 - the differential tests of §7.1–7.6 pass, and the corpus programs of §7.5 and §7.6 are added (captured with node
   22.23.5);
-- apps/js's tests pass in both modes; `npm run gate -- affected` passes.
+- apps/js's tests pass in both modes; `npm run gate -- checkpoint --base <the commit the branch started from>` passes at the ticket's milestone (`npm run gate -- test --base …` while working, AGENTS.md), and the coordinator's `npm run gate -- pr` on the pull request's final tree.
 
 acorn has two dependencies outside this ticket, both on the front end (CTK-JS-001): its identifier classes are two-byte
 string constants (`nonASCIIidentifierStartChars`), which the listing does not give exactly (CTK-JS-003's open question 5);

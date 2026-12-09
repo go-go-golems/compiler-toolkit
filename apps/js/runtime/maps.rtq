@@ -350,3 +350,84 @@ builtin ObjectCreateMap(proto: JSObject): Map {
 
 // whether a map is one of the roots (below the image: CTK-JS-004 design-doc/01 §13.1)
 extern macro IsRootMap(Map): bool;
+
+// the test-only %HaveSameMap (design §7.4): whether two objects have one map
+builtin JSHaveSameMap(a: Object, b: Object): Object {
+  if (!Is<JSObject>(a) || !Is<JSObject>(b)) {
+    return FalseConstant();
+  }
+  return SelectBooleanConstant(UnsafeCast<JSObject>(a).map == UnsafeCast<JSObject>(b).map);
+}
+
+// ---------------------------------------------------------------- the heap invariants of an object (design §7.1)
+// whether o is consistent: its map not deprecated; in fast mode, ownDescriptors within the descriptor array, every
+// field index below numberOfFields and numberOfFields within the in-object slots and the property array; in
+// dictionary mode, a valid dictionary; elements as the elements kind says (no hole in a packed store, a dictionary for
+// the dictionary kind); an array's length above every element index
+builtin VerifyObject(x: Object): bool {
+  if (!Is<JSObject>(x)) {
+    return true;
+  }
+  const o: JSObject = UnsafeCast<JSObject>(x);
+  const m: Map = o.map;
+  if ((m.bitField & 32) != 0) {
+    return false;
+  }
+  if (MapIsDictionary(m)) {
+    if (o.properties.length >= 5 && !VerifyDictionary(o.properties)) {
+      return false;
+    }
+  } else {
+    const d: FixedArray = m.descriptors;
+    if (m.ownDescriptors > DescriptorCount(d)) {
+      return false;
+    }
+    if (m.numberOfFields > InObjectProperties(m) + o.properties.length) {
+      return false;
+    }
+    let i: int32 = 0;
+    while (i < m.ownDescriptors) {
+      const details: int32 = DescriptorDetails(d, i);
+      if (DetailsIsField(details) && DetailsFieldIndex(details) >= m.numberOfFields) {
+        return false;
+      }
+      i = i + 1;
+    }
+  }
+  const kind: int32 = MapElementsKind(m);
+  if (HasDictionaryElements(o) != (kind == DictionaryElements())) {
+    return false;
+  }
+  let length: int32 = 2147483647;
+  if (Is<JSArray>(o)) {
+    length = ArrayLengthInt(UnsafeCast<JSArray>(o));
+  }
+  if (kind == DictionaryElements()) {
+    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+    if (!VerifyDictionary(el)) {
+      return false;
+    }
+    let e: int32 = 0;
+    while (e < DictCapacity(el)) {
+      const k: Object = el.objects[EntrySlot(e)];
+      if (Is<Smi>(k) && SmiUntag(UnsafeCast<Smi>(k)) >= length) {
+        return false;
+      }
+      e = e + 1;
+    }
+    return true;
+  }
+  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+  let i: int32 = 0;
+  while (i < el.length) {
+    const hole: bool = el.objects[i] == TheHoleConstant();
+    if (i < length && hole && kind == PackedElements() && Is<JSArray>(o)) {
+      return false;
+    }
+    if (i >= length && !hole) {
+      return false;
+    }
+    i = i + 1;
+  }
+  return true;
+}

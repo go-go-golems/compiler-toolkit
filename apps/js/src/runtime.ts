@@ -2,6 +2,7 @@
 // that answers with the values, objects and library of the process running the toolkit. Every part of it is borrowed;
 // the later steps replace it piece by piece with a runtime of our own, behind this same interface.
 
+import { functionNameOf } from './program.ts';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { TkError } from '@go-go-golems/compiler-toolkit';
 import { HOLE, InternalError, declaredParams } from './ir.ts';
@@ -180,7 +181,7 @@ export class HostRuntime implements IgnRuntime {
       const never = function (): never {
         throw new InternalError(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
       };
-      Object.defineProperty(never, 'name', { value: fn.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, ''), configurable: true });
+      Object.defineProperty(never, 'name', { value: functionNameOf(fn), configurable: true });
       return never;
     }
     const declared = declaredParams(f).length;
@@ -212,7 +213,7 @@ export class HostRuntime implements IgnRuntime {
       return rt.module.run(fn, actual, rt);
     } as Closure;
     CONTEXTS.set(closure, context as HostContext);
-    Object.defineProperty(closure, 'name', { value: (f.meta.name as string | undefined) ?? '', configurable: true });
+    Object.defineProperty(closure, 'name', { value: functionNameOf((f.meta.name as string | undefined) ?? ''), configurable: true });
     Object.defineProperty(closure, 'length', { value: declared, configurable: true });
     return closure;
   }

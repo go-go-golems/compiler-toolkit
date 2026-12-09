@@ -1,0 +1,91 @@
+0
+-0
+1.5
+-1e+21
+NaN
+Infinity
+true
+false
+null
+undefined
+[ '' ]
+[ 'plain' ]
+[ "it's" ]
+[ 'say "hi"' ]
+[ `both ' and "` ]
+[ 'tab\there' ]
+[ 'line\nbreak' ]
+[ 'back\\slash' ]
+[ '\x07bell' ]
+[ 'é ü' ]
+{}
+{ a: 1 }
+{ a: { b: { c: [Object] } } }
+{ '7': 2, 'a-b': 1, _ok: 3, '$no': 4 }
+[Object: null prototype] { x: 1 }
+[]
+[ 1, 2, 3 ]
+[ 1, <1 empty item>, 3 ]
+[ <3 empty items> ]
+[ 'a', 'b' ]
+[ [ 1, [ 2, [Array] ] ] ]
+[ <3 empty items> ]
+[ 1, 2, label: 'x' ]
+[
+    0,   1,   4,   9,  16,  25,  36,  49,
+   64,  81, 100, 121, 144, 169, 196, 225,
+  256, 289, 324, 361, 400, 441, 484, 529,
+  576, 625, 676, 729, 784, 841
+]
+[
+  'w0', 'w1',  'w2',
+  'w3', 'w4',  'w5',
+  'w6', 'w7',  'w8',
+  'w9', 'w10', 'w11'
+]
+[
+  0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4,
+  5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2,
+  3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0,
+  1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5,
+  6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3,
+  4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1,
+  2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6,
+  0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4,
+  5, 6, 0, 1,
+  ... 5 more items
+]
+[Function: named]
+[Function (anonymous)]
+[Function (anonymous)]
+[Function: withProps] { p: 1 }
+Point { x: 1, y: 2 }
+Empty {}
+Point {}
+[Object: null prototype] {}
+[String: 'box']
+[Number: -0]
+[Boolean: true]
+[String: 'wrapped']
+1970-01-01T00:00:00.000Z
+2001-09-09T01:46:40.000Z
+Invalid Date
+/ab+c/gi
+/a\/b/m
+/(?:)/
+{ g: [Getter], s: [Setter], gs: [Getter/Setter] }
+<ref *1> { name: 'self', me: [Circular *1] }
+<ref *1> [ 1, [Circular *1] ]
+{
+  longKeyNumberOne: 'aaaaaaaaaaaaaaaa',
+  longKeyNumberTwo: 'bbbbbbbbbbbbbbbb',
+  longKeyNumberThree: 'cccc'
+}
+{
+  text: 'a string long enough to be split by the inspector at each of its line breaks\n' +
+    'second line\n' +
+    'third'
+}
+[ { a: 1, b: { c: [Array] } }, { e: [ [], {} ] } ]
+60 values
+str and 42.5 and 42 rest { r: 1 }

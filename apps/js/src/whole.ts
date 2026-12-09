@@ -24,6 +24,7 @@ import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, COMPARE_BUILTIN, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
+import { functionNameOf } from './program.ts';
 import { checkedRuntime } from './rtq/classes.ts';
 import { TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { PAGE, RuntimeModule } from './rtq/lib.ts';
@@ -197,6 +198,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'arguments_object') set(call('CreateUnmappedArguments', argc, argv));
         else if (k === 'runtime' && v.attrs.target === 'DefineAccessorPropertyUnchecked') set(call('JSDefineAccessor', a(0), a(1), a(2), a(3), a(4)));
         else if (k === 'runtime' && v.attrs.target === '_CopyDataProperties') set(call('JSCopyDataProperties', a(0), a(1)));
+        else if (k === 'runtime' && v.attrs.target === 'HaveSameMap') set(call('JSHaveSameMap', a(0), a(1)));
         else if (k === 'runtime' && v.attrs.target === 'ThrowIteratorResultNotAnObject') set(call('JSThrowIteratorResultNotAnObject', a(0)));
         else if (k === 'runtime' && v.attrs.target === 'ThrowPatternAssignmentNonCoercible') set(call('JSThrowPatternAssignmentNonCoercible', a(0)));
         else if (k === 'runtime' && v.attrs.target === '_CopyDataPropertiesWithExcludedPropertiesOnStack') {
@@ -271,10 +273,8 @@ export interface WholeProgram {
  * design-doc/01 §13.10) */
 const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
   const f = module.fns.find(g => g.name === target);
-  const name = f ? ((f.meta.name as string | undefined) ?? target) : target.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
-  return INFERRED_NAME.test(name) ? '' : name;
+  return functionNameOf(f ? ((f.meta.name as string | undefined) ?? target) : target);
 };
-const INFERRED_NAME = /^[\w$<>]+(\.[\w$<>]+)+$/;
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI). */
 export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {

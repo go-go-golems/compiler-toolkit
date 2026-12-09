@@ -147,9 +147,9 @@ export default (g: GateConfig) => {
     // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code
     inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },
     fetch: ['node-22.23.5', 'js-ladder'],
-    // the compiled columns (mid, wasm, native: CTK-JS-003) are reported, not expected: no rung compiles whole before
-    // CTK-JS-004, which adds their minimums
-    expect: { interp: at(7) },
+    // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, fast-deep-equal prints
+    // node's output; the others need CTK-JS-006's library (JSON, Symbol, regular expressions)
+    expect: { interp: at(7), mid: at(1), wasm: at(1), native: at(1) },
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

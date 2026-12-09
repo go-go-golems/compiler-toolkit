@@ -306,3 +306,74 @@ closures' contexts kept off the function"
 ### Technical details
 - Tarball sha256s are in `ladder/manifest.json`; the extraction is `ctk-js-ladder-b015f933e5f6` (the pin of the
   package list).
+
+## Step 4: The gate suite, node 22 on the hosts, and the census's requests
+
+The ladder became the gate suite `ladder/js`, node v22.23.5 and the ladder's packages became fetches the gate runs
+before each job, and apps/js's suite now expects its capturing tests to run (195, none skipped). node 22.23.5 is also
+installed by hand on uu and bling. Mid-step the coordinator relayed four requests from the CTK-041…045 census; all
+four were already met by the work, and design §12.2 records the decisions.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Coordinator note (verbatim, abridged to its list):** "1. Handler tables in ign: CTK-041 compiles try/catch from ign
+and prefers explicit handler edges in ign's control flow over a side table (either works; say which you chose and
+why). 2. acorn needs `DefineKeyedOwnProperty` (15 uses in the run code) — not on your list yet — and two-byte
+(non-ASCII) string constants recovered faithfully. 3. Literal ops: CTK-042 lowers object and array literals to the
+specification's sequence of property definitions, so keep the recovered boilerplate in a form that lists each property
+and element with its constant (not only an opaque copy). 4. Per the census, React's render runs 74 functions with 121
+distinct bytecodes; the only untranslated ones are CreateCatchContext, SetPendingMessage, CreateArrayLiteral and
+ReThrow — all yours. No classes or generators in any probe's run code; mapped arguments not needed by the probes."
+**Assistant interpretation:** Design phase 6; record the census decisions in the design.
+**Commits:** 7852154 (gate), 4e91354 and c21ba4e (design §12), 44582a3 (README).
+
+### What I did
+- `npm run gate -- status --all` first: one `pr` active (r1714, ctk-042/two-timing-cpus), nothing else running on our
+  suites.
+- `ssh manuel@uu.local 'bash -s' < ttmp/…/CTK-038…/scripts/01-fetch-node-22.23.5.sh`, the same for bling: printed
+  `/home/manuel/.cache/ctk-js/node-v22.23.5-linux-x64/bin` and `…-linux-arm64/bin`.
+- `apps/js/tools/node22.json`: the node pins (moved out of node22.ts) so `.gate.d/02-data.ts` can pin the data by
+  reading JSON; the ladder's pin is recomputed there from `ladder/manifest.json` (the same formula as `ladderPin`).
+- `.gate.d/02-data.ts`: pins `node-22.23.5` (both archives' sha256s) and `js-ladder`; fetches `node-22.23.5`
+  (`node apps/js/tools/node22.ts`, `dir: node-v22.23.5-linux-x64`) and `js-ladder` (`node apps/js/ladder/fetch.ts`,
+  `dir: ctk-js-ladder-<pin12>`). `.gate.d/lib.ts`: GATE_READS gains the two JSON files.
+- `.gate.d/10-suites-packages.ts`: `TestSpec.fetch`; apps/js at 195 with `fetch: ['node-22.23.5']`; the suite
+  `ladder/js` (argv `ladder/ladder.ts --offline --work {work}`, list `--list-items`, records key `interp`, x64 and
+  arm64, `expect: { interp: at(7) }`). `.gate.d/90-events.ts`: checkpoint's corpora row takes `ladder/*` (own).
+- `tools/gate/test/same-plans.test.ts`: `ladder/js` added to difference 5's ADDED; tools/gate README's suite and item
+  tables.
+- Design §12 (additions: §12.1 the ladder's fixes, written after them; §12.2 the census decisions).
+- `npm run gate -- test --base 62a8680 --also ladder/js --detach`: r1778 (result in Step 5).
+
+### Why
+- Explicit edges for handlers (census 1): the SSA builder must make the handler's block arguments anyway; mid's model
+  is the same; a side table would make every consumer recompute liveness at the handler.
+- The ladder at checkpoint, not test: it captures seven bundles (about a minute); `test` stays the quick loop.
+- `--offline` in the suite's argv: the fetch has already run; the runner itself should not reach the network.
+
+### What worked
+- `node --test test/same-plans.test.ts` after the change: `ℹ pass 2 / ℹ fail 0`.
+- `npx tsc -p .gate.d/tsconfig.json`: clean. The gate's invocation locally: `GATED_ITEMS` (ms, cookie) and
+  `GATED_RESULTS` gave `{"schema":"ctk-records/2","item":"ms","key":"interp","outcome":"pass",…}` and the same for
+  cookie, exit 0.
+
+### What didn't work
+- tools/gate `npm test` with the new suite: `ℹ tests 216 / ℹ pass 213 / ℹ fail 3`: both same-plans tests
+  (`+   'ladder/js'` among `the same families, in the same order`) — fixed as above — and `remote: a preempted job
+  keeps what it finished; the rest runs in a new job`, the timing-sensitive test CTK-038's diary also saw fail on the
+  laptop and pass elsewhere (not this change).
+- `npm run gate -- test … --no-wait`: `gate: unknown argument --no-wait`; the flag is `--detach`.
+
+### What I learned
+- A fetch's `dir` is a single name, used only to tell the submitter whether a host has the data: for node 22 the x64
+  directory's name is given (bling's is `…-linux-arm64`); the fetch itself does the right thing on each host.
+
+### What warrants a second pair of eyes
+- `.gate.d/90-events.ts` gained `ladder/*` in a shared row (checkpoint, own): a policy change the coordinator may want
+  to confirm.
+- `test/apps/js` at 195 assumes the fetch succeeds on both hosts; a failing fetch is a setup error, not a skip.
+
+### Code review instructions
+- `.gate.d/02-data.ts` (pins, fetches), `.gate.d/10-suites-packages.ts` (apps/js entry, `ladder/js`),
+  `.gate.d/90-events.ts`, `tools/gate/test/same-plans.test.ts`, `apps/js/tools/node22.{ts,json}`.
+- `npm run gate -- plan checkpoint --base 62a8680` shows `ladder/js` on both architectures.

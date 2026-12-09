@@ -24,7 +24,9 @@ for (const program of PROGRAMS) {
   const c = fixture(program);
   const { module, skipped } = translate(importProgram(c.listing, c.source));
   const plain = skipped.length ? null : compileWhole(module);
-  const whole = plain && plain.rejected.size === 0 && plain.withoutIR.length === 0;
+  // as whole.test.ts: every function compiles (a closure of a function V8 never compiled, `withoutIR`, is no obstacle:
+  // it aborts if called, and then the program does not print node's output)
+  const whole = plain && plain.rejected.size === 0;
   // a program prints node's output whole when CTK-JS-003's runtime has everything it needs (Wasm decides)
   const prints = whole ? runWhole(plain!, 'wasm').stdout === c.stdout : false;
   const why = !whole ? 'does not compile whole yet' : !prints ? 'compiles whole, and does not print node’s output yet (CTK-JS-003)' : false;

@@ -20,6 +20,7 @@ Every rule below follows from where the time goes. In apps/js on 2026-12-09 (CTK
 | running it | 3–8 s per engine |
 | whole.test.ts: every corpus program x 3 engines (mid, Wasm, native), once per checks mode | about 6 min a mode, 2.7 GB |
 | generic.test.ts under `TK_CHECKS` | 334 s |
+| one whole program compiled under `TK_CHECKS` (CTK-JS-013, laptop) | about 14 s, against about 4 s with checks off |
 | `npm test` in apps/js (both modes, 4 workers) | about 20 min on uu, 25 on the laptop |
 
 Three things multiply: the number of programs, the engines each runs on, and the checks modes. A test that compiles
@@ -66,7 +67,9 @@ file, move a test down a tier, narrow an input) before it costs every later run.
   shows it: a runtime builtin against the host, one function on every engine, a whole program, a real package.
 - Decide which whole programs prove the integration: usually existing corpus programs, plus one new corpus program per
   feature area. Corpus programs of apps/js are captured only under node 22.23.5 (`npm run corpus -w apps/js -- NAME`
-  finds it).
+  finds it, and captures only the programs named).
+- A speed ticket also names the compiled-code properties (no call or allocation in a loop, a direct call) and reads
+  them from the optimized mid in a test, without running anything (CTK-JS-013's `test/numbers-code.test.ts`: seconds).
 
 ### 4.2 Tier 0: the inner loop
 
@@ -80,9 +83,14 @@ file, move a test down a tier, narrow an input) before it costs every later run.
   TK_CHECKS=1 node --conditions=ctk-source --test --test-name-pattern 'GenericAdd' test/generic-builtins.test.ts
   ```
 
-- Whole programs on one engine: `npm run js -w apps/js -- run corpus/NAME.listing --whole --engine wasm --check`.
-  When a test file has no way to select engines or programs, add one, as the stress suite's `CTK_JS_GC_ENGINES` does;
-  the tier-1 suite uses it too.
+- Whole programs on one engine: `npm run js -w apps/js -- run corpus/NAME.listing --whole --engine wasm --check`
+  (add `--gc-interval 1 --verify-heap` for the collector's stress mode). whole.test.ts takes `CTK_JS_WHOLE_ENGINES`
+  (`mid,wasm,native`) and `CTK_JS_WHOLE_PROGRAMS` (`numbers,doubles,…`); narrowed, it skips its two tests about the
+  other programs. When a test file has no way to select engines or programs, add one, as the stress suite's
+  `CTK_JS_GC_ENGINES` does; the tier-1 suite uses it too.
+- The compiled code of a whole program: `npm run js -w apps/js -- tjs|mid|asm FILE [FUNCTION] --whole [-O]` (`mid`
+  without `--whole` shows CTK-JS-002's mixed-mode module, which refuses most programs). A benchmark kernel needs its
+  `const N = …;` line: `tools/bench-js/out/js/<kernel>-<n>.listing`, which `bench.ts check` leaves, works as it is.
 
 ### 4.3 Tier 1: a suite of the ticket's own
 
@@ -91,38 +99,52 @@ through the gate. Main's configuration does not change (config API §11; user gu
 
 ```ts
 // ttmp/YYYY/MM/DD/CTK-JS-NNN--…/gate/45-numbers.ts, linked as .gate.d/45-numbers.local.ts
-// (an example: the test files and CTK_JS_ENGINES are the ticket's own)
+// (CTK-JS-013's, abridged: the test files and the programs are the ticket's own)
 import type { GateConfig } from '@go-go-golems/ctk-gate';
-import { ALL, NODE, at } from '#gate/lib.ts';
+import { ALL, NATIVE_TOOLS, NODE, at } from '#gate/lib.ts';
+
+const FILES = ['test/numbers-builtins.test.ts', 'test/numbers-types.test.ts', 'test/numbers-code.test.ts', 'test/whole.test.ts'];
+const run = `${NODE.join(' ')} --test --test-concurrency=$CTK_TEST_JOBS ${FILES.join(' ')}`;
 
 export default (g: GateConfig) => {
   g.suite({
-    name: 'js/numbers-fast',
-    what: "CTK-JS-NNN's tier 1: the number builtins against node, and the number kernels whole on Wasm",
+    name: 'js/numbers',
+    what: "CTK-JS-NNN's tier 1: the number builtins against node, and the number programs whole on Wasm",
     cwd: 'apps/js',
-    argv: [...NODE, '--test', 'test/numbers.test.ts', 'test/whole-numbers.test.ts'],
+    // both checks modes: the node-test report keys each `node --test` run by its TK_CHECKS; fewer whole programs with
+    // checks on, where each costs several times as much
+    argv: ['bash', '-c', `CTK_JS_WHOLE_PROGRAMS=numbers,doubles,mixed ${run}; r=$?; TK_CHECKS=1 CTK_JS_WHOLE_PROGRAMS=numbers ${run} || exit 1; exit $r`],
     report: 'node-test',
-    env: { CTK_JS_ENGINES: 'wasm' },
+    // jobs reaches node --test only through --test-concurrency
+    env: { CTK_JS_WHOLE_ENGINES: 'wasm', CTK_TEST_JOBS: '{jobs}' },
     arch: ['x64', 'arm64'],
-    jobs: 2,
-    minutes: 2,
-    timeout: 10,
+    jobs: 4,
+    minutes: 4,
+    timeout: 15,
     workspaces: ['apps/js'],
-    inputs: { own: ['package.json', 'src/**', 'runtime/**', 'test/**', 'corpus/**', 'bench/**'], tools: ['node'] },
-    expect: { 'checks-off': at(40) },
+    inputs: { own: ['package.json', 'src/**', 'runtime/**', 'test/**', 'corpus/**'], tools: NATIVE_TOOLS },
+    expect: { 'checks-off': at(14), 'checks-on': at(12) },
     tiers: ALL,
   });
-  g.join('test', { suites: ['js/numbers-fast'], when: 'reached', strength: 'required', why: 'CTK-JS-NNN tier 1' });
+  g.join('test', { suites: ['js/numbers'], when: 'reached', strength: 'required', why: 'CTK-JS-NNN tier 1' });
 };
 ```
 
 ```sh
 npm run gate -- link ttmp/YYYY/MM/DD/CTK-JS-NNN--…        # every command's config: line now lists the .local file
-npm run gate -- plan test --base <start> --suites js/numbers-fast,test/tools/gate
-npm run gate -- test --base <start> --suites js/numbers-fast
+npm run gate -- config                                  # "… 45-numbers.local.ts -> …: 1 suite, 1 join"
+npm run gate -- plan test --base origin/main --suites js/numbers
+npm run gate -- test --base origin/main --suites js/numbers
 ```
 
 - Keep its inputs narrow: what the tests read, nothing else, so that evidence carries over between iterations.
+- The suite is one item per architecture: the gate's database keeps its wall time, not each file's (§4.5 measures
+  files locally).
+- A whole-program test file runs its programs one after another: its time is the sum of its programs', and under
+  `TK_CHECKS` a whole program costs about three times as much. Size the tier-1 selection from that, or the file is the
+  run's long pole (CTK-JS-013's first run, 14 programs in both modes: 6:08 wall against a 5-minute budget).
+- The gate uploads the worktree as it is, committed or not, and copies it before it runs: a planted fault (§4.4) can
+  be reverted as soon as the request prints `submitted`.
 - `--suites` keeps the rest of the `test` plan out; the plan names the workspace tests it leaves out, and that is
   intended at tier 1.
 
@@ -163,7 +185,12 @@ moves to a corpus program, to the stress suite, or to the checkpoint.
 Timing is not a test tier. A speed ticket measures once before its first change (the baseline, on the tree it starts
 from) and once after its last, with the benchmark protocol, through a `timing` request on uu's reserved CPU and on
 bling for AArch64. Between the two, the effect of a change is read without timing, from the compiled code: the calls,
-allocations and guards in a kernel's optimized mid (`npm run js -w apps/js -- mid bench/mandel.js point -O`; `asm` for the machine code), which costs seconds. Feature tickets
+allocations and guards in a kernel's optimized mid (`npm run js -w apps/js -- mid ../../tools/bench-js/out/js/mandel-2.listing
+point --whole -O`, the path relative to apps/js, where npm runs it; `asm … point#direct --whole` for the machine code), which
+costs seconds. `tools/bench-js/uu.sh LABEL --rounds 5 --builds node,node-sparkplug,ours,ours-wasm` is a speed ticket's
+run on uu (about 7 minutes; ign and node-jitless are not what it compares with); its results come back to
+`tools/bench-js/out/results/`, which git ignores: copy them into the ticket's `sources/`. bling has no gated timing:
+CTK-JS-008's `scripts/01-bling-bench-detached.sh start . NAME LABEL …`, then `fetch LABEL <ticket>/sources`. Feature tickets
 report coverage (the ladder, functions compiled) and do not time.
 
 ## 6. Change log

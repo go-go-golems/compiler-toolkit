@@ -111,6 +111,13 @@ anything. The rules, per ign op (operands: their types; `num` means int32 or num
 | `call` of a known callee | the callee's result type | — |
 | everything else | any | — |
 
+Two rules for int32s, added while building (§3.7):
+
+| ign op | result type | when |
+|---|---|---|
+| `inc` | int32 | its operand is an int32 and a dominating branch knows operand < m for an int32 m (or <= a constant below 2^31 - 1): a `for` loop's counter |
+| `add`, `sub` | int32, computed modulo 2^32 | both operands int32 and every use truncates (`|`, `&`, `^`, `<<`, `>>`, `>>>`, `~`, or another such sum, at most 4 deep): ToInt32 of the exact sum is the wrapped sum, and 4 steps of int32s stay below 2^35, where doubles are exact |
+
 The pass is an optimistic fixed point over the whole module: every value starts at ⊥, the types only rise, and the
 module's functions are iterated until nothing changes (parameter and result types make it interprocedural). The join
 of int32 and number is number; of bool and a number type, any.
@@ -213,6 +220,22 @@ Nothing new is expected: f64 block parameters (`typedParams`), f64 parameters an
 op of §3.3 exist in mid and every backend. If measurement finds otherwise (CTK-JS-012 §5.4: x86-64 has no callee-saved
 XMM registers, so an f64 live across a call is spilled), the change goes into `packages/` in a commit of its own, with
 its tests in both modes.
+
+### 3.7 Added while building
+
+Recorded here as they were made (the design-first rule), each read from the compiled code of a kernel:
+
+- **Context-slot loads inline.** `ctx_get` lowered to a call of `LoadContextSlot`, whose `while (depth > 0)` loop mid
+  inlined but did not fold for a constant depth 0: fib's every recursive call walked it twice. It is now the loads
+  themselves (`load_context_slot`: a Context is a FixedArray, the outer context in element 1). Stores stay calls (they
+  need the write barrier).
+- **int32 loop counters and truncated sums** (§3.2's second table): the loop kernel's `(s + (x & 0xffff) - (i & 7)) | 0`
+  was two f64 additions and a ToInt32 with its range test per iteration; it is `i32.add` and `i32.sub`.
+- **`%` of two positive int32s inline.** primes' and gcd's `%` called `Float64Mod` (its integer path is inside it, but
+  the call stayed); the lowering of `float64_mod` now tests for two positive int32s and takes `i32.rem_u`, calling
+  `Float64Mod` only on its cold path.
+- **Unreachable handlers.** A `try` whose throwing ops became unboxed leaves its handler with no predecessor in mid;
+  compileWhole removes the program's unreachable blocks before the root pass (`verify-ssa` found it on trycatch.js).
 
 ## 4. Properties, and the cheapest level that shows each (the playbook's §4.1)
 

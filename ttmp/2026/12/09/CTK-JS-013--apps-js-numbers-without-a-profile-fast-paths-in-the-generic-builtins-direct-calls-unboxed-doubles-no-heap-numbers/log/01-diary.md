@@ -179,6 +179,36 @@ Two at once, on the tree after e9172c4:
 
 Both reverted.
 
+## Step 3: Tier 1, the planted fault through the gate, the ladder, the counts (commits 80b24c0 and after)
+
+### What I did
+
+- **First tier-1 run, r3099** (`npm run gate -- test --base origin/main --suites js/numbers`, the suite with 14
+  programs on Wasm and native in both checks modes): `PASS … after 6:08`, `js/numbers @x64 uu checks-off 33 (2
+  skipped), checks-on 33 (2 skipped)`, the same on bling. Jobs j3100 (x64) 368 s, 564 s CPU, 2.5 GB peak; j3101 (arm64)
+  308 s. Over the 5-minute budget (below, finding 5).
+- **Per-file times, measured locally** (the suite is one item in the gate's database, so the gate has no per-file
+  times): checks off: numbers-builtins 5.0 s, numbers-types 2.2 s, numbers-code 8.4 s, generic-builtins 24.2 s,
+  whole.test.ts with the 14 programs 51 s on Wasm, 54 s on native; checks on: 6.4 s, 0.9 s, 13.6 s, 42.8 s, and
+  whole.test.ts with the 14 programs on Wasm 195 s (1.4 GB). Every new file is far below 90 s; the whole-program
+  selection under TK_CHECKS is the long pole.
+- **Narrowed the suite**: checks off the 14 programs on Wasm only (native at the checkpoint), checks on three programs
+  (numbers, doubles, trycatch).
+- **The planted fault through tier 1** (§4.4): the float64ToInt32 bound `2 ** 31` → `2 ** 32` again, submitted as
+  r3128 (`uu: copied 2866 files of tree 937a0ef11dc95286`), reverted as soon as it printed `submitted r3128`. x64:
+  `js/numbers/checks-off on uu: 30 passed, expected at least 33; 3 failed, 2 skipped / js/numbers/checks-on on uu: 21
+  passed, expected at least 22; 1 failed`; the log shows numbers.js's diff (`2147483647 2147483647` where node prints
+  `-2147483648 -2147483648`). Cancelled r3128 before its arm64 job ran.
+- **The ladder, before the checkpoint**: `npm run ladder -- ms cookie semver` and `-- fast-deep-equal picomatch acorn`
+  on this branch and on a temporary worktree of origin/main: the compiled columns are identical (ms, fast-deep-equal,
+  picomatch pass on mid, Wasm and native; cookie, semver and acorn fail the same way on both: `JSON is not defined`, an
+  abort, `TypeError: undefined …`: CTK-JS-006/011's library). React is left to ladder/js at the checkpoint.
+- `bench.ts check --builds ours,ours-wasm` again after 80b24c0: `26 of 26 cells print node's output`.
+- `corpus/numbers.js` joins whole.test.ts's WHOLE list (every engine in `npm test`); the expected counts go up:
+  test/apps/js 365/364 → 377/376 (12 tests: 1 + 6 + 4 + numbers.js whole), stress/js-gc 88 → 90.
+- design-doc/01 §3.7 records what was added while building (context loads, int32 counters and truncated sums, `%`
+  inline, unreachable handlers).
+
 ## Playbook findings
 
 (Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this
@@ -198,3 +228,11 @@ branch's `tools/gate/docs/playbook-feature-tests.md`.)
    keys a run by its `TK_CHECKS`, so both modes need `bash -c '… ; TK_CHECKS=1 …'`; (b) `CTK_JS_ENGINES` is no
    selector: whole.test.ts had none (this ticket adds `CTK_JS_WHOLE_ENGINES`, `CTK_JS_WHOLE_PROGRAMS`); (c) `jobs`
    only reaches `node --test` through `--test-concurrency` (`CTK_TEST_JOBS: '{jobs}'`), as `npm test`'s suites do.
+5. **The tier-1 budget (5 min) was missed on the first run: 6:08.** whole.test.ts runs its programs one after another
+   in one file, so a 14-program selection is one long pole, and under `TK_CHECKS` a whole program compiles about three
+   times slower (14 programs: 195 s against 51 s on the laptop). Fix: fewer programs with checks on, one engine at tier 1.
+   The playbook's template now shows that shape, and §1's table has the cost of a checked whole program.
+6. **Per-file times are not in the gate's database for a ticket's suite**: the suite is one item (`items` has one row,
+   `js/numbers`, with the job's wall time), so §4.5's measurement is local. Said in §4.3.
+7. **Reverting a planted fault right after `submitted`** is safe: the gate copies the worktree (committed or not)
+   before it runs. Said in §4.3.

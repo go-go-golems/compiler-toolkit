@@ -124,6 +124,61 @@ records where it did not hold.
   `not compiled: main: main@0 CreateFunctionContext [0], [1]: ctx_new is outside the number world`: `mid` shows
   CTK-JS-002's mixed-mode module, not the whole program. A playbook finding (below); this ticket adds `--whole`.
 
+## Step 2: The fast paths, the types, direct calls (commits 62ceb08, 6e7cd05, e9172c4)
+
+### What I did
+
+- **bling's baseline**: `01-bling-bench-detached.sh start . js-013 ctk-js-013-bling-before --rounds 5 --builds
+  node,node-sparkplug,ours,ours-wasm` (tree b2ba1e4, rsynced before any change), CPU 7 at 3.9 GHz, governor
+  performance, GPU lock free, `exit 0`; fetched into `sources/ctk-js-013-bling-before.*`. Geometric means: ours /
+  node-sparkplug 1.470, ours / node 4.715.
+- **Fast paths** (62ceb08, design §3.1): a Number × Number path in every arithmetic and comparison builtin of
+  `generic.rtq` (written by a small generator: each builtin has the same three paths), HeapNumber paths in
+  Increment/Decrement/Negate, an integer path in Float64Mod. `rtq check` ok. Tests: `generic-builtins.test.ts` with
+  fmod's integer edges (24.2 s, 8 tests, every engine and tagging), new `numbers-builtins.test.ts` (strings against the
+  host on Wasm: 5.0 s, more than 10 000 checks), both passed first time.
+- **Types, representations, direct calls** (e9172c4, design §3.2–§3.5): `src/numbers.ts` (the type pass),
+  `whole.ts` (two passes: the first finds refusals untyped; the second translates with types), new tjs ops in
+  `tjs.ts`, their lowerings, `f#direct` and the adapter `f#call`.
+  - First run of `tjs --whole` on mandel showed `bit_to_tagged %closure`: the function's parameters had no `rep` while
+    its body was built (fn.meta.reps is set after `tjs.fn` returns); fixed with a parameter-representation table.
+  - The closed analysis first missed `fact` in numbers.js: main calls it through `ctx_get %3` where `%3` is main's own
+    `ctx_new`, which `knownCallee` (speculate.ts) does not resolve. numbers.ts resolves an immutable slot's closure
+    through any known context (a `ctx_new`, or a function's own context when it is made at one site) and counts only
+    the loads and stores that may be to that context.
+  - `CTK_JS_WHOLE_ENGINES=wasm node --conditions=ctk-source --test --test-concurrency=1 test/whole.test.ts`: 33 pass,
+    1 fail, 3:04 wall: `trycatch.js`: `verify-ssa: breaking#direct: 1 problem / jump (jump) in b42 uses %3, which does
+    not dominate it`. A handler block that no throwing op reaches any more (the try's ops became unboxed) had no mid
+    predecessor. compileWhole now removes unreachable blocks of the program's functions before the root pass.
+  - mandel's `point#direct` after mid's optimizer (`npm run js -- mid …/mandel.js point --whole -O`): a loop of
+    `f64.mul`, `f64.add`, `f64.sub`, `f64.lt`, `f64.le`, no call, no root-stack store; `point` inlined into `run`. The
+    shape of TurboFan's `point` (CTK-JS-012 §2.4).
+  - `bench.ts check --builds ours,ours-wasm`: `26 of 26 cells print node's output`, 2:30 wall.
+- **corpus/numbers.js** (new, captured with `npm run corpus -- numbers` under node 22.23.5 after giving
+  `tools/capture-corpus.ts` a name filter: it captured every program before): passes on wasm, native and mid, and under
+  `--gc-interval 1 --verify-heap` on Wasm.
+- **Tests**: `numbers-types.test.ts` (6 tests, 2.2 s), `numbers-code.test.ts` (4 tests, 8.4 s; its first run failed on
+  `GenericAdd` in `typed#direct`, which is the string concatenation of `show`'s results: the test was wrong).
+- **Tier-1 suite** `gate/45-numbers.ts`, linked (`npm run gate -- link <ticket>`); `config` lists it ("1 .local: this
+  worktree's own"); `plan test --base origin/main --suites js/numbers`: 2 items (x64, arm64), "about 4 min". First run:
+  r3099.
+- After e9172c4 (uncommitted, tier 0 only so far): context-slot loads inline (`load_context_slot`: fib's
+  `LoadContextSlot` loop is gone), int32 loop counters (`x + 1` under a dominating `x < m`, m an int32), int32 sums
+  whose every use truncates, the integer path of `%` inline. numbers.js gained `wrap` and `top` for the last two.
+
+### Planted fault (playbook §4.4)
+
+Two at once, on the tree after e9172c4:
+
+1. `float64ToInt32`'s fast-path bound `2 ** 31` → `2 ** 32` (whole.ts): `npm run -s js -- run
+   corpus/numbers.listing --whole --engine wasm --check` → `DIFFERENT from node`, 8.6 s; the diff's first line:
+   `< -0 2147483648 … -2147483648 -2147483648 …` / `> … 2147483647 2147483647 …` (`2^31 >> b` saturated).
+2. GenericMultiply's Number path `x * y` → `x * y + 0.0` (loses -0): `node --conditions=ctk-source --test
+   --test-name-pattern WebAssembly test/generic-builtins.test.ts` → `fail 2`: `WebAssembly, i32 tagging:
+   GenericMultiply(0, -0): smi 0, want -0` (and the same for i64), 4.4 s.
+
+Both reverted.
+
 ## Playbook findings
 
 (Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this
@@ -137,3 +192,9 @@ branch's `tools/gate/docs/playbook-feature-tests.md`.)
    builds); worth saying in the playbook that the results land in `tools/bench-js/out/results/` (ignored by git) and
    belong in the ticket's `sources/`, and that `--builds node,node-sparkplug,ours,ours-wasm` keeps a speed ticket's run
    short (ign and jitless are not what it compares with).
+3. **`npm run corpus -w apps/js -- NAME` captured every program**, not NAME: `tools/capture-corpus.ts` ignored its
+   arguments. Fixed (a name filter); a capture of one program now takes 3.6 s.
+4. **The §4.3 template needs three changes to run as written**: (a) it runs one checks mode; `report: 'node-test'`
+   keys a run by its `TK_CHECKS`, so both modes need `bash -c '… ; TK_CHECKS=1 …'`; (b) `CTK_JS_ENGINES` is no
+   selector: whole.test.ts had none (this ticket adds `CTK_JS_WHOLE_ENGINES`, `CTK_JS_WHOLE_PROGRAMS`); (c) `jobs`
+   only reaches `node --test` through `--test-concurrency` (`CTK_TEST_JOBS: '{jobs}'`), as `npm test`'s suites do.

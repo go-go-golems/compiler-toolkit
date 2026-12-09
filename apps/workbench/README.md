@@ -13,6 +13,8 @@ npm run smoke -w apps/workbench             # the built page in headless Chromiu
 npm test -w apps/workbench
 ```
 
+Publishing the built page to slop: [PUBLISH.md](PUBLISH.md).
+
 - `src/ctk.ts`: the adapter (the compiler half, in the worker): ctk-c under the toolkit's instruments
   (`tk.instrument`: every stage of apps/c, every pass of mid and of ctk-backend); the `Tracer` (time per step, and
   `tk.instruments.trace`); outputs (Wasm with its text listing; x86-64, AArch64 and RV32 assembly from the native

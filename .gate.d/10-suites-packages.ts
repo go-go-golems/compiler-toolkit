@@ -61,7 +61,7 @@ const TESTS: TestSpec[] = [
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
   // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source,
   // exceptions, and the corpus's boilerplates.js and exceptions.js)
-  { ws: 'apps/js', expect: { 'checks-off': at(222), 'checks-on': at(222) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/js', expect: { 'checks-off': at(224), 'checks-on': at(224) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

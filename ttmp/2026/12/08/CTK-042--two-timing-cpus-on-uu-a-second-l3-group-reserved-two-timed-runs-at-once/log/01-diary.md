@@ -234,3 +234,13 @@ Nothing counted as already proven: main's merge changed the inputs of every item
 without a redeploy, since the merge changed no gate code.
 
 The pull request is go-go-golems/compiler-toolkit#42, with CTK-040, CTK-041 and CTK-042.
+
+**After the PR.**
+- The vault agent found a duplicated phrase in `scheduler.md` ("A calibration a calibration found"), from my §4 edit.
+  It is fixed in 8dfa5f4.
+- PR #42's description said the runner rereads its allowance "before each batch". The job reads it every half second,
+  so the description now says that. `gh pr edit` failed on GitHub's Projects (classic) deprecation, so the body went
+  through `gh api -X PATCH repos/go-go-golems/compiler-toolkit/pulls/42 -F body=@…`.
+- The doc fix changed the tree, so the `pr` gate ran again:
+
+      PASS  pr ctk-042/two-timing-cpus (r2096) on tree 143e14897a396c58 after 12:41: 5991 items, 2089 run, 0 shared, 3902 already proven

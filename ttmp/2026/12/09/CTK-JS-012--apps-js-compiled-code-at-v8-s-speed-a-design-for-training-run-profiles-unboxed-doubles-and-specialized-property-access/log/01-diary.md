@@ -137,5 +137,5 @@ CTK-JS-005's (the collector) nor CTK-JS-006's; the design states this as a cauti
 
 ### Commits
 
-- The design document, this diary, the scripts and sources, the ticket's index, tasks and changelog (this step's
-  commit, on `ctk-js-012/speed-design`).
+- 4f33933: the design document, this diary, the scripts and sources, the ticket's index, tasks and changelog (pushed
+  to `ctk-js-012/speed-design`).

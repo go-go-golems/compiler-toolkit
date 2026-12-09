@@ -12,6 +12,7 @@ import { Trap } from '@go-go-golems/ctk-mid';
 import { runScript } from '../src/spec/runner.ts';
 import { runScriptNative } from '../src/spec/native.ts';
 import { buildHost } from '../src/native/build.ts';
+import { testOut } from './out.ts';
 
 export type Calls = [fn: string, arg: number][];
 export type Outcome = { value: number } | { trap: string };
@@ -32,12 +33,12 @@ export function outcomes(c: ReturnType<typeof compile>, calls: Calls): Outcome[]
 const here = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Run the calls as a spec script (out/test-<name>/<name>.json) with the reference outcomes as assertions: on the
+ * Run the calls as a spec script (out/<checks mode>/test-<name>/<name>.json) with the reference outcomes as assertions: on the
  * interpreter after the legalizations (`bounds,checks` by default), and natively, plain and checked (`opt` false: without
  * the IR optimizations). Every assertion must pass.
  */
 export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls, expected: Outcome[], legalize = ['bounds', 'checks'], opt?: boolean): Promise<void> {
-  const dir = join(here, `../out/test-${name}`);
+  const dir = testOut(`test-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${name}.wasm`), bytes);
   const commands: unknown[] = [{ type: 'module', line: 1, filename: `${name}.wasm` }];
@@ -53,7 +54,7 @@ export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls
   writeFileSync(join(dir, `${name}.json`), JSON.stringify({ commands }));
   const ri = runScript(name, { suite: 'v2', dir, legalize });
   assert.deepEqual(ri.failures, []);
-  const work = join(here, '../out/native');
+  const work = testOut('native');
   const host = buildHost(work);
   for (const checked of [false, true]) {
     const r = await runScriptNative(name, { suite: 'v2', dir, checked, work: join(dir, checked ? 'checked' : 'plain'), libDir: work, host, verify: true, opt });

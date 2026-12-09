@@ -5,7 +5,7 @@
 // branch added or made slower changed their workloads, and a claim tuned to one day's workload (merge-day's "four of
 // five pull requests earlier", no-class-starves's start between 30 and 37 minutes) failed without any change to the
 // scheduler. So they read this snapshot instead; it changes only when someone reruns this script and reviews what the
-// scenarios then say. The configuration's own tests (plan.test.ts, same-plans.test.ts, …) read .gate.d/ live.
+// scenarios then say. The configuration's own tests (plan.test.ts, plans.test.ts, …) read .gate.d/ live.
 //
 // Frozen from main at ba858da (2026-12-09, after PR #42).
 

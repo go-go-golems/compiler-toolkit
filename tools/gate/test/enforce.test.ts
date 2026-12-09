@@ -56,6 +56,14 @@ test('declarations: every suite resolves; its own workspace and the root files a
   const fp = (s: typeof def, idx = index, o: { tool: string; extra?: string[] } = T) => fingerprint(resolve(s, ws, resolveOpts), idx, pins, tc, o);
   assert.notEqual(fp(def), fp({ ...def, argv: [...def.argv, '--opt'] }));
   assert.equal(fp(def), fp({ ...def, expect: {}, minutes: 99, tiers: [] }));
+  // what only schedules it is not (CTK-JS-010): its timeout, its worker counts, its memory and failure notes keep its
+  // key; what it runs, its lister, its environment, how it reports and what it reads change it
+  assert.equal(fp(def), fp({ ...def, timeout: def.timeout + 5, jobs: def.jobs + 2, upTo: 16, batch: 3, memoryHeavy: 'big', failuresAllowed: 'why', optIn: true }));
+  assert.notEqual(fp(def), fp({ ...def, list: [...(def.list ?? []), '--more'] }));
+  assert.notEqual(fp(def), fp({ ...def, env: { X: '1' } }));
+  assert.notEqual(fp(def), fp({ ...def, report: 'exit' }));
+  assert.notEqual(fp(def), fp({ ...def, cwd: 'apps' }));
+  assert.notEqual(fp(def), fp({ ...def, inputs: { ...def.inputs, paths: ['tools/gate/README.md'] } }, new Map([...index, ['tools/gate/README.md', 'r']])));
   assert.notEqual(fp(def), fp(def, new Map([...index, ['tools/gate/job.ts', 'a']])));
   assert.equal(fp(def), fp(def, new Map([...index, ['tools/gate/src/plan.ts', 'a'], ['tools/gate/config.ts', 'b'], ['tools/gate/refs.ts', 'c'], ['tools/gate/test/x.test.ts', 'd']])));
   // the harness is where the gate is: elsewhere in a tree, its files there count, and those under tools/gate do not

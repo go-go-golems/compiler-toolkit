@@ -18,6 +18,7 @@ import type { Calls } from './differential.ts';
 import { FEATURES, runScript, specDir } from '../src/spec/runner.ts';
 import { runScriptNative } from '../src/spec/native.ts';
 import { buildHost } from '../src/native/build.ts';
+import { testOut } from './out.ts';
 
 /** the assembler for AArch64 text on this machine, or null */
 function assembler(): string | null {
@@ -32,7 +33,7 @@ function assembler(): string | null {
 }
 
 const as = assembler();
-const work = join(dirname(fileURLToPath(import.meta.url)), '../out/a64-asm');
+const work = testOut('a64-asm');
 // spec scripts whose modules cover the scalar instruction set: integers, floats, conversions, memory, calls,
 // tables, bulk memory, multi-value
 const SCRIPTS: [suite: 'v1' | 'v2', name: string][] = [
@@ -142,7 +143,7 @@ test('a64 array entries: v128 arguments at any slot offset, assembled and run na
   execFileSync(as!, [s, '-o', s.replace(/\.s$/, '.o')]);
 
   const name = 'a64-entries';
-  const dir = join(dirname(fileURLToPath(import.meta.url)), `../out/test-${name}`);
+  const dir = testOut(`test-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${name}.wasm`), entryBytes);
   const i32 = (n: number) => ({ type: 'i32', value: String(n) });
@@ -156,7 +157,7 @@ test('a64 array entries: v128 arguments at any slot offset, assembled and run na
   ];
   writeFileSync(join(dir, `${name}.json`), JSON.stringify({ commands }));
   assert.deepEqual(runScript(name, { suite: 'v2', dir }).failures, []);
-  const lib = join(dirname(fileURLToPath(import.meta.url)), '../out/native');
+  const lib = testOut('native');
   const host = buildHost(lib);
   for (const checked of [false, true]) {
     const r = await runScriptNative(name, { suite: 'v2', dir, checked, work: join(dir, checked ? 'checked' : 'plain'), libDir: lib, host, verify: true });

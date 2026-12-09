@@ -84,8 +84,8 @@ test('the gate points at documentation that exists: README sections, user-guide 
   const bad: string[] = [];
   for (const f of files(HERE)) {
     const rel = relative(HERE, f);
-    // the move out of suites.ts is history there; this test names what it looks for
-    if (rel === 'test/same-plans.test.ts' || rel === 'test/selfcontained.test.ts') continue;
+    // this test names what it looks for
+    if (rel === 'test/selfcontained.test.ts') continue;
     const text = readFileSync(f, 'utf8');
     for (const m of text.matchAll(/README\.md, "([^"]+)"/g)) if (!readme.includes(m[1]!.replace(/\n\/\/ /g, ' '))) bad.push(`${rel}: README.md, "${m[1]}": no such section`);
     for (const m of text.matchAll(/user-guide\.md §(\d+(?:\.\d+)?)/g)) if (!guide.has(m[1]!)) bad.push(`${rel}: user-guide.md §${m[1]}: no such section`);

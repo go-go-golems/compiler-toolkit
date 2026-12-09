@@ -24,6 +24,11 @@ export const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
  * suites and the data's pins) and the files that pin the other data (02-data.ts) */
 export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts', 'apps/wasm/src/spec/ehdata.ts', 'apps/js/tools/node22.json', 'apps/js/ladder/manifest.json'];
 
+/** the runner of a workspace's tests per file and checks mode, the node:test reporter it loads, and the package.json node
+ * reads beside them for their module type (tools/gate/node-tests.ts, CTK-JS-010): what a test/<ws> job runs from its
+ * copy of the tree */
+export const TEST_RUNNER = ['tools/gate/node-tests.ts', 'tools/gate/reporter.ts', 'tools/gate/package.json'];
+
 /** every workspace's package.json: the gate reads the workspace graph */
 export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
 

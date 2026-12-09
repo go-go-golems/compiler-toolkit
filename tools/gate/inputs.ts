@@ -21,10 +21,12 @@
 // Globs: `*` is any run of characters within a path segment, `**` any number of segments; a pattern starting with `!`
 // takes paths away. A directory pattern without a glob (`src`) is the directory and everything in it.
 //
-// The fingerprint (`ctk-inputs/4`) is a hash of the tree's git object ids of the declared files, the data's pins and
+// The fingerprint (`ctk-inputs/5`) is a hash of the tree's git object ids of the declared files, the data's pins and
 // the declared tools' versions, and of how the suite is run: its definition as the configuration resolved it (argv,
-// lister, environment, cwd, report, jobs, timeout, engine, prefix; not its expectations, which the verdict applies to
-// the records afterwards, nor which .gate.d/ file declared it), the harness every job runs through (HARNESS_FILES: the
+// lister, environment, cwd, report, engine, prefix; not its expectations, which the verdict applies to the records
+// afterwards, nor which .gate.d/ file declared it, nor what only schedules it: its timeout, minutes, worker counts
+// (`jobs`, `upTo`, `batch`: `{jobs}` is the grant, which varies from job to job anyway), memory and preemption hints.
+// CTK-JS-010: a timeout raised from 35 to 40 minutes changed apps/js's key and re-ran it whole), the harness every job runs through (HARNESS_FILES: the
 // code a job imports and the reporter, in the tree), and what the caller adds (src/inputs.ts: the jobs' environment on
 // the hosts of the architecture, and the worktree's `.local` configuration files when there are any). Equal
 // fingerprints are the same work, so gated may reuse one tree's passes on another (CTK-029 design §6.6). One that misses
@@ -73,7 +75,10 @@ export interface Resolved {
 }
 
 /** the fields of a suite that say how it runs; the rest (expectations, minutes, tiers) judge or schedule it */
-const DEFINITION = ['cwd', 'argv', 'list', 'env', 'report', 'jobs', 'timeout', 'engine', 'prefix'] as const;
+/** what of a suite's definition can change what runs or what it reports: in its fingerprint. Not its `jobs`, `upTo`,
+ * `batch`, `timeout`, `minutes`, `memoryHeavy`, `tiers`, `optIn`, `failuresAllowed` or `expect`: they schedule it, or
+ * judge its records afterwards (CTK-JS-010) */
+const DEFINITION = ['cwd', 'argv', 'list', 'env', 'report', 'engine', 'prefix'] as const;
 
 /** the harness every job runs through: the files of the gate (in the tree under test: the executor runs the tree's
  * own job code) that `agent.ts --job` imports, and the node:test reporter it loads. A test keeps this list equal to the
@@ -186,7 +191,7 @@ export interface FingerprintOptions {
 /** the fingerprint of a suite's inputs on a tree: 16 hex digits, and `?` when a part is not known (data without a pin,
  * no toolchain given): such a fingerprint is not comparable across trees */
 export function fingerprint(r: Resolved, tree: TreeIndex, pins: Record<string, string>, toolchain: ToolVersions | null, o: FingerprintOptions): string {
-  const h = createHash('sha256').update('ctk-inputs/4\0');
+  const h = createHash('sha256').update('ctk-inputs/5\0');
   const harness = new Set(HARNESS_FILES.map(f => (o.tool ? `${o.tool}/${f}` : f)));
   let unknown = false;
   const sorted = [...tree].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

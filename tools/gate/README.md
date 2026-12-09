@@ -148,6 +148,14 @@ jobs (on the laptop, uu and bling). gated's server and executors use `ssh`, `rsy
 globs and fingerprints; the configuration and its loader; the scheduler's core and the simulated cluster's 28 scenarios;
 the server and executor with real processes; charges, memory planning, CPU pressure and quiet timing by phase
 (`test/overcommit.test.ts`); elastic jobs' grants and the batches that follow them (`test/elastic.test.ts`); the planner
-on recorded pull requests' changes; the plans of
-`.gate.d/` against a snapshot; the import scan; and a toy repository end to end (`test/toy.test.ts`). `npm run
-scenarios` prints the scenarios; `npm run report` writes them to `out/SCENARIOS.md`.
+on recorded pull requests' changes, by its rules (`test/plan.test.ts`); the plans of `.gate.d/` against the recorded
+ones (`test/plans.test.ts`); the workspace test runner (`test/node-tests.test.ts`); the import scan; and a toy
+repository end to end (`test/toy.test.ts`). `npm run scenarios` prints the scenarios; `npm run report` writes them to
+`out/SCENARIOS.md`.
+
+**The recorded plans** (`test/fixtures/plans.json`) are what `.gate.d/` plans for 19 fixed changes (the pull requests of
+2026-12-07, phase 6's single files) at every event, and every family's definition and inputs. `npm run -w tools/gate
+plans:update` rewrites the file from the current `.gate.d/`; `test/plans.test.ts` fails on any difference, printing
+the demands added and removed per case and event, and the command. A change that changes what is planned commits the
+rewritten file with it, so the review sees the plans' diff. **A merge conflict in `plans.json` is resolved by taking
+either side and running `npm run -w tools/gate plans:update`** on the merged tree (CTK-JS-010).

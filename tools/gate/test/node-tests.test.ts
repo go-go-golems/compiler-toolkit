@@ -143,12 +143,14 @@ test("this repository: every workspace's test suite is the runner over its test 
   }
 });
 
-test("this repository: each mode's files are the ones the shell gives npm test", () => {
-  for (const s of suites) {
-    const dir = join(REPO, s.cwd);
-    for (const r of testScript(dir).runs) {
-      const shell = execFileSync('sh', ['-c', `for f in ${r.globs.join(' ')}; do echo "$f"; done`], { cwd: dir, encoding: 'utf8' }).split('\n').filter(Boolean);
-      assert.deepEqual(filesOf(r, dir), [...shell].sort(), `${s.name} ${r.mode}`);
-    }
+test("a run's files are the ones the shell gives npm test: patterns in several directories, sorted, each file once", () => {
+  // this repository's own test directories are not tools/gate's declared inputs (an enforced job reads only those):
+  // the comparison is on a workspace of its own
+  const dir = join(tmp, 'shell');
+  for (const d of ['tests/compiler', 'tests/image', 'test']) mkdirSync(join(dir, d), { recursive: true });
+  for (const f of ['tests/compiler/b.test.ts', 'tests/compiler/a.test.ts', 'tests/image/z.test.ts', 'tests/image/notes.md', 'test/checks.test.ts', 'test/x.test.ts']) writeFileSync(join(dir, f), '');
+  for (const globs of [['tests/compiler/*.test.ts', 'tests/image/*.test.ts'], ['test/*.test.ts'], ['test/checks.test.ts'], ['test/*.test.ts', 'test/checks.test.ts']]) {
+    const shell = execFileSync('sh', ['-c', `for f in ${globs.join(' ')}; do echo "$f"; done`], { cwd: dir, encoding: 'utf8' }).split('\n').filter(Boolean);
+    assert.deepEqual(filesOf({ mode: 'checks-off', env: {}, node: [], globs }, dir), [...new Set(shell)].sort(), globs.join(' '));
   }
 });

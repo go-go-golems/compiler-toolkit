@@ -149,7 +149,7 @@ repository's `.gate.d/` (from main at ba858da, 2026-12-09), not the live `.gate.
 read live, every suite a branch added or made slower changed their workloads, and claims tuned to one day's workload
 (merge-day's four of five pull requests earlier, no-class-starves's start between 30 and 37 minutes) failed with no
 change to the scheduler. `node sim/freeze-config.ts` writes a new snapshot; whoever runs it reviews what the scenarios
-then say. The configuration's own tests (`plan.test.ts`, `same-plans.test.ts`, the catalogue's) read `.gate.d/` live.
+then say. The configuration's own tests (`plan.test.ts`, `plans.test.ts` against the recorded plans, the catalogue's) read `.gate.d/` live.
 
 | Scenario | What it shows |
 |---|---|

@@ -301,43 +301,51 @@ macro IsErrorMap(m: Map): bool {
   return m == ErrorMap() || m == TypeErrorMap() || m == RangeErrorMap() || m == ReferenceErrorMap() || m == SyntaxErrorMap();
 }
 
-transitioning builtin ObjectPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  typeswitch (receiver) {
-    case (Smi): return "[object Number]";
-    case (HeapNumber): return "[object Number]";
-    case (String): return "[object String]";
-    case (o: Oddball): {
-      if (o == UndefinedConstant()) {
-        return "[object Undefined]";
-      }
-      if (o == NullConstant()) {
-        return "[object Null]";
-      }
-      return "[object Boolean]";
-    }
-    case (JSFunction): return "[object Function]";
-    case (JSBoundFunction): return "[object Function]";
-    case (JSArray): return "[object Array]";
-    case (JSArgumentsObject): return "[object Arguments]";
-    case (JSDate): return "[object Date]";
-    case (JSRegExp): return "[object RegExp]";
+// the builtinTag of Object.prototype.toString: what kind of object o is
+macro BuiltinTag(o: JSReceiver): String {
+  typeswitch (o) {
+    case (JSFunction): return "Function";
+    case (JSBoundFunction): return "Function";
+    case (JSArray): return "Array";
+    case (JSArgumentsObject): return "Arguments";
+    case (JSDate): return "Date";
+    case (JSRegExp): return "RegExp";
     case (w: JSPrimitiveWrapper): {
       if (Is<String>(w.value)) {
-        return "[object String]";
+        return "String";
       }
       if (IsNumber(w.value)) {
-        return "[object Number]";
+        return "Number";
       }
-      return "[object Boolean]";
-    }
-    case (o: JSReceiver): {
-      if (IsErrorMap(o.map)) {
-        return "[object Error]";
+      if (Is<Symbol>(w.value)) {
+        return "Object";
       }
-      return "[object Object]";
+      return "Boolean";
     }
-    case (HeapObject): Abort(6);
+    case (r: JSReceiver): {
+      if (IsErrorMap(r.map)) {
+        return "Error";
+      }
+      return "Object";
+    }
   }
+}
+
+// Object.prototype.toString: [object <tag>], the tag the object's @@toStringTag when that is a string, else its
+// builtinTag
+transitioning builtin ObjectPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (receiver == UndefinedConstant()) {
+    return "[object Undefined]";
+  }
+  if (receiver == NullConstant()) {
+    return "[object Null]";
+  }
+  const o: JSReceiver = ToObject(receiver);
+  const tag: Object = GetProperty(o, SymbolToStringTag());
+  if (Is<String>(tag)) {
+    return Concat3("[object ", UnsafeCast<String>(tag), "]");
+  }
+  return Concat3("[object ", BuiltinTag(o), "]");
 }
 
 // Object(x) and new Object(x): a new object for undefined and null, ToObject of anything else
@@ -385,7 +393,7 @@ transitioning builtin ObjectPrototypeHasOwnProperty(closure: Object, receiver: O
   if (i >= 0) {
     return SelectBooleanConstant(HasOwnElement(UnsafeCast<JSObject>(ToObject(receiver)), i));
   }
-  const key: String = ToName(k);
+  const key: Name = ToName(k);
   return SelectBooleanConstant(HasOwnProperty(ToObject(receiver), key));
 }
 
@@ -431,7 +439,11 @@ transitioning builtin FunctionPrototypeToString(closure: Object, receiver: Objec
 transitioning builtin StringConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   let s: String = EmptyStringConstant();
   if (argc != 0) {
-    s = ToString(GetArgument(argc, argv, 0));
+    const x: Object = GetArgument(argc, argv, 0);
+    if (newTarget == UndefinedConstant() && Is<Symbol>(x)) {
+      return SymbolDescriptiveString(UnsafeCast<Symbol>(x));
+    }
+    s = ToString(x);
   }
   if (newTarget != UndefinedConstant()) {
     return WrapPrimitive(s);

@@ -145,6 +145,27 @@ builtin EscapeOf(c: int32): String {
   return StringAdd("\\x", HexString(c, true));
 }
 
+// node's strEscapeSequencesReplacer applied, unquoted (a symbol's text): control characters, quotes, backslashes and C1
+// controls escaped
+builtin StrEscapeSequences(s0: String): String {
+  const s: String = Flatten(s0);
+  let result: String = EmptyStringConstant();
+  let last: int32 = 0;
+  let i: int32 = 0;
+  while (i < s.length) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c < 32 || c == 39 || c == 92 || (c >= 127 && c <= 159)) {
+      result = StringAdd(StringAdd(result, SubString(s, last, i)), EscapeOf(c));
+      last = i + 1;
+    }
+    i = i + 1;
+  }
+  if (last == 0) {
+    return s;
+  }
+  return StringAdd(result, SubString(s, last, s.length));
+}
+
 // a string quoted as node quotes it: single quotes, unless it holds one and no double quote (then double quotes), or
 // holds both and no backtick and no "${" (then backticks); control characters, the quote and backslashes escaped,
 // lone surrogates as \u....
@@ -225,6 +246,7 @@ transitioning builtin FormatPrimitive(ctx: FixedArray, v: Object): String {
       return StrEscape(s);
     }
     case (o: Oddball): return OddballToString(o);
+    case (y: Symbol): return StrEscapeSequences(SymbolDescriptiveString(y));
     case (Object): return FormatNumber(v);
   }
 }
@@ -330,9 +352,9 @@ macro IsIdentifierKey(k: String): bool {
   return true;
 }
 
-// the own enumerable string keys of o; for an array or a string wrapper, those that are not indices
+// the own enumerable keys of o (strings, then symbols); for an array or a string wrapper, those that are not indices
 transitioning builtin InspectKeys(o: JSObject, nonIndex: bool): JSArray {
-  const all: JSArray = OwnPropertyKeys(o, true);
+  const all: JSArray = OwnPropertyKeys(o, KeysEnumerableOnly() | KeysStrings() | KeysSymbols());
   if (!nonIndex) {
     return all;
   }
@@ -340,8 +362,8 @@ transitioning builtin InspectKeys(o: JSObject, nonIndex: bool): JSArray {
   const n: int32 = ArrayLengthInt(all);
   let i: int32 = 0;
   while (i < n) {
-    const k: String = UnsafeCast<String>(ListAt(all, i));
-    if (!IsArrayIndexString(k)) {
+    const k: Object = ListAt(all, i);
+    if (Is<Symbol>(k) || !IsArrayIndexString(UnsafeCast<String>(k))) {
       ListPush(keys, k);
     }
     i = i + 1;
@@ -567,7 +589,7 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
   }
   let i: int32 = 0;
   while (i < ArrayLengthInt(keys)) {
-    ListPush(output, FormatProperty(ctx, o, recurseTimes, UnsafeCast<String>(ListAt(keys, i)), false));
+    ListPush(output, FormatProperty(ctx, o, recurseTimes, ListKey(ListAt(keys, i)), false));
     i = i + 1;
   }
   // the reference number, when something inside referred back to o
@@ -591,8 +613,7 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
 
 // ---------------------------------------------------------------- properties and arrays
 // formatProperty: an element (arrayElement) is its value alone, a property `key: value`
-transitioning builtin FormatProperty(ctx: FixedArray, o: JSObject, recurseTimes: int32, key0: String, arrayElement: bool): String {
-  const key: String = Internalize(key0);
+transitioning builtin FormatProperty(ctx: FixedArray, o: JSObject, recurseTimes: int32, key: Name, arrayElement: bool): String {
   const desc: FixedArray = OwnPropertyDescriptorArray(o, key);
   const flags: int32 = SmiUntag(UnsafeCast<Smi>(desc.objects[0]));
   let str: String = "undefined";
@@ -612,13 +633,17 @@ transitioning builtin FormatProperty(ctx: FixedArray, o: JSObject, recurseTimes:
   if (arrayElement) {
     return str;
   }
-  let name: String = key;
-  if (StringEqual(key, "__proto__")) {
+  if (Is<Symbol>(key)) {
+    return Concat5("[", StrEscapeSequences(SymbolDescriptiveString(UnsafeCast<Symbol>(key))), "]: ", str, "");
+  }
+  const skey: String = UnsafeCast<String>(key);
+  let name: String = skey;
+  if (StringEqual(skey, "__proto__")) {
     name = "['__proto__']";
   } else if ((flags & 2) == 0) {
-    name = Concat3("[", key, "]");
-  } else if (!IsIdentifierKey(key)) {
-    name = StrEscape(key);
+    name = Concat3("[", skey, "]");
+  } else if (!IsIdentifierKey(skey)) {
+    name = StrEscape(skey);
   }
   return Concat3(name, ": ", str);
 }
@@ -660,7 +685,7 @@ transitioning builtin FormatArray(ctx: FixedArray, a: JSArray, recurseTimes: int
 
 // formatSpecialArray: runs of holes as `<n empty items>`, from the array's own keys
 transitioning builtin FormatSpecialArray(ctx: FixedArray, a: JSArray, recurseTimes: int32, maxLength: int32, output: JSArray, i0: int32): JSArray {
-  const keys: JSArray = OwnPropertyKeys(a, true);
+  const keys: JSArray = OwnPropertyKeys(a, KeysEnumerableOnly() | KeysStrings());
   let index: int32 = i0;
   let i: int32 = i0;
   while (i < ArrayLengthInt(keys) && ArrayLengthInt(output) < maxLength) {

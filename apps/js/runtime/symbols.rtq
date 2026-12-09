@@ -1,0 +1,141 @@
+// symbols.rtq — symbols (CTK-JS-011 design-doc/01 §4.1): making them (a hash fixed at birth from the runtime's counter),
+// the registry of Symbol.for, the Symbol constructor and Symbol.prototype, and the text of a symbol in messages and
+// String(). Symbols as property keys are the object model's (a Symbol is a Name); the well-known symbols are image
+// objects (image.ts), named by extern macros.
+
+extern macro SymbolPrototype(): JSObject;
+extern macro SymbolRegistry(): JSObject;
+extern macro SymbolWrapperMap(): Map;
+extern macro SymbolAsyncIterator(): Symbol;
+extern macro SymbolHasInstance(): Symbol;
+extern macro SymbolIsConcatSpreadable(): Symbol;
+extern macro SymbolIterator(): Symbol;
+extern macro SymbolMatch(): Symbol;
+extern macro SymbolMatchAll(): Symbol;
+extern macro SymbolReplace(): Symbol;
+extern macro SymbolSearch(): Symbol;
+extern macro SymbolSpecies(): Symbol;
+extern macro SymbolSplit(): Symbol;
+extern macro SymbolToPrimitive(): Symbol;
+extern macro SymbolToStringTag(): Symbol;
+extern macro SymbolUnscopables(): Symbol;
+
+// the next value of the runtime's counter (RuntimeState slot 1; the image's symbols took the first ones), hashed:
+// a symbol's hash, or a receiver's identity hash (never 0)
+macro NextHash(): uint32 {
+  const state: FixedArray = RuntimeState();
+  const n: int32 = SmiUntag(UnsafeCast<Smi>(state.objects[1])) + 1;
+  state.objects[1] = SmiTag(n);
+  const h: uint32 = IntegerHash(n);
+  if (h == 0) {
+    return 1;
+  }
+  return h;
+}
+
+// a new symbol (flags: bit 0 private, bit 1 well-known, bit 2 registered)
+builtin NewSymbol(description: Object, flags: int32): Symbol {
+  return new Symbol{hashField: (NextHash() << 2) | 1, flags: flags, description: description};
+}
+
+// the text of a symbol: Symbol(description) (SymbolDescriptiveString)
+macro SymbolDescriptiveString(s: Symbol): String {
+  if (s.description == UndefinedConstant()) {
+    return "Symbol()";
+  }
+  return Concat3("Symbol(", UnsafeCast<String>(s.description), ")");
+}
+
+// a property key as text, for messages: a string itself, a symbol Symbol(description)
+macro KeyText(key: Name): String {
+  typeswitch (key) {
+    case (s: Symbol): return SymbolDescriptiveString(s);
+    case (Name): return UnsafeCast<String>(key);
+  }
+}
+
+// the name a function defined under a key takes (SetFunctionName): a symbol's description in brackets, or ''
+macro FunctionNameForKey(key: Name): String {
+  typeswitch (key) {
+    case (s: Symbol): {
+      if (s.description == UndefinedConstant()) {
+        return EmptyStringConstant();
+      }
+      return Concat3("[", UnsafeCast<String>(s.description), "]");
+    }
+    case (Name): return UnsafeCast<String>(key);
+  }
+}
+
+// whether a key is one JavaScript never sees (a private symbol)
+macro IsPrivateKey(key: Object): bool {
+  typeswitch (key) {
+    case (s: Symbol): return (s.flags & 1) != 0;
+    case (Object): return false;
+  }
+}
+
+// Symbol(description): a new symbol; `new Symbol` throws
+transitioning builtin SymbolConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget != UndefinedConstant()) deferred {
+    ThrowTypeError("Symbol is not a constructor");
+  }
+  const d: Object = GetArgument(argc, argv, 0);
+  if (d == UndefinedConstant()) {
+    return NewSymbol(UndefinedConstant(), 0);
+  }
+  return NewSymbol(ToString(d), 0);
+}
+
+// Symbol.for(key): the registry's symbol for the string, made and registered the first time
+transitioning builtin SymbolFor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const key: String = Internalize(ToString(GetArgument(argc, argv, 0)));
+  const registry: JSObject = SymbolRegistry();
+  const e: int32 = DictionaryFind(registry.properties, key);
+  if (e >= 0) {
+    return registry.properties.objects[EntrySlot(e) + 1];
+  }
+  const s: Symbol = NewSymbol(key, 4);
+  DictionaryAdd(registry, key, s, 0);
+  return s;
+}
+
+// Symbol.keyFor(sym): a registered symbol's key, else undefined
+transitioning builtin SymbolKeyFor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const x: Object = GetArgument(argc, argv, 0);
+  if (!Is<Symbol>(x)) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(x), " is not a symbol"));
+  }
+  const s: Symbol = UnsafeCast<Symbol>(x);
+  if ((s.flags & 4) != 0) {
+    return s.description;
+  }
+  return UndefinedConstant();
+}
+
+// thisSymbolValue: a symbol, or a symbol wrapper's
+macro ThisSymbol(receiver: Object, method: String): Symbol {
+  typeswitch (receiver) {
+    case (s: Symbol): return s;
+    case (w: JSPrimitiveWrapper): {
+      if (Is<Symbol>(w.value)) {
+        return UnsafeCast<Symbol>(w.value);
+      }
+    }
+    case (Object): {}
+  }
+  ThrowTypeError(StringAdd(method, " requires that 'this' be a Symbol"));
+}
+
+builtin SymbolPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SymbolDescriptiveString(ThisSymbol(receiver, "Symbol.prototype.toString"));
+}
+builtin SymbolPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ThisSymbol(receiver, "Symbol.prototype.valueOf");
+}
+builtin SymbolPrototypeDescription(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ThisSymbol(receiver, "Symbol.prototype.description").description;
+}
+builtin SymbolPrototypeToPrimitive(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ThisSymbol(receiver, "Symbol.prototype [ @@toPrimitive ]");
+}

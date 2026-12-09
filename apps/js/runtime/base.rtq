@@ -29,6 +29,10 @@ class ConsOneByteString extends OneByteString { first: String; second: String; }
 class SeqTwoByteString extends TwoByteString { chars[length]: uint16; }
 class InternalizedTwoByteString extends SeqTwoByteString {}
 class ConsTwoByteString extends TwoByteString { first: String; second: String; }
+// a symbol (CTK-JS-011 design-doc/01 §4.1): its hash field set when it is made (bit 0 set, bit 1 clear, the hash in bits
+// 2 to 31); flags bit 0 private (never a key JavaScript sees), bit 1 well-known, bit 2 registered (Symbol.for);
+// description a String or undefined
+class Symbol extends Name { flags: int32; description: Object; }
 
 // ---------------------------------------------------------------- arrays
 @abstract class FixedArrayBase extends HeapObject { length: int32; }

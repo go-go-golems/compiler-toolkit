@@ -197,7 +197,7 @@ builtin AddTransition(m: Map, key: Object, details: int32, target: Map): void {
 // the map of m plus a data field (V8's CopyAddDescriptor): its field index the next free one, its back pointer m, the
 // transition recorded. A prototype map is not shared, so its successor is one too and no transition is recorded (V8's
 // rule): the object keeps its PrototypeInfo.
-builtin CopyAddField(m: Map, key: String, attrs: int32): Map {
+builtin CopyAddField(m: Map, key: Name, attrs: int32): Map {
   const f: int32 = m.numberOfFields;
   const d: FixedArray = CopyDescriptorsAppend(m.descriptors, m.ownDescriptors, key, FieldDetails(attrs, f), TheHoleConstant());
   if (MapIsPrototypeMap(m)) {
@@ -234,7 +234,7 @@ macro TransitionElementsKind(o: JSObject, kind: int32): void {
 
 // ---------------------------------------------------------------- adding a field
 // add a data property that o does not have (fast mode: by a transition; dictionary mode: to the dictionary)
-builtin AddDataProperty(o: JSObject, key: String, value: Object, attrs: int32): void {
+builtin AddDataProperty(o: JSObject, key: Name, value: Object, attrs: int32): void {
   const m: Map = o.map;
   if (MapIsDictionary(m)) {
     DictionaryAdd(o, key, value, attrs);

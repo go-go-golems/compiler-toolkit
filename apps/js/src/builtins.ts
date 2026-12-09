@@ -6,10 +6,11 @@
 // `(closure, receiver, newTarget, argc, argv) → tagged` (runtime/builtins.rtq), in the function table; its shared
 // function info gives `name` and `length`. Built-ins behave as strict functions (their map is the strict function map).
 
-import { ACCESSOR, ATTR, Image, registerImageObject } from './image.ts';
+import { ACCESSOR, ATTR, Image, functionNameOfKey, registerImageObject } from './image.ts';
 import type { Property } from './image.ts';
 import { IMAGE_OBJECTS } from './rtq/externs.ts';
 import { ELEMENTS_KIND, MAP_BITS, root } from './rtq/heap.ts';
+import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './rtq/symbols.ts';
 import { MATH_OBJECT } from './math.ts';
 
 /** the value of a built-in property */
@@ -40,9 +41,12 @@ export interface BuiltinObject {
 
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;
-const method = (key: string, builtin: string, length: number): BuiltinProperty => ({ key, value: { fn: builtin, length, name: key }, attrs: DE });
+// a key `@@<name>` is the well-known symbol (image.ts), and a function under it is named `[Symbol.<name>]`
+const method = (key: string, builtin: string, length: number): BuiltinProperty => ({ key, value: { fn: builtin, length, name: functionNameOfKey(key) }, attrs: DE });
 const constant = (key: string, value: BuiltinValue): BuiltinProperty => ({ key, value, attrs: FROZEN });
-const getter = (key: string, builtin: string): BuiltinProperty => ({ key, value: { getter: builtin, name: key }, attrs: ATTR.dontEnum });
+const getter = (key: string, builtin: string): BuiltinProperty => ({ key, value: { getter: builtin, name: functionNameOfKey(key) }, attrs: ATTR.dontEnum });
+/** a `@@toStringTag` (read-only, not enumerable, configurable) */
+const toStringTag = (tag: string): BuiltinProperty => ({ key: '@@toStringTag', value: { string: tag }, attrs: ATTR.readOnly | DE });
 /** the kind bit of a dictionary entry's details: an accessor (image.ts Property) */
 const ACCESSOR_KIND = 8;
 
@@ -128,6 +132,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Array', value: { object: 'ArrayConstructor' }, attrs: DE },
       { key: 'RegExp', value: { object: 'RegExpConstructor' }, attrs: DE },
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
+      { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
       { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
       ...ERROR_NAMES.map(n => ({ key: n, value: { object: `${n}Constructor` }, attrs: DE })),
       method('parseInt', 'GlobalParseInt', 2),
@@ -213,6 +218,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       method('bind', 'FunctionPrototypeBind', 1),
       method('call', 'FunctionPrototypeCall', 1),
       method('toString', 'FunctionPrototypeToString', 0),
+      { ...method('@@hasInstance', 'FunctionPrototypeHasInstance', 1), attrs: FROZEN },
     ],
   },
   {
@@ -256,6 +262,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
           ['valueOf', 0],
         ] as const
       ).map(([k, n]) => method(k, `StringPrototype${k[0].toUpperCase()}${k.slice(1)}`, n)),
+      method('@@iterator', 'StringPrototypeIterator', 0),
     ],
   },
   {
@@ -305,18 +312,49 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     kind: 'function',
     prototype: 'FunctionPrototype',
     fn: { builtin: 'ArrayConstructor', length: 1, name: 'Array' },
-    props: [constant('prototype', { object: 'ArrayPrototype' }), method('isArray', 'ArrayIsArray', 1), method('of', 'ArrayOf', 0)],
+    props: [constant('prototype', { object: 'ArrayPrototype' }), method('isArray', 'ArrayIsArray', 1), method('of', 'ArrayOf', 0), method('from', 'ArrayFrom', 1)],
   },
   {
     name: 'ArrayPrototype',
     kind: 'object',
     prototype: 'ObjectPrototype',
-    props: [{ key: 'constructor', value: { object: 'ArrayConstructor' }, attrs: DE }, ...ARRAY_PROTOTYPE_METHODS.map(([k, n]) => method(k, `ArrayPrototype${k[0].toUpperCase()}${k.slice(1)}`, n))],
+    props: [
+      { key: 'constructor', value: { object: 'ArrayConstructor' }, attrs: DE },
+      ...ARRAY_PROTOTYPE_METHODS.map(([k, n]) => method(k, `ArrayPrototype${k[0].toUpperCase()}${k.slice(1)}`, n)),
+      // the same function as `values` (CTK-JS-011 design-doc/01 §4.2)
+      { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE },
+    ],
   },
-  // the iterators' prototypes (runtime/iterate.rtq); %IteratorPrototype%'s Symbol.iterator waits for symbols
-  { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [] },
-  { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0)] },
-  { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0)] },
+  // the iterators' prototypes (runtime/iterate.rtq)
+  { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
+  { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
+  { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0), toStringTag('String Iterator')] },
+  // CTK-JS-011's symbols (runtime/symbols.rtq, design-doc/01 §4.1)
+  {
+    name: 'SymbolConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'SymbolConstructor', length: 0, name: 'Symbol' },
+    props: [
+      constant('prototype', { object: 'SymbolPrototype' }),
+      method('for', 'SymbolFor', 1),
+      method('keyFor', 'SymbolKeyFor', 1),
+      ...WELL_KNOWN_SYMBOLS.map(n => constant(n, { object: wellKnownSymbolName(n) })),
+    ],
+  },
+  {
+    name: 'SymbolPrototype',
+    kind: 'object',
+    prototype: 'ObjectPrototype',
+    props: [
+      { key: 'constructor', value: { object: 'SymbolConstructor' }, attrs: DE },
+      method('toString', 'SymbolPrototypeToString', 0),
+      method('valueOf', 'SymbolPrototypeValueOf', 0),
+      getter('description', 'SymbolPrototypeDescription'),
+      toStringTag('Symbol'),
+      { ...method('@@toPrimitive', 'SymbolPrototypeToPrimitive', 1), attrs: ATTR.readOnly | DE },
+    ],
+  },
   {
     name: 'RegExpConstructor',
     kind: 'function',
@@ -429,6 +467,8 @@ export function installBuiltins(image: Image): void {
     else if (o.kind === 'function' && o.prototype !== 'FunctionPrototype') image.setMap(t, image.map('JSFunction', proto(o.prototype), MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible));
   for (const n of ERROR_NAMES) image.name(`${n}Map`, image.map('JSObject', image.object(`${n}Prototype`)));
   installObjectModelMaps(image);
+  // the registry of Symbol.for: a dictionary-mode object with a null prototype (symbols.rtq)
+  image.name('SymbolRegistry', image.jsObject('JSObject', root('NullPrototypeObjectMap')));
   // the properties
   const value = (v: BuiltinValue): number => {
     if ('fn' in v) return fn(v.fn, v.length, v.name ?? v.fn);
@@ -444,6 +484,10 @@ export function installBuiltins(image: Image): void {
     if (!props.length) continue;
     image.setProperties(t, o.kind === 'function' ? 'JSFunction' : o.kind === 'global' ? 'JSGlobalObject' : 'JSObject', props);
   }
+  // the built-in functions the runtime compares with (an unchanged @@hasInstance, array iteration nobody changed)
+  image.name('FunctionPrototypeHasInstanceFunction', fn('FunctionPrototypeHasInstance', 1, '[Symbol.hasInstance]'));
+  image.name('ArrayPrototypeValuesFunction', fn('ArrayPrototypeValues', 0, 'values'));
+  image.name('ArrayIteratorNextFunction', fn('ArrayIteratorPrototypeNext', 0, 'next'));
 }
 
 /** the maps of the object model that are image objects (CTK-JS-004 design-doc/01 §13.1): the `{}` map (4 in-object
@@ -485,9 +529,14 @@ function installObjectModelMaps(image: Image): void {
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));
   image.name('NumberWrapperMap', image.map('JSPrimitiveWrapper', image.object('NumberPrototype'), E, {}));
   image.name('BooleanWrapperMap', image.map('JSPrimitiveWrapper', image.object('BooleanPrototype'), E, {}));
+  image.name('SymbolWrapperMap', image.map('JSPrimitiveWrapper', image.object('SymbolPrototype'), E, {}));
   image.name('LiteralMaps', image.fixedArray(new Array(33).fill(root('undefined'))));
-  // an unmapped arguments object: `length` its in-object field 0, not enumerable
-  image.name('ArgumentsMap', image.map('JSArgumentsObject', image.object('ObjectPrototype'), E, { inObject: 1, descriptors: [{ key: 'length', attrs: ATTR.dontEnum, field: 0 }] }));
+  // an unmapped arguments object: `length` its in-object field 0, `@@iterator` field 1 (Array.prototype.values), not
+  // enumerable
+  image.name(
+    'ArgumentsMap',
+    image.map('JSArgumentsObject', image.object('ObjectPrototype'), E, { inObject: 2, descriptors: [{ key: 'length', attrs: ATTR.dontEnum, field: 0 }, { key: '@@iterator', attrs: ATTR.dontEnum, field: 1 }] }),
+  );
 }
 const smiValue = (n: number): number => n * 2 ** 32;
 

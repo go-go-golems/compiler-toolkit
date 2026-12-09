@@ -10,6 +10,7 @@ import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
 import { GC_EXTERNS, writeBarrier } from './gc.ts';
 import { LAYOUT } from './heap.ts';
+import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './symbols.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
 
@@ -26,6 +27,8 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   // literals by in-object count, the array prototype
   'ObjectFunctionMap', 'FunctionMap', 'PackedArrayMap', 'HoleyArrayMap', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
   'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap',
+  // CTK-JS-011's: symbols, iteration, Map and Set, JSON
+  'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
@@ -39,6 +42,8 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ...GC_EXTERNS,
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   ...Object.fromEntries(MATH_IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
+  // the well-known symbols (image.ts makes them)
+  ...Object.fromEntries(WELL_KNOWN_SYMBOLS.map(wellKnownSymbolName).map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),
   SmiUntag: (rt, [s]) => rt.smiUntag(s),

@@ -11,7 +11,8 @@
 //   typeswitch                one test per case, from the checker: the low bit for Smi, its negation for heap
 //                             objects; the last case none
 //   try … label L(…)          a label per L, with a parameter per value; the label bodies after the try body
-//   let                       an SSA variable (mid's SsaBuilder through Rt.ssa); const and parameters are values
+//   let                       an SSA variable (mid's SsaBuilder, given Rt's labels with adopt); const and parameters are
+//                             values
 //   if, while                 labels and branches; a loop's header is an open label, sealed after the back edge
 //
 // Before each statement the lowering sets `b.loc` to the statement's position and text, so `trace()` on any mid value
@@ -23,7 +24,7 @@ import type { CallExpr, CallableDecl, Expr, Pos, Stmt } from './ast.ts';
 import type { Callable, Checked } from './check.ts';
 import { check } from './check.ts';
 import { EXTERN_MACROS } from './externs.ts';
-import { LabelSsa } from './lib.ts';
+import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import type { Label, Rt, RuntimeModule } from './lib.ts';
 import { parse } from './syntax.ts';
 import { layout, midType, show } from './types.ts';
@@ -60,12 +61,12 @@ interface Frame {
 
 class Lowering {
   declare rt: Rt;
-  declare ssa: LabelSsa;
+  declare ssa: SsaBuilder;
   declare c: Checked;
   constructor(rt: Rt, c: Checked) {
     this.rt = rt;
     this.c = c;
-    this.ssa = new LabelSsa(rt.b, []);
+    this.ssa = new SsaBuilder(rt.b, []);
     rt.ssa = this.ssa;
   }
   get b(): Record<string, (...a: unknown[]) => V> {

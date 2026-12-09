@@ -49,7 +49,7 @@ export class UnsupportedError extends Error {
 class RegSsa extends SsaBuilder {
   override newBlock(name: string): Block {
     const blk = this.b.block(name) as Block;
-    this.incoming.set(blk, []);
+    this.adopt(blk);
     return blk;
   }
   override newVarParam(blk: Block, x: number): V {

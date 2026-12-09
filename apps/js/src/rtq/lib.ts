@@ -140,23 +140,15 @@ export function interpreterContext(ir: ModuleOf<MidIR>, names: string[]): MidRun
 }
 
 /** one runtime function being built */
-/**
- * mid's SSA builder over the blocks an Rt makes: rtq's lowering keeps its variables in it, and gets block parameters
- * where a variable's value differs between predecessors. Rt makes its blocks itself (`label`), so it hands each one to
- * the builder (`adopt`), records every edge after it is built, and seals a label when it is bound: by then every jump
- * to it is built, except to a label made open (a loop's header), which the lowering seals after the loop's back edge.
- */
-export class LabelSsa extends SsaBuilder {
-  /** a block made by Rt.label: its incoming edges are recorded from now on */
-  adopt(blk: Block<any>): void {
-    this.incoming.set(blk, []);
-  }
-}
-
 export class Rt {
   private labels = 0;
-  /** set by rtq's lowering: every label and edge then goes through it */
-  ssa: LabelSsa | null = null;
+  /**
+   * set by rtq's lowering: mid's SSA builder, which keeps the lowering's variables and gives block parameters where a
+   * variable's value differs between predecessors. Rt makes its blocks itself, so it hands each label to the builder
+   * (`adopt`), records every edge after building it, and seals a label when it is bound: by then every jump to it is
+   * built, except to a label made open (a loop's header), which the lowering seals after the loop's back edge.
+   */
+  ssa: SsaBuilder | null = null;
   /** labels not sealed when bound */
   private readonly open = new Set<Block<any>>();
   readonly b: B;

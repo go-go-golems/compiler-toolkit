@@ -35,7 +35,6 @@ export type { FixedField, OddballName, Tagged, Tagging } from './rtq/heap.ts';
 export { GLOBAL, Rt, RuntimeModule, interpreterContext } from './rtq/lib.ts';
 export type { Label } from './rtq/lib.ts';
 export { defineInitHeap, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions } from './rtq/number.ts';
-export { LabelSsa } from './rtq/lib.ts';
 export { RtqError } from './rtq/ast.ts';
 export type { SourceFile } from './rtq/ast.ts';
 export { parse } from './rtq/syntax.ts';

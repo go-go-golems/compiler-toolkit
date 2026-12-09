@@ -1023,6 +1023,29 @@ evidence this section waits for.
 | D3 (bailouts) | deopts per kernel with reason, the failing node's bytecode offset and the resume offset | deopts are rare, at the sites our bailout counters report | frequent deopts in V8 on a kernel, which would make D1's lack of re-specialization costly |
 | D4 (map checks) | for object kernels (after CTK-JS-004): IC states per site, map transition chains, the share of monomorphic sites | most sites monomorphic, map chains short and identical across runs | megamorphic sites dominating, or maps that differ between runs |
 
+### 8.1 First evidence: the ign profiles against V8's feedback (CTK-JS-014, 2026-12-09)
+
+*Observed* (CTK-JS-014's `scripts/01-v8-feedback.sh` and `02-compare-feedback.ts`, outputs in its
+`sources/s1-v8-feedback.json` and `s1-v8-compare.txt`): the twelve kernels at their training sizes, each run once on
+the ign interpreter with a recorder and once under node 22.23.5 through trace-repl; per slot key, the V8 state our
+recorded kinds imply against the state V8 logged. Of 165 slots with V8 feedback: 152 agree, 7 are below ours only
+because V8 logged the vector when TurboFan compiled, before the run ended (series: the multiplication's overflow at
+46341 and the five operations after the loop), 1 was never executed by either, and 5 differ:
+
+- **Integral doubles** (trycatch `guarded` slot 3, numstr `run` slot 29). V8's kinds follow representations: `-0 + 1`
+  and `0.125 * 8` are HeapNumbers holding 1, so a later `| 0` or `===` records Number. The interpreter's values are
+  host numbers, and the recorder calls any int32 a Smi. apps/js's runtime boxes as V8 does (NumberAdd allocates a
+  HeapNumber for every double result), so compiled code meets HeapNumbers where the profile says Smi. Consequence for
+  §5.3 (*decided for S2*): `untag_int32`'s cold path accepts a HeapNumber whose value is an int32 (V8's
+  CheckedTaggedToInt32 for Number feedback does the same) before it bails out, which makes the value-based kinds sound
+  to speculate on; training builds (CTK-JS-007) will record representations directly.
+- **String maps** (numstr: three loads on strings). V8 keys a string receiver by its map (sequential, cons, sliced,
+  one- or two-byte) and saw two; the recorder sees one primitive kind. A specialized string access checks the string
+  instance type, not one map (§5.6), so S6 reads `primitive: string` as "any string"; CTK-JS-007's training builds see
+  apps/js's own string classes.
+- **V8's encoding of overflow**, not a disagreement: V8 records SignedSmallInputs only for Div and Mod; an Add, Sub,
+  Mul, Inc or Negate of Smis that leaves int32 records Number. The comparison maps ours that way.
+
 One observation to carry into that work: the bytecode offset in a deopt trace is where execution resumes, which is not
 always the failing instruction. series' overflow at `(k + 1) * (k + 1)` (script position 12:26) was reported at
 bytecode offset 13, the `TestLessThan` of the loop header (observed, `sources/04-tiers-and-deopts.txt`). TRACE-002 §2.8

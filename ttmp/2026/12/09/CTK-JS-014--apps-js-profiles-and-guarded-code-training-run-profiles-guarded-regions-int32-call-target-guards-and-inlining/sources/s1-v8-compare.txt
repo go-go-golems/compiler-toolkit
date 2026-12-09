@@ -1,0 +1,13 @@
+agree: 152, DIFFER: 5, both unexecuted: 1, V8 logged earlier (below ours): 7
+DIFFER                          numstr    digits#af612773384d/0      GetNamedProperty a0, [0], [0]      V8 POLYMORPHIC                  ours MONOMORPHIC ( -> smi; 66114 runs)
+DIFFER                          numstr    digits#af612773384d/3      GetNamedProperty a0, [1], [3]      V8 POLYMORPHIC                  ours MONOMORPHIC ( -> receiver; 56114 runs)
+DIFFER                          numstr    run#343bace5b575/15        GetNamedProperty r2, [2], [15]     V8 POLYMORPHIC                  ours MONOMORPHIC ( -> smi; 5000 runs)
+DIFFER                          numstr    run#343bace5b575/29        TestEqualStrict r5, [29]           V8 CompareOp:Number             ours CompareOp:SignedSmall (smi -> ; 5000 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/10        Mul r7, [10]                       V8 BinaryOp:SignedSmall         ours BinaryOp:Number (smi -> smi|heapnumber, overflow; 50000 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/9         Div r3, [9]                        V8 BinaryOp:SignedSmallInputs   ours BinaryOp:Number (smi|heapnumber -> smi|heapnumber, overflow; 50000 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/16        MulSmi [4], [16]                   V8 BinaryOp:None                ours BinaryOp:Number (smi|heapnumber -> heapnumber; 1 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/17        Add r5, [17]                       V8 BinaryOp:None                ours BinaryOp:Any (heapnumber|string -> string; 1 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/18        Add r5, [18]                       V8 BinaryOp:None                ours BinaryOp:Any (heapnumber|string -> string; 1 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/19        Add r5, [19]                       V8 BinaryOp:None                ours BinaryOp:String (string -> string; 1 runs)
+V8 logged earlier (below ours)  series    run#a9dce0301c7a/20        Add r5, [20]                       V8 BinaryOp:None                ours BinaryOp:Any (heapnumber|string -> string; 1 runs)
+DIFFER                          trycatch  guarded#60710ea22869/3     BitwiseOrSmi [0], [3]              V8 BinaryOp:Number              ours BinaryOp:SignedSmall (smi -> smi; 15000 runs)

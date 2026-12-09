@@ -175,3 +175,34 @@ Tier-0 timings (laptop): profile.test.ts 2.5 s (checks off), 4.8 s (TK_CHECKS=1)
    playbook could say to set a new suite's `minutes` from the laptop's time of its files times the checks modes.
 6. A suite of the ticket's own that reads `bench/**` (a test that captures bench kernels) needs it in `inputs.own`
    and `fetch: ['node-22.23.5']`; the playbook's example has neither because its tests do not capture.
+
+## Step 4 — resumed: main's #55 merged; the profiles against V8's feedback
+
+The coordinator, while S1 waited (verbatim): "main now has #55 (82502c2), trace-repl for apps/js, which puts V8's
+feedback, TurboFan's code and apps/js's code side by side for each bytecode instruction (`apps/js/docs/trace-repl.md`,
+`trace-repl help trace-repl-v8-guide`). … Merge `origin/main` when you continue (a merge, not a rebase). Use its
+feedback per slot to cross-check your ign profiles against V8's feedback vectors. Use the comparison of two variants
+(doc §8) to show each guarded-region change instruction by instruction. One finding from the colleague is yours to take
+in S2/S4: on mandel's `point`, TurboFan computes `zr*zr` and `zi*zi` once each, through value numbering after typed
+lowering makes the multiplies pure. apps/js computes each twice. That's value numbering of pure float ops in mid, a
+toolkit change with its own tests."
+
+PR #54 still open (`gh pr view 54`: OPEN), so S2 has not started.
+
+- `git merge origin/main`: conflicts in `program.ts` (#55 added `BytecodeFunction.key` too, ranked by first source
+  position: kept main's, with `functionKey` exported again and used by it), `whole.ts` (main's `rejectedAt` and my
+  `profile`, both kept) and `cli.ts` (`stages` and `profile`, both). tsc clean; `profile.test.ts` and
+  `stages.test.ts`: 19 pass. Merge commit a02f4fc.
+- Mistake: `pkill -f "trace-repl serve --archive arch"` inside a longer command matched the command's own shell and
+  killed it (exit 144), as the memory note on self-matching patterns warns; the server is stopped by port since.
+- zsh does not split `$o="-o all"`: `unknown flag: --into all` for 11 kernels; written out per branch.
+- `scripts/01-v8-feedback.sh` (the twelve training programs captured under node 22.23.5 into one trace-repl archive,
+  each slot's feedback by `01-v8-feedback.js`) and `02-compare-feedback.ts`: 165 slots with V8 feedback, 152 agree,
+  7 V8 logged before the run ended (series), 1 unexecuted by both, 5 differ: integral doubles (V8 keeps `-0 + 1` and
+  `0.125 * 8` as HeapNumbers; the interpreter's host numbers are Smis by value) and string maps (V8 has two string
+  maps where we record one kind). The first comparison reported 8 differences more: V8 records SignedSmallInputs only
+  for Div and Mod and Number for an overflowing Add, Sub, Mul, Negate; the comparison's mapping was wrong, not the
+  profile. Written into CTK-JS-012's §8.1 with the S2 decision it implies: `untag_int32`'s cold path accepts a HeapNumber
+  holding an int32 before bailing out.
+- Noted for S2/S4: GVN of pure f64 operations in mid (mandel's `zr*zr`, `zi*zi`), and trace-repl's two-variant
+  comparison to show each guarded-region change.

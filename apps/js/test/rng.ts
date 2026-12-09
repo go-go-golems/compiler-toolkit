@@ -39,3 +39,23 @@ export function int32Argument(r: Rng): number {
       return Math.floor(r.next() * 2 ** 32) | 0;
   }
 }
+
+/** an argument of the number world (CTK-040's generic functions): an int32 from int32Argument's mix, a fraction, a
+ * number past int32, -0, NaN, an infinity, or one of the oddballs undefined, null, true and false */
+export function numberWorldArgument(r: Rng): unknown {
+  switch (r.int(8)) {
+    case 0:
+    case 1:
+      return int32Argument(r);
+    case 2:
+      return r.int(41) - 20;
+    case 3:
+      return (r.int(2001) - 1000) / r.pick([2, 3, 4, 8, 10]);
+    case 4:
+      return r.pick([2 ** 31, -(2 ** 31) - 1, 2 ** 32 + 1, 2 ** 53, -1e21, 1e300]) * (r.next() < 0.5 ? 1 : 0.5);
+    case 5:
+      return r.pick([-0, NaN, Infinity, -Infinity, 0.1, -2.5]);
+    default:
+      return r.pick([undefined, null, true, false]);
+  }
+}

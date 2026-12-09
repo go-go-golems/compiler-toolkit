@@ -3,16 +3,21 @@
 //   bytecode <program.js> [function]   the program's functions as imported from node's listing (all, or one)
 //   ir       <program.js> [function]   ign of every translated function, or of one
 //   run      <program.js>              interpret the program with the host's values; --check compares with node;
-//                                      --compiled runs integer functions as compiled code; --stats counts the calls
+//                                      --compiled runs compiled code first (--engine wasm|native|mid, default wasm);
+//                                      --stats counts the calls
 //   tjs      <program.js> [function]   the integer functions in tjs, after check elimination (--raw: before it);
-//                                      --stats: the checks of each function before and after
-//   mid      <program.js> [function]   the integer functions lowered to mid; -O runs mid's optimizer first;
-//                                      --raw lowers tjs without check elimination
-//   wasm     <program.js> -o out.wasm  the integer functions as a WebAssembly module
-//   trace    <program.js> <function> <mid op>   where the first value of that kind in the function's mid came from
-//   asm      <program.js> <function>   the function's assembler text for this machine (x86-64 or AArch64)
-//   call     <program.js> <function> [integers…]   call one function on every engine: the ign interpreter, mid's
-//                                      interpreter, WebAssembly on node's engine, and native code (--no-native skips it)
+//                                      --stats: the checks of each function before and after; --generic: the generic
+//                                      versions (the speculate-nothing policy) instead
+//   mid      <program.js> [function]   the program's module in mid: the function's versions (f, f#int32, f#entry), or
+//                                      every function, builtins included; -O runs mid's optimizer first; --raw lowers
+//                                      tjs without check elimination
+//   wasm     <program.js> -o out.wasm  the program's module as WebAssembly
+//   trace    <program.js> <mid function> <mid op>   where the first value of that kind in the function came from
+//   asm      <program.js> <mid function>   the function's assembler text for this machine (x86-64 or AArch64)
+//   call     <program.js> <function> [values…]   call one function on every engine: the ign interpreter, then its
+//                                      compiled code on mid's interpreter, WebAssembly and native code (--no-native
+//                                      skips it); values are JSON (1.5, true, null) or undefined
+//   coverage <program.js>              which functions each policy compiles, and why the others are refused
 //   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,13 +29,14 @@ import { hostTarget } from '@go-go-golems/ctk-wasm/native';
 import { capture } from './capture.ts';
 import { printInstr, jumpTarget } from './decode.ts';
 import { checkElimination } from './checks.ts';
-import { lowerIntegers } from './lower.ts';
-import { speculate } from './speculate.ts';
+import { lowerProgram } from './lower.ts';
+import { speculate, speculateGeneric } from './speculate.ts';
 import { ARITH, checksOf } from './tjs.ts';
-import { nativeModule } from './native.ts';
+import { NO_NATIVE } from './native.ts';
 import { importProgram } from './program.ts';
-import { HostRuntime } from './runtime.ts';
-import { compileIntegers } from './tier.ts';
+import { DECLINE, HostRuntime } from './runtime.ts';
+import { compileProgram } from './tier.ts';
+import type { EngineName, Tier } from './tier.ts';
 import { rtqMain } from './rtq/cli.ts';
 import { translate } from './translate.ts';
 
@@ -72,16 +78,27 @@ if (cmd === 'bytecode') {
     const write = process.stdout.write.bind(process.stdout);
     if (flag('--check')) process.stdout.write = (chunk: unknown) => (out.push(String(chunk)), true);
     const rt = new HostRuntime(module);
-    if (flag('--compiled')) rt.compiled = compileIntegers(module);
+    let tier: Tier | null = null;
+    if (flag('--compiled')) {
+      tier = compileProgram(module, { engine: (value('--engine') ?? 'wasm') as EngineName });
+      rt.compiled = tier.compiled;
+    }
     try {
       rt.runMain(text => process.stdout.write(text));
     } finally {
       process.stdout.write = write;
+      tier?.close();
     }
     if (flag('--stats')) {
       const interpreted = [...rt.calls].map(([f, n]) => `${f} ${n}`).join(', ');
       const by = [...rt.bailoutsOf].map(([f, n]) => `${f} ${n}${n >= rt.maxBailouts ? ', given up' : ''}`).join('; ');
-      console.error(`interpreted calls: ${interpreted || 'none'}; compiled calls: ${rt.compiledCalls}; bailouts: ${rt.bailouts}${by ? ` (${by})` : ''}`);
+      console.error(`interpreted calls: ${interpreted || 'none'}; compiled calls: ${rt.compiledCalls}; bailouts to the interpreter: ${rt.bailouts}${by ? ` (${by})` : ''}`);
+      if (tier) {
+        const st = tier.stats;
+        const int32 = [...st.int32Bailouts].map(([f, n]) => `${f} ${n}`).join(', ');
+        const aborts = [...st.aborts].map(([why, n]) => `${n}: ${why}`).join('; ');
+        console.error(`${tier.engine.name}: int32 calls ${st.int32Calls}, generic calls ${st.genericCalls}, int32 bailouts to the generic version ${int32 || 'none'}, declined ${st.declined}${aborts ? `, aborts ${aborts}` : ''}`);
+      }
     }
     if (flag('--check')) {
       const same = out.join('') === cap.stdout;
@@ -90,9 +107,18 @@ if (cmd === 'bytecode') {
       process.exit(same ? 0 : 1);
     }
   } else {
+    if (cmd === 'coverage') {
+      const program = lowerProgram(module);
+      for (const f of module.fns) {
+        const p = program.functions.get(f.name);
+        const why = program.rejected.generic.get(f.name);
+        console.log(`${f.name.padEnd(24)}${p ? (p.int32 ? 'int32 and generic' : 'generic') : `refused: ${why}`}`);
+      }
+      process.exit(0);
+    }
     if (cmd === 'tjs') {
-      const { tjs, rejected } = speculate(module);
-      for (const [n, why] of rejected) console.error(`not an integer function: ${n}: ${why}`);
+      const { tjs, rejected } = flag('--generic') ? speculateGeneric(module) : speculate(module);
+      for (const [n, why] of rejected) console.error(`not ${flag('--generic') ? 'in the number world' : 'an integer function'}: ${n}: ${why}`);
       const counts = new Map(tjs.fns.map(f => [f.name, f.values().reduce((n, v) => n + (v.kind in ARITH ? checksOf(v).length : 0), 0)]));
       if (!flag('--raw')) tjs.apply(checkElimination);
       for (const f of tjs.fns) {
@@ -102,11 +128,12 @@ if (cmd === 'bytecode') {
       }
       process.exit(0);
     }
-    const low = lowerIntegers(module, { eliminate: !flag('--raw') });
-    for (const [n, why] of low.rejected) console.error(`not an integer function: ${n}: ${why}`);
+    const low = lowerProgram(module, { eliminate: !flag('--raw') });
+    for (const [n, why] of low.rejected.generic) console.error(`not compiled: ${n}: ${why}`);
     if (flag('-O')) optimizeMid(low.ir);
     if (cmd === 'mid') {
-      for (const f of low.ir.fns) if (!positional[0] || f.name === positional[0]) f.print();
+      const versions = (n: string) => (low.functions.has(n) ? [n, `${n}#int32`, `${n}#entry`] : [n]);
+      for (const f of low.ir.fns) if (!positional[0] || versions(positional[0]).includes(f.name)) f.print();
     } else if (cmd === 'trace') {
       const v = (low.ir.fn(positional[0]).values() as { kind: string; trace(): { print(): void } }[]).find(x => x.kind === positional[1]);
       if (!v) throw new Error(`${positional[0]} has no ${positional[1]}`);
@@ -118,8 +145,8 @@ if (cmd === 'bytecode') {
       const from = lines.findIndex(l => l.startsWith(`__ctkw_f${i}:`));
       console.log(lines.slice(from, lines.findIndex((l, k) => k > from && l.includes(`.size __ctkw_f${i},`))).join('\n'));
     } else if (cmd === 'call') {
-      const [name, ...texts] = positional;
-      const args = texts.map(Number);
+      const [name, ...texts] = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '-o');
+      const args = texts.map(t => (t === 'undefined' ? undefined : JSON.parse(t)));
       const row = (engine: string, f: () => unknown): void => {
         let r: string;
         try {
@@ -139,15 +166,21 @@ if (cmd === 'bytecode') {
         return c;
       };
       rt.main();
-      row('ign interpreter', () => (closures.get(name) as (...a: number[]) => unknown)(...args));
-      if (!low.names.includes(name)) console.log(`not compiled: ${low.rejected.get(name) ?? 'no such function'}`);
+      row('ign interpreter', () => (closures.get(name) as (...a: unknown[]) => unknown)(...args));
+      if (!low.functions.has(name)) console.log(`not compiled: ${low.rejected.generic.get(name) ?? 'no such function'}`);
       else {
-        const ctx: { call(f: number, a: unknown[]): unknown[] } = { call: (f, a) => low.ir.run(low.names[f], a, ctx) as unknown[] };
-        row('mid interpreter', () => (low.ir.run(name, args, ctx) as unknown[])[0]);
-        const bytes = encode(emitModule(low.shell, low.ir.clone()).module);
-        const wasm = (await (globalThis as unknown as { WebAssembly: { instantiate(b: Uint8Array): Promise<{ instance: { exports: Record<string, (...a: number[]) => number> } }> } }).WebAssembly.instantiate(bytes)).instance.exports;
-        row("Wasm on node's engine", () => wasm[name](...args));
-        if (!flag('--no-native')) row(`native ${process.arch}`, () => nativeModule(low).call(name, args));
+        const engines: [string, EngineName][] = [['mid interpreter', 'mid'], ["Wasm on node's engine", 'wasm']];
+        if (!flag('--no-native') && !NO_NATIVE) engines.push([`native ${process.arch}`, 'native']);
+        for (const [label, engine] of engines) {
+          const tier = compileProgram(module, { engine, optimize: flag('-O') });
+          const declared = Array.from({ length: low.functions.get(name)!.arity }, (_, i) => args[i]);
+          row(label, () => {
+            const r = tier.compiled.get(name)!(declared);
+            const how = tier.stats.int32Calls ? 'int32 version' : `generic version${tier.stats.int32Bailouts.size ? ', after the int32 version bailed out' : ''}`;
+            return r === DECLINE ? 'declined: an argument outside the number world' : `${String(r)}  (${how})`;
+          });
+          tier.close();
+        }
       }
     } else if (cmd === 'wasm') {
       const bytes = encode(emitModule(low.shell, low.ir).module);

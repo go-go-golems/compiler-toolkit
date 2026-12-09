@@ -1,7 +1,9 @@
 # ctk-js: a JavaScript engine on the compiler toolkit, in the shape of V8
 
 Milestone 1 of a JavaScript engine built piece by piece after V8's design: it takes the bytecode V8 generates (node
-prints it), interprets it with the toolkit, and compiles its integer functions through mid. Nothing here parses
+prints it), interprets it with the toolkit, and compiles through mid every function whose values are numbers,
+booleans, undefined and null: an int32 version where every value is an int32 (speculated, checked), and a generic
+version on tagged values that speculates nothing (CTK-040), whose operations call the runtime's builtins in rtq. Nothing here parses
 JavaScript yet, and values, objects and the library are still those of the process that runs the toolkit; the later
 milestones replace those borrowed parts one at a time.
 
@@ -9,12 +11,14 @@ milestones replace those borrowed parts one at a time.
 npm run js -- bytecode corpus/sum.listing sum   # the bytecode as imported from node's listing
 npm run js -- ir       corpus/sum.listing sum   # ign: the bytecode as SSA, one op per operation
 npm run js -- run      corpus/sum.listing --check   # interpreted with the host's values; compared with node's output
-npm run js -- run      corpus/fib.listing --compiled --stats   # integer functions run as compiled code first
+npm run js -- run      corpus/fib.listing --compiled --stats   # compiled code first (--engine wasm|native|mid)
+npm run js -- coverage corpus/doubles.listing      # which functions compile under which policy, and why others do not
 npm run js -- tjs      corpus/sum.listing sum   # tjs: the integer functions typed, after check elimination (--raw: before)
-npm run js -- mid      corpus/sum.listing sum   # the integer functions lowered to mid (-O: after mid's optimizer)
+npm run js -- tjs      corpus/sum.listing --generic   # the generic versions: generic ops on tagged values
+npm run js -- mid      corpus/sum.listing sum   # sum's versions in the program's module (-O: after mid's optimizer)
 npm run js -- trace    corpus/sum.listing sum i32.add   # a mid value back through tjs and ign to its bytecode
 npm run js -- asm      corpus/sum.listing sum   # its assembler text for this machine
-npm run js -- call     corpus/sum.listing sum 10   # one call on every engine: ign, mid, Wasm, native
+npm run js -- call     corpus/gcd.listing gcd 48.5 18   # one call on every engine: ign, mid, Wasm, native
 npm run js -- wasm     corpus/sum.listing -o sum.wasm
 npm run js -- rtq check                          # check the runtime's rtq sources (runtime/), or the files given
 npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq to mid (--tagging i32|i64)
@@ -28,13 +32,14 @@ npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq t
 | program | `src/program.ts` | the program's functions among everything node compiled, linked through constant pools |
 | ign | `src/ir.ts`, `src/translate.ts` | the bytecode as SSA on blocks with parameters; every op has an eval over host values |
 | run | `src/runtime.ts` | the host runtime: globals, contexts, closures and calls for the interpreter |
-| tjs | `src/tjs.ts`, `src/speculate.ts` | the integer functions as typed JavaScript: int32 ops, and checked ops that deoptimize where JavaScript leaves int32 |
+| tjs | `src/tjs.ts`, `src/speculate.ts` | typed JavaScript under two policies: int32 ops and checked ops that deoptimize where JavaScript leaves int32; and generic ops on tagged values (speculate nothing) for every function of the number world |
 | checks | `src/checks.ts` | removes the checks that the facts of dominating branches make impossible |
-| mid | `src/lower.ts` | tjs to mid: each op a fixed sequence of mid ops, each failed check a trap |
-| tier | `src/tier.ts` | the integer functions as WebAssembly in this process, for the interpreter to call first |
-| native | `src/native.ts` | mid as a shared object of this machine, called through apps/wasm's host |
+| mid | `src/lower.ts` | tjs to mid: each op a fixed sequence of mid ops, each failed check a trap, each generic op a call of its builtin; one module per program with the builtins, the heap's fixed objects and the program's constants |
+| boundary | `src/boundary.ts` | the entry the interpreter calls a generic version through: values cross as (kind, double) pairs |
+| tier | `src/tier.ts` | the program's module on an engine (WebAssembly in this process, native code, mid's interpreter), for the interpreter to call first: the int32 version, then the generic one |
+| native | `src/native.ts` | mid as a shared object of this machine, run by apps/wasm's host in a process that lives as long as the instance |
 | rtq library | `src/rtq/heap.ts`, `lib.ts`, `number.ts` | the runtime's object model (Smis, HeapNumbers, Oddballs; a tagged value is an i64 with 32-bit Smis) and mid builders for it; the Number builtins built by hand |
-| rtq compiler | `src/rtq/ast.ts`, `syntax.ts`, `types.ts`, `check.ts`, `externs.ts`, `lower.ts` | the runtime language (step 4, phase 2): parser, checker, and lowering to the library; `runtime/*.rtq` is the runtime in it |
+| rtq compiler | `src/rtq/ast.ts`, `syntax.ts`, `types.ts`, `check.ts`, `externs.ts`, `lower.ts` | the runtime language (step 4, phase 2): parser, checker, and lowering to the library; `runtime/*.rtq` is the runtime in it: `number.rtq` (Numbers) and `generic.rtq` (the generic operations on any value of the number world) |
 
 The bytecode table is that of V8 12.4.254.21, which node 22 contains. A capture (`npm run corpus`, or the commands above
 on a `.js` file) needs that node; everything else, the tests included, reads the listings kept in `corpus/` and runs

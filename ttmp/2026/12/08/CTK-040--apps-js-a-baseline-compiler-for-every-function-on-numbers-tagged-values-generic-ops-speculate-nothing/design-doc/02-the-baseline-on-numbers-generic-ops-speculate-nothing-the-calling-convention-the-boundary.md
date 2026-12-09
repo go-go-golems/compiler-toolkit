@@ -77,9 +77,9 @@ null) and computes what JavaScript computes, so tjs on the toolkit's interpreter
 |---|---|---|---|
 | `tagged_constant {value: num}` | → tagged | the number | none |
 | `oddball_constant {which}` | → tagged | undefined, null, true or false | none |
-| `generic_binary {op}` | tagged, tagged → tagged | ign's `BINARY[op]`: add, sub, mul, div, mod, bitor, bitxor, bitand, shl, sar, shr | call |
-| `generic_unary {op}` | tagged → tagged | inc, dec, neg, bitnot, to_numeric, to_number | call |
-| `generic_compare {op}` | tagged, tagged → bit | eq, strict_eq, lt, gt, le, ge | call |
+| `generic_binary {operator}` | tagged, tagged → tagged | ign's `BINARY[op]`: add, sub, mul, div, mod, bitor, bitxor, bitand, shl, sar, shr | call |
+| `generic_unary {operator}` | tagged → tagged | inc, dec, neg, bitnot, to_numeric, to_number | call |
+| `generic_compare {operator}` | tagged, tagged → bit | eq, strict_eq, lt, gt, le, ge | call |
 | `generic_to_boolean` | tagged → bit | `!!x` | none |
 | `generic_is {which}` | tagged → bit | ign's `is`: null, undefined, nullish, true, false, receiver | none |
 | `generic_typeof_is {literal}` | tagged → bit | `typeof x === literal` | none |
@@ -159,8 +159,8 @@ One mid module per program (`lowerProgram` in `src/lower.ts`), built with rtq's 
 - **Memory**: one memory of `HEAP_PAGES` (256 pages, 16 MiB), min = max. The layout of heap.ts: the fixed objects
   from 16, host space from 1024, then **the program's constants** from 4096 (`LAYOUT.allocationStart`), then the
   allocation space up to the end of memory. A HeapNumber constant is 16 bytes, 8-aligned.
-- **Data**: one active data segment from 16 holding the fixed objects (maps, oddballs: `fixedObjects`) and the
-  program's HeapNumber constants (`tagged_constant`s that are not Smis: past int32, non-integral, -0, NaN). The same
+- **Data**: active data segments: one from 16 holding the fixed objects (maps, oddballs: `fixedObjects`), one from
+  4096 holding the program's HeapNumber constants (`tagged_constant`s that are not Smis: past int32, non-integral, -0, NaN). The same
   bytes are written by the mid interpreter's context, which has no data segments.
 - **Globals**: 0 `top`, 1 `limit` (as RuntimeModule), 2 `abort` (an i32, 0 or the reason of the last abort), exported
   as `abort`.
@@ -235,10 +235,19 @@ calls went: int32 calls, generic calls, int32 bailouts that the generic version 
 
 ### 4.8 Native mixed execution
 
-`nativeProgram(lowered)` builds the shared object once and answers each call by one run of apps/wasm's host
-(`instantiate`, `invoke … f#int32` when it applies, `invoke … f#entry`, `get … abort`), reading the int32 version's
-answer first. A process per call is slow but simple and right; the call counts of the corpus programs are small. A
-persistent host (FIFOs) is the improvement when it matters.
+> **Superseded during phase 5 (2026-12-08), before its code was committed:** the first version of this section, kept
+> below, ran one host process per call. Writing `native.ts` showed that a persistent host is no harder: apps/wasm's
+> host flushes its answer after every command, so a process whose standard input and output are named pipes, opened
+> with blocking reads and writes, answers a synchronous call from the interpreter. It keeps the module's memory and
+> globals between calls, as WebAssembly does, so the engines behave alike; and a program's calls cost one process, not
+> one each. **As built:** `nativeInstance(module)` builds the shared object, starts the host on two FIFOs, and answers
+> `invoke(name, args, sig)` with machine values or a `NativeTrap` carrying the global `abort` (read with `get`). The
+> instance is closed by its owner, or when the process exits.
+>
+> Original: `nativeProgram(lowered)` builds the shared object once and answers each call by one run of apps/wasm's
+> host (`instantiate`, `invoke … f#int32` when it applies, `invoke … f#entry`, `get … abort`), reading the int32
+> version's answer first. A process per call is slow but simple and right; the call counts of the corpus programs are
+> small. A persistent host (FIFOs) is the improvement when it matters.
 
 ## 5. Invariants
 

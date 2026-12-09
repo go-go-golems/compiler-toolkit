@@ -97,3 +97,217 @@ to CTK-045 build on fixed now.
 
 ### Code review instructions
 - design-doc/02 whole; design-doc/01 §3.4's note.
+
+## Step 2: rtq — generic builtins on the number world, map tests, aborts
+
+The runtime part came first, because everything compiled calls it. `runtime/generic.rtq` holds one builtin per generic
+operation (ToNumber, ToBoolean, TypeofKind, GenericAdd … GenericStrictEqual, Float64Mod), each with a Smi case first
+and a `deferred` slow path. Two pieces of rtq phase 3/4 came forward in their smallest form: map tests for classes with
+a fixed map, and an abort that records its reason in a new exported global. Every builtin agreed with the host on all
+three engines on the first run; planted faults showed the tests have teeth, and one of them first slipped through.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** design-doc/02 §7 phase 2.
+**Inferred user intent:** the runtime compiled code calls, checked against the host before any compiled code uses it.
+**Commit (code):** 6449846 — "apps/js rtq: generic builtins on the number world, map tests for fixed maps, aborts"
+
+### What I did
+- `src/rtq/heap.ts`: `CLASS_MAPS` (Map, HeapNumber, Oddball → their fixed maps).
+- `src/rtq/check.ts`: `CaseTest` gains `{ map, smi }`; a case whose only match is a class with a fixed map, and no
+  class extends it, is a map test (`smi`: the tag is tested first when a Smi can reach it). The phase-3 message stays
+  for other classes, with "for classes without a fixed map" added.
+- `src/rtq/lower.ts`: the map test (`Rt.hasMap`). `src/rtq/lib.ts`: `GLOBAL.abort`, `ABORT`, `ABORT_REASONS`,
+  `Rt.abort`; `allocateRaw` records `heapExhausted` and its full block is cold; `RuntimeModule` takes a memory size
+  (`{ pages, start }`), data segments and an export filter; `interpreterContext` writes the data and has the third
+  global; `PAGE`.
+- `src/rtq/externs.ts`: `Abort` (result `never`: the checker and the lowering already end a path at a `never` call),
+  `SmiMod`, `ChangeInt32ToNumber`, `NumberToInt32`, `ChangeUint32ToFloat64`, `Float64ToBits`, `BitsToFloat64`,
+  `Signed`/`Unsigned` (no-ops between int64 and uint64), `ChangeInt32ToInt64`, `ChangeUint32ToUint64`,
+  `TruncateInt64ToInt32`.
+- `runtime/generic.rtq` (the builtins; Float64Mod is musl's fmod on the bits).
+- `test/rtq-harness.ts`: operands may be oddballs (the probe's flag is a kind: 0 number, 1 boxed, 2… oddballs),
+  results may be `bool`; `GENERIC_SPECS`. `test/generic-builtins.test.ts`: every generic builtin against the host on
+  mid's interpreter, Wasm and native, both taggings, the grid, random values and an fmod grid; the map test; an abort
+  with its reason. `test/rtq-compiler.test.ts`: number.rtq's comparison filtered to its nine builtins; mistake 16 now
+  uses a class without a fixed map.
+
+### Why
+- **Map tests only for fixed maps**: those are the classes that exist (heap.ts); a class with subclasses or a map of
+  its own waits for phase 3's generated heap constants.
+- **Abort as `never` extern**: the rtq language already ends a path at a `never` call, so the rtq source reads
+  `case (HeapObject): Abort(2);` with no dummy value.
+
+### What worked
+- `npm run js -- rtq check`: `ok: base.rtq, generic.rtq, number.rtq: 4 classes, 34 builtins, 4 macros, 28 extern
+  macros` on the first try.
+- `node --conditions=ctk-source --test test/generic-builtins.test.ts`: all six engine × tagging runs passed at once.
+- Planted `==` fault (`IsNullish(a) && a == b`): `WebAssembly, i32 tagging: GenericEqual(undefined, null): false, want
+  true`.
+- `node --conditions=ctk-source --test test/rtq*.test.ts`: `ℹ pass 50 / ℹ fail 0`.
+
+### What didn't work
+- Planted fmod fault (`mx << Unsigned(2 - ex)` in the subnormal normalization): **no test failed**. The grid's only
+  subnormal is `Number.MIN_VALUE`, which never reaches the normalization (|x| ≤ |y| returns early). Added
+  `FMOD_PAIRS` (subnormal dividends and divisors, results that come out subnormal, exact multiples); then
+  `GenericModulus(3.5e-323, 1e-323): heapNumber 4e-323, want 5e-324`, and the second planted fault (the result's
+  subnormal shift) `smi 0, want 5e-324`.
+- `npx tsc`: `test/rtq-harness.ts(74,63): error TS2345: Argument of type 'number | Oddball' is not assignable to
+  parameter of type 'number'.` — the operand's value widened; cast where only numbers reach.
+
+### What I learned
+- A clean first run proves little (CTK-038 Step 12 said the same); the fmod fault would have survived without the
+  dedicated grid.
+
+### What warrants a second pair of eyes
+- `TypeofKind` and `IsNumber` abort on an unknown heap object rather than answering: right while only numbers and
+  oddballs exist; CTK-041/042 must extend them (strings, objects, functions), not inherit a wrong `false`.
+- `Signed`/`Unsigned` are identity bindings: the checker's types are the only difference.
+
+### Code review instructions
+- `apps/js/runtime/generic.rtq`, `apps/js/src/rtq/check.ts` (`fixedMap`, the typeswitch), `apps/js/src/rtq/lib.ts`
+  (globals, `abort`), `apps/js/test/generic-builtins.test.ts`.
+
+## Step 3: tjs's generic ops and the speculate-nothing policy
+
+`src/tjs.ts` gained the generic ops of design-doc/02 §4.1 with evals over host values; `src/speculate.ts` gained
+`numberFunctions` (which functions are in the number world, to a fixed point) and `speculateGeneric` (the generic
+versions). The first tjs printouts (fib, sawTwo, hash) read as the design said they would.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Commit (code):** in the commit of Step 5 (phases 3 to 5 were committed together).
+
+### What I did
+- tjs: `tagged_constant`, `oddball_constant`, `generic_binary {operator}`, `generic_unary`, `generic_compare`,
+  `generic_to_boolean`, `generic_is`, `generic_typeof_is`, `bit_to_tagged`, `call_tagged`; `Abort`, `isNumberWorld`,
+  `GENERIC_BINARY` (ign's BINARY without `exp`), `GENERIC_UNARY`, `GENERIC_IS`.
+- speculate: `numberFunctions`, `speculateGeneric`; `typeof x === 'lit'` (ref_eq of typeof and str) fused into
+  `generic_typeof_is`; a comparison's bit and its boolean both recorded, the boolean dropped by dce when unused.
+
+### What didn't work
+- `npx tsc`: `src/tjs.ts(224,5): error TS2322: Type '{ op: string; }' is not assignable to type 'undefined'.` — `op`
+  is a reserved attribute name (toolkit types.ts `ReservedAttr`: an attribute becomes a field of the value). Renamed
+  to `operator`, and design-doc/02 with it.
+
+### What I learned
+- `conversions.js` `kind` is refused for the right reason: it returns the strings it tests for.
+- `logic.js` `powers` is the corpus's only `**` in a function of the number world.
+
+### Code review instructions
+- `apps/js/src/tjs.ts` (the `generic` fragment), `apps/js/src/speculate.ts` (from "the speculate-nothing policy").
+- `npm run js -- tjs corpus/logic.listing --generic`.
+
+## Step 4: one module per program — builtins, heap data, the versions, the boundary entries
+
+`lowerProgram` builds one mid module per program with rtq's `RuntimeModule`: the builtins compiled from
+runtime/*.rtq, the int32 versions (`f#int32`), the generic versions (`f`, the direct entry), a boundary entry each
+(`f#entry`), the fixed objects and the program's HeapNumber constants as data, and the global `abort`. The first
+smoke runs on mid's interpreter matched node on fib, hash (HeapNumber constant 2166136261), sawTwo and gcd(48.5, 18).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Commit (code):** in the commit of Step 5.
+
+### What I did
+- `src/lower.ts`: `defineTjs(m, tjs, name, pool)` lowers any tjs module into a RuntimeModule (block parameters and
+  signatures by representation: tagged is i64); the generic ops become builtin calls (`BINARY_BUILTIN`, …), `is` tests
+  word compares, `typeof` tests `TypeofKind` codes; `lowerTjs` (int32 alone, as before) is `defineTjs` into a fresh
+  module; `lowerProgram`, `HEAP_PAGES` (256), `int32Name`, `entryName`, `CompiledProgram`, `ProgramFunction`.
+- `src/boundary.ts`: `KIND`, `toBoundary`, `fromBoundary`, `defineEntry` (resets `top` and `abort`, makes the
+  arguments from (kind, double) pairs, calls the direct entry with an undefined closure and receiver, returns the result
+  as a pair; anything else aborts with reason 3).
+
+### What didn't work
+- `src/index.ts(15,43): error TS2300: Duplicate identifier 'Program'.` — program.ts (CTK-039's side) already exports a
+  `Program`; mine is `CompiledProgram`.
+- A `sed` meant to add exports to index.ts matched nothing (quotes); the smoke script then failed with `SyntaxError:
+  The requested module './src/index.ts' does not provide an export named 'fromBoundary'`. Edited with Python instead.
+- Running smoke cases in a zsh `for a in "fib fib 20" …` loop: `ENOENT … 'corpus/bits hash 100.listing'` — zsh does not
+  split words; ran them one by one.
+
+### What I learned
+- After `optimizeMid`, GenericDivide's Smi path is inlined into `half` (`GenericDivide.a_Smi2.i18`), the slow path
+  stays a call: the cold-block design of CTK-038 working as intended.
+
+### Code review instructions
+- `apps/js/src/lower.ts` (`lowerProgram`, `defineTjs`, `lowerBody`), `apps/js/src/boundary.ts`.
+- `npm run js -- mid corpus/doubles.listing half -O`.
+
+## Step 5: engines, the interpreter boundary, three corpus programs, the tests
+
+`tier.ts` runs a program's module on an engine (Wasm in this process, native through a persistent host, mid's
+interpreter) and hands the interpreter one `CompiledCode` per function: the int32 version first, then the generic one.
+`runtime.ts` changed in one place. Three corpus programs were captured with node 22.23.5. Every numbers-only program
+prints node's output with every function but its top level compiled, on Wasm and natively; the differential tests
+pass on every engine; planted faults in the lowering fail them.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Commit (code):** see the commit after this step.
+
+### What I did
+- `src/runtime.ts` (**the one change on CTK-039's side, for the coordinator's merge**): `CompiledCode = (args) =>
+  unknown`, `DECLINE`; `HostRuntime.compiled` is a `Map<string, CompiledCode>`; the closure passes the declared
+  arguments (undefined for missing ones) and counts a call compiled unless the code returns `DECLINE`; the int32 test
+  moved to tier.ts. Nothing else in the file changed.
+- `src/tier.ts`: `engineFor(program, 'wasm' | 'native' | 'mid')`, `CompiledTrap` (with the abort reason),
+  `compileProgram(module, { engine, optimize })` → `Tier` (`compiled`, `stats`, `maxInt32Bailouts` = 3, `close`).
+- `src/native.ts`: `nativeInstance(module)`: the host on two FIFOs, `invoke(name, args, sig)`, `NativeTrap`,
+  `NO_NATIVE`; instances closed at exit. design-doc/02 §4.8 records the change from a process per call.
+- `src/cli.ts`: `run --compiled --engine`, `coverage`, `tjs --generic`, `mid` prints a function's versions, `call`
+  takes JSON values and runs the tier on every engine.
+- corpus: `doubles.js`, `mixed.js`, `oddballs.js` (+ .listing, .stdout) from `PATH=~/.cache/ctk-js/node-v22.23.5-linux-x64/bin:$PATH npm run corpus`;
+  every other listing changed only in heap addresses and was restored (`diff` with `0x…` masked).
+- tests: `test/generic.test.ts` (tjs against ign; mid unoptimized and optimized, Wasm, native against tjs; the
+  numbers-only programs on Wasm and native; coverage pinned); `test/interpret.ts` and `test/reference.ts` (helpers
+  moved out of interp.test.ts and tjs.test.ts; the reference's skip is a `SKIP` symbol, since `null` is a value now);
+  `test/rng.ts` `numberWorldArgument`; interp.test.ts's tier tests rewritten for the int32 → generic order;
+  lower.test.ts's native test on `nativeInstance`.
+- `.gate.d/10-suites-packages.ts`: apps/js's count and `minutes`.
+- README: the stages and commands.
+
+### Why
+- **int32 first, then generic, in tier.ts**: the runtime should not know about policies; it only needs "a result,
+  DECLINE, or a trap".
+- **The persistent host**: see design-doc/02 §4.8 (the host flushes after each command, so blocking FIFO reads work).
+
+### What worked
+- `npm run js -- run corpus/<p>.listing --compiled --stats --check` (Wasm) and `--engine native`: "same output as node"
+  for doubles, mixed, oddballs, sum, fib, bailouts; e.g. oddballs: `interpreted calls: main 1; compiled calls: 76;
+  bailouts to the interpreter: 0`, `wasm: int32 calls 6, generic calls 70, int32 bailouts to the generic version
+  quotient 3, declined 0`.
+- `npm run js -- call corpus/gcd.listing gcd 48.5 18`: 0.5 on the ign interpreter, mid, Wasm and native x64.
+- `CTK_JS_COVERAGE=1 node --conditions=ctk-source --test test/generic.test.ts`: `tjs against ign: 88 generic
+  versions, 7297 inputs`, `ℹ pass 9 / ℹ fail 0` (before the restructuring below).
+- Planted lowering faults: `le` lowered to GenericLessThan → `doubles.js mean(true) on WebAssembly: 0, tjs 0.25`;
+  `typeof … === 'object'` without null's code → `oddballs.js kind(null) on native code: 6, tjs 4`, and the program
+  test failed on oddballs.js.
+- `npm test`: `ℹ tests 210 / ℹ pass 182 / ℹ fail 0 / ℹ skipped 28`, each mode.
+
+### What didn't work
+- First corpus capture: mixed.js and oddballs.js tops were not translated: `not translated: main @376: LdaConstant [13]:
+  the constant is a number that is not integral (V8 prints six digits)`. V8's parser folds `0 / 0` into a NaN
+  constant. They call `quotient(0, 0)` now.
+- The tjs-against-ign test first threw `'too big: 3'`: the reference ran throw.js's top level, which throws by design;
+  the reference now ignores the top level's exception (the closures exist by then).
+- First full `npm test`: `65 !== 34` in tjs.test.ts's random test (the number of integer functions; the three new
+  programs add 31). Pinned at 65 with a note.
+- Importing `interpret` from interp.test.ts into generic.test.ts ran all of interp.test.ts's tests again in that file;
+  moved the helper to test/interpret.ts.
+- The checks-on mode of `npm test` went from 33 s (baseline, `ℹ duration_ms 32801`) to 211 s. Not a timing measurement
+  (the user asked for none), but gate cost on shared hosts: every program module carried all 34 builtins through
+  `optimizeMid`, the runtime's rtq was parsed and checked for each program, and the engine tests lowered and optimized
+  each program once per engine. Fixed: `removeDeadFunctions` (mid) after `finish`, the checked runtime cached, one
+  lowering and one optimization per program shared by the engines.
+
+### What warrants a second pair of eyes
+- runtime.ts's change (above), for the merge with CTK-039.
+- `nativeInstance` relies on apps/wasm's host flushing after each answer (host.c's main loop: `fflush(stdout)`).
+- The arena reset at each boundary entry (boundary.ts) is sound only while no heap value outlives a boundary call.
+
+### Code review instructions
+- `apps/js/src/tier.ts`, `apps/js/src/native.ts`, `apps/js/src/runtime.ts` (the `compiled` path), `apps/js/test/generic.test.ts`.
+- `npm run js -- run corpus/oddballs.listing --compiled --engine native --stats --check`.
+- After the fix: `npm test`: `ℹ tests 207 / ℹ pass 179 / ℹ fail 0 / ℹ skipped 28` in each mode (three engine tests
+  became two), the checks-on mode `ℹ duration_ms 90188`. The gate's expectation is 179.

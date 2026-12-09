@@ -54,8 +54,11 @@ const TESTS: TestSpec[] = [
   // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code, the rtq Number
   // builtins against the host on the interpreter, Wasm and native code, the rtq compiler and runtime/number.rtq against
   // the library (the native tests run on both architectures), the cold layout of rtq's deferred, and x86-64's
-  // overflow branches. Its capturing tests need node 22's V8 and are skipped on the hosts' node (25 of them)
-  { ws: 'apps/js', expect: { 'checks-off': at(156), 'checks-on': at(156) }, arch: ['x64', 'arm64'], minutes: 1, inputs: { tools: NATIVE_TOOLS } },
+  // overflow branches. CTK-040: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
+  // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
+  // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
+  // V8 and are skipped on the hosts' node (28 of them)
+  { ws: 'apps/js', expect: { 'checks-off': at(179), 'checks-on': at(179) }, arch: ['x64', 'arm64'], minutes: 2, inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

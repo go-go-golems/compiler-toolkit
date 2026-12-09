@@ -19,7 +19,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { declaredParams } from './ir.ts';
 import type { IgnIR } from './ir.ts';
-import { ARG_REP, ARITH as CHECKED, Tjs } from './tjs.ts';
+import { ARG_REP, ARITH as CHECKED, GENERIC_BINARY, GENERIC_UNARY, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
 
 type V = AnyValue;
@@ -286,5 +286,183 @@ function speculateFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, ty: Map<V, Ty>, calle
     b.loc(null);
   });
   fn.meta.reps = declared.map(() => 'int32');
+  fn.meta.name = f.name;
+}
+
+// ---------------------------------------------------------------- the speculate-nothing policy (CTK-040)
+// Every function whose values are all of the number world (numbers, undefined, null, booleans) gets a generic version:
+// every ign op becomes a generic op on tagged values, and nothing is assumed, so nothing is checked and nothing
+// deoptimizes. Which functions qualify is decided as for the int32 policy, over the whole module to a fixed point: a
+// function that calls one that does not qualify does not qualify either.
+
+/** the ign ops of the number world, by the tjs op they become */
+const GENERIC_BINARY_OPS = new Set(Object.keys(GENERIC_BINARY));
+const GENERIC_UNARY_OPS = new Set(Object.keys(GENERIC_UNARY));
+const GENERIC_COMPARE_OPS = new Set(['eq', 'strict_eq', 'lt', 'gt', 'le', 'ge']);
+const NUMBER_ODDBALLS = new Set(['undefined', 'null', 'true', 'false']);
+
+/** `typeof x === 'literal'` as V8's TestTypeOf arrives (ref_eq of a typeof and a string constant): the typeof, or null */
+function fusedTypeof(refEq: V): { of: V; literal: string } | null {
+  const [a, b] = refEq.args as V[];
+  const [t, s] = a.kind === 'typeof' ? [a, b] : [b, a];
+  return t.kind === 'typeof' && s.kind === 'str' ? { of: t.args[0] as V, literal: s.attrs.value as string } : null;
+}
+
+export interface NumberFunctions {
+  /** the functions that get a generic version */
+  accepted: Set<string>;
+  /** the others, and the first reason each fails */
+  rejected: Map<string, string>;
+  /** the callee of each call in an accepted function */
+  callees: Map<V, string>;
+}
+
+/** why a function is outside the number world, or null; `candidates` the functions still assumed to be in it */
+function numberWorldProblem(f: AnyFn, candidates: Set<string>, sites: Map<string, { parent: AnyFn; context: V }>, callees: Map<V, string>): string | null {
+  const at = (v: V, why: string): string => `${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`;
+  const [closure, receiver] = f.params as V[];
+  if (receiver.uses.length) return at(receiver.uses[0], 'uses `this`');
+  if (f.meta.argv) return 'reads its arguments (a rest parameter or `arguments`)';
+  for (const v of f.values() as V[]) {
+    const k = v.kind;
+    if (k === 'arg' || k === 'jump' || k === 'br' || k === 'ret' || k === 'smi' || k === 'num' || k === 'to_boolean' || k === 'not' || k === 'is') continue;
+    if (GENERIC_BINARY_OPS.has(k) || GENERIC_UNARY_OPS.has(k) || GENERIC_COMPARE_OPS.has(k)) continue;
+    if (k === 'exp') return at(v, "** (V8's pow is not ported yet: CTK-044)");
+    if (k === 'oddball') {
+      if (!NUMBER_ODDBALLS.has(v.attrs.which)) return at(v, `the ${v.attrs.which} (a variable before its declaration)`);
+      continue;
+    }
+    if (k === 'ref_eq') {
+      const [a, b] = v.args as V[];
+      if (fusedTypeof(v) || (a.kind !== 'typeof' && a.kind !== 'str' && b.kind !== 'typeof' && b.kind !== 'str')) continue;
+      return at(v, 'compares a string');
+    }
+    if (k === 'typeof' || k === 'str') {
+      // only as one side of `typeof x === 'literal'`
+      if ((v.uses as V[]).every(u => u.kind === 'ref_eq' && fusedTypeof(u))) continue;
+      return at(v, k === 'typeof' ? 'uses the string typeof gives (strings: CTK-041)' : 'a string (strings: CTK-041)');
+    }
+    if (k === 'call') {
+      const target = knownCallee(v, sites);
+      if (!target) return at(v, 'the callee is not a function known when compiling (function values: CTK-041)');
+      if (!candidates.has(target)) return at(v, `calls ${target}, which is not in the number world`);
+      callees.set(v, target);
+      continue;
+    }
+    if (k === 'context') {
+      if (v.args[0] !== closure) return at(v, 'reads the context of another function');
+      continue;
+    }
+    if (k === 'ctx_get') {
+      // only as the callee of a call, which `call` checks
+      for (const u of v.uses as V[]) if (u.kind !== 'call' || u.args[0] !== v) return at(u, 'reads a variable of an outer function (contexts: CTK-041)');
+      continue;
+    }
+    return at(v, `${k} is outside the number world`);
+  }
+  return null;
+}
+
+/** The functions of a module that get a generic version (the speculate-nothing policy). */
+export function numberFunctions(module: ModuleOf<IgnIR>): NumberFunctions {
+  const sites = creationSites(module);
+  const candidates = new Set(module.fns.map(f => f.name));
+  const rejected = new Map<string, string>();
+  for (;;) {
+    const callees = new Map<V, string>();
+    let dropped = false;
+    for (const f of module.fns) {
+      if (!candidates.has(f.name)) continue;
+      const why = numberWorldProblem(f, candidates, sites, callees);
+      if (why !== null) {
+        candidates.delete(f.name);
+        rejected.set(f.name, why);
+        dropped = true;
+      }
+    }
+    if (!dropped) return { accepted: candidates, rejected, callees };
+  }
+}
+
+/** the generic op of each ign op (CTK-040): every operand and result tagged, conditions bits */
+const GENERIC_OP: Record<string, string> = Object.fromEntries([...GENERIC_BINARY_OPS].map(k => [k, 'generic_binary']));
+
+/** Translate every function of the number world to tjs under the speculate-nothing policy: generic versions. */
+export function speculateGeneric(module: ModuleOf<IgnIR>): Speculation {
+  const { accepted, rejected, callees } = numberFunctions(module);
+  const tjs = Tjs.module();
+  for (const f of module.fns) if (accepted.has(f.name)) speculateGenericFunction(tjs, module, f, callees);
+  return { tjs, rejected };
+}
+
+function speculateGenericFunction(tjs: ModuleOf<TjsIR>, module: ModuleOf<IgnIR>, f: AnyFn, callees: Map<V, string>): void {
+  // the direct entry's parameters: ign's own (closure, receiver, the declared parameters); argv functions are refused
+  const fn = tjs.fn(f.name, (f.params as V[]).map(p => p.name ?? null), (b0: unknown, ...params: V[]) => {
+    const b = b0 as B;
+    const out = new Map<V, V>();
+    const bits = new Map<V, V>();
+    (f.params as V[]).forEach((p, i) => out.set(p, params[i]));
+    const { rpo } = tk.std.depthFirst(f);
+    const start = new Map<Block, Block>();
+    for (const blk of rpo as Block[]) {
+      const t = blk === f.entry ? (b.current as Block) : (b.block(blk.name) as Block);
+      start.set(blk, t);
+      const ps = b.params(t, blk.params.length) as V[];
+      (blk.params as V[]).forEach((p, i) => {
+        ARG_REP.set(ps[i], 'tagged');
+        out.set(p, ps[i]);
+      });
+    }
+    const tagged = (v: V): V => {
+      const r = out.get(v);
+      if (!r) throw new Error(`${f.name}: ${v.kind} has no tjs value`);
+      return r;
+    };
+    /** the value as a condition: the bit an op made, or ToBoolean of the tagged value, here */
+    const bit = (v: V): V => bits.get(v) ?? b.generic_to_boolean(tagged(v));
+    /** an op that gives a condition: its bit, and the boolean beside it for uses as a value (dce drops it if unused) */
+    const condition = (v: V, c: V): void => {
+      bits.set(v, c);
+      out.set(v, b.bit_to_tagged(c));
+    };
+    const undef = (): V => b.oddball_constant({ which: 'undefined' });
+    const edge = (e: { block: Block; args: V[] }) => start.get(e.block)!.to(...e.args.map(tagged));
+    for (const blk of rpo as Block[]) {
+      b.at(start.get(blk)!);
+      for (const v of blk.values() as V[]) {
+        const k = v.kind;
+        if (k === 'arg' || k === 'context' || k === 'ctx_get' || k === 'typeof' || k === 'str') continue;
+        b.origin(v);
+        if (v.loc) b.loc(v.loc.where, v.loc.text);
+        const a = (i: number): V => tagged(v.args[i] as V);
+        if (k === 'smi' || k === 'num') out.set(v, b.tagged_constant({ value: v.attrs.value }));
+        else if (k === 'oddball') out.set(v, b.oddball_constant({ which: v.attrs.which }));
+        else if (k in GENERIC_OP) out.set(v, b.generic_binary(a(0), a(1), { operator: k }));
+        else if (GENERIC_UNARY_OPS.has(k)) out.set(v, b.generic_unary(a(0), { operator: k }));
+        else if (GENERIC_COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
+        else if (k === 'ref_eq') {
+          const t = fusedTypeof(v);
+          condition(v, t ? b.generic_typeof_is(tagged(t.of), { literal: t.literal }) : b.generic_compare(a(0), a(1), { operator: 'strict_eq' }));
+        } else if (k === 'is') condition(v, b.generic_is(a(0), { which: v.attrs.which }));
+        else if (k === 'to_boolean') condition(v, bit(v.args[0] as V));
+        else if (k === 'not') condition(v, b.bit_not(bit(v.args[0] as V)));
+        else if (k === 'call') {
+          // the direct entry: no closure object exists yet (undefined), the receiver as given, exactly the callee's
+          // declared parameters (undefined for a missing argument; an extra one was evaluated and is dropped)
+          const target = callees.get(v)!;
+          const declared = declaredParams(module.fn(target)).length;
+          const args = (v.args.slice(2) as V[]).map(tagged).slice(0, declared);
+          while (args.length < declared) args.push(undef());
+          out.set(v, b.call_tagged(undef(), a(1), ...args, { target }));
+        } else if (k === 'jump') b.jump(edge(v.edges[0]));
+        else if (k === 'br') b.br(bit(v.own[0] as V), edge(v.edges[0]), edge(v.edges[1]));
+        else if (k === 'ret') b.ret(tagged(v.own[0] as V));
+        else throw new Error(`${f.name}: ${k} passed the number world's test but has no generic translation`);
+      }
+    }
+    b.origin();
+    b.loc(null);
+  });
+  fn.meta.reps = (f.params as V[]).map(() => 'tagged');
   fn.meta.name = f.name;
 }

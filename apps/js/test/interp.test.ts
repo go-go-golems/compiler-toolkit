@@ -2,30 +2,9 @@
 // printed when the bytecode was captured.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Console } from 'node:console';
-import { Writable } from 'node:stream';
-import { tk } from '@go-go-golems/compiler-toolkit';
-import { HostRuntime, Ign, compileIntegers, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
+import { Ign, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
-
-/** run a translated program with a console that collects what it prints */
-export function interpret(listing: string, compiled = false, configure?: (rt: HostRuntime) => void): { out: string; runtime: HostRuntime } {
-  const { module, skipped } = translate(importProgram(listing));
-  assert.deepEqual(skipped.map(s => s.error.message), []);
-  module.apply(tk.std.verifySSA);
-  let out = '';
-  const sink = new Writable({
-    write(chunk, _encoding, done) {
-      out += chunk;
-      done();
-    },
-  });
-  const runtime = new HostRuntime(module, Object.create(globalThis, { console: { value: new Console(sink) } }));
-  if (compiled) runtime.compiled = compileIntegers(module);
-  configure?.(runtime);
-  runtime.runMain(text => (out += text));
-  return { out, runtime };
-}
+import { interpret } from './interpret.ts';
 
 for (const program of PROGRAMS)
   test(`${program}: interpreted from node's bytecode, it prints what node printed`, () => {
@@ -81,32 +60,34 @@ test('a listing that does not show whether the program is strict code is refused
 });
 
 for (const program of PROGRAMS)
-  test(`${program}: with its integer functions compiled, it still prints what node printed`, () => {
+  test(`${program}: with its functions compiled (WebAssembly), it still prints what node printed`, () => {
     const c = fixture(program);
-    assert.equal(interpret(c.listing, true).out, c.stdout);
+    assert.equal(interpret(c.listing, 'wasm').out, c.stdout);
   });
 
-test('compiled code runs first, and a bailout falls back to the interpreter', () => {
-  // fib.js: the one call from the top level runs compiled, and so does the whole recursion under it
-  const fib = interpret(fixture('fib.js').listing, true).runtime;
-  assert.deepEqual([fib.compiledCalls, fib.bailouts, fib.calls.get('fib') ?? 0], [1, 0, 0]);
-  // sum.js: sum(10) fits int32; sum(100000) overflows on the way, bails out, and the interpreter computes it
-  const sum = interpret(fixture('sum.js').listing, true).runtime;
-  assert.deepEqual([sum.compiledCalls, sum.bailouts, sum.calls.get('sum')], [1, 1, 1]);
+test('compiled code runs first: the int32 version, and the generic version where it bails out', () => {
+  // fib.js: the one call from the top level runs the int32 version, and so does the whole recursion under it
+  const fib = interpret(fixture('fib.js').listing, 'wasm');
+  assert.deepEqual([fib.runtime.compiledCalls, fib.runtime.bailouts, fib.runtime.calls.get('fib') ?? 0, fib.tier!.stats.int32Calls], [1, 0, 0, 1]);
+  // sum.js: sum(10) fits int32; sum(100000) overflows on the way, bails out, and the generic version computes it
+  const sum = interpret(fixture('sum.js').listing, 'wasm');
+  assert.deepEqual([sum.runtime.compiledCalls, sum.runtime.bailouts, sum.runtime.calls.get('sum') ?? 0], [2, 0, 0]);
+  assert.deepEqual([sum.tier!.stats.int32Calls, sum.tier!.stats.genericCalls, Object.fromEntries(sum.tier!.stats.int32Bailouts)], [1, 1, { sum: 1 }]);
 });
 
-test('a function whose compiled code keeps bailing out is tried a bounded number of times', () => {
+test('an int32 version that keeps bailing out is tried a bounded number of times, then the generic version', () => {
   // bailouts.js: scaled(i) leaves int32 for every i; square(i * 500) from i = 93 on, and square(46341)
-  const { out, runtime: rt } = interpret(fixture('bailouts.js').listing, true);
+  const { out, runtime: rt, tier } = interpret(fixture('bailouts.js').listing, 'wasm');
   assert.equal(out, fixture('bailouts.js').stdout);
-  assert.equal(rt.maxBailouts, 3);
-  // scaled: three bailouts, then every call goes straight to the interpreter; square: 92 compiled calls, then three
-  // bailouts (i = 93, 94, 95), then the interpreter for the rest, square(46340) included, which would have fit
-  assert.deepEqual(Object.fromEntries(rt.bailoutsOf), { scaled: 3, square: 3 });
-  assert.deepEqual([rt.compiledCalls, rt.bailouts, rt.calls.get('scaled'), rt.calls.get('square')], [92, 6, 100, 10]);
-  // without the bound, every call of scaled tries the compiled code first
-  const { out: unbounded, runtime: all } = interpret(fixture('bailouts.js').listing, true, r => (r.maxBailouts = Infinity));
+  assert.equal(tier!.maxInt32Bailouts, 3);
+  // scaled: three bailouts, then every call goes straight to the generic version; square: 92 int32 calls, then three
+  // bailouts (i = 93, 94, 95), then the generic version for the rest, square(46340) included, which would have fit.
+  // Nothing runs on the interpreter but the top level.
+  assert.deepEqual(Object.fromEntries(tier!.stats.int32Bailouts), { scaled: 3, square: 3 });
+  assert.deepEqual([tier!.stats.int32Calls, tier!.stats.genericCalls, rt.compiledCalls, rt.bailouts, rt.calls.get('scaled') ?? 0, rt.calls.get('square') ?? 0], [92, 110, 202, 0, 0, 0]);
+  // without the bound, every call of scaled tries the int32 version first
+  const { out: unbounded, tier: all } = interpret(fixture('bailouts.js').listing, 'wasm', (_, t) => (t!.maxInt32Bailouts = Infinity));
   assert.equal(unbounded, fixture('bailouts.js').stdout);
-  assert.deepEqual(Object.fromEntries(all.bailoutsOf), { scaled: 100, square: 9 });
-  assert.deepEqual([all.compiledCalls, all.bailouts], [93, 109]);
+  assert.deepEqual(Object.fromEntries(all!.stats.int32Bailouts), { scaled: 100, square: 9 });
+  assert.deepEqual([all!.stats.int32Calls, all!.stats.genericCalls], [93, 109]);
 });

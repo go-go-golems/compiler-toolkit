@@ -1,0 +1,194 @@
+// iterate.rtq — iteration over arrays and strings (CTK-JS-004 design-doc/01 §13.12): the iterator objects of
+// Array.prototype.values/keys/entries and of strings, their `next`, and what the bytecode's iteration uses: GetIterator
+// (for-of), CreateArrayFromIterable ([...x]), the spread argument of a call. Symbols come with CTK-JS-006: until then
+// an object is iterable when it is an array, an arguments object, a string or one of these iterators, as
+// Symbol.iterator would make it.
+
+extern macro ArrayIteratorMap(): Map;
+extern macro StringIteratorMap(): Map;
+
+// an iterator result { value, done }
+builtin IterResult(value: Object, done: bool): JSObject {
+  const r: JSObject = UnsafeCast<JSObject>(JSAllocateObjectLiteral(2));
+  AddDataProperty(r, "value", value, 0);
+  AddDataProperty(r, "done", SelectBooleanConstant(done), 0);
+  return r;
+}
+
+builtin NewArrayIterator(o: JSReceiver, kind: int32): JSArrayIterator {
+  const it: JSObject = AllocateFromMap(ArrayIteratorMap());
+  it.properties = EmptyFixedArrayConstant();
+  it.elements = EmptyFixedArrayConstant();
+  const a: JSArrayIterator = UnsafeCast<JSArrayIterator>(it);
+  a.iterated = o;
+  a.nextIndex = SmiTag(0);
+  a.kind = SmiTag(kind);
+  return a;
+}
+
+builtin NewStringIterator(s: String): JSStringIterator {
+  const it: JSObject = AllocateFromMap(StringIteratorMap());
+  it.properties = EmptyFixedArrayConstant();
+  it.elements = EmptyFixedArrayConstant();
+  const i: JSStringIterator = UnsafeCast<JSStringIterator>(it);
+  i.string = s;
+  i.nextIndex = SmiTag(0);
+  return i;
+}
+
+transitioning builtin ArrayPrototypeValues(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewArrayIterator(ToObject(receiver), 1);
+}
+transitioning builtin ArrayPrototypeKeys(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewArrayIterator(ToObject(receiver), 0);
+}
+transitioning builtin ArrayPrototypeEntries(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewArrayIterator(ToObject(receiver), 2);
+}
+
+// %ArrayIteratorPrototype%.next
+transitioning builtin ArrayIteratorPrototypeNext(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSArrayIterator>(receiver)) deferred {
+    ThrowTypeError(Concat3("Method Array Iterator.prototype.next called on incompatible receiver ", ToStringForMessage(receiver), ""));
+  }
+  const it: JSArrayIterator = UnsafeCast<JSArrayIterator>(receiver);
+  const o: Object = it.iterated;
+  if (o == UndefinedConstant()) {
+    return IterResult(UndefinedConstant(), true);
+  }
+  const index: int32 = SmiUntag(it.nextIndex);
+  const n: int32 = LengthOfArrayLike(UnsafeCast<JSReceiver>(o));
+  if (index >= n) {
+    it.iterated = UndefinedConstant();
+    return IterResult(UndefinedConstant(), true);
+  }
+  it.nextIndex = SmiTag(index + 1);
+  const kind: int32 = SmiUntag(it.kind);
+  if (kind == 0) {
+    return IterResult(SmiTag(index), false);
+  }
+  const v: Object = GetElement(o, index);
+  if (kind == 1) {
+    return IterResult(v, false);
+  }
+  const pair: JSArray = AllocateJSArray(2, 2, false);
+  JSStoreLiteralElement(pair, 0, SmiTag(index));
+  JSStoreLiteralElement(pair, 1, v);
+  return IterResult(pair, false);
+}
+
+// the code point of s at i, as a string (a surrogate pair is one)
+macro CodePointAt(s: String, i: int32): String {
+  const c: int32 = StringCharCodeAt(s, i);
+  if (c >= 55296 && c <= 56319 && i + 1 < s.length) {
+    const d: int32 = StringCharCodeAt(s, i + 1);
+    if (d >= 56320 && d <= 57343) {
+      return SubString(s, i, i + 2);
+    }
+  }
+  return StringFromCharCode(c);
+}
+
+// %StringIteratorPrototype%.next
+builtin StringIteratorPrototypeNext(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSStringIterator>(receiver)) deferred {
+    ThrowTypeError("Method String Iterator.prototype.next called on incompatible receiver");
+  }
+  const it: JSStringIterator = UnsafeCast<JSStringIterator>(receiver);
+  const s: String = it.string;
+  const index: int32 = SmiUntag(it.nextIndex);
+  if (index >= s.length) {
+    return IterResult(UndefinedConstant(), true);
+  }
+  const c: String = CodePointAt(s, index);
+  it.nextIndex = SmiTag(index + c.length);
+  return IterResult(c, false);
+}
+
+// %IteratorPrototype%[Symbol.iterator] (reached as GetIterator of an iterator): the iterator itself
+builtin IteratorPrototypeIterator(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return receiver;
+}
+
+// GetIterator(x): x[Symbol.iterator]() for the iterables there are without symbols
+transitioning builtin GetIterator(x: Object): Object {
+  typeswitch (x) {
+    case (s: String): return NewStringIterator(s);
+    case (a: JSArray): return NewArrayIterator(a, 1);
+    case (a: JSArgumentsObject): return NewArrayIterator(a, 1);
+    case (i: JSArrayIterator): return i;
+    case (i: JSStringIterator): return i;
+    case (w: JSPrimitiveWrapper): {
+      if (Is<String>(w.value)) {
+        return NewStringIterator(UnsafeCast<String>(w.value));
+      }
+    }
+    case (Object): {}
+  }
+  if (x == UndefinedConstant() || x == NullConstant()) deferred {
+    ThrowTypeError(Concat3(ToStringForMessage(x), " is not iterable (cannot read property Symbol(Symbol.iterator))", ""));
+  }
+  ThrowTypeError(StringAdd(ToStringForMessage(x), " is not iterable"));
+}
+
+// each value an iterable yields, appended to a list (IteratorStep and IteratorValue until done)
+transitioning builtin AppendIterated(list: JSArray, x: Object): void {
+  // an array whose iteration nobody can have changed (no symbols yet): its elements, holes read through the chain
+  if (Is<JSArray>(x)) {
+    const a: JSArray = UnsafeCast<JSArray>(x);
+    let i: int32 = 0;
+    while (i < ArrayLengthInt(a)) {
+      ListPush(list, GetElement(a, i));
+      i = i + 1;
+    }
+    return;
+  }
+  const it: Object = GetIterator(x);
+  const next: Object = GetProperty(it, "next");
+  while (true) {
+    const r: Object = CallFunction(next, it, UndefinedConstant(), 0, 0);
+    if (!Is<JSReceiver>(r)) deferred {
+      ThrowTypeError(Concat3("Iterator result ", ToStringForMessage(r), " is not an object"));
+    }
+    if (ToBoolean(GetProperty(r, "done"))) {
+      break;
+    }
+    ListPush(list, GetProperty(r, "value"));
+  }
+}
+
+// [...x]
+transitioning builtin CreateArrayFromIterable(x: Object): Object {
+  const a: JSArray = AllocateJSArray(0, 0, false);
+  AppendIterated(a, x);
+  return a;
+}
+
+// the arguments of a call with a spread last argument: the others, then what it yields (a FixedArray)
+transitioning builtin JSSpreadArguments(list: Object, spread: Object): Object {
+  const a: JSArray = UnsafeCast<JSArray>(list);
+  AppendIterated(a, spread);
+  const n: int32 = ArrayLengthInt(a);
+  const r: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    r.objects[i] = ListAt(a, i);
+    i = i + 1;
+  }
+  return r;
+}
+
+transitioning builtin JSCallSpread(callee: Object, receiver: Object, args: Object): Object {
+  return CallWithArgumentArray(callee, receiver, UndefinedConstant(), UnsafeCast<FixedArray>(args));
+}
+transitioning builtin JSConstructSpread(ctor: Object, newTarget: Object, args: Object): Object {
+  return ConstructWithArgumentArray(ctor, newTarget, UnsafeCast<FixedArray>(args));
+}
+
+// V8's runtime functions of iteration and destructuring
+transitioning builtin JSThrowIteratorResultNotAnObject(r: Object): Object {
+  ThrowTypeError(Concat3("Iterator result ", ToStringForMessage(r), " is not an object"));
+}
+transitioning builtin JSThrowPatternAssignmentNonCoercible(v: Object): Object {
+  ThrowTypeError(Concat5("Cannot destructure '", ToStringForMessage(v), "' as it is ", ToStringForMessage(v), "."));
+}

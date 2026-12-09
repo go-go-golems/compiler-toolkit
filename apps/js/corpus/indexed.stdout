@@ -1,0 +1,14 @@
+[ true, 7 ] [] inherited false
+TypeError: Cannot assign to read only property '1' of object '#<Object>' p false
+own true q
+0 [ true, 7, 'array', 'x' ] []
+TypeError: Cannot delete property '2' of [object Array] 3 [ 1, 2, 3 ] 3 true false false
+TypeError 1 [ 'k' ] TypeError: Cannot delete property '0' of [object Array]
+TypeError [ 1, 2 ] 2 false false false
+2 false false false false false
+TypeError: Cannot assign to read only property 'length' of object '[object Array]' TypeError: Cannot assign to read only property 'length' of object '[object Array]' TypeError: Cannot assign to read only property 'length' of object '[object Array]' 2 [ 1, 2 ]
+TypeError: Cannot assign to read only property 'length' of object '[object Array]' TypeError: Cannot assign to read only property 'length' of object '[object Array]' [ 1, 2 ] 2
+TypeError: Cannot assign to read only property 'length' of object '[object Array]' [ 1, <1 empty item> ] 2
+TypeError: Cannot redefine property: length true
+TypeError true [ 'z', <1 empty item> ]
+[ 'w', <1 empty item> ] [ '0' ]

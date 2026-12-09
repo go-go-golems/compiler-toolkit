@@ -325,11 +325,23 @@ builtin VerifyHeap(phase: int32): void {
   }
 }
 
-// rule 4: the invariants of the object at o, by its class (CTK-JS-004's VerifyObject joins here)
+// rule 4: the invariants of the object at o, by its class: a string's (CTK-JS-003's VerifyString), a map's
+// (CTK-JS-004's VerifyMap: descriptors, transitions), an object's (VerifyObject: its map's mode, its fields, its
+// properties' dictionary, its elements as their kind says), another receiver's properties dictionary
 builtin VerifyInvariants(o: int32): void {
   typeswitch (ObjectAt(o)) {
     case (s: String): {
       if (!VerifyString(s)) {
+        VerifyFailed(4, o);
+      }
+    }
+    case (m: Map): {
+      if (!VerifyMap(m)) {
+        VerifyFailed(4, o);
+      }
+    }
+    case (x: JSObject): {
+      if (!VerifyObject(x)) {
         VerifyFailed(4, o);
       }
     }

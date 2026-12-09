@@ -1,0 +1,21 @@
+assign a.x a.y b.1 b.2 b.z
+values v.3 v.10 v.p v.q
+2,10,b,a,-1,01
+a0b1c2
+map get0 cb0 get1 cb1 get2 cb2
+a-b-c
+join get0 get1 get2
+7
+12345 true
+bdac
+3,own,later,inherited
+spread s.m s.n
+m,n,extra
+2 y 2
+1 n,o
+2 true -1 -1
+1,2,3,4 1,10,2,20
+2,3 1,a,b,c,4,5 4,5 5,4,c,b,a,1
+6 2,1
+2 -1 1 0,7,7
+111 bound  1

@@ -138,23 +138,12 @@ transitioning macro FormatNumber(x: Object): String {
   }
 }
 
-// util.inspect of a value at the top level, for the values of this ticket: strings as they are, numbers, oddballs,
-// functions as [Function: name]; errors and other objects come with CTK-JS-004's inspector (until then: an abort)
+// util.inspect of a value at the top level: a string as it is, anything else by the inspector (inspect.rtq)
 transitioning builtin Inspect(x: Object): String {
-  typeswitch (x) {
-    case (s: String): return s;
-    case (Smi): return FormatNumber(x);
-    case (HeapNumber): return FormatNumber(x);
-    case (o: Oddball): return OddballToString(o);
-    case (f: JSFunction): {
-      const name: Object = GetProperty(f, "name");
-      if (Is<String>(name) && UnsafeCast<String>(name).length != 0) {
-        return Concat3("[Function: ", UnsafeCast<String>(name), "]");
-      }
-      return "[Function (anonymous)]";
-    }
-    case (HeapObject): Abort(5);
+  if (Is<String>(x)) {
+    return UnsafeCast<String>(x);
   }
+  return InspectValue(x);
 }
 
 // what %s prints: a number as FormatNumber, a function by inspect, any other primitive by String
@@ -327,6 +316,20 @@ transitioning builtin ObjectPrototypeToString(closure: Object, receiver: Object,
       return "[object Boolean]";
     }
     case (JSFunction): return "[object Function]";
+    case (JSBoundFunction): return "[object Function]";
+    case (JSArray): return "[object Array]";
+    case (JSArgumentsObject): return "[object Arguments]";
+    case (JSDate): return "[object Date]";
+    case (JSRegExp): return "[object RegExp]";
+    case (w: JSPrimitiveWrapper): {
+      if (Is<String>(w.value)) {
+        return "[object String]";
+      }
+      if (IsNumber(w.value)) {
+        return "[object Number]";
+      }
+      return "[object Boolean]";
+    }
     case (o: JSReceiver): {
       if (IsErrorMap(o.map)) {
         return "[object Error]";
@@ -337,17 +340,13 @@ transitioning builtin ObjectPrototypeToString(closure: Object, receiver: Object,
   }
 }
 
-// Object(x) and new Object(x): a new object for undefined and null, an object itself; a primitive's wrapper object comes
-// with CTK-JS-004
-builtin ObjectConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+// Object(x) and new Object(x): a new object for undefined and null, ToObject of anything else
+transitioning builtin ObjectConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const x: Object = GetArgument(argc, argv, 0);
   if (x == UndefinedConstant() || x == NullConstant()) {
-    return AllocateDictionaryObject(false);
+    return AllocateEmptyObject();
   }
-  if (Is<JSReceiver>(x)) {
-    return x;
-  }
-  Abort(5);
+  return ToObject(x);
 }
 
 // Object.is: SameValue (NaN is NaN, 0 is not -0, strings by contents)
@@ -373,38 +372,21 @@ builtin FunctionConstructor(closure: Object, receiver: Object, newTarget: Object
   Abort(5);
 }
 
-// Object.prototype.valueOf: ToObject of the receiver (wrapper objects for primitives come with CTK-JS-004)
-builtin ObjectPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  if (receiver == UndefinedConstant() || receiver == NullConstant()) {
-    ThrowTypeError("Cannot convert undefined or null to object");
-  }
-  if (!Is<JSReceiver>(receiver)) {
-    Abort(5);
-  }
-  return receiver;
+// Object.prototype.valueOf: ToObject of the receiver
+transitioning builtin ObjectPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ToObject(receiver);
 }
 
+// a property key from a value: an element index (a Smi index, or a string that is one), else -1 and the key in `name`
+// is what ToPropertyKey gives
 transitioning builtin ObjectPrototypeHasOwnProperty(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  const key: String = ToName(GetArgument(argc, argv, 0));
-  typeswitch (receiver) {
-    case (o: JSReceiver): return SelectBooleanConstant(GetOwnProperty(o, key) != TheHoleConstant());
-    case (s: String): {
-      if (key == "length") {
-        return TrueConstant();
-      }
-      if ((StringHashField(key) & 2) != 0) {
-        const i: int32 = ArrayIndexOf(key);
-        return SelectBooleanConstant(i >= 0 && i < s.length);
-      }
-      return FalseConstant();
-    }
-    case (Object): {
-      if (receiver == UndefinedConstant() || receiver == NullConstant()) {
-        ThrowTypeError("Cannot convert undefined or null to object");
-      }
-      return FalseConstant();
-    }
+  const k: Object = GetArgument(argc, argv, 0);
+  const i: int32 = KeyedIndex(k);
+  if (i >= 0) {
+    return SelectBooleanConstant(HasOwnElement(UnsafeCast<JSObject>(ToObject(receiver)), i));
   }
+  const key: String = ToName(k);
+  return SelectBooleanConstant(HasOwnProperty(ToObject(receiver), key));
 }
 
 builtin ObjectPrototypeIsPrototypeOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
@@ -423,16 +405,10 @@ builtin ObjectPrototypeIsPrototypeOf(closure: Object, receiver: Object, newTarge
 }
 
 transitioning builtin ObjectPrototypePropertyIsEnumerable(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  const key: String = ToName(GetArgument(argc, argv, 0));
-  if (!Is<JSReceiver>(receiver)) {
-    Abort(5);
-  }
-  const d: FixedArray = UnsafeCast<JSReceiver>(receiver).properties;
-  const e: int32 = DictionaryFind(d, key);
-  if (e < 0) {
-    return FalseConstant();
-  }
-  return SelectBooleanConstant((DetailsAt(d, e) & DontEnum()) == 0);
+  const k: Object = GetArgument(argc, argv, 0);
+  const o: JSObject = UnsafeCast<JSObject>(ToObject(receiver));
+  const attrs: int32 = OwnPropertyAttributes(o, ToName(k));
+  return SelectBooleanConstant(attrs >= 0 && (attrs & DontEnum()) == 0);
 }
 
 // f.call(thisArg, ...args): the arguments shifted by one
@@ -453,31 +429,33 @@ transitioning builtin FunctionPrototypeToString(closure: Object, receiver: Objec
 
 // ---------------------------------------------------------------- String, Number, Boolean as functions
 transitioning builtin StringConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  let s: String = EmptyStringConstant();
+  if (argc != 0) {
+    s = ToString(GetArgument(argc, argv, 0));
+  }
   if (newTarget != UndefinedConstant()) {
-    // new String(x): a wrapper object (CTK-JS-004)
-    Abort(5);
+    return WrapPrimitive(s);
   }
-  if (argc == 0) {
-    return EmptyStringConstant();
-  }
-  return ToString(GetArgument(argc, argv, 0));
+  return s;
 }
 
 transitioning builtin NumberConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  let n: Number = SmiTag(0);
+  if (argc != 0) {
+    n = ToNumber(GetArgument(argc, argv, 0));
+  }
   if (newTarget != UndefinedConstant()) {
-    Abort(5);
+    return WrapPrimitive(n);
   }
-  if (argc == 0) {
-    return SmiTag(0);
-  }
-  return ToNumber(GetArgument(argc, argv, 0));
+  return n;
 }
 
 builtin BooleanConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const b: Boolean = SelectBooleanConstant(ToBoolean(GetArgument(argc, argv, 0)));
   if (newTarget != UndefinedConstant()) {
-    Abort(5);
+    return WrapPrimitive(b);
   }
-  return SelectBooleanConstant(ToBoolean(GetArgument(argc, argv, 0)));
+  return b;
 }
 
 // the double of a Number argument, or NaN for anything else (Number.isFinite and its kin do not convert)
@@ -513,11 +491,17 @@ builtin NumberIsNaN(closure: Object, receiver: Object, newTarget: Object, argc: 
   return SelectBooleanConstant(IsNumber(x) && d != d);
 }
 
-// the Number a Number.prototype method works on: the receiver (a Number wrapper comes with CTK-JS-004)
+// the Number a Number.prototype method works on: the receiver, or a Number wrapper's value
 macro ThisNumber(receiver: Object, method: String): Number {
   typeswitch (receiver) {
     case (s: Smi): return s;
     case (h: HeapNumber): return h;
+    case (w: JSPrimitiveWrapper): {
+      if (IsNumber(w.value)) {
+        return UnsafeCast<Number>(w.value);
+      }
+      ThrowTypeError(StringAdd(method, " requires that 'this' be a Number"));
+    }
     case (Object): ThrowTypeError(StringAdd(method, " requires that 'this' be a Number"));
   }
 }
@@ -538,6 +522,12 @@ builtin NumberPrototypeValueOf(closure: Object, receiver: Object, newTarget: Obj
 macro ThisBoolean(receiver: Object, method: String): Oddball {
   if (receiver == TrueConstant() || receiver == FalseConstant()) {
     return UnsafeCast<Oddball>(receiver);
+  }
+  if (Is<JSPrimitiveWrapper>(receiver)) {
+    const v: Object = UnsafeCast<JSPrimitiveWrapper>(receiver).value;
+    if (v == TrueConstant() || v == FalseConstant()) {
+      return UnsafeCast<Oddball>(v);
+    }
   }
   ThrowTypeError(StringAdd(method, " requires that 'this' be a Boolean"));
 }

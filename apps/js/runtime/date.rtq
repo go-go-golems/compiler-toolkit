@@ -1,0 +1,120 @@
+// date.rtq — Date objects as time values (CTK-JS-004 design-doc/01 §5.8, open question 5): `new Date()`,
+// `new Date(number)`, `new Date(date)`, Date.now, valueOf, getTime, toISOString (the inspector prints a date by it).
+// Parsing, fields and time zones are not built: a string argument, several arguments or `Date()` without `new` abort
+// with "a feature this build does not support yet".
+
+extern macro DateMap(): Map;
+// WASI's clock_time_get(id, precision 1 ms, result address): the realtime clock (id 0) in nanoseconds, stored in the
+// first 8 bytes of AbortScratch
+extern macro ClockTimeGet(int32, int32): int32;
+macro CurrentTimeMillis(): float64 {
+  const buf: ByteArray = AbortScratch();
+  if (ClockTimeGet(0, ByteArrayStart(buf)) != 0) {
+    return Float64NaN();
+  }
+  const lo: float64 = ChangeUint32ToFloat64(LoadInt32LE(buf, 0));
+  const hi: float64 = ChangeUint32ToFloat64(LoadInt32LE(buf, 4));
+  return Float64Floor((hi * 4294967296.0 + lo) / 1000000.0);
+}
+
+// TimeClip
+macro TimeClip(t: float64): float64 {
+  if (!(t == t) || t > 8.64e15 || t < -8.64e15) {
+    return Float64NaN();
+  }
+  if (t < 0.0) {
+    return 0.0 - Float64Floor(0.0 - t);
+  }
+  return Float64Floor(t) + 0.0;
+}
+
+builtin AllocateJSDate(t: float64): JSDate {
+  const o: JSObject = AllocateFromMap(DateMap());
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = EmptyFixedArrayConstant();
+  const d: JSDate = UnsafeCast<JSDate>(o);
+  d.value = Float64ToNumber(t);
+  return d;
+}
+
+transitioning builtin DateConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget == UndefinedConstant() || argc > 1) deferred {
+    Abort(5);
+  }
+  if (argc == 0) {
+    return AllocateJSDate(TimeClip(CurrentTimeMillis()));
+  }
+  const v: Object = GetArgument(argc, argv, 0);
+  if (Is<JSDate>(v)) {
+    return AllocateJSDate(NumberValue(UnsafeCast<JSDate>(v).value));
+  }
+  const p: Object = ToPrimitive(v, 0);
+  if (Is<String>(p)) deferred {
+    Abort(5);
+  }
+  return AllocateJSDate(TimeClip(ToFloat64(p)));
+}
+
+builtin DateNow(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Float64ToNumber(Float64Floor(CurrentTimeMillis()));
+}
+
+macro ThisTimeValue(receiver: Object): float64 {
+  if (!Is<JSDate>(receiver)) deferred {
+    ThrowTypeError("this is not a Date object.");
+  }
+  return NumberValue(UnsafeCast<JSDate>(receiver).value);
+}
+builtin DatePrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Float64ToNumber(ThisTimeValue(receiver));
+}
+
+// n as at least `width` decimal digits
+builtin PadDigits(n: int32, width: int32): String {
+  let s: String = Int32ToString(n);
+  while (s.length < width) {
+    s = StringAdd("0", s);
+  }
+  return s;
+}
+
+// a time value as YYYY-MM-DDTHH:mm:ss.sssZ (years outside 0..9999 as ±YYYYYY)
+builtin DateToISOString(t: float64): String {
+  let days: float64 = Float64Floor(t / 86400000.0);
+  const ms: int32 = TruncateFloat64ToInt32(t - days * 86400000.0);
+  // civil from days (Howard Hinnant's algorithm)
+  const z: float64 = days + 719468.0;
+  const era: float64 = Float64Floor(z / 146097.0);
+  const doe: int32 = TruncateFloat64ToInt32(z - era * 146097.0);
+  const yoe: int32 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  const doy: int32 = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  const mp: int32 = (5 * doy + 2) / 153;
+  const day: int32 = doy - (153 * mp + 2) / 5 + 1;
+  let month: int32 = mp + 3;
+  if (mp >= 10) {
+    month = mp - 9;
+  }
+  let year: int32 = TruncateFloat64ToInt32(era * 400.0) + yoe;
+  if (month <= 2) {
+    year = year + 1;
+  }
+  let y: String = EmptyStringConstant();
+  if (year >= 0 && year <= 9999) {
+    y = PadDigits(year, 4);
+  } else if (year < 0) {
+    y = StringAdd("-", PadDigits(0 - year, 6));
+  } else {
+    y = StringAdd("+", PadDigits(year, 6));
+  }
+  const date: String = Concat5(y, "-", PadDigits(month, 2), "-", PadDigits(day, 2));
+  const time: String = Concat5(PadDigits(ms / 3600000, 2), ":", PadDigits((ms / 60000) % 60, 2), ":", PadDigits((ms / 1000) % 60, 2));
+  return Concat5(date, "T", time, ".", StringAdd(PadDigits(ms % 1000, 3), "Z"));
+}
+
+builtin DatePrototypeToISOString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const t: float64 = ThisTimeValue(receiver);
+  if (!(t == t)) deferred {
+    ThrowRangeError("Invalid time value");
+  }
+  return DateToISOString(t);
+}

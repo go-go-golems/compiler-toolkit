@@ -427,7 +427,9 @@ class Checker {
           what = target.name;
         } else {
           want = this.expr(target, ctx);
-          if (target.kind === 'field' && target.name === 'map') throw new RtqError(s.pos, `${this.text(target.pos)} = …: a map is set by new, not assigned`);
+          // a map is set by new; only a JavaScript object's changes afterwards (a map transition, CTK-JS-004 design-doc/01 §5.2)
+          if (target.kind === 'field' && target.name === 'map' && !lineage(this.out.fields.get(target)!).some(k => k.name === 'JSReceiver'))
+            throw new RtqError(s.pos, `${this.text(target.pos)} = …: a map is set by new, not assigned (a JSReceiver's excepted: its map transitions)`);
           this.out.stores.add(s);
           what = this.text(target.pos);
         }

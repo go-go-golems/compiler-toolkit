@@ -12,9 +12,16 @@ import type { WholeEngine, WholeProgram } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
-export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs', 'coercions'];
+export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs', 'coercions',
+  // CTK-JS-004's (design-doc/01 §9, §7.3, §7.4, §7.6)
+  'closures', 'text', 'bits', 'machine', 'arrays', 'objects', 'shapes', 'forin', 'strict', 'inspect', 'order', 'maps',
+  // the integration with CTK-JS-006's engine (design-doc/01 §13.15) and PR #50's review (§13.17, §13.18)
+  'regexps', 'indexed'];
 
+// a program compiled once for the tests that use it, and dropped after its last use: a whole program carries the whole
+// runtime, and the corpus's programs together outgrow the test process's heap (4 GB)
 const compiled = new Map<string, WholeProgram>();
+const KEPT = ['counter', 'trycatch', 'strmethods'];
 function whole(name: string): WholeProgram {
   let p = compiled.get(name);
   if (!p) {
@@ -26,7 +33,10 @@ function whole(name: string): WholeProgram {
   return p;
 }
 
-const engines: WholeEngine[] = ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
+// under TK_CHECKS, WebAssembly alone: any engine runs the runtime's checks (they are in the program), and the whole
+// programs' three engines are the file's slow part; checks off, all three
+const CHECKS = !!process.env['TK_CHECKS'] && process.env['TK_CHECKS'] !== '0';
+const engines: WholeEngine[] = CHECKS ? ['wasm'] : ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
 
 for (const name of WHOLE)
   test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, () => {
@@ -41,26 +51,26 @@ for (const name of WHOLE)
       assert.equal(r.stdout, want, `${e}: standard output`);
       assert.equal(r.code, 0, `${e}: exit status`);
     }
+    if (!KEPT.includes(name)) compiled.delete(name);
   });
 
 test("whole programs without mid's optimizer print the same (mid's interpreter)", () => {
-  for (const name of ['counter', 'trycatch', 'strmethods']) {
+  for (const name of KEPT) {
     const r = runWhole(whole(name), 'mid', { optimize: false });
     assert.equal(r.stdout, fixture(`${name}.js`).stdout, name);
   }
 });
 
-test('the other corpus programs: what keeps each from compiling whole is reported, and a refused function aborts with a message when called', () => {
+// the others need CTK-JS-006's library (JSON, Symbol, regular-expression matching) or Math: they compile whole and run to
+// an end (an uncaught error printed, not a trap); their output is reported, not gated (design-doc/01 §9)
+test('the other corpus programs compile whole and run to an end', () => {
   for (const file of PROGRAMS) {
     const name = file.slice(0, -3);
     if (WHOLE.includes(name)) continue;
     const p = whole(name);
-    for (const [fn, why] of p.rejected) assert.match(why, /is not compiled yet|CTK-JS-00[46]/, `${name}: ${fn}`);
-  }
-  // the message is written without allocating (ReportAbort, WriteRaw)
-  for (const engine of ['mid', 'wasm'] as const) {
-    const r = runWhole(whole('arrays'), engine);
-    assert.equal(r.code, 134, engine);
-    assert.match(r.stderr, /^ctk-js: abort: a feature this build does not support yet\n/, engine);
+    assert.deepEqual([...p.rejected], [], `${name}: every function compiles`);
+    const r = runWhole(p, 'wasm');
+    compiled.delete(name);
+    assert.equal(r.code, 0, `${name}: ${r.stderr}`);
   }
 });

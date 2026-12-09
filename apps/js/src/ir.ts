@@ -149,6 +149,16 @@ export const RUNTIME_FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
   ThrowIteratorResultNotAnObject: ([r]) => {
     throw new TypeError(`Iterator result ${String(r)} is not an object`);
   },
+  // the test-only %HaveSameMap (CTK-JS-004 design-doc/01 §7.4): the interpreter has no maps, so it compares what decides
+  // a map under §5.2's rules: the prototype, the own keys in order and their attributes, extensibility
+  HaveSameMap: ([a, b]) => {
+    const shape = (o: object) => [Object.getPrototypeOf(o), Object.isExtensible(o), ...Reflect.ownKeys(o).filter(k => typeof k !== 'string' || !/^(0|[1-9]\d*)$/.test(k)).flatMap(k => {
+      const d = Reflect.getOwnPropertyDescriptor(o, k)!;
+      return [k, 'value' in d, d.writable, d.enumerable, d.configurable];
+    })];
+    const [x, y] = [shape(a as object), shape(b as object)];
+    return Array.isArray(a) === Array.isArray(b) && x.length === y.length && x.every((v, i) => v === y[i]);
+  },
   ThrowPatternAssignmentNonCoercible: ([v]) => {
     throw new TypeError(`Cannot destructure '${String(v)}' as it is ${v === null ? 'null' : 'undefined'}.`);
   },
@@ -234,9 +244,9 @@ const objects = tk.fragment('ign-objects').define(ir => {
     effect: 'call',
     eval: ([o, k], { strict }) => {
       if (o === null || o === undefined) throw new TypeError('Cannot convert undefined or null to object');
-      const done = Reflect.deleteProperty(Object(o), toName(k) as PropertyKey);
-      if (!done && strict) throw new TypeError(`Cannot delete property '${String(k)}' of ${String(o)}`);
-      return done;
+      // strict code: the host's own strict delete (this module is strict), which throws V8's TypeError and text
+      if (strict) return delete (Object(o) as Record<PropertyKey, unknown>)[toName(k) as PropertyKey];
+      return Reflect.deleteProperty(Object(o), toName(k) as PropertyKey);
     },
   });
   ir.op('has', {

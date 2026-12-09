@@ -2,6 +2,7 @@
 // that answers with the values, objects and library of the process running the toolkit. Every part of it is borrowed;
 // the later steps replace it piece by piece with a runtime of our own, behind this same interface.
 
+import { functionNameOf } from './program.ts';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { TkError } from '@go-go-golems/compiler-toolkit';
 import { HOLE, InternalError, declaredParams } from './ir.ts';
@@ -180,7 +181,7 @@ export class HostRuntime implements IgnRuntime {
       const never = function (): never {
         throw new InternalError(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
       };
-      Object.defineProperty(never, 'name', { value: fn.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, ''), configurable: true });
+      Object.defineProperty(never, 'name', { value: functionNameOf(fn), configurable: true });
       return never;
     }
     const declared = declaredParams(f).length;
@@ -212,13 +213,16 @@ export class HostRuntime implements IgnRuntime {
       return rt.module.run(fn, actual, rt);
     } as Closure;
     CONTEXTS.set(closure, context as HostContext);
-    Object.defineProperty(closure, 'name', { value: (f.meta.name as string | undefined) ?? '', configurable: true });
+    Object.defineProperty(closure, 'name', { value: functionNameOf((f.meta.name as string | undefined) ?? ''), configurable: true });
     Object.defineProperty(closure, 'length', { value: declared, configurable: true });
     return closure;
   }
   set(object: unknown, key: unknown, value: unknown): void {
     if (object === null || object === undefined) throw new TypeError(`Cannot set properties of ${object} (setting '${String(key)}')`);
-    if (!Reflect.set(Object(object), key as PropertyKey, value, object) && this.strict) throw new TypeError(`Cannot assign to read only property '${String(key)}' of ${typeof object}`);
+    // strict code: the host's own strict assignment (this module is strict), whose refusals are V8's TypeErrors with
+    // V8's texts; sloppy code: Reflect.set, whose refusals are silent
+    if (this.strict) (object as Record<PropertyKey, unknown>)[key as PropertyKey] = value;
+    else Reflect.set(Object(object), key as PropertyKey, value, object);
   }
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown {
     if (typeof callee !== 'function') throw new TypeError(`${typeof callee === 'object' ? 'object' : String(callee)} is not a function`);

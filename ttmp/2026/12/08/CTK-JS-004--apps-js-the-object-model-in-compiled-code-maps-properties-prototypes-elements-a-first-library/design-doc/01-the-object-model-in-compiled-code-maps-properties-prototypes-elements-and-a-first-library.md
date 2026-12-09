@@ -542,3 +542,130 @@ The index says: the whole corpus compiles; fast-deep-equal runs compiled, native
    for safe integers, `typeof`, `ToString`, `===`), and full BigInt arithmetic waits for a package that needs it.
 4. **Minimal Date and RegExp objects here**, because fast-deep-equal's driver compares two Dates and two regular
    expressions without matching. RegExp matching stays CTK-JS-006's.
+
+## 13. Changes made while building (2026-12-09)
+
+The decisions above stand except where this section says otherwise; each entry names the section it changes, what is
+built instead, and why. Superseded text above is left as it was written.
+
+1. **§5.1, §5.7 the roots are immutable; mutable maps live in the image.** CTK-JS-005's card table covers only the
+   image (`[allocationStart, image end)`): the roots region must never point into the heap. A map that may gain a
+   transition or a PrototypeInfo at run time is therefore never a root: the `{}` map, the array maps, the closures'
+   function map and every built-in object's own map are image objects (named, through `IMAGE_OBJECTS`). The roots keep
+   the maps that never change: one per class with a single map (strings, FixedArray and its subclasses, the new
+   `DescriptorArray`, `TransitionArray`, `PropertyArray`, `AccessorPair`, `AccessorInfo`, `PrototypeInfo`), the
+   dictionary maps `ObjectMap` and `NullPrototypeObjectMap`, the global object's, and `BuiltinFunctionMap` (CTK-JS-003's
+   strict function map, a dictionary map, renamed: the built-in functions'). A PrototypeInfo is never stored on a root
+   map (§5.4's cache is skipped for a prototype whose map is a root). The `Map` grows to 72 bytes, so the roots no
+   longer fit below 2048: the host space moves to 4096 and the image to 8192 (`LAYOUT`).
+2. **§5.2 fields: offsets and allocation.** The collector visits a JSObject's words from its class's size up to its
+   map's `instanceSize` (CTK-JS-005 §5.9), so in-object slots follow the class's own fields and field index f < the
+   in-object count n is at `instanceSize - 8 × (n - f)` (V8's `GetInObjectPropertyOffset`), not `24 + 8f`: a subclass
+   (`JSArgumentsObject`, `JSRegExp`) keeps its fields and has in-object slots after them. rtq's `new` allocates a
+   class's size, so an object of a map with in-object slots is made by the extern macro `AllocateFromMap(map)`: the
+   map's `instanceSize` bytes from rtq's allocation path (`Rt.allocate`), the map stored, every other word Smi zero
+   (a valid tagged value for the collector; an in-object slot beyond `numberOfFields` is never read), then the class's
+   fields stored by rtq. A field at an offset computed at run time is read and written by the extern macros
+   `LoadTaggedField(o, offset)` and `StoreTaggedField(o, offset, v)` (§5.9's macro): the latter is the one store of a
+   tagged value that rtq's lowering does not see, so CTK-JS-005's `writeBarrier` is called in its binding at the merge.
+3. **§5.1 `unusedFields` → `numberOfFields`.** The map records how many of its descriptors are fields (the next
+   field's index) instead of the free slots. Whether the property array must grow is decided per object by its
+   length: a field index f ≥ n needs `f - n < properties.length`, else the array grows by 3 (V8's `kFieldsAdded`). Two
+   objects with one map may have property arrays of different lengths (after a delete of the last property moved one
+   back); both are correct.
+4. **§5.2 transitions: a TransitionArray or nothing.** `Map.transitions` is `undefined` or a TransitionArray (a FixedArray
+   of (key, details Smi, target map) triples); the single-transition encoding (a Map in the field) is a memory
+   optimization and is left out (principle 1). An elements-kind transition has the key Smi(kind) and details -1.
+5. **§5.2 accessor pairs live in dictionary mode.** Defining an accessor property (`get x() {}` in a literal,
+   `Object.defineProperty`, `defineProperties`) normalizes a fast-mode object first; descriptors of fast maps hold only
+   fields and the image's native accessors (AccessorInfo). V8 keeps AccessorPairs in descriptors; doing so here would
+   need accessor transitions, which exist for speed. acorn's `Parser.prototype` is therefore a dictionary.
+6. **§5.7 the built-in objects stay in dictionary mode** (CTK-JS-003's), each with its own image map. V8 makes them
+   fast after bootstrapping; that is unobservable and speeds lookups only. The program's own prototypes
+   (`Vec.prototype`) are fast.
+7. **§5.2 native accessors for functions.** Closures have the image map `FunctionMap` (fast, callable, constructor)
+   with three descriptors: `length` and `name` (AccessorInfo FunctionLength, FunctionName; read-only, not enumerable,
+   configurable) and `prototype` (AccessorInfo FunctionPrototype; writable, not enumerable, not configurable).
+   CTK-JS-003's hard-wired case in `GetOwnProperty` goes. The built-in functions (dictionary mode) get `length` and
+   `name` as data properties of their dictionaries in the image. An AccessorInfo shows as a data property (its value
+   read through its getter), as V8 shows its own.
+8. **§5.5 element indices are Smis.** An integer index is an element when it is in [0, 2^31 - 2]; an array index from
+   2^31 - 1 to 2^32 - 2 is stored as a named property (so it does not extend an array's `length`): a known difference
+   from the specification, for indices no corpus program or ladder package uses. Indexed accessors and read-only
+   indexed properties on prototypes are not consulted by element stores (V8's "no elements" protector assumes the
+   same, and invalidates when a program defines one; here such a program would see a difference).
+9. **§5.8 integrity levels are dictionary mode.** `Object.freeze`, `seal` and `preventExtensions` normalize the object
+   (named properties and, when it has any, elements) and clear the map's extensible bit on a copy of the map; V8 keeps
+   frozen objects fast with special transitions (`kFrozen`, `kSealed`), which exist for speed. `isFrozen`/`isSealed`
+   read the attributes, so they agree either way.
+10. **§5.3 function names: the listing's inferred names are empty.** V8's bytecode listing prints a function's debug
+   name, which for an anonymous function is the name its parser inferred from the context (`obj.method`,
+   `console.log.f`). Such a function's `name` property is `''`. Whole compilation takes a name that is identifiers
+   joined by dots for an inferred one and gives the function an empty name (`jsName` in `whole.ts`). A real name with
+   a dot (a computed key `['a.b']() {}`) is misread; no corpus program or ladder package has one.
+11. **§5.8 the inspector prints an error as `[Name: message]`.** node prints an error's stack, whose frames compiled
+   code does not have (node prints `[Error: boom]` itself for an error whose stack has no frames); an error's own
+   `stack`, when a program sets one, is printed as node prints it. Symbol keys, `Symbol.toStringTag`, Map, Set, typed
+   arrays and class constructors (`[class A]`) come with the tickets that add them (CTK-JS-006 for symbols and
+   collections).
+12. **§9, §12.2 iteration over arrays and strings comes here.** "Every corpus program compiles whole" needs the ops
+   `get_iterator`, `array_from`, `call_spread` and `construct_spread`, and V8's runtime functions
+   `ThrowIteratorResultNotAnObject` and `ThrowPatternAssignmentNonCoercible`. They are built without symbols
+   (`runtime/iterate.rtq`): an array, an arguments object, a string (or its wrapper) and the two iterator kinds
+   (`JSArrayIterator`, `JSStringIterator`, with %ArrayIteratorPrototype% and %StringIteratorPrototype% and their
+   `next`) are iterable as `Symbol.iterator` would make them; anything else is a TypeError "… is not iterable".
+   Array.prototype `keys`, `values` and `entries` return array iterators. CTK-JS-006 replaces `GetIterator`'s
+   type switch by the `Symbol.iterator` lookup and adds Set and Map. `[...array]` reads the array by index (its
+   iterator cannot have been changed without symbols).
+13. **§5.8 the library's extras and limits.** Built-in objects may have accessor properties (an AccessorPair in the
+   image: RegExp.prototype's getters). `Date` without `new`, with several arguments or with a string argument aborts
+   ("a feature this build does not support yet"), as does `String.prototype.split` with a RegExp separator and
+   console.log's `%j`, `%o`, `%O`. Math is the helper branch's (log/03-diary-math.md: V8's ieee754.cc, bit for bit).
+14. **§7.4 maps.js.** The pair "delete the last property" is left out: this runtime rolls the map back to the parent
+   (V8's rule), and node 22.23.5 prints `false` for it. maps.js builds no array or object literal: whole compilation
+   recovers a literal's boilerplate from the source, which a parser without V8's natives syntax (`%HaveSameMap`)
+   cannot read. The interpreter's `%HaveSameMap` compares the prototype, own keys in order with their attributes, and
+   extensibility.
+
+### 13.15–13.19 The integration with the regex engine and the collector, and PR #50's review (2026-12-09)
+
+15. **§5.8, §13.13 RegExp objects on CTK-JS-006's engine.** PR #48's `runtime/regexp.rtq` is the engine (parser,
+   compiler, backtracking matcher); this ticket's RegExp objects move to `runtime/regexp-object.rtq`. A JSRegExp's
+   `data` is the engine's `RegExpData`, compiled by `RegExpCompile(pattern, flags)` when the object is made: a literal
+   (the `regexp` op passes the flags as a string) and `RegExp(pattern, flags)` throw the engine's `SyntaxError` with
+   V8's message for bad flags or a bad pattern, and also for what the engine refuses (`u`, `v`, `d`). `flags` holds
+   `data.flags` (V8's bits); `source` the escaped pattern; `new RegExp(re)` takes the pattern from `re.data.source`.
+   A literal is compiled at each evaluation (CTK-JS-006's design keeps a site's RegExpData in an image slot; that is a
+   saving of time, left to it). `RegExp.prototype.exec` is RegExpBuiltinExec on `RegExpExecRaw` (lastIndex read with
+   ToLength, used and written back with `g` and `y`; the result an array of the captures with `index`, `input` and
+   `groups`, which is `undefined`: named groups are CTK-JS-006's), and `test` is RegExpExec (an own callable `exec`
+   first). The string methods that take a regular expression stay CTK-JS-006's. RegExp.prototype's keys are in node
+   22's order (`exec` after `constructor`; `toString`, `test`, then `unicodeSets`).
+16. **CTK-JS-005's collector over the object model.** `StoreTaggedField` (§13.2) calls the collector's write barrier
+   after its store. Every heap class is declared in rtq, so the collector's generated sizes and visitors cover the new
+   ones (DescriptorArray, TransitionArray, PropertyArray, AccessorPair, AccessorInfo, PrototypeInfo and the JSObject
+   subclasses), and a JSObject's in-object slots, from its class's size to its map's `instanceSize`, are visited as
+   tagged words (`AllocateFromMap` fills them with Smi zero). The collector's image is `[LAYOUT.allocationStart, image
+   end)` with the moved layout (§13.1); its descriptor sits after the roots, below the host space at 4096. The heap
+   verifier's rule 4 checks a map's invariants (`VerifyMap`: descriptors, field indices, transitions, back pointer)
+   and an object's (`VerifyObject`, §7.1: mode, fields, properties dictionary, elements as their kind says) in place
+   of only the properties dictionary, which a fast-mode object does not have. An object must therefore be valid at
+   every allocation: a packed array literal's elements are `undefined` until stored, not holes (a nested literal
+   allocates while the outer one is being filled). Test harnesses with a root stack
+   (`test/math-probes.ts`) set `m.gc.image` and run the root pass as `compileWhole` does.
+17. **§5.5, §13.8 inherited elements are consulted** (PR #50's review). An assignment `o[i] = v` where `o` has no own
+   element `i` walks the prototype chain before adding one, as the named path does: a setter (an AccessorPair element
+   of a prototype) is called with the original receiver; a read-only element, or a string wrapper's character, refuses
+   (TypeError in strict code); a writable data element lets the own element be added. The last sentence of §13.8 no
+   longer holds. The walk costs a few loads per prototype on every store that adds an element (V8 skips it with its
+   "no elements" protector, a speed-up left out).
+18. **§5.5 an array's length against non-configurable elements and `writable: false`** (PR #50's review).
+   `ArraySetLength` is the specification's: a shorter length deletes elements from the end and stops above the
+   highest non-configurable one (the length set just above it, and the assignment fails: "Cannot delete property 'k'
+   of [object Array]" in strict code, `false` from `defineProperty`); a length that is not writable refuses any other
+   length. `Object.defineProperty(a, 'length', { writable: false })` normalizes the array (§13.9: attributes other than
+   the defaults are dictionary mode) and sets the length entry's read-only bit; the length stays the native accessor
+   (`ArrayLength`), and an AccessorInfo whose entry is read-only refuses a store before its setter runs. An element
+   past a read-only length is refused (`SetElement`: "Cannot assign to read only property 'length' of object '[object
+   Array]'"; `DefineDataElement`, `DefineAccessorElement`: false). A fast array's length is always writable, so the
+   check is one map-bit test on that path.

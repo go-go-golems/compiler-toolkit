@@ -18,8 +18,9 @@
 // InitHeap (lib.ts) both write.
 //
 // CTK-JS-003 (design-doc/01 §5.1) grows this to the heap of rtq's classes: the roots (ROOT_MAPS, the oddballs with the_hole
-// and exception, the empty string and fixed array) at fixed addresses from 16, the host space from 2048, a program's
-// image from 4096 (image.ts), then the root stack and the allocation space. What the roots hold is generated from the
+// and exception, the empty string and fixed array) at fixed addresses from 16, the host space from 4096 (2048 before
+// CTK-JS-004 grew the Map), a program's
+// image from 8192 (image.ts), then the root stack and the allocation space. What the roots hold is generated from the
 // classes of runtime/*.rtq (classes.ts); the comments above describe the number world's three classes.
 //
 // Field offsets follow V8's convention: a field at byte offset k of an object at tagged pointer o is at o + k - 1, so
@@ -95,7 +96,10 @@ export interface RootMap {
   /** the image object that is the prototype of objects with this map (null: none, or not a JSReceiver) */
   prototype: string | null;
 }
-export const MAP_BITS = { callable: 1, constructor: 2, dictionary: 4, extensible: 8 } as const;
+export const MAP_BITS = { callable: 1, constructor: 2, dictionary: 4, extensible: 8, prototypeMap: 16, deprecated: 32 } as const;
+/** Map.bitField2: the elements kind in bits 0 to 3 (CTK-JS-004 design-doc/01 §5.5), the in-object slots in bits 8 to 15 */
+export const ELEMENTS_KIND = { packed: 0, holey: 1, dictionary: 2 } as const;
+export const bitField2 = (kind: number, inObject: number): number => kind | (inObject << 8);
 const plain = (cls: string): RootMap => ({ cls, bits: 0, prototype: null });
 export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   Map: plain('Map'),
@@ -110,17 +114,25 @@ export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   FixedArray: plain('FixedArray'),
   ByteArray: plain('ByteArray'),
   Context: plain('Context'),
+  DescriptorArray: plain('DescriptorArray'),
+  TransitionArray: plain('TransitionArray'),
+  PropertyArray: plain('PropertyArray'),
   SharedFunctionInfo: plain('SharedFunctionInfo'),
+  AccessorPair: plain('AccessorPair'),
+  AccessorInfo: plain('AccessorInfo'),
+  PrototypeInfo: plain('PrototypeInfo'),
+  // the maps of a class with several that never change at run time (CTK-JS-004 design-doc/01 §13.1: a map that may gain
+  // a transition or a PrototypeInfo is an image object, never a root)
   JSGlobalObject: { cls: 'JSGlobalObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'ObjectPrototype' },
-  SloppyFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
-  StrictFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
+  BuiltinFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
   ObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'ObjectPrototype' },
   NullPrototypeObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: null },
   // the regular-expression engine (runtime/regexp.rtq, CTK-JS-006 design-doc/01 §5.1.1)
   RegExpData: plain('RegExpData'),
   RegExpCompiler: plain('RegExpCompiler'),
 };
-const MAP_SLOT = 32;
+/** a root map's slot: a Map is 72 bytes with an i64 tagging */
+const MAP_SLOT = 72;
 const ODDBALL_SLOT = 32;
 const rootMapNames = Object.keys(ROOT_MAPS);
 const oddballBase = 16 + rootMapNames.length * MAP_SLOT;
@@ -149,8 +161,8 @@ export const LAYOUT = {
   false: ROOT_ADDRESS.false,
   /** the end of the roots */
   rootsEnd: emptyBase + 32,
-  hostSpace: 2048,
-  allocationStart: 4096,
+  hostSpace: 4096,
+  allocationStart: 8192,
   allocationLimit: 65536,
 } as const;
 if (LAYOUT.rootsEnd > LAYOUT.hostSpace) throw new Error(`the roots (to ${LAYOUT.rootsEnd}) overlap the host space`);
@@ -191,7 +203,14 @@ export function fixedObjects(t: Tagging, info: ClassInfo = classInfo()): { at: n
         [info.offset('Map', 'instanceType'), 'i32', info.instanceType(m.cls)],
         [info.offset('Map', 'instanceSize'), 'i32', info.instanceSize(m.cls)],
         [info.offset('Map', 'bitField'), 'i32', m.bits],
+        [info.offset('Map', 'bitField2'), 'i32', m.bits & MAP_BITS.dictionary ? ELEMENTS_KIND.holey : 0],
         [info.offset('Map', 'prototype'), 'tagged', nul],
+        [info.offset('Map', 'ownDescriptors'), 'i32', 0],
+        [info.offset('Map', 'numberOfFields'), 'i32', 0],
+        [info.offset('Map', 'descriptors'), 'tagged', root('empty_fixed_array')],
+        [info.offset('Map', 'transitions'), 'tagged', root('undefined')],
+        [info.offset('Map', 'backPointer'), 'tagged', root('undefined')],
+        [info.offset('Map', 'prototypeInfo'), 'tagged', root('undefined')],
       ] as FixedField[],
     };
   };

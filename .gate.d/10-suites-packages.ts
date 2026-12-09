@@ -17,6 +17,8 @@ interface TestSpec {
   arch?: Arch[];
   jobs?: number;
   minutes?: number;
+  /** its timeout in minutes (default 20) */
+  timeout?: number;
   data?: string[];
   /** data its jobs fetch first (02-data.ts, g.fetch) */
   fetch?: string[];
@@ -68,7 +70,12 @@ const TESTS: TestSpec[] = [
   // RegExp (4 tests; mid's is skipped with checks on) and the case table against its toUpperCase/toLowerCase (2).
   // CTK-JS-005: the precise collector on random graphs, broken heaps and a too-small to-space, on mid's interpreter and
   // Wasm (gc.test.ts, 9 tests; its programs under stress are stress/js-gc's)
-  { ws: 'apps/js', expect: { 'checks-off': at(321), 'checks-on': at(320) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // CTK-JS-004: 340 tests (the object model, the inspector, the library, Math); 1061 s and 4 GB on bling before the
+  // whole programs ran on WebAssembly alone under TK_CHECKS (j2630, 2026-12-09); with the collector, the regex engine
+  // and two more corpus programs (regexps.js, indexed.js) 365 tests, one of them skipped with checks on: 1050 s and 7.1
+  // GB on uu (j2955), 1189 s on bling (j2943), and a first job on uu stopped at the 20-minute timeout (j2942; checkpoint
+  // r2930, 2026-12-09). Timeout 40: 365 tests, both modes in one job, measured about 19 minutes at 4 workers
+  { ws: 'apps/js', expect: { 'checks-off': at(365), 'checks-on': at(364) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -105,7 +112,7 @@ export default (g: GateConfig) => {
       upTo: 8,
       env: { CTK_TEST_JOBS: '{jobs}' },
       minutes: t.minutes ?? 0.3,
-      timeout: 20,
+      timeout: t.timeout ?? 20,
       workspaces: [t.ws],
       ...(t.data ? { data: t.data } : {}),
       ...(t.fetch ? { fetch: t.fetch } : {}),
@@ -145,16 +152,20 @@ export default (g: GateConfig) => {
     report: 'records',
     arch: ['x64', 'arm64'],
     jobs: 1,
-    // 5 to 16 s for the seven rungs, about 400 MB (the job database, 2026-12-09); compiled columns will add to it
-    minutes: 0.3,
-    timeout: 10,
+    // with the compiled columns (CTK-JS-004: every rung compiles whole), 92 s and 1.5 GB on bling (j2632, 2026-12-09);
+    // with the collector and three compiled rungs, 310 s and 2.5 GB on uu, 172 s on bling (j2949, j2950, r2930)
+    minutes: 5.5,
+    timeout: 15,
     workspaces: ['apps/js'],
     // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code
     inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },
     fetch: ['node-22.23.5', 'js-ladder'],
-    // the compiled columns (mid, wasm, native: CTK-JS-003) are reported, not expected: no rung compiles whole before
-    // CTK-JS-004, which adds their minimums
-    expect: { interp: at(7) },
+    // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, fast-deep-equal prints
+    // node's output, and ms and picomatch with RegExp exec and test on CTK-JS-006's engine (gate r2918); the others
+    // need CTK-JS-006's library (JSON, Symbol, the string methods with regular expressions)
+    expect: { interp: at(7), mid: at(3), wasm: at(3), native: at(3) },
+    // the compiled columns of the other six rungs are known failures until CTK-JS-006; interp's minimum is every rung
+    failuresAllowed: "the compiled columns' failing rungs need CTK-JS-006's library (JSON, Symbol, regular expressions): the pass counts are the gate, interp's all seven rungs",
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

@@ -1,0 +1,442 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "ctk039-x-nopoll",
+ "started": "2026-12-08T23:23:52.476Z",
+ "finished": "2026-12-08T23:25:18.751Z",
+ "commit": "7f56903+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   3.89,
+   2.19,
+   1.78
+  ],
+  "loadavg_end": [
+   2.07,
+   2.07,
+   1.78
+  ]
+ },
+ "tools": {},
+ "config": {
+  "rounds": 5,
+  "calls": 0,
+  "warmup": 1,
+  "baseline": "clang",
+  "workloads": [
+   "coremark/coremark-2k-performance",
+   "embench/huffbench",
+   "embench/picojpeg",
+   "embench/wikisort",
+   "zlib/zbench",
+   "chibicc/chibicc",
+   "micropython/micropython-nothrow"
+  ],
+  "builds": [
+   "clang",
+   "ours"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-08T23:23:52.479Z",
+   "seconds": 17.3,
+   "clock_mhz": 3792,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0.1,
+    "cpu29": 0.1,
+    "cpu30": 0.4,
+    "cpu31": 0.1
+   }
+  },
+  {
+   "round": 2,
+   "started": "2026-12-08T23:24:09.768Z",
+   "seconds": 17.3,
+   "clock_mhz": 3792,
+   "interference": {
+    "cpu12": 0.6,
+    "cpu13": 0.2,
+    "cpu14": 0.5,
+    "cpu28": 1.7,
+    "cpu29": 0.8,
+    "cpu30": 0.6,
+    "cpu31": 0.6
+   }
+  },
+  {
+   "round": 3,
+   "started": "2026-12-08T23:24:27.054Z",
+   "seconds": 17.2,
+   "clock_mhz": 3797,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0.1,
+    "cpu14": 0,
+    "cpu28": 0.1,
+    "cpu29": 0,
+    "cpu30": 0.2,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 4,
+   "started": "2026-12-08T23:24:44.298Z",
+   "seconds": 17.2,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0.1,
+    "cpu14": 0.1,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0.1,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 5,
+   "started": "2026-12-08T23:25:01.528Z",
+   "seconds": 17.2,
+   "clock_mhz": 3797,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0.1,
+    "cpu14": 0,
+    "cpu28": 0.1,
+    "cpu29": 0,
+    "cpu30": 0.1,
+    "cpu31": 0
+   }
+  }
+ ],
+ "cells": [
+  {
+   "workload": "coremark/coremark-2k-performance",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    4321387575,
+    4224129971,
+    4226659044,
+    4215764443,
+    4222584535
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 4224129971,
+   "min": 4215764443,
+   "max": 4321387575,
+   "spread": 0.02500470693968616,
+   "noisy": false
+  },
+  {
+   "workload": "coremark/coremark-2k-performance",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    4549935640,
+    4588575133,
+    4577541770,
+    4571622565,
+    4572016306
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 4572016306,
+   "min": 4549935640,
+   "max": 4588575133,
+   "spread": 0.008451302535665103,
+   "noisy": false
+  },
+  {
+   "workload": "embench/huffbench",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    398214450,
+    395134293,
+    392089840,
+    395133035,
+    397260772
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 395134293,
+   "min": 392089840,
+   "max": 398214450,
+   "spread": 0.015500072022349121,
+   "noisy": false
+  },
+  {
+   "workload": "embench/huffbench",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    467858228,
+    464961412,
+    466762706,
+    469647125,
+    463668148
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 466762706,
+   "min": 463668148,
+   "max": 469647125,
+   "spread": 0.012809457403394177,
+   "noisy": false
+  },
+  {
+   "workload": "embench/picojpeg",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    349688068,
+    351486917,
+    349664488,
+    349449067,
+    357329862
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 349688068,
+   "min": 349449067,
+   "max": 357329862,
+   "spread": 0.022536642571401665,
+   "noisy": false
+  },
+  {
+   "workload": "embench/picojpeg",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    699157458,
+    699669372,
+    722577643,
+    700635874,
+    702262639
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 700635874,
+   "min": 699157458,
+   "max": 722577643,
+   "spread": 0.03342704230414556,
+   "noisy": false
+  },
+  {
+   "workload": "embench/wikisort",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    56032710,
+    55976994,
+    57414200,
+    56210290,
+    55922266
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 56032710,
+   "min": 55922266,
+   "max": 57414200,
+   "spread": 0.02662612606100972,
+   "noisy": false
+  },
+  {
+   "workload": "embench/wikisort",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    71715418,
+    69218917,
+    67544706,
+    69495778,
+    68187810
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 69218917,
+   "min": 67544706,
+   "max": 71715418,
+   "spread": 0.060253933184190096,
+   "noisy": false
+  },
+  {
+   "workload": "zlib/zbench",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1560686376,
+    1581762824,
+    1564022278,
+    1593114540,
+    1575662540
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1575662540,
+   "min": 1560686376,
+   "max": 1593114540,
+   "spread": 0.02058065301216084,
+   "noisy": false
+  },
+  {
+   "workload": "zlib/zbench",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1902423735,
+    1917005373,
+    1913800649,
+    1915140914,
+    1911609939
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1913800649,
+   "min": 1902423735,
+   "max": 1917005373,
+   "spread": 0.007619204229875878,
+   "noisy": false
+  },
+  {
+   "workload": "chibicc/chibicc",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    479280868,
+    494667084,
+    478563285,
+    472045281,
+    473090828
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 478563285,
+   "min": 472045281,
+   "max": 494667084,
+   "spread": 0.04727024347469531,
+   "noisy": false
+  },
+  {
+   "workload": "chibicc/chibicc",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    465810001,
+    465123880,
+    459835519,
+    458991140,
+    462161388
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 462161388,
+   "min": 458991140,
+   "max": 465810001,
+   "spread": 0.014754285357997063,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    695015627,
+    702201683,
+    698932178,
+    699786986,
+    695636607
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 698932178,
+   "min": 695015627,
+   "max": 702201683,
+   "spread": 0.01028147826955536,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    980746016,
+    977559227,
+    977992312,
+    973876616,
+    975665829
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 977559227,
+   "min": 973876616,
+   "max": 980746016,
+   "spread": 0.007027093408019154,
+   "noisy": false
+  }
+ ]
+}

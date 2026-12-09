@@ -23,6 +23,7 @@ import { judgeRequest, renderVerdict } from '../src/verdict.ts';
 import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
 import { until } from './sched-helpers.ts';
+import { query } from '../src/db.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, '..');
@@ -55,6 +56,7 @@ const SUITES: Suite[] = [
   suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
   // runners that die before their first line: listed, and run whole (CTK-035)
   suite('crashing', 'crash'),
+  suite('spinning', 'spin', { argv: ['node', RUNNER, 'spin', '120'] }),
   suite('crashing-whole', 'crash', { list: undefined }),
   // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
   suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
@@ -262,6 +264,44 @@ test('remote: a campaign runs enforced, on its declared inputs: a read outside f
     assert.equal(proven(remote), 0);
   } finally {
     ex.d.stop();
+    await remote.close();
+  }
+});
+
+test("remote: the executor samples a job's CPU and memory, its end carries them, and the job database has them (CTK-037)", { skip: process.platform !== 'linux' ? 'needs /proc' : false }, async () => {
+  const root = hostRoot('usage');
+  const db = join(root, 'gate.db');
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: [] }, cpus: [] }], state: join(root, 'state'), enforce: false, db });
+  let d: Hostd | null = null;
+  const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
+  d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+  remote.attach('here', link);
+  d.start();
+  try {
+    // twenty items, each a 120-ms busy loop: about 2.4 s of CPU in one runner under its agent
+    const v = await remote.report((await remote.submit(request('checkpoint', [demand('spinning')]))).id);
+    assert.equal(v.verdict, 'pass', jobsOf(remote, root));
+    remote.save();
+    const [cpu, rss, procs, samples] = query(db, "SELECT cpu_ms, peak_rss_kb, peak_procs, samples FROM jobs WHERE family = 'spinning'").rows[0] as number[];
+    // sampled every second: what ran after the last sample is not counted
+    assert.ok(cpu! >= 1_000 && cpu! < 20_000, `cpu ${cpu} ms`);
+    assert.ok(rss! >= 20_000, `rss ${rss} KiB`);
+    assert.ok(procs! >= 2, `${procs} processes (the agent and its runner)`);
+    assert.ok(samples! >= 1);
+    const job = [...remote.sched.jobs.values()].find(j => j.family === 'spinning')!;
+    const usage = JSON.parse(readFileSync(join(root, 'gated', 'jobs', `${remote.serverId}-${job.id}`, 'usage.json'), 'utf8')) as { cpuMs: number; samples: unknown[] };
+    assert.equal(usage.cpuMs, cpu);
+    assert.equal(query(db, `SELECT count(*) FROM job_samples WHERE job = '${job.id}'`).rows[0]![0], usage.samples.length);
+    // a second load sample has the host's busy CPUs since the first (the executor sent one when it started)
+    d.sample();
+    await until('the second load sample', () => {
+      remote.save();
+      return Number(query(db, 'SELECT count(*) FROM host_samples WHERE busy IS NOT NULL').rows[0]![0]) > 0;
+    });
+    const [busy, gateCpus, slots] = query(db, 'SELECT busy, gate_cpus, slots FROM host_samples WHERE busy IS NOT NULL').rows[0] as number[];
+    assert.ok(busy! >= 0 && gateCpus! >= 1 && slots === 4, `busy ${busy}, ${gateCpus} gate CPUs, ${slots} slots`);
+  } finally {
+    d.stop();
     await remote.close();
   }
 });

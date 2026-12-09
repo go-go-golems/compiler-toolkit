@@ -59,7 +59,7 @@ interpreter; a rung runs when the interpreter prints what node printed. `npm run
 into the third-party directory (never into the repository) and prints, per rung, whether it runs and the functions
 translated, and the program compiled whole on each engine (columns `mid`, `wasm`, `native`), or the ops that keep it
 from compiling. The rungs, in order: ms, fast-deep-equal, cookie, semver, picomatch, acorn, React's `renderToString`.
-The gate runs it as the suite `ladder/js`.
+The gate runs it as the suite `ladder/js` on every `test` (and later events) of a change that reaches apps/js.
 
 `corpus/<name>.js` is a program, `<name>.listing` the listing of its own functions and `<name>.stdout` what node
 printed for it; `npm run corpus` makes the last two again.

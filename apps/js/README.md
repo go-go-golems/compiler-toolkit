@@ -53,7 +53,7 @@ driver (`ladder/drivers/<rung>.js`) bundled with its packages by esbuild, captur
 interpreter; a rung runs when the interpreter prints what node printed. `npm run ladder [rung…]` downloads the packages
 into the third-party directory (never into the repository) and prints, per rung, whether it runs and the functions
 translated. The rungs, in order: ms, fast-deep-equal, cookie, semver, picomatch, acorn, React's `renderToString`. The
-gate runs it as the suite `ladder/js`.
+gate runs it as the suite `ladder/js` on every `test` (and later events) of a change that edits apps/js.
 
 `corpus/<name>.js` is a program, `<name>.listing` the listing of its own functions and `<name>.stdout` what node
 printed for it; `npm run corpus` makes the last two again.

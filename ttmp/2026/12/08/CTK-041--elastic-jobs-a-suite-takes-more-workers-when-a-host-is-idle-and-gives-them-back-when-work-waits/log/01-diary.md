@@ -153,3 +153,31 @@ passed in each).
 - with `CTK_TEST_JOBS=2`, at 0 5 444 447 889 902 ms.
 
 `tools/bench`'s `npm test` passes with the variable set and unset.
+
+## 3. The baseline, before deploying
+
+From the job database on uu, before CTK-041 (`npm run gate -- db …`; jobs of the last week with more than 100
+items):
+
+| family (native) | jobs | mean s | min s | max s | mean p90 threads | cores | mean peak RSS GiB |
+|---|---|---|---|---|---|---|---|
+| corpus/c-testsuite | 34 | 65 | 51 | 91 | 1.59 | 2 | 0.71 |
+| corpus/torture | 36 | 128 | 1 | 230 | 2.08 | 4 | 1.77 |
+| libc-test | 20 | 176 | 64 | 266 | 1.37 | 1 | 1.28 |
+
+The `npm test` suites, jobs of 30 s or more over two days, split at the CTK-040 deployment (23:11 UTC). "Floating"
+means jobs ran on every gate CPU, and `node --test` then ran up to 23 files at once:
+
+| family | CPUs | jobs | mean s | min s | mean p90 threads |
+|---|---|---|---|---|---|
+| test/apps/c | floating | 3 | 306 | 290 | 11.58 |
+| test/apps/c | pinned | 41 | 232 | 43 | – |
+| test/apps/wasm | floating | 3 | 81 | 74 | 12.76 |
+| test/apps/wasm | pinned | 29 | 81 | 60 | – |
+| test/apps/workbench | floating | 2 | 243 | 220 | 2.92 |
+| test/apps/workbench | pinned | 21 | 164 | 146 | 2.64 |
+| test/tools/gate | floating | 5 | 44 | 41 | 3.36 |
+| test/tools/gate | pinned | 19 | 39 | 30 | 2.68 |
+
+The floating runs are few and ran beside more work, but none was faster. Running 23 files at once bought nothing and
+used 12 threads, so `--test-concurrency={jobs}` with `upTo: 8` costs these suites nothing measurable.

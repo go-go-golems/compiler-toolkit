@@ -1,0 +1,35 @@
+not translated: f0 @31: CreateObjectLiteral [6], [4], #41: the literal's boilerplate: its contents are not in the listing
+not translated: Item @11: CreateObjectLiteral [2], [2], #41: the literal's boilerplate: its contents are not in the listing
+not translated: f1 @11: CreateObjectLiteral [1], [2], #41: the literal's boilerplate: its contents are not in the listing
+not translated: __require @3: its handler table: try, catch and finally are not translated yet
+not translated: ../../../../../../home/manuel/code/wesen/2026-06-15--learn-grids/site/node_modules/react/cjs/react.production.js @319: CreateObjectLiteral [30], [30], #41: the literal's boilerplate: its contents are not in the listing
+not translated: ReactElement @5: CreateObjectLiteral [1], [2], #41: the literal's boilerplate: its contents are not in the listing
+not translated: f2 @501: CreateObjectLiteral [53], [44], #41: the literal's boilerplate: its contents are not in the listing
+not translated: defineDeprecationWarning @28: CreateObjectLiteral [4], [6], #41: the literal's boilerplate: its contents are not in the listing
+not translated: getComponentNameFromType @335: its handler table: try, catch and finally are not translated yet
+not translated: getTaskName @38: its handler table: try, catch and finally are not translated yet
+not translated: f3 @97: CreateObjectLiteral [11], [14], #8: the literal's boilerplate: its contents are not in the listing
+not translated: ../../../../../../home/manuel/code/wesen/2026-06-15--learn-grids/site/node_modules/react-dom/cjs/react-dom-server-legacy.node.production.js @1372: CreateArrayLiteral [190], [70], #4: no translation yet
+not translated: createResumableState @0: CreateObjectLiteral [0], [0], #8: the literal's boilerplate: its contents are not in the listing
+not translated: createFormatContext @0: CreateObjectLiteral [0], [0], #41: the literal's boilerplate: its contents are not in the listing
+not translated: pushStartInstance @5553: CreateObjectLiteral.Wide [122], [344], #12: the literal's boilerplate: its contents are not in the listing
+not translated: createRenderState @206: CreateObjectLiteral [15], [43], #41: the literal's boilerplate: its contents are not in the listing
+not translated: getComponentNameFromType#2 @310: its handler table: try, catch and finally are not translated yet
+not translated: pushTreeContext @138: CreateObjectLiteral [3], [28], #41: the literal's boilerplate: its contents are not in the listing
+not translated: createRenderTask @85: CreateObjectLiteral [4], [20], #41: the literal's boilerplate: its contents are not in the listing
+not translated: createPendingSegment @0: CreateObjectLiteral [0], [0], #12: the literal's boilerplate: its contents are not in the listing
+not translated: pushComponentStack @27: CreateObjectLiteral [2], [5], #41: the literal's boilerplate: its contents are not in the listing
+not translated: renderElement @1083: its handler table: try, catch and finally are not translated yet
+not translated: retryNode @309: its handler table: try, catch and finally are not translated yet
+not translated: renderChildrenArray @130: its handler table: try, catch and finally are not translated yet
+not translated: renderNode @40: its handler table: try, catch and finally are not translated yet
+not translated: safelyEmitEarlyPreloads @3: its handler table: try, catch and finally are not translated yet
+not translated: performWork @86: its handler table: try, catch and finally are not translated yet
+not translated: flushCompletedQueues @3: its handler table: try, catch and finally are not translated yet
+not translated: startFlowing @62: its handler table: try, catch and finally are not translated yet
+not translated: abort @51: its handler table: try, catch and finally are not translated yet
+not translated: renderToStringImpl @193: CreateObjectLiteral [10], [32], #41: the literal's boilerplate: its contents are not in the listing
+uncaught Error: function f0 has no IR: node never called it during the capture, or it uses a bytecode the translator does not support
+DIFFERENT from node, which printed:
+<ul><li class="item">a<!-- -->: <!-- -->1</li><li class="item">b&lt;c<!-- -->: <!-- -->2</li></ul>
+

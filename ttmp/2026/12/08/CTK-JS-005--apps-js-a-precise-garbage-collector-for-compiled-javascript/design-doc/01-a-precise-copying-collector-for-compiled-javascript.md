@@ -164,7 +164,7 @@ A function that holds tagged values across a collecting call reserves *n* words 
 tagged values live across any one of its collecting calls:
 
 ```
-prologue:  base = global.get root_sp;  global.set root_sp, base + 8n;  memory.fill base, 0, 8n
+prologue:  base = global.get root_sp;  global.set root_sp, base + 8n
            (base + 8n > root_stack_limit: Abort("root stack overflow"))
 each collecting call c with tagged values v₁…vₖ live across it:
            i64.store volatile base + 8i, vᵢ      (i = 0…k-1; words k…n-1 stored as 0)
@@ -176,18 +176,32 @@ each ret:  global.set root_sp, base
 Since CTK-JS-003's exceptions are ordinary returns, every way out of a function restores `root_sp`; a trap ends the
 program and needs no unwinding.
 
+*As built (phase A, 2026-12-08):* the prologue does not clear the area. Every collecting call writes all n words
+(its k values, then zeros), and a collection happens only inside a collecting call, so no word of the area is read
+before it is written; a `memory.fill` per call would buy nothing. The other ways out besides `ret` (`tail.call`,
+`tail.call_indirect`, `exn.propagate`, which compiled JavaScript does not use) restore `root_sp` too.
+
 **The pass.** `keepGcRoots` gains a precise mode in `packages/mid` (a toolkit package change, with its own tests):
 
 ```ts
 keepGcRoots(ir, {
   mode: 'precise',
-  /** the values that hold tagged values (the front end's side table) */
+  /** the values that hold tagged values (default: the side table GC_ROOT, exported by packages/mid) */
   isRoot: (v: V) => boolean,
   /** the functions that may collect, by name; a call reaches one transitively (as today) */
   collectors: ['CollectGarbage'],
-  rootStack: { sp: 4, limit: { global: 5 }, abort: 'Abort' },
+  /** the root stack by its globals; `overflow` names a function () → () called before the trap */
+  rootStack: { sp: 4, limit: 5, overflow: 'RootStackOverflow' },
 });
 ```
+
+*As built (phase A):* `rootStack.limit` is a global index, and the overflow is a function the front end names (apps/js's
+records the abort reason and reports it), followed by a trap the pass makes: the pass cannot build apps/js's `Abort`.
+The set of roots is `isRoot`'s values **closed under block parameters and `select`**: a block parameter one of whose
+incoming arguments is a root is a root, and so is a `select` of one. Front ends then mark only the values they make
+(rtq's expressions, tjs's tagged values, function parameters); the block parameters mid's SSA builder makes for their
+variables, and the joins of `Rt`'s labels, follow. Constants are never saved (they do not move, and are rematerialized).
+A function parameter is a value like any other: a callee saves its own tagged parameters across its collecting calls.
 
 What changes against the conservative mode:
 
@@ -322,6 +336,10 @@ table. No backend change.
    native code — the shape of apps/c's `gcroots.test.ts`, whose list program prints "roots missed" without the pass.
    Also: the SSA repair at a merge (a value reloaded on one path only), a value live across two calls, an inlined
    callee, and the derived-pointer check rejecting a crafted function.
+   *As built:* on mid's interpreter (with and after `optimizeMid`); packages/mid cannot reach the backends, which
+   depend on it, so Wasm and native code are covered by apps/js's stress runs of whole programs (§7.4), which run the
+   pass's output on both. The guide of `packages/toolkit` has no section on mid's passes; `keepGcRoots` is documented
+   by its module header (`packages/mid/src/opt/gcroots.ts`), which describes both modes.
 2. **The verifier** catches each of six deliberately broken heaps (a dangling field, a forwarding word, a clean card
    with a heap pointer, a root-stack word that is not a valid pointer, a class with a missing visitor field, a string
    that breaks CTK-JS-003's invariant).

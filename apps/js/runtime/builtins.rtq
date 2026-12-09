@@ -319,6 +319,24 @@ builtin ObjectConstructor(closure: Object, receiver: Object, newTarget: Object, 
   Abort(5);
 }
 
+// Object.is: SameValue (NaN is NaN, 0 is not -0, strings by contents)
+builtin ObjectIs(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: Object = GetArgument(argc, argv, 0);
+  const b: Object = GetArgument(argc, argv, 1);
+  if (IsNumber(a) && IsNumber(b)) {
+    const x: float64 = NumberValue(a);
+    const y: float64 = NumberValue(b);
+    if (x != x) {
+      return SelectBooleanConstant(y != y);
+    }
+    return SelectBooleanConstant(Float64ToBits(x) == Float64ToBits(y));
+  }
+  if (Is<String>(a) && Is<String>(b)) {
+    return SelectBooleanConstant(StringEqual(UnsafeCast<String>(a), UnsafeCast<String>(b)));
+  }
+  return SelectBooleanConstant(a == b);
+}
+
 // Function(...): compiling source at run time is outside this engine
 builtin FunctionConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   Abort(5);

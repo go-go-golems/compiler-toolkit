@@ -35,7 +35,7 @@ const CASES: [string, string, number[][]][] = [
 for (const optimize of [false, true])
   test(`integer functions: mid${optimize ? " after mid's optimizer" : ''} and Wasm compute what the interpreter computes, or trap`, async () => {
     for (const [program, name, argLists] of CASES) {
-      const { module } = translate(importProgram(fixture(program).listing));
+      const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
       const low = lowerIntegers(module);
       assert.ok(low.names.includes(name), `${name}: ${low.rejected.get(name)}`);
       if (optimize) optimizeMid(low.ir);
@@ -105,7 +105,7 @@ test('provenance: a mid value traces back to the bytecode instruction it came fr
 
 test('integer functions as native code: the same numbers, the same traps', { skip: NO_NATIVE }, () => {
   for (const [program, name, argLists] of CASES) {
-    const low = lowerIntegers(translate(importProgram(fixture(program).listing)).module);
+    const low = lowerIntegers(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     const ctx: { call(f: number, args: unknown[]): unknown[] } = { call: (f, args) => low.ir.run(low.names[f], args, ctx) as unknown[] };
     const native = nativeInstance(low);
     const sig = { params: argLists[0].map(() => 'i32' as const), results: ['i32' as const] };

@@ -798,3 +798,73 @@ node's output. Made concrete:
    same features.
 5. **rtq's effect lattice gains `throws`**, and rtq gains `try … catch` and `@abstract` (all three as Torque has
    them). The rtq document (§7) is the place to record them when this ticket builds them.
+
+## 13. Changes made while building (2026-12-08)
+
+The decisions above stand except where this section says otherwise; each entry names the section it changes, what was
+built instead, and why. Superseded text above is left as it was written.
+
+1. **§5.1 host space** — *superseded:* "host space | 1024". The roots outgrew 1024 bytes (18 maps of 32 bytes, 6
+   oddballs of 32 bytes, the empty string and the empty fixed array from 16): host space starts at 2048. The roots'
+   *addresses* are a hand-kept list in heap.ts (`ROOT_MAPS`, `ROOT_ADDRESS`); their *contents* come from the rtq classes
+   (`fixedObjects`, classes.ts), so a class change cannot desynchronize them.
+2. **§5.1 memory** — the image is followed by the **root stack** (1 MiB, globals 4 and 5), then the heap (4 MiB at
+   first; `allocate` grows memory by at least 16 pages up to 1 GiB). Globals as designed: 0 top, 1 limit, 2
+   pending_exception, 3 gc_interval, 4 root_sp, 5 root_limit; CTK-JS-002's `abort` moved from 2 to 6.
+3. **§5.6.4, §5.10 calls** — *superseded:* direct calls of known callees. In a whole program **every call is a uniform
+   call** (`f#call(closure, receiver, newTarget, argc, argv)`, the arguments on the root stack, through `CallFunction`
+   and `call_indirect`). Each JavaScript function has only this entry; its declared parameters are read with
+   `argument {index}` (undefined past argc). Simpler, one calling convention, and speed is not measured in this work
+   (the user, 2026-12-08). Direct entries come back with the optimizing tier.
+4. **§5.10 tjs ops** — *superseded:* one tjs op per operation (`load_global`, `create_context`, `load_named`, …). Built:
+   one op `runtime_call {builtin}` for every operation that is a call of an rtq builtin with a tagged result (the
+   wrappers of runtime/js.rtq return `undefined` where the operation gives nothing), plus `string_constant`,
+   `argument`, `call_js`, `construct_js`, `create_closure`, `raise`, `take_exception`, and the terminators `throw` and
+   `catch_branch`. Contexts and closures are builtin calls (`AllocateContext`, `LoadContextSlot`, `StoreContextSlot`,
+   `FunctionContext`, `CreateClosure`), not inline code: the same reason as 3.
+5. **§5.7.3 handler edges** — *superseded:* `check_exception` as a tjs terminator. CTK-JS-001 chose the first form
+   (explicit edges): a throwing ign op inside a try ends its block with `catch_branch handler, continuation`. tjs keeps
+   that terminator; the lowering sends every op of such a block that may throw (one ign op may become several tjs ops)
+   to the handler edge when it threw, and `catch_branch` itself becomes a jump to the continuation. Outside a try, a
+   throwing op branches to the function's cold propagation block (`ret exception`). Whether an rtq builtin may throw is
+   the checker's `throws` set; the test is `result == exception` for a tagged result, `pending_exception != the_hole`
+   otherwise. `swap_message` (SetPendingMessage) gives `undefined`: the message object is opaque. ign's `switch` (V8's
+   SwitchOnSmiNoFeedback, finally's completion token) is a chain of Smi comparisons.
+6. **§5.8 Abort** — *superseded:* "writes the message … and calls `proc_exit(70)`". Built: `Abort` (rt.abort and rtq's
+   `Abort`) calls `ReportAbort(reason)`, which writes `ctk-js: abort: <reason>` to standard error, then traps; the
+   engines report the trap as exit status 134 (apps/c's `TRAP_EXIT`). Only `fd_write` is imported; `proc_exit` is not
+   needed.
+7. **§5.6.3 stubs** — a closure of a function without IR calls `NoIRStub`, which throws an `Error` with the
+   interpreter's text (as designed). A function the whole-program translation **refuses** (an op of a later ticket)
+   calls `NotCompiledStub`, which aborts: the program runs until it reaches one, and `run --whole --stats` names the op.
+8. **§5.9 CLI** — *superseded:* `run --engine mid|wasm|native|interp`. `--engine` already selects the engine of
+   CTK-JS-002's mixed mode (`--compiled`); whole programs are `run <program> --whole [--engine mid|wasm|native]
+   [--check] [--stats]` (default wasm). The engines are apps/c's WASI runners (open question 10, decided: imported from
+   apps/c, which now exports `./run/interp` and `./run/native`).
+9. **§12 change 3** — decided: whole programs use **speculate-nothing everywhere** (generic versions only); int32
+   versions with a bailout to the generic version are left to the optimizing tier.
+10. **§9 the exceptions program** — CTK-JS-001 added a corpus `exceptions.js` (arrays, `JSON`, `instanceof`), so this
+    ticket's array-free exceptions program is **`trycatch.js`**. It does not print `x is not a function` (open question 8:
+    V8 names the callee's source text); it prints `Invalid string length` instead.
+11. **`new`** — `construct` compiles for the built-in constructors only (`Error` and its kin; shared function info flag
+    bit 3 "built-in"): `Construct` calls their code with `new.target`. A constructor written in JavaScript aborts
+    (CTK-JS-004's object model).
+12. **`**`** — V8's `pow` (`Float64Pow`, a port of base::ieee754::pow) was brought forward from CTK-JS-006: logic.js uses
+    `**`.
+13. **§5.2.5 case mapping and localeCompare** — *superseded:* open question 4's "left as code-unit order".
+    `localeCompare` is **not provided** (a wrong order is worse than a missing method). Case mapping covers ASCII,
+    Latin-1, Greek and Cyrillic's simple mappings as code (`ToLowerUnit`, `ToUpperUnit` in strmethods.rtq); `ß` → `SS`
+    and the accented Greek letters are not mapped. CTK-JS-006 generates the full table (it needs one for regular
+    expressions); the two are reconciled to one table at its merge.
+14. **block and catch contexts** — ign does not know their size (`slots: -1`); a whole program gives them the most slots
+    any of its functions uses (plus the header).
+15. **format.js** — `console.log('%s', f)` prints a function's source text in node (`String(f)`), which compiled code
+    does not have (open question 3): format.js does not use it. A function expression is named by its variable
+    `nameless`, not `anonymous`: the interpreter (runtime.ts) and whole.ts map the name of a never-compiled function
+    `anonymous` to the empty name, which is wrong for a function really named `anonymous` (an open question for the
+    front end).
+16. **§9 the gate** — `npm run gate -- affected` does not exist; the gates are `npm run gate -- test --base …` while
+    working and `checkpoint` at the end (the coordinator, 2026-12-08).
+17. **the ladder** — the compiled columns are record keys `mid`, `wasm` and `native` beside `interp`; a rung whose
+    program does not compile whole fails each column with the ops that refused its functions (`regexp 5, array_literal
+    2, …`), and the gate expects 0 passes in them for now.

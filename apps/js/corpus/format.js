@@ -18,10 +18,10 @@ console.log('%', 1);
 console.log();
 console.log('');
 function named() {}
-const anonymous = function () {};
+const nameless = function () {};
 const arrow = () => 1;
-console.log(named, anonymous, arrow, function () {}, console.log);
-console.log(typeof named, typeof console.log, named.name, anonymous.name, arrow.name, named.length, console.log.name);
+console.log(named, nameless, arrow, function () {}, console.log);
+console.log(typeof named, typeof console.log, named.name, nameless.name, arrow.name, named.length, console.log.name);
 function makeCounter(start) {
   let n = start;
   return function next(step) {

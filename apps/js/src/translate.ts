@@ -20,6 +20,7 @@
 // Every value records where it came from with `b.loc`: the function, the bytecode offset and the instruction's text, so
 // a trace of any later stage ends at a line of node's listing.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import { printInstr, regAfter, regRef } from './decode.ts';
@@ -580,6 +581,11 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     handler = null;
     raw.loc(null);
   });
+  // a handler whose try range has nothing that can throw has no edge into it (`try { return x } finally {…}`): it is
+  // unreachable, and the values it reads (the context register) do not dominate it; it goes (CTK-JS-003)
+  const { rpo } = tk.std.depthFirst(fn);
+  const reachable = new Set(rpo);
+  fn.removeBlocks(fn.blocks.filter(blk => !reachable.has(blk)));
   fn.meta.name = f.name;
   fn.meta.address = f.address;
   if (readsArgv) fn.meta.argv = true;

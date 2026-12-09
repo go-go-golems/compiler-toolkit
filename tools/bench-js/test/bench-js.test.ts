@@ -5,14 +5,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SCHEMA, combine, withSummary } from '@go-go-golems/ctk-bench/results';
 import type { Cell, Results } from '@go-go-golems/ctk-bench/results';
-import { captureNode } from '@go-go-golems/ctk-js';
+import { captureNode, readProfile } from '@go-go-golems/ctk-js';
 import { checkItems, parseArgs, runAll } from '../bench.ts';
-import { JS_BUILDS, JS_KERNELS, buildJs, jsKernel, jsSize } from '../js.ts';
+import { JS_BUILDS, JS_KERNELS, buildJs, jsKernel, jsSize, profileFile } from '../js.ts';
 import { PER_ROUND, jsRunTime, renderJsCsv, renderJsMarkdown } from '../render.ts';
 
 test('options: the kernels with their startup program, the builds, check items, sizes', () => {
@@ -30,6 +30,11 @@ test('options: the kernels with their startup program, the builds, check items, 
   const fib = jsKernel('fib');
   assert.deepEqual([jsSize(fib, 'ours', false), jsSize(fib, 'ign', false), jsSize(fib, 'ign', true)], [fib.n, fib.ign, fib.check]);
   for (const k of JS_KERNELS) assert.ok(k.check <= k.ign && k.ign <= k.n, `${k.name}: check n <= ign n <= n`);
+  // the training size (CTK-JS-014): a size of its own, never the timed one; series' past its int32 overflow at 46341
+  for (const k of JS_KERNELS) assert.ok(k.train === null ? k.name === 'startup' : k.train !== k.n && k.train !== k.ign && k.train <= k.ign, `${k.name}: train n`);
+  assert.ok(jsKernel('series').train! >= 46341);
+  assert.deepEqual(parseArgs(['run', '--train-n', '40000']).trainN, 40000);
+  assert.ok(!parseArgs(['run']).builds.includes('ours-pgo'), 'the profiled builds are asked for by name');
 });
 
 const cell = (workload: string, build: string, n: number, samples: number[], run_ns?: number[]): Cell =>
@@ -104,7 +109,7 @@ test('the pinned node installed after a failed discovery is found: a missing nod
   try {
     // a process with no pinned node where it looks (no $CTK_JS_NODE, an empty third-party directory and home), which
     // then gets one (as installNode22 provides it), asked again in the same process
-    const script = `import { captureNode } from '@go-go-golems/ctk-js';
+    const script = `import { captureNode, readProfile } from '@go-go-golems/ctk-js';
 const before = captureNode();
 process.env.CTK_JS_NODE = ${JSON.stringify(node22)};
 console.log(JSON.stringify([before, captureNode()]));`;
@@ -117,15 +122,19 @@ console.log(JSON.stringify([before, captureNode()]));`;
   }
 });
 
-test("check: the kernel fib and the startup program on every build print node's output", { skip: haveNode22 ? false : 'needs node 22.23.5 (npm run node22 -w apps/js) and cc on Linux' }, async () => {
+test("check: the kernel fib and the startup program on every build print node's output, the profiled ones trained", { skip: haveNode22 ? false : 'needs node 22.23.5 (npm run node22 -w apps/js) and cc on Linux' }, async () => {
   const work = mkdtempSync(join(tmpdir(), 'ctk-bench-js-'));
   try {
-    const o = parseArgs(['check', '--workloads', 'fib', '--work', work]);
+    const o = parseArgs(['check', '--workloads', 'fib', '--work', work, '--builds', Object.keys(JS_BUILDS).join(',')]);
     const r = await runAll(o, buildJs(o.work, o.kernels, o.builds, true, () => {}));
     assert.deepEqual(r.cells.filter(c => !c.ok).map(c => `${c.workload} ${c.build}: ${c.error ?? c.checksum}`), []);
     assert.equal(r.cells.length, 2 * Object.keys(JS_BUILDS).length);
+    // the profiled builds: compiled with the profile of fib at its train n, which a training run wrote
+    assert.deepEqual(r.cells.filter(c => c.workload === 'js/fib' && JS_BUILDS[c.build]!.profiled).map(c => c.detail?.['train_n']), [4, 4]);
+    const p = readProfile(readFileSync(profileFile(work, 'fib', 4), 'utf8'));
+    assert.equal(Object.values(p.functions).find((_, i) => Object.keys(p.functions)[i]!.startsWith('fib#'))!.invocations, 207360);
     assert.ok(r.cells.every(c => c.checksum === c.expected && c.expected !== null));
-    assert.ok(r.cells.filter(c => c.build !== 'ours').every(c => Array.isArray(c.detail?.['run_ns'])), 'every runner but the native one times itself');
+    assert.ok(r.cells.filter(c => JS_BUILDS[c.build]!.runner !== 'native').every(c => Array.isArray(c.detail?.['run_ns'])), 'every runner but the native one times itself');
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

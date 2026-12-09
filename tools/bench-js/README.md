@@ -12,6 +12,7 @@ tools/bench-js/uu.sh LABEL --rounds 5                                         # 
 node --conditions=ctk-source tools/bench-js/bench.ts run --workloads fib,mandel --rounds 2   # a look, here (not a timing)
 node --conditions=ctk-source tools/bench-js/bench.ts report A.json B.json --js-csv js.csv    # several runs as one report
 node --conditions=ctk-source tools/bench-js/bench.ts list                    # the workloads
+node --conditions=ctk-source tools/bench-js/bench.ts train                   # the training runs' profiles (out/js/*.profile.*)
 ```
 
 The options are at the top of `bench.ts`. `npm test` here runs the unit tests and one kernel on every build end to end
@@ -22,14 +23,15 @@ The options are at the top of `bench.ts`. `npm test` here runs the unit tests an
 apps/js/bench's twelve programs (recursion, int32 loops, `%`, doubles, strings built and searched, number↔string,
 closures, exceptions: what apps/js compiles whole today), each n repetitions of a fixed unit of work, printing a
 checksum; and `js/startup`, the empty program, which comes with any of them. A kernel's program is `const N = <n>;`
-and the file; `js.ts` holds each kernel's three sizes (n; the interpreter's smaller n; the check's n). Each size is
+and the file; `js.ts` holds each kernel's four sizes (n; the interpreter's smaller n; the check's n; the training
+run's n, CTK-JS-014). Each size is
 captured under node v22.23.5 (apps/js's capture: node's output is the expected one) and compiled whole by apps/js. The
 sizes of the kernels that allocate are bounded by apps/js's arena (1 GiB, no collector before CTK-JS-005), not by
 node's time. In the results a workload is `js/<kernel>`; a check item is `<build>/<kernel>`.
 
 ## Builds
 
-All by default; every node is v22.23.5, the one apps/js captures with, never the machine's:
+All but the profiled ones by default; every node is v22.23.5, the one apps/js captures with, never the machine's:
 
 | build | what runs a sample |
 |---|---|
@@ -39,6 +41,16 @@ All by default; every node is v22.23.5, the one apps/js captures with, never the
 | `ours` | the whole program compiled by our native backend, run by apps/wasm's WASI host |
 | `ours-wasm` | the whole program as Wasm, on node's Wasm engine (Liftoff, then TurboFan); its one import, `fd_write`, in JavaScript |
 | `ign` | apps/js's ign interpreter in node, at the kernel's smaller n |
+| `ours-pgo` | `ours`, compiled with the profile of a training run (below); only when named in `--builds` |
+| `ours-pgo-wasm` | `ours-wasm`, compiled with the same profile; only when named |
+
+**Training** (CTK-JS-014, CTK-JS-012 design-doc/01 §7.2): the profiled builds are compiled with the profile of a
+training run: the kernel at its **train n**, a size of its own (never the timed n: a self-trained build is at best an
+upper bound), run on apps/js's ign interpreter with a recorder, its output checked against node's. The profile is
+`out/js/<kernel>-<train>.profile.json` (`ctk-js-profile/1`) with a text form beside it (`.profile.txt`); `bench.ts
+train` makes them alone. `--train-n N` trains every kernel selected at N instead: series' (k + 1) * (k + 1) leaves int32
+at k + 1 = 46341, so `--workloads series --train-n 40000` measures what a training run too small costs. A profiled
+cell's `detail.train_n` is the size it was trained at.
 
 The node builds run the program as apps/js's capture does (`js/node-run.cjs`: compiled as a function's body, as node
 compiles a module), so node runs the bytecode we compile.

@@ -24,9 +24,13 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
   'AbortScratch'] as const;
+/** runtime/math.rtq's image objects: mathtables.ts registers them (not in IMAGE_OBJECTS, for which builtins.ts
+ * registers a provider of its own) */
+export const MATH_IMAGE_OBJECTS = ['TwoOverPi', 'NPio2HighWords', 'PiOver2Chunks', 'MathScratch', 'MathRandomState'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
+  ...Object.fromEntries(MATH_IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),
   SmiUntag: (rt, [s]) => rt.smiUntag(s),
@@ -108,4 +112,28 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   CountLeadingZeros64: (rt, [x]) => rt.b['i32.wrap_i64'](rt.b['i64.clz'](x)),
   TruncateUint64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
   Float64Sqrt: (rt, [x]) => rt.b['f64.sqrt'](x),
+  // Math (runtime/math.rtq): ByteArrays as arrays of doubles, int32s and uint64s (element i at byte 8i, 4i, 8i), and the
+  // float ops mid has as single ops
+  ByteArrayFloat64: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'f64'),
+  StoreByteArrayFloat64: (rt, [a, i, v]) => {
+    rt.store(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'f64', v);
+    return undefined;
+  },
+  ByteArrayInt32: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 4), 'i32'),
+  StoreByteArrayInt32: (rt, [a, i, v]) => {
+    rt.store(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 4), 'i32', v);
+    return undefined;
+  },
+  StoreByteArrayUint64: (rt, [a, i, v]) => {
+    rt.store(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'i64', v);
+    return undefined;
+  },
+  Float64Abs: (rt, [x]) => rt.b['f64.abs'](x),
+  Float64Ceil: (rt, [x]) => rt.b['f64.ceil'](x),
+  Float64Trunc: (rt, [x]) => rt.b['f64.trunc'](x),
+  Float64Min: (rt, [x, y]) => rt.b['f64.min'](x, y),
+  Float64Max: (rt, [x, y]) => rt.b['f64.max'](x, y),
+  Float64RoundToFloat32: (rt, [x]) => rt.b['f64.promote_f32'](rt.b['f32.demote_f64'](x)),
+  TruncateFloat64ToInt32Saturated: (rt, [x]) => rt.b['i32.trunc_sat_f64_s'](x),
+  CountLeadingZeros32: (rt, [x]) => rt.b['i32.clz'](x),
 };

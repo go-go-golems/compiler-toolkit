@@ -370,3 +370,79 @@ These are not timing questions; no timing still holds."
   the verdict.)
 - After this step: `npm test` in apps/js: `ℹ tests 208 / ℹ pass 180 / ℹ fail 0 / ℹ skipped 28`, each mode. The
   gate's expectation is 180.
+
+## Step 7: coverage before and after
+
+The coverage report is `scripts/02-coverage.ts` (run from apps/js: `node --conditions=ctk-source
+../../ttmp/2026/12/08/CTK-040--*/scripts/02-coverage.ts`). Before this ticket, the int32 policy compiled 34 of the
+141 functions of the 25 programs the corpus had (tjs.test.ts's random test pinned 34), and nothing else. After it, on
+those same 25 programs, 34 have an int32 version and 46 a generic one (12 more functions compiled, all from bits,
+conversions, logic, longjumps and nullish); with doubles.js, mixed.js and oddballs.js, 186 functions: 65 int32, 88
+generic, 98 refused. Every function but the top level of the ten numbers-only programs (bailouts, coverage, doubles,
+fib, gcd, mixed, nested, oddballs, overflow, sum) is compiled, which is the done-when; `main` of each is refused
+(it makes closures), and runs on the interpreter.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("Report coverage: … before and after").
+
+### What worked
+`node --conditions=ctk-source ../../$T/scripts/02-coverage.ts` (output kept as below):
+
+| program | functions | int32 | generic | refused |
+|---|---:|---:|---:|---:|
+| arrays.js | 5 | 0 | 0 | 5 |
+| bailouts.js | 3 | 2 | 2 | 1 |
+| bits.js | 5 | 2 | 3 | 2 |
+| closures.js | 5 | 0 | 0 | 5 |
+| construct.js | 6 | 2 | 2 | 4 |
+| conversions.js | 11 | 0 | 3 | 8 |
+| counter.js | 3 | 0 | 0 | 3 |
+| coverage.js | 3 | 2 | 2 | 1 |
+| doubles.js | 12 | 10 | 11 | 1 |
+| fib.js | 2 | 1 | 1 | 1 |
+| forin.js | 4 | 0 | 0 | 4 |
+| gcd.js | 3 | 2 | 2 | 1 |
+| literals.js | 11 | 0 | 0 | 11 |
+| logic.js | 11 | 5 | 8 | 3 |
+| longjumps.js | 12 | 6 | 10 | 2 |
+| machine.js | 6 | 0 | 0 | 6 |
+| mixed.js | 13 | 12 | 12 | 1 |
+| nested.js | 4 | 3 | 3 | 1 |
+| nullish.js | 5 | 0 | 1 | 4 |
+| objects.js | 3 | 0 | 0 | 3 |
+| oddballs.js | 20 | 9 | 19 | 1 |
+| overflow.js | 9 | 8 | 8 | 1 |
+| shapes.js | 8 | 0 | 0 | 8 |
+| strict.js | 7 | 0 | 0 | 7 |
+| strings.js | 4 | 0 | 0 | 4 |
+| sum.js | 2 | 1 | 1 | 1 |
+| text.js | 7 | 0 | 0 | 7 |
+| throw.js | 2 | 0 | 0 | 2 |
+| **all** | 186 | 65 | 88 | 98 |
+
+| refused because | functions |
+|---|---:|
+| closure is outside the number world | 25 |
+| a string (strings: CTK-041) | 16 |
+| new_array is outside the number world | 8 |
+| get_named is outside the number world | 7 |
+| new_object is outside the number world | 7 |
+| ctx_new is outside the number world | 6 |
+| uses `this` | 6 |
+| reads its arguments (a rest parameter or `arguments`) | 4 |
+| reads a variable of an outer function (contexts: CTK-041) | 3 |
+| array_from is outside the number world | 3 |
+| global_get is outside the number world | 2 |
+| clone_object is outside the number world | 2 |
+| delete is outside the number world | 2 |
+| get_keyed is outside the number world | 1 |
+| has is outside the number world | 1 |
+| to_string is outside the number world | 1 |
+| to_object is outside the number world | 1 |
+| regexp is outside the number world | 1 |
+| ** (V8's pow is not ported yet: CTK-044) | 1 |
+| calls a function which is not in the number world | 1 |
+
+### What I learned
+- The largest refusal is `closure` (25): every top level, and functions that make closures; then strings (16), then
+  objects and arrays. CTK-041 (closures, strings) and CTK-042 (objects, arrays) remove most of them.

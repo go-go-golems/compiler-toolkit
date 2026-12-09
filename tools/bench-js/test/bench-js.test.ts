@@ -83,6 +83,40 @@ const haveNode22 = (() => {
   }
 })();
 
+test('reports: the interpreter is scaled to the full size without a node cell (another full-size build, else the kernel table) (PR #51 review)', () => {
+  // --builds node-sparkplug,ign: the reference size is node-sparkplug's n, not ign's own
+  const r = results('js', [
+    cell('js/fib', 'node-sparkplug', 1000, [400e6], [360e6]),
+    cell('js/fib', 'ign', 10, [900e6], [500e6]),
+    cell('js/startup', 'node-sparkplug', 0, [50e6], [10e6]),
+    cell('js/startup', 'ign', 0, [800e6], [2e6]),
+  ]);
+  const ign = (x: Results) => jsRunTime(x, x.cells.find(c => c.workload === 'js/fib' && c.build === 'ign')!);
+  assert.deepEqual(ign(r), { ns: 49800e6, scaled: true }); // (500 - 2) x 1000 / 10
+  // --builds ign alone: the kernel table's n
+  const alone = results('js', [cell('js/fib', 'ign', 10, [900e6], [500e6]), cell('js/startup', 'ign', 0, [800e6], [2e6])]);
+  assert.deepEqual(ign(alone), { ns: ((500e6 - 2e6) * jsKernel('fib').n) / 10, scaled: true });
+});
+
+const node22 = captureNode();
+test('the pinned node installed after a failed discovery is found: a missing node is not remembered (PR #51 review)', { skip: !node22 ? 'needs node 22.23.5' : node22 === process.execPath ? 'this process is node 22.23.5: discovery returns it' : false }, () => {
+  const empty = mkdtempSync(join(tmpdir(), 'ctk-bench-js-nonode-'));
+  try {
+    // a process with no pinned node where it looks (no $CTK_JS_NODE, an empty third-party directory and home), which
+    // then gets one (as installNode22 provides it), asked again in the same process
+    const script = `import { captureNode } from '@go-go-golems/ctk-js';
+const before = captureNode();
+process.env.CTK_JS_NODE = ${JSON.stringify(node22)};
+console.log(JSON.stringify([before, captureNode()]));`;
+    const env: Record<string, string> = { ...(process.env as Record<string, string>), HOME: empty, CTK_THIRD_PARTY: empty, NODE_OPTIONS: '' };
+    delete env['CTK_JS_NODE'];
+    const out = execFileSync(process.execPath, ['--conditions=ctk-source', '--input-type=module', '-e', script], { env, encoding: 'utf8', cwd: import.meta.dirname });
+    assert.deepEqual(JSON.parse(out), [null, node22]);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
+
 test("check: the kernel fib and the startup program on every build print node's output", { skip: haveNode22 ? false : 'needs node 22.23.5 (npm run node22 -w apps/js) and cc on Linux' }, async () => {
   const work = mkdtempSync(join(tmpdir(), 'ctk-bench-js-'));
   try {

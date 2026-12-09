@@ -5,6 +5,7 @@
 import { fmtValue, markdownTable, renderHeader } from '@go-go-golems/ctk-bench/results';
 import type { Cell, Results } from '@go-go-golems/ctk-bench/results';
 import { geomean, median } from '@go-go-golems/ctk-bench/stats';
+import { JS_KERNELS } from './js.ts';
 
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];
 /** the builds a JS run's ratios are taken against: V8's baseline tier, and node with all of them */
@@ -18,8 +19,10 @@ export const PER_ROUND = ['run_ns'] as const;
  * compilation, instantiation and run, the interpreter's run), else of its wall time (the native build); the run time is
  * that less the same of the build's `js/startup`, the empty program (what remains there is the first console.log, and
  * for node under other flags than its defaults the internal code its code cache then does not hold). A cell that ran
- * at a smaller n than the workload's `node` cell (the interpreter) is scaled to that n: every JS kernel is n
- * repetitions of one unit of work. Null for js/startup, and without a startup cell.
+ * at a smaller n than the workload's full size (the interpreter) is scaled to it: every JS kernel is n repetitions of one
+ * unit of work. The full size is the largest n of the workload's other builds on the engine, or, when the run had
+ * only the interpreter, the kernel table's n (PR #51 review: `--builds node-sparkplug,ign` has no `node` cell). Null for
+ * js/startup, and without a startup cell.
  */
 export function jsRunTime(r: Results, c: Cell): { ns: number; scaled: boolean } | null {
   if (c.workload === 'js/startup') return null;
@@ -32,7 +35,8 @@ export function jsRunTime(r: Results, c: Cell): { ns: number; scaled: boolean } 
   const t0 = s ? own(s) : null;
   if (t === null || t0 === null) return null;
   const ns = Math.max(0, t - t0);
-  const ref = r.cells.find(x => x.workload === c.workload && x.engine === c.engine && x.build === 'node')?.n ?? c.n;
+  const full = r.cells.filter(x => x.workload === c.workload && x.engine === c.engine && x.build !== 'ign' && x.n !== null).map(x => x.n!);
+  const ref = full.length ? Math.max(...full) : (JS_KERNELS.find(k => `js/${k.name}` === c.workload)?.n ?? c.n);
   const scaled = ref !== null && c.n !== null && c.n > 0 && ref !== c.n;
   return { ns: scaled ? (ns * ref!) / c.n! : ns, scaled };
 }

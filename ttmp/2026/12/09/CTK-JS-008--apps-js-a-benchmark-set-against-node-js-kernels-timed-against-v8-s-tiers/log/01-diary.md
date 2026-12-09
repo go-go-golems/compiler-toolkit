@@ -506,3 +506,21 @@ pass  bench-js @arm64                      bling     node 13, node-sparkplug 13,
 No timed run (none asked for); the timed command is now `tools/bench-js/uu.sh LABEL [options…]`, not yet exercised
 through gated (its script was checked by `bash -n` and the TIMED script's word dispatch by reading). The checkpoint is
 wide because the root package.json and package-lock changed (a new workspace).
+
+## Step 8: PR #51's review (the coordinator, 2026-12-09)
+
+The user: "address #51 codex review issues". Main (4c4e716, PR #49) was merged first (d6b1476: only tools/gate's
+recorded plans conflicted; each line takes both sides' additions). Codex had two findings, both real:
+
+1. **A missing node was remembered** (`apps/js/src/capture.ts`): `captureNode()` cached `null`, so after
+   `node22(true)` installed the pinned node, `capture()` still saw `null` and threw a `VersionError`: the first
+   `build`/`run` on a fresh machine failed after a successful download. Now only a found node is cached. Test (in
+   tools/bench-js): a child process with no `$CTK_JS_NODE` and empty `$HOME`/`$CTK_THIRD_PARTY` calls `captureNode()`,
+   then gets `$CTK_JS_NODE` and calls it again. Before: `actual: [ null, null ]`; after: `[ null, <node 22.23.5> ]`.
+2. **The interpreter was left unscaled without a `node` cell** (`tools/bench-js/render.ts` `jsRunTime`): the reference
+   size came from the `node` build's cell only, so `--builds node-sparkplug,ign` compared ign's small n with
+   Sparkplug's full n. The reference is now the largest n of the workload's other builds on the engine, else the kernel
+   table's n. Test: node-sparkplug + ign, and ign alone. Before: `actual: { ns: 498000000, scaled: false }`, expected
+   `{ ns: 49800000000, scaled: true }`; after: both pass.
+
+tools/bench-js: 5/5 (was 3); `.gate.d` expects 5.

@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CTKW_ABI_VERSION 3
+#define CTKW_ABI_VERSION 4
 
 enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3, CTKW_TAG = 4 };
 enum {
@@ -32,6 +32,10 @@ enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_
 enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x44, CTKW_C_REF_NULL = 0xd0, CTKW_C_REF_FUNC = 0xd2, CTKW_C_GLOBAL_GET = 0x23, CTKW_C_V128 = 0xfd };
 
 // ------------------------------------------------------------------ the descriptor (static data of a compiled module)
+/** the descriptor's feature bits. CTKW_F_NOTHROW_IMPORTS: the module was compiled for imports that cannot throw (apps/wasm's
+ * `importsThrow: false`): its code tests for a pending exception only where its own throws can reach, so the runtime
+ * links only host functions to it (a ctkw_func with no `inst`), which cannot throw */
+enum { CTKW_F_BULK_MEMORY = 1, CTKW_F_C_EXPORTS = 2, CTKW_F_NOTHROW_IMPORTS = 4 };
 typedef struct { uint64_t op, value; } ctkw_const;
 typedef struct { uint64_t nparams, nresults; const uint8_t *params, *results; const char *canonical; } ctkw_type;
 typedef struct {
@@ -73,7 +77,7 @@ typedef struct ctkw_module {
   uint64_t ndatas;
   const ctkw_dataseg *datas;
   int64_t start;
-  uint64_t features; // bit 0: bulk memory instantiation, bit 1: raw C exports
+  uint64_t features; // bit 0: bulk memory instantiation, bit 1: raw C exports, bit 2: imports must not throw (CTKW_F_*)
   uint64_t off_import_funcs, off_tables, off_globals, off_typeids, off_funcobjs;
   void *text_start, *text_end;
   uint64_t nimport_funcs, nimport_tables, nimport_mems, nimport_globals;

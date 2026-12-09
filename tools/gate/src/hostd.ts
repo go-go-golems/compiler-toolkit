@@ -28,7 +28,14 @@
 //   {"op":"has","re","paths"}     which data paths exist           {"ev":"has","re","present"}
 //   {"op":"trees","re","trees"}   which trees are here             {"ev":"trees","re","present"}
 //   {"op":"tail","re","id","lines"}  a job's log, its last lines    {"ev":"tail","re","lines"|null,"why"?}
-//   {"op":"sample"}               the load now                     {"ev":"load","load","nproc","at"}  also every 10 s
+//   {"op":"sample"}               the load now                     {"ev":"load","load","nproc","at","busy","busyGate","gateCpus","slots"}
+//                                                                  also every 10 s; busy: CPUs busy since the last sample
+//                                                                  (/proc/stat), all and the gate's (usage.ts HostCpu)
+//                                                                  {"ev":"usage","id","samples"}  every 10 s, a running job's
+//                                                                  new samples of its process tree (usage.ts, CTK-037)
+//
+// Every second while a job runs it samples the job's process tree from /proc (usage.ts): CPU, resident memory, processes.
+// The end it sends carries them (`usage`: totals and every sample), and usage.json in the job's directory keeps them.
 
 import { spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -40,6 +47,7 @@ import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
+import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readProcs, treeUsage } from './usage.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
@@ -88,6 +96,10 @@ export interface Tracked {
   killAt?: number;
   /** its process group has had the SIGTERM of a stop (a stop asked before the agent's pid was known is sent by poll) */
   stopSent?: boolean;
+  /** its agent's pid, once status.json has it */
+  pid?: number;
+  /** what its process tree used (usage.ts) */
+  usage?: JobUsage;
 }
 
 const ORPHAN_GRACE_MS = 30_000;
@@ -104,6 +116,10 @@ export class Hostd {
   private timers: NodeJS.Timeout[] = [];
   /** trees that are directories of their own (a local run's worktree), not uploads */
   private trees: Record<string, string>;
+  /** clock ticks a second and the page size, for the samples */
+  private mach = machine();
+  /** the host's CPUs between load samples: all, and the gate's (its `cores`), design §5.4b */
+  private hostCpu: HostCpu | null = null;
 
   constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string> } = {}) {
     this.host = host;
@@ -136,6 +152,7 @@ export class Hostd {
     this.prune();
     this.timers.push(setInterval(() => this.poll(), 300));
     this.timers.push(setInterval(() => this.sample(), 10_000));
+    this.timers.push(setInterval(() => this.measure(), 1_000));
     this.timers.push(setInterval(() => this.prune(), 3_600_000));
     this.sample();
   }
@@ -278,11 +295,21 @@ export class Hostd {
       this.read(t);
       if (ended) {
         t.ended = true;
-        let end: unknown;
+        let end: Record<string, unknown>;
         try {
-          end = JSON.parse(readFileSync(endFile, 'utf8'));
+          end = JSON.parse(readFileSync(endFile, 'utf8')) as Record<string, unknown>;
         } catch (e) {
           end = { exit: null, signal: null, timedOut: false, ms: 0, infra: `end.json: ${(e as Error).message}` };
+        }
+        // a last sample while the agent, its runner reaped, is still there; then the totals go with the end
+        this.measure([t]);
+        if (t.usage) {
+          end = { ...end, usage: t.usage.toJSON() };
+          try {
+            writeFileSync(join(t.dir, 'usage.json'), JSON.stringify(t.usage.toJSON()));
+          } catch {
+            // its directory is gone: the end still carries it
+          }
         }
         this.out({ ev: 'end', id: t.id, end });
         continue;
@@ -326,14 +353,34 @@ export class Hostd {
     for (const line of lines) if (line.trim()) this.out({ ev: 'item', id: t.id, line });
   }
 
+  /** a sample of each running job's process tree (usage.ts): one read of /proc for all of them */
+  measure(which?: Tracked[]): void {
+    const live = (which ?? [...this.tracked.values()]).filter(t => !t.ended || which);
+    if (!live.length) return;
+    const procs = readProcs();
+    const at = Date.now();
+    for (const t of live) {
+      t.pid ??= this.pidOf(t.dir) ?? undefined;
+      if (!t.pid) continue;
+      const u = treeUsage(procs, t.pid, this.mach);
+      if (u) (t.usage ??= new JobUsage()).add(at, u);
+    }
+  }
+
   sample(): void {
+    for (const t of this.tracked.values()) {
+      const samples = !t.ended && t.usage ? t.usage.unsent() : [];
+      if (samples.length) this.out({ ev: 'usage', id: t.id, samples });
+    }
     let load: number[] = [];
     try {
       load = readFileSync('/proc/loadavg', 'utf8').split(' ').slice(0, 3).map(Number);
     } catch {
       // not Linux
     }
-    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now() });
+    this.hostCpu ??= new HostCpu(this.host.cores.flatMap(cpuList));
+    const c = this.hostCpu.sample(readCpuTimes());
+    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}) });
   }
 
   private list(re: number, tree: string, tool: string, suites: Suite[]): void {

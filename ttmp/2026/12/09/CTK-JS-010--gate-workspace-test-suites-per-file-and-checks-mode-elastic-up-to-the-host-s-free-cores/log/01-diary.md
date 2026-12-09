@@ -189,3 +189,36 @@ charged". `npm run gate -- checkpoint --base origin/main --suites test/apps/js,t
 --no-supersede` → r2997 (226 items). The full checkpoint after it takes these from evidence (same fingerprints), so
 it costs nothing extra. uu's memory sampled every 5 s (`ssh uu 'free -m; /proc/loadavg; pgrep -fc node-tests.ts'`)
 into the scratchpad.
+
+## 2026-12-09 — r2997 and r3019 failed: the runner's package.json was not declared
+
+r2997's jobs all finished with exit 0 and every file passing, then every item was failed by enforcement. Its counts per
+job (`npm run gate -- db "… WHERE r.request IN ('r2997','r3019') …"`), kept because the measurement stands:
+
+| job | suite | arch | host | workers (most) | run s | peak RSS MB | cores used |
+|---|---|---|---|---|---|---|---|
+| j2998 | test/apps/c | x64 | uu | 8 | 253 | 6292 | 6.17 |
+| j2999 | test/apps/wasm | x64 | uu | 9 | 84 | 3503 | 5.9 |
+| j3001 | test/apps/js | x64 | uu | 16 | 528 | 7625 | 4.69 |
+| j3002 | test/apps/js | arm64 | bling | 4 | 532 | 4618 | 2.88 |
+
+Counts from their results files (uu:~/ctk-uu/gated/jobs/0cfb9f-j…/results.jsonl): apps/js 321 / 320, apps/c 223 /
+223, apps/wasm 276 / 276 — main's. Slowest files: apps/js `checks-on/test/generic.test.ts` 407.0 s, `checks-on/test/
+whole.test.ts` 363.4 s; apps/c `checks-on/test/native.test.ts` 153.1 s; apps/wasm `checks-on/test/vectorize.test.ts`
+50.3 s. The three ran at once on uu (not alone); uu's memory, sampled every 5 s: at most 14.1 GB used of 62.7 (8.1 GB
+before), at most 35 processes naming node-tests.ts (runners and their strace wrappers).
+
+Why they failed: j2999's end.json `"outside":["tools/gate/package.json"]`; the server log `j2999 test/apps/wasm on uu:
+read outside its inputs: tools/gate/package.json`. node reads the package.json beside a .ts module for its type; the
+suites declared only node-tests.ts and reporter.ts. I found it only when r3019 (the full checkpoint, sent while r2997's
+last job waited for bling) re-ran the same keys instead of taking evidence: r2997 had proven nothing. Cancelled both
+(`npm run gate -- cancel r3019`, `… cancel r2997`): CANCELLED r2997 after 21:54 (170 fail, 56 not run), r3019 after
+0:56.
+
+Fix: `TEST_RUNNER` also declares tools/gate/package.json. Checked enforced on the laptop before sending anything:
+`npm run gate -- checkpoint --here --suites test/packages/toolkit,test/apps/typed,test/apps/query --base origin/main`
+→ `PASS … (r1) … after 0:22: 22 items`; `test/packages/toolkit checks-off 52, checks-on 52`, `test/apps/query
+checks-off 36, checks-on 4`, `test/apps/typed checks-off 35`. plans.json regenerated (the test families' globs).
+
+The ordering commit (ea3062a): the server lists a `batch: 1` suite's items longest first from the job database
+(`Recorder.itemTimes`, `longestFirst` in remote.ts) — design doc §4a, written first. Server code: after a redeploy.

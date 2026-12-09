@@ -7776,7 +7776,8 @@
      "package-lock.json",
      "packages/toolkit/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -7823,7 +7824,8 @@
      "!packages/toolkit/**/*.md",
      "packages/mid/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -7864,7 +7866,8 @@
      "package-lock.json",
      "packages/rv32/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -7923,7 +7926,8 @@
      "!packages/toolkit/**/*.md",
      "packages/backend/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8003,7 +8007,8 @@
      "!packages/toolkit/**/*.md",
      "apps/c/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [
      "wasi-libc-wasi-sdk-34",
@@ -8057,7 +8062,8 @@
      "!packages/toolkit/**/*.md",
      "apps/query/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8104,7 +8110,8 @@
      "!packages/toolkit/**/*.md",
      "apps/tensor/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8151,7 +8158,8 @@
      "!packages/toolkit/**/*.md",
      "apps/typed/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8198,7 +8206,8 @@
      "!packages/toolkit/**/*.md",
      "apps/gb/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8268,7 +8277,8 @@
      "!packages/toolkit/**/*.md",
      "apps/wasm/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8346,7 +8356,8 @@
      "!packages/toolkit/**/*.md",
      "apps/js/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [
      "node-22.23.5"
@@ -8393,7 +8404,8 @@
      "package-lock.json",
      "packages/workbench/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8483,7 +8495,8 @@
      "!packages/workbench/**/*.md",
      "apps/workbench/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [
      "wasi-libc-wasi-sdk-34",
@@ -8571,7 +8584,8 @@
      "!packages/toolkit/**/*.md",
      "tools/bench/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [
@@ -8667,7 +8681,8 @@
      "!tools/bench/**/*.md",
      "tools/bench-js/**",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [
      "node-22.23.5"
@@ -8725,7 +8740,8 @@
      "packages/*/package.json",
      "tools/*/package.json",
      "tools/gate/node-tests.ts",
-     "tools/gate/reporter.ts"
+     "tools/gate/reporter.ts",
+     "tools/gate/package.json"
     ],
     "data": [],
     "tools": [

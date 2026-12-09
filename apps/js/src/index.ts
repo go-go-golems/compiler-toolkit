@@ -56,3 +56,7 @@ export type { ExternMacro } from './rtq/externs.ts';
 export { layout } from './rtq/types.ts';
 export { RUNTIME_DIR, runtimeSources } from './rtq/sources.ts';
 export { CONSTANT_OPERAND, booleanBranchProblems, constantIndices, jumpDestination, registerOperands, switchTable, verifyFunction } from './verify.ts';
+export { callName, compileWhole, speculateWhole } from './whole.ts';
+export type { WholeProgram, WholeSpeculation } from './whole.ts';
+export { WHOLE_ENGINES, runWhole } from './engines.ts';
+export type { WholeEngine, WholeRun } from './engines.ts';

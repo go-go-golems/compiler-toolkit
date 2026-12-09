@@ -62,7 +62,7 @@ test('generic versions in tjs give what the ign interpreter gives, for any argum
   let functions = 0;
   let inputs = 0;
   for (const program of PROGRAMS) {
-    const { tjs } = speculateGeneric(translate(importProgram(fixture(program).listing)).module);
+    const { tjs } = speculateGeneric(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     tjs.apply(tk.std.verifySSA);
     functions += tjs.fns.length;
     for (const { name, args, want } of references(program, tjs, 0x40, 60)) {
@@ -87,7 +87,7 @@ for (const optimize of [false, true])
   test(`generic versions${optimize ? " after mid's optimizer" : ''} on mid's interpreter, WebAssembly${optimize && !NO_NATIVE ? ' and native code' : ''} give what tjs gives`, () => {
     const engines: EngineName[] = ['mid', 'wasm', ...(optimize && !NO_NATIVE ? ['native' as const] : [])];
     for (const program of PROGRAMS) {
-      const { module } = translate(importProgram(fixture(program).listing));
+      const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
       const compiled = lowerProgram(module);
       if (!compiled.functions.size) continue;
       compiled.ir.apply(tk.std.verifySSA);
@@ -115,7 +115,7 @@ for (const [engine, skip] of [['wasm', false], ['native', NO_NATIVE]] as [Engine
     for (const program of NUMBERS_ONLY) {
       const { out, runtime, tier } = interpret(fixture(program).listing, engine, undefined, { source: fixture(program).source });
       assert.equal(out, fixture(program).stdout, program);
-      const { module } = translate(importProgram(fixture(program).listing));
+      const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
       // every function but the top level has a generic version, and the interpreter ran none of them
       assert.deepEqual([...module.fns.map(f => f.name)].filter(n => !tier!.program.functions.has(n)), ['main'], program);
       assert.deepEqual([...runtime.calls.keys()], ['main'], `${program}: interpreted ${[...runtime.calls.keys()]}`);
@@ -140,7 +140,7 @@ test('with int32 versions off (whole programs, design-doc/02 §4.9), the generic
 function coverage(): { int32: number; generic: number; refused: number; functions: number; reasons: Map<string, number> } {
   const c = { int32: 0, generic: 0, refused: 0, functions: 0, reasons: new Map<string, number>() };
   for (const program of PROGRAMS) {
-    const { module } = translate(importProgram(fixture(program).listing));
+    const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
     const p = lowerProgram(module);
     for (const f of module.fns) {
       c.functions++;
@@ -168,4 +168,4 @@ test('coverage of the corpus: functions with an int32 version, with a generic ve
 });
 
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-const COVERAGE = { functions: 203, int32: 65, generic: 88 };
+const COVERAGE = { functions: 240, int32: 65, generic: 90 };

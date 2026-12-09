@@ -14,8 +14,8 @@ trailing %
 % 1
 
 
-[Function: named] [Function: anonymous] [Function: arrow] [Function (anonymous)] [Function: log]
-function function named anonymous arrow 0 log
+[Function: named] [Function: nameless] [Function: arrow] [Function (anonymous)] [Function: log]
+function function named nameless arrow 0 log
 11 13 105 16 function next 1
 0,1,2,3
 224 335 426 578

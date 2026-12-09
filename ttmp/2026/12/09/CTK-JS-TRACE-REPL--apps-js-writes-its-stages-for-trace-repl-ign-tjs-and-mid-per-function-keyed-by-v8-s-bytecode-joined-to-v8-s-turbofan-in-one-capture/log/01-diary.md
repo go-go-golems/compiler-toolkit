@@ -227,3 +227,40 @@ branch is on origin with pull request #55. Its final verdict is the coordinator'
 
 ### Remaining requirements and next action
 - The coordinator's `pr` on #55's final tree.
+
+## Step 4: The review's finding: a selection's refusals, and the functions its sites name
+
+Codex reviewed #55 at a5c8184 and found one problem (P2, `apps/js/src/stages.ts:158`). With a function selection,
+`functions` and `stages` were filtered, but refusal events were not: recording only `main` of corpus/bits.js still
+emitted the refusal of `ops`, a function the file did not list. Events now follow the selection. The same review made me
+check sites: an op inlined from another function keeps that function's instruction, so a selection could record sites
+of a function it does not list. The file now lists every function a recorded site names.
+
+### Prompt Context
+**User prompt (verbatim):** "and codex review item here https://github.com/go-go-golems/compiler-toolkit/pull/55 as
+well"
+**Assistant interpretation:** fix what the Codex review on #55 found, and answer it on the PR.
+**Commit (code):** see the end of this step.
+
+### What I did
+- `gh api repos/go-go-golems/compiler-toolkit/pulls/55/comments`: one finding, "Apply the function selector to refusal
+  events".
+- `recordStages`: both refusal loops skip functions outside the selection; `listed` is the selected functions' keys
+  plus the function of every site an op or event records; `functions` is filtered by `listed`.
+- `test/stages.test.ts`: "a selection's events and sites name only functions the file lists" (bits.js with `main`;
+  mandel with `run`).
+
+### What worked
+- `node --conditions=ctk-source --test test/stages.test.ts`: 7 pass. With `src/stages.ts` stashed, the new test fails
+  as the review describes: `AssertionError [ERR_ASSERTION]: ops is refused, main is not: no event`.
+- `npm run check`: clean.
+
+### What didn't work
+- The test first asserted that `run` alone records sites of `point`, on the belief that `point` is inlined into it:
+  `AssertionError [ERR_ASSERTION]: run records sites of point`. TurboFan inlines `point` into `run`; mid does not. A
+  sweep of every corpus program found no stage with another JavaScript function's site: calls between JavaScript
+  functions are not direct in mid, so its inliner never sees them. The test now checks the rule as an invariant.
+
+### What I learned
+- The second rule has no case today; CTK-JS-013's direct calls (#54) are what will make mid inline one JavaScript
+  function into another, and then this file records it correctly.

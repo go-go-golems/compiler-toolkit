@@ -21,10 +21,12 @@ export const NO_CAPTURE =
 export interface Fixture {
   listing: string;
   stdout: string;
+  /** the program's text: what the importer recovers inexact constants from (source.ts) */
+  source: string;
 }
 export function fixture(program: string): Fixture {
   const base = join(CORPUS, program.slice(0, -3));
-  return { listing: readFileSync(`${base}.listing`, 'utf8'), stdout: readFileSync(`${base}.stdout`, 'utf8') };
+  return { listing: readFileSync(`${base}.listing`, 'utf8'), stdout: readFileSync(`${base}.stdout`, 'utf8'), source: readFileSync(`${base}.js`, 'utf8') };
 }
 
 const cache = new Map<string, Capture>();

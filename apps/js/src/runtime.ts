@@ -3,7 +3,9 @@
 // the later steps replace it piece by piece with a runtime of our own, behind this same interface.
 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { declaredParams } from './ir.ts';
+import { TkError } from '@go-go-golems/compiler-toolkit';
+import { HOLE, InternalError, declaredParams } from './ir.ts';
+import { UnsupportedError } from './translate.ts';
 import type { IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
@@ -24,6 +26,15 @@ export interface IgnRuntime {
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown;
   /** `new callee(...args)`, with `newTarget` as new.target */
   construct(callee: unknown, args: unknown[], newTarget: unknown): unknown;
+  /** exceptions inside a try (design §5): an exception an `eh` op caught becomes pending (the engine's own errors are
+   * rethrown instead: a program never catches them); whether one is pending; take it (it is no longer pending);
+   * make a value pending (a throw inside a try) */
+  pend(e: unknown): void;
+  hasPending(): boolean;
+  takePending(): unknown;
+  raise(v: unknown): void;
+  /** V8's pending message (SetPendingMessage): set it to `v`, return what it was */
+  swapMessage(v: unknown): unknown;
 }
 
 /** a context: the variables of one scope that closures share. V8's slot numbers are kept (its first two are its own). */
@@ -37,6 +48,11 @@ const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) ==
 /** whether an exception is a trap of compiled code (WebAssembly's RuntimeError; mid's interpreter throws a Trap) */
 const isTrap = (e: unknown): boolean => e instanceof Error && (e.name === 'RuntimeError' || e.name === 'Trap');
 
+/** an error of the engine rather than of the program: never given to a program's catch. A host stack overflow is one:
+ * the interpreter's frames are far larger than V8's, so it overflows where node did not. */
+export const isInternal = (e: unknown): boolean => e instanceof InternalError || e instanceof TkError || e instanceof UnsupportedError || (e instanceof RangeError && /Maximum call stack size exceeded/.test(e.message));
+
+const NONE: unique symbol = Symbol('no pending exception') as never;
 const FN = Symbol('ign.fn');
 const CONTEXT = Symbol('ign.context');
 type Closure = ((...args: unknown[]) => unknown) & { [FN]: string; [CONTEXT]: HostContext };
@@ -64,6 +80,9 @@ export class HostRuntime implements IgnRuntime {
    * receiver as it is passed, and a failed assignment throws; a sloppy one sees the global object for undefined or
    * null and an object for a primitive, and a failed assignment is ignored */
   declare strict: boolean;
+  /** the exception an `eh` op caught, until its handler takes it */
+  declare pending: unknown;
+  declare message: unknown;
 
   constructor(module: ModuleOf<IgnIR>, global: object = globalThis) {
     this.module = module;
@@ -77,6 +96,30 @@ export class HostRuntime implements IgnRuntime {
     this.maxBailouts = 3;
     this.top = { parent: null, slots: [] };
     this.calls = new Map();
+    this.pending = NONE;
+    this.message = HOLE;
+  }
+
+  pend(e: unknown): void {
+    if (isInternal(e)) throw e;
+    this.pending = e;
+  }
+  hasPending(): boolean {
+    return this.pending !== NONE;
+  }
+  takePending(): unknown {
+    const e = this.pending;
+    if (e === NONE) throw new InternalError('a handler was entered with no exception pending');
+    this.pending = NONE;
+    return e;
+  }
+  raise(v: unknown): void {
+    this.pending = v;
+  }
+  swapMessage(v: unknown): unknown {
+    const old = this.message;
+    this.message = v;
+    return old;
   }
 
   /** Run the program: call its root function with an undefined receiver. */
@@ -90,6 +133,7 @@ export class HostRuntime implements IgnRuntime {
     try {
       this.main();
     } catch (e) {
+      if (isInternal(e)) throw e;
       write(`uncaught ${String(e)}\n`);
     }
   }
@@ -126,7 +170,7 @@ export class HostRuntime implements IgnRuntime {
     // a function node never called has no listing: making its closure is fine, calling it is the error
     if (!f)
       return () => {
-        throw new Error(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
+        throw new InternalError(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
       };
     const declared = declaredParams(f).length;
     const argv = !!f.meta.argv;

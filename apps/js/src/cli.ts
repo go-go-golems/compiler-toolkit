@@ -49,7 +49,10 @@ if (!cmd || !file) {
 // captured first, which needs the node the bytecode table is for
 const listed = file.endsWith('.listing');
 const cap = listed ? { listing: readFileSync(file, 'utf8'), stdout: existsSync(file.replace(/\.listing$/, '.stdout')) ? readFileSync(file.replace(/\.listing$/, '.stdout'), 'utf8') : '' } : capture(file);
-const program = importProgram(cap.listing);
+// the program's text, for the constants the listing does not give exactly (source.ts): the program itself, or the one
+// beside its listing
+const sourceFile = listed ? file.replace(/\.listing$/, '.js') : file;
+const program = importProgram(cap.listing, existsSync(sourceFile) ? readFileSync(sourceFile, 'utf8') : undefined);
 
 if (cmd === 'bytecode') {
   for (const f of program.functions.values()) {

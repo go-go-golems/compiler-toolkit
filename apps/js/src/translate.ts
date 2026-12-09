@@ -24,10 +24,11 @@ import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-go
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import { printInstr, regAfter, regRef } from './decode.ts';
 import type { Instr } from './decode.ts';
-import { Ign, RUNTIME_FUNCTIONS, regexpFlags } from './ir.ts';
+import { Ign, RUNTIME_FUNCTIONS, THROWING, regexpFlags } from './ir.ts';
 import type { IgnIR } from './ir.ts';
 import { ImportError } from './program.ts';
 import type { BytecodeFunction, Constant, Program } from './program.ts';
+import type { RawHandler as RawHandlerRow } from './listing.ts';
 import { booleanBranchProblems, jumpDestination, switchTable } from './verify.ts';
 
 type V = AnyValue;
@@ -148,6 +149,8 @@ export interface Tx {
   switchOn(value: V, cases: [number, number][], dflt: number): void;
   /** this instruction cannot be translated, because… */
   unsupported(why: string): never;
+  /** throw `v`: to the instruction's handler when it is inside a try, else out of the function */
+  throwValue(v: V): void;
 }
 
 type Translation1 = (t: Tx, o: number[]) => void;
@@ -235,11 +238,19 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   },
   // ---- objects
   CreateEmptyObjectLiteral: t => t.setAcc(t.b.new_object()),
-  // an object literal whose boilerplate is empty (its properties are all defined after it, `{[k]: v}`); any other
-  // boilerplate's contents are not in the listing
+  // an object or array literal: a fresh copy of its boilerplate, which the listing prints only by its size; the
+  // importer recovers it from the program's source (source.ts) or leaves it inexact
   CreateObjectLiteral: (t, o) => {
-    if (t.constant(o[0]).kind !== 'empty-object') t.unsupported('the literal\'s boilerplate: its contents are not in the listing');
-    t.setAcc(t.b.new_object({ null_proto: (o[2] & NULL_PROTOTYPE) !== 0 }));
+    const c = t.constant(o[0]);
+    const at = `${t.f.id}@${t.i.offset}`;
+    if (c.kind === 'empty-object') t.setAcc(t.b.object_literal({ properties: [], null_proto: (o[2] & NULL_PROTOTYPE) !== 0, slot: o[1], at }));
+    else if (c.kind === 'object-literal') t.setAcc(t.b.object_literal({ properties: c.properties, null_proto: (o[2] & NULL_PROTOTYPE) !== 0, slot: o[1], at }));
+    else t.unsupported(`the literal's boilerplate: ${c.kind === 'inexact' ? c.what : `a ${c.kind} constant`}`);
+  },
+  CreateArrayLiteral: (t, o) => {
+    const c = t.constant(o[0]);
+    if (c.kind !== 'array-literal') t.unsupported(`the literal's boilerplate: ${c.kind === 'inexact' ? c.what : `a ${c.kind} constant`}`);
+    else t.setAcc(t.b.array_literal({ elements: c.elements, slot: o[1], at: `${t.f.id}@${t.i.offset}` }));
   },
   CloneObject: (t, o) => t.setAcc(t.b.clone_object(t.get(o[0]), { flags: o[1], slot: o[2] })),
   DefineNamedOwnProperty: (t, o) => t.b.define_own(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2] }),
@@ -303,6 +314,12 @@ export const TRANSLATIONS: Record<string, Translation1> = {
     if (!(fn in RUNTIME_FUNCTIONS)) t.unsupported(`the runtime function ${fn} is not implemented`);
     t.setAcc(t.b.runtime(...t.list(o[1], o[2]), { target: fn }));
   },
+  // V8's intrinsics (InvokeIntrinsic), from the same table, by their names with the underscore V8 prints
+  InvokeIntrinsic: (t, o) => {
+    const fn = t.i.symbols[0] ?? '';
+    if (!(fn in RUNTIME_FUNCTIONS)) t.unsupported(`the intrinsic ${fn} is not implemented`);
+    t.setAcc(t.b.runtime(...t.list(o[1], o[2]), { target: fn }));
+  },
   // ---- the arguments of the call
   CreateRestParameter: t => t.setAcc(t.b.rest_args(t.argv(), { from: t.f.parameterCount - 1 })),
   CreateUnmappedArguments: t => t.setAcc(t.b.arguments_object(t.argv())),
@@ -312,7 +329,15 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   IncBlockCounter: () => {},
   // ---- control
   Return: t => t.b.ret(t.acc()),
-  Throw: t => t.b.branch('throw', [t.acc()], []),
+  Throw: t => t.throwValue(t.acc()),
+  ReThrow: t => t.throwValue(t.acc()),
+  // a catch block's context: in the current one, its slot 2 (V8's THROWN_OBJECT_INDEX) the exception
+  CreateCatchContext: (t, o) => {
+    const c = t.b.ctx_new(t.ctx(), { slots: -1, scope: 'catch' });
+    t.b.ctx_set(c, t.get(o[0]), { slot: 2, depth: 0 });
+    t.setAcc(c);
+  },
+  SetPendingMessage: t => t.setAcc(t.b.swap_message(t.acc())),
   Jump: t => t.jump(target(t)),
   JumpConstant: t => t.jump(target(t)),
   JumpLoop: t => t.jump(target(t)),
@@ -360,17 +385,50 @@ export function translate(program: Program): Translation {
 }
 
 export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, program: Program): void {
-  // a handler table means try, catch or finally: an exception inside its range continues at a handler, which the IR has
-  // no way to say yet
-  if (f.handlers.length) throw new UnsupportedError(f.id, f.handlers[0].from, 'its handler table', 'try, catch and finally are not translated yet');
+  // the handler table (try, catch, finally): an exception inside a range continues at its handler (design §5). V8 lays a
+  // range out before its handler, so every edge into a handler is translated before the handler's block
+  for (const h of f.handlers) if (h.to > h.handler) throw new UnsupportedError(f.id, h.from, 'its handler table', `the range ${h.from}…${h.to} does not end before its handler ${h.handler}`);
+  /** the handler of the innermost range an offset is in */
+  const handlerOf = (offset: number): RawHandlerRow | null => {
+    let best: RawHandlerRow | null = null;
+    for (const h of f.handlers) if (h.from <= offset && offset < h.to && (!best || h.to - h.from < best.to - best.from)) best = h;
+    return best;
+  };
+  const handlerAt = new Set(f.handlers.map(h => h.handler));
   const P = f.parameterCount;
   const readsArgv = f.instrs.some(i => READS_ARGV.has(i.name));
   const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`), ...(readsArgv ? ['argv'] : [])];
   const fn = module.fn(f.id, names, (b0: unknown, closure: V, ...params: V[]) => {
-    const b = b0 as B;
+    const raw = b0 as B;
+    /** the current instruction's handler (null outside every try range) */
+    let handler: RawHandlerRow | null = null;
+    let splits = 0;
+    /** inside a try range, an op that can throw catches into the pending exception, and the block ends after it with a
+     * branch to the handler (design §5.2); the translations build ops through this */
+    const b = new Proxy(raw, {
+      get(target, p) {
+        const x = Reflect.get(target, p, target);
+        if (typeof x !== 'function') return x;
+        if (handler === null || typeof p !== 'string' || !THROWING.has(p)) return x.bind(target);
+        return (...a: unknown[]): V => {
+          const last = a[a.length - 1];
+          const plain = last !== null && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype;
+          if (!plain && last !== undefined && typeof last !== 'object') throw new Error(`${p}: give its attributes as an object inside a try`);
+          const v = x.apply(target, plain ? [...a.slice(0, -1), { ...(last as object), eh: true }] : [...a, { eh: true }]) as V;
+          const cont = ssa.newBlock(`b${handlerFrom}_${++splits}`);
+          raw.branch('catch_branch', [], [blocks.get(handler!.handler)!.to(), cont.to()]);
+          ssa.edgesOut();
+          ssa.seal(cont);
+          cur = cont;
+          raw.at(cont);
+          return v;
+        };
+      },
+    });
+    let handlerFrom = 0;
     const argv = readsArgv ? params.pop() : undefined;
-    const ssa = new RegSsa(b as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
-    let cur = b.current as Block;
+    const ssa = new RegSsa(raw as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
+    let cur = raw.current as Block;
     const at = new Map<number, number>(f.instrs.map((i, k) => [i.offset, k]));
     const blocks = new Map<number, Block>();
     /** edges into each block not translated yet */
@@ -387,7 +445,8 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
       ssa.edgesOut();
       for (const t of to) {
         left.set(t, left.get(t)! - 1);
-        if (left.get(t) === 0) ssa.seal(blocks.get(t)!);
+        // a handler is sealed when its block is reached: exceptional edges into it are made until then
+        if (left.get(t) === 0 && !handlerAt.has(t)) ssa.seal(blocks.get(t)!);
       }
     };
     const edge = (offset: number) => blocks.get(offset)!.to();
@@ -415,19 +474,26 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         argv: () => argv ?? t.unsupported('the function has no argv parameter'),
         next: () => f.instrs[k + 1]?.offset ?? t.unsupported('the function ends without a return'),
         jump: offset => {
-          b.jump(edge(offset));
+          raw.jump(edge(offset));
           ended([offset]);
         },
         branch: (cond, ifTrue, ifFalse) => {
-          b.br(cond, edge(ifTrue), edge(ifFalse));
+          raw.br(cond, edge(ifTrue), edge(ifFalse));
           ended([ifTrue, ifFalse]);
         },
         switchOn: (value, cases, dflt) => {
-          b.switch(value, cases.map(([k, o]) => [k, edge(o)]), edge(dflt));
+          raw.switch(value, cases.map(([k, o]) => [k, edge(o)]), edge(dflt));
           ended([...cases.map(([, o]) => o), dflt]);
         },
         unsupported: why => {
           throw new UnsupportedError(f.id, i.offset, printInstr(i), why);
+        },
+        throwValue: v => {
+          const h = handlerOf(i.offset);
+          if (!h) return void raw.branch('throw', [v], []);
+          raw.raise(v);
+          raw.jump(blocks.get(h.handler)!.to());
+          ssa.edgesOut();
         },
       };
       return t;
@@ -435,7 +501,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
 
     // ---- the blocks: where they start, and how many edges enter each
     const exits = f.instrs.map((_, k) => successors(tx(k)));
-    const leaders = new Set<number>([0]);
+    const leaders = new Set<number>([0, ...handlerAt]);
     f.instrs.forEach((_, k) => {
       if (exits[k] === null) return;
       for (const t of exits[k]!) leaders.add(t);
@@ -457,6 +523,9 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
       reachable.add(start);
       for (let k = at.get(start)!; ; k++) {
         if (!f.instrs[k]) throw new UnsupportedError(f.id, start, 'its block', 'the bytecode runs off its end');
+        // an instruction inside a try range may continue at its handler: an edge the SSA builder learns of when it is made
+        const h = handlerOf(f.instrs[k].offset);
+        if (h) work.push(h.handler);
         const out = blockExits(k);
         if (!out) continue;
         for (const t of out) {
@@ -470,15 +539,27 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
 
     // ---- the entry: the parameters and the closure's context into their variables
     params.forEach((p, k) => ssa.writeVar(FIRST_PARAM + k, cur, p));
-    ssa.writeVar(CTX, cur, b.context(closure));
-    b.jump(edge(0));
+    ssa.writeVar(CTX, cur, raw.context(closure));
+    raw.jump(edge(0));
     ended([0]);
 
     // ---- one block at a time, in offset order
     for (const [start, block] of blocks) {
       cur = block;
-      b.at(block);
+      raw.at(block);
+      if (handlerAt.has(start)) {
+        // every edge into a handler comes from before it; the exception is in the accumulator, and the context is the
+        // one the range's row names
+        if (left.get(start)) throw new UnsupportedError(f.id, start, 'its handler', 'control reaches it from after it');
+        ssa.seal(block);
+        raw.loc(`${f.id}@${start}`, 'the handler');
+        ssa.writeVar(ACC, cur, raw.caught());
+        const row = f.handlers.find(h => h.handler === start)!;
+        ssa.writeVar(CTX, cur, ssa.readVar(FIRST_PARAM + P + row.data, cur));
+      }
       for (let k = at.get(start)!; ; k++) {
+        handler = handlerOf(f.instrs[k].offset);
+        handlerFrom = f.instrs[k].offset;
         const t = tx(k);
         b.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
         const translation = TRANSLATIONS[t.i.name] ?? t.unsupported('no translation yet');
@@ -487,13 +568,15 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         const out = blockExits(k);
         if (out) {
           // the block falls into the next one
-          b.loc(null);
+          handler = null;
+          raw.loc(null);
           t.jump(out[0]);
           break;
         }
       }
     }
-    b.loc(null);
+    handler = null;
+    raw.loc(null);
   });
   fn.meta.name = f.name;
   fn.meta.address = f.address;

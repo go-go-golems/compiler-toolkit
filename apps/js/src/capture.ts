@@ -50,7 +50,9 @@ export function capture(program: string, opts: { timeout?: number } = {}): Captu
       maxBuffer: 1 << 28,
     });
     if (r.error) throw r.error;
-    return { listing: readFileSync(listing, 'utf8'), stdout: readFileSync(out, 'utf8'), stderr: r.stderr, status: r.status };
+    // latin1: V8 prints ASCII, except that a two-byte string's character may come out as its low byte, raw
+    // (source.ts, printsAs); one byte per character keeps the line's length
+    return { listing: readFileSync(listing, 'latin1'), stdout: readFileSync(out, 'utf8'), stderr: r.stderr, status: r.status };
   } finally {
     closeSync(fd);
     rmSync(dir, { recursive: true, force: true });

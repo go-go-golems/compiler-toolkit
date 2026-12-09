@@ -9,8 +9,8 @@ import { HostRuntime, Ign, compileIntegers, importProgram, parseConstant, parseL
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** run a translated program with a console that collects what it prints */
-export function interpret(listing: string, compiled = false, configure?: (rt: HostRuntime) => void): { out: string; runtime: HostRuntime } {
-  const { module, skipped } = translate(importProgram(listing));
+export function interpret(listing: string, compiled = false, configure?: (rt: HostRuntime) => void, source?: string): { out: string; runtime: HostRuntime } {
+  const { module, skipped } = translate(importProgram(listing, source));
   assert.deepEqual(skipped.map(s => s.error.message), []);
   module.apply(tk.std.verifySSA);
   let out = '';
@@ -30,7 +30,7 @@ export function interpret(listing: string, compiled = false, configure?: (rt: Ho
 for (const program of PROGRAMS)
   test(`${program}: interpreted from node's bytecode, it prints what node printed`, () => {
     const c = fixture(program);
-    assert.equal(interpret(c.listing).out, c.stdout);
+    assert.equal(interpret(c.listing, false, undefined, c.source).out, c.stdout);
   });
 
 test('sum.js: registers are gone, the loop is two block parameters', () => {
@@ -43,8 +43,9 @@ test('sum.js: registers are gone, the loop is two block parameters', () => {
 
 test('what cannot be translated is refused by function, offset and reason: each kind of refusal', () => {
   const sum = [...importProgram(fixture('sum.js').listing).functions.values()][1];
-  const withTry = { ...sum, handlers: [{ from: 3, to: 17, handler: 17, prediction: 1, data: 0 }] };
-  assert.throws(() => translateFunction(Ign.module(), withTry, { strict: false, root: withTry, functions: new Map() }), (e: unknown) => e instanceof UnsupportedError && /sum @3: its handler table: try, catch and finally/.test(e.message));
+  // a try range that does not end before its handler (V8 never lays one out so)
+  const withTry = { ...sum, handlers: [{ from: 3, to: 17, handler: 9, prediction: 1, data: 0 }] };
+  assert.throws(() => translateFunction(Ign.module(), withTry, { strict: false, root: withTry, functions: new Map() }), (e: unknown) => e instanceof UnsupportedError && /sum @3: its handler table: the range 3…17 does not end before its handler 9/.test(e.message));
   // LdaConstant [0] of a number V8 printed with six digits
   const load = { ...sum.instrs[0], name: 'LdaConstant', types: ['Idx' as const], operands: [0] };
   const withConstant = { ...sum, instrs: [load, sum.instrs[sum.instrs.length - 1]], constants: [{ kind: 'inexact' as const, what: 'a number that is not integral (V8 prints six digits)', text: '<HeapNumber 0.333333>' }] };
@@ -83,7 +84,7 @@ test('a listing that does not show whether the program is strict code is refused
 for (const program of PROGRAMS)
   test(`${program}: with its integer functions compiled, it still prints what node printed`, () => {
     const c = fixture(program);
-    assert.equal(interpret(c.listing, true).out, c.stdout);
+    assert.equal(interpret(c.listing, true, undefined, c.source).out, c.stdout);
   });
 
 test('compiled code runs first, and a bailout falls back to the interpreter', () => {

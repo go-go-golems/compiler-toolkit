@@ -12,10 +12,12 @@ export type { LanguageMode, Listing, RawConstant, RawFunction, RawHandler, RawIn
 export { decodeAll, decodeAt, jumpTarget, printInstr, regName, regRef, DecodeError } from './decode.ts';
 export type { Instr, RegRef } from './decode.ts';
 export { importFunction, importProgram, oneByteString, parseConstant, programListing, ImportError } from './program.ts';
-export type { BytecodeFunction, Constant, Program } from './program.ts';
-export { Ign, HOLE } from './ir.ts';
+export type { BytecodeFunction, Constant, LiteralValue, Program } from './program.ts';
+export { heapNumberText, literalSites, parseSource, printG6, printsAs, recoverConstants, v8Literal } from './source.ts';
+export type { LiteralSite, Source, SourceFunction } from './source.ts';
+export { Ign, HOLE, InternalError, THROWING, arrayFrom, materialize, objectFrom } from './ir.ts';
 export type { IgnIR } from './ir.ts';
-export { HostRuntime } from './runtime.ts';
+export { HostRuntime, isInternal } from './runtime.ts';
 export type { HostContext, IgnRuntime } from './runtime.ts';
 export { TRANSLATED, TRANSLATIONS, translate, translateFunction, UnsupportedError } from './translate.ts';
 export type { Translation, Tx } from './translate.ts';

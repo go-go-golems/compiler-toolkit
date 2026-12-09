@@ -12,8 +12,9 @@
 //   - the root package.json, package-lock.json and any .gitignore: what roots.ts finds they reach (a workspace's entry:
 //     as a change to its package.json; anything else: every suite);
 //   - any other file outside the workspaces reaches the suites that declare it;
-//   - the workspace list (a workspace added, removed or renamed): every suite run through npm (inputs.ts NPM; roots.ts
-//     rule 4; without git, any workspace's package.json changes it).
+//   - the workspace list (a workspace removed or renamed, or added without a lock file that registers it alone): every
+//     suite run through npm (inputs.ts NPM; roots.ts rule 4; without git, any workspace's package.json changes it). A
+//     workspace added with that lock file reaches its own suites only.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

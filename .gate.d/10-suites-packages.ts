@@ -56,7 +56,7 @@ const TESTS: TestSpec[] = [
   // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code, the rtq Number
   // builtins against the host on the interpreter, Wasm and native code, the rtq compiler and runtime/number.rtq against
   // the library (the native tests run on both architectures), the cold layout of rtq's deferred, and x86-64's
-  // overflow branches. Its capturing tests need node 22's V8: the job fetches node v22.23.5 (CTK-039, which also added
+  // overflow branches. Its capturing tests need node 22's V8: the job fetches node v22.23.5 (CTK-JS-001, which also added
   // 14: literals and constants from the source, exceptions, and the corpus's boilerplates.js and exceptions.js)
   { ws: 'apps/js', expect: { 'checks-off': at(195), 'checks-on': at(195) }, arch: ['x64', 'arm64'], minutes: 1, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
@@ -115,7 +115,7 @@ export default (g: GateConfig) => {
       expect: { ok: at(1) },
       tiers: ['quick'],
     });
-  // apps/js's package ladder (CTK-039): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
+  // apps/js's package ladder (CTK-JS-001): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
   // driver, captured under node v22.23.5 and run on the ign interpreter; a rung passes when the interpreter prints what
   // node printed. One item per rung, record key `interp` (ign's interpreter: not one of the slow engines of
   // g.onRequest, which are apps/wasm's and the RV32 emulator)

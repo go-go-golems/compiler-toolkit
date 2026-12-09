@@ -1,6 +1,6 @@
-# apps/js: the library and regular expressions for compiled JavaScript
+# apps/js: real npm packages on the ign interpreter, the package ladder and the front end's gaps
 
-This is the document workspace for ticket CTK-044.
+This is the document workspace for ticket CTK-JS-001.
 
 ## Structure
 
@@ -16,6 +16,6 @@ This is the document workspace for ticket CTK-044.
 
 Use docmgr commands to manage this workspace:
 
-- Add documents: `docmgr doc add --ticket CTK-044 --doc-type design-doc --title "My Design"`
-- Import sources: `docmgr import file --ticket CTK-044 --file /path/to/doc.md`
-- Update metadata: `docmgr meta update --ticket CTK-044 --field Status --value review`
+- Add documents: `docmgr doc add --ticket CTK-JS-001 --doc-type design-doc --title "My Design"`
+- Import sources: `docmgr import file --ticket CTK-JS-001 --file /path/to/doc.md`
+- Update metadata: `docmgr meta update --ticket CTK-JS-001 --field Status --value review`

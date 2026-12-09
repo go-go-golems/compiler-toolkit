@@ -1,6 +1,6 @@
 # apps/js: the object model in compiled code (maps, properties, prototypes, elements, a first library)
 
-This is the document workspace for ticket CTK-042.
+This is the document workspace for ticket CTK-JS-004.
 
 ## Structure
 
@@ -16,6 +16,6 @@ This is the document workspace for ticket CTK-042.
 
 Use docmgr commands to manage this workspace:
 
-- Add documents: `docmgr doc add --ticket CTK-042 --doc-type design-doc --title "My Design"`
-- Import sources: `docmgr import file --ticket CTK-042 --file /path/to/doc.md`
-- Update metadata: `docmgr meta update --ticket CTK-042 --field Status --value review`
+- Add documents: `docmgr doc add --ticket CTK-JS-004 --doc-type design-doc --title "My Design"`
+- Import sources: `docmgr import file --ticket CTK-JS-004 --file /path/to/doc.md`
+- Update metadata: `docmgr meta update --ticket CTK-JS-004 --field Status --value review`

@@ -1,6 +1,6 @@
-# apps/js: strings and functions as values in compiled code (heap strings, closures, contexts, host output, exceptions)
+# apps/js: a baseline compiler for every function, on numbers (tagged values, generic ops, speculate nothing)
 
-This is the document workspace for ticket CTK-041.
+This is the document workspace for ticket CTK-JS-002.
 
 ## Structure
 
@@ -16,6 +16,6 @@ This is the document workspace for ticket CTK-041.
 
 Use docmgr commands to manage this workspace:
 
-- Add documents: `docmgr doc add --ticket CTK-041 --doc-type design-doc --title "My Design"`
-- Import sources: `docmgr import file --ticket CTK-041 --file /path/to/doc.md`
-- Update metadata: `docmgr meta update --ticket CTK-041 --field Status --value review`
+- Add documents: `docmgr doc add --ticket CTK-JS-002 --doc-type design-doc --title "My Design"`
+- Import sources: `docmgr import file --ticket CTK-JS-002 --file /path/to/doc.md`
+- Update metadata: `docmgr meta update --ticket CTK-JS-002 --field Status --value review`

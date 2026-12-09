@@ -1,6 +1,6 @@
 ---
 Title: Diary
-Ticket: CTK-039
+Ticket: CTK-JS-001
 Status: active
 Topics:
     - compiler
@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Diary of CTK-039: real npm packages on the ign interpreter, the package ladder, the front end's gaps"
+Summary: "Diary of CTK-JS-001: real npm packages on the ign interpreter, the package ladder, the front end's gaps"
 LastUpdated: 2026-12-08T20:49:48.420179814-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -31,8 +31,8 @@ WhenToUse: ""
 
 ## Step 1: The brief, the evidence, and the design written first
 
-A coordinator handed this ticket to me in its own worktree (`compiler-toolkit-wt/js-039`, branch `ctk-039/packages`,
-from 62a8680). I read the rules (AGENTS.md, apps/js's README), the shared architecture (CTK-040 design-doc/01, §2, §4,
+A coordinator handed this ticket to me in its own worktree (`compiler-toolkit-wt/js-039`, branch `ctk-js-001/packages`,
+from 62a8680). I read the rules (AGENTS.md, apps/js's README), the shared architecture (CTK-JS-002 design-doc/01, §2, §4,
 §5), CTK-038's diary and the handoff guide's §5.5, §6 and §11, the probes of 2026-12-08, and the code of the importer,
 translator and interpreter. Three probes under node v22.23.5 and V8's own sources at 12.4.254.21 settled how literals,
 positions and handler tables really look, and corrected one assumption of the brief: a literal's bytecode does not carry
@@ -44,7 +44,7 @@ ctk ? Ideally I would like to ... compile react (but smaller programs on the way
 try with smalle rpackages first", then, for the tickets: "ok, create the tickets and their design docs, and then send
 off agents to build them (and have them keep diaries and all)." And: "we don't care about timing for any of this work,
 only once significantly bigger packages start working".
-**Assistant interpretation:** The coordinator's brief (summary, not verbatim): build CTK-039 alone in this worktree.
+**Assistant interpretation:** The coordinator's brief (summary, not verbatim): build CTK-JS-001 alone in this worktree.
 Design first (docmgr design-doc: problem, evidence, principles, interfaces, alternatives, invariants, phases,
 done-when), with the key question of recovering literal boilerplates and doubles from the source and how to parse it;
 a ladder harness as standing tooling (pinned packages with sha256, a download script into a cache outside the repo,
@@ -55,11 +55,11 @@ mapped arguments, catch contexts, template objects as needed). Done when the lad
 interpreter with node's output (React if reached). Rules: tests in both modes, gate `test --base 62a8680` while
 working and `checkpoint --base 62a8680` once at the end, native engines only, no timing, detached long jobs, design
 changes written down first, ticket scripts numbered in scripts/, ownership of the importer/translator/interpreter
-side (CTK-040's agent owns speculate/tjs/checks/lower/tier/native/rtq), commits pushed to `origin ctk-039/packages`,
+side (CTK-JS-002's agent owns speculate/tjs/checks/lower/tier/native/rtq), commits pushed to `origin ctk-js-001/packages`,
 no PR.
 **Inferred user intent:** Real JavaScript, not hand-shaped corpus programs, running on the toolkit's pipeline, climbing
 from small packages to React, with the interpreter as the reference later compiled tiers are checked against.
-**Commit (design):** 5d2df8f — "CTK-039: the design: constants from the source, exceptions in ign, the package ladder
+**Commit (design):** 5d2df8f — "CTK-JS-001: the design: constants from the source, exceptions in ign, the package ladder
 and its gate"
 
 ### What I did
@@ -185,7 +185,7 @@ try/catch/finally in ign"
   answered "printable" and V8 put out the low byte 0xe5 raw (U+672C → `,`). The listing was read as UTF-8, which
   turns such bytes into U+FFFD. Fix: read listings as latin1 and accept either form for each character over 0xff.
 - `npm test` after the corpus grew: `not ok 157 - random arguments: …`: `function main has no IR` — the tjs test
-  (CTK-040's file) imports corpus listings without their source, and `bare.m()` (returns 3) made boilerplates.js a
+  (CTK-JS-002's file) imports corpus listings without their source, and `bare.m()` (returns 3) made boilerplates.js a
   program with an integer function. `m` returns `'m'` now; the tjs tests did not need to change.
 - `src/translate.ts` first type error: none; `test/source.test.ts(65,38): error TS2367` comparing a typed op name with
   `'define_own'` (ops of the objects fragment are untyped); cast.
@@ -311,15 +311,15 @@ closures' contexts kept off the function"
 
 The ladder became the gate suite `ladder/js`, node v22.23.5 and the ladder's packages became fetches the gate runs
 before each job, and apps/js's suite now expects its capturing tests to run (195, none skipped). node 22.23.5 is also
-installed by hand on uu and bling. Mid-step the coordinator relayed four requests from the CTK-041…045 census; all
+installed by hand on uu and bling. Mid-step the coordinator relayed four requests from the CTK-JS-003…045 census; all
 four were already met by the work, and design §12.2 records the decisions.
 
 ### Prompt Context
 **User prompt (verbatim):** see Step 1.
-**Coordinator note (verbatim, abridged to its list):** "1. Handler tables in ign: CTK-041 compiles try/catch from ign
+**Coordinator note (verbatim, abridged to its list):** "1. Handler tables in ign: CTK-JS-003 compiles try/catch from ign
 and prefers explicit handler edges in ign's control flow over a side table (either works; say which you chose and
 why). 2. acorn needs `DefineKeyedOwnProperty` (15 uses in the run code) — not on your list yet — and two-byte
-(non-ASCII) string constants recovered faithfully. 3. Literal ops: CTK-042 lowers object and array literals to the
+(non-ASCII) string constants recovered faithfully. 3. Literal ops: CTK-JS-004 lowers object and array literals to the
 specification's sequence of property definitions, so keep the recovered boilerplate in a form that lists each property
 and element with its constant (not only an opaque copy). 4. Per the census, React's render runs 74 functions with 121
 distinct bytecodes; the only untranslated ones are CreateCatchContext, SetPendingMessage, CreateArrayLiteral and
@@ -408,7 +408,7 @@ on both hosts and apps/js's 195 tests, captures included, on both.
 - r1778: `FAIL … 826 items`; everything else passed, among them `ladder/js @x64 uu interp 7`, `ladder/js @arm64 bling
   interp 7`, `test/apps/js @arm64 bling checks-off 195, checks-on 195`, `test/tools/gate @x64 checks-off 211 (5
   skipped)`, `spec/native` and `bench` on both.
-- r1807: `PASS checkpoint ctk-039/packages (r1807) on tree 7c3c78c27d029242 after 12:30: 924 items, 113 run, 0 shared,
+- r1807: `PASS checkpoint ctk-js-001/packages (r1807) on tree 7c3c78c27d029242 after 12:30: 924 items, 113 run, 0 shared,
   811 already proven`; `test/apps/js @x64 uu checks-off 195, checks-on 195`, the same `@arm64 bling`; `ladder/js` 7 on
   both; the realworld programs (doom, lua, sqlite, zstd) natively; every package's tests.
 

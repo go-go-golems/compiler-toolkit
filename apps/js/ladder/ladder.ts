@@ -1,4 +1,4 @@
-// ladder.ts — `npm run ladder -w apps/js [rung…]`: the package ladder (CTK-039 design §7). For each rung of
+// ladder.ts — `npm run ladder -w apps/js [rung…]`: the package ladder (CTK-JS-001 design §7). For each rung of
 // manifest.json, its driver (drivers/<rung>.js) is bundled with its packages by esbuild into one program, the program is
 // captured under node v22.23.5 (capture.ts: the bytecode of every function that ran, and what it printed), and the
 // captured bytecode is imported, translated to ign and interpreted with the host's values; the rung runs when the

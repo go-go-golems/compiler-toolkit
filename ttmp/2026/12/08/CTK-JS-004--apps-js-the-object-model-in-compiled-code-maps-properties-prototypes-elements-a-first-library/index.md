@@ -1,6 +1,6 @@
 ---
-Title: 'apps/js: the library and regular expressions for compiled JavaScript'
-Ticket: CTK-044
+Title: 'apps/js: the object model in compiled code (maps, properties, prototypes, elements, a first library)'
+Ticket: CTK-JS-004
 Status: active
 Topics:
     - compiler
@@ -11,23 +11,23 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "The library and regular expressions: a regular-expression engine of our own, RegExp and the string methods that use it, JSON, Map and Set, Symbol."
-LastUpdated: 2026-12-08T20:36:58.446139487-05:00
+Summary: "The object model in compiled code: maps and transitions, named properties, prototypes, elements and arrays, the global object; generic property access; a first library (Object."
+LastUpdated: 2026-12-08T20:36:58.279413881-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
-# apps/js: the library and regular expressions for compiled JavaScript
+# apps/js: the object model in compiled code (maps, properties, prototypes, elements, a first library)
 
 ## Overview
 
-The library and regular expressions: a regular-expression engine of our own, RegExp and the string methods that use it, JSON, Map and Set, Symbol.
+The object model in compiled code: maps and transitions, named properties, prototypes, elements and arrays, the global object; generic property access; a first library (Object.keys, Array.prototype basics, Math).
 
-**Done when:** ms, cookie, semver, picomatch and acorn run compiled, natively, with node's output.
+**Done when:** The whole corpus compiles; fast-deep-equal runs compiled, natively, with node's output.
 
-**Depends on:** CTK-042 (beside CTK-043).
+**Depends on:** CTK-JS-003.
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

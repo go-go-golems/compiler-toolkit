@@ -1,6 +1,6 @@
 ---
-Title: 'apps/js: a precise garbage collector for compiled JavaScript'
-Ticket: CTK-043
+Title: 'apps/js: React renderToString compiled, and the first inline caches'
+Ticket: CTK-JS-007
 Status: active
 Topics:
     - compiler
@@ -11,23 +11,23 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "A precise garbage collector for compiled JavaScript, written in rtq, with roots through mid's gcroots on Wasm and native code."
-LastUpdated: 2026-12-08T20:36:58.361345088-05:00
+Summary: "React renderToString compiled: whatever React still needs, then the first inline caches (the start of step 9)."
+LastUpdated: 2026-12-08T20:36:58.523274089-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
-# apps/js: a precise garbage collector for compiled JavaScript
+# apps/js: React renderToString compiled, and the first inline caches
 
 ## Overview
 
-A precise garbage collector for compiled JavaScript, written in rtq, with roots through mid's gcroots on Wasm and native code.
+React renderToString compiled: whatever React still needs, then the first inline caches (the start of step 9). Timing comes back here, against the interpreter and node.
 
-**Done when:** Every compiled program gives node's output with a collection forced at every allocation.
+**Done when:** React renderToString runs compiled, natively, with node's output.
 
-**Depends on:** CTK-042 (beside CTK-044).
+**Depends on:** CTK-JS-005, CTK-JS-006.
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

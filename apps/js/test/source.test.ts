@@ -1,4 +1,4 @@
-// CTK-039: what the listing does not give exactly, recovered from the program's source (src/source.ts), and refused
+// CTK-JS-001: what the listing does not give exactly, recovered from the program's source (src/source.ts), and refused
 // whenever the source does not settle it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

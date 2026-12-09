@@ -1,6 +1,6 @@
 ---
-Title: 'apps/js: React renderToString compiled, and the first inline caches'
-Ticket: CTK-045
+Title: 'apps/js: the library and regular expressions for compiled JavaScript'
+Ticket: CTK-JS-006
 Status: active
 Topics:
     - compiler
@@ -11,23 +11,23 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "React renderToString compiled: whatever React still needs, then the first inline caches (the start of step 9)."
-LastUpdated: 2026-12-08T20:36:58.523274089-05:00
+Summary: "The library and regular expressions: a regular-expression engine of our own, RegExp and the string methods that use it, JSON, Map and Set, Symbol."
+LastUpdated: 2026-12-08T20:36:58.446139487-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
-# apps/js: React renderToString compiled, and the first inline caches
+# apps/js: the library and regular expressions for compiled JavaScript
 
 ## Overview
 
-React renderToString compiled: whatever React still needs, then the first inline caches (the start of step 9). Timing comes back here, against the interpreter and node.
+The library and regular expressions: a regular-expression engine of our own, RegExp and the string methods that use it, JSON, Map and Set, Symbol.
 
-**Done when:** React renderToString runs compiled, natively, with node's output.
+**Done when:** ms, cookie, semver, picomatch and acorn run compiled, natively, with node's output.
 
-**Depends on:** CTK-043, CTK-044.
+**Depends on:** CTK-JS-004 (beside CTK-JS-005).
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

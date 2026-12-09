@@ -1,6 +1,6 @@
-# apps/js: a precise garbage collector for compiled JavaScript
+# apps/js: strings and functions as values in compiled code (heap strings, closures, contexts, host output, exceptions)
 
-This is the document workspace for ticket CTK-043.
+This is the document workspace for ticket CTK-JS-003.
 
 ## Structure
 
@@ -16,6 +16,6 @@ This is the document workspace for ticket CTK-043.
 
 Use docmgr commands to manage this workspace:
 
-- Add documents: `docmgr doc add --ticket CTK-043 --doc-type design-doc --title "My Design"`
-- Import sources: `docmgr import file --ticket CTK-043 --file /path/to/doc.md`
-- Update metadata: `docmgr meta update --ticket CTK-043 --field Status --value review`
+- Add documents: `docmgr doc add --ticket CTK-JS-003 --doc-type design-doc --title "My Design"`
+- Import sources: `docmgr import file --ticket CTK-JS-003 --file /path/to/doc.md`
+- Update metadata: `docmgr meta update --ticket CTK-JS-003 --field Status --value review`

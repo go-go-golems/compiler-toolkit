@@ -1,6 +1,6 @@
 ---
 Title: 'apps/js: strings and functions as values in compiled code (heap strings, closures, contexts, host output, exceptions)'
-Ticket: CTK-041
+Ticket: CTK-JS-003
 Status: active
 Topics:
     - compiler
@@ -25,9 +25,9 @@ Strings and functions as values in compiled code: heap strings, string builtins,
 
 **Done when:** The corpus programs with strings and closures compile completely, natively and to Wasm, with node's output.
 
-**Depends on:** CTK-040.
+**Depends on:** CTK-JS-002.
 
-**Architecture:** CTK-040 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-039 to CTK-045". This ticket's own design document refines its part and is written before its code.
+**Architecture:** CTK-JS-002 design-doc/01, "Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007". This ticket's own design document refines its part and is written before its code.
 
 **Measure:** coverage (packages and programs that run; functions and calls compiled). No timing for this work until significantly bigger packages run (the user, 2026-12-08).
 

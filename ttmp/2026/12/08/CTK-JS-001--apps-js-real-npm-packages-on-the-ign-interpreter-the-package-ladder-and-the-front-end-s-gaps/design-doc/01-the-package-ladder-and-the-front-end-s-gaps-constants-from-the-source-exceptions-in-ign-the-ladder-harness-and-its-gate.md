@@ -1,6 +1,6 @@
 ---
 Title: 'The package ladder and the front end''s gaps: constants from the source, exceptions in ign, the ladder harness and its gate'
-Ticket: CTK-039
+Ticket: CTK-JS-001
 Status: active
 Topics:
     - compiler
@@ -11,9 +11,9 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "How CTK-039 lets real npm packages run on the ign interpreter: exact constants and literal boilerplates recovered from the program's source (acorn, for apps/js only), exceptions in ign as a pending exception checked after each throwing op, the package ladder (pinned tarballs, esbuild bundles, node 22 captures) and its gate suite, node 22 on the gate hosts as fetched data."
+Summary: "How CTK-JS-001 lets real npm packages run on the ign interpreter: exact constants and literal boilerplates recovered from the program's source (acorn, for apps/js only), exceptions in ign as a pending exception checked after each throwing op, the package ladder (pinned tarballs, esbuild bundles, node 22 captures) and its gate suite, node 22 on the gate hosts as fetched data."
 LastUpdated: 2026-12-08T20:49:48.204244549-05:00
-WhatFor: "The design CTK-039 is built to; its decisions, alternatives, invariants and phases."
+WhatFor: "The design CTK-JS-001 is built to; its decisions, alternatives, invariants and phases."
 WhenToUse: "Before changing apps/js's importer, translator or interpreter for real packages, or the ladder."
 ---
 
@@ -221,7 +221,7 @@ of §4.3 was wrong, and it shows instead of passing as `undefined`. The stores d
 - Which ops can throw: those with an `effect`, except those marked `throws: false` (context slots, closures, new
   empty objects, constants).
 - tjs never sees these ops in a function it accepts: speculation refuses every op it has no rule for, so a function
-  with a handler stays interpreted (CTK-041 lowers `eh` to mid's `call … eh` and `catch_branch` to `exn.pending`).
+  with a handler stays interpreted (CTK-JS-003 lowers `eh` to mid's `call … eh` and `catch_branch` to `exn.pending`).
 
 ## 6. Other gaps, as the ladder meets them
 
@@ -341,19 +341,19 @@ were defects and small gaps found while climbing, not changes of design); 12.2 a
   corpora. The node pin moved into `apps/js/tools/node22.json`, so that the gate's data pins read JSON and run none of
   apps/js's code.
 
-### 12.2 The census of CTK-041 to CTK-045, and the decisions it asks for
+### 12.2 The census of CTK-JS-003 to CTK-JS-007, and the decisions it asks for
 
-The designs of CTK-041 to CTK-045 (branch `ctk-js/plan`) and their census ask four things of this ticket.
+The designs of CTK-JS-003 to CTK-JS-007 (branch `ctk-js/plan`) and their census ask four things of this ticket.
 
 1. **Handler tables: explicit edges in ign's control flow, not a side table.** Chosen in §5 (option C) before the
-   census, and what CTK-041 §5.7.3 prefers: every op that may throw inside a range carries `eh` and ends its block
+   census, and what CTK-JS-003 §5.7.3 prefers: every op that may throw inside a range carries `eh` and ends its block
    with `catch_branch handler, continuation`; the handler block starts with `caught` and receives, as block arguments
    made by the SSA builder, the values live at the handler (the context register among them). Outside any range a
    throw is ign's `throw` terminator. Why edges and not a table: the SSA builder needs the edges anyway to give the
    handler block its arguments (a table would leave each consumer to recompute what is live at the handler); the
    interpreter needs nothing but ordinary terminators; and the form is mid's own (`call … eh` then a branch on
-   `exn.pending`), so CTK-041 lowers `eh` + `catch_branch` to its sentinel return and `pending_exception` test with no
-   splitting of its own. `raise v` + `jump` is a throw inside a range; `caught` is CTK-041's `take_exception`;
+   `exn.pending`), so CTK-JS-003 lowers `eh` + `catch_branch` to its sentinel return and `pending_exception` test with no
+   splitting of its own. `raise v` + `jump` is a throw inside a range; `caught` is CTK-JS-003's `take_exception`;
    `swap_message` (`SetPendingMessage`) is opaque and may be a no-op in compiled code.
 2. **acorn: `DefineKeyedOwnProperty` and two-byte strings.** Both done (§12.1); acorn's 130 functions all translate
    and its rung prints node's output.
@@ -362,7 +362,7 @@ The designs of CTK-041 to CTK-045 (branch `ctk-js/plan`) and their census ask fo
    …]}`, where a `LiteralValue` is a constant (`value`), a `hole`, a `computed` slot (the bytecode stores it right
    after, by `DefineNamedOwnProperty`, `StaInArrayLiteral`, `DefineKeyedOwnProperty` or
    `DefineAccessorPropertyUnchecked`), or a nested `object`/`array` of the same form. Keys are in V8's order (the
-   source's, a later duplicate replacing the value in place). Nothing is an opaque copy, so CTK-042 expands the op into
+   source's, a later duplicate replacing the value in place). Nothing is an opaque copy, so CTK-JS-004 expands the op into
    the specification's sequence of definitions (nested literals first) without reading the program's source; the
    interpreter's eval materializes the same list into a fresh host object.
 4. **React's render: CreateCatchContext, SetPendingMessage, CreateArrayLiteral and ReThrow.** All four are translated;

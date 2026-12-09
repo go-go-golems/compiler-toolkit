@@ -1,0 +1,442 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "ctk039-x-main",
+ "started": "2026-12-08T23:19:51.479Z",
+ "finished": "2026-12-08T23:21:20.526Z",
+ "commit": "7f56903+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   1.67,
+   2,
+   1.69
+  ],
+  "loadavg_end": [
+   1.21,
+   1.76,
+   1.63
+  ]
+ },
+ "tools": {},
+ "config": {
+  "rounds": 5,
+  "calls": 0,
+  "warmup": 1,
+  "baseline": "clang",
+  "workloads": [
+   "coremark/coremark-2k-performance",
+   "embench/huffbench",
+   "embench/picojpeg",
+   "embench/wikisort",
+   "zlib/zbench",
+   "chibicc/chibicc",
+   "micropython/micropython-nothrow"
+  ],
+  "builds": [
+   "clang",
+   "ours"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-08T23:19:51.482Z",
+   "seconds": 17.8,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0.1,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 2,
+   "started": "2026-12-08T23:20:09.304Z",
+   "seconds": 17.8,
+   "clock_mhz": 3797,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0.1,
+    "cpu30": 0.1,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 3,
+   "started": "2026-12-08T23:20:27.144Z",
+   "seconds": 17.8,
+   "clock_mhz": 3797,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0.2,
+    "cpu14": 0.3,
+    "cpu28": 0.2,
+    "cpu29": 0.5,
+    "cpu30": 0.2,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 4,
+   "started": "2026-12-08T23:20:44.987Z",
+   "seconds": 17.8,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 5,
+   "started": "2026-12-08T23:21:02.750Z",
+   "seconds": 17.8,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0.1,
+    "cpu29": 0.1,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  }
+ ],
+ "cells": [
+  {
+   "workload": "coremark/coremark-2k-performance",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    4229056358,
+    4222820546,
+    4219435391,
+    4216231666,
+    4218660361
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 4219435391,
+   "min": 4216231666,
+   "max": 4229056358,
+   "spread": 0.003039433196999508,
+   "noisy": false
+  },
+  {
+   "workload": "coremark/coremark-2k-performance",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    4427378754,
+    4422118759,
+    4413450864,
+    4404173645,
+    4426329728
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 4422118759,
+   "min": 4404173645,
+   "max": 4427378754,
+   "spread": 0.005247509229093501,
+   "noisy": false
+  },
+  {
+   "workload": "embench/huffbench",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    395052939,
+    399815278,
+    393470191,
+    398495125,
+    392642179
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 395052939,
+   "min": 392642179,
+   "max": 399815278,
+   "spread": 0.01815731081043799,
+   "noisy": false
+  },
+  {
+   "workload": "embench/huffbench",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    490481186,
+    494914078,
+    487969230,
+    488158732,
+    489933196
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 489933196,
+   "min": 487969230,
+   "max": 494914078,
+   "spread": 0.014175091740466592,
+   "noisy": false
+  },
+  {
+   "workload": "embench/picojpeg",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    349488979,
+    348327690,
+    347636404,
+    352085049,
+    348618558
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 348618558,
+   "min": 347636404,
+   "max": 352085049,
+   "spread": 0.012760780795840478,
+   "noisy": false
+  },
+  {
+   "workload": "embench/picojpeg",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    779221097,
+    779977597,
+    779833481,
+    778421228,
+    781124215
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 779833481,
+   "min": 778421228,
+   "max": 781124215,
+   "spread": 0.0034661079138765525,
+   "noisy": false
+  },
+  {
+   "workload": "embench/wikisort",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    55741632,
+    56608411,
+    56870120,
+    55991955,
+    55753430
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 55991955,
+   "min": 55741632,
+   "max": 56870120,
+   "spread": 0.0201544668336728,
+   "noisy": false
+  },
+  {
+   "workload": "embench/wikisort",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    88931209,
+    89286392,
+    90803674,
+    90040732,
+    90841083
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 90040732,
+   "min": 88931209,
+   "max": 90841083,
+   "spread": 0.02121122249428181,
+   "noisy": false
+  },
+  {
+   "workload": "zlib/zbench",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1583481134,
+    1593221153,
+    1643475324,
+    1584669098,
+    1571155319
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1584669098,
+   "min": 1571155319,
+   "max": 1643475324,
+   "spread": 0.04563729114884273,
+   "noisy": false
+  },
+  {
+   "workload": "zlib/zbench",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1963945902,
+    1940235142,
+    1923847305,
+    1929285167,
+    1925972627
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1929285167,
+   "min": 1923847305,
+   "max": 1963945902,
+   "spread": 0.020784173167283777,
+   "noisy": false
+  },
+  {
+   "workload": "chibicc/chibicc",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    470661837,
+    487075526,
+    469855160,
+    469737835,
+    469117157
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 469855160,
+   "min": 469117157,
+   "max": 487075526,
+   "spread": 0.03822107434129275,
+   "noisy": false
+  },
+  {
+   "workload": "chibicc/chibicc",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    535653298,
+    545674472,
+    549964426,
+    536053300,
+    551097025
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 545674472,
+   "min": 535653298,
+   "max": 551097025,
+   "spread": 0.028302088135799763,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    700948214,
+    699001346,
+    697125383,
+    713774426,
+    701163235
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 700948214,
+   "min": 697125383,
+   "max": 713774426,
+   "spread": 0.02375217265337094,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1468924113,
+    1470203177,
+    1472539778,
+    1456631926,
+    1464144502
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1468924113,
+   "min": 1456631926,
+   "max": 1472539778,
+   "spread": 0.010829594162976342,
+   "noisy": false
+  }
+ ]
+}

@@ -1087,11 +1087,24 @@ server's gate code differs from your tree's, an event command says so among its 
 a branch that changes the gate's code, since their verdict would come from other code. `--here` always runs the tree's
 own code. [`cli.md`](cli.md), "The server's gate code", has the messages.
 
+### 7.7 The job database
+
+The server also keeps a record of everything it runs, `state/gate.db`, a SQLite file:
+- every request, job, wait, item and end;
+- each host's load;
+- each job's CPU time and memory, sampled every second on its host.
+
+The record is kept after the scheduler's state has forgotten the job (two days). It is where questions about the gate
+itself are answered: why did this checkpoint take 45 minutes, are the cores a suite is given used, what does a rule
+cost. `npm run gate -- db report --since 24h` prints the standard tables, `db "SELECT …"` runs a query, and `db pull`
+copies the file to your machine. [`db.md`](db.md) describes the tables and what each measurement can and cannot say.
+
 **Summary.**
 
 - The client plans, uploads and judges; the server lists, schedules and keeps evidence; an executor per host runs jobs.
 - Ranks, aging, fair share, backfilling, headroom and preemption decide the order; `explain` says why a job waits.
 - A newer request of the same requester, task and event supersedes the older; a timed run gets a quiet host.
+- The job database (`gate db`) records every job with its waits and its CPU and memory, for questions about the gate.
 
 ## 8. The working loop
 

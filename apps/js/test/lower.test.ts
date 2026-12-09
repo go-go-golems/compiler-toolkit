@@ -7,8 +7,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { compileMid } from '@go-go-golems/ctk-backend';
-import { spawnSync } from 'node:child_process';
-import { HostRuntime, importProgram, lowerIntegers, nativeModule, translate } from '../src/index.ts';
+import { HostRuntime, NO_NATIVE, importProgram, lowerIntegers, nativeInstance, translate } from '../src/index.ts';
 import { fixture } from './corpus.ts';
 
 const V8 = (globalThis as unknown as { WebAssembly: { instantiate(bytes: Uint8Array): Promise<{ instance: { exports: Record<string, (...a: number[]) => number> } }> } }).WebAssembly;
@@ -104,15 +103,14 @@ test('provenance: a mid value traces back to the bytecode instruction it came fr
   assert.match(lines[3], /^source +Add r0, \[1\] +sum@13$/);
 });
 
-// native code needs a C compiler and a machine one of the native backends targets
-const NO_NATIVE = process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch) ? `no native backend for ${process.platform} ${process.arch}` : spawnSync(process.env['CC'] || 'cc', ['--version']).status !== 0 ? 'no C compiler' : false;
-
 test('integer functions as native code: the same numbers, the same traps', { skip: NO_NATIVE }, () => {
   for (const [program, name, argLists] of CASES) {
     const low = lowerIntegers(translate(importProgram(fixture(program).listing)).module);
     const ctx: { call(f: number, args: unknown[]): unknown[] } = { call: (f, args) => low.ir.run(low.names[f], args, ctx) as unknown[] };
-    const native = nativeModule(low);
-    for (const args of argLists) assert.equal(attempt(() => native.call(name, args)), attempt(() => (low.ir.run(name, args, ctx) as number[])[0]), `${name}(${args})`);
+    const native = nativeInstance(low);
+    const sig = { params: argLists[0].map(() => 'i32' as const), results: ['i32' as const] };
+    for (const args of argLists) assert.equal(attempt(() => native.invoke(name, args, sig)[0]), attempt(() => (low.ir.run(name, args, ctx) as number[])[0]), `${name}(${args})`);
+    native.close();
   }
 });
 

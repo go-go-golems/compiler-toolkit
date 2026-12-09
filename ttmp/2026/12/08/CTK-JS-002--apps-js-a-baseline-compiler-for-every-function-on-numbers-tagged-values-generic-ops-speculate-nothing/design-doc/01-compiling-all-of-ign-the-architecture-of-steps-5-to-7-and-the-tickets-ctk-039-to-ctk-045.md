@@ -19,6 +19,12 @@ WhenToUse: "Before designing or building any part of compiled JavaScript in apps
 
 # Compiling all of ign: the architecture of steps 5 to 7 and the tickets CTK-JS-001 to CTK-JS-007
 
+> **Renamed (2026-12-08):** these tickets were first numbered CTK-039 to CTK-045. Those numbers collided with another
+> workstream's tickets (its CTK-039 is on main, its CTK-040 to CTK-042 on branches), so the user had them renamed: "call
+> yours CTK-JS-XXX to differentiate". CTK-039 → CTK-JS-001, CTK-040 → CTK-JS-002, CTK-041 → CTK-JS-003, CTK-042 →
+> CTK-JS-004, CTK-043 → CTK-JS-005, CTK-044 → CTK-JS-006, CTK-045 → CTK-JS-007 (scripts/03-rename-to-ctk-js.py). Commit
+> messages and the corpus programs' comments keep the old numbers.
+
 ## 1. Purpose
 
 CTK-038 compiles one kind of JavaScript function: a function whose values are all int32. Everything else runs on the
@@ -108,6 +114,11 @@ alternatives (fixed arity plus an overflow area; arguments in registers up to a 
 - **The host interface** is a small set of imports, the same on Wasm (node provides them) and natively (the C runtime
   provides them): write bytes to the output (`console.log` formats in rtq and writes), abort with a message, and
   later the clock. Nothing else of the host is reachable from compiled code; library functions are ours (rtq).
+
+  > **Changed by CTK-JS-002 (design-doc/02 §4.6, 2026-12-08):** "abort with a message" is not an import in CTK-JS-002.
+  > apps/wasm's native host links imports only against the spec test module, so compiled code stores a reason code
+  > in an exported global `abort` and traps; each engine reads the global after the trap and the host names the
+  > reason. Output (CTK-JS-003) needs real imports, and the abort can become one then.
 
 ### 3.5 Exceptions
 

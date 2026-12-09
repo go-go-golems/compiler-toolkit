@@ -1,0 +1,10 @@
+2 2 5 NaN 0 7 -0
+true false true false true
+true false false true true true false
+true false false true true false
+true true false false
+0 0 0 1 0 0 1 0 true false
+1 2 3 4 1
+0 1 2 2 3
+3 4 0 false 2 0 null 2 null 3
+true false 4 -1 -0 NaN -0 -2 -1 1 1

@@ -1,0 +1,16 @@
+{
+ "driver": "deep-equal.cjs",
+ "calls": {
+  "Array.isArray": 7,
+  "console.log": 1,
+  "Date.prototype.valueOf": 2,
+  "Function.prototype.call": 2,
+  "new Date": 2,
+  "Object.keys": 6,
+  "Object.prototype.hasOwnProperty": 2,
+  "RegExp.prototype.toString": 2
+ },
+ "regexps": {
+  "RegExp.prototype.toString /a/g": 2
+ }
+}

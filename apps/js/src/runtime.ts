@@ -43,8 +43,13 @@ export interface HostContext {
   slots: unknown[];
 }
 
+/** compiled code for a function (tier.ts): given the declared arguments (undefined for a missing one), the call's
+ * result, or DECLINE when it does not take these arguments; it throws a trap when it bails out */
+export type CompiledCode = (args: unknown[]) => unknown;
+/** what compiled code returns for arguments it does not take: the interpreter runs the call */
+export const DECLINE: unique symbol = Symbol('decline');
+
 const isObject = (a: unknown): boolean => (typeof a === 'object' && a !== null) || typeof a === 'function';
-const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) === a && !Object.is(a, -0);
 /** whether an exception is a trap of compiled code (WebAssembly's RuntimeError; mid's interpreter throws a Trap) */
 const isTrap = (e: unknown): boolean => e instanceof Error && (e.name === 'RuntimeError' || e.name === 'Trap');
 
@@ -67,15 +72,15 @@ export class HostRuntime implements IgnRuntime {
   declare calls: Map<string, number>;
   /** `module.run` stops after this many values (the toolkit's default is ten million, which a real program passes) */
   declare fuel: number;
-  /** compiled code by function (tier.ts): tried first when every argument is an int32; a trap falls back to the IR */
-  declare compiled: Map<string, (...args: number[]) => number>;
+  /** compiled code by function (tier.ts): tried first; DECLINE or a trap falls back to the IR */
+  declare compiled: Map<string, CompiledCode>;
   /** calls that ran compiled code to the end, and calls whose compiled code bailed out, in all and by function (the
    * function whose compiled code was entered: a trap deeper in compiled code it called unwinds to it) */
   declare compiledCalls: number;
   declare bailouts: number;
   declare bailoutsOf: Map<string, number>;
   /** a function's compiled code is tried until it has bailed out this many times, then no more: each bailout repeats
-   * the work done before it, and a function whose arguments keep leaving int32 would pay that on every call */
+   * the work done before it, and a function whose compiled code keeps failing would pay that on every call */
   declare maxBailouts: number;
   /** whether the program is strict code (translate.ts records it in the module's meta): a strict function sees its
    * receiver as it is passed, and a failed assignment throws; a sloppy one sees the global object for undefined or
@@ -182,14 +187,16 @@ export class HostRuntime implements IgnRuntime {
     const argv = !!f.meta.argv;
     const rt = this;
     const closure = function (this: unknown, ...args: unknown[]): unknown {
-      // compiled code first, under its one assumption: every declared argument is an int32 (and not -0); not for `new`,
-      // which ignores a number the function returns, nor once the function has bailed out maxBailouts times
+      // compiled code first, with the declared arguments (it decides which it takes); not for `new`, which ignores a
+      // number the function returns, nor once the function has bailed out maxBailouts times
       const fast = new.target === undefined ? rt.compiled.get(fn) : undefined;
-      if (fast && args.length >= declared && args.every((a, i) => i >= declared || isInt32(a)) && (rt.bailoutsOf.get(fn) ?? 0) < rt.maxBailouts) {
+      if (fast && (rt.bailoutsOf.get(fn) ?? 0) < rt.maxBailouts) {
         try {
-          const r = fast(...(args.slice(0, declared) as number[]));
-          rt.compiledCalls++;
-          return r;
+          const r = fast(Array.from({ length: declared }, (_, i) => args[i]));
+          if (r !== DECLINE) {
+            rt.compiledCalls++;
+            return r;
+          }
         } catch (e) {
           // a trap is a bailout: the call starts again on the interpreter (sound: compiled code has no effects)
           if (!isTrap(e)) throw e;

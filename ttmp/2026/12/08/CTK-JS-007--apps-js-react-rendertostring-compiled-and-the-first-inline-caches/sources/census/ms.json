@@ -1,0 +1,16 @@
+{
+ "driver": "ms.cjs",
+ "calls": {
+  "console.log": 1,
+  "globalThis.isFinite": 3,
+  "globalThis.parseFloat": 3,
+  "Math.abs": 3,
+  "Math.round": 3,
+  "RegExp.prototype.exec": 3,
+  "String.prototype.toLowerCase": 3,
+  "String()": 3
+ },
+ "regexps": {
+  "RegExp.prototype.exec /^(-?(?:\\d+)?\\.?\\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)?$/i": 3
+ }
+}

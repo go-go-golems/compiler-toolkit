@@ -19,6 +19,20 @@ transitioning builtin CallFunction(callee: Object, receiver: Object, newTarget: 
   }
 }
 
+// new callee(...args) with new.target: a built-in constructor (shared function info flag 8) makes its object itself;
+// a constructor written in JavaScript needs the object model of CTK-JS-004
+transitioning builtin Construct(callee: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  typeswitch (callee) {
+    case (f: JSFunction): {
+      if ((f.shared.flags & 8) == 0) {
+        Abort(5);
+      }
+      return CallCode(f.code, f, UndefinedConstant(), newTarget, argc, argv);
+    }
+    case (Object): ThrowTypeError(StringAdd(ToString(callee), " is not a constructor"));
+  }
+}
+
 macro IsCallable(x: Object): bool {
   typeswitch (x) {
     case (r: JSReceiver): return (r.map.bitField & 1) != 0;

@@ -1,0 +1,29 @@
+12 e 101 101 d undefined  NaN
+4 8 8 4 0 12 -1
+true true true true true
+ell rld  ell Hel or llo, World
+HELLO, WORLD hello, world
+[*-*-*-*-Hello, World] [Hello, World    ] Hello, WorldHello, World Hello, World|1|true
+21 r 114 114 к undefined  NaN
+-1 -1 -1 -1 0 21 -1
+false false false false false
+rün Жук  rün Grü  Ж ünes, 世界! Ωμεγα Жук
+GRÜNES, 世界! ΩΜΕΓΑ ЖУК grünes, 世界! ωμεγα жук
+[Grünes, 世界! Ωμεγα Жук] [Grünes, 世界! Ωμεγα Жук] Grünes, 世界! Ωμεγα ЖукGrünes, 世界! Ωμεγα Жук Grünes, 世界! Ωμεγα Жук|1|true
+4 � 55357 128512 b undefined  NaN
+-1 -1 -1 -1 0 4 -1
+false false false false false
+😀b 😀b  😀b a😀 a� �b
+A😀B a😀b
+[*-*-*-*-*-*-*-*-a😀b] [a😀b            ] a😀ba😀b a😀b|1|true
+[trim me] [x  ] [  x] [x]
+abcdefghijklmnopqrstuvwxyzabcdefghijklmn 40 23 yzabcd JKLMN
+abé2中4z6é8中10z13é16中19z22é25 28 20013 19
+Hi中A 😀A中 120
+true true true true true true true
+string number H d 12   undefined
+x y 123 null undefined true
+16 13 12 13
+RangeError: Invalid count value: -1
+RangeError: Invalid code point -1
+TypeError: Cannot read properties of null (reading 'toString')

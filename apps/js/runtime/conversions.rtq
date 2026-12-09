@@ -3,6 +3,7 @@
 //   NumberToString   ECMAScript Number::toString with radix 10: a Smi by integer division; a double by Ryu's shortest
 //                    correctly rounded digits (Ulf Adams, "Ryū: fast float-to-string conversion", PLDI 2018; a port of
 //                    ryu/d2s.c without 128-bit integers), laid out by the specification's four cases
+//   Float64Pow       Math.pow and ** as node 22.23.5 computes them: V8 12.4's base::ieee754::pow (fdlibm's e_pow.c)
 //
 // The tables are numtables.ts's, in the image as ByteArrays of 128-bit entries (the low uint64 first).
 
@@ -373,4 +374,343 @@ builtin NumberToString(x: Number): String {
     case (s: Smi): return Int32ToString(SmiUntag(s));
     case (h: HeapNumber): return Float64ToString(h.value);
   }
+}
+
+// ---------------------------------------------------------------- Float64Pow
+// V8 12.4's base::ieee754::pow (v8/src/base/ieee754.cc, fdlibm's e_pow.c), which Math.pow and ** call
+// (ExternalReference::ieee754_pow_function), ported word for word: the doubles' 32-bit halves as int32s.
+
+macro HighWord(x: float64): int32 {
+  return Low32(Float64ToBits(x) >> 32);
+}
+macro LowWord(x: float64): int32 {
+  return Low32(Float64ToBits(x));
+}
+macro FromWords(hi: int32, lo: int32): float64 {
+  return BitsToFloat64((ChangeUint32ToUint64(hi) << 32) | ChangeUint32ToUint64(lo));
+}
+macro SetLowWord(x: float64, lo: int32): float64 {
+  return FromWords(HighWord(x), lo);
+}
+macro SetHighWord(x: float64, hi: int32): float64 {
+  return FromWords(hi, LowWord(x));
+}
+// 2^k for -1022 ≤ k ≤ 1023
+macro Pow2(k: int32): float64 {
+  return BitsToFloat64(ChangeUint32ToUint64(k + 1023) << 52);
+}
+macro Float64NaN(): float64 {
+  return BitsToFloat64(9221120237041090560);
+}
+
+// x × 2^n, correctly rounded (musl's scalbn: the last multiplication is the only inexact one)
+macro Scalbn(x: float64, n0: int32): float64 {
+  let y: float64 = x;
+  let n: int32 = n0;
+  if (n > 1023) {
+    y = y * Pow2(1023);
+    n = n - 1023;
+    if (n > 1023) {
+      y = y * Pow2(1023);
+      n = n - 1023;
+      if (n > 1023) {
+        n = 1023;
+      }
+    }
+  } else if (n < -1022) {
+    // make the final n < -53, so that the subnormal result is rounded once
+    y = y * Pow2(-969);
+    n = n + 969;
+    if (n < -1022) {
+      y = y * Pow2(-969);
+      n = n + 969;
+      if (n < -1022) {
+        n = -1022;
+      }
+    }
+  }
+  return y * Pow2(n);
+}
+
+builtin Float64Pow(x: float64, y: float64): float64 {
+  const two53: float64 = 9007199254740992.0;
+  const huge: float64 = 1.0e300;
+  const tiny: float64 = 1.0e-300;
+  const L1: float64 = 5.99999999999994648725e-01;
+  const L2: float64 = 4.28571428578550184252e-01;
+  const L3: float64 = 3.33333329818377432918e-01;
+  const L4: float64 = 2.72728123808534006489e-01;
+  const L5: float64 = 2.30660745775561754067e-01;
+  const L6: float64 = 2.06975017800338417784e-01;
+  const P1: float64 = 1.66666666666666019037e-01;
+  const P2: float64 = -2.77777777770155933842e-03;
+  const P3: float64 = 6.61375632143793436117e-05;
+  const P4: float64 = -1.65339022054652515390e-06;
+  const P5: float64 = 4.13813679705723846039e-08;
+  const lg2: float64 = 6.93147180559945286227e-01;
+  const lg2_h: float64 = 6.93147182464599609375e-01;
+  const lg2_l: float64 = -1.90465429995776804525e-09;
+  const ovt: float64 = 8.0085662595372944372e-17;
+  const cp: float64 = 9.61796693925975554329e-01;
+  const cp_h: float64 = 9.61796700954437255859e-01;
+  const cp_l: float64 = -7.02846165095275826516e-09;
+  const ivln2: float64 = 1.44269504088896338700e+00;
+  const ivln2_h: float64 = 1.44269502162933349609e+00;
+  const ivln2_l: float64 = 1.92596299112661746887e-08;
+
+  const hx: int32 = HighWord(x);
+  const lx: int32 = LowWord(x);
+  const hy: int32 = HighWord(y);
+  const ly: int32 = LowWord(y);
+  let ix: int32 = hx & 2147483647;
+  const iy: int32 = hy & 2147483647;
+
+  // y == 0: x ** 0 = 1
+  if ((iy | ly) == 0) {
+    return 1.0;
+  }
+  // a NaN: x + y
+  if (ix > 2146435072 || (ix == 2146435072 && lx != 0) || iy > 2146435072 || (iy == 2146435072 && ly != 0)) {
+    return x + y;
+  }
+  // when x < 0: 0 y is not an integer, 1 an odd integer, 2 an even integer
+  let yisint: int32 = 0;
+  if (hx < 0) {
+    if (iy >= 1128267776) {
+      yisint = 2;
+    } else if (iy >= 1072693248) {
+      const k: int32 = (iy >> 20) - 1023;
+      if (k > 20) {
+        const j: int32 = ly >>> (52 - k);
+        if ((j << (52 - k)) == ly) {
+          yisint = 2 - (j & 1);
+        }
+      } else if (ly == 0) {
+        const j: int32 = iy >> (20 - k);
+        if ((j << (20 - k)) == iy) {
+          yisint = 2 - (j & 1);
+        }
+      }
+    }
+  }
+  // special values of y
+  if (ly == 0) {
+    if (iy == 2146435072) {
+      // y is ±Infinity
+      if (((ix - 1072693248) | lx) == 0) {
+        return y - y;
+      } else if (ix >= 1072693248) {
+        if (hy >= 0) {
+          return y;
+        }
+        return 0.0;
+      } else {
+        if (hy < 0) {
+          return -y;
+        }
+        return 0.0;
+      }
+    }
+    if (iy == 1072693248) {
+      // y is ±1
+      if (hy < 0) {
+        return 1.0 / x;
+      }
+      return x;
+    }
+    if (hy == 1073741824) {
+      // y is 2
+      return x * x;
+    }
+    if (hy == 1071644672) {
+      // y is 0.5
+      if (hx >= 0) {
+        return Float64Sqrt(x);
+      }
+    }
+  }
+  let ax: float64 = BitsToFloat64(Float64ToBits(x) & 9223372036854775807);
+  // special values of x: ±0, ±Infinity, ±1
+  if (lx == 0) {
+    if (ix == 2146435072 || ix == 0 || ix == 1072693248) {
+      let z: float64 = ax;
+      if (hy < 0) {
+        z = 1.0 / z;
+      }
+      if (hx < 0) {
+        if (((ix - 1072693248) | yisint) == 0) {
+          // (-1) ** non-integer
+          z = Float64NaN();
+        } else if (yisint == 1) {
+          z = -z;
+        }
+      }
+      return z;
+    }
+  }
+  let n: int32 = (hx >> 31) + 1;
+  // (x < 0) ** non-integer is NaN
+  if ((n | yisint) == 0) {
+    return Float64NaN();
+  }
+  // the sign of the result: negative for (x < 0) ** odd integer
+  let s: float64 = 1.0;
+  if ((n | (yisint - 1)) == 0) {
+    s = -1.0;
+  }
+  let t1: float64 = 0.0;
+  let t2: float64 = 0.0;
+  if (iy > 1105199104) {
+    // |y| > 2^31
+    if (iy > 1139802112) {
+      // |y| > 2^64: overflow or underflow
+      if (ix <= 1072693247) {
+        if (hy < 0) {
+          return huge * huge;
+        }
+        return tiny * tiny;
+      }
+      if (ix >= 1072693248) {
+        if (hy > 0) {
+          return huge * huge;
+        }
+        return tiny * tiny;
+      }
+    }
+    // overflow or underflow when x is not close to 1
+    if (ix < 1072693247) {
+      if (hy < 0) {
+        return s * huge * huge;
+      }
+      return s * tiny * tiny;
+    }
+    if (ix > 1072693248) {
+      if (hy > 0) {
+        return s * huge * huge;
+      }
+      return s * tiny * tiny;
+    }
+    // |1 - x| ≤ 2^-20: log(x) by x - x^2/2 + x^3/3 - x^4/4
+    const t: float64 = ax - 1.0;
+    const w: float64 = (t * t) * (0.5 - t * (0.3333333333333333333333 - t * 0.25));
+    const u: float64 = ivln2_h * t;
+    const v: float64 = t * ivln2_l - w * ivln2;
+    t1 = SetLowWord(u + v, 0);
+    t2 = v - (t1 - u);
+  } else {
+    n = 0;
+    // a subnormal x
+    if (ix < 1048576) {
+      ax = ax * two53;
+      n = n - 53;
+      ix = HighWord(ax);
+    }
+    n = n + ((ix >> 20) - 1023);
+    const j: int32 = ix & 1048575;
+    // the interval of x
+    ix = j | 1072693248;
+    let k: int32 = 0;
+    if (j <= 235662) {
+      k = 0;
+    } else if (j < 767610) {
+      k = 1;
+    } else {
+      k = 0;
+      n = n + 1;
+      ix = ix - 1048576;
+    }
+    ax = SetHighWord(ax, ix);
+    let bp: float64 = 1.0;
+    let dp_h: float64 = 0.0;
+    let dp_l: float64 = 0.0;
+    if (k == 1) {
+      bp = 1.5;
+      dp_h = 5.84962487220764160156e-01;
+      dp_l = 1.35003920212974897128e-08;
+    }
+    // ss = s_h + s_l = (x - 1) / (x + 1) or (x - 1.5) / (x + 1.5)
+    let u: float64 = ax - bp;
+    let v: float64 = 1.0 / (ax + bp);
+    const ss: float64 = u * v;
+    const s_h: float64 = SetLowWord(ss, 0);
+    // t_h = ax + bp, high
+    let t_h: float64 = FromWords(((ix >> 1) | 536870912) + 524288 + (k << 18), 0);
+    let t_l: float64 = ax - (t_h - bp);
+    const s_l: float64 = v * ((u - s_h * t_h) - s_h * t_l);
+    // log(ax)
+    let s2: float64 = ss * ss;
+    let r: float64 = s2 * s2 * (L1 + s2 * (L2 + s2 * (L3 + s2 * (L4 + s2 * (L5 + s2 * L6)))));
+    r = r + s_l * (s_h + ss);
+    s2 = s_h * s_h;
+    t_h = SetLowWord(3.0 + s2 + r, 0);
+    t_l = r - ((t_h - 3.0) - s2);
+    // u + v = ss × (1 + …)
+    u = s_h * t_h;
+    v = s_l * t_h + t_l * ss;
+    // 2 / (3 log2) × (ss + …)
+    const p_h: float64 = SetLowWord(u + v, 0);
+    const p_l: float64 = v - (p_h - u);
+    const z_h: float64 = cp_h * p_h;
+    const z_l: float64 = cp_l * p_h + p_l * cp + dp_l;
+    // log2(ax) = (ss + …) × 2 / (3 log2) = n + dp_h + z_h + z_l
+    const t: float64 = ChangeInt32ToFloat64(n);
+    t1 = SetLowWord(((z_h + z_l) + dp_h) + t, 0);
+    t2 = z_l - (((t1 - t) - dp_h) - z_h);
+  }
+  // y = y1 + y2, (y1 + y2) × (t1 + t2)
+  const y1: float64 = SetLowWord(y, 0);
+  const p_l: float64 = (y - y1) * t1 + y * t2;
+  let p_h: float64 = y1 * t1;
+  let z: float64 = p_l + p_h;
+  let j: int32 = HighWord(z);
+  let i: int32 = LowWord(z);
+  if (j >= 1083179008) {
+    // z ≥ 1024
+    if (((j - 1083179008) | i) != 0) {
+      return s * huge * huge;
+    }
+    if (p_l + ovt > z - p_h) {
+      return s * huge * huge;
+    }
+  } else if ((j & 2147483647) >= 1083231232) {
+    // z ≤ -1075
+    if (((j - -1064252416) | i) != 0) {
+      return s * tiny * tiny;
+    }
+    if (p_l <= z - p_h) {
+      return s * tiny * tiny;
+    }
+  }
+  // 2 ** (p_h + p_l)
+  i = j & 2147483647;
+  let k: int32 = (i >> 20) - 1023;
+  n = 0;
+  if (i > 1071644672) {
+    // |z| > 0.5: n = [z + 0.5]
+    n = j + (1048576 >> (k + 1));
+    k = ((n & 2147483647) >> 20) - 1023;
+    const t: float64 = FromWords(n & ~(1048575 >> k), 0);
+    n = ((n & 1048575) | 1048576) >> (20 - k);
+    if (j < 0) {
+      n = -n;
+    }
+    p_h = p_h - t;
+  }
+  const t: float64 = SetLowWord(p_l + p_h, 0);
+  const u: float64 = t * lg2_h;
+  const v: float64 = (p_l - (t - p_h)) * lg2 + t * lg2_l;
+  z = u + v;
+  const w: float64 = v - (z - u);
+  const tt: float64 = z * z;
+  const tt1: float64 = z - tt * (P1 + tt * (P2 + tt * (P3 + tt * (P4 + tt * P5))));
+  const r: float64 = (z * tt1) / ((tt1 - 2.0) - (w + z * w));
+  z = 1.0 - (r - z);
+  j = HighWord(z) + (n << 20);
+  if ((j >> 20) <= 0) {
+    // a subnormal result
+    z = Scalbn(z, n);
+  } else {
+    z = SetHighWord(z, HighWord(z) + (n << 20));
+  }
+  return s * z;
 }

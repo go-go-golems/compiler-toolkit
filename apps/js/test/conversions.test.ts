@@ -1,5 +1,5 @@
 // conversions.test.ts — runtime/conversions.rtq (CTK-JS-003 design-doc/01 §5.4) against the host: NumberToString
-// against String(x). Grids of hand cases, then seeded random doubles (random bit patterns, integers, short decimals),
+// against String(x); Float64Pow against node 22.23.5's Math.pow, recorded in pow-node22.ts (the host may be newer). Grids of hand cases, then seeded random doubles (random bit patterns, integers, short decimals),
 // on mid's interpreter (a sample), WebAssembly (more) and native code (a sample, through probes that return a hash of
 // the string, since only machine values cross into the native host).
 
@@ -15,6 +15,7 @@ import type { HeapView } from '../src/index.ts';
 import { imageModule, onInterpreter, onWasm, place } from './image-harness.ts';
 import type { ImageModule, Running } from './image-harness.ts';
 import { NO_NATIVE } from './rtq-harness.ts';
+import { POW_NODE22 } from './pow-node22.ts';
 import { rng } from './rng.ts';
 
 // ---------------------------------------------------------------- probes for engines that only take machine values
@@ -136,5 +137,28 @@ describe('NumberToString on native code', { skip: NO_NATIVE }, () => {
     const xs = [...DOUBLES, ...randomDoubles(6, 1000)];
     const out = nativeCalls(built, xs.map(x => ['ProbeFloat64ToString', ['f64'], [x]]));
     xs.forEach((x, i) => assert.equal(Number(BigInt.asIntN(32, out[i][0])), probeHash(String(x)), String(x)));
+  });
+});
+
+// ---------------------------------------------------------------- Float64Pow, against node 22.23.5's recorded results
+const POW = POW_NODE22.map(([x, y, p]) => [doubleOf(BigInt(`0x${x}`)), doubleOf(BigInt(`0x${y}`)), doubleOf(BigInt(`0x${p}`))] as const);
+const samePow = (got: number, want: number) => (Number.isNaN(want) ? Number.isNaN(got) : Object.is(got, want));
+
+for (const [engine, make, step] of [['interpreter', interp, 7], ['WebAssembly', wasm, 1]] as const)
+  describe(`Float64Pow on ${engine}`, () => {
+    const c: Conv = make();
+    test("V8 12.4's pow: the special-value grid and seeded random pairs, as node 22.23.5 computes them", () => {
+      for (let i = 0; i < POW.length; i += step) {
+        const [x, y, want] = POW[i];
+        const got = c.toF64(c.run.call('Float64Pow', [c.f64(x), c.f64(y)]));
+        assert.ok(samePow(got, want), `pow(${x}, ${y}): ${got}, node 22.23.5 ${want}`);
+      }
+    });
+  });
+
+describe('Float64Pow on native code', { skip: NO_NATIVE }, () => {
+  test("V8 12.4's pow: every recorded pair", () => {
+    const out = nativeCalls(built, POW.map(([x, y]) => ['Float64Pow', ['f64', 'f64'], [x, y]]));
+    POW.forEach(([x, y, want], i) => assert.ok(samePow(doubleOf(out[i][0]), want), `pow(${x}, ${y}): ${doubleOf(out[i][0])}, node 22.23.5 ${want}`));
   });
 });

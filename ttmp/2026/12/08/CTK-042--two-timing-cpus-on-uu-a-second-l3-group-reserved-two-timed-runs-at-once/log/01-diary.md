@@ -244,3 +244,37 @@ The pull request is go-go-golems/compiler-toolkit#42, with CTK-040, CTK-041 and 
 - The doc fix changed the tree, so the `pr` gate ran again:
 
       PASS  pr ctk-042/two-timing-cpus (r2096) on tree 143e14897a396c58 after 12:41: 5991 items, 2089 run, 0 shared, 3902 already proven
+
+## 8. Codex's review of PR #42, and main merged in again
+
+The user: "Address code review issues: https://github.com/go-go-golems/compiler-toolkit/pull/42", then "resolve
+conflicts as well, reply to comments when done".
+
+Codex reviewed 309d12f and left two findings.
+
+1. **P1, "Isolate benchmark work directories before allowing concurrent runs"** (`.gate.d/01-hosts.ts`). This is
+   right. Two timed runs of the same tree share the tree's directory on uu, `~/ctk-uu/gated/trees/<hash>`, and both
+   built and ran in its `tools/bench/out`. `tools/bench/bench.ts` writes its kernels, program builds, program run
+   directories and results only under `--work`.
+   - The fix: the timing family's command (`.gate.d/50-campaigns.ts`) takes `{work}`, the job's own directory. It
+     passes `$work/bench` to both `bench.ts build` and `bench.ts run`. `job.ts` already replaces `{work}` in a command
+     job's argv, and removes the directory when the job ends.
+   - The shared helpers bench calls, such as `buildWasiHost`, already write to a temporary name and rename, because
+     tests run them in parallel processes.
+   - Trees from before this commit carry the old command.
+   - Test: `timing: the repository's timed command builds and runs in the job's own {work}`. It runs the repository's
+     command with a stand-in `node` and `timed.sh`. Against the old command it fails with `The input did not match the
+     regular expression / tools\/bench\/bench\.ts build --work \/jobs\/j1\/work\/bench --workloads fib$/`.
+   - Docs: `{work}` for timing families in `config-api.md` and the user guide.
+2. **P2, "Reset the maximum worker grant for each continuation"** (`src/scheduler.ts`). This is right too.
+   `continueJob` spread the old job into the new one, `workersMost` included, and `tryStart` keeps the larger of that
+   and the new grant. So a continuation's measured use was divided by the old job's grant.
+   - The fix: `continueJob` clears `workers` and `workersMost`.
+   - Test: `elastic: a continuation's most workers are its own`. A job grows to 6 workers and is preempted under
+     pressure; its continuation starts with 1. Against the old code it fails with `6 !== 1`.
+
+Both fixes are in commit 2df330e. The gate's tests: 258 of 258.
+
+**Main merged in.** Main had gained PRs #39, #40 and #41 (CTK-JS-001 and 002, the JS plan). One conflict, in
+`same-plans.test.ts`: main added a sentence to difference 5 (apps/js's package ladder, `ladder/js`), and both were
+kept. Every workspace's test script still passes `CTK_TEST_JOBS`. The gate's tests: 258 of 258.

@@ -134,8 +134,9 @@ for (const tagging of Object.values(TAGGINGS))
 
     test('every builtin of number.rtq verifies, and has the mid number.ts builds', () => {
       a.ir.apply(tk.std.verifySSA);
-      assert.deepEqual(compiled, ['NumberAdd', 'NumberSubtract', 'NumberMultiply', 'NumberDivide', 'NumberLessThan', 'NumberLessThanOrEqual', 'NumberGreaterThan', 'NumberGreaterThanOrEqual', 'NumberEqual']);
-      for (const name of compiled) assert.deepEqual(shape(rtq, a.ir, name, a.names), shape(lib, b.ir, name, b.names), name);
+      const number = ['NumberAdd', 'NumberSubtract', 'NumberMultiply', 'NumberDivide', 'NumberLessThan', 'NumberLessThanOrEqual', 'NumberGreaterThan', 'NumberGreaterThanOrEqual', 'NumberEqual'];
+      assert.deepEqual(compiled.filter(n => number.includes(n)), number);
+      for (const name of number) assert.deepEqual(shape(rtq, a.ir, name, a.names), shape(lib, b.ir, name, b.names), name);
     });
 
     const specs = SPECS.filter(s => compiled.includes(s.builtin));
@@ -359,9 +360,10 @@ describe('rtq checker: the message for each common mistake', () => {
   });
   test('16. constructs of later phases name their phase', () => {
     assert.equal(errorOf('extern runtime Print(Object): void;'), 'mistake.rtq:1:1: extern runtime Print: extern runtime functions are module imports, which come in phase 4');
+    // HeapNumber has a fixed map (heap.ts CLASS_MAPS), a class declared here does not
     assert.equal(
-      errorOf('builtin F(o: Object): int32 {\n  typeswitch (o) {\n    case (HeapNumber): return 1;\n    case (Object): return 0;\n  }\n}'),
-      'mistake.rtq:3:5: case (HeapNumber): telling HeapNumber from Smi | HeapObject takes a map test, which comes with classes (phase 3)',
+      errorOf('class Box extends HeapObject { value: int32; }\nbuiltin F(o: Object): int32 {\n  typeswitch (o) {\n    case (Box): return 1;\n    case (Object): return 0;\n  }\n}'),
+      'mistake.rtq:4:5: case (Box): telling Box from Smi | HeapObject takes a map test, which comes with classes (phase 3) for classes without a fixed map',
     );
   });
 });

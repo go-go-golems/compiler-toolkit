@@ -19,7 +19,8 @@
 //      places, with the same strength, on the same architectures.
 //   5. CTK-038 added a workspace, apps/js: its two families are new, the npm workspace list names it, and the plans
 //      take its suites where a change reaches it (its type-check at `test`, its tests from `checkpoint` on). Taken out,
-//      every family and plan is as before.
+//      every family and plan is as before. CTK-JS-001 added apps/js's package ladder, ladder/js (from `checkpoint` on,
+//      where a change edits apps/js), the same way.
 //   6. elastic jobs (CTK-041): the npm test suites set CTK_TEST_JOBS and declare a range of workers, the corpus and
 //      libc-test suites a range and batches, and the torture corpus's least is 2 cores (it was 4). Their definitions
 //      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
@@ -47,7 +48,7 @@ const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
 /** difference 5: the workspace CTK-038 added, its families and its entry in the npm workspace list */
-const ADDED = ['test/apps/js', 'typecheck/apps/js'];
+const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js'];
 const ADDED_NPM = 'apps/js=@go-go-golems/ctk-js';
 /** difference 4: redefined by CTK-032 */
 const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];

@@ -3,7 +3,7 @@
 // op has an eval, so a tjs function runs on the toolkit's interpreter like ign and mid do.
 //
 //   representations   every value is tagged, int32, float64 or bit (`v.rep`); block parameters carry theirs in ARG_REP,
-//                     a function's parameters in `fn.meta.reps`. Step 3 uses int32 and bit only.
+//                     a function's parameters in `fn.meta.reps`, its result in `fn.meta.result` (set by the policy). Step 3 uses int32 and bit only.
 //   checked ops       `checked_int32_add(a, b, fs) {checks}`: the machine operation, guarded by the checks its `checks`
 //                     attribute lists (overflow, zero, minus_zero, remainder, unsigned). The last argument is the frame
 //                     state a failed check continues from. A pass that proves a check impossible removes it from the
@@ -14,9 +14,15 @@
 //   evals             a checked op computes the exact JavaScript result on host numbers; a remaining check that fails
 //                     throws `Deopt`; otherwise it returns what the machine operation returns. So a check that a pass
 //                     removed wrongly shows up as a wrong number, exactly as it would in compiled code.
+//   generic ops       the speculate-nothing policy's ops (CTK-JS-002): `generic_binary {operator}` and its kin on `tagged` values,
+//                     whatever their type. Their evals do what JavaScript does on host values of the number world
+//                     (numbers, undefined, null, booleans) and throw `Abort` on any other value, as compiled code aborts.
+//                     Conditions stay bits (`generic_compare`, `generic_to_boolean`); `bit_to_tagged` makes a boolean of
+//                     one where it is used as a value. `call_tagged` calls another function's generic version.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import { BINARY, COMPARE as IGN_COMPARE } from './ir.ts';
 
 /** how a value is stored: a JavaScript value, a 32-bit integer, a double, or a condition */
 export type Rep = 'tagged' | 'int32' | 'float64' | 'bit' | 'frame';
@@ -54,6 +60,41 @@ export class Deopt extends Error {
     this.reason = reason;
   }
 }
+
+/** a value outside the number world reached a generic op: compiled code aborts there (lib.ts ABORT), tjs throws this */
+export class Abort extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = 'Abort';
+  }
+}
+
+/** whether a host value is of the number world: a number, undefined, null or a boolean (what generic code holds in CTK-JS-002) */
+export const isNumberWorld = (x: unknown): boolean => typeof x === 'number' || typeof x === 'boolean' || x === undefined || x === null;
+const world = (xs: unknown[], what: string): void => {
+  for (const x of xs) if (!isNumberWorld(x)) throw new Abort(`${what}: ${typeof x} is not a number or an oddball`);
+};
+
+/** the generic unary operators, as ign's evals compute them on the number world */
+export const GENERIC_UNARY: Record<string, (a: any) => unknown> = {
+  inc: a => +a + 1,
+  dec: a => +a - 1,
+  neg: a => -a,
+  bitnot: a => ~a,
+  to_numeric: a => +a,
+  to_number: a => +a,
+};
+/** the generic binary operators: ign's, but `exp` (V8's pow is not ported: CTK-JS-006) */
+export const GENERIC_BINARY: Record<string, (a: any, b: any) => unknown> = Object.fromEntries(Object.entries(BINARY).filter(([k]) => k !== 'exp'));
+/** the tests of ign's `is` */
+export const GENERIC_IS: Record<string, (a: unknown) => boolean> = {
+  null: a => a === null,
+  undefined: a => a === undefined,
+  nullish: a => a === null || a === undefined,
+  true: a => a === true,
+  false: a => a === false,
+  receiver: a => (typeof a === 'object' && a !== null) || typeof a === 'function',
+};
 
 /** a machine trap: what a plain op does on input its machine instruction does not define (division by zero) */
 export class Trap extends Error {
@@ -173,9 +214,62 @@ const ops = tk.fragment('tjs-ops').define(ir => {
   for (const [name, f] of Object.entries(COMPARE)) ir.op(name, { args: 2, rep: 'bit', eval: ([x, y]: number[]) => f(x, y) });
 });
 
+/** the generic ops: tagged operands, whatever their type (the speculate-nothing policy, CTK-JS-002) */
+const generic = tk.fragment('tjs-generic').define(ir => {
+  const fmt = (v: AnyValue, attr: string) => `${v.kind} ${v.attrs[attr]} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')}`;
+  ir.op('tagged_constant', { attrs: { value: 'num' }, rep: 'tagged', eval: (_: unknown, { value }: { value: number }) => value });
+  ir.op('oddball_constant', { attrs: { which: 'str' }, rep: 'tagged', eval: (_: unknown, { which }: { which: string }) => ({ undefined: undefined, null: null, true: true, false: false })[which] });
+  ir.op('generic_binary', {
+    args: 2,
+    attrs: { operator: 'str' },
+    effect: 'call',
+    rep: 'tagged',
+    format: (v: AnyValue) => fmt(v, 'operator'),
+    eval: (args: unknown[], { operator: op }: { operator: string }): unknown => {
+      world(args, op);
+      return GENERIC_BINARY[op](args[0], args[1]);
+    },
+  });
+  ir.op('generic_unary', {
+    args: 1,
+    attrs: { operator: 'str' },
+    effect: 'call',
+    rep: 'tagged',
+    format: (v: AnyValue) => fmt(v, 'operator'),
+    eval: (args: unknown[], { operator: op }: { operator: string }): unknown => {
+      world(args, op);
+      return GENERIC_UNARY[op](args[0]);
+    },
+  });
+  ir.op('generic_compare', {
+    args: 2,
+    attrs: { operator: 'str' },
+    effect: 'call',
+    rep: 'bit',
+    format: (v: AnyValue) => fmt(v, 'operator'),
+    eval: (args: unknown[], { operator: op }: { operator: string }): unknown => {
+      world(args, op);
+      return IGN_COMPARE[op](args[0], args[1]);
+    },
+  });
+  ir.op('generic_to_boolean', { args: 1, effect: 'call', rep: 'bit', eval: (args: unknown[]) => (world(args, 'ToBoolean'), !!args[0]) });
+  ir.op('generic_is', { args: 1, attrs: { which: 'str' }, rep: 'bit', format: (v: AnyValue) => fmt(v, 'which'), eval: ([a]: unknown[], { which }: { which: string }) => GENERIC_IS[which](a) });
+  ir.op('generic_typeof_is', {
+    args: 1,
+    attrs: { literal: 'str' },
+    effect: 'call',
+    rep: 'bit',
+    format: (v: AnyValue) => fmt(v, 'literal'),
+    eval: (args: unknown[], { literal }: { literal: string }) => (world(args, 'typeof'), typeof args[0] === literal),
+  });
+  ir.op('bit_to_tagged', { args: 1, rep: 'tagged', eval: ([c]: unknown[]) => !!c });
+  // a call of another function's generic version, known when compiling: (closure, receiver, its declared parameters)
+  ir.op('call_tagged', { args: '*', attrs: { target: 'str' }, effect: 'call', rep: 'tagged', eval: (args: unknown[], { target }: { target: string }, ctx: TjsContext) => ctx.call(target, args) });
+});
+
 export const Tjs = tk
   .ir('tjs')
-  .use(tk.frag.edges, repMember, ops)
+  .use(tk.frag.edges, repMember, ops, generic)
   .op('int32_constant', { attrs: { value: 'i32' }, constant: true, rep: 'int32', eval: (_, { value }) => value })
   .op('bit_not', { args: 1, rep: 'bit', eval: ([b]) => !b })
   .op('int32_to_bit', { args: 1, rep: 'bit', eval: ([x]) => x !== 0 })

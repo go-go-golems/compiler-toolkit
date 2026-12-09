@@ -1,0 +1,21 @@
+
+index.js: 9 of 12 functions run; 6913 of 12004 characters in run blocks
+construct           in run code   in file
+try                           1         1
+catch                         0         1
+throw                         0        10
+arrow =>                      3         3
+spread/rest ...               1         1
+for-of                        0         1
+template `                   21        43
+switch                        1         3
+do-while                      2         2
+new                           1        12
+typeof                        3         4
+in operator                  12        12
+?.                            1         4
+regexp literal                5         5
+.call(                        0         1
+Object.                       3         4
+float literal                10        10
+static library names in run code: Number.isInteger:1 Object.create:1 Object.defineProperty:1 Object.prototype:1

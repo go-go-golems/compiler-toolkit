@@ -17,7 +17,16 @@
 // find the recorded types by it.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { LiteralValue } from './program.ts';
 import type { IgnRuntime } from './runtime.ts';
+
+/** An error of the engine, not of the program: a program's `catch` never sees it (translate.ts, the `eh` ops). */
+export class InternalError extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = 'InternalError';
+  }
+}
 
 /** the value of a variable in its temporal dead zone (V8's "the hole"): never a value a program can see */
 export const HOLE: unique symbol = Symbol('the_hole') as never;
@@ -74,6 +83,62 @@ function defineOwn(o: unknown, key: unknown, value: unknown): void {
   if (!Reflect.defineProperty(o as object, toName(key) as PropertyKey, { value, writable: true, enumerable: true, configurable: true })) throw new TypeError(`Cannot define property ${String(key)}, object is not extensible`);
 }
 
+// ---- literals: a fresh object or array from a boilerplate recovered from the source (source.ts), on every evaluation
+/** a value V8 stores right after making the literal: an accessor that is an internal error to read, replaced by the
+ * store (a data property, defineOwn). A read means the source's literal was misread (design §4.5). */
+function computedSlot(where: string): PropertyDescriptor {
+  const fail = (): never => {
+    throw new InternalError(`${where}: read before the bytecode stored it (the literal recovered from the source does not match V8's)`);
+  };
+  return { get: fail, set: fail, enumerable: true, configurable: true };
+}
+
+/** a boilerplate value made a host value; nested boilerplates are copied anew (V8's deep copy) */
+export function materialize(v: LiteralValue, where: string): unknown {
+  switch (v.kind) {
+    case 'value':
+      return v.value;
+    case 'object':
+      return objectFrom(v.properties, v.nullProto, where);
+    case 'array':
+      return arrayFrom(v.elements, where);
+    default:
+      throw new InternalError(`${where}: a ${v.kind} is not a value`);
+  }
+}
+
+export function objectFrom(properties: readonly [string, LiteralValue][], nullProto: boolean, where: string): object {
+  const o = nullProto ? Object.create(null) : {};
+  for (const [k, v] of properties)
+    Object.defineProperty(o, k, v.kind === 'computed' ? computedSlot(`${where}, property ${k}`) : { value: materialize(v, where), writable: true, enumerable: true, configurable: true });
+  return o;
+}
+
+export function arrayFrom(elements: readonly LiteralValue[], where: string): unknown[] {
+  const a = new Array(elements.length);
+  elements.forEach((v, i) => {
+    if (v.kind === 'hole') return;
+    Object.defineProperty(a, i, v.kind === 'computed' ? computedSlot(`${where}, element ${i}`) : { value: materialize(v, where), writable: true, enumerable: true, configurable: true });
+  });
+  return a;
+}
+
+/** a boilerplate in a line of ign's text */
+export function showLiteral(v: LiteralValue): string {
+  switch (v.kind) {
+    case 'value':
+      return typeof v.value === 'string' ? JSON.stringify(v.value) : typeof v.value === 'bigint' ? `${v.value}n` : Object.is(v.value, -0) ? '-0' : String(v.value);
+    case 'hole':
+      return '';
+    case 'computed':
+      return '_';
+    case 'object':
+      return `{${v.properties.map(([k, x]) => `${JSON.stringify(k)}: ${showLiteral(x)}`).join(', ')}}`;
+    case 'array':
+      return `[${v.elements.map(showLiteral).join(', ')}]`;
+  }
+}
+
 /** the regular expression flags of V8's JSRegExp::Flags, by bit (src/regexp/regexp-flags.h), in the order `flags` prints them */
 const REGEXP_FLAGS: [number, string][] = [[7, 'd'], [0, 'g'], [1, 'i'], [6, 'l'], [2, 'm'], [5, 's'], [4, 'u'], [8, 'v'], [3, 'y']];
 export const regexpFlags = (bits: number): string => REGEXP_FLAGS.filter(([bit]) => bits & (1 << bit)).map(([, c]) => c).join('');
@@ -87,7 +152,36 @@ export const RUNTIME_FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
   ThrowPatternAssignmentNonCoercible: ([v]) => {
     throw new TypeError(`Cannot destructure '${String(v)}' as it is ${v === null ? 'null' : 'undefined'}.`);
   },
+  // an accessor of an object literal (getter, setter, or null for none), with V8's PropertyAttributes (READ_ONLY 1,
+  // DONT_ENUM 2, DONT_DELETE 4)
+  DefineAccessorPropertyUnchecked: ([o, key, get, set, attrs]) => {
+    Object.defineProperty(o as object, toName(key) as PropertyKey, { get: get === null ? undefined : (get as () => unknown), set: set === null ? undefined : (set as (v: unknown) => void), enumerable: !((attrs as number) & 2), configurable: !((attrs as number) & 4) });
+    return undefined;
+  },
+  // InvokeIntrinsic's: `{...source}` into a literal (CopyDataProperties), and an object rest `{a, ...rest} = source`
+  // (the excluded keys follow the source)
+  _CopyDataProperties: ([target, source]) => {
+    copyData(target as object, source, new Set());
+    return target;
+  },
+  _CopyDataPropertiesWithExcludedPropertiesOnStack: ([source, ...excluded]) => {
+    if (source === null || source === undefined) throw new TypeError(`Cannot destructure '${String(source)}' as it is ${source === null ? 'null' : 'undefined'}.`);
+    const target = {};
+    copyData(target, source, new Set(excluded.map(toName)));
+    return target;
+  },
 };
+
+/** CopyDataProperties: the own enumerable properties of `source`, strings then symbols, defined on `target` */
+function copyData(target: object, source: unknown, excluded: Set<unknown>): void {
+  if (source === null || source === undefined) return;
+  const from = Object(source) as Record<PropertyKey, unknown>;
+  for (const k of Reflect.ownKeys(from)) {
+    if (excluded.has(k)) continue;
+    const d = Reflect.getOwnPropertyDescriptor(from, k);
+    if (d?.enumerable) defineOwn(target, k, from[k]);
+  }
+}
 
 /** the tests of one value that V8's JumpIf… and Test… bytecodes make */
 const IS: Record<string, (a: unknown) => boolean> = {
@@ -110,6 +204,18 @@ const numeric = tk.fragment('ign-operators').define(ir => {
 const objects = tk.fragment('ign-objects').define(ir => {
   // ---- objects: literals, own properties, deletion, the tests `in` and `instanceof`
   ir.op('new_object', { attrs: { null_proto: 'bool?' }, effect: 'write', eval: (_, { null_proto }) => (null_proto ? Object.create(null) : {}) });
+  ir.op('object_literal', {
+    attrs: { properties: 'any', null_proto: 'bool?', slot: 'int', at: 'str' },
+    effect: 'write',
+    eval: (_, { properties, null_proto, at }) => objectFrom(properties, !!null_proto, at),
+    format: (v: any) => `object_literal ${showLiteral({ kind: 'object', properties: v.properties, nullProto: !!v.null_proto })}${v.null_proto ? ' null_proto' : ''}`,
+  });
+  ir.op('array_literal', {
+    attrs: { elements: 'any', slot: 'int', at: 'str' },
+    effect: 'write',
+    eval: (_, { elements, at }) => arrayFrom(elements, at),
+    format: (v: any) => `array_literal ${showLiteral({ kind: 'array', elements: v.elements })}`,
+  });
   ir.op('clone_object', { args: 1, attrs: { flags: 'int', slot: 'int' }, effect: 'call', eval: ([src]) => ({ ...(src as object) }) });
   ir.op('define_own', { args: 2, attrs: { key: 'str', slot: 'int' }, effect: 'call', result: false, eval: ([o, v], { key }) => defineOwn(o, key, v) });
   ir.op('define_own_keyed', {
@@ -241,9 +347,46 @@ export const Ign = tk
   // ---- leaving a function by an exception
   .op('throw', { args: '*', terminator: true, control: ([v]) => {
     throw v;
-  } });
+  } })
+  // ---- exceptions inside a try (design §5): an op marked `eh` catches what it throws into the runtime's pending
+  // exception; catch_branch then goes to the handler (edge 0) when one is pending, else on (edge 1); the handler's
+  // first op takes it. `raise` is a throw inside a try: the exception becomes pending, and a jump goes to the handler.
+  // swap_message is V8's SetPendingMessage: the pending message (opaque here) swapped with a value.
+  .op('catch_branch', { args: '*', terminator: true, control: (_, __, rt: Rt) => (rt.hasPending() ? 0 : 1) })
+  .op('caught', { effect: 'write', eval: (_, __, rt: Rt) => rt.takePending() })
+  .op('raise', { args: 1, effect: 'write', result: false, eval: ([v], _, rt: Rt) => rt.raise(v) })
+  .op('swap_message', { args: 1, effect: 'write', eval: ([v], _, rt: Rt) => rt.swapMessage(v) });
 
 export type IgnIR = typeof Ign;
+
+// ops with an effect that cannot throw: inside a try, they need no catch_branch after them
+Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object', 'object_literal', 'array_literal', 'regexp', 'rest_args', 'arguments_object', 'caught', 'raise', 'swap_message'] as any, { throws: false });
+
+/** the ops that can throw: every op with an effect but those marked `throws: false`. Each has the optional attribute
+ * `eh`: inside a try, its eval catches a JavaScript exception into the runtime's pending exception (rt.pend) and gives
+ * undefined; the engine's own errors pass through (rt.pend rethrows them). */
+export const THROWING: ReadonlySet<string> = new Set(
+  Ign.opNames.filter(n => {
+    const op = Ign.opNamed(n);
+    return !!op.spec.effect && !op.terminator && (op.spec as { throws?: boolean }).throws !== false;
+  }),
+);
+for (const n of THROWING) {
+  const op = Ign.opNamed(n);
+  const f = op.spec.eval!;
+  Ign.extend(n as any, {
+    attrs: { ...op.attrs, eh: 'bool?' },
+    eval: (args: unknown[], attrs: any, rt: Rt) => {
+      if (!attrs.eh) return f(args, attrs, rt);
+      try {
+        return f(args, attrs, rt);
+      } catch (e) {
+        rt.pend(e);
+        return undefined;
+      }
+    },
+  });
+}
 
 /** an argument list whose last element is spread: the elements before it, then what iterating the last one gives */
 const spread = (args: unknown[]): unknown[] => [...args.slice(0, -1), ...(args[args.length - 1] as Iterable<unknown>)];

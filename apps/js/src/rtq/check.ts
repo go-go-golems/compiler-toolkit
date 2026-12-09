@@ -17,6 +17,7 @@
 import { RtqError } from './ast.ts';
 import type { BinaryExpr, Case, CallExpr, CallableDecl, ClassDecl, Expr, ExternDecl, FieldExpr, LetStmt, NumberLit, Otherwise, Pos, SourceFile, Stmt, TryLabel, TypeDecl, TypeExpr, UnaryExpr, WhileStmt } from './ast.ts';
 import { EXTERN_MACROS } from './externs.ts';
+import { CLASS_MAPS } from './heap.ts';
 import { MACHINE_NAMES, SMI, findField, isMachine, isSubtype, isTagged, machine, minus, narrow, show, tagged } from './types.ts';
 import type { ClassType, MachineName, TaggedType, Type } from './types.ts';
 
@@ -33,7 +34,9 @@ export interface Callable {
   transitioning: boolean;
   decl: CallableDecl | ExternDecl;
 }
-export type CaseTest = 'smi' | 'heap-object' | null;
+/** a typeswitch case's test: the tag bit ('smi', 'heap-object'), the map of a class with a fixed map (heap.ts
+ * CLASS_MAPS; `smi` when a Smi can reach the test, so the tag is tested first), or none for the last case */
+export type CaseTest = 'smi' | 'heap-object' | { map: number; smi: boolean } | null;
 
 /** the checked program: the tree, and what the lowering needs beyond it */
 export interface Checked {
@@ -446,7 +449,8 @@ class Checker {
         test = null;
       } else if (m.atoms.every(a => a.kind === 'smi')) test = 'smi';
       else if (m.atoms.every(a => a.kind !== 'smi') && rest.atoms.every(a => a.kind === 'smi')) test = 'heap-object';
-      else throw new RtqError(c.pos, `case (${this.text(c.type.pos)}): telling ${show(m)} from ${show(rest)} takes a map test, which comes with classes (phase 3)`);
+      else if (m.atoms.length === 1 && m.atoms[0].kind === 'class' && this.fixedMap(m.atoms[0]) !== null) test = { map: this.fixedMap(m.atoms[0])!, smi: left.atoms.some(a => a.kind === 'smi') };
+      else throw new RtqError(c.pos, `case (${this.text(c.type.pos)}): telling ${show(m)} from ${show(rest)} takes a map test, which comes with classes (phase 3) for classes without a fixed map`);
       this.out.tests.set(c, test);
       this.out.bindings.set(c, m);
       const scope = new Scope(ctx.scope);
@@ -455,6 +459,13 @@ class Checker {
       left = rest;
     });
     return falls;
+  }
+
+  /** the map every object of class c has (heap.ts CLASS_MAPS), when no class extends c; else null */
+  fixedMap(c: ClassType): number | null {
+    if (!(c.name in CLASS_MAPS)) return null;
+    for (const k of this.out.classes.values()) if (k.parent === c) return null;
+    return CLASS_MAPS[c.name];
   }
 
   /** why a value of type t is not of type want, when a conversion would help */

@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { V8_VERSION, capture } from '../src/index.ts';
+import { NODE_RELEASE, capture, captureNode } from '../src/index.ts';
 import type { Capture } from '../src/index.ts';
 
 export const CORPUS = join(dirname(fileURLToPath(import.meta.url)), '..', 'corpus');
@@ -14,17 +14,19 @@ export const PROGRAMS = readdirSync(CORPUS).filter(f => f.endsWith('.js')).sort(
 export const NO_CAPTURE =
   process.env['CTK_JS_CAPTURE'] === '0'
     ? 'captures are turned off (CTK_JS_CAPTURE=0)'
-    : process.versions.v8.startsWith(V8_VERSION)
+    : captureNode()
       ? false
-      : `captures need V8 ${V8_VERSION} (node 22); this is ${process.versions.v8}`;
+      : `captures need node ${NODE_RELEASE}, and none was found (npm run node22 -w apps/js installs one)`;
 
 export interface Fixture {
   listing: string;
   stdout: string;
+  /** the program's text: what the importer recovers inexact constants from (source.ts) */
+  source: string;
 }
 export function fixture(program: string): Fixture {
   const base = join(CORPUS, program.slice(0, -3));
-  return { listing: readFileSync(`${base}.listing`, 'utf8'), stdout: readFileSync(`${base}.stdout`, 'utf8') };
+  return { listing: readFileSync(`${base}.listing`, 'utf8'), stdout: readFileSync(`${base}.stdout`, 'utf8'), source: readFileSync(`${base}.js`, 'utf8') };
 }
 
 const cache = new Map<string, Capture>();

@@ -1,0 +1,559 @@
+{
+ "format": "ctk-js-profile/1",
+ "v8": "12.4.254.21",
+ "training": {
+  "recorder": "ign",
+  "runs": 1,
+  "labels": [
+   "js/strsearch n=2500"
+  ]
+ },
+ "functions": {
+  "#ee147a9c6996": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 1,
+     "key": "console",
+     "results": [
+      "receiver"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 1,
+     "key": "log",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m1",
+       "count": 1
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "4": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "run#fd8662a5645d",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "console.log",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  "run#fd8662a5645d": {
+   "invocations": 1,
+   "backedges": 2500,
+   "slots": {
+    "0": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "fn": "text#e74f9eab1436",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "2": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 2501,
+     "operands": [
+      "smi"
+     ]
+    },
+    "3": {
+     "kind": "binary",
+     "op": "mod",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "4": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 2500,
+     "key": "slice",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 2500
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.slice"
+     }
+    },
+    "6": {
+     "kind": "binary",
+     "op": "add",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "7": {
+     "kind": "call",
+     "op": "call",
+     "count": 2500,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.slice",
+       "count": 2500
+      }
+     ]
+    },
+    "9": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "10": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 2500,
+     "key": "indexOf",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 2500
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.indexOf"
+     }
+    },
+    "12": {
+     "kind": "call",
+     "op": "call",
+     "count": 2500,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.indexOf",
+       "count": 2500
+      }
+     ]
+    },
+    "14": {
+     "kind": "binary",
+     "op": "add",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "15": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 2500,
+     "key": "includes",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 2500
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.includes"
+     }
+    },
+    "17": {
+     "kind": "binary",
+     "op": "add",
+     "count": 2500,
+     "operands": [
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "18": {
+     "kind": "call",
+     "op": "call",
+     "count": 2500,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.includes",
+       "count": 2500
+      }
+     ]
+    },
+    "20": {
+     "kind": "binary",
+     "op": "add",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "21": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 2500,
+     "key": "startsWith",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 2500
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.startsWith"
+     }
+    },
+    "23": {
+     "kind": "call",
+     "op": "call",
+     "count": 2500,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.startsWith",
+       "count": 2500
+      }
+     ]
+    },
+    "25": {
+     "kind": "binary",
+     "op": "add",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "26": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 2500,
+     "key": "lastIndexOf",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 2500
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.lastIndexOf"
+     }
+    },
+    "28": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 2500,
+     "key": "charAt",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 2500
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.charAt"
+     }
+    },
+    "30": {
+     "kind": "call",
+     "op": "call",
+     "count": 2500,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.charAt",
+       "count": 2500
+      }
+     ]
+    },
+    "32": {
+     "kind": "call",
+     "op": "call",
+     "count": 2500,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.lastIndexOf",
+       "count": 2500
+      }
+     ]
+    },
+    "34": {
+     "kind": "binary",
+     "op": "add",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "35": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 2500,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   },
+   "sites": {
+    "81": {
+     "kind": "test",
+     "op": "to_boolean",
+     "count": 2500,
+     "operands": [
+      "oddball"
+     ]
+    },
+    "103": {
+     "kind": "test",
+     "op": "to_boolean",
+     "count": 2500,
+     "operands": [
+      "oddball"
+     ]
+    }
+   }
+  },
+  "text#e74f9eab1436": {
+   "invocations": 1,
+   "backedges": 4000,
+   "slots": {
+    "0": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 4001,
+     "operands": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "add",
+     "count": 4000,
+     "operands": [
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 4000,
+     "key": "charAt",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 4000
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.charAt"
+     }
+    },
+    "4": {
+     "kind": "binary",
+     "op": "mod",
+     "count": 4000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "5": {
+     "kind": "binary",
+     "op": "add",
+     "count": 4000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "6": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 4000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "7": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 4000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "8": {
+     "kind": "call",
+     "op": "call",
+     "count": 4000,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.charAt",
+       "count": 4000
+      }
+     ]
+    },
+    "10": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 4000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  }
+ },
+ "maps": {
+  "m1": {
+   "root": "object:Object.prototype",
+   "transitions": [
+    [
+     "log",
+     0
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  }
+ },
+ "bailouts": []
+}

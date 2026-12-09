@@ -1,0 +1,32 @@
+ctk-js-profile/1, V8 12.4.254.21, recorded by ign, 1 run (js/closures n=15000)
+#3ee3f06e79df  invocations 1, back edges 0
+  /0    global-load global_get  .console  -> receiver  (1)
+  /2    load get_named  .log  on m1 object:Object.prototype  holder own  -> receiver  (1)
+  /4    call call  run#b073e8b690c3 x1  -> smi  (1)
+  /6    call call  console.log x1  -> oddball  (1)
+#7f06f71eef33  invocations 15000, back edges 0
+  /0    call call  #ac50a8c9e339 x15000  -> smi  (15000)
+  /2    call call  #ac50a8c9e339 x15000 (many closures)  -> smi  (15000)
+#8da8936b63c9  invocations 15000, back edges 0
+  /0    binary bitor  smi -> smi  (15000)
+  /1    binary add  smi -> smi  (15000)
+#ac50a8c9e339  invocations 30000, back edges 0
+  /0    binary bitor  smi -> smi  (30000)
+  /1    binary add  smi -> smi  (30000)
+adder#68b4d804fe7f  invocations 15001, back edges 0
+compose#fd562e485256  invocations 15000, back edges 0
+counter#0aad174995a5  invocations 1, back edges 0
+run#b073e8b690c3  invocations 1, back edges 15000
+  /0    call call  counter#0aad174995a5 x1  -> receiver  (1)
+  /2    call call  adder#68b4d804fe7f x1  -> receiver  (1)
+  /4    compare lt  smi  (15001)
+  /5    binary bitand  smi -> smi  (15000)
+  /6    call call  adder#68b4d804fe7f x15000  -> receiver  (15000)
+  /8    call call  compose#fd562e485256 x15000  -> receiver  (15000)
+  /10   binary bitor  smi -> smi  (15000)
+  /11   call call  #7f06f71eef33 x15000 (many closures)  -> smi  (15000)
+  /13   binary add  smi -> smi  (15000)
+  /14   call call  #8da8936b63c9 x15000  -> smi  (15000)
+  /16   binary add  smi -> smi  (15000)
+  /17   unary inc  smi -> smi  (15000)
+m1: object:Object.prototype [log] HOLEY_ELEMENTS

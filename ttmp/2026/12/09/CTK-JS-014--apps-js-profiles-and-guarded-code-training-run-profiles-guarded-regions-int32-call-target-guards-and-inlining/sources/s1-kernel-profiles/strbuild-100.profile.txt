@@ -1,0 +1,35 @@
+ctk-js-profile/1, V8 12.4.254.21, recorded by ign, 1 run (js/strbuild n=100)
+#4dc4e07aca3f  invocations 1, back edges 0
+  /0    global-load global_get  .console  -> receiver  (1)
+  /2    load get_named  .log  on m1 object:Object.prototype  holder own  -> receiver  (1)
+  /4    call call  run#12a6b9c0752b x1  -> smi  (1)
+  /6    call call  console.log x1  -> oddball  (1)
+build#c1a5760f2819  invocations 100, back edges 20000
+  /0    compare lt  smi  (20100)
+  /1    binary add  string -> string  (20000)
+  /2    global-load global_get  .String  constant String  -> receiver  (20000)
+  /4    load get_named  .fromCharCode  on m2 function:Function.prototype  holder own  -> receiver  (20000)
+  /6    binary add  smi -> smi  (20000)
+  /7    binary mod  smi -> smi  (20000)
+  /8    binary add  smi -> smi  (20000)
+  /9    binary mul  smi -> smi  (20000)
+  /10   call call  String.fromCharCode x20000  -> string  (20000)
+  /12   unary inc  smi -> smi  (20000)
+hash#ec4a54d4524f  invocations 100, back edges 20000
+  /0    load get_named  .length  on string  holder own  -> smi  (20100)
+  /2    compare lt  smi  (20100)
+  /3    binary bitor  smi|heapnumber -> smi  (20000)
+  /4    binary add  smi|heapnumber -> smi|heapnumber  (20000)
+  /5    binary mul  smi -> smi|heapnumber (Smi inputs overflowed)  (20000)
+  /6    load get_named  .charCodeAt  on string  holder String.prototype  constant String.prototype.charCodeAt  -> receiver  (20000)
+  /8    call call  String.prototype.charCodeAt x20000  -> smi  (20000)
+  /10   unary inc  smi -> smi  (20000)
+run#12a6b9c0752b  invocations 1, back edges 100
+  /0    compare lt  smi  (101)
+  /1    binary bitor  smi|heapnumber -> smi  (100)
+  /2    binary add  smi -> smi|heapnumber (Smi inputs overflowed)  (100)
+  /3    call call  build#c1a5760f2819 x100  -> string  (100)
+  /5    call call  hash#ec4a54d4524f x100  -> smi  (100)
+  /7    unary inc  smi -> smi  (100)
+m1: object:Object.prototype [log] HOLEY_ELEMENTS
+m2: function:Function.prototype [length:3, name:3, prototype:7, fromCharCode:2, fromCodePoint:2, raw:2] HOLEY_ELEMENTS

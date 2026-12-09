@@ -1,0 +1,330 @@
+{
+ "format": "ctk-js-profile/1",
+ "v8": "12.4.254.21",
+ "training": {
+  "recorder": "ign",
+  "runs": 1,
+  "labels": [
+   "js/series n=50000"
+  ]
+ },
+ "functions": {
+  "#8b884c11a610": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 1,
+     "key": "console",
+     "results": [
+      "receiver"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 1,
+     "key": "log",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m1",
+       "count": 1
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "4": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "fn": "run#a9dce0301c7a",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "console.log",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  "run#a9dce0301c7a": {
+   "invocations": 1,
+   "backedges": 50000,
+   "slots": {
+    "0": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 50001,
+     "operands": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ]
+    },
+    "2": {
+     "kind": "binary",
+     "op": "div",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "3": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "4": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "5": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ]
+    },
+    "6": {
+     "kind": "binary",
+     "op": "div",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "7": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "8": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ]
+    },
+    "9": {
+     "kind": "binary",
+     "op": "div",
+     "count": 50000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "10": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "11": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "12": {
+     "kind": "binary",
+     "op": "add",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "13": {
+     "kind": "unary",
+     "op": "neg",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "14": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 50000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "16": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 1,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "heapnumber"
+     ]
+    },
+    "17": {
+     "kind": "binary",
+     "op": "add",
+     "count": 1,
+     "operands": [
+      "heapnumber",
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "18": {
+     "kind": "binary",
+     "op": "add",
+     "count": 1,
+     "operands": [
+      "heapnumber",
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "19": {
+     "kind": "binary",
+     "op": "add",
+     "count": 1,
+     "operands": [
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "20": {
+     "kind": "binary",
+     "op": "add",
+     "count": 1,
+     "operands": [
+      "heapnumber",
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    }
+   }
+  }
+ },
+ "maps": {
+  "m1": {
+   "root": "object:Object.prototype",
+   "transitions": [
+    [
+     "log",
+     0
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  }
+ },
+ "bailouts": []
+}

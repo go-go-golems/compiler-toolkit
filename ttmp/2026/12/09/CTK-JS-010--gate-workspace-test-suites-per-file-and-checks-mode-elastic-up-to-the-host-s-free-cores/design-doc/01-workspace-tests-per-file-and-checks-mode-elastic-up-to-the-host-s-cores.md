@@ -77,7 +77,8 @@ test is in the records; an item with no line (a crash, a kill) makes it exit 1, 
 - **Record key**: the mode. The expectations are unchanged: `expect: { 'checks-off': at(321), 'checks-on': at(320) }`
   for apps/js; apps/query's modes still run different files (`test/*.test.ts` off, `test/checks.test.ts` on); apps/tensor
   has `checks-on` only. A test in tools/gate checks that every TESTS entry's expect keys are its script's modes.
-- Order: the script's runs in order, each run's files sorted. Nothing orders items by length yet (§7).
+- Order: the lister gives the script's runs in order, each run's files sorted. The server then starts a suite run one
+  item per process (`batch: 1`) longest first (§4a).
 
 ### 3.3 The suites
 
@@ -137,6 +138,21 @@ The rule this ticket makes, in two places:
 on uu, and until the server is redeployed it keeps main's scheduler from granting more workers than uu has cores.
 Grants stay spare capacity: extras are granted only while no ready job of the architecture waits, and taken back
 (most extras first) when one waits, as CTK-041 defined.
+
+## 4a. Longest first (a design change during the work)
+
+r2997 measured apps/js on uu: 528 s for a job whose slowest file (`checks-on/test/generic.test.ts`) took 407 s, and
+apps/c 253 s against 153 s (`checks-on/test/native.test.ts`): in the lister's order (checks-off files, then checks-on,
+alphabetically) the long checks-on files start last. The Done-when asks for about the slowest file's time, so the order
+matters as much as the workers.
+
+Neither the lister nor the job knows how long an item takes; the server does: the job database has every item's `ms`
+(`items`, by job, family and architecture). So when the server lists a request's suites (`remote.ts`, before it
+submits), a demand with `batch: 1` gets its items longest first: the longest time each took in the family's jobs on
+that architecture in the last 14 days (`Recorder.itemTimes`), items never measured first of all (a new test file may be
+long), ties in the lister's order (`longestFirst`). Only `batch: 1`: with larger batches longest-first would put the
+longest items into the same runner process. *Server code: effective after a redeploy*; without a database the order is
+the lister's.
 
 ## 5. Memory
 
@@ -222,8 +238,9 @@ in git. `test/plan-snapshot.ts` goes with it; the case list (`ONE_FILE`) moves t
   It stays a report kind for a `node --test` command run whole; the workspace suites no longer use it.
 - **One process per mode with node's own concurrency, resized**: node --test cannot change its concurrency while it
   runs; batches can.
-- **Order items longest first.** Wanted (a long file started last lengthens the job by its whole length), but neither
-  the lister nor the job knows item times; the server does (the job database). Left open (§9).
+- **Order items longest first in the lister** (by file size, or a hint in the workspace): file size says nothing
+  (apps/js's whole.test.ts is one of its smallest and among its slowest); a hint goes stale. The server's measured times
+  (§4a) do not.
 
 ## 8. Implementation plan
 
@@ -236,5 +253,5 @@ in git. `test/plan-snapshot.ts` goes with it; the case list (`ONE_FILE`) moves t
 
 ## 9. Open questions
 
-- Longest-first item order from the server's measured item times (a server change, for every elastic suite).
+- Longest-first for batched suites with `batch` > 1 (spread the long items over the batches): not needed by this ticket.
 - The scheduler's per-worker model learns from jobs whose grant exceeded their batches until the server is redeployed.

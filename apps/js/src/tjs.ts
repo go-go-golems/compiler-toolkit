@@ -3,7 +3,7 @@
 // op has an eval, so a tjs function runs on the toolkit's interpreter like ign and mid do.
 //
 //   representations   every value is tagged, int32, float64 or bit (`v.rep`); block parameters carry theirs in ARG_REP,
-//                     a function's parameters in `fn.meta.reps`. Step 3 uses int32 and bit only.
+//                     a function's parameters in `fn.meta.reps`, its result in `fn.meta.result` (set by the policy). Step 3 uses int32 and bit only.
 //   checked ops       `checked_int32_add(a, b, fs) {checks}`: the machine operation, guarded by the checks its `checks`
 //                     attribute lists (overflow, zero, minus_zero, remainder, unsigned). The last argument is the frame
 //                     state a failed check continues from. A pass that proves a check impossible removes it from the

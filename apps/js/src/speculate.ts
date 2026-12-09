@@ -286,6 +286,7 @@ function speculateFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, ty: Map<V, Ty>, calle
     b.loc(null);
   });
   fn.meta.reps = declared.map(() => 'int32');
+  fn.meta.result = 'int32';
   fn.meta.name = f.name;
 }
 
@@ -464,5 +465,6 @@ function speculateGenericFunction(tjs: ModuleOf<TjsIR>, module: ModuleOf<IgnIR>,
     b.loc(null);
   });
   fn.meta.reps = (f.params as V[]).map(() => 'tagged');
+  fn.meta.result = 'tagged';
   fn.meta.name = f.name;
 }

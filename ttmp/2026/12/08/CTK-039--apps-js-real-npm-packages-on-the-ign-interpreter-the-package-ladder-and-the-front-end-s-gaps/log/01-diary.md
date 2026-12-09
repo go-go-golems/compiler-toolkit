@@ -122,3 +122,187 @@ and its gate"
 ### Technical details
 - node: `~/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node` (present on the laptop from CTK-038).
 - acorn versions on the registry (`npm view acorn time`): 8.17.0 2026-06-11, 8.18.0 2026-07-28, 8.19.0 2026-10-05.
+
+## Step 2: Constants and literals from the source, and try/catch/finally in ign
+
+Design §4 and §5 built as written. `src/source.ts` parses the program with acorn, finds each bytecode function's source
+function, lists the literals V8 materializes in the order its generator emits them, aligns them with the
+`CreateObjectLiteral`/`CreateArrayLiteral` instructions and checks each pair; numbers and two-byte or long strings are
+recovered from the function's own literals when exactly one prints as V8 printed. Handler tables became the
+pending-exception model: `eh` ops, `catch_branch`, `caught`, `raise`, `swap_message`. Two new corpus programs
+(boilerplates.js, exceptions.js) print node's output; the suite passes in both modes under node 22.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Phases 2 and 3 of the design.
+**Inferred user intent:** Real packages' literals and exceptions on the interpreter.
+**Commit (code):** 436ddae — "apps/js: constants and literal boilerplates recovered from the program's source;
+try/catch/finally in ign"
+
+### What I did
+- `npm install acorn@8.19.0 -w apps/js --save-exact`; `npm install esbuild@0.28.2 -w apps/js --save-exact --save-dev`
+  (the version apps/workbench already has, so the lock only gains acorn).
+- `src/source.ts`: `printG6` (exact %g, round half to even on the double's exact decimal expansion, via BigInt),
+  `heapNumberText`, `printsAs`, `parseSource`, `v8Literal` (V8's folds), `shapeOf`/`compileTime`/`boilerplateOf`
+  (ast.cc's rules), `literalSites` (the generator's order, dead code, `for` update after body, `switch` tests first,
+  calls with a non-final spread), `recoverConstants`.
+- `src/program.ts`: constants `object-literal`/`array-literal`, `LiteralValue`; `importProgram(listing, source?)`
+  records each function's parent and calls `recoverConstants`.
+- `src/ir.ts`: `InternalError`; `object_literal`/`array_literal` (fresh copies; a computed slot is an accessor that
+  throws `InternalError`); `catch_branch`, `caught`, `raise`, `swap_message`; `THROWING` and the `eh` attribute added
+  to every throwing op with `Ign.extend` (the toolkit's public way to add spec fields), its eval wrapped;
+  `DefineAccessorPropertyUnchecked`, `_CopyDataProperties`, `_CopyDataPropertiesWithExcludedPropertiesOnStack`.
+- `src/runtime.ts`: `pend`/`hasPending`/`takePending`/`raise`/`swapMessage`; `isInternal` (InternalError, TkError,
+  UnsupportedError, a host stack overflow): never given to a program's catch; `runMain` rethrows them.
+- `src/translate.ts`: the builder handed to translations is a Proxy that, inside a try range, adds `eh: true` to a
+  throwing op and splits the block after it with `catch_branch`; handler blocks are leaders, reachable through their
+  ranges, sealed when translation reaches them, start with `caught()` and the context of the row's `data` register;
+  `Throw`/`ReThrow` inside a range are `raise` + `jump`; `CreateCatchContext`, `SetPendingMessage`, `InvokeIntrinsic`.
+- `src/capture.ts` reads the listing as latin1 (Step 3 explains); `cli.ts` passes the program's text (the `.js`, or
+  the one beside a `.listing`); `test/corpus.ts`'s fixture has `source`; `test/source.test.ts` (6 tests).
+
+### Why
+- The Proxy rather than editing every translation: which ops can throw is a property of the op (`THROWING`), not of
+  each bytecode's translation; one place decides it.
+- `Ign.extend` rather than editing each op's attrs: 40-odd ops, and a new op that has an effect is covered without a
+  second thought.
+
+### What worked
+- `lit.js` and `lit2.js` (Step 1's probes): `same output as node` once `DefineAccessorPropertyUnchecked` and
+  `_CopyDataProperties` existed. The ign of `g` (try/catch inside try/finally) shows the expected shape:
+  `%6 = call …, eh=true; catch_branch b22(), b12_1()`, the handler `b22: %8 = caught; ctx_new …scope="catch"`.
+- exceptions.js printed node's output on its first run, every case: nested, rethrown TypeError, a closure over the
+  catch variable, `continue`/`break` through `finally`, runtime TypeError/ReferenceError, catch without binding,
+  `finally` overriding a throw with a return, an uncaught rethrow.
+- `npm test` (node 22.23.5): `# tests 195 / # pass 195 / # fail 0` in both modes.
+
+### What didn't work
+- `numbers()` in the first boilerplates.js had both `0.3333333333333333` and `0.33333333333333337`: refused as designed,
+  `LdaConstant [0]: … the source has 2 numbers V8 prints so: 0.3333333333333333, 0.33333333333333337`. The second moved
+  to a function of its own; a unit test keeps the refusal.
+- The first two-byte string, `'café ✓ 日本'`, was not recovered: V8 printed
+  `<String[9]: u#caf\xe9 \x2713 �,>`. `std::isprint(c)` for c over 255 is undefined behaviour in glibc: for U+65E5 it
+  answered "printable" and V8 put out the low byte 0xe5 raw (U+672C → `,`). The listing was read as UTF-8, which
+  turns such bytes into U+FFFD. Fix: read listings as latin1 and accept either form for each character over 0xff.
+- `npm test` after the corpus grew: `not ok 157 - random arguments: …`: `function main has no IR` — the tjs test
+  (CTK-040's file) imports corpus listings without their source, and `bare.m()` (returns 3) made boilerplates.js a
+  program with an integer function. `m` returns `'m'` now; the tjs tests did not need to change.
+- `src/translate.ts` first type error: none; `test/source.test.ts(65,38): error TS2367` comparing a typed op name with
+  `'define_own'` (ops of the objects fragment are untyped); cast.
+
+### What I learned
+- A program can see a closure's symbol-keyed properties (found in Step 3); everything the runtime attaches to a
+  host function must be invisible to the program.
+- `printG6` must round on the exact binary value: `3.140625` is `3.14062` in C (half to even), `3.14063` with
+  `toExponential(5)`.
+
+### What was tricky to build
+- Sealing the handler block: `ended()` would seal it when its normal-edge count reached zero, before the exceptional
+  edges of later range instructions were made. Handler blocks are excluded there and sealed when the offset-order walk
+  reaches them; V8 lays every range out before its handler (checked, else refused).
+- The SSA state on an exceptional edge must be the registers' values before the throwing instruction's writes: the
+  split happens inside the op's builder call, before the translation's `setAcc`/`set`.
+
+### What warrants a second pair of eyes
+- `literalSites` is a model of `BytecodeGenerator`'s visit order; its checks make a wrong model refuse, but two
+  literals of the same shape and size that V8 emits in an order the model does not know would be swapped silently.
+  The known reorderings (for, switch, for-in/of, destructuring assignment) are modelled.
+- A computed boilerplate slot is an accessor until stored: `Object.getOwnPropertyDescriptor` in between would see it
+  (V8's bytecode stores right after the literal, so no program code runs in between).
+
+### What should be done in the future
+- The ladder harness (Step 3).
+
+### Code review instructions
+- `apps/js/src/source.ts` (top comment, `literalSites`, `recoverLiterals`), `src/translate.ts` (the Proxy in
+  `translateFunction`, the handler block start), `src/ir.ts` (end: `THROWING`), `test/source.test.ts`.
+- `PATH=~/.cache/ctk-js/node-v22.23.5-linux-x64/bin:$PATH npm test` in apps/js.
+
+## Step 3: The ladder, and every rung runs on the interpreter
+
+The harness (design §7.1–7.2) went in as standing tooling under `apps/js/ladder/`. Its first run had four of seven
+rungs running; three bugs and one missing bytecode later, all seven print node's output on the ign interpreter,
+React 19.2.7's `renderToString` included. The capture now finds node 22.23.5 wherever it is installed, so the 25
+capturing tests also run under the laptop's node 24.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Design phases 4 and 5: the ladder, then climbing it.
+**Inferred user intent:** Real packages, small to React.
+**Commit (code):** 463fee6 — "apps/js: the package ladder (ms to React renderToString), node 22 found for captures,
+closures' contexts kept off the function"
+
+### What I did
+- Tarballs: `npm view <pkg>@<v> dist.tarball` for each, downloaded with curl, sha256 computed; all older than 7 days
+  (ms 2020-12-08 … acorn 8.17.0 2026-06-11, react/react-dom 19.2.7 2026-06-01, scheduler 0.27.0 2025-10-01).
+- `ladder/manifest.json`, `ladder/drivers/*.js` (the probes' drivers, requiring packages by name), `ladder/fetch.ts`,
+  `ladder/ladder.ts`; `npm run ladder -w apps/js`, `npm run node22 -w apps/js`; `tools/node22.ts`;
+  `capture.ts`'s `captureNode`, `thirdParty`, `nodeDir`; tsconfig includes `tools` and `ladder`.
+- First run: `npm run ladder -- --work …/scratchpad/ladder`.
+- Debugging scripts in the scratchpad (`dbg.ts`, `dbg2.ts`: the ign call stack at an internal error and a trace of
+  `module.run` calls; `pa.ts`: where `printsAs` disagrees with V8's text).
+
+### Why
+- Packages required by name through esbuild's `nodePaths` and the cache's `node_modules`: the drivers stay in the
+  repository, the packages outside it. `process.env.NODE_ENV` is defined as production so that react's index picks
+  the production build and esbuild drops the other; react-dom's legacy server build is not in its `exports`, so the
+  rung names it with an esbuild alias.
+
+### What worked
+- First run: ms, fast-deep-equal, cookie, semver pass (10, 6, 13, 58 functions, all translated).
+- Final run (`npm run ladder`):
+  ```
+  rung             runs  functions  translated  refused by (functions)
+  ms               yes          10          10  -
+  fast-deep-equal  yes           6           6  -
+  cookie           yes          13          13  -
+  semver           yes          58          58  -
+  picomatch        yes          36          36  -
+  acorn            yes         130         130  -
+  react            yes          65          65  -
+  ```
+- `npm test` under node v24.18.0 (captures through `~/.cache/ctk-js`'s node 22): `ℹ tests 195 / ℹ pass 195 / ℹ fail 0
+  / ℹ skipped 0` in both modes (CTK-038 had 25 skipped there).
+
+### What didn't work
+- react, first run: `ERROR: Could not resolve "react/cjs/react.production.js"` — the package's `exports` hides it.
+  Fixed with `define` and an alias.
+- react, second run: `uncaught TypeError: Cannot set properties of undefined (setting 'isReactComponent')`. A
+  function node never called (React's `Component`) was an arrow without `prototype`. It is an ordinary function now,
+  named, whose call is the internal error.
+- picomatch: `InternalError: function scan (never compiled) has no IR`. The trace showed `picomatch#2` reading
+  `pico` from its context and getting lib/scan.js's function. Cause: the runtime kept a closure's function name and
+  context as symbol-keyed properties of the host function, and picomatch's index.js does `Object.assign(picomatch,
+  pico)`, which copies symbol-keyed own properties too: `picomatch#2` took `pico`'s context. Kept in a WeakMap now.
+- acorn: `LdaConstant: f1: the constant is a two-byte string …; the source has no string V8 prints so`. The 569
+  characters of `nonASCIIidentifierChars` print until U+FE00, whose low byte 0 ends V8's C string: the line stops
+  after U+FB1E's raw byte 0x1e, without the closing `>`. `printsAs` accepts that end.
+- acorn: `DefineKeyedOwnProperty: f1: no translation yet` — `keywords$1 = {5: …, "5module": …, 6: …}`: V8 stores an
+  index key's computed value with `DefineKeyedOwnProperty`, not only class fields (CTK-038's diary thought only those).
+- My first mismatch finder used `JSON.parse` on a JavaScript string literal: `SyntaxError: Bad escaped character in
+  JSON at position 14` (`\xB7`); used `(0, eval)`.
+
+### What I learned
+- esbuild's bundles of these packages use exactly the features the design expected: `__commonJS` with a try/catch,
+  `{ exports: {} }`, and `0 && (module.exports = …)` (dead code the alignment must skip).
+- Coverage of the ladder is complete at the bytecode level: every function node compiled during a capture is
+  translated.
+
+### What was tricky to build
+- Finding the picomatch bug: the symptom (a never-compiled function called) pointed at control flow; the cause was a
+  host-level leak of the runtime's own bookkeeping into the program's objects.
+
+### What warrants a second pair of eyes
+- `fn.length` of a never-called function is 0 (the listing does not give it).
+
+### What should be done in the future
+- The gate suite and node 22 on the hosts (next); more rungs for classes, `arguments`, generators.
+
+### Code review instructions
+- `apps/js/ladder/` (manifest.json, fetch.ts, ladder.ts), `src/capture.ts` (`captureNode`), `src/runtime.ts`
+  (`CONTEXTS`, the never-compiled closure).
+- `npm run ladder -w apps/js` (downloads into `../_third_party` beside the repository unless `CTK_THIRD_PARTY` is set).
+
+### Technical details
+- Tarball sha256s are in `ladder/manifest.json`; the extraction is `ctk-js-ladder-b015f933e5f6` (the pin of the
+  package list).

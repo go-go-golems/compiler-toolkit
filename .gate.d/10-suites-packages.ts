@@ -153,8 +153,9 @@ export default (g: GateConfig) => {
     inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },
     fetch: ['node-22.23.5', 'js-ladder'],
     // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, fast-deep-equal prints
-    // node's output; the others need CTK-JS-006's library (JSON, Symbol, regular expressions)
-    expect: { interp: at(7), mid: at(1), wasm: at(1), native: at(1) },
+    // node's output, and ms and picomatch with RegExp exec and test on CTK-JS-006's engine (gate r2918); the others
+    // need CTK-JS-006's library (JSON, Symbol, the string methods with regular expressions)
+    expect: { interp: at(7), mid: at(3), wasm: at(3), native: at(3) },
     // the compiled columns of the other six rungs are known failures until CTK-JS-006; interp's minimum is every rung
     failuresAllowed: "the compiled columns' failing rungs need CTK-JS-006's library (JSON, Symbol, regular expressions): the pass counts are the gate, interp's all seven rungs",
     tiers: ALL,

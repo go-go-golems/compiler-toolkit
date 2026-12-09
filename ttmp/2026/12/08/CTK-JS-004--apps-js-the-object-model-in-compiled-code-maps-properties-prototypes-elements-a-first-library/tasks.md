@@ -18,6 +18,13 @@
 - [x] Gate: test r2628; checkpoint r2681 PASS (--base 71681a1)
 - [x] Coverage after: 38 programs whole, 273 functions, 0 refused
 
+- [x] Merge the collector (PR #49, with main's #47 and #48): 9371132
+- [x] RegExp objects on CTK-JS-006's engine (regexp-object.rtq), exec and test; corpus regexps.js
+- [x] The collector over the object model: the barrier in StoreTaggedField, VerifyMap/VerifyObject in rule 4, objects valid at every allocation; stress/js-gc 88 tests
+- [x] PR #50's review: inherited elements, length against non-configurable elements, read-only length; corpus indexed.js
+- [ ] Test time: the lowered runtime's cache (not simple: step 10 of the diary)
+- [ ] Gate: test, then checkpoint with --base b50fa0a
+
 ## Open (later tickets)
 
 - [ ] Strings, literals, construct, conversions, exceptions, boilerplates print node's output (CTK-JS-006: JSON, Symbol, Set, regexp matching)

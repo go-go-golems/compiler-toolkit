@@ -455,3 +455,39 @@ overwritten), finding 2 lines 5 to 7 (length 0, the non-configurable elements de
 - First run after the fixes: one line differed, `TypeError: Cannot delete property '0' of object` (splice's delete)
   against node's `of [object Array]`: the delete texts, fixed with `DeleteTargetText`. Then `same output as node` on
   Wasm and native, and under `--gc-interval 1 --verify-heap` after step 7's ordering fix.
+
+## Step 10: the suite's failures after the merge, and its time
+
+### What failed
+
+- `npm test` in apps/js at 7c957e0 (the laptop's node 24): checks off `tests 330, pass 326, fail 4`, the checks-on pass
+  not run. generic.test.ts's coverage `[294, 70, 98]` against `[273, 70, 98]` (the two new programs); indexed.js on the
+  interpreter and with its functions compiled printed the interpreter's own texts (`Cannot assign to read only
+  property '1' of object`, `… 'length' of object` for a shrink stopped by a non-configurable element); whole.test.ts
+  died: `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory` at
+  about 3990 MB after 463 s. Gate r2918 (`test --base b50fa0a`, tree of 7c957e0) failed the same way on both
+  architectures (`checks-off 326 (4 failed)`, no checks-on record); everything else in it passed, and ladder/js now
+  has **3 compiled rungs per engine** (ms and picomatch beside fast-deep-equal, with exec and test). GitHub Actions on
+  7c957e0 failed the same four (the coordinator's note: whole.test.ts SIGABRT after 354 s on the runner).
+- Fixed in 368f090: whole.test.ts drops each compiled program after its last test (only counter, trycatch and
+  strmethods are kept for the no-optimizer test); the interpreter's strict assignment and delete are now the host's own
+  strict operations (`object[key] = value`, `delete object[key]` in this strict module), so their TypeErrors carry
+  V8's texts; the coverage count is 294. ladder/js's compiled minimums are now 3.
+
+### The suite's time (step 4 of the brief)
+
+- `time npm test` at 368f090 on the laptop (8 cores, load about 4 from other work; default concurrency): checks off
+  `tests 365, pass 365`, `duration_ms 485334`; checks on `tests 365, pass 364, fail 0` (one skipped: the engine's mid
+  test under checks), `duration_ms 997171`; `npm test  4699.34s user 93.15s system 323% cpu 24:43.63 total`.
+- Where a whole program's time goes (a scratch profile of `compileWhole` and `runWhole`, checks off): `compileWhole`
+  1.0-2.1 s (412-432 functions after dead-function removal), of which the runtime's rtq→mid lowering is a part; then
+  per engine `p.ir.clone()` 0.4-0.5 s, mid's optimizer 2.2-2.4 s, Wasm emission 1.5 s, and the run itself; mid 2.8-8.2
+  s, Wasm 3.7-4.6 s, native 3.9-5.8 s per program. The slowest tests of the suite are not whole.test.ts's but
+  generic.test.ts's (334 s and 259 s under checks for the generic versions on mid and Wasm; 132 s for the coverage).
+- **Decision: the lowered runtime is not cached.** It is not simple: the runtime's lowering writes into the program's
+  own Image (the strings and image objects it names are interned and allocated as it lowers, so their addresses are
+  baked into the lowered code and differ with what the program adds), bakes in the program's strict mode
+  (`StrictMode`), the collector's options (`VerifyHeapEnabled`, the stress interval) and the module's table indices,
+  and marks its values in side tables (GC_ROOT) keyed by value identity that a copy would have to carry. A cache needs
+  a fixed image prefix for the runtime and a module copy with its side tables; and it would save at most the lowering
+  part of 1-2 s per program out of 10-20 s. The larger costs are mid's optimizer run once per engine and the backends.

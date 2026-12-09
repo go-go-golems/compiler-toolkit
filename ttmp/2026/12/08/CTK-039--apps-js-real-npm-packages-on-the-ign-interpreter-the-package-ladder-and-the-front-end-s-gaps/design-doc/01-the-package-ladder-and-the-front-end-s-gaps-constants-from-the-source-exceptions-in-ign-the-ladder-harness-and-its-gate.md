@@ -320,7 +320,9 @@ were defects and small gaps found while climbing, not changes of design); 12.2 a
   out as `\x<hex>`, others as their low byte, raw. And a raw zero byte (U+FE00 in acorn's identifier tables) ends the
   C string V8 builds, so the line stops there, without its closing `>`. The listing is therefore read as latin1 (bytes
   kept as they are), and `printsAs` accepts, for each character over 0xff, either form, and a print cut at a zero low
-  byte. Still exactly one candidate must remain.
+  byte. Still exactly one candidate must remain. Which form a character takes depends on the C library: uu's glibc
+  2.35 prints U+672C as `\x672c`, the laptop's 2.39 as its low byte. So a committed listing is compared with a fresh
+  capture with each two-byte string reduced to its length (the import test); its value always comes from the source.
 - **A function node never called (§4.2's map has no IR for it)** is an ordinary function (a `prototype`, its source
   name), whose call is the internal error: React sets `Component.prototype.isReactComponent` on a constructor that
   never runs during the capture.

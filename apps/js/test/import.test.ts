@@ -48,7 +48,10 @@ for (const program of PROGRAMS) {
     assert.ok(functions >= 2 && instructions > 100, `${functions} functions, ${instructions} instructions`);
     // node's own functions pass the import's checks too (verify.ts): handler tables, switches, prefixed jumps
     for (const raw of parseListing(c.listing).functions) importFunction(raw, raw.name || 'anonymous');
-    const stable = (text: string) => text.replace(/^#.*\n/, '').replace(/0x[0-9a-f]+/g, '0x');
+    // addresses differ per run; a two-byte string's characters over 0xff print per the C library (glibc's isprint of
+    // a value over 255 reads past its table: uu's 2.35 prints U+672C as \x672c, the laptop's 2.39 as its low byte), so
+    // only its length is compared (source.ts recovers its value from the program's text)
+    const stable = (text: string) => text.replace(/^#.*\n/, '').replace(/0x[0-9a-f]+/g, '0x').replace(/<String\[(\d+)\]: u#.*$/gm, '<String[$1]: u#…>');
     assert.equal(stable(programListing(c.listing)), stable(fixture(program).listing), 'run `npm run corpus`');
     assert.equal(c.stdout, fixture(program).stdout, 'run `npm run corpus`');
   });

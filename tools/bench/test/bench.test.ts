@@ -1,6 +1,5 @@
-// The runner's pieces: statistics, options, the results format and its renderings; then small checks end to end: fib
-// through clang, our backend and ctk-c, one call each, when clang and rust-lld are there; the JS kernel fib on every JS
-// build, when node 22.23.5 is there (js.ts).
+// The runner's pieces: statistics, options, the results format and its renderings; then one small check end to end
+// (fib through clang, our backend and ctk-c, one call each), when clang and rust-lld are there.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,10 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { geomean, median, summarize } from '../stats.ts';
-import { buildAll, checkItems, jsBuilds, kernelBuilds, parseArgs, runAll } from '../bench.ts';
-import { JS_KERNELS, jsKernel, jsSize } from '../js.ts';
-import { SCHEMA, combine, jsRunTime, renderCsv, renderJsCsv, renderMarkdown, withSummary } from '../results.ts';
-import { captureNode } from '@go-go-golems/ctk-js';
+import { buildAll, kernelBuilds, parseArgs, runAll } from '../bench.ts';
+import { SCHEMA, combine, renderCsv, renderMarkdown, withSummary } from '../results.ts';
 import type { Cell, Results } from '../results.ts';
 import { findRustLld } from '../../../apps/wasm/bench/build.ts';
 
@@ -92,79 +89,6 @@ test('check: fib through clang, our backend and ctk-c, one call each, equal chec
     assert.deepEqual(r.cells.map(c => [c.build, c.ok]), [['clang', true], ['ours', true], ['ctkc', true]]);
     assert.equal(r.cells[0]!.checksum, r.cells[1]!.checksum);
     assert.equal(r.timing.timed, false);
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-});
-
-test('JS options: the js workloads with their startup program, the JS builds, check items, sizes', () => {
-  const o = parseArgs(['run', '--workloads', 'js/mandel,fib,js/fib']);
-  assert.deepEqual(o.kernels, ['fib']); // `fib` alone is the C kernel
-  assert.deepEqual(o.js, ['fib', 'mandel', 'startup']);
-  assert.deepEqual(jsBuilds(o), ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign']);
-  const all = parseArgs(['check', '--workloads', 'js', '--builds', 'ours-wasm,node']);
-  assert.equal(all.js.length, JS_KERNELS.length);
-  assert.deepEqual(all.kernels, []);
-  assert.deepEqual(jsBuilds(all), ['ours-wasm', 'node']);
-  assert.deepEqual(checkItems(all).slice(0, 3), ['ours-wasm/js/fib', 'node/js/fib', 'ours-wasm/js/loop']);
-  assert.equal(checkItems(all).length, 2 * JS_KERNELS.length);
-  assert.throws(() => parseArgs(['run', '--workloads', 'js/nonesuch']), /no JS kernel nonesuch/);
-  const fib = jsKernel('fib');
-  assert.deepEqual([jsSize(fib, 'ours', false), jsSize(fib, 'ign', false), jsSize(fib, 'ign', true)], [fib.n, fib.ign, fib.check]);
-  for (const k of JS_KERNELS) assert.ok(k.check <= k.ign && k.ign <= k.n, `${k.name}: check n <= ign n <= n`);
-});
-
-const jsCell = (workload: string, build: string, n: number, samples: number[], run_ns?: number[]): Cell =>
-  withSummary({ workload, build, engine: 'host', unit: 'ns', n, samples, checksum: '1', expected: '1', ok: true, ...(run_ns ? { detail: { run_ns } } : {}) });
-
-test('JS results: run times less the startup, the interpreter scaled, ratios, CSV, run times combined', () => {
-  const r = results('js', [
-    jsCell('js/fib', 'node', 1000, [140e6, 150e6], [100e6, 110e6]),
-    jsCell('js/fib', 'node-sparkplug', 1000, [400e6], [360e6]),
-    jsCell('js/fib', 'ours', 1000, [303e6]),
-    jsCell('js/fib', 'ign', 10, [900e6], [500e6]),
-    jsCell('js/startup', 'node', 0, [40e6], [5e6]),
-    jsCell('js/startup', 'node-sparkplug', 0, [50e6], [10e6]),
-    jsCell('js/startup', 'ours', 0, [3e6]),
-    jsCell('js/startup', 'ign', 0, [800e6], [2e6]),
-  ]);
-  const at = (b: string) => jsRunTime(r, r.cells.find(c => c.workload === 'js/fib' && c.build === b)!);
-  assert.deepEqual(at('node'), { ns: 100e6, scaled: false }); // the median of 100 and 110, less 5
-  assert.deepEqual(at('ours'), { ns: 300e6, scaled: false }); // wall time less the startup's
-  assert.deepEqual(at('ign'), { ns: 49800e6, scaled: true }); // (500 - 2) x 1000 / 10
-  assert.equal(jsRunTime(r, r.cells.find(c => c.workload === 'js/startup')!), null);
-  const md = renderMarkdown(r);
-  assert.doesNotMatch(md, /## host: median ms/); // JS cells only in the JS section
-  assert.match(md, /\| js\/fib \| 145 \| 400 \| 303 \| 900 \|/);
-  assert.match(md, /\| js\/fib \| 100 \| 350 \| 300 \| 49800\* \|/);
-  assert.match(md, /relative to node-sparkplug[^]*\| js\/fib \| 0\.29 \| 0\.86 \| 142\.29 \|/);
-  assert.match(md, /relative to node \(lower[^]*\| js\/fib \| 3\.50 \| 3\.00 \| 498\.00 \|/);
-  const csv = renderJsCsv(r).trim().split('\n');
-  assert.equal(csv[0], 'host,arch,workload,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok');
-  assert.equal(csv[3], 'h,x64,js/fib,ours,1000,303,303,303,,300,false,3,0.8571,3,false,true');
-  assert.equal(renderJsCsv(results('none', [cell('kernel/fib', 'clang', [1])])), '');
-  const both = combine([r, results('more', [jsCell('js/fib', 'node', 1000, [160e6], [120e6])])]);
-  assert.deepEqual(both.cells.find(c => c.workload === 'js/fib' && c.build === 'node')!.detail, { run_ns: [100e6, 110e6, 120e6] });
-});
-
-const haveNode22 = (() => {
-  try {
-    execFileSync(process.env['CC'] || 'cc', ['--version'], { stdio: 'ignore' });
-    return process.platform === 'linux' && captureNode() !== null;
-  } catch {
-    return false;
-  }
-})();
-
-test('check: the JS kernel fib and the startup program on every JS build, node\'s output', { skip: haveNode22 ? false : 'needs node 22.23.5 (npm run node22 -w apps/js) and cc on Linux' }, async () => {
-  const work = mkdtempSync(join(tmpdir(), 'ctk-bench-js-'));
-  try {
-    const o = parseArgs(['check', '--workloads', 'js/fib', '--work', work]);
-    const r = await runAll(o, await buildAll(o));
-    assert.deepEqual(r.cells.filter(c => !c.ok).map(c => `${c.workload} ${c.build}: ${c.error ?? c.checksum}`), []);
-    assert.equal(r.cells.length, 2 * 6);
-    assert.ok(r.cells.every(c => c.checksum === c.expected && c.expected !== null));
-    assert.ok(r.cells.filter(c => c.build !== 'ours').every(c => Array.isArray(c.detail?.['run_ns'])), 'every runner but the native one times itself');
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

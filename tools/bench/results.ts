@@ -3,12 +3,12 @@
 
 import { readFileSync } from 'node:fs';
 import { cpus, hostname, loadavg, release, totalmem } from 'node:os';
-import { geomean, median, summarize } from './stats.ts';
+import { geomean, summarize } from './stats.ts';
 
 export const SCHEMA = 'ctk-bench/1';
 
 export interface Cell {
-  /** `kernel/<name>` (apps/wasm/bench), `<project>/<program>` (an apps/c/realworld workload) or `js/<name>` (js.ts) */
+  /** `kernel/<name>` (apps/wasm/bench) or `<project>/<program>` (an apps/c/realworld workload) */
   workload: string;
   build: string;
   /** `host` (this machine, wall clock) or `p4model` (packages/rv32's P4 cycle model) */
@@ -32,8 +32,7 @@ export interface Cell {
   expected: string | null;
   ok: boolean;
   error?: string;
-  /** engine-specific numbers: init_ns, instret, code_bytes, calls_ns of the last round, a JS cell's run_ns (one per
-   * round: the program's time inside its process, js.ts) … */
+  /** engine-specific numbers: init_ns, instret, code_bytes, calls_ns of the last round … */
   detail?: Record<string, number | string | number[]>;
 }
 
@@ -118,8 +117,10 @@ export function withSummary(c: Omit<Cell, 'median' | 'min' | 'max' | 'spread' | 
   return { ...c, ...summarize(c.samples) };
 }
 
-/** several results files as one: each cell's samples (and rounds) put together, the statistics recomputed */
-export function combine(all: Results[]): Results {
+/** several results files as one: each cell's samples (and rounds) put together, the statistics recomputed; the detail
+ * keys named in `perRound` (arrays of one value per round, as tools/bench-js's `run_ns`) are put together too, every
+ * other detail is the first file's */
+export function combine(all: Results[], opts: { perRound?: readonly string[] } = {}): Results {
   if (all.length === 1) return all[0]!;
   const cells = new Map<string, Cell>();
   for (const r of all)
@@ -135,10 +136,13 @@ export function combine(all: Results[]): Results {
           if (x !== y && (f === 'n' || f === 'unit' || (x !== null && y !== null)))
             throw new Error(`combine: ${c.workload} ${c.build} ${c.engine}: ${f} is ${String(x)} in one file and ${String(y)} in another`);
         }
-        const runs = [prev, c].map(x => x.detail?.['run_ns']).filter((x): x is number[] => Array.isArray(x));
+        const joined = (opts.perRound ?? []).flatMap(k => {
+          const xs = [prev, c].map(x => x.detail?.[k]).filter((x): x is number[] => Array.isArray(x));
+          return xs.length ? [[k, xs.flat()] as const] : [];
+        });
         cells.set(key, {
           ...prev,
-          ...(runs.length ? { detail: { ...prev.detail, run_ns: runs.flat() } } : {}),
+          ...(joined.length ? { detail: { ...prev.detail, ...Object.fromEntries(joined) } } : {}),
           samples: [...prev.samples, ...c.samples],
           ok: prev.ok && c.ok,
           ...(prev.error || c.error ? { error: prev.error ?? c.error } : {}),
@@ -164,19 +168,26 @@ export function ratio(r: Results, c: Cell, baseline = r.config.baseline): number
   return c.median !== null && b?.median ? c.median / b.median : null;
 }
 
-function table(header: string[], rows: string[][]): string {
+/** a Markdown table: the first column left-aligned, the others right-aligned */
+export function markdownTable(header: string[], rows: string[][]): string {
   return [`| ${header.join(' | ')} |`, `|---|${header.slice(1).map(() => '---:').join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n');
 }
 
-const fmtValue = (c: Cell): string => {
+/** a cell's median in ms (or Mcycles), `~` when noisy, `!` when wrong, `failed` when it has none */
+export const fmtValue = (c: Cell): string => {
   if (c.median === null) return c.error ? 'failed' : '';
   const v = c.median / 1e6; // ns to ms, cycles to Mcycles
   return `${v >= 100 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2)}${c.noisy ? '~' : ''}${c.ok ? '' : '!'}`;
 };
 
-/** the Markdown report: what ran where, then per engine the medians and the ratios to the baseline */
+/** the Markdown report: what ran where (renderHeader), then per engine the medians and the ratios to the baseline
+ * (renderTables) */
 export function renderMarkdown(r: Results, opts: { baseline?: string } = {}): string {
-  const baseline = opts.baseline ?? r.config.baseline;
+  return [...renderHeader(r), ...renderTables(r, opts.baseline ?? r.config.baseline)].join('\n');
+}
+
+/** the report's first lines: the run, the machine, the timing, the tools, the checks, the legend */
+export function renderHeader(r: Results): string[] {
   const m = r.machine;
   const L: string[] = [`# Benchmarks: ${r.label}`, ''];
   L.push(`- **Run:** ${r.started.slice(0, 16).replace('T', ' ')} UTC, commit ${r.commit ?? '?'}; ${r.config.rounds} round(s)` +
@@ -193,103 +204,30 @@ export function renderMarkdown(r: Results, opts: { baseline?: string } = {}): st
   const bad = r.cells.filter(c => !c.ok);
   L.push(`- **Checks:** ${bad.length ? `**${bad.length} cell(s) failed**: ${bad.map(c => `${c.workload} ${c.build} ${c.engine}${c.error ? ` (${c.error})` : ''}`).join('; ')}` : `every cell's result equals its expected one`}.`);
   L.push('', '`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.', '');
-  for (const engine of uniq(r.cells.filter(c => !isJs(c)).map(c => c.engine))) {
-    const cells = r.cells.filter(c => c.engine === engine && !isJs(c));
+  return L;
+}
+
+/** per engine, a table of the medians and one of the ratios to `baseline` with their geometric mean */
+export function renderTables(r: Results, baseline: string): string[] {
+  const L: string[] = [];
+  for (const engine of uniq(r.cells.map(c => c.engine))) {
+    const cells = r.cells.filter(c => c.engine === engine);
     const workloads = uniq(cells.map(c => c.workload));
     const builds = uniq(cells.map(c => c.build));
     const unit = cells[0]!.unit === 'ns' ? 'ms' : 'Mcycles';
     const at = (w: string, b: string) => cells.find(c => c.workload === w && c.build === b);
     L.push(`## ${engine}: median ${unit}`, '');
-    L.push(table(['workload', ...builds], workloads.map(w => [w, ...builds.map(b => { const c = at(w, b); return c ? fmtValue(c) : ''; })])), '');
+    L.push(markdownTable(['workload', ...builds], workloads.map(w => [w, ...builds.map(b => { const c = at(w, b); return c ? fmtValue(c) : ''; })])), '');
     const others = builds.filter(b => b !== baseline);
     if (builds.includes(baseline) && others.length) {
       L.push(`## ${engine}: time relative to ${baseline} (lower is faster)`, '');
       const rows = workloads.map(w => [w, ...others.map(b => { const c = at(w, b); const x = c && ratio(r, c, baseline); return x ? x.toFixed(2) : ''; })]);
       const gm = others.map(b => geomean(workloads.map(w => { const c = at(w, b); return c && ratio(r, c, baseline); }).filter((x): x is number => !!x)));
       rows.push(['**geometric mean**', ...gm.map(g => (g ? `**${g.toFixed(3)}**` : ''))]);
-      L.push(table(['workload', ...others], rows), '');
+      L.push(markdownTable(['workload', ...others], rows), '');
     }
   }
-  L.push(...renderJs(r));
-  return L.join('\n');
-}
-
-// ------------------------------------------------------------------ the JS workloads (js.ts, CTK-JS-008)
-
-const isJs = (c: Cell): boolean => c.workload.startsWith('js/');
-/** the builds a JS run's ratios are taken against: V8's baseline tier, and node with all of them */
-export const JS_REFERENCES = ['node-sparkplug', 'node'] as const;
-
-/**
- * A JS cell's run time (ns): the program's work, without its process's startup. A build's time of a program is the
- * median of what its runner measured inside the process (`detail.run_ns`: node's compilation and run, Wasm's
- * compilation, instantiation and run, the interpreter's run), else of its wall time (the native build); the run time is
- * that less the same of the build's `js/startup`, the empty program (what remains there is the first console.log, and
- * for node under other flags than its defaults the internal code its code cache then does not hold). A cell that ran
- * at a smaller n than the workload's `node` cell (the interpreter) is scaled to that n: every JS kernel is n
- * repetitions of one unit of work. Null for js/startup, and without a startup cell.
- */
-export function jsRunTime(r: Results, c: Cell): { ns: number; scaled: boolean } | null {
-  if (!isJs(c) || c.workload === 'js/startup') return null;
-  const own = (x: Cell): number | null => {
-    const runs = x.detail?.['run_ns'];
-    return Array.isArray(runs) && runs.length ? median(runs) : x.median;
-  };
-  const s = r.cells.find(x => x.workload === 'js/startup' && x.build === c.build && x.engine === c.engine && x.ok);
-  const t = own(c);
-  const t0 = s ? own(s) : null;
-  if (t === null || t0 === null) return null;
-  const ns = Math.max(0, t - t0);
-  const ref = r.cells.find(x => x.workload === c.workload && x.engine === c.engine && x.build === 'node')?.n ?? c.n;
-  const scaled = ref !== null && c.n !== null && c.n > 0 && ref !== c.n;
-  return { ns: scaled ? (ns * ref!) / c.n! : ns, scaled };
-}
-
-/** the JS section of the Markdown report: wall times, run times, and run-time ratios to JS_REFERENCES */
-function renderJs(r: Results): string[] {
-  const cells = r.cells.filter(isJs);
-  if (!cells.length) return [];
-  const L: string[] = [];
-  const workloads = uniq(cells.map(c => c.workload));
-  const kernels = workloads.filter(w => w !== 'js/startup');
-  const builds = uniq(cells.map(c => c.build));
-  const at = (w: string, b: string) => cells.find(c => c.workload === w && c.build === b);
-  const ms = (ns: number) => { const v = ns / 1e6; return v >= 100 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2); };
-  const run = (w: string, b: string) => { const c = at(w, b); return c && c.ok ? jsRunTime(r, c) : null; };
-  L.push('## JS: wall time of a process, median ms (startup included)', '');
-  L.push(table(['workload', ...builds], workloads.map(w => [w, ...builds.map(b => { const c = at(w, b); return c ? fmtValue(c) : ''; })])), '');
-  L.push('## JS: run time, median ms (the time inside the process, or the native build\'s wall time, less the same of the build\'s js/startup; `*` scaled from a smaller n)', '');
-  L.push(table(['workload', ...builds], kernels.map(w => [w, ...builds.map(b => { const x = run(w, b); return x ? `${ms(x.ns)}${x.scaled ? '*' : ''}` : ''; })])), '');
-  for (const ref of JS_REFERENCES) {
-    if (!builds.includes(ref)) continue;
-    const others = builds.filter(b => b !== ref);
-    L.push(`## JS: run time relative to ${ref} (lower is faster)`, '');
-    const ratio = (w: string, b: string) => { const x = run(w, b); const y = run(w, ref); return x && y && y.ns ? x.ns / y.ns : null; };
-    const rows = kernels.map(w => [w, ...others.map(b => { const x = ratio(w, b); return x ? x.toFixed(2) : ''; })]);
-    const gm = others.map(b => geomean(kernels.map(w => ratio(w, b)).filter((x): x is number => !!x)));
-    rows.push(['**geometric mean**', ...gm.map(g => (g ? `**${g.toFixed(3)}**` : ''))]);
-    L.push(table(['workload', ...others], rows), '');
-  }
   return L;
-}
-
-/** the JS cells as CSV, one row per cell (times in ms): the wall time, the time inside the process, the run time
- * (jsRunTime), the build's startup wall time, the run time's ratios to JS_REFERENCES; '' without JS cells */
-export function renderJsCsv(r: Results): string {
-  const cells = r.cells.filter(isJs);
-  if (!cells.length) return '';
-  const num = (v: number | null | undefined, d: number) => (v === null || v === undefined ? '' : String(Math.round(v * 10 ** d) / 10 ** d));
-  const runOf = (w: string, b: string) => { const c = cells.find(x => x.workload === w && x.build === b); return c && c.ok ? jsRunTime(r, c) : null; };
-  const rows = cells.map(c => {
-    const runs = c.detail?.['run_ns'];
-    const inside = Array.isArray(runs) && runs.length ? median(runs) : null;
-    const x = runOf(c.workload, c.build);
-    const startup = cells.find(s => s.workload === 'js/startup' && s.build === c.build)?.median;
-    const ratios = JS_REFERENCES.map(ref => { const y = runOf(c.workload, ref); return x && y && y.ns ? num(x.ns / y.ns, 4) : ''; });
-    const ms = (v: number | null | undefined) => num(v === null || v === undefined ? v : v / 1e6, 3);
-    return [r.machine.host, r.machine.arch, c.workload, c.build, c.n ?? '', ms(c.median), ms(c.min), ms(c.max), ms(inside), ms(x?.ns), x?.scaled ?? false, ms(startup), ...ratios, c.noisy, c.ok].join(',');
-  });
-  return ['host,arch,workload,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok', ...rows].join('\n') + '\n';
 }
 
 /** one row per cell, with its ratio to the baseline */

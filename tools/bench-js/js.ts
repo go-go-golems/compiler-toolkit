@@ -6,7 +6,7 @@
 //   node            node 22.23.5, all of V8's tiers (Ignition, Sparkplug, TurboFan; this node has no Maglev)
 //   node-sparkplug  node --max-opt=1: Ignition and Sparkplug, V8's baseline compiler
 //   node-jitless    node --jitless: Ignition only
-//   ours            the whole program compiled by our native backend, run by apps/c's WASI host (ctkc-wasi)
+//   ours            the whole program compiled by our native backend, run by apps/wasm's WASI host (ctkc-wasi)
 //   ours-wasm       the whole program as Wasm on node 22.23.5's engine (Liftoff, then TurboFan), fd_write in JS
 //   ign             apps/js's ign interpreter, in node 22.23.5, at a smaller n (the kernel's `ign`)
 //
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { NODE_RELEASE, V8_VERSION, capture, captureNode, compileWhole, importProgram, translate } from '@go-go-golems/ctk-js';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { WASM3, optimizeMid } from '@go-go-golems/ctk-mid';
-import { buildWasiHost, compileNative } from '@go-go-golems/ctk-c/run/native';
+import { buildWasiHost, compileNative } from '@go-go-golems/ctk-wasm/run/native';
 import { installNode22 } from '../../apps/js/tools/node22.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

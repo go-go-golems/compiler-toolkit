@@ -1096,6 +1096,30 @@ this one, so a join of deopts to sites should keep both.
 | D5 | elements kinds and double fields | add V8's Smi and double kinds and double field representations later (S8), once object kernels are measured (§5.6) |
 | D6 | the ticket order | S0 to S8 as in §7.1 |
 
+### 10.1 Decided (2026-12-09)
+
+The user grouped the tickets and delegated the decisions: "group 3 and 1", "Decisions: you chose what's best". The
+coordinator decided:
+
+| | decided | why |
+|---|---|---|
+| D1 | as recommended: ahead-of-time compilation with a training-run profile, static facts first, no JIT tier | Wasm, WASI and the P4 cannot generate code at run time; the toolkit's strength is offline compilation |
+| D2 | **the ign interpreter records the first profiles**; training builds of compiled code follow with CTK-JS-007's feedback vectors; V8 is a cross-check | the interpreter exists now and is the oracle already; training builds need feedback vectors that CTK-JS-007 has not built |
+| D3 | as recommended: jumps into a cold generic region of the same function | no frame reconstruction, and inlined callees compose |
+| D4 | as recommended: image constants for image-rooted maps, map cells for maps made at run time | — |
+| D5 | deferred: decided once object kernels are measured, inside CTK-JS-007 | no kernel yet shows elements of doubles |
+| D6 | **three tickets instead of nine** | fewer PRs: CI and test churn are the main velocity cost |
+
+The tickets (D6):
+
+- **CTK-JS-013, numbers without a profile:** S0 (number fast paths, direct calls) with S3 and S5 where types are certain
+  without a profile (unboxed float64, HeapNumbers removed where they do not escape). PR #54, with the test playbook.
+- **CTK-JS-014, profiles and guarded code:** S1 (profiles from the ign interpreter, the format, a training step in the
+  benchmark), S2 (guarded regions, int32), S4 (call-target guards, inlining), S7 (failed-guard counts fed back), and
+  the rest of S3/S5 that needs a profile. It starts its guarded-region code once CTK-JS-013 has merged; its profile
+  recording and format can start earlier.
+- **CTK-JS-007, objects:** S6 (map-specialized access) and S8 (if D5), with its inline caches.
+
 ---
 
 ## 11. References

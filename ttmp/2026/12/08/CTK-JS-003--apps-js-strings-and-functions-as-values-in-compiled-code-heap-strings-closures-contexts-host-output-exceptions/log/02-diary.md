@@ -78,3 +78,72 @@ real packages.
 - The build plan (Step 2 onward): rtq phase 3 and the heap; the image; functions, contexts and the uniform call; WASI
   output and whole programs (first gate: the number programs); strings; number and string conversions; dictionary
   objects and the library; exceptions; the new corpus programs.
+
+## Step 2: Two merges of CTK-JS-001, the rename to CTK-JS-…, and rtq phase 3 (classes, the throws effect)
+
+The coordinator asked twice for CTK-JS-001 (then CTK-039) to be merged, and once for the tickets to be renamed; both
+were done at clean points. Between them, phase A of the design was built: rtq phase 3 (instance types with contiguous
+subclass ranges, indexed fields, `new`, field and element stores, `UnsafeCast`/`Cast`/`Is`, the `throws` effect and
+`try … catch`), the roots, the renumbered globals, the image, the string core and dictionary objects in rtq.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Coordinator's messages (summaries):** (1) CTK-039 is finished (f952e03, checkpoint r1807): merge it, resolve
+conflicts, record the merge; try/catch is then this ticket's to connect (ign's form: `eh` ops ending their block with
+`catch_branch handler, continuation`, `caught`, `raise` then `jump`, `throw`, `swap_message`). (2) The tickets are
+renamed (the user, 2026-12-08: "call yours CTK-JS-XXX to differentiate"): CTK-039 → CTK-JS-001, CTK-040 → CTK-JS-002,
+CTK-041 → CTK-JS-003 (this ticket), CTK-042 → CTK-JS-004, CTK-043 → CTK-JS-005, CTK-044 → CTK-JS-006, CTK-045 →
+CTK-JS-007; commit, run the rename script, rename the branch to `ctk-js-003/strings-functions`, push with an explicit
+refspec, merge `origin/ctk-js-001/packages`.
+**Commits:** 7f4df5d… (merge of ctk-039/packages; see `git log`), dec0449 (rtq phase 3), 9574136 (WIP), a533a29
+(rename), 5165e29 (merge of ctk-js-001/packages), 4b99dd9 (string tests, native directory).
+
+### What I did
+- First merge: conflicts in apps/js/src/index.ts (both export lists kept), test/interp.test.ts (CTK-JS-002 had moved
+  `interpret` to test/interpret.ts; it now takes `{ int32, source }`), .gate.d (apps/js expects 222, fetches node
+  22.23.5). The coverage test counts CTK-JS-001's two new corpus programs: 203 functions, 65 int32, 88 generic.
+- Rename: the coordinator's script (`03-rename-to-ctk-js.py .`): 7 directories moved, 71 files edited; branch renamed
+  and pushed to `origin/ctk-js-003/strings-functions` (the old name had never been pushed, so nothing to delete).
+  Second merge: only ticket `tasks.md`/`changelog.md` files conflicted (both sides added them at the new paths); I kept
+  the longer side of each, and dropped the old paths.
+- rtq: `types.ts` (uint8, uint16 as field types; indexed layouts; instance-type ranges), `ast.ts`/`syntax.ts` (`@abstract`,
+  string constants, `new C{…}`, `s.chars[i]`, assignment to fields and elements, `catch (e: T) {…}`), `check.ts`
+  (numbering in preorder, range tests, stores, `new` (every field given, the root map unless `map:` is given),
+  intrinsics, the `throws` fixpoint), `lower.ts` (the same, and propagation: after a call of a throwing callee, a
+  tagged result is compared with the `exception` root, any other result tests `pending_exception`; a builtin propagates
+  by returning the sentinel, or 0 for a machine result).
+- `heap.ts`: the roots at fixed addresses (18 maps in 32-byte slots from 16, then 6 oddballs, the empty string and fixed
+  array; host space moved from 1024 to 2048); their contents from the classes (`classes.ts`).
+- `lib.ts`: `GLOBAL` = top 0, limit 1, pending_exception 2, gc_interval 3, root_sp 4, root_limit 5, abort 6 (moved from
+  2); imports, the function table and its element segment, a growable memory (`allocate` grows by at least 1 MiB).
+- `image.ts`, `builtins.ts` (the built-in table), `runtime/strings.rtq`, `runtime/objects.rtq`.
+
+### What worked
+- `npm run js -- rtq check`: `ok: base.rtq, generic.rtq, number.rtq, objects.rtq, strings.rtq: 23 classes, 64
+  builtins, 30 macros, 51 extern macros` the first time the two new files were checked.
+- `node --conditions=ctk-source --test test/strings-builtins.test.ts`: `ℹ pass 10 / ℹ fail 0` (interpreter and Wasm:
+  StringAdd with cons strings and a 1000-deep rope, SubString's narrowing, the hash against classes.ts's, StringEqual,
+  StringCompare, Internalize against the image's table).
+- After both merges: `npm test` checks-off `ℹ tests 237 / ℹ pass 237`.
+
+### What didn't work
+- `git merge` with a dirty tree would have failed; I stashed, merged, popped.
+- Typeswitch tests on CTK-JS-002's map-test messages broke by design (a class without a fixed map is now a range test);
+  the two tests now check the range test and the new "more than one test" message.
+- rtq lowering of a string constant in a module without an image (the probes): first an abort followed by code in a
+  block with no predecessors, which `verify-ssa` rejected (`GetProperty: 20 problems … does not dominate it`); now a
+  branch on a constant to a cold abort block, so the code after it stays reachable.
+- `test/rtq-classes.test.ts` first failed with `Throw is declared twice` (the test declared an extern the runtime now
+  declares).
+- checks-on `npm test`: `Error: the host did not load the module: error module ABI version 3, runtime 4` in the two
+  native tests of generic.test.ts. Cause: `nativeInstance` built the runtime in the shared `/tmp/ctk-js-native`, which a
+  worktree of a newer revision rebuilt. Fixed: one directory per checkout (`NATIVE_DIR`, a hash of the source path);
+  `TK_CHECKS=1 node --test test/generic.test.ts` then `ℹ pass 7`.
+
+### What I learned
+- CTK-JS-001's corpus already has an `exceptions.js` (with arrays, `JSON.stringify`, `instanceof`): the design's array-free
+  exceptions program needs another name (`trycatch.js`), recorded in the design.
+
+### What warrants a second pair of eyes
+- `withoutImage`: modules without an image (the probes, CTK-JS-002's mixed mode) lower string constants to a trap.
+- The `throws` inference is conservative: a call inside an rtq `try … catch` still makes its caller `throws`.

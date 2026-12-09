@@ -220,3 +220,26 @@ had made false. Corrected the description and design doc §9.6, which had three 
 - r1514 (`pr`, tree 47c8549cea3de84b): PASS after 4:03: 5,957 items, 2,745 run, 3,212 already proven.
 
 The vault reports on PR #35 (0afdc9b) and PR #36 are in go-go-parc, committed and pushed.
+
+## Codex's review of PR #36
+
+The user: "Address code review comments and reply to them when done on https://github.com/go-go-golems/compiler-toolkit/pull/36".
+
+Codex reviewed f9fbae2 and left three P2 findings.
+
+1. **"Schedule a database flush when samples arrive"** (`src/remote.ts`). Load and usage events only queued their rows,
+   and the queue was written at the next save. This was fixed after the reviewed commit, by 2a22f06 ("gate db: write
+   queued rows within a second, not only at the next save"). `Recorder.enqueue` starts a one-second flush timer, and
+   the test `db: an idle server writes what arrives within a second, with no save to carry it` covers it.
+2. **"Stop enqueueing records after recording is disabled"** (`src/db.ts`). This was fixed by the same commit:
+   `enqueue` returns at once when the writer is gone, and `close()`, which five failures in a row call, writes and
+   empties the queue first. It had no test, so I added `db: a recorder that is not recording keeps nothing`. It
+   covers a database that did not open (a directory) and a recorder after `close()`, and checks the queue stays
+   empty.
+3. **"Return no hourly rows when the requested window has no jobs"** (`src/db-cli.ts`). This was still there. The
+   hour series of the `Given and used cores by hour` report began at
+   `COALESCE((SELECT MIN(started_at) …), 0)`, so a window with no job produced every hour since 1970, joined with the
+   old jobs. The seed is now taken only when a job started in the window. The report test asks for a window after its
+   only job and expects `(none)`. Against the old query that assertion fails (`ℹ fail 1`); with the fix, 12 of 12 pass.
+
+The gate's tests: 229 of 229.

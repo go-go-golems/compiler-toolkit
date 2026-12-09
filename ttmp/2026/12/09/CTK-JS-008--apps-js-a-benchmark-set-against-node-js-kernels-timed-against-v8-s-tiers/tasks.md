@@ -13,4 +13,4 @@
 - [x] merge main (b50fa0a: CTK-JS-009, CTK-JS-006); the native runner from @go-go-golems/ctk-wasm
 - [x] the JS workloads in their own workspace, tools/bench-js (design-doc/01 §11); tools/bench without apps/js
 - [x] the gate: bench-js and test/tools/bench-js on tools/bench-js, the timing family runs either runner, tools/gate's recorded plans
-- [ ] checkpoint --base b50fa0a passes
+- [x] checkpoint --base b50fa0a passes (r2760)

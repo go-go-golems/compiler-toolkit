@@ -482,3 +482,27 @@ bench-js@arm64 bench-js@x64 test/tools/bench-js@x64
 ```
 
 A tools/bench change reaches bench-js (it runs on tools/bench's runner pieces); an apps/js change does not reach `bench`.
+
+## Step 7: The gates on the moved workspace
+
+Commits 4aada91 (the move), 6509f76 (the gate), bc6f459 (design §11 and this diary), pushed to
+`ctk-js-008/bench`.
+
+- `npm run gate -- test --base b50fa0a`: r2685, `PASS  test ctk-js-008/bench (r2685) on tree 6ab006f90501907a after
+  9:35: 369 items, 369 run, 0 shared, 0 already proven`.
+- `npm run gate -- checkpoint --base b50fa0a`: r2760, `PASS  checkpoint ctk-js-008/bench (r2760) on tree
+  6ab006f90501907a after 17:39: 526 items, 169 run, 0 shared, 357 already proven`. Among them:
+
+```
+pass  test/apps/js @x64                    uu        checks-off 312, checks-on 311 (1 skipped)
+pass  test/apps/js @arm64                  bling     checks-off 312, checks-on 311 (1 skipped)
+pass  test/tools/bench @x64                uu        checks-off 4
+pass  test/tools/bench-js @x64             uu        checks-off 3
+pass  test/tools/gate @x64                 uu        checks-off 253 (5 skipped)
+pass  bench-js @x64                        uu        node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13
+pass  bench-js @arm64                      bling     node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13
+```
+
+No timed run (none asked for); the timed command is now `tools/bench-js/uu.sh LABEL [options…]`, not yet exercised
+through gated (its script was checked by `bash -n` and the TIMED script's word dispatch by reading). The checkpoint is
+wide because the root package.json and package-lock changed (a new workspace).

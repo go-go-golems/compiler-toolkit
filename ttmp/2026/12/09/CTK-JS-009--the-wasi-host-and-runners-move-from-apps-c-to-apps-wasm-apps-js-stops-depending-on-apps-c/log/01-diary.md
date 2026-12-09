@@ -86,3 +86,103 @@ plan test on tree 3b52cacfe988 against 71681a1: the checks of the workspaces it 
 At `checkpoint`, the apps/c-only change also plans `test/apps/js` (x64, arm64). At `pr`, an apps/js-only change
 plans the real-world suites only as `recommended` under "the others, as far as the budget goes (their inputs did not
 change)"; PR #46's case was an apps/js change that edited `apps/c/package.json`, which reaches them all.
+
+## 2026-12-09 — the move (4ef8d8a), the gate's expectations (fb46d19)
+
+Design doc committed first (6b0f9e0). Then `git mv` of the four TypeScript files to `apps/wasm/src/run/` and of
+`apps/c/native/wasi-host.c` to `apps/wasm/src/native/`. Inside apps/wasm the moved files import `../runtime.ts` and
+`../native/build.ts` (not the package's own name). `MidProgram` is `Compiled & { profile? }` in runtime.ts; apps/c's
+`Lowered` extends it and apps/c's index no longer exports it (the workbench's `ctk.ts` and tools/bench's `kernels.ts`
+import it from ctk-wasm). Importers were rewritten with a small python script over `git grep -l` (20 files), then by
+hand: `apps/c/src/run/memdir.ts` (its `./wasi-host.ts` was not in the grep's patterns), `tools/bench/programs.ts`
+(a relative `../../apps/c/src/run/native.ts`), apps/js's `engines.ts`, the workbench's two workers and libc test.
+Doom's page server read the host by a relative path into apps/c; it now uses
+`fileURLToPath(import.meta.resolve('@go-go-golems/ctk-wasm/wasi'))`, checked:
+
+```
+$ cd apps/c && node -e "console.log(import.meta.resolve('@go-go-golems/ctk-wasm/wasi'))" --input-type=module
+file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-009/apps/wasm/src/run/wasi-host.ts
+```
+
+`npm install` changed package-lock.json by two lines (apps/js loses ctk-c, apps/workbench gains ctk-wasm).
+`npx tsc -p tsconfig.json` is clean in apps/wasm, apps/c, apps/js, apps/workbench and tools/bench.
+`git grep -n "@go-go-golems/ctk-c" apps/js` prints nothing (exit 1).
+
+Local check of the runner tests (laptop, as AGENTS.md's "run your own tests"):
+`node --conditions=ctk-source --stack-size=4000 --test test/native.test.ts test/profile.test.ts test/wasi-fs.test.ts test/rv32emu.test.ts test/link.test.ts`
+in apps/c: `pass 58`, `fail 0` (4:22). The native host was built into `apps/wasm/out/wasi/`.
+
+tools/gate's tests then failed twice (`npm test` in tools/gate: `fail 2`), both expected:
+
+- plan.test.ts `#26` (an apps/c-only PR): `+ 'bench t:apps/c tc:apps/workbench tc:tools/bench'` against
+  `- 'bench ladder/js t:apps/c tc:apps/js tc:apps/workbench tc:tools/bench'`: apps/js is no longer reached. Updated
+  its `test` and `checkpoint` (checkpoint drops `ladder/js` and `t:apps/js`).
+- same-plans.test.ts: `corpus/c-testsuite#engine=interp`'s inputs lost `'apps/c/native/**'` (C_CORE). Added
+  difference 8 (normalized out, and asserted in "the differences the move meant are the only ones").
+
+After: `node --conditions=ctk-source --test test/plan.test.ts test/same-plans.test.ts`: `pass 30`.
+
+### The plans after the change
+
+`npm run -s gate -- plan test --base 71681a1 --changed apps/c/src/front/parse.ts`:
+
+```
+plan test on tree 059c3b04d843 against 71681a1: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/c
+  request 1: test worktree: 5 demands, 5 items, about 19 core-minutes; expected about 3 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/c                             x64        1 item    3.0 min on 4  18bde2f34ed98f16?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  13a4e6cbbe8074f8?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  183ce5f5af8eb809?
+    why: for a compiler change: the spec suites natively and the benchmarks' checksums
+    required    bench                                   x64        1 item    1.6 min on 2  78c18b096e2fd615?
+    required    bench                                   arm64      1 item    1.6 min on 2  276c4dec95d68d35?
+```
+
+`npm run -s gate -- plan test --base 71681a1 --changed apps/js/src/engines.ts`:
+
+```
+plan test on tree 059c3b04d843 against 71681a1: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/js
+  request 1: test worktree: 4 demands, 4 items, about 33 core-minutes; expected about 4 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/js                            x64        1 item    4.0 min on 4  54f5317c6ad51406?
+    required    test/apps/js                            arm64      1 item    4.0 min on 4  897ecc7a2a4273da?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item       18 s on 1  9ae88d3f6eb48341?
+    required    ladder/js                               arm64      1 item       18 s on 1  b316cceedb25e660?
+```
+
+At `checkpoint`, the apps/c-only change no longer plans `test/apps/js` or `ladder/js`; at `pr` they are only
+`recommended` under "the others, as far as the budget goes". The apps/js-only change plans no `realworld*` suite at
+`test` or `checkpoint`; at `pr` all 25 real-world lines are `recommended` (the "rest" row), none required — as before for
+this file. What changes for apps/js is that it never edits apps/c's package.json again. Residual coupling: an apps/js
+change that needs a *new* runner export would edit `apps/wasm/package.json`, which apps/c's suites read as a dependency;
+the four exports cover what apps/js uses today.
+
+Not found: the "collector stress suite" the brief names; `.gate.d/` on this tree has none.
+
+## 2026-12-09 — `test` on the branch: r2473 PASS
+
+`git push origin refs/heads/ctk-js-009/wasi-runners:refs/heads/ctk-js-009/wasi-runners`, then
+`npm run -s gate -- test --base 71681a1 --detach` → `submitted r2473: test ctk-js-009/wasi-runners: 827 items`.
+The lockfile changed, so it type-checks every workspace. It queued about 5 minutes behind a timing request (r2471).
+My first `timeout 590 npm run -s gate -- wait r2473 | tail -40` was cut by the `timeout` at 826 of 827 items (exit 0
+from `tail`, not a verdict); `npm run -s gate -- status r2473` still said ACTIVE, so I waited again:
+
+```
+PASS  test ctk-js-009/wasi-runners (r2473) on tree 059c3b04d843ea1f after 10:43: 827 items, 827 run, 0 shared, 0 already proven
+pass  test/apps/c @x64                     uu        checks-off 223 (1 skipped), checks-on 223 (1 skipped)
+pass  test/apps/wasm @x64                  uu        checks-off 276 (2 skipped), checks-on 276 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-off 278, checks-on 278
+pass  test/apps/js @x64                    uu        checks-off 306, checks-on 306
+pass  test/apps/js @arm64                  bling     checks-off 306, checks-on 306
+pass  test/apps/workbench @x64             uu        checks-off 16, checks-on 16
+pass  test/tools/bench @x64                uu        checks-off 4
+pass  test/tools/gate @x64                 uu        checks-off 253 (5 skipped)
+pass  ladder/js @x64 / @arm64                        interp 7
+pass  spec/native @x64 / @arm64                      v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64 / @arm64                            13 per build
+(and the nine type-checks: ok)
+```

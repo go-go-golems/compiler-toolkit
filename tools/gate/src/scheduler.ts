@@ -321,6 +321,13 @@ export class Scheduler {
     return true;
   }
 
+  /** the most workers a job may be granted on a host (CTK-JS-010): its suite's `upTo`, no more than the batches its
+   * items make (a worker runs one batch at a time), nor than the cores the host may use now */
+  private most(j: Job, h: HostState): number {
+    const batches = j.batch ? Math.ceil(j.items.length / j.batch) : Infinity;
+    return Math.max(j.cores, Math.min(j.upTo ?? j.cores, batches, this.cap(h)));
+  }
+
   /** a running job's grant changes: its charge and memory follow, and the executor is told (CTK-041 design §4.3) */
   private regrant(x: Job, h: HostState, workers: number): void {
     const p = this.predict(x, h, Math.min(workers, this.cap(h)), workers);
@@ -381,7 +388,7 @@ export class Scheduler {
       if (waiting.length) continue;
       // nobody waits for this host: one more worker at a time, to the job with the least of its range
       for (;;) {
-        const x = elastic.filter(e => (e.workers ?? e.cores) < e.upTo!).sort((a, b) => extras(a) / (a.upTo! - a.cores) - extras(b) / (b.upTo! - b.cores))[0];
+        const x = elastic.filter(e => (e.workers ?? e.cores) < this.most(e, h)).sort((a, b) => extras(a) / (this.most(a, h) - a.cores) - extras(b) / (this.most(b, h) - b.cores))[0];
         if (!x) break;
         const n = (x.workers ?? x.cores) + 1;
         const p = this.predict(x, h, Math.min(n, this.cap(h)), n);
@@ -630,7 +637,7 @@ export class Scheduler {
       const last = this.lastUrgent.get(j.arch);
       if (last === undefined || now - last > p.windowMs) return 0;
     }
-    const keep = Math.floor(h.spec.cores * p.share); // two of uu's twelve cores; none of bling's four
+    const keep = Math.floor(h.spec.cores * p.share); // two of uu's sixteen cores; one of bling's ten
     return width > h.spec.cores - keep ? 0 : keep; // a job as wide as the host has it whole
   }
 
@@ -1207,7 +1214,7 @@ export class Scheduler {
       let workers = j.cores;
       let grown = { width, charge, memKb };
       if (!this.policy.slots && j.upTo && j.upTo > j.cores && reserved.get(j.arch)?.host !== h.spec.name && this.extrasAllowed(j, h))
-        for (let w = j.cores + 1; w <= j.upTo; w++) {
+        for (let w = j.cores + 1, most = this.most(j, h); w <= most; w++) {
           const ww = Math.min(w, capH);
           const p = this.predict(j, h, ww, w);
           // a job sized only at its start holds its extras until it ends: it gets them only when its family was

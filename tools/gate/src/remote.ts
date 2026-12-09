@@ -148,6 +148,15 @@ interface HostRt {
 
 const OUTCOME: Record<string, ItemEnd> = { pass: 'pass', skip: 'pass', fail: 'fail', timeout: 'timeout', error: 'error', 'not-run': 'not-run' };
 
+/** items with their measured times longest first; those never measured first of all (a new test file may be long), in
+ * their listed order. The sort is stable, so equal times keep the lister's order (CTK-JS-010) */
+export function longestFirst(items: string[], ms: Map<string, number>): string[] {
+  return items
+    .map((it, k) => ({ it, k, ms: ms.get(it) }))
+    .sort((a, b) => (a.ms === undefined ? -Infinity : -a.ms) - (b.ms === undefined ? -Infinity : -b.ms) || a.k - b.k)
+    .map(x => x.it);
+}
+
 export class Remote {
   sched: Scheduler;
   readonly serverId: string;
@@ -595,10 +604,13 @@ export class Remote {
         spec = {
           ...spec,
           demands: spec.demands.map(d => {
-            const items = d.itemize && d.suite ? r.items[d.suite] : null;
+            let items = d.itemize && d.suite ? r.items[d.suite] : null;
             if (!items?.length) return d;
             const total = d.fixedMs + d.perItemMs * d.items.length;
             const { itemize: _, preemptibleListed: __, ...rest } = d;
+            // a suite run one item per process starts its longest items first, as measured (CTK-JS-010): its job then
+            // ends about when its slowest item does
+            if (d.batch === 1 && this.db) items = longestFirst(items, this.db.itemTimes(d.family, d.variant, d.arch, Date.now() - 14 * 86_400_000));
             return { ...rest, items, perItemMs: (total - d.fixedMs) / items.length, ...(d.preemptibleListed && items.length > 1 ? { preemptible: true } : {}) };
           }),
         };

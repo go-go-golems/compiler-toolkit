@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readAllowance, runBatches, writeAllowance } from '../batches.ts';
+import { cpuCount, readAllowance, runBatches, writeAllowance } from '../batches.ts';
 import type { BatchOptions } from '../batches.ts';
 import { TIMING } from '../src/scheduler.ts';
 import type { HostSpec } from '../src/types.ts';
@@ -46,10 +46,33 @@ test('elastic: a ranged job is granted extras at its start from what nobody wait
   const unknown = measured(undefined);
   unknown.submit({ demands: [demand('torture', 40, { upTo: 6 })] });
   assert.equal(unknown.running()[0]!.workers, 2);
+  // a batched one takes what is spare, up to the host's cores (CTK-JS-010): not its upTo of 6 on 4 cores
   const batched = measured(undefined);
   batched.submit({ demands: [demand('torture', 40, { upTo: 6, batch: 10 })] });
-  assert.equal(batched.running()[0]!.workers, 6);
+  assert.equal(batched.running()[0]!.workers, 4);
   assert.equal(batched.running()[0]!.charge, 4, 'unmeasured: charged its width, the whole host');
+});
+
+test("elastic: a grant is at most the host's cores it may use now and the job's batches (CTK-JS-010)", () => {
+  const GiB = 1024 * 1024;
+  // measured at a quarter of a core a worker, a job of 40 items with upTo 16 would fit 16 workers in 4 cores' charge:
+  // it is granted the host's 4
+  const many = new Driver([SMT]);
+  many.sched.use = () => ({ threads: 0.4, memKb: GiB / 4, n: 5, workers: 1 });
+  many.sched.setSignals('uu', { cpuSome: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
+  many.submit({ demands: [demand('tests', 40, { upTo: 16, batch: 1, cores: 1 })] });
+  many.tick();
+  assert.equal(many.running()[0]!.workers, 4);
+  // three files in batches of one: three workers, however much is spare
+  const few = new Driver([{ ...SMT, cores: 16 }]);
+  few.submit({ demands: [demand('tests', 3, { upTo: 16, batch: 1, cores: 1 })] });
+  few.tick();
+  assert.equal(few.running()[0]!.workers, 3);
+  // seven items in batches of two: four
+  const pairs = new Driver([{ ...SMT, cores: 16 }]);
+  pairs.submit({ demands: [demand('tests', 7, { upTo: 16, batch: 2, cores: 1 })] });
+  pairs.tick();
+  assert.equal(pairs.running()[0]!.workers, 4);
 });
 
 test('elastic: batches grow into what frees up and give extras back to a job that waits, before any preemption', () => {
@@ -61,15 +84,15 @@ test('elastic: batches grow into what frees up and give extras back to a job tha
   d.submit({ demands: [demand('torture', 40, { upTo: 6, batch: 5, cores: 1 })] });
   const tort = d.running()[0]!;
   assert.equal(tort.workers, 1);
-  // the pressure passes: nobody waits, so it grows one worker at a time to its most
+  // the pressure passes: nobody waits, so it grows one worker at a time to its most: the host's 4 cores, not its upTo
   d.sched.setSignals('uu', { cpuSome: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
   d.tick();
-  assert.equal(tort.workers, 6);
-  assert.equal(tort.charge, 3.3);
-  assert.deepEqual(d.resized.map(r => r.workers), [2, 3, 4, 5, 6]);
-  // a job of 2 workers (1.1 cores) arrives: 0.7 core is free, so one worker (0.55) goes back and it starts
-  d.submit({ requester: 'bob', demands: [demand('late', 5)] });
-  assert.equal(tort.workers, 5);
+  assert.equal(tort.workers, 4);
+  assert.equal(tort.charge, 2.2);
+  assert.deepEqual(d.resized.map(r => r.workers), [2, 3, 4]);
+  // a job of 4 workers (2.2 cores) arrives: 1.8 cores are free, so one worker (0.55) goes back and it starts
+  d.submit({ requester: 'bob', demands: [demand('late', 5, { cores: 4 })] });
+  assert.equal(tort.workers, 3);
   assert.ok(d.running().some(x => x.family === 'late'), 'the late job runs');
   assert.deepEqual(d.killed, [], 'nothing was stopped');
   // CPU pressure takes every extra back
@@ -86,7 +109,7 @@ test("elastic: a continuation's most workers are its own, not those of the job i
   d.submit({ demands: [demand('torture', 40, { upTo: 6, batch: 5, cores: 1 })] });
   d.tick();
   const first = d.running()[0]!;
-  assert.equal(first.workersMost, 6);
+  assert.equal(first.workersMost, 4);
   // under pressure it is preempted with one item reported: the rest continue, and start with the least
   d.sched.setSignals('uu', { cpuSome: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
   first.state = 'stopping'; // as the scheduler leaves a job it preempts
@@ -188,6 +211,18 @@ test('batches: a batch that crashes leaves its unreported items unreported and f
   const st = await s.run();
   assert.ok(st.batches <= 3, `${st.batches} batches started`);
   assert.ok(s.reported().length < 12);
+});
+
+test("batches: no more at once than the job's CPUs, whatever the allowance (a shared host pins a job to its cores)", async () => {
+  const b = batches('cpus', names(8), { batch: 1, workers: 2, most: 3, ms: 150 });
+  setTimeout(() => writeAllowance(b.opts.allowance, 8), 100);
+  const e = await b.run();
+  assert.equal(e.code, 0);
+  assert.equal(e.most, 3);
+  assert.deepEqual(b.reported().sort(), names(8).sort());
+  assert.equal(cpuCount('0,16,1,17'), 4);
+  assert.equal(cpuCount('0-4,10-14'), 10);
+  assert.equal(cpuCount('7'), 1);
 });
 
 test('batches: the allowance file is read whole, and a missing or bad one leaves the grant at start', () => {

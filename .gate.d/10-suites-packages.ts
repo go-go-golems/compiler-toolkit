@@ -9,7 +9,7 @@
 // enforced: a job that reads a file of the tree outside them fails, naming it.
 
 import type { Arch, Expectation, GateConfig, InputDecl } from '@go-go-golems/ctk-gate';
-import { ALL, at, byArch, COMPILER_RT, GATE_READS, NATIVE_TOOLS, NODE, WASI_LIBC, WORKSPACE_PACKAGES } from '#gate/lib.ts';
+import { ALL, at, byArch, COMPILER_RT, GATE_READS, NATIVE_TOOLS, NODE, TEST_RUNNER, WASI_LIBC, WORKSPACE_PACKAGES } from '#gate/lib.ts';
 
 interface TestSpec {
   ws: string;
@@ -28,9 +28,11 @@ interface TestSpec {
   typecheck?: InputDecl;
 }
 
-/** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
- * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on`. npm itself
- * reads every workspace's package.json for the workspace list: every suite run through npm declares `npm` */
+/** each workspace's tests as its `npm test` runs them, one item per test file and checks mode (CTK-JS-010): the runner
+ * (tools/gate/node-tests.ts) reads the files, node's flags and the modes from the workspace's test script, and
+ * reporter.ts counts pass, fail and skip per file: records `checks-off` and `checks-on`, each the sum over its mode's
+ * files. The modes of `expect` are the script's (test/config.test.ts checks it). The script's type-check
+ * (`npm run check`) is the workspace's typecheck/ suite */
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
@@ -65,8 +67,7 @@ const TESTS: TestSpec[] = [
   // and the corpus's boilerplates.js and exceptions.js). CTK-JS-003: rtq's classes, the string core and the number
   // conversions against the host, and whole programs (19 corpus programs compiled with the runtime and the image, run
   // as WASI commands on mid's interpreter, Wasm and native code). CPU-bound differential tests, each file twice (checks
-  // off, on); 4 workers (PR #44, from the job database: node --test ran 6 to 9 files at once on uu before CTK_TEST_JOBS
-  // bounded it), about 4 minutes with CTK-JS-003's tests. CTK-JS-006: the regular-expression engine against node 22's
+  // off, on), each a runner process of its own since CTK-JS-010: at least 4 at once, more while the host is free. CTK-JS-006: the regular-expression engine against node 22's
   // RegExp (4 tests; mid's is skipped with checks on) and the case table against its toUpperCase/toLowerCase (2).
   // CTK-JS-005: the precise collector on random graphs, broken heaps and a too-small to-space, on mid's interpreter and
   // Wasm (gc.test.ts, 9 tests; its programs under stress are stress/js-gc's)
@@ -90,37 +91,41 @@ const TESTS: TestSpec[] = [
   // planner on the pull requests of 2026-12-07 with this repository's .gate.d/. Before the merge: tools/gate 44 and
   // tools/gated 97 in an enforced run. Phase 7: 140 tests, 137 in a gated job (three skip there:
   // remote.test.ts's enforced test, since strace does not nest, and plan.test.ts's two that need the git history the
-  // uploaded tree has not; r129)
-  { ws: 'tools/gate', expect: { 'checks-off': at(137) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+  // uploaded tree has not; r129). CTK-JS-010: 265 in a gated job, per file (r2994; 270 by hand, of which 5 skip there)
+  { ws: 'tools/gate', expect: { 'checks-off': at(265) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 export default (g: GateConfig) => {
-  // each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with the
-  // gate's reporter counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on`. npm
-  // itself reads every workspace's package.json for the workspace list: every suite run through npm declares `npm`
+  // each workspace's tests, per test file and checks mode, elastic while running (CTK-041's batches, CTK-JS-010): one
+  // runner process per file, as many at once as the job's grant, which grows while nobody waits and gives workers back
+  // when work waits. Its least is `jobs`; `upTo` is every core of the largest host (uu's 16): the scheduler grants at
+  // most the cores the host may use now and the job's files, and a job runs at most as many files at once as the CPUs
+  // it was given (bling pins a job to its cores). One file per process: a process costs about 0.15 s, a file seconds
+  // to minutes
   for (const t of TESTS)
     g.suite({
       name: `test/${t.ws}`,
-      what: `npm test in ${t.ws}`,
+      what: `the tests of ${t.ws}, as its npm test runs them, per file and checks mode`,
       cwd: t.ws,
-      argv: ['npm', 'test'],
-      report: 'node-test',
+      argv: ['node', '../../tools/gate/node-tests.ts', '--jobs', '{jobs}'],
+      list: ['node', '../../tools/gate/node-tests.ts', '--list-items'],
+      report: 'records',
       arch: t.arch ?? ['x64'],
       jobs: t.jobs ?? 2,
-      // elastic at its start (CTK-041): up to 8 test files at once when the host has room nobody waits for; each
-      // workspace's test script passes CTK_TEST_JOBS to node --test as --test-concurrency
-      upTo: 8,
-      env: { CTK_TEST_JOBS: '{jobs}' },
+      upTo: 16,
+      batch: 1,
       minutes: t.minutes ?? 0.3,
       timeout: t.timeout ?? 20,
       workspaces: [t.ws],
       ...(t.data ? { data: t.data } : {}),
       ...(t.fetch ? { fetch: t.fetch } : {}),
-      inputs: { ...t.inputs, npm: true },
+      // the runner and the reporter it loads run from the job's copy of the tree
+      inputs: { ...t.inputs, paths: [...(t.inputs?.paths ?? []), ...TEST_RUNNER] },
       expect: t.expect,
       tiers: ['quick', ...ALL],
     });
-  // the type-check of a workspace a change reaches (its tests run only when it changed itself: they type-check first)
+  // the type-check of a workspace a change reaches, in every tier its tests are in (the tests do not type-check: the
+  // runner leaves the test script's `npm run check` to this suite)
   for (const t of TESTS)
     g.suite({
       name: `typecheck/${t.ws}`,
@@ -136,7 +141,7 @@ export default (g: GateConfig) => {
       // its sources and configuration, not its documents
       inputs: { ...(t.typecheck ?? t.inputs), own: ['**', '!**/*.md'], npm: true },
       expect: { ok: at(1) },
-      tiers: ['quick'],
+      tiers: ['quick', ...ALL],
     });
   // apps/js's package ladder (CTK-JS-001): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
   // driver, captured under node v22.23.5 and run on the ign interpreter; a rung passes when the interpreter prints what

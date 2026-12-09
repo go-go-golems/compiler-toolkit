@@ -69,8 +69,9 @@ const TESTS: TestSpec[] = [
   // CTK-JS-005: the precise collector on random graphs, broken heaps and a too-small to-space, on mid's interpreter and
   // Wasm (gc.test.ts, 9 tests; its programs under stress are stress/js-gc's)
   // CTK-JS-004: 340 tests (the object model, the inspector, the library, Math); 1061 s and 4 GB on bling before the
-  // whole programs ran on WebAssembly alone under TK_CHECKS (j2630, 2026-12-09)
-  { ws: 'apps/js', expect: { 'checks-off': at(340), 'checks-on': at(340) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 12, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // whole programs ran on WebAssembly alone under TK_CHECKS (j2630, 2026-12-09); with the collector, the regex engine
+  // and two more corpus programs (regexps.js, indexed.js) 365 tests, one of them skipped with checks on
+  { ws: 'apps/js', expect: { 'checks-off': at(365), 'checks-on': at(364) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 12, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

@@ -272,3 +272,62 @@ well"
 
 **Commit (code), Step 4:** a482663 — "apps/js stages: a selection's refusals only, and every function a recorded site
 names".
+
+## Step 5: Rebased onto main, a refusal fixture of our own, and a guide for apps/js developers
+
+I rebased the branch onto main (c2ead36, 39 commits since 032d0b0, among them CTK-JS-004's objects and CTK-JS-010's
+gate work). Two files conflicted, and main's work changed what the refusal tests could rely on: every corpus program
+now compiles whole, so `bits.js` refuses nothing. A new fixture, `test/fixtures/trace-repl/refused.js`, keeps one
+refusal. Then, at the user's request, I wrote `apps/js/docs/trace-repl.md`, which explains trace-repl to an apps/js
+developer, with recipes whose outputs come from a real session.
+
+### Prompt Context
+**User prompts (verbatim):** "rebase on main for #55, merged https://github.com/go-go-golems/trace-repl/pull/1";
+then (about documentation) "use a textbook authoring style, also add to compiler-toolkit".
+**Assistant interpretation:** rebase `ctk-js-trace-repl/stages` onto main, gate it, force-push #55; add an apps/js guide
+to trace-repl to this branch.
+
+### What I did
+- `git branch backup/ctk-js-trace-repl-stages-pre-rebase HEAD`, then `git rebase origin/main`.
+  - `apps/js/src/program.ts`: main added `functionNameOf`, this branch `rankKeys`, at the same place; both kept. A
+    function's `name` is still `raw.name`, which the key reads, so keys are unchanged.
+  - `apps/js/src/whole.ts`: main implemented array literals, `define_own_keyed` with `set_name` and the `argv` case,
+    which this branch had turned into `refuse(v, …)` calls. I took main's file and applied this branch's change again:
+    `Refusal` with its `loc`, `rejectedAt` on `WholeSpeculation` and `WholeProgram`, and `refuse()` for the two
+    refusals left (`bigint`, and an op not compiled yet).
+- `npm install` (main's dependencies changed); `npm run check`: clean.
+- `test/stages.test.ts`: "a refused function is an event at the op it stopped at" failed (`actual: []`): bits.js
+  compiles whole on main. A sweep of the 40 corpus programs found no refusal left. `refused.js` holds `big`, whose
+  object literal holds a BigInt (CTK-JS-006), next to a function that compiles; it is refused at
+  `big@0 CreateObjectLiteral`. The refusal and selection tests use it. `scripts/01-make-mandel-fixture.ts` now takes
+  program names and captures `refused.js` too. Commit 0e28cf3.
+- Gate: `npm run -s gate -- test --base origin/main --detach` → r3157 (running when this step was written).
+- `apps/js/docs/trace-repl.md` and a README entry (65d91c2): the shared key; setup; what `stages` writes and how an op
+  finds its instruction; six recipes (work list, one instruction, where mid grows a function, what changed between two
+  revisions, a refused function beside V8, TurboFan's view of an instruction).
+
+### What worked
+- `node --conditions=ctk-source --test test/stages.test.ts`: 7 pass; with `src/stages.ts` as at b6e5862, the selection
+  test fails as the review described (`AssertionError [ERR_ASSERTION]: big is refused, inc is not: no event`).
+- The guide's outputs come from one session on a capture of `mandel-900.js` and `refused.js`: v8 variants, and ctk
+  variants from this branch (0e28cf3, `mandel.after`) and from the pre-rebase branch (52f35f9, `mandel.before`,
+  checked out in a scratch worktree and removed afterwards). The work list and the one-instruction output equal
+  trace-repl's fixture outputs.
+
+### What didn't work
+- The "where mid grows a function" recipe first reported that only offset 8 grew. `q.run` returns at most 200 rows
+  unless given `maxRows` (`"note": "showing 200 of 1122; q.run(plan, { maxRows: n }) shows more"`); with
+  `{ maxRows: 5000 }` the answer is right. The guide teaches it, and so does trace-repl's user guide now (18dfeb0).
+- `q.compare(...).matchOn("site")` matched nothing between two variants: a site object includes its variant. Matching
+  on `"site.key"` finds the one changed instruction.
+
+### What I learned
+- Between the two revisions, only `(top)` changed in mid (inline 251 → 254): `LdaGlobal [3], [0]` (`console`) at
+  offset 21 has one more `i64.const`, `br` and `i64.eq` after inlining; `point` and `run` are identical.
+- mid's inliner copies `GenericLessThan`, `GenericLessThanOrEqual` (20 → 208 ops at their instructions), `GenericAdd`
+  (16 → 143) and `GenericSubtract` (16 → 71) into `point`, and not `GenericMultiply`.
+- trace-repl's ctk fixture was made at 0223a36; on main, `(top)`'s mid stages from `inline` on have three ops more.
+  trace-repl's tests read the committed fixture, so they are unaffected.
+
+### Remaining requirements and next action
+- r3157's verdict; raise apps/js's expected test count if it passes with more; force-push #55 and update its body.

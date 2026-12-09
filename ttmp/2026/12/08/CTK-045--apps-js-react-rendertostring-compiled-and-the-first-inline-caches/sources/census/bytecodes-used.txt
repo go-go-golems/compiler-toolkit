@@ -1,0 +1,7 @@
+react: 74 functions, 121 distinct bytecodes; not translated: CreateCatchContext 17, SetPendingMessage 35, CreateArrayLiteral 9, ReThrow 9
+ms: 11 functions, 61 distinct bytecodes; not translated: CreateCatchContext 1, SetPendingMessage 1
+cookie: 14 functions, 70 distinct bytecodes; not translated: CreateCatchContext 2, SetPendingMessage 2
+semver: 59 functions, 89 distinct bytecodes; not translated: CreateCatchContext 7, SetPendingMessage 7, CreateArrayLiteral 8
+picomatch: 37 functions, 99 distinct bytecodes; not translated: CreateCatchContext 2, SetPendingMessage 6, CreateArrayLiteral 2, ReThrow 4
+acorn: 131 functions, 111 distinct bytecodes; not translated: CreateCatchContext 2, SetPendingMessage 2, CreateArrayLiteral 9, DefineKeyedOwnProperty 15
+deep-equal: 7 functions, 58 distinct bytecodes; not translated: CreateCatchContext 1, SetPendingMessage 1, CreateArrayLiteral 2

@@ -387,9 +387,12 @@ The index says: ms, cookie, semver, picomatch and acorn run compiled, natively, 
   22.23.5);
 - apps/js's tests pass in both modes; `npm run gate -- affected` passes.
 
-acorn has one dependency outside this ticket: its identifier classes are two-byte string constants
-(`nonASCIIidentifierStartChars`), which the listing does not give exactly; CTK-039 recovers non-ASCII constants from
-the source, or acorn cannot be translated (CTK-041's open question 5).
+acorn has two dependencies outside this ticket, both on the front end (CTK-039): its identifier classes are two-byte
+string constants (`nonASCIIidentifierStartChars`), which the listing does not give exactly (CTK-041's open question 5);
+and its module function uses `DefineKeyedOwnProperty` 15 times (object literals with numeric keys), a bytecode
+CTK-038's translator lacks (CTK-045's `sources/census/bytecodes-used.txt`, made by its `scripts/03-bytecodes-used.sh`:
+of the bytecodes the five packages' run functions use, the others missing are `CreateCatchContext`,
+`SetPendingMessage`, `CreateArrayLiteral` and `ReThrow`, all in CTK-039's scope).
 
 ## 10. Open questions
 

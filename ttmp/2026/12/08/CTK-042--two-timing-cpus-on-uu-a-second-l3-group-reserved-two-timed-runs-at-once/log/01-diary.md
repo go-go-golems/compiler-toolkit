@@ -176,3 +176,26 @@ test took 30 s. It now takes 0.2 s.
 **Docs.** `tools/uu/README.md`, the user guide (§7.5, the introduction, the headroom row), `scheduler.md` (a new row,
 "What does a timed run take from the gate?"), `config-api.md`, `db.md`, the gate README, and `AGENTS.md`'s sentence on
 timed runs.
+
+## 5. The final tree deployed, checked live, and its `pr` gate
+
+**r1714**, the `pr` gate on the tree with fixed reservations (8418f75), passed:
+
+    PASS  pr ctk-042/two-timing-cpus (r1714) on tree aeedcd0c16b5755a after 26:13: 5989 items, 5989 run, 0 shared, 0 already proven
+
+**Deployment.** At 02:24 UTC the server was restarted on 83b96dc, once CTK-038's `test` requests had ended: r1769
+PASS, and r1778 FAIL in its own `test/import.test.ts`, a committed V8 bytecode listing against a fresh capture. Two
+jobs submitted just before the restart were carried over (`2 job directories, 2 still ours`). `hosts` then said
+`may use 16 of 16 cores`. `setup.sh` was not rerun: the env file is unchanged.
+
+**Checked live.** I ran `npm run gate -- timing --label ctk042-hold --detach -- --workloads fib,sieve --builds clang
+--rounds 3`, which became r1805.
+- While it ran, `hosts` said `uu (x64): … may use 12 of 16 cores (timed runs hold 4), 5.86 charged`; after it, 16 of 16.
+- Its state file shows the other agents' work, about 6 cores of it, moved off CPU 15's group only, and the group
+  idle:
+
+      before: load 6.30 5.89 6.73; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-08T21:24:24-05:00
+      other CPUs of CPU 15's group during the run: cpu12 0.6% cpu13 0.6% cpu14 0.7% cpu28 0.2% cpu29 0.2% cpu30 0.4% cpu31 0.2%
+      cpu 15 clock: 3795 MHz before, 3791 MHz after
+
+**The final `pr` gate:** r1828, on 83b96dc.

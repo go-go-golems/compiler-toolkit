@@ -189,3 +189,32 @@ used 12 threads, so `--test-concurrency={jobs}` with `upTo: 8` costs these suite
 - 300 lines each, the same keys and the same outcomes (292 pass, 8 fail).
 
 The times are a rough laptop figure; the measurement that counts is on uu, from the job database.
+
+## 4. Elastic jobs in a full `pr` gate: no grants
+
+In r1714, the `pr` gate of the combined branch (CTK-040 to 042, with uu at 8 gate cores), no elastic job grew beyond
+its least: every job's `workers` equals its `cores`. Selected from the job database (`created_for='r1714'`):
+
+| family | cores | workers | s | p90 threads | mean threads | peak GiB |
+|---|---|---|---|---|---|---|
+| corpus/c-testsuite | 2 | 2 | 74 | 2.92 | 2.71 | 1.08 |
+| corpus/torture | 2 | 2 | 205 | 2.88 | 2.69 | 2.40 |
+| libc-test | 1 | 1 | 273 | 1.48 | 1.31 | 0.95 |
+| test/apps/c | 4 | 4 | 221 | 5.87 | 4.66 | 3.53 |
+| test/apps/wasm (x64) | 4 | 4 | 75 | 5.55 | 3.03 | 1.43 |
+| test/apps/workbench | 2 | 2 | 173 | 2.54 | 1.69 | 1.62 |
+| test/tools/gate | 2 | 2 | 100 | 1.38 | 0.96 | 0.82 |
+
+This is the rule as designed: extras come only from capacity nothing of the architecture is queued for, and x64 work
+was queued for the whole gate.
+
+The cost is in the least:
+- The torture corpus's least went from 4 cores to 2. In a busy gate it took 205 s, against a mean of 128 s at 4 cores
+  (§3).
+- libc-test took 273 s against a mean of 176.
+
+The batched suites now use what they are given: 2.7 threads on average for 2 workers, against p90 figures of 2.08 and
+1.59 before. They need the idle machine to go faster.
+
+These are single jobs on a host with 8 gate cores (CTK-042's fixed reservation), so they compare loosely. The 16-core
+configuration and the next runs will show more.

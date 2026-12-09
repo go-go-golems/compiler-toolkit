@@ -72,8 +72,9 @@ const TESTS: TestSpec[] = [
   // build reads SQLite's and Doom's sources from the third-party cache
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
-  // CTK-JS-008: the JS workloads' options and renderings, and the JS kernel fib on every JS build (node 22.23.5's)
-  { ws: 'tools/bench', expect: { 'checks-off': at(7) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
+  // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
+  { ws: 'tools/bench-js', expect: { 'checks-off': at(3) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // tools/gate: the gate and gated, the scheduler (one workspace since CTK-029 phase 7): the gate's units (refs.ts,
   // roots.ts, enforce.ts, declared selection), the configuration and its loader, the scheduler's core, the simulated
   // cluster's scenarios on the catalogue, the real-process and socket tests, a toy repository end to end, and the

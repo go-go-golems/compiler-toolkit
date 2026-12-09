@@ -29,6 +29,10 @@
 //   8. CTK-JS-009 moved apps/c's native/ (the native WASI host, in C) to apps/wasm's src/native/: apps/c's suites read
 //      it as part of apps/wasm, a dependency they already read whole, so `apps/c/native/**` left their inputs. Taken
 //      out, their inputs are as before.
+//   9. CTK-JS-008 added a workspace, tools/bench-js (the JS benchmarks against node, on tools/bench's runner pieces):
+//      its test and type-check families and its check, bench-js, are new, the npm workspace list names it, and the plans
+//      take them where a change reaches it (difference 5's way). The one timing family, bench/timed, runs its runner
+//      too, so it reads tools/bench-js and what that reads (apps/js); taken out, its inputs are as before.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,9 +54,18 @@ const PRS = JSON.parse(readFileSync(new URL('./fixtures/prs-2026-12-07.json', im
 const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
-/** difference 5: the workspace CTK-038 added, its families and its entry in the npm workspace list */
-const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js'];
-const ADDED_NPM = 'apps/js=@go-go-golems/ctk-js';
+/** differences 5 and 9: the workspaces CTK-038 and CTK-JS-008 added, their families (in the catalogue's order) and
+ * their entries in the npm workspace list */
+const ADDED = ['test/apps/js', 'test/tools/bench-js', 'typecheck/apps/js', 'typecheck/tools/bench-js', 'ladder/js', 'bench-js'];
+const ADDED_NPM = ['apps/js=@go-go-golems/ctk-js', 'tools/bench-js=@go-go-golems/ctk-bench-js'];
+/** difference 9: what the timing family reads of tools/bench-js and apps/js */
+function timedJs(f: Record<string, unknown>): Record<string, unknown> {
+  if (f['key'] !== 'bench/timed') return f;
+  const js = (x: string) => ['apps/js', 'tools/bench-js'].some(w => x === w || x.replace(/^!/, '').startsWith(`${w}/`));
+  const i = f['inputs'] as { globs: string[]; own: string[]; workspaces: string[] };
+  const out = (xs: string[]) => xs.filter(x => !js(x));
+  return { ...f, workspaces: out(f['workspaces'] as string[]), inputs: { ...i, globs: out(i.globs), own: out(i.own), workspaces: out(i.workspaces) } };
+}
 /** difference 4: redefined by CTK-032 */
 const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];
 /** the fetches of the snapshot's time, which were needs then (difference 3) */
@@ -86,8 +99,8 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
       if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
       const i = f['inputs'] as { globs?: string[]; npm: string[] | null };
       const globs = i.globs ? { globs: i.globs.filter(g => g !== MOVED_GLOB) } : {};
-      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, ...globs, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } });
-      return f['key'] === 'bench/timed' ? { ...g, timeoutMin: '(CTK-042)' } : g;
+      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, ...globs, npm: i.npm?.filter(w => w !== GATED_NPM && !ADDED_NPM.includes(w)) ?? null } });
+      return f['key'] === 'bench/timed' ? { ...timedJs(g), timeoutMin: '(CTK-042)' } : g;
     });
   const demand = (j: number) => {
     const d = JSON.parse(s.demands[j]!) as Record<string, unknown>;

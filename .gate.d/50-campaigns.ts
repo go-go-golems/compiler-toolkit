@@ -6,15 +6,19 @@ import type { GateConfig } from '@go-go-golems/ctk-gate';
 import { WASI_LIBC } from '#gate/lib.ts';
 
 /** the timed run of a timing request: build on a throughput core, then the timed run under tools/uu/timed.sh on uu's
- * reserved CPU (tools/uu/README.md); `tools/bench/uu.sh LABEL …` submits it (`npm run gate -- timing --label …`) */
+ * reserved CPU (tools/uu/README.md); `tools/bench/uu.sh LABEL …` submits it (`npm run gate -- timing --label …`). The
+ * one timing family runs either runner (gated takes one): tools/bench's, or with `bench-js` as the first argument
+ * tools/bench-js's (the JS benchmarks, CTK-JS-008; `tools/bench-js/uu.sh LABEL …`), whose command line has the same shape */
 // builds and program runs in the job's own work directory (removed when the job ends), not the tree's
 // tools/bench/out: two timed runs of the same tree may run at once, one on each timing CPU (CTK-042, PR #42 review)
 const TIMED = `set -euo pipefail
 label=$1 commit=$2 work=$3/bench; shift 3
+runner=tools/bench/bench.ts
+if [ "\${1:-}" = bench-js ]; then runner=tools/bench-js/bench.ts; shift; fi
 res=$HOME/ctk-uu/results/$label
 n="node --conditions=ctk-source --stack-size=4000"
-$n tools/bench/bench.ts build --work "$work" "$@"
-CTK_COMMIT=$commit CTK_GATED_TIMING=1 bash tools/uu/timed.sh "$res" $n tools/bench/bench.ts run --no-build --work "$work" --label "$label" --out "$res.json" "$@"`;
+$n $runner build --work "$work" "$@"
+CTK_COMMIT=$commit CTK_GATED_TIMING=1 bash tools/uu/timed.sh "$res" $n $runner run --no-build --work "$work" --label "$label" --out "$res.json" "$@"`;
 
 export default (g: GateConfig) => {
   // CTK-011's Csmith campaigns: random C programs compiled by ctk-c against gcc, a seed per item. Its runner is still
@@ -44,7 +48,7 @@ export default (g: GateConfig) => {
     // a full run (40 workloads, 3 builds, 5 rounds) takes about 36 minutes: 20 killed every one once (CTK-042)
     timeout: 60,
     items: ['timed'],
-    workspaces: ['tools/bench'],
+    workspaces: ['tools/bench', 'tools/bench-js'],
     inputs: { paths: ['tools/uu/timed.sh', 'tools/uu/calib.c'], tools: ['node', 'cc', 'clang', 'gcc', 'make'] },
     needs: ['timing'],
     argv: ['bash', '-c', TIMED, 'timed', '{label}', '{commit}', '{work}', '{args}'],

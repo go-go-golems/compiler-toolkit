@@ -7,12 +7,16 @@
 //
 //   --work DIR        where the bundles go (default: a new directory under the system's temporary one; kept)
 //   --offline         do not download: the packages must be in place (node ladder/fetch.ts)
-//   --records FILE    append ctk-records/2 lines per rung (key `interp`, and `mid`, `wasm`, `native` for the program
-//                     compiled whole: CTK-JS-003); $GATED_RESULTS does the same
+//   --records FILE    append ctk-records/2 lines per rung: item `<rung>` key `interp`, and items `<rung>/mid`,
+//                     `<rung>/wasm`, `<rung>/native` (keys `mid`, `wasm`, `native`) for the program compiled whole
+//                     (CTK-JS-003); $GATED_RESULTS does the same. One item per line: the gate keeps the first line of
+//                     each item (CTK-JS-004)
 // The compiled columns (CTK-JS-003 design-doc/01 §9): the program compiled whole (whole.ts) and run on each engine when
 // every function compiles; otherwise each column fails with the ops that keep the program from compiling whole.
-//   --list-items      print the rungs, one per line, and run nothing (the gate's lister)
-// $GATED_ITEMS names a file of the rungs to run (the gate's contract); rungs given as arguments do the same.
+//   --list-items      print the items, one per line, and run nothing (the gate's lister): each rung, and each rung's
+//                     compiled columns `<rung>/<engine>`
+// $GATED_ITEMS names a file of the items to run (the gate's contract); rungs given as arguments do the same. An item
+// runs its rung (all its columns).
 // It exits 0 when every rung ran to a verdict, whatever the verdicts: the records carry them.
 
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -169,12 +173,12 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const args = process.argv.slice(2);
   const opt = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   if (args.includes('--list-items')) {
-    for (const r of MANIFEST.rungs) console.log(r.name);
+    for (const r of MANIFEST.rungs) for (const item of [r.name, ...WHOLE_ENGINES.filter(e => e !== 'native' || !NO_NATIVE).map(e => `${r.name}/${e}`)]) console.log(item);
     process.exit(0);
   }
   const named = args.filter((a, i) => !a.startsWith('--') && !['--work', '--records'].includes(args[i - 1]));
   const items = process.env['GATED_ITEMS'] && existsSync(process.env['GATED_ITEMS']) ? readFileSync(process.env['GATED_ITEMS'], 'utf8').split('\n').filter(Boolean) : named;
-  const rungs = items.length ? MANIFEST.rungs.filter(r => items.includes(r.name)) : MANIFEST.rungs;
+  const rungs = items.length ? MANIFEST.rungs.filter(r => items.some(i => i === r.name || i.startsWith(`${r.name}/`))) : MANIFEST.rungs;
   const work = opt('--work') ?? mkdtempSync(join(tmpdir(), 'ctk-js-ladder-'));
   mkdirSync(work, { recursive: true });
   const modules = fetchLadder({ offline: args.includes('--offline'), log: s => console.error(s) });
@@ -186,7 +190,7 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
     console.error(`${r.rung}: ${r.outcome} (${r.translated}/${r.functions} functions translated) ${r.why}`);
     if (records) {
       appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: 'interp', outcome: r.outcome, ms: r.ms, ...(r.outcome === 'pass' ? {} : { error: r.why }) }) + '\n');
-      for (const [e, c] of r.compiled) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: e, outcome: c.outcome, ms: c.ms, ...(c.outcome === 'pass' ? {} : { error: c.why }) }) + '\n');
+      for (const [e, c] of r.compiled) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: `${r.rung}/${e}`, key: e, outcome: c.outcome, ms: c.ms, ...(c.outcome === 'pass' ? {} : { error: c.why }) }) + '\n');
     }
   }
   console.log(report(results));

@@ -28,7 +28,10 @@ function whole(name: string): WholeProgram {
   return p;
 }
 
-const engines: WholeEngine[] = ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
+// under TK_CHECKS, WebAssembly alone: any engine runs the runtime's checks (they are in the program), and the whole
+// programs' three engines are the file's slow part; checks off, all three
+const CHECKS = !!process.env['TK_CHECKS'] && process.env['TK_CHECKS'] !== '0';
+const engines: WholeEngine[] = CHECKS ? ['wasm'] : ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
 
 for (const name of WHOLE)
   test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, () => {

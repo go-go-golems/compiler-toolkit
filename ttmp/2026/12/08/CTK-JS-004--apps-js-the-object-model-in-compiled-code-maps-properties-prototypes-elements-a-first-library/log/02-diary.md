@@ -201,3 +201,39 @@ fast-deep-equal compiled whole first, then the library and the inspector as far 
 ### Commits
 
 - 62a1ad8 CTK-JS-004: the inspector, the library, iteration, RegExp and Date objects
+
+## Step 4: the corpus programs, the Math merge, the counts, the first gate run
+
+### What I did
+
+- Commit 9d… (see Commits): corpus programs inspect.js, order.js, maps.js; VerifyObject and objects-builtins.test.ts;
+  `functionNameOf` in program.ts (the interpreter named anonymous functions by their inferred names too:
+  `[Function: values.push.Object.assign.p]` from interp.test.ts); whole.test.ts gates the nine programs of §9 and the
+  three new ones; the counts: generic.test.ts COVERAGE `[273, 70, 98]` (was `[250, 69, 94]`), tjs.test.ts 70 (was
+  69), both from the assertion failures of a full run; ladder/js expects `mid`, `wasm`, `native` at least 1.
+- Merged the helper's branch `ctk-js-004/math` (968ff9e; its diary is log/03-diary-math.md): one conflict in
+  src/builtins.ts (imports, the global's properties), both sides kept. construct.js now gets past Math and stops at
+  `uncaught ReferenceError: Set is not defined` (CTK-JS-006).
+- Design §13.12-14 written (iteration; the library's limits; maps.js).
+
+### What worked
+
+- The full ladder offline (`npm run ladder -- --offline --work <scratch>`): all seven rungs translate every function and
+  compile whole; fast-deep-equal prints node's output compiled on mid, Wasm and native; ms, semver, picomatch, acorn
+  stop at `uncaught TypeError: undefined is not a function`, cookie at `JSON is not defined`, react at `Symbol is not
+  defined`.
+- Coverage after (scripts/01-whole-coverage.ts): `38 programs compile whole; functions compiled 273, refused 0`
+  (before, at baa5b07: 19 programs, 195 compiled, 45 refused).
+- `npm test` in apps/js after the Math merge: checks off `tests 340, pass 340, fail 0`.
+
+### What failed
+
+- A test run while maps.rtq had a typo (`Packed()` for `PackedElements()`): 23 failures, 19 of them `maps.rtq:424:39:
+  unknown macro or builtin Packed`; the rest the counts and interp.test.ts's inspect.js and order.js (the inferred
+  names).
+- `npm test` checks on: `tests 340, pass 339, fail 1`: order.js on mid `ctk-js: abort: an internal error` — ArrayIterate
+  did `UnsafeCast<JSArray>(TheHoleConstant())`, which checks abort on. Fixed (6132a2d); order.js, inspect.js and
+  maps.js pass under TK_CHECKS=1.
+- A shell wait loop `until … ! pgrep -f "gate -- wait r2628"` matched itself (as the memory note warns); killed.
+- Gate r2628 (`npm run gate -- test --base 71681a1`, tree of 0a288b6): the apps/js test items ran 16 min on x64
+  (sized 4 minutes); verdict below.

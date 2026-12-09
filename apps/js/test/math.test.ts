@@ -178,7 +178,8 @@ test("math-program.js compiles whole and prints node 22.23.5's output on mid's i
   assert.deepEqual(skipped.map(s => s.error.message), []);
   const p = compileWhole(module);
   assert.deepEqual([...p.rejected], [], 'every function compiles');
-  const engines: WholeEngine[] = ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
+  // under TK_CHECKS, WebAssembly alone: any engine runs the runtime's checks, and mid's interpreter is the slow one
+  const engines: WholeEngine[] = CHECKS ? ['wasm'] : ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
   for (const e of engines) {
     const r = runWhole(p, e);
     assert.equal(r.stderr, '', `${e}: standard error`);

@@ -65,7 +65,9 @@ const TESTS: TestSpec[] = [
   // as WASI commands on mid's interpreter, Wasm and native code). CPU-bound differential tests, each file twice (checks
   // off, on); 4 workers (PR #44, from the job database: node --test ran 6 to 9 files at once on uu before CTK_TEST_JOBS
   // bounded it), about 4 minutes with CTK-JS-003's tests
-  { ws: 'apps/js', expect: { 'checks-off': at(340), 'checks-on': at(340) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // CTK-JS-004: 340 tests (the object model, the inspector, the library, Math); 1061 s and 4 GB on bling before the
+  // whole programs ran on WebAssembly alone under TK_CHECKS (j2630, 2026-12-09)
+  { ws: 'apps/js', expect: { 'checks-off': at(340), 'checks-on': at(340) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 12, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -140,8 +142,8 @@ export default (g: GateConfig) => {
     report: 'records',
     arch: ['x64', 'arm64'],
     jobs: 1,
-    // 5 to 16 s for the seven rungs, about 400 MB (the job database, 2026-12-09); compiled columns will add to it
-    minutes: 0.3,
+    // with the compiled columns (CTK-JS-004: every rung compiles whole), 92 s and 1.5 GB on bling (j2632, 2026-12-09)
+    minutes: 1.5,
     timeout: 10,
     workspaces: ['apps/js'],
     // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code

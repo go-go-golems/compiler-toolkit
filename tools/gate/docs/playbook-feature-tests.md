@@ -147,9 +147,25 @@ npm run gate -- plan test --base origin/main --suites js/numbers
 npm run gate -- test --base origin/main --suites js/numbers
 ```
 
+Since CTK-JS-010 the workspace suites run per file and checks mode through `tools/gate/node-tests.ts`, which reads
+what to run from a package.json script. A ticket's suite can do the same: a script of the ticket's own in the
+workspace's package.json (removed at §4.6), of the form the runner reads, `[VAR=value …] node <flags> --test <files>`
+per checks mode joined by `&&`:
+
+```json
+"test:numbers": "CTK_JS_WHOLE_ENGINES=wasm CTK_JS_WHOLE_PROGRAMS=numbers,doubles node --conditions=ctk-source --test test/numbers-types.test.ts test/whole.test.ts && TK_CHECKS=1 CTK_JS_WHOLE_ENGINES=wasm CTK_JS_WHOLE_PROGRAMS=numbers node --conditions=ctk-source --test test/numbers-types.test.ts test/whole.test.ts"
+```
+
+and the suite as `test/<ws>`'s in `.gate.d/10-suites-packages.ts`: `argv: ['node', '../../tools/gate/node-tests.ts',
+'--jobs', '{jobs}', '--script', 'test:numbers']`, `list:` the same with `--list-items`, `report: 'records'`, `batch:
+1`, `upTo: 16`, and `tools/gate/node-tests.ts` and `tools/gate/reporter.ts` among its `inputs.paths`. Each file in each
+mode is then an item with its own time in the gate's database, and the files run at once; the `bash -c` form above
+stays one item. (CTK-JS-013 checked the script form locally, `node ../../tools/gate/node-tests.ts --list-items --script
+test:numbers` and a run of two items through `GATED_ITEMS`; its own tier 1 ran before the runner existed.)
+
 - Keep its inputs narrow: what the tests read, nothing else, so that evidence carries over between iterations.
-- The suite is one item per architecture: the gate's database keeps its wall time, not each file's (§4.5 measures
-  files locally).
+- In the `bash -c` form the suite is one item per architecture: the gate's database keeps its wall time, not each
+  file's (§4.5 measures files locally); the script form gives each file its time.
 - A whole-program test file runs its programs one after another: its time is the sum of its programs', and under
   `TK_CHECKS` a whole program costs about three times as much. Size the tier-1 selection from that, or the file is the
   run's long pole (CTK-JS-013's first run, 14 programs in both modes: 6:08 wall against a 5-minute budget).
@@ -177,6 +193,8 @@ moves to a corpus program, to the stress suite, or to the checkpoint.
 - Then: `npm run gate -- plan checkpoint --base origin/main`, and `npm run gate -- checkpoint --base origin/main
   --suites <every suite the plan says the change reaches>` (AGENTS.md: a pull request that reaches no shared compiler
   code gets a narrowed checkpoint, not `pr`).
+- Before it: merge main, and when `.gate.d/` changed on either side run `npm run -w tools/gate plans:update` and commit
+  `tools/gate/test/fixtures/plans.json` (two pull requests that each pass can break the recorded plans together).
 - One checkpoint per milestone. If it fails, fix with tiers 0 and 1, then run it once more.
 - Check GitHub Actions on the pushed head (`gh run list --branch <branch>`): it runs every workspace's tests on node 24
   on a runner of about 7 GB, which catches memory and node-version problems the gate's hosts do not.
@@ -220,3 +238,7 @@ report coverage (the ladder, functions compiled) and do not time.
 - 2026-12-09, from CTK-JS-014's application (folded in by CTK-JS-013): "compile once" extends to "run once" (§2 rule
   4); the stress suite's program selector `CTK_JS_GC_PROGRAMS` (§4.2); a new ticket suite's `minutes` from the
   laptop's time, and `fetch`/`bench/**` for suites that capture against node (§4.3).
+- 2026-12-09, CTK-JS-013 after CTK-JS-010 (#56): §4.3's script form for the per-file runner; two pull requests that each
+  pass can break `tools/gate/test/fixtures/plans.json` together (the second to merge runs `npm run -w tools/gate
+  plans:update`); §4.1: a new corpus program changes the counts of the tests that enumerate the corpus; §5: read each
+  hot loop's machine code before the after run.

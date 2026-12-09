@@ -278,6 +278,30 @@ Each change, from the compiled code (step 4's census, and `asm … --whole`):
   closure calls (`StringAdd`, `GetProperty`, `CallFunction`), which this ticket does not touch; strsearch is unchanged
   within noise.
 
+## Step 6: The narrowed checkpoint r3147, its failure, main's #56 merged
+
+- Unlinked the tier-1 suite (`npm run gate -- unlink`: `removed .gate.d/45-numbers.local.ts`). `npm run gate -- plan
+  checkpoint --base origin/main` listed 24 items; the suites it says the change reaches: test/apps/js (x64, arm64),
+  test/tools/gate, ladder/js, bench-js, stress/js-gc (the others are the tests of workspaces that depend on nothing
+  changed here, and no real-world C: no shared compiler code changed).
+- `npm run gate -- checkpoint --base origin/main --suites test/apps/js,ladder/js,bench-js,stress/js-gc,test/tools/gate`
+  on e3ec057: `submitted r3147: … 217 items`. After 57.7 min (arm64 queued 35 min behind another ticket on bling's 4
+  cores): `ledger: 217 required items: 191 passed, 24 known failures (suites that allow them), 2 fail`. Passed:
+  test/tools/gate 255, ladder/js (interp 7, mid/wasm/native 3 with 4 known failures each, both architectures), bench-js
+  (13 × 6 builds, both), stress/js-gc 90 (12 skipped, both). Failed: test/apps/js on both, `checks-off: 3 failed (378
+  passed)`, and `no record with key "checks-on"` because the old one-job runner stops after the first mode fails. The
+  three: tjs.test.ts `random arguments: every integer function of the corpus …` (`77 !== 70`), generic.test.ts
+  `coverage of the corpus …` (`actual: [ 320, 77, 108 ], expected: [ 294, 70, 98 ]`) and `generic versions in tjs give
+  what the ign interpreter gives …` (`108 !== 98`): counts over every corpus program, changed by numbers.js (finding 10).
+- Fixed in 56cc89f (77; 320/77/108); `node --conditions=ctk-source --test --test-name-pattern 'random arguments|generic
+  versions in tjs give|coverage of the corpus' test/tjs.test.ts test/generic.test.ts`: `pass 3, fail 0` (32 s), and
+  the same with `TK_CHECKS=1`: `pass 3, fail 0` (2:24). No compiled code changed, so r3182's timing stands.
+- Merged origin/main (c2ead36, #56: per-file workspace tests) as 720ebe1; `npm run -w tools/gate plans:update`
+  (`19 cases, 131 families`), plans.test.ts `pass 2`, committed as 194d7ac.
+- The per-file runner with a ticket's script, checked locally: a `test:numbers` script in apps/js's package.json,
+  `node ../../tools/gate/node-tests.ts --list-items --script test:numbers` listed 5 items, and two run through
+  `GATED_ITEMS` passed (`pass 6` in each mode); package.json restored. Written into the playbook's §4.3.
+
 ## Playbook findings
 
 (Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this

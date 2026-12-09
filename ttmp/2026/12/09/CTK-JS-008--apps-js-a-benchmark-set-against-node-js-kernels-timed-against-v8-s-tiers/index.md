@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "JavaScript kernels compiled whole by apps/js, timed against node 22.23.5 at each of V8's tiers (jitless, Sparkplug, TurboFan), as a `js` workload kind of tools/bench, on uu (x86-64) and bling (AArch64)."
+Summary: "JavaScript kernels compiled whole by apps/js, timed against node 22.23.5 at each of V8's tiers (jitless, Sparkplug, TurboFan), in their own workspace, tools/bench-js (on tools/bench's results format and runner pieces), on uu (x86-64) and bling (AArch64)."
 LastUpdated: 2026-12-09T00:43:29.559188866-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -22,13 +22,13 @@ WhenToUse: ""
 ## Overview
 
 The user asked "can we measure performance between node and our compiled version ?" and accepted the coordinator's
-plan: a set of JavaScript kernels, each printing a checksum, timed as a `js` workload kind of `tools/bench` on node
+plan: a set of JavaScript kernels, each printing a checksum, timed in `tools/bench-js` (first a `js` workload kind of tools/bench; moved, design-doc/01 §11) on node
 22.23.5's tiers (`--jitless`, `--max-opt=1`, full), on our whole-program compiler (native and Wasm) and on the ign
 interpreter as the floor.
 
 **Scope:** the kernels that compile whole today (numbers, strings, closures, exceptions; no arrays or objects until
 CTK-JS-004, no `Math` until CTK-JS-006); the builds; what is timed (wall time and the run time inside the process);
-the `js` workloads in tools/bench with tests, its README and a gate suite of their checksums; one timed run on uu and
+the JS workloads (tools/bench-js since §11) with tests, its README and a gate suite of their checksums; one timed run on uu and
 one on bling; the results in the diary and the benchmark dashboard.
 
 **Done when:** design-doc/01 §9: every build prints node's output at check n (gated on x64 and arm64); a 5-round

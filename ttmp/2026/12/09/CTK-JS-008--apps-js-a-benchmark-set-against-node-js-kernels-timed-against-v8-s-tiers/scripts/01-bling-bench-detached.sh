@@ -33,7 +33,7 @@ start)
     n="node --conditions=ctk-source --stack-size=4000"
     work=$HOME/ctk-arm64/results/$label.work
     taskset -c 0-3 npm ci --no-audit --no-fund --loglevel=error > /dev/null
-    taskset -c 0-3 $n tools/bench/bench.ts build --work "$work" "$@"
+    taskset -c 0-3 $n tools/bench-js/bench.ts build --work "$work" "$@"
     exec 9>"$HOME/ctk-arm64/.timing.lock"
     flock 9
     node22=$CTK_THIRD_PARTY/node-v22.23.5-linux-arm64/bin/node
@@ -48,7 +48,7 @@ start)
     echo "node22 $($node22 --version), v8_enable_maglev=$($node22 -p process.config.variables.v8_enable_maglev); runner node $(node --version)" | tee "$res.state.txt"
     echo "before: $(state)" | tee -a "$res.state.txt"
     rc=0
-    CTK_COMMIT=$commit taskset -c 7 $n tools/bench/bench.ts run --no-build --work "$work" --label "$label" --out "$res.json" "$@" || rc=$?
+    CTK_COMMIT=$commit taskset -c 7 $n tools/bench-js/bench.ts run --no-build --work "$work" --label "$label" --out "$res.json" "$@" || rc=$?
     echo "after: $(state); exit $rc" | tee -a "$res.state.txt"
     rm -rf "$work"
     echo "== done $(date +%T) exit $rc"

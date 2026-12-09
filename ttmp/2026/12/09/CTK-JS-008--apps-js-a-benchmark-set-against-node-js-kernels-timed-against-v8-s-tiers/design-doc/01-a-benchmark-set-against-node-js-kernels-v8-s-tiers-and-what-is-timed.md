@@ -227,3 +227,45 @@ existing tables, `combine` and the noisy flag work unchanged.
    default (dynamic tiering) is what a user gets; the others would show how much of Wasm's time is its tiers.
 2. When CTK-JS-005's collector lands, the allocating kernels' n should grow to full node's 0.3–2 s, and the arena's
    page-fault cost (part of ours' time today) changes into collection cost.
+
+## 11. Changes made while building: the JS workloads in a workspace of their own (2026-12-09)
+
+*Supersedes §7's "Where it plugs in" and the `--workloads js` of tools/bench.* The user decided: "yes, move JS
+wokloads into their own workspace." Why: with the JS workloads inside tools/bench, tools/bench depended on apps/js,
+so every apps/js change reached the C kernels' `bench` check, and every change to the C side's compilers reached the
+JS workloads through tools/bench as a whole. Each should reach only its own.
+
+**The workspace:** `tools/bench-js`, package `@go-go-golems/ctk-bench-js` (private). It holds the JS workloads' code:
+
+- `js.ts` (the kernels' sizes, the builds, `buildJs`, `runJs`, as before), `js/` (the three runners);
+- `render.ts`: the JS section of the Markdown (wall times, run times, ratios) and the JS CSV, with `jsRunTime`;
+- `bench.ts`: its own command line, the same shape as tools/bench's: `build`, `run`, `check` (`--list-items`),
+  `report FILE.json… [--md] [--csv] [--js-csv]`, `list`; selection `--workloads LIST` (default all, `js/<kernel>` or
+  `<kernel>`; `startup` comes with any), `--builds`, `--work` (default tools/bench-js/out), `--rounds`, `--label`,
+  `--out`, `--no-build`. A run writes FILE.json, .md, .csv and .js.csv. Workload names stay `js/<kernel>` in the
+  results (the format and the dashboard's CSV are unchanged); check items become `<build>/<kernel>` (`ours-wasm/fib`).
+- `test/`: its tests (options, items, renderings, and fib on every build end to end).
+
+It depends on tools/bench (`@go-go-golems/ctk-bench`) and apps/js. **tools/bench depends on neither apps/js nor
+tools/bench-js** again.
+
+**What tools/bench exports for it** (one place, no copies): `results.ts` (the format, `machineInfo`, `withSummary`,
+`combine`, and the Markdown split into `renderHeader` and `renderTables`, so a runner can put its own tables under the
+common header), `stats.ts`, and a new `runner.ts`: what a runner of rounds needs from the timing context (the clock
+before each round and the interference of the other reserved CPUs, under tools/uu/timed.sh), the commit, a log, and
+the writing of a run's files. `combine` concatenates the per-round detail keys a caller names (`run_ns` for the JS
+cells) instead of knowing them. tools/bench keeps no JS code, option or rendering.
+
+**Timed runs:** gated has exactly one timing family (`plan.ts` refuses more), so `bench/timed` runs either runner: its
+script takes an optional first word, `bench-js`, which selects `tools/bench-js/bench.ts` instead of
+`tools/bench/bench.ts` (the same `build`, then `run --no-build` under timed.sh); its workspaces are both. The
+command: **`tools/bench-js/uu.sh LABEL [options…]`** (it calls `tools/bench/uu.sh LABEL bench-js …`, results back in
+`tools/bench-js/out/results`). bling: the ticket's script with `tools/bench-js/bench.ts`.
+
+**The gate:** `bench-js` runs `tools/bench-js/bench.ts check` (workspace tools/bench-js, still from `checkpoint` on);
+`test/tools/bench-js` is its tests (fetching node 22.23.5); tools/bench's test suite is back to its four tests and no
+fetch.
+
+Alternatives: a plugin interface in tools/bench (`--plugin PATH`, workload kinds registered at run time) would keep one
+command line, but tools/bench would load code it does not declare, and the gate's reach is by declared dependencies;
+two runners that share their library are simpler. A second timing family is not possible without changing the gate.

@@ -13,3 +13,7 @@
   implements fd_write
 - timed runs: uu r2516 and bling ctk-js-008-bling-2 (commit d52fd32), every cell correct; results in the diary step 4
   and sources/
+- 2026-12-09: main merged (b50fa0a). The JS workloads moved to their own workspace, tools/bench-js (4aada91): its own
+  bench.ts, render.ts, uu.sh, tests (3); tools/bench exports runner.ts, renderHeader/renderTables and combine's
+  perRound, and no longer depends on apps/js (4 tests). Gate (6509f76): bench-js and test/tools/bench-js on
+  tools/bench-js; the one timing family runs tools/bench-js with a `bench-js` first argument; recorded plans updated.

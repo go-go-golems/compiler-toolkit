@@ -209,6 +209,75 @@ Both reverted.
 - design-doc/01 §3.7 records what was added while building (context loads, int32 counters and truncated sums, `%`
   inline, unreachable handlers).
 
+## Step 4: The compiled code of each kernel, before and after (scripts/01-kernel-census.ts)
+
+`scripts/01-kernel-census.ts` compiles each kernel whole (the listings `bench.ts check` leaves in
+`tools/bench-js/out/js/`), runs mid's optimizer, and counts per function the calls by callee and the root-stack
+(volatile) accesses: static counts, cold paths included. Run on this branch and on a temporary worktree of origin/main
+(same listings): `sources/ctk-js-013-census-main.txt` and `sources/ctk-js-013-census-branch.txt`. The hot functions:
+
+| kernel | origin/main (hot function: values, root-stack accesses, calls) | this branch |
+|---|---|---|
+| fib | `fib#call`: 585 values, 60 root-stack, CallFunction×2, ToNumber×8, NumberSubtract×2, NumberAdd | `fib#direct`: 30 values, 0, calls `fib#direct`×2 only |
+| loop | `run#call`: 570, 124, GenericShiftLeft×2, GenericBitwiseXor×3, GenericShiftRight, GenericBitwiseAnd×2, … | `run#direct`: 29, 0, no calls |
+| gcd | `gcd#call`: 131, 7, GenericModulus | `gcd#direct`: 27, 0, Float64Mod×1 on the cold path of the inline `i32.rem_u` |
+| collatz | `steps#call`: 363, 38, GenericBitwiseAnd, GenericMultiply, GenericShiftRight, GenericIncrement | `steps#direct`: 69, 0, no calls |
+| primes | `isPrime#call`: 632, 49, GenericModulus×2, GenericMultiply | `isPrime#direct`: 59, 0, Float64Mod×2 (cold) |
+| mandel | `point#call`: 1064, 205, GenericMultiply×6, NumberSubtract, GenericIncrement, … | `point#direct`: 27, 0, no calls (and inlined into run) |
+| series | `run#call`: 1929, 394, GenericMultiply×4, GenericDivide×3, … | `run#direct`: 195, 9, GenericAdd×4 and AllocateRawSlow×3 only for the printed results |
+| strbuild | `build#call` 840/161, `hash#call` 457/66 | `build#direct` 209/26, `hash#direct` 281/26: the string and property work stays generic |
+| numstr | `digits#call` 907/106, `run#call` 1767/348 | `digits#direct` 298/27, `run#direct` 773/140: String(), charCodeAt stay generic |
+| closures | `f0#call` 168/14 … `run#call` 870/196 | `f0#direct` 68/0 … `run#direct` 309/62: the closures escape, calls through CallFunction stay |
+| trycatch | `check#call` 119/4, `guarded#call` 379/32, `run#call` 1033/186 | `check#direct` 31/0, `guarded#direct` 185/5, `run#direct` 277/33 |
+| strsearch | `text#call` 626/111, `run#call` 1542/363 | `text#direct` 146/12, `run#direct` 620/139: indexOf and the strings stay generic |
+
+`origin/main`'s "values" include the inlined NumberAdd/ToString paths of the `+` that was generic; every kernel's
+number loop is now free of builtin calls on its hot path except those named (string and property operations).
+
+## Step 5: The after timing on uu (r3182)
+
+`tools/bench-js/uu.sh ctk-js-013-uu-after --rounds 5 --builds node,node-sparkplug,ours,ours-wasm` on HEAD e3ec057 (the
+uncommitted changes are documents only), submitted while the checkpoint's arm64 part waited for bling (the coordinator:
+a timing request is a measurement, not a verdict). `PASS timing timing/ctk-js-013-uu-after (r3182) … after 4:49`; job
+j3183 started with 2 cores of other work on uu (j3180), ended with none; CPU 15 at 3791–3795 MHz; every cell's result
+equal to its expected one. Results in `sources/ctk-js-013-uu-after.*`. Run time, median ms:
+
+| kernel | node | ours before | ours after | × | ours-wasm before | ours-wasm after | × |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| fib | 337 | 1150 | 321 | 3.58 | 1586 | 286 | 5.55 |
+| loop | 450 | 3213 | 173 | 18.57 | 6577 | 245 | 26.84 |
+| gcd | 543 | 508 | 611 | 0.83 | 653 | 568 | 1.15 |
+| collatz | 245 | 1631 | 915 | 1.78 | 1910 | 709 | 2.69 |
+| primes | 1005 | 2268 | 1176 | 1.93 | 2406 | 1050 | 2.29 |
+| mandel | 17.3 | 432 | 16.7 | 25.87 | 643 | 22.3 | 28.83 |
+| series | 24.2 | 485 | 20 | 24.25 | 1162 | 22 | 52.82 |
+| strbuild | 89.3 | 1159 | 857 | 1.35 | 1415 | 1076 | 1.32 |
+| numstr | 765 | 4043 | 3703 | 1.09 | 4042 | 2852 | 1.42 |
+| closures | 41.2 | 387 | 291 | 1.33 | 580 | 364 | 1.59 |
+| trycatch | 1754 | 174 | 58.7 | 2.96 | 259 | 57.6 | 4.50 |
+| strsearch | 276 | 1344 | 1398 | 0.96 | 1095 | 1117 | 0.98 |
+
+Geometric means: ours / node-sparkplug 1.146 → 0.376, ours / node 4.330 → 1.440 (ours-wasm / node 1.456).
+
+Each change, from the compiled code (step 4's census, and `asm … --whole`):
+
+- **fib, mandel, series, loop, trycatch**: the hot function is a direct entry with no builtin call and no root-stack
+  traffic (fib: `fib#direct` calls only itself; mandel: `point#direct` is f64 registers, inlined into run; loop: `run#direct`
+  is i32 adds; series: its sums are f64; trycatch: `check#direct` has no call). mandel and series now run at node's
+  speed or faster.
+- **primes, collatz**: `%` of positive int32s is `div` inline; collatz's `x` is a phi of `x >> 1` (int32) and
+  `3 * x + 1` (number), so it is an f64 and each step converts it for `&` and `>>` (5 cvttsd2si/cvtsi2sd in
+  `steps#direct`, no calls). Keeping x an int32 needs an overflow check on `3 * x + 1`, i.e. a speculation (§S1).
+- **gcd, slower on native (508 → 611 ms), faster on Wasm (653 → 568)**: `a` and `b` are Numbers (`a % b` of two
+  Numbers), so `float64_mod`'s inline integer test converts both with the saturating truncation, which the x64 backend
+  expands into NaN, low and high branches per operand (about 60 instructions before the `div`, `b` spilled to the
+  stack), where origin/main's GenericModulus took its Smi path on tagged values. A range test (`1 <= x < 2^31`)
+  followed by a plain truncation would drop most of it; left open (below), since the code was final for the
+  checkpoint.
+- **strbuild, numstr, closures, strsearch**: the number parts are unboxed, but the loops are string, property and
+  closure calls (`StringAdd`, `GetProperty`, `CallFunction`), which this ticket does not touch; strsearch is unchanged
+  within noise.
+
 ## Playbook findings
 
 (Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this
@@ -236,3 +305,14 @@ branch's `tools/gate/docs/playbook-feature-tests.md`.)
    `js/numbers`, with the job's wall time), so §4.5's measurement is local. Said in §4.3.
 7. **Reverting a planted fault right after `submitted`** is safe: the gate copies the worktree (committed or not)
    before it runs. Said in §4.3.
+8. **Two pull requests that each pass can still break the recorded plans together** (`tools/gate/test/fixtures/plans.json`):
+   #56 recorded them before #50's `.gate.d` sizes landed, the merge had no textual conflict, and main failed
+   plans.test.ts. The second to merge regenerates them (`npm run -w tools/gate plans:update`).
+9. **A slowdown found only by the after timing** (gcd native, step 5): the compiled-code census counted calls and
+   root-stack traffic, not the instructions of an inline expansion. Reading the machine code of each hot loop (`asm
+   … --whole`) before the after run would have caught it; the playbook's §5 now says to read `asm`, not only `mid`.
+10. **A new corpus program changes counts in test files that are not the ticket's.** r3147's test/apps/js failed three
+    tests that count every corpus program's functions (tjs.test.ts `functions` 70 → 77; generic.test.ts's `COVERAGE`
+    294/70/98 → 320/77/108). Neither tier 0 nor tier 1 ran them: they are not number tests. The playbook's §4.1 now says
+    to grep the workspace's tests for what enumerates the corpus (`PROGRAMS`, `readdirSync('corpus')`) and run those at
+    tier 0 when a program is added (32 s here, against the checkpoint's 19 minutes).

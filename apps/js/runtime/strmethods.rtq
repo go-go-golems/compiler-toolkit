@@ -1,0 +1,490 @@
+// strmethods.rtq — String and String.prototype's methods (CTK-JS-003 design-doc/01 §5.2.5), each a JS-callable builtin
+// with the uniform signature. Case mapping covers Latin-1, Greek and Cyrillic's simple mappings (the full Unicode tables
+// are CTK-JS-006's); localeCompare, normalize, split, replace, match and search wait for CTK-JS-006 (ICU's collation,
+// regular expressions).
+
+// the string a String.prototype method works on: the receiver as a string; undefined and null are a TypeError
+transitioning macro ThisString(receiver: Object, method: String): String {
+  if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+    ThrowTypeError(Concat3("String.prototype.", method, " called on null or undefined"));
+  }
+  return ToString(receiver);
+}
+
+macro NaNConstant(): Number {
+  return Float64ToNumber(0.0 / 0.0);
+}
+
+// the index of t in s at or after `from` (s and t flat), or -1
+macro FlatIndexOf(s: String, t: String, from: int32): int32 {
+  const n: int32 = s.length;
+  const m: int32 = t.length;
+  let i: int32 = from;
+  while (i + m <= n) {
+    let j: int32 = 0;
+    while (j < m && SeqCharAt(s, i + j) == SeqCharAt(t, j)) {
+      j = j + 1;
+    }
+    if (j == m) {
+      return i;
+    }
+    i = i + 1;
+  }
+  return -1;
+}
+
+// the last index of t in s at or before `from`, or -1
+macro FlatLastIndexOf(s: String, t: String, from: int32): int32 {
+  let i: int32 = from;
+  if (i > s.length - t.length) {
+    i = s.length - t.length;
+  }
+  while (i >= 0) {
+    let j: int32 = 0;
+    while (j < t.length && SeqCharAt(s, i + j) == SeqCharAt(t, j)) {
+      j = j + 1;
+    }
+    if (j == t.length) {
+      return i;
+    }
+    i = i - 1;
+  }
+  return -1;
+}
+
+// a relative index (slice, at): negative counts from the end; clamped to [0, len]
+macro RelativeIndex(x: int32, len: int32): int32 {
+  if (x < 0) {
+    const r: int32 = len + x;
+    if (r < 0) {
+      return 0;
+    }
+    return r;
+  }
+  if (x > len) {
+    return len;
+  }
+  return x;
+}
+
+macro Clamp(x: int32, lo: int32, hi: int32): int32 {
+  if (x < lo) {
+    return lo;
+  }
+  if (x > hi) {
+    return hi;
+  }
+  return x;
+}
+
+transitioning builtin StringPrototypeCharAt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "charAt");
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  if (i < 0 || i >= s.length) {
+    return EmptyStringConstant();
+  }
+  return StringFromCharCode(StringCharCodeAt(s, i));
+}
+
+transitioning builtin StringPrototypeCharCodeAt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "charCodeAt");
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  if (i < 0 || i >= s.length) {
+    return NaNConstant();
+  }
+  return SmiTag(StringCharCodeAt(s, i));
+}
+
+transitioning builtin StringPrototypeCodePointAt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = Flatten(ThisString(receiver, "codePointAt"));
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  if (i < 0 || i >= s.length) {
+    return UndefinedConstant();
+  }
+  const c: int32 = SeqCharAt(s, i);
+  if (c >= 55296 && c <= 56319 && i + 1 < s.length) {
+    const d: int32 = SeqCharAt(s, i + 1);
+    if (d >= 56320 && d <= 57343) {
+      return SmiTag(65536 + ((c - 55296) << 10) + (d - 56320));
+    }
+  }
+  return SmiTag(c);
+}
+
+transitioning builtin StringPrototypeAt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "at");
+  let i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  if (i < 0) {
+    i = s.length + i;
+  }
+  if (i < 0 || i >= s.length) {
+    return UndefinedConstant();
+  }
+  return StringFromCharCode(StringCharCodeAt(s, i));
+}
+
+transitioning builtin StringPrototypeIndexOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = Flatten(ThisString(receiver, "indexOf"));
+  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  const from: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 1)), 0, s.length);
+  return SmiTag(FlatIndexOf(s, t, from));
+}
+
+transitioning builtin StringPrototypeLastIndexOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = Flatten(ThisString(receiver, "lastIndexOf"));
+  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  const p: float64 = ToFloat64(GetArgument(argc, argv, 1));
+  let from: int32 = s.length;
+  if (p == p) {
+    from = Clamp(ToIntegerClamped(Float64ToNumber(p)), 0, s.length);
+  }
+  return SmiTag(FlatLastIndexOf(s, t, from));
+}
+
+transitioning builtin StringPrototypeIncludes(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = Flatten(ThisString(receiver, "includes"));
+  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  const from: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 1)), 0, s.length);
+  return SelectBooleanConstant(FlatIndexOf(s, t, from) >= 0);
+}
+
+transitioning builtin StringPrototypeStartsWith(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = Flatten(ThisString(receiver, "startsWith"));
+  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  const from: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 1)), 0, s.length);
+  if (from + t.length > s.length) {
+    return FalseConstant();
+  }
+  let j: int32 = 0;
+  while (j < t.length) {
+    if (SeqCharAt(s, from + j) != SeqCharAt(t, j)) {
+      return FalseConstant();
+    }
+    j = j + 1;
+  }
+  return TrueConstant();
+}
+
+transitioning builtin StringPrototypeEndsWith(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = Flatten(ThisString(receiver, "endsWith"));
+  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  let end: int32 = s.length;
+  const e: Object = GetArgument(argc, argv, 1);
+  if (e != UndefinedConstant()) {
+    end = Clamp(ToIntegerClamped(e), 0, s.length);
+  }
+  const start: int32 = end - t.length;
+  if (start < 0) {
+    return FalseConstant();
+  }
+  let j: int32 = 0;
+  while (j < t.length) {
+    if (SeqCharAt(s, start + j) != SeqCharAt(t, j)) {
+      return FalseConstant();
+    }
+    j = j + 1;
+  }
+  return TrueConstant();
+}
+
+transitioning builtin StringPrototypeSlice(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "slice");
+  const len: int32 = s.length;
+  const from: int32 = RelativeIndex(ToIntegerClamped(GetArgument(argc, argv, 0)), len);
+  let to: int32 = len;
+  const e: Object = GetArgument(argc, argv, 1);
+  if (e != UndefinedConstant()) {
+    to = RelativeIndex(ToIntegerClamped(e), len);
+  }
+  return SubString(s, from, to);
+}
+
+transitioning builtin StringPrototypeSubstring(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "substring");
+  const len: int32 = s.length;
+  let a: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 0)), 0, len);
+  let b: int32 = len;
+  const e: Object = GetArgument(argc, argv, 1);
+  if (e != UndefinedConstant()) {
+    b = Clamp(ToIntegerClamped(e), 0, len);
+  }
+  if (a > b) {
+    const t: int32 = a;
+    a = b;
+    b = t;
+  }
+  return SubString(s, a, b);
+}
+
+transitioning builtin StringPrototypeSubstr(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "substr");
+  const len: int32 = s.length;
+  const from: int32 = RelativeIndex(ToIntegerClamped(GetArgument(argc, argv, 0)), len);
+  let n: int32 = len - from;
+  const l: Object = GetArgument(argc, argv, 1);
+  if (l != UndefinedConstant()) {
+    n = Clamp(ToIntegerClamped(l), 0, len - from);
+  }
+  return SubString(s, from, from + n);
+}
+
+// the simple case mappings: ASCII, Latin-1 (ÿ and µ to upper leave Latin-1), Greek and Cyrillic's basic letters
+macro ToLowerUnit(c: int32): int32 {
+  if (c >= 65 && c <= 90) {
+    return c + 32;
+  }
+  if (c < 192) {
+    return c;
+  }
+  if ((c >= 192 && c <= 222 && c != 215)) {
+    return c + 32;
+  }
+  if (c >= 913 && c <= 939 && c != 930) {
+    return c + 32;
+  }
+  if (c >= 1040 && c <= 1071) {
+    return c + 32;
+  }
+  if (c >= 1024 && c <= 1039) {
+    return c + 80;
+  }
+  return c;
+}
+macro ToUpperUnit(c: int32): int32 {
+  if (c >= 97 && c <= 122) {
+    return c - 32;
+  }
+  if (c < 181) {
+    return c;
+  }
+  if (c == 181) {
+    return 924;
+  }
+  if (c >= 224 && c <= 254 && c != 247) {
+    return c - 32;
+  }
+  if (c == 255) {
+    return 376;
+  }
+  if (c >= 945 && c <= 971 && c != 962) {
+    return c - 32;
+  }
+  if (c == 962) {
+    return 931;
+  }
+  if (c >= 1072 && c <= 1103) {
+    return c - 32;
+  }
+  if (c >= 1104 && c <= 1119) {
+    return c - 80;
+  }
+  return c;
+}
+
+// map every code unit (ß and other one-to-many mappings: CTK-JS-006); the result as narrow as its contents allow
+macro MapCase(s: String, upper: bool): String {
+  const f: String = Flatten(s);
+  const n: int32 = f.length;
+  let wide: bool = false;
+  let i: int32 = 0;
+  while (i < n) {
+    let c: int32 = SeqCharAt(f, i);
+    if (upper) {
+      c = ToUpperUnit(c);
+    } else {
+      c = ToLowerUnit(c);
+    }
+    if (c > 255) {
+      wide = true;
+    }
+    i = i + 1;
+  }
+  let r: String = EmptyStringConstant();
+  if (wide) {
+    r = AllocateSeqTwoByteString(n);
+  } else {
+    r = AllocateSeqOneByteString(n);
+  }
+  i = 0;
+  while (i < n) {
+    if (upper) {
+      SeqSetChar(r, i, ToUpperUnit(SeqCharAt(f, i)));
+    } else {
+      SeqSetChar(r, i, ToLowerUnit(SeqCharAt(f, i)));
+    }
+    i = i + 1;
+  }
+  return r;
+}
+
+transitioning builtin StringPrototypeToLowerCase(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MapCase(ThisString(receiver, "toLowerCase"), false);
+}
+transitioning builtin StringPrototypeToUpperCase(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MapCase(ThisString(receiver, "toUpperCase"), true);
+}
+
+// WhiteSpace and LineTerminator (trim, StringToNumber)
+macro IsJSWhiteSpace(c: int32): bool {
+  if (c == 32 || (c >= 9 && c <= 13)) {
+    return true;
+  }
+  if (c < 160) {
+    return false;
+  }
+  return c == 160 || c == 5760 || (c >= 8192 && c <= 8202) || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288 || c == 65279;
+}
+
+macro Trim(s: String, start: bool, end: bool): String {
+  const f: String = Flatten(s);
+  let a: int32 = 0;
+  let b: int32 = f.length;
+  if (start) {
+    while (a < b && IsJSWhiteSpace(SeqCharAt(f, a))) {
+      a = a + 1;
+    }
+  }
+  if (end) {
+    while (b > a && IsJSWhiteSpace(SeqCharAt(f, b - 1))) {
+      b = b - 1;
+    }
+  }
+  return SubString(f, a, b);
+}
+
+transitioning builtin StringPrototypeTrim(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Trim(ThisString(receiver, "trim"), true, true);
+}
+transitioning builtin StringPrototypeTrimStart(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Trim(ThisString(receiver, "trimStart"), true, false);
+}
+transitioning builtin StringPrototypeTrimEnd(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Trim(ThisString(receiver, "trimEnd"), false, true);
+}
+
+// s repeated n times, by doubling
+transitioning builtin StringRepeat(s: String, n: int32): String {
+  let r: String = EmptyStringConstant();
+  let p: String = s;
+  let k: int32 = n;
+  while (k > 0) {
+    if ((k & 1) != 0) {
+      r = StringAdd(r, p);
+    }
+    k = k >> 1;
+    if (k > 0) {
+      p = StringAdd(p, p);
+    }
+  }
+  return r;
+}
+
+// the filler of padStart and padEnd: `fill` repeated and cut to n code units
+transitioning macro Filler(fill: String, n: int32): String {
+  const times: int32 = n / fill.length + 1;
+  return SubString(StringRepeat(fill, times), 0, n);
+}
+
+transitioning macro Pad(receiver: Object, argc: int32, argv: int32, start: bool, method: String): String {
+  const s: String = ThisString(receiver, method);
+  const max: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  if (max <= s.length) {
+    return s;
+  }
+  let fill: String = " ";
+  const f: Object = GetArgument(argc, argv, 1);
+  if (f != UndefinedConstant()) {
+    fill = ToString(f);
+  }
+  if (fill.length == 0) {
+    return s;
+  }
+  if (max > StringMaxLength()) {
+    ThrowRangeError("Invalid string length");
+  }
+  const pad: String = Filler(fill, max - s.length);
+  if (start) {
+    return StringAdd(pad, s);
+  }
+  return StringAdd(s, pad);
+}
+
+transitioning builtin StringPrototypePadStart(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Pad(receiver, argc, argv, true, "padStart");
+}
+transitioning builtin StringPrototypePadEnd(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Pad(receiver, argc, argv, false, "padEnd");
+}
+
+transitioning builtin StringPrototypeRepeat(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: String = ThisString(receiver, "repeat");
+  const c: Object = GetArgument(argc, argv, 0);
+  const d: float64 = ToFloat64(c);
+  if (d < 0.0 || d - d != 0.0) deferred {
+    ThrowRangeError(StringAdd("Invalid count value: ", ToString(Float64ToNumber(d))));
+  }
+  const n: int32 = ToIntegerClamped(Float64ToNumber(d));
+  if (n == 0 || s.length == 0) {
+    return EmptyStringConstant();
+  }
+  if (n > StringMaxLength() / s.length) deferred {
+    ThrowRangeError("Invalid string length");
+  }
+  return StringRepeat(s, n);
+}
+
+transitioning builtin StringPrototypeConcat(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  let s: String = ThisString(receiver, "concat");
+  let i: int32 = 0;
+  while (i < argc) {
+    s = StringAdd(s, ToString(GetArgument(argc, argv, i)));
+    i = i + 1;
+  }
+  return s;
+}
+
+transitioning builtin StringPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<String>(receiver)) {
+    ThrowTypeError("String.prototype.toString requires that 'this' be a String");
+  }
+  return receiver;
+}
+transitioning builtin StringPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<String>(receiver)) {
+    ThrowTypeError("String.prototype.valueOf requires that 'this' be a String");
+  }
+  return receiver;
+}
+
+// String.fromCharCode(...codes): each ToUint16
+transitioning builtin StringFromCharCodeJS(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  let s: String = EmptyStringConstant();
+  let i: int32 = 0;
+  while (i < argc) {
+    s = StringAdd(s, StringFromCharCode(ToInt32(GetArgument(argc, argv, i)) & 65535));
+    i = i + 1;
+  }
+  return s;
+}
+
+// String.fromCodePoint(...points): a RangeError for anything but an integer in [0, 0x10FFFF]
+transitioning builtin StringFromCodePointJS(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  let s: String = EmptyStringConstant();
+  let i: int32 = 0;
+  while (i < argc) {
+    const x: Object = GetArgument(argc, argv, i);
+    const n: Number = ToNumber(x);
+    const d: float64 = ToFloat64(n);
+    if (!(d >= 0.0 && d <= 1114111.0) || Float64Floor(d) != d) deferred {
+      ThrowRangeError(StringAdd("Invalid code point ", ToString(n)));
+    }
+    const p: int32 = TruncateFloat64ToInt32(d);
+    if (p < 65536) {
+      s = StringAdd(s, StringFromCharCode(p));
+    } else {
+      s = StringAdd(s, StringAdd(StringFromCharCode(55296 + ((p - 65536) >> 10)), StringFromCharCode(56320 + ((p - 65536) & 1023))));
+    }
+    i = i + 1;
+  }
+  return s;
+}

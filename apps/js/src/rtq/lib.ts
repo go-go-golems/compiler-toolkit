@@ -101,6 +101,16 @@ export class RuntimeModule {
     this.memory = memory;
   }
 
+  /** the module's function types, in index order (call_indirect names one by its index) */
+  readonly types: FuncType[] = [];
+  /** the index of a function type, adding it the first time */
+  typeIndex(params: MidType[], results: MidType[]): number {
+    const key = JSON.stringify({ params, results });
+    let i = this.types.findIndex(t => JSON.stringify({ params: t.params, results: t.results }) === key);
+    if (i < 0) i = this.types.push({ params, results } as FuncType) - 1;
+    return i;
+  }
+
   /** import a function (before any function is declared: imports come first in the index space) */
   importFunction(module: string, name: string, params: MidType[], results: MidType[]): number {
     if (this.order.length > this.imports.length) throw new Error(`import ${module}.${name}: imports come before every declared function`);
@@ -151,14 +161,8 @@ export class RuntimeModule {
     const names = [...this.order];
     const nImports = this.imports.length;
     for (const n of names.slice(nImports)) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
-    const types: FuncType[] = [];
-    const typeIndex = (s: Sig) => {
-      const key = JSON.stringify(s);
-      let i = types.findIndex(t => JSON.stringify(t) === key);
-      if (i < 0) i = types.push({ params: s.params, results: s.results } as FuncType) - 1;
-      return i;
-    };
-    const allTypes = names.map(n => typeIndex(this.sig(n)));
+    const types = this.types;
+    const allTypes = names.map(n => this.typeIndex(this.sig(n).params, this.sig(n).results));
     const funcs = allTypes.slice(nImports);
     const globals = moduleGlobals(this);
     const tables = this.table.length ? [{ elem: 'funcref', limits: { min: this.table.length, max: this.table.length } }] : [];
@@ -568,6 +572,55 @@ export class Rt {
     const b = this.b;
     return b['i32.le_u'](b['i32.sub'](t, this.int32(lo)), this.int32(hi - lo));
   }
+  // ---------------------------------------------------------------- calls of JavaScript functions (CTK-JS-003 §5.6.4)
+  /** the uniform signature `(closure, receiver, newTarget, argc: i32, argv: i32) → tagged`: its type index */
+  jsCallType(): number {
+    const t = this.module.tagged;
+    return this.module.typeIndex([t, t, t, 'i32', 'i32'], [t]);
+  }
+  /** reserve n words of the root stack: their address (the caller restores root_sp to it after the call); an
+   * overflow aborts */
+  reserveRoots(n: number): V {
+    const b = this.b;
+    const base = b['global.get']({ global: GLOBAL.root_sp, ty: 'i32' });
+    if (n === 0) return base;
+    const next = b['i32.add'](base, this.int32(8 * n));
+    const over = this.label('root_stack_overflow');
+    this.markCold(over);
+    this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.root_limit, ty: 'i32' })), over);
+    const here = b.current;
+    this.bind(over);
+    this.abort(ABORT.rootStackOverflow);
+    b.at(here);
+    b['global.set'](next, { global: GLOBAL.root_sp });
+    return base;
+  }
+  releaseRoots(base: V): void {
+    this.b['global.set'](base, { global: GLOBAL.root_sp });
+  }
+  /** call a JavaScript value with these arguments (they go on the root stack) through the builtin CallFunction: the
+   * result, or the exception sentinel */
+  callJS(callee: V, receiver: V, args: V[], newTarget: V = this.oddball('undefined')): V {
+    const base = this.reserveRoots(args.length);
+    args.forEach((a, i) => this.store({ addr: base, offset: 8 * i }, this.module.tagged, a));
+    const r = this.call('CallFunction', callee, receiver, newTarget, this.int32(args.length), base);
+    this.releaseRoots(base);
+    return r;
+  }
+  /** argument i of a uniform call: undefined past argc */
+  argument(argc: V, argv: V, i: V): V {
+    const b = this.b;
+    const done = this.label('argument', [this.module.tagged]);
+    const have = this.label('have_argument');
+    const none = this.label('no_argument');
+    this.branch(b['i32.lt_s'](i, argc), have, none);
+    this.bind(have);
+    this.goto(done, this.load({ addr: b['i32.add'](argv, b['i32.shl'](i, this.int32(3))), offset: 0 }, this.module.tagged));
+    this.bind(none);
+    this.goto(done, this.oddball('undefined'));
+    return this.bind(done)[0];
+  }
+
   /** the value being thrown (the_hole when none) */
   pending(): V {
     return this.b['global.get']({ global: GLOBAL.pending_exception, ty: this.module.tagged });
@@ -608,6 +661,8 @@ export class Rt {
   /** stop: record why in the global `abort`, and trap (the block ends here) */
   abort(reason: number): void {
     this.b['global.set'](this.int32(reason), { global: GLOBAL.abort });
+    // a whole program (it has the host's output) says why on standard error first (runtime/js.rtq)
+    if (this.module.has('fd_write') && this.module.has('ReportAbort')) this.call('ReportAbort', this.int32(reason));
     this.b.unreachable();
   }
 

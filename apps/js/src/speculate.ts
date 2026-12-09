@@ -302,7 +302,7 @@ const GENERIC_COMPARE_OPS = new Set(['eq', 'strict_eq', 'lt', 'gt', 'le', 'ge'])
 const NUMBER_ODDBALLS = new Set(['undefined', 'null', 'true', 'false']);
 
 /** `typeof x === 'literal'` as V8's TestTypeOf arrives (ref_eq of a typeof and a string constant): the typeof, or null */
-function fusedTypeof(refEq: V): { of: V; literal: string } | null {
+export function fusedTypeof(refEq: V): { of: V; literal: string } | null {
   const [a, b] = refEq.args as V[];
   const [t, s] = a.kind === 'typeof' ? [a, b] : [b, a];
   return t.kind === 'typeof' && s.kind === 'str' ? { of: t.args[0] as V, literal: s.attrs.value as string } : null;

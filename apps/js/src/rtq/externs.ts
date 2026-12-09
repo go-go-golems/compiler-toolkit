@@ -8,6 +8,7 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { GLOBAL } from './lib.ts';
+import { fieldOffset } from './classes.ts';
 import type { Label, Rt } from './lib.ts';
 
 type V = AnyValue;
@@ -51,9 +52,14 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ChangeInt32ToInt64: (rt, [x]) => rt.b['i64.extend_i32_s'](x),
   ChangeUint32ToUint64: (rt, [x]) => rt.b['i64.extend_i32_u'](x),
   TruncateInt64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  TruncateFloat64ToInt64: (rt, [x]) => rt.b['i64.trunc_sat_f64_s'](x),
+  Float64Floor: (rt, [x]) => rt.b['f64.floor'](x),
+  ChangeInt64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_s'](x),
   // stopping: the reason in the global `abort`, then a trap (lib.ts ABORT)
   Abort: (rt, [reason]) => {
     rt.b['global.set'](reason, { global: GLOBAL.abort });
+    // a whole program says why on standard error (runtime/js.rtq's ReportAbort)
+    if (rt.module.has('fd_write') && rt.module.has('ReportAbort')) rt.call('ReportAbort', reason);
     return undefined;
   },
   // Oddballs
@@ -68,11 +74,24 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   EmptyFixedArrayConstant: rt => rt.root('empty_fixed_array'),
   ObjectMapConstant: rt => rt.root('ObjectMap'),
   NullPrototypeObjectMapConstant: rt => rt.root('NullPrototypeObjectMap'),
+  SloppyFunctionMapConstant: rt => rt.root('SloppyFunctionMap'),
+  StrictFunctionMapConstant: rt => rt.root('StrictFunctionMap'),
   // the program: whether it is strict code (sloppy when a module has no program)
   StrictMode: rt => rt.int32(rt.module.strict ? 1 : 0),
   // between int32 and uint32: the same bits
   Uint32: (_rt, [x]) => x,
   Int32: (_rt, [x]) => x,
+  // calls of JavaScript functions (design-doc/01 §5.6.4): through the function table, with the uniform signature
+  // (a module without an image has no function values, and no table: the call is unreachable, and aborts)
+  CallCode: (rt, [code, closure, receiver, newTarget, argc, argv]) =>
+    rt.module.image ? rt.b.call_indirect(closure, receiver, newTarget, argc, argv, code, { sig: rt.jsCallType(), table: 0, ty: rt.module.tagged }) : rt.withoutImage(),
+  Call0: (rt, [f, r]) => rt.callJS(f, r, []),
+  Call1: (rt, [f, r, a]) => rt.callJS(f, r, [a]),
+  Call2: (rt, [f, r, a, b]) => rt.callJS(f, r, [a, b]),
+  GetArgument: (rt, [argc, argv, i]) => rt.argument(argc, argv, i),
+  // the host (design-doc/01 §5.8): WASI's fd_write when the module imports it, else an abort
+  FdWrite: (rt, args) => (rt.module.has('fd_write') ? rt.call('fd_write', ...args) : (rt.withoutImage(), rt.int32(0))),
+  ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(fieldOffset('ByteArray', 'bytes') - 1)),
   // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
   Throw: (rt, [v]) => {
     rt.setPending(v);

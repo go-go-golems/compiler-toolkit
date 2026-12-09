@@ -1,0 +1,144 @@
+// js.rtq — what compiled JavaScript calls (CTK-JS-003 design-doc/01 §5.6, §5.10): contexts, closures, and the property
+// and global operations with a tagged result each (undefined where the operation gives nothing), so that one test of the
+// result against the `exception` root tells whether it threw.
+
+extern macro SloppyFunctionMapConstant(): Map;
+extern macro StrictFunctionMapConstant(): Map;
+
+// ---------------------------------------------------------------- contexts (§5.6.2)
+// a context of `length` slots: slot 0 V8's scope info (undefined here), slot 1 the enclosing context, the variables
+// undefined
+builtin AllocateContext(parent: Object, length: int32): Context {
+  const c: Context = new Context{length: length};
+  c.objects[0] = UndefinedConstant();
+  c.objects[1] = parent;
+  let i: int32 = 2;
+  while (i < length) {
+    c.objects[i] = UndefinedConstant();
+    i = i + 1;
+  }
+  return c;
+}
+
+macro OuterContext(c: Context, depth: int32): Context {
+  let k: Context = c;
+  let d: int32 = depth;
+  while (d > 0) {
+    k = UnsafeCast<Context>(k.objects[1]);
+    d = d - 1;
+  }
+  return k;
+}
+
+builtin LoadContextSlot(c: Context, depth: int32, slot: int32): Object {
+  return OuterContext(c, depth).objects[slot];
+}
+
+builtin StoreContextSlot(c: Context, depth: int32, slot: int32, v: Object): Object {
+  OuterContext(c, depth).objects[slot] = v;
+  return UndefinedConstant();
+}
+
+builtin FunctionContext(f: JSFunction): Context {
+  return f.context;
+}
+
+// ---------------------------------------------------------------- closures (§5.6.3)
+builtin CreateClosure(sfi: SharedFunctionInfo, context: Context): JSFunction {
+  let map: Map = SloppyFunctionMapConstant();
+  if ((sfi.flags & 1) != 0) {
+    map = StrictFunctionMapConstant();
+  }
+  return new JSFunction{map: map, properties: EmptyFixedArrayConstant(), elements: EmptyFixedArrayConstant(), shared: sfi, context: context, code: sfi.code};
+}
+
+// ---------------------------------------------------------------- properties and globals
+transitioning builtin JSGetKeyed(o: Object, k: Object): Object {
+  return GetProperty(o, ToName(k));
+}
+
+transitioning builtin JSSetNamed(o: Object, key: String, v: Object): Object {
+  SetProperty(o, key, v);
+  return UndefinedConstant();
+}
+
+transitioning builtin JSSetKeyed(o: Object, k: Object, v: Object): Object {
+  SetProperty(o, ToName(k), v);
+  return UndefinedConstant();
+}
+
+// an own property of a literal (the object is a fresh JSObject)
+builtin JSDefineOwn(o: Object, key: String, v: Object): Object {
+  DefineOwnProperty(UnsafeCast<JSReceiver>(o), key, v);
+  return UndefinedConstant();
+}
+
+transitioning builtin JSDefineOwnKeyed(o: Object, k: Object, v: Object): Object {
+  DefineOwnProperty(UnsafeCast<JSReceiver>(o), ToName(k), v);
+  return UndefinedConstant();
+}
+
+transitioning builtin JSDelete(o: Object, k: Object, strict: bool): Object {
+  return DeleteProperty(o, ToName(k), strict);
+}
+
+transitioning builtin JSHas(k: Object, o: Object): Object {
+  if (!Is<JSReceiver>(o)) {
+    ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", ToString(k), "' in a primitive"));
+  }
+  return HasProperty(ToName(k), o);
+}
+
+transitioning builtin JSStoreGlobal(key: String, v: Object): Object {
+  StoreGlobal(key, v);
+  return UndefinedConstant();
+}
+
+builtin JSLoadGlobalInsideTypeof(key: String): Object {
+  const v: Object = LoadGlobalInsideTypeof(key);
+  if (v == TheHoleConstant()) {
+    return UndefinedConstant();
+  }
+  return v;
+}
+
+builtin JSThrowIfHole(v: Object, key: String): Object {
+  if (v == TheHoleConstant()) deferred {
+    ThrowAccessBeforeInitialization(key);
+  }
+  return UndefinedConstant();
+}
+
+builtin JSNewObject(nullPrototype: bool): Object {
+  return AllocateDictionaryObject(nullPrototype);
+}
+
+// ---------------------------------------------------------------- the program (§5.9)
+// run the program's function; an exception it does not catch is printed as the capture's driver prints it
+transitioning builtin RunMain(main: JSFunction): Object {
+  try {
+    Call0(main, UndefinedConstant());
+  } catch (e: Object) {
+    try {
+      WriteString(1, Concat3("uncaught ", ToString(e), "\n"));
+    } catch (e2: Object) {
+      WriteString(1, "uncaught exception\n");
+    }
+  }
+  return UndefinedConstant();
+}
+
+// what an abort reports on standard error before it stops the program (lib.ts ABORT)
+builtin ReportAbort(reason: int32): void {
+  let what: String = "an internal error";
+  if (reason == 1) {
+    what = "the heap is exhausted";
+  } else if (reason == 2) {
+    what = "a value of a kind this build does not handle";
+  } else if (reason == 4) {
+    what = "the root stack overflowed";
+  } else if (reason == 5) {
+    what = "a feature this build does not support yet";
+  }
+  WriteString(2, Concat3("ctk-js: abort: ", what, "\n"));
+}

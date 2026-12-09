@@ -97,6 +97,18 @@ stack conservatively; references returned to the host stay for the process lifet
 raw C export or an exnref table or global handed to C could hold one (`src/native/runtime.c`, "exceptions"). A tail
 call returns its target to a trampoline (`ctkw_tail_invoke`), which calls it once the caller's frame is gone.
 
+**Imports that cannot throw.** The test after a call is a call into the runtime, and by default every import may throw,
+so every call that can reach an import or a `call_indirect` is tested, in every module. An embedder that links only
+functions that cannot throw says so when it compiles: `importsThrow: false` (`TranslateOptions`, `compileWasm`,
+`compileToSo`). Calls are then tested only where the module's own `throw`, `throw_ref` or `rethrow` can reach, and a
+`call_indirect` only when the module throws or a function reference can enter it from outside (a table or reference
+global imported or exported, a reference result of an import, a reference parameter of an export); a module that throws
+nothing has no test at all. The descriptor records the statement (`CTKW_F_NOTHROW_IMPORTS`), and `ctkw_instantiate`
+then refuses any import that is not a host function: compiled code can throw, a host's C function cannot (it has no
+instance to make an exception with). ctk-c's WASI host links only its own functions, so apps/c compiles every Wasm
+binary this way (the real-world ladder's reference builds, tools/bench's `ours`); the spec runners, the CLI and the
+interpreter do not.
+
 ## Compiling to RV32 and running on the emulator
 
 The RV32 backend (for the ESP32-P4: RV32IMFC, ilp32f) turns a module into a `packages/rv32` code image: bounds checks

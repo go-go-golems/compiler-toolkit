@@ -36,6 +36,9 @@
 //                                   the log of that job, in the request the server says has its outcomes)
 //   npm run gate -- cancel ID… [--force]   another requester's request from another worktree needs --force
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
+//   npm run gate -- db "SELECT …" | report [--since 24h] | pull [FILE] | schema   [--file FILE]
+//                                   the job database (db.ts, CTK-037): every request, job, wait, item and sample;
+//                                   the server's, or a local copy with --file (db-cli.ts, docs/db.md)
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
 //   npm run gate -- dashboard [--port N]   the server's dashboard, forwarded to http://127.0.0.1:N/ (docs/dashboard.md)
 //   npm run gate -- link FILE…|DIR, unlink [NAME…], config   the configuration (config-cmd.ts)
@@ -58,6 +61,7 @@ import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
+import { copyOver, dbCommand } from './db-cli.ts';
 import { etaText, notRun, render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
 import type { Arch, ForecastResult, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
@@ -76,9 +80,10 @@ export async function main(argv: string[]): Promise<number> {
   for (const l of describeConfig(config)) log(l);
   if (cmd === 'server') return serverCommand(argv.slice(1), config);
   if (cmd === 'dashboard') return dashboardCommand(deployment(config, toolIn(config.root)), argv.slice(1));
+  if (cmd === 'db') return db(config, argv.slice(1));
   if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(config, cmd as Event, argv.slice(1));
   if (!['wait', 'status', 'explain', 'ledger', 'log', 'cancel', 'hosts'].includes(cmd)) {
-    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, log, cancel, hosts, server, dashboard, link, unlink, config`);
+    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, log, cancel, hosts, db, server, dashboard, link, unlink, config`);
     return 2;
   }
   // the arguments first: an option the command does not take exits 2 before the server is asked (CTK-033 C5)
@@ -162,6 +167,30 @@ export async function main(argv: string[]): Promise<number> {
         return 0;
     }
     return 2;
+  } finally {
+    c.close();
+    fwd.close();
+  }
+}
+
+/** `gate db …` (db-cli.ts, CTK-037): the job database, the server's or a local file's (`--file`) */
+async function db(config: Config, args: string[]): Promise<number> {
+  if (args.includes('--file')) return dbCommand(args, {});
+  const d = deployment(config, toolIn(config.root));
+  const fwd = await forward(d);
+  const c = await connect(fwd.path);
+  try {
+    const target = d.hosts[d.server.host]?.ssh;
+    return await dbCommand(args, {
+      server: {
+        ask: sql => c.db(sql),
+        snapshot: () => c.dbSnapshot(),
+        copy: (remote, local) => {
+          if (!target) throw new Error(`db pull: the server's host ${d.server.host} has no ssh address in the configuration`);
+          copyOver(SSH, target, remote, local);
+        },
+      },
+    });
   } finally {
     c.close();
     fwd.close();

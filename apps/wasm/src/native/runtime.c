@@ -611,6 +611,10 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
       ctkw_func *f = ex->ptr;
       const ctkw_type *type = &m->types[im->a];
       if (f->typeid != ctkw_type_id(type)) FAIL(CTKW_LINK_ERROR, "incompatible import type: function %.*s", (int)im->name_len, im->name);
+      // compiled code can throw, and this module would not see it: its code has no test after a call to an import
+      if ((m->features & CTKW_F_NOTHROW_IMPORTS) && f->inst)
+        FAIL(CTKW_LINK_ERROR, "import %.*s.%.*s is a function of a compiled module, which can throw; this module was compiled for imports that cannot throw (host functions only)",
+             (int)im->module_len, im->module, (int)im->name_len, im->name);
       if (!f->inst)
         for (uint64_t j = 0; j < type->nparams; j++)
           if (type->params[j] == CTKW_EXNREF) unmanaged_roots = 1;
@@ -715,7 +719,7 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     in->elem_refs[i] = calloc(e->count + 1, sizeof(uint64_t));
     for (uint64_t k = 0; k < e->count; k++) in->elem_refs[i][k] = eval_const(in, e->items[k]);
   }
-  if (m->features & 1) {
+  if (m->features & CTKW_F_BULK_MEMORY) {
     // Wasm 2.0: each active segment is a table.init or memory.init, then dropped; a trap stops there
     for (uint64_t i = 0; i < m->nelems; i++) {
       const ctkw_elemseg *e = &m->elems[i];
@@ -758,7 +762,7 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     texts[ntexts].lo = (uintptr_t)m->text_start;
     texts[ntexts++].hi = (uintptr_t)m->text_end;
   }
-  if (m->features & 2) unmanaged_roots = 1;
+  if (m->features & CTKW_F_C_EXPORTS) unmanaged_roots = 1;
   in->next = instances;
   instances = in;
   *out = in;

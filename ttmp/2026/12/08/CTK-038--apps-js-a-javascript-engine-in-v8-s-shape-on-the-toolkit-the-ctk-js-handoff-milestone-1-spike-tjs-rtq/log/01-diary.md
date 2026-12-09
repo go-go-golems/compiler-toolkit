@@ -1086,3 +1086,78 @@ when done (go-go-parc vault)." (Step 8), and Step 2's request.
 
 ### Code review instructions
 - PR #37; the diary's Steps 2–13 map one-to-one onto its commits.
+
+## Step 15: the packages follow-ups: SsaBuilder.adopt, cold blocks for rtq's deferred, and overflow branches (tjs task 6)
+
+The three items PR #37 left for `packages/` are done, each designed first in a design document of the ticket and then
+built with its tests. A front end now hands its own blocks to mid's SSA builder through a public method. rtq's
+`deferred` marks blocks cold: the toolkit carries the mark through lowerings, the three native backends lay those
+blocks out last, and mid's inliner does not count them. And tjs's overflow checks are mid predicates that x86-64
+selects as the operation and `jo`, measured on `sum`.
+
+### Prompt Context
+**User prompt (verbatim):** "why only 154 of 191? node 24 is because uu doesn't have node 22? You can do the packages
+canges, btw."
+**Assistant interpretation:** Answer the two questions (done in the conversation), then do the three changes to
+`packages/` that the handoff had kept out of scope: SsaBuilder's hook, `deferred` in the backends, tjs task 6.
+**Inferred user intent:** Finish what the milestone deferred only because of scope, on the same branch and PR.
+**Commits (code):** 7c6a22e (design), 721f18f (adopt), b57bd97 (cold blocks), 2580626 (design as built), d29a7b3
+(overflow predicates).
+
+### What I did
+- Design first: `docmgr doc add --ticket CTK-038 --doc-type design-doc` (design-doc/01, "Packages follow-ups"), committed
+  before any code (7c6a22e), with a note at the tjs document's §8.2 that the two-result overflow op is superseded.
+- **SsaBuilder.adopt** (packages/mid/src/ssa.ts): `newBlock` calls it; apps/js's `LabelSsa` subclass is gone (rtq's
+  `Rt` holds a plain `SsaBuilder`), and `RegSsa.newBlock` calls `adopt`. Test: a loop built from `b.block` and `adopt`
+  gives the `newBlock` loop's parameters and results.
+- **Cold blocks**: mid's `COLD` side table (`mid.cold`) and `isCold`. The toolkit now copies a block's side-table
+  entries through `clone` and through `tk.lower` (a value's entries do not cross a lowering); docs/guide.md §12 and the
+  reference say so, and design.md §5 records the decision. x64, a64 and rv32 lay out a block last when it ends in
+  `trapc` or is marked cold. The inliner decides `maxCallee` by a callee's hot size; copies stay cold. rtq's lowering
+  marks a deferred if-body or try label and everything built inside it (`Rt.cold`, `Rt.markCold`).
+- **Overflow predicates** (tjs task 6): `i32.add_overflow`, `i32.sub_overflow`, `i32.mul_overflow` in mid (pure, exact
+  evals, mid-only). `legalizeMid` expands them, reusing the plain op its block computes before the predicate;
+  `legalizeMidWith({ overflow: 'branches' })` keeps branch-only ones. x86-64: `ovf` (value: the operation on r11, then
+  `seto`) and the terminator `bro` (add/imul on r11 or cmp for sub, then `jo`), immediates for constants.
+  `compileMid` keeps them on x86-64 (`overflowBranches: false` turns it off); AArch64 expands. The tjs lowering emits
+  them. New corpus program `overflow.js` (checked add, sub, mul in every operand form).
+- scripts/05-overflow-sum.ts: builds `sum` both ways with a C `bench_run` and checks both against the interpreter.
+
+### What worked
+- `sum`'s loop body, from scripts/05's build: with the predicates `lea ecx, [rax + rdx]; mov r11d, eax; add r11d, edx;
+  jno`; expanded `lea ecx, [rax + rdx]; xor eax, ecx; mov rsi, rdx; xor esi, ecx; and eax, esi; cmp eax, 0; jge`. Both
+  return 2147450880 for sum(65536), as the interpreter does.
+- With `deferred`, rtq's slow region moves after the fast path's `ret` and the branch flips (`jge` to `jl`).
+- Planted faults fail the tests: an inverted `bro` (`sum(1)` traps), a wrong immediate multiply (`triple(715827883)`
+  does not trap); the toolkit's block-entry test fails without the change.
+- Suites: toolkit 52 (sources and dist), mid 67, backend 13, apps/js 156 + 25 skipped on node 24 and 181 on node
+  22.23.5, each in both modes. Gate r1674: `PASS test ctk-038/js (r1674) … after 2:23: 812 items`; apps/js 156 (25
+  skipped) on uu and bling.
+
+### What didn't work
+- scripts/05's first build: `Error: sum(0, 10) is 0 on the interpreter, not 45`. `sum` takes one parameter (n), no
+  receiver; fixed.
+- `tjs.test.ts`: `34 !== 26`, the corpus's count of integer functions, which the new program raises by 8.
+- The design doc's first version had each backend's selection copy the cold mark; the toolkit's lowering does it once
+  (2580626 records the change).
+- The timed run of `sum` on uu (r1693) was cancelled at the user's request after 44 minutes in the queue: "cancel the
+  timing run on gate, we don't care" and "we don't care about timing for any of this work, only once significantly
+  bigger packages start working". The instruction counts above are the result; no times were taken.
+
+### What I learned
+- No GVN runs after `legalizeMid`, so an expansion there must reuse the existing plain op itself or compute it twice.
+- `at(n)` in .gate.d is a minimum; apps/js's is 156 now.
+
+### What warrants a second pair of eyes
+- `tk.lower` copying block side-table entries is a toolkit behaviour change (additive; documented in the guide and in
+  design.md's decisions).
+- `bro` uses r11 inside a terminator, as `brinb` already does.
+
+### What should be done in the future
+- AArch64's selection of the predicates (`adds wzr` / `b.vs`, `smull` + compare).
+- The follow-on work is CTK-039 to CTK-045 (compiling all of ign), planned and started 2026-12-08.
+
+### Code review instructions
+- packages/mid/src/{ssa,ir,legalize,verify}.ts and opt/inline.ts; packages/toolkit/src/{ir,lower}.ts;
+  packages/backend/src/{compile.ts,x64/{ir,select,emit}.ts,*/emit.ts}; apps/js/src/{lower.ts,rtq/{lib,lower}.ts}.
+- `node --conditions=ctk-source ttmp/…/scripts/05-overflow-sum.ts build --dir /tmp/x` prints both loops.

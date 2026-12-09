@@ -446,3 +446,14 @@ fib, gcd, mixed, nested, oddballs, overflow, sum) is compiled, which is the done
 ### What I learned
 - The largest refusal is `closure` (25): every top level, and functions that make closures; then strings (16), then
   objects and arrays. CTK-041 (closures, strings) and CTK-042 (objects, arrays) remove most of them.
+
+## Step 8: the checkpoint
+
+`npm run gate -- checkpoint --base fdea7d4` on 38c511d (tree 04a271e2989fd2db), native engines only: **r1801 PASS**
+after 4:38, 17 items (3 run, 14 already proven). apps/js: `checks-off 180 (28 skipped), checks-on 180 (28 skipped)`
+on uu (x64) and on bling (arm64); every other workspace's tests passed (toolkit 52, mid 67, backend 13, apps/c 223,
+apps/wasm 272 on x64 and 274 on arm64, tools/gate 211, …). The client printed `gate: the connection closed` after
+submitting; `npm run gate -- wait r1801` gave the verdict. Earlier: r1769 (`test`, on 4c6c61e) PASS.
+
+Commits of the ticket: e934e08 (design), 6449846 (rtq), 4c6c61e (the baseline), 96d1870 (§4.9 and generic-only
+mode), 38c511d (coverage, tasks, changelog), and this diary entry.

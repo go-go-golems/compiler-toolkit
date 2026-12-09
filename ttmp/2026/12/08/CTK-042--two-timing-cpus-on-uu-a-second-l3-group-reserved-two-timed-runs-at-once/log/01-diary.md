@@ -278,3 +278,29 @@ Both fixes are in commit 2df330e. The gate's tests: 258 of 258.
 **Main merged in.** Main had gained PRs #39, #40 and #41 (CTK-JS-001 and 002, the JS plan). One conflict, in
 `same-plans.test.ts`: main added a sentence to difference 5 (apps/js's package ladder, `ladder/js`), and both were
 kept. Every workspace's test script still passes `CTK_TEST_JOBS`. The gate's tests: 258 of 258.
+
+**The `pr` gate on df25cc3**, after redeploying the server on that tree (the review fix changed the scheduler):
+
+    PASS  pr ctk-042/two-timing-cpus (r2144) on tree af6ae2340f0a51f3 after 53:41: 6005 items, 6005 run, 0 shared, 0 already proven
+
+It took 53:41, against about 30 minutes expected.
+- **What ran beside it.** CTK-JS agents' requests ran at the same time: r2203 (`pr`), and r2213, r2254 and r2290
+  (checkpoints, which rank above a `pr`).
+- **Why the real-world jobs waited.** r2144's last real-world jobs (xz, zstd) waited 30 to 40 minutes for cores. Their
+  waiting reason was `waiting for 0.89 cores on uu (charged 0.89, given 2, as measured) (and 2 kept for test work)`.
+- **uu was booked, not busy.** From `host_samples`, in ten-minute steps:
+
+  | from (UTC) | busy threads (of 32) | charged | CPU pressure |
+  |---|---|---|---|
+  | 04:06 | 20.8 | 13.8 | 1 % |
+  | 04:10 | 16.9 | 13.2 | 0 % |
+  | 04:20 | 15.7 | 13.5 | 0 % |
+  | 04:30 | 17.1 | 13.4 | 0 % |
+  | 04:40 | 11.0 | 12.3 | 0 % |
+
+  The jobs were charged about 13.4 of the 14 cores they may take (2 kept for `test` work). Only 16 to 21 of the 32
+  hardware threads were busy, and CPU pressure stayed at 0 to 1 %. The charge, 1.1 × a suite's 90th-percentile
+  threads, is the 90th percentile of every job at once, which they rarely reach together. A finding to tune later: for
+  example, admit beyond the charges while CPU pressure is low, or charge nearer the mean.
+
+PR #42's description has the gate line; both review comments have replies.

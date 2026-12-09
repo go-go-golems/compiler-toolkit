@@ -202,3 +202,28 @@ only in case, and its octal escapes (`\101`) never reached the 32 threshold. Add
 to the test on every engine, and `\400 \377 \777 \08 \39` to the generator's escapes. The test still passes on all
 three engines. Rerun of the two (`--only 4,7`): fault 4 CAUGHT, 8 differences (`/(a)\1/i` on "aA"); fault 7 CAUGHT, 12
 differences (a generated pattern with `\777`). All 12 planted faults now fail the tests.
+
+## Step 5: Merge 2, a defect verifySSA found, the full tests
+
+### What I did
+
+- **Merge 2**: `git fetch origin`. A direct `git merge origin/main` (ba858da) conflicted in ten files, most of them
+  between main and CTK-JS-003's own files (`.gate.d/10-suites-packages.ts`, `runtime/generic.rtq`, `src/rtq/lib.ts`,
+  `test/generic.test.ts`, `test/interpret.ts`, designs). CTK-JS-003's head (b5e96d4, "after main's merge") had resolved
+  them, so I aborted and merged `origin/ctk-js-003/strings-functions` first: one conflict, this ticket's design's
+  done-when line, taken in CTK-JS-003's (the coordinator's) wording → `5b77298`. Then `git merge origin/main`:
+  "Already up to date".
+- **Name clashes**: CTK-JS-003's new `conversions.rtq` declares `IsDecimalDigit` and `ParseDecimal`
+  (`regexp.rtq:223:1: IsDecimalDigit is declared twice`). The engine's generic-sounding helpers now carry a `Re` prefix
+  (`ReWord`, `RePeek`, `ReEmit`, `ReIsDecimalDigit`, `ReParseDecimal`, …), in the fault script's anchors too (all 12
+  checked present).
+- **A defect the full test found**: `CTK_TEST_JOBS=4 npm test` failed in other files (conversions, generic-builtins),
+  whose image module runs `tk.std.verifySSA`: `verify-ssa: ParseGroup: 2 problems / Refuse_return81 has no terminator`.
+  `Refuse` was a macro returning `never`; rtq's inlining of such a macro leaves its return block without a terminator
+  (the call never returns; the block is dead but malformed). `Refuse` is now a builtin. My harness did not verify SSA;
+  `regexpProgram` now applies `tk.std.verifySSA` too. (For CTK-JS-003 / rtq: a `never` macro called as a statement
+  produces an unterminated return block.)
+- I stopped my first full run by its own process tree (a broad `pkill -f "node --conditions=ctk-source --test"` was
+  refused by the permission classifier, rightly: other agents run such tests).
+- `CTK_TEST_JOBS=4 npm test` in apps/js after the fix: checks off `tests 300, pass 300, fail 0`; checks on
+  `tests 300, pass 299, skipped 1` (mid's regexp run, by design), `EXIT 0`.

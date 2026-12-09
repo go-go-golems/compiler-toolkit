@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { tk } from '@go-go-golems/compiler-toolkit';
 import { removeDeadFunctions } from '@go-go-golems/ctk-mid';
 import { Image, RuntimeModule, TAGGING, captureNode, compileRtq, runtimeSources } from '../src/index.ts';
 import { runWhole } from '../src/engines.ts';
@@ -208,6 +209,7 @@ export function regexpProgram(cases: Case[]): WholeProgram {
   m.memory.start = base + ROOT_STACK_BYTES;
   m.memory.pages = Math.ceil((m.memory.start + (16 << 20)) / 65536);
   const { ir, shell, names } = m.finish();
+  ir.apply(tk.std.verifySSA);
   removeDeadFunctions(shell, ir);
   return { ir, shell, names, module: m, image } as unknown as WholeProgram;
 }

@@ -20,17 +20,17 @@ import { censusCases, cornerCases, errorCases, generatedCases, stackCases } from
 
 const FILE = join(RUNTIME_DIR, 'regexp.rtq');
 const FAULTS: { name: string; from: string; to: string }[] = [
-  { name: 'empty check never fails (CHECK_PROGRESS)', from: 'if (pos == Word(st, Word(prog, pc + 1)) && (counter < 0', to: 'if (false && pos == Word(st, Word(prog, pc + 1)) && (counter < 0' },
+  { name: 'empty check never fails (CHECK_PROGRESS)', from: 'if (pos == ReWord(st, ReWord(prog, pc + 1)) && (counter < 0', to: 'if (false && pos == ReWord(st, ReWord(prog, pc + 1)) && (counter < 0' },
   { name: 'non-ASCII canonicalization off (the case table unused)', from: 'return (u + SeqCharAt(t, k + 2)) & 65535;', to: 'return u;' },
   { name: 'negative lookahead acts as positive', from: '        kind = 2;\n', to: '        kind = 1;\n' },
-  { name: "a class's last range ignored (binary search bound)", from: '  let hi: int32 = n - 1;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < Word(a, at + 2 * mid))', to: '  let hi: int32 = n - 2;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < Word(a, at + 2 * mid))' },
+  { name: "a class's last range ignored (binary search bound)", from: '  let hi: int32 = n - 1;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < ReWord(a, at + 2 * mid))', to: '  let hi: int32 = n - 2;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < ReWord(a, at + 2 * mid))' },
   { name: 'backreference with i compares exactly', from: 'if (a != b && (op == OpBackref() || Canonicalize(a) != Canonicalize(b)))', to: 'if (a != b)' },
   { name: 'stack overflow retried from p + 1 instead of p', from: '      st = AllocateWords(size, 0);\n      continue;', to: '      st = AllocateWords(size, 0);\n      p = p + 1;\n      continue;' },
   { name: 'message typo: Unterminated group', from: '"Unterminated group"', to: '"Unterminated groups"' },
-  { name: 'legacy octal takes three digits up to 0777', from: 'if (v < 32 && IsOctalDigit(Peek(c)))', to: 'if (v < 64 && IsOctalDigit(Peek(c)))' },
+  { name: 'legacy octal takes three digits up to 0777', from: 'if (v < 32 && ReIsOctalDigit(RePeek(c)))', to: 'if (v < 64 && ReIsOctalDigit(RePeek(c)))' },
   { name: "quantified group's captures not reset per iteration", from: 'const captures: bool = resetTo > resetFrom;', to: 'const captures: bool = false && resetTo > resetFrom;' },
-  { name: 'counted loop greedy and lazy swapped', from: '} else if (Word(prog, pc + 4) == 0) {', to: '} else if (Word(prog, pc + 4) == 1) {' },
-  { name: 'm flag ignored for ^', from: 'if (pos == 0 || (op == OpLineStartM() && IsLineTerminator(SeqCharAt(s, pos - 1)))) {', to: 'if (pos == 0) {' },
+  { name: 'counted loop greedy and lazy swapped', from: '} else if (ReWord(prog, pc + 4) == 0) {', to: '} else if (ReWord(prog, pc + 4) == 1) {' },
+  { name: 'm flag ignored for ^', from: 'if (pos == 0 || (op == OpLineStartM() && ReIsLineTerminator(SeqCharAt(s, pos - 1)))) {', to: 'if (pos == 0) {' },
   { name: 'backreference \\n to a group past the count taken as a backreference', from: '    if (n <= c.captureTotal) {', to: '    if (n <= c.captureTotal + 1) {' },
 ];
 

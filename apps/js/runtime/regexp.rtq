@@ -36,10 +36,10 @@ class RegExpCompiler extends HeapObject {
 }
 
 // ---------------------------------------------------------------- words
-macro Word(a: FixedArray, i: int32): int32 {
+macro ReWord(a: FixedArray, i: int32): int32 {
   return SmiUntag(UnsafeCast<Smi>(a.objects[i]));
 }
-macro SetWord(a: FixedArray, i: int32, v: int32): void {
+macro ReSetWord(a: FixedArray, i: int32, v: int32): void {
   a.objects[i] = SmiTag(v);
 }
 // a FixedArray of n words, each `fill`
@@ -214,19 +214,19 @@ macro RegExpInfinity(): int32 {
 }
 
 // ---------------------------------------------------------------- characters
-macro IsLineTerminator(u: int32): bool {
+macro ReIsLineTerminator(u: int32): bool {
   return u == 10 || u == 13 || u == 8232 || u == 8233;
 }
-macro IsWordUnit(u: int32): bool {
+macro ReIsWordUnit(u: int32): bool {
   return (u >= 97 && u <= 122) || (u >= 65 && u <= 90) || (u >= 48 && u <= 57) || u == 95;
 }
-macro IsDecimalDigit(u: int32): bool {
+macro ReIsDecimalDigit(u: int32): bool {
   return u >= 48 && u <= 57;
 }
-macro IsOctalDigit(u: int32): bool {
+macro ReIsOctalDigit(u: int32): bool {
   return u >= 48 && u <= 55;
 }
-macro HexValue(u: int32): int32 {
+macro ReHexValue(u: int32): int32 {
   if (u >= 48 && u <= 57) {
     return u - 48;
   }
@@ -280,7 +280,7 @@ builtin RegExpSyntaxError(c: RegExpCompiler, reason: String): never {
   const m: String = Concat5("Invalid regular expression: /", c.pattern, "/", c.flagText, ": ");
   Throw(NewError(SyntaxErrorMap(), StringAdd(m, reason)));
 }
-macro Refuse(c: RegExpCompiler, feature: String): never {
+builtin Refuse(c: RegExpCompiler, feature: String): never {
   RegExpSyntaxError(c, StringAdd(feature, " is not supported by this engine"));
 }
 
@@ -299,19 +299,19 @@ builtin GrowCode(c: RegExpCompiler, need: int32): void {
   }
   c.code = a;
 }
-macro Emit(c: RegExpCompiler, w: int32): void {
+macro ReEmit(c: RegExpCompiler, w: int32): void {
   if (c.emitted >= c.code.length) {
     GrowCode(c, c.emitted + 1);
   }
-  SetWord(c.code, c.emitted, w);
+  ReSetWord(c.code, c.emitted, w);
   c.emitted = c.emitted + 1;
 }
-macro Emit2(c: RegExpCompiler, a: int32, b: int32): void {
-  Emit(c, a);
-  Emit(c, b);
+macro ReEmit2(c: RegExpCompiler, a: int32, b: int32): void {
+  ReEmit(c, a);
+  ReEmit(c, b);
 }
 macro SetCodeWord(c: RegExpCompiler, at: int32, w: int32): void {
-  SetWord(c.code, at, w);
+  ReSetWord(c.code, at, w);
 }
 // make room for n words at `at`: the code from `at` on moves up by n (its jumps are relative, so it moves unchanged)
 builtin InsertWords(c: RegExpCompiler, at: int32, n: int32): void {
@@ -328,9 +328,9 @@ builtin InsertWords(c: RegExpCompiler, at: int32, n: int32): void {
 }
 macro EmitChar(c: RegExpCompiler, u: int32): void {
   if ((c.flags & FlagIgnoreCase()) != 0) {
-    Emit2(c, OpCharI(), Canonicalize(u));
+    ReEmit2(c, OpCharI(), Canonicalize(u));
   } else {
-    Emit2(c, OpChar(), u);
+    ReEmit2(c, OpChar(), u);
   }
 }
 macro NewRegister(c: RegExpCompiler): int32 {
@@ -340,20 +340,20 @@ macro NewRegister(c: RegExpCompiler): int32 {
 }
 
 // ---------------------------------------------------------------- the pattern
-macro Peek(c: RegExpCompiler): int32 {
+macro RePeek(c: RegExpCompiler): int32 {
   if (c.pos < c.length) {
     return SeqCharAt(c.pattern, c.pos);
   }
   return -1;
 }
-macro PeekAt(c: RegExpCompiler, k: int32): int32 {
+macro RePeekAt(c: RegExpCompiler, k: int32): int32 {
   const i: int32 = c.pos + k;
   if (i < c.length) {
     return SeqCharAt(c.pattern, i);
   }
   return -1;
 }
-macro Advance(c: RegExpCompiler, k: int32): void {
+macro ReAdvance(c: RegExpCompiler, k: int32): void {
   c.pos = c.pos + k;
 }
 
@@ -394,8 +394,8 @@ macro AddRange(c: RegExpCompiler, from: int32, to: int32): void {
   if (c.rangeCount * 2 + 2 > c.ranges.length) {
     GrowRanges(c);
   }
-  SetWord(c.ranges, c.rangeCount * 2, from);
-  SetWord(c.ranges, c.rangeCount * 2 + 1, to);
+  ReSetWord(c.ranges, c.rangeCount * 2, from);
+  ReSetWord(c.ranges, c.rangeCount * 2 + 1, to);
   c.rangeCount = c.rangeCount + 1;
 }
 builtin GrowRanges(c: RegExpCompiler): void {
@@ -484,30 +484,30 @@ builtin SortRanges(c: RegExpCompiler): void {
   const n: int32 = c.rangeCount;
   let i: int32 = 1;
   while (i < n) {
-    const from: int32 = Word(r, 2 * i);
-    const to: int32 = Word(r, 2 * i + 1);
+    const from: int32 = ReWord(r, 2 * i);
+    const to: int32 = ReWord(r, 2 * i + 1);
     let j: int32 = i - 1;
-    while (j >= 0 && Word(r, 2 * j) > from) {
+    while (j >= 0 && ReWord(r, 2 * j) > from) {
       r.objects[2 * j + 2] = r.objects[2 * j];
       r.objects[2 * j + 3] = r.objects[2 * j + 1];
       j = j - 1;
     }
-    SetWord(r, 2 * j + 2, from);
-    SetWord(r, 2 * j + 3, to);
+    ReSetWord(r, 2 * j + 2, from);
+    ReSetWord(r, 2 * j + 3, to);
     i = i + 1;
   }
   let k: int32 = 0;
   i = 0;
   while (i < n) {
-    const from: int32 = Word(r, 2 * i);
-    const to: int32 = Word(r, 2 * i + 1);
-    if (k > 0 && from <= Word(r, 2 * k - 1) + 1) {
-      if (to > Word(r, 2 * k - 1)) {
-        SetWord(r, 2 * k - 1, to);
+    const from: int32 = ReWord(r, 2 * i);
+    const to: int32 = ReWord(r, 2 * i + 1);
+    if (k > 0 && from <= ReWord(r, 2 * k - 1) + 1) {
+      if (to > ReWord(r, 2 * k - 1)) {
+        ReSetWord(r, 2 * k - 1, to);
       }
     } else {
-      SetWord(r, 2 * k, from);
-      SetWord(r, 2 * k + 1, to);
+      ReSetWord(r, 2 * k, from);
+      ReSetWord(r, 2 * k + 1, to);
       k = k + 1;
     }
     i = i + 1;
@@ -516,14 +516,14 @@ builtin SortRanges(c: RegExpCompiler): void {
 }
 
 // whether u is in the first n ranges of a sorted, merged list (words from `at` of `a`)
-macro InRanges(a: FixedArray, at: int32, n: int32, u: int32): bool {
+macro ReInRanges(a: FixedArray, at: int32, n: int32, u: int32): bool {
   let lo: int32 = 0;
   let hi: int32 = n - 1;
   while (lo <= hi) {
     const mid: int32 = (lo + hi) >> 1;
-    if (u < Word(a, at + 2 * mid)) {
+    if (u < ReWord(a, at + 2 * mid)) {
       hi = mid - 1;
-    } else if (u > Word(a, at + 2 * mid + 1)) {
+    } else if (u > ReWord(a, at + 2 * mid + 1)) {
       lo = mid + 1;
     } else {
       return true;
@@ -545,7 +545,7 @@ builtin CloseRangesUnderCase(c: RegExpCompiler): void {
     const stride: int32 = SeqCharAt(t, 4 * k + 3);
     let u: int32 = from;
     while (u <= to) {
-      if (InRanges(c.ranges, 0, n, u)) {
+      if (ReInRanges(c.ranges, 0, n, u)) {
         const v: int32 = (u + delta) & 65535;
         AddRange(c, v, v);
       }
@@ -568,10 +568,10 @@ builtin EmitClass(c: RegExpCompiler, negate: bool): void {
     op = op + 1;
   }
   const n: int32 = c.rangeCount;
-  Emit2(c, op, n);
+  ReEmit2(c, op, n);
   let i: int32 = 0;
   while (i < 2 * n) {
-    Emit(c, Word(c.ranges, i));
+    ReEmit(c, ReWord(c.ranges, i));
     i = i + 1;
   }
 }
@@ -579,33 +579,33 @@ builtin EmitClass(c: RegExpCompiler, negate: bool): void {
 // ---------------------------------------------------------------- escapes
 // up to three octal digits with a value below 256 (Annex B LegacyOctalEscapeSequence; V8's ParseOctalLiteral), from
 // the position, which is at an octal digit
-macro ParseOctal(c: RegExpCompiler): int32 {
-  let v: int32 = Peek(c) - 48;
-  Advance(c, 1);
-  if (IsOctalDigit(Peek(c))) {
-    v = v * 8 + Peek(c) - 48;
-    Advance(c, 1);
-    if (v < 32 && IsOctalDigit(Peek(c))) {
-      v = v * 8 + Peek(c) - 48;
-      Advance(c, 1);
+macro ReParseOctal(c: RegExpCompiler): int32 {
+  let v: int32 = RePeek(c) - 48;
+  ReAdvance(c, 1);
+  if (ReIsOctalDigit(RePeek(c))) {
+    v = v * 8 + RePeek(c) - 48;
+    ReAdvance(c, 1);
+    if (v < 32 && ReIsOctalDigit(RePeek(c))) {
+      v = v * 8 + RePeek(c) - 48;
+      ReAdvance(c, 1);
     }
   }
   return v;
 }
 
 // n hexadecimal digits at the position: their value, the position after them; else -1, the position unchanged
-macro ParseHex(c: RegExpCompiler, n: int32): int32 {
+macro ReParseHex(c: RegExpCompiler, n: int32): int32 {
   let v: int32 = 0;
   let i: int32 = 0;
   while (i < n) {
-    const h: int32 = HexValue(PeekAt(c, i));
+    const h: int32 = ReHexValue(RePeekAt(c, i));
     if (h < 0) {
       return -1;
     }
     v = v * 16 + h;
     i = i + 1;
   }
-  Advance(c, n);
+  ReAdvance(c, n);
   return v;
 }
 
@@ -613,81 +613,81 @@ macro ParseHex(c: RegExpCompiler, n: int32): int32 {
 // class, \c also takes a digit or _ (ClassControlLetter). A \c without a control letter is the backslash itself, the
 // position after it (the c is parsed next, V8's rule).
 builtin ParseCharacterEscape(c: RegExpCompiler, inClass: bool): int32 {
-  const u: int32 = PeekAt(c, 1);
+  const u: int32 = RePeekAt(c, 1);
   if (u == 102) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return 12;
   }
   if (u == 110) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return 10;
   }
   if (u == 114) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return 13;
   }
   if (u == 116) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return 9;
   }
   if (u == 118) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return 11;
   }
   if (u == 99) {
-    const l: int32 = PeekAt(c, 2);
+    const l: int32 = RePeekAt(c, 2);
     const letter: int32 = l & -33;
     if (letter >= 65 && letter <= 90) {
-      Advance(c, 3);
+      ReAdvance(c, 3);
       return l & 31;
     }
-    if (inClass && (IsDecimalDigit(l) || l == 95)) {
-      Advance(c, 3);
+    if (inClass && (ReIsDecimalDigit(l) || l == 95)) {
+      ReAdvance(c, 3);
       return l & 31;
     }
-    Advance(c, 1);
+    ReAdvance(c, 1);
     return 92;
   }
-  if (u == 48 && !IsDecimalDigit(PeekAt(c, 2))) {
-    Advance(c, 2);
+  if (u == 48 && !ReIsDecimalDigit(RePeekAt(c, 2))) {
+    ReAdvance(c, 2);
     return 0;
   }
-  if (IsOctalDigit(u)) {
-    Advance(c, 1);
-    return ParseOctal(c);
+  if (ReIsOctalDigit(u)) {
+    ReAdvance(c, 1);
+    return ReParseOctal(c);
   }
   if (u == 120) {
-    Advance(c, 2);
-    const v: int32 = ParseHex(c, 2);
+    ReAdvance(c, 2);
+    const v: int32 = ReParseHex(c, 2);
     if (v >= 0) {
       return v;
     }
     return 120;
   }
   if (u == 117) {
-    Advance(c, 2);
-    const v: int32 = ParseHex(c, 4);
+    ReAdvance(c, 2);
+    const v: int32 = ReParseHex(c, 4);
     if (v >= 0) {
       return v;
     }
     return 117;
   }
   // an identity escape: the unit itself
-  Advance(c, 2);
+  ReAdvance(c, 2);
   return u;
 }
 
 // a decimal number of at least one digit at the position, clamped to RegExpInfinity; the position after it
-macro ParseDecimal(c: RegExpCompiler): int32 {
+macro ReParseDecimal(c: RegExpCompiler): int32 {
   let v: int32 = 0;
-  while (IsDecimalDigit(Peek(c))) {
-    const d: int32 = Peek(c) - 48;
+  while (ReIsDecimalDigit(RePeek(c))) {
+    const d: int32 = RePeek(c) - 48;
     if (v > (RegExpInfinity() - d) / 10) {
       v = RegExpInfinity();
     } else {
       v = v * 10 + d;
     }
-    Advance(c, 1);
+    ReAdvance(c, 1);
   }
   return v;
 }
@@ -696,30 +696,30 @@ macro ParseDecimal(c: RegExpCompiler): int32 {
 // after it; else false, the position unchanged
 builtin ParseInterval(c: RegExpCompiler): bool {
   const start: int32 = c.pos;
-  Advance(c, 1);
-  if (!IsDecimalDigit(Peek(c))) {
+  ReAdvance(c, 1);
+  if (!ReIsDecimalDigit(RePeek(c))) {
     c.pos = start;
     return false;
   }
-  const min: int32 = ParseDecimal(c);
+  const min: int32 = ReParseDecimal(c);
   let max: int32 = min;
-  if (Peek(c) == 44) {
-    Advance(c, 1);
-    if (Peek(c) == 125) {
+  if (RePeek(c) == 44) {
+    ReAdvance(c, 1);
+    if (RePeek(c) == 125) {
       max = RegExpInfinity();
     } else {
-      if (!IsDecimalDigit(Peek(c))) {
+      if (!ReIsDecimalDigit(RePeek(c))) {
         c.pos = start;
         return false;
       }
-      max = ParseDecimal(c);
+      max = ReParseDecimal(c);
     }
   }
-  if (Peek(c) != 125) {
+  if (RePeek(c) != 125) {
     c.pos = start;
     return false;
   }
-  Advance(c, 1);
+  ReAdvance(c, 1);
   c.quantMin = min;
   c.quantMax = max;
   return true;
@@ -734,11 +734,11 @@ builtin ParseDisjunction(c: RegExpCompiler): bool {
   let altStart: int32 = c.emitted;
   let chain: int32 = -1;
   let empty: bool = ParseAlternative(c);
-  while (Peek(c) == 124) {
-    Advance(c, 1);
+  while (RePeek(c) == 124) {
+    ReAdvance(c, 1);
     InsertWords(c, altStart, 2);
     SetCodeWord(c, altStart, OpSplitGreedy());
-    Emit2(c, OpJump(), chain);
+    ReEmit2(c, OpJump(), chain);
     chain = c.emitted - 2;
     SetCodeWord(c, altStart + 1, c.emitted - altStart);
     altStart = c.emitted;
@@ -746,7 +746,7 @@ builtin ParseDisjunction(c: RegExpCompiler): bool {
     empty = empty || e;
   }
   while (chain >= 0) {
-    const next: int32 = Word(c.code, chain + 1);
+    const next: int32 = ReWord(c.code, chain + 1);
     SetCodeWord(c, chain + 1, c.emitted - chain);
     chain = next;
   }
@@ -756,7 +756,7 @@ builtin ParseDisjunction(c: RegExpCompiler): bool {
 builtin ParseAlternative(c: RegExpCompiler): bool {
   let empty: bool = true;
   while (true) {
-    const u: int32 = Peek(c);
+    const u: int32 = RePeek(c);
     if (u == -1 || u == 124 || u == 41) {
       break;
     }
@@ -771,36 +771,36 @@ builtin ParseAlternative(c: RegExpCompiler): bool {
 builtin ParseTerm(c: RegExpCompiler): bool {
   const atomStart: int32 = c.emitted;
   const captureStart: int32 = c.captureNext;
-  const u: int32 = Peek(c);
+  const u: int32 = RePeek(c);
   const multiline: bool = (c.flags & FlagMultiline()) != 0;
   let empty: bool = false;
   // the assertions ^ $ \b \B: not quantifiable (a quantifier after one is "Nothing to repeat" in the next term)
   if (u == 94) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     if (multiline) {
-      Emit(c, OpLineStartM());
+      ReEmit(c, OpLineStartM());
     } else {
-      Emit(c, OpLineStart());
+      ReEmit(c, OpLineStart());
     }
     return true;
   }
   if (u == 36) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     if (multiline) {
-      Emit(c, OpLineEndM());
+      ReEmit(c, OpLineEndM());
     } else {
-      Emit(c, OpLineEnd());
+      ReEmit(c, OpLineEnd());
     }
     return true;
   }
-  if (u == 92 && PeekAt(c, 1) == 98) {
-    Advance(c, 2);
-    Emit(c, OpWordBoundary());
+  if (u == 92 && RePeekAt(c, 1) == 98) {
+    ReAdvance(c, 2);
+    ReEmit(c, OpWordBoundary());
     return true;
   }
-  if (u == 92 && PeekAt(c, 1) == 66) {
-    Advance(c, 2);
-    Emit(c, OpNotWordBoundary());
+  if (u == 92 && RePeekAt(c, 1) == 66) {
+    ReAdvance(c, 2);
+    ReEmit(c, OpNotWordBoundary());
     return true;
   }
   if (u == 40) {
@@ -808,11 +808,11 @@ builtin ParseTerm(c: RegExpCompiler): bool {
   } else if (u == 92) {
     empty = ParseAtomEscape(c);
   } else if (u == 46) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     if ((c.flags & FlagDotAll()) != 0) {
-      Emit(c, OpAnyAll());
+      ReEmit(c, OpAnyAll());
     } else {
-      Emit(c, OpAny());
+      ReEmit(c, OpAny());
     }
   } else if (u == 91) {
     ParseClass(c);
@@ -822,7 +822,7 @@ builtin ParseTerm(c: RegExpCompiler): bool {
     RegExpSyntaxError(c, "Nothing to repeat");
   } else {
     // a pattern character; ] { } stand for themselves without u
-    Advance(c, 1);
+    ReAdvance(c, 1);
     EmitChar(c, u);
   }
   return ParseQuantifier(c, atomStart, captureStart, empty);
@@ -830,18 +830,18 @@ builtin ParseTerm(c: RegExpCompiler): bool {
 
 // the quantifier after an atom, if any: the atom's code wrapped (§5.1.3); whether the term can match empty
 builtin ParseQuantifier(c: RegExpCompiler, atomStart: int32, captureStart: int32, empty: bool): bool {
-  const u: int32 = Peek(c);
+  const u: int32 = RePeek(c);
   let min: int32 = 0;
   let max: int32 = 0;
   if (u == 42) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     max = RegExpInfinity();
   } else if (u == 43) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     min = 1;
     max = RegExpInfinity();
   } else if (u == 63) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     max = 1;
   } else if (u == 123 && ParseInterval(c)) {
     min = c.quantMin;
@@ -853,8 +853,8 @@ builtin ParseQuantifier(c: RegExpCompiler, atomStart: int32, captureStart: int32
     return empty;
   }
   let lazy: bool = false;
-  if (Peek(c) == 63) {
-    Advance(c, 1);
+  if (RePeek(c) == 63) {
+    ReAdvance(c, 1);
     lazy = true;
   }
   EmitQuantifier(c, atomStart, captureStart, empty, min, max, lazy);
@@ -896,11 +896,11 @@ builtin EmitQuantifier(c: RegExpCompiler, atomStart: int32, captureStart: int32,
       SetCodeWord(c, at + 2, resetTo);
     }
     if (empty) {
-      Emit2(c, OpCheckProgress(), position);
-      Emit2(c, -1, 0);
+      ReEmit2(c, OpCheckProgress(), position);
+      ReEmit2(c, -1, 0);
     }
     if (max != 1) {
-      Emit2(c, OpJump(), atomStart - c.emitted);
+      ReEmit2(c, OpJump(), atomStart - c.emitted);
     }
     if (lazy) {
       SetCodeWord(c, atomStart, OpSplitLazy());
@@ -937,44 +937,44 @@ builtin EmitQuantifier(c: RegExpCompiler, atomStart: int32, captureStart: int32,
     SetCodeWord(c, at + 2, resetTo);
   }
   if (empty) {
-    Emit2(c, OpCheckProgress(), position);
-    Emit2(c, counter, min);
+    ReEmit2(c, OpCheckProgress(), position);
+    ReEmit2(c, counter, min);
   }
-  Emit2(c, OpLoopBack(), counter);
-  Emit(c, head - (c.emitted - 2));
+  ReEmit2(c, OpLoopBack(), counter);
+  ReEmit(c, head - (c.emitted - 2));
   SetCodeWord(c, head + 5, c.emitted - head);
 }
 
 // a group, the position at its '(': (…) (?:…) (?=…) (?!…); lookbehind and named groups refused
 builtin ParseGroup(c: RegExpCompiler): bool {
-  Advance(c, 1);
+  ReAdvance(c, 1);
   c.depth = c.depth + 1;
   if (c.depth > 256) {
     RegExpSyntaxError(c, "Regular expression too large");
   }
   let empty: bool = true;
-  if (Peek(c) == 63) {
-    const k: int32 = PeekAt(c, 1);
+  if (RePeek(c) == 63) {
+    const k: int32 = RePeekAt(c, 1);
     if (k == 58) {
-      Advance(c, 2);
+      ReAdvance(c, 2);
       empty = ParseDisjunction(c);
     } else if (k == 61 || k == 33) {
-      Advance(c, 2);
+      ReAdvance(c, 2);
       const at: int32 = c.emitted;
       if (k == 61) {
-        Emit2(c, OpLookahead(), 0);
+        ReEmit2(c, OpLookahead(), 0);
       } else {
-        Emit2(c, OpNegativeLookahead(), 0);
+        ReEmit2(c, OpNegativeLookahead(), 0);
       }
       ParseDisjunction(c);
-      Emit(c, OpLookaheadEnd());
+      ReEmit(c, OpLookaheadEnd());
       SetCodeWord(c, at + 1, c.emitted - at);
     } else if (k == 60) {
-      const l: int32 = PeekAt(c, 2);
+      const l: int32 = RePeekAt(c, 2);
       if (l == 61 || l == 33) {
         Refuse(c, "Lookbehind");
       }
-      Advance(c, 2);
+      ReAdvance(c, 2);
       ParseGroupName(c);
       Refuse(c, "Named capture groups");
     } else {
@@ -986,14 +986,14 @@ builtin ParseGroup(c: RegExpCompiler): bool {
     }
     const index: int32 = c.captureNext;
     c.captureNext = index + 1;
-    Emit2(c, OpSave(), 2 * index);
+    ReEmit2(c, OpSave(), 2 * index);
     empty = ParseDisjunction(c);
-    Emit2(c, OpSave(), 2 * index + 1);
+    ReEmit2(c, OpSave(), 2 * index + 1);
   }
-  if (Peek(c) != 41) {
+  if (RePeek(c) != 41) {
     RegExpSyntaxError(c, "Unterminated group");
   }
-  Advance(c, 1);
+  ReAdvance(c, 1);
   c.depth = c.depth - 1;
   return empty;
 }
@@ -1004,26 +1004,26 @@ macro IsNameStart(u: int32): bool {
   return (u >= 97 && u <= 122) || (u >= 65 && u <= 90) || u == 36 || u == 95 || u > 127;
 }
 builtin ParseGroupName(c: RegExpCompiler): void {
-  if (!IsNameStart(Peek(c))) {
+  if (!IsNameStart(RePeek(c))) {
     RegExpSyntaxError(c, "Invalid capture group name");
   }
-  while (IsNameStart(Peek(c)) || IsDecimalDigit(Peek(c))) {
-    Advance(c, 1);
+  while (IsNameStart(RePeek(c)) || ReIsDecimalDigit(RePeek(c))) {
+    ReAdvance(c, 1);
   }
-  if (Peek(c) != 62) {
+  if (RePeek(c) != 62) {
     RegExpSyntaxError(c, "Invalid capture group name");
   }
-  Advance(c, 1);
+  ReAdvance(c, 1);
 }
 
 // an escape outside a class, the position at the backslash (\b and \B are assertions, parsed by ParseTerm)
 builtin ParseAtomEscape(c: RegExpCompiler): bool {
-  const u: int32 = PeekAt(c, 1);
+  const u: int32 = RePeekAt(c, 1);
   if (u == -1) {
     RegExpSyntaxError(c, "\\ at end of pattern");
   }
   if (u == 100 || u == 68 || u == 115 || u == 83 || u == 119 || u == 87) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     c.rangeCount = 0;
     AddClassEscape(c, u);
     EmitClass(c, false);
@@ -1032,31 +1032,31 @@ builtin ParseAtomEscape(c: RegExpCompiler): bool {
   if (u >= 49 && u <= 57) {
     // a backreference when the number is at most the number of groups (V8's ParseBackReferenceIndex)
     const start: int32 = c.pos;
-    Advance(c, 1);
-    const n: int32 = ParseDecimal(c);
+    ReAdvance(c, 1);
+    const n: int32 = ReParseDecimal(c);
     if (n <= c.captureTotal) {
       if ((c.flags & FlagIgnoreCase()) != 0) {
-        Emit2(c, OpBackrefI(), n);
+        ReEmit2(c, OpBackrefI(), n);
       } else {
-        Emit2(c, OpBackref(), n);
+        ReEmit2(c, OpBackref(), n);
       }
       return true;
     }
     c.pos = start;
     if (u >= 56) {
       // \8 and \9 are the digits
-      Advance(c, 2);
+      ReAdvance(c, 2);
       EmitChar(c, u);
       return false;
     }
-    Advance(c, 1);
-    EmitChar(c, ParseOctal(c));
+    ReAdvance(c, 1);
+    EmitChar(c, ReParseOctal(c));
     return false;
   }
   if (u == 48) {
     // \0, or a legacy octal escape \0…
-    Advance(c, 1);
-    EmitChar(c, ParseOctal(c));
+    ReAdvance(c, 1);
+    EmitChar(c, ReParseOctal(c));
     return false;
   }
   EmitChar(c, ParseCharacterEscape(c, false));
@@ -1065,25 +1065,25 @@ builtin ParseAtomEscape(c: RegExpCompiler): bool {
 
 // a class atom, the position at it: its code unit, or -1 for a class escape (its ranges added to the list)
 builtin ParseClassAtom(c: RegExpCompiler): int32 {
-  const u: int32 = Peek(c);
+  const u: int32 = RePeek(c);
   if (u != 92) {
-    Advance(c, 1);
+    ReAdvance(c, 1);
     return u;
   }
-  const k: int32 = PeekAt(c, 1);
+  const k: int32 = RePeekAt(c, 1);
   if (k == -1) {
     RegExpSyntaxError(c, "\\ at end of pattern");
   }
   if (k == 98) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return 8;
   }
   if (AddClassEscape(c, k)) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return -1;
   }
   if (k == 56 || k == 57) {
-    Advance(c, 2);
+    ReAdvance(c, 2);
     return k;
   }
   return ParseCharacterEscape(c, true);
@@ -1091,26 +1091,26 @@ builtin ParseClassAtom(c: RegExpCompiler): int32 {
 
 // a character class, the position at its '['
 builtin ParseClass(c: RegExpCompiler): void {
-  Advance(c, 1);
+  ReAdvance(c, 1);
   let negate: bool = false;
-  if (Peek(c) == 94) {
-    Advance(c, 1);
+  if (RePeek(c) == 94) {
+    ReAdvance(c, 1);
     negate = true;
   }
   c.rangeCount = 0;
   while (true) {
-    const u: int32 = Peek(c);
+    const u: int32 = RePeek(c);
     if (u == -1) {
       RegExpSyntaxError(c, "Unterminated character class");
     }
     if (u == 93) {
-      Advance(c, 1);
+      ReAdvance(c, 1);
       break;
     }
     const first: int32 = ParseClassAtom(c);
-    if (Peek(c) == 45) {
-      Advance(c, 1);
-      const v: int32 = Peek(c);
+    if (RePeek(c) == 45) {
+      ReAdvance(c, 1);
+      const v: int32 = RePeek(c);
       if (v == -1) {
         // the loop reports the unterminated class
         if (first >= 0) {
@@ -1177,7 +1177,7 @@ builtin RegExpCompile(pattern: String, flags: String): RegExpData {
     // the only way a disjunction stops before the end: a ')' that closes nothing
     RegExpSyntaxError(c, "Unmatched ')'");
   }
-  Emit(c, OpMatch());
+  ReEmit(c, OpMatch());
   const program: FixedArray = new FixedArray{length: c.emitted};
   let i: int32 = 0;
   while (i < c.emitted) {
@@ -1196,8 +1196,8 @@ macro PushFrame(st: FixedArray, sp: int32, r: int32, code: int32, pos: int32): i
   if (sp + r + 2 > st.length) {
     return -1;
   }
-  SetWord(st, sp, code);
-  SetWord(st, sp + 1, pos);
+  ReSetWord(st, sp, code);
+  ReSetWord(st, sp + 1, pos);
   let i: int32 = 0;
   while (i < r) {
     st.objects[sp + 2 + i] = st.objects[i];
@@ -1212,7 +1212,7 @@ macro ClassMatches(prog: FixedArray, pc: int32, op: int32, u: int32): bool {
   if (op >= OpClassI()) {
     x = Canonicalize(u);
   }
-  const inside: bool = InRanges(prog, pc + 2, Word(prog, pc + 1), x);
+  const inside: bool = ReInRanges(prog, pc + 2, ReWord(prog, pc + 1), x);
   if (op == OpClass() || op == OpClassI()) {
     return inside;
   }
@@ -1228,10 +1228,10 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
   const n: int32 = s.length;
   let i: int32 = 0;
   while (i < r) {
-    SetWord(st, i, -1);
+    ReSetWord(st, i, -1);
     i = i + 1;
   }
-  SetWord(st, 0, p0);
+  ReSetWord(st, 0, p0);
   let sp: int32 = r;
   let pc: int32 = 0;
   let pos: int32 = p0;
@@ -1244,9 +1244,9 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
           return 0;
         }
         sp = sp - frame;
-        const code: int32 = Word(st, sp);
+        const code: int32 = ReWord(st, sp);
         if ((code & 3) != 1) {
-          pos = Word(st, sp + 1);
+          pos = ReWord(st, sp + 1);
           let k: int32 = 0;
           while (k < r) {
             st.objects[k] = st.objects[sp + 2 + k];
@@ -1257,16 +1257,16 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
         }
       }
     }
-    const op: int32 = Word(prog, pc);
+    const op: int32 = ReWord(prog, pc);
     if (op == OpChar()) {
-      if (pos < n && SeqCharAt(s, pos) == Word(prog, pc + 1)) {
+      if (pos < n && SeqCharAt(s, pos) == ReWord(prog, pc + 1)) {
         pos = pos + 1;
         pc = pc + 2;
       } else {
         fail = true;
       }
     } else if (op == OpCharI()) {
-      if (pos < n && Canonicalize(SeqCharAt(s, pos)) == Word(prog, pc + 1)) {
+      if (pos < n && Canonicalize(SeqCharAt(s, pos)) == ReWord(prog, pc + 1)) {
         pos = pos + 1;
         pc = pc + 2;
       } else {
@@ -1275,12 +1275,12 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
     } else if (op >= OpClass() && op <= OpNotClassI()) {
       if (pos < n && ClassMatches(prog, pc, op, SeqCharAt(s, pos))) {
         pos = pos + 1;
-        pc = pc + 2 + 2 * Word(prog, pc + 1);
+        pc = pc + 2 + 2 * ReWord(prog, pc + 1);
       } else {
         fail = true;
       }
     } else if (op == OpSplitGreedy()) {
-      sp = PushFrame(st, sp, r, (pc + Word(prog, pc + 1)) * 4, pos);
+      sp = PushFrame(st, sp, r, (pc + ReWord(prog, pc + 1)) * 4, pos);
       if (sp < 0) {
         return -1;
       }
@@ -1290,14 +1290,14 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
       if (sp < 0) {
         return -1;
       }
-      pc = pc + Word(prog, pc + 1);
+      pc = pc + ReWord(prog, pc + 1);
     } else if (op == OpJump()) {
-      pc = pc + Word(prog, pc + 1);
+      pc = pc + ReWord(prog, pc + 1);
     } else if (op == OpSave()) {
-      SetWord(st, Word(prog, pc + 1), pos);
+      ReSetWord(st, ReWord(prog, pc + 1), pos);
       pc = pc + 2;
     } else if (op == OpAny()) {
-      if (pos < n && !IsLineTerminator(SeqCharAt(s, pos))) {
+      if (pos < n && !ReIsLineTerminator(SeqCharAt(s, pos))) {
         pos = pos + 1;
         pc = pc + 1;
       } else {
@@ -1311,14 +1311,14 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
         fail = true;
       }
     } else if (op == OpLoop()) {
-      const reg: int32 = Word(prog, pc + 1);
-      const count: int32 = Word(st, reg);
-      if (count < Word(prog, pc + 2)) {
+      const reg: int32 = ReWord(prog, pc + 1);
+      const count: int32 = ReWord(st, reg);
+      if (count < ReWord(prog, pc + 2)) {
         pc = pc + 6;
-      } else if (count >= Word(prog, pc + 3)) {
-        pc = pc + Word(prog, pc + 5);
-      } else if (Word(prog, pc + 4) == 0) {
-        sp = PushFrame(st, sp, r, (pc + Word(prog, pc + 5)) * 4, pos);
+      } else if (count >= ReWord(prog, pc + 3)) {
+        pc = pc + ReWord(prog, pc + 5);
+      } else if (ReWord(prog, pc + 4) == 0) {
+        sp = PushFrame(st, sp, r, (pc + ReWord(prog, pc + 5)) * 4, pos);
         if (sp < 0) {
           return -1;
         }
@@ -1328,48 +1328,48 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
         if (sp < 0) {
           return -1;
         }
-        pc = pc + Word(prog, pc + 5);
+        pc = pc + ReWord(prog, pc + 5);
       }
     } else if (op == OpLoopBack()) {
-      const reg: int32 = Word(prog, pc + 1);
-      SetWord(st, reg, Word(st, reg) + 1);
-      pc = pc + Word(prog, pc + 2);
+      const reg: int32 = ReWord(prog, pc + 1);
+      ReSetWord(st, reg, ReWord(st, reg) + 1);
+      pc = pc + ReWord(prog, pc + 2);
     } else if (op == OpSetCounter()) {
-      SetWord(st, Word(prog, pc + 1), 0);
+      ReSetWord(st, ReWord(prog, pc + 1), 0);
       pc = pc + 2;
     } else if (op == OpSavePosition()) {
-      SetWord(st, Word(prog, pc + 1), pos);
+      ReSetWord(st, ReWord(prog, pc + 1), pos);
       pc = pc + 2;
     } else if (op == OpCheckProgress()) {
-      const counter: int32 = Word(prog, pc + 2);
-      if (pos == Word(st, Word(prog, pc + 1)) && (counter < 0 || Word(st, counter) >= Word(prog, pc + 3))) {
+      const counter: int32 = ReWord(prog, pc + 2);
+      if (pos == ReWord(st, ReWord(prog, pc + 1)) && (counter < 0 || ReWord(st, counter) >= ReWord(prog, pc + 3))) {
         fail = true;
       } else {
         pc = pc + 4;
       }
     } else if (op == OpReset()) {
-      let k: int32 = Word(prog, pc + 1);
-      const to: int32 = Word(prog, pc + 2);
+      let k: int32 = ReWord(prog, pc + 1);
+      const to: int32 = ReWord(prog, pc + 2);
       while (k < to) {
-        SetWord(st, k, -1);
+        ReSetWord(st, k, -1);
         k = k + 1;
       }
       pc = pc + 3;
     } else if (op == OpLineStart() || op == OpLineStartM()) {
-      if (pos == 0 || (op == OpLineStartM() && IsLineTerminator(SeqCharAt(s, pos - 1)))) {
+      if (pos == 0 || (op == OpLineStartM() && ReIsLineTerminator(SeqCharAt(s, pos - 1)))) {
         pc = pc + 1;
       } else {
         fail = true;
       }
     } else if (op == OpLineEnd() || op == OpLineEndM()) {
-      if (pos == n || (op == OpLineEndM() && IsLineTerminator(SeqCharAt(s, pos)))) {
+      if (pos == n || (op == OpLineEndM() && ReIsLineTerminator(SeqCharAt(s, pos)))) {
         pc = pc + 1;
       } else {
         fail = true;
       }
     } else if (op == OpWordBoundary() || op == OpNotWordBoundary()) {
-      const before: bool = pos > 0 && IsWordUnit(SeqCharAt(s, pos - 1));
-      const after: bool = pos < n && IsWordUnit(SeqCharAt(s, pos));
+      const before: bool = pos > 0 && ReIsWordUnit(SeqCharAt(s, pos - 1));
+      const after: bool = pos < n && ReIsWordUnit(SeqCharAt(s, pos));
       if ((before != after) == (op == OpWordBoundary())) {
         pc = pc + 1;
       } else {
@@ -1380,7 +1380,7 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
       if (op == OpNegativeLookahead()) {
         kind = 2;
       }
-      sp = PushFrame(st, sp, r, (pc + Word(prog, pc + 1)) * 4 + kind, pos);
+      sp = PushFrame(st, sp, r, (pc + ReWord(prog, pc + 1)) * 4 + kind, pos);
       if (sp < 0) {
         return -1;
       }
@@ -1388,21 +1388,21 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
     } else if (op == OpLookaheadEnd()) {
       // the topmost lookahead frame is the innermost open lookahead's: drop it and everything above it
       let k: int32 = sp - frame;
-      while ((Word(st, k) & 3) == 0) {
+      while ((ReWord(st, k) & 3) == 0) {
         k = k - frame;
       }
-      const code: int32 = Word(st, k);
+      const code: int32 = ReWord(st, k);
       sp = k;
       if ((code & 3) == 1) {
-        pos = Word(st, k + 1);
+        pos = ReWord(st, k + 1);
         pc = code >> 2;
       } else {
         fail = true;
       }
     } else if (op == OpBackref() || op == OpBackrefI()) {
-      const g: int32 = Word(prog, pc + 1);
-      const from: int32 = Word(st, 2 * g);
-      const to: int32 = Word(st, 2 * g + 1);
+      const g: int32 = ReWord(prog, pc + 1);
+      const from: int32 = ReWord(st, 2 * g);
+      const to: int32 = ReWord(st, 2 * g + 1);
       if (from < 0 || to < 0) {
         pc = pc + 2;
       } else {
@@ -1429,7 +1429,7 @@ builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): i
         }
       }
     } else if (op == OpMatch()) {
-      SetWord(st, 1, pos);
+      ReSetWord(st, 1, pos);
       return 1;
     } else {
       Abort(7);
@@ -1456,7 +1456,7 @@ builtin RegExpExecRaw(data: RegExpData, subject: String, start: int32): Object {
   let st: FixedArray = AllocateWords(size, 0);
   const sticky: bool = (data.flags & FlagSticky()) != 0;
   // a program that starts with ^ (without m) can only match at 0
-  const anchored: bool = Word(data.program, 0) == OpLineStart();
+  const anchored: bool = ReWord(data.program, 0) == OpLineStart();
   let p: int32 = start;
   while (true) {
     const result: int32 = RegExpMatchAt(data, s, p, st);

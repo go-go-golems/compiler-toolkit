@@ -20,7 +20,8 @@
 //   5. CTK-038 added a workspace, apps/js: its two families are new, the npm workspace list names it, and the plans
 //      take its suites where a change reaches it (its type-check at `test`, its tests from `checkpoint` on). Taken out,
 //      every family and plan is as before. CTK-JS-001 added apps/js's package ladder, ladder/js (from `checkpoint` on,
-//      where a change edits apps/js), the same way.
+//      where a change edits apps/js), the same way; CTK-JS-005 its collector's stress column, stress/js-gc (from
+//      `checkpoint` on, where a change reaches apps/js).
 //   6. elastic jobs (CTK-041): the npm test suites set CTK_TEST_JOBS and declare a range of workers, the corpus and
 //      libc-test suites a range and batches, and the torture corpus's least is 2 cores (it was 4). Their definitions
 //      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
@@ -54,9 +55,9 @@ const PRS = JSON.parse(readFileSync(new URL('./fixtures/prs-2026-12-07.json', im
 const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
-/** differences 5 and 9: the workspaces CTK-038 and CTK-JS-008 added, their families (in the catalogue's order) and
+/** differences 5 and 9: the workspaces CTK-038 and CTK-JS-008 added (with CTK-JS-005's stress/js-gc), their families (in the catalogue's order) and
  * their entries in the npm workspace list */
-const ADDED = ['test/apps/js', 'test/tools/bench-js', 'typecheck/apps/js', 'typecheck/tools/bench-js', 'ladder/js', 'bench-js'];
+const ADDED = ['test/apps/js', 'test/tools/bench-js', 'typecheck/apps/js', 'typecheck/tools/bench-js', 'ladder/js', 'bench-js', 'stress/js-gc'];
 const ADDED_NPM = ['apps/js=@go-go-golems/ctk-js', 'tools/bench-js=@go-go-golems/ctk-bench-js'];
 /** difference 9: what the timing family reads of tools/bench-js and apps/js */
 function timedJs(f: Record<string, unknown>): Record<string, unknown> {

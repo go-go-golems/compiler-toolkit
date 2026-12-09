@@ -1,0 +1,139 @@
+---
+Title: Diary
+Ticket: CTK-JS-013
+Status: active
+Topics:
+    - compiler
+    - javascript
+    - performance
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-09T16:24:27.820930647-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+The building agent's diary for CTK-JS-013. Steps are chronological. design-doc/01 is the contract; the playbook
+(`tools/gate/docs/playbook-feature-tests.md`) governs the testing, and this diary's last section, "Playbook findings",
+records where it did not hold.
+
+## Step 1: The brief, the reading, the baseline timings
+
+### Prompt Context
+
+**The coordinator's brief (verbatim):**
+
+> You are building ticket **CTK-JS-013** in the compiler-toolkit monorepo: apps/js's numbers without a profile. That means fast paths in the generic builtins, direct calls to statically known callees, unboxed doubles, and no heap numbers where they don't escape. **You are also the first ticket to apply the new test playbook, and you correct it where it doesn't hold.**
+>
+> ## Where
+> - Worktree: `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-013`, branch `ctk-js-013/numbers`.
+>   - It starts from `ctk-js-004/objects` (PR #50, the object model, about to merge), plus the playbook branch `ctk-js/test-playbook` (PR #54) merged in, plus the ticket commit b2ba1e4.
+>   - Merge `origin/main` once #50 and #54 have landed.
+>   - Push only with an explicit refspec: `git push origin refs/heads/ctk-js-013/numbers:refs/heads/ctk-js-013/numbers`.
+>   - Open no PR and merge nothing into main; the coordinator does that.
+> - Ticket: `ttmp/2026/12/09/CTK-JS-013--apps-js-numbers-without-a-profile-fast-paths-in-the-generic-builtins-direct-calls-unboxed-doubles-no-heap-numbers/`. Read its `index.md` first: Why, Scope and Done when, with the user's words.
+> - **The playbook:** `tools/gate/docs/playbook-feature-tests.md`. Read it fully before anything else; it governs how you test.
+> - **The design you implement:** CTK-JS-012's, on branch `ctk-js-012/speed-design`, at `ttmp/2026/12/09/CTK-JS-012--…/design-doc/01-…md`. Read it with `git show origin/ctk-js-012/speed-design:<path>`. Your parts are §S0 (number fast paths, direct calls) and §S3/§S5 (unboxed float64, removing heap numbers), restricted to what needs no profile, plus the collector rules for unboxed values and derived pointers.
+> - Also read:
+>   - AGENTS.md;
+>   - `apps/js/README.md`;
+>   - CTK-JS-002's architecture doc (tjs, generic ops, two versions, bailouts);
+>   - CTK-JS-005's design §5.9 (roots, derived pointers);
+>   - CTK-JS-008's ticket and results (the benchmark protocol and kernels in `apps/js/bench/`, `tools/bench-js/`).
+>
+> ## Applying the playbook (part of the deliverable)
+> 1. **§4.1:** in your design doc (`design-doc/`, written before code), list the properties this ticket must have and the cheapest level that shows each. A fast path is a builtin-level property, to be tested against node with random and boundary inputs: Smi, doubles, NaN, −0, ±∞, int32 boundaries, and strings and objects for the slow path. Unboxing is a property of the compiled code, shown whole on a few kernels, plus the compiled-code dump. Also name the whole programs that prove the integration.
+> 2. **§4.2, tier 0:** add the selectors the playbook calls for where they're missing. For example, an engine or program filter for `whole.test.ts` like the stress suite's `CTK_JS_GC_ENGINES`. Keep your inner loop at about 1 minute. Never run apps/js's full `npm test` locally.
+> 3. **§4.3, tier 1:** write the ticket's own gate suite in `<ticket>/gate/45-….ts`, link it (`npm run gate -- link <ticket dir>`), and iterate with `npm run gate -- test --base <your start> --suites <your suite>,…`. **First validate the playbook's template**: `npm run gate -- config`, `plan`, one real run. Fix the playbook wherever the template or a command is wrong.
+> 4. **§4.4:** one planted fault, recorded.
+> 5. **§4.5:** measure and record each new test file's time.
+> 6. **§4.6:** before the final checkpoint, unlink. Move the number property tests into main's suites (they belong in apps/js's tests) or into `.gate.d/` if a suite of their own earns its keep. Then run the narrowed checkpoint once and check CI.
+> 7. **§5, timing:** one baseline timed run of the benchmark set before your first code change, and one after your last.
+>    - Use `tools/bench-js` through the timing protocol on uu (`tools/bench/uu.sh` / the gate's `timing` request; read `tools/bench-js/README.md` and `tools/uu/README.md` first). `tools/bench-js/uu.sh` through gated has never been run; if it doesn't work, say exactly what failed and fall back to the documented manual protocol.
+>    - Run bling's AArch64 timing the same way, if the protocol allows.
+>    - Between the two, judge changes from the compiled code (`npm run js -w apps/js -- mid bench/mandel.js point -O`, `asm`), not from timing.
+> 8. **Keep a section of your diary called "Playbook findings":** each rule that didn't hold, each budget missed and why, and each step that was missing. Correct `tools/gate/docs/playbook-feature-tests.md` in this branch, with an entry in its change log.
+>
+> ## The work
+> - **Fast paths in the generic builtins** (`apps/js/runtime/generic.rtq` and friends), Smi and HeapNumber first, the generic path behind them. Error behaviour and results stay node's exactly.
+> - **Direct calls** where tjs knows the callee statically, so mid's inliner can work. Watch closures, contexts and the calling convention (CTK-JS-002/003).
+> - **Unboxed float64** where types are certain without a profile; box only where a value escapes; remove heap-number allocations that never leave a function. Follow the collector rules: unboxed values are not roots, and no derived pointer stays live across a call that may collect. Add the IR or toolkit checks the design names, if needed.
+> - **Toolkit work** (mid, backends) goes into `packages/` with its own tests in both modes (AGENTS.md: a change to `src/` comes with a test; QuickJS-compatible).
+>   - Such a change reaches the real-world C suites. That's correct: your checkpoint then includes them because the plan lists them.
+>   - If you change `packages/toolkit/src/`, run `QJS=… npm run test:quickjs` if a qjs is available; otherwise say so.
+>   - Keep toolkit changes general (they serve every front end) and in separate commits.
+>
+> ## Gates and constraints
+> - Correctness, not identical output:
+>   - every corpus program and benchmark kernel prints node's output on mid, Wasm and native, also under the collector's stress mode;
+>   - the ladder must not lose rungs.
+> - Native engines only (no `--engines interp,rv32emu`).
+> - One gate request outstanding at a time; no gate-configuration edits while your checkpoint runs (the playbook's §4.7).
+> - Corpus captures only under node 22.23.5.
+> - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> - Diary in the ticket's `log/` (`docmgr doc add --ticket CTK-JS-013 --doc-type log --title "Diary"`): the request verbatim, what you did, failures with the exact command and error, and commits. Never invent output.
+> - Scratch: `/tmp/claude-1000/s/183685462892/scratchpad/js-013/`.
+> - **Other agents work in parallel.** Avoid their files where you can, and merge rather than rewrite:
+>   - CTK-JS-010 is changing how the gate runs workspace test suites (tools/gate, `.gate.d/`);
+>   - CTK-JS-011 is adding the library (JSON, Map, Set, Symbol, String/RegExp methods) on #50's branch;
+>   - you both edit apps/js's runtime.
+>
+> ## Final message
+> - What changed (runtime, tjs, mid, backends).
+> - The before and after timing table per kernel, with each kernel's change explained from its compiled code.
+> - Correctness results (engines, stress, ladder).
+> - Your tier timings against the playbook's budgets.
+> - The playbook findings and corrections.
+> - Test counts, the checkpoint verdict, and the CI run.
+> - Open questions.
+
+### What I did
+
+- Read the playbook, the ticket's index, CTK-JS-012's design (`git show origin/ctk-js-012/speed-design:…/design-doc/01-…md`),
+  apps/js's README, `src/tjs.ts`, `src/whole.ts`, `runtime/generic.rtq`, `runtime/number.rtq`, the rtq harness and the
+  generic-builtins, whole and stress tests, tools/bench-js's README and uu.sh, tools/uu/README.md, CTK-JS-008's diary
+  (steps 3, 4 and 7) and its bling script.
+- `npm ci` in the worktree (it had no node_modules).
+- **The baseline, before any code change** (HEAD b2ba1e4, tree 87a8744242b7c296):
+  - uu: `tools/bench-js/uu.sh ctk-js-013-uu-before --rounds 5 --builds node,node-sparkplug,ours,ours-wasm`, the first
+    run of `tools/bench-js/uu.sh` through gated. It printed
+    `submitted r3052: timing timing/ctk-js-013-uu-before: 1 items, expected about 8 min (measured times)`.
+  - bling: `ttmp/…/CTK-JS-008…/scripts/01-bling-bench-detached.sh start . js-013 ctk-js-013-bling-before --rounds 5
+    --builds node,node-sparkplug,ours,ours-wasm`, pid 1409716.
+  - The builds `node-jitless` and `ign` are left out of both: neither is compared with in this ticket, and ign's cells
+    are the slowest of a run.
+
+- **uu's baseline passed**: `PASS timing timing/ctk-js-013-uu-before (r3052) on tree 87a8744242b7c296 after 6:40`,
+  timed job j3053 on CPU 15 (3797 MHz before, 3790 after; the group's other CPUs at most 1.2 % busy; 308 s). The results
+  came back to `tools/bench-js/out/results/` and are copied to `sources/ctk-js-013-uu-before.*` (with the JS CSV from
+  `bench.ts report … --js-csv`). So `tools/bench-js/uu.sh` through gated works as its README says, first time.
+  Geometric means of run time: ours / node-sparkplug 1.146, ours / node 4.330 (CTK-JS-008's 1.241 and 4.744 predate the
+  collector, as CTK-JS-012 §2.2 warned: mandel 733 → 432 ms, series 750 → 485 ms here).
+- The coordinator: PR #50 merged into main as 10e9f8e; merged origin/main (4bdd3c4, no content change). Gate runs use
+  `--base origin/main` from now on. Then: PR #54 is this ticket's PR (head `ctk-js/test-playbook`); every push goes to
+  both refs.
+- Wrote design-doc/01 before any code (the playbook's §4.1): the static number types, representations, direct entries
+  and closed functions, the collector's rules, and the properties P1–P10 with the cheapest level of each.
+- `npm run js -- mid bench/mandel.js point -O` (the playbook's §5 command) prints only
+  `not compiled: main: main@0 CreateFunctionContext [0], [1]: ctx_new is outside the number world`: `mid` shows
+  CTK-JS-002's mixed-mode module, not the whole program. A playbook finding (below); this ticket adds `--whole`.
+
+## Playbook findings
+
+(Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this
+branch's `tools/gate/docs/playbook-feature-tests.md`.)
+
+1. **§5's compiled-code command did not exist for whole programs.** `npm run js -w apps/js -- mid bench/mandel.js point
+   -O` prints `not compiled: main: … ctx_new is outside the number world`: `mid`, `asm` and `tjs` show CTK-JS-002's
+   mixed-mode program, which refuses every kernel with a context. Fixed in this ticket: `--whole` on `mid`, `asm` and
+   `tjs`; the playbook's command gains it.
+2. **§5's timing through gated works as written** (`tools/bench-js/uu.sh LABEL --rounds 5`, r3052, 6:40 wall for four
+   builds); worth saying in the playbook that the results land in `tools/bench-js/out/results/` (ignored by git) and
+   belong in the ticket's `sources/`, and that `--builds node,node-sparkplug,ours,ours-wasm` keeps a speed ticket's run
+   short (ign and jitless are not what it compares with).

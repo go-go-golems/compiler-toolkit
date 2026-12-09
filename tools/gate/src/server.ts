@@ -176,7 +176,9 @@ export class Server {
       if (!socket.destroyed) socket.write(`${JSON.stringify(o)}\n`);
     };
     let host: { name: string; link: Link } | null = null;
-    createInterface({ input: socket }).on('line', line => {
+    // readline re-emits its input's errors on the interface: without a listener there, a client that closes while an
+    // answer is being written (EPIPE) ends the server, as it did on 2026-12-09
+    createInterface({ input: socket }).on('error', () => {}).on('line', line => {
       let m: Message;
       try {
         m = JSON.parse(line) as Message;
@@ -251,7 +253,7 @@ export function childExecutor(backend: Backend, name: string, log: (l: string) =
     const link: Link = { send: o => void (child.stdin.writable && child.stdin.write(`${JSON.stringify(o)}\n`)), close: () => child.stdin.end() };
     child.stdin.on('error', () => {});
     backend.attach!(name, link);
-    createInterface({ input: child.stdout }).on('line', l => {
+    createInterface({ input: child.stdout }).on('error', () => {}).on('line', l => {
       try {
         backend.event!(name, JSON.parse(l) as Record<string, unknown>);
       } catch {

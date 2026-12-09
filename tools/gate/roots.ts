@@ -12,8 +12,11 @@
 //      what a remote copy holds; they are classified as changed files themselves (usually there are none). A commit
 //      (`head`) has no untracked files: there a .gitignore reaches nothing.
 //   4. the workspace list npm reads (inputs.ts NPM): it changed when a workspace's package.json was added or removed, no
-//      longer parses, or names the workspace differently, or when the root package.json added workspaces. Reach under
-//      the key NPM: `{ all }` when it changed, `{ dirs: [] }` when it did not.
+//      longer parses, or names the workspace differently. Reach under the key NPM: `{ all }` when it changed,
+//      `{ dirs: [] }` when it did not. Workspaces added to the root package.json leave it unchanged for the other
+//      suites when package-lock.json registers each of them by rule 2 (its own entry, a new link): a name that would
+//      shadow a package the other workspaces load replaces that package's entry, which rule 2 reaches everything for.
+//      The added workspaces themselves are reached through rule 1. A workspace added without that lock file: everything.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -179,12 +182,15 @@ export function ignoreChanges(repo: string, base: string): string[] {
 }
 
 /** rule 4: whether the workspace list changed, from the changed workspace package.json files (`dir/package.json`, old
- * and new text) and the root package.json's reach */
-export function workspaceListReach(changed: { dir: string; base: string | null; head: string | null }[], root: Reach | undefined): Reach {
-  if (root && 'dirs' in root && root.dirs.length) return { all: `package.json: workspaces added (${root.dirs.join(', ')})` };
+ * and new text), the root package.json's reach and package-lock.json's */
+export function workspaceListReach(changed: { dir: string; base: string | null; head: string | null }[], root: Reach | undefined, lock?: Reach): Reach {
+  const added = root && 'dirs' in root ? root.dirs : [];
+  if (added.length && (!lock || 'all' in lock || added.some(d => !lock.dirs.includes(d))))
+    return { all: `package.json: workspaces added (${added.join(', ')}), and package-lock.json does not register each of them alone` };
   for (const c of changed) {
     const b = parse(c.base);
     const h = parse(c.head);
+    if (c.base === null && h && added.includes(c.dir)) continue; // an added workspace's own package.json
     if (!b || !h) return { all: `${c.dir}/package.json ${c.base === null ? 'added' : c.head === null ? 'removed' : 'does not parse'}` };
     if (b['name'] !== h['name']) return { all: `${c.dir}/package.json: the workspace is named ${String(h['name'])}, not ${String(b['name'])}` };
   }
@@ -223,7 +229,7 @@ export function rootReach(
   if (files.includes('package.json')) reach.set('package.json', packageJsonReach(show('package.json'), read('package.json'), expand));
   if (files.includes('package-lock.json')) reach.set('package-lock.json', lockReach(show('package-lock.json'), read('package-lock.json'), dirs));
   const pkgs = files.filter(f => dirs.includes(f.slice(0, -'/package.json'.length)) && f.endsWith('/package.json'));
-  reach.set('npm:workspaces', workspaceListReach(pkgs.map(f => ({ dir: f.slice(0, -'/package.json'.length), base: show(f), head: read(f) })), reach.get('package.json')));
+  reach.set('npm:workspaces', workspaceListReach(pkgs.map(f => ({ dir: f.slice(0, -'/package.json'.length), base: show(f), head: read(f) })), reach.get('package.json'), reach.get('package-lock.json')));
   const ignores = files.filter(f => f === '.gitignore' || f.endsWith('/.gitignore'));
   if (ignores.length) {
     if (!head) extra = ignoreChanges(repo, base);

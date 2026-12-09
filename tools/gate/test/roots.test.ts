@@ -115,3 +115,23 @@ test('the workspace list npm reads: changed by a workspace added, removed, renam
   assert.match((workspaceListReach([{ dir: 'apps/c', base: pkg('c'), head: '{' }], undefined) as { all: string }).all, /does not parse/);
   assert.match((workspaceListReach([], { dirs: ['tools/gate'] }) as { all: string }).all, /workspaces added \(tools\/gate\)/);
 });
+
+test('a workspace added to the root with a lock file that registers it alone leaves the workspace list unchanged for the other suites', () => {
+  const pkg = (name: string) => json({ name, version: '1.0.0' });
+  const added = [{ dir: 'tools/new', base: null, head: pkg('new') }];
+  // the root adds tools/new, the lock file has its entry and link: the other suites' npm is unchanged
+  assert.deepEqual(workspaceListReach(added, { dirs: ['tools/new'] }, { dirs: ['tools/new'] }), { dirs: [] });
+  // no lock file change, or one that reaches everything (its name replaced a real package's entry): everything
+  assert.match((workspaceListReach(added, { dirs: ['tools/new'] }) as { all: string }).all, /does not register/);
+  assert.match((workspaceListReach(added, { dirs: ['tools/new'] }, { all: 'package-lock.json: node_modules/esbuild changed' }) as { all: string }).all, /does not register/);
+  assert.match((workspaceListReach(added, { dirs: ['tools/new', 'tools/other'] }, { dirs: ['tools/new'] }) as { all: string }).all, /does not register/);
+  // a workspace package.json added that the root did not add (a glob entry): as before
+  assert.match((workspaceListReach([{ dir: 'apps/n', base: null, head: pkg('n') }], { dirs: ['tools/new'] }, { dirs: ['tools/new'] }) as { all: string }).all, /apps\/n\/package.json added/);
+  // the lock file's rule 2: a link that replaces a real package's entry reaches everything
+  const lock = (pkgs: Record<string, unknown>, ws: string[]) => json({ name: 'r', lockfileVersion: 3, requires: true, packages: { '': { name: 'r', workspaces: ws }, ...pkgs } });
+  const real = { 'node_modules/esbuild': { version: '0.25.0', resolved: 'https://registry.npmjs.org/esbuild/-/esbuild-0.25.0.tgz' } };
+  const shadow = { 'node_modules/esbuild': { resolved: 'tools/new', link: true }, 'tools/new': { name: 'esbuild', version: '1.0.0' } };
+  const fresh = { ...real, 'node_modules/@x/new': { resolved: 'tools/new', link: true }, 'tools/new': { name: '@x/new', version: '1.0.0' } };
+  assert.match((lockReach(lock(real, ['apps/*']), lock(shadow, ['apps/*', 'tools/new']), ['tools/new']) as { all: string }).all, /node_modules\/esbuild changed/);
+  assert.deepEqual(lockReach(lock(real, ['apps/*']), lock(fresh, ['apps/*', 'tools/new']), ['tools/new']), { dirs: ['tools/new'] });
+});

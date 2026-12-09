@@ -1,6 +1,7 @@
 // server.test.ts — the scheduler behind a socket: a client may leave and another pick the request up.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,6 +34,40 @@ test('a request outlives the client that submitted it; another client waits for 
     second.close();
   } finally {
     await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a client that disconnects while the server answers does not take the server down (the EPIPE crash of 2026-12-09)', async () => {
+  // In a child process, so that the crash, an unhandled 'error' that readline re-emits from the socket, ends that
+  // process and not the test runner: a server; a raw client that sends a thousand requests and closes its socket
+  // without reading the answers; then an ordinary client that must still get an answer from the same server.
+  const dir = mkdtempSync(join(tmpdir(), 'gated-epipe-'));
+  const src = (f: string) => JSON.stringify(fileURLToPath(new URL(f, import.meta.url)));
+  const script = `import { connect as raw } from 'node:net';
+import { connect } from ${src('../src/client.ts')};
+import { Local } from ${src('../src/local.ts')};
+import { Server } from ${src('../src/server.ts')};
+const sock = ${JSON.stringify(join(dir, 'sock'))};
+const server = new Server(new Local({ command: () => ({ argv: [process.execPath, '-e', ''] }), host: { name: 'here', arch: 'x64', cores: 1 } }), sock);
+await server.listen();
+for (let round = 0; round < 5; round++) {
+  const s = raw(sock);
+  await new Promise(ok => s.once('connect', ok));
+  s.write('{"op":"hosts","re":1}\\n'.repeat(1000));
+  s.destroy();
+  await new Promise(ok => setTimeout(ok, 50));
+}
+const c = await connect(sock);
+const hosts = await c.hosts();
+c.close();
+await server.close();
+console.log(JSON.stringify(hosts.map(h => h.name)));`;
+  try {
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 60_000 });
+    assert.equal(r.status, 0, `the server's process ended with ${r.status}: ${r.stderr.split('\n').slice(0, 12).join('\n')}`);
+    assert.deepEqual(JSON.parse(r.stdout.trim().split('\n').pop()!), ['here']);
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

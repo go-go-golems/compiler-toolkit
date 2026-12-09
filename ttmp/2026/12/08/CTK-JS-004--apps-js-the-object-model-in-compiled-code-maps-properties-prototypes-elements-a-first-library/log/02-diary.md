@@ -90,3 +90,55 @@ fast-deep-equal compiled whole first, then the library and the inspector as far 
 - rtq's `new` allocates the class's size: objects with in-object slots need an allocation by the map's
   `instanceSize`, and stores at an offset computed at run time need a `StoreTaggedField` that CTK-JS-005's barrier
   reaches.
+
+## Step 2: the object model's first cut, and the merge of main (PR #46)
+
+### What I did
+
+- Wrote the runtime for design §5 phases A to D (design §13 changes 1-8 written first): `runtime/maps.rtq` (maps,
+  descriptor arrays, transitions, in-object and out-of-object fields, normalization, prototype maps),
+  `objects.rtq` rewritten (one lookup for fast and dictionary mode, native accessors, accessor pairs, Get/Set/Define/
+  Delete/Has along the chain), `elements.rtq` (elements kinds, growth from `index + 1`, dictionary elements, array
+  length), `keys.rtq` (OwnPropertyKeys, for-in, CopyDataProperties, CloneObject, rest parameters, unmapped
+  arguments), `objectlib.rtq` (Object.* and Function.prototype.apply/bind), `arrays.rtq` (Array, isArray, push, pop,
+  join, toString), and `values.rtq` (Construct of compiled functions with their initial map, bound functions, ToObject,
+  wrappers, instanceof).
+- `src/builtins.ts`: built-in functions get `BuiltinFunctionMap`, `length` and `name` data properties, the
+  constructor SFI flag 16; each built-in object its own image map; the object model's image maps (ObjectFunctionMap,
+  FunctionMap, Packed/Holey/DictionaryArrayMap with their transitions, wrapper maps, ArgumentsMap, BoundFunctionMap,
+  LiteralMaps).
+- `src/whole.ts`: lowers new_array, array/object literals (nested), clone_object, instance_of, to_object, for-in,
+  rest_args, arguments_object, define_own_keyed with set_name, DefineAccessorPropertyUnchecked and the two
+  CopyDataProperties runtime calls; no more refusal of `argv`; SFI expectedProperties from a function's distinct
+  `this.x =` stores.
+- Two tests fixed: the VerifyDictionary test makes a `{ __proto__: null }` object (`{}` is fast now); the "refused
+  function aborts" test uses `boilerplates` (arrays compiles now).
+
+### What worked
+
+- A scratch script running each corpus program whole on Wasm (`node --conditions=ctk-source runall.ts wasm`):
+  arrays, bits, machine, objects, shapes, text print node's output (and every program that did before).
+- `npm run js -- rtq check`: `ok: ... 35 classes, 285 builtins, 145 macros, 92 extern macros`.
+- `node --conditions=ctk-source --test test/*.test.ts` (before the two test fixes): `tests 301, pass 298, fail 3`.
+
+### What failed
+
+- closures, forin, strings: `uncaught TypeError: undefined is not a function` (library functions not there yet);
+  strict: `ctk-js: abort: a feature this build does not support yet` (the inspector: `{ b: 2 }`); conversions,
+  exceptions: `Symbol` and `JSON` are not defined (not this ticket's); construct, literals, boilerplates refused
+  (construct_spread, array_from, get_iterator: iterators; regexp).
+
+### Commits
+
+- fc53034 CTK-JS-004: maps, fast properties, transitions, elements and arrays in compiled code
+
+### Merge of origin/main (PR #46, 71681a1)
+
+- The coordinator: PR #46 is merged into main (71681a1); merge it; gate with `--base 71681a1` from now on.
+- `git merge --no-edit origin/main`: `Automatic merge failed` in `runtime/builtins.rtq` and `runtime/objects.rtq`,
+  both on `ArrayIndexOf` (PR #46's review fix: -1 past 2^31-1, callers check `i >= 0`). This branch had replaced
+  `ArrayIndexOf` by `IndexOfKey`, which already returns -1 past 2^31-2 (design §13.8) and whose callers check
+  `index >= 0`; string receivers' indices go through elements.rtq. Kept this branch's side (`git checkout --ours`).
+- After the merge: rtq check ok, `tsc --noEmit` clean, coercions (main's new corpus program), objects, shapes,
+  arrays print node's output on Wasm.
+- c77fac2 Merge origin/main (PR #46, 71681a1) into ctk-js-004/objects

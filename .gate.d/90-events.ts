@@ -48,6 +48,7 @@ const POLICY: Record<Event, EventPolicy> = {
       ...TEST_TAKES,
       { suites: ['test/*'], when: 'reached', strength: 'required', why: "the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break" },
       { suites: ['realworld/sqlite/*', 'realworld/lua/*', 'realworld/zstd/*', 'realworld/doom/*'], when: 'reached', strength: 'required', why: 'the representative real-world programs, natively, not round-tripped' },
+      { suites: ['bench-js'], when: 'reached', strength: 'required', why: "the JS kernels' outputs against node 22's on every JS build (CTK-JS-008); at `test`, apps/js's own tests compile whole programs on every engine" },
       { suites: ['corpus/*', 'libc-test/*', 'spec/native-checked'], when: 'own', strength: 'required', why: "the conformance corpora of a changed front end (apps/c: c-testsuite, torture, libc-test; apps/wasm: the spec suite checked; apps/js's package ladder is in test)" },
     ],
     tier: null,

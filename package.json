@@ -8,6 +8,7 @@
     "packages/*",
     "apps/*",
     "tools/bench",
+    "tools/bench-js",
     "tools/gate"
   ],
   "imports": {

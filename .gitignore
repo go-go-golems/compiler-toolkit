@@ -11,6 +11,8 @@ apps/wasm/out/
 
 # tools/bench: builds and results of the runner (keep results you want elsewhere: --out)
 tools/bench/out/
+# tools/bench-js: the JS benchmarks' captures, compiled programs and results
+tools/bench-js/out/
 
 # tools/gate: the scenario report (npm run report)
 tools/gate/out/

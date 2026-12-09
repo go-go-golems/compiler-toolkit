@@ -29,9 +29,9 @@
 // a cell's statistics are over its rounds. Timed runs belong on uu, under tools/uu/timed.sh (tools/bench/uu.sh does
 // it all); a run records the clock and the interference of each round when timed.sh's environment says so.
 
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { hostname, loadavg } from 'node:os';
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KERNEL_BUILDS, KERNELS, buildKernels, kernelTools, p4HostChecksum, runHost, runP4Model, soPath } from './kernels.ts';
@@ -39,6 +39,7 @@ import type { Extra } from './kernels.ts';
 import { PROGRAM_BUILDS, buildPrograms, listPrograms, runProgram } from './programs.ts';
 import type { Program } from './programs.ts';
 import { SCHEMA, combine, machineInfo, renderCsv, renderMarkdown, withSummary } from './results.ts';
+import { commit, log, resultsFile, startRound, timing, writeResults } from './runner.ts';
 import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import type { Cell, Results, Round } from './results.ts';
 
@@ -149,49 +150,7 @@ export function programBuilds(o: Options): string[] {
   return [...new Set([...((PROGRAM_BUILDS as readonly string[]).includes(o.baseline) ? [o.baseline] : []), ...asked])];
 }
 
-function commit(): string | null {
-  if (process.env['CTK_COMMIT']) return process.env['CTK_COMMIT'];
-  try {
-    const head = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    const dirty = execFileSync('git', ['-C', REPO, 'status', '--porcelain', '--', 'apps', 'packages', 'tools'], { encoding: 'utf8' }).trim();
-    return head + (dirty ? '+' : '');
-  } catch {
-    return null;
-  }
-}
-
-// ------------------------------------------------------------------ the timing context (tools/uu/timed.sh)
-
-const timed = !!process.env['CTK_UU_TIMING'];
-const reserved = (process.env['CTK_UU_RESERVED'] ?? '').split(/\s+/).filter(c => c && c !== process.env['CTK_UU_CPU']);
-
-/** busy and total jiffies of the other reserved CPUs */
-function jiffies(): Map<string, [number, number]> {
-  const m = new Map<string, [number, number]>();
-  for (const line of readFileSync('/proc/stat', 'utf8').split('\n')) {
-    const f = line.split(/\s+/);
-    const cpu = f[0]!.replace(/^cpu/, '');
-    if (!reserved.includes(cpu)) continue;
-    const x = f.slice(1).map(Number);
-    const busy = x[0]! + x[1]! + x[2]! + x[5]! + x[6]! + x[7]!;
-    m.set(cpu, [busy, busy + x[3]! + x[4]!]);
-  }
-  return m;
-}
-
-function clockMHz(): number | null {
-  const calib = process.env['CTK_UU_CALIB'];
-  if (!timed || !calib) return null;
-  try {
-    return Number(execFileSync(calib, { encoding: 'utf8' }).trim());
-  } catch {
-    return null;
-  }
-}
-
 // ------------------------------------------------------------------ running
-
-const log = (s: string) => process.stderr.write(`${s}\n`);
 
 interface Work {
   workload: string;
@@ -313,10 +272,7 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
   const rounds: Round[] = [];
   if (host && (o.kernels.length || progs.length))
     for (let r = 1; r <= o.rounds; r++) {
-      const t0 = Date.now();
-      const clock_mhz = clockMHz();
-      const j0 = jiffies();
-      log(`== round ${r} of ${o.rounds}${clock_mhz ? ` (cpu at ${clock_mhz} MHz)` : ''}`);
+      const endRound = startRound(r, o.rounds);
       for (const k of o.kernels) {
         const n = KERNELS.find(x => x.name === k)!.n;
         for (const b of kb) {
@@ -350,11 +306,7 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
           }
           log(`${P.workload} ${b}: ${'error' in res ? res.error : `${(res.ns / 1e6).toFixed(1)} ms`}`);
         }
-      const j1 = jiffies();
-      const interference = timed
-        ? Object.fromEntries([...j1].map(([c, [b1, t1]]) => { const [b0, t0j] = j0.get(c) ?? [b1, t1]; return [`cpu${c}`, t1 > t0j ? Math.round((1000 * (b1 - b0)) / (t1 - t0j)) / 10 : 0]; }))
-        : null;
-      rounds.push({ round: r, started: new Date(t0).toISOString(), seconds: Math.round((Date.now() - t0) / 100) / 10, clock_mhz, interference });
+      rounds.push(endRound());
     }
   if (o.engines.includes('p4model') && o.kernels.length) work.push(...(await p4model(o, kb)));
   const cells: Cell[] = work.map(judgeCell);
@@ -372,20 +324,14 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
       rounds: o.rounds, calls: o.kernels.length ? o.calls : 0, warmup: o.warmup, baseline: o.baseline,
       workloads: [...o.kernels.map(k => `kernel/${k}`), ...progs.map(p => p.workload)], builds: [...kb, ...pb.filter(b => !kb.includes(b))], engines: o.engines,
     },
-    timing: { timed, cpu: timed ? Number(process.env['CTK_UU_CPU'] ?? NaN) : null },
+    timing: timing(),
     rounds,
     cells,
   };
 }
 
 function write(o: Options, r: Results): void {
-  const day = r.started.slice(0, 10);
-  const json = o.out ?? join(o.work, 'results', `${day}-${hostname()}${o.label ? `-${o.label.replace(/[^\w.+-]+/g, '-')}` : ''}.json`);
-  mkdirSync(dirname(json), { recursive: true });
-  writeFileSync(json, `${JSON.stringify(r, null, 1)}\n`);
-  writeFileSync(json.replace(/\.json$/, '.md'), renderMarkdown(r));
-  writeFileSync(json.replace(/\.json$/, '.csv'), renderCsv(r));
-  log(`wrote ${json} (and .md, .csv)`);
+  writeResults(resultsFile(r, o.work, o.out, o.label), r, { '.md': renderMarkdown(r), '.csv': renderCsv(r) });
 }
 
 async function main(argv: readonly string[]): Promise<number> {

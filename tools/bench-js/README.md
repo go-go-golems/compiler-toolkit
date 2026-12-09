@@ -1,0 +1,66 @@
+# tools/bench-js: the JS benchmarks against node
+
+apps/js's JavaScript kernels, compiled whole by apps/js, timed against node v22.23.5 at V8's tiers (CTK-JS-008, its
+design-doc/01). It is tools/bench's kind of runner — workloads × builds in rounds, one results format, the same timing
+context on uu — in a workspace of its own, so that apps/js reaches only these benchmarks and the C compilers only
+tools/bench's. It uses tools/bench's results format, statistics and runner pieces (`@go-go-golems/ctk-bench/results`,
+`/stats`, `/runner`).
+
+```sh
+node --conditions=ctk-source tools/bench-js/bench.ts check                   # every build once, at check n: node's output
+tools/bench-js/uu.sh LABEL --rounds 5                                         # a timed run on uu (a gated `timing` request)
+node --conditions=ctk-source tools/bench-js/bench.ts run --workloads fib,mandel --rounds 2   # a look, here (not a timing)
+node --conditions=ctk-source tools/bench-js/bench.ts report A.json B.json --js-csv js.csv    # several runs as one report
+node --conditions=ctk-source tools/bench-js/bench.ts list                    # the workloads
+```
+
+The options are at the top of `bench.ts`. `npm test` here runs the unit tests and one kernel on every build end to end
+(when node 22.23.5 is there: `npm run node22 -w apps/js`).
+
+## Workloads
+
+apps/js/bench's twelve programs (recursion, int32 loops, `%`, doubles, strings built and searched, number↔string,
+closures, exceptions: what apps/js compiles whole today), each n repetitions of a fixed unit of work, printing a
+checksum; and `js/startup`, the empty program, which comes with any of them. A kernel's program is `const N = <n>;`
+and the file; `js.ts` holds each kernel's three sizes (n; the interpreter's smaller n; the check's n). Each size is
+captured under node v22.23.5 (apps/js's capture: node's output is the expected one) and compiled whole by apps/js. The
+sizes of the kernels that allocate are bounded by apps/js's arena (1 GiB, no collector before CTK-JS-005), not by
+node's time. In the results a workload is `js/<kernel>`; a check item is `<build>/<kernel>`.
+
+## Builds
+
+All by default; every node is v22.23.5, the one apps/js captures with, never the machine's:
+
+| build | what runs a sample |
+|---|---|
+| `node` | node with all of V8's tiers: Ignition, Sparkplug, TurboFan (this node is built without Maglev, so `--max-opt=2` is `--max-opt=1`) |
+| `node-sparkplug` | `node --max-opt=1`: Ignition and Sparkplug, V8's baseline compiler |
+| `node-jitless` | `node --jitless`: Ignition only |
+| `ours` | the whole program compiled by our native backend, run by apps/wasm's WASI host |
+| `ours-wasm` | the whole program as Wasm, on node's Wasm engine (Liftoff, then TurboFan); its one import, `fd_write`, in JavaScript |
+| `ign` | apps/js's ign interpreter in node, at the kernel's smaller n |
+
+The node builds run the program as apps/js's capture does (`js/node-run.cjs`: compiled as a function's body, as node
+compiles a module), so node runs the bytecode we compile.
+
+## What is timed
+
+A round is one process per cell; the sample is its wall time, and the runner's own measure of the program inside the
+process (node's compilation and run, Wasm's compilation, instantiation and run, the interpreter's run; none natively)
+goes into `detail.run_ns`. A **run time** is a build's time inside the process (natively its wall time) less the same
+of its `js/startup`; the interpreter's is scaled from its smaller n (marked `*`).
+
+## Results
+
+`run` writes tools/bench's `FILE.json` (schema `ctk-bench/1`), `FILE.md` (tools/bench's header, then the wall times,
+the run times, and the run times' ratios to `node-sparkplug` and `node` with geometric means), `FILE.csv` (tools/bench's
+rows, ratios to `node`) and `FILE.js.csv`, the form the benchmark dashboard takes: per cell the wall time, the time
+inside the process, the run time, the build's startup, the run time's ratios to `node-sparkplug` and `node`.
+
+## Timed runs
+
+uu: `tools/bench-js/uu.sh LABEL [options…]`, a gated `timing` request. gated has one timing family
+(`.gate.d/50-campaigns.ts`); its script runs this runner when its first argument is `bench-js` (uu.sh puts it there):
+`bench.ts build`, then `bench.ts run --no-build` under tools/uu/timed.sh on a reserved CPU. The results come back to
+`tools/bench-js/out/results` (the JS CSV: `report LABEL.json --js-csv`). bling (AArch64): CTK-JS-008's
+`scripts/01-bling-bench-detached.sh`, the CTK-012 protocol.

@@ -41,11 +41,12 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
  * the repository */
 export const thirdParty = (): string => process.env['CTK_THIRD_PARTY'] || join(REPO, '..', '_third_party');
 
-let found: string | null | undefined;
+let found: string | undefined;
 /**
  * The node that can capture (design §7.3): this process when it is that node; else the first of $CTK_JS_NODE, the
  * third-party directory's (tools/node22.ts installs it there) and ~/.cache/ctk-js's (CTK-038's fetch script) whose V8
- * is the table's. Null when there is none.
+ * is the table's. Null when there is none. A node found is remembered; a missing one is not, so one installed later
+ * in the same process (installNode22) is found by the next call (PR #51 review).
  */
 export function captureNode(): string | null {
   if (found !== undefined) return found;
@@ -56,7 +57,7 @@ export function captureNode(): string | null {
     const r = spawnSync(c, ['-p', 'process.versions.v8'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
     if (r.status === 0 && r.stdout.trim().startsWith(V8_VERSION)) return (found = c);
   }
-  return (found = null);
+  return null;
 }
 
 /** Run `program` (a path) under the node that can capture (captureNode). */

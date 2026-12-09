@@ -16,6 +16,11 @@ node --conditions=ctk-source tools/bench/bench.ts list                        # 
 
 The options are at the top of `bench.ts`. `npm test` here runs the unit tests and one small check end to end.
 
+The JS benchmarks against node (apps/js's kernels at V8's tiers) are a runner of their own,
+[`tools/bench-js`](../bench-js), on this one's pieces, which the package exports: `results.ts` (the format, its
+renderings, `combine`), `stats.ts`, and `runner.ts` (the timing context of each round, the commit, the log, a run's
+files).
+
 ## Workloads
 
 - **Kernels** (`--workloads kernels`, the default; or names: `fib`, `kernel/sieve`): apps/wasm/bench's thirteen C

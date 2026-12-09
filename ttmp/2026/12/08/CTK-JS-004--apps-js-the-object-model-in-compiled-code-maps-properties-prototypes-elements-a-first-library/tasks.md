@@ -23,7 +23,7 @@
 - [x] The collector over the object model: the barrier in StoreTaggedField, VerifyMap/VerifyObject in rule 4, objects valid at every allocation; stress/js-gc 88 tests
 - [x] PR #50's review: inherited elements, length against non-configurable elements, read-only length; corpus indexed.js
 - [x] Test time: measured; the lowered runtime's cache is not simple (diary step 10), left
-- [ ] Gate: narrowed checkpoint --base origin/main (r2930 failed on bench-js's runner; r2956)
+- [x] Gate: narrowed checkpoint --base origin/main r2965 PASS (r2930 failed on bench-js's runner, fixed)
 
 ## Open (later tickets)
 

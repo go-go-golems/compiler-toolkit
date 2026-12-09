@@ -661,6 +661,8 @@ export class Rt {
   /** stop: record why in the global `abort`, and trap (the block ends here) */
   abort(reason: number): void {
     this.b['global.set'](this.int32(reason), { global: GLOBAL.abort });
+    // a whole program (it has the host's output) says why on standard error first (runtime/js.rtq)
+    if (this.module.has('fd_write') && this.module.has('ReportAbort')) this.call('ReportAbort', this.int32(reason));
     this.b.unreachable();
   }
 

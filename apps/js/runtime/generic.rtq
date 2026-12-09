@@ -18,6 +18,13 @@ extern macro BitsToFloat64(uint64): float64;
 extern macro Signed(uint64): int64;
 extern macro Unsigned(int64): uint64;
 
+// **: V8's pow on the doubles (ToNumeric of each first; BigInts come with CTK-JS-006)
+transitioning builtin GenericExponentiate(a: Object, b: Object): Number {
+  const x: float64 = ToFloat64(a);
+  const y: float64 = ToFloat64(b);
+  return Float64ToNumber(Float64Pow(x, y));
+}
+
 // ---------------------------------------------------------------- conversions
 // ToNumber: a Number is itself, an oddball its ToNumber (undefined NaN, null 0, true 1, false 0), a string
 // StringToNumber, an object ToNumber of its ToPrimitive (hint number)

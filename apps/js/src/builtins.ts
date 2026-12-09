@@ -154,7 +154,6 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
           ['padEnd', 1],
           ['repeat', 1],
           ['concat', 1],
-          ['localeCompare', 1],
           ['toString', 0],
           ['valueOf', 0],
         ] as const

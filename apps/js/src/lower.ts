@@ -233,7 +233,7 @@ function heapData(pool: Map<string, number>): { at: number; bytes: Uint8Array }[
 
 // ---------------------------------------------------------------- tjs functions into a runtime module
 /** the builtin of each generic op (runtime/generic.rtq) */
-const BINARY_BUILTIN: Record<string, string> = {
+export const BINARY_BUILTIN: Record<string, string> = {
   add: 'GenericAdd',
   sub: 'GenericSubtract',
   mul: 'GenericMultiply',
@@ -245,9 +245,10 @@ const BINARY_BUILTIN: Record<string, string> = {
   shl: 'GenericShiftLeft',
   sar: 'GenericShiftRight',
   shr: 'GenericShiftRightLogical',
+  exp: 'GenericExponentiate',
 };
-const UNARY_BUILTIN: Record<string, string> = { inc: 'GenericIncrement', dec: 'GenericDecrement', neg: 'GenericNegate', bitnot: 'GenericBitwiseNot', to_numeric: 'ToNumber', to_number: 'ToNumber' };
-const COMPARE_BUILTIN: Record<string, string> = {
+export const UNARY_BUILTIN: Record<string, string> = { inc: 'GenericIncrement', dec: 'GenericDecrement', neg: 'GenericNegate', bitnot: 'GenericBitwiseNot', to_numeric: 'ToNumber', to_number: 'ToNumber' };
+export const COMPARE_BUILTIN: Record<string, string> = {
   lt: 'GenericLessThan',
   le: 'GenericLessThanOrEqual',
   gt: 'GenericGreaterThan',
@@ -257,8 +258,9 @@ const COMPARE_BUILTIN: Record<string, string> = {
 };
 /** TypeofKind's codes (generic.rtq) each typeof literal is true for; the literals of kinds that do not exist yet match no
  * code the builtin gives */
-const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5] };
-const RECEIVER_CODE = 4;
+export const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5], string: [6] };
+/** TypeofKind's codes of receivers: objects and functions */
+const RECEIVER_CODES = [4, 5];
 
 /** the mid type of a tjs representation */
 const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tagged' ? m.tagged : 'i32');
@@ -318,7 +320,10 @@ function lowerBody(rt: Rt, f: AnyFn, params: V[], name: (fn: string) => string, 
     nullish: x => b['i32.or'](eq(x, ODDBALL.null), eq(x, ODDBALL.undefined)),
     true: x => eq(x, ODDBALL.true),
     false: x => eq(x, ODDBALL.false),
-    receiver: x => b['i32.eq'](rt.call('TypeofKind', x), rt.int32(RECEIVER_CODE)),
+    receiver: x => {
+      const kind = rt.call('TypeofKind', x);
+      return b['i32.or'](b['i32.eq'](kind, rt.int32(RECEIVER_CODES[0])), b['i32.eq'](kind, rt.int32(RECEIVER_CODES[1])));
+    },
   };
   for (const blk of rpo as Block[]) {
     b.at(start.get(blk)!);

@@ -72,6 +72,8 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   EmptyFixedArrayConstant: rt => rt.root('empty_fixed_array'),
   ObjectMapConstant: rt => rt.root('ObjectMap'),
   NullPrototypeObjectMapConstant: rt => rt.root('NullPrototypeObjectMap'),
+  SloppyFunctionMapConstant: rt => rt.root('SloppyFunctionMap'),
+  StrictFunctionMapConstant: rt => rt.root('StrictFunctionMap'),
   // the program: whether it is strict code (sloppy when a module has no program)
   StrictMode: rt => rt.int32(rt.module.strict ? 1 : 0),
   // between int32 and uint32: the same bits

@@ -111,7 +111,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 | `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>`, `libc-test/<engine>` | c-testsuite, GCC's torture tests and wasi-libc's tests compiled by ctk-c | x64 |
 | `bench` | every build of every kernel against clang's checksum | x64 and arm64 |
 | `realworld/<project>/<engine>`, `realworld-rt/<project>/<engine>` | the real-world ladder (`apps/c/realworld`), one suite per project and engine | x64 |
-| `ladder/js` | apps/js's package ladder: pinned npm packages (ms … acorn, React's `renderToString`) captured under node 22 (fetched: `node-22.23.5`, `js-ladder`) and run on ign's interpreter against node's output; from `checkpoint` on, when a change edits apps/js | x64 and arm64 |
+| `ladder/js` | apps/js's package ladder: pinned npm packages (ms … acorn, React's `renderToString`) captured under node 22 (fetched: `node-22.23.5`, `js-ladder`) and run on ign's interpreter against node's output; from `test` on, when a change reaches apps/js | x64 and arm64 |
 | `gb/cpu-test`, `gb/pie-test`, `gb/image-check` | apps/gb: the interpreter against the SM83 specification, the P4's PIE renderer, each game's code image | x64 |
 
 **Native only by default.** Suites on the `interp` and `rv32emu` engines run only when asked for: with `--engines

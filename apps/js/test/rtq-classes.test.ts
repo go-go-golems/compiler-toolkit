@@ -142,3 +142,10 @@ test("an identity extern (Signed) applied to a builtin's own parameter lowers (i
   const ctx = interpreterContext(ir, names, m);
   assert.equal((ir.run('IdOfParameter', [-5n], ctx) as unknown[])[0], -5n);
 });
+
+test('a macro of result never called as a statement ends its inlined return block (CTK-JS-006 found it)', () => {
+  const m = new RuntimeModule();
+  const source = 'macro Refuse(why: String): never { ThrowTypeError(why); }\nbuiltin UsesRefuse(x: Object): Object {\n  if (x == UndefinedConstant()) {\n    Refuse("no");\n  }\n  return x;\n}';
+  compileRtq([...runtimeSources(), { file: 'refuse.rtq', source }], m);
+  m.finish().ir.apply(tk.std.verifySSA);
+});

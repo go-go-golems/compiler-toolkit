@@ -280,3 +280,124 @@ doubles to string and back, 200,000 random strings, 100,000 parseInt cases.
   cookie: regexp, clone_object; semver: instance_of 7, regexp 5, array_literal 2; picomatch: clone_object 5, regexp 2,
   array_literal 1; acorn: new_array 8, array_literal 6, regexp 5, to_object 1, instance_of 1; react: new_array 4,
   array_literal 5, to_object 3, regexp 1, define_own_keyed 1).
+
+## Step 6: The final tree: tests, the checkpoint, and what remains
+
+After the second merge of origin/main (a6f8edc, PR #42: package versions only), apps/js's suite: `ℹ tests 296 / ℹ
+pass 296 / ℹ fail 0` with TK_CHECKS off and on (the run before it, on the first main merge, gave the same). The gate
+expects 296. `npm run gate -- checkpoint --base acf9d63 --detach` → r2254 (3366 items).
+
+### What remains (none of it blocks this ticket's done-when)
+- try/catch is connected and runs on every engine (trycatch.js: the six finally shapes, rethrow, catch contexts,
+  runtime errors). Not done: `x is not a function` with the callee's source text (open question 8), stack overflow as
+  a RangeError (open question 9), printing an error object with node's stack (open question 11).
+- The ladder's compiled columns report; no rung compiles whole before CTK-JS-004 (arrays, `instanceof`, ToObject,
+  CloneObject, rest parameters) and CTK-JS-006 (regular expressions). When a column first passes, its key goes into
+  the suite's `expect` and the ladder's take in .gate.d/90-events.ts moves from `own` to `reached` (the coordinator's
+  note on the gate jobs, PR #44).
+- Case mapping is code for Latin-1, Greek and Cyrillic; CTK-JS-006's generated table replaces it (§13 change 13).
+
+### Open questions (new)
+- The front end names a never-compiled function `anonymous (never compiled)` when it has no name, and runtime.ts and
+  whole.ts map `anonymous` back to '': a function really named `anonymous` loses its name (format.js renamed its
+  variable).
+- Node 22's `parseInt` of long digit strings in radixes other than 10 and powers of two differs between x86-64 and
+  AArch64 (V8 accumulates in doubles; FMA): the corpus avoids it; compiled code gives the x86-64 answer everywhere.
+- The whole-program tests take about 4 minutes on the laptop under load (19 programs × 3 engines, the runtime lowered
+  for each): if the gate's apps/js job needs less, the mid-interpreter runs can be cut to a subset.
+
+## Step 7: Checkpoints r2254, r2290 and r2325
+
+### What happened
+- **r2254** (checkpoint on b5e96d4), cancelled once its failures were known: `ladder/js` on both machines failed every
+  rung's compiled columns with `read outside its inputs: apps/js/runtime` (`ENOENT … scandir …/enforce/apps/js/runtime/`):
+  the suite declared `src/**` but not `runtime/**`. It now declares `runtime/**` and the native tools. `test/apps/js
+  @arm64`: 5 failures, numtext.js ×3 (node 22.23.5 on AArch64 prints `parseInt('9007199254740993', 36)` as
+  `1.9896986116031812e+24`, on x86-64 `…807e+24`) and the conversions test's `ParseInt` ×2 (the host's parseInt as the
+  oracle on bling). The port gives x86-64's answer on every engine of both machines (Wasm and mid's interpreter have no
+  fused multiply-add; the native tests passed on AArch64): the difference is V8's own, its C++ accumulating in doubles
+  with the AArch64 compiler's contraction. numtext.js keeps radix 36 to 10 digits (below 2^53, exact); the ParseInt
+  test does not take a non-x86-64 host's parseInt as the oracle past 2^53 in radixes other than 10 and powers of two.
+- **r2290** (checkpoint on 9ffaf0a): 3366 required items, 3238 passed, 127 known failures (allowed suites), 1 fail:
+  `test/tools/gate @x64`, plan test #26: `+ 'bench t:apps/c tc:apps/js tc:apps/workbench tc:tools/bench'` against `-
+  'bench t:apps/c tc:apps/workbench tc:tools/bench'`: apps/js now depends on apps/c (its WASI runners), so a change to
+  apps/c reaches apps/js's type-check and tests. The expectation is updated (test and checkpoint); `npm test -w
+  tools/gate` alone: `ℹ tests 258 / ℹ pass 258`. apps/js passed on both machines (296, both modes); the ladder's
+  interp 7 on both.
+- CTK-JS-006's findings, fixed here: an rtq macro of result `never` called as a statement left its inlined return
+  block without a terminator (`verify-ssa: UsesRefuse: 1 problem / Refuse_return5 has no terminator`); and
+  package-lock.json lacked apps/js's `@go-go-golems/ctk-c` (`npm install` adds it). Tests: rtq-classes.test.ts. Its
+  case table (runtime/regexp-case.rtq, generated from node 22.23.5) is the one to keep: at its merge strmethods.rtq's
+  `ToLowerUnit`/`ToUpperUnit` should read it.
+- **r2325**: the checkpoint on the final tree (after these fixes).
+
+## Step 8: The coordinator's notes from CTK-JS-005 and CTK-JS-006
+
+### What I did
+- **AArch64 parseInt (numtext)**: the coordinator read it as compiled code giving a different double on AArch64. The
+  failing tests were the three that compare with node's captured output through the ign interpreter, whose `parseInt`
+  is the host's, and a fresh capture (node on bling), plus the conversions test, whose oracle is the host's
+  `parseInt`. The compiled programs (whole.test.ts, numtext on mid, Wasm and native AArch64) passed on bling in r2254:
+  the port gives x86-64 node's answer on every engine. ECMA-262's parseInt lets the result be "an
+  implementation-approximated integer" for radixes other than 2, 4, 8, 10, 16 and 32 past 2^53; V8's C++ accumulates
+  in doubles and the AArch64 build contracts to fused multiply-adds. Fixed in 9ffaf0a (Step 7); r2290 passed apps/js
+  on bling (296, both modes).
+- **plan test #26**: fixed in e2c07a6 (Step 7), the same fix CTK-JS-005 made in cf55265.
+- **the ladder's take**: `checkpoint` takes `ladder/*` when the change reaches it (was `own`), in .gate.d/90-events.ts;
+  the planner's expectations for #21, #22, #24, #25, #26 and #27 (four cases) gain `ladder/js` in their checkpoint.
+  The `test` event does not take the ladder on this branch; PR #44 (`when: 'own'` in TEST_TAKES) is not on main yet:
+  at its merge, its TEST_TAKES row for the ladder becomes `reached` too. The compiled columns are not in `expect`
+  (no rung compiles whole yet; `at(0)` is refused).
+- **an abort path that allocates nothing**: `WriteRaw(fd, s: SeqOneByteString)` copies the string into the image's
+  `AbortScratch` (256 bytes: the iovec, then up to 244 characters) and calls `fd_write`; `ReportAbort` writes its
+  three pieces with it. whole.test.ts checks the message on mid and Wasm.
+- **`VerifyString` and `VerifyDictionary`** (design §13 change 18): builtins returning bool, one object, one level
+  deep, no allocation. The string hash is computed by a new macro `ComputeHashField` (StringHashField stores it).
+  Tests in strings-builtins.test.ts on the interpreter and Wasm: every builtin result holds; a two-byte string of
+  narrow code units, a cons with a wrong length, a wrong stored hash, a wrong count and two swapped keys are found.
+- **ign `verifySSA` on trycatch** (`jump (jump) in b11 uses %7, which does not dominate it`): fixed in f201435
+  (translate.ts drops handler blocks nothing reaches, before fn.meta is set); CTK-JS-005 saw it on an older head. On
+  this tree every corpus program's translation passes `tk.std.verifySSA` (a one-off script over corpus/*.js: no
+  failures).
+- CTK-JS-006's findings (Step 7): the never-macro terminator, package-lock.json.
+- **r2325** (checkpoint on the tree before this step, de13bb31): **PASS**, 3366 items, all run; apps/js 297 on x64
+  and arm64 in both modes, tools/gate 253, ladder/js interp 7 on both.
+- After this step: `npm test` in apps/js: `ℹ tests 301 / ℹ pass 301 / ℹ fail 0`, both modes; the gate expects 301.
+- **r2358** (checkpoint on the final tree, 4d905e0, tree da4663c3): **PASS**, 3366 items (1881 run, 1485 already
+  proven); apps/js 301 on x64 and arm64 in both modes, tools/gate 253, ladder/js interp 7 on both.
+
+## Step 9: PR #46's review (the coordinator, 2026-12-09)
+
+The user: "Address code review comments: https://github.com/go-go-golems/compiler-toolkit/pull/46". Codex's review
+had three findings, all real; node 22.23.5 gave the expected outputs.
+
+1. **`++x` concatenated** (`runtime/generic.rtq`): `GenericIncrement` was `GenericAdd(a, 1)`, so `let x = '1'; ++x`
+   gave `'11'` (node: `2`), and an object took ToPrimitive's default hint. Now `GenericAdd(ToNumber(a), 1)`.
+   `GenericDecrement` (`GenericSubtract`) and `GenericNegate` (`GenericMultiply`) already convert.
+2. **`'abc'['4294967294']` read out of bounds** (`runtime/objects.rtq`): `ArrayIndexOf` accumulated in an int32, so
+   an index past 2^31 - 1 wrapped (`4294967294` to `-2`) and passed `i < s.length`; `hasOwnProperty` said `true`.
+   `ArrayIndexOf` now returns -1 past 2^31 - 1, and both callers (`GetProperty`, `ObjectPrototypeHasOwnProperty`
+   in builtins.rtq) check `i >= 0`.
+3. **`repeat` checked the count before ToIntegerOrInfinity** (`runtime/strmethods.rtq`): `'x'.repeat()`,
+   `repeat(NaN)` and `repeat(-0.5)` threw; node returns `''`. The check is now `d <= -1.0` or an infinity
+   (`d == d && d - d != 0`); NaN counts 0, (-1, 0) truncates to -0. The message still names the count as given
+   (`Invalid count value: -1.5`, as node).
+
+A new corpus program, `corpus/coercions.js`, holds the cases (`++`/`--` on strings, an object, booleans, undefined,
+null; seven index keys from `'2'` to `'99999999999'`; repeat's counts) and compiles whole (it is in `WHOLE`). On the
+unfixed runtime its whole run on Wasm ends `wasm trap: out of bounds memory access`; fixed, it prints node's output
+on mid, Wasm and native.
+
+### What went wrong
+- `npm run corpus -- coercions` recaptures **every** corpus program (it takes no argument) and ran under the
+  laptop's node 24: the 34 committed listings were rewritten (headers `node v24.18.0`, new addresses). I restored them
+  from HEAD (`git restore --source=HEAD` on the 34 paths) and captured `coercions` alone under node 22.23.5 with
+  `capture`/`programListing` (header `node v22.23.5 (V8 12.4.254.21-node.57)`).
+- The first `coercions.js` used two array literals (`for (const k of [...])`); whole compilation refused `main`
+  (`array_literal is not compiled yet`, CTK-JS-004). Rewritten with calls.
+- The corpus's counts moved with the new program's 10 functions: `COVERAGE` 240/65/90 → 250/69/94
+  (generic.test.ts), the random-arguments count 65 → 69 (tjs.test.ts).
+
+### Results
+- `npm test` in apps/js before the count fix: `ℹ tests 306 / pass 303 / fail 3` (the three counts); after it,
+  generic.test.ts and tjs.test.ts pass (13). `.gate.d/`: apps/js expects 306.

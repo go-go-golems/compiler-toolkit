@@ -13,8 +13,8 @@ item, and a request says how urgent it is.
 - `src/scheduler.ts`: the scheduler core. A state machine with no clock and no processes of its own.
 - `src/catalogue.ts`: the check families, generated from the repository's configuration (`.gate.d/`: suites,
   campaigns, the timing family, proposals).
-- `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
-  and 28 scenarios.
+- `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on a catalogue of a
+  frozen copy of its configuration (`sim/config.json`), and 28 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
 - `src/plan.ts`: the planner. An event and a change become demands, by the configuration's event
@@ -144,7 +144,12 @@ hundred queued requests forecast in about 0.1 s (`test/scheduler.test.ts`, `CTK_
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
-The 28 scenarios' expectations all hold on the catalogue generated from this repository's `.gate.d/`.
+The 28 scenarios' expectations all hold on the catalogue generated from `sim/config.json`, a snapshot of this
+repository's `.gate.d/` (from main at ba858da, 2026-12-09), not the live `.gate.d/`. The scenarios test the scheduler;
+read live, every suite a branch added or made slower changed their workloads, and claims tuned to one day's workload
+(merge-day's four of five pull requests earlier, no-class-starves's start between 30 and 37 minutes) failed with no
+change to the scheduler. `node sim/freeze-config.ts` writes a new snapshot; whoever runs it reviews what the scenarios
+then say. The configuration's own tests (`plan.test.ts`, `same-plans.test.ts`, the catalogue's) read `.gate.d/` live.
 
 | Scenario | What it shows |
 |---|---|
@@ -280,6 +285,7 @@ npm run gate -- dashboard             # watch it: a read-only page on uu's loopb
 | `sim/sim.ts` | The simulated cluster: virtual clock, job behaviour, faults |
 | `src/catalogue.ts` | The families, generated from the configuration |
 | `sim/model.ts` | The catalogue with the scenarios' items, this repository's hosts, trees and kinds of feature work |
+| `sim/config.json`, `sim/freeze-config.ts` | The configuration the scenarios simulate, a snapshot of `.gate.d/`, and the script that writes it |
 | `sim/scenarios/` | The scenarios, by theme |
 | `sim/report.ts`, `sim/run.ts` | Tables, timelines, numbers; the runner |
 | `test/` | The core by hand-cranked clock; the catalogue; every scenario; the planner on recorded pull requests' changes; real processes; the socket |

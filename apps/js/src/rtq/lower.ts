@@ -279,7 +279,8 @@ class Lowering {
         this.expr(s.expr, f);
         if (callee && callee.result.kind === 'machine' && callee.result.name === 'never') {
           // a call that never returns normally: it threw (the lowering already went to the handler), or it trapped
-          if (!this.c.throws.has(callee.name)) rt.b.unreachable();
+          // (an inlined macro's return block has no edge into it then: it ends with unreachable too)
+          if (!this.c.throws.has(callee.name) || callee.kind === 'macro') rt.b.unreachable();
           return false;
         }
         return true;

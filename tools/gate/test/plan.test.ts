@@ -145,46 +145,47 @@ test('a pr verdict lists every required item: one a runner skipped is error, nev
 const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
   // a lockfile change reaches every workspace: test type-checks them all and tests only the changed ones
   '#21': {
-    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:packages/rv32 tc:packages/toolkit tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/rv32 t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
+    test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:packages/rv32 tc:packages/toolkit tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/rv32 t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
   },
   '#22': {
-    test: 'bench spec/native t:apps/c t:packages/backend t:packages/mid t:tools/bench t:tools/gate tc:apps/js tc:apps/wasm tc:apps/workbench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
+    test: 'bench ladder/js spec/native t:apps/c t:packages/backend t:packages/mid t:tools/bench t:tools/gate tc:apps/js tc:apps/wasm tc:apps/workbench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
   },
   // Doom's runs are in its checkpoint (realworld/doom/native), and its pr's ledger names them
   '#24': {
-    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/js tc:apps/wasm tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/bench t:tools/gate',
+    test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/js tc:apps/wasm tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/bench t:tools/gate',
   },
   '#25': {
-    test: 'bench spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
+    test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
   },
-  // apps/c alone: no spec suite (apps/wasm does not depend on it), the benchmarks (tools/bench does)
+  // apps/c alone: no spec suite (apps/wasm does not depend on it), the benchmarks (tools/bench does), and apps/js's
+  // type-check (apps/js depends on apps/c's WASI runners since CTK-JS-003)
   '#26': {
-    test: 'bench t:apps/c tc:apps/workbench tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native t:apps/c t:apps/workbench t:tools/bench',
+    test: 'bench ladder/js t:apps/c tc:apps/js tc:apps/workbench tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native t:apps/c t:apps/js t:apps/workbench t:tools/bench',
   },
   // zstd's manifest changed: the gate's and gated's tests read the manifests (.gate.d/); apps/wasm's changes are tests,
   // which the spec runner does not read (declared inputs): no spec/native-checked
   '#27': {
-    test: 'bench spec/native t:apps/c t:apps/wasm t:packages/backend t:packages/mid tc:apps/js tc:apps/workbench tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
+    test: 'bench ladder/js spec/native t:apps/c t:apps/wasm t:packages/backend t:packages/mid tc:apps/js tc:apps/workbench tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
   },
   '#27 inline-a64': {
-    test: 'bench spec/native t:apps/c t:apps/wasm t:packages/mid tc:apps/js tc:apps/workbench tc:packages/backend tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
+    test: 'bench ladder/js spec/native t:apps/c t:apps/wasm t:packages/mid tc:apps/js tc:apps/workbench tc:packages/backend tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/gate',
   },
   // its checkpoint runs test/apps/c, which the remat bug broke (92b3a67): its targeted gate had not. Its apps/wasm
   // files are tests (apps/wasm/test), which the spec runner does not read (declared inputs): no spec/native-checked
   '#27 rv32-remat': {
-    test: 'bench spec/native t:apps/wasm t:packages/backend tc:apps/c tc:apps/js tc:apps/workbench tc:tools/bench',
-    checkpoint: 'bench realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:tools/bench',
+    test: 'bench ladder/js spec/native t:apps/wasm t:packages/backend tc:apps/c tc:apps/js tc:apps/workbench tc:tools/bench',
+    checkpoint: 'bench ladder/js realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:tools/bench',
   },
   '#27 vectorize': {
-    test: 'bench spec/native t:apps/wasm t:packages/backend t:packages/mid tc:apps/c tc:apps/js tc:apps/workbench tc:tools/bench',
-    checkpoint: 'bench realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench',
+    test: 'bench ladder/js spec/native t:apps/wasm t:packages/backend t:packages/mid tc:apps/c tc:apps/js tc:apps/workbench tc:tools/bench',
+    checkpoint: 'bench ladder/js realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench',
   },
 };
 const short = (names: string[]) => names.map(s => s.replace(/^test\//, 't:').replace(/^typecheck\//, 'tc:')).join(' ');

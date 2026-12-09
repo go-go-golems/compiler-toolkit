@@ -336,3 +336,9 @@ for functions in tables, after the bodies); their function bodies hash the same 
 
 `micropython/micropython` (real setjmp, the one workload that throws; no number on 9f3b7f5): `ours` 6350 ms against
 clang's 1972 ms on the branch, 3.22×.
+
+## 14. The pull request
+
+`gh pr create --base main --head ctk-039/exn-poll …`: https://github.com/go-go-golems/compiler-toolkit/pull/38 (not
+merged). Its body: what changed and why, the gate lines (r1607, r1595), the speed table (r1661 against r1672, with
+r1454/r1379 beside), and what is left.

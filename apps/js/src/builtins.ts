@@ -10,6 +10,7 @@ import { ACCESSOR, ATTR, Image, registerImageObject } from './image.ts';
 import type { Property } from './image.ts';
 import { IMAGE_OBJECTS } from './rtq/externs.ts';
 import { ELEMENTS_KIND, MAP_BITS, root } from './rtq/heap.ts';
+import { MATH_OBJECT } from './math.ts';
 
 /** the value of a built-in property */
 export type BuiltinValue =
@@ -127,6 +128,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Array', value: { object: 'ArrayConstructor' }, attrs: DE },
       { key: 'RegExp', value: { object: 'RegExpConstructor' }, attrs: DE },
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
+      { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
       ...ERROR_NAMES.map(n => ({ key: n, value: { object: `${n}Constructor` }, attrs: DE })),
       method('parseInt', 'GlobalParseInt', 2),
       method('parseFloat', 'GlobalParseFloat', 1),
@@ -361,6 +363,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
   },
   ...errorObjects('Error', null),
   ...ERROR_NAMES.slice(1).flatMap(n => errorObjects(n, 'Error')),
+  MATH_OBJECT,
 ];
 
 /** the uniform builtins the table names: the rtq builtins a program's function table must hold */

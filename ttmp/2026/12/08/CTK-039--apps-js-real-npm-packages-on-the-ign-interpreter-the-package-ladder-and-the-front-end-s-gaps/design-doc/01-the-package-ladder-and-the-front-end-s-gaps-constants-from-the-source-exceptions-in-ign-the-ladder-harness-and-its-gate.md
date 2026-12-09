@@ -310,7 +310,8 @@ hosts.
 
 ## 12. Additions during the work (2026-12-08)
 
-Written before the code each concerns, as additions: the sections above stay as first decided.
+Additions; the sections above stay as first decided. 12.1 records fixes the ladder forced, written after them (they
+were defects and small gaps found while climbing, not changes of design); 12.2 answers the coordinator's census note.
 
 ### 12.1 What the ladder taught (phase 5)
 

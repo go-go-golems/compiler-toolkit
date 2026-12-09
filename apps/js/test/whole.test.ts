@@ -12,7 +12,7 @@ import type { WholeEngine, WholeProgram } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
-export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs'];
+export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs', 'coercions'];
 
 const compiled = new Map<string, WholeProgram>();
 function whole(name: string): WholeProgram {

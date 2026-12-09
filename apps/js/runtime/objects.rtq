@@ -261,7 +261,7 @@ transitioning builtin GetProperty(receiver: Object, key: String): Object {
       }
       if ((StringHashField(key) & 2) != 0) {
         const i: int32 = ArrayIndexOf(key);
-        if (i < s.length) {
+        if (i >= 0 && i < s.length) {
           return StringFromCharCode(StringCharCodeAt(s, i));
         }
       }
@@ -288,13 +288,19 @@ transitioning builtin GetProperty(receiver: Object, key: String): Object {
   }
 }
 
-// the value of a string that is a canonical array index
+// the value of a string that is a canonical array index, or -1 when it exceeds 2^31 - 1: an array index runs to
+// 2^32 - 2, and an int32 would wrap past 2^31 - 1 (to -2 for '4294967294', which passed `i < s.length`; PR #46
+// review). Indices that large are never a string's (StringMaxLength is below 2^30) nor, so far, an element's.
 macro ArrayIndexOf(key: String): int32 {
   const flat: String = Flatten(key);
   let v: int32 = 0;
   let i: int32 = 0;
   while (i < flat.length) {
-    v = v * 10 + SeqCharAt(flat, i) - 48;
+    const digit: int32 = SeqCharAt(flat, i) - 48;
+    if (v > 214748364 || (v == 214748364 && digit > 7)) {
+      return -1;
+    }
+    v = v * 10 + digit;
     i = i + 1;
   }
   return v;

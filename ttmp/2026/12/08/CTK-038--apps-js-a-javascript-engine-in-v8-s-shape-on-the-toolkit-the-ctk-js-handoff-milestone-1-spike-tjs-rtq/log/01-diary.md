@@ -1040,3 +1040,49 @@ finished, with ign as a major part of it.
 - `apps/js/src/rtq/lower.ts` (the header lists each construct's lowering), `check.ts`, `lib.ts`'s control section.
 - `npm run js -- rtq mid --fn NumberAdd -O --tagging i32` against the document's §3 listing.
 - `node --conditions=ctk-source --test apps/js/test/rtq-compiler.test.ts`.
+
+## Step 14: the final checkpoint, PR #37, and the vault report
+
+The ticket's final tree passed the gate's checkpoint on uu and bling. The branch went up as one pull request for both
+phases, with the handoff's "Report back" items in its description. The project report the user asked for is in the
+go-go-parc vault, committed and pushed alone.
+
+### Prompt Context
+**User prompt (verbatim):** "once finished,  write a detailed project report for the obsidian vault as a deep dive
+technical analysis blog post using a textbook writing style (no analogies, see skill). Commit and push the bsidian vault
+when done (go-go-parc vault)." (Step 8), and Step 2's request.
+**Assistant interpretation:** Close the ticket: the full gate once on the final tree, one PR, the vault report.
+**Inferred user intent:** A reviewable PR with its evidence, and a durable written account of the work.
+
+### What I did
+- `npm run gate -- checkpoint --base 7f56903` on 79b31b3's tree (r1667).
+- `git fetch origin`: `origin/main` still at 7f56903, so no rebase was needed. `git push -u origin ctk-038/js`;
+  `gh pr create` → https://github.com/go-go-golems/compiler-toolkit/pull/37. The description lists what was done,
+  the test counts, the gate results, the tagged-width measurement and decision, the departures from the three
+  documents by section, and the questions left open. It also tells the coordinator that the branch changes
+  `tools/gate`'s tests and simulation data.
+- Vault: `Projects/2026/12/08/PROJECT REPORT - compiler-toolkit - ctk-js Milestone 1 - V8's Bytecode as an SSA IR,
+  Integer Functions Compiled Through mid, and a Runtime Language With Its First Compiler - A Technical Deep Dive.md`.
+  It follows `sum` through every stage with the real outputs of `bytecode`, `ir`, `tjs --raw`, `tjs`, `mid -O`,
+  `run --compiled --stats --check` and `call`. The vault had no unpushed commits (`git log origin/main..HEAD` empty);
+  only the report was staged (98270b3) and pushed. The two untracked files under `Research/2026/11/26/` were not
+  touched.
+
+### What worked
+- r1667: `PASS checkpoint ctk-038/js (r1667) … after 1:32: 17 items, 3 run, 0 shared, 14 already proven`;
+  `test/apps/js @x64 uu checks-off 150 (24 skipped), checks-on 150 (24 skipped)`, the same `@arm64 bling`;
+  `test/apps/wasm @arm64 bling 274`, `test/tools/gate 211 (5 skipped)`.
+
+### What didn't work
+- Nothing.
+
+### What I learned
+- `sum(100000)` shows the whole bailout path in one program: the sum passes 2³¹ − 1 when `s = 2,147,450,880` meets
+  `i = 65,536`. The three compiled engines trap, and the interpreter gives node's `4999950000`.
+
+### What should be done in the future
+- After review: rtq phase 3 (classes, map tests, generated heap constants), tjs task 4 (result ranges; `ifFalse`'s 71
+  checks as the measurement), `deferred` in the backends' cold-block layout.
+
+### Code review instructions
+- PR #37; the diary's Steps 2–13 map one-to-one onto its commits.

@@ -529,3 +529,14 @@ overwritten), finding 2 lines 5 to 7 (length 0, the non-configurable elements de
   260 of 260.
 - Re-planned (`plan checkpoint --base origin/main`: the same 24 suites, tools/bench-js now among the changed) and
   submitted with the same `--suites`: r2956.
+- The coordinator (mid-run): apps/js's job was estimated at 19 minutes against the fixed 20-minute timeout; a
+  per-workspace timeout with apps/js at 40 and a one-line reason. 3b9d3dd had already added `TestSpec.timeout`
+  (r2956's apps/js jobs ran with `timeout_min 35`); 0b821ab sets it to 40 with the reason. The timeout is part of a
+  suite's definition, so of its fingerprint: the resubmission (r2965) superseded r2956 and ran apps/js again.
+- **r2965** (`checkpoint --base origin/main --suites <the plan's 24>`, tree dfe424dea6b5a12e, head 0b821ab): `PASS
+  checkpoint ctk-js-004/objects (r2965) on tree dfe424dea6b5a12e after 22:33: 232 items, 15 run, 106 shared, 111
+  already proven`. test/apps/js `checks-off 365, checks-on 364 (1 skipped)` on x64 (j2966, 1203 s, 4552 MB) and arm64
+  (j2967, 1183 s, 4235 MB); ladder/js `interp 7, mid 3, wasm 3, native 3` (4 known failures each) on both; bench-js
+  `ours-wasm 13` and every other build 13 on both; test/tools/bench-js 5; stress/js-gc `checks-off 88 (12 skipped)` on
+  both.
+- GitHub Actions: run 48390752815 (8aac064) `success`.

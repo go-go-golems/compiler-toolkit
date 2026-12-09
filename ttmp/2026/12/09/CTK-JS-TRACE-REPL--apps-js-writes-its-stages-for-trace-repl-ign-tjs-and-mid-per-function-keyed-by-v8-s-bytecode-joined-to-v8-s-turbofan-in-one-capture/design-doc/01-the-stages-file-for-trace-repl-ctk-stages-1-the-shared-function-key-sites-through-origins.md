@@ -135,3 +135,24 @@ with no site. A refused function has an ign stage and no tjs or mid.
   later step.
 - **The same key for profiles.** CTK-JS-012 plans a profile format keyed by function and bytecode offset. If it uses
   this key, its profiles join trace-repl's records the same way.
+
+## 6. The reader: trace-repl's ctk domain
+
+trace-repl (branch `trace-002/v8-design`, ec524ef and b59e9b1) reads this file as its `ctk` domain. `trace-repl
+capture program.js --domain ctk --ctk-js <this checkout>/apps/js --into CAPTURE` runs the `stages` command and adds
+the file to a capture of the same program under V8; `trace-repl help trace-repl-ctk` documents the queries. On
+mandel-900.js, the join of V8's sites, TurboFan's last phase and our mid after lowering gives, for `point`:
+
+| offset | instruction | V8's feedback | TurboFan | ours |
+|---|---|---|---|---|
+| 15 | `Mul r0, [2]` | Number | (none: the same product as offset 37) | `GenericMultiply` |
+| 21 | `Mul r1, [3]` | Number | `Float64Mul #77` | `GenericMultiply` |
+| 24 | `Add r4, [1]` | Number | `Float64Add #78` | `GenericAdd` |
+| 43 | `Mul r1, [8]` | Number | (none: the same product as offset 21) | `GenericMultiply` |
+| 61 | `Mul r4, [10]` (`2 * zr`) | Number | `Float64Add #73` | `GenericMultiply` |
+| 82 | `Inc [12]` | SignedSmall | `Int32Add #59` | `GenericIncrement` |
+
+(six of its thirteen rows; trace-repl's `examples/ctk/02-worklist.js` prints all of them.) Every arithmetic
+instruction had `Number` or `SignedSmall` feedback, and TurboFan made a machine operation of each, or none where it
+found a common subexpression. We call a generic builtin at every one. These rows are the reference answers for
+speculating from recorded feedback (`speculate.ts`'s step 9).

@@ -146,3 +146,55 @@ feedback) a table of reference answers: for each instruction, V8's feedback and 
 - Op record: `{id, ref, op, block, args, attrs, label, site}`; site `key@offset`, e.g. `point#55160ecf8fad@21`.
 - Stage record: `{seq, track: ign|tjs|mid, name, fn: key, ops}`; mid's first stage is `lower` (the trace's `input`).
 - Event: `{kind: 'refused', type: 'translate'|'speculate-whole', fn, site, reason}`.
+
+**Commit (code), Step 1:** a36b576 — "apps/js: the stages file for trace-repl (ctk-stages/1), keyed by V8's bytecode".
+
+## Step 2: The first gate verdict, two format additions for the reader, and the reader itself
+
+The `test` gate passed on Step 1's tree. Writing trace-repl's reader (`pkg/ctk`) then showed two things the file
+lacked: a function's instructions, so the reader can list a function's sites with their text as the v8 domain does,
+and which function is the top level, so it can name it `(top)` as the v8 domain does. Both are now in the file. The
+reader is built and joins with V8 on the mandel fixtures: the work list of design-doc/01 §6 is its output.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Commit (code):** 85b25f0 — "apps/js stages: each function's instructions (offset, text), the sites trace-repl
+lists"; 0223a36 — "apps/js stages: mark the program's top-level function".
+
+### What I did
+- `npm run -s gate -- plan test --base 032d0b0`: 15 demands, "about 43 core-minutes; expected about 6 min on idle
+  hosts". `npm run -s gate -- test --base 032d0b0 --detach` → r3003 ("819 items, expected about 30 min (measured
+  times)"), then `npm run gate -- wait r3003`.
+- `StageFunction.instructions` (`{offset, text}` from `printInstr`) and `StageFunction.top` (`f === program.root`);
+  the test pins `point`'s instructions 10–12 and each function's `top`.
+- design-doc/01: the `functions` row of §2's table; §6, the reader and the six rows of the work list.
+- In trace-repl (its TRACE-002 diary Step 14): `pkg/ctk`, `capture --domain ctk --ctk-js DIR`, the help page
+  `trace-repl-ctk`, `examples/ctk`, a fixture made with this branch at 0223a36.
+
+### Why
+- The instructions could have been left to the reader to take from the v8 side of a join, but then a ctk variant alone
+  would have sites without text, and a ctk-only query could not list a function's instructions.
+- `top` instead of the convention that the root's id is `main`: a user function named `main` is `main#2` only by the
+  importer's order of visiting; the flag says it outright.
+
+### What worked
+- r3003: `PASS  test ctk-js-trace-repl/stages (r3003) on tree 941618550dbd498e after 12:19: 819 items, 819 run, 0
+  shared, 0 already proven`, every demand passing: test/packages/mid @x64 (74 + 74), test/apps/js @x64 and @arm64
+  (327 + 326, 1 skipped each), six typechecks, ladder/js @x64 and @arm64, spec/native @x64 and @arm64, bench @x64 and
+  @arm64.
+- `node --conditions=ctk-source --test test/stages.test.ts`: 6 pass after each addition; `npm run check`: clean.
+
+### What didn't work
+- The first `instructions` assertion used `slice(9, 12)` and got offset 13 (`Ldar r0`) first: offset 15 is the 11th
+  instruction. Fixed to `slice(10, 13)`.
+
+### What I learned
+- Joined with V8 on the fixtures, all 112 sites of the three functions have the same key and text on both sides, except
+  that V8's jump texts carry a run-local target address (`JumpIfFalse [78] (0x250faebca069 @ 89)`), which `printInstr`
+  leaves out.
+
+### What should be done in the future
+- The checkpoint (Step 3).
+
+### Code review instructions
+- `apps/js/src/stages.ts` (`StageFunction`), `apps/js/test/stages.test.ts`.

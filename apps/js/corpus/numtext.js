@@ -36,8 +36,10 @@ show(x);
 let y = 1;
 for (let i = 0; i < 30; i++) y = y / 9.7;
 show(y);
+// parseInt in radix 36 of more than 20 digits is left out: V8 accumulates it in doubles, and node 22 on AArch64 rounds
+// differently from x86-64 there (1.436287679432363e+45 against 1.4362876794323633e+45)
 function parse(s) {
-  console.log(JSONish(s), +s, Number(s), parseFloat(s), parseInt(s), parseInt(s, 16), parseInt(s, 2), parseInt(s, 36));
+  console.log(JSONish(s), +s, Number(s), parseFloat(s), parseInt(s), parseInt(s, 16), parseInt(s, 2), s.length > 20 ? '-' : parseInt(s, 36));
 }
 function JSONish(s) {
   return '"' + s + '"';

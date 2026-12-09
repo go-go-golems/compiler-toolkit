@@ -33,6 +33,8 @@ export interface HostSpec {
   /** while a job holds `timing` here, other work is capped at this many cores and no memory-heavy job is admitted
    * (design §6.4; absent: no cap) */
   quietCores?: number;
+  /** each job holding `timing` here takes this many cores from its capacity while it runs (CTK-042) */
+  timingHolds?: number;
   /** hardware threads per core (2 where a core is a CPU and its SMT sibling): measured threads are charged as
    * threads / threadsPerCore cores (CTK-040 design §3.1). Absent: 1 */
   threadsPerCore?: number;

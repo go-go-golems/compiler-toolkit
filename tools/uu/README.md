@@ -42,13 +42,16 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 
 ## Sharing the machine
 
-- **The reserved L3 groups.** The 3950X has four L3 groups of four cores, each sharing a 16 MB L3. Two are reserved for
-  timed runs (CTK-042), one run in each at once: cores 12-15 (CPUs 12-15 and their SMT siblings 28-31) for CPU 15,
-  and cores 8-11 (CPUs 8-11 and 24-27) for CPU 11. The env file sets `CTK_UU_TIMING_CPUS="15 11"` and pins every shell
-  that sources it, and so everything the gate and `tools/bench/uu.sh` start, to CPUs 0-7 and 16-23; a command that sets
-  `CTK_UU_TIMING` is not pinned. After a change of the timing CPUs, run `tools/uu/setup.sh` to rewrite the env file.
-- **Budgets.** Throughput work keeps to about 6-8 parallel jobs per agent: other agents share the 16 CPUs. The gate
-  keeps to 8 cores' worth of jobs, counted by what each was measured to use (CTK-040).
+- **The timing groups.** The 3950X has four L3 groups of four cores, each sharing a 16 MB L3. Two of them are a timed
+  run's while it runs (CTK-042), one run in each at once: cores 12-15 (CPUs 12-15 and their SMT siblings 28-31) for
+  CPU 15, and cores 8-11 (CPUs 8-11 and 24-27) for CPU 11. The rest of the time they are the gate's. The env file sets
+  `CTK_UU_TIMING_CPUS="15 11"` and pins every shell that sources it to CPUs 0-7 and 16-23, outside both groups, so
+  work started by hand never needs moving; a command that sets `CTK_UU_TIMING` is not pinned. The gate's executor
+  starts each job on the gate's CPUs less the groups whose run measures then. After a change of the timing CPUs, run
+  `tools/uu/setup.sh` to rewrite the env file.
+- **Budgets.** Work started by hand keeps to about 6-8 parallel jobs per agent: other agents share those 16 CPUs. The
+  gate has all 16 cores, less 4 for each timed run while it runs, counted by what each job was measured to use
+  (CTK-040).
 - **No broad kills.** Never `pkill -f` a broad pattern on uu: it hits other agents' runs. Stop your own processes by
   PID, and never wait with a `pgrep -f` loop whose pattern matches its own command line.
 - **The laptop** runs no timing at all, and at most `-j4`.
@@ -61,13 +64,15 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
    lock every timed run took before CTK-042 (CTK-011's `19-uu-timed.sh` takes it too), CPU 11's `~/ctk-uu/.timing.11.lock`.
    With none free it waits for CPU 15's. Timed runs go through gated (`tools/bench/uu.sh` submits a `timing` request),
    whose `timing` resource (one unit per timing CPU) is the queue; while a timed run measures, the rest of uu keeps to
-   `quietCores` (`.gate.d/01-hosts.ts`; 8, gated's whole share of uu: CTK-029's `scripts/02-quiet-calibration.sh`
-   measured no effect of 4 or 12 cores of gate work on the reserved CPU) and no memory-heavy job (a suite's
+   the cores its hold leaves (16 less 4 for each timed run; `quietCores` in `.gate.d/01-hosts.ts` is 16, so the holds
+   are the cap: CTK-029's `scripts/02-quiet-calibration.sh` measured no effect of 4 or 12 cores of gate work on the
+   reserved CPU) and no memory-heavy job (a suite's
    `memoryHeavy`, in `.gate.d/`) starts. The locks also guard against a timed run started outside gated, and gated's
    executor reads them to know a run measures.
-2. It re-pins every process of this user that is not a timed one to the throughput CPUs (every CPU outside the timing
-   CPUs' L3 groups, which it reads from sysfs), before the run and every 5 s during it: jobs started without the env
-   file move away too.
+2. It re-pins every process of this user that is not a timed one to the CPUs outside the groups whose timing lock is
+   held at that moment (its own included; it reads the groups from sysfs and the locks from `/proc/locks`), before the
+   run and every 5 s during it. Gate work that started on the group while it was the gate's moves off it and runs on,
+   more slowly, on the rest; so do jobs started without the env file.
 3. It waits until its CPU's group (the CPUs sharing its L3, the CPU itself left out) is idle (under 3 % busy over 2 s),
    at most 2 minutes. The other timing group may be timing another run meanwhile.
 4. It runs CMD pinned to its CPU: that CPU's sibling and the group's other three cores stay idle, so the command has a

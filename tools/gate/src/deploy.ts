@@ -85,6 +85,7 @@ export function hostSpec(h: Host): HostSpec {
     // one unit of `timing` per reserved CPU: as many timed runs at once (CTK-042)
     ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: h.timing.cpus.length } : {}), ...h.exclusive } } : {}),
     ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
+    ...(h.timing?.holds ? { timingHolds: h.timing.holds } : {}),
   };
 }
 

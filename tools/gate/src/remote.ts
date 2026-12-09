@@ -789,7 +789,7 @@ export class Remote {
         arch: st.spec.arch,
         cores: st.spec.cores,
         capacity: this.sched.capacity(st.spec.name),
-        ...(st.limitWhy ? { why: st.limitWhy } : {}),
+        ...(st.limitWhy || this.sched.held(st.spec.name) ? { why: [st.limitWhy, this.sched.held(st.spec.name) ? `timed runs hold ${this.sched.held(st.spec.name)}` : ''].filter(Boolean).join('; ') } : {}),
         state: st.state,
         executor: h?.link ? 'connected' : 'not connected',
         ...(h?.load ? { load: h.load.load, nproc: h.load.nproc, sampled: `${Math.round((now - h.load.at) / 1000)} s ago` } : {}),

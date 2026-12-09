@@ -343,6 +343,8 @@ export class Builder {
         if (!h.cores.length) throw new ConfigError(`${where}: no cores`);
         if (h.timing !== undefined && (typeof h.timing !== 'object' || !Array.isArray(h.timing.cpus) || !h.timing.cpus.length || h.timing.cpus.some(c => !Number.isInteger(c) || c < 0) || new Set(h.timing.cpus).size !== h.timing.cpus.length))
           throw new ConfigError(`${where}: timing is { cpus: [...] }, the CPUs reserved for timed runs, at least one, each once`);
+        if (h.timing?.holds !== undefined && (!Number.isInteger(h.timing.holds) || h.timing.holds < 1 || h.timing.holds * h.timing.cpus.length > h.cores.length))
+          throw new ConfigError(`${where}: timing.holds is the cores each timed run holds while it runs, a whole number from 1, and all the timing CPUs' holds together fit in its ${h.cores.length} cores`);
       }),
       campaign: this.declarer<Campaign>('campaign', (f, w) => checkFamily('campaign', f, w)),
       timing: this.declarer<Timing>('timing', (f, w) => checkFamily('timing', f, w)),

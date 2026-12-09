@@ -102,3 +102,77 @@ loader refuses anything else: `timing is { cpus: [...] }, the CPUs reserved for 
 
 **The full suite.** 252 tests: 251 pass. `same-plans.test.ts` failed on `bench/timed` (`timeoutMin: 60` against 20, and
 the timed demand's `timeoutMs: 3600000`). The test now lists this as difference 5, and passes.
+
+## 3. Deployed, and the change to holding a group only while a timed job runs
+
+**Deployed at 01:51 UTC** (gate code `eb1be4c838e4`), after CTK-038's checkpoint r1696 passed and the gate was idle:
+`server down`, `tools/uu/setup.sh` (the env file now has `CTK_UU_TIMING_CPUS="15 11"` and pins to `0-7,16-23`), and
+`server up`.
+- `server down` left the previous server's executors running, reparented to init (pids 1948270 and 1948271). They are
+  the design's orphan grace (`ORPHAN_GRACE_MS`, 30 s): they exited on their own, since `hostd.owner` names the new
+  executor.
+- **Two timed runs at once:** `npm run gate -- timing --label ctk042-two-a --detach -- --workloads fib,sieve --builds
+  clang --rounds 2`, and the same with `-b`. They gave r1710 and r1712, which ran as j1711 and j1713 at the same time,
+  both PASS after 0:24 and 0:25. Their state files:
+
+      before: load 1.19 3.18 3.31; cpu 15 at 3797 MHz (its group 12 13 14 15 28 29 30 31; throughput CPUs 0,…,7,16,…,23); 2026-12-08T20:52:23-05:00
+      other CPUs of CPU 15's group during the run: cpu12 0.3% cpu13 0.0% cpu14 0.1% cpu28 0.1% cpu29 0.5% cpu30 0.0% cpu31 0.1%
+      before: load 1.19 3.18 3.31; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; throughput CPUs 0,…,7,16,…,23); 2026-12-08T20:52:25-05:00
+      other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% … cpu9 0.0%
+
+  The same build measured fib at 676 ms on CPU 15 and 693 ms on CPU 11, and sieve at 268 and 269 ms (2 rounds).
+- **Main merged in.** `origin/main` (PR #35) was merged into the branch (8418f75). One conflict, in
+  `same-plans.test.ts`: both sides had added a difference 4. CTK-032's keeps that number, and CTK-041's and CTK-042's
+  become 5 and 6. 252 of 252.
+- **The final `pr` gate** was submitted on that tree as r1714.
+
+**The user, then:** "why do I only have 8 cores allocatable now? even if no timing job is running?" Option B reserves
+the groups permanently. To the answer: "can we now do it that we block a timing cpu only when a timing job is
+scheduled? that way we have 16, until a timing job comes which would then block a cpu?", and "ok, implement C".
+
+The design doc gained §0 and §3.6, and §3.2–3.4 were amended, before the code. r1714 runs on: it checks B and gives
+CTK-041's measurements, and nobody waits for uu. The `pr` gate runs again on the final tree.
+
+## 4. A timing group held only while its run runs
+
+**Configuration.** A host's `timing` takes `holds`, the cores each timed run takes from the host's capacity while it
+runs. The loader refuses a `holds` that is not a whole number from 1, or whose total over the timing CPUs exceeds the
+host's cores. uu has `cores` 16, `timing: { cpus: [15, 11], holds: 4 }` and `quietCores: 16`. `hostSpec` passes the
+hold to the scheduler as `timingHolds`.
+
+**Scheduler.**
+- `cap(h)` is the cores, or the limit, less `timingHolds` for each timed job running there.
+- `quietCap(h, starting)` is the smaller of `quietCores` and that capacity. A timed job about to start counts its own
+  hold; a running one, which `quietDown` also quiets for when it starts measuring, is already counted.
+- `held(name)` feeds `hosts`, which says `(timed runs hold 4)`.
+
+**Executor.**
+- `l3Group(cpu, sys)` reads `cache/index3/shared_cpu_list`, and `withoutHeld(cpus, held)` takes those CPUs out of a
+  job's list.
+- At a job's start, the job file's `cpus` leaves out the groups whose lock is held then (`heldGroups()`). This applies
+  only on a host whose runs hold their groups.
+
+**`timed.sh`.** `away()` lists the online CPUs outside the groups whose lock is held now. It compares the lock files'
+inodes with the FLOCK lines of `/proc/locks`, skipping waiters' `->` lines. `repin` computes it on each pass.
+
+Tried on the laptop: the functions extracted into a script with fake groups, and real `flock`s in a temporary home.
+
+    none held: 0,1,2,3,4,5,6,7
+    second held: 0,2,3,4,6,7
+    both held: 0,2,4,6
+
+The full script is not run on the laptop, since its re-pin would move every process of the user.
+
+**Tests.** `test/timing.test.ts` has 7 tests:
+- holds in the configuration;
+- `l3Group` and `withoutHeld`;
+- `heldGroups` with a real lock, on a host that holds and on one that doesn't;
+- the scheduler at 16 → 12 → 8 → 16 cores. A fourth 4-core job waits beside the run. A second run waits, with
+  `waiting for uu to quiet: 12 cores of other work running, at most 8 beside a timed run`, until a job ends.
+
+The lock tests now kill the holder's process group: killing `flock` left its `sleep` holding the lock, and the older
+test took 30 s. It now takes 0.2 s.
+
+**Docs.** `tools/uu/README.md`, the user guide (§7.5, the introduction, the headroom row), `scheduler.md` (a new row,
+"What does a timed run take from the gate?"), `config-api.md`, `db.md`, the gate README, and `AGENTS.md`'s sentence on
+timed runs.

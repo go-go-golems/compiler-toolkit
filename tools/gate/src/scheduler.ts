@@ -201,8 +201,24 @@ export class Scheduler {
     return this.cap(h);
   }
 
+  /** the cores the timed jobs running on a host hold now (CTK-042) */
+  held(name: string): number {
+    return this.holds(this.host(name));
+  }
+
+  private holds(h: HostState): number {
+    return h.spec.timingHolds ? h.running.filter(x => this.jobs.get(x)!.needs.includes(TIMING)).length * h.spec.timingHolds : 0;
+  }
+
+  /** what other work may use: the host's cores, its limit, less what running timed jobs hold (CTK-042) */
   private cap(h: HostState): number {
-    return Math.min(h.spec.cores, h.limit ?? h.spec.cores);
+    return Math.max(0, Math.min(h.spec.cores, h.limit ?? h.spec.cores) - this.holds(h));
+  }
+
+  /** the cores other work keeps to beside timed jobs: quietCores, and the capacity their holds leave; a timed job about
+   * to start counts its own hold */
+  private quietCap(h: HostState, starting: boolean): number {
+    return Math.min(h.spec.quietCores!, this.cap(h) - (starting ? (h.spec.timingHolds ?? 0) : 0));
   }
 
   /** a paused host ran a job: it takes jobs again */
@@ -1140,8 +1156,8 @@ export class Scheduler {
           continue;
         }
         const others = this.declared(h) - h.running.filter(x => x === quietBy).reduce((n, x) => n + this.widthOf(this.jobs.get(x)!, h), 0);
-        if (others + width > h.spec.quietCores!) {
-          why ||= `${h.spec.name} keeps to ${h.spec.quietCores} cores of other work beside the timed ${quietBy} (${others} in use)`;
+        if (others + width > this.quietCap(h, false)) {
+          why ||= `${h.spec.name} keeps to ${this.quietCap(h, false)} cores of other work beside the timed ${quietBy} (${others} in use)`;
           j.blockKind = 'quiet';
           continue;
         }
@@ -1153,11 +1169,12 @@ export class Scheduler {
         const live = h.running.map(x => this.jobs.get(x)!).filter(x => !phased || !x.preemptible);
         const others = live.reduce((n, x) => n + this.widthOf(x, h), 0);
         const heavy = live.filter(x => x.memoryHeavy);
-        if (others > h.spec.quietCores || heavy.length) {
+        const room = this.quietCap(h, true);
+        if (others > room || heavy.length) {
           // the host quiets for it: nothing more starts there beyond the cap, and preemptible work above it is stopped
           this.quiet.set(h.spec.name, j.id);
           this.quietWait.set(j.id, h.spec.name);
-          why ||= `waiting for ${h.spec.name} to quiet: ${others} cores of other work running, at most ${h.spec.quietCores} beside a timed run${heavy.length ? `; memory-heavy ${heavy.map(x => `${x.id} ${x.family}`).join(', ')}` : ''}`;
+          why ||= `waiting for ${h.spec.name} to quiet: ${others} cores of other work running, at most ${room} beside a timed run${heavy.length ? `; memory-heavy ${heavy.map(x => `${x.id} ${x.family}`).join(', ')}` : ''}`;
           j.blockKind = 'quiet';
           continue;
         }
@@ -1336,12 +1353,13 @@ export class Scheduler {
   }
 
   /** stop what the quiet rule beside the timed job `j` does not allow on `h`: preemptible memory-heavy work, and
-   * preemptible work above `quietCores` */
+   * preemptible work above `quietCores` or the capacity the timed jobs' holds leave (CTK-042) */
   private quietDown(j: Job, h: HostState): void {
     const p = this.policy.preempt;
     const name = h.spec.name;
     const live = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'running' && x.id !== j.id);
-    let excess = live.reduce((n, x) => n + this.widthOf(x, h), 0) - h.spec.quietCores!;
+    const room = this.quietCap(h, j.state !== 'running'); // a running timed job's hold is in the capacity already
+    let excess = live.reduce((n, x) => n + this.widthOf(x, h), 0) - room;
     const victims = live
       .filter(x => x.preemptible && this.baseRank(x) >= p.victimsRankAtLeast)
       .sort((a, b) => Number(!!b.memoryHeavy) - Number(!!a.memoryHeavy) || this.baseRank(b) - this.baseRank(a) || (a.preemptions ?? 0) - (b.preemptions ?? 0) || b.startedAt! - a.startedAt!);
@@ -1352,7 +1370,7 @@ export class Scheduler {
       v.preemptions = (v.preemptions ?? 0) + 1;
       this.stats.preemptions++;
       excess -= this.widthOf(v, h);
-      this.outbox.push({ type: 'kill', job: v.id, host: name, reason: `preempted for the timed ${j.id} (${this.requesterOf(j.createdFor)}): ${name} keeps to ${h.spec.quietCores} cores${v.memoryHeavy ? ' and no memory-heavy work' : ''} beside it` });
+      this.outbox.push({ type: 'kill', job: v.id, host: name, reason: `preempted for the timed ${j.id} (${this.requesterOf(j.createdFor)}): ${name} keeps to ${room} cores${v.memoryHeavy ? ' and no memory-heavy work' : ''} beside it` });
     }
   }
 

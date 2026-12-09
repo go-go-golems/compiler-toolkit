@@ -10,13 +10,23 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "uu reserves a second L3 group (cores 8-11) for timing: the timing resource has two units, timed.sh takes the first free CPU of 15 and 11 by its lock, each run keeps its own group idle, and the gate keeps 8 cores. The timed family gets a 60-minute timeout."
+Summary: "uu has two timing CPUs (15 and 11), each in an L3 group of its own: the timing resource has two units, timed.sh takes the first free CPU by its lock, and each run keeps its own group idle. A group is held only while a timed job runs: the gate has all 16 cores otherwise, 12 beside one timed run, 8 beside two. The timed family gets a 60-minute timeout."
 LastUpdated: 2026-12-08T20:36:43.244568876-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
 # Two timing CPUs: design and implementation guide
+
+## 0. The change after the first deployment (2026-12-09)
+
+The first version (§3.2 as first written, option B) reserved both groups permanently: the gate had 8 cores whether or
+not a timed run was going. The user, after it was deployed: "why do I only have 8 cores allocatable now? even if no
+timing job is running?", then: "can we now do it that we block a timing cpu only when a timing job is scheduled? that
+way we have 16, until a timing job comes which would then block a cpu?", and "ok, implement C".
+
+So a timing group is now **held** only while a timed job runs on the host (§3.6): uu's gate has all 16 cores when no
+timed job runs, 12 beside one, 8 beside two. §3.2, §3.3 and §3.4 below are amended to match.
 
 ## 1. The request and the evidence
 
@@ -80,28 +90,49 @@ and whether one of them measures. The state file says which CPU a run used.
 - **The executor:** it watches every CPU's lock (`/proc/locks`, as CTK-040 does for one). The host measures while any
   of them is held, and the quiet rules apply then.
 - **The jobs:** they see the list as `CTK_UU_TIMING_CPUS` (`15 11`), so `timed.sh` takes it from the configuration.
-- **The cores:** uu's gate cores become groups 0 and 1, `Array.from({ length: 8 }, (_, c) => `${c},${c + 16}`)`, and
-  `quietCores` becomes 8 (all of them, as 12 was).
+- **The cores:** uu's gate cores are all 16 (`Array.from({ length: 16 }, (_, c) => `${c},${c + 16}`)`), and each
+  timed run holds a group of them while it runs: `timing: { cpus: [15, 11], holds: 4 }` (§3.6). `quietCores` is 16,
+  all of them; beside a timed run the capacity left is the cap.
 
 ### 3.3 timed.sh
 
 - The CPUs come from `CTK_UU_TIMING_CPUS`, or `15` by default.
 - Each CPU's group (the hardware threads that share its L3) comes from sysfs, so the script names no group itself.
-- **The reserved set** is the union of all timing CPUs' groups. **The throughput set** is every CPU outside it, here
-  0–7 and 16–23. The re-pin loop moves every process that is not a timed one onto the throughput set, as before.
+- **The held set** is the union of the groups of the timing CPUs whose lock is held now, its own included; it is
+  read again on every pass of the re-pin loop (`/proc/locks`, as the executor reads it). The re-pin loop moves every
+  process that is not a timed one onto the CPUs outside the held set. A group whose run ended is the gate's again.
+  (As first written the reserved set was every timing CPU's group, always.)
 - **The idle check and the interference report** cover the run's own group less its CPU: what can disturb this run.
   The other group may be measuring at the same time.
 - The command sees `CTK_UU_CPU` and `CTK_UU_RESERVED` (its own group's other CPUs), as before.
 
 ### 3.4 The environment file
 
-`tools/uu/setup.sh` writes `~/ctk-uu/env`. It pins every shell that sources it to the throughput set, which becomes
+`tools/uu/setup.sh` writes `~/ctk-uu/env`. It pins every shell that sources it to the CPUs outside both timing groups,
 0–7,16–23 (from 0–11,16–27), and it exports `CTK_UU_TIMING_CPUS`. Running `setup.sh` once on uu rewrites the file.
+This pin is for work started by hand, which nothing else moves off a group when a timed run begins; the gate's jobs
+get their CPUs from the executor (§3.6), which may include the timing groups.
 
 ### 3.5 The timed family's timeout
 
 The timeout goes from 20 to 60 minutes: a full run takes about 36. The estimate (`minutes: 6`) stays: it is the quick
 runs' figure. Estimating from past runs of the same arguments is a separate change.
+
+### 3.6 A group held only while a timed job runs
+
+- **The scheduler.** A host's capacity is its cores less `holds` cores for each timed job running there:
+  `cap = min(cores, limit) - holds × running timed jobs`. The quiet rules use the smaller of `quietCores` and that
+  capacity, and a timed job about to start counts its own hold. So when a timed job starts, no new work starts beyond
+  12 cores, and a timed job waiting for its host to quiet stops preemptible work above 12, as it stopped work above
+  `quietCores` before.
+- **Jobs already on the group.** Work that started while the group was the gate's keeps running. When the timed run
+  takes its lock (after it built its benchmarks), `timed.sh` moves it off the group within its first re-pin pass,
+  before its idle check, and it runs on, more slowly, on the rest. CPU pressure (CTK-040) pauses new starts while
+  that crowds the host.
+- **Jobs started during a run.** The executor starts a job on its CPUs less the groups of the timing locks held at that
+  moment (it reads each timing CPU's group from sysfs), so a job started while a run measures never touches that
+  group, even for the 5 seconds before the next re-pin pass.
+- **What the user sees.** `hosts` says `may use 12 of 16 cores (a timed run holds 4)`.
 
 ## 4. The transition
 

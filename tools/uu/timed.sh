@@ -8,19 +8,21 @@
 # for a quiet machine:
 #   - the Ryzen 9 3950X has four L3 groups of 4 cores. The timing CPUs (CTK_UU_TIMING_CPUS, from the gate's host
 #     configuration: `15 11`; `15` when unset) each reserve their group: CPU 15 cores 12-15 (CPUs 12-15, 28-31), CPU 11
-#     cores 8-11 (CPUs 8-11, 24-27), read from sysfs (the CPUs that share the CPU's L3). Every other CPU is for
-#     throughput work: ~/ctk-uu/env pins everything started through it there (0-7,16-23). A timed command runs pinned
-#     to one timing CPU, its SMT sibling and the other 3 cores of its group idle, so it has a core, its L2 and a 16 MB
-#     L3 to itself. Memory bandwidth and the chip's power budget stay shared (CTK-042: two timed runs at once, one per
-#     group);
+#     cores 8-11 (CPUs 8-11, 24-27), read from sysfs (the CPUs that share the CPU's L3), while it runs: the rest of
+#     the time the groups are the gate's (its host has all 16 cores, and a timed run holds 4 of them). ~/ctk-uu/env
+#     pins what is started by hand to 0-7,16-23, outside both groups. A timed command runs pinned to one timing CPU,
+#     its SMT sibling and the other 3 cores of its group idle, so it has a core, its L2 and a 16 MB L3 to itself.
+#     Memory bandwidth and the chip's power budget stay shared (CTK-042: two timed runs at once, one per group);
 #   - one lock per timing CPU: the first CPU's is ~/ctk-uu/.timing.lock (every timed run's before CTK-042, so a tree's
 #     older script, which knows only CPU 15 and that lock, never times on it beside this one), another's
 #     ~/ctk-uu/.timing.CPU.lock. The run takes the first lock that is free and times on its CPU; with none free it
 #     waits for the first. gated's `timing` resource (one unit per timing CPU) already keeps it to as many runs at once;
 #     the locks also cover a timed run started outside gated, and gated's executor reads them (/proc/locks) to know a
 #     run measures;
-#   - every process of this user that is not a timed one (CTK_UU_TIMING in its environment) is re-pinned to the
-#     throughput CPUs before the run and every 5 s during it, so jobs started without the env file move away too;
+#   - every process of this user that is not a timed one (CTK_UU_TIMING in its environment) is re-pinned, before the
+#     run and every 5 s during it, to the CPUs outside the groups whose timing lock is held then (this run's
+#     included): gate work that started on the group while it was the gate's moves off it, and so do jobs started
+#     without the env file. gated's executor starts a new job on its CPUs less those groups;
 #   - before the run, wait until the run's group (its CPU's L3 group, the CPU itself left out) is idle (under 3 % busy
 #     over 2 s), at most 2 minutes;
 #   - OUT_STEM.state.txt records the CPU, the load, how busy the group's other CPUs were during the run (interference),
@@ -38,16 +40,29 @@ mkdir -p "$(dirname "$stem")" "$HOME/ctk-uu/tools"
 words() { tr ',' '\n' <<< "$1" | awk -F- 'NF { for (c = $1; c <= ($2 == "" ? $1 : $2); c++) printf "%d ", c }'; }
 # the CPUs that share CPU $1's L3
 group() { words "$(cat "/sys/devices/system/cpu/cpu$1/cache/index3/shared_cpu_list")"; }
-reserved_all=""
-for c in "${timing[@]}"; do reserved_all+="$(group "$c")"; done
-throughput=$(for c in $(words "$(cat /sys/devices/system/cpu/online)"); do
-  case " $reserved_all " in *" $c "*) ;; *) printf '%s,' "$c" ;; esac
-done)
-throughput=${throughput%,}
-[ -n "$throughput" ] || { echo "timed.sh: no CPU is left for throughput work (CTK_UU_TIMING_CPUS=${timing[*]})" >&2; exit 2; }
+online=$(words "$(cat /sys/devices/system/cpu/online)")
+groups=()
+for k in "${!timing[@]}"; do groups[k]=$(group "${timing[$k]}"); done
+# the online CPUs outside the given CPUs, as a list (0,1,16)
+outside() { for c in $online; do case " $1 " in *" $c "*) ;; *) printf '%s,' "$c" ;; esac; done; }
+all=$(outside "${groups[*]}")
+[ -n "$all" ] || { echo "timed.sh: no CPU is left for other work (CTK_UU_TIMING_CPUS=${timing[*]})" >&2; exit 2; }
 
 # the first timing CPU whose lock is free; with none free, wait for the first one's
 lockfile() { if [ "$1" = 0 ]; then echo "$HOME/ctk-uu/.timing.lock"; else echo "$HOME/ctk-uu/.timing.${timing[$1]}.lock"; fi; }
+# where other work goes now: outside the groups whose lock is held (/proc/locks: "N: FLOCK ADVISORY WRITE PID
+# MAJ:MIN:INODE 0 EOF"; a waiter's line has "->" in the second field)
+away() {
+  local held="" k ino locks
+  locks=" $(awk '$2 == "FLOCK" { n = split($6, f, ":"); printf "%s ", f[n] }' /proc/locks) "
+  for k in "${!timing[@]}"; do
+    ino=$(stat -c %i "$(lockfile "$k")" 2> /dev/null) || continue
+    case "$locks" in *" $ino "*) held+="${groups[$k]} " ;; esac
+  done
+  local out
+  out=$(outside "$held")
+  echo "${out%,}"
+}
 cpu=""
 for k in "${!timing[@]}"; do
   exec {fd}> "$(lockfile "$k")"
@@ -71,12 +86,14 @@ busy() { # busy % per CPU between two snapshots (files), the timed CPU left out
 }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; kill $(jobs -p) 2> /dev/null || true' EXIT
-# every process of this user except timed ones onto the throughput CPUs
+# every process of this user except timed ones off the groups timed runs hold now
 repin() {
+  local to
+  to=$(away)
   for d in /proc/[0-9]*; do
     [ -O "$d" ] || continue
     grep -qz '^CTK_UU_TIMING=' "$d/environ" 2> /dev/null && continue
-    taskset -apc "$throughput" "${d#/proc/}" > /dev/null 2>&1 || true
+    taskset -apc "$to" "${d#/proc/}" > /dev/null 2>&1 || true
   done
 }
 repin
@@ -95,7 +112,7 @@ mhz() { CTK_UU_TIMING=1 taskset -c "$cpu" "$calib"; }
 (while :; do sleep 5; repin; done) &
 m0=$(mhz)
 snap > "$tmp/s0"; t0=$(date +%s)
-echo "before: load $(cut -d' ' -f1-3 /proc/loadavg); cpu $cpu at $m0 MHz (its group $reserved; throughput CPUs $throughput); $(date -Is)" | tee "$stem.state.txt"
+echo "before: load $(cut -d' ' -f1-3 /proc/loadavg); cpu $cpu at $m0 MHz (its group $reserved; other work on CPUs $(away)); $(date -Is)" | tee "$stem.state.txt"
 set +e
 CTK_UU_TIMING=1 CTK_TIMING_LOCK_HELD=1 CTK_UU_CPU=$cpu CTK_UU_RESERVED="$reserved" CTK_UU_CALIB=$calib \
   taskset -c "$cpu" "$@"

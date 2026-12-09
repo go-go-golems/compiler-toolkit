@@ -46,7 +46,7 @@ A repository like this one has many checks. Each workspace has unit tests, run t
 checks off and on). There are conformance suites (the WebAssembly specification's test scripts, two C test corpora),
 real-world programs compiled and run, and benchmark checksums, on two architectures and on several engines. Running all
 of it costs hours of machine time. Several agents and a person work at once, each in a git worktree of its own, and
-they share a small number of test machines: here `uu`, an x86-64 machine with eight cores for tests and two reserved for timing, and `bling`, an
+they share a small number of test machines: here `uu`, an x86-64 machine with sixteen cores for tests, of which a timed run takes four while it runs, and `bling`, an
 AArch64 machine with four cores that other projects use too.
 
 Three questions follow from that situation. Left to whoever happens to run the tests, each is answered badly:
@@ -1008,7 +1008,7 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
 | **aging**: each five minutes a job waits raises it one rank | nothing starves |
 | **fair share** among equal ranks | another requester's long queue does not hold up yours |
 | **backfilling**: the first job that cannot start reserves its start; smaller jobs fill gaps only if they do not delay it | a wide job is not starved by a stream of narrow ones |
-| **headroom**: about a sixth of a large host's cores (one of uu's eight) is kept for `test` work | a short `test` rarely waits behind long runs |
+| **headroom**: about a sixth of a large host's cores (two of uu's sixteen) is kept for `test` work | a short `test` rarely waits behind long runs |
 | **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU pressure and the free memory, `explain` a wait for `memory` |
 | **elastic jobs** (CTK-041): a suite with `upTo` is granted more workers from capacity no ready job could use; with `batch` its runner processes grow and shrink while it runs, and give workers back before anything is preempted | a corpus uses an idle uu, and makes room for your `test` within a batch's time; `hosts` shows `2–12 workers, 7 now` |
 | **preemption**: a `test`, `checkpoint`, `pr` or `integrate` job that has waited two seconds for cores stops preemptible jobs of a worse rank | stopped jobs keep their finished items; a new job continues them |
@@ -1088,8 +1088,11 @@ run measures, from when `tools/uu/timed.sh` takes uu's timing lock to its end, n
 benchmarks before it: then preemptible work runs, memory-heavy included, and is stopped when the lock is taken
 (CTK-040; `hosts` says "a timed run measures"). The verdict is followed by
 what ran beside the timed job at its start and end, so a noisy result can be explained afterwards. On uu, `quietCores`
-is 8, all of the gate's cores there: each timing CPU sits in a reserved L3 group, and a calibration found that gate work
-beside it moved the timings no more than uu drifts on its own. The memory-heavy exclusion stays. A run's state file
+is 16, all of the gate's cores there, and each timed run holds its CPU's L3 group, 4 cores, while it runs
+(`timing.holds`, CTK-042): the gate has 16 cores without a timed run, 12 beside one and 8 beside two. Work already on
+the group when the run starts keeps running, moved off it by `tools/uu/timed.sh`; `hosts` says
+`may use 12 of 16 cores (timed runs hold 4)`. A calibration found that gate work beside a timing CPU moved the timings
+no more than uu drifts on its own. The memory-heavy exclusion stays. A run's state file
 says which timing CPU it used (`tools/uu/README.md`). The timed family's timeout is 60 minutes: a full run (40
 workloads, 3 builds, 5 rounds) takes about 36.
 

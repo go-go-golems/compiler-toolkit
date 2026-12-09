@@ -503,6 +503,10 @@ A failed test branches to the function's `bail` block, which is `unreachable`. `
 
 ### 8.2 Overflow arithmetic
 
+> **Superseded in part (CTK-038, 2026-12-08):** the ops are built as three single-result predicates
+> (`i32.add_overflow x, y` → 0 or 1) beside the plain arithmetic, not as two-result ops read through `proj`. See the
+> ticket's design-doc/01, section 3, for the reasons. The text below is the original proposal.
+
 A checked addition costs, after mid's optimizer, the addition, two exclusive-ors, an and, a comparison and a branch. On x86-64 that is seven instructions where `add` and `jo` would do. Every native target has an overflow flag or a cheap equivalent, and WebAssembly has neither.
 
 The proposal is three mid ops, `i32.add_overflow`, `i32.sub_overflow` and `i32.mul_overflow`, each with two results read through mid's existing `proj`: the wrapped result, and 1 if the exact result is outside int32. Their evals are exact. mid already has a mechanism for ops that not every target has: `legalizeMid` rewrites mid-only ops into the WebAssembly subset that every backend reads. It would rewrite these into today's sequences by default, and keep them for a backend that asks to, so that x86-64 and AArch64 can select `jo` and `b.vs`. The lowering of tjs then emits the overflow ops, and the backends adopt them one at a time with no change in behaviour, which the existing gates check.

@@ -7,8 +7,9 @@ import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileMid } from '@go-go-golems/ctk-backend';
-import type { CompileOptions, Compiled, NativeTarget } from '@go-go-golems/ctk-backend';
+import type { Compiled, NativeTarget } from '@go-go-golems/ctk-backend';
 import { compileWasm } from '../compile.ts';
+import type { WasmCompileOptions } from '../compile.ts';
 import type { MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
@@ -57,9 +58,9 @@ export function linkArgs(asm: string, so: string, libDir: string): string[] {
 
 /**
  * compile a Wasm binary, or a module in mid (a front end's: ctk-c), to `so` (the assembler text next to it as .s) for
- * this machine's target; synchronous
+ * this machine's target; synchronous. `importsThrow` applies to a binary (a module in mid was translated already).
  */
-export function compileToSo(input: Uint8Array | { module: WasmModule; ir: ModuleOf<MidIR> }, so: string, libDir: string, opts: CompileOptions = {}): Compiled {
+export function compileToSo(input: Uint8Array | { module: WasmModule; ir: ModuleOf<MidIR> }, so: string, libDir: string, opts: WasmCompileOptions = {}): Compiled {
   const o = { target: hostTarget(), ...opts };
   const c = input instanceof Uint8Array ? compileWasm(input, o) : compileMid(input.module, input.ir, o);
   const asm = so.replace(/\.so$/, '') + '.s';

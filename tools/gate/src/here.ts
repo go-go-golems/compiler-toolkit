@@ -94,6 +94,13 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
     toolchains: async () => remote.toolchains() as Partial<Record<Arch, ToolVersions>>,
     // the scheduler and the executor are this process: this tree's code by construction, nothing to compare
     serverCode: async () => null,
+    // a run on this machine keeps no job database (the server's does: db.ts)
+    db: async () => {
+      throw new Error('--here keeps no job database');
+    },
+    dbSnapshot: async () => {
+      throw new Error('--here keeps no job database');
+    },
     close: () => {},
   };
   return {

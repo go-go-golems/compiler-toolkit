@@ -36,9 +36,15 @@ function whole(name: string): WholeProgram {
 // under TK_CHECKS, WebAssembly alone: any engine runs the runtime's checks (they are in the program), and the whole
 // programs' three engines are the file's slow part; checks off, all three
 const CHECKS = !!process.env['TK_CHECKS'] && process.env['TK_CHECKS'] !== '0';
-const engines: WholeEngine[] = CHECKS ? ['wasm'] : ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
+// the playbook's tier-0 and tier-1 selectors (tools/gate/docs/playbook-feature-tests.md §4.2): CTK_JS_WHOLE_ENGINES
+// (mid,wasm,native) narrows the engines, CTK_JS_WHOLE_PROGRAMS (sum,fib,…) the programs; either set leaves out the
+// tests of the other corpus programs and of mid without its optimizer, which are not about the programs named
+const ENGINES = process.env['CTK_JS_WHOLE_ENGINES']?.split(',') as WholeEngine[] | undefined;
+const SELECTED = process.env['CTK_JS_WHOLE_PROGRAMS']?.split(',');
+const NARROWED = !!(ENGINES || SELECTED);
+const engines: WholeEngine[] = (CHECKS ? ['wasm'] : ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native'])]).filter(e => !ENGINES || ENGINES.includes(e as WholeEngine)) as WholeEngine[];
 
-for (const name of WHOLE)
+for (const name of SELECTED ? WHOLE.filter(n => SELECTED.includes(n)).concat(SELECTED.filter(n => !WHOLE.includes(n))) : WHOLE)
   test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, () => {
     const p = whole(name);
     assert.deepEqual([...p.rejected], [], 'every function compiles');
@@ -54,7 +60,7 @@ for (const name of WHOLE)
     if (!KEPT.includes(name)) compiled.delete(name);
   });
 
-test("whole programs without mid's optimizer print the same (mid's interpreter)", () => {
+test("whole programs without mid's optimizer print the same (mid's interpreter)", { skip: NARROWED && 'narrowed by CTK_JS_WHOLE_ENGINES or CTK_JS_WHOLE_PROGRAMS' }, () => {
   for (const name of KEPT) {
     const r = runWhole(whole(name), 'mid', { optimize: false });
     assert.equal(r.stdout, fixture(`${name}.js`).stdout, name);
@@ -63,7 +69,7 @@ test("whole programs without mid's optimizer print the same (mid's interpreter)"
 
 // the others need CTK-JS-006's library (JSON, Symbol, regular-expression matching) or Math: they compile whole and run to
 // an end (an uncaught error printed, not a trap); their output is reported, not gated (design-doc/01 §9)
-test('the other corpus programs compile whole and run to an end', () => {
+test('the other corpus programs compile whole and run to an end', { skip: NARROWED && 'narrowed by CTK_JS_WHOLE_ENGINES or CTK_JS_WHOLE_PROGRAMS' }, () => {
   for (const file of PROGRAMS) {
     const name = file.slice(0, -3);
     if (WHOLE.includes(name)) continue;

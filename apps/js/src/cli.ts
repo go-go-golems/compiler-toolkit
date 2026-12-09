@@ -14,7 +14,8 @@
 //                                      versions (the speculate-nothing policy) instead
 //   mid      <program.js> [function]   the program's module in mid: the function's versions (f, f#int32, f#entry), or
 //                                      every function, builtins included; -O runs mid's optimizer first; --raw lowers
-//                                      tjs without check elimination
+//                                      tjs without check elimination; --whole: the whole program's module instead
+//                                      (f#call, f#direct), as compileWhole makes it (also for tjs and asm)
 //   wasm     <program.js> -o out.wasm  the program's module as WebAssembly
 //   trace    <program.js> <mid function> <mid op>   where the first value of that kind in the function came from
 //   asm      <program.js> <mid function>   the function's assembler text for this machine (x86-64 or AArch64)
@@ -135,6 +136,27 @@ if (cmd === 'bytecode') {
       process.exit(same ? 0 : 1);
     }
   } else {
+    if (flag('--whole') && (cmd === 'mid' || cmd === 'asm' || cmd === 'tjs')) {
+      // the whole program (CTK-JS-003, CTK-JS-013): its tjs (typed, with direct calls), or a function's entries in its
+      // mid module (`f#call`, `f#direct`), or one mid function's machine code
+      const p = compileWhole(module, { gc: gcOptions() });
+      for (const [n, why] of p.rejected) console.error(`refused: ${n}: ${why}`);
+      if (cmd === 'tjs') {
+        for (const f of p.tjs.fns) if (!positional[0] || f.name === positional[0]) f.print();
+        process.exit(0);
+      }
+      if (flag('-O') || cmd === 'asm') optimizeMid(p.ir);
+      const wanted = (n: string) => !positional[0] || n === positional[0] || n.startsWith(`${positional[0]}#`);
+      if (cmd === 'mid') for (const f of p.ir.fns) if (wanted(f.name)) f.print();
+      if (cmd === 'asm') {
+        const i = p.names.indexOf(positional[0]);
+        if (i < 0) throw new Error(`${positional[0]} is not a function of the module (a JavaScript function f is f#call and f#direct)`);
+        const lines = compileMid(p.shell, p.ir, { target: hostTarget() }).asm.split('\n');
+        const from = lines.findIndex(l => l.startsWith(`__ctkw_f${i}:`));
+        console.log(lines.slice(from, lines.findIndex((l, k) => k > from && l.includes(`.size __ctkw_f${i},`))).join('\n'));
+      }
+      process.exit(0);
+    }
     if (cmd === 'coverage') {
       const program = lowerProgram(module);
       for (const f of module.fns) {

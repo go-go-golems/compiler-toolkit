@@ -83,3 +83,54 @@ tools/gate/docs/cli.md). The design's done-when now says so.
 ### What warrants a second pair of eyes
 
 - The `FixedArray`-of-Smis program/stack instead of the design's `ByteArray` (written into the design, §5.1.1).
+
+## Step 2: The engine in rtq, and the differential harness
+
+### What I did
+
+- `apps/js/runtime/regexp.rtq` (one new file): the classes `RegExpData` and `RegExpCompiler` (root maps added in
+  `src/rtq/heap.ts`'s `ROOT_MAPS`, at the end, two lines), `RegExpParseFlags`, the scan (group count), the recursive
+  descent parser (`ParseDisjunction`, `ParseAlternative`, `ParseTerm`, `ParseQuantifier`/`EmitQuantifier`,
+  `ParseGroup`, `ParseAtomEscape`, `ParseCharacterEscape`, `ParseClass`/`ParseClassAtom`), class range lists (sort,
+  merge, close under case, emit inline), `RegExpCompile`, the matcher `RegExpMatchAt` (one attempt, never allocates,
+  -1 when its stack is full) and `RegExpExecRaw` (flatten, allocate the stack, retry from p + 1, grow and rerun on a
+  full stack, the result `FixedArray` after the match). V8's parser (regexp-parser.cc, as I know it: ParseOctalLiteral,
+  ParseBackReferenceIndex, ParseCharacterEscape, ParseClassEscape, ParseIntervalQuantifier) was the model for the
+  Annex B corners: `\8`/`\9` as digits, octal up to three digits below 256, `\c` without a letter as a backslash, `\c1`
+  only in a class, `{` that is not a quantifier as a literal, a valid braced quantifier at an atom's place as "Nothing
+  to repeat", a range with a class escape at either end taking `-` literally.
+- `npm run js -- rtq check` passed after one fix: `regexp.rtq:639:31: 4294967263 does not fit in int32` (the mask
+  `~0x20` written unsigned; now `-33`).
+- `apps/js/test/regexp-harness.ts`: a WASI module (like whole.ts's, without a JavaScript program) with the runtime, a
+  test driver in rtq and the cases in the image (`Image.fixedArray`/`string`/`number`); `_start` calls the driver,
+  which prints one line per subject (a token per start: `x`, or the captures as `from-to`/`_`) or `E <message>`, the
+  message's non-ASCII units escaped. It runs through engines.ts's `runWhole` on mid, Wasm and native. node's lines are
+  computed with the flag `d` (capture indices) and `g`/`y` with `lastIndex` as the start.
+- `apps/js/test/regexp-cases.ts`: census cases (recorded subjects with their start, every start of subjects up to 24
+  units, else 0, the recorded one, the end and six seeded; plus specimen strings, other patterns' subjects and random
+  strings over the pattern's own characters), a seeded pattern generator (alternation, groups, lookahead, quantifiers
+  with lazy forms, classes, escapes, backreferences, assertions; flags from g i m s y; subjects of up to 10 units over
+  an alphabet with case traps: é É ſ K-sign k K s S, U+2028), 85 bad patterns and 7 bad flag strings, 7 refusals,
+  depth 256 accepted, and three stack-growing cases.
+- `apps/js/test/regexp.test.ts`: four sets × three engines; mid gets a sample.
+
+### What didn't work
+
+- The first error run on Wasm: `/(?i:a)/: E Invalid regular expression: /(?i:a)/: Invalid group, node: C`. The test
+  ran under node v24.18.0, whose V8 accepts modifiers; the pinned node 22.23.5 (V8 12.4) rejects them as the engine
+  does. The oracle is now the pinned node (captureNode()) run as a subprocess on the cases as JSON; without it, this
+  node, and the modifier case is left out.
+- `tsc`: `Module '"../src/engines.ts"' declares 'WholeProgram' locally, but it is not exported` (import from whole.ts).
+
+### What worked
+
+Every set matched the pinned node on the first full runs (scratch runs, before the test file):
+
+| Engine | census (111 patterns) | generated | errors and refusals | stack |
+|---|---|---|---|---|
+| Wasm | 111 cases, 2030 subject lines | seeds 7 (1000), 11, 12, 13 (1500 each): 3480, 5232, 5308, 5264 lines | 93 cases | 3 cases |
+| native x86-64 | 2030 lines | seed 7, 1500: 5172 lines | 93 | 3 |
+| mid | — | seed 7, 150: 524 lines (56 s) | 93 | — |
+
+A deliberately wrong expectation (`/a/` on "ba") is reported (`/a/ on "ba" from 0: 1-2, node: 0-1`), so the
+comparison can fail.

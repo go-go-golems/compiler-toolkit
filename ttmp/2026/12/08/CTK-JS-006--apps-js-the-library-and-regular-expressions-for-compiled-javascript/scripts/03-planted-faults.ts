@@ -1,0 +1,62 @@
+// 03-planted-faults.ts — plant faults in apps/js/runtime/regexp.rtq one at a time and check that the differential
+// cases of apps/js/test/regexp.test.ts find each (design-doc/01 §7; the brief: "planted faults must fail the tests").
+//
+//   cd apps/js && node --conditions=ctk-source ../../ttmp/2026/12/08/CTK-JS-006--…/scripts/03-planted-faults.ts [engine]
+//
+// Run it detached (setsid nohup … > file): the first run, attached to a shell that went away, died with fault 1
+// planted and no restore (diary step 3); a backup now guards against that.
+//
+// Each fault is a textual replacement in the rtq source, which is restored afterwards (also on an error). The cases are
+// the test's (census, 600 generated, errors, stack), on one engine (wasm by default). Prints, per fault, how many
+// lines differ from node and the first difference.
+
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RUNTIME_DIR } from '../../../../../../apps/js/src/rtq/sources.ts';
+import { differences } from '../../../../../../apps/js/test/regexp-harness.ts';
+import { censusCases, errorCases, generatedCases, stackCases } from '../../../../../../apps/js/test/regexp-cases.ts';
+
+const FILE = join(RUNTIME_DIR, 'regexp.rtq');
+const FAULTS: { name: string; from: string; to: string }[] = [
+  { name: 'empty check never fails (CHECK_PROGRESS)', from: 'if (pos == Word(st, Word(prog, pc + 1)) && (counter < 0', to: 'if (false && pos == Word(st, Word(prog, pc + 1)) && (counter < 0' },
+  { name: 'non-ASCII canonicalization off (the case table unused)', from: 'return (u + SeqCharAt(t, k + 2)) & 65535;', to: 'return u;' },
+  { name: 'negative lookahead acts as positive', from: '        kind = 2;\n', to: '        kind = 1;\n' },
+  { name: "a class's last range ignored (binary search bound)", from: '  let hi: int32 = n - 1;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < Word(a, at + 2 * mid))', to: '  let hi: int32 = n - 2;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < Word(a, at + 2 * mid))' },
+  { name: 'backreference with i compares exactly', from: 'if (a != b && (op == OpBackref() || Canonicalize(a) != Canonicalize(b)))', to: 'if (a != b)' },
+  { name: 'stack overflow retried from p + 1 instead of p', from: '      st = AllocateWords(size, 0);\n      continue;', to: '      st = AllocateWords(size, 0);\n      p = p + 1;\n      continue;' },
+  { name: 'message typo: Unterminated group', from: '"Unterminated group"', to: '"Unterminated groups"' },
+  { name: 'legacy octal takes three digits up to 0777', from: 'if (v < 32 && IsOctalDigit(Peek(c)))', to: 'if (v < 64 && IsOctalDigit(Peek(c)))' },
+  { name: "quantified group's captures not reset per iteration", from: 'const captures: bool = resetTo > resetFrom;', to: 'const captures: bool = false && resetTo > resetFrom;' },
+  { name: 'counted loop greedy and lazy swapped', from: '} else if (Word(prog, pc + 4) == 0) {', to: '} else if (Word(prog, pc + 4) == 1) {' },
+  { name: 'm flag ignored for ^', from: 'if (pos == 0 || (op == OpLineStartM() && IsLineTerminator(SeqCharAt(s, pos - 1)))) {', to: 'if (pos == 0) {' },
+  { name: 'backreference \\n to a group past the count taken as a backreference', from: '    if (n <= c.captureTotal) {', to: '    if (n <= c.captureTotal + 1) {' },
+];
+
+const engine = (process.argv[2] ?? 'wasm') as 'wasm' | 'native' | 'mid';
+const cases = [...censusCases(20261208), ...generatedCases(20261208, 600), ...errorCases().filter(c => !c.pattern.startsWith('(?i:')), ...stackCases()];
+// a run that dies (a signal does not run finally) leaves its fault planted: the backup, written first, is put back by
+// the next run before anything else
+const BACKUP = `${FILE}.planted-faults-backup`;
+if (existsSync(BACKUP)) {
+  writeFileSync(FILE, readFileSync(BACKUP, 'utf8'));
+  console.log('restored regexp.rtq from the backup a previous run left');
+}
+const original = readFileSync(FILE, 'utf8');
+writeFileSync(BACKUP, original);
+try {
+  for (const f of FAULTS) {
+    if (!original.includes(f.from)) throw new Error(`fault "${f.name}": the text to replace is not in regexp.rtq`);
+    writeFileSync(FILE, original.replace(f.from, f.to));
+    let line: string;
+    try {
+      const r = differences(cases, engine);
+      line = `${r.mismatches.length ? 'CAUGHT' : 'MISSED'} ${f.name}: ${r.mismatches.length}${r.mismatches.length > 20 ? '+' : ''} differences${r.code ? `, exit ${r.code}` : ''}; first: ${r.mismatches[0] ?? '-'}`;
+    } catch (e) {
+      line = `CAUGHT ${f.name}: the run failed: ${(e as Error).message.split('\n')[0]}`;
+    }
+    console.log(line.slice(0, 400));
+  }
+} finally {
+  writeFileSync(FILE, original);
+  unlinkSync(BACKUP);
+}

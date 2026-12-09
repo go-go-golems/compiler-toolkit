@@ -1,0 +1,71 @@
+// temporary-numbers.rtq — TEMPORARY: NumberToString and StringToNumber for integers only, until the conversions of
+// design-doc/01 §5.4 (Ryu, Eisel-Lemire; runtime/conversions.rtq) are merged. Deleted then.
+
+extern macro TruncateFloat64ToInt64(float64): int64;
+extern macro ChangeInt32ToInt64(int32): int64;
+extern macro TruncateInt64ToInt32(int64): int32;
+
+builtin NumberToString(x: Number): String {
+  let v: int64 = 0;
+  typeswitch (x) {
+    case (s: Smi): v = ChangeInt32ToInt64(SmiUntag(s));
+    case (h: HeapNumber): {
+      const d: float64 = h.value;
+      if (d != d) {
+        return "NaN";
+      }
+      if (d == 0.0) {
+        return "0";
+      }
+      if (d > 9007199254740992.0 || d < -9007199254740992.0) {
+        Abort(5);
+      }
+      v = TruncateFloat64ToInt64(d);
+      if (ChangeInt64ToFloat64(v) != d) {
+        Abort(5);
+      }
+    }
+  }
+  if (v == 0) {
+    return "0";
+  }
+  const negative: bool = v < 0;
+  let u: int64 = v;
+  if (negative) {
+    u = -v;
+  }
+  let n: int32 = 0;
+  let t: int64 = u;
+  while (t > 0) {
+    n = n + 1;
+    t = t / 10;
+  }
+  if (negative) {
+    n = n + 1;
+  }
+  const s: SeqOneByteString = AllocateSeqOneByteString(n);
+  let i: int32 = n - 1;
+  while (u > 0) {
+    s.chars[i] = TruncateInt64ToInt32(u % 10) + 48;
+    u = u / 10;
+    i = i - 1;
+  }
+  if (negative) {
+    s.chars[0] = 45;
+  }
+  return s;
+}
+
+builtin StringToNumber(s: String): Number {
+  Abort(5);
+}
+
+extern macro ChangeInt64ToFloat64(int64): float64;
+
+builtin ParseInt(s: String, radix: int32): Number {
+  Abort(5);
+}
+
+builtin ParseFloat(s: String): Number {
+  Abort(5);
+}

@@ -1,8 +1,9 @@
 // inspect.rtq — node 22.23.5's util.inspect with its default options (depth 2, breakLength 80, compact 3, no colors,
 // maxArrayLength 100), ported function by function from lib/internal/util/inspect.js (CTK-JS-004 design-doc/01 §5.8):
 // formatValue, formatRaw, formatPrimitive, strEscape, getConstructorName, getPrefix, formatProperty, formatArray,
-// formatSpecialArray, groupArrayElements, reduceToSingleString. Map, Set, symbols and typed arrays come with
-// CTK-JS-006; an error prints as `[<name>: <message>]` (node prints its stack, which compiled code has none of).
+// formatSpecialArray, groupArrayElements, reduceToSingleString; with CTK-JS-011, symbols, Symbol.toStringTag, formatMap,
+// formatSet and the iterators of Map and Set (formatIterator, formatMapIterInner, formatSetIterInner). Typed arrays are
+// left out; an error prints as `[<name>: <message>]` (node prints its stack, which compiled code has none of).
 //
 // The inspection context is a FixedArray: [0] seen (a JSArray of the objects being formatted), [1] circular (a
 // JSArray: an object's reference number is its position + 1), [2] indentationLvl, [3] currentDepth, [4] depth.
@@ -316,21 +317,40 @@ transitioning builtin GetConstructorName(o: JSReceiver, ctx: FixedArray, recurse
   return Concat5(res, " <", UnsafeCast<String>(protoConstr), ">", "");
 }
 
-// getPrefix (no Symbol.toStringTag until CTK-JS-006: the tag is always empty)
-macro GetPrefix(constructor: Object, fallback: String, size: String): String {
+// getPrefix: the constructor's name and size, and the tag (Symbol.toStringTag) when it is not the constructor's name
+macro GetPrefix(constructor: Object, tag: String, fallback: String, size: String): String {
   if (constructor == NullConstant()) {
+    if (tag.length != 0 && !StringEqual(fallback, tag)) {
+      return Concat5("[", fallback, size, ": null prototype] [", StringAdd(tag, "] "));
+    }
     return Concat5("[", fallback, size, ": null prototype] ", "");
+  }
+  if (tag.length != 0 && !StringEqual(UnsafeCast<String>(constructor), tag)) {
+    return Concat5(UnsafeCast<String>(constructor), size, " [", tag, "] ");
   }
   return Concat3(UnsafeCast<String>(constructor), size, " ");
 }
 
 // getCtxStyle
-macro GetCtxStyle(o: JSReceiver, constructor: Object): String {
+macro GetCtxStyle(o: JSReceiver, constructor: Object, tag: String): String {
   let fallback: String = EmptyStringConstant();
   if (constructor == NullConstant()) {
     fallback = InternalConstructorName(o);
   }
-  return GetPrefix(constructor, fallback, EmptyStringConstant());
+  return GetPrefix(constructor, tag, fallback, EmptyStringConstant());
+}
+
+// formatRaw's tag: Symbol.toStringTag's value when a non-empty string that is not an own enumerable property
+transitioning macro InspectTag(o: JSObject): String {
+  const t: Object = GetProperty(o, SymbolToStringTag());
+  if (!Is<String>(t)) {
+    return EmptyStringConstant();
+  }
+  const attrs: int32 = OwnPropertyAttributes(o, SymbolToStringTag());
+  if (attrs >= 0 && (attrs & 2) == 0) {
+    return EmptyStringConstant();
+  }
+  return UnsafeCast<String>(t);
 }
 
 // ---------------------------------------------------------------- keys
@@ -415,7 +435,7 @@ macro IsErrorObject(o: JSReceiver): bool {
 }
 
 // getFunctionBase (classes and generators come later: every function is `[Function…]`)
-transitioning macro FunctionBase(f: JSReceiver, constructor: Object): String {
+transitioning macro FunctionBase(f: JSReceiver, constructor: Object, tag: String): String {
   let base: String = "[Function";
   if (constructor == NullConstant()) {
     base = StringAdd(base, " (null prototype)");
@@ -432,17 +452,22 @@ transitioning macro FunctionBase(f: JSReceiver, constructor: Object): String {
   if (constructor != NullConstant() && !StringEqual(UnsafeCast<String>(constructor), "Function")) {
     base = Concat3(base, " ", UnsafeCast<String>(constructor));
   }
+  if (tag.length != 0 && (constructor == NullConstant() || !StringEqual(UnsafeCast<String>(constructor), tag))) {
+    base = Concat3(base, " [", StringAdd(tag, "]"));
+  }
   return base;
 }
 
 // a boxed primitive: `[String: 'abc']`, `[Number: 1]`, `[Boolean: true]`
-transitioning macro BoxedBase(ctx: FixedArray, w: JSPrimitiveWrapper, constructor: Object): String {
+transitioning macro BoxedBase(ctx: FixedArray, w: JSPrimitiveWrapper, constructor: Object, tag: String): String {
   const v: Object = w.value;
   let type: String = "Number";
   if (Is<String>(v)) {
     type = "String";
   } else if (Is<Oddball>(v)) {
     type = "Boolean";
+  } else if (Is<Symbol>(v)) {
+    type = "Symbol";
   }
   let base: String = StringAdd("[", type);
   if (constructor == NullConstant()) {
@@ -451,7 +476,11 @@ transitioning macro BoxedBase(ctx: FixedArray, w: JSPrimitiveWrapper, constructo
     base = Concat3(base, " (", StringAdd(UnsafeCast<String>(constructor), ")"));
   }
   const inner: FixedArray = NewInspectContext(2);
-  return Concat5(base, ": ", FormatPrimitive(inner, v), "]", "");
+  base = Concat5(base, ": ", FormatPrimitive(inner, v), "]", "");
+  if (tag.length != 0 && (constructor == NullConstant() || !StringEqual(UnsafeCast<String>(constructor), tag))) {
+    base = Concat3(base, " [", StringAdd(tag, "]"));
+  }
+  return base;
 }
 
 // an error: its stack, or (none here) `[` Error.prototype.toString `]`
@@ -501,6 +530,9 @@ builtin RegExpToStringOf(o: JSObject): String {
 transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int32): String {
   let recurseTimes: int32 = recurseTimes0;
   const constructor: Object = GetConstructorName(o, ctx, recurseTimes);
+  const tag: String = InspectTag(o);
+  // what formats the entries: 0 nothing (properties only), 1 formatArray, 2 formatSet, 3 formatMap, 4 formatIterator
+  let formatter: int32 = 0;
   let base: String = EmptyStringConstant();
   let braces0: String = "{";
   let braces1: String = "}";
@@ -509,32 +541,70 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
   if (Is<JSArray>(o)) {
     const a: JSArray = UnsafeCast<JSArray>(o);
     isArray = true;
+    formatter = 1;
     let prefix: String = EmptyStringConstant();
-    if (constructor == NullConstant() || !StringEqual(UnsafeCast<String>(constructor), "Array")) {
-      prefix = GetPrefix(constructor, "Array", Concat3("(", Int32ToString(ArrayLengthInt(a)), ")"));
+    if (constructor == NullConstant() || !StringEqual(UnsafeCast<String>(constructor), "Array") || tag.length != 0) {
+      prefix = GetPrefix(constructor, tag, "Array", Concat3("(", Int32ToString(ArrayLengthInt(a)), ")"));
     }
     braces0 = StringAdd(prefix, "[");
     braces1 = "]";
     if (ArrayLengthInt(a) == 0 && ArrayLengthInt(keys) == 0) {
       return StringAdd(braces0, "]");
     }
+  } else if (Is<JSSet>(o) || Is<JSMap>(o)) {
+    let size: int32 = 0;
+    let fallback: String = "Map";
+    if (Is<JSSet>(o)) {
+      formatter = 2;
+      fallback = "Set";
+      size = TableLive(UnsafeCast<FixedArray>(UnsafeCast<JSSet>(o).table));
+    } else {
+      formatter = 3;
+      size = TableLive(UnsafeCast<FixedArray>(UnsafeCast<JSMap>(o).table));
+    }
+    const prefix: String = GetPrefix(constructor, tag, fallback, Concat3("(", Int32ToString(size), ")"));
+    if (size == 0 && ArrayLengthInt(keys) == 0) {
+      return StringAdd(prefix, "{}");
+    }
+    braces0 = StringAdd(prefix, "{");
+  } else if (Is<JSCollectionIterator>(o)) {
+    // getIteratorBraces; formatIterator turns " Iterator] {" into " Entries] {" for an entries iterator
+    formatter = 4;
+    let type: String = "Map";
+    if (o.map == SetIteratorMap()) {
+      type = "Set";
+    }
+    let t: String = tag;
+    const plain: String = StringAdd(type, " Iterator");
+    if (!StringEqual(t, plain)) {
+      if (t.length != 0) {
+        t = StringAdd(t, "] [");
+      }
+      t = StringAdd(t, plain);
+    }
+    if (SmiUntag(UnsafeCast<JSCollectionIterator>(o).kind) == 2 && StringEqual(t, plain)) {
+      t = StringAdd(type, " Entries");
+    }
+    braces0 = Concat3("[", t, "] {");
   } else {
     const noKeys: bool = ArrayLengthInt(keys) == 0;
     if (IsCallable(o)) {
-      base = FunctionBase(o, constructor);
+      base = FunctionBase(o, constructor, tag);
       if (noKeys) {
         return base;
       }
     } else if (constructor != NullConstant() && StringEqual(UnsafeCast<String>(constructor), "Object") && !Is<JSPrimitiveWrapper>(o) && !Is<JSRegExp>(o) && !Is<JSDate>(o) && !IsErrorObject(o)) {
       if (Is<JSArgumentsObject>(o)) {
         braces0 = "[Arguments] {";
+      } else if (tag.length != 0) {
+        braces0 = StringAdd(GetPrefix(constructor, tag, "Object", EmptyStringConstant()), "{");
       }
       if (noKeys) {
         return StringAdd(braces0, "}");
       }
     } else if (Is<JSRegExp>(o)) {
       base = RegExpToStringOf(o);
-      const prefix: String = GetPrefix(constructor, "RegExp", EmptyStringConstant());
+      const prefix: String = GetPrefix(constructor, tag, "RegExp", EmptyStringConstant());
       if (!StringEqual(prefix, "RegExp ")) {
         base = StringAdd(prefix, base);
       }
@@ -548,7 +618,7 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
       } else {
         base = "Invalid Date";
       }
-      const prefix: String = GetPrefix(constructor, "Date", EmptyStringConstant());
+      const prefix: String = GetPrefix(constructor, tag, "Date", EmptyStringConstant());
       if (!StringEqual(prefix, "Date ")) {
         base = StringAdd(prefix, base);
       }
@@ -561,19 +631,19 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
         return base;
       }
     } else if (Is<JSPrimitiveWrapper>(o)) {
-      base = BoxedBase(ctx, UnsafeCast<JSPrimitiveWrapper>(o), constructor);
+      base = BoxedBase(ctx, UnsafeCast<JSPrimitiveWrapper>(o), constructor, tag);
       if (noKeys) {
         return base;
       }
     } else {
       if (noKeys) {
-        return StringAdd(GetCtxStyle(o, constructor), "{}");
+        return StringAdd(GetCtxStyle(o, constructor, tag), "{}");
       }
-      braces0 = StringAdd(GetCtxStyle(o, constructor), "{");
+      braces0 = StringAdd(GetCtxStyle(o, constructor, tag), "{");
     }
   }
   if (recurseTimes > CtxDepth(ctx)) {
-    const style: String = GetCtxStyle(o, constructor);
+    const style: String = GetCtxStyle(o, constructor, tag);
     let name: String = SubString(style, 0, style.length - 1);
     if (constructor != NullConstant()) {
       name = Concat3("[", name, "]");
@@ -584,8 +654,10 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
   ListPush(CtxSeen(ctx), o);
   ctx.objects[3] = SmiTag(recurseTimes);
   let output: JSArray = AllocateJSArray(0, 0, false);
-  if (isArray) {
+  if (formatter == 1) {
     output = FormatArray(ctx, UnsafeCast<JSArray>(o), recurseTimes);
+  } else if (formatter >= 2) {
+    output = FormatCollection(ctx, o, recurseTimes, formatter);
   }
   let i: int32 = 0;
   while (i < ArrayLengthInt(keys)) {
@@ -609,6 +681,69 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
   const seen: JSArray = CtxSeen(ctx);
   ArraySetLength(seen, SmiTag(ArrayLengthInt(seen) - 1));
   return ReduceToSingleString(ctx, output, base, braces0, braces1, isArray, recurseTimes, o);
+}
+
+// ---------------------------------------------------------------- Map, Set and their iterators
+// formatSet, formatMap (the first 100 entries: `v`, `k => v`) and formatIterator (what is left of the iterator, which
+// does not move: formatSetIterInner's values, formatMapIterInner's `[ k, v ]`)
+transitioning builtin FormatCollection(ctx: FixedArray, o: JSObject, recurseTimes: int32, formatter: int32): JSArray {
+  const output: JSArray = AllocateJSArray(0, 0, false);
+  let it: JSCollectionIterator = UnsafeCast<JSCollectionIterator>(o);
+  let entrySize: int32 = 2;
+  let pairs: bool = false;
+  if (formatter == 4) {
+    const live: JSCollectionIterator = UnsafeCast<JSCollectionIterator>(o);
+    if (o.map == MapIteratorMap()) {
+      entrySize = 3;
+    }
+    pairs = SmiUntag(live.kind) == 2;
+    it = NewCollectionIterator(o.map, live.table, SmiUntag(live.kind));
+    it.index = live.index;
+  } else if (formatter == 3) {
+    entrySize = 3;
+    pairs = true;
+    it = NewCollectionIterator(MapIteratorMap(), UnsafeCast<JSMap>(o).table, 2);
+  } else {
+    it = NewCollectionIterator(SetIteratorMap(), UnsafeCast<JSSet>(o).table, 1);
+  }
+  CtxAddIndentation(ctx, 2);
+  let n: int32 = 0;
+  while (true) {
+    const e: int32 = CollectionIteratorStep(it, entrySize);
+    if (e < 0) {
+      break;
+    }
+    if (n >= 100) {
+      n = n + 1;
+      continue;
+    }
+    n = n + 1;
+    const t: FixedArray = UnsafeCast<FixedArray>(it.table);
+    const at: int32 = EntryAt(t, e, entrySize);
+    const key: Object = t.objects[at];
+    const value: Object = t.objects[at + entrySize - 2];
+    if (formatter == 2) {
+      ListPush(output, FormatValue(ctx, key, recurseTimes));
+    } else if (formatter == 3) {
+      const k: String = FormatValue(ctx, key, recurseTimes);
+      ListPush(output, Concat3(k, " => ", FormatValue(ctx, value, recurseTimes)));
+    } else if (pairs) {
+      const pair: JSArray = AllocateJSArray(0, 0, false);
+      ListPush(pair, FormatValue(ctx, key, recurseTimes));
+      ListPush(pair, FormatValue(ctx, value, recurseTimes));
+      ListPush(output, ReduceToSingleString(ctx, pair, EmptyStringConstant(), "[", "]", true, recurseTimes, pair));
+    } else if (SmiUntag(it.kind) == 0) {
+      ListPush(output, FormatValue(ctx, key, recurseTimes));
+    } else {
+      ListPush(output, FormatValue(ctx, value, recurseTimes));
+    }
+  }
+  CtxAddIndentation(ctx, -2);
+  if (n > 100) {
+    // the remaining count: entries past the first 100 (a Map iterator's pairs counted as entries)
+    ListPush(output, RemainingText(n - 100));
+  }
+  return output;
 }
 
 // ---------------------------------------------------------------- properties and arrays

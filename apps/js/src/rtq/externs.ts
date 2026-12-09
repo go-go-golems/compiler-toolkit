@@ -29,7 +29,7 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap',
   // CTK-JS-011's: symbols, iteration, Map and Set, JSON
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
-  'RegExpStringIteratorMap', 'RegExpConstructorFunction',
+  'RegExpStringIteratorMap', 'JSMapMap', 'JSSetMap', 'MapIteratorMap', 'SetIteratorMap', 'RegExpConstructorFunction',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating

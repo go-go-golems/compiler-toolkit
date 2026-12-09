@@ -134,6 +134,8 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
       { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
       { key: 'JSON', value: { object: 'JSONObject' }, attrs: DE },
+      { key: 'Map', value: { object: 'MapConstructor' }, attrs: DE },
+      { key: 'Set', value: { object: 'SetConstructor' }, attrs: DE },
       { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
       ...ERROR_NAMES.map(n => ({ key: n, value: { object: `${n}Constructor` }, attrs: DE })),
       method('parseInt', 'GlobalParseInt', 2),
@@ -340,6 +342,62 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
   { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
   { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
   { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0), toStringTag('String Iterator')] },
+  // CTK-JS-011's Map and Set (runtime/collections.rtq, design-doc/01 §4.3)
+  {
+    name: 'MapConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'MapConstructor', length: 0, name: 'Map' },
+    props: [constant('prototype', { object: 'MapPrototype' }), getter('@@species', 'RegExpSpecies')],
+  },
+  {
+    name: 'MapPrototype',
+    kind: 'object',
+    prototype: 'ObjectPrototype',
+    props: [
+      { key: 'constructor', value: { object: 'MapConstructor' }, attrs: DE },
+      method('get', 'MapPrototypeGet', 1),
+      method('set', 'MapPrototypeSet', 2),
+      method('has', 'MapPrototypeHas', 1),
+      method('delete', 'MapPrototypeDelete', 1),
+      method('clear', 'MapPrototypeClear', 0),
+      method('entries', 'MapPrototypeEntries', 0),
+      method('forEach', 'MapPrototypeForEach', 1),
+      method('keys', 'MapPrototypeKeys', 0),
+      getter('size', 'MapPrototypeSize'),
+      method('values', 'MapPrototypeValues', 0),
+      toStringTag('Map'),
+      { key: '@@iterator', value: { fn: 'MapPrototypeEntries', length: 0, name: 'entries' }, attrs: DE },
+    ],
+  },
+  {
+    name: 'SetConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'SetConstructor', length: 0, name: 'Set' },
+    props: [constant('prototype', { object: 'SetPrototype' }), getter('@@species', 'RegExpSpecies')],
+  },
+  {
+    name: 'SetPrototype',
+    kind: 'object',
+    prototype: 'ObjectPrototype',
+    props: [
+      { key: 'constructor', value: { object: 'SetConstructor' }, attrs: DE },
+      method('has', 'SetPrototypeHas', 1),
+      method('add', 'SetPrototypeAdd', 1),
+      method('delete', 'SetPrototypeDelete', 1),
+      method('clear', 'SetPrototypeClear', 0),
+      method('entries', 'SetPrototypeEntries', 0),
+      method('forEach', 'SetPrototypeForEach', 1),
+      getter('size', 'SetPrototypeSize'),
+      method('values', 'SetPrototypeValues', 0),
+      { key: 'keys', value: { fn: 'SetPrototypeValues', length: 0, name: 'values' }, attrs: DE },
+      toStringTag('Set'),
+      { key: '@@iterator', value: { fn: 'SetPrototypeValues', length: 0, name: 'values' }, attrs: DE },
+    ],
+  },
+  { name: 'MapIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'MapIteratorPrototypeNext', 0), toStringTag('Map Iterator')] },
+  { name: 'SetIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'SetIteratorPrototypeNext', 0), toStringTag('Set Iterator')] },
   // CTK-JS-011's JSON (runtime/json.rtq, design-doc/01 §4.4)
   { name: 'JSONObject', kind: 'object', prototype: 'ObjectPrototype', props: [method('parse', 'JSONParse', 2), method('stringify', 'JSONStringify', 3), toStringTag('JSON')] },
   // CTK-JS-011's symbols (runtime/symbols.rtq, design-doc/01 §4.1)
@@ -549,6 +607,10 @@ function installObjectModelMaps(image: Image): void {
   image.name('ArrayIteratorMap', image.map('JSArrayIterator', image.object('ArrayIteratorPrototype'), E, {}));
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));
   image.name('RegExpStringIteratorMap', image.map('JSRegExpStringIterator', image.object('RegExpStringIteratorPrototype'), E, {}));
+  image.name('JSMapMap', image.map('JSMap', image.object('MapPrototype'), E, {}));
+  image.name('JSSetMap', image.map('JSSet', image.object('SetPrototype'), E, {}));
+  image.name('MapIteratorMap', image.map('JSCollectionIterator', image.object('MapIteratorPrototype'), E, {}));
+  image.name('SetIteratorMap', image.map('JSCollectionIterator', image.object('SetIteratorPrototype'), E, {}));
   image.name('NumberWrapperMap', image.map('JSPrimitiveWrapper', image.object('NumberPrototype'), E, {}));
   image.name('BooleanWrapperMap', image.map('JSPrimitiveWrapper', image.object('BooleanPrototype'), E, {}));
   image.name('SymbolWrapperMap', image.map('JSPrimitiveWrapper', image.object('SymbolPrototype'), E, {}));

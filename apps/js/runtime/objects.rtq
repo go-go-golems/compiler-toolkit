@@ -150,7 +150,7 @@ builtin VerifyDictionary(d: FixedArray): bool {
       deleted = deleted + 1;
     } else if (k != UndefinedConstant()) {
       count = count + 1;
-      if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k) && !Is<Smi>(k)) {
+      if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k) && !Is<Symbol>(k) && !Is<Smi>(k)) {
         return false;
       }
       if (DictionaryFind(d, k) != e) {
@@ -244,6 +244,7 @@ builtin GrowNameDictionary(d: FixedArray): FixedArray {
   }
   r.objects[0] = d.objects[0];
   r.objects[3] = d.objects[3];
+  r.objects[4] = d.objects[4];
   return r;
 }
 

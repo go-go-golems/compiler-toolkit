@@ -6,7 +6,8 @@
 // (key, details, value) triples. Details: attributes in bits 0-2 (1 read-only, 2 not enumerable, 4 not configurable),
 // the kind in bit 3 (1 accessor), the location in bit 4 (1: the value is the descriptor's own, an AccessorInfo; 0: a
 // field of the object), the field index in bits 8-23. Field index f < n (the map's in-object slots) is the in-object
-// slot at instanceSize - 8 (n - f); a larger one is slot f - n of the property array (§13.2).
+// slot at instanceSize - 8 (n - f); a larger one is slot f - n + 1 of the property array (§13.2), whose slot 0 is the
+// object's identity hash (CTK-JS-011 design-doc/01 §4.3: a Smi, 0 while it has none).
 
 // an object of a map with in-object slots: the map's instanceSize bytes, the map stored, every other word Smi zero
 // (CTK-JS-004 design-doc/01 §13.2); the class's own fields are stored by the caller before anything else allocates
@@ -130,7 +131,7 @@ builtin LoadField(o: JSObject, f: int32): Object {
   if (f < n) {
     return LoadTaggedField(o, InObjectOffset(m, f));
   }
-  return o.properties.objects[f - n];
+  return o.properties.objects[f - n + 1];
 }
 
 builtin StoreField(o: JSObject, f: int32, v: Object): void {
@@ -140,7 +141,47 @@ builtin StoreField(o: JSObject, f: int32, v: Object): void {
     StoreTaggedField(o, InObjectOffset(m, f), v);
     return;
   }
-  o.properties.objects[f - n] = v;
+  o.properties.objects[f - n + 1] = v;
+}
+
+// the out-of-object field slots of a properties store: a PropertyArray's after its hash slot, none in the empty array
+macro PropertyArrayFields(p: FixedArray): int32 {
+  if (Is<PropertyArray>(p)) {
+    return p.length - 1;
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- identity hashes (CTK-JS-011 design-doc/01 §4.3)
+// a receiver's identity hash, made on first use and never changed: slot 4 of its dictionary (dictionary mode), else
+// slot 0 of its PropertyArray (one is made, of the hash alone, when it has none)
+builtin GetIdentityHash(o: JSReceiver): int32 {
+  if (MapIsDictionary(o.map)) {
+    if (o.properties.length < 5) {
+      o.properties = AllocateNameDictionary(4);
+    }
+    const h: int32 = SmiUntag(UnsafeCast<Smi>(o.properties.objects[4]));
+    if (h != 0) {
+      return h;
+    }
+    const n: int32 = Int32(NextHash());
+    o.properties.objects[4] = SmiTag(n);
+    return n;
+  }
+  if (Is<PropertyArray>(o.properties)) {
+    const h: int32 = SmiUntag(UnsafeCast<Smi>(o.properties.objects[0]));
+    if (h != 0) {
+      return h;
+    }
+    const n: int32 = Int32(NextHash());
+    o.properties.objects[0] = SmiTag(n);
+    return n;
+  }
+  const n: int32 = Int32(NextHash());
+  const p: PropertyArray = new PropertyArray{length: 1};
+  p.objects[0] = SmiTag(n);
+  o.properties = p;
+  return n;
 }
 
 // ---------------------------------------------------------------- maps
@@ -255,11 +296,16 @@ builtin AddDataProperty(o: JSObject, key: Name, value: Object, attrs: int32): vo
   if (f >= n) {
     const p: int32 = f - n;
     const old: FixedArray = o.properties;
-    if (p >= old.length) {
-      // V8's kFieldsAdded: three slots at a time
-      const grown: PropertyArray = new PropertyArray{length: old.length + 3};
-      let i: int32 = 0;
-      while (i < old.length) {
+    const fields: int32 = PropertyArrayFields(old);
+    if (p >= fields) {
+      // V8's kFieldsAdded: three slots at a time; slot 0 the identity hash
+      const grown: PropertyArray = new PropertyArray{length: fields + 4};
+      grown.objects[0] = SmiTag(0);
+      if (Is<PropertyArray>(old)) {
+        grown.objects[0] = old.objects[0];
+      }
+      let i: int32 = 1;
+      while (i <= fields) {
         grown.objects[i] = old.objects[i];
         i = i + 1;
       }
@@ -311,6 +357,10 @@ builtin NormalizeProperties(o: JSObject): void {
     StoreTaggedField(o, InObjectOffset(m, f), SmiTag(0));
     f = f + 1;
   }
+  // the identity hash moves to the dictionary's slot 4
+  if (Is<PropertyArray>(o.properties)) {
+    dict.objects[4] = o.properties.objects[0];
+  }
   o.properties = dict;
   o.map = nm;
 }
@@ -361,7 +411,7 @@ builtin JSHaveSameMap(a: Object, b: Object): Object {
 
 // ---------------------------------------------------------------- the heap invariants of a map (design §7.1)
 // whether a map is consistent: its descriptors a DescriptorArray (or empty) holding at least ownDescriptors entries,
-// each keyed by an internalized string with Smi details, a field's index below numberOfFields, an accessor's value an
+// each keyed by an internalized string or a symbol with Smi details, a field's index below numberOfFields, an accessor's value an
 // AccessorInfo or AccessorPair; numberOfFields at most ownDescriptors; its in-object slots within instanceSize; its
 // transitions undefined or a TransitionArray of (key, details, Map) triples; its back pointer undefined or a Map. It
 // allocates nothing: CTK-JS-005's heap verifier calls it on every map (rule 4).
@@ -379,7 +429,7 @@ builtin VerifyMap(m: Map): bool {
   let i: int32 = 0;
   while (i < m.ownDescriptors) {
     const k: Object = DescriptorKey(d, i);
-    if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k)) {
+    if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k) && !Is<Symbol>(k)) {
       return false;
     }
     if (!Is<Smi>(d.objects[2 + 3 * i])) {
@@ -439,7 +489,10 @@ builtin VerifyObject(x: Object): bool {
     if (m.ownDescriptors > DescriptorCount(d)) {
       return false;
     }
-    if (m.numberOfFields > InObjectProperties(m) + o.properties.length) {
+    if (Is<PropertyArray>(o.properties) && !Is<Smi>(o.properties.objects[0])) {
+      return false;
+    }
+    if (m.numberOfFields > InObjectProperties(m) + PropertyArrayFields(o.properties)) {
       return false;
     }
     let i: int32 = 0;

@@ -7,7 +7,8 @@
 // The format, `ctk-stages/1`, one JSON document per program:
 //
 //   functions  one per function of the program: `key` (BytecodeFunction.key: name#digest of its bytecode, the key
-//              trace-repl computes from V8's listing), our `id`, its name, whether it compiled
+//              trace-repl computes from V8's listing), our `id`, its name, whether it compiled, and its instructions
+//              (offset and text as V8 prints them: the sites a stage's ops name)
 //   stages     one per function per step that changed it, in order: `track` (ign, tjs or mid: one per IR), the step's
 //              `name` (translate; speculate-whole; `lower`, then each of mid's passes that changed it: `inline`, `gvn`,
 //              …), the function's `key`, and its `ops`
@@ -26,6 +27,7 @@ import { tk, Value } from '@go-go-golems/compiler-toolkit';
 import type { Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { V8_VERSION } from './bytecodes.ts';
+import { printInstr } from './decode.ts';
 import type { IgnIR } from './ir.ts';
 import type { Program } from './program.ts';
 import { callName, compileWhole } from './whole.ts';
@@ -65,6 +67,8 @@ export interface StageFunction {
   id: string;
   name: string;
   compiled: boolean;
+  /** the function's bytecode instructions: the sites */
+  instructions: { offset: number; text: string }[];
 }
 
 export interface StageEvent {
@@ -161,7 +165,7 @@ export function recordStages(input: StagesInput): StagesFile {
     listing: { sha256: sha256(input.listing), bytes: Buffer.byteLength(input.listing) },
     functions: [...program.functions.values()]
       .filter(f => wanted(f.id))
-      .map(f => ({ key: f.key, id: f.id, name: f.name, compiled: compiled.has(f.id) })),
+      .map(f => ({ key: f.key, id: f.id, name: f.name, compiled: compiled.has(f.id), instructions: f.instrs.map(i => ({ offset: i.offset, text: printInstr(i) })) })),
     stages,
     events,
   };

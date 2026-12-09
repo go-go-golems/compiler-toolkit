@@ -38,6 +38,8 @@ test('function keys are the ones trace-repl gives the same program (its capture-
     ],
   );
   assert.equal(doc.format, 'ctk-stages/1');
+  const point = doc.functions.find(f => f.id === 'point')!;
+  assert.deepEqual(point.instructions.slice(10, 13), [{ offset: 15, text: 'Mul r0, [2]' }, { offset: 18, text: 'Star4' }, { offset: 19, text: 'Ldar r1' }]);
   assert.equal(doc.program.file, 'mandel-900.js');
 });
 

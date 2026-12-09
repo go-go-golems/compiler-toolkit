@@ -330,3 +330,36 @@ expects 296. `npm run gate -- checkpoint --base acf9d63 --detach` → r2254 (336
   case table (runtime/regexp-case.rtq, generated from node 22.23.5) is the one to keep: at its merge strmethods.rtq's
   `ToLowerUnit`/`ToUpperUnit` should read it.
 - **r2325**: the checkpoint on the final tree (after these fixes).
+
+## Step 8: The coordinator's notes from CTK-JS-005 and CTK-JS-006
+
+### What I did
+- **AArch64 parseInt (numtext)**: the coordinator read it as compiled code giving a different double on AArch64. The
+  failing tests were the three that compare with node's captured output through the ign interpreter, whose `parseInt`
+  is the host's, and a fresh capture (node on bling), plus the conversions test, whose oracle is the host's
+  `parseInt`. The compiled programs (whole.test.ts, numtext on mid, Wasm and native AArch64) passed on bling in r2254:
+  the port gives x86-64 node's answer on every engine. ECMA-262's parseInt lets the result be "an
+  implementation-approximated integer" for radixes other than 2, 4, 8, 10, 16 and 32 past 2^53; V8's C++ accumulates
+  in doubles and the AArch64 build contracts to fused multiply-adds. Fixed in 9ffaf0a (Step 7); r2290 passed apps/js
+  on bling (296, both modes).
+- **plan test #26**: fixed in e2c07a6 (Step 7), the same fix CTK-JS-005 made in cf55265.
+- **the ladder's take**: `checkpoint` takes `ladder/*` when the change reaches it (was `own`), in .gate.d/90-events.ts;
+  the planner's expectations for #21, #22, #24, #25, #26 and #27 (four cases) gain `ladder/js` in their checkpoint.
+  The `test` event does not take the ladder on this branch; PR #44 (`when: 'own'` in TEST_TAKES) is not on main yet:
+  at its merge, its TEST_TAKES row for the ladder becomes `reached` too. The compiled columns are not in `expect`
+  (no rung compiles whole yet; `at(0)` is refused).
+- **an abort path that allocates nothing**: `WriteRaw(fd, s: SeqOneByteString)` copies the string into the image's
+  `AbortScratch` (256 bytes: the iovec, then up to 244 characters) and calls `fd_write`; `ReportAbort` writes its
+  three pieces with it. whole.test.ts checks the message on mid and Wasm.
+- **`VerifyString` and `VerifyDictionary`** (design §13 change 18): builtins returning bool, one object, one level
+  deep, no allocation. The string hash is computed by a new macro `ComputeHashField` (StringHashField stores it).
+  Tests in strings-builtins.test.ts on the interpreter and Wasm: every builtin result holds; a two-byte string of
+  narrow code units, a cons with a wrong length, a wrong stored hash, a wrong count and two swapped keys are found.
+- **ign `verifySSA` on trycatch** (`jump (jump) in b11 uses %7, which does not dominate it`): fixed in f201435
+  (translate.ts drops handler blocks nothing reaches, before fn.meta is set); CTK-JS-005 saw it on an older head. On
+  this tree every corpus program's translation passes `tk.std.verifySSA` (a one-off script over corpus/*.js: no
+  failures).
+- CTK-JS-006's findings (Step 7): the never-macro terminator, package-lock.json.
+- **r2325** (checkpoint on the tree before this step, de13bb31): **PASS**, 3366 items, all run; apps/js 297 on x64
+  and arm64 in both modes, tools/gate 253, ladder/js interp 7 on both.
+- After this step: `npm test` in apps/js: `ℹ tests 301 / ℹ pass 301 / ℹ fail 0`, both modes; the gate expects 301.

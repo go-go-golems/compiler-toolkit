@@ -11,6 +11,8 @@ export class Driver {
   sched: Scheduler;
   started: Job[] = [];
   killed: string[] = [];
+  /** elastic jobs' grants as the scheduler changed them (CTK-041) */
+  resized: { job: string; workers: number }[] = [];
   reports: RequestView[] = [];
 
   constructor(hosts: HostSpec[] = [UU, BLING], policy: Partial<Policy> = {}) {
@@ -30,7 +32,8 @@ export class Driver {
     const before = this.started.length;
     for (const a of this.sched.schedule(this.now)) {
       if (a.type === 'start') this.started.push(a.job);
-      else this.killed.push(a.job);
+      else if (a.type === 'kill') this.killed.push(a.job);
+      else this.resized.push({ job: a.job, workers: a.workers });
     }
     return this.started.slice(before);
   }

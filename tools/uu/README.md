@@ -37,44 +37,60 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 | `~/ctk-uu/_third_party/` | `$CTK_THIRD_PARTY`: corpora, downloaded archives and their extractions, native builds of the pinned real-world releases, the spec test data |
 | `~/ctk-uu/results/` | timed runs' results and state files, by convention |
 | `~/ctk-uu/tools/` | built helpers (`calib`) |
-| `~/ctk-uu/.timing.lock` | the timing lock |
+| `~/ctk-uu/.timing.lock`, `~/ctk-uu/.timing.11.lock` | the timing locks: CPU 15's (the first timing CPU's, the only lock before CTK-042) and CPU 11's |
 | `~/ctk-uu/scripts/` | CTK-011's ticket scripts 16-19, which these replace; other agents' branches may still use them, so nothing here writes there |
 
 ## Sharing the machine
 
-- **The reserved L3 group.** The 3950X has four L3 groups of four cores. The last one, cores 12-15 (CPUs 12-15 and
-  their SMT siblings 28-31), is reserved for timed runs. The env file pins every shell that sources it, and so
-  everything the gate and `tools/bench/uu.sh` start, to CPUs 0-11 and 16-27; a command that sets `CTK_UU_TIMING` is
-  not pinned.
-- **Budgets.** Throughput work keeps to about 8-12 parallel jobs per agent: other agents share the 24 CPUs. The gate
-  keeps to 12 cores' worth of jobs, each job on whole cores of its own, and to two runs at once (a third waits).
+- **The timing groups.** The 3950X has four L3 groups of four cores, each sharing a 16 MB L3. Two of them are a timed
+  run's while it runs (CTK-042), one run in each at once: cores 12-15 (CPUs 12-15 and their SMT siblings 28-31) for
+  CPU 15, and cores 8-11 (CPUs 8-11 and 24-27) for CPU 11. The rest of the time they are the gate's. The env file sets
+  `CTK_UU_TIMING_CPUS="15 11"` and pins every shell that sources it to CPUs 0-7 and 16-23, outside both groups, so
+  work started by hand never needs moving; a command that sets `CTK_UU_TIMING` is not pinned. The gate's executor
+  starts each job on the gate's CPUs less the groups whose run measures then. After a change of the timing CPUs, run
+  `tools/uu/setup.sh` to rewrite the env file.
+- **Budgets.** Work started by hand keeps to about 6-8 parallel jobs per agent: other agents share those 16 CPUs. The
+  gate has all 16 cores, less 4 for each timed run while it runs, counted by what each job was measured to use
+  (CTK-040).
 - **No broad kills.** Never `pkill -f` a broad pattern on uu: it hits other agents' runs. Stop your own processes by
   PID, and never wait with a `pgrep -f` loop whose pattern matches its own command line.
 - **The laptop** runs no timing at all, and at most `-j4`.
 
 ## Timed runs
 
-`timed.sh OUT_STEM CMD…` runs one command on the reserved group:
+`timed.sh OUT_STEM CMD…` runs one command on a timing CPU (`CTK_UU_TIMING_CPUS`, `15 11`; `15` when unset):
 
-1. It takes the lock `~/ctk-uu/.timing.lock` (flock) for the whole run, so timed runs never overlap. CTK-011's
-   `19-uu-timed.sh` takes the same lock. Timed runs go through gated (`tools/bench/uu.sh` submits a `timing`
-   request), whose `timing` resource is the queue and the lock's real holder; while a timed run holds it, the rest of
-   uu keeps to `quietCores` (`.gate.d/01-hosts.ts`; 12, gated's whole share of uu: CTK-029's
-   `scripts/02-quiet-calibration.sh` measured no effect of 4 or 12 cores of gate work on the reserved CPU) and no
-   memory-heavy job (a suite's `memoryHeavy`, in `.gate.d/`) starts. The flock stays as the guard against a timed run started
-   outside gated, and timed.sh says when one holds it.
-2. It re-pins every process of this user that is not a timed one to the throughput CPUs, before the run and every 5 s
-   during it: jobs started without the env file move away too.
-3. It waits until the reserved CPUs are idle (under 3 % busy over 2 s), at most 2 minutes.
-4. It runs CMD pinned to CPU 15 (`TIMING_CPU`): that CPU's sibling and the group's other three cores stay idle, so the
-   command has a core, its L2 and a 16 MB L3 to itself. Memory bandwidth and the chip's power budget stay shared.
-5. `OUT_STEM.state.txt` records the load before and after, how busy the other reserved CPUs were during the run
-   (interference), and the timed CPU's effective clock before and after, measured by `calib.c` (a chain of dependent
-   adds): `acpi-cpufreq` reports only P-states, and the 3950X boosts per core with the chip's load and temperature
-   (about 3.8 GHz under load; the governor needs root to change). When two runs differ, look at the clock first.
+1. It takes the first timing CPU whose lock is free (flock, without waiting): CPU 15's is `~/ctk-uu/.timing.lock`, the
+   lock every timed run took before CTK-042 (CTK-011's `19-uu-timed.sh` takes it too), CPU 11's `~/ctk-uu/.timing.11.lock`.
+   With none free it waits for CPU 15's. Timed runs go through gated (`tools/bench/uu.sh` submits a `timing` request),
+   whose `timing` resource (one unit per timing CPU) is the queue; while a timed run measures, the rest of uu keeps to
+   the cores its hold leaves (16 less 4 for each timed run; `quietCores` in `.gate.d/01-hosts.ts` is 16, so the holds
+   are the cap: CTK-029's `scripts/02-quiet-calibration.sh` measured no effect of 4 or 12 cores of gate work on the
+   reserved CPU) and no memory-heavy job (a suite's
+   `memoryHeavy`, in `.gate.d/`) starts. The locks also guard against a timed run started outside gated, and gated's
+   executor reads them to know a run measures.
+2. It re-pins every process of this user that is not a timed one to the CPUs outside the groups whose timing lock is
+   held at that moment (its own included; it reads the groups from sysfs and the locks from `/proc/locks`), before the
+   run and every 5 s during it. Gate work that started on the group while it was the gate's moves off it and runs on,
+   more slowly, on the rest; so do jobs started without the env file.
+3. It waits until its CPU's group (the CPUs sharing its L3, the CPU itself left out) is idle (under 3 % busy over 2 s),
+   at most 2 minutes. The other timing group may be timing another run meanwhile.
+4. It runs CMD pinned to its CPU: that CPU's sibling and the group's other three cores stay idle, so the command has a
+   core, its L2 and a 16 MB L3 to itself. Memory bandwidth and the chip's power budget stay shared, with the gate's work
+   and with a run in the other group. The two CPUs may boost to slightly different clocks; the state file records which
+   CPU a run used and its clock.
+5. `OUT_STEM.state.txt` records the CPU, the load before and after, how busy the group's other CPUs were during the
+   run (interference), and the timed CPU's effective clock before and after, measured by `calib.c` (a chain of
+   dependent adds): `acpi-cpufreq` reports only P-states, and the 3950X boosts per core with the chip's load and
+   temperature (about 3.8 GHz under load; the governor needs root to change). When two runs differ, look at the CPU
+   and the clock first.
 
-The command sees `CTK_UU_TIMING=1`, `CTK_UU_CPU`, `CTK_UU_RESERVED` and `CTK_UU_CALIB`, so a benchmark runner can
-record the clock and the interference of each round itself; `tools/bench` does.
+The command sees `CTK_UU_TIMING=1`, `CTK_UU_CPU`, `CTK_UU_RESERVED` (its group's CPUs) and `CTK_UU_CALIB`, so a benchmark
+runner can record the clock and the interference of each round itself; `tools/bench` does.
+
+Trees from before CTK-042 carry the old `timed.sh`, which knows only CPU 15 and its lock (so it never times beside a
+new run on CPU 15) and re-pins to CPUs 0-11 and 16-27, onto CPU 11's group. While such a run and a run on CPU 11 time
+at once, the latter's state file shows the interference, and its own re-pinning moves the processes back within 5 s.
 
 ## Gates
 

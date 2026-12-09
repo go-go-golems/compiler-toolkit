@@ -325,8 +325,10 @@ not enumerable, not configurable), so lookup and `Object.getOwnPropertyNames` se
 which truncates (deleting elements from the end) or extends. A store at index `i`:
 
 - `i < capacity`: store; a store past `length` sets `length = i + 1`, and the kind becomes holey if `i > length`;
-- `i >= capacity` and `i - capacity < 1024` (V8's `kMaxGap`): grow to `capacity + capacity/2 + 16` (V8's
-  `JSObject::NewElementsCapacity`), then as above;
+- `i >= capacity` and `i - capacity < 1024` (V8's `kMaxGap`): grow to `n + n/2 + 16` with `n = i + 1`, the length
+  the store needs (V8 applies `JSObject::NewElementsCapacity` to `index + 1`, not to the old capacity: from
+  `a = []`, `a[100] = 1` grows the capacity to 167, which holds index 100; growing from the old capacity would give 16
+  and store outside the backing store), then as above;
 - otherwise, or when the array would need more than 2^28 slots: normalize the elements to a NumberDictionary.
 
 `new_array` allocates with the packed array map and a capacity of 0 (`empty_fixed_array`); array literals allocate the
@@ -493,7 +495,7 @@ The index says: the whole corpus compiles; fast-deep-equal runs compiled, native
 - **fast-deep-equal**, as CTK-JS-001's ladder bundles it with its driver, compiled whole, prints node's output natively on
   x86-64 (and on Wasm and mid's interpreter).
 - The corpus programs of §7.3, §7.4 and §7.6 are added (captured with node 22.23.5) and pass.
-- apps/js's tests pass in both modes; `npm run gate -- affected` passes.
+- apps/js's tests pass in both modes; `npm run gate -- checkpoint --base <the commit the branch started from>` passes at the ticket's milestone (`npm run gate -- test --base …` while working, AGENTS.md), and the coordinator's `npm run gate -- pr` on the pull request's final tree.
 
 ## 10. Open questions
 

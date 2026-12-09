@@ -101,7 +101,8 @@ export class Local {
     const now = Date.now();
     for (const a of this.sched.schedule(now)) {
       if (a.type === 'start') this.start(a.job);
-      else this.kill(a.job);
+      else if (a.type === 'kill') this.kill(a.job);
+      // a resize: this runner runs a job's command whole, without batches (CTK-041 is the executor's)
     }
     if (this.timer) clearTimeout(this.timer);
     const wake = this.sched.nextWake(Date.now());

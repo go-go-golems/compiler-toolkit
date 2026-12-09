@@ -1,19 +1,13 @@
 {
  "driver": "ms.cjs",
  "calls": {
-  "console.[kFormatForStdout]": 1,
-  "console.[kGetInspectOptions]": 1,
-  "console.[kWriteToConsole]": 1,
   "console.log": 1,
-  "Function.prototype.bind": 1,
-  "Function.prototype.call": 3,
   "globalThis.isFinite": 3,
   "globalThis.parseFloat": 3,
   "Math.abs": 3,
   "Math.round": 3,
   "RegExp.prototype.exec": 3,
   "String.prototype.toLowerCase": 3,
-  "String.prototype.toString": 2,
   "String()": 3
  },
  "regexps": {

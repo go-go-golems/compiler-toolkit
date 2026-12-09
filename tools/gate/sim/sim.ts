@@ -189,7 +189,8 @@ export class Sim {
       if (!actions.length) break;
       for (const a of actions) {
         if (a.type === 'start') this.start(a.job, a.host);
-        else this.kill(a.job, a.reason);
+        else if (a.type === 'kill') this.kill(a.job, a.reason);
+        // a resize changes no simulated duration: the scenarios measure the scheduler, not the runners
       }
     }
     const w = this.sched.nextWake(this.now);

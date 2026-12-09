@@ -129,6 +129,8 @@ transitioning builtin RunMain(main: JSFunction): Object {
 }
 
 // what an abort reports on standard error before it stops the program (lib.ts ABORT)
+// it allocates nothing (the messages are the image's strings, written through the image's AbortScratch): the
+// collector's own abort path can use it (CTK-JS-005)
 builtin ReportAbort(reason: int32): void {
   let what: String = "an internal error";
   if (reason == 1) {
@@ -140,5 +142,7 @@ builtin ReportAbort(reason: int32): void {
   } else if (reason == 5) {
     what = "a feature this build does not support yet";
   }
-  WriteString(2, Concat3("ctk-js: abort: ", what, "\n"));
+  WriteRaw(2, UnsafeCast<SeqOneByteString>("ctk-js: abort: "));
+  WriteRaw(2, UnsafeCast<SeqOneByteString>(what));
+  WriteRaw(2, UnsafeCast<SeqOneByteString>("\n"));
 }

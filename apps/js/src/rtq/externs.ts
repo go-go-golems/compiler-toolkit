@@ -22,7 +22,9 @@ export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 /** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
-  'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats'] as const;
+  'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
+  // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
+  'AbortScratch'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // the collector's (CTK-JS-005, gc.ts)
@@ -107,5 +109,6 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ChangeUint64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_u'](x),
   ChangeInt64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_s'](x),
   CountLeadingZeros64: (rt, [x]) => rt.b['i32.wrap_i64'](rt.b['i64.clz'](x)),
+  TruncateUint64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
   Float64Sqrt: (rt, [x]) => rt.b['f64.sqrt'](x),
 };

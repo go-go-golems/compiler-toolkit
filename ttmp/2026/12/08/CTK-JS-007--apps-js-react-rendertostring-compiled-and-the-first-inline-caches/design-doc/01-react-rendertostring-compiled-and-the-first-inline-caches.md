@@ -67,12 +67,14 @@ Three surveys of the React probe (`react.js` among CTK-JS-001's probes: two comp
 `renderToString`), each kept with its script (`sources/census/README.md`):
 
 **Library calls** (`scripts/01-library-census.cjs`, node 24.18.0; calls made from the program): every function React
-calls is already in a ticket's design.
+calls is already in a ticket's design. (Counts regenerated after the review of PR #41 found the census's caller
+filter looked at its own wrapper's frame, so node's own calls were counted too: `toString` 7, three `call`s and one
+`bind` were node's.)
 
 | Calls (count) | Ticket |
 |---|---|
-| `String.prototype.charCodeAt` 39, `slice` 5, `indexOf` 1, `toString` 7; `Function.prototype.call` 17; `Object.prototype.hasOwnProperty` 16; `Error()` 2; `console.log` 1 | CTK-JS-003 |
-| `Array.prototype.push` 22, `splice` 5, `map` 1; `Array.isArray` 3; `Array()` 2; `Math.clz32` 16; `Object.assign` 2, `freeze` 2, `defineProperty` 2; `Function.prototype.bind` 2; `String.prototype.split` 1 (a string separator) | CTK-JS-004 |
+| `String.prototype.charCodeAt` 39, `slice` 5, `indexOf` 1; `Function.prototype.call` 14; `Object.prototype.hasOwnProperty` 16; `Error()` 2; `console.log` 1 | CTK-JS-003 |
+| `Array.prototype.push` 22, `splice` 5, `map` 1; `Array.isArray` 3; `Array()` 2; `Math.clz32` 16; `Object.assign` 2, `freeze` 2, `defineProperty` 2; `Function.prototype.bind` 1; `String.prototype.split` 1 (a string separator) | CTK-JS-004 |
 | `Symbol.for` 45; `Map` 9 made, `set` 82, `get` 6, `forEach` 2; `Set` 8 made, `add` 72, `clear` 10, `forEach` 11, `delete` 1; `RegExp.prototype.exec` 11, `test` 2, `RegExp()` 1; `Array.prototype[Symbol.iterator]` 2 | CTK-JS-006 |
 
 **Syntax run** (`scripts/02-executed-syntax.cjs` over V8's block coverage): of react-dom-server-legacy's 184 functions,
@@ -321,7 +323,7 @@ The index says: React renderToString runs compiled, natively, with node's output
   corpus program and ladder package unchanged in output;
 - the timing protocol of §5.8 has run on uu (and bling for AArch64) for the React rung and the other ladder packages,
   with and without caches, and its results are in the diary and the bench results, with each slowdown explained;
-- apps/js's tests pass in both modes; `npm run gate -- full` passes once on the pull request's final tree.
+- apps/js's tests pass in both modes; `npm run gate -- pr` (the coordinator's event, AGENTS.md) passes once on the pull request's final tree.
 
 ## 10. Open questions
 

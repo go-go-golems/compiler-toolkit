@@ -59,8 +59,16 @@ export interface Suite {
   report: Report;
   /** the architectures it is checked on; each maps to one host of the run */
   arch: Arch[];
-  /** cores it keeps busy (the scheduler packs jobs within a host's budget; the job runs pinned to that many) */
+  /** the cores a job of it is given and its runner's parallelism (`{jobs}`); the least it is granted when it has a range
+   * (`upTo`). The scheduler charges what the suite was measured to use (CTK-040) */
   jobs: number;
+  /** elastic (CTK-041): the most workers a job of it may be granted when a host has room nobody waits for. Without
+   * `batch` the grant is fixed at the job's start and is its `{jobs}`; with `batch` it changes while the job runs */
+  upTo?: number;
+  /** elastic while running (CTK-041): run the items in runner processes of at most this many items each, with `{jobs}`
+   * 1 and a work directory each, as many at once as the job's grant; the runner must run exactly GATED_ITEMS, write only
+   * into `{work}`, and be safe beside another process of itself */
+  batch?: number;
   /** expected wall time on uu, for the packing order */
   minutes: number;
   /** killed (its process group) after this long */
@@ -109,8 +117,12 @@ export interface Host {
   cores: string[];
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
   thirdParty?: string;
-  /** gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource */
-  timing?: boolean;
+  /** gated (CTK-029, CTK-042): the CPUs reserved for timed runs (tools/uu/timed.sh), one timed run on each at once:
+   * the `timing` resource has as many units. tools/uu/timed.sh takes the first whose lock is free (the first CPU's is
+   * ~/ctk-uu/.timing.lock, another's ~/ctk-uu/.timing.CPU.lock), and keeps its L3 group idle. `holds`: the gate
+   * cores a timed run takes from the host's capacity while it runs, its CPU's group (absent: none, the groups are
+   * outside `cores`). With `holds`, `cores` may include the groups: they are the gate's while no timed run uses them */
+  timing?: { cpus: number[]; holds?: number };
   /** gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) */
   quietCores?: number;
   /** gated: other projects share it, so the cores it may use follow its load (design §6.5) */

@@ -30,18 +30,21 @@ const apply = Reflect.apply, construct = Reflect.construct;
 const counts = new Map();
 let inside = false; // the census's own calls (Map.prototype.set, …) are not counted
 const OrigError = Error;
-/** the file of the function that called the wrapper (two frames up: the wrapper, then its caller) */
+/** the file of the function that called the counted built-in. captureStackTrace leaves out callerFile itself, so the
+ * frames are: fromProgram, bump or noteRe, the wrapper or the constructor proxy's trap, then the caller: sites[3]. (The
+ * first census took sites[2], the wrapper, whose file is this script, so no call was ever left out as node's own;
+ * review of PR #41.) */
 function callerFile() {
   const prep = OrigError.prepareStackTrace;
   const limit = OrigError.stackTraceLimit;
   OrigError.prepareStackTrace = (_, sites) => sites;
-  OrigError.stackTraceLimit = 4;
+  OrigError.stackTraceLimit = 5;
   const holder = {};
   OrigError.captureStackTrace(holder, callerFile);
   const sites = holder.stack;
   OrigError.prepareStackTrace = prep;
   OrigError.stackTraceLimit = limit;
-  const site = sites[2] || sites[1];
+  const site = sites[3];
   return (site && site.getFileName()) || '';
 }
 const fromProgram = () => !callerFile().startsWith('node:');

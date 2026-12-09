@@ -13,8 +13,8 @@ item, and a request says how urgent it is.
 - `src/scheduler.ts`: the scheduler core. A state machine with no clock and no processes of its own.
 - `src/catalogue.ts`: the check families, generated from the repository's configuration (`.gate.d/`: suites,
   campaigns, the timing family, proposals).
-- `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
-  and 28 scenarios.
+- `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on a catalogue of a
+  frozen copy of its configuration (`sim/config.json`), and 28 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
 - `src/plan.ts`: the planner. An event and a change become demands, by the configuration's event
@@ -80,11 +80,17 @@ Nothing below `pr` selects every suite (`mayTakeEverything: false`: the planner 
 | Among equal ranks? | Start-time fair queueing over requests. Of two that arrive together the one with less work left per unit of weight goes first (an `integrate` of n parts weighs n); a requester's next request queues behind other requesters'. |
 | Can a class starve? | No. Each five minutes a job waits raises it one rank. |
 | Can a wide job starve? | No. The first job that cannot start reserves its start; later jobs run only where they do not delay it (EASY backfilling). |
-| Does an agent wait behind long runs? | Long work leaves a sixth of a large host's cores free (two of uu's twelve, none of bling's four). Work that can be stopped at once may use them. |
+| How much of a host does a job count? | Its **charge**, not its width (CTK-040). A job is still given its width (its suite's `jobs:`, which is also its runner's `--jobs {jobs}`), but it counts what its family was measured to use on that host: 1.1 × the largest 90th-percentile thread count of 10-second windows over the family's last five jobs of 30 s or more, divided by the host's hardware threads per core (2 on uu). The charge is at least 0.25 and at most the host's cores; it may exceed the width, since a runner that sizes itself from the CPUs it sees (`node --test` without `--test-concurrency`) uses more than it was given once jobs float. A family never measured is charged its width; a timed job its width; on a host paused by CPU pressure or with a timed run, the larger of its width and its measured use. The `TODAY` and `slots` policies charge the width. The figures come from the job database at the server's start and from each job's end. |
+| What keeps the overcommit safe? | CPU pressure (`/proc/pressure/cpu`, `some avg10`, from the executor every 10 s): at 20 % a host is paused, new jobs there are charged their width, until it is at 10 %. Memory is planned: a job starts only if the predicted peaks of the host's jobs (1.1 × the family's largest peak RSS of its last five jobs; unmeasured, the host's budget per core × width) fit 80 % of its memory, and if its free memory less the job's prediction stays above 4 GiB; otherwise it waits with the reason `memory`. |
+| Which CPUs does a job get? | With overcommit, every gate CPU of its host (on uu all 32, less the timing groups whose run measures when the job starts): the kernel spreads its threads. A shared host (bling) keeps each job on its own cores. The cores taken are still its lanes on the dashboard. |
+| Can a job use more when the host is idle? | If its suite declares a range (`jobs:` to `upTo:`, CTK-041). Its **workers** are granted from capacity no ready job of the host's architecture could use, on a host neither paused nor quiet for a timed run, within the memory plan; the model's figures are per worker, so a job's charge and predicted memory follow its grant. A suite without `batch` is sized at its start (its `{jobs}`): it gets extras only when its family was measured, and at most half of what is spare beside its least, since it holds them until it ends. A suite with `batch` runs its items in runner processes of that many (`batches.ts`), as many at once as its grant: the scheduler grows the grant one worker at a time while nobody waits, and when a job waits for cores or memory on the host it takes workers back, most extras first, until the waiting job fits, before it preempts anything. CPU pressure or a timed run takes every extra back. The executor writes the grant to the job's `workers` file; `job.ts` starts no batch beyond it, and after 60 s over it stops the youngest batch and runs its unreported items again. |
+| What does a timed run take from the gate? | Its CPU's L3 group while it runs: `timing.holds` cores come off its host's capacity when it starts and go back when it ends (CTK-042). Work already on the group keeps running: `tools/uu/timed.sh` moves it off when it takes its lock, and the executor starts new jobs on the CPUs outside groups whose lock is held. `hosts` says `may use 12 of 16 cores (timed runs hold 4)`. |
+| Does an agent wait behind long runs? | Long work leaves a sixth of a large host's cores free (two of uu's sixteen, none of bling's four). Work that can be stopped at once may use them. |
 | When is running work stopped? | A `test`, `checkpoint`, `integrate` or `pr` job that has waited two seconds for cores stops preemptible jobs of a worse rank: lowest rank first, then least often stopped, then latest started. Finished items are kept; a new job takes the rest. |
 | What if a request is replaced? | A new request for the same requester, task and event supersedes the old one. Its queued jobs are cancelled and its running jobs stopped, unless another request waits for them. |
 | What about a budget? | Recommended work is cut to fit and the rest reported as deferred. Required work is never cut. |
-| What runs beside a timed run? | On its host, at most `quietCores` cores of other work and no memory-heavy job (on uu `quietCores` is 12, all of gated's cores there: a calibration found no effect of 4 or 12 cores beside the reserved CPU; the scenarios model 4); preemptible work above that is stopped, the rest waited for, and `explain` says so. The timed job records the jobs and load beside it at its start and end. |
+| When is a host quiet for a timed run? | While the run measures, not while it builds its benchmarks (CTK-040). The executor of a host with `timing` reads `/proc/locks` every second and reports when `tools/uu/timed.sh` takes or frees the timing lock (`~/ctk-uu/.timing.lock`, held from after the build to the end). While the timed job builds, preemptible work runs as usual, memory-heavy included, and only memory-heavy work that is not preemptible (`test`, `checkpoint`) waits, since it could not be stopped when the measurement begins. When the lock is taken, the quiet rule below applies and preemptible memory-heavy work is stopped. A timed job waits to start only for what could not be stopped then. An executor that does not report the lock keeps the host quiet for the whole timed job. |
+| What runs beside a timed run? | On its host, at most `quietCores` cores of other work and no memory-heavy job (on uu `quietCores` is 16, all of gated's cores there. uu has two timing CPUs, so two timed runs measure at once, and each timed run holds its CPU's L3 group, 4 cores (`timing.holds`), from the host's capacity while it runs: 16 cores, 12 beside one run, 8 beside two, CTK-042. A calibration found no effect of 4 or 12 cores beside the reserved CPU; the scenarios model 4); preemptible work above that is stopped, the rest waited for, and `explain` says so. The timed job records the jobs and load beside it at its start and end. |
 | What may a shared host use? | bling's cores follow its load: what the user's other projects leave, sampled every 10 s. |
 | What about devices and data? | A job names what it needs. Data limits which hosts can take it; an exclusive resource (the P4 board, the timing CPUs) is held by one job at a time. |
 
@@ -138,7 +144,12 @@ hundred queued requests forecast in about 0.1 s (`test/scheduler.test.ts`, `CTK_
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
-The 28 scenarios' expectations all hold on the catalogue generated from this repository's `.gate.d/`.
+The 28 scenarios' expectations all hold on the catalogue generated from `sim/config.json`, a snapshot of this
+repository's `.gate.d/` (from main at ba858da, 2026-12-09), not the live `.gate.d/`. The scenarios test the scheduler;
+read live, every suite a branch added or made slower changed their workloads, and claims tuned to one day's workload
+(merge-day's four of five pull requests earlier, no-class-starves's start between 30 and 37 minutes) failed with no
+change to the scheduler. `node sim/freeze-config.ts` writes a new snapshot; whoever runs it reviews what the scenarios
+then say. The configuration's own tests (`plan.test.ts`, `same-plans.test.ts`, the catalogue's) read `.gate.d/` live.
 
 | Scenario | What it shows |
 |---|---|
@@ -269,10 +280,12 @@ npm run gate -- dashboard             # watch it: a read-only page on uu's loopb
 | `src/here.ts` | `--here`: the scheduler and this machine's executor joined in-process, the worktree as the tree |
 | `src/cli.ts`, `src/verdict.ts` | `npm run gate -- EVENT`, `link`, `unlink`, `config`, and the verdict by the configuration's suites |
 | `job.ts` | One job on a host (`agent.ts --job DIR`, `--list`), from its job file |
+| `batches.ts` | An elastic job's items in runner processes that follow its allowance file (CTK-041) |
 | `config.ts`, `load.ts` | The configuration's API and checks; loading `.gate.d/`, `link`, `unlink` |
 | `sim/sim.ts` | The simulated cluster: virtual clock, job behaviour, faults |
 | `src/catalogue.ts` | The families, generated from the configuration |
 | `sim/model.ts` | The catalogue with the scenarios' items, this repository's hosts, trees and kinds of feature work |
+| `sim/config.json`, `sim/freeze-config.ts` | The configuration the scenarios simulate, a snapshot of `.gate.d/`, and the script that writes it |
 | `sim/scenarios/` | The scenarios, by theme |
 | `sim/report.ts`, `sim/run.ts` | Tables, timelines, numbers; the runner |
 | `test/` | The core by hand-cranked clock; the catalogue; every scenario; the planner on recorded pull requests' changes; real processes; the socket |

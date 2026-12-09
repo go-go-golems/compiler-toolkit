@@ -12,9 +12,7 @@ import type { WholeEngine, WholeProgram } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
-export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs'];
-/** waiting for StringToNumber, parseInt and parseFloat (design-doc/01 §5.4) */
-const WAITING = new Set(['numtext', 'format']);
+export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs', 'coercions'];
 
 const compiled = new Map<string, WholeProgram>();
 function whole(name: string): WholeProgram {
@@ -31,7 +29,7 @@ function whole(name: string): WholeProgram {
 const engines: WholeEngine[] = ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native' as const])];
 
 for (const name of WHOLE)
-  test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, { todo: WAITING.has(name) ? 'the number conversions (design-doc/01 §5.4)' : undefined }, () => {
+  test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, () => {
     const p = whole(name);
     assert.deepEqual([...p.rejected], [], 'every function compiles');
     p.ir.apply(tk.std.verifySSA);
@@ -59,7 +57,10 @@ test('the other corpus programs: what keeps each from compiling whole is reporte
     const p = whole(name);
     for (const [fn, why] of p.rejected) assert.match(why, /is not compiled yet|CTK-JS-00[46]/, `${name}: ${fn}`);
   }
-  const r = runWhole(whole('arrays'), 'wasm');
-  assert.equal(r.code, 134);
-  assert.match(r.stderr, /^ctk-js: abort: a feature this build does not support yet\n/);
+  // the message is written without allocating (ReportAbort, WriteRaw)
+  for (const engine of ['mid', 'wasm'] as const) {
+    const r = runWhole(whole('arrays'), engine);
+    assert.equal(r.code, 134, engine);
+    assert.match(r.stderr, /^ctk-js: abort: a feature this build does not support yet\n/, engine);
+  }
 });

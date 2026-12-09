@@ -16,7 +16,7 @@
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "test": "npm run check && node --test test/*.test.ts",
+    "test": "npm run check && node --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
     "scenarios": "node sim/run.ts",
     "report": "mkdir -p out && node sim/run.ts --md out/SCENARIOS.md",
     "gate": "node bin/gate.ts"

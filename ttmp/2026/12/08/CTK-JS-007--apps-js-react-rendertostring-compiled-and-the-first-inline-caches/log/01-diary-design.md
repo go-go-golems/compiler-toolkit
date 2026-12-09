@@ -113,3 +113,21 @@ design that fits ahead-of-time compiled code, and the timing protocol.
 - Load-slot states: uninitialized (`the_hole`), monomorphic (map, Smi or LoadHandler), polymorphic (FixedArray of up
   to 4 pairs), megamorphic (`megamorphic_symbol`). Smi handler kinds: 0 in-object field, 1 out-of-object field, 2
   native accessor, 3 not found, 4 slow.
+
+## Review of PR #41 (the coordinator, 2026-12-08)
+
+Codex's review of the designs' pull request raised three findings; all three were right.
+
+- **The census's caller filter** (`scripts/01-library-census.cjs`): `captureStackTrace(holder, callerFile)` leaves
+  `callerFile` out, so the frames are `fromProgram`, `bump`/`noteRe`, the wrapper (or the constructor proxy's trap),
+  then the caller; `sites[2]` was the wrapper, in this script, so the `node:` exclusion never excluded anything. Fixed
+  to `sites[3]` (stack limit 5). Regenerated the seven `.json` files under node 24.18.0 from CTK-JS-001's probes (copied
+  to `.cjs`; the learn-grids packages are still installed): the regular expressions are identical; the calls that went
+  away are node's own (console's `[kWriteToConsole]`, `[kFormatForStdout]`, `[kGetInspectOptions]`, and
+  `Function.prototype.call`/`bind` and `String.prototype.toString` from the loader and console: React `call` 17 → 14,
+  `bind` 2 → 1, `toString` 7 → 0; acorn `call` 40 → 37, `bind` 1 → 0). design-doc/01's React table and
+  `sources/census/README.md` updated; no ticket's scope changes.
+- **Gate commands** in the done-when sections of CTK-JS-003 to CTK-JS-007: `npm run gate -- affected` and `full` are not
+  gate events (main's AGENTS.md: agents `test --base …` and `checkpoint --base …`, the coordinator `pr`). Replaced.
+- **Array growth** in CTK-JS-004 §5.3: growing from the old capacity (`capacity + capacity/2 + 16`) leaves `a[100] = 1`
+  on `[]` with capacity 16; V8 applies `NewElementsCapacity` to `index + 1` (167 there). Corrected.

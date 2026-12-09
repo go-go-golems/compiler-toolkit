@@ -144,7 +144,7 @@ export interface Config {
 // ------------------------------------------------------------------ checks
 
 const KEYS = {
-  suite: { required: ['name', 'what', 'cwd', 'argv', 'report', 'arch', 'jobs', 'minutes', 'timeout', 'workspaces', 'expect', 'tiers'], optional: ['prefix', 'list', 'env', 'inputs', 'data', 'fetch', 'failuresAllowed', 'memoryHeavy', 'optIn', 'engine'] },
+  suite: { required: ['name', 'what', 'cwd', 'argv', 'report', 'arch', 'jobs', 'minutes', 'timeout', 'workspaces', 'expect', 'tiers'], optional: ['prefix', 'list', 'env', 'inputs', 'data', 'fetch', 'failuresAllowed', 'memoryHeavy', 'optIn', 'engine', 'upTo', 'batch'] },
   host: { required: ['name', 'arch', 'root', 'env', 'cores'], optional: ['ssh', 'envFile', 'thirdParty', 'timing', 'exclusive', 'quietCores', 'shared', 'node'] },
   campaign: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces'], optional: ['variant', 'inputs', 'needs', 'engine', 'argv', 'maxItems'] },
   timing: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'argv'], optional: ['variant', 'inputs', 'needs', 'engine', 'results'] },
@@ -188,6 +188,15 @@ function checkSuite(s: Suite, where: string): void {
   if (!['records', 'node-test', 'exit'].includes(s.report)) throw new ConfigError(`${where}: report is records, node-test or exit`);
   archs(s.arch, `${where}, arch`);
   number(s.jobs, `${where}, jobs`, 1);
+  if (s.upTo !== undefined) {
+    number(s.upTo, `${where}, upTo`, 1);
+    if (s.upTo < s.jobs) throw new ConfigError(`${where}: upTo (${s.upTo}) is less than jobs (${s.jobs}): it is the most a job may be granted`);
+  }
+  if (s.batch !== undefined) {
+    number(s.batch, `${where}, batch`, 1);
+    if (!s.list) throw new ConfigError(`${where}: batch needs items (a list): a batch is a runner process on some of them`);
+    if (s.report !== 'records') throw new ConfigError(`${where}: batch needs report: 'records' (the job contract: a line per item in GATED_RESULTS)`);
+  }
   number(s.minutes, `${where}, minutes`);
   number(s.timeout, `${where}, timeout`);
   strings(s.workspaces, `${where}, workspaces`);
@@ -332,6 +341,10 @@ export class Builder {
         archs([h.arch], `${where}, arch`);
         strings(h.cores, `${where}, cores`);
         if (!h.cores.length) throw new ConfigError(`${where}: no cores`);
+        if (h.timing !== undefined && (typeof h.timing !== 'object' || !Array.isArray(h.timing.cpus) || !h.timing.cpus.length || h.timing.cpus.some(c => !Number.isInteger(c) || c < 0) || new Set(h.timing.cpus).size !== h.timing.cpus.length))
+          throw new ConfigError(`${where}: timing is { cpus: [...] }, the CPUs reserved for timed runs, at least one, each once`);
+        if (h.timing?.holds !== undefined && (!Number.isInteger(h.timing.holds) || h.timing.holds < 1 || h.timing.holds * h.timing.cpus.length > h.cores.length))
+          throw new ConfigError(`${where}: timing.holds is the cores each timed run holds while it runs, a whole number from 1, and all the timing CPUs' holds together fit in its ${h.cores.length} cores`);
       }),
       campaign: this.declarer<Campaign>('campaign', (f, w) => checkFamily('campaign', f, w)),
       timing: this.declarer<Timing>('timing', (f, w) => checkFamily('timing', f, w)),

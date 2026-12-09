@@ -7,6 +7,8 @@
 //                       rounded down
 //   DecimalLeftCheats   Go strconv's leftcheats for a decimal shifted left by k in [0, 60]: the new digits, and the
 //                       decimal digits of 5^k below which there is one fewer
+//   DecimalScratch      not a table: the exact decimal fallback's buffer (800 digits and a flag), written by every
+//                       call of DecimalToFloat64 (which calls nothing that uses it), so that it allocates nothing
 //
 // The 128-bit entries are two little-endian uint64s, the low half first (read by ByteArrayUint64). Ulf Adams, "Ryū:
 // fast float-to-string conversion" (PLDI 2018); Daniel Lemire, "Number Parsing at a Gigabyte per Second" (2021).
@@ -93,3 +95,6 @@ registerImageObject('RyuPow5InvSplit', image => image.byteArray(u128s(ryuPow5Inv
 registerImageObject('RyuPow5Split', image => image.byteArray(u128s(ryuPow5Split())));
 registerImageObject('EiselLemirePow10', image => image.byteArray(u128s(eiselLemirePow10())));
 registerImageObject('DecimalLeftCheats', image => image.byteArray(decimalLeftCheats()));
+registerImageObject('DecimalScratch', image => image.byteArray(new Uint8Array(801)));
+// not a table either: runtime/builtins.rtq's WriteRaw's buffer, an iovec and 244 bytes of text (the abort path)
+registerImageObject('AbortScratch', image => image.byteArray(new Uint8Array(256)));

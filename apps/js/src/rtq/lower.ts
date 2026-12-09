@@ -289,7 +289,8 @@ class Lowering {
         this.expr(s.expr, f);
         if (callee && callee.result.kind === 'machine' && callee.result.name === 'never') {
           // a call that never returns normally: it threw (the lowering already went to the handler), or it trapped
-          if (!this.c.throws.has(callee.name)) rt.b.unreachable();
+          // (an inlined macro's return block has no edge into it then: it ends with unreachable too)
+          if (!this.c.throws.has(callee.name) || callee.kind === 'macro') rt.b.unreachable();
           return false;
         }
         return true;
@@ -540,7 +541,9 @@ class Lowering {
     if (c.kind === 'extern') {
       v = EXTERN_MACROS[c.name](rt, args, labels) ?? null;
       const want = this.mid(c.result);
-      const got = v === null ? null : ((v as { type?: string }).type ?? null);
+      // (a builtin's own parameter has no type until its body is built, RuntimeModule.define: an identity binding of one,
+      // such as Signed(x), is not checked)
+      const got = v === null ? null : v.kind === 'param' ? want : ((v as { type?: string }).type ?? null);
       if (want !== got) throw new Error(`${where(e.pos)}: the binding of extern macro ${c.name} gave ${got ?? 'no value'}, and ${show(c.result)} is ${want ?? 'no value'} in mid`);
     } else if (c.kind === 'builtin') v = rt.call(c.name, ...args);
     else v = this.inline(c, args, labels, f);

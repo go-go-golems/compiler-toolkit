@@ -147,7 +147,9 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `env` | `Record<string, string>` |  |  |
 | `report` | `Report` | yes |  |
 | `arch` | `Arch[]` | yes | the architectures it is checked on; each maps to one host of the run |
-| `jobs` | `number` | yes | cores it keeps busy (the scheduler packs jobs within a host's budget; the job runs pinned to that many) |
+| `jobs` | `number` | yes | the cores a job of it is given, and its runner's parallelism (`{jobs}` in `argv`). The scheduler counts what the suite was measured to use, its charge (`scheduler.md`; CTK-040), and a job may run on every gate CPU of a host that is not shared: take parallelism from `{jobs}`, not from the CPU count. With `upTo`, the least it is granted |
+| `upTo` | `number` |  | elastic (CTK-041): the most workers a job may be granted when its host has room nobody waits for (at least `jobs`). Without `batch` the grant is fixed at the job's start and is its `{jobs}`; it is granted extras only when its family was measured, and at most half of what is spare beside its least. With `batch` the grant changes while it runs |
+| `batch` | `number` |  | elastic while running (CTK-041; needs `upTo`, a lister and `report: 'records'`): the job's items run in runner processes of at most this many, each with GATED_ITEMS naming its items, a results file and a `{work}` of its own, and `{jobs}` 1; as many at once as the job's grant. The runner must run exactly GATED_ITEMS, write only into `{work}` (or a temporary directory of its own), and be safe beside another process of itself. Pick it from the runner's start-up cost: a batch should spend most of its time on items |
 | `minutes` | `number` | yes | expected wall time on uu, for the packing order |
 | `timeout` | `number` | yes | killed (its process group) after this long |
 | `workspaces` | `string[]` | yes | the workspaces (directories) whose code it runs: its inputs are these and what they depend on (inputs.ts) |
@@ -285,9 +287,9 @@ the declaration is *complete* is not checked at load time: an enforced run check
 | `root` | `string` | yes | copies, caches, locks and logs (`~/` is the host's home) |
 | `envFile` | `string` |  | a shell file sourced before the agent starts (a constant: no data crosses ssh in a shell string) |
 | `env` | `Record<string, string>` | yes | every job's environment on top of the host's (`~/` expanded there) |
-| `cores` | `string[]` | yes | the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The scheduler's budget is their number; a job runs pinned to as many of them as it is wide, its own while it runs. |
+| `cores` | `string[]` | yes | the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The scheduler's budget is their number, against which it counts each job's charge (CTK-040). On a host that is not `shared`, a job may run on all of them and the kernel spreads it; on a shared host it runs pinned to as many as it is wide, its own while it runs. Either way the cores it was given are its lanes on the dashboard. |
 | `thirdParty` | `string` |  | the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks |
-| `timing` | `boolean` |  | gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource |
+| `timing` | `{ cpus: number[]; holds?: number }` |  | gated (CTK-029, CTK-042): the CPUs reserved for timed runs (tools/uu/timed.sh), one timed run on each at once: the `timing` resource has as many units. Jobs see them as `CTK_UU_TIMING_CPUS`; timed.sh takes the first whose lock is free (the first CPU's `~/ctk-uu/.timing.lock`, another's `~/ctk-uu/.timing.CPU.lock`), and the executor reads the locks to know a run measures. `holds`: the cores each timed run takes from the host's capacity while it runs (its CPU's L3 group), so `cores` may include the groups; the executor starts jobs outside the groups whose lock is held. Absent: the groups are outside `cores`, held always. Checked: at least one CPU, each once; `holds` a whole number from 1, all the CPUs' together within `cores` |
 | `quietCores` | `number` |  | gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) |
 | `shared` | `boolean` |  | gated: other projects share it, so the cores it may use follow its load (design §6.5) |
 | `node` | `string` |  | gated: the node to run its executor and agents with (default `node` on its PATH) |
@@ -304,8 +306,8 @@ g.host({ name: 'laptop', arch: 'x64', root: '~/.cache/ctk-gate', env: {}, cores:
 g.host({
   name: 'uu', arch: 'x64', ssh: 'manuel@uu.local', root: '~/ctk-uu', envFile: '~/ctk-uu/env',
   env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
-  cores: Array.from({ length: 12 }, (_, c) => `${c},${c + 16}`),
-  thirdParty: '~/ctk-uu/_third_party', timing: true, quietCores: 12,
+  cores: Array.from({ length: 16 }, (_, c) => `${c},${c + 16}`),
+  thirdParty: '~/ctk-uu/_third_party', timing: { cpus: [15, 11], holds: 4 }, quietCores: 16,
 });
 g.host({ name: 'bling', arch: 'arm64', ssh: 'manuel@bling.local', root: '~/ctk-arm64',
          env: { CTK_THIRD_PARTY: '~/ctk-arm64/_third_party' }, cores: ['0', '1', '2', '3'],
@@ -453,7 +455,7 @@ inputs, needs, engine) and add their own.
 | `variant` | `string` |  | the dimensions other than the architecture (`engine=native`) |
 | `what` | `string` | yes |  |
 | `arch` | `Arch[]` | yes |  |
-| `jobs` | `number` | yes | cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) |
+| `jobs` | `number` | yes | the cores a job of it is given, and its runner's `{jobs}` (0: none of the gate's, a timed run's reserved CPU); it is charged what it was measured to use (CTK-040) |
 | `minutes` | `number` | yes | wall time of all its items, on the reference host |
 | `timeout` | `number` | yes |  |
 | `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
@@ -490,7 +492,7 @@ g.campaign({
 | `variant` | `string` |  | the dimensions other than the architecture (`engine=native`) |
 | `what` | `string` | yes |  |
 | `arch` | `Arch[]` | yes |  |
-| `jobs` | `number` | yes | cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) |
+| `jobs` | `number` | yes | the cores a job of it is given, and its runner's `{jobs}` (0: none of the gate's, a timed run's reserved CPU); it is charged what it was measured to use (CTK-040) |
 | `minutes` | `number` | yes | wall time of all its items, on the reference host |
 | `timeout` | `number` | yes |  |
 | `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
@@ -498,14 +500,16 @@ g.campaign({
 | `inputs` | `InputDecl` |  |  |
 | `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
 | `engine` | `string` |  |  |
-| `argv` | `string[]` | yes | the command; `{label}`, `{commit}` are replaced, and an element `{args}` becomes the arguments after `--` |
+| `argv` | `string[]` | yes | the command; `{label}`, `{commit}` and `{work}` (a fresh directory of the job's own, removed when it ends) are replaced, and an element `{args}` becomes the arguments after `--` |
 | `results` | `{ dir: string; files: string[]; to: string }` |  | where its results are on the server's host, and where the client copies them |
 <!-- /fields:timing -->
 
 The `timing` event plans the first timing family. `gate timing --label L -- ARGS…` replaces `{label}` with `L`,
 `{commit}` with the worktree's HEAD (with `+` when it has changes), and the element `{args}` with `ARGS…`. With
 `needs: ['timing']` the job holds the host's `timing` resource, and the scheduler keeps the host quiet beside it. A
-timed run's command is not a suite: it runs in its tree, not enforced. `results.files` may contain `{label}`.
+timed run's command is not a suite: it runs in its tree, not enforced. Two timed runs of the same tree may run at once
+(one per timing CPU, CTK-042), so what they build and run goes into `{work}`, never the tree: uu's family passes it to
+`tools/bench/bench.ts` as `--work`. `results.files` may contain `{label}`.
 
 ### `g.proposal(def)`: a family nothing runs yet
 
@@ -516,7 +520,7 @@ timed run's command is not a suite: it runs in its tree, not enforced. `results.
 | `variant` | `string` |  | the dimensions other than the architecture (`engine=native`) |
 | `what` | `string` | yes |  |
 | `arch` | `Arch[]` | yes |  |
-| `jobs` | `number` | yes | cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) |
+| `jobs` | `number` | yes | the cores a job of it is given, and its runner's `{jobs}` (0: none of the gate's, a timed run's reserved CPU); it is charged what it was measured to use (CTK-040) |
 | `minutes` | `number` | yes | wall time of all its items, on the reference host |
 | `timeout` | `number` | yes |  |
 | `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |

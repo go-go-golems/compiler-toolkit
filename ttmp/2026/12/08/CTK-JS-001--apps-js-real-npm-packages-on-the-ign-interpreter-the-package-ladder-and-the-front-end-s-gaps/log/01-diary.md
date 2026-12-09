@@ -426,3 +426,52 @@ on both hosts and apps/js's 195 tests, captures included, on both.
 
 ### Code review instructions
 - `apps/js/test/import.test.ts` (`stable`), `apps/js/corpus/closures.js` (end).
+
+## Step 6: Review of PR #39: a destructuring default before its nested pattern (the coordinator)
+
+PR #39 opened (2026-12-08); Codex's review raised one finding, on `apps/js/src/source.ts`'s `pattern`: for a
+destructuring default whose target is a nested pattern, V8 evaluates the default before destructuring it, but the
+traversal visited the pattern first, so `literalSites` listed the literals in the wrong order (and `recoverLiterals`,
+which pairs sites with instructions by index, could swap same-shaped constants or refuse).
+
+### What I did
+- Captured `function nested({ a: { b = { v: 1 } } = { v: 2, w: 3 } })`, `function member(arr, o) { [o[[7, 8, 9][0]] =
+  [1, 2]] = arr; }` and `function arrayNested([[x = { p: 1 }] = [{ q: 1, r: 2, s: 3 }]])` under node 22.23.5. The
+  bytecode creates `{v: 2, w: 3}` (`ObjectBoilerplateDescription[4]`) before `{v: 1}` (`[2]`); `[7, 8, 9]` before `[1,
+  2]`; `[{q…}]` before `{p: 1}`. The traversal gave `{ v: 1 }, { v: 2, w: 3 }`, `[7, 8, 9], [1, 2]` and `{ p: 1 },
+  [{…}]`: wrong for the nested patterns, right for the member target.
+- Fixed it as ECMA-262 orders it (DestructuringAssignmentEvaluation): a target that is a reference is evaluated before
+  the value and its default; a nested pattern after its default. The review's suggestion (always the default first)
+  would have broken the member-target case. New test in `test/source.test.ts` with the three captured orders.
+
+### What worked
+- `npm test -w apps/js`: `ℹ pass 196 ℹ fail 0 ℹ skipped 0` in both modes (node 22.23.5 found). The gate's minimum for
+  `test/apps/js` raised to 196.
+
+## Step 7: The gate's jobs after PR #42 (the coordinator, 2026-12-09)
+
+The user, after PR #42 (jobs charged by measured use, elastic `npm test` suites through `CTK_TEST_JOBS`, two timing
+CPUs) merged: "We update the gate tool on main after merging #42, rebase / merge main and see what you need to adjust
+/ improve your gate jobs to be perfect, not too much, just enough."
+
+### What the job database showed
+`npm run gate -- db "SELECT family, arch, … FROM jobs WHERE family LIKE '%apps/js%' OR family LIKE 'ladder%' …"`:
+- `test/apps/js` (declared 2 cores, 2 minutes): on uu 71–296 s wall, 6–9.5 threads at the 90th percentile, up to
+  1255 CPU-seconds and 3.3 GB peak — `node --test` ran a file per core, unbounded before #42's `CTK_TEST_JOBS`; on
+  bling (2 pinned cores) 110–290 s at about 1.2 threads, about 310 CPU-seconds. The slowest tests are the differential
+  ones (generic versions on mid, Wasm and native: 85 s; longjumps.js compiled: 76 s; random arguments: 66 s, locally).
+- `ladder/js` (declared 2 minutes, timeout 20): 5–16 s for the seven rungs, 1 core, about 400 MB.
+- The planner priced `test/apps/js` from its configured 2 minutes.
+
+### What changed
+- `test/apps/js`: `jobs: 4` (4 test files at once, up to 8 when the host is idle), `minutes: 3`.
+- `ladder/js`: `minutes: 0.3`, `timeout: 10`.
+- `.gate.d/90-events.ts`: the ladder moves from checkpoint's corpora row into `TEST_TAKES` (`own`): every `test` of a
+  change that edits apps/js runs it (18 s), since it is how the engine's progress is measured; checkpoint keeps it
+  through `TEST_TAKES`. Still `own`, not `reached`: it only interprets, so a change in the toolkit, mid or a backend
+  cannot change it; when it gains compiled columns (CTK-JS-003 on), it becomes `reached`.
+- `tools/gate/README.md` and `apps/js/README.md` say where it runs.
+
+### What worked
+- `npm run gate -- plan test --base origin/main` with an apps/js edit: `test/apps/js` x64 and arm64 at 3.0 min on 4,
+  `ladder/js` x64 and arm64 at 18 s on 1; checkpoint the same plus its other rows. `npm test -w tools/gate`: 258 pass.

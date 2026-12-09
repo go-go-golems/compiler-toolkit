@@ -133,3 +133,19 @@ test('the checker: a narrow type is a field type only, and new names every field
   assert.match(err('builtin F(): Object { return new JSObject{properties: EmptyFixedArrayConstant(), elements: EmptyFixedArrayConstant()}; }'), /JSObject has more than one map/);
   assert.match(err('builtin F(): Object { return new String{hashField: 0, length: 0}; }'), /String is abstract/);
 });
+
+test("an identity extern (Signed) applied to a builtin's own parameter lowers (its type is not known while the body is built)", () => {
+  const m = new RuntimeModule();
+  compileRtq([...runtimeSources(), { file: 'id.rtq', source: 'builtin IdOfParameter(x: uint64): int64 { return Signed(x); }' }], m);
+  const { ir, names } = m.finish();
+  ir.apply(tk.std.verifySSA);
+  const ctx = interpreterContext(ir, names, m);
+  assert.equal((ir.run('IdOfParameter', [-5n], ctx) as unknown[])[0], -5n);
+});
+
+test('a macro of result never called as a statement ends its inlined return block (CTK-JS-006 found it)', () => {
+  const m = new RuntimeModule();
+  const source = 'macro Refuse(why: String): never { ThrowTypeError(why); }\nbuiltin UsesRefuse(x: Object): Object {\n  if (x == UndefinedConstant()) {\n    Refuse("no");\n  }\n  return x;\n}';
+  compileRtq([...runtimeSources(), { file: 'refuse.rtq', source }], m);
+  m.finish().ir.apply(tk.std.verifySSA);
+});

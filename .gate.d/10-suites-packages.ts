@@ -62,8 +62,11 @@ const TESTS: TestSpec[] = [
   // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source, exceptions,
   // and the corpus's boilerplates.js and exceptions.js). CTK-JS-003: rtq's classes, the string core and the number
   // conversions against the host, and whole programs (19 corpus programs compiled with the runtime and the image, run
-  // as WASI commands on mid's interpreter, Wasm and native code)
-  { ws: 'apps/js', expect: { 'checks-off': at(280), 'checks-on': at(280) }, arch: ['x64', 'arm64'], minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // as WASI commands on mid's interpreter, Wasm and native code). CPU-bound differential tests, each file twice (checks
+  // off, on); 4 workers (PR #44, from the job database: node --test ran 6 to 9 files at once on uu before CTK_TEST_JOBS
+  // bounded it), about 4 minutes with CTK-JS-003's tests. CTK-JS-005: the precise collector on random graphs and broken
+  // heaps, on mid's interpreter and Wasm (gc.test.ts, 7 tests; its programs under stress are stress/js-gc's)
+  { ws: 'apps/js', expect: { 'checks-off': at(313), 'checks-on': at(313) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -93,6 +96,10 @@ export default (g: GateConfig) => {
       report: 'node-test',
       arch: t.arch ?? ['x64'],
       jobs: t.jobs ?? 2,
+      // elastic at its start (CTK-041): up to 8 test files at once when the host has room nobody waits for; each
+      // workspace's test script passes CTK_TEST_JOBS to node --test as --test-concurrency
+      upTo: 8,
+      env: { CTK_TEST_JOBS: '{jobs}' },
       minutes: t.minutes ?? 0.3,
       timeout: 20,
       workspaces: [t.ws],
@@ -134,10 +141,12 @@ export default (g: GateConfig) => {
     report: 'records',
     arch: ['x64', 'arm64'],
     jobs: 1,
-    minutes: 2,
-    timeout: 20,
+    // 5 to 16 s for the seven rungs, about 400 MB (the job database, 2026-12-09); compiled columns will add to it
+    minutes: 0.3,
+    timeout: 10,
     workspaces: ['apps/js'],
-    inputs: { own: ['package.json', 'src/**', 'ladder/**', 'tools/node22.*'], tools: ['node'] },
+    // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code
+    inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },
     fetch: ['node-22.23.5', 'js-ladder'],
     // the compiled columns (mid, wasm, native: CTK-JS-003) are reported, not expected: no rung compiles whole before
     // CTK-JS-004, which adds their minimums

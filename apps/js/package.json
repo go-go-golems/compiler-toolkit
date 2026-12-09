@@ -17,7 +17,7 @@
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
     "test:gc-stress": "node --conditions=ctk-source --stack-size=4000 --test test/stress/*.test.ts",
     "js": "node --conditions=ctk-source src/cli.ts",
     "corpus": "node --conditions=ctk-source tools/capture-corpus.ts",

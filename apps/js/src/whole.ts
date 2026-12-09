@@ -209,6 +209,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     b.loc(null);
   });
   fn.meta.reps = ['tagged', 'tagged', 'tagged', 'int32', 'int32'];
+  fn.meta.result = 'tagged';
   fn.meta.name = f.name;
 }
 

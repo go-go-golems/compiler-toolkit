@@ -1,6 +1,6 @@
-// 03-whole-coverage.ts — CTK-JS-003's coverage measure: every corpus program compiled whole (src/whole.ts), with the
+// 04-whole-coverage.ts — CTK-JS-003's coverage measure: every corpus program compiled whole (src/whole.ts), with the
 // functions compiled and refused, and the ops that refused them, summed over the corpus.
-// Run from apps/js: node --conditions=ctk-source ../../ttmp/.../scripts/03-whole-coverage.ts
+// Run from apps/js: node --conditions=ctk-source ../../ttmp/.../scripts/04-whole-coverage.ts
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileWhole, importProgram, translate } from '../../../../../../apps/js/src/index.ts';

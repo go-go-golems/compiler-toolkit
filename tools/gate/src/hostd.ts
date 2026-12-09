@@ -43,11 +43,12 @@ import { cpus, homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { writeAllowance } from '../batches.ts';
 import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
-import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readProcs, treeUsage } from './usage.ts';
+import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readHostSignals, readLockHolder, readProcs, treeUsage } from './usage.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
@@ -84,6 +85,9 @@ export interface StartJob {
   commit?: string;
   /** run it in a copy of its suite's declared inputs, traced (tools/gate/job.ts, enforce.ts) */
   enforce?: boolean;
+  /** elastic (CTK-041): its grant at start, and its batch size when it runs in batches (job.ts, batches.ts) */
+  workers?: number;
+  batch?: number;
 }
 
 export interface Tracked {
@@ -105,6 +109,28 @@ export interface Tracked {
 const ORPHAN_GRACE_MS = 30_000;
 const DAY = 86_400_000;
 
+/** the lock file of each timing CPU, as tools/uu/timed.sh takes them: the first CPU's is `.timing.lock` (every timed run's
+ * before CTK-042, so a tree's older script and a new one never time on it at once), another's `.timing.CPU.lock` */
+export function timingLocks(cpus: number[], dir: string): string[] {
+  return cpus.map((c, k) => join(dir, k === 0 ? '.timing.lock' : `.timing.${c}.lock`));
+}
+
+/** the CPUs that share a CPU's L3 cache, itself included (sysfs); just the CPU where sysfs does not say */
+export function l3Group(cpu: number, sys = '/sys/devices/system/cpu'): number[] {
+  try {
+    return cpuList(readFileSync(join(sys, `cpu${cpu}`, 'cache', 'index3', 'shared_cpu_list'), 'utf8').trim());
+  } catch {
+    return [cpu];
+  }
+}
+
+/** a job's CPU list less the CPUs of the groups timed runs hold (CTK-042); the list as it was if nothing is left */
+export function withoutHeld(cpus: string, held: number[]): string {
+  if (!held.length) return cpus;
+  const out = cpuList(cpus).filter(c => !held.includes(c));
+  return out.length ? out.join(',') : cpus;
+}
+
 export class Hostd {
   readonly host: Host;
   readonly root: string;
@@ -121,8 +147,17 @@ export class Hostd {
   /** the host's CPUs between load samples: all, and the gate's (its `cores`), design §5.4b */
   private hostCpu: HostCpu | null = null;
 
-  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string> } = {}) {
+  /** the timing locks of a host with `timing`, one per reserved CPU (tools/uu/timed.sh holds one while it measures), and
+   * whether any was held at the last look: the scheduler keeps the host quiet only then (CTK-040 design §3.6, CTK-042) */
+  private readonly lockPaths: string[];
+  /** each timing CPU's L3 group, where the host's timed runs hold their groups (timing.holds) */
+  private readonly groups: number[][];
+  private lockHeld: boolean | null = null;
+
+  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string>; timingLocks?: string[]; sys?: string } = {}) {
     this.host = host;
+    this.lockPaths = o.timingLocks ?? (host.timing ? timingLocks(host.timing.cpus, join(homedir(), 'ctk-uu')) : []);
+    this.groups = host.timing?.holds ? host.timing.cpus.map(c => l3Group(c, o.sys)) : [];
     this.trees = o.trees ?? {};
     this.root = expand(o.root ?? host.root);
     this.jobsDir = join(this.root, 'gated', 'jobs');
@@ -154,6 +189,10 @@ export class Hostd {
     this.timers.push(setInterval(() => this.sample(), 10_000));
     this.timers.push(setInterval(() => this.measure(), 1_000));
     this.timers.push(setInterval(() => this.prune(), 3_600_000));
+    if (this.lockPaths.length) {
+      this.watchLock();
+      this.timers.push(setInterval(() => this.watchLock(), 1_000));
+    }
     this.sample();
   }
 
@@ -168,6 +207,13 @@ export class Hostd {
           return this.startJob(m['job'] as StartJob);
         case 'kill':
           return this.kill(String(m['id']));
+        case 'resize': {
+          // an elastic job's grant changed: its allowance file, which its job.ts reads every half second (CTK-041)
+          const dir = join(this.jobsDir, String(m['id']));
+          const n = Number(m['workers']);
+          if (existsSync(dir) && Number.isInteger(n) && n >= 1) writeAllowance(join(dir, 'workers'), n);
+          return;
+        }
         case 'forget': {
           const dir = join(this.jobsDir, String(m['id']));
           if (existsSync(dir)) writeFileSync(join(dir, 'collected'), '');
@@ -239,7 +285,12 @@ export class Hostd {
     if (!this.complete(j.tree, tree) || !existsSync(join(tree, j.run.tool, 'job.ts'))) return end(`the tree ${j.tree} is not on ${this.host.name}${existsSync(tree) ? ` (incomplete, or without ${j.run.tool}/job.ts)` : ''}`);
     const now = new Date();
     if (!this.trees[j.tree]) utimesSync(join(tree, '.complete'), now, now); // in use: not pruned
-    writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env: this.host.env }));
+    // a host with timing CPUs tells its jobs which (tools/uu/timed.sh picks the first whose lock is free, CTK-042)
+    const env = this.host.timing ? { ...this.host.env, CTK_UU_TIMING_CPUS: this.host.timing.cpus.join(' ') } : this.host.env;
+    // a timing group whose run holds its lock now is not the job's: timed.sh would move it off within 5 s (CTK-042)
+    if (j.cpus && this.groups.length) j = { ...j, cpus: withoutHeld(j.cpus, this.heldGroups()) };
+    writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env }));
+    if (j.batch && j.workers) writeAllowance(join(dir, 'workers'), j.workers);
     const log = openSync(join(dir, 'agent.log'), 'a');
     // detached: a session of its own (setsid), so it outlives this process and the connection
     const child = spawn(this.node, [join(tree, j.run.tool, 'agent.ts'), '--job', dir], { cwd: tree, detached: true, stdio: ['ignore', log, log] });
@@ -354,6 +405,22 @@ export class Hostd {
   }
 
   /** a sample of each running job's process tree (usage.ts): one read of /proc for all of them */
+  /** a change of the timing lock, reported at once */
+  /** the CPUs of the timing groups whose lock is held now */
+  heldGroups(): number[] {
+    return this.lockPaths.flatMap((p, k) => (this.groups[k] && readLockHolder(p) !== null ? this.groups[k] : []));
+  }
+
+  watchLock(): void {
+    if (!this.lockPaths.length) return;
+    const pids = this.lockPaths.map(p => readLockHolder(p));
+    const pid = pids.find(x => x !== null) ?? null;
+    const held = pid !== null;
+    if (held === this.lockHeld) return;
+    this.lockHeld = held;
+    this.out({ ev: 'timing', held, ...(pid !== null ? { pid } : {}) });
+  }
+
   measure(which?: Tracked[]): void {
     const live = (which ?? [...this.tracked.values()]).filter(t => !t.ended || which);
     if (!live.length) return;
@@ -380,7 +447,9 @@ export class Hostd {
     }
     this.hostCpu ??= new HostCpu(this.host.cores.flatMap(cpuList));
     const c = this.hostCpu.sample(readCpuTimes());
-    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}) });
+    // CPU pressure and memory (CTK-040 design §3.4): what pauses the overcommit and plans memory
+    const sig = readHostSignals();
+    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}), ...(sig.cpuSome !== null ? { cpuSome: sig.cpuSome } : {}), ...(sig.memTotalKb !== undefined ? { memTotalKb: sig.memTotalKb } : {}), ...(sig.memAvailKb !== undefined ? { memAvailKb: sig.memAvailKb } : {}), ...(this.lockHeld !== null ? { timingLock: this.lockHeld } : {}) });
   }
 
   private list(re: number, tree: string, tool: string, suites: Suite[]): void {

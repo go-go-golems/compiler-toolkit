@@ -91,6 +91,37 @@ builtin WriteString(fd: int32, s: String): void {
   }
 }
 
+// a one-byte string of the image to a file descriptor without allocating: copied, at most 244 characters at a time,
+// into the image's AbortScratch after the iovec (the abort path, and the collector, which must not allocate)
+extern macro AbortScratch(): ByteArray;
+builtin WriteRaw(fd: int32, s: SeqOneByteString): void {
+  const buf: ByteArray = AbortScratch();
+  const room: int32 = buf.length - 12;
+  let from: int32 = 0;
+  while (from < s.length) {
+    let n: int32 = s.length - from;
+    if (n > room) {
+      n = room;
+    }
+    let i: int32 = 0;
+    while (i < n) {
+      buf.bytes[12 + i] = s.chars[from + i];
+      i = i + 1;
+    }
+    let done: int32 = 0;
+    while (done < n) {
+      StoreInt32LE(buf, 0, ByteArrayStart(buf) + 12 + done);
+      StoreInt32LE(buf, 4, n - done);
+      StoreInt32LE(buf, 8, 0);
+      if (FdWrite(fd, ByteArrayStart(buf), 1, ByteArrayStart(buf) + 8) != 0) {
+        return;
+      }
+      done = done + LoadInt32LE(buf, 8);
+    }
+    from = from + n;
+  }
+}
+
 // ---------------------------------------------------------------- console.log (§5.8): node's util.formatWithOptions
 // a number as node formats one: -0 as "-0", the rest as Number::toString
 transitioning macro FormatNumber(x: Object): String {
@@ -362,7 +393,8 @@ transitioning builtin ObjectPrototypeHasOwnProperty(closure: Object, receiver: O
         return TrueConstant();
       }
       if ((StringHashField(key) & 2) != 0) {
-        return SelectBooleanConstant(ArrayIndexOf(key) < s.length);
+        const i: int32 = ArrayIndexOf(key);
+        return SelectBooleanConstant(i >= 0 && i < s.length);
       }
       return FalseConstant();
     }

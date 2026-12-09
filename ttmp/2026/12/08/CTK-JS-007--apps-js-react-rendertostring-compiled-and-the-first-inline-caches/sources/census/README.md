@@ -15,8 +15,14 @@ Known artifacts of the census:
 
 - It replaces the global constructors (`Map`, `Set`, `RegExp`, `Error`, …) by counting proxies, so a program's
   `x.constructor === RegExp` is false under the census. fast-deep-equal's `RegExp.prototype.toString` 2 comes from that.
-- A few of node's console internals remain in the counts (`console.[kWriteToConsole]`, `console.[kFormatForStdout]`,
-  `console.createTask`): their callers are reached through frames without a `node:` file name.
+- The caller filter: a call counts when the frame that called the built-in (`sites[3]` in `callerFile`) is not in a
+  `node:` file. The first census (2026-12-08, before PR #41's review) read `sites[2]`, the census's own wrapper, so it
+  excluded nothing: it counted node's console internals (`console.[kWriteToConsole]`, `[kFormatForStdout]`,
+  `[kGetInspectOptions]`) and the loader's and console's `Function.prototype.call`/`bind` and
+  `String.prototype.toString`. The `.json` files were regenerated with the fix (node 24.18.0); the regular
+  expressions were unchanged, and of the calls only those node made went away (React: `call` 17 → 14, `bind` 2 → 1,
+  `toString` 7 → 0; acorn: `call` 40 → 37, `bind` 1 → 0). `console.createTask` 1 in React's census is React's own
+  call.
 - The census and the syntax survey ran on node 24.18.0; the bytecodes on the pinned node 22.23.5. The packages'
   behaviour on the probes' inputs is the same on both (the outputs printed are identical to the probes' recorded node
   output).

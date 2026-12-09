@@ -457,3 +457,60 @@ submitting; `npm run gate -- wait r1801` gave the verdict. Earlier: r1769 (`test
 
 Commits of the ticket: e934e08 (design), 6449846 (rtq), 4c6c61e (the baseline), 96d1870 (§4.9 and generic-only
 mode), 38c511d (coverage, tasks, changelog), and this diary entry.
+
+## Step 9: Review of PR #40: a function with no return (the coordinator)
+
+PR #40 opened (2026-12-08, stacked on #39); Codex's review raised one finding: `resultRep` in `apps/js/src/lower.ts`
+chose a function's result representation from its `ret` values, so a generic function with none (one that loops
+forever, or, once CTK-JS-003 compiles `throw`, one that always throws) was declared as returning i32, while its
+boundary entry passes the result on as a tagged i64.
+
+### What I did
+- Reproduced it: `function spin(x) { for (;;) { x = x + 1; } }`, compiled by node only when asked
+  (`%PrepareFunctionForOptimization(spin)`, the capture runs with `--allow-natives-syntax`); lowered, `spin` had 0
+  `ret` values and the mid signature `"results":["i32"]`. With mid's optimizer (the default) the module instantiated:
+  the inliner put spin's loop into `spin#entry` and the ill-typed rest became unreachable. With `optimize: false`:
+  `WebAssembly.Module(): Compiling function #9:"spin#entry" failed: i64.and[0] expected type i64, found local.tee of
+  type i32 @+1175`.
+- Fixed it at the source of the decision: each policy records its result representation in `fn.meta.result` beside
+  `fn.meta.reps` (`int32` for the integer policy, `tagged` for speculate-nothing), and `resultRep` reads it (an error if
+  missing) instead of inferring it. New test in `test/generic.test.ts` (capturing, skipped without node 22): spin's
+  signature returns the tagged type, and the unoptimized module instantiates and runs `scale`. Without the fix it fails
+  (`actual: [ 'i32' ], expected: [ 'i64' ]`).
+
+## Step 10: The gate's scenarios on a frozen configuration (the coordinator, 2026-12-09)
+
+CTK-JS-005's collector stress suite (`stress/js-gc`) made two of tools/gate's scheduler scenarios fail: merge-day ("four
+of five pull requests earlier under gated" held for three) and no-class-starves (the campaign's first batch at 38:53, not
+between 30 and 37 minutes; 250 seeds, not 500). Neither was about the scheduler: the scenarios built their workloads from
+the live `.gate.d/`, and apps/js's suites, which apps/c and mid changes now reach (apps/js runs its whole programs through
+apps/c's WASI runners), made the simulated requests longer. The user first: "just delete that test" (merge-day); then,
+on the explanation that these are the scheduler's tests, not gates compiler work should pass: "go ahead, do it, PR";
+and "does that mean we can restore merge-day config?" — yes: on a frozen configuration it holds again, so it stays.
+
+### What I did
+- `tools/gate/sim/freeze-config.ts` writes `sim/config.json`: the loaded configuration of main at ba858da (123 suites,
+  7 events, 3 hosts, 15 workspaces with their dependencies; `origin` as entries, without `root`). `sim/model.ts` reads it
+  in place of `loadConfig` on the live repository. The configuration's own tests (test/repo.ts's live `CONFIG`:
+  plan.test.ts, same-plans.test.ts, the catalogue's) still read `.gate.d/` live.
+- `docs/scheduler.md` says so. No npm script for the freeze: `tools/gate/package.json` counts as gate code
+  (src/code.ts skips only node_modules, out, test, docs, examples, sim and Markdown), and `pr` refuses a change to it
+  while the server runs other code.
+
+### What worked
+- `npm test -w tools/gate`: 258 pass.
+- With CTK-JS-005's `.gate.d/37-suites-js-gc.ts` copied in (the live configuration then has 124 suites, `stress/js-gc`
+  among them): `node --test test/scenarios.test.ts` — 29 pass, 0 fail, merge-day and no-class-starves included.
+
+### PR #45's review (the coordinator, 2026-12-09)
+Codex: `test/catalogue.test.ts` still compared the simulation's catalogue (`CAT`, now the frozen configuration's) with
+`catalogue()` (the live `.gate.d/`'s), so a branch that adds a suite still failed tools/gate's tests. The report agent
+for #44/#45 confirmed it (127 !== 128 with CTK-JS-005's `.gate.d/37-suites-js-gc.ts` added). My check before opening
+#45 ran only `test/scenarios.test.ts` with the suite added, not the whole suite; that is how it slipped through.
+The test now compares `CAT` with `catalogueOf(CONFIG)` of `sim/model.ts` (the snapshot).
+
+With `.gate.d/37-suites-js-gc.ts` copied in, `npm test -w tools/gate`: 247 pass, 11 fail. All 11 are the
+live configuration's own tests, which should see a new suite (the planner's recorded pull requests #21–#27,
+`same-plans`'s "the differences the move meant", config-api §11's list of loaded scripts); the branch that adds the
+suite updates them, as CTK-JS-003 did for the ladder. catalogue.test.ts and scenarios.test.ts pass (35). Without the
+file: 258 pass.

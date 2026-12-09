@@ -14,6 +14,9 @@ const CORPORA = {
     // on uu, 4 jobs each, three at once (CTK-017 scripts/01): 147 s (00040's 120 s timeout), 44 s, 80 s
     minutes: { interp: 2.5, native: 0.8, rv32emu: 1.4 },
     jobs: 2,
+    // elastic (CTK-041): 220 programs in runner processes of 40 (about 2 s of start-up each), 2 to 8 at once
+    upTo: 8,
+    batch: 40,
   },
   torture: {
     script: 'corpus/gcc-torture.ts',
@@ -27,7 +30,12 @@ const CORPORA = {
     knownUB: { interp: 7, native: 0, rv32emu: 0 },
     // 345 s, 157 s and 378 s with 4 jobs each, the compile of the 1644 tests being 55 s of each
     minutes: { interp: 5.8, native: 2.6, rv32emu: 6.3 },
-    jobs: 4,
+    // elastic (CTK-041): 1,644 programs in runner processes of 100, 2 to 12 at once. A process costs about 2 s of
+    // start-up, then about 30 ms a program (compile and native run, on the laptop): a batch compiles only its own, so
+    // the compile, serial in one process, now runs in parallel too
+    jobs: 2,
+    upTo: 12,
+    batch: 100,
   },
 } as const;
 
@@ -45,6 +53,8 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       report: 'records',
       arch: ['x64'],
       jobs: c.jobs,
+      upTo: c.upTo,
+      batch: c.batch,
       minutes: c.minutes[engine],
       timeout: 30,
       workspaces: ['apps/c'],
@@ -52,7 +62,7 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
       failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/docs/testing.md lists them): the pass count is the gate',
-      ...(corpus === 'torture' ? { memoryHeavy: '1,644 programs compiled and run four at a time' } : {}),
+      ...(corpus === 'torture' ? { memoryHeavy: '1,644 programs compiled and run, in batches of 100, up to 12 processes at once' } : {}),
       tiers: ALL,
     }),
   ),
@@ -72,7 +82,11 @@ const libcTestSuite: Suite = {
   list: [...NODE, 'libc/test.ts', '--engines', 'native', '--list-items'],
   report: 'records',
   arch: ['x64'],
+  // elastic (CTK-041): 120 tests in runner processes of 30 (about 6 s of start-up each; one runner runs its tests one
+  // at a time), 1 to 4 at once
   jobs: 1,
+  upTo: 4,
+  batch: 30,
   minutes: 2,
   timeout: 15,
   workspaces: ['apps/c'],

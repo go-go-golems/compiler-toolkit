@@ -1,0 +1,13 @@
+2 number NaN 6 2 NaN -1 2 2.5 2147483648
+2 c true
+3 undefined false
+2147483647 undefined false
+2147483648 undefined false
+4294967294 undefined false
+4294967295 undefined false
+99999999999 undefined false
+[] [] [] [] [xx] [xx] [] []
+RangeError: Invalid count value: -1
+RangeError: Invalid count value: -1.5
+RangeError: Invalid count value: Infinity
+RangeError: Invalid count value: -Infinity

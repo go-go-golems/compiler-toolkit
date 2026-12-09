@@ -81,26 +81,29 @@ test("every ign op with a feedback slot is at its instruction, and the slot is V
     const k = ins.types.lastIndexOf('Idx');
     assert.ok(k >= 0 && ins.operands[k] === o.attrs['slot'], `${o.label}: ${ins.name} [${ins.operands.join(', ')}]`);
   }
-  // `zi * zi` at offset 21 (`Mul r1, [3]`): one ign multiply with slot 3, one generic multiply in tjs, a call of the builtin in mid
+  // `zi * zi` at offset 21 (`Mul r1, [3]`): one ign multiply with slot 3, one multiply of doubles in tjs and in mid (the
+  // number types of CTK-JS-013: `*` gives a Number, and point's parameters are Numbers at its one call site)
   const site = `${point.key}@21`;
   const at = (track: string, name?: string) => doc.stages.find(s => s.track === track && s.fn === point.key && (!name || s.name === name))!.ops.filter(o => o.site === site);
   assert.deepEqual(at('ign').map(o => [o.op, o.attrs['slot']]), [['mul', 3]]);
-  assert.deepEqual(at('tjs').map(o => o.op), ['generic_binary']);
-  assert.ok(at('mid', 'lower').some(o => o.op === 'call' && o.label.includes('GenericMultiply')), 'mid calls GenericMultiply');
+  assert.deepEqual(at('tjs').map(o => o.op), ['float64_mul']);
+  assert.deepEqual(at('mid', 'lower').map(o => o.op), ['f64.mul']);
 });
 
 test("an inlined builtin's copy is charged to the call's instruction", () => {
   const { doc } = mandel();
-  const point = doc.stages.filter(s => s.track === 'mid' && s.fn === 'point#55160ecf8fad');
-  const lower = point.find(s => s.name === 'lower')!;
-  const inline = point.find(s => s.name === 'inline')!;
-  // `zr * zr + zi * zi` at offset 24: GenericAdd is inlined (GenericMultiply, larger, stays a call)
-  const at24 = (s: (typeof point)[number]) => s.ops.filter(o => o.site === 'point#55160ecf8fad@24');
-  assert.ok(at24(lower).some(o => o.op === 'call' && o.label.includes('GenericAdd')), 'mid calls GenericAdd at @24');
-  assert.ok(!at24(inline).some(o => o.op === 'call' && o.label.includes('GenericAdd')), 'the call is inlined');
-  assert.ok(at24(inline).length > 4 * at24(lower).length, `inline: ${at24(inline).length} ops at @24, lower: ${at24(lower).length}`);
+  // the top level's `LdaGlobal [3], [0]` (console) at offset 21: LoadGlobal is inlined (point's arithmetic, once
+  // GenericAdd's inlined copy, is doubles since CTK-JS-013 and calls nothing)
+  const top = doc.stages.filter(s => s.track === 'mid' && s.fn === '#496eb512800b');
+  const lower = top.find(s => s.name === 'lower')!;
+  const inline = top.find(s => s.name === 'inline')!;
+  const at21 = (s: (typeof top)[number]) => s.ops.filter(o => o.site === '#496eb512800b@21');
+  assert.ok(at21(lower).some(o => o.op === 'call' && /call LoadGlobal\(/.test(o.label)), 'mid calls LoadGlobal at @21');
+  assert.ok(!at21(inline).some(o => o.op === 'call' && /call LoadGlobal\(/.test(o.label)), 'the call is inlined');
+  assert.ok(at21(inline).length > 4 * at21(lower).length, `inline: ${at21(inline).length} ops at @21, lower: ${at21(lower).length}`);
   const sited = inline.ops.filter(o => o.site).length / inline.ops.length;
-  assert.ok(sited > 0.85, `${Math.round(sited * 100)}% of point's ops after inlining have a site`);
+  // the top level's prologue (its context, the root stack) has no instruction: 82% at CTK-JS-013
+  assert.ok(sited > 0.75, `${Math.round(sited * 100)}% of the top level's ops after inlining have a site`);
 });
 
 // every corpus program compiles whole (CTK-JS-004); refused.js keeps a BigInt in an object literal (CTK-JS-006)

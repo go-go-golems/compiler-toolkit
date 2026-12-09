@@ -328,12 +328,17 @@ transitioning builtin DefinePropertyFromDescriptor(o: JSObject, key: String, des
   if ((flags & 16) != 0) {
     value = desc.objects[1];
   }
-  // an array's length stays the native accessor: its value through ArraySetLength
+  // an array's length stays the native accessor: its value through ArraySetLength, then its writability (§13.18)
   if (key == "length" && Is<JSArray>(o)) {
+    const a: JSArray = UnsafeCast<JSArray>(o);
+    let done: bool = true;
     if ((flags & 16) != 0) {
-      ArraySetLength(UnsafeCast<JSArray>(o), value);
+      done = ArraySetLength(a, value) == -1;
     }
-    return true;
+    if (!writable && ArrayLengthWritable(a)) {
+      MakeArrayLengthReadOnly(a);
+    }
+    return done;
   }
   return RedefineDataProperty(o, key, value, attrs);
 }

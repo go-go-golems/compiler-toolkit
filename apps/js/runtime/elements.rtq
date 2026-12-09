@@ -237,11 +237,57 @@ builtin AddElement(o: JSObject, i: int32, v: Object): void {
   }
 }
 
-// a failed assignment to an element
-macro FailReadOnlyElement(i: int32): void {
-  if (StrictMode()) {
-    ThrowTypeError(Concat3("Cannot assign to read only property '", NumberToString(SmiTag(i)), "' of object"));
+// a failed assignment to an element of o
+macro FailReadOnlyElement(i: int32, o: Object): void {
+  FailReadOnly(NumberToString(SmiTag(i)), o);
+}
+
+// whether adding element i to o would grow an array whose length is read-only (§13.18): a fast array's length is
+// always writable
+macro GrowsReadOnlyLength(o: JSObject, i: int32): bool {
+  if (!Is<JSArray>(o) || !MapIsDictionary(o.map)) {
+    return false;
   }
+  return i >= ArrayLengthInt(UnsafeCast<JSArray>(o)) && !ArrayLengthWritable(UnsafeCast<JSArray>(o));
+}
+
+// an assignment o[i] = value where o has no own element i: the prototype chain's element i first (ECMA-262
+// OrdinarySet, §13.17): a setter is called with the receiver, a read-only element (or a string wrapper's character)
+// refuses; true when one of them handled the assignment, false when there is none or it is a writable data element
+// (the caller then adds an own element)
+transitioning builtin SetInheritedElement(o: JSObject, i: int32, receiver: Object, value: Object): bool {
+  let holder: Object = PrototypeOf(o);
+  while (holder != NullConstant()) {
+    const h: JSObject = UnsafeCast<JSObject>(holder);
+    if (HasDictionaryElements(h)) {
+      const d: FixedArray = UnsafeCast<FixedArray>(h.elements);
+      const e: int32 = DictionaryFind(d, SmiTag(i));
+      if (e >= 0) {
+        const details: int32 = DetailsAt(d, e);
+        if (DetailsIsAccessor(details)) {
+          SetThroughAccessor(d.objects[EntrySlot(e) + 1], h, receiver, NumberToString(SmiTag(i)), value);
+          return true;
+        }
+        if ((details & ReadOnly()) != 0) {
+          FailReadOnlyElement(i, receiver);
+          return true;
+        }
+        return false;
+      }
+    } else {
+      const el: FixedArray = UnsafeCast<FixedArray>(h.elements);
+      if (i < el.length && el.objects[i] != TheHoleConstant()) {
+        return false;
+      }
+      const s: Object = WrappedString(h);
+      if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
+        FailReadOnlyElement(i, receiver);
+        return true;
+      }
+    }
+    holder = PrototypeOf(h);
+  }
+  return false;
 }
 
 // receiver[i] = value
@@ -259,7 +305,7 @@ transitioning builtin SetElement(receiver: Object, i: int32, value: Object): voi
             return;
           }
           if ((details & ReadOnly()) != 0) deferred {
-            FailReadOnlyElement(i);
+            FailReadOnlyElement(i, receiver);
             return;
           }
           d.objects[EntrySlot(e) + 1] = value;
@@ -273,9 +319,16 @@ transitioning builtin SetElement(receiver: Object, i: int32, value: Object): voi
         }
         const s: Object = WrappedString(o);
         if (s != NullConstant() && i < UnsafeCast<String>(s).length) deferred {
-          FailReadOnlyElement(i);
+          FailReadOnlyElement(i, receiver);
           return;
         }
+      }
+      if (SetInheritedElement(o, i, receiver, value)) {
+        return;
+      }
+      if (GrowsReadOnlyLength(o, i)) deferred {
+        FailReadOnly("length", receiver);
+        return;
       }
       if (!MapIsExtensible(o.map)) deferred {
         if (StrictMode()) {
@@ -319,11 +372,14 @@ builtin DefineDataElement(o: JSObject, i: int32, value: Object, attrs: int32): b
       el.objects[i] = value;
       return true;
     }
-    if (!MapIsExtensible(o.map)) {
+    if (!MapIsExtensible(o.map) || GrowsReadOnlyLength(o, i)) {
       return false;
     }
     AddElement(o, i, value);
     return true;
+  }
+  if (DictionaryFind(UnsafeCast<FixedArray>(o.elements), SmiTag(i)) < 0 && GrowsReadOnlyLength(o, i)) {
+    return false;
   }
   const d: FixedArray = NormalizeElements(o);
   const e: int32 = DictionaryFind(d, SmiTag(i));
@@ -366,7 +422,7 @@ builtin DefineAccessorElement(o: JSObject, i: int32, getter: Object, setter: Obj
         s = UnsafeCast<AccessorPair>(old).setter;
       }
     }
-  } else if (!MapIsExtensible(o.map)) {
+  } else if (!MapIsExtensible(o.map) || GrowsReadOnlyLength(o, i)) {
     return false;
   }
   if (g == TheHoleConstant()) {
@@ -408,7 +464,7 @@ transitioning builtin DeleteElement(receiver: Object, i: int32, strict: bool): B
         }
         if ((DetailsAt(d, e) & DontDelete()) != 0) {
           if (strict) {
-            ThrowTypeError(Concat3("Cannot delete property '", NumberToString(SmiTag(i)), "' of object"));
+            ThrowTypeError(Concat3("Cannot delete property '", NumberToString(SmiTag(i)), DeleteTargetText(o)));
           }
           return FalseConstant();
         }
@@ -470,21 +526,64 @@ builtin ArrayFromFixedArray(el: FixedArray): JSArray {
   return new JSArray{map: PackedArrayMap(), properties: EmptyFixedArrayConstant(), elements: el, length: SmiTag(el.length)};
 }
 
-// a.length = value (the native setter of ArrayLength): a RangeError unless value is a uint32; a shorter length deletes
-// the elements past it, a longer one makes the array holey
-transitioning builtin ArraySetLength(a: JSArray, value: Object): void {
+// ArraySetLength's result when the length is read-only (§13.18)
+macro ArrayLengthReadOnly(): int32 {
+  return -2;
+}
+// whether an array's length is writable: always in fast mode; in dictionary mode, its entry's read-only bit (§13.18)
+builtin ArrayLengthWritable(a: JSArray): bool {
+  if (!MapIsDictionary(a.map)) {
+    return true;
+  }
+  const e: int32 = DictionaryFind(a.properties, "length");
+  return e < 0 || (DetailsAt(a.properties, e) & ReadOnly()) == 0;
+}
+// make an array's length read-only: dictionary mode (§13.9), its entry's read-only bit set
+builtin MakeArrayLengthReadOnly(a: JSArray): void {
+  NormalizeProperties(a);
+  const e: int32 = DictionaryFind(a.properties, "length");
+  SetDictionaryDetails(a, e, (DetailsAt(a.properties, e) & 255) | ReadOnly());
+}
+
+// a.length = value (ECMA-262 ArraySetLength; the native setter of ArrayLength): a RangeError unless value is a uint32.
+// -1 when the length is set; ArrayLengthReadOnly() when the length is read-only and value is another length; else the
+// index of the non-configurable element that stopped a shorter length (the length is then just above it, §13.18). A
+// shorter length deletes the elements past it from the end, a longer one makes the array holey.
+transitioning builtin ArraySetLength(a: JSArray, value: Object): int32 {
   const d: float64 = ToFloat64(value);
   if (!(d >= 0.0 && d <= 4294967295.0 && Float64Floor(d) == d)) deferred {
     ThrowRangeError("Invalid array length");
   }
   const old: int32 = ArrayLengthInt(a);
+  if (old < 2147483647 && d == ChangeInt32ToFloat64(old)) {
+    return -1;
+  }
+  if (!ArrayLengthWritable(a)) {
+    return ArrayLengthReadOnly();
+  }
   if (d < 2147483647.0) {
-    const n: int32 = TruncateFloat64ToInt32(d);
+    let n: int32 = TruncateFloat64ToInt32(d);
     if (n < old) {
       if (HasDictionaryElements(a)) {
         const dict: FixedArray = UnsafeCast<FixedArray>(a.elements);
-        let e: int32 = 0;
         const capacity: int32 = DictCapacity(dict);
+        // the highest non-configurable element at or past n: deletion from the end stops at it
+        let stop: int32 = -1;
+        let e: int32 = 0;
+        while (e < capacity) {
+          const k: Object = dict.objects[EntrySlot(e)];
+          if (Is<Smi>(k)) {
+            const index: int32 = SmiUntag(UnsafeCast<Smi>(k));
+            if (index >= n && index > stop && (DetailsAt(dict, e) & DontDelete()) != 0) {
+              stop = index;
+            }
+          }
+          e = e + 1;
+        }
+        if (stop >= 0) {
+          n = stop + 1;
+        }
+        e = 0;
         while (e < capacity) {
           const k: Object = dict.objects[EntrySlot(e)];
           if (Is<Smi>(k) && SmiUntag(UnsafeCast<Smi>(k)) >= n) {
@@ -492,13 +591,15 @@ transitioning builtin ArraySetLength(a: JSArray, value: Object): void {
           }
           e = e + 1;
         }
-      } else {
-        const el: FixedArray = UnsafeCast<FixedArray>(a.elements);
-        let i: int32 = n;
-        while (i < old && i < el.length) {
-          el.objects[i] = TheHoleConstant();
-          i = i + 1;
-        }
+        a.length = SmiTag(n);
+        return stop;
+      }
+      // fast elements are all configurable
+      const el: FixedArray = UnsafeCast<FixedArray>(a.elements);
+      let i: int32 = n;
+      while (i < old && i < el.length) {
+        el.objects[i] = TheHoleConstant();
+        i = i + 1;
       }
     } else if (n > old) {
       TransitionElementsKind(a, HoleyElements());
@@ -507,6 +608,7 @@ transitioning builtin ArraySetLength(a: JSArray, value: Object): void {
     TransitionElementsKind(a, HoleyElements());
   }
   a.length = Float64ToNumber(d);
+  return -1;
 }
 
 // ---------------------------------------------------------------- the keyed operations compiled code calls

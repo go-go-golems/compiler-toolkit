@@ -394,8 +394,15 @@ transitioning builtin NativeAccessorSet(id: int32, holder: JSReceiver, value: Ob
     return true;
   }
   if (id == ArrayLengthAccessor()) {
-    ArraySetLength(UnsafeCast<JSArray>(holder), value);
-    return true;
+    const a: JSArray = UnsafeCast<JSArray>(holder);
+    const r: int32 = ArraySetLength(a, value);
+    if (r >= 0) deferred {
+      // stopped above a non-configurable element (§13.18)
+      if (StrictMode()) {
+        ThrowTypeError(Concat3("Cannot delete property '", NumberToString(SmiTag(r)), DeleteTargetText(a)));
+      }
+    }
+    return r != ArrayLengthReadOnly();
   }
   return false;
 }
@@ -523,11 +530,34 @@ builtin HasOwnProperty(o: JSReceiver, key: String): bool {
 }
 
 // ---------------------------------------------------------------- assignment (OrdinarySet)
-// a failed assignment: a TypeError in strict code, nothing in sloppy code
-macro FailReadOnly(key: String): void {
+// a failed assignment to o's property key: a TypeError in strict code (V8's text: an array is '[object Array]', another
+// object '#<Object>'), nothing in sloppy code
+macro FailReadOnly(key: String, o: Object): void {
   if (StrictMode()) {
-    ThrowTypeError(Concat3("Cannot assign to read only property '", key, "' of object"));
+    ThrowTypeError(Concat5("Cannot assign to read only property '", key, "' of object", ObjectForMessage(o), ""));
   }
+}
+// V8's text after the key of a failed delete: "' of [object Array]", "' of #<Object>" (the constructor's name left out,
+// as for an assignment), "' of object" for a function
+macro DeleteTargetText(o: JSObject): String {
+  if (Is<JSArray>(o)) {
+    return "' of [object Array]";
+  }
+  if (!Is<JSFunction>(o)) {
+    return "' of #<Object>";
+  }
+  return "' of object";
+}
+// V8's text for the object of a failed assignment (its constructor's name is left out: '#<Object>' for every object
+// that is not an array; a function's text is V8's source text, which compiled code does not keep)
+macro ObjectForMessage(o: Object): String {
+  if (Is<JSArray>(o)) {
+    return " '[object Array]'";
+  }
+  if (Is<JSReceiver>(o) && !Is<JSFunction>(o)) {
+    return " '#<Object>'";
+  }
+  return EmptyStringConstant();
 }
 
 // receiver[key] = value (key internalized): an own data property updated; a setter along the chain called; a read-only
@@ -544,11 +574,13 @@ transitioning builtin SetProperty(receiver: Object, key: String, value: Object):
       const e: int32 = LookupOwn(o, key);
       if (e >= 0) {
         const details: int32 = OwnDetails(o, e);
+        // a read-only data property, or a native accessor whose entry is read-only (an array's length made
+        // non-writable, §13.18; a function's length and name)
+        if ((details & ReadOnly()) != 0 && (!DetailsIsAccessor(details) || Is<AccessorInfo>(OwnRawValue(o, e)))) deferred {
+          FailReadOnly(key, receiver);
+          return;
+        }
         if (!DetailsIsAccessor(details)) {
-          if ((details & ReadOnly()) != 0) deferred {
-            FailReadOnly(key);
-            return;
-          }
           SetOwnRawValue(o, e, value);
           return;
         }
@@ -562,7 +594,7 @@ transitioning builtin SetProperty(receiver: Object, key: String, value: Object):
         if (f >= 0) {
           const d: int32 = OwnDetails(h, f);
           if ((d & ReadOnly()) != 0) deferred {
-            FailReadOnly(key);
+            FailReadOnly(key, receiver);
             return;
           }
           if (DetailsIsAccessor(d)) {
@@ -602,7 +634,7 @@ transitioning macro SetThroughAccessor(raw: Object, holder: JSReceiver, receiver
   typeswitch (raw) {
     case (ai: AccessorInfo): {
       if (!NativeAccessorSet(SmiUntag(ai.id), holder, value)) {
-        FailReadOnly(key);
+        FailReadOnly(key, receiver);
       }
     }
     case (p: AccessorPair): {
@@ -726,7 +758,7 @@ transitioning builtin DeleteProperty(receiver: Object, key: String, strict: bool
       const details: int32 = OwnDetails(o, e);
       if ((details & DontDelete()) != 0) {
         if (strict) {
-          ThrowTypeError(Concat3("Cannot delete property '", key, "' of object"));
+          ThrowTypeError(Concat3("Cannot delete property '", key, DeleteTargetText(o)));
         }
         return FalseConstant();
       }

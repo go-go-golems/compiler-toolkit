@@ -14,7 +14,9 @@ import { PROGRAMS, fixture } from './corpus.ts';
 /** the done-when's programs (design-doc/01 §9), and the other corpus programs that compile whole */
 export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format', 'doubles', 'mixed', 'oddballs', 'coercions',
   // CTK-JS-004's (design-doc/01 §9, §7.3, §7.4, §7.6)
-  'closures', 'text', 'bits', 'machine', 'arrays', 'objects', 'shapes', 'forin', 'strict', 'inspect', 'order', 'maps'];
+  'closures', 'text', 'bits', 'machine', 'arrays', 'objects', 'shapes', 'forin', 'strict', 'inspect', 'order', 'maps',
+  // the integration with CTK-JS-006's engine (design-doc/01 §13.15) and PR #50's review (§13.17, §13.18)
+  'regexps', 'indexed'];
 
 const compiled = new Map<string, WholeProgram>();
 function whole(name: string): WholeProgram {

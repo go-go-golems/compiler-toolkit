@@ -85,6 +85,11 @@ inliner measures every value (`size` in opt/inline.ts).
 
 ### Interface
 
+In the toolkit: a side-table entry keyed by a block follows the block through a clone (as a value's entry does) and
+through a lowering (`tk.lower`). A lowering makes one block for each source block, so the mark still describes the new
+block; it makes values of another IR, so a value's entry does not cross. This is how the mark reaches the machine IR
+without any backend's selection knowing about it (the toolkit's design.md, section 5, records the decision).
+
 In packages/mid (ir.ts):
 
 ```ts
@@ -94,11 +99,11 @@ export const COLD = tk.attr<true>('mid.cold');
 export const isCold = (blk: Block): boolean => COLD.has(blk);
 ```
 
-- **The backends** (x64, a64, rv32 emit.ts): the layout predicate becomes "ends in `trapc`, or its mid block is
-  cold". Selection makes one machine block per mid block (the `bmap`); it marks the machine block cold when the mid
-  block is.
-- **The inliner** (opt/inline.ts): `size(f)` counts the values of blocks that are not cold. A callee's copy keeps the
-  marks of the blocks it copies.
+- **The backends** (x64, a64, rv32 emit.ts): the layout predicate becomes "ends in `trapc`, or is marked cold". The
+  machine block carries the mark of its mid block, copied by the toolkit's lowering.
+- **The inliner** (opt/inline.ts): whether a callee is small enough (`maxCallee`) is decided by its hot size, the
+  values of blocks that are not cold. The limits on a caller's growth still count every value, since a copied cold
+  block is still code. A callee's copy keeps the marks of the blocks it copies.
 - **rtq** (apps/js/src/rtq): `Rt` has a cold depth. While it is above zero, every label made is marked. The lowering
   raises it around a deferred region and marks the region's entry label itself (a `try` label is made before its
   body).
@@ -111,6 +116,9 @@ export const isCold = (blk: Block): boolean => COLD.has(blk);
 
 ### Alternatives
 
+- **Each backend's selection copies the mark** (this document's first version). Three selections (x64, a64, rv32)
+  would each need the same line, and the next lowering would need it again. The toolkit's lowering already maps
+  every block to its copy.
 - **An attribute on the terminator, or a `cold` op.** An op would appear in every pass's view of the block, and a
   pass that rebuilds a block's terminator would lose an attribute stored there. A side table keyed by the block
   object, the toolkit's mechanism for data beside the IR, touches no pass.

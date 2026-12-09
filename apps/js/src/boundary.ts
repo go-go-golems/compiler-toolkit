@@ -17,6 +17,7 @@ import { HEAP_NUMBER_MAP, ODDBALL_MAP, OddballKind, fieldsOf } from './rtq/heap.
 import type { OddballName } from './rtq/heap.ts';
 import { ABORT, GLOBAL } from './rtq/lib.ts';
 import type { Rt, RuntimeModule } from './rtq/lib.ts';
+import { tagged } from './rtq/gc.ts';
 
 type V = AnyValue;
 
@@ -106,7 +107,10 @@ export function defineEntry(m: RuntimeModule, entry: string, direct: string, ari
     const b = rt.b as Record<string, (...a: unknown[]) => V>;
     b['global.set'](rt.int32(m.memory.start), { global: GLOBAL.top });
     b['global.set'](rt.int32(0), { global: GLOBAL.abort });
-    const args = Array.from({ length: arity }, (_, i) => fromPair(rt, ps[2 * i], ps[2 * i + 1]));
+    // a call that trapped (an abort) left its root-stack words reserved
+    if (m.memory.rootStack) b['global.set'](rt.int32(m.memory.rootStack.base), { global: GLOBAL.root_sp });
+    // each argument is a root while the next one is made (a HeapNumber allocates)
+    const args = Array.from({ length: arity }, (_, i) => tagged(fromPair(rt, ps[2 * i], ps[2 * i + 1])));
     const undef = rt.oddball('undefined' satisfies OddballName);
     returnPair(rt, rt.call(direct, undef, undef, ...args));
   });

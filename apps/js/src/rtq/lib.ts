@@ -17,6 +17,7 @@ import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects, root } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
+import { ALLOCATE_RAW_SLOW, finishGc } from './gc.ts';
 
 type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
@@ -38,7 +39,7 @@ export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, 
 /** why compiled code aborted: the value of the global `abort` after its trap (the CTK-JS-002 design §4.6) */
 export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6 } as const;
 export const ABORT_REASONS: Readonly<Record<number, string>> = {
-  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow (there is no collector before CTK-JS-005)',
+  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow',
   [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-JS-003 and CTK-JS-004)',
   [ABORT.boundaryValue]: 'a result that is not a number or an oddball crossed to the interpreter',
   [ABORT.rootStackOverflow]: 'the root stack overflowed (too deep a recursion)',
@@ -158,6 +159,8 @@ export class RuntimeModule {
 
   /** the module with its description, ready for the interpreter (`context`) or the Wasm backend */
   finish(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
+    // the allocator's slow path, the collector and the root stack's overflow (gc.ts)
+    finishGc(this);
     const names = [...this.order];
     const nImports = this.imports.length;
     for (const n of names.slice(nImports)) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
@@ -494,38 +497,23 @@ export class Rt {
     return this.allocate(this.int32(size));
   }
 
-  /** `size` bytes (an i32, a multiple of 8) from the allocation space: their address, untagged. When they do not fit, a
-   * memory that may grow grows by at least the request and at least 1 MiB (design-doc/01 §5.1); one that may not, or
-   * whose growth fails, aborts. There is no collector before CTK-JS-005. */
+  /** `size` bytes (an i32, a multiple of 8) from the allocation space: their address, untagged. The fast path bumps
+   * `top` below `limit`; otherwise the cold path calls AllocateRawSlow (gc.ts: it collects, grows, or aborts). */
   allocate(size: V): V {
     const b = this.b;
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
     const next = b['i32.add'](top, size);
     const full = this.label('heap_full');
-    const done = this.label('allocated');
+    const done = this.label('allocated', ['i32']);
     this.markCold(full);
     // past the limit, or wrapped around 2^32
     this.branchOut(b['i32.or'](b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.limit, ty: 'i32' })), b['i32.lt_u'](next, top)), full);
-    this.goto(done);
-    this.bind(full);
-    const grows = (this.module.memory.maxPages ?? this.module.memory.pages) > this.module.memory.pages;
-    if (grows) {
-      this.cold(() => {
-        const limit = b['global.get']({ global: GLOBAL.limit, ty: 'i32' });
-        const short = b['i32.sub'](next, limit);
-        const want = b['i32.shr_u'](b['i32.add'](short, this.int32(PAGE - 1)), this.int32(16));
-        const pages = b.select(want, this.int32(16), b['i32.gt_u'](want, this.int32(16)));
-        const failed = this.label('grow_failed');
-        this.branchOut(b['i32.or'](b['i32.lt_u'](next, top), b['i32.eq'](b['memory.grow'](pages), this.int32(-1))), failed);
-        b['global.set'](b['i32.add'](limit, b['i32.shl'](pages, this.int32(16))), { global: GLOBAL.limit });
-        this.goto(done);
-        this.bind(failed);
-        this.abort(ABORT.heapExhausted);
-      });
-    } else this.abort(ABORT.heapExhausted);
-    this.bind(done);
     b['global.set'](next, { global: GLOBAL.top });
-    return top;
+    this.goto(done, top);
+    this.bind(full);
+    this.module.declare(ALLOCATE_RAW_SLOW, ['i32'], ['i32']);
+    this.goto(done, this.call(ALLOCATE_RAW_SLOW, size));
+    return this.bind(done)[0];
   }
 
   // ---------------------------------------------------------------- roots, fields of any class, exceptions (CTK-JS-003)

@@ -28,6 +28,7 @@ import { ABORT } from './lib.ts';
 import { CLASS_MAPS } from './heap.ts';
 import { check } from './check.ts';
 import { EXTERN_MACROS } from './externs.ts';
+import { tagged } from './gc.ts';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import type { Label, Rt, RuntimeModule } from './lib.ts';
 import { parse } from './syntax.ts';
@@ -92,7 +93,8 @@ class Lowering {
   // ---------------------------------------------------------------- callables
   builtin(c: Callable, params: V[]): void {
     const env = new Env<Binding>(null);
-    c.params.forEach((p, k) => env.map.set(p.name!, { kind: 'value', v: params[k] }));
+    // a tagged parameter is a root for the collector's root pass (gc.ts)
+    c.params.forEach((p, k) => env.map.set(p.name!, { kind: 'value', v: p.type.kind === 'tagged' ? tagged(params[k]) : params[k] }));
     // a builtin that may throw propagates by returning: the exception sentinel when its result is tagged, any value
     // otherwise (its caller then tests pending_exception), design-doc/01 §5.7.1
     let propagate: Label | null = null;
@@ -163,8 +165,11 @@ class Lowering {
           const v = this.expr(s.value, f);
           rt.store(rt.at(o, layout(cls, rt.tagging).offsets.get(t.name)!), this.memType(this.type(t, true)), v);
         } else {
+          // the value first: it may allocate, and an element's address is an untagged pointer into the object, which
+          // a collection would leave pointing into the old copy (the root pass rejects one live across a call)
+          const v = this.expr(s.value, f);
           const where = this.element(t, f);
-          rt.store(where.at, where.type, this.expr(s.value, f));
+          rt.store(where.at, where.type, v);
         }
         return true;
       }
@@ -222,7 +227,7 @@ class Lowering {
         if (s.catch && caught) {
           rt.bind(caught);
           const env = new Env<Binding>(f.env);
-          env.map.set(s.catch.name, { kind: 'value', v: rt.takePending() });
+          env.map.set(s.catch.name, { kind: 'value', v: tagged(rt.takePending()) });
           if (rt.cold(() => this.stmt(s.catch!.body, { ...f, env }))) rt.goto((join ??= rt.label('endtry')));
         }
         s.labels.forEach((l, k) => {
@@ -366,7 +371,12 @@ class Lowering {
   }
 
   // ---------------------------------------------------------------- expressions
+  /** an expression's value; one of a tagged type is marked as a root for the collector's root pass (gc.ts) */
   expr(e: Expr, f: Frame): V {
+    const v = this.value(e, f);
+    return this.c.typeOf.get(e)?.kind === 'tagged' ? tagged(v) : v;
+  }
+  value(e: Expr, f: Frame): V {
     const rt = this.rt;
     const lit = this.c.literals.get(e);
     if (lit !== undefined) return this.constant(lit, this.type(e));

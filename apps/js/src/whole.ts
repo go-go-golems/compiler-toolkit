@@ -28,6 +28,7 @@ import { TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
+import { keepRoots, tagged } from './rtq/gc.ts';
 import { fusedTypeof } from './speculate.ts';
 import { ARG_REP, GENERIC_BINARY, GENERIC_UNARY, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
@@ -277,6 +278,7 @@ export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
   m.memory.start = base + ROOT_STACK_BYTES;
   m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);
   const { ir, shell, names } = m.finish();
+  keepRoots(ir, m);
   removeDeadFunctions(shell, ir);
   return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR };
 }
@@ -293,7 +295,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   const m = rt.module;
   const throws = checkedRuntime().throws;
   const out = new Map<V, V>();
-  (f.params as V[]).forEach((p, i) => out.set(p, params[i]));
+  // values of representation tagged are roots for the collector's root pass (rtq/gc.ts)
+  (f.params as V[]).forEach((p, i) => out.set(p, p.rep === 'tagged' ? tagged(params[i]) : params[i]));
   const { rpo } = tk.std.depthFirst(f);
   const start = new Map<Block, Block>();
   for (const blk of rpo as Block[]) {
@@ -409,7 +412,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       }
       else if (k === 'ret') b.ret(of(v.own[0]));
       else throw new Error(`${f.name}: no mid lowering for tjs op ${k} in a whole program`);
-      if (r) out.set(v, r);
+      if (r) out.set(v, v.rep === 'tagged' ? tagged(r) : r);
     }
   }
   b.origin();

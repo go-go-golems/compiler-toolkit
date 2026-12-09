@@ -152,6 +152,8 @@ export default (g: GateConfig) => {
     // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, fast-deep-equal prints
     // node's output; the others need CTK-JS-006's library (JSON, Symbol, regular expressions)
     expect: { interp: at(7), mid: at(1), wasm: at(1), native: at(1) },
+    // the compiled columns of the other six rungs are known failures until CTK-JS-006; interp's minimum is every rung
+    failuresAllowed: "the compiled columns' failing rungs need CTK-JS-006's library (JSON, Symbol, regular expressions): the pass counts are the gate, interp's all seven rungs",
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

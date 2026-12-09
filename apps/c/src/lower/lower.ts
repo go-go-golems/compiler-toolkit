@@ -42,8 +42,7 @@
 //   stmt.ts      statements and local initializers
 //   sjlj.ts      setjmp and longjmp: which functions may unwind, the pads, the setjmp sites
 
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { Features, MidIR, ProfileLayout, WasmModule } from '@go-go-golems/ctk-mid';
+import type { MidProgram } from '@go-go-golems/ctk-wasm';
 import type { Sym, TUnit } from '../sema/tast.ts';
 import { single } from '../link/link.ts';
 import type { Program } from '../link/link.ts';
@@ -65,18 +64,8 @@ export interface LowerOptions {
   everything?: boolean;
 }
 
-/** a program in mid: what apps/wasm's interpreter instantiates and ctk-backend compiles */
-export interface MidProgram {
-  /** the module around the code: types, imports, function types, table, memory, globals, exports, data; no code */
-  module: WasmModule;
-  /** the functions, in mid */
-  ir: ModuleOf<MidIR>;
-  features: Features;
-  /** -fprofile: where the counters are and what they count (@go-go-golems/ctk-mid's profileMid; readProfile reads them) */
-  profile?: ProfileLayout;
-}
-
-/** a lowered program */
+/** a lowered program: a program in mid (apps/wasm's MidProgram: what its interpreter instantiates and ctk-backend
+ * compiles), with what listings and the optimizer want to know of it */
 export interface Lowered extends MidProgram {
   /** symbol addresses, for listings */
   addresses: Map<Sym, number>;

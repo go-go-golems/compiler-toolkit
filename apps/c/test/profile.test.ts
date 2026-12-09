@@ -14,11 +14,11 @@ import { readProfile } from '@go-go-golems/ctk-mid';
 import type { Profile, ProfileMode } from '@go-go-golems/ctk-mid';
 import { compileProgram, wasmBinary } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { jsImports, memFS, WasiExit, wasiHost } from '../src/run/wasi-host.ts';
-import { profileClockNs, profileOf } from '../src/run/profile.ts';
-import { buildWasiHost, compileNative } from '../src/run/native.ts';
+import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
+import { profileClockNs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';
+import { buildWasiHost, compileNative } from '@go-go-golems/ctk-wasm/run/native';
 
 const hasCC = (() => {
   try {

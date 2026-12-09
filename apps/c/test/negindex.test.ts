@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'programs');
 const file = join(dir, 'neg-index.c');

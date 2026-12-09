@@ -1,8 +1,9 @@
 // wasi-host.ts — a WASI preview1 host: the functions of `wasi_snapshot_preview1` that ctk-c's C library imports
 // (arguments, environment, fd_write, fd_read, proc_exit, clocks, and the file calls over an in-memory file system),
 // bound to any linear memory. No imports but types, and node-free: output goes to a callback, input comes from a byte
-// array, the clock from a callback, files from a MemFS. The interpreter (interp.ts's runWasi), the RV32 emulator
-// (rv32emu.ts), V8 (realworld/run.ts's v8 engine, jsImports) and a browser page (CTK-019's Doom) all use it.
+// array, the clock from a callback, files from a MemFS. The interpreter (interp.ts's runWasi), apps/c's RV32 emulator
+// (src/run/rv32emu.ts), V8 (apps/c's realworld/run.ts and apps/js's engines.ts, jsImports) and the browser (CTK-019's
+// Doom, the workbench's workers) all use it. Exported as @go-go-golems/ctk-wasm/wasi (CTK-JS-009: it was apps/c's).
 //
 // The file system (CTK-011): when the options give a MemFS, it is preopened as fd 3 under the name "/", and the file
 // calls (path_open, fd_read/fd_write/fd_seek/fd_close on files, fd_readdir, path_filestat_get, path_unlink_file,
@@ -12,7 +13,7 @@
 
 import type { Profile, ProfileLayout } from './profile.ts';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
-import type { Instance } from '@go-go-golems/ctk-wasm';
+import type { Instance } from '../runtime.ts';
 
 /** WASI errno values (preview1) */
 export const ERRNO = {

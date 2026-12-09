@@ -1,21 +1,21 @@
 // native.ts — the native engine (node): a WASI command compiled from mid by ctk-backend's native backend (x86-64, or
-// AArch64 on an arm64 host) to a shared object,
-// linked with apps/wasm's runtime, and run by ctk-c's native WASI host (native/wasi-host.c) in a child process.
-// Builds go to a directory the caller chooses (apps/c/out/native by default, ignored by git); the runtime and the
-// host are rebuilt only when their sources change.
+// AArch64 on an arm64 host) to a shared object, linked with this app's runtime (src/native/runtime.c), and run by the
+// native WASI host (src/native/wasi-host.c) in a child process. Builds go to a directory the caller chooses
+// (apps/wasm/out/wasi by default, ignored by git); the runtime and the host are rebuilt only when their sources change.
+// apps/c (its CLI, tests, corpora and real-world ladder), apps/js (whole programs) and tools/bench use it.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NATIVE_SRC, buildRuntime, compileToSo } from '@go-go-golems/ctk-wasm/native';
-import type { MidProgram } from '../lower/lower.ts';
+import { NATIVE_SRC, buildRuntime, compileToSo } from '../native/build.ts';
+import type { MidProgram } from '../runtime.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** the native WASI host's source */
-export const WASI_HOST_SRC = join(APP, 'native', 'wasi-host.c');
+export const WASI_HOST_SRC = join(NATIVE_SRC, 'wasi-host.c');
 /** where builds go unless the caller says otherwise */
-export const NATIVE_OUT = join(APP, 'out', 'native');
+export const NATIVE_OUT = join(APP, 'out', 'wasi');
 const CC = process.env['CC'] || 'cc';
 
 const newer = (out: string, ...ins: string[]) => existsSync(out) && ins.every(i => statSync(i).mtimeMs <= statSync(out).mtimeMs);
@@ -27,7 +27,7 @@ export function buildWasiHost(dir: string = NATIVE_OUT): string {
   const out = join(dir, 'ctkc-wasi');
   const hdr = join(NATIVE_SRC, 'runtime.h');
   if (!newer(out, WASI_HOST_SRC, hdr, join(dir, 'libctkwasm.so'))) {
-    // a temporary name, then a rename: test files run in parallel processes (see apps/wasm's native/build.ts)
+    // a temporary name, then a rename: test files run in parallel processes (see native/build.ts)
     const tmp = `${out}.${process.pid}.tmp`;
     execFileSync(CC, ['-O2', '-g', '-Wall', `-I${NATIVE_SRC}`, '-o', tmp, WASI_HOST_SRC, `-L${dir}`, '-lctkwasm', '-ldl', `-Wl,-rpath,${dir}`], { stdio: 'inherit' });
     renameSync(tmp, out);

@@ -1,9 +1,9 @@
 // profile.ts — what an engine does for a program compiled with -fprofile (CTK-028; mid's instrument/profile.ts): give
 // it the clock it imports in the timed mode (`ctk_profile.clock() -> f64`, nanoseconds) and read the counters from its
-// memory when the run ends. The interpreter (interp.ts) and the emulator (rv32emu.ts) use it in this process; the
-// native WASI host (native/wasi-host.c) has the clock itself and writes the counters' bytes to a file (--profile-out),
-// which the CLI reads with readProfile; the browser (the workbench's runners) does the same through WebAssembly's JS
-// API. Node-free.
+// memory when the run ends. The interpreter (interp.ts), apps/c's emulator (src/run/rv32emu.ts) and its test host use it
+// in this process; the native WASI host (src/native/wasi-host.c) has the clock itself and writes the counters' bytes to
+// a file (--profile-out), which apps/c's CLI reads with readProfile; the browser (the workbench's runners) does the
+// same through WebAssembly's JS API. Node-free.
 
 import { readProfile } from '@go-go-golems/ctk-mid';
 import type { FuncType, Profile, ProfileLayout } from '@go-go-golems/ctk-mid';

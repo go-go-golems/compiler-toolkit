@@ -9,7 +9,7 @@ import { analyze, compileProgram, parse, preprocess, selectMembers, unitSymbols 
 import type { Library, MemberIndex } from '../src/index.ts';
 import type { TUnit } from '../src/sema/tast.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 
 const unit = (text: string, path = 'm.c'): TUnit => analyze(parse(preprocess(text, path, { resolve: fileResolver([]) }).tokens), { hosted: true });
 

@@ -6,7 +6,7 @@
 //   ours   clang --target=wasm32-wasip1 -O2 with wasi-libc built by clang (the harness's reference build), on apps/wasm's backend
 //   ctkc   ctk-c (C to mid) on apps/wasm's backend, with no Wasm binary in between
 //
-// The two wasm builds run under ctk-c's native WASI host. Every run is in a fresh directory filled from the workload's
+// The two wasm builds run under apps/wasm's native WASI host. Every run is in a fresh directory filled from the workload's
 // files and is judged by the workload's check (a failed check fails the cell). Native builds are of the ladder's pinned
 // releases only (the user: "you can build and run it, it's vetted source"), in $CTK_THIRD_PARTY/native/<project>/
 // <program>/, never in the repository. This was apps/c/realworld/time.ts (CTK-011).
@@ -19,7 +19,7 @@ import { fetchProject } from '../../apps/c/realworld/fetch.ts';
 import { expandSources, loadProject, pathOf, programs, projectNames, thirdParty } from '../../apps/c/realworld/manifest.ts';
 import type { Project, ProgramSpec, RunSpec, Workload } from '../../apps/c/realworld/manifest.ts';
 import { exec, judge, nativeModule, prepare, referenceModule } from '../../apps/c/realworld/run.ts';
-import { buildWasiHost, hostFlags, NATIVE_OUT } from '../../apps/c/src/run/native.ts';
+import { buildWasiHost, hostFlags, NATIVE_OUT } from '@go-go-golems/ctk-wasm/run/native';
 
 export const PROGRAM_BUILDS = ['gcc', 'clang', 'ours', 'ctkc'] as const;
 

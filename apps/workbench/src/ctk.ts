@@ -8,7 +8,8 @@
 // nothing: the output is the same with a trace or without one (test/trace.test.ts).
 
 import { CError, compileProgram } from '@go-go-golems/ctk-c';
-import type { MidProgram, SourceFile } from '@go-go-golems/ctk-c';
+import type { SourceFile } from '@go-go-golems/ctk-c';
+import type { MidProgram } from '@go-go-golems/ctk-wasm';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Fn, Instrument, Module, TraceInstrument } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode, instrText } from '@go-go-golems/ctk-backend/wasm';

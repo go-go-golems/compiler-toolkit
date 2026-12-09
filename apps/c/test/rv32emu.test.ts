@@ -11,7 +11,7 @@ import { compileProgram } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { TRAP_EXIT, memFS } from '../src/run/wasi-host.ts';
+import { TRAP_EXIT, memFS } from '@go-go-golems/ctk-wasm/wasi';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');

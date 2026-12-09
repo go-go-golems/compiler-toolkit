@@ -68,6 +68,25 @@ function mixed(n) {
 }
 console.log('mixed', mixed(10), mixed(1000));
 
+// int32 sums that only `| 0` and `>>> 0` read are computed modulo 2^32; one that is also read whole is a double
+function wrap(a, b, c) {
+  const s = a + b;
+  return ((a + b - c) | 0) + ' ' + ((a + b) >>> 0) + ' ' + ((a - b + c - a) | 0) + ' ' + (s | 0) + ' ' + s;
+}
+console.log('wrap', wrap(2147483647, 2147483647, -2147483648), wrap(-2147483648, -1, 2147483647), wrap(7, 8, 9));
+// loop counters at the top of int32: i < m and i <= constant keep i + 1 an int32
+function top(m) {
+  let n = 0;
+  let last = 0;
+  for (let i = 2147483640; i < m; i++) {
+    n++;
+    last = i;
+  }
+  for (let j = 2147483643; j <= 2147483646; j++) last = last ^ j;
+  return n + ' ' + last;
+}
+console.log('top', top(2147483647), top(2147483641), top(-5));
+
 // series in doubles: the boxes are made after the loop only
 function series(n) {
   let pi = 0;

@@ -44,14 +44,15 @@ test('numbers.js: closed functions get their call sites\' types, escaping ones s
   assert.deepEqual(T.params.get('optional'), ['number', 'any']);
   // sub(o, p): objects; the result is a Number whatever they are
   assert.deepEqual([T.params.get('sub'), T.results.get('sub')], [['any', 'any'], 'number']);
-  assert.equal(T.results.get('point'), 'number');
+  // k, under `k < 50`, is an int32 loop counter
+  assert.equal(T.results.get('point'), 'int32');
   assert.equal(T.results.get('fact'), 'number');
   assert.equal(T.results.get('big'), 'bool');
   assert.equal(T.results.get('low'), 'int32');
   assert.equal(T.results.get('twice'), 'any');
 });
 
-test('numbers.js: every arithmetic value of series and point is a Number, and the loops\' phis are doubles', () => {
+test('numbers.js: every arithmetic value of series and point is a Number; the loops\' counters are int32s, the rest doubles', () => {
   const { module, T } = typesOf('numbers.js');
   for (const name of ['series', 'point']) {
     const f = module.fn(name);
@@ -59,8 +60,9 @@ test('numbers.js: every arithmetic value of series and point is a Number, and th
       if (['add', 'sub', 'mul', 'div', 'inc', 'neg'].includes(v.kind)) assert.ok(['int32', 'number'].includes(T.of(v)), `${name}: ${v.kind} ${v.ref} is ${T.of(v)}`);
       if (['lt', 'le'].includes(v.kind)) assert.equal(T.of(v), 'bool');
     }
-    const phis = (f.blocks as { params: V[] }[]).flatMap(b => b.params);
-    assert.ok(phis.length >= 2 && phis.every(p => T.of(p) === 'number'), `${name}: ${phis.map(p => T.of(p))}`);
+    // the first phi is the counter (`k < n`, `k < 50`), the others the doubles
+    const phis = (f.blocks as { params: V[] }[]).flatMap(b => b.params).map(p => T.of(p));
+    assert.deepEqual([phis[0], new Set(phis.slice(1))], ['int32', new Set(['number'])], `${name}: ${phis}`);
   }
 });
 

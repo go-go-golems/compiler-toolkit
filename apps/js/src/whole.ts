@@ -25,7 +25,7 @@ import { declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
-import { checkedRuntime } from './rtq/classes.ts';
+import { checkedRuntime, fieldOffset } from './rtq/classes.ts';
 import { HEAP_NUMBER_MAP, TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
@@ -224,10 +224,12 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'oddball') set(ty === 'bool' ? b.bit_constant({ value: v.attrs.which === 'true' ? 1 : 0 }) : b.oddball_constant({ which: v.attrs.which }));
         // ---- numbers (CTK-JS-013 design-doc/01 §3.2, §3.3): unboxed where the types say so; each operand that may be
         // anything is converted by ToNumber, in operand order
+        else if ((k === 'add' || k === 'sub') && ty === 'int32') set(b[k === 'add' ? 'int32_add' : 'int32_sub'](i32v(x), i32v(y)));
         else if (k === 'add' && isNum(tx) && isNum(ty2)) set(b.float64_add(f64(x), f64(y)));
         else if (k in F64_BINARY) set(b[F64_BINARY[k]](f64(x), f64(y)));
         else if (k in I32_BINARY) set(b[I32_BINARY[k]](i32v(x), i32v(y)));
         else if (k === 'shr') set(b.uint32_to_float64(b.int32_shr_logical(i32v(x), i32v(y))));
+        else if (k === 'inc' && ty === 'int32') set(b.int32_add(i32v(x), i32(1)));
         else if (k === 'inc' || k === 'dec') set(b[k === 'inc' ? 'float64_add' : 'float64_sub'](f64(x), b.float64_constant({ value: 1 })));
         else if (k === 'neg') set(b.float64_neg(f64(x)));
         else if (k === 'bitnot') set(b.int32_xor(i32v(x), i32(-1)));
@@ -258,7 +260,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'global_set') call('JSStoreGlobal', str(v.attrs.key), a(0));
         else if (k === 'context') set(call('FunctionContext', a(0)));
         else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
-        else if (k === 'ctx_get') set(call('LoadContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot)));
+        else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
         else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
         else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
         // ---- objects (CTK-JS-004 design-doc/01 §5)
@@ -520,6 +522,24 @@ function float64ToInt32(rt: Rt, x: V): V {
   return rt.bind(done)[0];
 }
 
+/** JavaScript's % on doubles: two positive int32s inline (their remainder is positive, so never -0), anything else
+ * Float64Mod (generic.rtq: musl's fmod), cold */
+function float64Mod(rt: Rt, x: V, y: V): V {
+  const b = rt.b as B;
+  const done = rt.label('mod', ['f64']);
+  const slow = rt.label('fmod');
+  rt.markCold(slow);
+  const xi = b['i32.trunc_sat_f64_s'](x);
+  const yi = b['i32.trunc_sat_f64_s'](y);
+  const exact = b['i32.and'](b['f64.eq'](b['f64.convert_i32_s'](xi), x), b['f64.eq'](b['f64.convert_i32_s'](yi), y));
+  const positive = b['i32.and'](b['i32.gt_s'](xi, rt.int32(0)), b['i32.gt_s'](yi, rt.int32(0)));
+  rt.branchOut(b['i32.eqz'](b['i32.and'](exact, positive)), slow);
+  rt.goto(done, b['f64.convert_i32_s'](b['i32.rem_u'](xi, yi)));
+  rt.bind(slow);
+  rt.goto(done, rt.call('Float64Mod', x, y));
+  return rt.bind(done)[0];
+}
+
 /** the double of a tagged value the types prove a Number: a Smi's value, or a HeapNumber's (its address derived and
  * loaded at once) */
 function numberToFloat64(rt: Rt, x: V): V {
@@ -649,12 +669,19 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
           guard(threwTagged(r));
         }
       }
+      else if (k === 'load_context_slot') {
+        // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)
+        const element = (i: number) => fieldOffset('FixedArray', 'objects') + 8 * i;
+        let c = a(0);
+        for (let d = 0; d < (v.attrs.depth as number); d++) c = rt.loadTaggedField(c, element(1));
+        r = rt.loadTaggedField(c, element(v.attrs.slot as number));
+      }
       // ---- unboxed numbers (CTK-JS-013 design-doc/01 §3.3)
       else if (k in MID) r = b[MID[k]](a(0), a(1));
       else if (k in F64_MID) r = b[F64_MID[k]](...(v.args as V[]).map(of));
       else if (k === 'float64_constant') r = rt.float64(v.attrs.value);
       else if (k === 'bit_constant') r = rt.int32(v.attrs.value);
-      else if (k === 'float64_mod') r = rt.call('Float64Mod', a(0), a(1));
+      else if (k === 'float64_mod') r = float64Mod(rt, a(0), a(1));
       else if (k === 'float64_to_bit') r = b['i32.and'](b['f64.eq'](a(0), a(0)), b['f64.ne'](a(0), rt.float64(0)));
       else if (k === 'int32_to_bit') r = b['i32.ne'](a(0), rt.int32(0));
       else if (k === 'float64_to_int32') r = float64ToInt32(rt, a(0));

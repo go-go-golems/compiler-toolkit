@@ -337,6 +337,8 @@ const unboxed = tk.fragment('tjs-unboxed').define(ir => {
   ir.op('number_to_float64', { args: 1, rep: 'float64', eval: ([x]: unknown[]) => x as number });
   // ToNumber of any tagged value, as a double: may run JavaScript (valueOf), throw and collect
   ir.op('to_float64', { args: 1, effect: 'call', rep: 'float64', eval: ([x]: unknown[]) => (world([x], 'ToNumber'), +(x as number)) });
+  // a context slot, `depth` contexts out: loads (LoadContextSlot's, inline)
+  ir.op('load_context_slot', { args: 1, attrs: { depth: 'int', slot: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });
   // a direct call of a function this program compiles: (closure, receiver, its declared parameters), each at the
   // callee's representation; its result at the callee's (`rep`)
   ir.op('call_direct', {

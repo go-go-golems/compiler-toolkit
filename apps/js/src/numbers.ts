@@ -9,7 +9,8 @@
 //                operands (apps/js has no BigInt: runtimeHasNoBigInt); the bitwise operators an int32; `>>>` a Number; `+`
 //                a Number only of two Numbers; the comparisons and tests a bool; a block parameter the join of its
 //                incoming values; a closed function's declared parameter the join of its call sites' arguments; a
-//                direct call its callee's result
+//                direct call its callee's result; a loop counter's `x + 1` under a dominating `x < m` (m an int32) an int32; an int32 sum
+//                whose every use truncates (`| 0`) an int32 computed modulo 2^32
 //   closed       a function whose closure is made at one `closure` op and is used only as the callee of calls that
 //                resolve to it: directly, or through one immutable context slot every load of which is such a callee
 //                (speculate.ts knownCallee). Nothing else can call it, so nothing else passes it arguments
@@ -161,18 +162,46 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     }
     return types.get(v) ?? 'none';
   };
+  // a loop counter's increment: `x + 1` where a dominating branch knows x < m for an int32 m (so x + 1 <= 2^31 - 1)
+  // is an int32 when x is one (CTK-JS-013 design-doc/01 §3.2: `for (let i = 0; i < n; i++)`)
+  const doms = new Map(fns.map(f => [f, tk.std.dominators(f)]));
+  const below = (v: V, x: V): boolean => {
+    const d = doms.get(v.fn)!;
+    for (let blk: Block | null = v.block as Block; blk; blk = d.idomOf(blk) as Block | null) {
+      const preds = blk.preds as Block[];
+      if (preds.length !== 1) continue;
+      const t = preds[0].terminator as V;
+      if (t.kind !== 'br' || (t.edges[0] as { block: Block }).block !== blk || (t.edges[1] as { block: Block }).block === blk) continue;
+      const c = t.own[0] as V;
+      const [l, r] = c.args as V[];
+      if (c.kind === 'lt' && l === x && of(r) === 'int32') return true;
+      if (c.kind === 'gt' && r === x && of(l) === 'int32') return true;
+      if (c.kind === 'le' && l === x && (r.kind === 'smi' || r.kind === 'num') && r.attrs.value < 2 ** 31 - 1) return true;
+    }
+    return false;
+  };
+  // an int32 sum whose every use truncates it (`(s + a - b) | 0`): computed modulo 2^32, which is what ToInt32 of the
+  // exact sum gives, so an int32 too (CTK-JS-012 §5.2's truncation row). The exact sum of at most 4 such steps is below
+  // 2^35, where doubles are exact
+  const TRUNCATING = new Set(['bitand', 'bitor', 'bitxor', 'shl', 'sar', 'shr', 'bitnot']);
+  // (a sum used by another sum: that one must be such an int32 too, else it would read the wrapped value as a double;
+  // types only rise, so at the fixed point a use that became a double makes this one a double as well)
+  const truncated = (v: V, depth = 0): boolean =>
+    depth < 4 && (v.uses as V[]).every(u => TRUNCATING.has(u.kind) || ((u.kind === 'add' || u.kind === 'sub') && (of(u) === 'none' || of(u) === 'int32') && truncated(u, depth + 1)));
   const rule = (v: V): NumType => {
     const k = v.kind;
     const a = (i: number) => of(v.args[i] as V);
     if (k === 'smi') return 'int32';
     if (k === 'num') return isInt32Constant(v.attrs.value) ? 'int32' : 'number';
     if (k === 'oddball') return v.attrs.which === 'true' || v.attrs.which === 'false' ? 'bool' : 'any';
+    if ((k === 'add' || k === 'sub') && a(0) === 'int32' && a(1) === 'int32' && truncated(v)) return 'int32';
     if (k === 'add') {
       const [x, y] = [a(0), a(1)];
       if (x === 'none' || y === 'none') return 'none';
       return isNum(x) && isNum(y) ? 'number' : 'any';
     }
     if ((k === 'to_number' || k === 'to_numeric') && a(0) === 'int32') return 'int32';
+    if (k === 'inc' && a(0) === 'int32' && below(v, v.args[0] as V)) return 'int32';
     if (NUMBER_RESULT.has(k) || k === 'shr') return 'number';
     if (INT32_RESULT.has(k)) return 'int32';
     if (BOOL_RESULT.has(k)) return 'bool';

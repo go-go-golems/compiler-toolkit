@@ -3,7 +3,9 @@
 // output again on WebAssembly and natively; CTK-JS-002's ten numbers-only programs do the same run mixed (the
 // interpreter calling their generic versions). Not part of `npm test` (minutes, not seconds): `npm run test:gc-stress`,
 // and the gate's suite stress/js-gc (.gate.d/37-suites-js-gc.ts) at checkpoint. mid's interpreter is the slow engine:
-// it runs the column only when CTK_JS_GC_ENGINES names it (CTK_JS_GC_ENGINES=mid,wasm,native).
+// it runs the column only when CTK_JS_GC_ENGINES names it (CTK_JS_GC_ENGINES=mid,wasm,native). CTK_JS_GC_PROGRAMS
+// names the programs to compile and run (CTK_JS_GC_PROGRAMS=numbers,fib; all of them without it), so that a ticket's
+// inner loop stresses its own program without the fixed cost of compiling the whole corpus at load.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,8 +21,10 @@ import { PROGRAMS, fixture } from '../corpus.ts';
 const STRESS = { interval: 1, verify: true };
 const ENGINES = (process.env['CTK_JS_GC_ENGINES'] ?? 'wasm,native').split(',') as WholeEngine[];
 const skipOf = (e: WholeEngine): string | false => (e === 'native' ? NO_NATIVE : false);
+const ONLY = process.env['CTK_JS_GC_PROGRAMS'] ? new Set(process.env['CTK_JS_GC_PROGRAMS'].split(',')) : null;
+const selected = (program: string) => !ONLY || ONLY.has(program.replace(/\.js$/, ''));
 
-for (const program of PROGRAMS) {
+for (const program of PROGRAMS.filter(selected)) {
   const c = fixture(program);
   const { module, skipped } = translate(importProgram(c.listing, c.source));
   const plain = skipped.length ? null : compileWhole(module);
@@ -42,7 +46,7 @@ for (const program of PROGRAMS) {
 
 /** CTK-JS-002's done-when: the numbers-only programs, run with their functions compiled */
 const NUMBERS = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'doubles', 'mixed', 'oddballs'];
-for (const name of NUMBERS)
+for (const name of NUMBERS.filter(selected))
   for (const engine of ENGINES as EngineName[])
     test(`${name} mixed, generic versions only, a collection at every allocation, the heap verified: ${engine}`, { skip: skipOf(engine as WholeEngine) }, () => {
       const c = fixture(`${name}.js`);

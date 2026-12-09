@@ -4,8 +4,8 @@
 // (apps/js/test/stress/gc-programs.test.ts). It catches what a unit test does not: a value the root pass
 // (packages/mid's keepGcRoots, precise mode) failed to save or reload, a missing write barrier, a visitor that misses a
 // field, in real compiled programs on the real engines. Minutes, not seconds, so it is not in apps/js's `npm test` and
-// not in `test`: it joins `checkpoint` for every change it reaches (apps/js, packages/mid, the backends, the toolkit),
-// and `pr` takes it as every reached suite. mid's interpreter runs the same column only by hand
+// not in `test`: it joins `checkpoint` for every change it reaches (apps/js, packages/mid, the backends, apps/c, the
+// toolkit), and `pr` takes it as every reached suite. mid's interpreter runs the same column only by hand
 // (CTK_JS_GC_ENGINES=mid,wasm,native): Wasm and native check the same root maps, faster.
 
 import type { GateConfig } from '@go-go-golems/ctk-gate';
@@ -29,6 +29,10 @@ export default (g: GateConfig) => {
     inputs: { tools: NATIVE_TOOLS },
     // 17 programs whole and 10 mixed, on two engines (more as CTK-JS-003 and CTK-JS-004 make programs compile whole)
     expect: { 'checks-off': at(54) },
+    // every tier, so `pr` takes it where a change reaches it. apps/js depends on apps/c (its WASI runners), so changes to
+    // mid, the backends and apps/c reach it too: tools/gate's merge-day scenario (sim/scenarios/day.ts, four of five
+    // pull requests earlier under gated) then holds for three, whatever its cost (tried: jobs 1-2, minutes 2-4.5).
+    // Without the full tier, phase-4c's (planned core-minutes under 70% of today's) fails instead. The coordinator decides
     tiers: ALL,
   });
   g.join('checkpoint', { suites: ['stress/js-gc'], when: 'reached', strength: 'required', why: "apps/js's programs under the collector's stress mode (CTK-JS-005)" });

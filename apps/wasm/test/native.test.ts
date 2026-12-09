@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { buildHost } from '../src/native/build.ts';
 import { runScriptNative } from '../src/spec/native.ts';
 import { wasm, I } from './asm.ts';
+import { testOut } from './out.ts';
 
-const work = join(dirname(fileURLToPath(import.meta.url)), '../out/native');
+const work = testOut('native');
 const host = buildHost(work);
 
 /** refusals whose message differs: the index is not part of a native trap's message */

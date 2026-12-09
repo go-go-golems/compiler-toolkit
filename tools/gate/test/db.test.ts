@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { after } from 'node:test';
 import type { Suite } from '../types.ts';
 import { DB_VERSION, importState, openDb, query, reasonOf, Recorder, snapshot } from '../src/db.ts';
-import { Remote } from '../src/remote.ts';
+import { longestFirst, Remote } from '../src/remote.ts';
 import type { Demand, RequestSpec } from '../src/types.ts';
 import { cpuList, HostCpu, JobUsage, parseCpuStat, parseStat, readCpuTimes, readProcs, treeUsage } from '../src/usage.ts';
 import { dbCommand, REPORTS, report, since, table } from '../src/db-cli.ts';
@@ -278,4 +278,33 @@ test('db: an idle server writes what arrives within a second, with no save to ca
   } finally {
     await remote.close();
   }
+});
+
+test("item times: an elastic suite of one item per process starts its longest items first, as the database measured them (CTK-JS-010)", () => {
+  const f = join(tmp, 'times.db');
+  const r = new Recorder(f);
+  const db = new DatabaseSync(f);
+  const job = (id: string, family: string, arch: string, started: number) =>
+    db.prepare('INSERT INTO jobs (server, id, family, variant, arch, started_at) VALUES (?, ?, ?, ?, ?, ?)').run('s', id, family, '', arch, started);
+  job('j1', 'test/apps/js', 'x64', 1000);
+  job('j2', 'test/apps/js', 'x64', 2000);
+  job('j3', 'test/apps/js', 'arm64', 2000);
+  job('j0', 'test/apps/js', 'x64', 10); // too old
+  const item = (j: string, it: string, ms: number) => db.prepare('INSERT INTO items (server, job, item, outcome, ms) VALUES (?, ?, ?, ?, ?)').run('s', j, it, 'pass', ms);
+  item('j1', 'checks-on/test/whole.test.ts', 300_000);
+  item('j2', 'checks-on/test/whole.test.ts', 360_000);
+  item('j2', 'checks-off/test/a.test.ts', 5_000);
+  item('j2', 'checks-on/test/generic.test.ts', 400_000);
+  item('j3', 'checks-off/test/a.test.ts', 900_000);
+  item('j0', 'checks-off/test/b.test.ts', 999_000);
+  const times = r.itemTimes('test/apps/js', '', 'x64', 500);
+  assert.deepEqual(Object.fromEntries(times), { 'checks-on/test/whole.test.ts': 360_000, 'checks-off/test/a.test.ts': 5_000, 'checks-on/test/generic.test.ts': 400_000 });
+  const listed = ['checks-off/test/a.test.ts', 'checks-off/test/b.test.ts', 'checks-on/test/generic.test.ts', 'checks-on/test/new.test.ts', 'checks-on/test/whole.test.ts'];
+  // never measured first, in the lister's order; then the longest first
+  assert.deepEqual(longestFirst(listed, times), ['checks-off/test/b.test.ts', 'checks-on/test/new.test.ts', 'checks-on/test/generic.test.ts', 'checks-on/test/whole.test.ts', 'checks-off/test/a.test.ts']);
+  assert.deepEqual(longestFirst(listed, new Map()), listed);
+  db.close();
+  r.close();
+  // a recorder that is not recording measured nothing: the listed order stays
+  assert.deepEqual([...new Recorder(tmp).itemTimes('test/apps/js', '', 'x64', 0)], []);
 });

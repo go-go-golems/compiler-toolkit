@@ -177,9 +177,6 @@ export function plan(o: PlanOptions): Plan {
     const by = joinedBy.get(take);
     picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why, when: take.when });
   }
-  // a type-check is redundant where the workspace's tests run: they type-check first
-  const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));
-  const chosen = picks.filter(x => !(x.family.name.startsWith('typecheck/') && x.family.workspaces.every(w => tested.has(w))));
   // an event that may not take every suite: neither its table (checked here, before --suites narrows it) nor its final
   // selection with --also's additions (checked below) may select them all
   const everything = (xs: Choice[]): boolean => {
@@ -187,9 +184,9 @@ export function plan(o: PlanOptions): Plan {
     const taken = new Set(xs.map(x => x.family));
     return !p.mayTakeEverything && all.length > 0 && all.every(f => taken.has(f));
   };
-  if (everything(chosen)) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
+  if (everything(picks)) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
   const notes: string[] = [];
-  const selected = only.length ? chosen.filter(x => kept(x.family)) : chosen;
+  const selected = only.length ? picks.filter(x => kept(x.family)) : picks;
   // --also: added after the selection, so --suites never filters them out
   for (const n of also) {
     const f = cat.ofSuite(n)!;
@@ -200,7 +197,7 @@ export function plan(o: PlanOptions): Plan {
   // what --suites removed of the event's `own` rows, the tests of the workspaces the change edits: named, so that
   // narrowing to one suite never silently drops them (CTK-035). A warning: the plan stays as asked
   if (only.length) {
-    const left = [...new Set(chosen.filter(x => x.when === 'own' && !selected.some(y => y.family === x.family)).map(x => x.family.suite?.name ?? x.family.name))].sort();
+    const left = [...new Set(picks.filter(x => x.when === 'own' && !selected.some(y => y.family === x.family)).map(x => x.family.suite?.name ?? x.family.name))].sort();
     if (left.length) notes.push(`--suites leaves out ${left.slice(0, 6).join(', ')}${left.length > 6 ? `, and ${left.length - 6} more` : ''}: the tests of what you changed; add them, or use --also`);
   }
   for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);

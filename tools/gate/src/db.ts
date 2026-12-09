@@ -444,6 +444,20 @@ export class Recorder {
     for (const fn of this.queue.splice(0)) fn();
   }
 
+  /** how long each item of a family took on an architecture, ms: the longest of its runs that started since `since`
+   * (CTK-JS-010: a suite run one item per process starts its longest items first). Empty when not recording */
+  itemTimes(family: string, variant: string, arch: string, since: number): Map<string, number> {
+    const out = new Map<string, number>();
+    this.flush();
+    this.guard('item times', w => {
+      const rows = w.db
+        .prepare(`SELECT i.item AS item, MAX(i.ms) AS ms FROM items i JOIN jobs j ON j.server = i.server AND j.id = i.job WHERE j.family = ? AND coalesce(j.variant, '') = ? AND j.arch = ? AND j.started_at >= ? AND i.ms IS NOT NULL GROUP BY i.item`)
+        .all(family, variant, arch, since) as { item: string; ms: number }[];
+      for (const r of rows) out.set(r.item, r.ms);
+    });
+    return out;
+  }
+
   /** a finished item's line, as it arrived */
   item(job: string, rec: Record<string, unknown>, at: number): void {
     this.enqueue(() => this.w?.put(itemRow(this.server, job, rec, at), 'ignore'));

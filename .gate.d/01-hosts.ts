@@ -6,8 +6,13 @@
 //   run holds the L3 group of its CPU (15: cores 12-15; 11: cores 8-11, CTK-042). Jobs are charged what they were
 //   measured to use and float over the gate's CPUs (CTK-040). gated's server runs here, and starts bling's executor
 //   over ssh.
-// - bling.local (NVIDIA GB10, AArch64): only ~/ctk-arm64, at most 4 cores (0-3, Cortex-A725). Shared with the user's
-//   other projects, so the cores gated may use follow its load.
+// - bling.local (NVIDIA GB10, AArch64): only ~/ctk-arm64. The gate's are its 10 Cortex-A725 cores, CPUs 0-4 and 10-14;
+//   the 10 Cortex-X925, CPUs 5-9 and 15-19, stay the user's other work's and timing's (timed AArch64 runs are pinned
+//   to CPU 7, an X925, under ~/ctk-arm64/.timing.lock). The user, 2026-12-09 (CTK-JS-010): the gate on the A725 cores,
+//   the X925 kept for other work and timing; before, the gate had 4 (CPUs 0-3). The numbering, from bling itself: CPU
+//   part 0xd87 (A725) on 0-4 and 10-14, 0xd85 (X925) on 5-9 and 15-19 (/proc/cpuinfo); lscpu -e's MAXMHZ 2808 and 3900;
+//   two L3 clusters, CPUs 0-9 and 10-19, each 5 A725 and 5 X925. 121 GB of memory, of which about 80 GB was available
+//   that day. Shared with the user's other projects, so the cores gated may use follow its load.
 // - the laptop: `--here` runs a request on this machine, at most 4 jobs, no timing.
 
 import type { GateConfig } from '@go-go-golems/ctk-gate';
@@ -45,7 +50,7 @@ export default (g: GateConfig) => {
     ssh: 'manuel@bling.local',
     root: '~/ctk-arm64',
     env: { CTK_THIRD_PARTY: '~/ctk-arm64/_third_party' },
-    cores: ['0', '1', '2', '3'],
+    cores: ['0', '1', '2', '3', '4', '10', '11', '12', '13', '14'],
     thirdParty: '~/ctk-arm64/_third_party',
     shared: true,
   });

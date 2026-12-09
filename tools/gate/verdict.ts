@@ -23,6 +23,13 @@ const describeEnd = (j: JobResult): string | null => {
   return null;
 };
 
+/** the first items of a record that did not pass, as sumItems lists them (`checks-on/test/opt.test.ts: fail: …`): a
+ * failing key names what failed (CTK-JS-010) */
+const failing = (r: RunnerRecord): string => {
+  const f = (r.detail as { failing?: string[] } | undefined)?.failing ?? [];
+  return f.length ? `: ${f.slice(0, 3).join('; ')}${f.length > 3 ? `; and ${f.length - 3} more` : ''}` : '';
+};
+
 const tail = (j: JobResult): string => (j.tail?.length ? `\n    ${j.tail.slice(-8).join('\n    ')}` : '');
 
 /** the records and verdicts of one job of `suite` on a host of `arch` */
@@ -75,14 +82,14 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
       continue;
     }
     const skipped = r.skipped ? `, ${r.skipped} skipped` : '';
-    if (r.passed < min) v(full, false, `${full} on ${host}: ${r.passed} passed, expected at least ${min}${r.failed ? `; ${r.failed} failed` : ''}${skipped}`);
-    else if (r.failed && !suite.failuresAllowed) v(full, false, `${full} on ${host}: ${r.failed} failed (${r.passed} passed${skipped})`);
+    if (r.passed < min) v(full, false, `${full} on ${host}: ${r.passed} passed, expected at least ${min}${r.failed ? `; ${r.failed} failed` : ''}${skipped}${suite.failuresAllowed ? '' : failing(r)}`);
+    else if (r.failed && !suite.failuresAllowed) v(full, false, `${full} on ${host}: ${r.failed} failed (${r.passed} passed${skipped})${failing(r)}`);
     else v(full, true, `${full} on ${host}: ${r.passed} passed${r.failed ? `, ${r.failed} known failures` : ''}${skipped}${r.passed > min ? ` (expected ${min}: raise the suite's expect in .gate.d/, the file \`npm run gate -- config\` names)` : ''}`);
   }
   for (const r of merged) {
     if (r.key in suite.expect && minimum(suite.expect[r.key]!, arch) !== null) continue;
     const full = `${prefix}/${r.key}`;
-    if (r.failed && !suite.failuresAllowed) v(full, false, `${full} on ${host}: ${r.failed} failed (${r.passed} passed; no expectation)`);
+    if (r.failed && !suite.failuresAllowed) v(full, false, `${full} on ${host}: ${r.failed} failed (${r.passed} passed; no expectation)${failing(r)}`);
     else v(full, true, `${full} on ${host}: ${r.passed} passed${r.failed ? `, ${r.failed} known failures` : ''}${r.skipped ? `, ${r.skipped} skipped` : ''} (no expectation)`);
   }
   return { records, verdicts };

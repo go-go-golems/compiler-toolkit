@@ -94,6 +94,18 @@ test('each demand says why the planner chose it, in the JSON and in the table', 
   assert.match(pr.requests.find(r => r.event === 'campaign')!.demands[0]!.why!, /^a campaign the change reaches \(apps\/c\), once at pr$/);
 });
 
+test("a workspace's type-check runs beside its tests, at every event that takes them: the tests no longer type-check (CTK-JS-010)", () => {
+  const c = changeFor(['apps/query/src/x.ts']);
+  for (const event of ['test', 'checkpoint', 'pr'] as const) {
+    const required = planFor(event, c).picks.filter(x => x.strength === 'required').map(x => x.family.name);
+    assert.ok(required.includes('test/apps/query') && required.includes('typecheck/apps/query'), `${event}: ${required.join(' ')}`);
+  }
+  // the test suites run the runner per file and checks mode, elastic in batches of one; the type-check runs npm run check
+  const t = cat.family('test/apps/query').suite!;
+  assert.deepEqual([t.report, t.batch, t.upTo, t.argv.slice(1)], ['records', 1, 16, ['../../tools/gate/node-tests.ts', '--jobs', '{jobs}']]);
+  assert.deepEqual(cat.family('typecheck/apps/query').suite!.argv, ['npm', 'run', 'check']);
+});
+
 test('Csmith once, at pr, on the final tree; none extra at integrate when every part ran its campaign', () => {
   const c = changeFor(['apps/c/src/x.ts']);
   const campaigns = (p: ReturnType<typeof plan>) => p.requests.filter(r => r.demands.some(d => d.family === 'csmith'));
@@ -139,67 +151,15 @@ test('a pr verdict lists every required item: one a runner skipped is error, nev
 
 // ------------------------------------------------------------------ the pull requests of 2026-12-07
 
-/** the planner's `test` and `checkpoint` suites per pull request (t: test/, tc: typecheck/). Since CTK-038 registered
- * apps/js, which depends on the toolkit, mid, the backend and apps/wasm, the cases whose changes reach those take its
- * type-check at `test` and its tests at `checkpoint`, as every other dependent does */
-const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
-  // a lockfile change reaches every workspace: test type-checks them all and tests only the changed ones
-  '#21': {
-    test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:packages/rv32 tc:packages/toolkit tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/rv32 t:packages/toolkit t:packages/workbench t:tools/bench t:tools/bench-js t:tools/gate',
-  },
-  '#22': {
-    test: 'bench ladder/js spec/native t:apps/c t:packages/backend t:packages/mid t:tools/bench t:tools/gate tc:apps/js tc:apps/wasm tc:apps/workbench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/bench-js t:tools/gate',
-  },
-  // Doom's runs are in its checkpoint (realworld/doom/native), and its pr's ledger names them
-  '#24': {
-    test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/gate tc:apps/js tc:apps/wasm tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/workbench t:tools/bench t:tools/bench-js t:tools/gate',
-  },
-  '#25': {
-    test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/bench t:tools/bench-js t:tools/gate',
-  },
-  // apps/c alone: no spec suite (apps/wasm does not depend on it), the benchmarks (tools/bench does), and nothing of
-  // apps/js (it took apps/c's WASI runners from CTK-JS-003 until CTK-JS-009 moved them to apps/wasm)
-  '#26': {
-    test: 'bench t:apps/c tc:apps/workbench tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native t:apps/c t:apps/workbench t:tools/bench t:tools/bench-js',
-  },
-  // zstd's manifest changed: the gate's and gated's tests read the manifests (.gate.d/); apps/wasm's changes are tests,
-  // which the spec runner does not read (declared inputs): no spec/native-checked
-  '#27': {
-    test: 'bench ladder/js spec/native t:apps/c t:apps/wasm t:packages/backend t:packages/mid tc:apps/js tc:apps/workbench tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/bench-js t:tools/gate',
-  },
-  '#27 inline-a64': {
-    test: 'bench ladder/js spec/native t:apps/c t:apps/wasm t:packages/mid tc:apps/js tc:apps/workbench tc:packages/backend tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/bench-js t:tools/gate',
-  },
-  // its checkpoint runs test/apps/c, which the remat bug broke (92b3a67): its targeted gate had not. Its apps/wasm
-  // files are tests (apps/wasm/test), which the spec runner does not read (declared inputs): no spec/native-checked
-  '#27 rv32-remat': {
-    test: 'bench ladder/js spec/native t:apps/wasm t:packages/backend tc:apps/c tc:apps/js tc:apps/workbench tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js ladder/js realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:tools/bench t:tools/bench-js',
-  },
-  '#27 vectorize': {
-    test: 'bench ladder/js spec/native t:apps/wasm t:packages/backend t:packages/mid tc:apps/c tc:apps/js tc:apps/workbench tc:tools/bench tc:tools/bench-js',
-    checkpoint: 'bench bench-js ladder/js realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/js t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:tools/bench t:tools/bench-js',
-  },
-};
-const short = (names: string[]) => names.map(s => s.replace(/^test\//, 't:').replace(/^typecheck\//, 'tc:')).join(' ');
 
+// what each case plans at each event is recorded in fixtures/plans.json (test/plans.ts, plans.test.ts); here, the rules
 test('the pull requests of 2026-12-07: every case is in the fixture', () => {
   assert.deepEqual(PRS.map(p => p.name), PR_CASES.map(p => p.name));
-  assert.deepEqual(Object.keys(EXPECTED), PR_CASES.map(p => p.name));
 });
 
 for (const pr of PRS)
-  test(`${pr.name} (${pr.what}): test and checkpoint as expected; pr requires what it reaches, recommends the rest, Csmith once`, () => {
+  test(`${pr.name} (${pr.what}): pr requires what it reaches, recommends the rest, Csmith once`, () => {
     const change = changeFor(pr.files, pr.roots);
-    assert.equal(short(suitesOf(planFor('test', change))), EXPECTED[pr.name]!.test, 'test');
-    assert.equal(short(suitesOf(planFor('checkpoint', change))), EXPECTED[pr.name]!.checkpoint, 'checkpoint');
     const p = planFor('pr', change);
     const all = defaultFamilies(cat);
     const reached = all.filter(f => reaches(change, f));
@@ -214,11 +174,12 @@ test("phase 4c's agents: pr requires every suite the change reaches (the old dri
   for (const name of ['#27 inline-a64', '#27 rv32-remat', '#27 vectorize']) {
     const { files, roots } = PRS.find(p => p.name === name)!;
     const change = changeFor(files, roots);
-    const pr = planFor('pr', change).picks.filter(x => x.strength === 'required').length;
-    // a type-check is one 12-second job per workspace the change reaches, which pr does not run (its tests type-check
-    // first): counted, the bound would tighten with every workspace added downstream (tools/bench-js, CTK-JS-008)
-    assert.ok(planFor('test', change).picks.filter(x => !x.family.name.startsWith('typecheck/')).length <= pr / 4, `${name}: test`);
-    assert.ok(planFor('checkpoint', change).picks.length <= pr / 2, `${name}: checkpoint`);
+    // a type-check is one 12-second job per workspace the change reaches, at every event: counted, the bounds would
+    // move with every workspace added downstream (tools/bench-js, CTK-JS-008), so they count the other suites
+    const counted = (p: ReturnType<typeof plan>) => p.picks.filter(x => !x.family.name.startsWith('typecheck/'));
+    const pr = counted(planFor('pr', change)).filter(x => x.strength === 'required').length;
+    assert.ok(counted(planFor('test', change)).length <= pr / 4, `${name}: test`);
+    assert.ok(counted(planFor('checkpoint', change)).length <= pr / 2, `${name}: checkpoint`);
   }
 });
 
@@ -274,7 +235,7 @@ test("outside a git checkout (a gate's copy): the changed files must be given; n
   try {
     const config = { ...CONFIG, root: dir };
     const p = planTree({ event: 'test', config, changed: ['apps/query/src/q1.ts'] });
-    assert.deepEqual([p.tree, suitesOf(p)], ['no-git', ['test/apps/query']]);
+    assert.deepEqual([p.tree, suitesOf(p)], ['no-git', ['test/apps/query', 'typecheck/apps/query']]);
     assert.equal(p.requests[0]!.demands[0]!.inputs, 'no-git:test/apps/query?');
     assert.throws(() => planTree({ event: 'test', config }), /not a git checkout/);
   } finally {

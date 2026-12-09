@@ -14,7 +14,8 @@
 // them it takes: `own`, suites of a workspace the change edits itself (a workspace's own tests also when one of its
 // Markdown files changed); `reached`, suites of a workspace the change reaches (it, or a workspace it depends on,
 // changed; a change outside the workspaces reaches the suites that declare it); `rest`, the suites it does not reach.
-// A type-check is dropped where the same workspace's tests run (they type-check first).
+// A workspace's type-check (typecheck/<ws>) is a suite of its own wherever it is taken: its tests do not type-check
+// (CTK-JS-010).
 //
 // A branch adds its own suite to an event with g.join('test', row) from its ticket's script, whatever that file's number:
 // joined rows come after these, so they add suites and never change what this table decides (docs/config-api.md §6).

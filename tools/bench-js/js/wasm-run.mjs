@@ -2,8 +2,8 @@
 // program's module (a WASI command) on node's WebAssembly engine. On standard error `run_ns <ns>`: the time of the
 // module's compilation, instantiation and run, without node's own startup.
 //
-// A whole program imports one WASI function, fd_write (apps/js's whole.ts), so it is here, in JavaScript, reading
-// the memory afresh at each call. Not node:wasi: under node 22.23.5, pinned to one CPU as timed runs are, node:wasi
+// A whole program imports two WASI functions (apps/js's whole.ts), fd_write and clock_time_get (Date, since CTK-JS-004),
+// so they are here, in JavaScript, reading the memory afresh at each call. Not node:wasi: under node 22.23.5, pinned to one CPU as timed runs are, node:wasi
 // crashed the process (SIGSEGV) in about a third of the runs of a module whose memory grows (on x86-64 and AArch64);
 // with `--single-threaded-gc`, or with this fd_write, never (CTK-JS-008's diary, step 3).
 import { readFileSync, writeSync } from 'node:fs';
@@ -25,7 +25,13 @@ function fd_write(fd, iovs, count, nwritten) {
   view.setUint32(nwritten, total, true);
   return 0;
 }
-const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), { wasi_snapshot_preview1: { fd_write } });
+/** clock_time_get(id, precision, time): errno; the realtime clock (0) from Date.now, the others from hrtime */
+function clock_time_get(id, _precision, time) {
+  const ns = id === 0 ? BigInt(Date.now()) * 1000000n : process.hrtime.bigint();
+  new DataView(memory.buffer).setBigUint64(time, ns, true);
+  return 0;
+}
+const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), { wasi_snapshot_preview1: { fd_write, clock_time_get } });
 memory = instance.exports.memory;
 instance.exports._start();
 process.stderr.write(`run_ns ${process.hrtime.bigint() - t0}\n`);

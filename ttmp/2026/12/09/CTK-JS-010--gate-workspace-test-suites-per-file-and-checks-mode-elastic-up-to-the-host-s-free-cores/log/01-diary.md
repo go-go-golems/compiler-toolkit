@@ -248,3 +248,17 @@ r3054: `PASS checkpoint ctk-js-010/elastic-ws-tests (r3054) on tree e847a36613e4
 / 320 (1 skipped)`. j3057 (apps/wasm arm64): 88 s, granted 16 by main's scheduler on bling's 4 cores, and the job-side
 bound held: its log says `on CPUs 0,1,2,3; 56 items in batches of at most 1, 16 at once to start` and `batches: 56
 runner processes, at most 4 at once`. Before: 99 s (j2941, j2771, j2713) with 4.
+
+## 2026-12-09 — the final narrowed checkpoint: r3076 PASS
+
+`npm run gate -- plan checkpoint --base origin/main --json` → 41 suites; `npm run gate -- checkpoint --base origin/main
+--suites <those 41> --detach --no-supersede` → r3076: `PASS checkpoint ctk-js-010/elastic-ws-tests (r3076) on tree
+6eb4b5caa028a434 after 9:45: 1425 items, 374 run, 0 shared, 1051 already proven`. Every demand passed on x64 and
+arm64, among them: test/packages/toolkit 52 / 52, packages/mid 74 / 74, packages/rv32 43, packages/backend 13 / 13,
+apps/c 223 / 223, apps/query 36 / 4, apps/tensor 31 (on), apps/typed 35, apps/gb 13 / 13, apps/wasm 276 / 276 (x64),
+278 / 278 (arm64), apps/js 321 / 320 (both), packages/workbench 14 / 14, apps/workbench 16 / 16, tools/bench 4,
+tools/bench-js 5, tools/gate 266 (5 skipped); the 16 type-checks; ladder/js, spec/native, bench, bench-js,
+realworld doom/lua/sqlite/zstd, stress/js-gc. The tree differs from HEAD only under ttmp/ (this diary).
+
+GitHub Actions: `gh run list --branch ctk-js-010/elastic-ws-tests` lists nothing; test.yml runs on pushes to main and on
+pull requests only, and there is no pull request yet (the coordinator opens it).

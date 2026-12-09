@@ -190,7 +190,7 @@ pass  bench @x64 / @arm64                            13 per build
 ## 2026-12-09 — `checkpoint` on the final tree: r2497 PASS
 
 `npm run -s gate -- checkpoint --base 71681a1 --detach` → `submitted r2497: checkpoint ctk-js-009/wasi-runners: 3366
-items` (tree be4a88edef88c7f9, HEAD 6c5…, the diary commit after fb46d19; ttmp/ is no suite's input). Two of my
+items` (tree be4a88edef88c7f9 at HEAD 8e56a8c, the diary commit after fb46d19; ttmp/ is no suite's input). Two of my
 `timeout 580 … wait r2497` calls ran out (exit 124) while zstd ran; the third returned:
 
 ```

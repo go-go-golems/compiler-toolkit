@@ -60,6 +60,8 @@ export { callName, compileWhole, speculateWhole } from './whole.ts';
 export type { WholeProgram, WholeSpeculation } from './whole.ts';
 export { WHOLE_ENGINES, runWhole } from './engines.ts';
 export type { WholeEngine, WholeRun } from './engines.ts';
+export { STAGES_FORMAT, recordStages } from './stages.ts';
+export type { Stage, StageEvent, StageFunction, StageOp, StagesFile, StagesInput, Track } from './stages.ts';
 // the number conversions' tables (runtime/conversions.rtq), registered as image objects
 import './numtables.ts';
 export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, ProfileRecorder, describeMatch, describeProfile, describeSlot, feedbackOf, kindOf, matchProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';

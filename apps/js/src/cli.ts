@@ -22,6 +22,9 @@
 //                                      compiled code on mid's interpreter, WebAssembly and native code (--no-native
 //                                      skips it); values are JSON (1.5, true, null) or undefined
 //   coverage <program.js>              which functions each policy compiles, and why the others are refused
+//   stages   <program.js> [function…] -o FILE   every function after each step of the whole-program compiler (ign,
+//                                      tjs, mid and each of mid's passes), keyed by its bytecode instructions, as JSON
+//                                      for trace-repl (`ctk-stages/1`, src/stages.ts); without -o, to stdout
 //   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
 //   profile <program.js> [-o P.json]   a training run (CTK-JS-014): the program on the ign interpreter with a recorder;
 //                                      prints the profile as text, writes it as ctk-js-profile/1 with -o
@@ -29,6 +32,7 @@
 //   --profile P.json                   (run --whole) compile with a profile; --stats says how it matched
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { compileMid } from '@go-go-golems/ctk-backend';
@@ -49,6 +53,7 @@ import { compileWhole } from './whole.ts';
 import { runWhole } from './engines.ts';
 import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
+import { recordStages } from './stages.ts';
 import { translate } from './translate.ts';
 import { describeMatch, describeProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
 
@@ -71,7 +76,7 @@ const flag = (name: string): boolean => rest.includes(name);
 const value = (name: string): string | undefined => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
 const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o' && rest[i - 1] !== '--profile');
 if (!cmd || !file) {
-  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
+  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm|stages <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
   process.exit(2);
 }
 
@@ -106,6 +111,15 @@ if (cmd === 'bytecode') {
     const p = recordProfile(module, { write: text => process.stdout.write(text), label: file });
     console.error(describeProfile(p));
     if (value('-o')) writeFileSync(value('-o')!, writeProfile(p));
+  } else if (cmd === 'stages') {
+    const source = existsSync(sourceFile) ? { file: basename(sourceFile), text: readFileSync(sourceFile, 'utf8') } : undefined;
+    const doc = recordStages({ program, module, skipped, listing: cap.listing, source, fns: positional.length ? positional : undefined });
+    const text = JSON.stringify(doc) + '\n';
+    const out = value('-o');
+    if (out) writeFileSync(out, text);
+    else process.stdout.write(text);
+    const by = (t: string) => doc.stages.filter(s => s.track === t).length;
+    console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
   } else if (cmd === 'run' && flag('--whole')) {
     const profile = value('--profile');
     const p = compileWhole(module, { gc: gcOptions(), ...(profile ? { profile: readProfile(readFileSync(profile, 'utf8')) } : {}) });

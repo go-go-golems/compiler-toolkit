@@ -51,7 +51,12 @@ export type LiteralValue =
 export interface BytecodeFunction {
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;
-  /** the function id that profiles and trace-repl key it by (functionKey): stable while its bytecode is */
+  /**
+   * the function's key shared with V8's own records (trace-repl's v8 domain, TRACE-002): its name, `#` and the first 12
+   * hex digits of the SHA-256 of its bytecode as V8 printed it (`point#55160ecf8fad`); when a name and a digest repeat
+   * in a program, `.1`, `.2`… in the order of each function's first source position. Addresses and `id` differ between
+   * runs and tools; the bytecode does not, so trace-repl computes the same key from the same listing.
+   */
   key: string;
   name: string;
   address: string;
@@ -134,13 +139,8 @@ export function parseConstant(text: string): Constant {
   return { kind: 'inexact', what: 'a constant V8 prints only the kind of', text: body };
 }
 
-/**
- * A function's id across runs and tools (CTK-JS-012 design-doc/01 §4.3, TRACE-002 §5.4): its name as the listing prints
- * it, `#`, and the first 12 hex digits of the SHA-256 of its bytecode bytes (`point#3f9a0c41d2e7`; `#…` for the
- * program's own function, whose name is empty). apps/js's own names (`f0`, `point#2`) change when functions are added;
- * this one changes only when the function's bytecode does. importProgram appends `.k`, the rank in the listing's order,
- * when a name and digest occur more than once in a program.
- */
+/** A function's key before ranking (BytecodeFunction.key): its name, `#`, the first 12 hex digits of the SHA-256 of its
+ * bytecode bytes. Profiles (profile.ts) and trace-repl key functions by it. */
 export function functionKey(name: string, bytes: readonly number[]): string {
   return `${name}#${createHash('sha256').update(Uint8Array.from(bytes)).digest('hex').slice(0, 12)}`;
 }
@@ -240,18 +240,8 @@ export function importProgram(listing: string, source?: string): Program {
     return f;
   };
   const root = visit(rootRaw, 'main');
-  // function keys that repeat (the same name and bytecode twice) get their rank in the listing's order
-  const listed = raws.filter(r => byAddress.get(r.address) === r && functions.has(r.address)).map(r => functions.get(r.address)!);
-  const seen = new Map<string, number>();
-  for (const f of listed) seen.set(f.key, (seen.get(f.key) ?? 0) + 1);
-  const rank = new Map<string, number>();
-  for (const f of listed)
-    if (seen.get(f.key)! > 1) {
-      const k = (rank.get(f.key) ?? 0) + 1;
-      rank.set(f.key, k);
-      f.key = `${f.key}.${k}`;
-    }
   if (source !== undefined) recoverConstants(functions, root, parents, source);
+  rankKeys(functions.values());
   return { strict: modes[0] === 'strict', root, functions };
 }
 
@@ -262,4 +252,16 @@ export function importProgram(listing: string, source?: string): Program {
 export function functionNameOf(listed: string): string {
   const name = listed.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
   return /^[\w$<>]+(\.[\w$<>]+)+$/.test(name) ? '' : name;
+}
+
+/** `.1`, `.2`… on keys that repeat, in the order of each function's first source position (both tools have it) */
+function rankKeys(fns: Iterable<BytecodeFunction>): void {
+  const by = new Map<string, BytecodeFunction[]>();
+  for (const f of fns) by.set(f.key, [...(by.get(f.key) ?? []), f]);
+  const first = (f: BytecodeFunction): number => Math.min(...f.positions.values());
+  for (const same of by.values()) {
+    if (same.length < 2) continue;
+    same.sort((a, b) => first(a) - first(b));
+    same.forEach((f, i) => (f.key = `${f.key}.${i + 1}`));
+  }
 }

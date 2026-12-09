@@ -1,0 +1,400 @@
+// generic.rtq — the generic operations of the baseline compiler (CTK-040 design-doc/02 §4.3): what compiled JavaScript
+// calls for an operator whose operands' types nothing was assumed about. Each takes any tagged value (Object) and does
+// what JavaScript does for the values of the number world: Smis, HeapNumbers and the oddballs undefined, null, true and
+// false. A heap object of any other kind aborts (lib.ts ABORT: 2, "not a number or an oddball"): strings and objects
+// come with CTK-041 and CTK-042, and until then aborting is the only answer that is never wrong.
+//
+// Each builtin tests for two Smis first and leaves everything else to a `deferred` label, so that its hot part is small
+// enough for mid's inliner to copy into the caller and its cold part is laid out last.
+
+extern macro Abort(int32): never;
+extern macro SmiMod(Smi, Smi): Smi labels NotSmi;
+extern macro ChangeInt32ToNumber(int32): Number;
+extern macro ChangeUint32ToFloat64(int32): float64;
+extern macro Float64ToNumber(float64): Number;
+extern macro TruncateFloat64ToInt32(float64): int32;
+extern macro Float64ToBits(float64): uint64;
+extern macro BitsToFloat64(uint64): float64;
+extern macro Signed(uint64): int64;
+extern macro Unsigned(int64): uint64;
+
+// ---------------------------------------------------------------- conversions
+// ToNumber in the number world: a Number is itself, an oddball its ToNumber (undefined NaN, null 0, true 1, false 0)
+builtin ToNumber(x: Object): Number {
+  typeswitch (x) {
+    case (s: Smi): return s;
+    case (h: HeapNumber): return h;
+    case (o: Oddball): return Float64ToNumber(o.toNumber);
+    case (HeapObject): Abort(2);
+  }
+}
+
+macro ToFloat64(x: Object): float64 {
+  typeswitch (x) {
+    case (s: Smi): return SmiToFloat64(s);
+    case (h: HeapNumber): return h.value;
+    case (o: Oddball): return o.toNumber;
+    case (HeapObject): Abort(2);
+  }
+}
+
+macro ToInt32(x: Object): int32 {
+  typeswitch (x) {
+    case (s: Smi): return SmiUntag(s);
+    case (HeapObject): return TruncateFloat64ToInt32(ToFloat64(x));
+  }
+}
+
+// ToBoolean: a Smi is true unless 0; a HeapNumber unless 0, -0 or NaN; of the oddballs only true
+builtin ToBoolean(x: Object): bool {
+  typeswitch (x) {
+    case (s: Smi): return s != SmiTag(0);
+    case (h: HeapNumber): {
+      const v: float64 = h.value;
+      return v == v && v != 0.0;
+    }
+    case (o: Oddball): return o == TrueConstant();
+    case (HeapObject): Abort(2);
+  }
+}
+
+// what `typeof` tells apart, as a code (the CTK-040 lowering compares it with the literal's): 0 number, 1 undefined,
+// 2 boolean, 3 null (typeof "object"); 4 an object and 5 a function come with CTK-042 and CTK-041
+builtin TypeofKind(x: Object): int32 {
+  typeswitch (x) {
+    case (Smi): return 0;
+    case (HeapNumber): return 0;
+    case (o: Oddball): {
+      if (o == UndefinedConstant()) {
+        return 1;
+      }
+      if (o == NullConstant()) {
+        return 3;
+      }
+      return 2;
+    }
+    case (HeapObject): Abort(2);
+  }
+}
+
+macro IsNullish(x: Object): bool {
+  return x == UndefinedConstant() || x == NullConstant();
+}
+
+// 1 for a Number, 0 for an oddball; anything else aborts
+macro IsNumber(x: Object): bool {
+  typeswitch (x) {
+    case (Smi): return true;
+    case (HeapNumber): return true;
+    case (Oddball): return false;
+    case (HeapObject): Abort(2);
+  }
+}
+
+// ---------------------------------------------------------------- arithmetic: two Smis, else Numbers
+builtin GenericAdd(a: Object, b: Object): Object {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return TrySmiAdd(a, b) otherwise Slow;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return NumberAdd(ToNumber(a), ToNumber(b));
+  }
+}
+
+builtin GenericSubtract(a: Object, b: Object): Object {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return TrySmiSub(a, b) otherwise Slow;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return NumberSubtract(ToNumber(a), ToNumber(b));
+  }
+}
+
+builtin GenericMultiply(a: Object, b: Object): Object {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return TrySmiMul(a, b) otherwise Slow;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return NumberMultiply(ToNumber(a), ToNumber(b));
+  }
+}
+
+builtin GenericDivide(a: Object, b: Object): Object {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiDiv(a, b) otherwise Slow;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return NumberDivide(ToNumber(a), ToNumber(b));
+  }
+}
+
+// the remainder: of two Smis exactly (a zero divisor and a -0 remainder leave), else fmod on the doubles
+builtin GenericModulus(a: Object, b: Object): Object {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiMod(a, b) otherwise Slow;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return Float64ToNumber(Float64Mod(ToFloat64(a), ToFloat64(b)));
+  }
+}
+
+builtin GenericIncrement(a: Object): Object {
+  return GenericAdd(a, SmiTag(1));
+}
+
+builtin GenericDecrement(a: Object): Object {
+  return GenericSubtract(a, SmiTag(1));
+}
+
+// -x is x × -1: 0 gives -0, the smallest Smi leaves the Smi range, NaN stays NaN
+builtin GenericNegate(a: Object): Object {
+  return GenericMultiply(a, SmiTag(-1));
+}
+
+// ---------------------------------------------------------------- bitwise: on ToInt32 of the operands
+builtin GenericBitwiseAnd(a: Object, b: Object): Object {
+  return ChangeInt32ToNumber(ToInt32(a) & ToInt32(b));
+}
+
+builtin GenericBitwiseOr(a: Object, b: Object): Object {
+  return ChangeInt32ToNumber(ToInt32(a) | ToInt32(b));
+}
+
+builtin GenericBitwiseXor(a: Object, b: Object): Object {
+  return ChangeInt32ToNumber(ToInt32(a) ^ ToInt32(b));
+}
+
+builtin GenericBitwiseNot(a: Object): Object {
+  return ChangeInt32ToNumber(~ToInt32(a));
+}
+
+// the shifts take the count's low five bits, which the machine shifts take as well
+builtin GenericShiftLeft(a: Object, b: Object): Object {
+  return ChangeInt32ToNumber(ToInt32(a) << (ToInt32(b) & 31));
+}
+
+builtin GenericShiftRight(a: Object, b: Object): Object {
+  return ChangeInt32ToNumber(ToInt32(a) >> (ToInt32(b) & 31));
+}
+
+// >>> gives a uint32, which is a Number past int32 when its top bit is set
+builtin GenericShiftRightLogical(a: Object, b: Object): Object {
+  return Float64ToNumber(ChangeUint32ToFloat64(ToInt32(a) >>> (ToInt32(b) & 31)));
+}
+
+// ---------------------------------------------------------------- comparisons: two Smis, else the doubles (NaN: false)
+builtin GenericLessThan(a: Object, b: Object): bool {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiLessThan(a, b);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return ToFloat64(a) < ToFloat64(b);
+  }
+}
+
+builtin GenericLessThanOrEqual(a: Object, b: Object): bool {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiLessThanOrEqual(a, b);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return ToFloat64(a) <= ToFloat64(b);
+  }
+}
+
+builtin GenericGreaterThan(a: Object, b: Object): bool {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiGreaterThan(a, b);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return ToFloat64(a) > ToFloat64(b);
+  }
+}
+
+builtin GenericGreaterThanOrEqual(a: Object, b: Object): bool {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiGreaterThanOrEqual(a, b);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    return ToFloat64(a) >= ToFloat64(b);
+  }
+}
+
+// ==: undefined and null equal each other and nothing else; every other pair compares as numbers (true is 1)
+builtin GenericEqual(a: Object, b: Object): bool {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return a == b;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    if (IsNullish(a) || IsNullish(b)) {
+      return IsNullish(a) && IsNullish(b);
+    }
+    return ToFloat64(a) == ToFloat64(b);
+  }
+}
+
+// ===: two Numbers by value (NaN is unequal to itself, -0 equals 0), anything else by identity (each oddball is one
+// object), and a Number never equals an oddball
+builtin GenericStrictEqual(a: Object, b: Object): bool {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return a == b;
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (HeapObject): goto Slow;
+    }
+  } label Slow deferred {
+    if (IsNumber(a) && IsNumber(b)) {
+      return ToFloat64(a) == ToFloat64(b);
+    }
+    return a == b;
+  }
+}
+
+// ---------------------------------------------------------------- fmod
+// The remainder of two doubles, exactly, with the sign of the dividend: JavaScript's % on Numbers, which is C's fmod.
+// musl's fmod (src/math/fmod.c) on the bits: both significands made explicit, then long division one bit at a time.
+builtin Float64Mod(x: float64, y: float64): float64 {
+  const xb: uint64 = Float64ToBits(x);
+  const yb: uint64 = Float64ToBits(y);
+  let ex: int64 = Signed((xb >> 52) & 2047);
+  let ey: int64 = Signed((yb >> 52) & 2047);
+  const sx: uint64 = xb >> 63;
+  // a zero or NaN divisor, an infinite or NaN dividend: NaN
+  if ((yb << 1) == 0 || y != y || ex == 2047) {
+    return (x * y) / (x * y);
+  }
+  // |x| <= |y|: x, or a zero of x's sign when they are equal
+  if ((xb << 1) <= (yb << 1)) {
+    if ((xb << 1) == (yb << 1)) {
+      return 0.0 * x;
+    }
+    return x;
+  }
+  // the significands, with their leading bit; a subnormal one shifted up and its exponent counted down
+  let mx: uint64 = xb;
+  let my: uint64 = yb;
+  if (ex == 0) {
+    let i: uint64 = mx << 12;
+    while ((i >> 63) == 0) {
+      ex = ex - 1;
+      i = i << 1;
+    }
+    mx = mx << Unsigned(1 - ex);
+  } else {
+    mx = (mx & 4503599627370495) | 4503599627370496;
+  }
+  if (ey == 0) {
+    let j: uint64 = my << 12;
+    while ((j >> 63) == 0) {
+      ey = ey - 1;
+      j = j << 1;
+    }
+    my = my << Unsigned(1 - ey);
+  } else {
+    my = (my & 4503599627370495) | 4503599627370496;
+  }
+  // x mod y, one bit of the quotient at a time
+  while (ex > ey) {
+    const d: uint64 = mx - my;
+    if ((d >> 63) == 0) {
+      if (d == 0) {
+        return 0.0 * x;
+      }
+      mx = d;
+    }
+    mx = mx << 1;
+    ex = ex - 1;
+  }
+  const e: uint64 = mx - my;
+  if ((e >> 63) == 0) {
+    if (e == 0) {
+      return 0.0 * x;
+    }
+    mx = e;
+  }
+  while ((mx >> 52) == 0) {
+    mx = mx << 1;
+    ex = ex - 1;
+  }
+  // the result's exponent back in, or a subnormal result shifted down
+  if (ex > 0) {
+    mx = mx - 4503599627370496;
+    mx = mx | (Unsigned(ex) << 52);
+  } else {
+    mx = mx >> Unsigned(1 - ex);
+  }
+  return BitsToFloat64(mx | (sx << 63));
+}

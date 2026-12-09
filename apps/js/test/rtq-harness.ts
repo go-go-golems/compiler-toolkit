@@ -36,8 +36,12 @@ const KIND_NAME = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [v, k]
 export interface Spec {
   builtin: string;
   operands: 'number' | 'number2' | 'f64';
-  result: 'tagged' | 'i32';
-  host: (...xs: number[]) => number | boolean;
+  /** a tagged value, an int32, or an rtq bool (0 or 1) */
+  result: 'tagged' | 'i32' | 'bool';
+  host: (...xs: any[]) => number | boolean;
+  /** the generic builtins: operands are any value of the number world (oddballs too), and neither the representation of
+   * the result nor what was allocated is checked (ToNumber of an oddball, then the Number builtin, allocate as they go) */
+  generic?: boolean;
   /** whether the result is a Smi; by default, when every operand is a Smi and the result's value is one */
   smi?: (t: Tagging, xs: number[], smis: boolean[]) => boolean;
   /** which operand values the builtin takes (SmiModulus: Smis only) */
@@ -45,9 +49,14 @@ export interface Spec {
 }
 /** an operand: its value, and whether to box it even when a Smi could hold it */
 export interface Operand {
-  value: number;
+  value: number | Oddball;
   box: boolean;
 }
+/** the oddballs as JavaScript values */
+export type Oddball = undefined | null | boolean;
+export const ODDBALLS: Oddball[] = [undefined, null, true, false];
+/** how a probe's operand flag says what to make: 0 a number as Float64ToNumber makes it, 1 a HeapNumber, 2… an oddball */
+const operandKind = (o: Operand): number => (typeof o.value === 'number' ? (o.box ? 1 : 0) : KIND[String(o.value) as keyof typeof KIND]);
 
 const defaultSmi = (t: Tagging, _xs: number[], smis: boolean[], result: number): boolean => smis.every(Boolean) && isSmiNumber(result, t);
 
@@ -62,7 +71,7 @@ export const SPECS: Spec[] = [
     operands: 'number2',
     result: 'tagged',
     host: (x, y) => x % y,
-    accepts: (t, ops) => ops.every(o => !o.box && isSmiNumber(o.value, t)),
+    accepts: (t, ops) => ops.every(o => !o.box && isSmiNumber(o.value as number, t)),
     smi: (t, xs) => isSmiNumber(xs[0] % xs[1], t),
   },
   { builtin: 'NumberLessThan', operands: 'number2', result: 'tagged', host: (x, y) => x < y },
@@ -72,6 +81,36 @@ export const SPECS: Spec[] = [
   { builtin: 'NumberEqual', operands: 'number2', result: 'tagged', host: (x, y) => x == y },
   { builtin: 'NumberToInt32', operands: 'number', result: 'i32', host: x => x | 0 },
   { builtin: 'Float64ToNumber', operands: 'f64', result: 'tagged', host: x => x, smi: (t, xs) => isSmiNumber(xs[0], t) },
+];
+
+/** the generic builtins of runtime/generic.rtq (CTK-040), with the host's operations: on any value of the number world */
+const generic = (builtin: string, operands: 'number' | 'number2', result: Spec['result'], host: Spec['host']): Spec => ({ builtin, operands, result, host, generic: true });
+const TYPEOF_KIND: Record<string, number> = { number: 0, undefined: 1, boolean: 2, object: 3 };
+export const GENERIC_SPECS: Spec[] = [
+  generic('ToNumber', 'number', 'tagged', x => +x),
+  generic('ToBoolean', 'number', 'bool', x => !!x),
+  generic('TypeofKind', 'number', 'i32', x => TYPEOF_KIND[typeof x]),
+  generic('GenericAdd', 'number2', 'tagged', (x, y) => x + y),
+  generic('GenericSubtract', 'number2', 'tagged', (x, y) => x - y),
+  generic('GenericMultiply', 'number2', 'tagged', (x, y) => x * y),
+  generic('GenericDivide', 'number2', 'tagged', (x, y) => x / y),
+  generic('GenericModulus', 'number2', 'tagged', (x, y) => x % y),
+  generic('GenericIncrement', 'number', 'tagged', x => +x + 1),
+  generic('GenericDecrement', 'number', 'tagged', x => +x - 1),
+  generic('GenericNegate', 'number', 'tagged', x => -x),
+  generic('GenericBitwiseAnd', 'number2', 'tagged', (x, y) => x & y),
+  generic('GenericBitwiseOr', 'number2', 'tagged', (x, y) => x | y),
+  generic('GenericBitwiseXor', 'number2', 'tagged', (x, y) => x ^ y),
+  generic('GenericBitwiseNot', 'number', 'tagged', x => ~x),
+  generic('GenericShiftLeft', 'number2', 'tagged', (x, y) => x << y),
+  generic('GenericShiftRight', 'number2', 'tagged', (x, y) => x >> y),
+  generic('GenericShiftRightLogical', 'number2', 'tagged', (x, y) => x >>> y),
+  generic('GenericLessThan', 'number2', 'bool', (x, y) => x < y),
+  generic('GenericLessThanOrEqual', 'number2', 'bool', (x, y) => x <= y),
+  generic('GenericGreaterThan', 'number2', 'bool', (x, y) => x > y),
+  generic('GenericGreaterThanOrEqual', 'number2', 'bool', (x, y) => x >= y),
+  generic('GenericEqual', 'number2', 'bool', (x, y) => x == y),
+  generic('GenericStrictEqual', 'number2', 'bool', (x, y) => x === y),
 ];
 
 const arity = (s: Spec): number => (s.operands === 'number2' ? 2 : 1);
@@ -99,16 +138,30 @@ function describe(rt: Rt, t: V, top: V): void {
   rt.ret(b['i32.add'](rt.loadInt32Field(t, f.oddballKind), rt.int32(KIND.undefined)), rt.loadFloat64Field(t, f.oddballToNumber), top);
 }
 
-/** an operand from a double: a HeapNumber when `box` is set, else what Float64ToNumber makes */
-function operand(rt: Rt, x: V, box: V): V {
+/** an operand from a double and a kind (operandKind): a HeapNumber for kind 1, an oddball for kinds 2 to 5, else what
+ * Float64ToNumber makes */
+function operand(rt: Rt, x: V, kind: V): V {
+  const b = rt.b as Record<string, (...a: unknown[]) => V>;
   const done = rt.label('operand', [rt.module.tagged]);
   const boxed = rt.label('boxed');
   const canonical = rt.label('canonical');
-  rt.branch(box, boxed, canonical);
+  const notNumber = rt.label('not_number');
+  rt.branchOut(b['i32.ge_u'](kind, rt.int32(KIND.undefined)), notNumber);
+  rt.branch(kind, boxed, canonical);
   rt.bind(boxed);
   rt.goto(done, rt.allocateHeapNumber(x));
   rt.bind(canonical);
   rt.goto(done, rt.float64ToNumber(x));
+  rt.bind(notNumber);
+  for (const name of ['undefined', 'null', 'true'] as const) {
+    const it = rt.label(name);
+    const next = rt.label(`not_${name}`);
+    rt.branch(b['i32.eq'](kind, rt.int32(KIND[name])), it, next);
+    rt.bind(it);
+    rt.goto(done, rt.oddball(name));
+    rt.bind(next);
+  }
+  rt.goto(done, rt.oddball('false'));
   return rt.bind(done)[0];
 }
 
@@ -134,6 +187,7 @@ export function buildProbeModule(tagging: Tagging, define: (m: RuntimeModule) =>
       const r = rt.call(s.builtin, ...args);
       const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
       if (s.result === 'i32') rt.ret(rt.int32(KIND.int32), b['f64.convert_i32_s'](r), top);
+      else if (s.result === 'bool') rt.ret(b['i32.sub'](rt.int32(KIND.false), r), rt.float64(0), top);
       else describe(rt, r, top);
     });
   const out = m.finish();
@@ -257,32 +311,37 @@ export function randomValues(seed: number, count: number): number[] {
   return out;
 }
 
-/** the operand lists of a spec: every value of `values` (pairs: every pair), each also boxed when it is an integer */
+/** the operand lists of a spec: every value of `values` (pairs: every pair), each also boxed when it is an integer; for
+ * a generic builtin, the oddballs among the values */
 export function operandLists(s: Spec, t: Tagging, values: number[], pairs: [number, number][] | null = null): Operand[][] {
-  const variants = (x: number): Operand[] => (s.operands !== 'f64' && isSmiNumber(x, t) ? [{ value: x, box: false }, { value: x, box: true }] : [{ value: x, box: false }]);
+  const variants = (x: number | Oddball): Operand[] => (typeof x === 'number' && s.operands !== 'f64' && isSmiNumber(x, t) ? [{ value: x, box: false }, { value: x, box: true }] : [{ value: x, box: false }]);
+  if (s.generic) {
+    values = [...values, ...(ODDBALLS as never[])];
+    if (pairs) pairs = [...pairs, ...ODDBALLS.flatMap(o => [[o, 1], [2.5, o], [o, o]] as never[])];
+  }
   const lists: Operand[][] = [];
   if (arity(s) === 1) for (const x of values) lists.push(...variants(x).map(o => [o]));
   else for (const [x, y] of pairs ?? values.flatMap(x => values.map(y => [x, y] as [number, number]))) for (const a of variants(x)) for (const b of variants(y)) lists.push([a, b]);
   return lists.filter(ops => !s.accepts || s.accepts(t, ops));
 }
 
-/** a number as a test message shows it: -0 as -0 */
-const num = (x: number): string => (Object.is(x, -0) ? '-0' : String(x));
+/** a value as a test message shows it: -0 as -0 */
+const num = (x: unknown): string => (Object.is(x, -0) ? '-0' : String(x));
 const show = (ops: Operand[]): string => ops.map(o => `${num(o.value)}${o.box ? ' (boxed)' : ''}`).join(', ');
 
 /** run a spec's operand lists on an engine and check every result against the host; returns how many were checked */
 export function checkAgainstHost(engine: Engine, t: Tagging, s: Spec, lists: Operand[][]): number {
-  const calls: Call[] = lists.map(ops => [`Probe_${s.builtin}`, s.operands === 'f64' ? [ops[0].value] : ops.flatMap(o => [o.value, o.box ? 1 : 0])]);
+  const calls: Call[] = lists.map(ops => [`Probe_${s.builtin}`, s.operands === 'f64' ? [ops[0].value as number] : ops.flatMap(o => [typeof o.value === 'number' ? o.value : 0, operandKind(o)])]);
   const results = engine.run(calls);
   results.forEach(([kind, value, top], i) => {
     const ops = lists[i];
-    const xs = ops.map(o => o.value);
+    const xs = ops.map(o => o.value) as number[];
     const want = s.host(...xs);
     const where = `${engine.name}, ${t.name} tagging: ${s.builtin}(${show(ops)})`;
     // the heap: a HeapNumber for each operand that is one and for a HeapNumber result, nothing else
-    const boxedOperands = s.operands === 'f64' ? 0 : ops.filter(o => o.box || !isSmiNumber(o.value, t)).length;
+    const boxedOperands = s.operands === 'f64' ? 0 : ops.filter(o => o.box || (typeof o.value === 'number' && !isSmiNumber(o.value, t))).length;
     const boxes = boxedOperands + (kind === KIND.heapNumber ? 1 : 0);
-    assert.equal(top, LAYOUT.allocationStart + boxes * SIZE.heapNumber, `${where}: allocated ${top - LAYOUT.allocationStart} bytes, want ${boxes} HeapNumbers`);
+    if (!s.generic) assert.equal(top, LAYOUT.allocationStart + boxes * SIZE.heapNumber, `${where}: allocated ${top - LAYOUT.allocationStart} bytes, want ${boxes} HeapNumbers`);
     if (typeof want === 'boolean') {
       assert.equal(KIND_NAME[kind], String(want), `${where}: ${KIND_NAME[kind]}, want ${want}`);
       return;
@@ -292,8 +351,10 @@ export function checkAgainstHost(engine: Engine, t: Tagging, s: Spec, lists: Ope
       assert.ok(Object.is(value, want), `${where}: ${num(value)}, want ${num(want)}`);
       return;
     }
+    assert.ok(kind === KIND.smi || kind === KIND.heapNumber, `${where}: ${KIND_NAME[kind]}, want the number ${num(want)}`);
     assert.ok(Object.is(value, want), `${where}: ${KIND_NAME[kind]} ${num(value)}, want ${num(want)}`);
-    const smis = ops.map(o => !o.box && isSmiNumber(o.value, t));
+    if (s.generic) return;
+    const smis = ops.map(o => !o.box && isSmiNumber(o.value as number, t));
     const smi = s.smi ? s.smi(t, xs, smis) : defaultSmi(t, xs, smis, want);
     assert.equal(KIND_NAME[kind], smi ? 'smi' : 'heapNumber', `${where}: ${KIND_NAME[kind]} ${num(value)}`);
   });

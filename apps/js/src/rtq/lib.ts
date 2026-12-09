@@ -21,8 +21,17 @@ import type { OddballName, Tagging } from './heap.ts';
 type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
 
-/** the globals of a runtime module */
-export const GLOBAL = { top: 0, limit: 1 } as const;
+/** the globals of a runtime module: the allocation pointer and its limit, and the reason of the last abort (0: none),
+ * exported as `abort` so that every engine can read it after a trap */
+export const GLOBAL = { top: 0, limit: 1, abort: 2 } as const;
+
+/** why compiled code aborted: the value of the global `abort` after its trap (the CTK-040 design §4.6) */
+export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3 } as const;
+export const ABORT_REASONS: Readonly<Record<number, string>> = {
+  [ABORT.heapExhausted]: 'the allocation space is used up (there is no collector before CTK-043)',
+  [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-041 and CTK-042)',
+  [ABORT.boundaryValue]: 'a result that is not a number or an oddball crossed to the interpreter',
+};
 
 export interface Label {
   readonly block: Block<any>;
@@ -42,9 +51,16 @@ export class RuntimeModule {
   /** how wide a tagged value is; `tagged` is its mid type, for signatures */
   readonly tagging: Tagging;
   readonly tagged: MidType;
-  constructor(tagging: Tagging = TAGGING) {
+  /** the memory: its size in 64 KiB pages, and where the allocation space starts (it ends with the memory) */
+  readonly memory: { pages: number; start: number };
+  /** the bytes the module's memory starts with: active data segments */
+  readonly datas: { at: number; bytes: Uint8Array }[] = [];
+  /** which functions the module exports (by default every one) */
+  exported: (name: string) => boolean = () => true;
+  constructor(tagging: Tagging = TAGGING, memory: { pages: number; start: number } = { pages: 1, start: LAYOUT.allocationStart }) {
     this.tagging = tagging;
     this.tagged = tagging.type;
+    this.memory = memory;
   }
 
   /** declare a function, so that calls to it can be built before its body */
@@ -86,8 +102,9 @@ export class RuntimeModule {
     };
     const funcs = names.map(n => typeIndex(this.sig(n)));
     const globals = [
-      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: LAYOUT.allocationStart }] },
-      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: LAYOUT.allocationLimit }] },
+      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: this.memory.start }] },
+      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: this.memory.pages * PAGE }] },
+      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] },
     ];
     const meta: ModuleMeta = { fnNames: names, funcTypes: funcs.map(i => types[i]), types, imports: 0, globals: globals.map(g => g.type), tables: [] } as ModuleMeta;
     Object.assign(this.ir.meta, meta);
@@ -97,12 +114,12 @@ export class RuntimeModule {
       funcs,
       tables: [],
       tags: [],
-      mems: [{ limits: { min: 1, max: 1 } }],
+      mems: [{ limits: { min: this.memory.pages, max: this.memory.pages } }],
       globals,
-      exports: [...names.map((n, i) => ({ name: n, kind: 'func', index: i })), { name: 'memory', kind: 'memory', index: 0 }],
+      exports: [...names.filter(this.exported).map(n => ({ name: n, kind: 'func', index: names.indexOf(n) })), { name: 'memory', kind: 'memory', index: 0 }, { name: 'abort', kind: 'global', index: GLOBAL.abort }],
       start: null,
       elems: [],
-      datas: [],
+      datas: this.datas.map(d => ({ mode: 'active', memory: 0, offset: [{ op: 'i32.const', value: d.at }], bytes: d.bytes })),
       codes: funcs.map(t => ({ type: t, locals: [], body: [] })),
       dataCount: null,
       names: new Map(names.map((n, i) => [i, n])),
@@ -112,9 +129,14 @@ export class RuntimeModule {
   }
 }
 
-/** a context for mid's interpreter: one page of memory, the two globals, calls between the module's functions */
-export function interpreterContext(ir: ModuleOf<MidIR>, names: string[]): MidRuntime & { dv: DataView } {
-  const buf = new ArrayBuffer(LAYOUT.allocationLimit);
+/** the bytes of a Wasm page */
+export const PAGE = 65536;
+
+/** a context for mid's interpreter: the module's memory with its data written, its globals, calls between its
+ * functions (a module of a RuntimeModule: by default one page, as the probes use) */
+export function interpreterContext(ir: ModuleOf<MidIR>, names: string[], m?: RuntimeModule): MidRuntime & { dv: DataView } {
+  const memory = m?.memory ?? { pages: 1, start: LAYOUT.allocationStart };
+  const buf = new ArrayBuffer(memory.pages * PAGE);
   const u8 = new Uint8Array(buf);
   const dv = new DataView(buf);
   const fail = (what: string) => () => {
@@ -124,7 +146,7 @@ export function interpreterContext(ir: ModuleOf<MidIR>, names: string[]): MidRun
     dv,
     mem0: () => ({ u8, dv, size: buf.byteLength, pages: 1, grow: () => -1, fill: fail('memory.fill'), copyWithin: fail('memory.copy') }),
     strictBounds: false,
-    globals: [{ value: LAYOUT.allocationStart }, { value: LAYOUT.allocationLimit }],
+    globals: [{ value: memory.start }, { value: memory.pages * PAGE }, { value: 0 }],
     stackPointer: null,
     tables: [],
     funcs: [],
@@ -136,6 +158,7 @@ export function interpreterContext(ir: ModuleOf<MidIR>, names: string[]): MidRun
     elemDrop: fail('elem.drop'),
     tableCopy: fail('table.copy'),
   };
+  for (const d of m?.datas ?? []) u8.set(d.bytes, d.at);
   return ctx;
 }
 
@@ -381,6 +404,10 @@ export class Rt {
   loadMap(o: V): V {
     return this.loadTaggedField(o, fieldsOf(this.tagging).map);
   }
+  /** 1 when the heap object o has the map at the tagged pointer `map` */
+  hasMap(o: V, map: number): V {
+    return this.compareTagged('eq', this.loadMap(o), this.taggedConst(map));
+  }
   heapNumberValue(o: V): V {
     return this.loadFloat64Field(o, fieldsOf(this.tagging).heapNumberValue);
   }
@@ -392,13 +419,20 @@ export class Rt {
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
     const next = b['i32.add'](top, this.int32(size));
     const full = this.label('heap_full');
+    this.markCold(full);
     this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.limit, ty: 'i32' })), full);
     b['global.set'](next, { global: GLOBAL.top });
     const here = b.current;
     this.bind(full);
-    b.unreachable();
+    this.abort(ABORT.heapExhausted);
     b.at(here);
     return top;
+  }
+
+  /** stop: record why in the global `abort`, and trap (the block ends here) */
+  abort(reason: number): void {
+    this.b['global.set'](this.int32(reason), { global: GLOBAL.abort });
+    this.b.unreachable();
   }
 
   /** a new HeapNumber holding the f64 x: its tagged pointer */

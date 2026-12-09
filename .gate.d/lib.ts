@@ -27,8 +27,9 @@ export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld
 /** every workspace's package.json: the gate reads the workspace graph */
 export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
 
-/** ctk-c as its runners read it: the compiler, its headers, its C library and native runtime */
-export const C_CORE = ['package.json', 'src/**', 'include/**', 'libc/**', 'native/**'];
+/** ctk-c as its runners read it: the compiler, its headers and its C library (the WASI host and the native runtime are
+ * apps/wasm's since CTK-JS-009, read as a dependency) */
+export const C_CORE = ['package.json', 'src/**', 'include/**', 'libc/**'];
 
 export const at = (min: number): Expectation => ({ min });
 export const byArch = (min: Partial<Record<Arch, number>>): Expectation => ({ min });

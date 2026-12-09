@@ -274,6 +274,33 @@ for (const [name, run] of ENGINES)
     assert.equal(canon(r, word(r.dv(), base)), before);
   });
 
+let unverifiedModule: GcModule | undefined;
+/** a module without the heap verifier: what a collection does when nothing checks it afterwards */
+const unverified = () => (unverifiedModule ??= gcModule(false));
+
+for (const [name, run] of ENGINES)
+  test(`${name}: survivors that do not fit the next space abort as heap exhausted; nothing is copied past its end (PR #49 review)`, () => {
+    const x = unverified();
+    const r = run(x);
+    const mk = new Maker(r);
+    const base = x.m.memory.rootStack!.base;
+    // live data of 3/4 of a semispace, held by one array on the root stack (as in the growth test)
+    const n = Math.floor((SEMISPACE * 3) / 4 / 1024);
+    const a = mk.array(n);
+    for (let i = 0; i < n; i++) setWord(r.dv(), Number(a) - 1 + OBJECTS + 8 * i, mk.array(126));
+    setWord(r.dv(), base, a);
+    r.setGlobal(GLOBAL.root_sp, base + 8);
+    // the state a failed MemoryGrow leaves PrepareNextSpace in: the next to-space is an older, smaller one
+    r.setGlobal(GLOBAL.gc_other_end, r.global(GLOBAL.gc_other) + SEMISPACE / 4);
+    let outcome = 'collected';
+    try {
+      r.call('CollectGarbage', [0]);
+    } catch {
+      outcome = `abort ${r.global(GLOBAL.abort)}`;
+    }
+    assert.equal(outcome, `abort ${ABORT.heapExhausted}`);
+  });
+
 // ---------------------------------------------------------------- the verifier on broken heaps
 /** what VerifyHeap does with a heap: 'ok', or the abort's reason after its trap */
 function verify(r: Running): string {

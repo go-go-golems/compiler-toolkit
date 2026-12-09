@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { GLOBAL } from '../src/index.ts';
 import type { HeapView } from '../src/index.ts';
 import { imageModule, onWasm, place } from './image-harness.ts';
 import { rng } from './rng.ts';
@@ -29,10 +30,14 @@ describe('the library kernels on WebAssembly', () => {
   const run = onWasm(imageModule());
   const str = (s: string) => place(run, (h: HeapView) => h.string(s));
   const read = (t: unknown) => run.heap().readString(t as bigint);
+  // the harness has no collector: each case's strings are dropped by moving the allocation pointer back
+  const top = run.global(GLOBAL.top);
+  const fresh = () => run.setGlobal(GLOBAL.top, top);
 
   test(`QuoteJSONString is JSON.stringify of a string (seed ${SEED})`, () => {
     const r = rng(SEED);
     for (let i = 0; i < N; i++) {
+      fresh();
       const s = randomText(r, JSON_ALPHABET);
       assert.equal(read(run.call('QuoteJSONString', [str(s)])), JSON.stringify(s), JSON.stringify(s));
     }
@@ -41,6 +46,7 @@ describe('the library kernels on WebAssembly', () => {
   test(`URIEncode is encodeURIComponent and encodeURI; URIDecode gives the text back, reserved escapes kept by decodeURI (seed ${SEED})`, () => {
     const r = rng(SEED + 1);
     for (let i = 0; i < N; i++) {
+      fresh();
       const s = randomText(r, URI_ALPHABET);
       const component = encodeURIComponent(s);
       assert.equal(read(run.call('URIEncode', [str(s), 1])), component, JSON.stringify(s));

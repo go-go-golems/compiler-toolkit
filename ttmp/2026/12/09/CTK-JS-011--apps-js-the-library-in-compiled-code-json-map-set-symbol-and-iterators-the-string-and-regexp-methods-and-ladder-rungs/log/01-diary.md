@@ -269,3 +269,18 @@ conflicts, no file changed beyond #50, which the branch had).
   ReportAbort printing the reason with RawMessage; both reverted). Reason 567: `json.rtq:273`, `let keys: JSArray =
   UnsafeCast<JSArray>(st.objects[4])` before the test for undefined. The second, by reading: FormatCollection cast a
   Map to JSCollectionIterator to initialize a variable. Both fixed (the cast only where the type holds).
+- **A carriage return in an expected output.** `git commit` warned `in the working copy of
+  'apps/js/corpus/json.stdout', CRLF will be replaced by LF`; with `core.autocrlf=input` the committed blob had lost
+  the CR (`git show HEAD:apps/js/corpus/json.stdout | grep -c $'\r'` → 0, the working file 1), so a fresh checkout
+  would fail json.js. json.js now prints each parse error's message through JSON.stringify; recaptured under node
+  22.23.5 (commit after 66df091).
+
+## Step 8: The gate's `test`, first try (r3108)
+
+`npm run gate -- test --base origin/main` → r3108. test/apps/js @x64 (j3109 on uu) failed: `checks-off on uu: 1
+failed (412 passed)`; `✖ URIEncode is encodeURIComponent and encodeURI … Error [RuntimeError]: unreachable at
+AllocateRawSlow … at StringAdd … at URIEncode`. I had raised library-builtins' N from 400 to 2000 and run it only with
+the planted fault: 2000 cases' strings exhaust the harness's 64-page heap, which has no collector. The test now moves
+the allocation pointer back before each case (7 s checks off, 12 s on, locally). The count was also wrong: my 378
+left out the per-program tests the six new corpus programs add to interp.test.ts and import.test.ts; uu counted 413
+(412 passed + 1 failed), so apps/js expects 413 / 412. I cancelled r3108 (it was failing) and resubmitted.

@@ -77,8 +77,9 @@ const TESTS: TestSpec[] = [
   // r2930, 2026-12-09). Timeout 40: 365 tests, both modes in one job, measured about 19 minutes at 4 workers.
   // CTK-JS-011: the library (Symbol, iteration, Map and Set, JSON, the URI functions, the string methods with regular
   // expressions): whole-library.test.ts, 11 corpus programs whole in a file of its own (6 new, 5 that needed it), and
-  // library-builtins.test.ts, 2 tests of its string kernels against the host
-  { ws: 'apps/js', expect: { 'checks-off': at(378), 'checks-on': at(377) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // library-builtins.test.ts, 2 tests of its string kernels against the host; with the per-program tests of the six new
+  // programs (interp, import), 413 tests checks off (j3109)
+  { ws: 'apps/js', expect: { 'checks-off': at(413), 'checks-on': at(412) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

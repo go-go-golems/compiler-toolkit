@@ -6,6 +6,10 @@
 // job's grant, read here every tick. Each complete line a batch writes is copied to the job's results file (the one the
 // executor follows), so a stopped job keeps what it finished, as with one runner process.
 //
+// However many the allowance says, no more batches run at once than the CPUs the job was given (`most`, its taskset
+// list): a shared host pins a job to the cores it held at its start, and a grant that grew later would pile runner
+// processes onto them (CTK-JS-010).
+//
 // When the allowance falls below the batches running, no new batch starts until it is met again: the batches running
 // finish (the wind-down). A grant exceeded for `graceMs` stops the youngest batch; its items without a line go back to
 // the front of the queue and run again in a later batch. A batch that fails on its own (exit not 0, a signal) leaves
@@ -24,6 +28,8 @@ export interface BatchOptions {
   workers: number;
   /** the allowance file (DIR/workers): one integer, the batches that may run at once */
   allowance: string;
+  /** the most batches at once whatever the allowance: the CPUs the job may run on */
+  most?: number;
   /** the runner's command for a batch, given the batch's work directory */
   argv: (work: string) => string[];
   /** what wraps a batch's command (taskset, strace): the same for every batch */
@@ -84,6 +90,17 @@ export function readAllowance(path: string, fallback: number): number {
   } catch {
     return fallback;
   }
+}
+
+/** how many CPUs a CPU list names (`0,16,1,17`, `0-3,8`) */
+export function cpuCount(list: string): number {
+  let n = 0;
+  for (const part of list.split(',')) {
+    const [a, b] = part.split('-').map(Number);
+    if (part.trim() === '' || !Number.isInteger(a)) continue;
+    n += b !== undefined && Number.isInteger(b) && b >= a! ? b - a! + 1 : 1;
+  }
+  return n;
 }
 
 /** the allowance file, rewritten whole (a reader sees the old number or the new one) */
@@ -178,7 +195,7 @@ export async function runBatches(o: BatchOptions): Promise<BatchesEnd> {
       await Promise.all([...running.values()].map(b => b.done));
       break;
     }
-    const allowed = readAllowance(o.allowance, o.workers);
+    const allowed = Math.min(readAllowance(o.allowance, o.workers), o.most ?? Infinity);
     const active = [...running.values()].filter(b => !b.shrunk);
     if (active.length < allowed && queue.length) {
       // the batches started together are the same size: at most `batch`, smaller near the end so the last ones finish

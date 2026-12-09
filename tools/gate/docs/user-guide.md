@@ -47,7 +47,7 @@ checks off and on). There are conformance suites (the WebAssembly specification'
 real-world programs compiled and run, and benchmark checksums, on two architectures and on several engines. Running all
 of it costs hours of machine time. Several agents and a person work at once, each in a git worktree of its own, and
 they share a small number of test machines: here `uu`, an x86-64 machine with sixteen cores for tests, of which a timed run takes four while it runs, and `bling`, an
-AArch64 machine with four cores that other projects use too.
+AArch64 machine whose ten efficiency cores (Cortex-A725) are the gate's and which other projects use too.
 
 Three questions follow from that situation. Left to whoever happens to run the tests, each is answered badly:
 
@@ -412,12 +412,19 @@ A suite's `report` field says how the gate gets its records:
 
 | `report` | what the gate reads | this repository's suites |
 |---|---|---|
-| `'records'` | the runner's `ctk-records/2` lines (§3.1) | the specification suites, the C corpora, wasi-libc's tests, the real-world programs, the benchmarks' checksums |
-| `'node-test'` | `npm test` (or any `node --test`) with the gate's `node:test` reporter added through `NODE_OPTIONS`: one line per test file and checks mode, record keys `checks-off` and `checks-on` | `test/<workspace>` |
+| `'records'` | the runner's `ctk-records/2` lines (§3.1) | the workspaces' tests, the specification suites, the C corpora, wasi-libc's tests, the real-world programs, the benchmarks' checksums |
+| `'node-test'` | a `node --test` command run whole, with the gate's `node:test` reporter added through `NODE_OPTIONS`: one line per test file and checks mode, record keys `checks-off` and `checks-on` | `stress/js-gc` |
 | `'exit'` | the exit status alone: one record `ok` | `typecheck/<workspace>`, `check/ticket-references`, `gb/*` |
 
-A package suite (`node-test`) has no lister: `npm test` runs every test file, so the whole run is one item. Its record
-counts say how many tests passed and failed, and the job's log says which ones (§8.7).
+A workspace's tests (`test/<workspace>`) run through the gate's own runner, `tools/gate/node-tests.ts` (CTK-JS-010).
+It reads the workspace's `npm test` script, `npm run check && node <flags> --test <files> && TK_CHECKS=1 node <flags>
+--test <files>`, and makes each test file in each checks mode an item: `checks-off/test/opt.test.ts`. Its lister prints
+them; a run of it runs the items `GATED_ITEMS` names, one `node --test` per mode, with the gate's reporter, which
+writes a line per file keyed by the mode. The records `checks-off` and `checks-on` are the sums over the files, as
+`npm test`'s were; a failing file is an item of the ledger and is named in the verdict (`test/apps/typed/checks-off on
+uu: 1 failed (35 passed): checks-off/test/example.test.ts: fail: two and two: …`). The suites are elastic in batches of
+one file, so the files of both modes run at once on as many cores as are free. The script's `npm run check` is the
+`typecheck/<workspace>` suite's, which runs beside the tests.
 
 ### 3.3 Verdicts
 
@@ -535,7 +542,7 @@ strength and a reason. The condition is one of:
 
 For each suite, the **first** row whose pattern matches and whose condition holds decides whether it is taken, and how
 strongly. `required` work is never cut; `recommended` work is cut to fit the event's budget and reported as deferred.
-A workspace's type-check is dropped where its tests run, because they type-check first.
+A workspace's type-check (`typecheck/<workspace>`) is taken beside its tests, which do not type-check (CTK-JS-010).
 
 Two plans show the rules at work. A change to the gate's documentation reaches only the gate's own tests; a change
 under `ttmp/` reaches nothing:
@@ -899,7 +906,9 @@ A demand's *fingerprint* is a hash (16 hex digits) of everything its result depe
 
 - the git object ids of the files the suite declares (chapter 5);
 - how the suite runs: its definition as the configuration resolved it (argv, lister, environment, directory, report,
-  jobs, timeout, engine, prefix), but not its expectations, which are applied to the records afterwards;
+  engine, prefix), but not its expectations, which are applied to the records afterwards, nor what only schedules it:
+  its `timeout`, `minutes`, worker counts (`jobs`, `upTo`, `batch`; `{jobs}` is whatever a job was granted),
+  `memoryHeavy`, `tiers`. Raising a suite's timeout or its workers keeps the passes it has (CTK-JS-010);
 - the gate's own job code, which every job runs through;
 - the jobs' environment on the hosts of the architecture, and the worktree's `.local` configuration files, if any;
 - the workspace list (for suites run through npm), the data's pins, and the declared tools' versions.
@@ -1347,8 +1356,9 @@ r1310 test/apps/typed @x64 (job j1311 on uu): 1 item did not pass
     …
 ```
 
-The package suite is one item to the scheduler, so the ledger can only say that `test/apps/typed` failed; the log
-names the file and the test. `log ID SUITE[@ARCH]` narrows it to one demand and shows all of its jobs; `--job J` shows
+When this request ran, the package suite was one item to the scheduler, so the ledger could only say that
+`test/apps/typed` failed. Since CTK-JS-010 its items are its test files in each checks mode, so the ledger's line names
+the file and the mode (`checks-off/test/example.test.ts`), and the log names the test. `log ID SUITE[@ARCH]` narrows it to one demand and shows all of its jobs; `--job J` shows
 one job, whether or not it passed; `--tail N` shows more lines; `--item ITEM` one item. Logs are kept on their hosts for
 three days after their job ends.
 
@@ -1403,7 +1413,8 @@ FAIL  test/a @x64                          here      did not report: exited 1: T
 
 The first error line is usually the cause. When it is not, or when the job ran an older copy of the gate, which gives
 only how the job ended (`exited 1`), the log has the rest: `log ID SUITE --tail N` shows more lines of one demand. In
-this repository, a package's `npm test` stopped by its type-check before any test ran:
+this repository, a package's `npm test` stopped by its type-check before any test ran (before CTK-JS-010, when the
+tests type-checked first; the type-check is its own suite now):
 
 ```
 $ npm run -s gate -- log r1293 test/apps/typed --tail 30
@@ -1640,7 +1651,7 @@ A runner of your own keeps the contract of §3.1. In practice:
   suite's `jobs:` says what it uses everywhere. The scheduler charges what a suite was measured to use either way, so a
   runner that goes wider than its `jobs:` is not a fault, only a suite whose `jobs:` says less than it does. This
   repository's `npm test` scripts pass `CTK_TEST_JOBS` to `node --test` as `--test-concurrency` (its own option, which
-  `NODE_OPTIONS` may not carry), and their suites set it to `{jobs}`.
+  `NODE_OPTIONS` may not carry) when it is set; the gate's own runner of them, `node-tests.ts`, takes `--jobs {jobs}`.
 - **Let it use an idle machine** (CTK-041). Give the suite `upTo:` (the most workers) beside `jobs:` (the least): it
   is granted more from capacity nobody waits for, as its `{jobs}`, at its start. If its processes can run side by side
   (each writing only into its `{work}`), add `batch:`, the most items one runner process takes: the gate then runs its

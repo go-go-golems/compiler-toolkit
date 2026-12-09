@@ -104,8 +104,8 @@ below `pr` selects every suite; the planner refuses a plan that would.
 
 | suites | what | where |
 |---|---|---|
-| `test/<workspace>` | the workspace's `npm test`: records `checks-off`, `checks-on` | x64; `test/apps/wasm` and `test/apps/js` on arm64 too |
-| `typecheck/<workspace>` | `npm run check` | x64 |
+| `test/<workspace>` | the workspace's tests as its `npm test` runs them, one item per file and checks mode (`node-tests.ts`), elastic in batches of one file: records `checks-off`, `checks-on` | x64; `test/apps/wasm` and `test/apps/js` on arm64 too |
+| `typecheck/<workspace>` | `npm run check`, wherever the workspace's tests run too (they do not type-check) | x64 |
 | `check/ticket-references` | no workspace's code names a path under `ttmp/` | x64 |
 | `spec/native`, `spec/native-checked`, `spec/rt-native` | the WebAssembly spec suites v1 and v2 compiled by the machine's own backend: plain, with bounds checks, round-tripped through mid | x64 and arm64 |
 | `spec/interp`, `spec/rv32`, `spec/rv32-emu`, `spec/rt-interp`, `spec/rt-rv32-emu` | the same on the interpreter, through RV32 legalization, on the RV32 emulator; **on request** | x64 |
@@ -129,7 +129,7 @@ emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a chan
 | real-world harness (`apps/c/realworld`) | (project, engine, program, run) | `zlib/native/example/run`, key `zlib/native` |
 | bench check (`tools/bench`) | (build, kernel) | `ours/fib`, key `ours` |
 | the package ladder (`apps/js/ladder/ladder.ts`) | (rung) | `picomatch`, key `interp` |
-| package tests | none: `npm test` runs every file, one item | |
+| package tests (`node-tests.ts`, read from the workspace's `npm test` script) | (checks mode, test file) | `checks-on/test/opt.test.ts`, key `checks-on` |
 
 **The hosts:**
 
@@ -137,7 +137,7 @@ emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a chan
 |---|---|---|
 | `laptop` | this machine (`--here`) | 4 cores, no timing |
 | `uu` | `manuel@uu.local`, `~/ctk-uu` (tools/uu/README.md); the server | 16 cores (CPUs 0-15 with 16-31); two timing CPUs, 15 and 11, each holding its L3 group's 4 cores while its run runs (CTK-042) |
-| `bling` | `manuel@bling.local`, `~/ctk-arm64`; its executor started by the server over ssh | 4 cores, shared: follows its load |
+| `bling` | `manuel@bling.local`, `~/ctk-arm64`; its executor started by the server over ssh | 10 cores (its Cortex-A725, CPUs 0-4 and 10-14; the X925, 5-9 and 15-19, are other work's and timing's, CPU 7), shared: follows its load |
 
 ## Requirements and tests
 

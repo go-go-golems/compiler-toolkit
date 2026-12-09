@@ -38,7 +38,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameS
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runBatches } from './batches.ts';
+import { cpuCount, runBatches } from './batches.ts';
 import { haveStrace, outsideReads, readTraces, sparseTree, traceArgv, treeList } from './enforce.ts';
 import { filesOf } from './inputs.ts';
 import type { Resolved } from './inputs.ts';
@@ -279,6 +279,7 @@ export async function runJob(dirArg: string): Promise<number> {
         batch: j.batch!,
         workers: j.workers ?? suite!.jobs,
         allowance: join(dir, 'workers'),
+        ...(j.cpus ? { most: Math.max(1, cpuCount(j.cpus)) } : {}),
         argv: w => suite!.argv.map(subIn(w)),
         wrap: a => {
           const c = enforced ? [...traceArgv(join(enforced.trace, 't')), ...a] : a;

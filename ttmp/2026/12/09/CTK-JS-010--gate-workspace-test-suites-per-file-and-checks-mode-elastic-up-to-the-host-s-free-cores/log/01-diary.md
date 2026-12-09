@@ -1,0 +1,133 @@
+---
+Title: Diary
+Ticket: CTK-JS-010
+Status: active
+Topics:
+    - compiler
+    - gate
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-09T15:30:13.08189652-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+## 2026-12-09 — the request
+
+Verbatim, from the coordinator's brief:
+
+> You are building ticket **CTK-JS-010** in the compiler-toolkit monorepo: the gate's workspace test suites become
+> elastic while running, per test file and checks mode, growing up to the host's free cores.
+> […] The problem, measured: `test/<ws>` […] is one job with one item. […] On 2026-12-09 j2957 (apps/js, PR #50's
+> checkpoint r2956) got 4 of uu's 16 cores and kept 4 for about 19 minutes while uu was idle. The user wants it
+> parallelized, and: "can we elastically go beyond 8? might as well use the max if they are free".
+> Design first […] Gates and constraints: tools/gate's own tests in both modes […] `npm run gate -- test --base
+> origin/main` while working; at the end `plan checkpoint --base origin/main`, then `checkpoint --base origin/main
+> --suites <every suite the plan says it reaches>` on x86-64 and AArch64. […] Record in the diary […] apps/js's,
+> apps/c's and apps/wasm's test wall times on idle uu before and after, with the workers granted. […]
+
+(The brief in full is the coordinator's message of 2026-12-09; the ticket's index.md has Why, Scope and Done when.)
+
+Scope additions from the coordinator during the work, approved by the user:
+
+1. bling's cores: "the gate gets bling's 10 Cortex-A725 cores, not 4" […] "Keep `shared: true`. The X925 cores
+   10-19 stay out of the gate" […] "Check whether core 7 is an A725 in that numbering. If it is, the timing pin
+   conflicts with the gate's new cores: stop and report it to me before changing anything about timing."
+2. Then, after I reported the numbering: "Go with the 10 A725 cores, `cores: ['0','1','2','3','4','10','11','12','13',
+   '14']`, with `shared: true` kept. […] My "0-9" was wrong numbering, and "10-14 is where the other work runs" was my
+   own wording, not a pinning that exists. Core 7 stays the timing pin, outside the gate."
+3. From the user about bling: "no need to rerun after the schedule change. we'll see what it does at the next 'real'
+   run". No gate run only to measure bling.
+4. "settings that only affect scheduling must not change a job's key" (r2965 re-ran apps/js because a commit changed
+   only its `timeout` 35 → 40, key `…|79f6101a1d6ebb64` (j2957) → `…|5275a37ffae5e204` (j2966)). Also: "when your
+   branch's checkpoint is running, don't commit gate-config changes and resubmit unless the run is actually failing."
+
+## 2026-12-09 — reading the code
+
+- `.gate.d/10-suites-packages.ts`: `test/<ws>` was `npm test`, `report: 'node-test'`, `upTo: 8`, no `batch`,
+  `env: { CTK_TEST_JOBS: '{jobs}' }`; `typecheck/<ws>` had tiers `['quick']` only.
+- `src/plan.ts` dropped `typecheck/<ws>` where `test/<ws>` was picked ("they type-check first").
+- `src/scheduler.ts`: does the scheduler cap a grant at the host's cores? **No.** At a batched job's start it tries
+  `w = jobs+1 … upTo` and stops when the charge does not fit; an unmeasured charge is the width `min(w, cap(h))`, so
+  it stops growing at the host's capacity and the loop runs on to `upTo`. `resize` grows the same way (the headroom is
+  0 for a job as wide as the host). The measured charge is capped at `h.spec.cores`. Nor at the job's batches.
+- `src/remote.ts`: a shared host (bling) pins a job to the CPUs it held at its start (`float` false), so a grant that
+  grows later piles processes onto those CPUs.
+- `src/hostd.ts`: the executor runs the tree's own `agent.ts`/`job.ts` (job-side code), so `job.ts`, `batches.ts`,
+  `verdict.ts` (the client's) and `.gate.d/` changes act without a redeploy; `src/scheduler.ts` does not.
+- `inputs.ts`: the fingerprint hashes `DEFINITION = cwd, argv, list, env, report, jobs, timeout, engine, prefix`.
+
+bling, checked on the machine (`ssh manuel@bling.local 'lscpu -e; grep -E "^processor|CPU part" /proc/cpuinfo'`):
+CPU part 0xd87 (Cortex-A725) on CPUs 0-4 and 10-14, 0xd85 (Cortex-X925) on 5-9 and 15-19; MAXMHZ 2808 vs 3900; L3 0
+is CPUs 0-9 and L3 1 is 10-19. So the brief's "0-9 are the A725" was wrong; I stopped and reported before changing
+`01-hosts.ts`. No taskset or cpuset in ~/irwb-cuda's scripts. `free -g`: 121 total, 81 available.
+
+Measured start-up of a node --test process (laptop, 3 runs each): an empty test file 0.12-0.13 s, 70 MB; a small
+toolkit file 0.17 s. So one test file per runner process (`batch: 1`).
+
+Every workspace's test script parses with the runner; items per workspace (`node ../../tools/gate/node-tests.ts
+--list-items`): packages/toolkit 10 (5+5), packages/mid 16, packages/rv32 9 (off), packages/backend 8, apps/c 38
+(19+19), apps/query 7 (6 off, 1 on), apps/tensor 4 (on), apps/typed 5, apps/gb 10, apps/wasm 56 (28+28), apps/js 38
+(19+19), packages/workbench 12, apps/workbench 6, tools/bench 1, tools/bench-js 1, tools/gate 28.
+
+## 2026-12-09 — "before": the job database
+
+`npm run gate -- db "SELECT … FROM jobs WHERE family IN ('test/apps/js','test/apps/c','test/apps/wasm') AND
+end_kind='done' AND exit=0 ORDER BY started_at DESC LIMIT 30"` (run_s = ended − started; used = cpu_ms / run_ms):
+
+| job | suite | arch | host | workers | run s | peak RSS MB | cores used |
+|---|---|---|---|---|---|---|---|
+| j2955 | test/apps/js (#50's tree, 365/364) | x64 | uu | 8 | 1050 | 7282 | 3.3 |
+| j2885 | test/apps/js (321/320) | x64 | uu | 4 | 806 | 4183 | 3.34 |
+| j2714 | test/apps/js | x64 | uu | 4 | 1014 | 4152 | 3.27 |
+| j2686 | test/apps/js | x64 | uu | 4 | 519 | 2952 | 2.67 |
+| j2943 | test/apps/js | arm64 | bling | 4 | 1189 | 4188 | 2.38 |
+| j2886 | test/apps/js | arm64 | bling | 4 | 571 | 3272 | 2.67 |
+| j2935 | test/apps/c (223/223) | x64 | uu | 4 | 345 | 3611 | 4.95 |
+| j2831 | test/apps/c | x64 | uu | 4 | 381 | 3669 | 4.81 |
+| j2648 | test/apps/c | x64 | uu | 4 | 232 | 3632 | 4.85 |
+| j2940 | test/apps/wasm (276/276) | x64 | uu | 4 | 141 | 1438 | 3.31 |
+| j2649 | test/apps/wasm | x64 | uu | 4 | 96 | 1430 | 3.3 |
+| j2941 | test/apps/wasm | arm64 | bling | 4 | 99 | 1289 | 2.44 |
+
+These are on different trees and loads; the per-file times in their `inner.jsonl` (uu:~/ctk-uu/gated/jobs/0cfb9f-j…)
+are not usable: with node's concurrency a file's `ms` counts from the run's start (j2885: 8 files of checks-on at 479.6
+s). The "after" numbers come from this branch's own jobs, where each file is a process of its own.
+
+## 2026-12-09 — design, then the code
+
+Design doc: `design-doc/01-workspace-tests-per-file-and-checks-mode-elastic-up-to-the-host-s-cores.md`.
+
+- `tools/gate/node-tests.ts`: the runner (reads the workspace's `npm test` script; `--list-items`; runs GATED_ITEMS,
+  one `node --test` per mode, with `reporter.ts`; exits 0 under the gate when every item has its line).
+- `.gate.d/10-suites-packages.ts`: `test/<ws>` → the runner, `report: 'records'`, `list`, `upTo: 16`, `batch: 1`,
+  inputs + `TEST_RUNNER` (lib.ts), no npm list; `typecheck/<ws>` in every tier.
+- `src/plan.ts`: no more dropping the type-check.
+- `src/scheduler.ts`: `most(j, h) = max(cores, min(upTo, ⌈items/batch⌉, cap(h)))` at start and in `resize` — the
+  server's code: **needs a redeploy**.
+- `batches.ts`/`job.ts`: at most as many batches at once as the job's CPUs (`cpuCount(j.cpus)`).
+- `verdict.ts`: a failing key's message names its first failing items (`checks-on/test/b.test.ts: fail: …`).
+- `inputs.ts`: the definition hash leaves out `jobs` and `timeout` (scope addition 4); `ctk-inputs/5`.
+- `.gate.d/01-hosts.ts`: bling's 10 A725 cores (scope addition 2) — the server uses them **after a redeploy**.
+- Docs: user guide §3.2, §4.2, §6.1, §8.7, §9.3; config-api (`report`, `upTo`, the planner); scheduler.md; README.
+- Tests: `test/node-tests.test.ts` (new: parser, errors, items, a run of exactly GATED_ITEMS, counts per mode, the
+  failing file named in the verdict, a file with no record, this repository's scripts against its suites and the
+  shell's globs); `elastic.test.ts` (grants at most the host's cores and the batches; batches at most the CPUs;
+  the CTK-041 cases now end at 4 workers on the 4-core test host); `plan.test.ts` (the recorded plans regenerated with
+  a scratch script: every change is a `tc:` added beside a `t:`; a new test for the type-check beside the tests);
+  `same-plans.test.ts` (differences 10 and 11); `enforce.test.ts` (scheduling fields keep the fingerprint).
+
+First runs of the gate's tests, before fixing them (`node --test --test-reporter=dot test/*.test.ts`): 15 failures,
+all expected: elastic's "4 !== 6" (the old grant of 6 on a 4-core host), the recorded plans (type-checks now beside the
+tests), same-plans (the test families' definitions). After: `TK_CHECKS=0` and `TK_CHECKS=1 node --test
+test/*.test.ts`: 270 tests, 270 pass, 0 fail, each mode.
+
+`sim/config.json` not refrozen: the scenarios simulate their own frozen hosts (`sim/model.ts`, bling 4 cores) and
+suites, and pass unchanged.

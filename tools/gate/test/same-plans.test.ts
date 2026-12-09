@@ -34,6 +34,13 @@
 //      its test and type-check families and its check, bench-js, are new, the npm workspace list names it, and the plans
 //      take them where a change reaches it (difference 5's way). The one timing family, bench/timed, runs its runner
 //      too, so it reads tools/bench-js and what that reads (apps/js); taken out, its inputs are as before.
+//  10. CTK-JS-010 runs each workspace's tests per file and checks mode (tools/gate/node-tests.ts, a lister, batches of
+//      one): the test families' definitions differ, they read the runner and its reporter and no longer run through npm
+//      (no npm workspace list), and their demands are listed on a host (`itemize`). The type-check is no longer dropped
+//      where the workspace's tests run, and is in every tier: taken out where the same request tests its workspace (the
+//      rule before), the plans are as before.
+//  11. CTK-JS-010 also took what only schedules a suite (its jobs and timeout) out of the definition its fingerprint
+//      hashes: every family's definition hash differs. Taken out, the families are as before.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -84,6 +91,26 @@ function elastic(key: string, f: Record<string, unknown>): Record<string, unknow
   return { ...rest, ...(i && typeof i === 'object' ? { inputs: { ...(i as object), definition: '(CTK-041)' } } : {}), ...(TORTURE(key) ? { cores: '(CTK-041)' } : {}) };
 }
 
+/** difference 10: a test family as it was before CTK-JS-010 (the runner's inputs, the npm list and the listing out) */
+const RUNNER = ['tools/gate/node-tests.ts', 'tools/gate/reporter.ts'];
+function perFile(key: string, f: Record<string, unknown>): Record<string, unknown> {
+  if (key.startsWith('typecheck/')) return { ...f, tiers: '(CTK-JS-010)' };
+  if (!key.startsWith('test/')) return f;
+  const { itemize: _i, preemptibleListed: _p, preemptible: _q, ...rest } = f;
+  const i = rest['inputs'] as { globs?: string[]; npm?: unknown } | undefined;
+  return { ...rest, ...(i && typeof i === 'object' ? { inputs: { ...i, ...(i.globs ? { globs: i.globs.filter(g => !RUNNER.includes(g)) } : {}), npm: '(CTK-JS-010)' } } : {}), ...('itemized' in rest ? { itemized: '(CTK-JS-010)' } : {}) };
+}
+/** difference 11: the definition hash, without the scheduling fields since CTK-JS-010 */
+function definition(f: Record<string, unknown>): Record<string, unknown> {
+  const i = f['inputs'] as Record<string, unknown> | undefined;
+  return i && typeof i === 'object' && 'definition' in i ? { ...f, inputs: { ...i, definition: '(CTK-JS-010: hashed without jobs and timeout)' } } : f;
+}
+/** difference 10: a type-check the same request tests the workspace of (the planner dropped it before) */
+const testedAlready = (ds: Record<string, unknown>[]) => (d: Record<string, unknown>) => {
+  const f = d['family'] as string;
+  return !(f.startsWith('typecheck/') && ds.some(x => x['family'] === `test/${f.slice('typecheck/'.length)}`));
+};
+
 function after(): Snap {
   const cat = catalogue();
   const cases = [...PRS.map(p => ({ name: p.name, files: p.files, roots: p.roots })), ...ONE_FILE.map(f => ({ name: f, files: [f], roots: {} }))];
@@ -97,23 +124,30 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
   const families = s.families
     .filter(f => !GONE.includes(f['key'] as string) && !ADDED.includes(f['key'] as string))
     .map(f => {
-      if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
+      if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return perFile(f['key'] as string, { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] });
       const i = f['inputs'] as { globs?: string[]; npm: string[] | null };
       const globs = i.globs ? { globs: i.globs.filter(g => g !== MOVED_GLOB) } : {};
-      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, ...globs, npm: i.npm?.filter(w => w !== GATED_NPM && !ADDED_NPM.includes(w)) ?? null } });
-      return f['key'] === 'bench/timed' ? { ...timedJs(g), timeoutMin: '(CTK-042)' } : g;
+      const g = perFile(f['key'] as string, elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, ...globs, npm: i.npm?.filter(w => w !== GATED_NPM && !ADDED_NPM.includes(w)) ?? null } }));
+      return definition(f['key'] === 'bench/timed' ? { ...timedJs(g), timeoutMin: '(CTK-042)' } : g);
     });
   const demand = (j: number) => {
     const d = JSON.parse(s.demands[j]!) as Record<string, unknown>;
     if (REDEFINED.includes(d['family'] as string)) return { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], suite: d['suite'] };
     if (CHANGED.includes(d['family'] as string)) return { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] };
-    const e = elastic(d['family'] as string, { ...d, needs: needs(d['needs']) });
+    const e = perFile(d['family'] as string, elastic(d['family'] as string, { ...d, needs: needs(d['needs']) }));
     return d['family'] === 'bench/timed' ? { ...e, timeoutMs: '(CTK-042)' } : e;
   };
   const plans = s.plans.map(p => ({
     ...p,
     ...(p.onRequest ? { onRequest: p.onRequest.filter(n => !GONE.includes(n) && !ADDED.includes(n)) } : {}),
-    ...(p.requests ? { requests: p.requests.map(r => ({ ...r, demands: r.demands.map(demand).filter(d => !GONE.includes(d['family'] as string) && !ADDED.includes(d['family'] as string)) })) } : {}),
+    ...(p.requests
+      ? {
+          requests: p.requests.map(r => {
+            const ds = r.demands.map(demand).filter(d => !GONE.includes(d['family'] as string) && !ADDED.includes(d['family'] as string));
+            return { ...r, demands: ds.filter(testedAlready(ds)) };
+          }),
+        }
+      : {}),
   }));
   return { families, plans };
 }

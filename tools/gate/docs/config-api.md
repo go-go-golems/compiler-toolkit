@@ -148,7 +148,7 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `report` | `Report` | yes |  |
 | `arch` | `Arch[]` | yes | the architectures it is checked on; each maps to one host of the run |
 | `jobs` | `number` | yes | the cores a job of it is given, and its runner's parallelism (`{jobs}` in `argv`). The scheduler counts what the suite was measured to use, its charge (`scheduler.md`; CTK-040), and a job may run on every gate CPU of a host that is not shared: take parallelism from `{jobs}`, not from the CPU count. With `upTo`, the least it is granted |
-| `upTo` | `number` |  | elastic (CTK-041): the most workers a job may be granted when its host has room nobody waits for (at least `jobs`). Without `batch` the grant is fixed at the job's start and is its `{jobs}`; it is granted extras only when its family was measured, and at most half of what is spare beside its least. With `batch` the grant changes while it runs |
+| `upTo` | `number` |  | elastic (CTK-041): the most workers a job may be granted when its host has room nobody waits for (at least `jobs`). Without `batch` the grant is fixed at the job's start and is its `{jobs}`; it is granted extras only when its family was measured, and at most half of what is spare beside its least. With `batch` the grant changes while it runs. Whatever `upTo` says, a grant is at most the cores the host may use now (less what timed runs hold) and the batches the job's items make (CTK-JS-010), and a batched job runs at most as many batches at once as the CPUs it was given (a shared host pins it to the cores it held at its start): set `upTo` to the largest host's cores for "as many as are free" |
 | `batch` | `number` |  | elastic while running (CTK-041; needs `upTo`, a lister and `report: 'records'`): the job's items run in runner processes of at most this many, each with GATED_ITEMS naming its items, a results file and a `{work}` of its own, and `{jobs}` 1; as many at once as the job's grant. The runner must run exactly GATED_ITEMS, write only into `{work}` (or a temporary directory of its own), and be safe beside another process of itself. Pick it from the runner's start-up cost: a batch should spend most of its time on items |
 | `minutes` | `number` | yes | expected wall time on uu, for the packing order |
 | `timeout` | `number` | yes | killed (its process group) after this long |
@@ -169,8 +169,10 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 - **`report`** is how the gate gets the suite's results:
   - `'records'`: the runner appends one `ctk-records/2` line per item to the file `GATED_RESULTS` names (the user
     guide, §3);
-  - `'node-test'`: `npm test` with the gate's `node:test` reporter (`reporter.ts`) injected through `NODE_OPTIONS`,
-    which writes one line per test file and checks mode (record keys `checks-off`, `checks-on`);
+  - `'node-test'`: a `node --test` command run whole (`stress/js-gc`), with the gate's `node:test` reporter
+    (`reporter.ts`) injected through `NODE_OPTIONS`, which writes one line per test file and checks mode (record keys
+    `checks-off`, `checks-on`). A workspace's tests are `'records'` through `node-tests.ts` instead, one item per file
+    and mode, so that they can be elastic (CTK-JS-010);
   - `'exit'`: no records of its own; one record `ok` from the exit status (a type-check).
 - **`timeout`** and **`minutes`** are in minutes. `minutes` is an estimate for ordering and budgets; `timeout` stops
   the job's process group.
@@ -388,7 +390,7 @@ does not declare is refused when planned. `g.event.replace`, `.remove` and `.get
   demand carries it in `--json`.
 
 For each suite, the planner uses the **first** row whose patterns match it and whose condition holds. A type-check
-(`typecheck/<ws>`) is dropped where that workspace's tests (`test/<ws>`) run, because they type-check first.
+(`typecheck/<ws>`) is taken by its own rows, beside the workspace's tests: they do not type-check (CTK-JS-010).
 
 **Checks:**
 

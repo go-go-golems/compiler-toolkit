@@ -26,13 +26,16 @@ export default (g: GateConfig) => {
     root: '~/ctk-uu',
     envFile: '~/ctk-uu/env',
     env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
-    cores: Array.from({ length: 12 }, (_, c) => `${c},${c + 16}`),
+    // the first two L3 groups (cores 0-7 and their siblings 16-23); the other two are reserved for timed runs
+    cores: Array.from({ length: 8 }, (_, c) => `${c},${c + 16}`),
     thirdParty: '~/ctk-uu/_third_party',
-    timing: true,
+    // CTK-042: two timed runs at once, each on a CPU of its own L3 group (CPU 15: cores 12-15; CPU 11: cores 8-11),
+    // tools/uu/timed.sh taking the first whose lock is free
+    timing: { cpus: [15, 11] },
     // CTK-029 phase 5's calibration (ttmp/2026/12/07/CTK-029--*/scripts/02-quiet-calibration.sh): clang kernels on the
     // reserved CPU moved by no more than the machine's own drift (<= 2.7 %) beside 4 or 12 cores of gate work, the
-    // torture corpus included. So all 12 of gated's cores may run beside a timed run; memory-heavy jobs still wait.
-    quietCores: 12,
+    // torture corpus included. So all of gated's cores may run beside a timed run; memory-heavy jobs still wait.
+    quietCores: 8,
   });
   g.host({
     name: 'bling',

@@ -133,7 +133,7 @@ emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a chan
 | host | how | budget |
 |---|---|---|
 | `laptop` | this machine (`--here`) | 4 cores, no timing |
-| `uu` | `manuel@uu.local`, `~/ctk-uu` (tools/uu/README.md); the server | 12 cores (CPUs 0-11 with 16-27); the reserved timing CPUs |
+| `uu` | `manuel@uu.local`, `~/ctk-uu` (tools/uu/README.md); the server | 8 cores (CPUs 0-7 with 16-23); two timing CPUs, 15 and 11, each in a reserved L3 group (CTK-042) |
 | `bling` | `manuel@bling.local`, `~/ctk-arm64`; its executor started by the server over ssh | 4 cores, shared: follows its load |
 
 ## Requirements and tests

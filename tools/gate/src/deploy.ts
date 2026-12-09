@@ -82,7 +82,8 @@ export function hostSpec(h: Host): HostSpec {
     arch: h.arch,
     cores: h.cores.length,
     ...(h.cores.length && cpuList(h.cores[0]!).length > 1 ? { threadsPerCore: cpuList(h.cores[0]!).length } : {}),
-    ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
+    // one unit of `timing` per reserved CPU: as many timed runs at once (CTK-042)
+    ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: h.timing.cpus.length } : {}), ...h.exclusive } } : {}),
     ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
   };
 }

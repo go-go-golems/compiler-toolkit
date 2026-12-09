@@ -17,6 +17,7 @@
 //      libc-test suites a range and batches, and the torture corpus's least is 2 cores (it was 4). Their definitions
 //      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
 //      pick them is the same.
+//   5. the timed family's timeout is 60 minutes (CTK-042): a full run takes about 36, and 20 killed each one once.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -66,11 +67,14 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
     .map(f => {
       if (CHANGED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
       const i = f['inputs'] as { npm: string[] | null };
-      return elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM) ?? null } });
+      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM) ?? null } });
+      return f['key'] === 'bench/timed' ? { ...g, timeoutMin: '(CTK-042)' } : g;
     });
   const demand = (j: number) => {
     const d = JSON.parse(s.demands[j]!) as Record<string, unknown>;
-    return CHANGED.includes(d['family'] as string) ? { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] } : elastic(d['family'] as string, { ...d, needs: needs(d['needs']) });
+    if (CHANGED.includes(d['family'] as string)) return { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] };
+    const e = elastic(d['family'] as string, { ...d, needs: needs(d['needs']) });
+    return d['family'] === 'bench/timed' ? { ...e, timeoutMs: '(CTK-042)' } : e;
   };
   const plans = s.plans.map(p => ({
     ...p,

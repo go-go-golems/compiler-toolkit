@@ -117,8 +117,10 @@ export interface Host {
   cores: string[];
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
   thirdParty?: string;
-  /** gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource */
-  timing?: boolean;
+  /** gated (CTK-029, CTK-042): the CPUs reserved for timed runs (tools/uu/timed.sh), one timed run on each at once:
+   * the `timing` resource has as many units. tools/uu/timed.sh takes the first whose lock is free (the first CPU's is
+   * ~/ctk-uu/.timing.lock, another's ~/ctk-uu/.timing.CPU.lock), and keeps its L3 group idle */
+  timing?: { cpus: number[] };
   /** gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) */
   quietCores?: number;
   /** gated: other projects share it, so the cores it may use follow its load (design §6.5) */

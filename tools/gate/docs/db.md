@@ -135,7 +135,7 @@ sends (`usage`), and writes them to the job's directory as `usage.json`.
 The host figures come from `/proc/stat`, read by the executor with each load sample (`HostCpu` in `src/usage.ts`). For
 each CPU, `busy` is `user + nice + system + irq + softirq + steal`, and idle is `idle + iowait`. The busy fractions
 are summed over the host's CPUs (`busy`) and over the gate's (`busy_gate`: the union of the host's `cores` lists, on uu
-CPUs 0–11 and 16–27).
+CPUs 0–7 and 16–23 since CTK-042, 0–11 and 16–27 before).
 
 They count everything on those CPUs: jobs, processes that escaped a job's tree, the executor, other users. So
 `busy_gate` minus the running jobs' `used_cores` is the CPU no job accounts for.

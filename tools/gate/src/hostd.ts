@@ -109,6 +109,12 @@ export interface Tracked {
 const ORPHAN_GRACE_MS = 30_000;
 const DAY = 86_400_000;
 
+/** the lock file of each timing CPU, as tools/uu/timed.sh takes them: the first CPU's is `.timing.lock` (every timed run's
+ * before CTK-042, so a tree's older script and a new one never time on it at once), another's `.timing.CPU.lock` */
+export function timingLocks(cpus: number[], dir: string): string[] {
+  return cpus.map((c, k) => join(dir, k === 0 ? '.timing.lock' : `.timing.${c}.lock`));
+}
+
 export class Hostd {
   readonly host: Host;
   readonly root: string;
@@ -125,14 +131,14 @@ export class Hostd {
   /** the host's CPUs between load samples: all, and the gate's (its `cores`), design §5.4b */
   private hostCpu: HostCpu | null = null;
 
-  /** the timing lock of a host with `timing` (tools/uu/timed.sh holds it while it measures), and whether it was held at
-   * the last look: the scheduler keeps the host quiet only then (CTK-040 design §3.6) */
-  private readonly lockPath: string | null;
+  /** the timing locks of a host with `timing`, one per reserved CPU (tools/uu/timed.sh holds one while it measures), and
+   * whether any was held at the last look: the scheduler keeps the host quiet only then (CTK-040 design §3.6, CTK-042) */
+  private readonly lockPaths: string[];
   private lockHeld: boolean | null = null;
 
-  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string>; timingLock?: string } = {}) {
+  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string>; timingLocks?: string[] } = {}) {
     this.host = host;
-    this.lockPath = o.timingLock ?? (host.timing ? join(homedir(), 'ctk-uu', '.timing.lock') : null);
+    this.lockPaths = o.timingLocks ?? (host.timing ? timingLocks(host.timing.cpus, join(homedir(), 'ctk-uu')) : []);
     this.trees = o.trees ?? {};
     this.root = expand(o.root ?? host.root);
     this.jobsDir = join(this.root, 'gated', 'jobs');
@@ -164,7 +170,7 @@ export class Hostd {
     this.timers.push(setInterval(() => this.sample(), 10_000));
     this.timers.push(setInterval(() => this.measure(), 1_000));
     this.timers.push(setInterval(() => this.prune(), 3_600_000));
-    if (this.lockPath) {
+    if (this.lockPaths.length) {
       this.watchLock();
       this.timers.push(setInterval(() => this.watchLock(), 1_000));
     }
@@ -260,7 +266,9 @@ export class Hostd {
     if (!this.complete(j.tree, tree) || !existsSync(join(tree, j.run.tool, 'job.ts'))) return end(`the tree ${j.tree} is not on ${this.host.name}${existsSync(tree) ? ` (incomplete, or without ${j.run.tool}/job.ts)` : ''}`);
     const now = new Date();
     if (!this.trees[j.tree]) utimesSync(join(tree, '.complete'), now, now); // in use: not pruned
-    writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env: this.host.env }));
+    // a host with timing CPUs tells its jobs which (tools/uu/timed.sh picks the first whose lock is free, CTK-042)
+    const env = this.host.timing ? { ...this.host.env, CTK_UU_TIMING_CPUS: this.host.timing.cpus.join(' ') } : this.host.env;
+    writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env }));
     if (j.batch && j.workers) writeAllowance(join(dir, 'workers'), j.workers);
     const log = openSync(join(dir, 'agent.log'), 'a');
     // detached: a session of its own (setsid), so it outlives this process and the connection
@@ -378,8 +386,9 @@ export class Hostd {
   /** a sample of each running job's process tree (usage.ts): one read of /proc for all of them */
   /** a change of the timing lock, reported at once */
   watchLock(): void {
-    if (!this.lockPath) return;
-    const pid = readLockHolder(this.lockPath);
+    if (!this.lockPaths.length) return;
+    const pids = this.lockPaths.map(p => readLockHolder(p));
+    const pid = pids.find(x => x !== null) ?? null;
     const held = pid !== null;
     if (held === this.lockHeld) return;
     this.lockHeld = held;

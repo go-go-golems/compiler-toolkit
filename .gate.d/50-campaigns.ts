@@ -39,7 +39,8 @@ export default (g: GateConfig) => {
     arch: ['x64', 'arm64'],
     jobs: 0,
     minutes: 6,
-    timeout: 20,
+    // a full run (40 workloads, 3 builds, 5 rounds) takes about 36 minutes: 20 killed every one once (CTK-042)
+    timeout: 60,
     items: ['timed'],
     workspaces: ['tools/bench'],
     inputs: { paths: ['tools/uu/timed.sh', 'tools/uu/calib.c'], tools: ['node', 'cc', 'clang', 'gcc', 'make'] },

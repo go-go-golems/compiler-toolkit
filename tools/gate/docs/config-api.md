@@ -289,7 +289,7 @@ the declaration is *complete* is not checked at load time: an enforced run check
 | `env` | `Record<string, string>` | yes | every job's environment on top of the host's (`~/` expanded there) |
 | `cores` | `string[]` | yes | the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The scheduler's budget is their number, against which it counts each job's charge (CTK-040). On a host that is not `shared`, a job may run on all of them and the kernel spreads it; on a shared host it runs pinned to as many as it is wide, its own while it runs. Either way the cores it was given are its lanes on the dashboard. |
 | `thirdParty` | `string` |  | the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks |
-| `timing` | `boolean` |  | gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource |
+| `timing` | `{ cpus: number[] }` |  | gated (CTK-029, CTK-042): the CPUs reserved for timed runs (tools/uu/timed.sh), one timed run on each at once: the `timing` resource has as many units. Jobs see them as `CTK_UU_TIMING_CPUS`; timed.sh takes the first whose lock is free (the first CPU's `~/ctk-uu/.timing.lock`, another's `~/ctk-uu/.timing.CPU.lock`), and the executor reads the locks to know a run measures. Checked: at least one, each a CPU number once |
 | `quietCores` | `number` |  | gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) |
 | `shared` | `boolean` |  | gated: other projects share it, so the cores it may use follow its load (design §6.5) |
 | `node` | `string` |  | gated: the node to run its executor and agents with (default `node` on its PATH) |
@@ -306,8 +306,8 @@ g.host({ name: 'laptop', arch: 'x64', root: '~/.cache/ctk-gate', env: {}, cores:
 g.host({
   name: 'uu', arch: 'x64', ssh: 'manuel@uu.local', root: '~/ctk-uu', envFile: '~/ctk-uu/env',
   env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
-  cores: Array.from({ length: 12 }, (_, c) => `${c},${c + 16}`),
-  thirdParty: '~/ctk-uu/_third_party', timing: true, quietCores: 12,
+  cores: Array.from({ length: 8 }, (_, c) => `${c},${c + 16}`),
+  thirdParty: '~/ctk-uu/_third_party', timing: { cpus: [15, 11] }, quietCores: 8,
 });
 g.host({ name: 'bling', arch: 'arm64', ssh: 'manuel@bling.local', root: '~/ctk-arm64',
          env: { CTK_THIRD_PARTY: '~/ctk-arm64/_third_party' }, cores: ['0', '1', '2', '3'],

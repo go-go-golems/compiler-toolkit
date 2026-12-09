@@ -18,6 +18,7 @@
 // A constant that is not exact is kept as `{ kind: 'inexact' }` with its text; the translator refuses an instruction
 // that needs its value.
 
+import { createHash } from 'node:crypto';
 import { decodeAll, printInstr } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { parseListing } from './listing.ts';
@@ -50,6 +51,8 @@ export type LiteralValue =
 export interface BytecodeFunction {
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;
+  /** the function id that profiles and trace-repl key it by (functionKey): stable while its bytecode is */
+  key: string;
   name: string;
   address: string;
   /** the number of parameters, the receiver included (V8's "Parameter count") */
@@ -131,6 +134,17 @@ export function parseConstant(text: string): Constant {
   return { kind: 'inexact', what: 'a constant V8 prints only the kind of', text: body };
 }
 
+/**
+ * A function's id across runs and tools (CTK-JS-012 design-doc/01 §4.3, TRACE-002 §5.4): its name as the listing prints
+ * it, `#`, and the first 12 hex digits of the SHA-256 of its bytecode bytes (`point#3f9a0c41d2e7`; `#…` for the
+ * program's own function, whose name is empty). apps/js's own names (`f0`, `point#2`) change when functions are added;
+ * this one changes only when the function's bytecode does. importProgram appends `.k`, the rank in the listing's order,
+ * when a name and digest occur more than once in a program.
+ */
+export function functionKey(name: string, bytes: readonly number[]): string {
+  return `${name}#${createHash('sha256').update(Uint8Array.from(bytes)).digest('hex').slice(0, 12)}`;
+}
+
 /** One function of a listing, decoded, cross-checked with V8's text and verified (verify.ts); `id` names it. */
 export function importFunction(raw: RawFunction, id: string): BytecodeFunction {
   const bytes = raw.instrs.flatMap(i => i.bytes);
@@ -154,7 +168,7 @@ export function importFunction(raw: RawFunction, id: string): BytecodeFunction {
     if (got !== want) throw new ImportError(`${id} @${ins.offset}: decoded as «${got}», V8 printed «${want}»`);
     if (line.pos !== null) positions.set(ins.offset, line.pos);
   });
-  const f: BytecodeFunction = { id, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
+  const f: BytecodeFunction = { id, key: functionKey(raw.name, bytes), name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
   // the instructions fit together: jumps, registers, constants and handlers (verify.ts)
   const problems = verifyFunction(f, raw.instrs.map(i => i.text));
   if (problems.length) throw new ImportError(`${id} ${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`);
@@ -226,6 +240,17 @@ export function importProgram(listing: string, source?: string): Program {
     return f;
   };
   const root = visit(rootRaw, 'main');
+  // function keys that repeat (the same name and bytecode twice) get their rank in the listing's order
+  const listed = raws.filter(r => byAddress.get(r.address) === r && functions.has(r.address)).map(r => functions.get(r.address)!);
+  const seen = new Map<string, number>();
+  for (const f of listed) seen.set(f.key, (seen.get(f.key) ?? 0) + 1);
+  const rank = new Map<string, number>();
+  for (const f of listed)
+    if (seen.get(f.key)! > 1) {
+      const k = (rank.get(f.key) ?? 0) + 1;
+      rank.set(f.key, k);
+      f.key = `${f.key}.${k}`;
+    }
   if (source !== undefined) recoverConstants(functions, root, parents, source);
   return { strict: modes[0] === 'strict', root, functions };
 }

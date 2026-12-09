@@ -25,6 +25,9 @@ npm run js -- call     corpus/gcd.listing gcd 48.5 18   # one call on every engi
 npm run js -- wasm     corpus/sum.listing -o sum.wasm
 npm run js -- rtq check                          # check the runtime's rtq sources (runtime/), or the files given
 npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq to mid (--tagging i32|i64)
+npm run js -- profile  corpus/profiles.listing -o p.json   # a training run on ign, recorded: ctk-js-profile/1
+npm run js -- profile  show p.json                # a profile as text (merge A.json B.json -o C.json: runs merged)
+npm run js -- run      corpus/profiles.listing --whole --profile p.json --stats   # compiled with a profile
 ```
 
 | Stage | File | What it does |
@@ -40,6 +43,7 @@ npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq t
 | checks | `src/checks.ts` | removes the checks that the facts of dominating branches make impossible |
 | mid | `src/lower.ts` | tjs to mid: each op a fixed sequence of mid ops, each failed check a trap, each generic op a call of its builtin; one module per program with the builtins, the heap's fixed objects and the program's constants |
 | boundary | `src/boundary.ts` | the entry the interpreter calls a generic version through: values cross as (kind, double) pairs |
+| profile | `src/profile.ts` | training-run profiles (CTK-JS-014; CTK-JS-012 design-doc/01 §4): the ign interpreter, given a `ProfileRecorder`, records per feedback slot the kinds of operands and results, call targets by function key, receivers as map paths, holders, keyed accesses' holes and bounds, and per function its calls and back edges; the format `ctk-js-profile/1` (function keys: name and the SHA-256 of the bytecode, `program.ts`), reading, merging runs, and matching a profile with a program's functions for `compileWhole(module, { profile })` |
 | tier | `src/tier.ts` | the program's module on an engine (WebAssembly in this process, native code, mid's interpreter), for the interpreter to call first: the int32 version, then the generic one |
 | whole | `src/whole.ts`, `src/engines.ts` | a whole program: ign to tjs (every function, the uniform calling convention), the runtime, the image and the function table in one module with `_start`; run as a WASI command on apps/wasm's runners |
 | image | `src/image.ts`, `src/builtins.ts`, `src/numtables.ts`, `src/math.ts`, `src/mathtables.ts` | the heap image a whole program starts with: internalized strings and the string table, the built-in objects (global object, console, prototypes, constructors, `Math`), shared function infos, the number conversions' and `Math`'s tables |

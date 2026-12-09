@@ -23,6 +23,10 @@
 //                                      skips it); values are JSON (1.5, true, null) or undefined
 //   coverage <program.js>              which functions each policy compiles, and why the others are refused
 //   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
+//   profile <program.js> [-o P.json]   a training run (CTK-JS-014): the program on the ign interpreter with a recorder;
+//                                      prints the profile as text, writes it as ctk-js-profile/1 with -o
+//   profile show P.json …              profiles as text; `profile merge A.json B.json … -o C.json` merges runs
+//   --profile P.json                   (run --whole) compile with a profile; --stats says how it matched
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -46,13 +50,26 @@ import { runWhole } from './engines.ts';
 import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
 import { translate } from './translate.ts';
+import { describeMatch, describeProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
+if (process.argv[2] === 'profile' && (process.argv[3] === 'show' || process.argv[3] === 'merge')) {
+  const args = process.argv.slice(4);
+  const out = args.includes('-o') ? args[args.indexOf('-o') + 1] : undefined;
+  const ps = args.filter((a, i) => a !== '-o' && args[i - 1] !== '-o').map(f => readProfile(readFileSync(f, 'utf8')));
+  if (process.argv[3] === 'show') for (const p of ps) console.log(describeProfile(p));
+  else {
+    const m = mergeProfiles(...ps);
+    if (out) writeFileSync(out, writeProfile(m));
+    else console.log(describeProfile(m));
+  }
+  process.exit(0);
+}
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const flag = (name: string): boolean => rest.includes(name);
 const value = (name: string): string | undefined => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
-const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o');
+const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o' && rest[i - 1] !== '--profile');
 if (!cmd || !file) {
   console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
   process.exit(2);
@@ -85,9 +102,15 @@ if (cmd === 'bytecode') {
   const gcOptions = () => ({ interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined });
   if (cmd === 'ir') {
     for (const f of module.fns) if (!positional[0] || f.name === positional[0]) f.print();
+  } else if (cmd === 'profile') {
+    const p = recordProfile(module, { write: text => process.stdout.write(text), label: file });
+    console.error(describeProfile(p));
+    if (value('-o')) writeFileSync(value('-o')!, writeProfile(p));
   } else if (cmd === 'run' && flag('--whole')) {
-    const p = compileWhole(module, { gc: gcOptions() });
+    const profile = value('--profile');
+    const p = compileWhole(module, { gc: gcOptions(), ...(profile ? { profile: readProfile(readFileSync(profile, 'utf8')) } : {}) });
     if (flag('--stats')) {
+      if (p.profile) console.error(describeMatch(p.profile));
       console.error(`compiled whole: ${p.compiled.length} functions; refused ${p.rejected.size}; closures of functions without IR ${p.withoutIR.length}`);
       for (const [f, why] of p.rejected) console.error(`  refused ${f}: ${why}`);
       for (const f of p.withoutIR) console.error(`  without IR: ${f}`);

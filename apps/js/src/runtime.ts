@@ -7,7 +7,7 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { TkError } from '@go-go-golems/compiler-toolkit';
 import { HOLE, InternalError, declaredParams } from './ir.ts';
 import { UnsupportedError } from './translate.ts';
-import type { IgnIR } from './ir.ts';
+import type { FeedbackRecorder, IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
   /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
@@ -36,6 +36,8 @@ export interface IgnRuntime {
   raise(v: unknown): void;
   /** V8's pending message (SetPendingMessage): set it to `v`, return what it was */
   swapMessage(v: unknown): unknown;
+  /** the recorder of a training run's feedback (profile.ts), when one is recording */
+  feedback?: FeedbackRecorder | null;
 }
 
 /** a context: the variables of one scope that closures share. V8's slot numbers are kept (its first two are its own). */
@@ -62,6 +64,10 @@ const NONE: unique symbol = Symbol('no pending exception') as never;
 /** the context each closure was made in: beside the function object, not on it, where a program could see it
  * (`Object.assign(f, g)` copies symbol-keyed properties too: picomatch does it) */
 const CONTEXTS = new WeakMap<object, HostContext>();
+/** the IR function each closure runs, beside it for the same reason */
+const FUNCTIONS = new WeakMap<object, string>();
+/** the IR function a closure of the host runtime runs (undefined for any other value) */
+export const closureFunction = (closure: unknown): string | undefined => ((typeof closure === 'function' ? FUNCTIONS.get(closure) : undefined));
 type Closure = (...args: unknown[]) => unknown;
 
 export class HostRuntime implements IgnRuntime {
@@ -90,6 +96,8 @@ export class HostRuntime implements IgnRuntime {
   /** the exception an `eh` op caught, until its handler takes it */
   declare pending: unknown;
   declare message: unknown;
+  /** the recorder of a training run's feedback (profile.ts), or null */
+  declare feedback: (FeedbackRecorder & { invoke(fn: string): void }) | null;
 
   constructor(module: ModuleOf<IgnIR>, global: object = globalThis) {
     this.module = module;
@@ -105,6 +113,7 @@ export class HostRuntime implements IgnRuntime {
     this.calls = new Map();
     this.pending = NONE;
     this.message = HOLE;
+    this.feedback = null;
   }
 
   pend(e: unknown): void {
@@ -206,6 +215,7 @@ export class HostRuntime implements IgnRuntime {
         }
       }
       rt.calls.set(fn, (rt.calls.get(fn) ?? 0) + 1);
+      rt.feedback?.invoke(fn);
       const receiver = rt.strict || isObject(this) ? this : this === undefined || this === null ? rt.global : Object(this);
       const actual: unknown[] = [closure, receiver];
       for (let i = 0; i < declared; i++) actual.push(args[i]);
@@ -213,6 +223,7 @@ export class HostRuntime implements IgnRuntime {
       return rt.module.run(fn, actual, rt);
     } as Closure;
     CONTEXTS.set(closure, context as HostContext);
+    FUNCTIONS.set(closure, fn);
     Object.defineProperty(closure, 'name', { value: functionNameOf((f.meta.name as string | undefined) ?? ''), configurable: true });
     Object.defineProperty(closure, 'length', { value: declared, configurable: true });
     return closure;

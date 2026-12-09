@@ -16,7 +16,9 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   // CTK-JS-004's (design-doc/01 §9, §7.3, §7.4, §7.6)
   'closures', 'text', 'bits', 'machine', 'arrays', 'objects', 'shapes', 'forin', 'strict', 'inspect', 'order', 'maps',
   // the integration with CTK-JS-006's engine (design-doc/01 §13.15) and PR #50's review (§13.17, §13.18)
-  'regexps', 'indexed'];
+  'regexps', 'indexed',
+  // CTK-JS-014's: what a training run's profile records
+  'profiles'];
 
 // a program compiled once for the tests that use it, and dropped after its last use: a whole program carries the whole
 // runtime, and the corpus's programs together outgrow the test process's heap (4 GB)

@@ -32,6 +32,8 @@ import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
+import { matchProfile } from './profile.ts';
+import type { Profile, ProfileMatch } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { ARG_REP, GENERIC_BINARY, GENERIC_UNARY, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
@@ -61,10 +63,14 @@ export interface WholeSpeculation {
   tjs: ModuleOf<TjsIR>;
   /** the functions not compiled, and why (the first op each refuses) */
   rejected: Map<string, string>;
+  /** the profile compiled with, matched with the program's functions (profile.ts): read, not acted on yet (CTK-JS-014 S1) */
+  profile: ProfileMatch | null;
 }
 
-/** Translate every function of a program to tjs for a whole program. */
-export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
+/** Translate every function of a program to tjs for a whole program. `profile`: a training run's (profile.ts), whose
+ * entries are found for the program's functions by key; nothing speculates on them yet. */
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { profile?: Profile } = {}): WholeSpeculation {
+  const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   // block and catch contexts: ign does not know their size; the most slots any function uses
@@ -80,7 +86,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
       rejected.set(f.name, e.message);
     }
   }
-  return { tjs, rejected };
+  return { tjs, rejected, profile };
 }
 
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number): void {
@@ -267,6 +273,8 @@ export interface WholeProgram {
   compiled: string[];
   rejected: Map<string, string>;
   withoutIR: string[];
+  /** the profile compiled with, matched with the program's functions (null: none) */
+  profile: ProfileMatch | null;
 }
 
 /** the JavaScript name of a function a closure names: its listing's name, or the name of one never compiled. V8's
@@ -279,9 +287,9 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
 };
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI). `gc`: the collector's options (rtq/gc.ts: the
- * stress mode's interval, the heap verifier). */
-export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } = {}): WholeProgram {
-  const { tjs, rejected } = speculateWhole(module);
+ * stress mode's interval, the heap verifier); `profile`: a training run's profile (speculateWhole). */
+export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions; profile?: Profile } = {}): WholeProgram {
+  const { tjs, rejected, profile } = speculateWhole(module, { profile: opts.profile });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -331,7 +339,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
   const { ir, shell, names } = m.finish();
   keepRoots(ir, m);
   removeDeadFunctions(shell, ir);
-  return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR };
+  return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR, profile };
 }
 
 

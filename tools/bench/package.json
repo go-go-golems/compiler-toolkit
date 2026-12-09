@@ -5,6 +5,12 @@
   "description": "The benchmark runner: workloads (apps/wasm's kernels, apps/c/realworld's workloads) x builds x engines, in rounds, into one results format",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./results": "./results.ts",
+    "./stats": "./stats.ts",
+    "./runner": "./runner.ts",
+    "./package.json": "./package.json"
+  },
   "engines": {
     "node": ">=22.18"
   },

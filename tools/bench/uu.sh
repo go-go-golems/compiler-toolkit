@@ -6,6 +6,7 @@
 # .csv and timed.sh's .state.txt, from ~/ctk-uu/results/) come back to OUT. gated's `timing` resource is the queue:
 # `npm run gate -- explain ID` says what a timed run waits for.
 #   tools/bench/uu.sh LABEL [bench options…]     e.g. tools/bench/uu.sh kernels-1 --rounds 3
+#   tools/bench/uu.sh LABEL bench-js [options…]  the JS benchmarks instead (tools/bench-js/uu.sh does it)
 #   OUT=DIR   where the results come back (default tools/bench/out/results)
 # Program workloads build inside the timed command (their run commands come from the build); kernels build before it.
 set -euo pipefail

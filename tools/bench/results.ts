@@ -117,8 +117,10 @@ export function withSummary(c: Omit<Cell, 'median' | 'min' | 'max' | 'spread' | 
   return { ...c, ...summarize(c.samples) };
 }
 
-/** several results files as one: each cell's samples (and rounds) put together, the statistics recomputed */
-export function combine(all: Results[]): Results {
+/** several results files as one: each cell's samples (and rounds) put together, the statistics recomputed; the detail
+ * keys named in `perRound` (arrays of one value per round, as tools/bench-js's `run_ns`) are put together too, every
+ * other detail is the first file's */
+export function combine(all: Results[], opts: { perRound?: readonly string[] } = {}): Results {
   if (all.length === 1) return all[0]!;
   const cells = new Map<string, Cell>();
   for (const r of all)
@@ -134,8 +136,13 @@ export function combine(all: Results[]): Results {
           if (x !== y && (f === 'n' || f === 'unit' || (x !== null && y !== null)))
             throw new Error(`combine: ${c.workload} ${c.build} ${c.engine}: ${f} is ${String(x)} in one file and ${String(y)} in another`);
         }
+        const joined = (opts.perRound ?? []).flatMap(k => {
+          const xs = [prev, c].map(x => x.detail?.[k]).filter((x): x is number[] => Array.isArray(x));
+          return xs.length ? [[k, xs.flat()] as const] : [];
+        });
         cells.set(key, {
           ...prev,
+          ...(joined.length ? { detail: { ...prev.detail, ...Object.fromEntries(joined) } } : {}),
           samples: [...prev.samples, ...c.samples],
           ok: prev.ok && c.ok,
           ...(prev.error || c.error ? { error: prev.error ?? c.error } : {}),
@@ -161,19 +168,26 @@ export function ratio(r: Results, c: Cell, baseline = r.config.baseline): number
   return c.median !== null && b?.median ? c.median / b.median : null;
 }
 
-function table(header: string[], rows: string[][]): string {
+/** a Markdown table: the first column left-aligned, the others right-aligned */
+export function markdownTable(header: string[], rows: string[][]): string {
   return [`| ${header.join(' | ')} |`, `|---|${header.slice(1).map(() => '---:').join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n');
 }
 
-const fmtValue = (c: Cell): string => {
+/** a cell's median in ms (or Mcycles), `~` when noisy, `!` when wrong, `failed` when it has none */
+export const fmtValue = (c: Cell): string => {
   if (c.median === null) return c.error ? 'failed' : '';
   const v = c.median / 1e6; // ns to ms, cycles to Mcycles
   return `${v >= 100 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2)}${c.noisy ? '~' : ''}${c.ok ? '' : '!'}`;
 };
 
-/** the Markdown report: what ran where, then per engine the medians and the ratios to the baseline */
+/** the Markdown report: what ran where (renderHeader), then per engine the medians and the ratios to the baseline
+ * (renderTables) */
 export function renderMarkdown(r: Results, opts: { baseline?: string } = {}): string {
-  const baseline = opts.baseline ?? r.config.baseline;
+  return [...renderHeader(r), ...renderTables(r, opts.baseline ?? r.config.baseline)].join('\n');
+}
+
+/** the report's first lines: the run, the machine, the timing, the tools, the checks, the legend */
+export function renderHeader(r: Results): string[] {
   const m = r.machine;
   const L: string[] = [`# Benchmarks: ${r.label}`, ''];
   L.push(`- **Run:** ${r.started.slice(0, 16).replace('T', ' ')} UTC, commit ${r.commit ?? '?'}; ${r.config.rounds} round(s)` +
@@ -190,6 +204,12 @@ export function renderMarkdown(r: Results, opts: { baseline?: string } = {}): st
   const bad = r.cells.filter(c => !c.ok);
   L.push(`- **Checks:** ${bad.length ? `**${bad.length} cell(s) failed**: ${bad.map(c => `${c.workload} ${c.build} ${c.engine}${c.error ? ` (${c.error})` : ''}`).join('; ')}` : `every cell's result equals its expected one`}.`);
   L.push('', '`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.', '');
+  return L;
+}
+
+/** per engine, a table of the medians and one of the ratios to `baseline` with their geometric mean */
+export function renderTables(r: Results, baseline: string): string[] {
+  const L: string[] = [];
   for (const engine of uniq(r.cells.map(c => c.engine))) {
     const cells = r.cells.filter(c => c.engine === engine);
     const workloads = uniq(cells.map(c => c.workload));
@@ -197,17 +217,17 @@ export function renderMarkdown(r: Results, opts: { baseline?: string } = {}): st
     const unit = cells[0]!.unit === 'ns' ? 'ms' : 'Mcycles';
     const at = (w: string, b: string) => cells.find(c => c.workload === w && c.build === b);
     L.push(`## ${engine}: median ${unit}`, '');
-    L.push(table(['workload', ...builds], workloads.map(w => [w, ...builds.map(b => { const c = at(w, b); return c ? fmtValue(c) : ''; })])), '');
+    L.push(markdownTable(['workload', ...builds], workloads.map(w => [w, ...builds.map(b => { const c = at(w, b); return c ? fmtValue(c) : ''; })])), '');
     const others = builds.filter(b => b !== baseline);
     if (builds.includes(baseline) && others.length) {
       L.push(`## ${engine}: time relative to ${baseline} (lower is faster)`, '');
       const rows = workloads.map(w => [w, ...others.map(b => { const c = at(w, b); const x = c && ratio(r, c, baseline); return x ? x.toFixed(2) : ''; })]);
       const gm = others.map(b => geomean(workloads.map(w => { const c = at(w, b); return c && ratio(r, c, baseline); }).filter((x): x is number => !!x)));
       rows.push(['**geometric mean**', ...gm.map(g => (g ? `**${g.toFixed(3)}**` : ''))]);
-      L.push(table(['workload', ...others], rows), '');
+      L.push(markdownTable(['workload', ...others], rows), '');
     }
   }
-  return L.join('\n');
+  return L;
 }
 
 /** one row per cell, with its ratio to the baseline */

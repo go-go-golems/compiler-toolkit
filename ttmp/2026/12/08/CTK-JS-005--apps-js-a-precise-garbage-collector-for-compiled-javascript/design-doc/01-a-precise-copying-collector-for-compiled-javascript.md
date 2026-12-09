@@ -164,7 +164,7 @@ A function that holds tagged values across a collecting call reserves *n* words 
 tagged values live across any one of its collecting calls:
 
 ```
-prologue:  base = global.get root_sp;  global.set root_sp, base + 8n;  memory.fill base, 0, 8n
+prologue:  base = global.get root_sp;  global.set root_sp, base + 8n
            (base + 8n > root_stack_limit: Abort("root stack overflow"))
 each collecting call c with tagged values v₁…vₖ live across it:
            i64.store volatile base + 8i, vᵢ      (i = 0…k-1; words k…n-1 stored as 0)
@@ -176,18 +176,32 @@ each ret:  global.set root_sp, base
 Since CTK-JS-003's exceptions are ordinary returns, every way out of a function restores `root_sp`; a trap ends the
 program and needs no unwinding.
 
+*As built (phase A, 2026-12-08):* the prologue does not clear the area. Every collecting call writes all n words
+(its k values, then zeros), and a collection happens only inside a collecting call, so no word of the area is read
+before it is written; a `memory.fill` per call would buy nothing. The other ways out besides `ret` (`tail.call`,
+`tail.call_indirect`, `exn.propagate`, which compiled JavaScript does not use) restore `root_sp` too.
+
 **The pass.** `keepGcRoots` gains a precise mode in `packages/mid` (a toolkit package change, with its own tests):
 
 ```ts
 keepGcRoots(ir, {
   mode: 'precise',
-  /** the values that hold tagged values (the front end's side table) */
+  /** the values that hold tagged values (default: the side table GC_ROOT, exported by packages/mid) */
   isRoot: (v: V) => boolean,
   /** the functions that may collect, by name; a call reaches one transitively (as today) */
   collectors: ['CollectGarbage'],
-  rootStack: { sp: 4, limit: { global: 5 }, abort: 'Abort' },
+  /** the root stack by its globals; `overflow` names a function () → () called before the trap */
+  rootStack: { sp: 4, limit: 5, overflow: 'RootStackOverflow' },
 });
 ```
+
+*As built (phase A):* `rootStack.limit` is a global index, and the overflow is a function the front end names (apps/js's
+records the abort reason and reports it), followed by a trap the pass makes: the pass cannot build apps/js's `Abort`.
+The set of roots is `isRoot`'s values **closed under block parameters and `select`**: a block parameter one of whose
+incoming arguments is a root is a root, and so is a `select` of one. Front ends then mark only the values they make
+(rtq's expressions, tjs's tagged values, function parameters); the block parameters mid's SSA builder makes for their
+variables, and the joins of `Rt`'s labels, follow. Constants are never saved (they do not move, and are rematerialized).
+A function parameter is a value like any other: a callee saves its own tagged parameters across its collecting calls.
 
 What changes against the conservative mode:
 
@@ -300,6 +314,66 @@ generator), `RawPtr` arithmetic inside the collector only, `memory.copy` for cop
 and for clearing root-stack words, `memory.grow`. mid: volatile loads and stores, globals, the SSA builder, the side
 table. No backend change.
 
+### 5.9 As built (phases B to E, 2026-12-08)
+
+What the code does where the sections above left a choice open, or where building it changed a detail. Files:
+`apps/js/runtime/gc.rtq` (the algorithm), `apps/js/src/rtq/gc.ts` (layout, generated code, marks, the barrier, the root
+pass), `packages/mid/src/opt/gcroots.ts` (the precise mode).
+
+- **Where things are.** After the root stack, `finishGc` (at `RuntimeModule.finish`) lays out the card table (a byte per
+  512 bytes of the image, `[LAYOUT.allocationStart, image end)`; the roots region below it is never written at run
+  time), the first-object table (an i32 per card: the address of the last object starting at or before the card, a data
+  segment computed from `Image.objects`), a 256-byte scratch area, then the two semispaces (4 MiB each by default). The
+  runtime is lowered before the memory is laid out, so gc.rtq reads these addresses from a 32-byte **descriptor** at a
+  fixed address in the free bytes after the roots (`gcDescriptor()`, 832 today), written as a data segment; it is zero
+  in a module without a collector. The collector's mutable state is in globals 7 to 11: the current semispace and its
+  end, the other semispace and its end, the stress mode's countdown.
+- **Which modules collect.** A module with a root stack: whole programs (CTK-JS-003) and CTK-JS-002's program modules
+  (mixed mode), which gain a 64 KiB root stack after their constants. The probes and rtq's tests have none; there
+  `AllocateRawSlow` grows the one space at the end of memory, as before.
+- **The allocator.** `Rt.allocate`'s fast path bumps `top` below `limit`; its cold path calls `AllocateRawSlow` (rtq),
+  which counts the stress interval down, collects when the space is full, collects a second time when the first
+  prepared a larger to-space, and aborts only if the request still does not fit. After a collection,
+  `PrepareNextSpace` makes the next to-space at least the space's size, twice it when the copies fill more than half,
+  and at least twice the live bytes plus the request (a large allocation); a to-space that small is a new region from
+  `memory.grow`. A module whose memory cannot grow (mixed mode: 256 pages) keeps its two spaces.
+- **Zapping** fills the old space with the byte 0xF1: each word is 0xF1F1F1F1F1F1F1F1, a tagged pointer (low bits 01)
+  whose address is past the 1 GiB maximum, so a stale pointer traps at its first use (the design's 0xFFFFFFF1 as a
+  `memory.fill` byte pattern).
+- **The barrier** marks the card of the *field written*, not of the object (§5.4's pseudocode marked the object's
+  card): the collector re-marks a card by the field's address when the field still points into the heap after
+  evacuation, and the verifier's rule 5 checks the field's card, so all three agree on one address. The barrier is a
+  function, `WriteBarrier(slot)`, which the rtq lowering calls after every store of a tagged field or element into an
+  existing object (rtq's `o.f = v` and `a.objects[i] = v`); the stores that initialize a new object (`new`) have none.
+  mid's inliner takes it into its callers.
+- **New objects.** rtq's `new` of a class with tagged indexed elements (FixedArray, Context) fills the elements with Smi
+  zero: the space it allocates from may have been zapped, and a collection between the `new` and the stores that
+  initialize the elements would otherwise visit the zap words.
+- **The root pass** runs on every module with a root stack in `compileWhole` and `lowerProgram`, before
+  `removeDeadFunctions` and the optimizer (`keepRoots` in gc.ts); `CollectGarbage` is its collector, kept out of the
+  inliner's reach. A boundary entry of mixed mode no longer resets `root_sp` itself (the pass's reservation comes first
+  in the same function); the tier calls `#reset-roots` after a trap instead.
+- **The verifier** records object starts in two bitmaps written into the free semispace (one for addresses below the
+  image's end, one for the current space), walks the roots region by a generated list of root addresses, and checks
+  rules 1, 2, 3, 5 and 6 (and the pending exception). Rule 4 (class invariants, added when CTK-JS-003's PR #46 merged)
+  is a last walk, once rules 1 to 3 hold for every object, since invariants follow fields: `VerifyInvariants(o)` calls
+  CTK-JS-003's `VerifyString` on a string and `VerifyDictionary` on a receiver's properties (CTK-JS-004's
+  `VerifyObject` joins there). The verifier walks fields with the same generated visitors as the collector, so a class
+  whose visitor misses a field is caught by the zap (its first use traps under stress), not by rules 2 and 3; rule 4
+  sees it only where an invariant reads the field (a cons string's length is its halves'; test: gc.test.ts).
+- **Stopping inside the collector.** CTK-JS-003's `ReportAbort` allocated when this was built (it built a string and a
+  ByteArray), which a collection must not do; since PR #46 it writes image strings through `WriteRaw` and allocates
+  nothing, but says only the reason, so the collector keeps its own messages, which carry numbers. The collector's aborts (a broken heap: reason 7; memory exhausted: reason 1) set `abort`
+  and trap, after writing their message to standard error from image strings and digits gathered in the scratch area
+  (`RawMessage`, only in modules with an image and WASI output).
+- **The tagging.** The collector reads every tagged field as a 64-bit word: it supports the runtime's i64 tagging
+  (heap.ts `TAGGING`) only. The i32 tagging still lowers gc.rtq (rtq's tests compile the runtime under both) and never
+  collects.
+- **Options.** `compileWhole(module, { gc })`, `lowerProgram(module, { gc })`, `compileProgram(module, { gc })` take
+  `{ interval, verify, semispace }`; the CLI's `run` takes `--gc-interval N` and `--verify-heap`, with `--compiled`
+  (mixed) or `--whole` (the program compiled whole, `--engine mid|wasm|native`). `verify` defaults to on under
+  `TK_CHECKS`.
+
 ## 6. Alternatives considered
 
 | Decision | Alternative | Why not |
@@ -322,6 +396,10 @@ table. No backend change.
    native code — the shape of apps/c's `gcroots.test.ts`, whose list program prints "roots missed" without the pass.
    Also: the SSA repair at a merge (a value reloaded on one path only), a value live across two calls, an inlined
    callee, and the derived-pointer check rejecting a crafted function.
+   *As built:* on mid's interpreter (with and after `optimizeMid`); packages/mid cannot reach the backends, which
+   depend on it, so Wasm and native code are covered by apps/js's stress runs of whole programs (§7.4), which run the
+   pass's output on both. The guide of `packages/toolkit` has no section on mid's passes; `keepGcRoots` is documented
+   by its module header (`packages/mid/src/opt/gcroots.ts`), which describes both modes.
 2. **The verifier** catches each of six deliberately broken heaps (a dangling field, a forwarding word, a clean card
    with a heap pointer, a root-stack word that is not a valid pointer, a class with a missing visitor field, a string
    that breaks CTK-JS-003's invariant).

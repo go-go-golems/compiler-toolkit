@@ -7,7 +7,8 @@
 //                                      --stats counts the calls; --whole compiles the whole program (CTK-JS-003: every
 //                                      function, the runtime, the image) and runs it as a WASI command on --engine
 //                                      mid|wasm|native (default wasm), with no interpreter; --stats then lists the
-//                                      functions compiled and refused (and why)
+//                                      functions compiled and refused (and why). --gc-interval N collects at every
+//                                      N-th allocation, --verify-heap checks the heap around each collection (CTK-JS-005)
 //   tjs      <program.js> [function]   the integer functions in tjs, after check elimination (--raw: before it);
 //                                      --stats: the checks of each function before and after; --generic: the generic
 //                                      versions (the speculate-nothing policy) instead
@@ -80,10 +81,12 @@ if (cmd === 'bytecode') {
   const { module, skipped } = translate(program);
   for (const s of skipped) console.error(`not translated: ${s.error.message}`);
   module.apply(tk.std.verifySSA);
+  /** the collector's options (CTK-JS-005): a collection at every N-th allocation, the heap verifier around each */
+  const gcOptions = () => ({ interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined });
   if (cmd === 'ir') {
     for (const f of module.fns) if (!positional[0] || f.name === positional[0]) f.print();
   } else if (cmd === 'run' && flag('--whole')) {
-    const p = compileWhole(module);
+    const p = compileWhole(module, { gc: gcOptions() });
     if (flag('--stats')) {
       console.error(`compiled whole: ${p.compiled.length} functions; refused ${p.rejected.size}; closures of functions without IR ${p.withoutIR.length}`);
       for (const [f, why] of p.rejected) console.error(`  refused ${f}: ${why}`);
@@ -105,7 +108,7 @@ if (cmd === 'bytecode') {
     const rt = new HostRuntime(module);
     let tier: Tier | null = null;
     if (flag('--compiled')) {
-      tier = compileProgram(module, { engine: (value('--engine') ?? 'wasm') as EngineName });
+      tier = compileProgram(module, { engine: (value('--engine') ?? 'wasm') as EngineName, gc: gcOptions() });
       rt.compiled = tier.compiled;
     }
     try {

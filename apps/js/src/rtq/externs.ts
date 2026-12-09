@@ -8,6 +8,7 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
+import { GC_EXTERNS } from './gc.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
 
@@ -26,6 +27,8 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   'AbortScratch'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
+  // the collector's (CTK-JS-005, gc.ts)
+  ...GC_EXTERNS,
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),

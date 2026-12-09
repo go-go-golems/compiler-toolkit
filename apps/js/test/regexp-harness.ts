@@ -14,6 +14,8 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { removeDeadFunctions } from '@go-go-golems/ctk-mid';
 import { Image, RuntimeModule, TAGGING, captureNode, compileRtq, runtimeSources } from '../src/index.ts';
 import { runWhole } from '../src/engines.ts';
+import { keepRoots } from '../src/rtq/gc.ts';
+import type { GcOptions } from '../src/rtq/gc.ts';
 import type { WholeEngine } from '../src/engines.ts';
 import type { WholeProgram } from '../src/whole.ts';
 import { MAX_PAGES, ROOT_STACK_BYTES } from '../src/whole.ts';
@@ -187,11 +189,13 @@ export function oracle(cases: Case[]): string[][] {
 }
 
 /** the program: the runtime, the driver, and the cases in the image; _start runs the driver */
-export function regexpProgram(cases: Case[]): WholeProgram {
+export function regexpProgram(cases: Case[], gc: GcOptions = {}): WholeProgram {
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
   const image = new Image();
   m.image = image;
+  // a module that collects, as compileWhole's (CTK-JS-005): the collector's options, the image it scans, the root pass
+  m.gc = { ...gc };
   image.tableIndex = n => m.tableIndex(n);
   compileRtq([...runtimeSources(), { file: 'regexp-test-driver.rtq', source: DRIVER }], m);
   const list = image.fixedArray(
@@ -205,18 +209,20 @@ export function regexpProgram(cases: Case[]): WholeProgram {
   const { datas, end } = image.finish();
   m.datas.push(...datas);
   const base = Math.ceil(end / 8) * 8;
+  m.gc.image = { end, objects: image.objects };
   m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
   m.memory.start = base + ROOT_STACK_BYTES;
   m.memory.pages = Math.ceil((m.memory.start + (16 << 20)) / 65536);
   const { ir, shell, names } = m.finish();
+  keepRoots(ir, m);
   ir.apply(tk.std.verifySSA);
   removeDeadFunctions(shell, ir);
   return { ir, shell, names, module: m, image } as unknown as WholeProgram;
 }
 
 /** the cases on an engine: the mismatches against node, each described */
-export function differences(cases: Case[], engine: WholeEngine, wanted?: string[][]): { lines: number; mismatches: string[]; stderr: string; code: number } {
-  const run = runWhole(regexpProgram(cases), engine);
+export function differences(cases: Case[], engine: WholeEngine, wanted?: string[][], gc: GcOptions = {}): { lines: number; mismatches: string[]; stderr: string; code: number } {
+  const run = runWhole(regexpProgram(cases, gc), engine);
   const got = run.stdout.split('\n');
   const mismatches: string[] = [];
   const all = wanted ?? oracle(cases);

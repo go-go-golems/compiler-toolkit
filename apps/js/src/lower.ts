@@ -27,7 +27,7 @@ import { removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
-import { defineEntry } from './boundary.ts';
+import { defineEntry, defineResetRoots } from './boundary.ts';
 import { checkElimination } from './checks.ts';
 import { speculate, speculateGeneric } from './speculate.ts';
 import type { Speculation } from './speculate.ts';
@@ -39,6 +39,8 @@ import type { Rt } from './rtq/lib.ts';
 import { check } from './rtq/check.ts';
 import type { Checked } from './rtq/check.ts';
 import { lower } from './rtq/lower.ts';
+import { keepRoots, tagged } from './rtq/gc.ts';
+import type { GcOptions } from './rtq/gc.ts';
 import { parse } from './rtq/syntax.ts';
 import { runtimeSources } from './rtq/sources.ts';
 
@@ -117,6 +119,8 @@ export interface Lowered {
 export interface LowerOptions {
   /** remove the checks tjs's facts make impossible (checks.ts); default on */
   eliminate?: boolean;
+  /** lowerProgram: the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
+  gc?: GcOptions;
   /** lowerProgram: compile int32 versions beside the generic ones (default on). Off, every function has one version,
    * the generic one, and nothing bails out: what a whole program with no interpreter beside it uses until int32
    * versions bail out to their generic version (design-doc/02 §4.9, decision 3) */
@@ -141,6 +145,8 @@ export function lowerTjs(tjs: ModuleOf<TjsIR>): { ir: ModuleOf<MidIR>; shell: Wa
 // ---------------------------------------------------------------- a program (CTK-JS-002)
 /** the memory of a program: 16 MiB, the arena of one boundary call (design-doc/02 §4.4) */
 export const HEAP_PAGES = 256;
+/** the root stack of a program's module: 8 Ki tagged values (CTK-JS-005) */
+const PROGRAM_ROOT_STACK_BYTES = 64 << 10;
 
 /** a compiled JavaScript function of a program: its versions, by the mid name of each */
 export interface ProgramFunction {
@@ -185,7 +191,10 @@ export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): 
       const x = v.attrs.value as number;
       if (!isSmiNumber(x) && !pool.has(constantKey(x))) pool.set(constantKey(x), LAYOUT.allocationStart + pool.size * SIZE.heapNumber);
     }
-  const m = new RuntimeModule(TAGGING, { pages: HEAP_PAGES, start: LAYOUT.allocationStart + pool.size * SIZE.heapNumber });
+  // after the constants, the root stack (CTK-JS-005: the roots of compiled code for the collector), then the heap
+  const rootStack = { base: LAYOUT.allocationStart + pool.size * SIZE.heapNumber, size: PROGRAM_ROOT_STACK_BYTES };
+  const m = new RuntimeModule(TAGGING, { pages: HEAP_PAGES, start: rootStack.base + rootStack.size, rootStack });
+  m.gc = { ...opts.gc, image: { end: rootStack.base, objects: [...pool.values()] } };
   m.datas.push(...heapData(pool));
   const builtins = new Set(lower(checkedRuntime(), m));
   // every version is declared before any body, so that calls between them can be built in any order
@@ -200,8 +209,10 @@ export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): 
   defineTjs(m, int32.tjs, int32Name);
   defineTjs(m, generic.tjs, n => n, pool);
   for (const f of functions.values()) defineEntry(m, f.entry, f.generic, f.arity);
+  defineResetRoots(m);
   m.exported = n => n.includes('#');
   const { ir, shell } = m.finish();
+  keepRoots(ir, m);
   // the builtins no version calls (most, for most programs): the exports are the roots
   removeDeadFunctions(shell, ir);
   const names = [...(ir.meta as ModuleMeta).fnNames];
@@ -286,7 +297,8 @@ function lowerBody(rt: Rt, f: AnyFn, params: V[], name: (fn: string) => string, 
   const b = rt.b as B;
   const m = rt.module;
   const out = new Map<V, V>();
-  (f.params as V[]).forEach((p, i) => out.set(p, params[i]));
+  // values of representation tagged are roots for the collector's root pass (rtq/gc.ts)
+  (f.params as V[]).forEach((p, i) => out.set(p, p.rep === 'tagged' ? tagged(params[i]) : params[i]));
   const { rpo } = tk.std.depthFirst(f);
   // a mid block for each tjs block, with its parameters; the tjs entry is the mid entry
   const start = new Map<Block, Block>();
@@ -367,7 +379,7 @@ function lowerBody(rt: Rt, f: AnyFn, params: V[], name: (fn: string) => string, 
       else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
       else if (k === 'ret') b.ret(of(v.own[0]));
       else throw new Error(`${f.name}: no mid lowering for tjs op ${k}`);
-      if (r) out.set(v, r);
+      if (r) out.set(v, v.rep === 'tagged' ? tagged(r) : r);
     }
   }
   b.origin();

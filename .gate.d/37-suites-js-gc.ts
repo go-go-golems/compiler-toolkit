@@ -30,9 +30,8 @@ export default (g: GateConfig) => {
     // 17 programs whole and 10 mixed, on two engines (more as CTK-JS-003 and CTK-JS-004 make programs compile whole)
     expect: { 'checks-off': at(54) },
     // every tier, so `pr` takes it where a change reaches it. apps/js depends on apps/c (its WASI runners), so changes to
-    // mid, the backends and apps/c reach it too: tools/gate's merge-day scenario (sim/scenarios/day.ts, four of five
-    // pull requests earlier under gated) then holds for three, whatever its cost (tried: jobs 1-2, minutes 2-4.5).
-    // Without the full tier, phase-4c's (planned core-minutes under 70% of today's) fails instead. The coordinator decides
+    // mid, the backends and apps/c reach it too. (tools/gate's scheduler scenarios simulate a frozen copy of the
+    // configuration since PR #45, so a suite added here does not change what they claim.)
     tiers: ALL,
   });
   g.join('checkpoint', { suites: ['stress/js-gc'], when: 'reached', strength: 'required', why: "apps/js's programs under the collector's stress mode (CTK-JS-005)" });

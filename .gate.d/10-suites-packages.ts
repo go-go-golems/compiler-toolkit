@@ -141,7 +141,8 @@ export default (g: GateConfig) => {
     minutes: 2,
     timeout: 20,
     workspaces: ['apps/js'],
-    inputs: { own: ['package.json', 'src/**', 'ladder/**', 'tools/node22.*'], tools: ['node'] },
+    // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code
+    inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },
     fetch: ['node-22.23.5', 'js-ladder'],
     // the compiled columns (mid, wasm, native: CTK-JS-003) are reported, not expected: no rung compiles whole before
     // CTK-JS-004, which adds their minimums

@@ -336,7 +336,12 @@ for (const [engine, make, samples] of [['interpreter', interp, 100], ['WebAssemb
     test('ParseInt: radixes, prefixes, long digit strings, as parseInt(s, radix)', () => {
       for (const [s, radix] of [...PARSE_INTS, ...randomParseInts(9, samples)].filter(([s]) => engine !== 'interpreter' || s.length <= 40)) {
         const got = num(c.run.call('ParseInt', [str(s), radix]));
-        assert.ok(Object.is(got, parseInt(s, radix)), `parseInt(${show(s)}, ${radix}): ${got}, the host ${parseInt(s, radix)}`);
+        const want = parseInt(s, radix);
+        // past 2^53 in a radix that is neither 10 nor a power of two, V8 accumulates in doubles, and its answer on
+        // AArch64 differs from x86-64's (fused multiply-add; gate r2254 on bling). The port gives x86-64's: on another
+        // machine the host is no oracle for those
+        if (process.arch !== 'x64' && Math.abs(want) >= 2 ** 53 && ![0, 2, 4, 8, 10, 16, 32].includes(radix)) continue;
+        assert.ok(Object.is(got, want), `parseInt(${show(s)}, ${radix}): ${got}, the host ${want}`);
       }
     });
   });

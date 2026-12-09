@@ -307,3 +307,62 @@ hosts.
   `arguments`); decided when a rung needs it.
 - Whether recovered constants should be written into the committed listings (they would let a listing be run without
   its source); not needed while every listing sits beside its program.
+
+## 12. Additions during the work (2026-12-08)
+
+Written before the code each concerns, as additions: the sections above stay as first decided.
+
+### 12.1 What the ladder taught (phase 5)
+
+- **Two-byte strings in the listing (§4.4).** `String::StringShortPrint` puts a character over 0xff through
+  `std::isprint(c)`, which glibc answers for such values by reading past its table (undefined behaviour): some come
+  out as `\x<hex>`, others as their low byte, raw. And a raw zero byte (U+FE00 in acorn's identifier tables) ends the
+  C string V8 builds, so the line stops there, without its closing `>`. The listing is therefore read as latin1 (bytes
+  kept as they are), and `printsAs` accepts, for each character over 0xff, either form, and a print cut at a zero low
+  byte. Still exactly one candidate must remain.
+- **A function node never called (§4.2's map has no IR for it)** is an ordinary function (a `prototype`, its source
+  name), whose call is the internal error: React sets `Component.prototype.isReactComponent` on a constructor that
+  never runs during the capture.
+- **The runtime's bookkeeping is invisible to the program.** A closure's function name and context were symbol-keyed
+  properties of the host function; `Object.assign(picomatch, pico)` copies those too, and the copy ran with the wrong
+  context. They are kept in a `WeakMap` beside the function.
+- **`DefineKeyedOwnProperty`** (§6): V8 uses it for an object literal's index key whose value is computed
+  (`{ 5: x }`), not only for class fields: acorn's `keywords$1`. Translated as `define_own_keyed`, like
+  `DefineKeyedOwnPropertyInLiteral`.
+- **Bundling (§7.1).** `process.env.NODE_ENV` is defined as `production` (react's index chooses its production build
+  by it); a rung may alias a module name to a file of its packages that their `exports` hide
+  (`react-dom-server-legacy`).
+- **The suite's name (§7.4)** is `ladder/js`, with one item per rung and the key `interp` (`ladder/js/interp` would
+  have read as a suite per engine; the engine is the key, and later tickets add keys). It runs with `--offline` after
+  the fetch `js-ladder`, and checkpoint takes it where a change edits apps/js, as it takes a changed front end's
+  corpora. The node pin moved into `apps/js/tools/node22.json`, so that the gate's data pins read JSON and run none of
+  apps/js's code.
+
+### 12.2 The census of CTK-041 to CTK-045, and the decisions it asks for
+
+The designs of CTK-041 to CTK-045 (branch `ctk-js/plan`) and their census ask four things of this ticket.
+
+1. **Handler tables: explicit edges in ign's control flow, not a side table.** Chosen in §5 (option C) before the
+   census, and what CTK-041 §5.7.3 prefers: every op that may throw inside a range carries `eh` and ends its block
+   with `catch_branch handler, continuation`; the handler block starts with `caught` and receives, as block arguments
+   made by the SSA builder, the values live at the handler (the context register among them). Outside any range a
+   throw is ign's `throw` terminator. Why edges and not a table: the SSA builder needs the edges anyway to give the
+   handler block its arguments (a table would leave each consumer to recompute what is live at the handler); the
+   interpreter needs nothing but ordinary terminators; and the form is mid's own (`call … eh` then a branch on
+   `exn.pending`), so CTK-041 lowers `eh` + `catch_branch` to its sentinel return and `pending_exception` test with no
+   splitting of its own. `raise v` + `jump` is a throw inside a range; `caught` is CTK-041's `take_exception`;
+   `swap_message` (`SetPendingMessage`) is opaque and may be a no-op in compiled code.
+2. **acorn: `DefineKeyedOwnProperty` and two-byte strings.** Both done (§12.1); acorn's 130 functions all translate
+   and its rung prints node's output.
+3. **Literals as a list of properties and elements, each with its constant.** That is the representation of §4.5:
+   `object_literal {properties: [[key, LiteralValue], …], null_proto}` and `array_literal {elements: [LiteralValue,
+   …]}`, where a `LiteralValue` is a constant (`value`), a `hole`, a `computed` slot (the bytecode stores it right
+   after, by `DefineNamedOwnProperty`, `StaInArrayLiteral`, `DefineKeyedOwnProperty` or
+   `DefineAccessorPropertyUnchecked`), or a nested `object`/`array` of the same form. Keys are in V8's order (the
+   source's, a later duplicate replacing the value in place). Nothing is an opaque copy, so CTK-042 expands the op into
+   the specification's sequence of definitions (nested literals first) without reading the program's source; the
+   interpreter's eval materializes the same list into a fresh host object.
+4. **React's render: CreateCatchContext, SetPendingMessage, CreateArrayLiteral and ReThrow.** All four are translated;
+   the React rung (65 functions compiled during the capture, all translated) prints node's output. As the census
+   found, no rung's run code needs classes, generators or mapped `arguments`; they stay out of this ticket (§6, §11)
+   until a rung needs them.

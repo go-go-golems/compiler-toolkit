@@ -30,11 +30,11 @@ test('function keys are the ones trace-repl gives the same program (its capture-
   const { doc } = mandel();
   // trace-repl: a.variant("mandel").function(n).id for "(top)", "point", "run", on pkg/v8/testdata/capture-v8
   assert.deepEqual(
-    doc.functions.map(f => [f.id, f.key, f.compiled]),
+    doc.functions.map(f => [f.id, f.key, f.top, f.compiled]),
     [
-      ['main', '#496eb512800b', true],
-      ['point', 'point#55160ecf8fad', true],
-      ['run', 'run#59edf467919f', true],
+      ['main', '#496eb512800b', true, true],
+      ['point', 'point#55160ecf8fad', false, true],
+      ['run', 'run#59edf467919f', false, true],
     ],
   );
   assert.equal(doc.format, 'ctk-stages/1');

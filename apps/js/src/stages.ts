@@ -7,7 +7,8 @@
 // The format, `ctk-stages/1`, one JSON document per program:
 //
 //   functions  one per function of the program: `key` (BytecodeFunction.key: name#digest of its bytecode, the key
-//              trace-repl computes from V8's listing), our `id`, its name, whether it compiled, and its instructions
+//              trace-repl computes from V8's listing), our `id`, its name, whether it is the program's top level,
+//              whether it compiled, and its instructions
 //              (offset and text as V8 prints them: the sites a stage's ops name)
 //   stages     one per function per step that changed it, in order: `track` (ign, tjs or mid: one per IR), the step's
 //              `name` (translate; speculate-whole; `lower`, then each of mid's passes that changed it: `inline`, `gvn`,
@@ -66,6 +67,8 @@ export interface StageFunction {
   key: string;
   id: string;
   name: string;
+  /** the program's top-level code (the function the capture marked) */
+  top: boolean;
   compiled: boolean;
   /** the function's bytecode instructions: the sites */
   instructions: { offset: number; text: string }[];
@@ -165,7 +168,7 @@ export function recordStages(input: StagesInput): StagesFile {
     listing: { sha256: sha256(input.listing), bytes: Buffer.byteLength(input.listing) },
     functions: [...program.functions.values()]
       .filter(f => wanted(f.id))
-      .map(f => ({ key: f.key, id: f.id, name: f.name, compiled: compiled.has(f.id), instructions: f.instrs.map(i => ({ offset: i.offset, text: printInstr(i) })) })),
+      .map(f => ({ key: f.key, id: f.id, name: f.name, top: f === program.root, compiled: compiled.has(f.id), instructions: f.instrs.map(i => ({ offset: i.offset, text: printInstr(i) })) })),
     stages,
     events,
   };

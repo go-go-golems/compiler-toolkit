@@ -68,7 +68,7 @@ One JSON document per program:
 | `v8` | the V8 whose bytecode the importer reads (`V8_VERSION`, bytecodes.ts) |
 | `program` | the program's file name, its SHA-256 and size (null when only a listing was given) |
 | `listing` | the SHA-256 and size of the listing the program was imported from |
-| `functions` | `{key, id, name, compiled, instructions}` for each function of the program; `instructions` are its bytecode instructions, `{offset, text}`, as V8 prints them: the sites |
+| `functions` | `{key, id, name, top, compiled, instructions}` for each function of the program, the top level (`top`) first; `instructions` are its bytecode instructions, `{offset, text}`, as V8 prints them: the sites |
 | `stages` | `{seq, track, name, fn, ops}`: one function after one step |
 | `events` | `{kind: "refused", type, fn, site, reason}`: a function the whole-program compiler does not compile |
 

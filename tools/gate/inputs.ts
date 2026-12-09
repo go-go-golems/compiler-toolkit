@@ -78,7 +78,7 @@ const DEFINITION = ['cwd', 'argv', 'list', 'env', 'report', 'jobs', 'timeout', '
 /** the harness every job runs through: the files of the gate (in the tree under test: the executor runs the tree's
  * own job code) that `agent.ts --job` imports, and the node:test reporter it loads. A test keeps this list equal to the
  * import closure of agent.ts and job.ts (test/enforce.test.ts). */
-export const HARNESS_FILES = ['agent', 'enforce', 'inputs', 'items', 'job', 'lock', 'prepare', 'proc', 'reap', 'records', 'reporter', 'select', 'roots', 'types', 'verdict'].map(f => `${f}.ts`);
+export const HARNESS_FILES = ['agent', 'batches', 'enforce', 'inputs', 'items', 'job', 'lock', 'prepare', 'proc', 'reap', 'records', 'reporter', 'select', 'roots', 'types', 'verdict'].map(f => `${f}.ts`);
 
 const esc = (s: string) => s.replace(/[.+^$()|[\]\\{}?]/g, '\\$&');
 

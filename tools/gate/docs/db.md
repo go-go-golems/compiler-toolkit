@@ -67,7 +67,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `job_blocks` | change of a queued job's waiting reason: `at`, `kind` (`cores`, `resource`, `host`, `budget`, `slot`, `quiet`, `none`), `why` (the scheduler's text). A change of a number in the text ("free in about 79 s" → "61 s") is not a change | at every save while it is queued; `at` is NULL for an imported job (only its last reason is known) |
 | `job_samples` | sample of a running job's process tree: `cpu_ms` (cumulative), `rss_kb`, `procs` | from the host's `usage` events (every 10 s) and its end |
 | `items` | item outcome: `outcome`, `ms`, `passed`, `failed`, `skipped`, `at` (when it arrived; NULL when imported) | as each line arrives |
-| `host_samples` | sample of a host (every 10 s): `load1/5/15`, `nproc`, `allotted` (the slots gated's running jobs were given then), `running` (how many), and from `/proc/stat` since the last sample: `busy` (the host's busy hardware threads, averaged over the 10 s), `busy_gate` (the same over the gate's CPUs), `gate_cpus` and `slots` (the sizes of the gate's CPU set and slot list) | as it arrives |
+| `host_samples` | sample of a host (every 10 s): `load1/5/15`, `nproc`, `allotted` (the slots gated's running jobs were given then), `running` (how many), and from `/proc/stat` since the last sample: `busy` (the host's busy hardware threads, averaged over the 10 s), `busy_gate` (the same over the gate's CPUs), `gate_cpus` and `slots` (the sizes of the gate's CPU set and slot list); `cpu_some` (CPU pressure, the share of the last 10 s some runnable task waited), `mem_avail_kb`, `mem_total_kb`, and `charged` (the cores the running jobs were charged) (schema 2) | as it arrives |
 | `events` | line of the scheduler's log: `kind` (submit, done, retry, timeout, preempt, supersede, attach, audit, drain, host, …), `text` | at every save |
 | `imports` | import: its source, when, how many rows it wrote | at an import |
 
@@ -92,6 +92,9 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `neighbours` | a timed job's: the other work on its host at its start and end (JSON) |
 | `argv` | a command job's command (a timed run's), from its job directory (imported jobs) |
 | `cpu_ms`, `peak_rss_kb`, `peak_procs`, `samples` | the host's measurement of its process tree (below); NULL when it was not sampled |
+| `cpu_p90` | the 90th percentile of its busy hardware threads over sliding 10-second windows of its samples: its bursts (schema 2, CTK-040; computed for older jobs when a version-1 file opens). NULL with fewer than 5 windows |
+| `charge`, `mem_kb` | what the scheduler counted it as on its host, in cores, and the memory it predicted for it (CTK-040; the scheduler's `docs/scheduler.md`) |
+| `workers` | an elastic job's largest grant of workers (schema 3, CTK-041); NULL for a fixed job. The scheduler's model divides a job's `cpu_p90` and `peak_rss_kb` by it (by `cores` when NULL) to predict per worker |
 
 ### The views
 
@@ -132,7 +135,8 @@ sends (`usage`), and writes them to the job's directory as `usage.json`.
 The host figures come from `/proc/stat`, read by the executor with each load sample (`HostCpu` in `src/usage.ts`). For
 each CPU, `busy` is `user + nice + system + irq + softirq + steal`, and idle is `idle + iowait`. The busy fractions
 are summed over the host's CPUs (`busy`) and over the gate's (`busy_gate`: the union of the host's `cores` lists, on uu
-CPUs 0–11 and 16–27).
+all 32 CPUs since CTK-042, timing groups included, which are the gate's while no timed run holds them; CPUs 0–11 and
+16–27 before).
 
 They count everything on those CPUs: jobs, processes that escaped a job's tree, the executor, other users. So
 `busy_gate` minus the running jobs' `used_cores` is the CPU no job accounts for.
@@ -165,7 +169,12 @@ that fails is logged (`db: …` in `server.log`) and skipped. After five failure
 server restarts; the gate itself goes on.
 
 A file of a newer schema (`PRAGMA user_version`) is not written. Start the server with `--no-db` to record nothing, or
-`--db FILE` for another file.
+`--db FILE` for another file. An older one is migrated when it opens: schema 2 (CTK-040) adds the columns marked so
+above and computes `cpu_p90` for every job that has samples; schema 3 (CTK-041) adds `jobs.workers`.
+
+The server also reads the file once at its start: each family's last five measured jobs per host are what the scheduler
+charges (`docs/scheduler.md`, "How much of a host does a job count?"). Without a database every job is charged its
+width.
 
 ## Examples
 

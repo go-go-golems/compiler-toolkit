@@ -10,7 +10,7 @@
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
     "test:corpus": "node --conditions=ctk-source scripts/corpus.ts",
     "typed": "node --conditions=ctk-source src/cli.ts"
   },

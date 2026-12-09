@@ -909,13 +909,20 @@ interface HostView {
   nproc?: number;
   sampled?: string;
   quietCores?: number;
+  charged?: number;
+  pressure?: number;
+  memAvailKb?: number;
+  memTotalKb?: number;
+  paused?: boolean;
+  measuring?: boolean;
   running: string[] | number;
 }
 
 function hostLines(hs: HostView[]): string[] {
   const out: string[] = [];
   for (const h of hs) {
-    out.push(`${h.name} (${h.arch}): ${h.state}, executor ${h.executor ?? '?'}; may use ${h.capacity ?? h.cores} of ${h.cores} cores${h.why ? ` (${h.why})` : ''}${h.load ? `; load ${h.load.join(' ')} of ${h.nproc} CPUs, sampled ${h.sampled}` : ''}${h.quietCores !== undefined ? `; ${h.quietCores} cores beside a timed run` : ''}`);
+    const gib = (kb: number) => (kb / 1024 / 1024).toFixed(1);
+    out.push(`${h.name} (${h.arch}): ${h.state}, executor ${h.executor ?? '?'}; may use ${h.capacity ?? h.cores} of ${h.cores} cores${h.why ? ` (${h.why})` : ''}${h.charged !== undefined ? `, ${h.charged} charged` : ''}${h.load ? `; load ${h.load.join(' ')} of ${h.nproc} CPUs, sampled ${h.sampled}` : ''}${h.pressure !== undefined ? `; CPU pressure ${Math.round(h.pressure * 100)} %` : ''}${h.memAvailKb !== undefined && h.memTotalKb !== undefined ? `; ${gib(h.memAvailKb)} of ${gib(h.memTotalKb)} GiB free` : ''}${h.paused ? '; overcommit paused by CPU pressure' : ''}${h.measuring ? '; a timed run measures (timing lock held)' : ''}${h.quietCores !== undefined ? `; ${h.quietCores} cores beside a timed run` : ''}`);
     for (const r of Array.isArray(h.running) ? h.running : []) out.push(`  ${r}`);
   }
   return out;

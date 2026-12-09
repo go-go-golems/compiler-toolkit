@@ -297,3 +297,42 @@ one after another; main's slowdown was measured already (r1454; this ticket's na
   --builds clang,ours --rounds 5` → `submitted r1672` (tree 5ff33e21337e593b, HEAD c8cef7d: the code of 57ed1bf, only
   ticket files since).
 - Consequence: ctkc's micropython-nothrow without root stores (6232b43) is not timed; the PR says so.
+
+## 13. Base against branch (r1661, r1672)
+
+`npm run gate -- wait r1661 r1672`: r1661 `FAIL … after 56:07` (its timed run, 1831 s, exited 1) and r1672 `PASS …
+after 64:35` (1158 s; it waited for r1661). r1661's one failed cell is the one r1379 had:
+`('micropython/micropython', 'ours', 'malformed section id')` (9f3b7f5 cannot decode a tag section); r1672 has all 80
+cells. Both on CPU 15 at 3797 MHz, other reserved CPUs at most 0.2 % busy. Files copied into `results/`.
+
+```
+$ python3 scripts/01-compare.py results/ctk039-full-base-9f3b7f5.json results/ctk039-full-branch-57ed1bf-co.json --builds clang,ours --show 0.025
+clang: geomean 0.998 over 40 workloads
+    1.059  zstd/zbench                                   554973795.0 587932513.0   spread 0.00 0.01
+    0.950  embench/nbody                                 13574582.0 12892817.0   spread 0.10 0.05
+ours: geomean 0.998 over 39 workloads
+    1.056  embench/nettle-sha256                         480566256.0 507715542.0   spread 0.02 0.00
+    0.975  embench/wikisort                              70535881.0 68772309.0   spread 0.03 0.05
+    0.953  embench/nbody                                 13821073.0 13166289.0   spread 0.09 0.03
+```
+
+The workloads CTK-032 slowed, branch/base (clang's beside), and r1454/r1379 for comparison:
+
+| workload | ours branch/base | clang branch/base | ours r1454/r1379 | clang r1454/r1379 |
+|---|---:|---:|---:|---:|
+| micropython-nothrow | 0.988 | 0.993 | 1.534 | 1.012 |
+| wikisort | 0.975 | 0.984 | 1.343 | 1.033 |
+| chibicc | 1.013 | 1.001 | 1.190 | 1.003 |
+| picojpeg | 0.996 | 0.995 | 1.116 | 1.004 |
+| huffbench | 1.003 | 1.003 | 1.062 | 1.003 |
+| doom | 0.998 | 1.000 | 1.043 | 1.001 |
+
+nettle-sha256 (1.056 on `ours`, 0.997 on clang; 1.005 in r1454/r1379): built on the laptop in both trees (`bench.ts
+build --workloads embench/nettle-sha256,embench/wikisort,chibicc/chibicc --builds ours`), the text between
+`__ctkw_text_start` and `__ctkw_text_end` of its `ours.s` has the same md5 (8063fab20c41) on 9f3b7f5 and the branch:
+the same code, so noise. wikisort's and chibicc's text differ only by array entries (`__ctkw_a<N>`, CTK-032's entries
+for functions in tables, after the bodies); their function bodies hash the same on both trees (bbc3fe02377e,
+61d124e87040). These programs compile, function for function, to what they compiled to before CTK-032.
+
+`micropython/micropython` (real setjmp, the one workload that throws; no number on 9f3b7f5): `ours` 6350 ms against
+clang's 1972 ms on the branch, 3.22×.

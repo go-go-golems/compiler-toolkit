@@ -195,8 +195,13 @@ allocation that fails raises MemoryError instead of collecting: the port's main.
 the perfbench, never call `gc.collect()`. Its root stores keep nothing alive, in either build. So the flag moves from
 the project to `micropython` and `micropython-gcstress`, the programs that collect; `referenceModule` and b9110ee's
 rule (every runner compiles the reference as its manifest says) stay. ctkc's micropython-nothrow loses its root stores
-too: the two builds keep doing the same work, and ctkc's number on that workload moves (faster), which the final
-timing reports.
+too: the two builds keep doing the same work, and ctkc's number on that workload moves (faster; not timed: the final
+run measured clang and `ours` only, the user's decision).
+
+**The final measurement** (r1661 on 9f3b7f5 against r1672 on the branch, all 40 workloads, 5 rounds): `ours` 0.998
+over 39 workloads, clang 0.998 over 40; micropython-nothrow 0.988, wikisort 0.975, chibicc 1.013, picojpeg 0.996,
+huffbench 1.003, doom 0.998. The one workload outside ±3 %, nettle-sha256 at 1.056, compiles to the same text on both
+trees. For these programs `ours` emits, function for function, the code it emitted before CTK-032.
 
 ## 7. What this does not change
 

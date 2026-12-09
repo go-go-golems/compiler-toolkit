@@ -126,7 +126,7 @@ for (const [engine, skip] of [['wasm', false], ['native', NO_NATIVE]] as [Engine
 
 test('with int32 versions off (whole programs, design-doc/02 §4.9), the generic versions alone run every numbers-only program', () => {
   for (const program of NUMBERS_ONLY) {
-    const { out, runtime, tier } = interpret(fixture(program).listing, 'wasm', undefined, false);
+    const { out, runtime, tier } = interpret(fixture(program).listing, 'wasm', undefined, { int32: false });
     assert.equal(out, fixture(program).stdout, program);
     assert.ok([...tier!.program.functions.values()].every(f => f.int32 === null), program);
     assert.ok(!tier!.program.names.some(n => n.endsWith('#int32')), program);
@@ -168,4 +168,6 @@ test('coverage of the corpus: functions with an int32 version, with a generic ve
 });
 
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-const COVERAGE = { functions: 186, int32: 65, generic: 88 };
+// 186 functions in CTK-JS-002's corpus; 203 with CTK-JS-001's boilerplates.js and exceptions.js (their 17 functions are refused:
+// literals and exceptions are not lowered yet)
+const COVERAGE = { functions: 203, int32: 65, generic: 88 };

@@ -9,8 +9,9 @@ import type { EngineName, Tier } from '../src/index.ts';
 
 /** run a translated program with a console that collects what it prints; `compiled`: with its compiled code first, on
  * this engine (CTK-JS-002's tier: int32 versions, then generic versions) */
-export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void, int32 = true): { out: string; runtime: HostRuntime; tier: Tier | null } {
-  const { module, skipped } = translate(importProgram(listing));
+export function interpret(listing: string, compiled: false | EngineName = false, configure?: (rt: HostRuntime, tier: Tier | null) => void, options: { source?: string; int32?: boolean } = {}): { out: string; runtime: HostRuntime; tier: Tier | null } {
+  const int32 = options.int32 ?? true;
+  const { module, skipped } = translate(importProgram(listing, options.source));
   assert.deepEqual(skipped.map(s => s.error.message), []);
   module.apply(tk.std.verifySSA);
   let out = '';

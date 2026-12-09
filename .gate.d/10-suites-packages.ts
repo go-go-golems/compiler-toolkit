@@ -18,6 +18,8 @@ interface TestSpec {
   jobs?: number;
   minutes?: number;
   data?: string[];
+  /** data its jobs fetch first (02-data.ts, g.fetch) */
+  fetch?: string[];
   /** beyond the workspace, what it depends on and the root files (inputs.ts) */
   inputs?: InputDecl;
   /** what its type-check reads beyond the workspace's sources, when that differs (tsc reads modules, not data) */
@@ -57,8 +59,9 @@ const TESTS: TestSpec[] = [
   // overflow branches. CTK-JS-002: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
   // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
-  // V8 and are skipped on the hosts' node (28 of them)
-  { ws: 'apps/js', expect: { 'checks-off': at(180), 'checks-on': at(180) }, arch: ['x64', 'arm64'], minutes: 2, inputs: { tools: NATIVE_TOOLS } },
+  // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source,
+  // exceptions, and the corpus's boilerplates.js and exceptions.js)
+  { ws: 'apps/js', expect: { 'checks-off': at(222), 'checks-on': at(222) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -92,6 +95,7 @@ export default (g: GateConfig) => {
       timeout: 20,
       workspaces: [t.ws],
       ...(t.data ? { data: t.data } : {}),
+      ...(t.fetch ? { fetch: t.fetch } : {}),
       inputs: { ...t.inputs, npm: true },
       expect: t.expect,
       tiers: ['quick', ...ALL],
@@ -114,6 +118,27 @@ export default (g: GateConfig) => {
       expect: { ok: at(1) },
       tiers: ['quick'],
     });
+  // apps/js's package ladder (CTK-JS-001): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
+  // driver, captured under node v22.23.5 and run on the ign interpreter; a rung passes when the interpreter prints what
+  // node printed. One item per rung, record key `interp` (ign's interpreter: not one of the slow engines of
+  // g.onRequest, which are apps/wasm's and the RV32 emulator)
+  g.suite({
+    name: 'ladder/js',
+    what: "apps/js's package ladder on the ign interpreter, against node 22",
+    cwd: 'apps/js',
+    argv: [...NODE, 'ladder/ladder.ts', '--offline', '--work', '{work}'],
+    list: [...NODE, 'ladder/ladder.ts', '--list-items'],
+    report: 'records',
+    arch: ['x64', 'arm64'],
+    jobs: 1,
+    minutes: 2,
+    timeout: 20,
+    workspaces: ['apps/js'],
+    inputs: { own: ['package.json', 'src/**', 'ladder/**', 'tools/node22.*'], tools: ['node'] },
+    fetch: ['node-22.23.5', 'js-ladder'],
+    expect: { interp: at(7) },
+    tiers: ALL,
+  });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It
   // reads every workspace's code, so a change to any selects it (a tenth of a minute)
   g.suite({

@@ -18,7 +18,8 @@
 //
 // The front end's part of the contract:
 //   - it builds with the toolkit builder `b`, starting in the function's entry block (which is sealed: it has no
-//     predecessors), and makes every other block with `newBlock`;
+//     predecessors), and makes every other block with `newBlock`, or makes it itself and hands it over with `adopt`
+//     before any edge to it is built (rtq's labels, ign's blocks: a block with parameters or a name of its own);
 //   - after each terminator that has edges (`jump`, `br`, `switch`), it calls `edgesOut()`, so the builder knows each
 //     block's incoming edges;
 //   - it calls `seal(block)` once every predecessor of the block is known;
@@ -105,9 +106,13 @@ export class SsaBuilder {
   /** a new block, named `name` and a number, with parameters of these types */
   newBlock(name: string, params: readonly MidType[] = []): Block {
     const blk = this.b.block(`${name}${++this.nblocks}`) as Block;
-    this.incoming.set(blk, []);
+    this.adopt(blk);
     if (params.length) typedParams(this.b, blk, params);
     return blk;
+  }
+  /** a block the front end made itself: its incoming edges are recorded from now on, as for one from newBlock */
+  adopt(blk: Block): void {
+    this.incoming.set(blk, []);
   }
   /** record the edges of the terminator that ends the current block */
   edgesOut(): void {

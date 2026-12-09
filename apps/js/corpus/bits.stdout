@@ -1,0 +1,6 @@
+-1511370083 -2014361777 8 32 3.5 Infinity -Infinity -0
+10 4 21 1 343 7 4 3 56 0 0 -7 -8 false false true true false false number false
+-4 -10 -21 -1 -343 -5 -6 1 -56 -1 536870911 7 6 true true false false false false number false
+73 4 21 1 343 7 4 3 56 0 0 -7 -8 false false true true false false string false
+2147483648 2147483646 2147483647 0 2147483647 2147483647 2147483646 1 -2 1073741823 1073741823 -2147483647 -2147483648 false false true true false false number false
+NaN NaN NaN NaN NaN 0 0 0 0 0 0 0 -1 false false false false true false object true

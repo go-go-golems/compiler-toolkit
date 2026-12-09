@@ -1,0 +1,21 @@
+// base.rtq — the object model every runtime file uses (the rtq document §4). Smi and the machine types are built into
+// the compiler; the classes here are the heap layouts of src/rtq/heap.ts, which phase 3 generates from them (until then
+// test/rtq-compiler.test.ts checks that the two agree under both taggings).
+
+class HeapObject { map: Map; }
+class Map extends HeapObject { instanceType: int32; }
+class Oddball extends HeapObject { toNumber: float64; kind: int32; }
+
+type Object = Smi | HeapObject;
+type Boolean = Oddball;
+
+extern macro SmiTag(int32): Smi;
+extern macro SmiUntag(Smi): int32;
+extern macro SmiToFloat64(Smi): float64;
+extern macro ChangeInt32ToFloat64(int32): float64;
+
+extern macro UndefinedConstant(): Oddball;
+extern macro NullConstant(): Oddball;
+extern macro TrueConstant(): Boolean;
+extern macro FalseConstant(): Boolean;
+extern macro SelectBooleanConstant(bool): Boolean;

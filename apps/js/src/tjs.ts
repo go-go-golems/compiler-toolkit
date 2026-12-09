@@ -1,0 +1,198 @@
+// tjs.ts — tjs, the typed JavaScript IR: JavaScript operations at a stated representation, between ign (no types) and
+// mid (machine words). Every assumption about a type is an op here, so passes can see, remove and move them, and every
+// op has an eval, so a tjs function runs on the toolkit's interpreter like ign and mid do.
+//
+//   representations   every value is tagged, int32, float64 or bit (`v.rep`); block parameters carry theirs in ARG_REP,
+//                     a function's parameters in `fn.meta.reps`. Step 3 uses int32 and bit only.
+//   checked ops       `checked_int32_add(a, b, fs) {checks}`: the machine operation, guarded by the checks its `checks`
+//                     attribute lists (overflow, zero, minus_zero, remainder, unsigned). The last argument is the frame
+//                     state a failed check continues from. A pass that proves a check impossible removes it from the
+//                     list; with none left the op becomes its plain form (`int32_add(a, b)`), which is pure.
+//   frame states      `frame_state(values…) {func, offset, mode}`: where execution continues when a check fails. In
+//                     step 3 every check continues at the function's entry with its arguments (mode 'restart'); step 10
+//                     adds states at bytecode offsets with the live registers (mode 'resume').
+//   evals             a checked op computes the exact JavaScript result on host numbers; a remaining check that fails
+//                     throws `Deopt`; otherwise it returns what the machine operation returns. So a check that a pass
+//                     removed wrongly shows up as a wrong number, exactly as it would in compiled code.
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+
+/** how a value is stored: a JavaScript value, a 32-bit integer, a double, or a condition */
+export type Rep = 'tagged' | 'int32' | 'float64' | 'bit' | 'frame';
+
+/** the representation of block parameters, which the toolkit's `arg` op has no attribute for */
+export const ARG_REP = tk.attr('tjs.arg-rep', { follows: 'replace' });
+
+export const INT32_MIN = -2147483648;
+export const INT32_MAX = 2147483647;
+const isInt32 = (x: number): boolean => (x | 0) === x;
+
+/** what a check tests; the order is the order the checks run in */
+export const CHECK_KINDS = ['zero', 'overflow', 'minus_zero', 'remainder', 'unsigned'] as const;
+export type CheckKind = (typeof CHECK_KINDS)[number];
+
+/** the checks a checked op still makes */
+export const checksOf = (v: AnyValue): CheckKind[] => ((v.attrs.checks as string) ? ((v.attrs.checks as string).split(',') as CheckKind[]) : []);
+
+/** a frame state: where to continue when a check fails */
+export interface FrameState {
+  func: string;
+  offset: number;
+  kind: 'restart' | 'resume';
+  values: unknown[];
+}
+
+/** a failed check: compiled code stops, and execution continues in the interpreter at `state` */
+export class Deopt extends Error {
+  declare state: FrameState;
+  declare reason: CheckKind;
+  constructor(state: FrameState, reason: CheckKind) {
+    super(`deopt (${reason}) to ${state.func}@${state.offset}`);
+    this.name = 'Deopt';
+    this.state = state;
+    this.reason = reason;
+  }
+}
+
+/** a machine trap: what a plain op does on input its machine instruction does not define (division by zero) */
+export class Trap extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = 'Trap';
+  }
+}
+
+interface Arith {
+  arity: 1 | 2;
+  /** the plain op it becomes when no check is left */
+  plain: string;
+  /** the checks it starts with */
+  kinds: CheckKind[];
+  /** what JavaScript computes, on host numbers */
+  exact: (a: number, b: number) => number;
+  /** what the machine computes; may throw a Trap */
+  machine: (a: number, b: number) => number;
+  /** whether a check fails for these operands */
+  fails: Partial<Record<CheckKind, (a: number, b: number, exact: number) => boolean>>;
+}
+
+const divMachine = (a: number, b: number): number => {
+  if (b === 0) throw new Trap('integer divide by zero');
+  if (a === INT32_MIN && b === -1) throw new Trap('integer overflow');
+  return (a / b) | 0;
+};
+const modMachine = (a: number, b: number): number => {
+  if (b === 0) throw new Trap('integer divide by zero');
+  return a % b | 0;
+};
+
+/** the checked arithmetic of int32 values, by the name of its checked op */
+export const ARITH: Record<string, Arith> = {
+  checked_int32_add: { arity: 2, plain: 'int32_add', kinds: ['overflow'], exact: (a, b) => a + b, machine: (a, b) => (a + b) | 0, fails: { overflow: (_a, _b, r) => !isInt32(r) } },
+  checked_int32_sub: { arity: 2, plain: 'int32_sub', kinds: ['overflow'], exact: (a, b) => a - b, machine: (a, b) => (a - b) | 0, fails: { overflow: (_a, _b, r) => !isInt32(r) } },
+  checked_int32_mul: {
+    arity: 2,
+    plain: 'int32_mul',
+    kinds: ['overflow', 'minus_zero'],
+    exact: (a, b) => a * b,
+    machine: (a, b) => Math.imul(a, b),
+    fails: { overflow: (_a, _b, r) => !isInt32(r), minus_zero: (_a, _b, r) => Object.is(r, -0) },
+  },
+  checked_int32_div: {
+    arity: 2,
+    plain: 'int32_div',
+    kinds: ['zero', 'overflow', 'minus_zero', 'remainder'],
+    exact: (a, b) => a / b,
+    machine: divMachine,
+    fails: { zero: (_a, b) => b === 0, overflow: (a, b) => a === INT32_MIN && b === -1, minus_zero: (a, b) => a === 0 && b < 0, remainder: (a, b) => b !== 0 && a % b !== 0 },
+  },
+  checked_int32_mod: {
+    arity: 2,
+    plain: 'int32_mod',
+    kinds: ['zero', 'minus_zero'],
+    exact: (a, b) => a % b,
+    machine: modMachine,
+    fails: { zero: (_a, b) => b === 0, minus_zero: (_a, _b, r) => Object.is(r, -0) },
+  },
+  checked_int32_neg: { arity: 1, plain: 'int32_neg', kinds: ['minus_zero', 'overflow'], exact: a => -a, machine: a => -a | 0, fails: { minus_zero: a => a === 0, overflow: a => a === INT32_MIN } },
+  checked_int32_shr_logical: { arity: 2, plain: 'int32_shr_logical', kinds: ['unsigned'], exact: (a, b) => a >>> b, machine: (a, b) => (a >>> b) | 0, fails: { unsigned: (_a, _b, r) => r > INT32_MAX } },
+};
+/** the checked op of each plain one */
+export const CHECKED_OF: Record<string, string> = Object.fromEntries(Object.entries(ARITH).map(([k, a]) => [a.plain, k]));
+
+/** the pure int32 operations JavaScript defines on int32 operands exactly: no checks */
+const BITWISE: Record<string, (a: number, b: number) => number> = {
+  int32_and: (a, b) => a & b,
+  int32_or: (a, b) => a | b,
+  int32_xor: (a, b) => a ^ b,
+  int32_shl: (a, b) => a << b,
+  int32_sar: (a, b) => a >> b,
+};
+/** comparisons of int32 values: a bit */
+export const COMPARE: Record<string, (a: number, b: number) => boolean> = {
+  int32_eq: (a, b) => a === b,
+  int32_lt: (a, b) => a < b,
+  int32_le: (a, b) => a <= b,
+  int32_gt: (a, b) => a > b,
+  int32_ge: (a, b) => a >= b,
+};
+
+const repMember = tk.fragment('tjs-rep').op({
+  /** how this value is stored */
+  get rep(): Rep | undefined {
+    if (this.kind === 'arg') return ARG_REP.get(this as unknown as AnyValue) as Rep | undefined;
+    if (this.kind === 'param') return (this.fn.meta.reps as Rep[] | undefined)?.[this.attrs.index as number];
+    const r = this.spec.rep;
+    return (typeof r === 'function' ? r(this) : r) as Rep | undefined;
+  },
+});
+
+const ops = tk.fragment('tjs-ops').define(ir => {
+  for (const [name, a] of Object.entries(ARITH)) {
+    // the checked op: its operands, then the frame state
+    ir.op(name, {
+      args: a.arity + 1,
+      attrs: { checks: 'str' },
+      effect: 'deopt',
+      rep: 'int32',
+      format: (v: AnyValue) => `${v.kind} ${(v.args as AnyValue[]).slice(0, a.arity).map(x => x.ref).join(', ')}, checks=${v.attrs.checks}, state=${v.args[a.arity].ref}`,
+      eval: (args: unknown[], { checks }: { checks: string }) => {
+        const [x, y] = args as number[];
+        const state = args[a.arity] as FrameState;
+        const exact = a.exact(x, y);
+        const left = checks ? (checks.split(',') as CheckKind[]) : [];
+        for (const k of CHECK_KINDS) if (left.includes(k) && a.fails[k]!(x, y, exact)) throw new Deopt(state, k);
+        return a.machine(x, y);
+      },
+    });
+    // the plain op: what the machine computes; it traps where the machine instruction does
+    ir.op(a.plain, { args: a.arity, rep: 'int32', ...(a.plain === 'int32_div' || a.plain === 'int32_mod' ? { effect: 'trap' } : {}), eval: ([x, y]: number[]) => a.machine(x, y) });
+  }
+  for (const [name, f] of Object.entries(BITWISE)) ir.op(name, { args: 2, rep: 'int32', eval: ([x, y]: number[]) => f(x, y) });
+  for (const [name, f] of Object.entries(COMPARE)) ir.op(name, { args: 2, rep: 'bit', eval: ([x, y]: number[]) => f(x, y) });
+});
+
+export const Tjs = tk
+  .ir('tjs')
+  .use(tk.frag.edges, repMember, ops)
+  .op('int32_constant', { attrs: { value: 'i32' }, constant: true, rep: 'int32', eval: (_, { value }) => value })
+  .op('bit_not', { args: 1, rep: 'bit', eval: ([b]) => !b })
+  .op('int32_to_bit', { args: 1, rep: 'bit', eval: ([x]) => x !== 0 })
+  .op('frame_state', {
+    args: '*',
+    attrs: { func: 'str', offset: 'int', mode: 'str' },
+    rep: 'frame',
+    eval: (values, { func, offset, mode }) => ({ func, offset, kind: mode, values }) as FrameState,
+    format: (v: AnyValue) => `frame_state ${v.attrs.mode} ${v.attrs.func}@${v.attrs.offset} (${(v.args as AnyValue[]).map(x => x.ref).join(', ')})`,
+  })
+  .extend('arg', { format: (v: AnyValue) => `arg ${ARG_REP.get(v) ?? '?'}` })
+  // a call of a function this module compiles, with int32 arguments: its result, or the Deopt of a check in it
+  .op('call_int32', { args: '*', attrs: { target: 'str' }, effect: 'call', rep: 'int32', eval: (args, { target }, ctx: TjsContext) => ctx.call(target, args) });
+
+export type TjsIR = typeof Tjs;
+
+/** what tjs's evals need from a running program */
+export interface TjsContext {
+  call(target: string, args: unknown[]): unknown;
+}

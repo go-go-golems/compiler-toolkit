@@ -54,6 +54,37 @@ test('a loop header gets parameters for the variables the loop changes, and no o
   assert.deepEqual(mod.run('f', [0]), [0]);
 });
 
+test('blocks a front end makes itself and adopts give the same function as blocks from newBlock', () => {
+  // the loop above, with the blocks made by the builder `b` (a front end's labels: its own names, a parameter of its own)
+  const { mod, fn } = build(['i32'], ['i32'], ['i32', 'i32', 'i32'], (b, ssa) => {
+    const head = b.block('head');
+    const body = b.block('body');
+    const exit = b.block('exit');
+    const [r] = b.params(exit, 1);
+    for (const blk of [head, body, exit]) ssa.adopt(blk);
+    b.jump(head.to());
+    ssa.edgesOut();
+    b.at(head);
+    b.br(b['i32.lt_s'](ssa.readVar(1, head), ssa.readVar(0, head)), body.to(), exit.to(ssa.readVar(2, head)));
+    ssa.edgesOut();
+    ssa.seal(body);
+    ssa.seal(exit);
+    b.at(body);
+    ssa.writeVar(2, body, b['i32.add'](ssa.readVar(2, body), ssa.readVar(1, body)));
+    ssa.writeVar(1, body, b['i32.add'](ssa.readVar(1, body), b['i32.const'](1)));
+    b.jump(head.to());
+    ssa.edgesOut();
+    ssa.seal(head);
+    b.at(exit);
+    b.ret(r);
+  });
+  // the header's parameters are i and s, appended to none of its own; exit keeps its own parameter only
+  assert.equal(fn.blocks.find(blk => blk.name === 'head')!.params.length, 2);
+  assert.equal(fn.blocks.find(blk => blk.name === 'exit')!.params.length, 1);
+  assert.deepEqual(mod.run('f', [10]), [45]);
+  assert.deepEqual(mod.run('f', [0]), [0]);
+});
+
 test('a variable read before any write is the zero of its type, made in the entry block', () => {
   const vars: ValType[] = ['i32', 'i64', 'f32', 'f64', 'v128', 'funcref'];
   const { mod, fn } = build([], vars, vars, (b, ssa) => {

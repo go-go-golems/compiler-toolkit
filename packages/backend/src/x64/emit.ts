@@ -2,6 +2,7 @@
 // epilogue (callee-saved pushes, the frame), each op as an instruction or a short fixed sequence, the parallel copies
 // of the edges, branches laid out with inversion, jump tables, and the function's trap stubs.
 
+import { isCold } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
 import { CTX, FUNC, TABLE, TRAP } from '../abi.ts';
@@ -141,7 +142,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     return b;
   };
   for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
-  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
+  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc' || isCold(b)).filter(b => !forward.has(b));
   const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
   /** blocks that start a loop: aligned to 16 bytes, as clang does (common/layout.ts) */
   const tops = loopTops(f, order);
@@ -247,6 +248,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return branch2(v.attrs.cc, INVERT[v.attrs.cc], t![0], t![1], next);
       case 'brf':
         return floatBranch(v, t![0], t![1], next);
+      case 'bro':
+        overflowOp(v);
+        return branch2('o', 'no', t![0], t![1], next);
       case 'brinb':
         endOfAccess(reg(v.args[0]), v.attrs.scale, BigInt(v.attrs.disp) + BigInt(v.attrs.end));
         emit(`cmp r11, ${memsize}`);
@@ -372,6 +376,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return setcc(a.cc, d());
       case 'fsetcc':
         return emitFsetcc(v);
+      case 'ovf':
+        overflowOp(v);
+        return setcc('o', d());
       case 'cmov':
         tiedCheck(v);
         emit(`test ${R(x(2), 32)}, ${R(x(2), 32)}`);
@@ -566,6 +573,18 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     if (n > 0n && n < 2n ** 32n) return emit(`mov ${R(d, 32)}, ${n}`);
     if (n >= -(2n ** 31n) && n < 2n ** 31n) return emit(`mov ${d}, ${n}`);
     return emit(`movabs ${d}, ${n}`);
+  }
+
+  /** the operation of an overflow predicate (ovf, bro), which sets OF: on r11, the scratch register; sub as a cmp */
+  function overflowOp(v: V) {
+    const a = v.attrs;
+    const left = R(reg(v.args[0]), a.w);
+    const right = a.imm !== undefined ? String(a.imm) : R(reg(v.args[1]), a.w);
+    const r11 = R('r11', a.w);
+    if (a.o === 'sub') return emit(`cmp ${left}, ${right}`);
+    if (a.o === 'mul' && a.imm !== undefined) return emit(`imul ${r11}, ${left}, ${right}`);
+    emit(`mov ${r11}, ${left}`);
+    emit(`${a.o === 'mul' ? 'imul' : 'add'} ${r11}, ${right}`);
   }
 
   function setcc(cc: string, d: string) {
@@ -846,7 +865,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   return { lines: out };
 }
 
-const INVERT: Record<string, string> = { e: 'ne', ne: 'e', l: 'ge', ge: 'l', le: 'g', g: 'le', b: 'ae', ae: 'b', be: 'a', a: 'be' };
+const INVERT: Record<string, string> = { e: 'ne', ne: 'e', l: 'ge', ge: 'l', le: 'g', g: 'le', b: 'ae', ae: 'b', be: 'a', a: 'be', o: 'no', no: 'o' };
 
 /** the bits of a number as an f32 or f64 */
 export function floatBits(x: number, t: string): number | bigint {

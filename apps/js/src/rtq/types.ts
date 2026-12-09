@@ -1,0 +1,140 @@
+// types.ts — rtq's types (the rtq document §4): machine types, and tagged types as sets of atoms. An atom is Smi or a
+// class; a tagged type is the union of its atoms, kept with no atom under another, so `Smi | HeapObject` (Object) and
+// `Smi | HeapNumber` (Number) are both two atoms. Subtyping, the narrowing of a typeswitch case (`narrow`) and the type
+// still to be matched after it (`minus`) are set operations on atoms and the class tree.
+//
+// Classes are heap layouts: `layout` gives each field its offset for a tagging, aligning each field to its size.
+
+import type { MidType } from '@go-go-golems/ctk-mid';
+import type { ClassDecl } from './ast.ts';
+import type { Tagging } from './heap.ts';
+
+export const MACHINE_NAMES = ['int32', 'uint32', 'int64', 'uint64', 'float64', 'bool', 'intptr', 'RawPtr', 'void', 'never'] as const;
+export type MachineName = (typeof MACHINE_NAMES)[number];
+
+export interface MachineType {
+  kind: 'machine';
+  name: MachineName;
+}
+export interface ClassType {
+  kind: 'class';
+  name: string;
+  parent: ClassType | null;
+  decl: ClassDecl;
+  /** its own fields, in order, with their types (set when the declarations have all been read) */
+  fields: { name: string; type: Type }[];
+}
+export interface SmiAtom {
+  kind: 'smi';
+}
+export type Atom = SmiAtom | ClassType;
+export interface TaggedType {
+  kind: 'tagged';
+  atoms: Atom[];
+  /** the name it was declared with (`type Number = …`), for messages */
+  alias: string | null;
+}
+export type Type = MachineType | TaggedType;
+
+export const SMI: SmiAtom = { kind: 'smi' };
+const MACHINE = new Map(MACHINE_NAMES.map(n => [n, { kind: 'machine', name: n } as MachineType]));
+export const machine = (name: MachineName): MachineType => MACHINE.get(name)!;
+
+/** whether t is a machine type (of this name): a plain boolean, since a false answer for one name says nothing of the kind */
+export const isMachine = (t: Type, name?: MachineName): boolean => t.kind === 'machine' && (name === undefined || t.name === name);
+export const isTagged = (t: Type): t is TaggedType => t.kind === 'tagged';
+
+const atomName = (a: Atom): string => (a.kind === 'smi' ? 'Smi' : a.name);
+/** a type as messages name it */
+export function show(t: Type): string {
+  if (t.kind === 'machine') return t.name;
+  return t.alias ?? (t.atoms.map(atomName).join(' | ') || 'nothing');
+}
+
+/** an atom under another: Smi under Smi, a class under itself and its ancestors */
+export function atomLe(a: Atom, b: Atom): boolean {
+  if (a.kind === 'smi' || b.kind === 'smi') return a.kind === b.kind;
+  for (let c: ClassType | null = a; c; c = c.parent) if (c === b) return true;
+  return false;
+}
+
+/** the union of atoms, with every atom under another dropped */
+export function tagged(atoms: readonly Atom[], alias: string | null = null): TaggedType {
+  // atoms are unique objects (SMI, one ClassType per class), so two distinct atoms are never under each other
+  const out = atoms.filter((a, i) => atoms.indexOf(a) === i && !atoms.some(b => b !== a && atomLe(a, b)));
+  return { kind: 'tagged', atoms: out, alias };
+}
+
+export function isSubtype(s: Type, t: Type): boolean {
+  if (isMachine(s, 'never')) return true;
+  if (s.kind === 'machine' || t.kind === 'machine') return s.kind === 'machine' && t.kind === 'machine' && s.name === t.name;
+  return s.atoms.every(a => t.atoms.some(b => atomLe(a, b)));
+}
+
+/** what of `r` a case of type `c` matches: the atoms of r under c, and the atoms of c under an atom of r */
+export function narrow(r: TaggedType, c: TaggedType): TaggedType {
+  const atoms: Atom[] = [];
+  for (const a of r.atoms) if (c.atoms.some(b => atomLe(a, b))) atoms.push(a);
+  for (const b of c.atoms) if (!atoms.some(a => atomLe(b, a)) && r.atoms.some(a => atomLe(b, a))) atoms.push(b);
+  const t = tagged(atoms);
+  return isSubtype(t, c) && isSubtype(c, t) ? { ...t, alias: c.alias } : t;
+}
+
+/** what of `r` is left after a case of type `c`: the atoms of r not under c (a class whose subclass c names stays) */
+export function minus(r: TaggedType, c: TaggedType): TaggedType {
+  return tagged(r.atoms.filter(a => !c.atoms.some(b => atomLe(a, b))));
+}
+
+/** a class's ancestors and itself, the root first */
+export function lineage(c: ClassType): ClassType[] {
+  const out: ClassType[] = [];
+  for (let k: ClassType | null = c; k; k = k.parent) out.unshift(k);
+  return out;
+}
+
+/** a field of a class or of one of its ancestors */
+export function findField(c: ClassType, name: string): { owner: ClassType; type: Type } | null {
+  for (let k: ClassType | null = c; k; k = k.parent) {
+    const f = k.fields.find(x => x.name === name);
+    if (f) return { owner: k, type: f.type };
+  }
+  return null;
+}
+
+/** the mid type of a value of type t, under a tagging; null for void and never */
+export function midType(t: Type, tagging: Tagging): MidType | null {
+  if (t.kind === 'tagged') return tagging.type;
+  switch (t.name) {
+    case 'int64':
+    case 'uint64':
+      return 'i64';
+    case 'float64':
+      return 'f64';
+    case 'void':
+    case 'never':
+      return null;
+    default:
+      return 'i32';
+  }
+}
+
+/** the bytes a field of type t takes (and its alignment) */
+export function fieldSize(t: Type, tagging: Tagging): number {
+  const m = midType(t, tagging);
+  if (m === null) throw new Error(`a field of type ${show(t)}`);
+  return t.kind === 'tagged' ? tagging.fieldSize : m === 'i32' ? 4 : 8;
+}
+
+/** each field's offset in an object of class c, the inherited ones first, each aligned to its size; and the size */
+export function layout(c: ClassType, tagging: Tagging): { offsets: Map<string, number>; size: number } {
+  const offsets = new Map<string, number>();
+  let at = 0;
+  for (const k of lineage(c))
+    for (const f of k.fields) {
+      const size = fieldSize(f.type, tagging);
+      at = Math.ceil(at / size) * size;
+      offsets.set(f.name, at);
+      at += size;
+    }
+  return { offsets, size: Math.ceil(at / tagging.fieldSize) * tagging.fieldSize };
+}

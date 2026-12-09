@@ -5,6 +5,7 @@
 //     constant too: `mov BYTE PTR [m], 0`);
 //   - `lea` for adds (three operands, no tied register), and for subtracting a constant;
 //   - a compare used only by the branch or the select right after it is fused with it (brc/brci/brt/brf, cmovc);
+//     an overflow predicate (mid's i32.add_overflow, …) always is, as add, sub (cmp) or imul and jo (bro);
 //     an integer compare is fused with every branch and select that uses it, wherever it is (the compare done again);
 //     the compare's own value, if unused then, is removed by dce;
 //   - fixed registers as precolored copies: call arguments, the dividend, the shift count, results;
@@ -311,7 +312,7 @@ export function makeSelect(ctx: SelectContext) {
   }
 
   /** compares a branch does again (with the flags it sets) when their value is used elsewhere too */
-  const REDO = new Set(['setcc', 'setcci', 'settest']);
+  const REDO = new Set(['setcc', 'setcci', 'settest', 'ovf']);
 
   // ------------------------------------------------------------------ control
   op('arg', (v, b) => {
@@ -332,6 +333,7 @@ export function makeSelect(ctx: SelectContext) {
     else if (fuse && lc.kind === 'setcci') b.branch('brci', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc, imm: lc.attrs.imm });
     else if (fuse && lc.kind === 'settest') b.branch('brt', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
     else if (fuse && lc.kind === 'fsetcc') b.branch('brf', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
+    else if (fuse && lc.kind === 'ovf') b.branch('bro', [...lc.args], [t, e], { ...lc.attrs });
     else if (fuse && lc.kind === 'inbounds') {
       b.branch('brinb', [...lc.args], [t, e], { end: lc.attrs.end, disp: lc.attrs.disp, scale: lc.attrs.scale });
       // the test is the branch's own now; the value (an op with an effect, which dce keeps) would compute it again
@@ -424,6 +426,15 @@ export function makeSelect(ctx: SelectContext) {
     [I64_UN, 64],
   ] as const)
     for (const n of names) op(n, (v, b, [x]) => b.un(x, { w, o: { clz: 'lzcnt', ctz: 'tzcnt', popcnt: 'popcnt' }[n.slice(4)]! }));
+  // the overflow predicates: a branch on one fuses it (bro, above); as a value, the operation and seto
+  for (const o of ['add', 'sub', 'mul'])
+    op(`i32.${o}_overflow`, (v, b, [x, y]) => {
+      const kx = immOf(v.arg(0)),
+        ky = immOf(v.arg(1));
+      if (ky !== null) return b.ovf(x, { w: 32, o, imm: ky });
+      if (kx !== null && o !== 'sub') return b.ovf(y, { w: 32, o, imm: kx });
+      return b.ovf(x, y, { w: 32, o });
+    });
   op('i32.eqz', (v, b, [x]) => b.settest(x, { w: 32, cc: 'e' }));
   op('i64.eqz', (v, b, [x]) => b.settest(x, { w: 64, cc: 'e' }));
   for (const [names, w] of [

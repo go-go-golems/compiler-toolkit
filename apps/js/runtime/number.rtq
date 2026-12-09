@@ -1,0 +1,209 @@
+// number.rtq — Number arithmetic and comparison (the rtq document §3). NumberAdd is the document's worked example; the
+// others follow its shape. src/rtq/number.ts builds the same builtins by hand against the library, and
+// test/rtq-compiler.test.ts checks that both give the same mid and the same results.
+
+class HeapNumber extends HeapObject { value: float64; }
+type Number = Smi | HeapNumber;
+
+extern macro TrySmiAdd(Smi, Smi): Smi labels Overflow;
+extern macro TrySmiSub(Smi, Smi): Smi labels Overflow;
+extern macro TrySmiMul(Smi, Smi): Smi labels Overflow;
+extern macro SmiDiv(Smi, Smi): Smi labels NotSmi;
+extern macro SmiLessThan(Smi, Smi): bool;
+extern macro SmiLessThanOrEqual(Smi, Smi): bool;
+extern macro SmiGreaterThan(Smi, Smi): bool;
+extern macro SmiGreaterThanOrEqual(Smi, Smi): bool;
+extern macro AllocateHeapNumber(float64): HeapNumber;
+
+builtin NumberAdd(a: Number, b: Number): Number {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return TrySmiAdd(a, b) otherwise goto Float64s(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return AllocateHeapNumber(x + y);
+  }
+}
+
+builtin NumberSubtract(a: Number, b: Number): Number {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return TrySmiSub(a, b) otherwise goto Float64s(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return AllocateHeapNumber(x - y);
+  }
+}
+
+builtin NumberMultiply(a: Number, b: Number): Number {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return TrySmiMul(a, b) otherwise goto Float64s(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return AllocateHeapNumber(x * y);
+  }
+}
+
+// a quotient of two Smis is a Smi only when it is an integer, not -0, and in range; SmiDiv leaves through NotSmi
+// otherwise, and the division is done in doubles
+builtin NumberDivide(a: Number, b: Number): Number {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SmiDiv(a, b) otherwise goto Float64s(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return AllocateHeapNumber(x / y);
+  }
+}
+
+// the comparisons: two Smis compare as Smis; anything else as doubles, where NaN compares false and -0 equals 0
+builtin NumberLessThan(a: Number, b: Number): Boolean {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SelectBooleanConstant(SmiLessThan(a, b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return SelectBooleanConstant(x < y);
+  }
+}
+
+builtin NumberLessThanOrEqual(a: Number, b: Number): Boolean {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SelectBooleanConstant(SmiLessThanOrEqual(a, b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return SelectBooleanConstant(x <= y);
+  }
+}
+
+builtin NumberGreaterThan(a: Number, b: Number): Boolean {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SelectBooleanConstant(SmiGreaterThan(a, b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return SelectBooleanConstant(x > y);
+  }
+}
+
+builtin NumberGreaterThanOrEqual(a: Number, b: Number): Boolean {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SelectBooleanConstant(SmiGreaterThanOrEqual(a, b));
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return SelectBooleanConstant(x >= y);
+  }
+}
+
+// == on tagged values compares the words: for two Smis, their values
+builtin NumberEqual(a: Number, b: Number): Boolean {
+  try {
+    typeswitch (a) {
+      case (a: Smi): {
+        typeswitch (b) {
+          case (b: Smi): return SelectBooleanConstant(a == b);
+          case (b: HeapNumber): goto Float64s(SmiToFloat64(a), b.value);
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Float64s(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Float64s(a.value, b.value);
+        }
+      }
+    }
+  } label Float64s(x: float64, y: float64) {
+    return SelectBooleanConstant(x == y);
+  }
+}

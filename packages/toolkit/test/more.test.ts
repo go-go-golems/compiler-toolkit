@@ -595,3 +595,31 @@ test('random programs compute the same after O2 and after lowering', () => {
   }
   assert.ok(shrunk > 300, `O2 removed ${shrunk} values over 300 programs`);
 });
+
+test('a side table entry on a block follows the block through a clone and a lowering', () => {
+  const cold = tk.attr<boolean>('cold');
+  const note = tk.attr<string>('note');
+  const mod = Mini.module();
+  mod.fn('f', ['n'], (b, n) => {
+    const slow = b.block('slow');
+    const fast = b.block('fast');
+    b.cbr(b.lt(n, b.const(0)), slow, fast).at(slow);
+    b.ret(b.const(-1));
+    b.at(fast);
+    const two = b.const(2);
+    note.set(two, 'a value');
+    b.ret(b.add(n, two));
+  });
+  const blockOf = (f: { blocks: { name: string }[] }, name: string) => f.blocks.find(x => x.name === name)!;
+  cold.set(blockOf(mod.fn('f'), 'slow'), true);
+  const copy = mod.clone();
+  assert.equal(cold.get(blockOf(copy.fn('f'), 'slow')), true);
+  assert.equal(cold.has(blockOf(copy.fn('f'), 'fast')), false);
+  assert.equal(note.get(copy.fn('f').values('const').find(v => v.value === 2)!), 'a value');
+  const low = select.run(mod);
+  assert.equal(cold.get(blockOf(low.fn('f'), 'slow')), true);
+  assert.equal(cold.has(blockOf(low.fn('f'), 'fast')), false);
+  // a value's entry stays with the value: the lowering made values of another IR
+  assert.equal(low.fn('f').values().some(v => note.has(v)), false);
+});
+

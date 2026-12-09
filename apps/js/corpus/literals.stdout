@@ -1,0 +1,2 @@
+{ x: 1, y: 2 } { x: 1, y: 2, extra: 3 } [ 1, 2 ] [ 'a', 'b', 'c' ] [ 1, 2, 9 ] [ 1, 2, 'y', 'z' ]
+true { x: 1 } false { x: 1, y: 2 } true false f00 b00 object

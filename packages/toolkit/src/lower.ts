@@ -3,7 +3,7 @@
 // records the source value as its origin. Blocks, phis and the cfg terminators carry over when both IRs have them.
 
 import { TkError, strict, describe } from './diag.ts';
-import { IR, Module, Fn, Value, makeBuilder } from './ir.ts';
+import { ALL_ATTRS, IR, Module, Fn, Value, makeBuilder } from './ir.ts';
 import type { Block } from './ir.ts';
 import { withBy } from './context.ts';
 import { step } from './instrument.ts';
@@ -61,7 +61,12 @@ export class Lowering<F extends Shape = any, T extends Shape = any> {
     const map = new Map<Value<any>, Val<T>>();
     const bmap = new Map<Block<F>, Block<T>>();
     return withBy(this.name, () => {
-      for (const b of f.blocks) bmap.set(b, g.addBlock(b.name));
+      for (const b of f.blocks) {
+        const nb = g.addBlock(b.name);
+        bmap.set(b, nb);
+        // a block's side-table entries follow it (a value's do not: the lowering makes values of another IR)
+        for (const a of ALL_ATTRS) if (a.has(b)) a.set(nb, a.get(b));
+      }
       g.entry = bmap.get(f.entry)!;
       g.params = f.params.map((p, i) => {
         const q = g._create(this.to.ops.get('param')!, [], { index: i }, { origin: [p] }).named(p.name);

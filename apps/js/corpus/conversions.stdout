@@ -1,0 +1,4 @@
+number string symbol boolean bigint undefined function object object
+false true false true false true
+42 1 0 NaN 1 and two! [object Object] and null!
+false false true true { a: 1 } { '7': 'seven' } hello true

@@ -83,7 +83,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 |---|---|
 | `01-hosts.ts` | the hosts (laptop, uu, bling) and the server (on uu, starting bling's executor over ssh) |
 | `02-data.ts` | the third-party data pins, the spec suite's data fetch, `ttmp/` as inert |
-| `10-suites-packages.ts` | the type-checks and package tests (29 suites) |
+| `10-suites-packages.ts` | the type-checks and package tests (31 suites) |
 | `20-suites-wasm.ts` | the WebAssembly spec suites |
 | `30-suites-c.ts` | the C corpora and wasi-libc's tests |
 | `35-suites-bench.ts` | the benchmarks' checksums |
@@ -100,7 +100,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 
 | suites | what | where |
 |---|---|---|
-| `test/<workspace>` | the workspace's `npm test`: records `checks-off`, `checks-on` | x64; `test/apps/wasm` on arm64 too |
+| `test/<workspace>` | the workspace's `npm test`: records `checks-off`, `checks-on` | x64; `test/apps/wasm` and `test/apps/js` on arm64 too |
 | `typecheck/<workspace>` | `npm run check` | x64 |
 | `check/ticket-references` | no workspace's code names a path under `ttmp/` | x64 |
 | `spec/native`, `spec/native-checked`, `spec/rt-native` | the WebAssembly spec suites v1 and v2 compiled by the machine's own backend: plain, with bounds checks, round-tripped through mid | x64 and arm64 |

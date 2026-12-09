@@ -25,7 +25,7 @@
 // Field offsets follow V8's convention: a field at byte offset k of an object at tagged pointer o is at o + k - 1, so
 // a load can take the tagged pointer as its address and k - 1 as its constant offset.
 
-import { classInfo, emptyStringHashField } from './classes.ts';
+import { classInfo, classOfInstanceType, emptyStringHashField, fieldOffset } from './classes.ts';
 
 /**
  * How wide a tagged value is (the rtq document's first open question, §11): what it costs is a field's size, and what
@@ -224,6 +224,17 @@ export const isSmiNumber = (x: number, t: Tagging = TAGGING): boolean => Number.
 /** the host's side of the heap: writes the fixed maps, makes tagged values from numbers, reads them back */
 export class HeapView {
   private hostTop: number = LAYOUT.hostSpace;
+  private hostEnd: number = LAYOUT.allocationStart;
+  /** make host objects in [from, to) instead of the host space (a test placing inputs in a module's heap) */
+  useSpace(from: number, to: number): this {
+    this.hostTop = from;
+    this.hostEnd = to;
+    return this;
+  }
+  /** where the next host object goes */
+  get next(): number {
+    return this.hostTop;
+  }
   readonly dv: DataView;
   readonly tagging: Tagging;
   constructor(dv: DataView, tagging: Tagging = TAGGING) {
@@ -275,7 +286,7 @@ export class HeapView {
   number(x: number): Tagged {
     if (isSmiNumber(x, this.tagging)) return this.tagging.type === 'i32' ? x * 2 : BigInt(x) << 32n;
     const at = this.hostTop;
-    if (at + SIZE.heapNumber > LAYOUT.allocationStart) throw new Error('host space is full');
+    if (at + SIZE.heapNumber > this.hostEnd) throw new Error('host space is full');
     this.hostTop += SIZE.heapNumber;
     const f = fieldsOf(this.tagging);
     this.setField(at + f.map, HEAP_NUMBER_MAP);
@@ -290,6 +301,51 @@ export class HeapView {
   /** the address of the heap object a tagged pointer points to */
   address(t: Tagged): number {
     return Number(t) - HEAP_OBJECT_TAG;
+  }
+
+  // ---------------------------------------------------------------- strings (CTK-041; the i64 tagging only)
+  /** s as a new sequential string in the host space: one-byte when every code unit is at most 0xFF (design-doc/01
+   * §5.2.1, invariant 1), its hash field not computed */
+  string(s: string): Tagged {
+    const oneByte = [...s].every((_, i) => s.charCodeAt(i) <= 0xff);
+    const cls = oneByte ? 'SeqOneByteString' : 'SeqTwoByteString';
+    const size = Math.ceil((fieldOffset(cls, 'chars') + s.length * (oneByte ? 1 : 2)) / 8) * 8;
+    const at = this.hostTop;
+    if (at + size > this.hostEnd) throw new Error('host space is full');
+    this.hostTop += size;
+    this.setField(at, root(cls));
+    this.dv.setUint32(at + fieldOffset(cls, 'hashField'), 0, true);
+    this.dv.setInt32(at + fieldOffset(cls, 'length'), s.length, true);
+    for (let i = 0; i < s.length; i++)
+      if (oneByte) this.dv.setUint8(at + fieldOffset(cls, 'chars') + i, s.charCodeAt(i));
+      else this.dv.setUint16(at + fieldOffset(cls, 'chars') + 2 * i, s.charCodeAt(i), true);
+    return this.pointer(at);
+  }
+
+  /** the class of the heap object a tagged pointer points to, by its map's instance type */
+  classOf(t: Tagged): string {
+    const map = this.field(this.address(t));
+    return classOfInstanceType(this.dv.getInt32(map - HEAP_OBJECT_TAG + fieldOffset('Map', 'instanceType'), true));
+  }
+
+  /** the code units of a string, whatever its representation (a cons string is read through both halves) */
+  readString(t: Tagged): string {
+    const at = this.address(t);
+    const cls = this.classOf(t);
+    const length = this.dv.getInt32(at + fieldOffset('String', 'length'), true);
+    if (cls === 'ConsOneByteString' || cls === 'ConsTwoByteString') {
+      const first = this.field(at + fieldOffset(cls, 'first'));
+      const second = this.field(at + fieldOffset(cls, 'second'));
+      const s = this.readString(first) + this.readString(second);
+      if (s.length !== length) throw new Error(`a cons string of length ${length} holds ${s.length} code units`);
+      return s;
+    }
+    const twoByte = cls === 'SeqTwoByteString' || cls === 'InternalizedTwoByteString';
+    if (!twoByte && cls !== 'SeqOneByteString' && cls !== 'InternalizedOneByteString') throw new Error(`${t} is a ${cls}, not a string`);
+    const chars = at + fieldOffset(cls, 'chars');
+    let s = '';
+    for (let i = 0; i < length; i++) s += String.fromCharCode(twoByte ? this.dv.getUint16(chars + 2 * i, true) : this.dv.getUint8(chars + i));
+    return s;
   }
 
   /** the number a tagged Number holds */

@@ -17,7 +17,11 @@ export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
  * lowering tests for a pending exception (design-doc/01 §5.7.2) */
 export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 
+/** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
+export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext'] as const;
+
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
+  ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),
   SmiUntag: (rt, [s]) => rt.smiUntag(s),
@@ -62,6 +66,13 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ExceptionConstant: rt => rt.root('exception'),
   EmptyStringConstant: rt => rt.root('empty_string'),
   EmptyFixedArrayConstant: rt => rt.root('empty_fixed_array'),
+  ObjectMapConstant: rt => rt.root('ObjectMap'),
+  NullPrototypeObjectMapConstant: rt => rt.root('NullPrototypeObjectMap'),
+  // the program: whether it is strict code (sloppy when a module has no program)
+  StrictMode: rt => rt.int32(rt.module.strict ? 1 : 0),
+  // between int32 and uint32: the same bits
+  Uint32: (_rt, [x]) => x,
+  Int32: (_rt, [x]) => x,
   // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
   Throw: (rt, [v]) => {
     rt.setPending(v);

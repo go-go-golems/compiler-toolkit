@@ -392,9 +392,10 @@ class Lowering {
       case 'new':
         return this.newObject(e, f);
       case 'string': {
+        // a module of builtins alone (the probes, CTK-040's mixed mode) has no image: a string constant there aborts,
+        // and only the paths of strings, which the number world never takes, reach one
         const image = rt.module.image;
-        if (!image) throw new Error(`${where(e.pos)}: the string constant ${JSON.stringify(e.value)} needs a program's image`);
-        return rt.taggedConst(image.string(e.value));
+        return image ? rt.taggedConst(image.string(e.value)) : rt.withoutImage();
       }
       case 'unary': {
         const x = this.expr(e.operand, f);

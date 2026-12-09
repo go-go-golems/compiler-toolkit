@@ -89,6 +89,8 @@ export class RuntimeModule {
   readonly table: string[] = [];
   /** the program's image, for string constants and named image objects (none in a module of builtins alone) */
   image: ImageRefs | null = null;
+  /** whether the program is strict code (rtq's StrictMode) */
+  strict = false;
   /** the bytes the module's memory starts with: active data segments */
   readonly datas: { at: number; bytes: Uint8Array }[] = [];
   /** which functions the module exports (by default every one) */
@@ -577,6 +579,25 @@ export class Rt {
     const v = this.pending();
     this.setPending(this.root('the_hole'));
     return v;
+  }
+
+  /** a value only a program's image has (a string constant, an image object), in a module without one: an abort, then
+   * a dummy value in an unreachable block, so that building goes on */
+  withoutImage(): V {
+    // a branch on a constant, so that the code after it stays reachable for the SSA builder and the verifier (mid's
+    // optimizer folds it away)
+    const stop = this.label('no_image');
+    this.markCold(stop);
+    this.branchOut(this.int32(1), stop);
+    const here = this.b.current;
+    this.bind(stop);
+    this.abort(ABORT.unsupported);
+    this.b.at(here);
+    return this.taggedConst(0);
+  }
+  /** a named image object as a tagged constant (an abort without an image) */
+  imageObject(name: string): V {
+    return this.module.image ? this.taggedConst(this.module.image.object(name)) : this.withoutImage();
   }
 
   /** stop: record why in the global `abort`, and trap (the block ends here) */

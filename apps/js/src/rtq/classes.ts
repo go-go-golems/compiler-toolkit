@@ -46,6 +46,12 @@ export function instanceType(cls: string): number {
   return t;
 }
 
+/** the concrete class of an instance type */
+export function classOfInstanceType(t: number): string {
+  for (const c of checkedRuntime().classes.values()) if (c.types.own === t) return c.name;
+  throw new Error(`no class has instance type ${t}`);
+}
+
 export function classInfo(tagging: Tagging = TAGGING): ClassInfo {
   return {
     instanceType,

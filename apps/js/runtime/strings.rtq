@@ -1,0 +1,411 @@
+// strings.rtq — heap strings (CTK-041 design-doc/01 §5.2): flattening, concatenation into cons strings, hashing,
+// equality and order, internalization through the string table, characters and substrings. Every string is one-byte
+// exactly when its code units are all at most 0xFF (invariant 1), so equality never compares across encodings.
+
+extern macro RuntimeState(): FixedArray;
+extern macro Throw(Object): never;
+
+
+// the longest string, in code units (V8's String::kMaxLength on 64-bit hosts)
+macro StringMaxLength(): int32 {
+  return 536870888;
+}
+// the shortest concatenation that makes a cons string (V8's ConsString::kMinLength)
+macro ConsMinLength(): int32 {
+  return 13;
+}
+
+macro IsOneByte(s: String): bool {
+  return Is<OneByteString>(s);
+}
+
+// ---------------------------------------------------------------- new strings
+// a sequential string of n code units, one-byte or two-byte, its characters not written
+macro AllocateSeqOneByteString(n: int32): SeqOneByteString {
+  return new SeqOneByteString{hashField: 0, length: n};
+}
+macro AllocateSeqTwoByteString(n: int32): SeqTwoByteString {
+  return new SeqTwoByteString{hashField: 0, length: n};
+}
+
+// a string of one code unit
+builtin StringFromCharCode(c: int32): String {
+  const u: int32 = c & 65535;
+  if (u <= 255) {
+    const s: SeqOneByteString = AllocateSeqOneByteString(1);
+    s.chars[0] = u;
+    return s;
+  }
+  const t: SeqTwoByteString = AllocateSeqTwoByteString(1);
+  t.chars[0] = u;
+  return t;
+}
+
+// ---------------------------------------------------------------- characters of a sequential string
+// the code unit at i of a sequential string (Flatten gives one)
+macro SeqCharAt(s: String, i: int32): int32 {
+  typeswitch (s) {
+    case (o: SeqOneByteString): return o.chars[i];
+    case (t: SeqTwoByteString): return t.chars[i];
+    case (String): Abort(6);
+  }
+}
+
+// write the code unit c at i of a sequential string
+macro SeqSetChar(s: String, i: int32, c: int32): void {
+  typeswitch (s) {
+    case (o: SeqOneByteString): o.chars[i] = c;
+    case (t: SeqTwoByteString): t.chars[i] = c;
+    case (String): Abort(6);
+  }
+}
+
+// ---------------------------------------------------------------- flattening (§5.2.2)
+// copy the characters of `src` into the sequential string `sink` from index `at`. A cons string is walked by recursing
+// on its shorter half and looping on its longer one, so the depth of recursion is at most log2 of the length.
+builtin WriteToFlat(src: String, sink: String, at: int32): void {
+  let s: String = src;
+  let to: int32 = at;
+  while (true) {
+    typeswitch (s) {
+      case (c: ConsOneByteString): {
+        if (c.first.length >= c.second.length) {
+          WriteToFlat(c.second, sink, to + c.first.length);
+          s = c.first;
+        } else {
+          WriteToFlat(c.first, sink, to);
+          to = to + c.first.length;
+          s = c.second;
+        }
+      }
+      case (c: ConsTwoByteString): {
+        if (c.first.length >= c.second.length) {
+          WriteToFlat(c.second, sink, to + c.first.length);
+          s = c.first;
+        } else {
+          WriteToFlat(c.first, sink, to);
+          to = to + c.first.length;
+          s = c.second;
+        }
+      }
+      case (String): {
+        const n: int32 = s.length;
+        let i: int32 = 0;
+        while (i < n) {
+          SeqSetChar(sink, to + i, SeqCharAt(s, i));
+          i = i + 1;
+        }
+        return;
+      }
+    }
+  }
+}
+
+// a sequential string with the characters of s: s itself, or the flat copy a cons string keeps after its first
+// flattening (the cons is overwritten in place: first the flat string, second the empty string)
+builtin Flatten(s: String): String {
+  typeswitch (s) {
+    case (c: ConsOneByteString): {
+      if (c.second.length == 0) {
+        return c.first;
+      }
+      const flat: SeqOneByteString = AllocateSeqOneByteString(c.length);
+      WriteToFlat(c, flat, 0);
+      flat.hashField = c.hashField;
+      c.first = flat;
+      c.second = EmptyStringConstant();
+      return flat;
+    }
+    case (c: ConsTwoByteString): {
+      if (c.second.length == 0) {
+        return c.first;
+      }
+      const flat: SeqTwoByteString = AllocateSeqTwoByteString(c.length);
+      WriteToFlat(c, flat, 0);
+      flat.hashField = c.hashField;
+      c.first = flat;
+      c.second = EmptyStringConstant();
+      return flat;
+    }
+    case (String): return s;
+  }
+}
+
+// the code unit at i (0 <= i < s.length) of any string
+builtin StringCharCodeAt(s: String, i: int32): int32 {
+  return SeqCharAt(Flatten(s), i);
+}
+
+// ---------------------------------------------------------------- concatenation (§5.2.5 core)
+// a + b: a cons string when the result has 13 or more code units, else a sequential copy; RangeError past the maximum
+builtin StringAdd(a: String, b: String): String {
+  if (a.length == 0) {
+    return b;
+  }
+  if (b.length == 0) {
+    return a;
+  }
+  const n: int32 = a.length + b.length;
+  if (n > StringMaxLength() || n < 0) deferred {
+    ThrowRangeError("Invalid string length");
+  }
+  const one: bool = IsOneByte(a) && IsOneByte(b);
+  if (n >= ConsMinLength()) {
+    if (one) {
+      return new ConsOneByteString{hashField: 0, length: n, first: a, second: b};
+    }
+    return new ConsTwoByteString{hashField: 0, length: n, first: a, second: b};
+  }
+  let r: String = EmptyStringConstant();
+  if (one) {
+    r = AllocateSeqOneByteString(n);
+  } else {
+    r = AllocateSeqTwoByteString(n);
+  }
+  WriteToFlat(a, r, 0);
+  WriteToFlat(b, r, a.length);
+  return r;
+}
+
+// a sequential copy of s[from, to), one-byte when every code unit fits (invariant 1)
+builtin SubString(s: String, from: int32, to: int32): String {
+  const n: int32 = to - from;
+  if (n <= 0) {
+    return EmptyStringConstant();
+  }
+  const flat: String = Flatten(s);
+  if (from == 0 && n == flat.length) {
+    return flat;
+  }
+  let wide: bool = false;
+  if (!IsOneByte(flat)) {
+    let k: int32 = from;
+    while (k < to) {
+      if (SeqCharAt(flat, k) > 255) {
+        wide = true;
+        break;
+      }
+      k = k + 1;
+    }
+  }
+  let r: String = EmptyStringConstant();
+  if (wide) {
+    r = AllocateSeqTwoByteString(n);
+  } else {
+    r = AllocateSeqOneByteString(n);
+  }
+  let i: int32 = 0;
+  while (i < n) {
+    SeqSetChar(r, i, SeqCharAt(flat, from + i));
+    i = i + 1;
+  }
+  return r;
+}
+
+// ---------------------------------------------------------------- hashing (§5.2.3)
+// whether the code units of a flat string are a canonical array index: 0, or a decimal without a leading zero, at
+// most 2^32 - 2
+macro IsArrayIndexString(s: String): bool {
+  const n: int32 = s.length;
+  if (n == 0 || n > 10) {
+    return false;
+  }
+  const c0: int32 = SeqCharAt(s, 0);
+  if (c0 == 48) {
+    return n == 1;
+  }
+  let v: uint64 = 0;
+  let i: int32 = 0;
+  while (i < n) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c < 48 || c > 57) {
+      return false;
+    }
+    v = v * 10 + ChangeUint32ToUint64(c - 48);
+    i = i + 1;
+  }
+  return v <= 4294967294;
+}
+
+extern macro ChangeUint32ToUint64(int32): uint64;
+extern macro Uint32(int32): uint32;
+extern macro Int32(uint32): int32;
+
+// the hash field of s, computed and stored the first time: Jenkins's one-at-a-time hash of the code units with the
+// seed of classes.ts (STRING_HASH_SEED), its low 30 bits (0 made 1) above the array-index bit and the computed bit
+builtin StringHashField(s: String): uint32 {
+  if (s.hashField != 0) {
+    return s.hashField;
+  }
+  const flat: String = Flatten(s);
+  let h: uint32 = 625341585;
+  let i: int32 = 0;
+  const n: int32 = flat.length;
+  while (i < n) {
+    h = h + Uint32(SeqCharAt(flat, i));
+    h = h + (h << 10);
+    h = h ^ (h >> 6);
+    i = i + 1;
+  }
+  h = h + (h << 3);
+  h = h ^ (h >> 11);
+  h = h + (h << 15);
+  h = h & 1073741823;
+  if (h == 0) {
+    h = 1;
+  }
+  let field: uint32 = (h << 2) | 1;
+  if (IsArrayIndexString(flat)) {
+    field = field | 2;
+  }
+  s.hashField = field;
+  return field;
+}
+
+macro StringHash(s: String): uint32 {
+  return StringHashField(s) >> 2;
+}
+
+// ---------------------------------------------------------------- equality and order
+builtin StringEqual(a: String, b: String): bool {
+  if (a == b) {
+    return true;
+  }
+  const n: int32 = a.length;
+  if (n != b.length) {
+    return false;
+  }
+  if (Is<InternalizedOneByteString>(a) || Is<InternalizedTwoByteString>(a)) {
+    if (Is<InternalizedOneByteString>(b) || Is<InternalizedTwoByteString>(b)) {
+      return false;
+    }
+  }
+  if (IsOneByte(a) != IsOneByte(b)) {
+    return false;
+  }
+  if (a.hashField != 0 && b.hashField != 0 && a.hashField != b.hashField) {
+    return false;
+  }
+  const x: String = Flatten(a);
+  const y: String = Flatten(b);
+  let i: int32 = 0;
+  while (i < n) {
+    if (SeqCharAt(x, i) != SeqCharAt(y, i)) {
+      return false;
+    }
+    i = i + 1;
+  }
+  return true;
+}
+
+// the order of two strings by code units: -1, 0 or 1
+builtin StringCompare(a: String, b: String): int32 {
+  if (a == b) {
+    return 0;
+  }
+  const x: String = Flatten(a);
+  const y: String = Flatten(b);
+  const n: int32 = x.length;
+  const m: int32 = y.length;
+  let i: int32 = 0;
+  while (i < n && i < m) {
+    const c: int32 = SeqCharAt(x, i);
+    const d: int32 = SeqCharAt(y, i);
+    if (c != d) {
+      if (c < d) {
+        return -1;
+      }
+      return 1;
+    }
+    i = i + 1;
+  }
+  if (n < m) {
+    return -1;
+  }
+  if (n > m) {
+    return 1;
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- internalization (§5.2.3)
+// the string table: RuntimeState's slot 0, a FixedArray whose slot 0 counts the strings and slots 1… hold them
+// (undefined: empty), probed quadratically by the hash, grown to twice its capacity past half full (image.ts)
+macro StringTable(): FixedArray {
+  return UnsafeCast<FixedArray>(RuntimeState().objects[0]);
+}
+
+// the internalized string equal to s: the table's, or s made internalized (in place when sequential, else a copy)
+builtin Internalize(s: String): String {
+  if (Is<InternalizedOneByteString>(s) || Is<InternalizedTwoByteString>(s)) {
+    return s;
+  }
+  const h: uint32 = StringHash(s);
+  let table: FixedArray = StringTable();
+  const capacity: int32 = table.length - 1;
+  const mask: uint32 = Uint32(capacity - 1);
+  let k: uint32 = 0;
+  let e: uint32 = h & mask;
+  while (true) {
+    const x: Object = table.objects[Int32(e) + 1];
+    if (x == UndefinedConstant()) {
+      break;
+    }
+    if (StringEqual(UnsafeCast<String>(x), s)) {
+      return UnsafeCast<String>(x);
+    }
+    k = k + 1;
+    e = (e + k) & mask;
+  }
+  // not there: an internalized copy goes into the empty slot
+  const flat: String = Flatten(s);
+  const n: int32 = flat.length;
+  let r: String = EmptyStringConstant();
+  if (IsOneByte(flat)) {
+    const o: InternalizedOneByteString = new InternalizedOneByteString{hashField: StringHashField(s), length: n};
+    r = o;
+  } else {
+    const t: InternalizedTwoByteString = new InternalizedTwoByteString{hashField: StringHashField(s), length: n};
+    r = t;
+  }
+  let i: int32 = 0;
+  while (i < n) {
+    SeqSetChar(r, i, SeqCharAt(flat, i));
+    i = i + 1;
+  }
+  table.objects[Int32(e) + 1] = r;
+  const count: int32 = SmiUntag(UnsafeCast<Smi>(table.objects[0])) + 1;
+  table.objects[0] = SmiTag(count);
+  if (count * 2 > capacity) {
+    GrowStringTable(table);
+  }
+  return r;
+}
+
+// a string table of twice the capacity, with the same strings, installed in RuntimeState
+builtin GrowStringTable(old: FixedArray): void {
+  const capacity: int32 = (old.length - 1) * 2;
+  const table: FixedArray = new FixedArray{length: capacity + 1};
+  let i: int32 = 0;
+  while (i <= capacity) {
+    table.objects[i] = UndefinedConstant();
+    i = i + 1;
+  }
+  table.objects[0] = old.objects[0];
+  const mask: uint32 = Uint32(capacity - 1);
+  i = 1;
+  while (i < old.length) {
+    const x: Object = old.objects[i];
+    if (x != UndefinedConstant()) {
+      let k: uint32 = 0;
+      let e: uint32 = StringHash(UnsafeCast<String>(x)) & mask;
+      while (table.objects[Int32(e) + 1] != UndefinedConstant()) {
+        k = k + 1;
+        e = (e + k) & mask;
+      }
+      table.objects[Int32(e) + 1] = x;
+    }
+    i = i + 1;
+  }
+  RuntimeState().objects[0] = table;
+}

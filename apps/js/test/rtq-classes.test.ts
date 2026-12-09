@@ -89,7 +89,6 @@ test('Cast, Is and field stores', () => {
 
 test('throws: a builtin that throws returns the exception sentinel; a caller propagates it; catch takes the value', () => {
   const source = `
-    extern macro Throw(Object): never;
     builtin Thrower(x: Smi): Object {
       if (SmiUntag(x) > 2) { Throw(x); }
       return x;

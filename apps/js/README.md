@@ -16,6 +16,8 @@ npm run js -- trace    corpus/sum.listing sum i32.add   # a mid value back throu
 npm run js -- asm      corpus/sum.listing sum   # its assembler text for this machine
 npm run js -- call     corpus/sum.listing sum 10   # one call on every engine: ign, mid, Wasm, native
 npm run js -- wasm     corpus/sum.listing -o sum.wasm
+npm run js -- rtq check                          # check the runtime's rtq sources (runtime/), or the files given
+npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq to mid (--tagging i32|i64)
 ```
 
 | Stage | File | What it does |
@@ -31,7 +33,8 @@ npm run js -- wasm     corpus/sum.listing -o sum.wasm
 | mid | `src/lower.ts` | tjs to mid: each op a fixed sequence of mid ops, each failed check a trap |
 | tier | `src/tier.ts` | the integer functions as WebAssembly in this process, for the interpreter to call first |
 | native | `src/native.ts` | mid as a shared object of this machine, called through apps/wasm's host |
-| rtq | `src/rtq/` | the runtime language's library (step 4): mid builders for tagged values and the heap, and NumberAdd on it |
+| rtq library | `src/rtq/heap.ts`, `lib.ts`, `number.ts` | the runtime's object model (Smis, HeapNumbers, Oddballs; a tagged value is an i64 with 32-bit Smis) and mid builders for it; the Number builtins built by hand |
+| rtq compiler | `src/rtq/ast.ts`, `syntax.ts`, `types.ts`, `check.ts`, `externs.ts`, `lower.ts` | the runtime language (step 4, phase 2): parser, checker, and lowering to the library; `runtime/*.rtq` is the runtime in it |
 
 The bytecode table is that of V8 12.4.254.21, which node 22 contains. A capture (`npm run corpus`, or the commands above
 on a `.js` file) needs that node; everything else, the tests included, reads the listings kept in `corpus/` and runs

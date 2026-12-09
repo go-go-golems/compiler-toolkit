@@ -159,11 +159,15 @@ export function defineNumberComparisons(m: RuntimeModule): void {
     defineNumberBinary(m, name, (rt, a, b) => rt.booleanFrom(rt.compareTagged(smiOp, a, b)), (rt, x, y) => rt.booleanFrom(rt.b[f64Op](x, y)));
 }
 
-/** conversions between Numbers and machine values: ToInt32 of a Number, a double as a Number; and InitHeap */
+/** conversions between Numbers and machine values: ToInt32 of a Number, a double as a Number */
 export function defineNumberConversions(m: RuntimeModule): void {
   const T = m.tagged;
   m.define('NumberToInt32', [T], ['i32'], (rt, a) => rt.ret(rt.numberToInt32(a)));
   m.define('Float64ToNumber', ['f64'], [T], (rt, x) => rt.ret(rt.float64ToNumber(x)));
+}
+
+/** InitHeap: writes the objects at fixed addresses, before anything else runs */
+export function defineInitHeap(m: RuntimeModule): void {
   m.define('InitHeap', [], [], rt => {
     rt.initHeap();
     rt.ret();

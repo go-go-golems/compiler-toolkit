@@ -13,7 +13,7 @@
 // allocation returns) are the only code that knows which.
 
 import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { Mid, typedParams } from '@go-go-golems/ctk-mid';
+import { Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
@@ -140,8 +140,25 @@ export function interpreterContext(ir: ModuleOf<MidIR>, names: string[]): MidRun
 }
 
 /** one runtime function being built */
+/**
+ * mid's SSA builder over the blocks an Rt makes: rtq's lowering keeps its variables in it, and gets block parameters
+ * where a variable's value differs between predecessors. Rt makes its blocks itself (`label`), so it hands each one to
+ * the builder (`adopt`), records every edge after it is built, and seals a label when it is bound: by then every jump
+ * to it is built, except to a label made open (a loop's header), which the lowering seals after the loop's back edge.
+ */
+export class LabelSsa extends SsaBuilder {
+  /** a block made by Rt.label: its incoming edges are recorded from now on */
+  adopt(blk: Block<any>): void {
+    this.incoming.set(blk, []);
+  }
+}
+
 export class Rt {
   private labels = 0;
+  /** set by rtq's lowering: every label and edge then goes through it */
+  ssa: LabelSsa | null = null;
+  /** labels not sealed when bound */
+  private readonly open = new Set<Block<any>>();
   readonly b: B;
   readonly module: RuntimeModule;
   readonly tagging: Tagging;
@@ -304,7 +321,7 @@ export class Rt {
   }
   /** a comparison of two tagged values as signed integers: for two Smis, the comparison of their values (the tag
    * shifts them, which keeps the order) */
-  compareTagged(op: 'lt_s' | 'le_s' | 'gt_s' | 'ge_s' | 'eq', a: V, c: V): V {
+  compareTagged(op: 'lt_s' | 'le_s' | 'gt_s' | 'ge_s' | 'eq' | 'ne', a: V, c: V): V {
     return this.op(op, a, c);
   }
 
@@ -401,29 +418,40 @@ export class Rt {
   }
 
   // ---------------------------------------------------------------- control
-  /** a new label with parameters of these types */
-  label(name: string, types: MidType[] = []): Label {
+  /** a new label with parameters of these types; an open one is not sealed when bound (see LabelSsa) */
+  label(name: string, types: MidType[] = [], open = false): Label {
     const block = this.b.block(`${name}${++this.labels}`) as Block<any>;
     const params = types.length ? typedParams(this.b, block, types) : [];
+    this.ssa?.adopt(block);
+    if (open) this.open.add(block);
     return { block, types, params };
   }
   /** continue building at a label: its parameters */
   bind(l: Label): readonly V[] {
     this.b.at(l.block);
+    if (this.ssa && !this.open.has(l.block) && !this.ssa.sealed.has(l.block)) this.ssa.seal(l.block);
     return l.params;
+  }
+  /** an open label's jumps are all built */
+  seal(l: Label): void {
+    this.open.delete(l.block);
+    this.ssa?.seal(l.block);
   }
   goto(l: Label, ...args: V[]): void {
     if (args.length !== l.types.length) throw new Error(`${l.block.name} takes ${l.types.length} values, not ${args.length}`);
     this.b.jump(l.block.to(...args));
+    this.ssa?.edgesOut();
   }
   /** to `then` when c is not zero, else to `otherwise` */
   branch(c: V, then: Label, otherwise: Label): void {
     this.b.br(c, then.block.to(), otherwise.block.to());
+    this.ssa?.edgesOut();
   }
   /** to `out` when c is not zero; building goes on in a new block otherwise */
   branchOut(c: V, out: Label, ...args: V[]): void {
     const cont = this.label('ok');
     this.b.br(c, out.block.to(...args), cont.block.to());
+    this.ssa?.edgesOut();
     this.bind(cont);
   }
   ret(...vs: V[]): void {

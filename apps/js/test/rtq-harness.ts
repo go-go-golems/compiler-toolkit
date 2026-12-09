@@ -21,7 +21,7 @@ import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import type { MidType } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
-import { GLOBAL, HEAP_NUMBER_MAP, LAYOUT, RuntimeModule, SIZE, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions, fieldsOf, interpreterContext, isSmiNumber } from '../src/index.ts';
+import { GLOBAL, HEAP_NUMBER_MAP, LAYOUT, RuntimeModule, SIZE, defineInitHeap, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions, fieldsOf, interpreterContext, isSmiNumber } from '../src/index.ts';
 import type { Rt, Tagging } from '../src/index.ts';
 import { rng } from './rng.ts';
 
@@ -112,14 +112,20 @@ function operand(rt: Rt, x: V, box: V): V {
   return rt.bind(done)[0];
 }
 
-/** the runtime module with every builtin of SPECS, InitHeap, and a probe per builtin */
-export function buildProbeModule(tagging: Tagging) {
-  const m = new RuntimeModule(tagging);
+/** the Number builtins as number.ts builds them */
+export function defineLibraryBuiltins(m: RuntimeModule): void {
   defineNumberAdd(m);
   defineNumberArithmetic(m);
   defineNumberComparisons(m);
   defineNumberConversions(m);
-  for (const s of SPECS)
+}
+
+/** a runtime module with the builtins `define` makes (by default number.ts's), InitHeap, and a probe per spec */
+export function buildProbeModule(tagging: Tagging, define: (m: RuntimeModule) => void = defineLibraryBuiltins, specs: readonly Spec[] = SPECS) {
+  const m = new RuntimeModule(tagging);
+  define(m);
+  defineInitHeap(m);
+  for (const s of specs)
     m.define(`Probe_${s.builtin}`, probeParams(s), ['i32', 'f64', 'i32'], (rt, ...ps) => {
       const b = rt.b as Record<string, (...a: unknown[]) => V>;
       // every probe starts the allocation space again: what it allocated before is dead

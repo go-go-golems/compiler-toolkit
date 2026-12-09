@@ -13,6 +13,7 @@
 //   asm      <program.js> <function>   the function's assembler text for this machine (x86-64 or AArch64)
 //   call     <program.js> <function> [integers…]   call one function on every engine: the ign interpreter, mid's
 //                                      interpreter, WebAssembly on node's engine, and native code (--no-native skips it)
+//   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -30,14 +31,17 @@ import { nativeModule } from './native.ts';
 import { importProgram } from './program.ts';
 import { HostRuntime } from './runtime.ts';
 import { compileIntegers } from './tier.ts';
+import { rtqMain } from './rtq/cli.ts';
 import { translate } from './translate.ts';
+
+if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const flag = (name: string): boolean => rest.includes(name);
 const value = (name: string): string | undefined => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
 const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o');
 if (!cmd || !file) {
-  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm <program.js> …  (see src/cli.ts)');
+  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
   process.exit(2);
 }
 

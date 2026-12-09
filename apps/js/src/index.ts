@@ -34,5 +34,16 @@ export { FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, I64_TAG
 export type { FixedField, OddballName, Tagged, Tagging } from './rtq/heap.ts';
 export { GLOBAL, Rt, RuntimeModule, interpreterContext } from './rtq/lib.ts';
 export type { Label } from './rtq/lib.ts';
-export { defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions } from './rtq/number.ts';
+export { defineInitHeap, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions } from './rtq/number.ts';
+export { LabelSsa } from './rtq/lib.ts';
+export { RtqError } from './rtq/ast.ts';
+export type { SourceFile } from './rtq/ast.ts';
+export { parse } from './rtq/syntax.ts';
+export { check } from './rtq/check.ts';
+export type { Callable, Checked } from './rtq/check.ts';
+export { compileRtq, lower } from './rtq/lower.ts';
+export { EXTERN_MACROS } from './rtq/externs.ts';
+export type { ExternMacro } from './rtq/externs.ts';
+export { layout } from './rtq/types.ts';
+export { RUNTIME_DIR, runtimeSources } from './rtq/sources.ts';
 export { CONSTANT_OPERAND, booleanBranchProblems, constantIndices, jumpDestination, registerOperands, switchTable, verifyFunction } from './verify.ts';

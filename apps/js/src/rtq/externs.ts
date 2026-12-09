@@ -1,0 +1,39 @@
+// externs.ts — the bindings of rtq's `extern macro`s to the library (the rtq document §5). A binding receives the Rt,
+// the argument values and one Label per label the declaration names, builds mid in the caller, and returns the result
+// (nothing for void). The checker requires a binding for every declaration; the lowering checks that a binding returns
+// a value of the declared result's mid type, and trusts the tagged type.
+//
+// Labels the library distinguishes, an rtq declaration may merge: SmiDiv has one label, NotSmi, for the library's three
+// exits (a zero divisor, -0, a quotient that is no Smi), since a Number division takes the float path for all three.
+
+import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import type { Label, Rt } from './lib.ts';
+
+type V = AnyValue;
+export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
+
+export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
+  // Smis
+  SmiTag: (rt, [x]) => rt.smiTag(x),
+  SmiUntag: (rt, [s]) => rt.smiUntag(s),
+  SmiToFloat64: (rt, [s]) => rt.smiToFloat64(s),
+  TrySmiAdd: (rt, [a, b], [overflow]) => rt.trySmiAdd(a, b, overflow),
+  TrySmiSub: (rt, [a, b], [overflow]) => rt.trySmiSub(a, b, overflow),
+  TrySmiMul: (rt, [a, b], [overflow]) => rt.trySmiMul(a, b, overflow),
+  SmiDiv: (rt, [a, b], [notSmi]) => rt.smiDiv(a, b, { zero: notSmi, minusZero: notSmi, notSmi }),
+  SmiLessThan: (rt, [a, b]) => rt.compareTagged('lt_s', a, b),
+  SmiLessThanOrEqual: (rt, [a, b]) => rt.compareTagged('le_s', a, b),
+  SmiGreaterThan: (rt, [a, b]) => rt.compareTagged('gt_s', a, b),
+  SmiGreaterThanOrEqual: (rt, [a, b]) => rt.compareTagged('ge_s', a, b),
+  // HeapNumbers and Numbers
+  AllocateHeapNumber: (rt, [x]) => rt.allocateHeapNumber(x),
+  Float64ToNumber: (rt, [x]) => rt.float64ToNumber(x),
+  TruncateFloat64ToInt32: (rt, [x]) => rt.float64ToInt32(x),
+  ChangeInt32ToFloat64: (rt, [x]) => rt.b['f64.convert_i32_s'](x),
+  // Oddballs
+  UndefinedConstant: rt => rt.oddball('undefined'),
+  NullConstant: rt => rt.oddball('null'),
+  TrueConstant: rt => rt.oddball('true'),
+  FalseConstant: rt => rt.oddball('false'),
+  SelectBooleanConstant: (rt, [c]) => rt.booleanFrom(c),
+};

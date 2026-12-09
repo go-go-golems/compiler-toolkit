@@ -78,8 +78,9 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   Uint32: (_rt, [x]) => x,
   Int32: (_rt, [x]) => x,
   // calls of JavaScript functions (design-doc/01 §5.6.4): through the function table, with the uniform signature
+  // (a module without an image has no function values, and no table: the call is unreachable, and aborts)
   CallCode: (rt, [code, closure, receiver, newTarget, argc, argv]) =>
-    rt.b.call_indirect(closure, receiver, newTarget, argc, argv, code, { sig: rt.jsCallType(), table: 0, ty: rt.module.tagged }),
+    rt.module.image ? rt.b.call_indirect(closure, receiver, newTarget, argc, argv, code, { sig: rt.jsCallType(), table: 0, ty: rt.module.tagged }) : rt.withoutImage(),
   Call0: (rt, [f, r]) => rt.callJS(f, r, []),
   Call1: (rt, [f, r, a]) => rt.callJS(f, r, [a]),
   Call2: (rt, [f, r, a, b]) => rt.callJS(f, r, [a, b]),

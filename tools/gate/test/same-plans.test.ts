@@ -26,6 +26,9 @@
 //      differ, the torture families' cores, and the demands carry `upTo` and `batch`; where and how strongly the plans
 //      pick them is the same.
 //   7. the timed family's timeout is 60 minutes (CTK-042): a full run takes about 36, and 20 killed each one once.
+//   8. CTK-JS-008 (the JS benchmarks against node): tools/bench depends on apps/js, so the families of tools/bench's
+//      workspace read apps/js too, and its tests fetch node 22.23.5; bench-js, tools/bench's check of the JS kernels,
+//      is new (difference 5's way: taken out of the plans).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -48,7 +51,14 @@ const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
 /** difference 5: the workspace CTK-038 added, its families and its entry in the npm workspace list */
-const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js'];
+const ADDED = ['test/apps/js', 'typecheck/apps/js', 'ladder/js', 'bench-js'];
+/** difference 8: what tools/bench's families read of apps/js, and the node its tests fetch */
+function benchJs(f: Record<string, unknown>): Record<string, unknown> {
+  if (!(f['workspaces'] as string[] | undefined)?.includes('tools/bench')) return f;
+  const i = f['inputs'] as { globs: string[]; workspaces: string[]; data: string[] };
+  const js = (g: string) => g === 'apps/js' || g.replace(/^!/, '').startsWith('apps/js/');
+  return { ...f, inputs: { ...i, globs: i.globs.filter(g => !js(g)), workspaces: i.workspaces.filter(w => !js(w)), data: i.data.filter(d => d !== 'node-22.23.5') } };
+}
 const ADDED_NPM = 'apps/js=@go-go-golems/ctk-js';
 /** difference 4: redefined by CTK-032 */
 const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];
@@ -80,7 +90,7 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
     .map(f => {
       if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
       const i = f['inputs'] as { npm: string[] | null };
-      const g = elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } });
+      const g = benchJs(elastic(f['key'] as string, { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM && w !== ADDED_NPM) ?? null } }));
       return f['key'] === 'bench/timed' ? { ...g, timeoutMin: '(CTK-042)' } : g;
     });
   const demand = (j: number) => {

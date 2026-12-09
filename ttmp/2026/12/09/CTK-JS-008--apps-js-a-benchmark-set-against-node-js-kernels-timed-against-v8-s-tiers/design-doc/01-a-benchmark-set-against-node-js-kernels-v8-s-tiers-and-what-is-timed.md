@@ -191,8 +191,10 @@ existing tables, `combine` and the noisy flag work unchanged.
 - `results.ts`: the format is unchanged (`detail` already holds engine-specific numbers); the JS section and
   `report --js-csv FILE` (columns: workload, build, n, wall and run medians, min and max of run, startup, ratios to
   `node-sparkplug` and `node`, ok) come from js.ts.
-- The gate: a suite `bench/js` (`bench.ts check --workloads js`, x64 and arm64, fetching node 22.23.5) gates the
-  checksums; tools/bench's own tests get unit tests of the JS options, items and rendering, and one end-to-end check
+- The gate: a suite `bench-js` (`bench.ts check --workloads js`, x64 and arm64, fetching node 22.23.5) gates the
+  checksums from `checkpoint` on (*changed while building:* first named `bench/js`, which the `test` event's `bench`
+  pattern also took; tools/gate's plan tests hold `test` to a quarter of `pr`'s demands, and at `test` apps/js's own
+  tests already compile whole programs on every engine); tools/bench's own tests get unit tests of the JS options, items and rendering, and one end-to-end check
   of a kernel at check n on every build when node 22.23.5 is there.
 - Timed runs: `tools/bench/uu.sh LABEL --workloads js --rounds 5` (uu, a gated `timing` request); on bling, CTK-012's
   protocol (copy, `~/ctk-arm64/.timing.lock`, load below 1.5, no GPU lock, `taskset -c 7` on an X925), through gated if

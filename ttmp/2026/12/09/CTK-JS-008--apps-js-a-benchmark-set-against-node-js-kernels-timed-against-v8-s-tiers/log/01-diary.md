@@ -359,3 +359,28 @@ run_ratio_to_node_sparkplug, run_ratio_to_node, noisy, ok`).
 - PR #47 (CTK-JS-009, branch ctk-js-009/wasi-runners) moves apps/c's WASI host and runners to apps/wasm: when main has
   it and I merge main, js.ts's one import `@go-go-golems/ctk-c/run/native` becomes `@go-go-golems/ctk-wasm/run/native`.
   Not merged here (the coordinator says when).
+
+## Step 5: The checkpoint, tools/gate's plan tests, and `bench-js`
+
+### What I did
+
+- `npm run gate -- checkpoint --base 71681a1 --detach`: **r2557**, 525 items. It failed in `test/tools/gate` on uu:
+  `12 failed (241 passed, 5 skipped)`, e.g. `actual: [ 'test/apps/js', 'typecheck/apps/js', 'ladder/js', 'bench/js' ],
+  expected: [ 'test/apps/js', 'typecheck/apps/js', 'ladder/js' ]`. (r2448 had not run tools/gate's tests: before the
+  merge of main, my change did not reach them.) I cancelled r2557 once the cause was known.
+- Locally, with main's `.gate.d/10-suites-packages.ts`, `35-suites-bench.ts`, tools/bench's `package.json` and the
+  lock file, tools/gate's tests all pass; with mine, 12 fail: plan.test.ts's expected plans of past pull requests
+  (every plan with `bench` now also had `bench/js`), same-plans.test.ts's snapshot comparison (the families of
+  tools/bench's workspace now read apps/js and its tests fetch node 22.23.5; `bench/js` is a new family), and
+  `phase 4c's agents: … test and checkpoint take a fraction`: inline-a64's `test` picked 11 demands against `pr`'s 42,
+  over the quarter it allows.
+- Decision: the JS check does not run at `test`. Take patterns match a prefix up to a slash, so `bench` at `test`
+  took `bench/js` too; the suite is now **`bench-js`**, and `.gate.d/90-events.ts`'s `checkpoint` row takes it
+  (`reached`, required); `pr` takes what it reaches. At `test`, apps/js's own tests already compile whole programs on
+  every engine. Design §7 records it.
+- tools/gate's tests: plan.test.ts's checkpoint and pr expectations gain `bench-js`; same-plans.test.ts names a
+  difference 8 (tools/bench's families read apps/js and fetch node 22.23.5; `bench-js` is added, as CTK-038's families
+  were) and normalizes it. `node --test test/*.test.ts` in tools/gate: `pass 258`, `fail 0`.
+- A side effect to know: tools/bench now depends on apps/js (package.json), so a change to apps/js reaches tools/bench's
+  suites: the C kernels' `bench` check (1.6 min on each architecture) runs at `test` for an apps/js change, which it
+  did not before. bench.ts imports js.ts, so the dependency is real.

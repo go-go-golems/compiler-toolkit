@@ -426,6 +426,11 @@ uu: 1 failed (35 passed): checks-off/test/example.test.ts: fail: two and two: �
 one file, so the files of both modes run at once on as many cores as are free. The script's `npm run check` is the
 `typecheck/<workspace>` suite's, which runs beside the tests.
 
+**A test file runs in both checks modes at once, in the same checkout.** It must not write the same path from both:
+build outputs go to a temporary directory, to a name of its own process (`…-${process.pid}…`), or to a directory per
+checks mode (apps/wasm's `test/out.ts`: `out/<checks mode>/…`, PR #56's review). Files of one mode always ran in
+parallel, so a cache they share (the native runtime) is written under a temporary name and renamed.
+
 ### 3.3 Verdicts
 
 A suite's `expect` gives, per record key, the minimum number of passes: `expect: { k: { min: 3 } }`, or by architecture

@@ -23,9 +23,10 @@ import { compileWasm } from '../src/compile.ts';
 import { shufflePlan } from '@go-go-golems/ctk-backend';
 import { I, simd, uleb, v128const, wasm } from './asm.ts';
 import type { FuncDef, ModuleDef, TypeName } from './asm.ts';
+import { testOut } from './out.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const work = join(here, '../out/native');
+const work = testOut('native');
 const host = buildHost(work);
 
 // ------------------------------------------------------------------ values
@@ -138,7 +139,7 @@ function moduleOf(fns: Fn[], extra: Partial<ModuleDef> = {}): Uint8Array {
  * legalizations) and natively in both builds; every assertion must pass. Returns the number of assertions.
  */
 async function agree(name: string, bytes: Uint8Array, fns: Map<string, Fn>, calls: Call[]): Promise<number> {
-  const dir = join(here, `../out/test-simd-x64-${name}`);
+  const dir = testOut(`test-simd-x64-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${name}.wasm`), bytes);
   const inst = instantiate(compile(bytes));
@@ -387,7 +388,7 @@ test('v128 at the ABI: stack arguments, several results, globals, select, loop p
 /** a v128 global exported by one module, imported by another; `get` of exported v128 globals */
 async function linking(exporter: Uint8Array) {
   const name = 'linking';
-  const dir = join(here, `../out/test-simd-x64-${name}`);
+  const dir = testOut(`test-simd-x64-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'exporter.wasm'), exporter);
   const importer = wasm({

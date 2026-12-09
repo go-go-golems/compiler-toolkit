@@ -58,7 +58,8 @@ export function connect(path: string): Promise<Client> {
         pending.set(++n, { ok: res, fail: rej });
         socket.write(`${JSON.stringify({ re: n, ...m })}\n`);
       });
-    createInterface({ input: socket }).on('line', line => {
+    // the socket's errors end the connection (below); readline re-emits them, and must not end the process
+    createInterface({ input: socket }).on('error', () => {}).on('line', line => {
       const m = JSON.parse(line) as Record<string, unknown> & { re?: number; error?: string };
       const p = pending.get(m.re ?? -1);
       if (!p) return;

@@ -279,3 +279,104 @@ to packages/mid's gcroots pass reaches it), keep mid's interpreter out of defaul
 - Mixed (int32 versions where they exist): fib, gcd, nested, overflow, bailouts, coverage, doubles, mixed, oddballs ok;
   sum stops on mid's fuel limit (above).
 
+
+## Step 7: Integrating with main after PR #46; rule 4 of the verifier
+
+### The request
+
+The coordinator (2026-12-09): "integrate CTK-JS-005 with main after PR #46 and bring it to a passing checkpoint" (merge
+origin/main at 71681a1, 66 commits ahead: PR #46 CTK-JS-003 as merged, PRs #44/#45 on the gate; update the tools/gate
+tests the live configuration's new suite changes; then `gate test` and `gate checkpoint` against 71681a1; native
+engines only; no timing).
+
+### The merge (5e48b6a)
+
+`git merge --no-ff --no-commit origin/main` from f97775b (merge base a451d7d). Three conflicts:
+
+- `apps/js/package.json`: both changed the scripts. Kept main's `test` (`CTK_TEST_JOBS`, PR #44), re-added this
+  branch's `test:gc-stress`.
+- `tools/gate/test/plan.test.ts`: every recorded plan conflicted (main added ladder/js everywhere, this branch
+  stress/js-gc at checkpoint; #26 had the same apps/js fix on both sides, main's e2c07a6 and this branch's cf55265).
+  Took main's file, then ran the test: exactly the nine checkpoint plans (#21, #22, #24, #25, #26, #27, #27 inline-a64,
+  #27 rv32-remat, #27 vectorize) failed, each with `+ … spec/native stress/js-gc t:apps/c …` against main's expectation
+  without it. Added stress/js-gc to those nine (by script, keeping the sorted order); the test plans are unchanged.
+- `tools/gate/test/same-plans.test.ts`: main added differences 6 and 7 to the header where this branch extended
+  difference 5. Took main's, extended difference 5 again and added `stress/js-gc` to `ADDED` (the test had failed with
+  `actual: [ 'test/apps/js', 'typecheck/apps/js', 'ladder/js', 'stress/js-gc' ]`).
+
+config-api §11's test (suite-of-your-own.test.ts) needed nothing: this branch's 73cf80d already compares only the
+`.local` script's joins. tools/gate/README.md's table of `.gate.d/` scripts gained `37-suites-js-gc.ts` (the recorded
+command transcripts in docs/ stay as they were captured). merge-day (sim/scenarios/day.ts) is main's, unchanged.
+
+Auto-merged without conflict but read for interactions: main's rtq `lower.ts` (a never macro as a statement), its
+`lower.ts` (`resultRep` from `fn.meta.result`), `whole.ts` (`fn.meta.result = 'tagged'`), `externs.ts`
+(`AbortScratch`, `DecimalScratch`), `js.rtq` (`ReportAbort` through `WriteRaw`). None touches the marks, the barrier
+or the root pass.
+
+### Tests after the merge
+
+- apps/js, `node --conditions=ctk-source --test --test-concurrency=4 test/*.test.ts` and the same with `TK_CHECKS=1`:
+  `ℹ tests 313 / ℹ pass 313 / ℹ fail 0` in both modes (main's 306 and gc.test.ts's 7). `.gate.d/10-suites-packages.ts`
+  now expects 313.
+- packages/mid `npm run check`: clean. apps/js `tsc`: clean.
+- tools/gate, `npm test -w tools/gate` alone: `ℹ tests 258 / ℹ pass 258 / ℹ fail 0` (the laptop's load was about 16
+  from other agents; it passed regardless).
+- The job database has one stress/js-gc run per architecture, r2213's (x64 264 s, cpu_p90 1.48, 1046 MB; arm64 115 s,
+  1.0, 934 MB): jobs 2 and minutes 4.5 stay.
+
+### Rule 4 of the verifier
+
+PR #46 added `VerifyString` and `VerifyDictionary` (allocating nothing), which design-doc/01 §5.9 said rule 4 waited
+for. `VerifyHeap` now ends with a walk over the roots, the image and the space that calls `VerifyInvariants(o)` (new
+builtin in gc.rtq: `typeswitch` over `ObjectAt(o)`, a new extern = `rt.tagPointer`): `VerifyString` on a string,
+`VerifyDictionary` on a receiver's properties. It runs after rules 1 to 3 have held for every object, because the
+invariants read fields.
+
+What it changed in gc.test.ts:
+
+- the random graphs made cons strings whose second half was any object (a HeapNumber, an array) with a fixed length
+  of 13: not strings. Rule 4 rejects them, so the graphs now make sound cons strings (a first half of 13 characters,
+  a string as the second, the length the sum).
+- the broken heaps gain one: a cons string whose length is not its halves' sum (rule 4; no other rule sees it).
+- the missing-visitor test: with the verifier on around the collection, rule 4 now stops it (the cons string's second
+  half is stale), so that module is built without it, the zap is checked as before, and then `VerifyHeap` is called and
+  must fail (rule 4 sees what rules 2 and 3 cannot, for a class whose invariants read the missed field).
+
+`node --conditions=ctk-source --test test/gc.test.ts`: `ℹ pass 7 / ℹ fail 0`.
+
+Also: the comments in gc.ts that said `ReportAbort` allocates now say why the collector keeps its own messages (they
+carry the rule and the address as digits; `ReportAbort` says only the reason). Design doc §5.9 updated (the verifier,
+stopping inside the collector).
+
+Commit 6828d84. Then the files that compile the runtime (both taggings) and the collector's:
+`node --conditions=ctk-source --test --test-concurrency=4 test/rtq.test.ts test/rtq-compiler.test.ts
+test/rtq-classes.test.ts test/whole.test.ts test/gc.test.ts`: `ℹ tests 78 / ℹ pass 78 / ℹ fail 0`.
+
+### The stress column after the merge (commit f2f5197)
+
+`npm run -s test:gc-stress` (Wasm and native, `--gc-interval 1 --verify-heap`, rule 4 included): `ℹ tests 90 /
+ℹ pass 56 / ℹ fail 0 / ℹ skipped 34`. Whole, on both engines: bailouts, counter, coverage, doubles, fib, gcd, logic,
+longjumps, mixed, nested, nullish, numtext, oddballs, overflow, strmethods, sum, throw, trycatch (18; numtext is new
+since step 6, PR #46 fixed its numbers). Mixed: CTK-JS-002's ten, on both.
+
+`format` and `coercions` were skipped as "does not compile whole yet" although whole.test.ts runs them: the column also
+required `withoutIR` to be empty, and they have closures of functions V8 never compiled (`format`: nameless, arrow,
+anonymous; `coercions`: toString; found with a scratch script calling `compileWhole`). whole.test.ts requires only that
+nothing is rejected: such a closure aborts if called, and the output check catches that. The column now uses the same
+criterion. `node --conditions=ctk-source --stack-size=4000 --test --test-name-pattern='^(format|coercions)'
+test/stress/gc-programs.test.ts`: `ℹ pass 4 / ℹ fail 0`. So 20 programs whole and 10 mixed on two engines: the suite
+expects 60.
+
+### The coordinator's note on CTK-JS-009
+
+PR #47 (apps/c's WASI host and runners move to apps/wasm) may merge first; if main has it before this branch is done,
+merge main again (imports `@go-go-golems/ctk-wasm/{wasi,run/interp,run/native,run/profile}`, `MidProgram` from
+`@go-go-golems/ctk-wasm`; plan #26 no longer reaches apps/js; same-plans gains a difference 8). At 01:5x origin/main
+was still 71681a1.
+
+### Gate: test r2589
+
+`npm run gate -- test --base 71681a1 --detach` gave **r2589** (826 items; tree f2f5197 plus this diary), then
+`npm run gate -- wait r2589`: **PASS** after 35:03 (two arm64 jobs waited on bling, busy with other branches' runs).
+test/apps/js 313/313 in both modes on x64 and arm64; test/packages/mid 74/74; test/tools/gate 253 (5 skipped);
+ladder/js interp 7 on both; spec/native and bench on both; every type-check.

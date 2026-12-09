@@ -477,3 +477,27 @@ boundary entry passes the result on as a tagged i64.
   missing) instead of inferring it. New test in `test/generic.test.ts` (capturing, skipped without node 22): spin's
   signature returns the tagged type, and the unoptimized module instantiates and runs `scale`. Without the fix it fails
   (`actual: [ 'i32' ], expected: [ 'i64' ]`).
+
+## Step 10: The gate's scenarios on a frozen configuration (the coordinator, 2026-12-09)
+
+CTK-JS-005's collector stress suite (`stress/js-gc`) made two of tools/gate's scheduler scenarios fail: merge-day ("four
+of five pull requests earlier under gated" held for three) and no-class-starves (the campaign's first batch at 38:53, not
+between 30 and 37 minutes; 250 seeds, not 500). Neither was about the scheduler: the scenarios built their workloads from
+the live `.gate.d/`, and apps/js's suites, which apps/c and mid changes now reach (apps/js runs its whole programs through
+apps/c's WASI runners), made the simulated requests longer. The user first: "just delete that test" (merge-day); then,
+on the explanation that these are the scheduler's tests, not gates compiler work should pass: "go ahead, do it, PR";
+and "does that mean we can restore merge-day config?" — yes: on a frozen configuration it holds again, so it stays.
+
+### What I did
+- `tools/gate/sim/freeze-config.ts` writes `sim/config.json`: the loaded configuration of main at ba858da (123 suites,
+  7 events, 3 hosts, 15 workspaces with their dependencies; `origin` as entries, without `root`). `sim/model.ts` reads it
+  in place of `loadConfig` on the live repository. The configuration's own tests (test/repo.ts's live `CONFIG`:
+  plan.test.ts, same-plans.test.ts, the catalogue's) still read `.gate.d/` live.
+- `docs/scheduler.md` says so. No npm script for the freeze: `tools/gate/package.json` counts as gate code
+  (src/code.ts skips only node_modules, out, test, docs, examples, sim and Markdown), and `pr` refuses a change to it
+  while the server runs other code.
+
+### What worked
+- `npm test -w tools/gate`: 258 pass.
+- With CTK-JS-005's `.gate.d/37-suites-js-gc.ts` copied in (the live configuration then has 124 suites, `stress/js-gc`
+  among them): `node --test test/scenarios.test.ts` — 29 pass, 0 fail, merge-day and no-class-starves included.

@@ -131,3 +131,231 @@ the dashboard artifact 17c01e0e… if the artifact tools are there; gates `test 
 - 876b65c tools/bench: JS workloads (apps/js/bench, js.ts, runners, results, tests, README, .gate.d)
 - 9496845 the bling protocol script
 - 290e45e merge of origin/main
+
+## Step 3: The first timed runs, and node:wasi crashing on one CPU
+
+### What I did
+
+- **uu, request r2471**: `tools/bench/uu.sh ctk-js-008-uu-1 --workloads js --rounds 5` (commit 290e45e), timed job
+  j2472 on CPU 15 at 3790–3794 MHz, other reserved CPUs at most 1.4 % busy, 468 s; the gate's other work rose to 12
+  cores during it (`at its end 12 cores of other work (j2477 test/apps/js; …)`), outside CPU 15's group. Exit 1.
+- **bling**: `scripts/01-bling-bench-detached.sh start . js-008 ctk-js-008-bling-1 --workloads js --rounds 5`; the
+  state file: `node22 v22.23.5, v8_enable_maglev=0; runner node v26.8.1`, CPU 7 (X925) at 3.9 GHz, governor
+  performance, GPU lock free, load 0.47 before. Exit 1. (So node 22.23.5 has no Maglev on AArch64 either.)
+- Both: `**6 cell(s) failed**: js/gcd ours-wasm host (exit SIGSEGV); js/mandel …; js/series …; js/strbuild …;
+  js/numstr …; js/closures ours-wasm host (exit SIGSEGV)`: the six kernels whose memory grows. Intermittent: on bling
+  series' Wasm cell passed rounds 1 and 2 and crashed in round 3.
+- Reproduced on bling (on the A725 build cores, untimed), mandel at n = 900 under `node wasm-run.mjs`:
+  - on four cores (`taskset -c 0-3`): 0 crashes in 72 runs across the default, `--liftoff-only`, `--no-liftoff`,
+    `--no-wasm-tier-up`, `--single-threaded`, and node 26 (`0 0 0 …`);
+  - on one core (`taskset -c 2`, 16 runs each): `none: 6 of 16 crashed`, `--single-threaded: 0 of 16`,
+    `--single-threaded-gc: 0 of 16`, `--liftoff-only: 6 of 16`, `--no-liftoff: 13 of 16`, `--no-wasm-tier-up: 3 of 16`;
+  - on one core with a runner whose `fd_write` is JavaScript instead of `node:wasi`: `own fd_write: 0 of 16 crashed`.
+  So a race between node's C++ WASI and V8's concurrent GC after `memory.grow` (my reading of the evidence, not
+  proven at the source): it needs one CPU, a growing memory and node:wasi, and goes away without any of them.
+- The fix (commit d52fd32): `wasm-run.mjs` implements the one import a whole program has, `fd_write`, in JavaScript;
+  V8's flags stay the defaults. Design §5 records the change. `check --builds ours-wasm` 13 of 13 locally; tests 7.
+- The first runs' results stay in `sources/run1-wasi-crash/` (their other cells are valid but are superseded by the
+  second runs on one commit).
+- The benchmark dashboard: `get_artifact` and `list_files` on slug 17c01e0e-7fdd-41dc-bd3d-2604ae7c11d9 (and on its
+  claude.ai link) answer `not found` from this session's artifact tools, and `list_artifacts` does not list it, so I
+  cannot add the CSV; the JS CSVs are in `sources/` for the coordinator.
+
+## Step 4: The second timed runs: results
+
+### What ran
+
+- **uu, request r2516** (timed job j2517): `tools/bench/uu.sh ctk-js-008-uu-2 --workloads js --rounds 5`, commit
+  d52fd32; tools/uu/timed.sh on CPU 15, clock 3790–3796 MHz, the group's other CPUs at most 0.6 % busy; 516 s; every
+  cell's result equal to node's output. The gate's other work (realworld jobs, 4 to 9 cores) ran outside CPU 15's group.
+- **bling** (`scripts/01-bling-bench-detached.sh start . js-008 ctk-js-008-bling-2 --workloads js --rounds 5`, commit
+  d52fd32): CPU 7 (Cortex-X925) at 3.9 GHz, governor performance, GPU lock free, load 0.66 before and 1.60 after;
+  every cell correct. bling's report says "not a timed run" because that line looks for tools/uu/timed.sh; the bling
+  protocol (lock, load, `taskset -c 7`) is in its state file.
+- node 22.23.5 everywhere (`v8_enable_maglev=0` on AArch64 too). 5 rounds; each cell's median, min and max are in
+  `sources/ctk-js-008-{uu,bling}-2.js.csv` (wall and inside-the-process times) and the JSON; both machines in one file:
+  `sources/ctk-js-008-js.csv`.
+
+### uu (AMD Ryzen 9 3950X, x86-64): run time, median ms
+
+
+| workload | node | node-sparkplug | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|---:|
+| js/fib | 338 | 1407 | 4157 | 1132 | 934 | 421491* |
+| js/loop | 450 | 3034 | 4732 | 2593 | 4874 | 491796* |
+| js/gcd | 543 | 772 | 1155 | 545 | 649 | 91238* |
+| js/collatz | 245 | 1552 | 2862 | 1482 | 1249 | 314636* |
+| js/primes | 1005 | 2145 | 5015 | 2048 | 1186 | 652303* |
+| js/mandel | 17.5 | 220 | 327 | 733 | 2350 | 28495* |
+| js/series | 24.4 | 264 | 422 | 750 | 2590 | 30966* |
+| js/strbuild | 89.6 | 631 | 813 | 1078 | 2532 | 57823* |
+| js/numstr | 770 | 2650 | 3382 | 3582 | 3304 | 182944* |
+| js/closures | 41.2 | 355 | 673 | 598 | 1886 | 82845* |
+| js/trycatch | 1767 | 1081 | 1073 | 172 | 202 | 55903* |
+| js/strsearch | 276 | 285 | 288 | 1478 | 973 | 3385* |
+
+### uu: run time relative to node-sparkplug (node --max-opt=1)
+
+
+| workload | node | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|
+| js/fib | 0.24 | 2.95 | 0.80 | 0.66 | 299.50 |
+| js/loop | 0.15 | 1.56 | 0.85 | 1.61 | 162.08 |
+| js/gcd | 0.70 | 1.50 | 0.71 | 0.84 | 118.21 |
+| js/collatz | 0.16 | 1.84 | 0.96 | 0.80 | 202.76 |
+| js/primes | 0.47 | 2.34 | 0.95 | 0.55 | 304.06 |
+| js/mandel | 0.08 | 1.48 | 3.32 | 10.66 | 129.24 |
+| js/series | 0.09 | 1.60 | 2.84 | 9.80 | 117.19 |
+| js/strbuild | 0.14 | 1.29 | 1.71 | 4.01 | 91.61 |
+| js/numstr | 0.29 | 1.28 | 1.35 | 1.25 | 69.03 |
+| js/closures | 0.12 | 1.89 | 1.68 | 5.31 | 233.19 |
+| js/trycatch | 1.63 | 0.99 | 0.16 | 0.19 | 51.69 |
+| js/strsearch | 0.97 | 1.01 | 5.19 | 3.42 | 11.89 |
+| **geometric mean** | **0.262** | **1.567** | **1.241** | **1.727** | **114.074** |
+
+### uu: run time relative to node (all tiers)
+
+| workload | node-sparkplug | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|
+| js/fib | 4.17 | 12.31 | 3.35 | 2.77 | 1248.44 |
+| js/loop | 6.74 | 10.51 | 5.76 | 10.83 | 1092.26 |
+| js/gcd | 1.42 | 2.13 | 1.00 | 1.20 | 168.09 |
+| js/collatz | 6.33 | 11.67 | 6.04 | 5.09 | 1282.57 |
+| js/primes | 2.13 | 4.99 | 2.04 | 1.18 | 649.07 |
+| js/mandel | 12.63 | 18.70 | 41.98 | 134.61 | 1632.01 |
+| js/series | 10.81 | 17.26 | 30.70 | 106.00 | 1267.14 |
+| js/strbuild | 7.04 | 9.07 | 12.03 | 28.25 | 645.02 |
+| js/numstr | 3.44 | 4.39 | 4.65 | 4.29 | 237.59 |
+| js/closures | 8.63 | 16.34 | 14.51 | 45.80 | 2011.87 |
+| js/trycatch | 0.61 | 0.61 | 0.10 | 0.11 | 31.64 |
+| js/strsearch | 1.03 | 1.04 | 5.35 | 3.52 | 12.26 |
+| **geometric mean** | **3.822** | **5.991** | **4.744** | **6.602** | **435.993** |
+
+### bling (NVIDIA GB10, Cortex-X925, AArch64): run time, median ms
+
+
+| workload | node | node-sparkplug | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|---:|
+| js/fib | 292 | 685 | 1885 | 710 | 876 | 208793* |
+| js/loop | 294 | 1236 | 2491 | 1975 | 2093 | 248389* |
+| js/gcd | 370 | 506 | 597 | 354 | 406 | 47348* |
+| js/collatz | 110 | 699 | 1391 | 751 | 717 | 153579* |
+| js/primes | 382 | 983 | 2436 | 1117 | 552 | 329881* |
+| js/mandel | 11.7 | 92.0 | 169 | 400 | 966 | 15389* |
+| js/series | 7.63 | 96.2 | 179 | 367 | 1088 | 14954* |
+| js/strbuild | 48.6 | 214 | 359 | 524 | 1198 | 32952* |
+| js/numstr | 289 | 873 | 1416 | 1560 | 1628 | 88326* |
+| js/closures | 24.1 | 162 | 381 | 270 | 853 | 41623* |
+| js/trycatch | 781 | 454 | 441 | 81.6 | 99.8 | 29992* |
+| js/strsearch | 324 | 327 | 332 | 597 | 603 | 2084* |
+
+### bling: run time relative to node-sparkplug
+
+
+| workload | node | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|
+| js/fib | 0.43 | 2.75 | 1.04 | 1.28 | 304.99 |
+| js/loop | 0.24 | 2.02 | 1.60 | 1.69 | 201.02 |
+| js/gcd | 0.73 | 1.18 | 0.70 | 0.80 | 93.65 |
+| js/collatz | 0.16 | 1.99 | 1.07 | 1.02 | 219.59 |
+| js/primes | 0.39 | 2.48 | 1.14 | 0.56 | 335.60 |
+| js/mandel | 0.13 | 1.84 | 4.35 | 10.50 | 167.21 |
+| js/series | 0.08 | 1.86 | 3.81 | 11.32 | 155.48 |
+| js/strbuild | 0.23 | 1.68 | 2.45 | 5.59 | 153.86 |
+| js/numstr | 0.33 | 1.62 | 1.79 | 1.86 | 101.15 |
+| js/closures | 0.15 | 2.36 | 1.67 | 5.28 | 257.34 |
+| js/trycatch | 1.72 | 0.97 | 0.18 | 0.22 | 66.02 |
+| js/strsearch | 0.99 | 1.01 | 1.82 | 1.84 | 6.36 |
+| **geometric mean** | **0.313** | **1.726** | **1.399** | **1.928** | **127.533** |
+
+### bling: run time relative to node
+
+| workload | node-sparkplug | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|
+| js/fib | 2.34 | 6.45 | 2.43 | 3.00 | 714.38 |
+| js/loop | 4.20 | 8.46 | 6.71 | 7.11 | 843.89 |
+| js/gcd | 1.37 | 1.61 | 0.96 | 1.10 | 127.91 |
+| js/collatz | 6.36 | 12.65 | 6.83 | 6.52 | 1397.03 |
+| js/primes | 2.58 | 6.38 | 2.93 | 1.44 | 864.27 |
+| js/mandel | 7.87 | 14.47 | 34.20 | 82.57 | 1315.24 |
+| js/series | 12.60 | 23.43 | 48.06 | 142.60 | 1959.18 |
+| js/strbuild | 4.41 | 7.39 | 10.79 | 24.64 | 677.97 |
+| js/numstr | 3.02 | 4.89 | 5.39 | 5.63 | 305.20 |
+| js/closures | 6.71 | 15.82 | 11.20 | 35.42 | 1727.42 |
+| js/trycatch | 0.58 | 0.56 | 0.10 | 0.13 | 38.38 |
+| js/strsearch | 1.01 | 1.02 | 1.84 | 1.86 | 6.43 |
+| **geometric mean** | **3.198** | **5.518** | **4.474** | **6.167** | **407.836** |
+
+### Startup (js/startup, wall time median ms)
+
+| machine | node | node-sparkplug | node-jitless | ours | ours-wasm | ign |
+|---|---:|---:|---:|---:|---:|---:|
+| uu | 29.7~ | 35.5 | 35.2~ | 2.98~ | 33.6 | 573 |
+| bling | 17.1 | 19.4 | 19.1 | 2.01 | 18.6~ | 383 |
+
+(Wall times, with startup, are the first table of each `.md` in `sources/`.)
+
+### What the numbers say
+
+- **Against V8's baseline tier, ours is close.** Geometric means of the run time relative to `node --max-opt=1`:
+  ours native **1.24** on uu and **1.40** on bling; ours Wasm 1.73 and 1.93; `--jitless` 1.57 and 1.73; full node
+  0.26 and 0.31. On the integer and call kernels (fib, loop, gcd, collatz, primes) ours native is 0.70–0.96× Sparkplug
+  on uu (0.70–1.60× on bling, where loop is 1.60×). That is the comparison the plan called fair: ours speculates
+  nothing and calls a builtin for every generic operation, as Sparkplug calls V8's builtins (though V8's have Smi
+  fast paths inline and feedback behind them).
+- **Against full node (TurboFan), ours is 4.7× (uu) and 4.5× (bling) slower** in geometric mean, from 1.0× (gcd, whose
+  products pass 2^31, so node computes in doubles there too, probably) to 42× (mandel). TurboFan speculates on the types it has seen and
+  keeps int32s and doubles unboxed in registers; ours keeps every value tagged and every `+`, `*`, `<` is a call of an
+  rtq builtin through the uniform convention.
+- **The allocating kernels are where ours loses most** (mandel 3.3×, series 2.8×, strbuild 1.7×, closures 1.7×
+  Sparkplug on uu; 12–42× full node). Every double result that is not a Smi is a new 16-byte HeapNumber; there is no
+  unboxing, no escape analysis, and no collector, so the heap is an arena that grows by `memory.grow` and every new
+  page is a page fault (mandel's 900 rows touch about 600 MB). TurboFan runs mandel in 17.5 ms with no allocation in
+  the loop at all. These kernels' n is bounded by the arena (design §3), so node's times for them are short (8–90 ms).
+- **Where ours wins: exceptions.** trycatch: ours 172 ms, Sparkplug 1081, full node 1767 (uu): 6× faster than
+  Sparkplug and 10× faster than full node. A throw in ours returns the `exception` root to the caller, which branches
+  to its handler; in V8 a throw goes through the runtime, unwinds the stack by its handler tables, and every 1024th
+  unit builds a RangeError whose stack trace is captured. Full node is slower than Sparkplug here (1.63×): TurboFan's
+  code for this function deoptimizes or is not used around the throw (not investigated).
+- **Where ours loses on builtins: strings.** strsearch 5.2× Sparkplug on uu (1.8× on bling): `indexOf`, `includes`,
+  `lastIndexOf` are simple loops in rtq (strmethods.rtq) against V8's optimized string search; node's three tiers are
+  equal here (285 ms) because the time is all in V8's builtins. numstr (number↔string) is 1.35× Sparkplug.
+- **Our Wasm on V8 against our native backend, the same module:** V8's Wasm compiler (Liftoff, then TurboFan) beats
+  our native backend on fib (934 vs 1132 ms), collatz (1249 vs 1482) and primes (1186 vs 2048) on uu: a code-quality
+  gap of our backend on call-heavy and `%`-heavy code, worth a look with the backend's tools. Ours wins on loop (2593
+  vs 4874). On the allocating kernels our Wasm is 2.5–3.5× slower than our native code (mandel 2350 vs 733 ms):
+  something in V8's handling of a memory that grows 1 MiB at a time (`memory.grow` per 16 pages, each a runtime call
+  that also updates the instance) is a guess I have not checked.
+- **Startup:** ours natively about 3 ms (uu) and 2 ms (bling), node 22 about 30 ms and 17–19 ms, the Wasm runner
+  34 ms and 19 ms (node's bootstrap; compiling the ~110 KB module is part of the run time), the ign interpreter
+  0.57 s and 0.38 s (importing the toolkit, translating).
+- **The floor:** the ign interpreter, scaled from its n (about a thousandth), is 114× (uu) and 128× (bling) Sparkplug,
+  about 430× full node.
+- **A caveat on node's side:** every build runs pinned to one CPU (the timing protocol). node's background threads
+  (TurboFan's concurrent compilation, the concurrent GC) then share the core with the main thread, which costs full
+  node a little that it would not pay on an idle multicore machine; ours and `--jitless` have little or nothing in the
+  background.
+- uu's first run (r2471, commit 290e45e) and its second (r2516, d52fd32) agree within about 1 % on every cell that
+  both have (e.g. fib ours 1131 / 1132 ms, node-sparkplug 1411 / 1407 ms).
+
+### The dashboard
+
+Not updated: the artifact tools of this session answer `not found` for slug 17c01e0e-7fdd-41dc-bd3d-2604ae7c11d9.
+The CSV for it is `sources/ctk-js-008-js.csv` (156 rows: uu and bling, every cell; columns `host, arch, workload,
+build, n, wall_ms, wall_min_ms, wall_max_ms, inside_ms, run_ms, run_scaled, startup_wall_ms,
+run_ratio_to_node_sparkplug, run_ratio_to_node, noisy, ok`).
+
+### What to add as CTK-JS-004..006 land
+
+- CTK-JS-004 (arrays, objects with shapes): a sieve, n-body with objects, Richards, DeltaBlue, JSON round trips.
+- CTK-JS-005 (the collector): grow the allocating kernels' n to 0.3–2 s of full node; the arena's page faults become
+  collection costs.
+- CTK-JS-006 (Math, regular expressions, the Number formatters): spectral norm and other `Math.sqrt`/`Math.imul`
+  kernels, `toFixed`, a regexp kernel.
+- When a node pin has Maglev, a `node-maglev` build (`--max-opt=2`) is one line in js.ts.
+
+### The coordinator's notes during this step
+
+- PR #47 (CTK-JS-009, branch ctk-js-009/wasi-runners) moves apps/c's WASI host and runners to apps/wasm: when main has
+  it and I merge main, js.ts's one import `@go-go-golems/ctk-c/run/native` becomes `@go-go-golems/ctk-wasm/run/native`.
+  Not merged here (the coordinator says when).

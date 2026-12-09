@@ -164,3 +164,41 @@ comparison can fail.
   Measured: checks off 15.9 s for the file (Wasm 2.8 s, native 2.6 s, mid 10.0 s); checks on 8.2 s (Wasm 4.7 s,
   native 3.0 s). `CTK_JS_REGEXP_GENERATED=N` runs N generated patterns on Wasm and native for a larger run by hand.
 - Commit `f066627`: the engine, heap.ts's root maps, the harness, the cases, the test.
+
+## Step 4: Planted faults
+
+### What didn't work
+
+- The second fault run (detached) also printed nothing for a long time: fault 1 (CHECK_PROGRESS never fails) makes
+  patterns like `(a*)*` loop forever, so the run hung inside fault 1, in-process, where nothing could time it out. That
+  is also what the first run's silence was. I killed it, restored `regexp.rtq` with `git checkout` (it was committed by
+  then) and removed the backup. The script now plants each fault in the parent and runs the cases in a child process
+  with a 180 s limit; a child that does not end counts as caught (the test would never pass).
+
+### What I did
+
+`scripts/03-planted-faults.ts wasm` (cases: census, 600 generated, errors, stack; later also the corner cases), each
+fault applied to the committed source and restored after; the source was checked unmodified and without backup after
+each run. Results of the full run:
+
+| # | Fault | Result |
+|---|---|---|
+| 0 | CHECK_PROGRESS never fails | CAUGHT: no result in 180 s (a hang) |
+| 1 | the case table unused (non-ASCII canonicalization off) | CAUGHT: 2 differences (`/(a{0,1}é)|.|/is` on "…Éa") |
+| 2 | negative lookahead acts as positive | CAUGHT: 22+ (picomatch's glob pattern on "src/a.js") |
+| 3 | a class's last range ignored | CAUGHT: 32+ (semver) |
+| 4 | backreference with i compares exactly | **MISSED**: 0 differences |
+| 5 | stack overflow retried from p + 1 | CAUGHT: 2 (stack cases) |
+| 6 | "Unterminated group" misspelt | CAUGHT: 8 (errors) |
+| 7 | legacy octal: three digits up to 0777 | **MISSED**: 0 differences |
+| 8 | quantified group's captures not reset | CAUGHT: 1 (`/((a)|(b))*?c/`) |
+| 9 | counted loop greedy and lazy swapped | CAUGHT: 29+ (semver) |
+| 10 | `m` ignored for `^` | CAUGHT: 3 (generated) |
+| 11 | `\n` past the group count taken as a backreference | CAUGHT: 23+ (`/\1/`) |
+
+The two misses were gaps in the inputs: the generator's backreferences rarely meet text that differs from the capture
+only in case, and its octal escapes (`\101`) never reached the 32 threshold. Added `cornerCases()` (10 fixed cases:
+`(a)\1`, `(ab)\1`, `(é)\1`, `(ſ)\1`, `(k)\1` under i on case variants; `\377`, `\400`, `\777`, `[\400]`, `\101\0101`)
+to the test on every engine, and `\400 \377 \777 \08 \39` to the generator's escapes. The test still passes on all
+three engines. Rerun of the two (`--only 4,7`): fault 4 CAUGHT, 8 differences (`/(a)\1/i` on "aA"); fault 7 CAUGHT, 12
+differences (a generated pattern with `\777`). All 12 planted faults now fail the tests.

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { RUNTIME_DIR } from '../../../../../../apps/js/src/rtq/sources.ts';
 import { differences } from '../../../../../../apps/js/test/regexp-harness.ts';
-import { censusCases, errorCases, generatedCases, stackCases } from '../../../../../../apps/js/test/regexp-cases.ts';
+import { censusCases, cornerCases, errorCases, generatedCases, stackCases } from '../../../../../../apps/js/test/regexp-cases.ts';
 
 const FILE = join(RUNTIME_DIR, 'regexp.rtq');
 const FAULTS: { name: string; from: string; to: string }[] = [
@@ -36,11 +36,13 @@ const FAULTS: { name: string; from: string; to: string }[] = [
 
 const engine = (process.argv[2] ?? 'wasm') as 'wasm' | 'native' | 'mid';
 const one = process.argv[3] === '--fault' ? Number(process.argv[4]) : null;
+// --only i,j: plant only these faults (a rerun of the ones a run missed)
+const only = process.argv[3] === '--only' ? process.argv[4].split(',').map(Number) : null;
 
 if (one !== null) {
   // a child: the fault is planted by the parent; run the cases and print the line
   const f = FAULTS[one];
-  const cases = [...censusCases(20261208), ...generatedCases(20261208, 600), ...errorCases().filter(c => !c.pattern.startsWith('(?i:')), ...stackCases()];
+  const cases = [...censusCases(20261208), ...generatedCases(20261208, 600), ...errorCases().filter(c => !c.pattern.startsWith('(?i:')), ...cornerCases(), ...stackCases()];
   let line: string;
   try {
     const r = differences(cases, engine);
@@ -61,6 +63,7 @@ if (one !== null) {
   writeFileSync(BACKUP, original);
   try {
     FAULTS.forEach((f, k) => {
+      if (only && !only.includes(k)) return;
       if (!original.includes(f.from)) throw new Error(`fault "${f.name}": the text to replace is not in regexp.rtq`);
       writeFileSync(FILE, original.replace(f.from, f.to));
       const r = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), engine, '--fault', String(k)], { encoding: 'utf8', timeout: 180_000 });

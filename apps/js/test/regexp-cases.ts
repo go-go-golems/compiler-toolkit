@@ -62,7 +62,7 @@ export function censusCases(seed: number): Case[] {
 // ---------------------------------------------------------------- generated patterns (§7.2)
 const LITERALS = ['a', 'b', 'c', 'A', 'B', '0', '1', '-', '_', ' ', 'é', 'É', 'ſ', 'K', 'k', 'K', 's', 'S', ']', '}', '{'];
 const SUBJECT_UNITS = ['a', 'b', 'c', 'A', 'B', 'C', '0', '1', '-', '_', ' ', '\n', 'é', 'É', 'ſ', 'K', 'k', 'K', 's', 'S', ' ', '{', '}'];
-const ESCAPES = ['\\d', '\\D', '\\w', '\\W', '\\s', '\\S', '\\n', '\\t', '\\x61', '\\u0062', '\\0', '\\cA', '\\.', '\\-', '\\/', '\\k', '\\p', '\\8', '\\101', '\\x4', '\\u12', '\\c', '\\c1'];
+const ESCAPES = ['\\d', '\\D', '\\w', '\\W', '\\s', '\\S', '\\n', '\\t', '\\x61', '\\u0062', '\\0', '\\cA', '\\.', '\\-', '\\/', '\\k', '\\p', '\\8', '\\101', '\\x4', '\\u12', '\\c', '\\c1', '\\400', '\\377', '\\777', '\\08', '\\39'];
 const CLASS_ITEMS = ['a', 'b', 'z', 'A', 'Z', '0', '9', '-', '_', ' ', 'é', 'ſ', 'a-c', 'A-C', '0-1', 'a-z', '\\d', '\\w', '\\s', '\\W', '\\D', '\\b', '\\n', '\\x41', '\\c1', '\\-', 'k-k', 'À-ÿ', ']'];
 
 function quantifier(r: Rng): string {
@@ -170,5 +170,25 @@ export function stackCases(n = 3000): Case[] {
     { pattern: '(?:a|b)*c', flags: '', subjects: [{ s: ab + 'c', starts: [0, 1, n] }, { s: ab, starts: [0] }], origin: 'stack' },
     { pattern: '((a)|(b))*?c', flags: '', subjects: [{ s: ab + 'c', starts: [0, 2] }], origin: 'stack' },
     { pattern: '(x+x+)+y', flags: '', subjects: [{ s: 'x'.repeat(12), starts: [0] }], origin: 'stack' },
+  ];
+}
+
+/** fixed cases for corners the generator reaches rarely: found by planted faults the generated cases missed (the
+ * diary's step 4): backreferences under i whose text differs from the capture only in case, and legacy octal escapes
+ * at the three-digit limit (below 256: \377 is one unit, \400 is \40 then 0) */
+export function cornerCases(): Case[] {
+  const all = (s: string): Subject => ({ s, starts: Array.from({ length: s.length + 1 }, (_, i) => i) });
+  const c = (pattern: string, flags: string, ...subjects: string[]): Case => ({ pattern, flags, subjects: subjects.map(all), origin: 'corners' });
+  return [
+    c('(a)\\1', 'i', 'aA', 'Aa', 'aa', 'ab'),
+    c('(ab)\\1', 'i', 'abAB', 'ABab', 'abAb', 'abAC'),
+    c('(\u00e9)\\1', 'i', '\u00e9\u00c9', '\u00c9\u00e9', '\u00e9e'),
+    c('(\u017f)\\1', 'i', '\u017fs', '\u017fS', '\u017f\u017f'),
+    c('(k)\\1', 'i', 'kK', 'k\u212a'),
+    c('\\377', '', '\u00ff', '\u00ff0', 'x'),
+    c('\\400', '', ' 0', '\u0100', '\u0100 '),
+    c('\\777', '', '?7', '\u01ff'),
+    c('[\\400]', '', ' ', '0', '\u0100'),
+    c('\\101\\0101', '', 'AA', 'A\u00081'),
   ];
 }

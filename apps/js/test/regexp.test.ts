@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { NO_NATIVE } from './rtq-harness.ts';
 import { ORACLE, differences } from './regexp-harness.ts';
 import type { Case } from './regexp-harness.ts';
-import { CENSUS, censusCases, errorCases, generatedCases, stackCases } from './regexp-cases.ts';
+import { CENSUS, censusCases, cornerCases, errorCases, generatedCases, stackCases } from './regexp-cases.ts';
 
 const SEED = Number(process.env['CTK_JS_REGEXP_SEED'] ?? 20261208);
 const CHECKS = !!process.env['TK_CHECKS'];
@@ -46,8 +46,8 @@ function casesFor(kind: 'fast' | 'mid'): { cases: Case[]; counts: string } {
   const n = COUNTS[kind][CHECKS ? 'on' : 'off'];
   const generated = GENERATED && kind === 'fast' ? Number(GENERATED) : n.generated;
   const census = sample(censusCases(SEED), n.censusEvery, n.censusSubjects);
-  const cases = [...census, ...generatedCases(SEED, generated), ...sample(errors, n.errorsEvery, 4), ...stackCases(n.stackPairs)];
-  return { cases, counts: `${census.length} census patterns, ${generated} generated (seed ${SEED}), ${Math.ceil(errors.length / n.errorsEvery)} error cases, stack ${n.stackPairs}` };
+  const cases = [...census, ...generatedCases(SEED, generated), ...sample(errors, n.errorsEvery, 4), ...cornerCases(), ...stackCases(n.stackPairs)];
+  return { cases, counts: `${census.length} census patterns, ${generated} generated (seed ${SEED}), ${Math.ceil(errors.length / n.errorsEvery)} error cases, ${cornerCases().length} corner cases, stack ${n.stackPairs}` };
 }
 
 // mid's interpreter runs with checks off only: with checks on, the same module runs on Wasm and native, and the

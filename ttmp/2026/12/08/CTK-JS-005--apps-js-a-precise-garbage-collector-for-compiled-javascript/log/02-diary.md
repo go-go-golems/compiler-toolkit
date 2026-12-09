@@ -392,3 +392,30 @@ stress/js-gc's sizes from `gate db` (jobs, newest first): arm64 124 s, cpu_p90 1
 1183 MB (r2213's: x64 264 s, arm64 115 s). The declared jobs 2 and minutes 4.5 still cover the slowest run measured, so
 they stay. origin/main was still 71681a1 when the checkpoint passed: CTK-JS-009 (PR #47) had not merged, so no second
 merge.
+
+## Step 8: PR #49's review, and main with PRs #47 and #48 (the coordinator, 2026-12-09)
+
+The user: "Address code review issues #49. i merged 47 and 48".
+
+### The review finding (Codex, P1): a too-small to-space
+When semispace growth succeeded once and a later `MemoryGrow` failed, `PrepareNextSpace` kept the older, smaller
+space as the next to-space, and `Evacuate` copied past `GcOtherEnd()` without a check. `Evacuate` now aborts with
+`heapExhausted` when a copy would end past the to-space's end (`runtime/gc.rtq`).
+
+gc.test.ts gains a test (interpreter and Wasm): a module without the verifier, live data of 3/4 of a semispace, the
+next to-space cut to 1/4 of one (the state a failed growth leaves). Before the fix: `actual: 'collected', expected:
+'abort 1'` on both engines (the collection returned normally); after: abort reason 1. gc.test.ts 9/9 in both modes.
+
+### The merge of origin/main (b50fa0a: #47 the WASI runners in apps/wasm, #48 the regex engine)
+- Conflicts: `.gate.d/10-suites-packages.ts` (apps/js now expects 321 checks-off, 320 checks-on: main's 312/311 plus
+  gc.test.ts's 9) and `tools/gate/test/plan.test.ts` case #26 (main's: an apps/c-only change no longer reaches apps/js,
+  so no `stress/js-gc`, `t:apps/js` or `ladder/js` there).
+- What the merge broke: `test/regexp.test.ts` trapped on every engine (`wasm trap: memory access out of bounds`,
+  exit 134). Its harness (`test/regexp-harness.ts`) builds its own runtime module instead of `compileWhole`, and had
+  none of the collector's setup. It now does what `compileWhole` does: `m.gc` (options, a new optional parameter),
+  `m.gc.image`, and `keepRoots` after `finish`. regexp.test.ts and case.test.ts pass in both modes.
+- The engine under the collector's stress mode (a scratch script, not a test: the census patterns with 8 subjects
+  each, 20 error cases, the corner cases, stack 200; `interval: 1, verify: true`): `wasm: 144 cases, 921 subject
+  lines, exit 0, 0 mismatches`, `native: 144 cases, 921 subject lines, exit 0, 0 mismatches`.
+- apps/js: `ℹ tests 321 / pass 321` (checks off), `ℹ tests 321 / pass 320 / skipped 1` (checks on). tools/gate alone:
+  258/258. `git grep @go-go-golems/ctk-c apps/js`: empty.

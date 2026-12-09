@@ -10,18 +10,6 @@
       "ctk-source": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./wasi-host": {
-      "ctk-source": "./src/run/wasi-host.ts",
-      "default": "./src/run/wasi-host.ts"
-    },
-    "./run/interp": {
-      "ctk-source": "./src/run/interp.ts",
-      "default": "./src/run/interp.ts"
-    },
-    "./run/native": {
-      "ctk-source": "./src/run/native.ts",
-      "default": "./src/run/native.ts"
-    },
     "./libc": {
       "ctk-source": "./libc/library.ts",
       "default": "./libc/library.ts"
@@ -56,7 +44,6 @@
     "bin/",
     "src/",
     "include/",
-    "native/",
     "libc/*.ts",
     "libc/members.json",
     "libc/overlay/",

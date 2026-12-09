@@ -228,89 +228,148 @@ transitioning builtin StringPrototypeSubstr(closure: Object, receiver: Object, n
   return SubString(s, from, from + n);
 }
 
-// the simple case mappings: ASCII, Latin-1 (ÿ and µ to upper leave Latin-1), Greek and Cyrillic's basic letters
-macro ToLowerUnit(c: int32): int32 {
-  if (c >= 65 && c <= 90) {
-    return c + 32;
+// the case mappings of runtime/case.rtq (generated from node 22.23.5 by tools/gen-case-table.mjs; the one table, which
+// the regular expressions' Canonicalize reads too): a run table's mapping of u, binary-searched over the runs' starts
+builtin CaseRunLookup(t: String, count: int32, u: int32): int32 {
+  let lo: int32 = 0;
+  let hi: int32 = count - 1;
+  while (lo <= hi) {
+    const mid: int32 = (lo + hi) >> 1;
+    if (SeqCharAt(t, mid * 4) <= u) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
-  if (c < 192) {
+  if (hi < 0) {
+    return u;
+  }
+  const k: int32 = hi * 4;
+  if (u > SeqCharAt(t, k + 1)) {
+    return u;
+  }
+  if ((u - SeqCharAt(t, k)) % SeqCharAt(t, k + 3) != 0) {
+    return u;
+  }
+  return (u + SeqCharAt(t, k + 2)) & 65535;
+}
+// the offset of u's entry in a table of mappings longer than one unit (entries of 4 units, sorted), else -1
+builtin CaseSpecialEntry(t: String, count: int32, u: int32): int32 {
+  let lo: int32 = 0;
+  let hi: int32 = count - 1;
+  while (lo <= hi) {
+    const mid: int32 = (lo + hi) >> 1;
+    const v: int32 = SeqCharAt(t, mid * 4);
+    if (v == u) {
+      return mid * 4;
+    }
+    if (v < u) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return -1;
+}
+// the simple (one-unit) mappings; ASCII without the table
+macro ToLowerUnit(c: int32): int32 {
+  if (c < 128) {
+    if (c >= 65 && c <= 90) {
+      return c + 32;
+    }
     return c;
   }
-  if ((c >= 192 && c <= 222 && c != 215)) {
-    return c + 32;
-  }
-  if (c >= 913 && c <= 939 && c != 930) {
-    return c + 32;
-  }
-  if (c >= 1040 && c <= 1071) {
-    return c + 32;
-  }
-  if (c >= 1024 && c <= 1039) {
-    return c + 80;
-  }
-  return c;
+  return CaseRunLookup(CaseLowerTable(), CaseLowerTableCount(), c);
 }
 macro ToUpperUnit(c: int32): int32 {
-  if (c >= 97 && c <= 122) {
-    return c - 32;
-  }
-  if (c < 181) {
+  if (c < 128) {
+    if (c >= 97 && c <= 122) {
+      return c - 32;
+    }
     return c;
   }
-  if (c == 181) {
-    return 924;
+  return CaseRunLookup(CaseUpperTable(), CaseUpperTableCount(), c);
+}
+macro ToCaseUnit(c: int32, upper: bool): int32 {
+  if (upper) {
+    return ToUpperUnit(c);
   }
-  if (c >= 224 && c <= 254 && c != 247) {
-    return c - 32;
+  return ToLowerUnit(c);
+}
+// the entry of c's longer mapping (ß → SS, İ → i̇; none below ß), else -1
+macro CaseSpecial(c: int32, upper: bool): int32 {
+  if (c < 223) {
+    return -1;
   }
-  if (c == 255) {
-    return 376;
+  if (upper) {
+    return CaseSpecialEntry(CaseUpperSpecial(), CaseUpperSpecialCount(), c);
   }
-  if (c >= 945 && c <= 971 && c != 962) {
-    return c - 32;
-  }
-  if (c == 962) {
-    return 931;
-  }
-  if (c >= 1072 && c <= 1103) {
-    return c - 32;
-  }
-  if (c >= 1104 && c <= 1119) {
-    return c - 80;
-  }
-  return c;
+  return CaseSpecialEntry(CaseLowerSpecial(), CaseLowerSpecialCount(), c);
 }
 
-// map every code unit (ß and other one-to-many mappings: CTK-JS-006); the result as narrow as its contents allow
+// map every code unit, the mappings longer than one unit included; the result as narrow as its contents allow. Not
+// mapped (case.rtq's header): the final sigma (Σ → ς at a word's end) and the supplementary planes' letters
 macro MapCase(s: String, upper: bool): String {
   const f: String = Flatten(s);
   const n: int32 = f.length;
+  let sp: String = CaseLowerSpecial();
+  if (upper) {
+    sp = CaseUpperSpecial();
+  }
+  // the result's length and width
+  let len: int32 = 0;
   let wide: bool = false;
   let i: int32 = 0;
   while (i < n) {
-    let c: int32 = SeqCharAt(f, i);
-    if (upper) {
-      c = ToUpperUnit(c);
+    const c: int32 = SeqCharAt(f, i);
+    const e: int32 = CaseSpecial(c, upper);
+    if (e >= 0) {
+      let j: int32 = 1;
+      while (j < 4) {
+        const d: int32 = SeqCharAt(sp, e + j);
+        if (d != 0) {
+          len = len + 1;
+          if (d > 255) {
+            wide = true;
+          }
+        }
+        j = j + 1;
+      }
     } else {
-      c = ToLowerUnit(c);
-    }
-    if (c > 255) {
-      wide = true;
+      if (ToCaseUnit(c, upper) > 255) {
+        wide = true;
+      }
+      len = len + 1;
     }
     i = i + 1;
   }
+  if (len > StringMaxLength()) deferred {
+    ThrowRangeError("Invalid string length");
+  }
   let r: String = EmptyStringConstant();
   if (wide) {
-    r = AllocateSeqTwoByteString(n);
+    r = AllocateSeqTwoByteString(len);
   } else {
-    r = AllocateSeqOneByteString(n);
+    r = AllocateSeqOneByteString(len);
   }
   i = 0;
+  let w: int32 = 0;
   while (i < n) {
-    if (upper) {
-      SeqSetChar(r, i, ToUpperUnit(SeqCharAt(f, i)));
+    const c: int32 = SeqCharAt(f, i);
+    const e: int32 = CaseSpecial(c, upper);
+    if (e >= 0) {
+      let j: int32 = 1;
+      while (j < 4) {
+        const d: int32 = SeqCharAt(sp, e + j);
+        if (d != 0) {
+          SeqSetChar(r, w, d);
+          w = w + 1;
+        }
+        j = j + 1;
+      }
     } else {
-      SeqSetChar(r, i, ToLowerUnit(SeqCharAt(f, i)));
+      SeqSetChar(r, w, ToCaseUnit(c, upper));
+      w = w + 1;
     }
     i = i + 1;
   }

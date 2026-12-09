@@ -161,11 +161,11 @@ const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
     test: 'bench ladder/js spec/native t:apps/c t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/gate tc:apps/gb tc:apps/js tc:apps/query tc:apps/tensor tc:apps/typed tc:apps/wasm tc:tools/bench',
     checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native spec/native stress/js-gc t:apps/c t:apps/gb t:apps/js t:apps/query t:apps/tensor t:apps/typed t:apps/wasm t:apps/workbench t:packages/backend t:packages/mid t:packages/toolkit t:packages/workbench t:tools/bench t:tools/gate',
   },
-  // apps/c alone: no spec suite (apps/wasm does not depend on it), the benchmarks (tools/bench does), and apps/js's
-  // type-check (apps/js depends on apps/c's WASI runners since CTK-JS-003)
+  // apps/c alone: no spec suite (apps/wasm does not depend on it), the benchmarks (tools/bench does), and nothing of
+  // apps/js (it took apps/c's WASI runners from CTK-JS-003 until CTK-JS-009 moved them to apps/wasm)
   '#26': {
-    test: 'bench ladder/js t:apps/c tc:apps/js tc:apps/workbench tc:tools/bench',
-    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native ladder/js libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native stress/js-gc t:apps/c t:apps/js t:apps/workbench t:tools/bench',
+    test: 'bench t:apps/c tc:apps/workbench tc:tools/bench',
+    checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native t:apps/c t:apps/workbench t:tools/bench',
   },
   // zstd's manifest changed: the gate's and gated's tests read the manifests (.gate.d/); apps/wasm's changes are tests,
   // which the spec runner does not read (declared inputs): no spec/native-checked

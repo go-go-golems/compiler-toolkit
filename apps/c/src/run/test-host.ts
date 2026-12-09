@@ -2,11 +2,11 @@
 // tests' programs import from "env" (putchar and friends). Output is collected in a string. Node-free.
 
 import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from '../lower/lower.ts';
+import type { MidProgram } from '@go-go-golems/ctk-wasm';
 import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
-import { profileFuncs, profileOf } from './profile.ts';
-import type { Profile, ProfileLayout } from './profile.ts';
+import { profileFuncs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';
+import type { Profile, ProfileLayout } from '@go-go-golems/ctk-wasm/run/profile';
 
 export interface RunResult {
   /** main's return value (or the exit code given to exit) */

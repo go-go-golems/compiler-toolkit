@@ -1,5 +1,5 @@
 // The C library's tests (test/libc/*.c): each a hosted program, compiled by ctk-c with wasi-libc, run as a WASI command
-// on apps/wasm's interpreter (src/run/interp.ts) with the arguments in NAME.args, stdin from NAME.stdin and an empty in-memory
+// on apps/wasm's interpreter (its runWasi) with the arguments in NAME.args, stdin from NAME.stdin and an empty in-memory
 // file system; stdout, stderr and the exit code are compared with NAME.expected, which is what the same program does
 // when clang compiles it against the same wasi-libc built by clang (libc/reference.ts), run natively in an empty
 // directory (written by CTK-018's scripts/07-libc-expected-wasi.ts, which also lists the lines where ctk-c differs on
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '../src/run/interp.ts';
-import { memFS } from '../src/run/wasi-host.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { memFS } from '@go-go-golems/ctk-wasm/wasi';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');

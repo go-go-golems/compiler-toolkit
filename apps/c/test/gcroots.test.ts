@@ -16,9 +16,9 @@ import type { CompileOptions, Lowered } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { nativeModule, referenceModule } from '../realworld/run.ts';
 import type { ProgramSpec, Project } from '../realworld/manifest.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'gcroots', 'list.c');
 const text = readFileSync(file, 'utf8');

@@ -1,6 +1,6 @@
 // engines.ts — running a whole program (whole.ts) as a WASI command on each engine (CTK-JS-003 design-doc/01 §5.8): mid's
-// interpreter (apps/wasm's, through apps/c's runWasi), WebAssembly (node's, with apps/c's WASI host), and native code
-// (apps/c's native WASI host, ctkc-wasi, with the module compiled to a shared object by the native backend: x86-64,
+// interpreter (apps/wasm's runWasi), WebAssembly (node's, with apps/wasm's WASI host), and native code
+// (apps/wasm's native WASI host, ctkc-wasi, with the module compiled to a shared object by the native backend: x86-64,
 // or AArch64 on an arm64 host). Every engine gives the program's standard output and error, decoded as UTF-8.
 
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { WASM3, optimizeMid } from '@go-go-golems/ctk-mid';
-import { runWasi } from '@go-go-golems/ctk-c/run/interp';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-c/run/native';
-import { TRAP_EXIT, WasiExit, jsImports, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { TRAP_EXIT, WasiExit, jsImports, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
 import { NATIVE_DIR } from './native.ts';
 import type { WholeProgram } from './whole.ts';
 

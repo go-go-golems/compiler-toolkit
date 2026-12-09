@@ -3,7 +3,7 @@
 //   native   src/native.ts: the x86-64, AArch64 and RV32 backends, loaded by the worker on demand; the toolkit and mid
 //            are not in it but taken from the worker (globalThis.__ctkShared), so that both see one IR registry
 //   page     src/page.ts: the shell, ctk-c's views and runners
-//   runner   src/run-worker.ts: the worker that runs a compiled program (apps/c's WASI host)
+//   runner   src/run-worker.ts: the worker that runs a compiled program (apps/wasm's WASI host)
 // The workspace's packages are bundled from their sources (the ctk-source condition).
 
 import { build } from 'esbuild';

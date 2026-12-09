@@ -64,9 +64,11 @@ const TESTS: TestSpec[] = [
   // conversions against the host, and whole programs (19 corpus programs compiled with the runtime and the image, run
   // as WASI commands on mid's interpreter, Wasm and native code). CPU-bound differential tests, each file twice (checks
   // off, on); 4 workers (PR #44, from the job database: node --test ran 6 to 9 files at once on uu before CTK_TEST_JOBS
-  // bounded it), about 4 minutes with CTK-JS-003's tests. CTK-JS-005: the precise collector on random graphs and broken
-  // heaps, on mid's interpreter and Wasm (gc.test.ts, 7 tests; its programs under stress are stress/js-gc's)
-  { ws: 'apps/js', expect: { 'checks-off': at(313), 'checks-on': at(313) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // bounded it), about 4 minutes with CTK-JS-003's tests. CTK-JS-006: the regular-expression engine against node 22's
+  // RegExp (4 tests; mid's is skipped with checks on) and the case table against its toUpperCase/toLowerCase (2).
+  // CTK-JS-005: the precise collector on random graphs, broken heaps and a too-small to-space, on mid's interpreter and
+  // Wasm (gc.test.ts, 9 tests; its programs under stress are stress/js-gc's)
+  { ws: 'apps/js', expect: { 'checks-off': at(321), 'checks-on': at(320) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

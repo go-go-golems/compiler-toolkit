@@ -10,7 +10,7 @@
 // on an engine, `<engine>/<test>` keyed by the engine; GATED_ITEMS runs only those (each test compiled once for every
 // engine that wants it), GATED_RESULTS gets a line per run as it ends; --list-items prints the items.
 //
-// Engines: native (x86-64, native/wasi-host.c) by default; interp (mid's interpreter) and rv32emu only when asked.
+// Engines: native (x86-64, apps/wasm's native WASI host) by default; interp (mid's interpreter) and rv32emu only when asked.
 // How each test runs: its arguments, its environment, an empty directory as its "/" when it uses files. Its link
 // options: `-l` libraries are in ctk-c's default set already; `-Wl,--export=F` with an entry point other than _start
 // (`invoke`) is a start unit that calls F; `--stack-first` and `--initial-memory` have no ctk-c equivalent (ctk-c's
@@ -23,9 +23,9 @@ import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import { compileProgram, CError } from '../src/index.ts';
 import type { SourceFile } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
-import { runWasi } from '../src/run/interp.ts';
-import { memFS } from '../src/run/wasi-host.ts';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { memFS } from '@go-go-golems/ctk-wasm/wasi';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
 import { LIBC_TEST, sourceDir, WASI_LIBC } from './fetch.ts';
 import { LIBC_BUILD_DIR } from './members.ts';

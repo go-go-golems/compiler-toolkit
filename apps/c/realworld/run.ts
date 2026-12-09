@@ -1,9 +1,9 @@
 // run.ts — every run of a program on every engine, each in a fresh directory, and the judgement of each against the
 // run's check and the reference build:
 //
-//   interp   mid's interpreter (apps/wasm's; src/run/interp.ts), in a child process that reads the program (midfile.ts): the
+//   interp   mid's interpreter (apps/wasm's runWasi), in a child process that reads the program (midfile.ts): the
 //            run's directory loaded into a MemFS and written back after the run (memdir.ts)
-//   native   ctk-backend's native backend, the program compiled to a shared object once, run by native/wasi-host.c with
+//   native   ctk-backend's native backend, the program compiled to a shared object once, run by apps/wasm's native WASI host with
 //            --dir (openat2 confined)
 //   rv32emu  ctk-backend's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
 //   v8       ctk-c's program emitted as Wasm (wasmBinary, once per program; with --roundtrip the same module), on
@@ -31,9 +31,9 @@ import { fileURLToPath } from "node:url";
 import { WASM3, globalTypes, keepGcRoots } from "@go-go-golems/ctk-mid";
 import type { ModuleMeta } from "@go-go-golems/ctk-mid";
 import { compile as compileWasm } from "@go-go-golems/ctk-wasm";
-import { runWasi } from "../src/run/interp.ts";
-import { jsImports, TRAP_EXIT, WasiExit, wasiHost } from "../src/run/wasi-host.ts";
-import type { WasiOptions, WasiResult } from "../src/run/wasi-host.ts";
+import { runWasi } from "@go-go-golems/ctk-wasm/run/interp";
+import { jsImports, TRAP_EXIT, WasiExit, wasiHost } from "@go-go-golems/ctk-wasm/wasi";
+import type { WasiOptions, WasiResult } from "@go-go-golems/ctk-wasm/wasi";
 import { readProgram } from "../src/run/midfile.ts";
 import { runRv32Emu } from "../src/run/rv32emu.ts";
 import { loadDir, saveDir } from "../src/run/memdir.ts";
@@ -42,7 +42,7 @@ import {
   compileNative,
   hostFlags,
   NATIVE_OUT,
-} from "../src/run/native.ts";
+} from "@go-go-golems/ctk-wasm/run/native";
 import { flags, sharedOptions } from "./build.ts";
 import { pathOf } from "./manifest.ts";
 import type { Engine, ProgramSpec, Project, RunSpec } from "./manifest.ts";

@@ -62,11 +62,15 @@ function onInterpreter(x: GcModule): Running {
     setGlobal: (i, v) => void (ctx.globals[i].value = v),
   };
 }
+const WASM = new WeakMap<GcModule, object>();
 function onWasm(x: GcModule): Running {
   const W = (globalThis as unknown as { WebAssembly: { Module: new (b: Uint8Array) => object; Instance: new (m: object) => { exports: Record<string, any> } } }).WebAssembly;
   const exported = Object.values(GLOBAL).filter(g => g !== GLOBAL.abort && g !== GLOBAL.pending_exception);
   const shell = { ...x.shell, exports: [...x.shell.exports, ...exported.map(g => ({ name: `g${g}`, kind: 'global' as const, index: g }))] };
-  const exports = new W.Instance(new W.Module(encode(emitModule(shell as WasmModule, x.ir.clone()).module))).exports;
+  // the module's code once per module (emitting it is most of the cost), an instance per call
+  let compiled = WASM.get(x);
+  if (!compiled) WASM.set(x, (compiled = new W.Module(encode(emitModule(shell as WasmModule, x.ir.clone()).module))));
+  const exports = new W.Instance(compiled).exports;
   const g = (i: number) => (i === GLOBAL.abort ? exports.abort : exports[`g${i}`]);
   return {
     call: (fn, args) => exports[fn](...args),

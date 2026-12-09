@@ -1,19 +1,20 @@
 // The stress column (CTK-JS-005 design-doc/01 §5.7, §7.4): every corpus program that compiles whole and prints node's
 // output, built with a collection at every allocation and the heap verifier around each collection, prints node's
 // output again on WebAssembly and natively; CTK-JS-002's ten numbers-only programs do the same run mixed (the
-// interpreter calling their generic versions). mid's interpreter is the slow engine: it runs the stress column when
-// CTK_JS_GC_ENGINES names it (CTK_JS_GC_ENGINES=mid,wasm,native), as the gate runs the interpreter only when asked.
+// interpreter calling their generic versions). Not part of `npm test` (minutes, not seconds): `npm run test:gc-stress`,
+// and the gate's suite stress/js-gc (.gate.d/37-suites-js-gc.ts) at checkpoint. mid's interpreter is the slow engine:
+// it runs the column only when CTK_JS_GC_ENGINES names it (CTK_JS_GC_ENGINES=mid,wasm,native).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Console } from 'node:console';
 import { Writable } from 'node:stream';
-import { HostRuntime, NO_NATIVE, compileProgram, importProgram, translate } from '../src/index.ts';
-import type { EngineName } from '../src/index.ts';
-import { compileWhole } from '../src/whole.ts';
-import { runWhole } from '../src/engines.ts';
-import type { WholeEngine } from '../src/engines.ts';
-import { PROGRAMS, fixture } from './corpus.ts';
+import { HostRuntime, NO_NATIVE, compileProgram, importProgram, translate } from '../../src/index.ts';
+import type { EngineName } from '../../src/index.ts';
+import { compileWhole } from '../../src/whole.ts';
+import { runWhole } from '../../src/engines.ts';
+import type { WholeEngine } from '../../src/engines.ts';
+import { PROGRAMS, fixture } from '../corpus.ts';
 
 const STRESS = { interval: 1, verify: true };
 const ENGINES = (process.env['CTK_JS_GC_ENGINES'] ?? 'wasm,native').split(',') as WholeEngine[];

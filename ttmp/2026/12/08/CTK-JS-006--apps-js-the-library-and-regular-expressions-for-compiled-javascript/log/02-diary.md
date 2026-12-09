@@ -315,3 +315,10 @@ test --base 71681a1`, then `checkpoint --base 71681a1`; native engines only; no 
   (`scratchpad/js006/checks-on.log`).
 - The checks-on half alone (`TK_CHECKS=1 node --conditions=ctk-source --test --test-concurrency=4 test/*.test.ts`):
   `tests 312, pass 311, fail 0, skipped 1` (mid's regexp run, by design), exit 0. `npm run check` (tsc) clean.
+- Commit `5b9fd43`, pushed. `npm run gate -- test --base 71681a1 --detach` → **r2616** (tree e1e2f77bf3bd0b6d), waited
+  with `npm run gate -- wait r2616`: `PASS test ctk-js-006/regexp (r2616) on tree e1e2f77bf3bd0b6d after 41:32: 30
+  items, 23 run, 5 shared, 2 already proven`; `test/apps/js @x64` (uu) and `@arm64` (bling): `checks-off 312,
+  checks-on 311 (1 skipped)`; 14 type-checks ok; `ladder/js` `interp 7` on both. (The step-6 failures are gone: main
+  fixed CTK-JS-003's AArch64 parseInt oracle and the planner test.)
+
+## Step 8: The checkpoint

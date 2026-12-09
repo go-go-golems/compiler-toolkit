@@ -75,7 +75,7 @@ globals, `memory.grow`, `memory.copy`, `memory.fill`, data segments and imports;
 ### 3.1 What the corpus needs
 
 Every corpus program prints with `console.log`, so a program cannot be compiled whole until compiled code can find
-`console`, read its `log` property, call it, and format its arguments. The table classifies the 26 corpus programs
+`console`, read its `log` property, call it, and format its arguments. The table classifies the 25 corpus programs
 (apps/js/corpus) by what they need beyond CTK-040. It was made by reading each program.
 
 | Program | Needs beyond numbers | Compiled whole by |
@@ -87,10 +87,10 @@ Every corpus program prints with `console.log`, so a program cannot be compiled 
 | logic | `{}` and a method stored on it, a sloppy global created by assignment, `typeof` of an undefined global | this ticket (dictionary-mode objects, section 5.5) |
 | longjumps | `{}`, a function stored on it, `o.m?.(…)` | this ticket |
 | nullish | `{}` nested, `?.`, `??`, string concatenation of booleans | this ticket |
-| closures, strings, text, bits, machine, arrays, objects, shapes, forin, strict | arrays (`[]`, `push`, `join`, `split`, indexing), `new`, for-in, `arguments`, `delete` | CTK-042 |
-| literals, construct, conversions | regular expressions, `Set`, spread, `Symbol`, `BigInt` | CTK-044 (with CTK-042) |
+| closures, text, bits, machine, arrays, objects, shapes, forin, strict | arrays (`[]`, `push`, `join`, indexing), `new`, for-in, `arguments`, `delete`, printing objects | CTK-042 |
+| strings, literals, construct, conversions | `JSON.stringify`, regular expressions, `Set`, spread, `Symbol`, `BigInt` | CTK-044 (with CTK-042) |
 
-The programs literally named "strings" and "closures" in the corpus need arrays, so they move to CTK-042's done-when;
+The programs literally named "strings" and "closures" in the corpus need arrays (and strings.js `JSON.stringify`), so they move to CTK-042's and CTK-044's done-when;
 this ticket adds array-free corpus programs that exercise the same features (section 9).
 
 ### 3.2 What the packages need from this ticket
@@ -790,7 +790,8 @@ node's output. Made concrete:
    calls the generic version with the same arguments (tagged) and returns its result. This keeps restart semantics,
    which are sound because int32 code has no effects (milestone 1 guide §9.1). CTK-040 may decide instead that whole
    programs use speculate-nothing everywhere; either satisfies this ticket.
-4. **The done-when's program list** (section 9): closures.js, strings.js and text.js need arrays, so they move to
-   CTK-042's done-when, and this ticket adds array-free programs for the same features.
+4. **The done-when's program list** (section 9): closures.js and text.js need arrays, so they move to CTK-042's
+   done-when, and strings.js (arrays and `JSON.stringify`) to CTK-044's; this ticket adds array-free programs for the
+   same features.
 5. **rtq's effect lattice gains `throws`**, and rtq gains `try … catch` and `@abstract` (all three as Torque has
    them). The rtq document (§7) is the place to record them when this ticket builds them.

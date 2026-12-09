@@ -1,0 +1,70 @@
+== fib-2.listing
+  fib#direct: 30 values, 0 root-stack stores/loads; calls: fib#direct×2
+  fib#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 51 values, 0 root-stack stores/loads; calls: fib#direct×1
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== loop-1000.listing
+  run#direct: 29 values, 0 root-stack stores/loads; calls: none
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== gcd-100.listing
+  gcd#direct: 27 values, 0 root-stack stores/loads; calls: Float64Mod×1
+  gcd#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 114 values, 0 root-stack stores/loads; calls: Float64Mod×3
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== collatz-50.listing
+  steps#direct: 69 values, 0 root-stack stores/loads; calls: none
+  steps#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 198 values, 7 root-stack stores/loads; calls: AllocateRawSlow×2, GenericAdd×4, Float64Mod×1, steps#direct×1, WriteRaw×3
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== primes-50.listing
+  isPrime#direct: 59 values, 0 root-stack stores/loads; calls: Float64Mod×2
+  isPrime#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 122 values, 0 root-stack stores/loads; calls: AllocateRawSlow×1, GenericAdd×2, Float64Mod×1, isPrime#direct×1
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== mandel-2.listing
+  point#direct: 27 values, 0 root-stack stores/loads; calls: none
+  point#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 93 values, 0 root-stack stores/loads; calls: Float64Mod×1
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== series-100.listing
+  run#direct: 195 values, 9 root-stack stores/loads; calls: AllocateRawSlow×3, GenericAdd×4, WriteRaw×3
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== strbuild-5.listing
+  build#direct: 209 values, 26 root-stack stores/loads; calls: LoadGlobalInsideTypeof×1, StringAdd×1, NewError×1, GetProperty×1, Float64Mod×1, AllocateRawSlow×1, CallFunction×1, GenericAdd×1, WriteRaw×9
+  build#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  hash#direct: 281 values, 26 root-stack stores/loads; calls: GetProperty×2, ToNumber×2, AllocateRawSlow×2, CallFunction×1, GenericAdd×1, WriteRaw×6
+  hash#call: 19 values, 0 root-stack stores/loads; calls: hash#direct×1
+  run#direct: 58 values, 7 root-stack stores/loads; calls: build#direct×1, hash#direct×1, WriteRaw×3
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== numstr-50.listing
+  digits#direct: 298 values, 27 root-stack stores/loads; calls: GetProperty×2, ToNumber×4, AllocateRawSlow×1, CallFunction×1, WriteRaw×6
+  digits#call: 51 values, 0 root-stack stores/loads; calls: digits#direct×1, AllocateRawSlow×1
+  run#direct: 773 values, 140 root-stack stores/loads; calls: LoadGlobalInsideTypeof×3, StringAdd×3, NewError×3, AllocateRawSlow×4, CallFunction×3, GenericAdd×4, digits#direct×2, GetProperty×1, ToNumber×3, Float64Mod×1, WriteRaw×21
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== closures-50.listing
+  adder#direct: 38 values, 0 root-stack stores/loads; calls: AllocateContext×1, CreateClosure×1
+  adder#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  f0#direct: 68 values, 0 root-stack stores/loads; calls: GenericAdd×1, ToNumber×1
+  f0#call: 19 values, 0 root-stack stores/loads; calls: f0#direct×1
+  compose#direct: 88 values, 6 root-stack stores/loads; calls: AllocateContext×1, CreateClosure×1, WriteRaw×3
+  compose#call: 20 values, 0 root-stack stores/loads; calls: compose#direct×1
+  f1#direct: 81 values, 3 root-stack stores/loads; calls: CallFunction×2, WriteRaw×9
+  f1#call: 10 values, 0 root-stack stores/loads; calls: f1#direct×1
+  counter#direct: 65 values, 0 root-stack stores/loads; calls: AllocateContext×1, CreateClosure×1
+  counter#call: 2 values, 0 root-stack stores/loads; calls: counter#direct×1
+  f2#direct: 160 values, 10 root-stack stores/loads; calls: StringAdd×2, NewError×1, GenericAdd×1, ToNumber×1, WriteRaw×3
+  f2#call: 2 values, 0 root-stack stores/loads; calls: f2#direct×1
+  run#direct: 309 values, 62 root-stack stores/loads; calls: counter#direct×1, AllocateContext×2, CreateClosure×2, compose#direct×1, CallFunction×2, GenericAdd×2, ToNumber×1, WriteRaw×6
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== trycatch-50.listing
+  check#direct: 31 values, 0 root-stack stores/loads; calls: Float64Mod×1
+  check#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  guarded#direct: 185 values, 5 root-stack stores/loads; calls: Float64Mod×1, AllocateContext×1, ToNumber×1, GenericStrictEqual×1, WriteRaw×3
+  guarded#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 277 values, 33 root-stack stores/loads; calls: guarded#direct×1, LoadGlobalInsideTypeof×1, StringAdd×1, NewError×1, GenericAdd×2, Construct×1, WriteRaw×9, AllocateContext×1, GetProperty×2, ToNumber×1
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+== strsearch-20.listing
+  text#direct: 146 values, 12 root-stack stores/loads; calls: GetProperty×1, Float64Mod×1, AllocateRawSlow×1, CallFunction×1, GenericAdd×1, WriteRaw×6
+  text#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3
+  run#direct: 620 values, 139 root-stack stores/loads; calls: text#direct×1, Float64Mod×1, GetProperty×6, AllocateRawSlow×3, CallFunction×6, GenericAdd×5, ToBoolean×2, ToNumber×1, WriteRaw×21
+  run#call: 10 values, 0 root-stack stores/loads; calls: WriteRaw×3

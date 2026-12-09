@@ -16,23 +16,25 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
-import type { MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
 import { Image } from './image.ts';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
-import { BINARY_BUILTIN, COMPARE_BUILTIN, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
+import { BINARY_BUILTIN, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
-import { checkedRuntime } from './rtq/classes.ts';
-import { TAGGING, isSmiNumber } from './rtq/heap.ts';
-import { PAGE, RuntimeModule } from './rtq/lib.ts';
+import { checkedRuntime, fieldOffset } from './rtq/classes.ts';
+import { HEAP_NUMBER_MAP, TAGGING, isSmiNumber } from './rtq/heap.ts';
+import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
 import { fusedTypeof } from './speculate.ts';
+import { isNum, numberTypes, repOf } from './numbers.ts';
+import type { NumberTypes } from './numbers.ts';
 import { ARG_REP, GENERIC_BINARY, GENERIC_UNARY, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
 
@@ -43,6 +45,9 @@ type B = AnyBuilder & Record<string, any>;
 
 /** the mid name of a JavaScript function's code (its uniform entry) */
 export const callName = (f: string): string => `${f}#call`;
+/** the mid name of a function's direct entry (CTK-JS-013 design-doc/01 §3.4): (closure, receiver, its declared
+ * parameters, each at its representation) → its result at its representation */
+export const directName = (f: string): string => `${f}#direct`;
 
 /** the root stack's size: 128 Ki arguments in flight */
 export const ROOT_STACK_BYTES = 1 << 20;
@@ -54,6 +59,10 @@ export const MAX_PAGES = 16384;
 const BINARY_OPS = new Set([...Object.keys(GENERIC_BINARY), 'exp']);
 const UNARY_OPS = new Set(Object.keys(GENERIC_UNARY));
 const COMPARE_OPS = new Set(['eq', 'strict_eq', 'lt', 'gt', 'le', 'ge']);
+/** the operators on doubles (operands converted by ToNumber), the bitwise ones on int32s (ToInt32), the orderings */
+const F64_BINARY: Record<string, string> = { sub: 'float64_sub', mul: 'float64_mul', div: 'float64_div', mod: 'float64_mod' };
+const I32_BINARY: Record<string, string> = { bitand: 'int32_and', bitor: 'int32_or', bitxor: 'int32_xor', shl: 'int32_shl', sar: 'int32_sar' };
+const ORDER: Record<string, string> = { lt: 'lt', gt: 'gt', le: 'le', ge: 'ge' };
 
 /** why a function is not compiled, and the op it stopped at (its bytecode instruction), when there is one */
 class Refusal extends Error {
@@ -72,8 +81,19 @@ export interface WholeSpeculation {
   rejectedAt: Map<string, Loc | null>;
 }
 
-/** Translate every function of a program to tjs for a whole program. */
-export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
+/** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
+const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map() };
+
+/** Translate every function of a program to tjs for a whole program. The functions that refuse an op are found first,
+ * untyped; then the static number types (numbers.ts) of the others choose every value's representation, and the calls
+ * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. */
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean } = {}): WholeSpeculation {
+  const first = translateAll(module, UNTYPED);
+  if (opts.types === false) return first;
+  return translateAll(module, numberTypes(module, new Set(first.rejected.keys())));
+}
+
+function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes): WholeSpeculation {
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   const rejectedAt = new Map<string, Loc | null>();
@@ -83,7 +103,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
   const strict = !!module.meta.strict;
   for (const f of module.fns) {
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1);
+      wholeFunction(tjs, f, strict, maxSlot + 1, types);
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
@@ -94,17 +114,25 @@ export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
   return { tjs, rejected, rejectedAt };
 }
 
-function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number): void {
+function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T: NumberTypes): void {
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
-  const fn = tjs.fn(f.name, ['closure', 'receiver', 'new_target', 'argc', 'argv'], (b0: unknown, closure: V, receiver0: V, _newTarget: V, argc: V, argv: V) => {
+  // a function with a direct entry takes its declared parameters as values, at their types' representations; the
+  // others the uniform (closure, receiver, newTarget, argc, argv) (CTK-JS-013 design-doc/01 §3.4)
+  const isDirect = T.direct.has(f.name);
+  const declared = declaredParams(f) as V[];
+  const paramReps: Rep[] = isDirect ? T.params.get(f.name)!.map(repOf) : [];
+  const resultRep: Rep = isDirect ? repOf(T.results.get(f.name)!) : 'tagged';
+  const names = isDirect ? ['closure', 'receiver', ...declared.map((_, i) => `a${i}`)] : ['closure', 'receiver', 'new_target', 'argc', 'argv'];
+  const fn = tjs.fn(f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
     const b = b0 as B;
+    const [, argc, argv] = isDirect ? [] : rest;
     const out = new Map<V, V>();
-    const bits = new Map<V, V>();
     const [igClosure, igReceiver] = f.params as V[];
     out.set(igClosure, closure);
     // a sloppy function that uses `this` sees the global object for undefined and null
     out.set(igReceiver, !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
-    declaredParams(f).forEach((p: V, i: number) => out.set(p, b.argument(argc, argv, { index: i })));
+    if (isDirect) declared.forEach((p, i) => out.set(p, rest[i]));
+    else declared.forEach((p, i) => out.set(p, b.argument(argc, argv, { index: i })));
     // ign's argv parameter: only rest_args and arguments_object read it, from the call's argc and argv
     if (f.meta.argv) out.set((f.params as V[])[f.params.length - 1], b.oddball_constant({ which: 'undefined' }));
     const { rpo } = tk.std.depthFirst(f);
@@ -114,25 +142,54 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       start.set(blk, t);
       const ps = b.params(t, blk.params.length) as V[];
       (blk.params as V[]).forEach((p, i) => {
-        ARG_REP.set(ps[i], 'tagged');
+        ARG_REP.set(ps[i], repOf(T.of(p)));
         out.set(p, ps[i]);
       });
     }
-    const tagged = (v: V): V => {
+    const value = (v: V): V => {
       const r = out.get(v);
       if (!r) throw new Error(`${f.name}: ${v.kind} has no tjs value`);
       return r;
     };
-    const bit = (v: V): V => bits.get(v) ?? b.generic_to_boolean(tagged(v));
-    const condition = (v: V, c: V): void => {
-      bits.set(v, c);
-      out.set(v, b.bit_to_tagged(c));
+    /** x (a tjs value) at representation `to`; `num`: the types prove it a Number (a tagged one then converts without
+     * ToNumber). Conversions to a double from a tagged value that may be anything run ToNumber (valueOf: effects) */
+    // the function's parameters: their representations (fn.meta.reps is set when the body is built)
+    const paramRep = new Map<V, Rep>([closure, receiver0, ...rest].map((p, i) => [p, (isDirect ? ['tagged', 'tagged', ...paramReps] : ['tagged', 'tagged', 'tagged', 'int32', 'int32'])[i] as Rep]));
+    const repIn = (x: V): Rep => paramRep.get(x) ?? (x.rep as Rep);
+    const convert = (x: V, to: Rep, num: boolean): V => {
+      const from = repIn(x);
+      if (from === to) return x;
+      if (to === 'tagged') return from === 'int32' ? b.int32_to_tagged(x) : from === 'float64' ? b.float64_to_tagged(x) : b.bit_to_tagged(x);
+      if (to === 'float64') return from === 'int32' ? b.int32_to_float64(x) : from === 'tagged' ? (num ? b.number_to_float64(x) : b.to_float64(x)) : b.to_float64(b.bit_to_tagged(x));
+      if (to === 'int32') return b.float64_to_int32(convert(x, 'float64', num));
+      if (to === 'bit') return from === 'int32' ? b.int32_to_bit(x) : from === 'float64' ? b.float64_to_bit(x) : b.generic_to_boolean(x);
+      throw new Error(`${f.name}: no conversion from ${from} to ${to}`);
     };
+    // the conversions without effects, made once per block (a box is a new HeapNumber; a later use in the same block,
+    // which it dominates, takes the same one)
+    const made = new Map<Block, Map<V, Map<Rep, V>>>();
+    const conv = (v: V, to: Rep): V => {
+      const x = value(v);
+      if (repIn(x) === to) return x;
+      const num = isNum(T.of(v));
+      if (to !== 'tagged' && repIn(x) === 'tagged' && !num) return convert(x, to, num);
+      const here = made.get(b.current as Block) ?? new Map<V, Map<Rep, V>>();
+      made.set(b.current as Block, here);
+      const byRep = here.get(v) ?? new Map<Rep, V>();
+      here.set(v, byRep);
+      let r = byRep.get(to);
+      if (!r) byRep.set(to, (r = convert(x, to, num)));
+      return r;
+    };
+    const tagged = (v: V): V => conv(v, 'tagged');
+    const f64 = (v: V): V => conv(v, 'float64');
+    const i32v = (v: V): V => conv(v, 'int32');
+    const bit = (v: V): V => conv(v, 'bit');
     const undef = (): V => b.oddball_constant({ which: 'undefined' });
     const str = (s: string): V => b.string_constant({ value: s });
     const i32 = (n: number): V => b.int32_constant({ value: n });
     const call = (builtin: string, ...args: V[]): V => b.runtime_call(...args, { builtin });
-    const edge = (e: { block: Block; args: V[] }) => start.get(e.block)!.to(...e.args.map(tagged));
+    const edge = (e: { block: Block; args: V[] }) => start.get(e.block)!.to(...e.args.map((x, j) => conv(x, repOf(T.of((e.block.params as V[])[j])))));
     /** a literal's value (CTK-JS-004 design-doc/01 §5.3): the object allocated with the root map of literals of its
      * size, then each property defined in order; an array of its length, then each element stored; nested literals
      * first; a computed value (stored by the code after the literal) undefined until then */
@@ -166,10 +223,33 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         b.origin(v);
         if (v.loc) b.loc(v.loc.where, v.loc.text);
         const a = (i: number): V => tagged(v.args[i] as V);
-        const set = (r: V) => out.set(v, r);
-        if (k === 'smi' || k === 'num') set(b.tagged_constant({ value: v.attrs.value }));
+        const ty = T.of(v);
+        // the value at its type's representation (a tagged result of a Number type, `**`'s, converts without a check)
+        const set = (r: V) => out.set(v, convert(r, repOf(ty), isNum(ty)));
+        const condition = (_v: V, c: V): void => void set(c);
+        const [x, y] = v.args as V[];
+        const tx = x ? T.of(x) : 'none';
+        const ty2 = y ? T.of(y) : 'none';
+        if (k === 'smi' || k === 'num') set(ty === 'int32' ? i32(v.attrs.value) : ty === 'number' ? b.float64_constant({ value: v.attrs.value }) : b.tagged_constant({ value: v.attrs.value }));
         else if (k === 'str') set(str(v.attrs.value));
-        else if (k === 'oddball') set(b.oddball_constant({ which: v.attrs.which }));
+        else if (k === 'oddball') set(ty === 'bool' ? b.bit_constant({ value: v.attrs.which === 'true' ? 1 : 0 }) : b.oddball_constant({ which: v.attrs.which }));
+        // ---- numbers (CTK-JS-013 design-doc/01 §3.2, §3.3): unboxed where the types say so; each operand that may be
+        // anything is converted by ToNumber, in operand order
+        else if ((k === 'add' || k === 'sub') && ty === 'int32') set(b[k === 'add' ? 'int32_add' : 'int32_sub'](i32v(x), i32v(y)));
+        else if (k === 'add' && isNum(tx) && isNum(ty2)) set(b.float64_add(f64(x), f64(y)));
+        else if (k in F64_BINARY) set(b[F64_BINARY[k]](f64(x), f64(y)));
+        else if (k in I32_BINARY) set(b[I32_BINARY[k]](i32v(x), i32v(y)));
+        else if (k === 'shr') set(b.uint32_to_float64(b.int32_shr_logical(i32v(x), i32v(y))));
+        else if (k === 'inc' && ty === 'int32') set(b.int32_add(i32v(x), i32(1)));
+        else if (k === 'inc' || k === 'dec') set(b[k === 'inc' ? 'float64_add' : 'float64_sub'](f64(x), b.float64_constant({ value: 1 })));
+        else if (k === 'neg') set(b.float64_neg(f64(x)));
+        else if (k === 'bitnot') set(b.int32_xor(i32v(x), i32(-1)));
+        else if (k === 'to_number' || k === 'to_numeric') set(tx === 'int32' ? value(x) : f64(x));
+        else if (k in ORDER && tx === 'int32' && ty2 === 'int32') condition(v, b[`int32_${ORDER[k]}`](i32v(x), i32v(y)));
+        else if (k in ORDER && (isNum(tx) || isNum(ty2))) condition(v, b[`float64_${ORDER[k]}`](f64(x), f64(y)));
+        else if ((k === 'eq' || k === 'strict_eq') && tx === 'int32' && ty2 === 'int32') condition(v, b.int32_eq(i32v(x), i32v(y)));
+        else if ((k === 'eq' || k === 'strict_eq') && isNum(tx) && isNum(ty2)) condition(v, b.float64_eq(f64(x), f64(y)));
+        // ---- generic
         else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
         else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
         else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
@@ -191,7 +271,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'global_set') call('JSStoreGlobal', str(v.attrs.key), a(0));
         else if (k === 'context') set(call('FunctionContext', a(0)));
         else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
-        else if (k === 'ctx_get') set(call('LoadContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot)));
+        else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
         else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
         else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
         // ---- objects (CTK-JS-004 design-doc/01 §5)
@@ -207,6 +287,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'for_in_continue') condition(v, b.generic_compare(a(0), a(1), { operator: 'lt' }));
         else if (k === 'for_in_next') set(call('ForInNext', a(0), a(1), a(2)));
         else if (k === 'for_in_step') set(b.generic_unary(a(0), { operator: 'inc' }));
+        else if ((k === 'rest_args' || k === 'arguments_object') && isDirect) throw new Error(`${f.name}: ${k} in a function with a direct entry`);
         else if (k === 'rest_args') set(call('CreateRestParameter', argc, argv, i32(v.attrs.from)));
         else if (k === 'arguments_object') set(call('CreateUnmappedArguments', argc, argv));
         else if (k === 'runtime' && v.attrs.target === 'DefineAccessorPropertyUnchecked') set(call('JSDefineAccessor', a(0), a(1), a(2), a(3), a(4)));
@@ -228,7 +309,17 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
         else if (k === 'has') set(call('JSHas', a(0), a(1)));
         // ---- calls
-        else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
+        else if (k === 'call' && T.callees.has(v)) {
+          // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
+          // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly
+          const target = T.callees.get(v)!;
+          const args = v.args.slice(2) as V[];
+          if (T.direct.has(target)) {
+            const ps = T.params.get(target)!.map(repOf);
+            const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
+            set(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) }));
+          } else set(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' }));
+        } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
         // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
         // map)
         else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
@@ -254,15 +345,16 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'switch') {
           const cases = v.attrs.cases as number[];
           b.switch(tagged(v.own[0] as V), cases.map((c, i) => [c, edge(v.edges[i])]), edge(v.edges[cases.length]));
-        } else if (k === 'ret') b.ret(tagged(v.own[0] as V));
+        } else if (k === 'ret') b.ret(conv(v.own[0] as V, resultRep));
         else throw refuse(v, `${k}${v.kind === 'runtime' ? ` ${v.attrs.target}` : ''} is not compiled yet`);
       }
     }
     b.origin();
     b.loc(null);
   });
-  fn.meta.reps = ['tagged', 'tagged', 'tagged', 'int32', 'int32'];
-  fn.meta.result = 'tagged';
+  fn.meta.reps = isDirect ? ['tagged', 'tagged', ...paramReps] : ['tagged', 'tagged', 'tagged', 'int32', 'int32'];
+  fn.meta.result = resultRep;
+  fn.meta.direct = isDirect;
   fn.meta.name = f.name;
 }
 
@@ -319,11 +411,22 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
     return s;
   };
   const T = m.tagged;
+  const fns = new Map(tjs.fns.map(f => [f.name, f]));
+  const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
     m.declare(callName(f.name), [T, T, T, 'i32', 'i32'], [T]);
+    if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
-  for (const f of tjs.fns) m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, { sfiOf, image }));
+  for (const f of tjs.fns) {
+    const w = { sfiOf, image, fns };
+    if (!f.meta.direct) {
+      m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
+      continue;
+    }
+    m.define(directName(f.name), ...sigOf(f), (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
+    m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, closure, receiver, _newTarget, argc, argv) => defineAdapter(rt, f, closure, receiver, argc, argv));
+  }
   // _start: the program's function, called with an undefined receiver and no arguments
   const main = module.fns[0]?.name ?? 'main';
   m.define('_start', [], [], rt => {
@@ -341,6 +444,17 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
   m.memory.start = base + ROOT_STACK_BYTES;
   m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);
   const { ir, shell, names } = m.finish();
+  // a handler no throwing op reaches any more (a try whose ops the types made unboxed, CTK-JS-013) is not reached in
+  // mid either: its block goes, so that it does not use values its missing predecessors would have defined
+  const program = new Set(tjs.fns.flatMap(f => [callName(f.name), directName(f.name)]));
+  for (const fn of ir.fns as AnyFn[]) {
+    if (!program.has(fn.name)) continue;
+    const rpo = tk.std.depthFirst(fn).rpo as Block[];
+    if (rpo.length === fn.blocks.length) continue;
+    const live = new Set(rpo);
+    fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
+    fn.orderBlocks(rpo);
+  }
   keepRoots(ir, m);
   removeDeadFunctions(shell, ir);
   return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR };
@@ -359,9 +473,98 @@ function expectedProperties(f: AnyFn): number {
 interface WholeLowering {
   sfiOf: (target: string) => number;
   image: Image;
+  /** the program's functions in tjs, by name (a direct call's callee: whether it has a direct entry) */
+  fns: Map<string, AnyFn>;
 }
 
-const midOf = (m: RuntimeModule, rep: Rep | undefined) => (rep === 'tagged' ? m.tagged : 'i32');
+const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tagged' ? m.tagged : rep === 'float64' ? 'f64' : 'i32');
+
+/** a function's uniform entry, when it has a direct one (CTK-JS-013 design-doc/01 §3.4): the arguments read (undefined
+ * past argc), the direct entry called, its result boxed; an exception it signalled by the pending exception alone
+ * (an untagged result) becomes the `exception` root. A closed function with an untagged parameter is called only
+ * directly: its uniform entry aborts, so that a wrong analysis fails loudly */
+function defineAdapter(rt: Rt, f: AnyFn, closure: V, receiver: V, argc: V, argv: V): void {
+  const reps = (f.meta.reps as Rep[]).slice(2);
+  if (reps.some(r => r !== 'tagged')) {
+    rt.abort(ABORT.internal);
+    return;
+  }
+  const args = reps.map((_, i) => tagged(rt.argument(argc, argv, rt.int32(i))));
+  const r = rt.call(directName(f.name), tagged(closure), tagged(receiver), ...args);
+  const result = f.meta.result as Rep;
+  if (result === 'tagged') {
+    rt.ret(r);
+    return;
+  }
+  const threw = rt.label('threw');
+  rt.markCold(threw);
+  rt.branchOut(rt.hasPending(), threw);
+  rt.ret(tagged(result === 'float64' ? rt.float64ToNumber(r) : result === 'int32' ? rt.numberFromInt32(r) : rt.booleanFrom(r)));
+  rt.bind(threw);
+  rt.ret(rt.root('exception'));
+}
+
+/** the unboxed tjs ops that are one mid op */
+const F64_MID: Record<string, string> = {
+  float64_add: 'f64.add',
+  float64_sub: 'f64.sub',
+  float64_mul: 'f64.mul',
+  float64_div: 'f64.div',
+  float64_neg: 'f64.neg',
+  float64_eq: 'f64.eq',
+  float64_lt: 'f64.lt',
+  float64_le: 'f64.le',
+  float64_gt: 'f64.gt',
+  float64_ge: 'f64.ge',
+  int32_to_float64: 'f64.convert_i32_s',
+  uint32_to_float64: 'f64.convert_i32_u',
+};
+
+/** ToInt32 of a double: in (-2^31 - 1, 2^31) the truncation (NaN fails the test and takes the slow path, which gives 0);
+ * elsewhere Rt.float64ToInt32's exact modulo, cold */
+function float64ToInt32(rt: Rt, x: V): V {
+  const b = rt.b as B;
+  const done = rt.label('int32', ['i32']);
+  const slow = rt.label('to_int32');
+  rt.markCold(slow);
+  rt.branchOut(b['i32.eqz'](b['f64.lt'](b['f64.abs'](x), rt.float64(2 ** 31))), slow);
+  rt.goto(done, b['i32.trunc_sat_f64_s'](x));
+  rt.bind(slow);
+  rt.goto(done, rt.float64ToInt32(x));
+  return rt.bind(done)[0];
+}
+
+/** JavaScript's % on doubles: two positive int32s inline (their remainder is positive, so never -0), anything else
+ * Float64Mod (generic.rtq: musl's fmod), cold */
+function float64Mod(rt: Rt, x: V, y: V): V {
+  const b = rt.b as B;
+  const done = rt.label('mod', ['f64']);
+  const slow = rt.label('fmod');
+  rt.markCold(slow);
+  const xi = b['i32.trunc_sat_f64_s'](x);
+  const yi = b['i32.trunc_sat_f64_s'](y);
+  const exact = b['i32.and'](b['f64.eq'](b['f64.convert_i32_s'](xi), x), b['f64.eq'](b['f64.convert_i32_s'](yi), y));
+  const positive = b['i32.and'](b['i32.gt_s'](xi, rt.int32(0)), b['i32.gt_s'](yi, rt.int32(0)));
+  rt.branchOut(b['i32.eqz'](b['i32.and'](exact, positive)), slow);
+  rt.goto(done, b['f64.convert_i32_s'](b['i32.rem_u'](xi, yi)));
+  rt.bind(slow);
+  rt.goto(done, rt.call('Float64Mod', x, y));
+  return rt.bind(done)[0];
+}
+
+/** the double of a tagged value the types prove a Number: a Smi's value, or a HeapNumber's (its address derived and
+ * loaded at once) */
+function numberToFloat64(rt: Rt, x: V): V {
+  const done = rt.label('f64', ['f64']);
+  const smi = rt.label('smi');
+  const heap = rt.label('heap_number');
+  rt.branch(rt.isSmi(x), smi, heap);
+  rt.bind(smi);
+  rt.goto(done, rt.smiToFloat64(x));
+  rt.bind(heap);
+  rt.goto(done, rt.heapNumberValue(x));
+  return rt.bind(done)[0];
+}
 
 function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   const b = rt.b as B;
@@ -386,6 +589,10 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   const edge = (e: { block: Block; args: V[] }) => start.get(e.block)!.to(...e.args.map(of));
   let propagate: Block | null = null;
   let conts = 0;
+  // what the function returns when it throws: the `exception` root, or with an untagged result a zero (the pending
+  // exception says it threw; CTK-JS-013 design-doc/01 §3.4)
+  const result = f.meta.result as Rep;
+  const thrown = (): V => (result === 'tagged' ? rt.root('exception') : result === 'float64' ? rt.float64(0) : rt.int32(0));
   /** the handler edge of the block being lowered, when it ends with catch_branch */
   let handler: (() => unknown) | null = null;
   /** after an op that may have thrown: to the handler, or out of the function */
@@ -462,13 +669,65 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const [callee, newTarget, ...args] = (v.args as V[]).map(of);
         r = rt.callWithArguments('Construct', [callee, newTarget], args);
         guard(threwTagged(r));
+      } else if (k === 'call_direct') {
+        const target = v.attrs.target as string;
+        const args = (v.args as V[]).map(of);
+        if (w.fns.get(target)!.meta.direct) {
+          r = rt.call(directName(target), ...args);
+          guard(v.rep === 'tagged' ? threwTagged(r) : rt.hasPending());
+        } else {
+          const [callee, receiver, ...rest] = args;
+          r = rt.callWithArguments(callName(target), [callee, receiver, rt.oddball('undefined')], rest);
+          guard(threwTagged(r));
+        }
+      }
+      else if (k === 'load_context_slot') {
+        // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)
+        const element = (i: number) => fieldOffset('FixedArray', 'objects') + 8 * i;
+        let c = a(0);
+        for (let d = 0; d < (v.attrs.depth as number); d++) c = rt.loadTaggedField(c, element(1));
+        r = rt.loadTaggedField(c, element(v.attrs.slot as number));
+      }
+      // ---- unboxed numbers (CTK-JS-013 design-doc/01 §3.3)
+      else if (k in MID) r = b[MID[k]](a(0), a(1));
+      else if (k in F64_MID) r = b[F64_MID[k]](...(v.args as V[]).map(of));
+      else if (k === 'float64_constant') r = rt.float64(v.attrs.value);
+      else if (k === 'bit_constant') r = rt.int32(v.attrs.value);
+      else if (k === 'float64_mod') r = float64Mod(rt, a(0), a(1));
+      else if (k === 'float64_to_bit') r = b['i32.and'](b['f64.eq'](a(0), a(0)), b['f64.ne'](a(0), rt.float64(0)));
+      else if (k === 'int32_to_bit') r = b['i32.ne'](a(0), rt.int32(0));
+      else if (k === 'float64_to_int32') r = float64ToInt32(rt, a(0));
+      else if (k === 'int32_to_tagged') r = rt.numberFromInt32(a(0));
+      else if (k === 'float64_to_tagged') r = rt.float64ToNumber(a(0));
+      else if (k === 'number_to_float64') r = numberToFloat64(rt, a(0));
+      else if (k === 'to_float64') {
+        // a Smi and a HeapNumber inline; anything else ToNumber (cold: it may run valueOf and throw)
+        const x = a(0);
+        const done = rt.label('f64', ['f64']);
+        const smi = rt.label('smi');
+        const heap = rt.label('heap');
+        const other = rt.label('to_number');
+        rt.markCold(other);
+        rt.branch(rt.isSmi(x), smi, heap);
+        rt.bind(smi);
+        rt.goto(done, rt.smiToFloat64(x));
+        rt.bind(heap);
+        const heapNumber = rt.label('heap_number');
+        rt.branch(rt.hasMap(x, HEAP_NUMBER_MAP), heapNumber, other);
+        rt.bind(heapNumber);
+        rt.goto(done, rt.heapNumberValue(x));
+        rt.bind(other);
+        const n = tagged(rt.call('ToNumber', x));
+        guard(threwTagged(n));
+        rt.goto(done, numberToFloat64(rt, n));
+        r = rt.bind(done)[0];
       } else if (k === 'create_closure') r = rt.call('CreateClosure', rt.taggedConst(w.sfiOf(v.attrs.target)), a(0));
       else if (k === 'raise') rt.setPending(a(0));
       else if (k === 'take_exception') r = rt.takePending();
       // ---- control
       else if (k === 'throw') {
         rt.setPending(a(0));
-        b.ret(rt.root('exception'));
+        b.ret(thrown());
       } else if (k === 'catch_branch') b.jump(edge(v.edges[1]));
       else if (k === 'jump') b.jump(edge(v.edges[0]));
       else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
@@ -490,5 +749,5 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   }
   b.origin();
   b.loc(null);
-  if (propagate) b.at(propagate).ret(rt.root('exception'));
+  if (propagate) b.at(propagate).ret(thrown());
 }

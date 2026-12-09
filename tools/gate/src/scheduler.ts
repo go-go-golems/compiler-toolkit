@@ -726,7 +726,9 @@ export class Scheduler {
 
   /** a job that takes over some items of one that ended without their outcomes */
   private continueJob(old: Job, items: string[], now: number, patch: Partial<Job>): Job {
-    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, lastBlock: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, avoid: [...old.avoid], ...patch };
+    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, lastBlock: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, avoid: [...old.avoid],
+      // its own grant: the measured use is divided by the most workers it had, not the job it replaces (PR #42 review)
+      workers: undefined, workersMost: undefined, ...patch };
     this.jobs.set(j.id, j);
     const mine = new Set(items);
     for (const ref of old.dependents) {

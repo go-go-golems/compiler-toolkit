@@ -500,14 +500,16 @@ g.campaign({
 | `inputs` | `InputDecl` |  |  |
 | `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
 | `engine` | `string` |  |  |
-| `argv` | `string[]` | yes | the command; `{label}`, `{commit}` are replaced, and an element `{args}` becomes the arguments after `--` |
+| `argv` | `string[]` | yes | the command; `{label}`, `{commit}` and `{work}` (a fresh directory of the job's own, removed when it ends) are replaced, and an element `{args}` becomes the arguments after `--` |
 | `results` | `{ dir: string; files: string[]; to: string }` |  | where its results are on the server's host, and where the client copies them |
 <!-- /fields:timing -->
 
 The `timing` event plans the first timing family. `gate timing --label L -- ARGS…` replaces `{label}` with `L`,
 `{commit}` with the worktree's HEAD (with `+` when it has changes), and the element `{args}` with `ARGS…`. With
 `needs: ['timing']` the job holds the host's `timing` resource, and the scheduler keeps the host quiet beside it. A
-timed run's command is not a suite: it runs in its tree, not enforced. `results.files` may contain `{label}`.
+timed run's command is not a suite: it runs in its tree, not enforced. Two timed runs of the same tree may run at once
+(one per timing CPU, CTK-042), so what they build and run goes into `{work}`, never the tree: uu's family passes it to
+`tools/bench/bench.ts` as `--work`. `results.files` may contain `{label}`.
 
 ### `g.proposal(def)`: a family nothing runs yet
 

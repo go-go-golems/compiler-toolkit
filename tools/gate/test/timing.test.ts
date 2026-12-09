@@ -2,7 +2,7 @@
 // locks, the scheduler with two timed runs at once, and a timing group held only while its run runs.
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import { Hostd, l3Group, timingLocks, withoutHeld } from '../src/hostd.ts';
 import { TIMING } from '../src/scheduler.ts';
 import type { HostSpec } from '../src/types.ts';
 import type { Host } from '../types.ts';
+import { CONFIG } from './repo.ts';
 import { Driver, demand, until } from './sched-helpers.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'gate-timing-'));
@@ -145,4 +146,20 @@ test('timing: two timed runs at once on a host with two units, a third waits for
   // the first ends: the third takes its unit
   d.end(d.running().find(j => j.family === 'timing/a')!);
   assert.ok(d.running().some(j => j.family === 'timing/c'));
+});
+
+test("timing: the repository's timed command builds and runs in the job's own {work}, not the tree's tools/bench/out", () => {
+  // two timed runs of one tree may run at once (PR #42 review): run the command with a stand-in node and timed.sh
+  const [t] = CONFIG.timings;
+  const dir = join(tmp, 'timed-cmd');
+  mkdirSync(join(dir, 'bin'), { recursive: true });
+  mkdirSync(join(dir, 'tools', 'uu'), { recursive: true });
+  writeFileSync(join(dir, 'bin', 'node'), '#!/bin/sh\necho "node $*"\n', { mode: 0o755 });
+  writeFileSync(join(dir, 'tools', 'uu', 'timed.sh'), 'shift; "$@"\n');
+  const argv = t!.argv.flatMap(a => (a === '{args}' ? ['--workloads', 'fib'] : [a.replaceAll('{label}', 'L').replaceAll('{commit}', 'C').replaceAll('{work}', '/jobs/j1/work')]));
+  const r = spawnSync(argv[0]!, argv.slice(1), { cwd: dir, env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env['PATH']}`, HOME: dir }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  assert.match(lines[0]!, / tools\/bench\/bench\.ts build --work \/jobs\/j1\/work\/bench --workloads fib$/);
+  assert.match(lines[1]!, / tools\/bench\/bench\.ts run --no-build --work \/jobs\/j1\/work\/bench --label L --out .*\/ctk-uu\/results\/L\.json --workloads fib$/);
 });

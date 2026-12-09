@@ -2029,7 +2029,8 @@ failure you see is the failure anyone can reproduce.
 ### 10.5 Timing families: measured, not gated
 
 A timing family (`g.timing`) is the command a `timing` request runs on a reserved CPU (§7.5): its `argv` with
-`{label}`, `{commit}` and an `{args}` element replaced, and the results it copies back. It is measured, never gated: a
+`{label}`, `{commit}`, `{work}` (the job's own directory, where its builds go: two timed runs of one tree may run at
+once) and an `{args}` element replaced, and the results it copies back. It is measured, never gated: a
 timed job does not run enforced, its result is numbers in files, and speed is reported in a diary, not judged. There is
 exactly one timing family; a second makes the `timing` event fail to plan:
 

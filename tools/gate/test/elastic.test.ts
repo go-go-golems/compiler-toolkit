@@ -78,6 +78,26 @@ test('elastic: batches grow into what frees up and give extras back to a job tha
   assert.equal(tort.workers, 1);
 });
 
+test("elastic: a continuation's most workers are its own, not those of the job it replaces", () => {
+  const d = new Driver([SMT]);
+  const GiB = 1024 * 1024;
+  d.sched.use = () => ({ threads: 1, memKb: GiB, n: 5, workers: 1 });
+  d.sched.setSignals('uu', { cpuSome: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
+  d.submit({ demands: [demand('torture', 40, { upTo: 6, batch: 5, cores: 1 })] });
+  d.tick();
+  const first = d.running()[0]!;
+  assert.equal(first.workersMost, 6);
+  // under pressure it is preempted with one item reported: the rest continue, and start with the least
+  d.sched.setSignals('uu', { cpuSome: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
+  first.state = 'stopping'; // as the scheduler leaves a job it preempts
+  first.stopReason = 'preempted';
+  d.end(first, { [first.items[0]!]: 'pass' }, 'stopped');
+  const next = d.running().find(x => x.family === 'torture')!;
+  assert.notEqual(next.id, first.id);
+  assert.equal(next.workers, 1);
+  assert.equal(next.workersMost, 1, 'its usage is divided by its own grant');
+});
+
 test('elastic: the model keeps figures per worker; a fixed job is predicted as before', () => {
   const m = new UseModel(5);
   m.add('torture', '', 'uu', 1, 4.4, 8_000_000, 4);

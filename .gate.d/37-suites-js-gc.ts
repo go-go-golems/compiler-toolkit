@@ -30,8 +30,8 @@ export default (g: GateConfig) => {
     workspaces: ['apps/js'],
     inputs: { tools: NATIVE_TOOLS },
     // 20 programs whole (whole.test.ts's) and 10 mixed, on two engines; CTK-JS-004: 34 programs whole (the 40 corpus
-    // programs less the six that stop at CTK-JS-006's library) and the 10 mixed, on two engines
-    expect: { 'checks-off': at(88) },
+    // programs less the six that stop at CTK-JS-006's library) and the 10 mixed, on two engines; CTK-JS-013: corpus/numbers.js
+    expect: { 'checks-off': at(90) },
     // every tier, so `pr` takes it where a change reaches it. apps/js depends on apps/c (its WASI runners), so changes to
     // mid, the backends and apps/c reach it too. (tools/gate's scheduler scenarios simulate a frozen copy of the
     // configuration since PR #45, so a suite added here does not change what they claim.)

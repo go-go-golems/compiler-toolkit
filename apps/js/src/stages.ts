@@ -33,7 +33,7 @@ import { V8_VERSION } from './bytecodes.ts';
 import { printInstr } from './decode.ts';
 import type { IgnIR } from './ir.ts';
 import type { Program } from './program.ts';
-import { callName, compileWhole } from './whole.ts';
+import { callName, compileWhole, directName } from './whole.ts';
 
 export const STAGES_FORMAT = 'ctk-stages/1';
 
@@ -134,7 +134,9 @@ export function recordStages(input: StagesInput): StagesFile {
 
   // tjs and mid: the whole program, then mid's optimizer, with every step on our functions recorded
   const mids = new Map<string, string>();
-  for (const f of module.fns) if (wanted(f.name)) mids.set(callName(f.name), f.name);
+  // a function with a direct entry (CTK-JS-013) has its body there, and `f#call` is the adapter that unpacks the
+  // uniform arguments: its stages are the direct entry's
+  for (const f of module.fns) if (wanted(f.name)) mids.set(callName(f.name), f.name).set(directName(f.name), f.name);
   const recorder = tk.instruments.trace<{ text: string; ops: StageOp[] }>({
     fns: [...mids.keys()],
     print: fn => ({ text: String(fn), ops: opsOf(fn, siteOf) }),
@@ -148,8 +150,10 @@ export function recordStages(input: StagesInput): StagesFile {
   for (const f of whole.tjs.fns) if (wanted(f.name)) add('tjs', 'speculate-whole', f.name, opsOf(f, siteOf));
   // the trace's first step of a function is `input`: the mid compileWhole made of it (lowered from tjs, the root
   // stack kept), before mid's optimizer
+  const direct = new Set(recorder.steps.filter(s => s.fn.endsWith('#direct')).map(s => mids.get(s.fn)));
   for (const s of recorder.steps) {
     const id = mids.get(s.fn);
+    if (id !== undefined && direct.has(id) && s.fn === callName(id)) continue;
     if (id !== undefined && s.changed && s.ir) add('mid', s.pass === 'input' ? 'lower' : s.pass, id, s.ir.ops);
   }
 

@@ -1,0 +1,41 @@
+== fib-2.listing
+  fib#call: 585 values, 60 root-stack stores/loads; calls: ToPrimitive×4, ToNumber×8, StringCompare×1, NumberSubtract×2, CallFunction×2, NumberAdd×1, ToString×2, StringAdd×1, WriteRaw×21
+  run#call: 614 values, 98 root-stack stores/loads; calls: ToPrimitive×6, ToNumber×6, StringCompare×1, GenericBitwiseAnd×1, NumberAdd×2, ToString×4, StringAdd×2, CallFunction×1, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×15
+== loop-1000.listing
+  run#call: 570 values, 124 root-stack stores/loads; calls: ToPrimitive×4, ToNumber×6, StringCompare×1, GenericShiftLeft×2, GenericBitwiseXor×3, GenericShiftRight×1, GenericBitwiseAnd×2, NumberAdd×1, ToString×2, StringAdd×1, NumberSubtract×1, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×12
+== gcd-100.listing
+  gcd#call: 131 values, 7 root-stack stores/loads; calls: WriteRaw×6, GenericModulus×1
+  run#call: 676 values, 141 root-stack stores/loads; calls: ToPrimitive×6, ToNumber×6, StringCompare×1, GenericMultiply×2, GenericModulus×2, NumberAdd×2, ToString×4, StringAdd×2, CallFunction×1, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×15
+== collatz-50.listing
+  steps#call: 363 values, 38 root-stack stores/loads; calls: WriteRaw×12, GenericBitwiseAnd×1, GenericMultiply×1, ToPrimitive×2, ToNumber×2, NumberAdd×1, ToString×2, StringAdd×1, GenericShiftRight×1, GenericIncrement×1
+  run#call: 1401 values, 252 root-stack stores/loads; calls: ToPrimitive×16, ToNumber×16, StringCompare×2, NumberAdd×6, ToString×12, StringAdd×6, WriteRaw×30, GenericModulus×1, CallFunction×1, GenericBitwiseOr×1, GenericIncrement×1
+== primes-50.listing
+  isPrime#call: 632 values, 49 root-stack stores/loads; calls: GenericModulus×2, WriteRaw×18, GenericMultiply×1, ToPrimitive×4, ToNumber×4, StringCompare×1, NumberAdd×1, ToString×2, StringAdd×1
+  run#call: 932 values, 174 root-stack stores/loads; calls: ToPrimitive×10, ToNumber×10, StringCompare×1, NumberAdd×4, ToString×8, StringAdd×4, WriteRaw×21, GenericModulus×1, GenericMultiply×1, CallFunction×1, ToBoolean×1, GenericIncrement×2, GenericBitwiseOr×1
+== mandel-2.listing
+  point#call: 1064 values, 205 root-stack stores/loads; calls: ToPrimitive×10, ToNumber×12, StringCompare×2, GenericMultiply×6, NumberAdd×3, ToString×6, StringAdd×3, NumberSubtract×1, GenericIncrement×1, WriteRaw×21
+  run#call: 1065 values, 226 root-stack stores/loads; calls: ToPrimitive×10, ToNumber×10, StringCompare×2, GenericMultiply×3, GenericModulus×1, GenericDivide×2, NumberAdd×3, ToString×6, StringAdd×3, GenericIncrement×2, CallFunction×1, WriteRaw×21
+== series-100.listing
+  run#call: 1929 values, 394 root-stack stores/loads; calls: ToPrimitive×24, ToNumber×24, StringCompare×1, GenericMultiply×4, NumberAdd×11, ToString×22, StringAdd×11, WriteRaw×39, GenericDivide×3, GenericIncrement×1
+== strbuild-5.listing
+  build#call: 840 values, 161 root-stack stores/loads; calls: ToPrimitive×8, ToNumber×8, StringCompare×1, LoadGlobalInsideTypeof×1, StringAdd×4, NewError×1, GetProperty×1, GenericMultiply×1, NumberAdd×3, ToString×6, GenericModulus×1, CallFunction×1, GenericIncrement×1, WriteRaw×21
+  hash#call: 457 values, 66 root-stack stores/loads; calls: GetProperty×2, ToPrimitive×4, ToNumber×4, StringCompare×1, GenericMultiply×1, CallFunction×1, NumberAdd×1, ToString×2, StringAdd×1, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×12
+  run#call: 514 values, 74 root-stack stores/loads; calls: ToPrimitive×4, ToNumber×4, StringCompare×1, CallFunction×2, NumberAdd×1, ToString×2, StringAdd×1, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×15
+== numstr-50.listing
+  digits#call: 907 values, 106 root-stack stores/loads; calls: GetProperty×2, ToPrimitive×8, ToNumber×10, StringCompare×3, CallFunction×1, NumberSubtract×1, NumberAdd×1, ToString×2, StringAdd×1, GenericIncrement×1, WriteRaw×21
+  run#call: 1767 values, 348 root-stack stores/loads; calls: ToPrimitive×14, ToNumber×14, StringCompare×1, LoadGlobalInsideTypeof×3, StringAdd×9, NewError×3, GenericMultiply×2, CallFunction×5, GenericDivide×1, NumberAdd×6, ToString×12, GetProperty×1, GenericModulus×1, StringEqual×1, WriteRaw×54, GenericBitwiseOr×1, GenericIncrement×1
+== closures-50.listing
+  adder#call: 65 values, 3 root-stack stores/loads; calls: AllocateContext×1, CreateClosure×1, WriteRaw×3
+  f0#call: 168 values, 14 root-stack stores/loads; calls: ToPrimitive×2, ToNumber×2, NumberAdd×1, ToString×2, StringAdd×1, GenericBitwiseOr×1, WriteRaw×3
+  compose#call: 106 values, 6 root-stack stores/loads; calls: AllocateContext×1, CreateClosure×1, WriteRaw×3
+  f1#call: 122 values, 3 root-stack stores/loads; calls: CallFunction×2, WriteRaw×9
+  counter#call: 65 values, 0 root-stack stores/loads; calls: AllocateContext×1, CreateClosure×1
+  f2#call: 259 values, 24 root-stack stores/loads; calls: StringAdd×3, NewError×1, ToPrimitive×2, ToNumber×2, NumberAdd×1, ToString×2, GenericBitwiseOr×1, WriteRaw×6
+  run#call: 870 values, 196 root-stack stores/loads; calls: CallFunction×6, ToPrimitive×6, ToNumber×6, StringCompare×1, GenericBitwiseAnd×1, NumberAdd×2, ToString×4, StringAdd×2, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×24
+== trycatch-50.listing
+  check#call: 119 values, 4 root-stack stores/loads; calls: GenericModulus×1, WriteRaw×6
+  guarded#call: 379 values, 32 root-stack stores/loads; calls: CallFunction×1, AllocateContext×1, GenericMultiply×1, ToPrimitive×2, ToNumber×2, NumberAdd×1, ToString×2, StringAdd×1, GenericBitwiseOr×1, WriteRaw×12
+  run#call: 1033 values, 186 root-stack stores/loads; calls: ToPrimitive×8, ToNumber×8, StringCompare×1, CallFunction×1, NumberAdd×3, ToString×6, StringAdd×4, GenericBitwiseOr×2, GenericBitwiseAnd×1, WriteRaw×27, LoadGlobalInsideTypeof×1, NewError×1, Construct×1, AllocateContext×1, GetProperty×2, GenericIncrement×1
+== strsearch-20.listing
+  text#call: 626 values, 111 root-stack stores/loads; calls: ToPrimitive×6, ToNumber×6, StringCompare×1, GetProperty×1, GenericMultiply×2, NumberAdd×2, ToString×4, StringAdd×2, GenericModulus×1, CallFunction×1, GenericIncrement×1, WriteRaw×15
+  run#call: 1542 values, 363 root-stack stores/loads; calls: CallFunction×7, ToPrimitive×14, ToNumber×14, StringCompare×1, GenericModulus×1, GetProperty×6, NumberAdd×6, ToString×12, StringAdd×6, ToBoolean×2, GenericBitwiseOr×1, GenericIncrement×1, WriteRaw×45

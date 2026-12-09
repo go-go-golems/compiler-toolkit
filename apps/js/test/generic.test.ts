@@ -191,5 +191,6 @@ test('coverage of the corpus: functions with an int32 version, with a generic ve
   assert.deepEqual([c.functions, c.int32, c.generic], [COVERAGE.functions, COVERAGE.int32, COVERAGE.generic]);
 });
 
-/** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-const COVERAGE = { functions: 294, int32: 70, generic: 98 };
+/** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it (CTK-JS-013:
+ * numbers.js, 294/70/98 before) */
+const COVERAGE = { functions: 320, int32: 77, generic: 108 };

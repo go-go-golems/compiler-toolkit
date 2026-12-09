@@ -50,7 +50,7 @@ type AnyFn = Fn<any>;
 type B = AnyBuilder & Record<string, any>;
 
 /** the mid op of each plain tjs op */
-const MID: Record<string, string> = {
+export const MID: Record<string, string> = {
   int32_add: 'i32.add',
   int32_sub: 'i32.sub',
   int32_mul: 'i32.mul',

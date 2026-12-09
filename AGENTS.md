@@ -94,6 +94,9 @@ several targets, and freezing one target's output blocks improvements for all of
   runs it: nothing to prepare on the hosts). `npm run gate -- pr` refuses a configuration with a `.local` file: before
   the pull request, move what main needs into `.gate.d/` as a regular numbered file and `npm run gate -- unlink`. The
   gate's `docs/config-api.md` §1.1, "How a configuration is composed".
+- **Building a feature's tests and keeping their load down** (cheapest level first, tiers 0–2, a ticket's own suite,
+  one checkpoint per milestone): [`tools/gate/docs/playbook-feature-tests.md`](tools/gate/docs/playbook-feature-tests.md).
+  Read it before writing a feature's tests.
 - **Which outputs changed** is a diagnostic, never a requirement.
 
 ## Refactors: the end result is gated, not each step

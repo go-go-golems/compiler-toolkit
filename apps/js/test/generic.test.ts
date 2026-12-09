@@ -13,7 +13,11 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
 import { NO_NATIVE, engineFor, fromBoundary, importProgram, lowerProgram, speculateGeneric, toBoundary, translate } from '../src/index.ts';
 import type { CompiledProgram, EngineName, TjsIR } from '../src/index.ts';
-import { PROGRAMS, fixture } from './corpus.ts';
+import { NO_CAPTURE, PROGRAMS, fixture } from './corpus.ts';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { capture } from '../src/capture.ts';
 import { interpret } from './interpret.ts';
 import { SKIP, bounded } from './reference.ts';
 import { numberWorldArgument, rng } from './rng.ts';
@@ -157,6 +161,26 @@ function coverage(): { int32: number; generic: number; refused: number; function
   }
   return c;
 }
+
+test('a function with no return still returns what its policy returns: its entry is well-typed (review of PR #40)', { skip: NO_CAPTURE }, () => {
+  // spin never returns, so its tjs has no `ret`; node compiles it only when asked (%PrepareFunctionForOptimization).
+  // Its generic version used to be declared as returning i32 (from the empty set of its returns), and spin#entry,
+  // which passes the result on as a tagged value, did not validate as Wasm: "i64.and[0] expected type i64, found
+  // local.tee of type i32". mid's optimizer hid it by inlining the loop, so the module is built unoptimized here.
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-js-spin-'));
+  const file = join(dir, 'spin.js');
+  writeFileSync(file, 'function spin(x) { for (;;) { x = x + 1; } }\n%PrepareFunctionForOptimization(spin);\nfunction scale(a) { return a * 3; }\nconsole.log(scale(3));\n');
+  const { module } = translate(importProgram(capture(file).listing));
+  for (const int32 of [true, false]) {
+    const program = lowerProgram(module, { int32 });
+    assert.ok(program.functions.has('spin'), 'spin is compiled');
+    assert.deepEqual(program.module.sig('spin').results, [program.module.tagged]);
+    const engine = engineFor(program, 'wasm');
+    const [kind, x] = engine.invoke(program.functions.get('scale')!.entry, [0, 3]);
+    assert.equal(fromBoundary(kind, x), 9);
+    engine.close();
+  }
+});
 
 test('coverage of the corpus: functions with an int32 version, with a generic version, refused', () => {
   const c = coverage();

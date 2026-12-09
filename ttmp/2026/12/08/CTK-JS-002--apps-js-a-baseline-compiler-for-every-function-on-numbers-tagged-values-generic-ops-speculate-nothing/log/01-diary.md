@@ -457,3 +457,23 @@ submitting; `npm run gate -- wait r1801` gave the verdict. Earlier: r1769 (`test
 
 Commits of the ticket: e934e08 (design), 6449846 (rtq), 4c6c61e (the baseline), 96d1870 (§4.9 and generic-only
 mode), 38c511d (coverage, tasks, changelog), and this diary entry.
+
+## Step 9: Review of PR #40: a function with no return (the coordinator)
+
+PR #40 opened (2026-12-08, stacked on #39); Codex's review raised one finding: `resultRep` in `apps/js/src/lower.ts`
+chose a function's result representation from its `ret` values, so a generic function with none (one that loops
+forever, or, once CTK-JS-003 compiles `throw`, one that always throws) was declared as returning i32, while its
+boundary entry passes the result on as a tagged i64.
+
+### What I did
+- Reproduced it: `function spin(x) { for (;;) { x = x + 1; } }`, compiled by node only when asked
+  (`%PrepareFunctionForOptimization(spin)`, the capture runs with `--allow-natives-syntax`); lowered, `spin` had 0
+  `ret` values and the mid signature `"results":["i32"]`. With mid's optimizer (the default) the module instantiated:
+  the inliner put spin's loop into `spin#entry` and the ill-typed rest became unreachable. With `optimize: false`:
+  `WebAssembly.Module(): Compiling function #9:"spin#entry" failed: i64.and[0] expected type i64, found local.tee of
+  type i32 @+1175`.
+- Fixed it at the source of the decision: each policy records its result representation in `fn.meta.result` beside
+  `fn.meta.reps` (`int32` for the integer policy, `tagged` for speculate-nothing), and `resultRep` reads it (an error if
+  missing) instead of inferring it. New test in `test/generic.test.ts` (capturing, skipped without node 22): spin's
+  signature returns the tagged type, and the unoptimized module instantiates and runs `scale`. Without the fix it fails
+  (`actual: [ 'i32' ], expected: [ 'i64' ]`).

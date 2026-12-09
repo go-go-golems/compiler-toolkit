@@ -528,8 +528,17 @@ export function literalSites(fn: SourceFunction): LiteralSite[] {
         if (p.type === 'MemberExpression') expr(p);
         return;
       case 'AssignmentPattern':
-        pattern(p.left);
-        expr(p.right);
+        // ECMA-262's order, which V8's bytecode follows: a target that is a reference (a member expression) is
+        // evaluated before the value and its default; a nested pattern destructures the value, so its default comes
+        // first (node 22: `{ a: { b = {v: 1} } = {v: 2, w: 3} }` creates {v: 2, w: 3} first; `[o[[7, 8, 9][0]] = [1, 2]]`
+        // creates [7, 8, 9] first)
+        if (p.left.type === 'ObjectPattern' || p.left.type === 'ArrayPattern') {
+          expr(p.right);
+          pattern(p.left);
+        } else {
+          pattern(p.left);
+          expr(p.right);
+        }
         return;
       case 'ArrayPattern':
         for (const e of p.elements) pattern(e);

@@ -273,10 +273,13 @@ export function defineTjs(m: RuntimeModule, tjs: ModuleOf<TjsIR>, name: (fn: str
   for (const f of tjs.fns) m.define(name(f.name), sig(f).params, [sig(f).result], (rt, ...params) => lowerBody(rt, f, params, name, pool));
 }
 
-/** the representation a function returns: that of its `ret` values (int32 functions return int32, generic tagged) */
+/** the representation a function returns, which its policy records (`fn.meta.result`: int32 versions return int32,
+ * generic versions tagged). Not inferred from its `ret` values: a function with none (one that loops forever or always
+ * throws) still has the policy's result type, which its boundary entry expects (review of PR #40) */
 function resultRep(f: AnyFn): Rep {
-  const reps = new Set((f.values('ret') as V[]).map(r => (r.own[0] as V).rep as Rep));
-  return reps.has('tagged') ? 'tagged' : 'int32';
+  const rep = f.meta.result as Rep | undefined;
+  if (!rep) throw new Error(`${f.name}: no result representation (fn.meta.result is set by the speculation policy)`);
+  return rep;
 }
 
 function lowerBody(rt: Rt, f: AnyFn, params: V[], name: (fn: string) => string, pool: Map<string, number>): void {

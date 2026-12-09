@@ -1,0 +1,18 @@
+not translated: f0 @20: CreateObjectLiteral [4], [4], #41: the literal's boilerplate: its contents are not in the listing
+not translated: __require @3: its handler table: try, catch and finally are not translated yet
+not translated: ../../../../../../home/manuel/code/wesen/2026-06-15--learn-grids/site/node_modules/semver/semver.js @516: CreateArrayLiteral [71], [35], #4: no translation yet
+not translated: parse @111: its handler table: try, catch and finally are not translated yet
+not translated: SemVer @10: CreateObjectLiteral [0], [0], #41: the literal's boilerplate: its contents are not in the listing
+not translated: inc @15: its handler table: try, catch and finally are not translated yet
+not translated: Comparator @10: CreateObjectLiteral [0], [0], #41: the literal's boilerplate: its contents are not in the listing
+not translated: Range @10: CreateObjectLiteral [0], [0], #41: the literal's boilerplate: its contents are not in the listing
+not translated: satisfies @3: its handler table: try, catch and finally are not translated yet
+not translated: maxSatisfying @18: its handler table: try, catch and finally are not translated yet
+not translated: SemVer.inc @400: CreateArrayLiteral [13], [117], #37: no translation yet
+not translated: Comparator.test @54: its handler table: try, catch and finally are not translated yet
+not translated: Range.test @15: its handler table: try, catch and finally are not translated yet
+uncaught Error: function f0 has no IR: node never called it during the capture, or it uses a bytecode the translator does not support
+DIFFERENT from node, which printed:
+1.2.3 null true true
+1.3.0 1.2.0 1.9.1 1.10.0 1.4.0
+

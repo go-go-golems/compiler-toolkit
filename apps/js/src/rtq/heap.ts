@@ -85,6 +85,9 @@ export const LAYOUT = {
 export const META_MAP = LAYOUT.metaMap + HEAP_OBJECT_TAG;
 export const HEAP_NUMBER_MAP = LAYOUT.heapNumberMap + HEAP_OBJECT_TAG;
 export const ODDBALL_MAP = LAYOUT.oddballMap + HEAP_OBJECT_TAG;
+/** the classes whose every object has one map, at a fixed address: a typeswitch tells them apart by comparing the map
+ * (rtq's map tests; the rtq document §4). The other classes get maps with phase 3's generated heap constants. */
+export const CLASS_MAPS: Readonly<Record<string, number>> = { Map: META_MAP, HeapNumber: HEAP_NUMBER_MAP, Oddball: ODDBALL_MAP };
 /** the tagged pointer of each Oddball */
 export const ODDBALL: Readonly<Record<OddballName, number>> = {
   undefined: LAYOUT.undefined + HEAP_OBJECT_TAG,

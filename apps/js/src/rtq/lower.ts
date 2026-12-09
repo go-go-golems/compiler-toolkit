@@ -9,7 +9,7 @@
 //   `X otherwise L`           L's label passed as X's label
 //   `X otherwise goto L(…)`   a fresh label passed as X's label, whose block jumps to L (or returns, for `return`)
 //   typeswitch                one test per case, from the checker: the low bit for Smi, its negation for heap
-//                             objects; the last case none
+//                             objects, a map compare for a class with a fixed map; the last case none
 //   try … label L(…)          a label per L, with a parameter per value; the label bodies after the try body
 //   let                       an SSA variable (mid's SsaBuilder, given Rt's labels with adopt); const and parameters are
 //                             values
@@ -211,9 +211,17 @@ class Lowering {
             const type = this.text(c.type.pos).replace(/\W+/g, '_');
             const match = rt.label(`${subject}_${type}`);
             const next = rt.label(`${subject}_not_${type}`);
-            const smi = rt.isSmi(v);
-            if (test === 'smi') rt.branch(smi, match, next);
-            else rt.branch(smi, next, match);
+            if (test === 'smi') rt.branch(rt.isSmi(v), match, next);
+            else if (test === 'heap-object') rt.branch(rt.isSmi(v), next, match);
+            else {
+              // a map test: the tag first when a Smi can get here (a Smi has no map to load)
+              if (test.smi) {
+                const heap = rt.label(`${subject}_heap`);
+                rt.branch(rt.isSmi(v), next, heap);
+                rt.bind(heap);
+              }
+              rt.branch(rt.hasMap(v, test.map), match, next);
+            }
             rt.bind(match);
             if (this.caseBody(c.name, c.body, v, f)) rt.goto((join ??= rt.label('endtypeswitch')));
             rt.bind(next);

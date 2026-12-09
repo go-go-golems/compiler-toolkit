@@ -115,6 +115,11 @@ alternatives (fixed arity plus an overflow area; arguments in registers up to a 
   provides them): write bytes to the output (`console.log` formats in rtq and writes), abort with a message, and
   later the clock. Nothing else of the host is reachable from compiled code; library functions are ours (rtq).
 
+  > **Changed by CTK-JS-002 (design-doc/02 §4.6, 2026-12-08):** "abort with a message" is not an import in CTK-JS-002.
+  > apps/wasm's native host links imports only against the spec test module, so compiled code stores a reason code
+  > in an exported global `abort` and traps; each engine reads the global after the trap and the host names the
+  > reason. Output (CTK-JS-003) needs real imports, and the abort can become one then.
+
 ### 3.5 Exceptions
 
 A `throw` in compiled code uses mid's exception ops (Wasm exception handling; the native backends' implementation,

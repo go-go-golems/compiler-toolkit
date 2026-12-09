@@ -1,0 +1,16 @@
+not translated: f0 @20: CreateObjectLiteral [4], [4], #41: the literal's boilerplate: its contents are not in the listing
+not translated: __require @3: its handler table: try, catch and finally are not translated yet
+not translated: astralIdentifierCodes @42: CreateArrayLiteral [2], [8], #37: no translation yet
+not translated: f1 @249: CreateArrayLiteral [42], [0], #37: no translation yet
+not translated: binop @3: CreateObjectLiteral [0], [0], #41: the literal's boilerplate: its contents are not in the listing
+not translated: buildUnicodeData @3: CreateObjectLiteral [0], [0], #8: the literal's boilerplate: its contents are not in the listing
+not translated: pp$9.catchStackOverflow @3: its handler table: try, catch and finally are not translated yet
+not translated: pp$6.initialContext @0: CreateArrayLiteral [0], [0], #37: no translation yet
+not translated: f3 @74: CreateArrayLiteral [6], [17], #37: no translation yet
+not translated: pp$5.parseSubscript @706: CreateObjectLiteral [48], [193], #41: the literal's boilerplate: its contents are not in the listing
+not translated: pp$5.parseExprAtom @642: CreateArrayLiteral [50], [165], #37: no translation yet
+not translated: Node2 @83: CreateArrayLiteral [10], [22], #37: no translation yet
+uncaught Error: function f0 has no IR: node never called it during the capture, or it uses a bytecode the translator does not support
+DIFFERENT from node, which printed:
+Program(FunctionDeclaration(Identifier() Identifier(),Identifier() BlockStatement(ReturnStatement(BinaryExpression(Identifier() BinaryExpression(Identifier() Literal()))))),VariableDeclaration(VariableDeclarator(Identifier() ArrayExpression(Literal(),Literal(),CallExpression(Identifier() Literal(),Literal())))))
+

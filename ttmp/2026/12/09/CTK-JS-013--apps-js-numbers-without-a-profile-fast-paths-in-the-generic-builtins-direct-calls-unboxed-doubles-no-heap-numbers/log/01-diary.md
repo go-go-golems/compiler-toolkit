@@ -302,6 +302,38 @@ Each change, from the compiled code (step 4's census, and `asm … --whole`):
   `node ../../tools/gate/node-tests.ts --list-items --script test:numbers` listed 5 items, and two run through
   `GATED_ITEMS` passed (`pass 6` in each mode); package.json restored. Written into the playbook's §4.3.
 
+## Step 7: The after timing on bling, the second checkpoint
+
+- bling: `01-bling-bench-detached.sh start . js-013 ctk-js-013-bling-after --rounds 5 --builds
+  node,node-sparkplug,ours,ours-wasm` (pid 1565483, tree e3ec057 + documents), started while the checkpoint's arm64
+  jobs held bling; it waited (`waiting: load 2.94 …`) and ran once the load fell; `== done 18:02:33 exit 0`; CPU 7 at
+  3.9 GHz, governor performance, GPU lock free; every cell's result equal to its expected one. Fetched into
+  `sources/ctk-js-013-bling-after.*`. Run time, median ms:
+
+| kernel | node | ours before | ours after | × | ours-wasm before | ours-wasm after | × |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| fib | 292 | 923 | 189 | 4.88 | 1242 | 216 | 5.75 |
+| loop | 294 | 2678 | 87.1 | 30.75 | 5021 | 285 | 17.62 |
+| gcd | 370 | 376 | 324 | 1.16 | 460 | 372 | 1.24 |
+| collatz | 110 | 914 | 326 | 2.80 | 1266 | 385 | 3.29 |
+| primes | 382 | 1518 | 409 | 3.71 | 1512 | 731 | 2.07 |
+| mandel | 11.9 | 270 | 9.43 | 28.63 | 409 | 16 | 25.56 |
+| series | 7.71 | 275 | 9.43 | 29.16 | 642 | 14.6 | 43.97 |
+| strbuild | 49.1 | 536 | 405 | 1.32 | 844 | 627 | 1.35 |
+| numstr | 293 | 1887 | 1528 | 1.23 | 2267 | 1754 | 1.29 |
+| closures | 23.5 | 201 | 149 | 1.35 | 369 | 260 | 1.42 |
+| trycatch | 782 | 91.3 | 23.9 | 3.82 | 166 | 36.1 | 4.60 |
+| strsearch | 324 | 654 | 653 | 1.00 | 734 | 726 | 1.01 |
+
+  Geometric means: ours / node-sparkplug 1.470 → 0.376, ours / node 4.715 → 1.197 (ours-wasm / node 1.787).
+  gcd is faster on AArch64 (376 → 324) where it was slower on x64: AArch64's `fcvtzs` saturates in one instruction,
+  which supports step 5's reading that x64's expansion of the saturating truncation is gcd's cost there.
+- Second narrowed checkpoint after the fix and the merge: the plan now also lists every workspace's tests (tools/gate
+  changed: plans.json); the suites the change reaches are apps/js's and tools/gate's tests and type-checks, ladder/js,
+  bench-js, stress/js-gc. `npm run gate -- checkpoint --base origin/main --suites
+  test/apps/js,typecheck/apps/js,test/tools/gate,typecheck/tools/gate,ladder/js,bench-js,stress/js-gc` on 21d…:
+  `submitted r3188: … 341 items, expected about 2 h (measured times)` (every item is new evidence after #56).
+
 ## Playbook findings
 
 (Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this

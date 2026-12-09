@@ -1,0 +1,304 @@
+######## mandel
+--- point: invocation count 664
+    - slot #0 CompareOp CompareOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:Number {
+    [1]: 7
+    - slot #2 BinaryOp BinaryOp:Number {
+    [2]: 7
+    - slot #3 BinaryOp BinaryOp:Number {
+    [3]: 7
+    - slot #4 CompareOp CompareOp:Number {
+    [4]: 3
+    - slot #5 BinaryOp BinaryOp:Number {
+    [5]: 7
+    - slot #6 BinaryOp BinaryOp:Number {
+    [6]: 7
+    - slot #7 BinaryOp BinaryOp:Number {
+    [7]: 7
+    - slot #8 BinaryOp BinaryOp:Number {
+    [8]: 7
+    - slot #9 BinaryOp BinaryOp:Number {
+    [9]: 7
+    - slot #10 BinaryOp BinaryOp:Number {
+    [10]: 7
+    - slot #11 BinaryOp BinaryOp:Number {
+    [11]: 7
+    - slot #12 BinaryOp BinaryOp:SignedSmall {
+    [12]: 1
+    - slot #13 JumpLoop JumpLoop {
+    [13]: [cleared]
+--- run: invocation count 1
+    - slot #0 CompareOp CompareOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:Number {
+    [1]: 7
+    - slot #2 BinaryOp BinaryOp:Number {
+    [2]: 7
+    - slot #3 BinaryOp BinaryOp:Number {
+    [3]: 7
+    - slot #4 BinaryOp BinaryOp:SignedSmall {
+    [4]: 1
+    - slot #5 BinaryOp BinaryOp:SignedSmall {
+    [5]: 1
+    - slot #6 CompareOp CompareOp:SignedSmall {
+    [6]: 1
+    - slot #7 BinaryOp BinaryOp:SignedSmall {
+    [7]: 1
+    - slot #8 BinaryOp BinaryOp:Number {
+    [8]: 7
+    - slot #9 BinaryOp BinaryOp:Number {
+    [9]: 7
+    - slot #10 BinaryOp BinaryOp:Number {
+    [10]: 7
+    - slot #11 Call MONOMORPHIC {
+    [11]: [weak] 0x3ddbed927709 <JSFunction point (sfi = 0x284950812809)>
+    [12]: 30720
+    - slot #13 BinaryOp BinaryOp:SignedSmall {
+    [13]: 1
+    - slot #14 JumpLoop JumpLoop {
+    [14]: [cleared]
+    - slot #15 BinaryOp BinaryOp:SignedSmall {
+    [15]: 1
+    - slot #16 JumpLoop JumpLoop {
+    [16]: [weak] 0x284950818829 <CodeWrapper>
+######## fib
+--- fib: invocation count 3020
+    - slot #0 CompareOp CompareOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:SignedSmall {
+    [1]: 1
+    - slot #2 BinaryOp BinaryOp:SignedSmall {
+    [2]: 1
+    - slot #3 Call MONOMORPHIC {
+    [3]: [weak] 0x00110c2274e1 <JSFunction fib (sfi = 0x226555d12739)>
+    [4]: 6048
+    - slot #5 BinaryOp BinaryOp:SignedSmall {
+    [5]: 1
+    - slot #6 Call MONOMORPHIC {
+    [6]: [weak] 0x00110c2274e1 <JSFunction fib (sfi = 0x226555d12739)>
+    [7]: 6032
+######## closures
+--- (anonymous): invocation count 3010
+    - slot #0 BinaryOp BinaryOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:SignedSmall {
+    [1]: 1
+--- (anonymous): invocation count 3010
+    - slot #0 Call MONOMORPHIC {
+    [0]: [weak] 0x164ea0f279a1 <JSFunction (sfi = 0x40f22513279)>
+    [1]: 12040
+    - slot #2 Call POLYMORPHIC {
+    [2]: [weak] 0x040f225132f9 <FeedbackCell[many closures]>
+    [3]: 12040
+--- (anonymous): invocation count 3010
+    - slot #0 BinaryOp BinaryOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:SignedSmall {
+    [1]: 1
+--- run: invocation count 1
+    - slot #0 Call MONOMORPHIC {
+    [0]: [weak] 0x3e4769b8c1a1 <JSFunction counter (sfi = 0x40f22512991)>
+    [1]: 4
+    - slot #2 Call MONOMORPHIC {
+    [2]: [weak] 0x3e4769b836b9 <JSFunction adder (sfi = 0x40f22512891)>
+    [3]: 4
+    - slot #4 CompareOp CompareOp:SignedSmall {
+    [4]: 1
+    - slot #5 BinaryOp BinaryOp:SignedSmall {
+    [5]: 1
+    - slot #6 Call MONOMORPHIC {
+    [6]: [weak] 0x3e4769b836b9 <JSFunction adder (sfi = 0x40f22512891)>
+    [7]: 21920
+    - slot #8 Call MONOMORPHIC {
+    [8]: [weak] 0x3e4769b836f9 <JSFunction compose (sfi = 0x40f22512911)>
+    [9]: 21920
+    - slot #10 BinaryOp BinaryOp:SignedSmall {
+    [10]: 1
+    - slot #11 Call POLYMORPHIC {
+    [11]: [weak] 0x040f22513439 <FeedbackCell[many closures]>
+    [12]: 21920
+    - slot #13 BinaryOp BinaryOp:SignedSmall {
+    [13]: 1
+    - slot #14 Call MONOMORPHIC {
+    [14]: [weak] 0x3e4769b837b9 <JSFunction (sfi = 0x40f22513149)>
+    [15]: 21920
+    - slot #16 BinaryOp BinaryOp:SignedSmall {
+    [16]: 1
+    - slot #17 BinaryOp BinaryOp:SignedSmall {
+    [17]: 1
+    - slot #18 JumpLoop JumpLoop {
+    [18]: [weak] 0x276f36a3b9e9 <CodeWrapper>
+--- run: invocation count 1
+    - slot #0 Call MONOMORPHIC {
+    [0]: [weak] 0x040f2251f9f1 <JSFunction counter (sfi = 0x40f22512991)>
+    [1]: 4
+    - slot #2 Call MONOMORPHIC {
+    [2]: [weak] 0x040f2251fa31 <JSFunction adder (sfi = 0x40f22512891)>
+    [3]: 4
+    - slot #4 CompareOp CompareOp:SignedSmall {
+    [4]: 1
+    - slot #5 BinaryOp BinaryOp:SignedSmall {
+    [5]: 1
+    - slot #6 Call MONOMORPHIC {
+    [6]: [weak] 0x040f2251fa31 <JSFunction adder (sfi = 0x40f22512891)>
+    [7]: 43788
+    - slot #8 Call MONOMORPHIC {
+    [8]: [weak] 0x276f36a3df39 <JSFunction compose (sfi = 0x40f22512911)>
+    [9]: 43788
+    - slot #10 BinaryOp BinaryOp:Number {
+    [10]: 7
+    - slot #11 Call POLYMORPHIC {
+    [11]: [weak] 0x040f22513439 <FeedbackCell[many closures]>
+    [12]: 43788
+    - slot #13 BinaryOp BinaryOp:Number {
+    [13]: 7
+    - slot #14 Call MONOMORPHIC {
+    [14]: [weak] 0x276f36a3dff1 <JSFunction (sfi = 0x40f22513149)>
+    [15]: 43792
+    - slot #16 BinaryOp BinaryOp:Number {
+    [16]: 7
+    - slot #17 BinaryOp BinaryOp:SignedSmall {
+    [17]: 1
+    - slot #18 JumpLoop JumpLoop {
+    [18]: [weak] 0x18985fd41ce1 <CodeWrapper>
+######## strbuild
+--- build: invocation count 20
+    - slot #0 CompareOp CompareOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:String {
+    [1]: 16
+    - slot #2 LoadGlobalNotInsideTypeof MONOMORPHIC
+    [weak] 0x04bbeac06fe9 <PropertyCell name=0x3bf720d886d1 <String[6]: #String> value=0x00e25996aa19 <JSFunction String (sfi = 0x3bf720d92821)>> {
+    [2]: [weak] 0x04bbeac06fe9 <PropertyCell name=0x3bf720d886d1 <String[6]: #String> value=0x00e25996aa19 <JSFunction String (sfi = 0x3bf720d92821)>>
+    [3]: 0x3bf720d818d1 <Symbol: (uninitialized_symbol)>
+    - slot #4 LoadProperty MONOMORPHIC
+    [weak] 0x00e25996a911 <Map[64](HOLEY_ELEMENTS)>: LoadHandler(Smi)(kind = kField\x2C is in object = 0\x2C is double = 0\x2C field index = 3) {
+    [4]: [weak] 0x00e25996a911 <Map[64](HOLEY_ELEMENTS)>
+    [5]: 1540
+    - slot #6 BinaryOp BinaryOp:SignedSmall {
+    [6]: 1
+    - slot #7 BinaryOp BinaryOp:SignedSmall {
+    [7]: 1
+    - slot #8 BinaryOp BinaryOp:SignedSmall {
+    [8]: 1
+    - slot #9 BinaryOp BinaryOp:SignedSmall {
+    [9]: 1
+    - slot #10 Call MONOMORPHIC {
+    [10]: [weak] 0x2c8eb05bd149 <JSFunction fromCharCode (sfi = 0x3bf720d92861)>
+    [11]: 16000
+    - slot #12 BinaryOp BinaryOp:SignedSmall {
+    [12]: 1
+    - slot #13 JumpLoop JumpLoop {
+    [13]: [cleared]
+--- hash: invocation count 21
+    - slot #0 LoadProperty MONOMORPHIC
+    [weak] 0x3bf720d80211 <Map[32](CONS_ONE_BYTE_STRING_TYPE)>: LoadHandler(Code)(LoadIC_StringLength) {
+    [0]: [weak] 0x3bf720d80211 <Map[32](CONS_ONE_BYTE_STRING_TYPE)>
+    [1]: 0x2a20d065c4d9 <Code BUILTIN LoadIC_StringLength>
+    - slot #2 CompareOp CompareOp:SignedSmall {
+    [2]: 1
+    - slot #3 BinaryOp BinaryOp:Number {
+    [3]: 7
+    - slot #4 BinaryOp BinaryOp:Number {
+    [4]: 7
+    - slot #5 BinaryOp BinaryOp:Number {
+    [5]: 7
+    - slot #6 LoadProperty MONOMORPHIC
+    [weak] 0x3bf720d80211 <Map[32](CONS_ONE_BYTE_STRING_TYPE)>: LoadHandler(do access check on lookup start object = 1\x2C lookup on lookup start object = 0\x2C kind = kConstantFromPrototype\x2C data1 = [
+    [6]: [weak] 0x3bf720d80211 <Map[32](CONS_ONE_BYTE_STRING_TYPE)>
+    [7]: 0x1650ffa13119 <Other heap object (LOAD_HANDLER_TYPE)>
+    - slot #8 Call MONOMORPHIC {
+    [8]: [weak] 0x17a70e0eabc1 <JSFunction charCodeAt (sfi = 0x3bf720d92aa1)>
+    [9]: 16800
+    - slot #10 BinaryOp BinaryOp:SignedSmall {
+    [10]: 1
+    - slot #11 JumpLoop JumpLoop {
+    [11]: [cleared]
+######## series
+--- run: invocation count 1
+    - slot #0 CompareOp CompareOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:Number {
+    [1]: 7
+    - slot #2 BinaryOp BinaryOp:SignedSmallInputs {
+    [2]: 3
+    - slot #3 BinaryOp BinaryOp:SignedSmall {
+    [3]: 1
+    - slot #4 BinaryOp BinaryOp:SignedSmall {
+    [4]: 1
+    - slot #5 BinaryOp BinaryOp:Number {
+    [5]: 7
+    - slot #6 BinaryOp BinaryOp:SignedSmallInputs {
+    [6]: 3
+    - slot #7 BinaryOp BinaryOp:SignedSmall {
+    [7]: 1
+    - slot #8 BinaryOp BinaryOp:Number {
+    [8]: 7
+    - slot #9 BinaryOp BinaryOp:SignedSmallInputs {
+    [9]: 3
+    - slot #10 BinaryOp BinaryOp:SignedSmall {
+    [10]: 1
+    - slot #11 BinaryOp BinaryOp:SignedSmall {
+    [11]: 1
+    - slot #12 BinaryOp BinaryOp:SignedSmall {
+    [12]: 1
+    - slot #13 BinaryOp BinaryOp:SignedSmall {
+    [13]: 1
+    - slot #14 BinaryOp BinaryOp:SignedSmall {
+    [14]: 1
+    - slot #15 JumpLoop JumpLoop {
+    [15]: [weak] 0x1c679c9d85d9 <CodeWrapper>
+    - slot #16 BinaryOp BinaryOp:None {
+    [16]: 0
+    - slot #17 BinaryOp BinaryOp:None {
+    [17]: 0
+    - slot #18 BinaryOp BinaryOp:None {
+    [18]: 0
+    - slot #19 BinaryOp BinaryOp:None {
+    [19]: 0
+    - slot #20 BinaryOp BinaryOp:None {
+    [20]: 0
+--- run: invocation count 1
+    - slot #0 CompareOp CompareOp:SignedSmall {
+    [0]: 1
+    - slot #1 BinaryOp BinaryOp:Number {
+    [1]: 7
+    - slot #2 BinaryOp BinaryOp:SignedSmallInputs {
+    [2]: 3
+    - slot #3 BinaryOp BinaryOp:SignedSmall {
+    [3]: 1
+    - slot #4 BinaryOp BinaryOp:SignedSmall {
+    [4]: 1
+    - slot #5 BinaryOp BinaryOp:Number {
+    [5]: 7
+    - slot #6 BinaryOp BinaryOp:SignedSmallInputs {
+    [6]: 3
+    - slot #7 BinaryOp BinaryOp:SignedSmall {
+    [7]: 1
+    - slot #8 BinaryOp BinaryOp:Number {
+    [8]: 7
+    - slot #9 BinaryOp BinaryOp:Number {
+    [9]: 7
+    - slot #10 BinaryOp BinaryOp:Number {
+    [10]: 7
+    - slot #11 BinaryOp BinaryOp:SignedSmall {
+    [11]: 1
+    - slot #12 BinaryOp BinaryOp:SignedSmall {
+    [12]: 1
+    - slot #13 BinaryOp BinaryOp:SignedSmall {
+    [13]: 1
+    - slot #14 BinaryOp BinaryOp:SignedSmall {
+    [14]: 1
+    - slot #15 JumpLoop JumpLoop {
+    [15]: [weak] 0x146962a7b8f1 <CodeWrapper>
+    - slot #16 BinaryOp BinaryOp:None {
+    [16]: 0
+    - slot #17 BinaryOp BinaryOp:None {
+    [17]: 0
+    - slot #18 BinaryOp BinaryOp:None {
+    [18]: 0
+    - slot #19 BinaryOp BinaryOp:None {
+    [19]: 0
+    - slot #20 BinaryOp BinaryOp:None {
+    [20]: 0

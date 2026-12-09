@@ -1,0 +1,39 @@
+######## mandel
+[compiling method 0x3ddbed927709 <JSFunction point (sfi = 0x284950812809)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x3ddbed927709 <JSFunction point (sfi = 0x284950812809)> (target TURBOFAN) - took 0.039, 6.942, 1.317 ms]
+[compiling method 0x3ddbed927749 <JSFunction run (sfi = 0x284950812861)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x3ddbed927749 <JSFunction run (sfi = 0x284950812861)> (target TURBOFAN) OSR - took 0.019, 11.796, 2.672 ms]
+######## fib
+[compiling method 0x00110c2274e1 <JSFunction fib (sfi = 0x226555d12739)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x00110c2274e1 <JSFunction fib (sfi = 0x226555d12739)> (target TURBOFAN) - took 0.037, 6.029, 1.161 ms]
+######## closures
+[compiling method 0x164ea0f279a1 <JSFunction (sfi = 0x40f22513279)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x164ea0f279a1 <JSFunction (sfi = 0x40f22513279)> (target TURBOFAN) - took 0.044, 3.008, 0.578 ms]
+[compiling method 0x164ea0f277e1 <JSFunction adder (sfi = 0x40f22512891)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x164ea0f277e1 <JSFunction adder (sfi = 0x40f22512891)> (target TURBOFAN) - took 0.019, 4.838, 0.853 ms]
+[compiling method 0x164ea0f27821 <JSFunction compose (sfi = 0x40f22512911)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x164ea0f27821 <JSFunction compose (sfi = 0x40f22512911)> (target TURBOFAN) - took 0.019, 4.925, 0.853 ms]
+[compiling method 0x14089a389a99 <JSFunction (sfi = 0x40f225133b9)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x14089a389a99 <JSFunction (sfi = 0x40f225133b9)> (target TURBOFAN) - took 0.017, 5.561, 0.926 ms]
+[compiling method 0x164ea0f27921 <JSFunction (sfi = 0x40f22513149)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x164ea0f27921 <JSFunction (sfi = 0x40f22513149)> (target TURBOFAN) - took 0.017, 3.864, 0.723 ms]
+[compiling method 0x3e4769b837f9 <JSFunction run (sfi = 0x40f22512a11)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x3e4769b837f9 <JSFunction run (sfi = 0x40f22512a11)> (target TURBOFAN) OSR - took 0.019, 17.966, 2.758 ms]
+[bailout (kind: deopt-eager, reason: overflow): begin. deoptimizing 0x276f36a3e031 <JSFunction run (sfi = 0x40f22512a11)>, 0x10fadd542851 <Code TURBOFAN>, opt id 5, bytecode offset 56, deopt exit 9, FP to SP delta 176, caller SP 0x7ffc53b260a8, pc 0x7f47300050b6]
+[compiling method 0x276f36a3e031 <JSFunction run (sfi = 0x40f22512a11)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x276f36a3e031 <JSFunction run (sfi = 0x40f22512a11)> (target TURBOFAN) OSR - took 0.020, 19.296, 2.756 ms]
+code-deopt,704893,1152,0x7f4730004cc0,-1,603,deopt-eager,<closures/closures.js:27:12>,overflow
+######## strbuild
+[compiling method 0x27be35067781 <JSFunction build (sfi = 0x1650ffa127b9)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x27be35067781 <JSFunction build (sfi = 0x1650ffa127b9)> (target TURBOFAN) - took 0.041, 8.945, 1.748 ms]
+[compiling method 0x27be350677c1 <JSFunction hash (sfi = 0x1650ffa12811)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x27be350677c1 <JSFunction hash (sfi = 0x1650ffa12811)> (target TURBOFAN) - took 0.018, 9.980, 2.180 ms]
+######## series
+[compiling method 0x280d053a7641 <JSFunction run (sfi = 0x1c679c9d2759)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x280d053a7641 <JSFunction run (sfi = 0x1c679c9d2759)> (target TURBOFAN) OSR - took 0.039, 13.418, 3.676 ms]
+[bailout (kind: deopt-eager, reason: overflow): begin. deoptimizing 0x280d053a7641 <JSFunction run (sfi = 0x1c679c9d2759)>, 0x33c66b881f89 <Code TURBOFAN>, opt id 0, bytecode offset 13, deopt exit 5, FP to SP delta 160, caller SP 0x7ffe92fa3d60, pc 0x760734004c74]
+[compiling method 0x3869da9c36c1 <JSFunction run (sfi = 0x1c679c9d2759)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kSynchronous]
+[completed compiling 0x3869da9c36c1 <JSFunction run (sfi = 0x1c679c9d2759)> (target TURBOFAN) OSR - took 0.022, 13.897, 3.431 ms]
+[bailout (kind: deopt-eager, reason: Insufficient type feedback for binary operation): begin. deoptimizing 0x3869da9c36c1 <JSFunction run (sfi = 0x1c679c9d2759)>, 0x33c66b8822c1 <Code TURBOFAN>, opt id 1, bytecode offset 94, deopt exit 2, FP to SP delta 160, caller SP 0x7ffe92fa3d60, pc 0x760734005385]
+code-deopt,565367,1856,0x760734004600,-1,390,deopt-eager,<series/series.js:12:26>,overflow
+code-deopt,585619,1792,0x760734004d40,-1,435,deopt-eager,<series/series.js:15:12>,Insufficient type feedback for binary operation

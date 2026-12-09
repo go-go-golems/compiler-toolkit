@@ -1,0 +1,59 @@
+######## mandel
+== turbo-point-0.json: point; inlined: none; phase V8.TFEarlyOptimization: 91 live nodes
+    Call 3, ChangeInt31ToTaggedSigned 1, CheckedTaggedToFloat64 2, Checkpoint 2, Float64Add 6, Float64Constant 2, Float64LessThanOrEqual 1, Float64Mul 3, Float64Sub 1, Int32Add 1, Int32Constant 3, LoadStackCheckOffset 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 2
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-run-1.json: run; inlined: ['point']; phase V8.TFEarlyOptimization: 171 live nodes
+    Call 5, ChangeInt32ToFloat64 2, ChangeInt32ToTagged 2, CheckIf 1, CheckedInt32Add 2, CheckedInt32Mod 1, CheckedInt32Mul 1, CheckedTaggedSignedToInt32 2, CheckedTaggedToTaggedSigned 2, Checkpoint 5, Float64Add 8, Float64Constant 6, Float64LessThanOrEqual 1, Float64Mul 7, Float64Sub 1, Int32Add 2, Int32Constant 5, LoadField 1, LoadStackCheckOffset 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 4
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+######## fib
+== turbo-fib-0.json: fib; inlined: none; phase V8.TFEarlyOptimization: 63 live nodes
+    Call 3, ChangeInt32ToTagged 3, CheckedInt32Add 1, CheckedInt32Sub 2, CheckedTaggedSignedToInt32 3, CheckedTaggedToTaggedSigned 1, Checkpoint 3, Int32Constant 3, LoadField 2, LoadStackCheckOffset 1
+    call Call[JS:js-call:r1s2i6f1] 2
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+######## closures
+== turbo-0x40f22513148-4.json: (anonymous); inlined: none; phase V8.TFEarlyOptimization: 46 live nodes
+    Call 2, ChangeInt32ToTagged 1, CheckedTaggedSignedToInt32 1, Checkpoint 1, Int32Add 1, Int32Constant 2, LoadField 1, LoadStackCheckOffset 1, StoreField 1
+    call Call[Code:ThrowAccessedUninitializedVariable:r1s1i5f1] 1
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-0x40f22513278-0.json: (anonymous); inlined: none; phase V8.TFEarlyOptimization: 35 live nodes
+    Call 1, ChangeInt32ToTagged 1, CheckedTaggedSignedToInt32 2, Checkpoint 1, Int32Add 1, Int32Constant 2, LoadField 1, LoadStackCheckOffset 1
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-0x40f225133b8-3.json: (anonymous); inlined: ['', '']; phase V8.TFEarlyOptimization: 63 live nodes
+    Call 1, ChangeInt32ToTagged 1, CheckClosure 1, CheckIf 1, CheckedTaggedSignedToInt32 2, CheckedTaggedToTaggedPointer 1, Checkpoint 4, Int32Add 2, Int32Constant 3, LoadField 4, LoadStackCheckOffset 1
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-adder-1.json: adder; inlined: none; phase V8.TFEarlyOptimization: 59 live nodes
+    Allocate 2, Call 1, Int32Constant 2, LoadStackCheckOffset 1, StoreField 14
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-compose-2.json: compose; inlined: none; phase V8.TFEarlyOptimization: 62 live nodes
+    Allocate 2, Call 1, Int32Constant 2, LoadStackCheckOffset 1, StoreField 16
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-run-5.json: run; inlined: ['', 'adder', 'compose', '', '', '']; phase V8.TFEarlyOptimization: 185 live nodes
+    Allocate 2, Call 3, ChangeInt31ToTaggedSigned 1, ChangeInt32ToTagged 3, CheckClosure 1, CheckIf 4, CheckedInt32Add 2, CheckedTaggedSignedToInt32 4, CheckedTaggedToTaggedSigned 2, Checkpoint 10, Int32Add 4, Int32Constant 4, LoadField 5, LoadStackCheckOffset 1, StoreField 15, Word32And 1
+    call Call[Code:ThrowAccessedUninitializedVariable:r1s1i5f1] 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 1
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-run-6.json: run; inlined: ['', 'adder', 'compose', '', '', '']; phase V8.TFEarlyOptimization: 188 live nodes
+    Allocate 2, Call 3, ChangeInt31ToTaggedSigned 1, ChangeInt32ToFloat64 2, ChangeInt32ToTagged 3, CheckClosure 1, CheckIf 4, CheckedInt32Add 1, CheckedTaggedSignedToInt32 3, CheckedTaggedToFloat64 1, CheckedTaggedToTaggedSigned 2, Checkpoint 10, Float64Add 2, Int32Add 3, Int32Constant 4, LoadField 5, LoadStackCheckOffset 1, StoreField 15, TruncateFloat64ToWord32 1, Word32And 1
+    call Call[Code:ThrowAccessedUninitializedVariable:r1s1i5f1] 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 1
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+######## strbuild
+== turbo-build-0.json: build; inlined: none; phase V8.TFEarlyOptimization: 110 live nodes
+    Call 3, ChangeInt31ToTaggedSigned 2, CheckedInt32Add 2, CheckedInt32Mul 2, CheckedTaggedSignedToInt32 2, CheckedTaggedToTaggedSigned 1, CheckedUint32Bounds 2, Checkpoint 2, Int32Add 6, Int32Constant 9, Int32LessThan 1, Int32Mul 2, Int32MulHigh 2, Int32Sub 2, LoadStackCheckOffset 1, Word32Sar 2, Word32Shr 2
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 2
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-hash-1.json: hash; inlined: none; phase V8.TFEarlyOptimization: 83 live nodes
+    Call 3, ChangeInt32ToTagged 1, ChangeUint32ToUint64 2, CheckString 1, CheckedTaggedToTaggedPointer 1, CheckedUint32Bounds 2, Checkpoint 2, Int32Add 2, Int32Constant 3, Int32Mul 1, LoadStackCheckOffset 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 2
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+######## series
+== turbo-run-0.json: run; inlined: none; phase V8.TFEarlyOptimization: 128 live nodes
+    Call 3, ChangeFloat64ToTagged 3, ChangeInt32ToFloat64 7, CheckedInt32Add 4, CheckedInt32Mul 6, CheckedTaggedSignedToInt32 3, CheckedTaggedToFloat64 4, CheckedTaggedToTaggedSigned 2, Checkpoint 3, Deoptimize 1, Float64Add 6, Float64Constant 1, Float64Div 6, Int32Constant 4, Int32LessThan 1, LoadStackCheckOffset 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 2
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1
+== turbo-run-1.json: run; inlined: none; phase V8.TFEarlyOptimization: 126 live nodes
+    Call 3, ChangeFloat64ToTagged 3, ChangeInt32ToFloat64 5, CheckedInt32Add 4, CheckedInt32Mul 4, CheckedTaggedSignedToInt32 3, CheckedTaggedToFloat64 4, CheckedTaggedToTaggedSigned 2, Checkpoint 3, Deoptimize 1, Float64Add 6, Float64Constant 1, Float64Div 6, Float64Mul 2, Int32Constant 4, Int32LessThan 1, LoadStackCheckOffset 1
+    call Call[Code:HandleNoHeapWritesInterrupts:r1s0i4f1] 2
+    call Call[Code:StackGuardWithGap:r1s1i5f1] 1

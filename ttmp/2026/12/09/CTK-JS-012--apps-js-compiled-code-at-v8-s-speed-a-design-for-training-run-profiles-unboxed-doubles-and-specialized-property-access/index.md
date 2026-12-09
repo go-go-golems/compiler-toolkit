@@ -21,7 +21,12 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+The design (`design-doc/01-…md`) for compiled JavaScript at V8's speed: ahead-of-time compilation guided by a
+training-run profile (recommended; decision D1 for the user), the profile and its format, guarded regions in tjs with
+bailouts into a generic region of the same function (int32, float64, calls and inlining, map-specialized access,
+HeapNumber escape analysis), the toolkit work it implies, the tickets S0 to S8 with their expected effects on
+CTK-JS-008's kernels, and an open section for the trace-repl V8 evidence. Status: design written, awaiting the user's
+review and decisions D1 to D6 (§10 of the design).
 
 ## Key Links
 

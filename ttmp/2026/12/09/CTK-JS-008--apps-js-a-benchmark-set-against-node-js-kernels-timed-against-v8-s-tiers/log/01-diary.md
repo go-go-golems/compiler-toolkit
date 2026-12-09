@@ -384,3 +384,12 @@ run_ratio_to_node_sparkplug, run_ratio_to_node, noisy, ok`).
 - A side effect to know: tools/bench now depends on apps/js (package.json), so a change to apps/js reaches tools/bench's
   suites: the C kernels' `bench` check (1.6 min on each architecture) runs at `test` for an apps/js change, which it
   did not before. bench.ts imports js.ts, so the dependency is real.
+- **Checkpoint r2637** (`npm run gate -- checkpoint --base 71681a1`, HEAD daeaff1, tree fbf5715def6aa560): **PASS**
+  after 21:47, 525 items (159 run, 366 already proven): apps/js 306/306 on x64 and arm64, tools/bench 7, tools/gate
+  253 (5 skipped), ladder/js 7 on both, `bench` 13 per build on both, `bench-js` `node 13, node-sparkplug 13,
+  node-jitless 13, ours 13, ours-wasm 13, ign 13` on x64 (uu) and arm64 (bling), and every other reached workspace.
+
+### Commits
+
+- 876b65c, 9496845, 290e45e (merge of main), d52fd32 (the Wasm runner's fd_write), 6b84a67 (results), daeaff1
+  (bench-js and tools/gate's tests), and this diary entry.

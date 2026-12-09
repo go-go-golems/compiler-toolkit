@@ -172,7 +172,7 @@ function calleesFirst(fns: Fn<any>[], byIndex: Map<number, Fn<any>>): { order: F
   const callees = new Map<Fn<any>, Fn<any>[]>();
   for (const f of fns) {
     const out = new Set<Fn<any>>();
-    for (const v of f.values() as V[]) if (v.kind === 'call' && byIndex.has(v.attrs.func)) out.add(byIndex.get(v.attrs.func)!);
+    for (const v of f.values() as V[]) if (v.kind === 'call' && !v.attrs.eh && byIndex.has(v.attrs.func)) out.add(byIndex.get(v.attrs.func)!);
     callees.set(f, [...out]);
   }
   const comps = tk.std.scc(tk.view.graph({ nodes: fns, succ: (f: Fn<any>) => callees.get(f)! })) as Fn<any>[][];
@@ -207,7 +207,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
   const sizes = new Map<Fn<any>, number>();
   const stats: InlineStats = { calls: 0, self: 0, always: 0, alwaysRefused: 0 };
   for (const f of order) {
-    const sites = (f.values() as V[]).filter(v => v.kind === 'call' && byIndex.has(v.attrs.func));
+    const sites = (f.values() as V[]).filter(v => v.kind === 'call' && !v.attrs.eh && byIndex.has(v.attrs.func));
     const body = snapshot(f);
     const copies: Copy[] = [];
     const n0 = size(f);
@@ -243,7 +243,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
       const next: Copy[] = [];
       for (const k of level)
         for (const b of k.blocks)
-          for (const c of (b.values() as V[]).filter(v => v.kind === 'call' && byIndex.get(v.attrs.func) === f)) {
+          for (const c of (b.values() as V[]).filter(v => v.kind === 'call' && !v.attrs.eh && byIndex.get(v.attrs.func) === f)) {
             if (grown + n0 > maxCaller) continue;
             next.push(copyCallee(f, c, f, body));
             grown += n0;

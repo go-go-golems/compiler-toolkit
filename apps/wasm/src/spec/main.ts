@@ -3,6 +3,8 @@
 //   npm run spec                      v1 and v2
 //   npm run spec -- v1                one suite
 //   npm run spec -- v2 table_copy     some scripts of a suite
+//   npm run spec -- eh                the exception-handling proposal's scripts, final and legacy form (spec/ehdata.ts;
+//                                     not in the default v1 and v2)
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
 //   npm run spec -- --legalize bounds  run every module after a legalization (mid's legalize.ts)
 //   npm run spec -- --roundtrip …     run every valid module after Wasm → mid → Wasm (the structurizer, ctk-backend/wasm),
@@ -21,11 +23,11 @@
 //   npm run spec -- --list-items …    print the items (`v1/address`: suite and script, those the words select), run nothing
 //
 // For tools/gate (and gated), the job contract of src/items.ts: GATED_ITEMS (a file of items) runs only those scripts;
-// GATED_RESULTS gets one line per script, keyed by its suite (`v1`, `v2`), with its assertions' counts: passed, failed,
+// GATED_RESULTS gets one line per script, keyed by its suite (`v1`, `v2`, `eh`), with its assertions' counts: passed, failed,
 // and skipped (text-format modules and what the engine does not support).
 
-import { listScripts, outOfScope, runScript } from './runner.ts';
-import type { ScriptResult } from './runner.ts';
+import { SUITES, listScripts, outOfScope, runScript } from './runner.ts';
+import type { ScriptResult, SpecSuite } from './runner.ts';
 import { runScriptNative } from './native.ts';
 import { buildHost, hostTarget } from '../native/build.ts';
 import { Items, printItems } from '../items.ts';
@@ -55,11 +57,11 @@ const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--job
 const work = valued('--work') ?? join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 /** where a build's shared objects go: x86-64's as before, AArch64's beside them */
 const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${roundtrip ? 'rt-' : ''}${checked ? 'checked' : 'plain'}`);
-const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
-const only = words.filter(w => w !== 'v1' && w !== 'v2');
+const suites = words.filter((w): w is SpecSuite => (SUITES as string[]).includes(w));
+const only = words.filter(w => !(SUITES as string[]).includes(w));
 if (!suites.length) suites.push('v1', 'v2');
 /** a suite's scripts the words select, outside the scope or not */
-const selected = (suite: 'v1' | 'v2') => listScripts(suite).filter(s => !only.length || only.includes(s));
+const selected = (suite: SpecSuite) => listScripts(suite).filter(s => !only.length || only.includes(s));
 if (argv.includes('--list-items')) {
   printItems(suites.flatMap(suite => selected(suite).filter(s => !outOfScope(suite, s)).map(s => `${suite}/${s}`)));
   process.exit(0);

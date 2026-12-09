@@ -316,6 +316,7 @@ export class ProgramLower {
       if (n) exports.push({ name: n, kind: 'func', index: this.funcIndex.get(f.sym)! });
     }
     const module: WasmModule = {
+      tags: [],
       types: this.types,
       imports: imports.map(i => ({ module: i.module, name: i.name, desc: { kind: 'func' as const, type: i.type } })),
       funcs,

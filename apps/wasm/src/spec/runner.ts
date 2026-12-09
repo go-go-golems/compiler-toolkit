@@ -16,25 +16,41 @@
 // ends too early are one class. A refusal with another message still passes (the module was refused, which is what
 // the assertion is for), but is counted and listed as a message mismatch.
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
+import { CompileError, UnsupportedError, WASM1, WASM2, WASM3, Trap, WasmException, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
-import { specDir } from './data.ts';
+import { specDir as v12Dir } from './data.ts';
+import { EH_DATA, ehDir } from './ehdata.ts';
 import { readModule } from './modules.ts';
 
-export { specDir } from './data.ts';
-export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
+/** the suites: the spec at Wasm 1.0 (v1) and 2.0 (v2), and the exception-handling proposal's scripts (eh, ehdata.ts) */
+export type SpecSuite = 'v1' | 'v2' | 'eh';
+export const SUITES: readonly SpecSuite[] = ['v1', 'v2', 'eh'];
+/** the features a suite's modules are decoded with: v1 and v2 keep their own rules (a byte EH gave a meaning was
+ * malformed in 2.0) */
+export const FEATURES: Record<SpecSuite, Features> = { v1: WASM1, v2: WASM2, eh: WASM3 };
+
+/** the directory of a suite's scripts and modules; throws, saying how to fetch them, when they are not there */
+export function specDir(suite: SpecSuite): string {
+  if (suite !== 'eh') return v12Dir(suite);
+  const dir = ehDir();
+  if (!existsSync(join(dir, 'complete'))) throw new Error(`no exception-handling scripts in ${dir}: run \`npm run spec:fetch-eh -w apps/wasm\` (or set CTK_EH_SPEC_DIR)`);
+  return dir;
+}
 
 /** the scripts of a suite that are outside the design's scope, with the reason */
-export function outOfScope(_suite: 'v1' | 'v2', _file: string): string | null {
+export function outOfScope(_suite: SpecSuite, _file: string): string | null {
   return null; // none since SIMD (CTK-009 S1)
 }
 
-export function listScripts(suite: 'v1' | 'v2'): string[] {
+/** a suite's scripts; the eh suite's from its fixed list, so that listing needs no data (the gate lists before it
+ * fetches) */
+export function listScripts(suite: SpecSuite): string[] {
+  if (suite === 'eh') return [...EH_DATA.scripts];
   return readdirSync(specDir(suite))
     .filter(f => f.endsWith('.json'))
     .map(f => f.slice(0, -5))
@@ -147,6 +163,7 @@ export function parseValue(v: JsonValue): unknown {
     case 'externref':
       return s === 'null' ? null : ExternRef.of(s);
     case 'funcref':
+    case 'exnref':
       if (s === 'null') return null;
   }
   throw new Unsupported(`values of type ${v.type}`);
@@ -198,12 +215,14 @@ function valueMatches(actual: unknown, e: JsonValue): boolean {
       return s === 'null' ? actual === null : actual instanceof ExternRef && actual.value === s;
     case 'funcref':
       return s === 'null' ? actual === null : actual !== null && typeof actual === 'object';
+    case 'exnref':
+      return s === 'null' ? actual === null : actual instanceof WasmException;
   }
   return actual === parseValue(e);
 }
 
 export interface RunOptions {
-  suite: 'v1' | 'v2';
+  suite: SpecSuite;
   /** print each failure as it happens */
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA, and a module of mid with mid's verifier (default on) */
@@ -310,6 +329,16 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             );
           break;
         }
+        case 'assert_exception':
+          try {
+            act(c.action!);
+            fail(c, `${c.action!.field} returned, expected an exception`);
+          } catch (e) {
+            if (e instanceof WasmException) r.passed++;
+            else if (e instanceof Unsupported || e instanceof UnsupportedError) throw e;
+            else fail(c, `${c.action!.field} threw ${String(e)}, expected an exception`);
+          }
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           try {

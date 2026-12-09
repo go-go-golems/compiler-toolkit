@@ -22,11 +22,12 @@ import { RV32_ABI_HASH, TRAP, TRAP_MESSAGES } from '@go-go-golems/ctk-backend/rv
 import type { ImageMeta } from '@go-go-golems/ctk-backend/rv32';
 import { CompileError } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, specDir } from './runner.ts';
+import type { SpecSuite } from './runner.ts';
 import type { Command, ScriptResult } from './runner.ts';
 import { Unsupported, argBits, resultMatches } from './rv32emu.ts';
 
 export interface Rv32BoardOptions {
-  suite: 'v1' | 'v2';
+  suite: SpecSuite;
   verbose?: boolean;
   port: Port;
   /** the IR optimizations of compileRv32Image (default true; `--no-opt`) */

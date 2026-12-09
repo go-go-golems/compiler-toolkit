@@ -27,6 +27,7 @@
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
     "spec:fetch": "node src/spec/data.ts",
+    "spec:fetch-eh": "node src/spec/ehdata.ts",
     "spec": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts",
     "spec:native": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --native",
     "spec:a64": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --a64",

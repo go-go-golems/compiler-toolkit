@@ -16,7 +16,7 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   const m = decode(bytes, { features });
   validate(m, features);
   lap('decode');
-  const ir = translate(m, features);
+  const ir = translate(m, features, false);
   lap('translate');
   return compileRv32Mid(m, ir, opts, times);
 }

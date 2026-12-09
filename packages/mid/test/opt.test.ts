@@ -353,6 +353,7 @@ test('dead functions: what no export, table or live call reaches goes, and the r
   });
   const mod = module(caller('f', 1, 3), caller('g', 3, 5), leaf('h', 1), leaf('k', 7), leaf('t', 11), caller('u', 3, 2));
   const desc: WasmModule = {
+    tags: [],
     types: [], imports: [], funcs: [0, 0, 0, 0, 0, 0], tables: [], mems: [], globals: [],
     exports: [{ name: 'f', kind: 'func', index: 0 }], start: null,
     elems: [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 1 }], init: [[{ op: 'ref.func', x: 4 }]] }],

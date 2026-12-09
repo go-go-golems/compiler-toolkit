@@ -37,7 +37,7 @@ export const SPEC_DATA = {
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 /** $CTK_THIRD_PARTY, or _third_party beside the repository */
-function thirdParty(): string {
+export function thirdParty(): string {
   return process.env['CTK_THIRD_PARTY'] || join(REPO, '..', '_third_party');
 }
 

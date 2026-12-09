@@ -47,6 +47,7 @@ import * as S from './simd.ts';
 import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
 import type { FuncType, GlobalType, TableType, ValType } from './module.ts';
+import { WasmException } from './runtime.ts';
 import type { MidRuntime } from './runtime.ts';
 import { NUMERIC_FACTS, POISON, nontrapViolated, propagating, ptrAdd, stackObject, stackPointer, stackPointerMoved, staticObject, strict, ub, withFacts } from './facts.ts';
 
@@ -568,25 +569,94 @@ export const Mid = tk
       g.value = x;
     },
   })
+  .op('exn.new', {
+    args: '*',
+    attrs: { tag: 'int' },
+    effect: 'call',
+    type: 'exnref',
+    eval: (args, { tag }, ctx: MidRuntime) => new WasmException(ctx.exceptions!.tags[tag], args),
+  })
+  .op('exn.pending', {
+    effect: 'read',
+    type: 'exnref',
+    eval: (_, __, ctx: MidRuntime) => ctx.exceptions!.pending,
+  })
+  .op('exn.raise', {
+    args: 1,
+    effect: 'call',
+    result: false,
+    eval: ([exn], _, ctx: MidRuntime) => {
+      if (exn === null) trap('null exception reference');
+      ctx.exceptions!.pending = exn;
+    },
+  })
+  .op('exn.clear', {
+    attrs: { retain: 'bool' },
+    effect: 'call',
+    result: false,
+    eval: (_, __, ctx: MidRuntime) => { ctx.exceptions!.pending = null; },
+  })
+  .op('exn.match', {
+    args: 1,
+    attrs: { tag: 'int' },
+    effect: 'read',
+    type: 'i32',
+    eval: ([exn], { tag }, ctx: MidRuntime) => Number(exn.tag === ctx.exceptions!.tags[tag]),
+  })
+  .op('exn.payload', {
+    args: 1,
+    attrs: { index: 'int', ty: 'str' },
+    effect: 'read',
+    type: (v: AnyValue) => v.attrs.ty,
+    eval: ([exn], { index }) => exn.payload[index],
+  })
+  .op('exn.propagate', {
+    effect: 'call',
+    result: false,
+    eval: (_, __, ctx: MidRuntime) => {
+      const exn = ctx.exceptions!.pending;
+      ctx.exceptions!.pending = null;
+      throw exn;
+    },
+  })
   // call: `ty` lists the result types, comma separated ('' for none); several results make a tuple for `proj`
   .op('call', {
     args: '*',
-    attrs: { func: 'int', ty: 'str' },
+    attrs: { func: 'int', ty: 'str', eh: 'bool?' },
     effect: 'call',
     result: a => a.ty !== '',
     type: resultType,
-    eval: (args, { func }, ctx: MidRuntime) => callResult(ctx.call(func, args)),
+    eval: (args, { func, eh }, ctx: MidRuntime) =>
+      eh ? catchingCall(ctx, () => ctx.call(func, args)) : callResult(ctx.call(func, args)),
     format: (v: AnyValue) => `call ${funcName(v, v.attrs.func)}(${v.args.map((a: AnyValue) => a.ref).join(', ')})`,
   })
   // call_indirect(args…, i): the function at index i of the table, which must have type `sig`
   .op('call_indirect', {
     args: '*',
-    attrs: { sig: 'int', table: 'int', ty: 'str' },
+    attrs: { sig: 'int', table: 'int', ty: 'str', eh: 'bool?' },
     effect: 'call',
     result: a => a.ty !== '',
     type: resultType,
+    eval: (args, { sig, table, eh }, ctx: MidRuntime) => {
+      const index = args[args.length - 1];
+      const params = args.slice(0, -1);
+      return eh ? catchingCall(ctx, () => ctx.callIndirect(table, sig, index, params)) : callResult(ctx.callIndirect(table, sig, index, params));
+    },
+  })
+  .op('tail.call', {
+    args: '*',
+    attrs: { func: 'int' },
+    effect: 'call',
+    result: false,
+    eval: (args, { func }, ctx: MidRuntime) => ctx.tailCall!(func, args),
+  })
+  .op('tail.call_indirect', {
+    args: '*',
+    attrs: { sig: 'int', table: 'int' },
+    effect: 'call',
+    result: false,
     eval: (args, { sig, table }, ctx: MidRuntime) =>
-      callResult(ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
+      ctx.tailCallIndirect!(table, sig, args[args.length - 1], args.slice(0, -1)),
   })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
   // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address
@@ -665,9 +735,21 @@ export interface ModuleMeta {
   imports: number;
   globals: GlobalType[];
   tables: TableType[];
+  /** tag signatures, in tag index order, for Wasm exception handling */
+  tags?: FuncType[];
   /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
    * has none */
   stackPointer?: number;
+}
+
+function catchingCall(ctx: MidRuntime, call: () => unknown[]): unknown {
+  try {
+    return callResult(call());
+  } catch (error) {
+    if (!(error instanceof WasmException)) throw error;
+    ctx.exceptions!.pending = error;
+    return null;
+  }
 }
 
 /** a function's name in the IR module, for printing a call */

@@ -41,7 +41,7 @@ import { DEFAULT_ENGINES, ENGINES, loadProject, pathOf, programs as expand, proj
 import type { Engine, Project } from './manifest.ts';
 import { fetchProject } from './fetch.ts';
 import { buildCtkc, buildRef, buildRefLibc, haveReference } from './build.ts';
-import { judge, nativeModule, pool, runTask } from './run.ts';
+import { judge, nativeModule, pool, referenceModule, runTask } from './run.ts';
 import type { Raw, Task } from './run.ts';
 import { report } from './report.ts';
 import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
@@ -210,7 +210,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
     let refSo: string | null = null;
     if (b.res.ref?.ok) {
       refSo = join(b.dir, 'ref.so');
-      const err = nativeModule(b.res.ref.wasm!, refSo);
+      const err = referenceModule(b.p, b.prog, b.res.ref.wasm!, refSo);
       if (err) {
         b.res.ref = { ...b.res.ref, ok: false, error: `the native engine on the reference: ${err}`, class: 'reference build failed' };
         refSo = null;

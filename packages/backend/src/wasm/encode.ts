@@ -6,7 +6,8 @@
 // "name" section carries the functions' names.
 
 import { FC_OPS, FD_OPS, OPS } from '@go-go-golems/ctk-mid';
-import type { BlockType, Elem, Func, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import { refParts } from '@go-go-golems/ctk-mid';
+import type { BlockType, Elem, Func, FuncType, Imm, Instr, RefType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
 /** each mnemonic's opcode: its prefix byte (0 for none, 0xfc, 0xfd), its code, and the kind of its immediates */
 const BY_NAME = new Map<string, { prefix: number; code: number; imm: Imm }>();
@@ -64,8 +65,39 @@ class Out {
   }
 }
 
-const VALTYPE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
-const valType = (o: Out, t: ValType) => o.byte(VALTYPE[t]);
+const VALTYPE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 };
+function heapType(o: Out, t: RefType): void {
+  const { heap } = refParts(t);
+  if (typeof heap === 'number') o.s64(BigInt(heap));
+  else o.byte(VALTYPE[`${heap}ref`]);
+}
+function valType(o: Out, t: ValType): void {
+  if (t.startsWith('(ref ')) {
+    const ref = t as RefType;
+    o.byte(refParts(ref).nullable ? 0x63 : 0x64);
+    heapType(o, ref);
+  } else o.byte(VALTYPE[t]);
+}
+
+function groupsOf(types: FuncType[]): FuncType[][] {
+  const groups: FuncType[][] = [];
+  for (let i = 0; i < types.length;) {
+    const end = i + (types[i].declaration?.size ?? 1);
+    groups.push(types.slice(i, end));
+    i = end;
+  }
+  return groups;
+}
+function subType(o: Out, t: FuncType): void {
+  const decl = t.declaration;
+  if (decl && (!decl.final || decl.supers.length)) {
+    o.byte(decl.final ? 0x4f : 0x50);
+    o.vec(decl.supers, i => o.u32(i));
+  }
+  o.byte(0x60);
+  o.vec(t.params, p => valType(o, p));
+  o.vec(t.results, r => valType(o, r));
+}
 
 function blockType(o: Out, bt: BlockType | undefined): void {
   if (bt === null || bt === undefined) o.byte(0x40);
@@ -92,6 +124,15 @@ export function encodeInstrs(o: Out, body: Instr[]): void {
       case 'blocktype':
         blockType(o, ins.bt);
         break;
+      case 'try_table':
+        blockType(o, ins.bt);
+        o.vec(ins.catches!, c => {
+          o.byte({ catch: 0, catch_ref: 1, catch_all: 2, catch_all_ref: 3 }[c.kind]);
+          if (c.tag !== undefined) o.u32(c.tag);
+          o.u32(c.label);
+        });
+        break;
+      case 'tag':
       case 'label':
       case 'func':
       case 'local':
@@ -136,7 +177,7 @@ export function encodeInstrs(o: Out, body: Instr[]): void {
         o.vec(ins.types!, t => valType(o, t));
         break;
       case 'reftype':
-        o.byte(VALTYPE[ins.ref!]);
+        heapType(o, ins.ref!);
         break;
       case 'memory.init':
         o.u32(ins.x!);
@@ -246,10 +287,12 @@ export function encode(m: WasmModule): Uint8Array {
   };
   if (m.types.length)
     section(out, 1, o =>
-      o.vec(m.types, t => {
-        o.byte(0x60);
-        o.vec(t.params, p => valType(o, p));
-        o.vec(t.results, r => valType(o, r));
+      o.vec(groupsOf(m.types), group => {
+        if (group.length === 1) subType(o, group[0]);
+        else {
+          o.byte(0x4e);
+          o.vec(group, t => subType(o, t));
+        }
       }),
     );
   if (m.imports.length)
@@ -268,6 +311,10 @@ export function encode(m: WasmModule): Uint8Array {
         } else if (d.kind === 'memory') {
           o.byte(2);
           limits(o, d.mem.limits);
+        } else if (d.kind === 'tag') {
+          o.byte(4);
+          o.byte(0);
+          o.u32(d.type);
         } else {
           o.byte(3);
           valType(o, d.global.type);
@@ -284,6 +331,11 @@ export function encode(m: WasmModule): Uint8Array {
       }),
     );
   if (m.mems.length) section(out, 5, o => o.vec(m.mems, mm => limits(o, mm.limits)));
+  if (m.tags.length)
+    section(out, 13, o => o.vec(m.tags, t => {
+      o.byte(0);
+      o.u32(t);
+    }));
   if (m.globals.length)
     section(out, 6, o =>
       o.vec(m.globals, g => {
@@ -296,7 +348,7 @@ export function encode(m: WasmModule): Uint8Array {
     section(out, 7, o =>
       o.vec(m.exports, e => {
         o.name(e.name);
-        o.byte({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]);
+        o.byte({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]);
         o.u32(e.index);
       }),
     );

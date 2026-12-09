@@ -82,14 +82,16 @@ export const slowNotHung: Scenario = {
     sim.run();
     const retry = sim.runs.filter(r => r.family === 'realworld-rt/xz')[1];
     c.expect(sim.sched.stats.timeouts === 1 && sim.sched.stats.retries === 1, 'one timeout, one retry');
-    c.expect(!!retry && retry.items === 2, `the retry runs the ${retry?.items} runs the first attempt had not reached, not all ${family('realworld-rt/xz').items.length}`);
+    // the counts follow the suite's configured minimums (.gate.d/36-suites-realworld.ts), not this scenario
+    const all = family('realworld-rt/xz').items.length;
+    c.expect(!!retry && retry.items > 0 && retry.items < all, `the retry runs the ${retry?.items} runs the first attempt had not reached, not all ${all}`);
     c.expect(view!.verdict === 'pass', `the request passes after ${clock(took(view!))}`);
     const again = cluster({ retryTimeout: false }, { factor: job => (job.family === 'realworld-rt/xz' ? 4 : 1) });
     proveMain(again);
     let strict: RequestView | undefined;
     again.at(0, () => again.submit({ requester: 'dax', task: 'ladder-xz', event: 'checkpoint', tree: t.id, demands: ask(t, 'realworld-rt/xz') }, v => (strict = v)));
     again.run();
-    c.expect(strict!.verdict === 'fail' && strict!.failures.every(f => f.outcome === 'timeout') && strict!.failures.length === 2, `without the retry it fails with ${strict!.failures.length} runs timed out, and says so: "${strict!.failures[0]?.note}"`);
+    c.expect(strict!.verdict === 'fail' && strict!.failures.every(f => f.outcome === 'timeout') && strict!.failures.length > 0 && strict!.failures.length < all, `without the retry it fails with ${strict!.failures.length} runs timed out, and says so: "${strict!.failures[0]?.note}"`);
     return { sim, checks: c.list, notes: ['timeout'] };
   },
 };

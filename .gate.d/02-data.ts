@@ -15,7 +15,7 @@ interface Pin {
 }
 
 /** third-party data by name → its pinned sha256 (several archives: their sha256s joined), from the manifests that fetch
- * them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts, apps/c/realworld/<project>/manifest.json */
+ * them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts and ehdata.ts, apps/c/realworld/<project>/manifest.json */
 const loadIn = async (root: string, f: string): Promise<Record<string, unknown>> => (existsSync(join(root, f)) ? ((await import(pathToFileURL(join(root, f)).href)) as Record<string, unknown>) : {});
 
 async function pins(root: string): Promise<Record<string, string>> {
@@ -28,6 +28,8 @@ async function pins(root: string): Promise<Record<string, string>> {
   }
   const spec = (await load('apps/wasm/src/spec/data.ts'))['SPEC_DATA'] as Pin | undefined;
   if (spec) out['spec'] = spec.sha256;
+  const eh = (await load('apps/wasm/src/spec/ehdata.ts'))['EH_DATA'] as Pin | undefined;
+  if (eh) out['eh-spec'] = eh.sha256;
   const dir = join(root, 'apps/c/realworld');
   if (existsSync(dir))
     for (const p of readdirSync(dir).sort()) {
@@ -53,6 +55,10 @@ export default async (g: GateConfig) => {
   // $CTK_THIRD_PARTY/<SPEC_DATA.name>, which a submission looks for to say whether a host has it yet
   const spec = (await loadIn(g.root, 'apps/wasm/src/spec/data.ts'))['SPEC_DATA'] as Pin | undefined;
   g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'], ...(spec ? { dir: spec.name } : {}) });
+  // the exception-handling proposal's spec scripts, final and legacy form (CTK-032): pinned .wast files converted by
+  // pinned WASI builds of wasm-tools and wabt, run under node:wasi; $CTK_THIRD_PARTY/<EH_DATA.name>
+  const eh = (await loadIn(g.root, 'apps/wasm/src/spec/ehdata.ts'))['EH_DATA'] as Pin | undefined;
+  g.fetch({ name: 'eh-spec', what: "the WebAssembly exception-handling spec scripts (apps/wasm/src/spec/ehdata.ts)", argv: ['node', 'apps/wasm/src/spec/ehdata.ts'], ...(eh ? { dir: eh.name } : {}) });
   // ticket folders hold history (designs, diaries, one-off scripts): no workspace's code names one (refs.ts, the suite
   // check/ticket-references), so a change there reaches nothing
   g.inert(['ttmp/']);

@@ -10,12 +10,22 @@ interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; since phas
 both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, which its spec run counts as
 "unsupported".
 
+**Exception handling** (CTK-032): the decoder, the validator, the interpreter and both native backends implement the
+proposal as Wasm 3.0 standardized it (the tag section, tag imports and exports, `try_table` with its four catch
+clauses, `throw`, `throw_ref`, a nullable `exnref`), the legacy instructions (`try`, `catch`, `catch_all`, `rethrow`,
+`delegate`: what clang 18 emits for setjmp and longjmp), and the tail calls two of the proposal's scripts use. The
+default features are `WASM3`; `WASM2` and `WASM1` keep their own rules (in 2.0 the bytes EH took were malformed). RV32
+and the round trip through mid refuse a module that uses them (`UnsupportedError`). An interpreter embedder resolves a
+tag import with `{ kind: 'tag', value: tag }` and sees an uncaught exception as a `WasmException`; a native one gets
+`CTKW_UNCAUGHT` from `ctkw_call` (`src/native/runtime.h`). How it works is below, under the native runtime.
+
 ## Running it
 
 From this directory, or from the repository root (`npm test` there runs every workspace):
 
 ```sh
 npm run spec:fetch          # once: the spec suite's test data (a pinned download, below)
+npm run spec:fetch-eh       # once: the exception-handling scripts (below), for `npm run spec -- eh`
 npm test                    # type-check, unit tests and a representative part of the spec suite, twice (the second time with TK_CHECKS=1)
 npm run spec                # the whole spec suite: v1 and v2, one line per script
 npm run spec -- v2 bulk     # one suite, some scripts; -v prints every failure, --notes the refusals with another message
@@ -35,6 +45,14 @@ else of wazero is used, and nothing needs Go (`src/spec/data.ts`). v1 runs with 
 multi-value, bulk memory, reference types and SIMD. An engine that cannot run a module (`UnsupportedError`: SIMD on
 RV32, until CTK-009's later phases) has it and every command on its instance counted as "unsupported", a
 column of its own; the invalid SIMD modules are still refused by the front end and checked.
+
+The `eh` suite (`npm run spec -- eh`, not part of the default v1 and v2) is the exception-handling proposal's own
+scripts from the WebAssembly spec repository at one revision: the final form's `tag`, `throw`, `throw_ref` and
+`try_table`, and the legacy form's four (`legacy_*`), each `.wast` pinned by sha256. `npm run spec:fetch-eh` converts
+them with the pinned WASI builds of wasm-tools (the final form; wabt cannot parse `rec` or typed references) and wabt
+(the legacy form, which wasm-tools no longer parses), run under `node:wasi` with only the conversion's directory
+visible, into `$CTK_THIRD_PARTY/wasm-exceptions-…` (`CTK_EH_SPEC_DIR` names another; `src/spec/ehdata.ts`). It runs
+with the `WASM3` features; 205 assertions pass on every engine that implements EH, and 9 are text-format modules.
 
 ## Compiling to x86-64 and running natively
 
@@ -64,6 +82,20 @@ Linear memory is an 8 GiB reservation: the default build has no bounds checks an
 runtime's signal handler turns into traps. The checked build inserts `mem.check` before every access (an op of
 mid with an `eval`, so `npm run spec -- --legalize bounds` checks the pass on the interpreter); the RV32 backend
 will rely on it.
+
+**Exceptions** are control flow in mid, the same on every engine (`src/translate.ts`): a `throw` makes the exception
+pending (`exn.raise`) and jumps to the innermost handler's dispatch block, which tests the catch clauses in order and
+passes a miss outward; after a call that can throw (a `call_indirect`, or a call that can reach an import or a throw:
+a walk of the call graph), the caller tests whether an exception is pending and jumps there too. A function with no
+handler for it returns with the exception still pending. The interpreter turns a pending exception into a JavaScript
+`WasmException` at a function's boundary. Natively the pending exception is a thread-local of the runtime; tags are
+runtime objects compared by address (an imported tag is its exporter's); a payload is a heap record of 16-byte slots
+that compiled code reads and writes; `ctkw_call` reports an uncaught exception as `CTKW_UNCAUGHT` and an exception out
+of a start function fails the instantiation (`CTKW_EXCEPTION`). A record compiled code can keep (`catch_ref`, a legacy
+catch whose arm can rethrow) is reclaimed by a collection that scans the runtime's roots and, during a call, the native
+stack conservatively; references returned to the host stay for the process lifetime, and no collection runs while a
+raw C export or an exnref table or global handed to C could hold one (`src/native/runtime.c`, "exceptions"). A tail
+call returns its target to a trampoline (`ctkw_tail_invoke`), which calls it once the caller's frame is gone.
 
 ## Compiling to RV32 and running on the emulator
 

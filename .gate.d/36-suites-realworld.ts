@@ -9,8 +9,9 @@ import { ALL, at, C_CORE, COMPILER_RT, NODE, WASI_LIBC } from '#gate/lib.ts';
 
 /** per project: its minutes on uu per engine (the harness runs at most 4 of a project's runs at once; native: the
  * build and the runs; interp and rv32emu: their runs' total; both from CTK-015 phase 3's last ladder on uu,
- * 2026-12-07), and the counts it must keep, per engine (`ref` is the reference build, which runs with the native suite:
- * lua and lua-T have none, clang's setjmp). The counts are CTK-011's last runs'.
+ * 2026-12-07), and the counts it must keep, per engine (`ref` is the reference build, which runs with the native suite;
+ * since CTK-032 it includes the programs whose clang 18 build lowers setjmp to legacy Wasm exception handling). The
+ * counts are CTK-011's last runs', the references of Lua, xz and MicroPython CTK-032's.
  * A project without an entry runs with the defaults and no minimum. */
 const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Record<string, number>; timeout?: number }> = {
   cjson: { minutes: { native: 0.4, interp: 1, rv32emu: 1 }, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
@@ -22,21 +23,23 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   // run for the slow engines, which ours runs only on interp and rv32emu); since CTK-018 on wasi-libc
   doom: { minutes: { native: 1 }, expect: { native: 8, ref: 9 } },
   embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 19 } },
-  lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
+  lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 35 } },
   // CTK-024: the release's .exp tests the gcc build passes (197, and hello) as built, and (190, and hello) with a
   // collection before every allocation (micropython-gcstress, -fgc-roots' stress test); 2 of each fail (wasi-libc's
-  // working directory). micropython-nothrow's 2 runs are the only ones the reference build runs (clang's setjmp)
-  micropython: { minutes: { native: 8 }, expect: { native: 387, ref: 2 } },
+  // working directory). The reference (clang 18, its setjmp as legacy Wasm EH, CTK-032) runs all three programs: 386 of
+  // 391 pass; the 2 working-directory cases of each fail as for ctk-c, and gcstress's extmod/vfs_fat_finaliser
+  // (manifest notes)
+  micropython: { minutes: { native: 8 }, expect: { native: 387, ref: 386 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
   sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
   zlib: { minutes: { native: 0.4, interp: 1.2, rv32emu: 0.6 }, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },
   // CTK-023 (native only so far): zstd's round trips, CLI and tests; xz's round trips, test files and 16 tuktest
-  // programs, whose reference fails (tuktest's setjmp: clang's exception-handling tag section, as Lua's); chibicc's
-  // assembler text for its tests, its sources, -E and a workload
+  // programs (their reference since CTK-032: tuktest's setjmp is clang's legacy Wasm EH); chibicc's assembler text for
+  // its tests, its sources, -E and a workload
   chibicc: { minutes: { native: 1 }, expect: { native: 52, ref: 52 } },
   // xz's round-trip suite compiles liblzma 19 times through the structurizer (lzma_decode alone about 40 s natively):
   // 14 min on a busy uu (gate affected, 5f9895c), over 20 under a full gate beside Csmith; hence its own timeout
-  xz: { minutes: { native: 12 }, expect: { native: 20, ref: 4 }, timeout: 45 },
+  xz: { minutes: { native: 12 }, expect: { native: 20, ref: 20 }, timeout: 45 },
   zstd: { minutes: { native: 7 }, expect: { native: 14, ref: 14 } },
 };
 

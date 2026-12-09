@@ -141,6 +141,7 @@ export const INPUTS: [number, number, number][] = [
 export const runAll = (mod: ModuleOf<MidIR>) => INPUTS.map(args => mod.run('f', args, { fuel: 1_000_000 }));
 
 export const SHELL: WasmModule = {
+  tags: [],
   types: [{ params: ['i32', 'i32', 'i32'], results: ['i32'] }],
   imports: [],
   funcs: [0],

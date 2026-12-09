@@ -114,6 +114,7 @@ export function moduleMeta(m: WasmModule, layout: Layout32, features: Features):
       if (d.kind === 'func') return { ...base, type: d.type };
       if (d.kind === 'table') return { ...base, elem: d.table.elem, limits: d.table.limits };
       if (d.kind === 'memory') return { ...base, limits: d.mem.limits };
+      if (d.kind === 'tag') throw new Error('RV32 does not support tag imports');
       return { ...base, global: d.global };
     }),
     funcs: [...funcIdx.map(type => ({ type })), ...m.funcs.map((type, j) => ({ type, sym: funcSymbol(nIF + j) }))],
@@ -121,7 +122,10 @@ export function moduleMeta(m: WasmModule, layout: Layout32, features: Features):
     mem: memImport && memImport.desc.kind === 'memory' ? memImport.desc.mem.limits : (m.mems[0]?.limits ?? null),
     memImported: !!memImport,
     globals: m.globals.map(g => ({ type: g.type.type, mutable: g.type.mutable, init: constExpr(g.init) })),
-    exports: m.exports.map(e => ({ name: e.name, kind: e.kind, index: e.index })),
+    exports: m.exports.map(e => {
+      if (e.kind === 'tag') throw new Error('RV32 does not support tag exports');
+      return { name: e.name, kind: e.kind, index: e.index };
+    }),
     elems: m.elems.map(e => ({
       mode: e.mode,
       table: e.table,

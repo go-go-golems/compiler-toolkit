@@ -40,7 +40,7 @@ import {
   analyzeRanges,
 } from '@go-go-golems/ctk-mid';
 import type { MidIR, FuncType, ModuleMeta, ValType, Range, Ranges } from '@go-go-golems/ctk-mid';
-import { CTX, TRAP } from '../abi.ts';
+import { exnPayloadOffset, CTX, tailAdapterSymbol, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { FLOAT_ARGS, INT_ARGS, SRET } from './abi.ts';
@@ -83,7 +83,7 @@ const STORE_KIND: Record<string, string> = {
   'i32.store': '32', 'i64.store': '64', 'f32.store': 'f32', 'f64.store': 'f64',
   'i32.store8': '8', 'i32.store16': '16', 'i64.store8': '8', 'i64.store16': '16', 'i64.store32': '32',
 };
-const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', v128: 'v128' };
+const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', exnref: 'i64', v128: 'v128' };
 
 /** a precolored copy of x in register r */
 export function fixed(b: B, x: V, r: string): V {
@@ -511,6 +511,38 @@ export function makeSelect(ctx: SelectContext) {
 
   // ------------------------------------------------------------------ tables and references
   const imm32 = (b: B, x: number) => b.imm({ w: 32, value: x });
+  // The runtime header is followed by one 16-byte slot per payload field.
+  const payload = (index: number, type: string) => ({ ty: GLOBAL_KIND[type], disp: exnPayloadOffset(index), base: 'ea' });
+  op('exn.new', (v, b, args) => {
+    const exn = rtcall(b, 'ctkw_exn_new', [imm32(b, v.attrs.tag)], 'g');
+    args.forEach((arg, index) => b.hoststore(exn, arg, payload(index, v.args[index].type)));
+    return exn;
+  });
+  op('exn.pending', (_v, b) => rtcall(b, 'ctkw_exn_pending', [], 'g'));
+  op('exn.raise', (_v, b, args) => void rtcall(b, 'ctkw_exn_raise', args, ''));
+  op('exn.clear', (v, b) => void rtcall(b, 'ctkw_exn_clear', [imm32(b, Number(v.attrs.retain))], ''));
+  op('exn.match', (v, b, [exn]) => rtcall(b, 'ctkw_exn_match', [exn, imm32(b, v.attrs.tag)], 'g'));
+  op('exn.payload', (v, b, [exn]) => b.exnload(exn, payload(v.attrs.index, v.attrs.ty)));
+  op('exn.propagate', () => undefined);
+  const tailArgs = (b: B, slots: V, args: V[], types: readonly ValType[]) => {
+    let disp = 0;
+    args.forEach((arg, index) => {
+      b.hoststore(slots, arg, { ty: GLOBAL_KIND[types[index]], disp, base: 'ea' });
+      disp += 8 * wordsOf(types[index]);
+    });
+  };
+  op('tail.call', (v, b, args) => {
+    const func = v.attrs.func;
+    const adapter = func < meta.imports ? b.symaddr({ sym: tailAdapterSymbol('func', func) }) : imm32(b, 0);
+    const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func), adapter], 'g')!;
+    tailArgs(b, slots, args, meta.funcTypes[func].params);
+  });
+  op('tail.call_indirect', (v, b, args) => {
+    const { sig, table } = v.attrs;
+    const adapter = b.symaddr({ sym: tailAdapterSymbol('type', sig) });
+    const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1], adapter], 'g')!;
+    tailArgs(b, slots, args.slice(0, -1), meta.types[sig].params);
+  });
   op('table.get', (v, b, [i]) => rtcall(b, 'ctkw_table_get', [imm32(b, v.attrs.table), i], 'g'));
   op('table.set', (v, b, [i, r]) => void rtcall(b, 'ctkw_table_set', [imm32(b, v.attrs.table), i, r], ''));
   op('table.size', (v, b) => rtcall(b, 'ctkw_table_size', [imm32(b, v.attrs.table)], 'g'));

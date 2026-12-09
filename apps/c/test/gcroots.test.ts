@@ -7,13 +7,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileProgram } from '../src/index.ts';
+import { compileProgram, wasmBinary } from '../src/index.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
+import { nativeModule, referenceModule } from '../realworld/run.ts';
+import type { ProgramSpec, Project } from '../realworld/manifest.ts';
 import { runWasi } from '../src/run/interp.ts';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
@@ -69,6 +71,30 @@ test('native: roots kept with -fgc-roots=gc_collect, missed without', { skip: pr
   }
 });
 
+test("a program's reference module follows its manifest's -fgc-roots, in every runner", { skip: process.platform !== 'linux' || !hasCC ? 'needs Linux and cc' : false }, () => {
+  // tools/bench compiled clang's MicroPython without the manifest's -fgc-roots=gc_collect, so its collector freed
+  // live objects (gc_free's assertion, then a trap); the ladder and the benchmarks now both compile through referenceModule
+  const host = buildWasiHost();
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-ref-manifest-'));
+  try {
+    const input = prog('without');
+    const stack = Number(input.ir.meta.stackPointer);
+    const module = { ...input.module, exports: [...input.module.exports, { name: '__stack_pointer', kind: 'global' as const, index: stack }] };
+    const bytes = join(work, 'ref.wasm');
+    writeFileSync(bytes, wasmBinary({ ...input, module }));
+    const run = (flags: string[]) => {
+      const p = { m: { name: 'list', flags } } as unknown as Project;
+      const so = join(work, `ref${flags.length}.so`);
+      assert.equal(referenceModule(p, { name: 'list', sources: [] } as unknown as ProgramSpec, bytes, so), null);
+      return runNative(host, so, ['list']).stdout;
+    };
+    assert.equal(run(['-fgc-roots=gc_collect']), KEPT);
+    assert.match(run([]), /roots missed/);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('only calls that may reach a collector store their live values', () => {
   // the program's own volatile locals are volatile stores into slots too
   const base = stores(prog('without'));
@@ -77,6 +103,25 @@ test('only calls that may reach a collector store their live values', () => {
   assert.ok(some > 0, 'the calls into gc_alloc store their live values');
   // printf, memset and the collector's own helpers cannot reach gc_collect: fewer stores than before every call
   assert.ok(some < all, `${some} stores with -fgc-roots=gc_collect, ${all} with every call`);
+});
+
+test('native reference compilation keeps roots in Wasm locals', { skip: process.platform !== 'linux' || !hasCC ? 'needs Linux and cc' : false }, () => {
+  const host = buildWasiHost();
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-ref-gcroots-'));
+  try {
+    const input = prog('without');
+    const stack = Number(input.ir.meta.stackPointer);
+    const module = { ...input.module, exports: [...input.module.exports, { name: '__stack_pointer', kind: 'global' as const, index: stack }] };
+    const bytes = join(work, 'ref.wasm');
+    const so = join(work, 'ref.so');
+    writeFileSync(bytes, wasmBinary({ ...input, module }));
+    assert.equal(nativeModule(bytes, so, ['gc_collect']), null);
+    const run = runNative(host, so, ['list']);
+    assert.equal(run.code, 0, run.stderr);
+    assert.equal(run.stdout, KEPT);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });
 
 test('a function whose only frame is an inlined callee\'s gets a frame of its own', () => {

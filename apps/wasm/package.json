@@ -18,6 +18,22 @@
       "ctk-source": "./src/items.ts",
       "default": "./src/items.ts"
     },
+    "./wasi": {
+      "ctk-source": "./src/run/wasi-host.ts",
+      "default": "./src/run/wasi-host.ts"
+    },
+    "./run/interp": {
+      "ctk-source": "./src/run/interp.ts",
+      "default": "./src/run/interp.ts"
+    },
+    "./run/native": {
+      "ctk-source": "./src/run/native.ts",
+      "default": "./src/run/native.ts"
+    },
+    "./run/profile": {
+      "ctk-source": "./src/run/profile.ts",
+      "default": "./src/run/profile.ts"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

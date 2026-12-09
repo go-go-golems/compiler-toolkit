@@ -8,7 +8,7 @@ import { validate } from './validate.ts';
 import { translate } from './translate.ts';
 import type { TranslateOptions } from './translate.ts';
 import { Trap, trap, WASM3, checkParamFacts, funcTypes, funcTypeText, sameFuncType, WasmException } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, ProfileLayout, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
 export const PAGE = 65536;
@@ -219,6 +219,13 @@ export interface Compiled {
   module: WasmModule;
   ir: ModuleOf<MidIR>;
   features: Features;
+}
+
+/** A program in mid as the WASI runners (src/run/) take it: a module to instantiate, and where -fprofile's counters
+ * are when it was compiled with them (@go-go-golems/ctk-mid's profileMid; readProfile reads them). apps/c's lowered
+ * programs are ones (its `Lowered` extends this); so are apps/js's whole programs. */
+export interface MidProgram extends Compiled {
+  profile?: ProfileLayout;
 }
 
 export function compile(bytes: Uint8Array, features: Features = WASM3, opts: TranslateOptions = {}): Compiled {

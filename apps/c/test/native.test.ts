@@ -1,5 +1,5 @@
 // The C library's test programs (test/libc/*.c) on the native engine: ctk-c's module compiled by apps/wasm's x86-64
-// backend, linked with its runtime, run by native/wasi-host.c; the same expectations as on the interpreter
+// backend, linked with its runtime, run by apps/wasm's native WASI host; the same expectations as on the interpreter
 // (libc.test.ts), so the two engines must agree with the clang reference and with each other. Needs x86-64 Linux and
 // `cc`.
 
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram, wasmBinary } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const hasCC = (() => {

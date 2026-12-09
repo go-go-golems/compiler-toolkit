@@ -1,4 +1,4 @@
-// doom-worker.ts — Doom's host in the runner worker (CTK-028): the module ctk-c made, with apps/c's WASI host and the
+// doom-worker.ts — Doom's host in the runner worker (CTK-028): the module ctk-c made, with apps/wasm's WASI host and the
 // `ctk_dg` imports of doomgeneric_ctk.c, on a thread of its own. The page (runners.ts) shows the frames it posts.
 //
 // Why a worker: doomgeneric's D_Display melts the screen between game states (a level's start, the menu to the game,
@@ -18,7 +18,7 @@
 // From the page: { key } (doomkeys.h code | pressed << 8), { buffer } (an RGBA buffer back), { snapshot } (a profiled
 // program's counters, posted as { counters }; they also go before the exit).
 
-import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
+import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
 import { counters, profileClock } from './profile-host.ts';
 import type { RunStart } from './run-worker.ts';
 

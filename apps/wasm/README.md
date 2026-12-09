@@ -105,9 +105,28 @@ functions that cannot throw says so when it compiles: `importsThrow: false` (`Tr
 global imported or exported, a reference result of an import, a reference parameter of an export); a module that throws
 nothing has no test at all. The descriptor records the statement (`CTKW_F_NOTHROW_IMPORTS`), and `ctkw_instantiate`
 then refuses any import that is not a host function: compiled code can throw, a host's C function cannot (it has no
-instance to make an exception with). ctk-c's WASI host links only its own functions, so apps/c compiles every Wasm
+instance to make an exception with). The native WASI host (below) links only its own functions, so apps/c compiles every Wasm
 binary this way (the real-world ladder's reference builds, tools/bench's `ours`); the spec runners, the CLI and the
 interpreter do not.
+
+## Running a program as a WASI command
+
+A program in mid (`MidProgram`: the module, its functions and features, and `-fprofile`'s counter layout when it has
+one) that exports `_start` and imports `wasi_snapshot_preview1` runs as a WASI preview 1 command on three engines with
+the same stdout, stderr and exit status (134 and `wasm trap: …` on stderr for a trap). apps/c's C programs (wasi-libc
+is their C library) and apps/js's whole programs use them; until CTK-JS-009 they were apps/c's.
+
+| export | file | what |
+|---|---|---|
+| `@go-go-golems/ctk-wasm/wasi` | `src/run/wasi-host.ts` | the host: `wasiHost(opts)` bound to any linear memory (the interpreter's, the RV32 emulator's, a `WebAssembly.Memory` through `jsImports`), argv, environment, stdin, a clock, and `memFS`, an in-memory file system preopened as `/`. Node-free and imports only types, so a browser (the workbench's workers, Doom's page) loads it |
+| `@go-go-golems/ctk-wasm/run/interp` | `src/run/interp.ts` | `runWasi(prog, opts)`: the command on the interpreter, with the host. Node-free |
+| `@go-go-golems/ctk-wasm/run/native` | `src/run/native.ts` | node: `buildWasiHost(dir)` builds the runtime and the native host `ctkc-wasi` (`src/native/wasi-host.c`: the same calls in C, files in a real directory confined with `openat2`), `compileNative(prog, so)` the program to a shared object (imports that cannot throw), `runNative(host, so, args, opts)` runs it in a child process. Builds go to `out/wasi/` unless the caller names a directory |
+| `@go-go-golems/ctk-wasm/run/profile` | `src/run/profile.ts` | `-fprofile`'s clock import (`ctk_profile.clock`) and `profileOf`, the counters from a run's memory. Node-free |
+
+```ts
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+const r = runWasi(prog, { args: ['prog', 'x'], stdin: bytes });   // { code, stdout, stderr, trap? }
+```
 
 ## Compiling to RV32 and running on the emulator
 
@@ -144,7 +163,8 @@ From TypeScript: `compileRv32Image(bytes, opts)` (`src/rv32/compile.ts`, no node
 | packages/backend `src/wasm/encode.ts` | the encoder: a `WasmModule` to bytes, the decoder's inverse for all of Wasm 2.0 (tested on every spec module) |
 | packages/backend `src/wasm/` | Wasm as a target of mid (CTK-015 phase 2): `pipeline.ts` (`emitFunction`, `emitModule`), irreducible control flow made reducible (`reducible.ts`: node splitting within a budget, else a dispatch), stack operands (`stackify.ts`), out of SSA with common/regalloc.ts's unlimited classes (`locals.ts`), Ramsey's "Beyond Relooper" structuring (`structure.ts`), wasm trees (`wtree.ts`, shared with ctk-c) and their emitter (`emit.ts`) |
 | packages/backend `src/rv32/` | RV32: the legalization (`legal/`), machine ops (`ir.ts`), target (`target.ts`), selection (`select.ts`), emission (`emit.ts`), images (`module.ts`), the pipeline (`compile.ts`), the ABI (`abi.ts`), the emulator runtime (`emu.ts`), the helper library (`helpers-lib.ts`, generated) |
-| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`) |
+| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), the WASI host (`wasi-host.c`), `cc` invocations (`build.ts`) |
+| `src/run/` | a program as a WASI command: the host, the interpreter's and the native engine, `-fprofile`'s counters (above) |
 | `src/spec/native.ts` | the spec scripts on native code, one host process per script |
 | `src/cli.ts` | the command line above |
 

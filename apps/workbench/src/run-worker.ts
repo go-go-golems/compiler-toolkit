@@ -1,5 +1,5 @@
-// run-worker.ts — the program runner's worker: a Wasm module ctk-c made, on the browser's own WebAssembly, with apps/c's
-// WASI host (src/run/wasi-host.ts: argv, stdin, an in-memory file system), its output streamed to the page. A worker
+// run-worker.ts — the program runner's worker: a Wasm module ctk-c made, on the browser's own WebAssembly, with apps/wasm's
+// WASI host (@go-go-golems/ctk-wasm/wasi: argv, stdin, an in-memory file system), its output streamed to the page. A worker
 // of its own, so a long program never holds the page and Stop is terminate(). Modes:
 //   command   _start (a WASI command), then { exit }
 //   exports   call exported functions: each call is "name arg…" with integer arguments, its result printed
@@ -10,7 +10,7 @@
 // counters — before its exit and when the page asks ({ snapshot }).
 
 
-import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
+import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
 import { runDoom } from './doom-worker.ts';
 import { counters, profileClock } from './profile-host.ts';
 import type { DoomStart } from './doom-worker.ts';

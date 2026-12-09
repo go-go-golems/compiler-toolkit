@@ -222,3 +222,29 @@ checks-off 36, checks-on 4`, `test/apps/typed checks-off 35`. plans.json regener
 
 The ordering commit (ea3062a): the server lists a `batch: 1` suite's items longest first from the job database
 (`Recorder.itemTimes`, `longestFirst` in remote.ts) — design doc §4a, written first. Server code: after a redeploy.
+
+## 2026-12-09 — r3054: the three long suites again (8baddd5), enforced cleanly
+
+Before sending, another agent's apps/js job on main's mechanism ran on uu: j3047 test/apps/js x64, 5 workers, 544 s,
+peak 4184 MB, 3.33 cores used (a "before" sample, other work beside it). `npm run gate -- checkpoint --base origin/main
+--suites test/apps/js,test/apps/c,test/apps/wasm --detach --no-supersede` → r3054. uu was not idle: a timed run held 4
+cores (j3053) and another agent's checkpoint (realworld, stress/js-gc, test/apps/c, bench-js) ran beside it, so the
+grants stayed near the least most of the time. j3055's end: `{"exit":0,…,"enforced":{"files":532,"traced":true}}` —
+nothing outside.
+
+| job | suite | arch | workers (most) | at most at once | run s | peak RSS MB | cores used | slowest file |
+|---|---|---|---|---|---|---|---|---|
+| j3055 | test/apps/c | x64 | 4 | 4 | 272 | 4597 | 5.03 | checks-on/test/native.test.ts 157.0 s |
+| j3056 | test/apps/wasm | x64 | 7 | 5 | 72 | 2096 | 3.89 | checks-on/test/vectorize.test.ts 40.5 s |
+| j3058 | test/apps/js | x64 | 15 | 4 | 701 | 4850 | 3.59 | checks-on/test/generic.test.ts 492.9 s |
+| j3059 | test/apps/js | arm64 (bling) | 4 | 4 | 529 | 4810 | 2.88 | — |
+
+Counts (results.jsonl): apps/js 321 / 320, apps/c 223 / 223, apps/wasm 276 / 276. uu's memory every 5 s: at most 19.4
+GB used of 62.7 (7.0 GB at the start; the other agent's checkpoint included).
+
+r3054: `PASS checkpoint ctk-js-010/elastic-ws-tests (r3054) on tree e847a36613e4ccd1 after 14:23: 226 items, 226 run`;
+`test/apps/c @x64 checks-off 223 (1 skipped), checks-on 223 (1 skipped)`; `test/apps/wasm @x64 276 (2 skipped) / 276
+(2 skipped)`; `test/apps/wasm @arm64 278 / 278`; `test/apps/js @x64 321 / 320 (1 skipped)`; `test/apps/js @arm64 321
+/ 320 (1 skipped)`. j3057 (apps/wasm arm64): 88 s, granted 16 by main's scheduler on bling's 4 cores, and the job-side
+bound held: its log says `on CPUs 0,1,2,3; 56 items in batches of at most 1, 16 at once to start` and `batches: 56
+runner processes, at most 4 at once`. Before: 99 s (j2941, j2771, j2713) with 4.

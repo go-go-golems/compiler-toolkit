@@ -22,10 +22,10 @@ export default (g: GateConfig) => {
     arch: ['x64', 'arm64'],
     // measured on its first run (checkpoint r2213, the job database): 264 s on uu (x64), 115 s on bling (arm64), cpu
     // p90 1.48 and 1.0 (the C compiler beside node for the native column), peak RSS about 1 GB. CTK-JS-004: 88 tests,
-    // and every program carries the object model's runtime (553 s on the laptop, 2026-12-09); sized again from its
-    // first gate jobs
+    // and every program carries the object model's runtime: 599 s and 2.1 GB on uu, 442 s on bling (j2953, j2954,
+    // checkpoint r2930, 2026-12-09)
     jobs: 2,
-    minutes: 9,
+    minutes: 10,
     timeout: 25,
     workspaces: ['apps/js'],
     inputs: { tools: NATIVE_TOOLS },

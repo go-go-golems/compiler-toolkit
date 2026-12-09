@@ -17,6 +17,8 @@ interface TestSpec {
   arch?: Arch[];
   jobs?: number;
   minutes?: number;
+  /** its timeout in minutes (default 20) */
+  timeout?: number;
   data?: string[];
   /** data its jobs fetch first (02-data.ts, g.fetch) */
   fetch?: string[];
@@ -70,8 +72,10 @@ const TESTS: TestSpec[] = [
   // Wasm (gc.test.ts, 9 tests; its programs under stress are stress/js-gc's)
   // CTK-JS-004: 340 tests (the object model, the inspector, the library, Math); 1061 s and 4 GB on bling before the
   // whole programs ran on WebAssembly alone under TK_CHECKS (j2630, 2026-12-09); with the collector, the regex engine
-  // and two more corpus programs (regexps.js, indexed.js) 365 tests, one of them skipped with checks on
-  { ws: 'apps/js', expect: { 'checks-off': at(365), 'checks-on': at(364) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 12, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // and two more corpus programs (regexps.js, indexed.js) 365 tests, one of them skipped with checks on: 1050 s and 7.1
+  // GB on uu (j2955), 1189 s on bling (j2943), and a first job on uu stopped at the 20-minute timeout (j2942; checkpoint
+  // r2930, 2026-12-09), so its own timeout
+  { ws: 'apps/js', expect: { 'checks-off': at(365), 'checks-on': at(364) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 35, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -108,7 +112,7 @@ export default (g: GateConfig) => {
       upTo: 8,
       env: { CTK_TEST_JOBS: '{jobs}' },
       minutes: t.minutes ?? 0.3,
-      timeout: 20,
+      timeout: t.timeout ?? 20,
       workspaces: [t.ws],
       ...(t.data ? { data: t.data } : {}),
       ...(t.fetch ? { fetch: t.fetch } : {}),
@@ -148,9 +152,10 @@ export default (g: GateConfig) => {
     report: 'records',
     arch: ['x64', 'arm64'],
     jobs: 1,
-    // with the compiled columns (CTK-JS-004: every rung compiles whole), 92 s and 1.5 GB on bling (j2632, 2026-12-09)
-    minutes: 1.5,
-    timeout: 10,
+    // with the compiled columns (CTK-JS-004: every rung compiles whole), 92 s and 1.5 GB on bling (j2632, 2026-12-09);
+    // with the collector and three compiled rungs, 310 s and 2.5 GB on uu, 172 s on bling (j2949, j2950, r2930)
+    minutes: 5.5,
+    timeout: 15,
     workspaces: ['apps/js'],
     // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code
     inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },

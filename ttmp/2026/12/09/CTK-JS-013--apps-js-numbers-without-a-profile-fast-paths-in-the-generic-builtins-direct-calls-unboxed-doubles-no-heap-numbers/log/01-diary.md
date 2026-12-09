@@ -334,6 +334,88 @@ Each change, from the compiled code (step 4's census, and `asm … --whole`):
   test/apps/js,typecheck/apps/js,test/tools/gate,typecheck/tools/gate,ladder/js,bench-js,stress/js-gc` on 21d…:
   `submitted r3188: … 341 items, expected about 2 h (measured times)` (every item is new evidence after #56).
 
+## Step 8: main's #55 (trace-repl) merged; mandel, collatz and gcd beside V8
+
+- r3188 passed (`PASS checkpoint ctk-js-013/numbers (r3188) on tree 83b598df35544b53 after 13:25: 341 items, 341
+  run`; test/apps/js 381 / 380 (1 skipped) on uu and bling, test/tools/gate 266, the type-checks, ladder/js, bench-js
+  13 × 6, stress/js-gc 90, both architectures).
+- Merged origin/main (82502c2, #55) as 84346d6. One conflict, apps/js/src/whole.ts: main's `Refusal` now carries the
+  refused op's `loc` (`refuse(v, why)`), this branch's `wholeFunction` takes the number types; resolved by keeping
+  this branch's function and main's `refuse`.
+- `stages` (src/stages.ts) recorded `f#call`, which on this branch is the adapter: it now records `f#direct` when a
+  function has one (46ab6af). stages.test.ts asserted main's code for point (a `generic_binary` at offset 21, a call of
+  `GenericAdd` at 24 that `inline` removes): now `float64_mul` / `f64.mul` at 21, and the inlined-builtin test reads the
+  top level's `LdaGlobal` (LoadGlobal inlined, 9 → 54 ops); its share of sited ops is 82% there (prologue ops have no
+  instruction), so the bound is 75%. `pass 7` in both modes.
+- Captures (scripts/03-trace-capture.sh, compared with scripts/02-trace-compare.js): each program under node 22.23.5
+  with V8's tracing flags (no timing), through origin/main's apps/js (82502c2) and through this branch. Per instruction
+  with a feedback slot: V8's feedback, TurboFan's typed ops in its last graph, and our mid after the optimizer (ops
+  charged to the instruction; the calls among them).
+
+**mandel-900, point** (stage sizes, main → branch: lower 267 → 34, inline 1122 → 38, simplify 1092 → 30, gvn 1064 → 27;
+run: gvn 1065 → 93):
+
+| offset | instruction | feedback | TurboFan | main | branch |
+|---:|---|---|---|---|---|
+| 8 | `TestLessThan r2, [0]` | SignedSmall | Uint32LessThan | 193 ops; ToPrimitive×2, ToNumber×2, StringCompare | 1 op |
+| 15 | `Mul r0, [2]` | Number | (merged) | 16 ops; GenericMultiply | 1 op |
+| 21 | `Mul r1, [3]` | Number | Float64Mul | 16 ops; GenericMultiply | 1 op |
+| 24 | `Add r4, [1]` | Number | Float64Add | 141 ops; ToPrimitive×2, ToNumber×2, NumberAdd, ToString×2, StringAdd | 1 op |
+| 30 | `TestLessThanOrEqual r4, [4]` | Number | Float64LessThanOrEqual | 193 ops; … | 1 op |
+| 37 | `Mul r0, [7]` | Number | Float64Mul | 16 ops; GenericMultiply | 0 ops (merged with 15) |
+| 43 | `Mul r1, [8]` | Number | (merged) | 16 ops; GenericMultiply | 0 ops (merged with 21) |
+| 46 | `Sub r4, [6]` | Number | Float64Sub | 69 ops; ToNumber×2, NumberSubtract | 1 op |
+| 52 | `Add r4, [5]` | Number | Float64Add×2, CheckedTaggedToFloat64 | 141 ops; … | 1 op |
+| 61 | `Mul r4, [10]` | Number | Float64Add (2 * zr as zr + zr) | 16 ops; GenericMultiply | 1 op |
+| 67 | `Mul r4, [11]` | Number | Float64Mul | 15 ops; GenericMultiply | 1 op |
+| 73 | `Add r4, [9]` | Number | Float64Add×2, CheckedTaggedToFloat64 | 140 ops; … | 1 op |
+| 82 | `Inc [12]` | SignedSmall | Int32Add | 15 ops; GenericIncrement | 2 ops |
+
+The colleague's three findings on main: (1) no speculated doubles: **gone**, every arithmetic instruction is one f64
+op, from the static types alone (no feedback read); (2) products computed twice: **gone**, `zr * zr` and `zi * zi` at
+37 and 43 have no ops left: once the multiplies are pure `f64.mul`, mid's existing gvn merges them with 15 and 21, as
+TurboFan's value numbering does; (3) inlining copies whole generic builtins: **gone** for point, nothing is inlined
+because nothing is called (point#direct is itself inlined into run). The one difference left from TurboFan in point:
+`2 * zr` stays a multiply (TurboFan: `zr + zr`).
+
+**gcd-20000** (the kernel with N = 20000, so that TurboFan optimizes it):
+
+| offset | instruction | feedback | TurboFan | main | branch |
+|---:|---|---|---|---|---|
+| gcd 1 | `TestEqualStrict a1, [0]` | SignedSmall | CheckedTaggedToTaggedSigned, Int32Constant | 84 ops; StringEqual | 1 op |
+| gcd 8 | `Mod a0, [1]` | SignedSmall | CheckedTaggedSignedToInt32×3, CheckedInt32Mod×2 | 8 ops; GenericModulus | 17 ops; Float64Mod (cold) |
+| run 17 | `MulSmi.Wide [7919], [4]` | SignedSmall | CheckedInt32Mul | 17 ops; GenericMultiply | 1 op |
+| run 23 | `ModSmi.ExtraWide [1000003], [3]` | SignedSmall | CheckedInt32Mod | 17 ops; GenericModulus | 13 ops; Float64Mod (cold) |
+| run 60 | `CallUndefinedReceiver2` | MONOMORPHIC | (no typed op) | 37 ops; CallFunction | 9 ops (gcd#direct, inlined) |
+| run 68 | `BitwiseOrSmi [0], [1]` | SignedSmall | (no typed op) | 14 ops; GenericBitwiseOr | 20 ops |
+
+Why gcd got slower on uu: `a % b` is the loop's only work. V8 speculates SignedSmall and does an int32 `mod` with a
+deopt check. Main calls GenericModulus, whose Smi path is an integer division on the tagged values. This branch knows
+only that `a` and `b` are Numbers (a `%` of Numbers is a Number; `a`, `b` start as the call's arguments), so it keeps
+them as doubles and its `float64_mod` tests for two positive int32s before the `div` (17 ops: two saturating
+truncations, two conversions back, the compares). On x64 each saturating truncation is a NaN, a low and a high branch
+around `cvttsd2si` (step 5), and `b` is spilled across them; on AArch64 `fcvtzs` saturates in one instruction, and gcd
+is faster there (376 → 324 ms). The fix without a profile is a cheaper test (one range compare and a plain truncation);
+the fix with one is V8's: int32 `a` and `b` from SignedSmall feedback, a guard, no conversions.
+
+**collatz-3000, steps**:
+
+| offset | instruction | feedback | TurboFan | main | branch |
+|---:|---|---|---|---|---|
+| 4 | `TestEqualStrict a0, [0]` | SignedSmall | Word32Equal | 86 ops; StringEqual | 1 op |
+| 11 | `BitwiseAndSmi [1], [1]` | SignedSmall | CheckedTaggedSignedToInt32, Word32And×2 | 9 ops; GenericBitwiseAnd | 22 ops |
+| 23 | `ShiftRightSmi [1], [3]` | SignedSmall | Word32Sar×2 | 9 ops; GenericShiftRight | 21 ops |
+| 30 | `MulSmi [3], [5]` | SignedSmall | CheckedInt32Mul×2 | 9 ops; GenericMultiply | 1 op |
+| 33 | `AddSmi [1], [4]` | SignedSmall | CheckedInt32Add×2 | 132 ops; … NumberAdd … | 2 ops |
+| 40 | `Inc [6]` | SignedSmall | CheckedInt32Add | 8 ops; GenericIncrement | 2 ops |
+
+Why collatz is still 3–3.7× slower than V8: `x` is a phi of `x >> 1` (int32) and `3 * x + 1` (a Number: it may leave
+int32 range), so without a profile it is a double, and `x & 1` and `x >> 1` each convert it to int32 (ToInt32 of a
+double: a range test, a truncation, a slow path: 21–22 ops each, no call). V8 speculates `3 * x + 1` stays SignedSmall
+(`CheckedInt32Mul`, `CheckedInt32Add`: an overflow deopts), so x is an int32 register and `&`, `>>` are one
+instruction each. That is the profile's work (CTK-JS-012 §S1: int32 speculation with an overflow guard), not this
+ticket's.
+
 ## Playbook findings
 
 (Each rule that did not hold, each budget missed and why, each missing step; the playbook's corrections are in this

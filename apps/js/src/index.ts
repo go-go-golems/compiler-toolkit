@@ -60,3 +60,5 @@ export { callName, compileWhole, speculateWhole } from './whole.ts';
 export type { WholeProgram, WholeSpeculation } from './whole.ts';
 export { WHOLE_ENGINES, runWhole } from './engines.ts';
 export type { WholeEngine, WholeRun } from './engines.ts';
+// the number conversions' tables (runtime/conversions.rtq), registered as image objects
+import './numtables.ts';

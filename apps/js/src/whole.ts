@@ -18,6 +18,7 @@ import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-g
 import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
+import './numtables.ts';
 import { Image } from './image.ts';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';

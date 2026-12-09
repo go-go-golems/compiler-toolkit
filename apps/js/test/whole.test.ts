@@ -13,8 +13,8 @@ import { PROGRAMS, fixture } from './corpus.ts';
 
 /** the done-when's programs (design-doc/01 §9) */
 export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'coverage', 'throw', 'counter', 'logic', 'longjumps', 'nullish', 'trycatch', 'numtext', 'strmethods', 'format'];
-/** waiting for the number conversions of design-doc/01 §5.4 (pow, NumberToString of doubles, StringToNumber) */
-const WAITING = new Set(['logic', 'numtext', 'format']);
+/** waiting for StringToNumber, parseInt and parseFloat (design-doc/01 §5.4) */
+const WAITING = new Set(['numtext', 'format']);
 
 const compiled = new Map<string, WholeProgram>();
 function whole(name: string): WholeProgram {

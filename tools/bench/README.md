@@ -32,7 +32,7 @@ The options are at the top of `bench.ts`. `npm test` here runs the unit tests an
 | `clang` | clang -O2, native (the baseline) | clang -O2, native |
 | `clang-novec` | the same without auto-vectorization | |
 | `gcc` | gcc -O2 with the same flags | gcc -O2 |
-| `ours` | clang `--target=wasm32 -O2`, then our backend | clang `--target=wasm32 -O2` with ctk-c's C library, then our backend under ctk-c's WASI host |
+| `ours` | clang `--target=wasm32 -O2`, then our backend | clang `--target=wasm32 -O2` with ctk-c's C library, then our backend under apps/wasm's native WASI host |
 | `ours-checked` | the same with explicit bounds checks | |
 | `ours-novec` | `ours` without the loop vectorizer | |
 | `ours+simd`, `ours-checked+simd` | clang's `-msimd128` module, then our backend | |

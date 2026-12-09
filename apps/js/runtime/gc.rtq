@@ -1,0 +1,483 @@
+// gc.rtq — the collector (CTK-JS-005 design-doc/01 §5): Cheney's copying collector over two semispaces, a non-moving
+// image whose pointers into the heap are found through a card table, the allocator's slow path, the heap verifier and
+// the stress mode. What depends on the classes (an object's size, its tagged fields) and on the layout is generated or
+// computed in src/rtq/gc.ts and reached through the extern macros below.
+//
+// Addresses are int32 (linear memory is at most 1 GiB, so they are positive); a tagged value is read as a raw 64-bit
+// word: a Smi has its low 32 bits zero, a pointer is the object's address + 1 (low bits 01), and a forwarding word, the
+// map word of an object already copied, is the copy's tagged address + 2 (low bits 11).
+
+// ---------------------------------------------------------------- what src/rtq/gc.ts binds
+extern macro LoadWord(int32): uint64;
+extern macro StoreWord(int32, uint64): void;
+extern macro LoadInt32(int32): int32;
+extern macro StoreInt32(int32, int32): void;
+extern macro LoadByte(int32): int32;
+extern macro StoreByte(int32, int32): void;
+extern macro MemoryCopy(int32, int32, int32): void;
+extern macro MemoryFill(int32, int32, int32): void;
+extern macro MemoryGrow(int32): int32;
+extern macro WordToAddress(uint64): int32;
+extern macro AddressToWord(int32): uint64;
+extern macro StringCharsAddress(String): int32;
+extern macro HeapTop(): int32;
+extern macro SetHeapTop(int32): void;
+extern macro SetHeapLimit(int32): void;
+extern macro GcSpace(): int32;
+extern macro SetGcSpace(int32): void;
+extern macro GcSpaceEnd(): int32;
+extern macro SetGcSpaceEnd(int32): void;
+extern macro GcOther(): int32;
+extern macro SetGcOther(int32): void;
+extern macro GcOtherEnd(): int32;
+extern macro SetGcOtherEnd(int32): void;
+extern macro GcInterval(): int32;
+extern macro GcCountdown(): int32;
+extern macro SetGcCountdown(int32): void;
+extern macro RootStackBase(): int32;
+extern macro RootStackTop(): int32;
+extern macro PendingWord(): uint64;
+extern macro SetPendingWord(uint64): void;
+extern macro CollectorEnabled(): bool;
+extern macro VerifyHeapEnabled(): bool;
+extern macro ImageStart(): int32;
+extern macro ImageEnd(): int32;
+extern macro CardTable(): int32;
+extern macro CardCount(): int32;
+extern macro FirstObjectTable(): int32;
+extern macro GcScratch(): int32;
+extern macro MetaMapWord(): uint64;
+extern macro MessagesEnabled(): bool;
+// generated from the class declarations
+extern macro HeapObjectSize(int32): int32;
+extern macro EvacuateObjectFields(int32): void;
+extern macro EvacuateImageObjectFields(int32): void;
+extern macro VerifyObjectFields(int32): void;
+extern macro VerifyImageObjectFields(int32): void;
+extern macro ForEachRootObject(int32): void;
+extern macro ObjectAt(int32): HeapObject;
+extern macro GcAbort(int32): never;
+
+// ---------------------------------------------------------------- allocation
+// the allocator's slow path (lib.ts Rt.allocate's fast path bumps top below limit): the stress mode's countdown, then a
+// collection when the space is full, then a second one into the larger space the first prepared, then the bytes
+builtin AllocateRawSlow(size: int32): int32 {
+  if (!CollectorEnabled()) {
+    return AllocateByGrowing(size);
+  }
+  const interval: int32 = GcInterval();
+  if (interval != 0) {
+    const left: int32 = GcCountdown() - 1;
+    if (left <= 0) {
+      SetGcCountdown(interval);
+      CollectGarbage(0);
+    } else {
+      SetGcCountdown(left);
+    }
+  }
+  if (HeapTop() + size > GcSpaceEnd()) {
+    CollectGarbage(size);
+    if (HeapTop() + size > GcSpaceEnd()) {
+      CollectGarbage(size);
+      if (HeapTop() + size > GcSpaceEnd()) {
+        HeapExhausted();
+      }
+    }
+  }
+  const at: int32 = HeapTop();
+  SetHeapTop(at + size);
+  ResetLimit();
+  return at;
+}
+
+// the limit the inline fast path allocates below: the space's end, or in the stress mode the top itself, so that every
+// allocation takes the slow path
+macro ResetLimit(): void {
+  if (GcInterval() != 0) {
+    SetHeapLimit(HeapTop());
+  } else {
+    SetHeapLimit(GcSpaceEnd());
+  }
+}
+
+// a module without a collector (no root stack: the probes) only grows its one space at the end of memory
+macro AllocateByGrowing(size: int32): int32 {
+  const at: int32 = HeapTop();
+  const next: int32 = at + size;
+  if (next > GcSpaceEnd()) {
+    let pages: int32 = (next - GcSpaceEnd() + 65535) >> 16;
+    if (pages < 16) {
+      pages = 16;
+    }
+    if (MemoryGrow(pages) == -1) {
+      HeapExhausted();
+    }
+    SetGcSpaceEnd(GcSpaceEnd() + (pages << 16));
+    SetHeapLimit(GcSpaceEnd());
+  }
+  SetHeapTop(next);
+  return at;
+}
+
+macro HeapExhausted(): never {
+  if (MessagesEnabled()) {
+    RawMessage("ctk-js: abort: the heap is exhausted", -1);
+    RawMessage("", -1);
+  }
+  GcAbort(1);
+}
+
+// ---------------------------------------------------------------- a collection (§5.1)
+// Cheney: evacuate the roots (the root stack, the pending exception, the image's dirty cards) into the other space, then
+// scan what was copied, evacuating its fields, until the scan reaches the end of the copies; then the spaces swap, the
+// old one is zapped, and the next to-space is made large enough. `request`: the bytes an allocation is waiting for.
+builtin CollectGarbage(request: int32): void {
+  if (VerifyHeapEnabled()) {
+    VerifyHeap(0);
+  }
+  const from: int32 = GcSpace();
+  const fromEnd: int32 = GcSpaceEnd();
+  const to: int32 = GcOther();
+  const toEnd: int32 = GcOtherEnd();
+  SetHeapTop(to);
+  let r: int32 = RootStackBase();
+  const rootsEnd: int32 = RootStackTop();
+  while (r < rootsEnd) {
+    EvacuateSlot(r);
+    r = r + 8;
+  }
+  SetPendingWord(Evacuate(PendingWord()));
+  ScanDirtyCards();
+  let scan: int32 = to;
+  while (scan < HeapTop()) {
+    const size: int32 = HeapObjectSize(scan);
+    EvacuateObjectFields(scan);
+    scan = scan + size;
+  }
+  SetGcSpace(to);
+  SetGcSpaceEnd(toEnd);
+  SetGcOther(from);
+  SetGcOtherEnd(fromEnd);
+  if (VerifyHeapEnabled()) {
+    VerifyHeap(1);
+  }
+  MemoryFill(from, 241, fromEnd - from);
+  PrepareNextSpace(HeapTop() - to, toEnd - to, request);
+  ResetLimit();
+}
+
+// a word that may point into from-space (the current space while a collection runs): the copy's tagged address, the
+// object copied now if it was not yet
+macro Evacuate(w: uint64): uint64 {
+  if ((w & 1) == 0) {
+    return w;
+  }
+  const a: int32 = WordToAddress(w) - 1;
+  if (a < GcSpace() || a >= GcSpaceEnd()) {
+    return w;
+  }
+  const map: uint64 = LoadWord(a);
+  if ((map & 3) == 3) {
+    return map - 2;
+  }
+  const size: int32 = HeapObjectSize(a);
+  const copy: int32 = HeapTop();
+  // the to-space can be smaller than the survivors when memory could not grow (PrepareNextSpace keeps the older, smaller
+  // space then): abort as exhausted rather than copy past its end (PR #49 review)
+  if (copy + size > GcOtherEnd()) deferred {
+    HeapExhausted();
+  }
+  SetHeapTop(copy + size);
+  MemoryCopy(copy, a, size);
+  const t: uint64 = AddressToWord(copy) + 1;
+  StoreWord(a, t + 2);
+  return t;
+}
+
+// a tagged field (or root) at an address, updated to its copy
+builtin EvacuateSlot(slot: int32): void {
+  const w: uint64 = LoadWord(slot);
+  const n: uint64 = Evacuate(w);
+  if (n != w) {
+    StoreWord(slot, n);
+  }
+}
+
+// a tagged field of an image object: updated, and its card marked again when it still points into the heap (in
+// to-space, between the other space's bounds while the collection runs)
+builtin EvacuateImageSlot(slot: int32): void {
+  const n: uint64 = Evacuate(LoadWord(slot));
+  StoreWord(slot, n);
+  if ((n & 1) == 1) {
+    const a: int32 = WordToAddress(n) - 1;
+    if (a >= GcOther() && a < GcOtherEnd()) {
+      StoreByte(CardTable() + ((slot - ImageStart()) >> 9), 1);
+    }
+  }
+}
+
+// every dirty card of the image: cleared, then every object that intersects it has its fields evacuated (which marks the
+// cards that still point into the heap again)
+macro ScanDirtyCards(): void {
+  const n: int32 = CardCount();
+  let i: int32 = 0;
+  while (i < n) {
+    if (LoadByte(CardTable() + i) != 0) {
+      StoreByte(CardTable() + i, 0);
+      const end: int32 = ImageStart() + ((i + 1) << 9);
+      let o: int32 = LoadInt32(FirstObjectTable() + (i << 2));
+      while (o < end && o < ImageEnd()) {
+        const size: int32 = HeapObjectSize(o);
+        EvacuateImageObjectFields(o);
+        o = o + size;
+      }
+    }
+    i = i + 1;
+  }
+}
+
+// after a collection, with `live` bytes copied into a space of `size`: the next to-space holds at least the space's
+// size, twice it when the copies fill more than half, and the live bytes and the request with room to spare; a space
+// that small is a new region at the end of memory (the old ones are left unused: memory does not shrink). When memory
+// cannot grow, the next collection uses what there is: an allocation that still does not fit aborts, and so does a
+// collection whose survivors do not fit (Evacuate checks the to-space's end).
+macro PrepareNextSpace(live: int32, size: int32, request: int32): void {
+  let want: int32 = size;
+  if (live * 2 > size) {
+    want = size * 2;
+  }
+  while (want < (live + request) * 2) {
+    want = want * 2;
+  }
+  if (GcOtherEnd() - GcOther() >= want) {
+    return;
+  }
+  const pages: int32 = (want + 65535) >> 16;
+  const old: int32 = MemoryGrow(pages);
+  if (old == -1) {
+    return;
+  }
+  SetGcOther(old << 16);
+  SetGcOtherEnd((old << 16) + want);
+}
+
+// ---------------------------------------------------------------- the heap verifier (§5.6)
+// Walks the roots region, the image and the current space object by object, and checks: (1) every object is 8-aligned
+// and its map word points to a Map whose map is the meta map; (2) every tagged field is a Smi or points to the start of
+// an object of the roots, the image or the current space; (3) no word is a forwarding word, none points into the other
+// space; (4) each object keeps its class's invariants (CTK-JS-003's VerifyString on a string, VerifyDictionary on a
+// receiver's properties), checked once rules 1 to 3 hold for every object, since the invariants follow fields; (5) an
+// image field that points into the heap is on a dirty card; (6) every word of the root stack is a Smi or a valid
+// pointer, and so is the pending exception. Object starts are recorded first in two bitmaps (one bit per 8 bytes:
+// one for addresses below the image's end, one for the current space), written into the other space, which is free
+// before a collection and holds only garbage after one. `phase`: 0 before a collection, 1 after.
+builtin VerifyHeap(phase: int32): void {
+  const imageBits: int32 = VerifyBitmaps();
+  const spaceBits: int32 = imageBits + ImageBitmapBytes();
+  const spaceBytes: int32 = ((GcSpaceEnd() - GcSpace()) >> 6) + 8;
+  if (spaceBits + spaceBytes > GcOtherEnd()) {
+    VerifyFailed(0, phase);
+  }
+  MemoryFill(imageBits, 0, spaceBits + spaceBytes - imageBits);
+  // the starts
+  ForEachRootObject(0);
+  let o: int32 = ImageStart();
+  while (o < ImageEnd()) {
+    VerifyHeader(o);
+    MarkStart(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = GcSpace();
+  while (o < HeapTop()) {
+    VerifyHeader(o);
+    MarkStart(o);
+    o = o + HeapObjectSize(o);
+  }
+  // the fields
+  ForEachRootObject(1);
+  o = ImageStart();
+  while (o < ImageEnd()) {
+    VerifyImageObjectFields(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = GcSpace();
+  while (o < HeapTop()) {
+    VerifyObjectFields(o);
+    o = o + HeapObjectSize(o);
+  }
+  let r: int32 = RootStackBase();
+  while (r < RootStackTop()) {
+    VerifySlot(r);
+    r = r + 8;
+  }
+  VerifyWord(PendingWord(), -1);
+  // the invariants
+  ForEachRootObject(2);
+  o = ImageStart();
+  while (o < ImageEnd()) {
+    VerifyInvariants(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = GcSpace();
+  while (o < HeapTop()) {
+    VerifyInvariants(o);
+    o = o + HeapObjectSize(o);
+  }
+}
+
+// rule 4: the invariants of the object at o, by its class (CTK-JS-004's VerifyObject joins here)
+builtin VerifyInvariants(o: int32): void {
+  typeswitch (ObjectAt(o)) {
+    case (s: String): {
+      if (!VerifyString(s)) {
+        VerifyFailed(4, o);
+      }
+    }
+    case (r: JSReceiver): {
+      if (!VerifyDictionary(r.properties)) {
+        VerifyFailed(4, o);
+      }
+    }
+    case (HeapObject): {}
+  }
+}
+
+// a root object: which 0 checks its header and records its start, 1 checks its fields, 2 its invariants
+builtin VerifyRootObject(o: int32, which: int32): void {
+  if (which == 0) {
+    VerifyHeader(o);
+    MarkStart(o);
+  } else if (which == 1) {
+    VerifyObjectFields(o);
+  } else {
+    VerifyInvariants(o);
+  }
+}
+
+macro VerifyBitmaps(): int32 {
+  return GcOther();
+}
+// the bytes of the bitmap of the addresses below the image's end, a multiple of 8
+macro ImageBitmapBytes(): int32 {
+  return ((ImageEnd() >> 6) + 8) & -8;
+}
+
+// the bit of an object start: below the image's end in the first bitmap, in the current space in the second
+macro StartBit(a: int32): int32 {
+  if (a < ImageEnd()) {
+    return a >> 3;
+  }
+  return (ImageBitmapBytes() << 3) + ((a - GcSpace()) >> 3);
+}
+macro MarkStart(a: int32): void {
+  const bit: int32 = StartBit(a);
+  const at: int32 = VerifyBitmaps() + (bit >> 3);
+  StoreByte(at, LoadByte(at) | (1 << (bit & 7)));
+}
+macro IsStart(a: int32): bool {
+  const bit: int32 = StartBit(a);
+  return (LoadByte(VerifyBitmaps() + (bit >> 3)) & (1 << (bit & 7))) != 0;
+}
+
+// rule 1, and rule 3 for the map word
+macro VerifyHeader(o: int32): void {
+  if ((o & 7) != 0) {
+    VerifyFailed(1, o);
+  }
+  const map: uint64 = LoadWord(o);
+  if ((map & 3) != 1) {
+    VerifyFailed(3, o);
+  }
+  if (LoadWord(WordToAddress(map) - 1) != MetaMapWord()) {
+    VerifyFailed(1, o);
+  }
+}
+
+// rules 2 and 3 for a word found at `at` (-1: a global)
+macro VerifyWord(w: uint64, at: int32): void {
+  if ((w & 4294967295) == 0) {
+    return;
+  }
+  if ((w & 3) != 1) {
+    VerifyFailed(3, at);
+  }
+  if ((w >> 32) != 0) {
+    VerifyFailed(2, at);
+  }
+  const a: int32 = WordToAddress(w) - 1;
+  if (a < ImageEnd()) {
+    if (!IsStart(a)) {
+      VerifyFailed(2, at);
+    }
+    return;
+  }
+  if (a >= GcSpace() && a < HeapTop()) {
+    if (!IsStart(a)) {
+      VerifyFailed(2, at);
+    }
+    return;
+  }
+  VerifyFailed(2, at);
+}
+
+builtin VerifySlot(slot: int32): void {
+  VerifyWord(LoadWord(slot), slot);
+}
+
+// rule 5: an image field that points into the heap is on a dirty card
+builtin VerifyImageSlot(slot: int32): void {
+  const w: uint64 = LoadWord(slot);
+  VerifyWord(w, slot);
+  if ((w & 3) == 1 && slot >= ImageStart()) {
+    const a: int32 = WordToAddress(w) - 1;
+    if (a >= GcSpace() && a < HeapTop() && LoadByte(CardTable() + ((slot - ImageStart()) >> 9)) == 0) {
+      VerifyFailed(5, slot);
+    }
+  }
+}
+
+// "ctk-js: heap verifier: rule R at A" on standard error, then an abort (7) that allocates nothing
+macro VerifyFailed(rule: int32, at: int32): never {
+  if (MessagesEnabled()) {
+    RawMessage("ctk-js: heap verifier: broken rule ", rule);
+    RawMessage(" at address ", at);
+    RawMessage("", -1);
+  }
+  GcAbort(7);
+}
+
+// ---------------------------------------------------------------- messages that allocate nothing
+// append an image string's characters and, unless n is -1, n in decimal, to the line being written in the scratch area;
+// an empty string with n = -1 ends the line and writes it (FdWrite to standard error, the iovec in the scratch area)
+macro RawMessage(s: String, n: int32): void {
+  const buf: int32 = GcScratch() + 16;
+  let at: int32 = buf + LoadInt32(GcScratch() + 12);
+  MemoryCopy(at, StringCharsAddress(s), s.length);
+  at = at + s.length;
+  if (n >= 0) {
+    let v: int32 = n;
+    let digits: int32 = 1;
+    let p: int32 = 10;
+    while (v >= p && digits < 10) {
+      p = p * 10;
+      digits = digits + 1;
+    }
+    let k: int32 = digits;
+    while (k > 0) {
+      k = k - 1;
+      StoreByte(at + k, 48 + v % 10);
+      v = v / 10;
+    }
+    at = at + digits;
+  }
+  if (n == -1 && s.length == 0) {
+    StoreByte(at, 10);
+    at = at + 1;
+    StoreInt32(GcScratch(), buf);
+    StoreInt32(GcScratch() + 4, at - buf);
+    FdWrite(2, GcScratch(), 1, GcScratch() + 8);
+    StoreInt32(GcScratch() + 12, 0);
+    return;
+  }
+  StoreInt32(GcScratch() + 12, at - buf);
+}

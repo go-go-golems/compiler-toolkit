@@ -21,7 +21,7 @@ import type { Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import type { MidProgram } from './lower/lower.ts';
+import type { MidProgram } from '@go-go-golems/ctk-wasm';
 import { selectMembers } from './link/archive.ts';
 import type { Library } from './link/archive.ts';
 export type { Library, MemberIndex } from './link/archive.ts';
@@ -34,7 +34,7 @@ export { decodeSource, preprocess, preprocessedText } from './front/pp.ts';
 export { parse } from './front/parse.ts';
 export { analyze } from './sema/sema.ts';
 export { lower } from './lower/lower.ts';
-export type { Lowered, MidProgram } from './lower/lower.ts';
+export type { Lowered } from './lower/lower.ts';
 export { link } from './link/link.ts';
 export type { Program } from './link/link.ts';
 

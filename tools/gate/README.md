@@ -91,6 +91,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 | `30-suites-c.ts` | the C corpora and wasi-libc's tests |
 | `35-suites-bench.ts` | the benchmarks' checksums |
 | `36-suites-realworld.ts` | the real-world ladder (72 suites) |
+| `37-suites-js-gc.ts` | apps/js's collector under stress (`stress/js-gc`), joined to `checkpoint` where a change reaches it |
 | `40-suites-gb.ts` | the Game Boy checks |
 | `50-campaigns.ts` | Csmith as a campaign, the timed run, two proposed families |
 | `60-inputs.ts` | what dependents read of apps/c and apps/wasm; the on-request engines |

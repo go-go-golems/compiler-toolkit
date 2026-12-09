@@ -12,7 +12,7 @@ import { compile, compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
 import { run } from '../src/run/test-host.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 
 const c = (src: string) => compile(src, 't.c', { resolve: fileResolver([]), check: true });
 const code = (src: string) => run(c(src).program).code;

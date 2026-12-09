@@ -127,6 +127,9 @@ export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   BuiltinFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
   ObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'ObjectPrototype' },
   NullPrototypeObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: null },
+  // the regular-expression engine (runtime/regexp.rtq, CTK-JS-006 design-doc/01 §5.1.1)
+  RegExpData: plain('RegExpData'),
+  RegExpCompiler: plain('RegExpCompiler'),
 };
 /** a root map's slot: a Map is 72 bytes with an i64 tagging */
 const MAP_SLOT = 72;

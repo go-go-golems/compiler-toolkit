@@ -17,6 +17,8 @@ import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects, root } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
+import { ALLOCATE_RAW_SLOW, finishGc, gcGlobals } from './gc.ts';
+import type { GcLayout, GcOptions } from './gc.ts';
 
 type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
@@ -32,18 +34,21 @@ type B = AnyBuilder & Record<string, any>;
  *   5 root_limit         the root stack's end (i32)
  *   6 abort              the reason of the last abort (i32, 0: none), exported as `abort` so that every engine can read
  *                        it after a trap (CTK-JS-002 design-doc/02 §4.6; it was global 2 there)
+ *   7…11                 the collector's (CTK-JS-005, rtq/gc.ts GC_GLOBALS): the current semispace and its end, the
+ *                        other semispace and its end, the stress mode's countdown
  */
-export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6 } as const;
+export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6, gc_space: 7, gc_space_end: 8, gc_other: 9, gc_other_end: 10, gc_countdown: 11 } as const;
 
 /** why compiled code aborted: the value of the global `abort` after its trap (the CTK-JS-002 design §4.6) */
-export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6 } as const;
+export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6, heapVerify: 7 } as const;
 export const ABORT_REASONS: Readonly<Record<number, string>> = {
-  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow (there is no collector before CTK-JS-005)',
+  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow',
   [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-JS-003 and CTK-JS-004)',
   [ABORT.boundaryValue]: 'a result that is not a number or an oddball crossed to the interpreter',
   [ABORT.rootStackOverflow]: 'the root stack overflowed (too deep a recursion)',
   [ABORT.unsupported]: 'a feature compiled code does not have yet was reached (objects and the library beyond CTK-JS-003: CTK-JS-004, CTK-JS-006)',
   [ABORT.internal]: 'an internal error of the runtime',
+  [ABORT.heapVerify]: 'the heap verifier found a broken heap (CTK-JS-005)',
 };
 
 /** the memory of a runtime module: its first size in 64 KiB pages and the most it may grow to, where the allocation
@@ -54,6 +59,8 @@ export interface MemoryPlan {
   maxPages?: number;
   start: number;
   rootStack?: { base: number; size: number };
+  /** the collector's layout (CTK-JS-005, rtq/gc.ts): made at `finish` for a module with a root stack */
+  gc?: GcLayout;
 }
 
 /** what rtq's lowering asks of a program's image (image.ts): the tagged pointer of an internalized string, of a named
@@ -91,6 +98,9 @@ export class RuntimeModule {
   image: ImageRefs | null = null;
   /** whether the program is strict code (rtq's StrictMode) */
   strict = false;
+  /** the collector's options (rtq/gc.ts): a collection every `interval` allocations (0: when the space is full), the
+   * heap verifier around each collection, the first semispace's size, the image the card table covers */
+  gc: GcOptions = {};
   /** the bytes the module's memory starts with: active data segments */
   readonly datas: { at: number; bytes: Uint8Array }[] = [];
   /** which functions the module exports (by default every one) */
@@ -158,6 +168,8 @@ export class RuntimeModule {
 
   /** the module with its description, ready for the interpreter (`context`) or the Wasm backend */
   finish(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
+    // the allocator's slow path, the collector and the root stack's overflow (gc.ts)
+    finishGc(this);
     const names = [...this.order];
     const nImports = this.imports.length;
     for (const n of names.slice(nImports)) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
@@ -197,14 +209,16 @@ function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): { type: { t
   const i32 = (value: number) => ({ type: { type: 'i32' as MidType, mutable: true }, init: [{ op: 'i32.const', value }] });
   const hole = root('the_hole');
   const rs = m.memory.rootStack ?? { base: 0, size: 0 };
+  const gc = gcGlobals(m.memory);
   return [
     i32(m.memory.start),
-    i32(m.memory.pages * PAGE),
+    i32(gc.limit),
     m.tagging.type === 'i64' ? { type: { type: 'i64', mutable: true }, init: [{ op: 'i64.const', value: BigInt(hole) }] } : i32(hole),
-    i32(0),
+    i32(gc.interval),
     i32(rs.base),
     i32(rs.base + rs.size),
     i32(0),
+    ...gc.values.map(i32),
   ];
 }
 
@@ -212,15 +226,29 @@ function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): { type: { t
  * functions (a module of a RuntimeModule: by default one page, as the probes use) */
 export function interpreterContext(ir: ModuleOf<MidIR>, names: string[], m?: RuntimeModule): MidRuntime & { dv: DataView } {
   const memory = m?.memory ?? { pages: 1, start: LAYOUT.allocationStart };
-  const buf = new ArrayBuffer(memory.pages * PAGE);
-  const u8 = new Uint8Array(buf);
-  const dv = new DataView(buf);
+  let buf = new ArrayBuffer(memory.pages * PAGE);
+  let u8 = new Uint8Array(buf);
+  let dv = new DataView(buf);
+  const max = memory.maxPages ?? memory.pages;
+  /** memory.grow: a larger buffer with the same bytes (the collector takes new semispaces this way) */
+  const grow = (n: number): number => {
+    const old = buf.byteLength / PAGE;
+    if (old + n > max) return -1;
+    const next = new ArrayBuffer((old + n) * PAGE);
+    new Uint8Array(next).set(u8);
+    buf = next;
+    u8 = new Uint8Array(buf);
+    dv = new DataView(buf);
+    return old;
+  };
   const fail = (what: string) => () => {
     throw new Error(`${what} is not part of the rtq prototype`);
   };
   const ctx: MidRuntime & { dv: DataView } = {
-    dv,
-    mem0: () => ({ u8, dv, size: buf.byteLength, pages: 1, grow: () => -1, fill: fail('memory.fill'), copyWithin: fail('memory.copy') }),
+    get dv() {
+      return dv;
+    },
+    mem0: () => ({ u8, dv, size: buf.byteLength, pages: buf.byteLength / PAGE, grow, fill: (d: number, x: number, n: number) => void u8.fill(x, d, d + n), copyWithin: (d: number, from: number, n: number) => void u8.copyWithin(d, from, from + n) }),
     strictBounds: false,
     globals: moduleGlobals({ memory, tagging: m?.tagging ?? TAGGING }).map(g => ({ value: g.init[0].value })),
     stackPointer: null,
@@ -494,38 +522,23 @@ export class Rt {
     return this.allocate(this.int32(size));
   }
 
-  /** `size` bytes (an i32, a multiple of 8) from the allocation space: their address, untagged. When they do not fit, a
-   * memory that may grow grows by at least the request and at least 1 MiB (design-doc/01 §5.1); one that may not, or
-   * whose growth fails, aborts. There is no collector before CTK-JS-005. */
+  /** `size` bytes (an i32, a multiple of 8) from the allocation space: their address, untagged. The fast path bumps
+   * `top` below `limit`; otherwise the cold path calls AllocateRawSlow (gc.ts: it collects, grows, or aborts). */
   allocate(size: V): V {
     const b = this.b;
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
     const next = b['i32.add'](top, size);
     const full = this.label('heap_full');
-    const done = this.label('allocated');
+    const done = this.label('allocated', ['i32']);
     this.markCold(full);
     // past the limit, or wrapped around 2^32
     this.branchOut(b['i32.or'](b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.limit, ty: 'i32' })), b['i32.lt_u'](next, top)), full);
-    this.goto(done);
-    this.bind(full);
-    const grows = (this.module.memory.maxPages ?? this.module.memory.pages) > this.module.memory.pages;
-    if (grows) {
-      this.cold(() => {
-        const limit = b['global.get']({ global: GLOBAL.limit, ty: 'i32' });
-        const short = b['i32.sub'](next, limit);
-        const want = b['i32.shr_u'](b['i32.add'](short, this.int32(PAGE - 1)), this.int32(16));
-        const pages = b.select(want, this.int32(16), b['i32.gt_u'](want, this.int32(16)));
-        const failed = this.label('grow_failed');
-        this.branchOut(b['i32.or'](b['i32.lt_u'](next, top), b['i32.eq'](b['memory.grow'](pages), this.int32(-1))), failed);
-        b['global.set'](b['i32.add'](limit, b['i32.shl'](pages, this.int32(16))), { global: GLOBAL.limit });
-        this.goto(done);
-        this.bind(failed);
-        this.abort(ABORT.heapExhausted);
-      });
-    } else this.abort(ABORT.heapExhausted);
-    this.bind(done);
     b['global.set'](next, { global: GLOBAL.top });
-    return top;
+    this.goto(done, top);
+    this.bind(full);
+    this.module.declare(ALLOCATE_RAW_SLOW, ['i32'], ['i32']);
+    this.goto(done, this.call(ALLOCATE_RAW_SLOW, size));
+    return this.bind(done)[0];
   }
 
   // ---------------------------------------------------------------- roots, fields of any class, exceptions (CTK-JS-003)

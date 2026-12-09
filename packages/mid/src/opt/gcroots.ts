@@ -39,17 +39,59 @@
 // address the optimizer computed early, an induction variable walking an array): the collector's scan must treat a
 // pointer into an object as a reference to it (MicroPython's port does that for the shadow stack, gccollect.c).
 //
-// Run it last: after the optimizer (which could otherwise move or merge the stores, or add values live across calls
+// Run it last (the conservative mode): after the optimizer (which could otherwise move or merge the stores, or add values live across calls
 // by inlining) and before the targets, whose pipelines (legalizeMid lays out the slot area) keep the stores.
+//
+// ---------------------------------------------------------------- the precise mode (CTK-JS-005 design-doc/01 §5.3)
+//
+// A moving, precise collector (compiled JavaScript's Cheney collector) needs more: it must know which words are tagged
+// values, and the code must use the values it updated. `keepGcRoots(ir, { mode: 'precise', … })`:
+//
+//   which values    those live after a collecting call that the front end marked as roots (`isRoot`, by default the
+//                   side table GC_ROOT), closed under block parameters (a parameter one of whose incoming arguments is
+//                   a root is one) and `select`; never constants. Every word the collector reads is a root or zero.
+//   where           the root stack, a region of linear memory between globals `sp` and `limit`: a function whose
+//                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n,
+//                   calling `overflow` and trapping past `limit`) and gives them back before every way out (ret, a
+//                   tail call, exn.propagate). Each collecting call stores its k values into words 0…k-1 (volatile,
+//                   i64.store for an i64, i32.store for an i32 or ptr) and zeros into words k…n-1, so every word of the
+//                   area is written before the first call that may collect; the entry needs no fill.
+//   after the call  each value is reloaded (a volatile load of its word), and every use the call dominates on some path
+//                   uses the reload: an SSA repair with mid's SsaBuilder as an updater, each saved value a variable
+//                   defined at its definition and at each reload (block parameters where paths with and without a
+//                   reload meet). The stores before a later call are uses too, so they store the latest reload.
+//   derived values  under TK_CHECKS, a value live across a collecting call that is computed from a root by
+//                   i32.wrap_i64, i32.add or i32.sub (an untagged address into an object) and is not a root itself is
+//                   an error naming the function and the value: after a move it would point into the old copy.
+//
+// Run it first, right after lowering to mid and before the optimizer: afterwards nothing used after a collecting call
+// refers to a value defined before it (the reload is a new value, so GVN cannot merge an address computed from the old
+// value with one from the new; volatile loads are neither forwarded from the stores nor hoisted), and an inlined
+// callee brings its own reservation, saves, reloads and release. The collectors keep their names with
+// keepCollectorsCalled, as in the conservative mode.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
+import { COLD } from '../ir.ts';
 import type { MidIR, ModuleMeta } from '../ir.ts';
+import { SsaBuilder } from '../ssa.ts';
 import type { AnyBlock, AnyFn, V } from './util.ts';
+
+/** the values a front end marks as holding a tagged value (a GC root), for the precise mode */
+export const GC_ROOT = tk.attr<true>('mid.gc-root');
 
 export interface GcRootsOptions {
   /** the functions that collect, by name (meta.fnNames); none: every call may collect */
   collectors?: string[];
+  /** 'conservative' (the default): every value that may hold a pointer, stored into a frame slot area, never reloaded;
+   * 'precise': the roots only, on a root stack, reloaded after each collecting call (the header) */
+  mode?: 'conservative' | 'precise';
+  /** precise: the values that hold roots (closed under block parameters and select by the pass); default GC_ROOT */
+  isRoot?: (v: V) => boolean;
+  /** precise: the root stack, by its globals (i32 addresses): `sp` its top, `limit` its end; `overflow` names a
+   * function () → () called before the trap when a reservation would pass `limit` (none: only the trap) */
+  rootStack?: { sp: number; limit: number; overflow?: string };
 }
 
 export interface GcRootsStats {
@@ -59,6 +101,8 @@ export interface GcRootsStats {
   /** functions that got a slot area, and the largest one, in bytes */
   functions: number;
   maxBytes: number;
+  /** precise: the reloads made after the calls */
+  reloads: number;
 }
 
 /** the types of the values that may hold a pointer, and their size in the slot area */
@@ -100,6 +144,18 @@ function reaching(ir: ModuleOf<MidIR>, collectors: string[]): Set<number> {
   for (const i of indirect) add(i);
   while (work.length) for (const c of callers.get(work.pop()!) ?? []) add(c);
   return out;
+}
+
+/** whether a call may reach a collector: an indirect call always, an import never, a direct call when its callee
+ * reaches one of `collectors` (any, when none is named) */
+function collecting(ir: ModuleOf<MidIR>, collectors: string[]): (c: V) => boolean {
+  const reach = collectors.length ? reaching(ir, collectors) : null;
+  const meta = ir.meta as ModuleMeta;
+  return c => {
+    if (c.kind === 'call_indirect') return true;
+    const f = c.attrs.func as number;
+    return f >= meta.imports && (reach === null || reach.has(f));
+  };
 }
 
 /** the values live after each call in `calls` (block-parameter SSA liveness, to a fixpoint over the blocks) */
@@ -170,15 +226,9 @@ export function keepCollectorsCalled(ir: ModuleOf<MidIR>, collectors: string[]):
  * `ir` in place; returns what it did.
  */
 export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcRootsStats {
-  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0 };
-  const collectors = opts.collectors ?? [];
-  const reach = collectors.length ? reaching(ir, collectors) : null;
-  const meta = ir.meta as ModuleMeta;
-  const mayCollect = (c: V): boolean => {
-    if (c.kind === 'call_indirect') return true;
-    const f = c.attrs.func as number;
-    return f >= meta.imports && (reach === null || reach.has(f));
-  };
+  if (opts.mode === 'precise') return keepPreciseRoots(ir, opts);
+  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0, reloads: 0 };
+  const mayCollect = collecting(ir, opts.collectors ?? []);
   for (const fn of ir.fns as AnyFn[]) {
     const calls = new Set((fn.values() as V[]).filter(v => CALLS.has(v.kind) && mayCollect(v)));
     if (!calls.size) continue;
@@ -220,4 +270,214 @@ export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcR
     stats.maxBytes = Math.max(stats.maxBytes, bytes);
   }
   return stats;
+}
+
+// ---------------------------------------------------------------- the precise mode
+
+/** the exits of a function, before which its root-stack words are given back */
+const EXITS = new Set(['ret', 'tail.call', 'tail.call_indirect', 'exn.propagate']);
+const CONSTANT = new Set(['i32.const', 'i64.const']);
+
+/** the roots of a function: the values `isRoot` accepts, then every block parameter that receives a root on some edge
+ * and every select of a root, to a fixpoint; never a constant */
+function rootsOf(fn: AnyFn, isRoot: (v: V) => boolean): Set<V> {
+  const roots = new Set<V>();
+  for (const v of [...(fn.params as V[]), ...(fn.values() as V[])]) if (!CONSTANT.has(v.kind) && isRoot(v)) roots.add(v);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const blk of fn.blocks as AnyBlock[]) {
+      const t = blk.terminator as V | null;
+      if (t?.edges)
+        for (const e of t.edges as { block: AnyBlock; args: V[] }[])
+          e.args.forEach((a, i) => {
+            const p = e.block.params[i] as V;
+            if (roots.has(a) && !roots.has(p)) (roots.add(p), (changed = true));
+          });
+      for (const v of blk.values() as V[])
+        if (v.kind === 'select' && !roots.has(v) && (roots.has(v.args[0] as V) || roots.has(v.args[1] as V))) (roots.add(v), (changed = true));
+    }
+  }
+  return roots;
+}
+
+/** the untagged addresses computed from roots: i32.wrap_i64 of a root, i32.add or i32.sub of one of them (or of an i32
+ * root, with the narrow tagging) */
+function derivedFrom(fn: AnyFn, roots: Set<V>): Set<V> {
+  const derived = new Set<V>();
+  const from = (x: V) => roots.has(x) || derived.has(x);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const v of fn.values() as V[]) {
+      if (derived.has(v) || roots.has(v)) continue;
+      const hit =
+        (v.kind === 'i32.wrap_i64' && roots.has(v.args[0] as V)) ||
+        ((v.kind === 'i32.add' || v.kind === 'i32.sub') && (v.args as V[]).some(from));
+      if (hit) (derived.add(v), (changed = true));
+    }
+  }
+  return derived;
+}
+
+/**
+ * Reserve `words` root-stack words in the entry: the entry's values move to a block of their own, and the entry
+ * computes base and the new top, goes to a cold overflow block past `limit`, else sets `sp` and goes on. Before every
+ * exit, `sp` goes back to base. Returns base.
+ */
+function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; overflow?: string }, overflowFn: number | null): V {
+  const entry = fn.entry as AnyBlock;
+  const body = fn.addBlock('roots_reserved') as AnyBlock;
+  for (const v of [...(entry.values() as V[])]) if (v.kind !== 'param' && v.kind !== 'arg') v.moveTo(body);
+  const over = fn.addBlock('root_stack_overflow') as AnyBlock;
+  COLD.set(over, true);
+  const b = (fn.builder(entry) as unknown as AnyBuilder & Record<string, any>).at(entry) as AnyBuilder & Record<string, any>;
+  const base = b['global.get']({ global: rs.sp, ty: 'i32' }) as V;
+  const top = b['i32.add'](base, b['i32.const'](8 * words));
+  b.br(b['i32.gt_u'](top, b['global.get']({ global: rs.limit, ty: 'i32' })), over.to(), body.to());
+  b.at(over);
+  if (overflowFn !== null) b.call({ func: overflowFn, ty: '' });
+  b.unreachable();
+  (fn.builder(body.values()[0] as V) as unknown as Record<string, any>)['global.set'](top, { global: rs.sp });
+  for (const blk of fn.blocks as AnyBlock[])
+    for (const v of [...(blk.values() as V[])]) if (EXITS.has(v.kind)) (fn.builder(v) as unknown as Record<string, any>)['global.set'](base, { global: rs.sp });
+  return base;
+}
+
+/** what a value of the root stack is stored and loaded as */
+const wide = (x: V): boolean => x.type === 'i64';
+
+function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsStats {
+  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0, reloads: 0 };
+  const rs = opts.rootStack;
+  if (!rs) throw new Error("keepGcRoots: the precise mode needs a root stack ({ rootStack: { sp, limit } })");
+  const isRoot = opts.isRoot ?? ((v: V) => GC_ROOT.has(v));
+  const meta = ir.meta as ModuleMeta;
+  const overflowFn = rs.overflow === undefined ? null : meta.fnNames.indexOf(rs.overflow);
+  if (overflowFn === -1) throw new Error(`keepGcRoots: no function ${rs.overflow} (the root stack's overflow)`);
+  const mayCollect = collecting(ir, opts.collectors ?? []);
+  for (const fn of ir.fns as AnyFn[]) {
+    const calls = new Set((fn.values() as V[]).filter(v => CALLS.has(v.kind) && mayCollect(v)));
+    if (!calls.size) continue;
+    const roots = rootsOf(fn, isRoot);
+    const across = liveAcross(fn, calls);
+    const derived = tk.checks() ? derivedFrom(fn, roots) : null;
+    const plans: [V, V[]][] = [];
+    let words = 0;
+    for (const [c, live] of across) {
+      if (derived)
+        for (const x of live)
+          if (derived.has(x))
+            throw new Error(`keepGcRoots: in ${fn.name}, ${x.ref} (${x.kind}) is an address computed from a root and is live across the collecting call ${c.ref}: after a collection moves the object it points into the old copy`);
+      const keep = live.filter(x => roots.has(x)).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+      plans.push([c, keep]);
+      words = Math.max(words, keep.length);
+    }
+    if (!words) continue;
+    const base = reserve(fn, words, rs, overflowFn);
+    // the definitions of each saved value: the value itself, then a reload after each call that keeps it
+    const reloads = new Map<V, V[]>();
+    for (const [c, keep] of plans) {
+      const b = fn.builder(c) as unknown as Record<string, any>;
+      keep.forEach((x, i) => {
+        if (wide(x)) b['i64.store'](base, x, { offset: 8 * i, align: 3, volatile: true });
+        else b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
+        stats.stores++;
+      });
+      if (keep.length < words) {
+        const zero = b['i64.const'](0n) as V;
+        for (let i = keep.length; i < words; i++, stats.stores++) b['i64.store'](base, zero, { offset: 8 * i, align: 3, volatile: true });
+      }
+      // after the call: the reloads, in the call's block right after it
+      const blk = c.block as AnyBlock;
+      const next = (blk.values() as V[])[(blk.values() as V[]).indexOf(c) + 1];
+      const a = fn.builder(next) as unknown as Record<string, any>;
+      keep.forEach((x, i) => {
+        let r: V;
+        if (wide(x)) r = a['i64.load'](base, { offset: 8 * i, align: 3, volatile: true });
+        else {
+          r = a['i32.load'](base, { offset: 8 * i, align: 2, volatile: true });
+          if (x.type === 'ptr') r = a['ptr.fromint'](r);
+        }
+        const list = reloads.get(x) ?? [];
+        list.push(r);
+        reloads.set(x, list);
+        stats.reloads++;
+      });
+      stats.calls++;
+    }
+    repairUses(fn, reloads);
+    stats.functions++;
+    stats.maxBytes = Math.max(stats.maxBytes, 8 * words);
+  }
+  return stats;
+}
+
+/**
+ * The SSA repair: every use of a saved value reads its latest definition (the value or a reload) on the path to it,
+ * with block parameters where paths with different definitions meet (mid's SsaBuilder as an updater).
+ */
+function repairUses(fn: AnyFn, reloads: Map<V, V[]>): void {
+  const s = SsaBuilder.updater(fn);
+  const pos = (v: V): number => (v.kind === 'arg' || !v.block ? -1 : ((v.block as AnyBlock).values() as V[]).indexOf(v));
+  for (const [x, rs] of reloads) {
+    const ty = (x.type === 'ptr' ? 'ptr' : x.type) as 'i32' | 'i64' | 'ptr';
+    const k = s.addVar(ty as never);
+    // the definitions of each block, in order
+    const defs = new Map<AnyBlock, V[]>();
+    for (const d of [x, ...rs]) {
+      // a function's parameter is defined where its entry begins
+      const blk = (d.block ?? fn.entry) as AnyBlock;
+      const list = defs.get(blk) ?? [];
+      list.push(d);
+      defs.set(blk, list);
+    }
+    for (const [blk, list] of defs) {
+      list.sort((a, b) => pos(a) - pos(b));
+      s.writeVar(k, blk, list[list.length - 1]);
+    }
+    /** the variable's value where a block begins: memoized for a block that defines it (others the builder memoizes) */
+    const entryValues = new Map<AnyBlock, V>();
+    const atEntry = (blk: AnyBlock): V => {
+      if (!defs.has(blk)) return s.readVar(k, blk);
+      let v = entryValues.get(blk);
+      if (v) return s.resolve(v);
+      const edges = s.incoming.get(blk)!;
+      const preds = new Set(edges.map(e => e.t.block as AnyBlock));
+      if (preds.size === 1) v = s.readVar(k, [...preds][0]);
+      else {
+        const p = s.newVarParam(blk, k);
+        entryValues.set(blk, p);
+        s.incompleteSet.add(p);
+        for (const e of edges) {
+          const a = s.readVar(k, e.t.block as AnyBlock);
+          const edge = e.t.edges[e.k];
+          e.t.setEdge(e.k, blk.to(...edge.args, a));
+        }
+        s.incompleteSet.delete(p);
+        v = s.tryRemoveTrivial(p);
+      }
+      entryValues.set(blk, v);
+      return v;
+    };
+    /** the definition that reaches value u (a use in its block) */
+    const reaching = (u: V): V => {
+      const blk = u.block as AnyBlock;
+      if (u.spec.terminator) return s.readVar(k, blk);
+      const list = defs.get(blk);
+      if (list) {
+        const at = pos(u);
+        let best: V | null = null;
+        for (const d of list) if (pos(d) < at) best = d;
+        if (best) return best;
+      }
+      return atEntry(blk);
+    };
+    for (const u of [...(x.uses as V[])]) {
+      if (u.erased || rs.includes(u)) continue;
+      const r = s.resolve(reaching(u));
+      if (r === x) continue;
+      (u.args as V[]).forEach((a, i) => {
+        if (a === x) u.setArg(i, r);
+      });
+    }
+  }
 }

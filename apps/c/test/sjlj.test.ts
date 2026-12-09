@@ -17,9 +17,9 @@ import { CError, compileProgram } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '../src/run/interp.ts';
+import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 import { G_JTOK } from '../src/lower/layout.ts';
 

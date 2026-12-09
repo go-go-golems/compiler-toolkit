@@ -100,10 +100,13 @@ export class Image implements ImageRefs {
     this.buf = next;
     this.dv = new DataView(next);
   }
+  /** where each object of the image space starts, in order (the collector's card table needs them: rtq/gc.ts) */
+  readonly objects: number[] = [];
   /** `size` bytes of the image space (8-aligned): their address */
   private alloc(size: number): number {
     if (this.finished) throw new Error('the image is finished');
     const at = this.top;
+    this.objects.push(at);
     this.top += Math.ceil(size / 8) * 8;
     this.ensure(this.top);
     return at;

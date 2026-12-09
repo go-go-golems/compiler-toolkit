@@ -14,7 +14,7 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import type { MidType } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import { fromBoundary, toBoundary } from './boundary.ts';
+import { RESET_ROOTS, fromBoundary, toBoundary } from './boundary.ts';
 import type { IgnIR } from './ir.ts';
 import { lowerProgram } from './lower.ts';
 import type { CompiledProgram } from './lower.ts';
@@ -22,6 +22,7 @@ import { nativeInstance } from './native.ts';
 import { DECLINE } from './runtime.ts';
 import type { CompiledCode } from './runtime.ts';
 import { ABORT_REASONS, GLOBAL, interpreterContext } from './rtq/lib.ts';
+import type { GcOptions } from './rtq/gc.ts';
 
 export type EngineName = 'wasm' | 'native' | 'mid';
 
@@ -145,8 +146,8 @@ const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) ==
 
 /** Compile a program for an engine (by default WebAssembly in this process); `optimize` runs mid's optimizer first
  * (default on); `int32: false` compiles the generic versions only (lowerProgram's option). */
-export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; optimize?: boolean; int32?: boolean } = {}): Tier {
-  const program = lowerProgram(module, { int32: opts.int32 });
+export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; optimize?: boolean; int32?: boolean; gc?: GcOptions } = {}): Tier {
+  const program = lowerProgram(module, { int32: opts.int32, gc: opts.gc });
   if (opts.optimize !== false) optimizeMid(program.ir);
   const engine = engineFor(program, opts.engine ?? 'wasm');
   const stats: TierStats = { int32Calls: 0, int32Bailouts: new Map(), genericCalls: 0, declined: 0, aborts: new Map() };
@@ -174,6 +175,8 @@ export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineN
         return fromBoundary(kind, x);
       } catch (e) {
         if (e instanceof CompiledTrap) {
+          // the root-stack words the trapped call reserved (CTK-JS-005)
+          engine.invoke(RESET_ROOTS, []);
           const why = ABORT_REASONS[e.abort] ?? e.message;
           stats.aborts.set(why, (stats.aborts.get(why) ?? 0) + 1);
         }

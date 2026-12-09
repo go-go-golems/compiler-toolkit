@@ -30,7 +30,7 @@ import { compile as ctkc, wasmBinary } from '../../apps/c/src/index.ts';
 import { roundTrip } from '../../apps/wasm/src/compile.ts';
 import { fileResolver } from '../../apps/c/src/front/resolve.ts';
 import { readProgram, writeProgram } from '../../apps/c/src/run/midfile.ts';
-import type { MidProgram } from '../../apps/c/src/lower/lower.ts';
+import type { MidProgram } from '@go-go-golems/ctk-wasm';
 
 export const KERNELS: readonly Benchmark[] = benchmarks;
 

@@ -8,6 +8,7 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
+import { GC_EXTERNS } from './gc.ts';
 import { LAYOUT } from './heap.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
@@ -34,6 +35,8 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
 export const MATH_IMAGE_OBJECTS = ['TwoOverPi', 'NPio2HighWords', 'PiOver2Chunks', 'MathScratch', 'MathRandomState'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
+  // the collector's (CTK-JS-005, gc.ts)
+  ...GC_EXTERNS,
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   ...Object.fromEntries(MATH_IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis

@@ -64,7 +64,10 @@ const TESTS: TestSpec[] = [
   // conversions against the host, and whole programs (19 corpus programs compiled with the runtime and the image, run
   // as WASI commands on mid's interpreter, Wasm and native code). CPU-bound differential tests, each file twice (checks
   // off, on); 4 workers (PR #44, from the job database: node --test ran 6 to 9 files at once on uu before CTK_TEST_JOBS
-  // bounded it), about 4 minutes with CTK-JS-003's tests
+  // bounded it), about 4 minutes with CTK-JS-003's tests. CTK-JS-006: the regular-expression engine against node 22's
+  // RegExp (4 tests; mid's is skipped with checks on) and the case table against its toUpperCase/toLowerCase (2).
+  // CTK-JS-005: the precise collector on random graphs, broken heaps and a too-small to-space, on mid's interpreter and
+  // Wasm (gc.test.ts, 9 tests; its programs under stress are stress/js-gc's)
   // CTK-JS-004: 340 tests (the object model, the inspector, the library, Math); 1061 s and 4 GB on bling before the
   // whole programs ran on WebAssembly alone under TK_CHECKS (j2630, 2026-12-09)
   { ws: 'apps/js', expect: { 'checks-off': at(340), 'checks-on': at(340) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 12, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

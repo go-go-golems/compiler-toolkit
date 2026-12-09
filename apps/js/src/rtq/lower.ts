@@ -28,6 +28,7 @@ import { ABORT } from './lib.ts';
 import { CLASS_MAPS } from './heap.ts';
 import { check } from './check.ts';
 import { EXTERN_MACROS } from './externs.ts';
+import { tagged, writeBarrier } from './gc.ts';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import type { Label, Rt, RuntimeModule } from './lib.ts';
 import { parse } from './syntax.ts';
@@ -92,7 +93,8 @@ class Lowering {
   // ---------------------------------------------------------------- callables
   builtin(c: Callable, params: V[]): void {
     const env = new Env<Binding>(null);
-    c.params.forEach((p, k) => env.map.set(p.name!, { kind: 'value', v: params[k] }));
+    // a tagged parameter is a root for the collector's root pass (gc.ts)
+    c.params.forEach((p, k) => env.map.set(p.name!, { kind: 'value', v: p.type.kind === 'tagged' ? tagged(params[k]) : params[k] }));
     // a builtin that may throw propagates by returning: the exception sentinel when its result is tagged, any value
     // otherwise (its caller then tests pending_exception), design-doc/01 §5.7.1
     let propagate: Label | null = null;
@@ -161,10 +163,18 @@ class Lowering {
           const cls = this.c.fields.get(t)!;
           const o = this.expr(t.object, f);
           const v = this.expr(s.value, f);
-          rt.store(rt.at(o, layout(cls, rt.tagging).offsets.get(t.name)!), this.memType(this.type(t, true)), v);
+          const type = this.type(t, true);
+          const at = rt.at(o, layout(cls, rt.tagging).offsets.get(t.name)!);
+          rt.store(at, this.memType(type), v);
+          // a tagged field of an object that may be in the image: the collector's write barrier (gc.ts)
+          if (type.kind === 'tagged') writeBarrier(rt, at);
         } else {
+          // the value first: it may allocate, and an element's address is an untagged pointer into the object, which
+          // a collection would leave pointing into the old copy (the root pass rejects one live across a call)
+          const v = this.expr(s.value, f);
           const where = this.element(t, f);
-          rt.store(where.at, where.type, this.expr(s.value, f));
+          rt.store(where.at, where.type, v);
+          if (where.tagged) writeBarrier(rt, where.at);
         }
         return true;
       }
@@ -222,7 +232,7 @@ class Lowering {
         if (s.catch && caught) {
           rt.bind(caught);
           const env = new Env<Binding>(f.env);
-          env.map.set(s.catch.name, { kind: 'value', v: rt.takePending() });
+          env.map.set(s.catch.name, { kind: 'value', v: tagged(rt.takePending()) });
           if (rt.cold(() => this.stmt(s.catch!.body, { ...f, env }))) rt.goto((join ??= rt.label('endtry')));
         }
         s.labels.forEach((l, k) => {
@@ -314,12 +324,12 @@ class Lowering {
     return this.mid(t) as 'i32' | 'i64' | 'f64';
   }
   /** an element of an indexed field: where it is and how it is held */
-  element(e: IndexExpr, f: Frame): { at: { addr: V; offset: number }; type: 'i32' | 'i64' | 'f64' | 'u8' | 'u16' } {
+  element(e: IndexExpr, f: Frame): { at: { addr: V; offset: number }; type: 'i32' | 'i64' | 'f64' | 'u8' | 'u16'; tagged: boolean } {
     const cls = this.c.indexes.get(e)!;
     const l = layout(cls, this.rt.tagging);
     const o = this.expr(e.field.object, f);
     const i = this.expr(e.index, f);
-    return { at: this.rt.element(o, l.indexed!.offset, i, l.indexed!.elementSize), type: this.memType(l.indexed!.type) };
+    return { at: this.rt.element(o, l.indexed!.offset, i, l.indexed!.elementSize), type: this.memType(l.indexed!.type), tagged: l.indexed!.type.kind === 'tagged' };
   }
   instanceType(v: V): V {
     const map = this.c.classes.get('Map')!;
@@ -343,6 +353,11 @@ class Lowering {
     rt.store(rt.at(o, 0), rt.module.tagged, values.get('map') ?? rt.taggedConst(CLASS_MAPS[cls.name]));
     for (const k of [cls, ...ancestors(cls)])
       for (const fld of k.fields) if (fld.name !== 'map') rt.store(rt.at(o, l.offsets.get(fld.name)!), this.memType(fld.type), values.get(fld.name)!);
+    // tagged elements start as Smi zero: the collector visits them before the program writes them (the space was zapped)
+    if (l.indexed && l.indexed.type.kind === 'tagged') {
+      const n = values.get(l.indexed.length)!;
+      b['memory.fill'](b['i32.add'](at, rt.int32(l.indexed.offset)), rt.int32(0), b['i32.shl'](n, rt.int32(Math.log2(l.indexed.elementSize))));
+    }
     return o;
   }
   /** 1 when v (of type `test`'s source) passes a type test */
@@ -367,7 +382,12 @@ class Lowering {
   }
 
   // ---------------------------------------------------------------- expressions
+  /** an expression's value; one of a tagged type is marked as a root for the collector's root pass (gc.ts) */
   expr(e: Expr, f: Frame): V {
+    const v = this.value(e, f);
+    return this.c.typeOf.get(e)?.kind === 'tagged' ? tagged(v) : v;
+  }
+  value(e: Expr, f: Frame): V {
     const rt = this.rt;
     const lit = this.c.literals.get(e);
     if (lit !== undefined) return this.constant(lit, this.type(e));

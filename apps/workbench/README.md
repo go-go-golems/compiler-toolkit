@@ -21,7 +21,7 @@ Publishing the built page to slop: [PUBLISH.md](PUBLISH.md).
   chunk, `src/native.ts`, loaded on first use); lineage through the toolkit's provenance.
 - `src/libc.ts`, `build/libc-pack.ts`: ctk-c's C library (wasi-libc) as data the browser compiles against.
 - `src/page.ts`, `src/runners.ts`, `src/run-worker.ts`: the page, its runners (a WASI terminal, exported functions,
-  the SQL console, Doom in a canvas) and the worker that runs programs with apps/c's WASI host.
+  the SQL console, Doom in a canvas) and the worker that runs programs with apps/wasm's WASI host.
 - `build/`: the projects from the pinned third-party cache (`projects.ts`), esbuild bundles, the page's build, a
   static server, the smoke test and its DevTools client (`cdp.ts`, on node's WebSocket; Chromium from Playwright's
   cache or `$CHROME`).

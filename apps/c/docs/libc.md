@@ -125,9 +125,9 @@ Three engines run a command, with the same stdout, stderr and exit status; a tra
 
 | Engine | What runs the program | WASI host |
 |---|---|---|
-| `interp` | mid's interpreter ([`src/run/interp.ts`](../src/run/interp.ts)) | [`src/run/wasi-host.ts`](../src/run/wasi-host.ts) |
-| `native` | ctk-backend's x86-64 backend (AArch64 on an arm64 host), linked with its runtime into a shared object ([`src/run/native.ts`](../src/run/native.ts)) | [`native/wasi-host.c`](../native/wasi-host.c), built with `cc` |
-| `rv32emu` | ctk-backend's RV32 backend on packages/rv32's emulator ([`src/run/rv32emu.ts`](../src/run/rv32emu.ts)) | `src/run/wasi-host.ts`, on the emulated memory |
+| `interp` | mid's interpreter (apps/wasm's [`src/run/interp.ts`](../../wasm/src/run/interp.ts), `@go-go-golems/ctk-wasm/run/interp`) | apps/wasm's [`src/run/wasi-host.ts`](../../wasm/src/run/wasi-host.ts) (`@go-go-golems/ctk-wasm/wasi`) |
+| `native` | ctk-backend's x86-64 backend (AArch64 on an arm64 host), linked with its runtime into a shared object (apps/wasm's [`src/run/native.ts`](../../wasm/src/run/native.ts), `@go-go-golems/ctk-wasm/run/native`) | apps/wasm's [`src/native/wasi-host.c`](../../wasm/src/native/wasi-host.c), built with `cc` |
+| `rv32emu` | ctk-backend's RV32 backend on packages/rv32's emulator ([`src/run/rv32emu.ts`](../src/run/rv32emu.ts)) | apps/wasm's `src/run/wasi-host.ts`, on the emulated memory |
 
 The two hosts implement the preview1 calls that wasi-libc uses. Where wasi-libc depends on a host's answers they give
 wasmtime's: the rights `fd_fdstat_get` reports, `fd_fdstat_set_flags` on files only, `fd_renumber` of any two open
@@ -138,7 +138,7 @@ hosts.
 **Files.** Each host preopens one directory as fd 3, named `/`, and wasi-libc resolves absolute and relative paths
 against it (the working directory is `/`).
 
-- The interpreter and rv32emu use an in-memory file system (`memFS` in `src/run/wasi-host.ts`; it has no symbolic
+- The interpreter and rv32emu use an in-memory file system (`memFS` in `@go-go-golems/ctk-wasm/wasi`; it has no symbolic
   links), loaded from a directory before the run and written back after it by `src/run/memdir.ts`.
 - The native host uses a real directory, confined by the kernel: `openat2` with `RESOLVE_BENEATH |
   RESOLVE_NO_MAGICLINKS`. Absolute paths and `..` escapes are refused with `ENOTCAPABLE`, and a symbolic link is

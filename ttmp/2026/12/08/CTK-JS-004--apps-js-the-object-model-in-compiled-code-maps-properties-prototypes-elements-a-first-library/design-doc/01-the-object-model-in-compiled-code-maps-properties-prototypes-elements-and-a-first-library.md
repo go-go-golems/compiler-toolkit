@@ -626,3 +626,44 @@ built instead, and why. Superseded text above is left as it was written.
    recovers a literal's boilerplate from the source, which a parser without V8's natives syntax (`%HaveSameMap`)
    cannot read. The interpreter's `%HaveSameMap` compares the prototype, own keys in order with their attributes, and
    extensibility.
+
+### 13.15–13.19 The integration with the regex engine and the collector, and PR #50's review (2026-12-09)
+
+15. **§5.8, §13.13 RegExp objects on CTK-JS-006's engine.** PR #48's `runtime/regexp.rtq` is the engine (parser,
+   compiler, backtracking matcher); this ticket's RegExp objects move to `runtime/regexp-object.rtq`. A JSRegExp's
+   `data` is the engine's `RegExpData`, compiled by `RegExpCompile(pattern, flags)` when the object is made: a literal
+   (the `regexp` op passes the flags as a string) and `RegExp(pattern, flags)` throw the engine's `SyntaxError` with
+   V8's message for bad flags or a bad pattern, and also for what the engine refuses (`u`, `v`, `d`). `flags` holds
+   `data.flags` (V8's bits); `source` the escaped pattern; `new RegExp(re)` takes the pattern from `re.data.source`.
+   A literal is compiled at each evaluation (CTK-JS-006's design keeps a site's RegExpData in an image slot; that is a
+   saving of time, left to it). `RegExp.prototype.exec` is RegExpBuiltinExec on `RegExpExecRaw` (lastIndex read with
+   ToLength, used and written back with `g` and `y`; the result an array of the captures with `index`, `input` and
+   `groups`, which is `undefined`: named groups are CTK-JS-006's), and `test` is RegExpExec (an own callable `exec`
+   first). The string methods that take a regular expression stay CTK-JS-006's. RegExp.prototype's keys are in node
+   22's order (`exec` after `constructor`; `toString`, `test`, then `unicodeSets`).
+16. **CTK-JS-005's collector over the object model.** `StoreTaggedField` (§13.2) calls the collector's write barrier
+   after its store. Every heap class is declared in rtq, so the collector's generated sizes and visitors cover the new
+   ones (DescriptorArray, TransitionArray, PropertyArray, AccessorPair, AccessorInfo, PrototypeInfo and the JSObject
+   subclasses), and a JSObject's in-object slots, from its class's size to its map's `instanceSize`, are visited as
+   tagged words (`AllocateFromMap` fills them with Smi zero). The collector's image is `[LAYOUT.allocationStart, image
+   end)` with the moved layout (§13.1); its descriptor sits after the roots, below the host space at 4096. The heap
+   verifier's rule 4 checks a map's invariants (`VerifyMap`: descriptors, field indices, transitions, back pointer)
+   and an object's (`VerifyObject`, §7.1: mode, fields, properties dictionary, elements as their kind says) in place
+   of only the properties dictionary, which a fast-mode object does not have. Test harnesses with a root stack
+   (`test/math-probes.ts`) set `m.gc.image` and run the root pass as `compileWhole` does.
+17. **§5.5, §13.8 inherited elements are consulted** (PR #50's review). An assignment `o[i] = v` where `o` has no own
+   element `i` walks the prototype chain before adding one, as the named path does: a setter (an AccessorPair element
+   of a prototype) is called with the original receiver; a read-only element, or a string wrapper's character, refuses
+   (TypeError in strict code); a writable data element lets the own element be added. The last sentence of §13.8 no
+   longer holds. The walk costs a few loads per prototype on every store that adds an element (V8 skips it with its
+   "no elements" protector, a speed-up left out).
+18. **§5.5 an array's length against non-configurable elements and `writable: false`** (PR #50's review).
+   `ArraySetLength` is the specification's: a shorter length deletes elements from the end and stops above the
+   highest non-configurable one (the length set just above it, and the assignment fails: "Cannot delete property 'k'
+   of [object Array]" in strict code, `false` from `defineProperty`); a length that is not writable refuses any other
+   length. `Object.defineProperty(a, 'length', { writable: false })` normalizes the array (§13.9: attributes other than
+   the defaults are dictionary mode) and sets the length entry's read-only bit; the length stays the native accessor
+   (`ArrayLength`), and an AccessorInfo whose entry is read-only refuses a store before its setter runs. An element
+   past a read-only length is refused (`SetElement`: "Cannot assign to read only property 'length' of object '[object
+   Array]'"; `DefineDataElement`, `DefineAccessorElement`: false). A fast array's length is always writable, so the
+   check is one map-bit test on that path.

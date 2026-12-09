@@ -359,6 +359,63 @@ builtin JSHaveSameMap(a: Object, b: Object): Object {
   return SelectBooleanConstant(UnsafeCast<JSObject>(a).map == UnsafeCast<JSObject>(b).map);
 }
 
+// ---------------------------------------------------------------- the heap invariants of a map (design §7.1)
+// whether a map is consistent: its descriptors a DescriptorArray (or empty) holding at least ownDescriptors entries,
+// each keyed by an internalized string with Smi details, a field's index below numberOfFields, an accessor's value an
+// AccessorInfo or AccessorPair; numberOfFields at most ownDescriptors; its in-object slots within instanceSize; its
+// transitions undefined or a TransitionArray of (key, details, Map) triples; its back pointer undefined or a Map. It
+// allocates nothing: CTK-JS-005's heap verifier calls it on every map (rule 4).
+builtin VerifyMap(m: Map): bool {
+  const d: FixedArray = m.descriptors;
+  if (d.length != 0 && !Is<DescriptorArray>(d)) {
+    return false;
+  }
+  if (m.ownDescriptors > DescriptorCount(d) || m.numberOfFields > m.ownDescriptors) {
+    return false;
+  }
+  if (m.instanceSize != 0 && InObjectProperties(m) * TaggedSize() > m.instanceSize) {
+    return false;
+  }
+  let i: int32 = 0;
+  while (i < m.ownDescriptors) {
+    const k: Object = DescriptorKey(d, i);
+    if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k)) {
+      return false;
+    }
+    if (!Is<Smi>(d.objects[2 + 3 * i])) {
+      return false;
+    }
+    const details: int32 = DescriptorDetails(d, i);
+    if (DetailsIsField(details)) {
+      if (DetailsFieldIndex(details) >= m.numberOfFields) {
+        return false;
+      }
+    } else if (!Is<AccessorInfo>(DescriptorValue(d, i)) && !Is<AccessorPair>(DescriptorValue(d, i))) {
+      return false;
+    }
+    i = i + 1;
+  }
+  const t: Object = m.transitions;
+  if (t != UndefinedConstant()) {
+    if (!Is<TransitionArray>(t)) {
+      return false;
+    }
+    const ta: FixedArray = UnsafeCast<FixedArray>(t);
+    if (ta.length % 3 != 0) {
+      return false;
+    }
+    let j: int32 = 0;
+    while (j < ta.length) {
+      if (!Is<Map>(ta.objects[j + 2])) {
+        return false;
+      }
+      j = j + 3;
+    }
+  }
+  const back: Object = m.backPointer;
+  return back == UndefinedConstant() || Is<Map>(back);
+}
+
 // ---------------------------------------------------------------- the heap invariants of an object (design §7.1)
 // whether o is consistent: its map not deprecated; in fast mode, ownDescriptors within the descriptor array, every
 // field index below numberOfFields and numberOfFields within the in-object slots and the property array; in

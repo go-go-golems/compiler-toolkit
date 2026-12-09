@@ -8,7 +8,7 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
-import { GC_EXTERNS } from './gc.ts';
+import { GC_EXTERNS, writeBarrier } from './gc.ts';
 import { LAYOUT } from './heap.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
@@ -90,8 +90,8 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ObjectMapConstant: rt => rt.root('ObjectMap'),
   NullPrototypeObjectMapConstant: rt => rt.root('NullPrototypeObjectMap'),
   // the object model (CTK-JS-004 design-doc/01 §13.2): an object of a map's instanceSize, its words past the map Smi
-  // zero; tagged fields at offsets computed at run time (StoreTaggedField: CTK-JS-005's write barrier goes here); the
-  // roots' maps never change
+  // zero; tagged fields at offsets computed at run time (StoreTaggedField, with CTK-JS-005's write barrier); the roots'
+  // maps never change
   AllocateFromMap: (rt, [map]) => {
     const b = rt.b as unknown as Record<string, (...a: unknown[]) => V>;
     const size = rt.loadInt32Field(map, fieldOffset('Map', 'instanceSize', rt.tagging));
@@ -102,7 +102,10 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   },
   LoadTaggedField: (rt, [o, offset]) => rt.load({ addr: rt.b['i32.add'](rt.address(o), rt.b['i32.sub'](offset, rt.int32(1))), offset: 0 }, rt.module.tagged),
   StoreTaggedField: (rt, [o, offset, v]) => {
-    rt.store({ addr: rt.b['i32.add'](rt.address(o), rt.b['i32.sub'](offset, rt.int32(1))), offset: 0 }, rt.module.tagged, v);
+    const at = { addr: rt.b['i32.add'](rt.address(o), rt.b['i32.sub'](offset, rt.int32(1))), offset: 0 };
+    rt.store(at, rt.module.tagged, v);
+    // the one tagged store rtq's lowering does not see: the collector's write barrier (gc.ts)
+    writeBarrier(rt, at);
     return undefined;
   },
   TaggedSize: rt => rt.int32(rt.tagging.fieldSize),

@@ -180,7 +180,18 @@ builtin JSAllocateObjectLiteral(n0: int32): Object {
 
 // an array literal of n elements (holey when it has holes): its elements stored after, by JSStoreLiteralElement
 builtin JSAllocateArrayLiteral(n: int32, holey: bool): Object {
-  return AllocateJSArray(n, n, holey);
+  const a: JSArray = AllocateJSArray(n, n, holey);
+  if (!holey) {
+    // a packed literal's elements are undefined until stored, not holes: the array is a valid packed array while its
+    // elements are made (a nested literal allocates, and a collection's heap verifier checks it then)
+    const el: FixedArray = UnsafeCast<FixedArray>(a.elements);
+    let i: int32 = 0;
+    while (i < n) {
+      el.objects[i] = UndefinedConstant();
+      i = i + 1;
+    }
+  }
+  return a;
 }
 
 // element i of a fresh array literal (i below its length)

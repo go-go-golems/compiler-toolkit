@@ -21,6 +21,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { Image, RuntimeModule, compileRtq, runtimeSources } from '../src/index.ts';
 import { MATH_FUNCTIONS } from '../src/math.ts';
+import { keepRoots } from '../src/rtq/gc.ts';
 import type { ImageModule } from './image-harness.ts';
 
 export { MATH_FUNCTIONS };
@@ -237,9 +238,12 @@ export function mathModule(pages = 256): ImageModule {
   const { datas, end } = image.finish();
   m.datas.push(...datas);
   const base = Math.ceil(end / 8) * 8;
+  // a module that collects, as compileWhole's (CTK-JS-005): the image the card table covers, then the root pass
+  m.gc.image = { end, objects: image.objects };
   m.memory.rootStack = { base, size: 1 << 16 };
   m.memory.start = base + (1 << 16);
   const { ir, shell, names } = m.finish();
+  keepRoots(ir, m);
   ir.apply(tk.std.verifySSA);
   return { m, image, ir, shell, names };
 }

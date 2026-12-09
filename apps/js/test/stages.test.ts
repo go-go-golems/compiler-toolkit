@@ -8,7 +8,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importProgram, recordStages, translate } from '../src/index.ts';
 import type { Program, StagesFile } from '../src/index.ts';
-import { fixture } from './corpus.ts';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'trace-repl');
 
@@ -17,6 +16,12 @@ function stagesOf(listing: string, source: string, file: string): { program: Pro
   const { module, skipped } = translate(program);
   return { program, doc: recordStages({ program, module, skipped, listing, source: { file, text: source } }) };
 }
+
+/** a program of test/fixtures/trace-repl/, with its listing and source */
+const fixtureProgram = (name: string) => ({
+  listing: readFileSync(join(FIXTURES, `${name}.listing`), 'utf8'),
+  source: readFileSync(join(FIXTURES, `${name}.js`), 'utf8'),
+});
 
 const mandel = (() => {
   let got: ReturnType<typeof stagesOf> | undefined;
@@ -98,29 +103,32 @@ test("an inlined builtin's copy is charged to the call's instruction", () => {
   assert.ok(sited > 0.85, `${Math.round(sited * 100)}% of point's ops after inlining have a site`);
 });
 
+// every corpus program compiles whole (CTK-JS-004); refused.js keeps a BigInt in an object literal (CTK-JS-006)
 test('a refused function is an event at the op it stopped at', () => {
-  const f = fixture('bits.js');
-  const { program, doc } = stagesOf(f.listing, f.source, 'bits.js');
-  const ops = [...program.functions.values()].find(g => g.id === 'ops')!;
+  const f = fixtureProgram('refused');
+  const { program, doc } = stagesOf(f.listing, f.source, 'refused.js');
+  const big = [...program.functions.values()].find(g => g.id === 'big')!;
   const refused = doc.events.filter(e => e.kind === 'refused');
-  assert.deepEqual(refused.map(e => [e.type, e.fn, e.site]), [['speculate-whole', ops.key, `${ops.key}@0`]]);
-  assert.match(refused[0]!.reason, /is not compiled yet/);
-  assert.equal(doc.functions.find(g => g.key === ops.key)!.compiled, false);
-  assert.equal(doc.stages.some(s => s.track !== 'ign' && s.fn === ops.key), false, 'a refused function has no tjs or mid');
+  assert.deepEqual(refused.map(e => [e.type, e.fn, e.site]), [['speculate-whole', big.key, `${big.key}@0`]]);
+  assert.match(refused[0]!.reason, /CreateObjectLiteral .*bigint is not compiled yet/);
+  assert.equal(doc.functions.find(g => g.key === big.key)!.compiled, false);
+  assert.equal(doc.stages.some(s => s.track !== 'ign' && s.fn === big.key), false, 'a refused function has no tjs or mid');
 });
 
 // a selection (`stages <program> run`, `fns`) keeps the file self-consistent: its events are the selected functions'
 // refusals, and every site it records names a function it lists (CTK-JS-TRACE-REPL review on #55)
 test("a selection's events and sites name only functions the file lists", () => {
-  const f = fixture('bits.js');
+  const f = fixtureProgram('refused');
   const program = importProgram(f.listing, f.source);
   const { module, skipped } = translate(program);
-  const main = recordStages({ program, module, skipped, listing: f.listing, source: { file: 'bits.js', text: f.source }, fns: ['main'] });
-  assert.deepEqual(main.events, [], 'ops is refused, main is not: no event');
+  const all = recordStages({ program, module, skipped, listing: f.listing, source: { file: 'refused.js', text: f.source } });
+  assert.equal(all.events.length, 1, 'big is refused');
+  const main = recordStages({ program, module, skipped, listing: f.listing, source: { file: 'refused.js', text: f.source }, fns: ['inc'] });
+  assert.deepEqual(main.events, [], 'big is refused, inc is not: no event');
   const listed = (doc: StagesFile) => new Set(doc.functions.map(g => g.key));
   const names = (doc: StagesFile) => [...doc.stages.flatMap(s => s.ops.map(o => o.site)), ...doc.events.map(e => e.site)]
     .filter((x): x is string => x !== null).map(x => x.slice(0, x.lastIndexOf('@')));
-  for (const k of names(main)) assert.ok(listed(main).has(k), `bits.js main: a site names ${k}`);
+  for (const k of names(main)) assert.ok(listed(main).has(k), `refused.js inc: a site names ${k}`);
   // run alone. Today mid does not inline one JavaScript function into another (their calls are not direct), so run's
   // ops carry run's instructions only; once they are, an inlined op keeps its function's instruction, and that function
   // is listed (without stages of its own)

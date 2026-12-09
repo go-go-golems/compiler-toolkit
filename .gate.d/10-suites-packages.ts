@@ -60,8 +60,11 @@ const TESTS: TestSpec[] = [
   // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
   // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source,
-  // exceptions, and the corpus's boilerplates.js and exceptions.js)
-  { ws: 'apps/js', expect: { 'checks-off': at(224), 'checks-on': at(224) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // exceptions, and the corpus's boilerplates.js and exceptions.js). CPU-bound differential tests (random inputs on
+  // mid's interpreter, Wasm and native code), each file twice (checks off, on): about 5 CPU-minutes a run on bling, more
+  // on uu, where node --test ran 6 to 9 files at once before CTK_TEST_JOBS bounded it (the job database, 2026-12-09):
+  // 4 workers, about 3 minutes
+  { ws: 'apps/js', expect: { 'checks-off': at(224), 'checks-on': at(224) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 3, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -135,8 +138,9 @@ export default (g: GateConfig) => {
     report: 'records',
     arch: ['x64', 'arm64'],
     jobs: 1,
-    minutes: 2,
-    timeout: 20,
+    // 5 to 16 s for the seven rungs, about 400 MB (the job database, 2026-12-09); compiled columns will add to it
+    minutes: 0.3,
+    timeout: 10,
     workspaces: ['apps/js'],
     inputs: { own: ['package.json', 'src/**', 'ladder/**', 'tools/node22.*'], tools: ['node'] },
     fetch: ['node-22.23.5', 'js-ladder'],

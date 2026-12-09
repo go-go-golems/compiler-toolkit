@@ -25,12 +25,13 @@ const TEST_TAKES: Take[] = [
   { suites: ['typecheck/*'], when: 'reached', strength: 'required', why: 'the type-check of every workspace the change reaches' },
   { suites: ['test/*'], when: 'own', strength: 'required', why: 'the tests of the workspaces it changed, checks off and on' },
   { suites: ['spec/native', 'bench'], when: 'reached', strength: 'required', why: 'for a compiler change: the spec suites natively and the benchmarks\' checksums' },
+  { suites: ['ladder/*'], when: 'own', strength: 'required', why: "apps/js's package ladder (seconds; the measure of its progress): real npm packages against node" },
 ];
 
 const POLICY: Record<Event, EventPolicy> = {
   test: {
     sentBy: 'an agent, while iterating',
-    runs: "the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums",
+    runs: "the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums",
     take: TEST_TAKES,
     tier: null,
     mayTakeEverything: false,
@@ -45,7 +46,7 @@ const POLICY: Record<Event, EventPolicy> = {
       ...TEST_TAKES,
       { suites: ['test/*'], when: 'reached', strength: 'required', why: "the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break" },
       { suites: ['realworld/sqlite/*', 'realworld/lua/*', 'realworld/zstd/*', 'realworld/doom/*'], when: 'reached', strength: 'required', why: 'the representative real-world programs, natively, not round-tripped' },
-      { suites: ['corpus/*', 'libc-test/*', 'spec/native-checked', 'ladder/*'], when: 'own', strength: 'required', why: "the conformance corpora of a changed front end (apps/c: c-testsuite, torture, libc-test; apps/wasm: the spec suite checked; apps/js: the package ladder)" },
+      { suites: ['corpus/*', 'libc-test/*', 'spec/native-checked'], when: 'own', strength: 'required', why: "the conformance corpora of a changed front end (apps/c: c-testsuite, torture, libc-test; apps/wasm: the spec suite checked; apps/js's package ladder is already in test)" },
     ],
     tier: null,
     mayTakeEverything: false,

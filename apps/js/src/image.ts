@@ -1,4 +1,4 @@
-// image.ts — the startup heap image of a whole program (CTK-041 design-doc/01 §4 principle 2, §5.1): everything the
+// image.ts — the startup heap image of a whole program (CTK-JS-003 design-doc/01 §4 principle 2, §5.1): everything the
 // program needs before its first instruction, built here in TypeScript and emitted as data segments at fixed addresses.
 // Compiled code and the rtq runtime refer to image objects by address, as constants.
 //
@@ -58,6 +58,11 @@ export class Image implements ImageRefs {
   private readonly named = new Map<string, number>();
   private readonly numbers = new Map<string, number>();
   private finished = false;
+  /** the function table's index of a builtin (the program's module gives it: RuntimeModule.tableIndex); the image's
+   * built-in functions hold it as their code */
+  tableIndex: (builtin: string) => number = name => {
+    throw new Error(`the image has no function table: ${name}`);
+  };
 
   constructor() {
     // the roots, with null prototypes until the image's objects are known
@@ -207,6 +212,10 @@ export class Image implements ImageRefs {
     this.set(at, cls, 'properties', this.dictionary(props));
     this.set(at, cls, 'elements', root('empty_fixed_array'));
     return tag(at);
+  }
+  /** give an image object another map */
+  setMap(o: number, map: number): void {
+    this.setTagged(o - HEAP_OBJECT_TAG, 0, map);
   }
   setProperties(o: number, cls: string, props: Property[]): void {
     this.set(o - HEAP_OBJECT_TAG, cls, 'properties', this.dictionary(props));

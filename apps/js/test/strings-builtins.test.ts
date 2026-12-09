@@ -1,4 +1,4 @@
-// strings-builtins.test.ts — the string core of runtime/strings.rtq (CTK-041 design-doc/01 §5.2) against the host's
+// strings-builtins.test.ts — the string core of runtime/strings.rtq (CTK-JS-003 design-doc/01 §5.2) against the host's
 // strings, on mid's interpreter and WebAssembly: concatenation into cons strings and flattening, substrings with
 // narrowing, the hash (against classes.ts's, which the image uses), equality, order and internalization. Strings are
 // random mixes of one-byte and two-byte code units, of lengths around the cons threshold (13).

@@ -17,7 +17,7 @@
 // to global 1 (`limit`). The fixed objects are one table (fixedObjects), which the host's view and the runtime's
 // InitHeap (lib.ts) both write.
 //
-// CTK-041 (design-doc/01 §5.1) grows this to the heap of rtq's classes: the roots (ROOT_MAPS, the oddballs with the_hole
+// CTK-JS-003 (design-doc/01 §5.1) grows this to the heap of rtq's classes: the roots (ROOT_MAPS, the oddballs with the_hole
 // and exception, the empty string and fixed array) at fixed addresses from 16, the host space from 2048, a program's
 // image from 4096 (image.ts), then the root stack and the allocation space. What the roots hold is generated from the
 // classes of runtime/*.rtq (classes.ts); the comments above describe the number world's three classes.
@@ -59,7 +59,7 @@ export const SMI_MAX = TAGGING.smiMax;
 export const HEAP_OBJECT_TAG = 1;
 
 /** an Oddball's kind field (the_hole: a variable in its temporal dead zone and a deleted dictionary key; exception: the
- * sentinel a call returns when it threw, CTK-041 design-doc/01 §5.7, never a value JavaScript sees) */
+ * sentinel a call returns when it threw, CTK-JS-003 design-doc/01 §5.7, never a value JavaScript sees) */
 export const OddballKind = { undefined: 0, null: 1, true: 2, false: 3, the_hole: 4, exception: 5 } as const;
 export type OddballName = keyof typeof OddballKind;
 /** the oddballs a program can see as values */
@@ -79,7 +79,7 @@ export const FIELD = fieldsOf(TAGGING);
 export const SIZE = { heapNumber: 16, oddball: 24 } as const;
 
 /**
- * The roots: the objects at fixed addresses (CTK-041 design-doc/01 §5.1). Each map of ROOT_MAPS takes a 32-byte slot
+ * The roots: the objects at fixed addresses (CTK-JS-003 design-doc/01 §5.1). Each map of ROOT_MAPS takes a 32-byte slot
  * from 16 (a Map is 32 bytes with an i64 tagging), then each oddball a 32-byte slot, then the empty string and the empty
  * fixed array, 16 bytes each. What the objects hold (instance types, sizes) comes from rtq's classes (classes.ts); only
  * their addresses are fixed here, so that compiled code and the host can name them as constants.
@@ -303,7 +303,7 @@ export class HeapView {
     return Number(t) - HEAP_OBJECT_TAG;
   }
 
-  // ---------------------------------------------------------------- strings (CTK-041; the i64 tagging only)
+  // ---------------------------------------------------------------- strings (CTK-JS-003; the i64 tagging only)
   /** s as a new sequential string in the host space: one-byte when every code unit is at most 0xFF (design-doc/01
    * §5.2.1, invariant 1), its hash field not computed */
   string(s: string): Tagged {

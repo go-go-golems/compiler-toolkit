@@ -1,5 +1,5 @@
 // boundary.ts — the boundary between the interpreter (host values) and compiled code (tagged values on the module's own
-// heap), CTK-040 design-doc/02 §4.5 and §4.7. Only machine values cross it: each value is a pair (kind, double), as rtq's
+// heap), CTK-JS-002 design-doc/02 §4.5 and §4.7. Only machine values cross it: each value is a pair (kind, double), as rtq's
 // probes take them, so that the same call works on mid's interpreter, on WebAssembly and through the native host's line
 // protocol, and no engine has to read or write our heap from outside.
 //
@@ -8,7 +8,7 @@
 // A function's boundary entry `f#entry(k0, x0, k1, x1, …) → (kind, double)` takes one pair per declared parameter, makes
 // each tagged value (a number becomes a Smi or a HeapNumber as Float64ToNumber decides), calls the function's direct
 // entry with no closure and an undefined receiver, and describes the result. It first empties the allocation space: no
-// heap value outlives a boundary call in CTK-040 (arguments and results cross as machine values, and compiled code has
+// heap value outlives a boundary call in CTK-JS-002 (arguments and results cross as machine values, and compiled code has
 // nowhere else to keep one), so this is all the memory management compiled code needs until it compiles whole programs.
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';

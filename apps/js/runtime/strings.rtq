@@ -1,4 +1,4 @@
-// strings.rtq — heap strings (CTK-041 design-doc/01 §5.2): flattening, concatenation into cons strings, hashing,
+// strings.rtq — heap strings (CTK-JS-003 design-doc/01 §5.2): flattening, concatenation into cons strings, hashing,
 // equality and order, internalization through the string table, characters and substrings. Every string is one-byte
 // exactly when its code units are all at most 0xFF (invariant 1), so equality never compares across encodings.
 

@@ -40,7 +40,7 @@ export function int32Argument(r: Rng): number {
   }
 }
 
-/** an argument of the number world (CTK-040's generic functions): an int32 from int32Argument's mix, a fraction, a
+/** an argument of the number world (CTK-JS-002's generic functions): an int32 from int32Argument's mix, a fraction, a
  * number past int32, -0, NaN, an infinity, or one of the oddballs undefined, null, true and false */
 export function numberWorldArgument(r: Rng): unknown {
   switch (r.int(8)) {

@@ -22,27 +22,27 @@ type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
 
 /**
- * The globals of a runtime module (CTK-041 design-doc/01 §5.1; CTK-043 design-doc/01 §5.3):
+ * The globals of a runtime module (CTK-JS-003 design-doc/01 §5.1; CTK-JS-005 design-doc/01 §5.3):
  *
  *   0 top                the allocation pointer (i32)
  *   1 limit              the end of the allocation space (i32)
  *   2 pending_exception  the value being thrown (tagged), the_hole when none (design-doc/01 §5.7)
- *   3 gc_interval        CTK-043's stress interval (i32), declared now so that the numbering stays
- *   4 root_sp            the root stack's pointer (i32): the arguments of calls in progress (CTK-040 design-doc/02 §4.9)
+ *   3 gc_interval        CTK-JS-005's stress interval (i32), declared now so that the numbering stays
+ *   4 root_sp            the root stack's pointer (i32): the arguments of calls in progress (CTK-JS-002 design-doc/02 §4.9)
  *   5 root_limit         the root stack's end (i32)
  *   6 abort              the reason of the last abort (i32, 0: none), exported as `abort` so that every engine can read
- *                        it after a trap (CTK-040 design-doc/02 §4.6; it was global 2 there)
+ *                        it after a trap (CTK-JS-002 design-doc/02 §4.6; it was global 2 there)
  */
 export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6 } as const;
 
-/** why compiled code aborted: the value of the global `abort` after its trap (the CTK-040 design §4.6) */
+/** why compiled code aborted: the value of the global `abort` after its trap (the CTK-JS-002 design §4.6) */
 export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6 } as const;
 export const ABORT_REASONS: Readonly<Record<number, string>> = {
-  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow (there is no collector before CTK-043)',
-  [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-041 and CTK-042)',
+  [ABORT.heapExhausted]: 'the heap is full: memory cannot grow (there is no collector before CTK-JS-005)',
+  [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-JS-003 and CTK-JS-004)',
   [ABORT.boundaryValue]: 'a result that is not a number or an oddball crossed to the interpreter',
   [ABORT.rootStackOverflow]: 'the root stack overflowed (too deep a recursion)',
-  [ABORT.unsupported]: 'a feature compiled code does not have yet was reached (objects and the library beyond CTK-041: CTK-042, CTK-044)',
+  [ABORT.unsupported]: 'a feature compiled code does not have yet was reached (objects and the library beyond CTK-JS-003: CTK-JS-004, CTK-JS-006)',
   [ABORT.internal]: 'an internal error of the runtime',
 };
 
@@ -487,7 +487,7 @@ export class Rt {
 
   /** `size` bytes (an i32, a multiple of 8) from the allocation space: their address, untagged. When they do not fit, a
    * memory that may grow grows by at least the request and at least 1 MiB (design-doc/01 §5.1); one that may not, or
-   * whose growth fails, aborts. There is no collector before CTK-043. */
+   * whose growth fails, aborts. There is no collector before CTK-JS-005. */
   allocate(size: V): V {
     const b = this.b;
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
@@ -519,7 +519,7 @@ export class Rt {
     return top;
   }
 
-  // ---------------------------------------------------------------- roots, fields of any class, exceptions (CTK-041)
+  // ---------------------------------------------------------------- roots, fields of any class, exceptions (CTK-JS-003)
   /** a root (heap.ts ROOT_ADDRESS) as a tagged constant */
   root(name: string): V {
     return this.taggedConst(root(name));

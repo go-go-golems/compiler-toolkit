@@ -3,7 +3,7 @@
 Milestone 1 of a JavaScript engine built piece by piece after V8's design: it takes the bytecode V8 generates (node
 prints it), interprets it with the toolkit, and compiles through mid every function whose values are numbers,
 booleans, undefined and null: an int32 version where every value is an int32 (speculated, checked), and a generic
-version on tagged values that speculates nothing (CTK-040), whose operations call the runtime's builtins in rtq. Nothing here parses
+version on tagged values that speculates nothing (CTK-JS-002), whose operations call the runtime's builtins in rtq. Nothing here parses
 JavaScript yet, and values, objects and the library are still those of the process that runs the toolkit; the later
 milestones replace those borrowed parts one at a time.
 

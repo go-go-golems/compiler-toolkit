@@ -1,4 +1,4 @@
-// generic-builtins.test.ts — the generic builtins of runtime/generic.rtq (CTK-040 design-doc/02 §4.3), against the
+// generic-builtins.test.ts — the generic builtins of runtime/generic.rtq (CTK-JS-002 design-doc/02 §4.3), against the
 // host on every engine: mid's interpreter, WebAssembly and native code, under each tagging. Their operands are any value
 // of the number world: the Number grid of rtq-harness (boxed and not), seeded random values, and the four oddballs.
 // The remainder of doubles (Float64Mod, musl's fmod on the bits) is checked through GenericModulus on every pair.
@@ -57,7 +57,7 @@ test('a typeswitch tells a class with a fixed map from other heap objects by its
   assert.ok(consts.includes(CLASS_MAPS.HeapNumber) && consts.includes(CLASS_MAPS.Oddball), `${consts}`);
   assert.equal(CLASS_MAPS.HeapNumber, HEAP_NUMBER_MAP);
   // a class that a program extends has no fixed map: its objects may have the subclass's, so its cases test the range
-  // of instance types of the class and its subclasses (CTK-041: rtq phase 3)
+  // of instance types of the class and its subclasses (CTK-JS-003: rtq phase 3)
   const sources = [...RUNTIME, { file: 'sub.rtq', source: 'class Sub extends Oddball { extra: int32; }' }];
   const c = check(sources.map(s => parse(s.file, s.source)));
   const odd = c.classes.get('Oddball')!;

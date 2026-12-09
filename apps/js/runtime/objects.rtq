@@ -1,6 +1,6 @@
-// objects.rtq — objects in dictionary mode (CTK-041 design-doc/01 §5.5): the NameDictionary, property lookup along the
+// objects.rtq — objects in dictionary mode (CTK-JS-003 design-doc/01 §5.5): the NameDictionary, property lookup along the
 // prototype chain, assignment, definition, deletion and `in`; the global object; the errors the runtime throws (§5.7.6).
-// CTK-042 adds fast mode beside dictionary mode; the structure of GetProperty (one case per kind of receiver) is what it
+// CTK-JS-004 adds fast mode beside dictionary mode; the structure of GetProperty (one case per kind of receiver) is what it
 // extends.
 //
 // A NameDictionary is a FixedArray: five header slots (the number of entries, of deleted entries, the capacity, a power
@@ -199,7 +199,7 @@ builtin GetOwnProperty(o: JSReceiver, key: String): Object {
   }
   typeswitch (o) {
     case (f: JSFunction): {
-      // until CTK-042 gives function maps descriptors with native accessors for them
+      // until CTK-JS-004 gives function maps descriptors with native accessors for them
       if (key == "name") {
         return f.shared.name;
       }

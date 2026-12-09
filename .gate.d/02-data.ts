@@ -36,7 +36,7 @@ async function pins(root: string): Promise<Record<string, string>> {
   if (spec) out['spec'] = spec.sha256;
   const eh = (await load('apps/wasm/src/spec/ehdata.ts'))['EH_DATA'] as Pin | undefined;
   if (eh) out['eh-spec'] = eh.sha256;
-  // apps/js (CTK-039): node v22.23.5, the node that captures (both architectures' archives), and the package ladder's
+  // apps/js (CTK-JS-001): node v22.23.5, the node that captures (both architectures' archives), and the package ladder's
   // tarballs; read as JSON, so that reading the configuration runs none of apps/js's code
   const node22 = join(root, 'apps/js/tools/node22.json');
   if (existsSync(node22)) out['node-22.23.5'] = Object.values((JSON.parse(readFileSync(node22, 'utf8')) as { sha256: Record<string, string> }).sha256).join('+');
@@ -71,7 +71,7 @@ export default async (g: GateConfig) => {
   // pinned WASI builds of wasm-tools and wabt, run under node:wasi; $CTK_THIRD_PARTY/<EH_DATA.name>
   const eh = (await loadIn(g.root, 'apps/wasm/src/spec/ehdata.ts'))['EH_DATA'] as Pin | undefined;
   g.fetch({ name: 'eh-spec', what: "the WebAssembly exception-handling spec scripts (apps/wasm/src/spec/ehdata.ts)", argv: ['node', 'apps/wasm/src/spec/ehdata.ts'], ...(eh ? { dir: eh.name } : {}) });
-  // apps/js (CTK-039): node v22.23.5 for the captures (apps/js/tools/node22.ts; the host's architecture's build, in
+  // apps/js (CTK-JS-001): node v22.23.5 for the captures (apps/js/tools/node22.ts; the host's architecture's build, in
   // node-v22.23.5-linux-<arch>: the x64 name is the one a submission looks for), and the package ladder's packages
   g.fetch({ name: 'node-22.23.5', what: 'node v22.23.5, the node whose V8 apps/js captures with (apps/js/tools/node22.ts)', argv: ['node', 'apps/js/tools/node22.ts'], dir: 'node-v22.23.5-linux-x64' });
   const ladder = join(g.root, 'apps/js/ladder/manifest.json');

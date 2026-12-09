@@ -19,7 +19,7 @@
 //      places, with the same strength, on the same architectures.
 //   5. CTK-038 added a workspace, apps/js: its two families are new, the npm workspace list names it, and the plans
 //      take its suites where a change reaches it (its type-check at `test`, its tests from `checkpoint` on). Taken out,
-//      every family and plan is as before. CTK-039 added apps/js's package ladder, ladder/js (from `checkpoint` on,
+//      every family and plan is as before. CTK-JS-001 added apps/js's package ladder, ladder/js (from `checkpoint` on,
 //      where a change edits apps/js), the same way.
 
 import assert from 'node:assert/strict';

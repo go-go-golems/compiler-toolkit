@@ -1,4 +1,4 @@
-// source.ts — what the listing does not give exactly, recovered from the program's source text (CTK-039 design §4).
+// source.ts — what the listing does not give exactly, recovered from the program's source text (CTK-JS-001 design §4).
 //
 // V8 prints some constants in a short form: a number that is not a safe integer with six significant digits
 // (`<HeapNumber 0.333333>`), a string over 1024 characters only by its length, a two-byte string with escapes of no

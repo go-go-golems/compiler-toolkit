@@ -392,7 +392,7 @@ class Lowering {
       case 'new':
         return this.newObject(e, f);
       case 'string': {
-        // a module of builtins alone (the probes, CTK-040's mixed mode) has no image: a string constant there aborts,
+        // a module of builtins alone (the probes, CTK-JS-002's mixed mode) has no image: a string constant there aborts,
         // and only the paths of strings, which the number world never takes, reach one
         const image = rt.module.image;
         return image ? rt.taggedConst(image.string(e.value)) : rt.withoutImage();

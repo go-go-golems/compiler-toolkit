@@ -56,10 +56,10 @@ const TESTS: TestSpec[] = [
   // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code, the rtq Number
   // builtins against the host on the interpreter, Wasm and native code, the rtq compiler and runtime/number.rtq against
   // the library (the native tests run on both architectures), the cold layout of rtq's deferred, and x86-64's
-  // overflow branches. CTK-040: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
+  // overflow branches. CTK-JS-002: the generic builtins (runtime/generic.rtq) against the host on the three engines, the
   // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
-  // V8: the job fetches node v22.23.5 (CTK-039, which also added literals and constants from the source, exceptions,
+  // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source, exceptions,
   // and the corpus's boilerplates.js and exceptions.js)
   { ws: 'apps/js', expect: { 'checks-off': at(222), 'checks-on': at(222) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
@@ -118,7 +118,7 @@ export default (g: GateConfig) => {
       expect: { ok: at(1) },
       tiers: ['quick'],
     });
-  // apps/js's package ladder (CTK-039): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
+  // apps/js's package ladder (CTK-JS-001): pinned npm packages (ms … acorn, React's renderToString), each bundled with its
   // driver, captured under node v22.23.5 and run on the ign interpreter; a rung passes when the interpreter prints what
   // node printed. One item per rung, record key `interp` (ign's interpreter: not one of the slow engines of
   // g.onRequest, which are apps/wasm's and the RV32 emulator)

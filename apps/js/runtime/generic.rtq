@@ -1,8 +1,8 @@
-// generic.rtq — the generic operations of the baseline compiler (CTK-040 design-doc/02 §4.3): what compiled JavaScript
+// generic.rtq — the generic operations of the baseline compiler (CTK-JS-002 design-doc/02 §4.3): what compiled JavaScript
 // calls for an operator whose operands' types nothing was assumed about. Each takes any tagged value (Object) and does
 // what JavaScript does for the values of the number world: Smis, HeapNumbers and the oddballs undefined, null, true and
 // false. A heap object of any other kind aborts (lib.ts ABORT: 2, "not a number or an oddball"): strings and objects
-// come with CTK-041 and CTK-042, and until then aborting is the only answer that is never wrong.
+// come with CTK-JS-003 and CTK-JS-004, and until then aborting is the only answer that is never wrong.
 //
 // Each builtin tests for two Smis first and leaves everything else to a `deferred` label, so that its hot part is small
 // enough for mid's inliner to copy into the caller and its cold part is laid out last.
@@ -58,8 +58,8 @@ builtin ToBoolean(x: Object): bool {
   }
 }
 
-// what `typeof` tells apart, as a code (the CTK-040 lowering compares it with the literal's): 0 number, 1 undefined,
-// 2 boolean, 3 null (typeof "object"); 4 an object and 5 a function come with CTK-042 and CTK-041
+// what `typeof` tells apart, as a code (the CTK-JS-002 lowering compares it with the literal's): 0 number, 1 undefined,
+// 2 boolean, 3 null (typeof "object"); 4 an object and 5 a function come with CTK-JS-004 and CTK-JS-003
 builtin TypeofKind(x: Object): int32 {
   typeswitch (x) {
     case (Smi): return 0;

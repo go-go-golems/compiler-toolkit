@@ -1,4 +1,4 @@
-// image-harness.ts — a runtime module with a program's image (CTK-041), for tests of rtq builtins that use strings and
+// image-harness.ts — a runtime module with a program's image (CTK-JS-003), for tests of rtq builtins that use strings and
 // image objects: build the module, lower the runtime into it, then finish the image (its data segments, the allocation
 // space after it) and the module. Engines: mid's interpreter and WebAssembly in this process.
 

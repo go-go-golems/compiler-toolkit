@@ -1,4 +1,4 @@
-// classes.ts — what the host knows of rtq's classes (CTK-041 design-doc/01 §5.1): the runtime's sources checked once,
+// classes.ts — what the host knows of rtq's classes (CTK-JS-003 design-doc/01 §5.1): the runtime's sources checked once,
 // each class's instance type and layout, and the hash that strings carry. heap.ts's roots, the image (image.ts) and
 // HeapView read objects through it, so that no field offset is written by hand twice.
 

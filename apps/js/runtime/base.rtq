@@ -1,4 +1,4 @@
-// base.rtq — the object model every runtime file uses (the rtq document §4, CTK-041 design-doc/01 §5). Smi and the
+// base.rtq — the object model every runtime file uses (the rtq document §4, CTK-JS-003 design-doc/01 §5). Smi and the
 // machine types are built into the compiler; the classes here are the heap's layouts: the checker numbers their
 // instance types (subclasses contiguous), and classes.ts generates from them what the host and the image need (the
 // roots' contents, the image's objects, HeapView's readers). heap.ts holds only the roots' addresses.

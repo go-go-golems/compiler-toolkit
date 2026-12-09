@@ -1,4 +1,4 @@
-// rtq-classes.test.ts — rtq phase 3 (CTK-041 design-doc/01 §8 phase A): instance types numbered so that a class and its
+// rtq-classes.test.ts — rtq phase 3 (CTK-JS-003 design-doc/01 §8 phase A): instance types numbered so that a class and its
 // subclasses are contiguous, indexed fields, `new`, field and element stores, Cast/Is/UnsafeCast, and the throws effect
 // with try … catch. Each program runs on mid's interpreter over a memory with the roots written by the host.
 

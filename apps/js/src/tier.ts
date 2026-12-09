@@ -1,4 +1,4 @@
-// tier.ts — compiled code for a running program (CTK-040 design-doc/02 §4.7): the program lowered to one mid module
+// tier.ts — compiled code for a running program (CTK-JS-002 design-doc/02 §4.7): the program lowered to one mid module
 // (lower.ts, lowerProgram), run by an engine, as a table from function to `CompiledCode` that a HostRuntime calls first
 // (runtime.ts).
 //

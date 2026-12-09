@@ -1,6 +1,6 @@
-// builtins.ts — the built-in objects of compiled programs (CTK-041 design-doc/01 §5.5), as one table: each object, its
+// builtins.ts — the built-in objects of compiled programs (CTK-JS-003 design-doc/01 §5.5), as one table: each object, its
 // prototype, and its properties (functions, objects, constants) with their attributes. The image (image.ts) makes them
-// the first time anything asks for one of them; CTK-042 and CTK-044 add rows (arrays, Object.*, Math, JSON, …).
+// the first time anything asks for one of them; CTK-JS-004 and CTK-JS-006 add rows (arrays, Object.*, Math, JSON, …).
 //
 // A built-in function is a JSFunction of the image whose code is an rtq builtin with the uniform signature
 // `(closure, receiver, newTarget, argc, argv) → tagged` (runtime/builtins.rtq), in the function table; its shared

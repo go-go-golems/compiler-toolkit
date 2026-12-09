@@ -229,3 +229,153 @@ and **)"
 ### Technical details
 - The C99 special cases are fdlibm's own (`(±1) ** ±Infinity` is NaN, as ECMAScript wants; `x ** NaN` NaN; `NaN ** 0`
   1).
+
+## Step 3: StringToNumber, ParseFloat and ParseInt
+
+I wrote the strings-to-numbers half: one decimal parser (`ParseDecimal`) shared by `StringToNumber`, `ParseFloat`
+and parseInt's radix 10, V8's exact power-of-two-radix parser, Eisel-Lemire, and Go's decimal fallback. The host's
+`Number`, `parseFloat` and `parseInt` found two real bugs (one Go's, one mine in reading V8) and two test-harness
+limits; after the fixes the suite passes in both modes and the 10^6-case script finds no difference. Items 3 and 4 of
+the brief were ready together, so they are one commit, 02ba259.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** items 3 and 4 of the brief.
+**Inferred user intent:** exact string-to-number conversion in compiled code, including V8's implementation-defined
+parseInt results.
+**Commit (code):** 02ba259 — "apps/js: StringToNumber, ParseFloat and ParseInt (runtime/conversions.rtq)"
+
+### What I did
+- `runtime/conversions.rtq`, new builtins:
+  - `StringToNumber(s: String): Number` (Float64ToNumber of `StringToFloat64(s: String): float64`): trims
+    StrWhiteSpaceChar (`IsStrWhiteSpace`: TAB, LF, VT, FF, CR, SP, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029,
+    U+202F, U+205F, U+3000, U+FEFF), empty → 0, `0x`/`0o`/`0b` (either case, no sign) to `ParsePowerOfTwoRadix`, else
+    `ParseDecimal(s, from, end, whole: true)`.
+  - `ParseFloat(s: String): Number`: leading whitespace, then `ParseDecimal(…, whole: false)` (longest prefix).
+  - `ParseInt(s: String, radix: int32): Number`: V8's `StringToIntHelper::DetectRadixInternal` and
+    `NumberParseIntHelper`: radix 10 through `ParseDecimal` on the digit run, 2/4/8/16/32 through
+    `ParsePowerOfTwoRadix`, the others through `ParseIntGeneric` (V8's 32-bit parts, `result * multiplier + part` in
+    doubles).
+  - Helpers as builtins: `ParsePowerOfTwoRadix(s, from, end, log2, whole): float64` (V8's
+    `InternalStringToIntDouble`), `ParseDecimal(s, from, end, whole): float64` (Go's `readFloat` grammar restricted to
+    ECMAScript's, Clinger's fast path as `atof64exact`, then the macro `EiselLemire64`, then `DecimalToFloat64`),
+    `DecimalToFloat64(s, from, to, exp, negative): float64` (Go's `decimal.set` and `floatBits`), `DecimalShift(d, p,
+    k): uint64` (Go's `Shift`, `leftShift`, `rightShift` with the `DecimalLeftCheats` table). The decimal's digit
+    count and point travel packed in a uint64, its `trunc` flag in byte 800 of the buffer.
+- The fallback's 801-byte buffer is an image object, `DecimalScratch` (numtables.ts, IMAGE_OBJECTS), not an
+  allocation: `DecimalToFloat64` calls nothing that uses it.
+- `src/rtq/externs.ts`: one more binding, `TruncateUint64ToInt32` (see "What didn't work").
+- Tests (test/conversions.test.ts): a hand grid (`STRINGS`: grammar edge cases, every whitespace character and some
+  that are not whitespace (U+180E, U+200B, U+0085), radix prefixes including 54-bit binary ties, Infinity spellings,
+  subnormal and overflow boundaries, 2^53 ± 1, the exact halfway case after 1 and its neighbours, long digit runs),
+  seeded random strings (`randomStrings`: each double's toExponential/toFixed/toPrecision, exact midpoints between
+  neighbouring doubles from BigInt and their nudges up and down, digit runs up to 900 long, hex/octal/binary, signs,
+  whitespace, junk), a hand parseInt grid (`PARSE_INTS`) and random parseInt cases (every kind of radix, prefixes,
+  junk, up to 400 digits); random doubles to string and back. Interpreter: a sample; Wasm: all (3000 random of each);
+  native code: 1000 random doubles to string and back through the probe `ProbeRoundTrip`.
+- Ticket script `scripts/03-conversions-random-million.ts [doubles] [strings] [ints]` (design-doc/01 §5.4's large
+  check, on Wasm, the allocation space reset before each case):
+  ```
+  $ node --conditions=ctk-source scripts/03-conversions-random-million.ts
+  1. 1000000 random bit patterns (seed 1000001): Float64ToString and back
+  2. 200000 random strings (seed 2000002): StringToNumber and ParseFloat against the host
+  3. 100000 random parseInt cases (seed 3000003): 0 differ from the host v24.18.0, 0 from node 22.23.5
+  0 failures
+  exit 0
+  ```
+
+### Why
+- One decimal parser for the three callers keeps the grammar in one place; `whole` is the only difference between
+  StringToNumber (the literal must reach the trimmed end) and parseFloat (the longest prefix).
+- Go's decimal has a fixed 800-digit buffer and no big integers, as the design asks; an image buffer avoids an
+  allocation per slow conversion (and the test heap filled up without it, below).
+
+### What worked
+- Every hand case of the first smoke test matched `Number(s)` (Wasm), including 5e-324's rounding boundary, the
+  overflow boundary, 0x with 20 digits and an exact 10^-400-scaled literal.
+
+### What didn't work
+- First compile: `TypeError: Cannot read properties of undefined (reading '1')` at `ir.ts:734` (`param` value's
+  `type`), from `Lowering.call` (src/rtq/lower.ts:523), which checks an extern's result type by reading `.type` of the
+  value the binding returns. `Low32(x)` was `TruncateInt64ToInt32(Signed(x))`, and `Signed` is an identity binding:
+  for a builtin's parameter it returns the parameter itself, whose type mid reads from `fn.meta.params`, and
+  `RuntimeModule.define` (src/rtq/lib.ts:143–146) sets `meta.params` only after the body is built. A compiler bug
+  (any identity extern — Signed, Unsigned, Uint32, Int32 — applied directly to a builtin's parameter crashes the
+  lowering); I did not fix it in lower.ts/lib.ts (the lead's files) but avoided it with a binding of my own,
+  `TruncateUint64ToInt32` (`i32.wrap_i64`), and said so in the comment above `Low32`. Fix suggestion: set
+  `fn.meta.params` before building the body, or have the check in `call` take the type from the checker.
+- `StringToNumber("9" × 1000 + "e-1000")` gave 1e-200 (Number gives 1). Go 1.25.5 itself:
+  ```
+  $ go run main.go        # strconv.ParseFloat(strings.Repeat("9", 1000)+"e-1000", 64)
+  1e-200 <nil>
+  ```
+  Go's `decimal.set` places the decimal point after the digits it kept (at most 800), not after all the digits
+  before the point; the bug shows only when Eisel-Lemire gives up (here, 19 nines times 10^-19 is too close to a
+  tie). Fixed in `DecimalToFloat64` by counting every significant digit (`all`) for the point.
+- `parseInt` in radixes other than 2^k and 10 differed from the host on 242 of 3000 long random strings (e.g. radix 5,
+  325 digits: 7.498987135638591e+225, node 22.23.5 7.498987135638592e+225). A JavaScript simulation of
+  `HandleGenericCase` as I had read it differed from node 22.23.5 the same way (224 of 2000), and neither matched exact
+  rounding (1078 of 2000), so the port was faithful to the code but not to the input it receives: the shortest
+  failing input began with "0". `DetectRadixInternal` skips leading zeros before `HandleGenericCase` starts its
+  parts; with that skip the simulation agreed on all 5000 cases, and so did the port (0 of 3000 against both nodes).
+- On WebAssembly, `ParseFloat` trapped with `RuntimeError: unreachable` in `DecimalToFloat64` and the next test with
+  `Error: host space is full` (heap.ts): with no collector, the 64-page test heap ran out (thousands of placed strings
+  and an 801-byte ByteArray per slow conversion). Fixed by the image buffer and a 256-page test module.
+- The round-trip test failed `0: back 0`: x was -0, whose string is "0"; the test accepts +0 back for -0.
+- My first Smi test computed its expectation by hand and was wrong for -2^31 under the i64 tagging (`AssertionError:
+  -2147483648`); it now compares with what `HeapView.number` makes for the same value.
+- With TK_CHECKS the interpreter sample was far too slow for a suite (the strings-to-numbers block on the interpreter
+  ran for minutes): the exact fallback shifts hundreds of digits per step, for long strings and for short ones near
+  5e-324 or 1.8e308. The interpreter now runs strings of at most 40 code units whose value is not near the ends of
+  the range, plus two long ones (`LONG_ON_INTERPRETER`); WebAssembly and native code run everything.
+- `npm test`'s two modes (tsc, then `node --conditions=ctk-source --test test/*.test.ts` with TK_CHECKS off and on):
+  256 tests, 250 pass, 6 fail in each mode — the same six native tests as in Step 1, with the same `error module ABI
+  version 3, runtime 4` (18 occurrences in each log). With a private temporary directory they pass:
+  ```
+  $ TMPDIR=<scratchpad>/tmpdir node --conditions=ctk-source --test --test-name-pattern="native" \
+      test/generic-builtins.test.ts test/rtq-builtins.test.ts test/rtq-compiler.test.ts
+  ℹ tests 6
+  ℹ pass 6
+  ℹ fail 0
+  ```
+
+### What I learned
+- The host is a sound oracle for StringToNumber, parseFloat and parseInt (node 24 and node 22.23.5 agreed on 100,000
+  parseInt cases, implementation-defined radixes included), but not for pow.
+- A faithful port of a function can still be wrong when its caller prepares the input (V8 strips leading zeros in
+  `DetectRadixInternal`, outside `HandleGenericCase`).
+
+### What was tricky to build
+- Go's decimal mutates three values (digit count, point, truncation flag) in every shift; rtq macros cannot write
+  their caller's variables and builtins return one value, so the count and point are packed in a uint64 and the flag
+  lives in the buffer.
+- Eisel-Lemire's "fail" outcome is a macro label (`EiselLemire64(…) labels Fail`), used twice (mantissa and mantissa + 1
+  when digits were dropped), both into one `Slow` label.
+
+### What warrants a second pair of eyes
+- `DecimalScratch` is shared mutable image state: correct while `DecimalToFloat64` cannot reenter (it calls only
+  `DecimalShift` and macros), which matters once there are threads or a collector that moves image objects (it should
+  not move them).
+- The rtq compiler bug above (identity externs on parameters).
+- The design-doc §5.4 says Eisel-Lemire's table is "powers of five"; it is Go's table of powers of ten (10^-348 to
+  10^347, mantissas rounded down), which is what Go's algorithm reads.
+
+### What should be done in the future
+- Fix the identity-extern crash in the rtq lowering (lead's files).
+- A per-checkout native build directory in test/rtq-harness.ts (as conversions.test.ts has), so that checkouts with
+  different native ABIs cannot break each other's tests.
+- Report Go's decimal.set bug upstream (out of scope here).
+
+### Code review instructions
+- `ParseDecimal`, `EiselLemire64`, `DecimalToFloat64` in conversions.rtq beside Go's `atof.go` (`readFloat`,
+  `atof64exact`, `atof64`, `decimal.set`, `floatBits`), `eisel_lemire.go`, `decimal.go`; `ParseInt`,
+  `ParsePowerOfTwoRadix`, `ParseIntGeneric` beside V8's conversions.cc lines 180–640.
+- `cd apps/js && node --conditions=ctk-source --test test/conversions.test.ts` (19 tests).
+- `cd ttmp/…/CTK-JS-003…/ && node --conditions=ctk-source scripts/03-conversions-random-million.ts`.
+
+### Technical details
+- The exponent of a literal is capped at 10^9 (digits after that are read but not added): a string has at most
+  2^29 - 24 code units, so the decimal point is within ±5.4 × 10^8 and a capped exponent decides zero or infinity as
+  the exact one would; every int32 sum stays below 2^31.
+- Results are Numbers through `Float64ToNumber`: a Smi when integral, in range and not -0.

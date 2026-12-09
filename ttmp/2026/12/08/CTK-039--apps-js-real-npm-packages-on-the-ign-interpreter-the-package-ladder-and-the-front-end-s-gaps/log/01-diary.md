@@ -377,3 +377,52 @@ ReThrow — all yours. No classes or generators in any probe's run code; mapped 
 - `.gate.d/02-data.ts` (pins, fetches), `.gate.d/10-suites-packages.ts` (apps/js entry, `ladder/js`),
   `.gate.d/90-events.ts`, `tools/gate/test/same-plans.test.ts`, `apps/js/tools/node22.{ts,json}`.
 - `npm run gate -- plan checkpoint --base 62a8680` shows `ladder/js` on both architectures.
+
+## Step 5: The gate's verdicts, and a listing that differs by C library
+
+`gate test` (r1778) passed everything except apps/js's tests on uu: a fresh capture's two-byte string printed
+differently there. Fixed in the test, then the checkpoint on the final tree (r1807) passed, with the ladder at 7 of 7
+on both hosts and apps/js's 195 tests, captures included, on both.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Phase 6's gates.
+**Commits:** 2de4ade (corpus: closures.js), 98f4421 (the import test's comparison; design §12.1).
+
+### What I did
+- `npm run gate -- test --base 62a8680 --also ladder/js --detach` → r1778; `npm run gate -- wait r1778` in the
+  background.
+- Meanwhile closures.js gained two cases (one closure's properties `Object.assign`ed onto another; a never-called
+  function's prototype). Checked that they catch the old defects: with 436ddae's runtime.ts, `run corpus/closures.listing
+  --check` printed `b:1 b:2 x 2` and `uncaught TypeError: Cannot set properties of undefined (setting 'marker')`, `DIFFERENT
+  from node`; with the current one, node's output.
+- r1778's failure, from `npm run gate -- log r1778 test/apps/js@x64`: `✖ boilerplates.js: so does every listing of a
+  fresh capture, and the committed listing is current … AssertionError [ERR_ASSERTION]: run \`npm run corpus\``, the
+  two texts differing by 5 characters at the constant pool. Captured boilerplates.js on uu by hand: the string
+  `'café ✓ 日本'` printed `…\x2713 <0xe5>\x672c>` on uu (glibc 2.35) and `…\x2713 <0xe5>,>` on the
+  laptop (glibc 2.39). `std::isprint` of a value over 255 is undefined, and the two glibcs answer differently.
+- `test/import.test.ts`: the comparison reduces each `<String[n]: u#…` constant to its length. Design §12.1 notes it.
+- `npm run gate -- checkpoint --base 62a8680 --detach` → r1807.
+
+### What worked
+- r1778: `FAIL … 826 items`; everything else passed, among them `ladder/js @x64 uu interp 7`, `ladder/js @arm64 bling
+  interp 7`, `test/apps/js @arm64 bling checks-off 195, checks-on 195`, `test/tools/gate @x64 checks-off 211 (5
+  skipped)`, `spec/native` and `bench` on both.
+- r1807: `PASS checkpoint ctk-039/packages (r1807) on tree 7c3c78c27d029242 after 12:30: 924 items, 113 run, 0 shared,
+  811 already proven`; `test/apps/js @x64 uu checks-off 195, checks-on 195`, the same `@arm64 bling`; `ladder/js` 7 on
+  both; the realworld programs (doom, lua, sqlite, zstd) natively; every package's tests.
+
+### What didn't work
+- r1778, `test/apps/js @x64 uu: checks-off 194 (1 failed)`; `checks-on`: `no record with key "checks-on"` (the
+  script stops after the first mode fails).
+
+### What I learned
+- A listing's text is not a function of node alone: V8 calls the C library while printing. The values recovered from
+  the source make that harmless for execution; only the byte comparison of listings needed to know.
+
+### What warrants a second pair of eyes
+- The fetch's first run on a host downloads node (about 30 MB) and the ladder's nine tarballs; both passed on uu and
+  bling in r1778.
+
+### Code review instructions
+- `apps/js/test/import.test.ts` (`stable`), `apps/js/corpus/closures.js` (end).

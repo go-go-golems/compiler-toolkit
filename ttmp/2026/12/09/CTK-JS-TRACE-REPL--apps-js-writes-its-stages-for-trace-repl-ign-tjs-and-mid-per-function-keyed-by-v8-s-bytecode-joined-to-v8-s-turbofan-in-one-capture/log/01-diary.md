@@ -264,3 +264,11 @@ well"
 ### What I learned
 - The second rule has no case today; CTK-JS-013's direct calls (#54) are what will make mid inline one JavaScript
   function into another, and then this file records it correctly.
+- Gate: `npm run -s gate -- test --base 032d0b0 --detach` → r3102: `PASS  test ctk-js-trace-repl/stages (r3102) on
+  tree 6915ecf85430da54 after 12:49: 819 items, 17 run, 0 shared, 802 already proven`; test/apps/js 328 + 327 (1
+  skipped) on x86-64 and AArch64. The checkpoint r3060 is of the tree before this fix, which reaches only apps/js.
+- Replied on the review comment with the commit and the test
+  (https://github.com/go-go-golems/compiler-toolkit/pull/55#discussion_r4864291251); #55's description lists r3102.
+
+**Commit (code), Step 4:** a482663 — "apps/js stages: a selection's refusals only, and every function a recorded site
+names".

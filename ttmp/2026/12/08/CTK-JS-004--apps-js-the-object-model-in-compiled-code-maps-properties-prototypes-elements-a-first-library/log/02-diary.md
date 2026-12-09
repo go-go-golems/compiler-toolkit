@@ -295,3 +295,163 @@ fast-deep-equal compiled whole first, then the library and the inspector as far 
 - 6a71b44 whole programs on WebAssembly alone under TK_CHECKS; suite sizes measured
 - fff7b9f ladder: one gate item per compiled column
 - b9e7822 ladder/js: the compiled columns' failing rungs are known failures until CTK-JS-006
+
+## Step 6: the integration brief; the merge of the collector branch (PR #49, with main's #47 and #48)
+
+### Prompt Context
+
+**The request (the coordinator's brief, its first line verbatim):** "integrate CTK-JS-004 with the regex engine and the
+collector, fix PR #50's review findings, bring it to a passing checkpoint".
+
+**The brief (summary):** merge `origin/ctk-js-005/collector` (8b755f1, which contains origin/main b50fa0a: PRs #47
+WASI runners in apps/wasm, #48 regex engine); keep the engine's `runtime/regexp.rtq` and move this branch's RegExp
+objects to a new file, `JSRegExp.data` filled by `RegExpCompile`; one case table (`runtime/case.rtq`); the collector:
+the write barrier in `StoreTaggedField`, allocation and visitors for every new class, the layout (host space 4096, image
+8192), roots, `MathScratch`/`MathRandomState`; the stress suite over every program that compiles whole and prints
+node's output, plus the mixed ten, on Wasm and native, with `VerifyObject` in the heap verifier's rule 4, and
+fast-deep-equal's compiled rung under stress once; PR #50's three Codex findings, each with a corpus program captured
+under node 22.23.5 that fails before and passes after; cache the lowered runtime if simple; gate `test`/`checkpoint`
+with `--base b50fa0a`, native engines only; no PR changes.
+
+### What I did
+
+- `git status` in the worktree: clean at 8185cd8. `git fetch origin`; `git merge --no-commit --no-ff
+  origin/ctk-js-005/collector`: conflicts in `.gate.d/10-suites-packages.ts`, `apps/js/README.md`,
+  `apps/js/runtime/regexp.rtq` (add/add), `apps/js/src/rtq/externs.ts`.
+- Resolutions: `regexp.rtq` is the engine's (`git checkout --theirs`); this branch's version is
+  `runtime/regexp-object.rtq` (`git show HEAD:apps/js/runtime/regexp.rtq`), unchanged in the merge commit; externs.ts
+  keeps both imports (`GC_EXTERNS`, `LAYOUT`) and both extern sets; the README keeps apps/wasm's runners, Math's files
+  and the engine's files; the gate configuration keeps both comments, its counts left for after the suite runs.
+- No second case table: `grep ToUpperUnit|ToLowerUnit|CaseTable` finds only strmethods.rtq's, over case.rtq.
+- No `ctk-c` import anywhere in apps/js (`grep`); `npm install` at the root; `tsc -p apps/js` clean; `npm run js -- rtq
+  check`: `ok: … 39 classes, 479 builtins, 292 macros, 167 extern macros`.
+- 9371132 the merge commit.
+
+### What I learned
+
+- The collector reads the layout from `LAYOUT` (heap.ts): its image is `[LAYOUT.allocationStart, image end)` and its
+  descriptor sits after the roots below `LAYOUT.hostSpace`, so the moved layout (4096, 8192) needed no change there;
+  `gcDescriptor()` throws if the descriptor overlaps the host space, and it does not.
+- `classShapes()` is generated from every concrete class declared in rtq, so the new classes (DescriptorArray,
+  TransitionArray, PropertyArray, AccessorPair, AccessorInfo, PrototypeInfo, the JSObject subclasses) have sizes and
+  visitors without a change; a JSObject's words from its class size to its map's `instanceSize` are visited.
+- `MathScratch` and `MathRandomState` are ByteArrays (`mathtables.ts`): untagged bytes, which the collector does not
+  visit and which need no barrier.
+
+## Step 7: the collector over the object model
+
+### What I did
+
+- Design §13.16 first. `StoreTaggedField` (src/rtq/externs.ts) calls `writeBarrier(rt, at)` after its store.
+- The heap verifier's rule 4 (runtime/gc.rtq `VerifyInvariants`) checked `VerifyDictionary(r.properties)` on every
+  receiver, which a fast-mode object's PropertyArray fails. It now checks a Map with the new `VerifyMap`
+  (runtime/maps.rtq: descriptors a DescriptorArray with at least ownDescriptors entries, internalized keys, Smi
+  details, field indices below numberOfFields, accessor values AccessorInfo or AccessorPair, numberOfFields ≤
+  ownDescriptors, in-object slots within instanceSize, transitions undefined or a TransitionArray of (key, details,
+  Map), back pointer undefined or a Map), a JSObject with `VerifyObject` (§7.1), another receiver as before.
+- `test/math-probes.ts`'s module has a root stack, so it collects: it now sets `m.gc.image` and runs `keepRoots` as
+  `compileWhole` does (regexp-harness.ts already does since #49; image-harness.ts has no root stack, so no collector).
+- The stress suite locally: `node --conditions=ctk-source --stack-size=4000 --test test/stress/gc-programs.test.ts`.
+
+### What failed
+
+- First run (the merge, before rule 4 changed): `tests 96, pass 80, fail 4, skipped 12`; closures.js and inspect.js on
+  Wasm and native: `ctk-js: heap verifier: broken rule 4 at address 5374352` (the old rule on fast objects); 7:46 wall.
+- fast-deep-equal's bundle under the stress mode (`npm run js -- run <work>/fast-deep-equal.bundle.js --whole --engine
+  wasm --check --gc-interval 1 --verify-heap`): `ctk-js: heap verifier: broken rule 4 at address 1180176` / `wasm
+  trap: unreachable`. A scratch script (instantiate the stressed module, read the object at the address after the
+  trap) showed a JSArray of length 3, packed: the driver's `[1, 2, { b: 'x' }]`. `JSAllocateArrayLiteral` made a
+  packed array of holes and the elements were stored one by one; the nested literal allocated while slot 2 was still
+  a hole, and VerifyObject rejects a hole inside a packed array. Fixed: a packed literal's slots start `undefined`.
+  Then: `true false false true true` / `same output as node` on Wasm and native.
+- Second run (`tests 100, pass 82, fail 6, skipped 12`, 9:13 wall, partly before that fix): indexed.js, inspect.js,
+  order.js broke rule 4 on both engines. inspect.js and order.js pass on the fixed tree; indexed.js still broke rule 4
+  at address 1181000: in `d.pop()`, `DeleteElement` stored the hole and then transitioned the map to holey, and the
+  transition allocated a map while the packed array held a hole. The same window existed in `AddElement` (an element
+  past the length stored before the holey transition) and `NormalizeElements` (dictionary elements installed before
+  the map said so). Each now makes the map first and changes the object after, with no allocation between.
+
+## Step 8: RegExp objects on the engine; exec and test
+
+### What I did
+
+- Design §13.15 first. `runtime/regexp-object.rtq`: `AllocateJSRegExp(source, data)` stores the RegExpData and its
+  flag bits; the literal (`JSCreateRegExpLiteral(pattern, flags)`, whole.ts now passes the flags string and its
+  `regexpBits` is gone) and `RegExpConstructor` call `RegExpCompile`, which throws the flags and pattern
+  SyntaxErrors; `new RegExp(re)` takes `re.data.source` and the flags text of its bits (`RegExpFlagsText`). This
+  branch's `ParseRegExpFlags` is gone (the engine's `RegExpParseFlags`).
+- exec and test were small enough: `RegExpBuiltinExec` (about 40 lines on `RegExpExecRaw`), `RegExpExec`,
+  `RegExpPrototypeExec`, `RegExpPrototypeTest`; RegExp.prototype in node 22's key order (checked with
+  `Object.getOwnPropertyNames(RegExp.prototype)` under node 22.23.5). Matching through the string methods (replace,
+  match, split, search) stays CTK-JS-006's: literals.js still stops at `replace`.
+- `corpus/regexps.js` (captures, `index`/`input`/`groups`, lastIndex with g and y, a custom exec, SyntaxError texts,
+  source/flags/toString), captured under node 22.23.5 by the ticket's new `scripts/04-capture-corpus-program.ts`
+  (one program, its header `corpus/regexps.js under node v22.23.5 (V8 12.4.254.21-node.57)`; `npm run corpus` under
+  the laptop's node 24 would rewrite every listing).
+
+### What worked
+
+- `npm run js -- run corpus/regexps.listing --whole --engine wasm --check`: `same output as node` on the first run;
+  with `--gc-interval 1 --verify-heap` on native and Wasm: `same output as node`.
+- fast-deep-equal compares two regexps by `source` and `flags`; its rung still prints node's output.
+
+## Step 9: PR #50's review findings
+
+### What I did
+
+- Read the three Codex comments (`gh api repos/go-go-golems/compiler-toolkit/pulls/50/comments`): 4853335077
+  (elements.rtq:280, inherited descriptors before a new own element), 4853335097 (elements.rtq:491, shrinking length
+  deletes non-configurable elements), 4853335103 (objectlib.rtq:336, `writable: false` on length ignored).
+- One strict-mode corpus program for all three, `corpus/indexed.js`, in three sections (node 22.23.5's output checked
+  first with `~/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node corpus/indexed.js`; Reflect is not in the library, so a
+  `define` helper turns Object.defineProperty's TypeError into its result), captured with scripts/04.
+- Design §13.17 and §13.18 first, then: `SetInheritedElement` (elements.rtq) walks the chain from SetElement when the
+  receiver has no own element; `ArraySetLength` returns -1 (set), `ArrayLengthReadOnly()` or the index of the
+  non-configurable element that stopped it, and stops above the highest non-configurable dictionary element;
+  `ArrayLengthWritable`/`MakeArrayLengthReadOnly`; defineProperty's length case sets the value then the writability and
+  returns whether the value was set; `GrowsReadOnlyLength` refuses elements past a read-only length in SetElement,
+  DefineDataElement and DefineAccessorElement; SetProperty refuses a store to an own AccessorInfo whose entry is
+  read-only; `NativeAccessorSet` throws V8's "Cannot delete property 'k' of [object Array]" in strict code.
+- The failure texts: `FailReadOnly(key, o)` now prints V8's object (`'[object Array]'`, `'#<Object>'`), and the delete
+  failures `DeleteTargetText` (`[object Array]`, `#<Object>`); before they ended in "of object".
+
+### Before the fixes (`npm run js -- run corpus/indexed.listing --whole --engine wasm --check`, tree of 9371132 plus
+the RegExp and collector changes)
+
+```
+[] [ '0' ] 7 true
+mine mine true
+own true q
+4 [] [ '3' ]
+0 0 [] 0 true false false
+true 0 [] []
+true [] 0 true false false
+2 true false false false false
+5 0 2 2 [ <2 empty items> ]
+1 7 [ <5 empty items>, 1, 3 ] 7
+3 [ <5 empty items>, 1 ] 6
+[ <2 empty items> ] true
+true true [ 'z', <5 empty items> ]
+uncaught TypeError: Cannot assign to read only property '0' of object
+DIFFERENT from node, which printed:
+[ true, 7 ] [] inherited false
+TypeError: Cannot assign to read only property '1' of object '#<Object>' p false
+own true q
+0 [ true, 7, 'array', 'x' ] []
+TypeError: Cannot delete property '2' of [object Array] 3 [ 1, 2, 3 ] 3 true false false
+TypeError 1 [ 'k' ] TypeError: Cannot delete property '0' of [object Array]
+TypeError [ 1, 2 ] 2 false false false
+2 false false false false false
+TypeError: Cannot assign to read only property 'length' … (×3) 2 [ 1, 2 ]
+…
+```
+
+Finding 1 is lines 1, 2 and 4 (an own element made instead of the setter called; the read-only inherited element
+overwritten), finding 2 lines 5 to 7 (length 0, the non-configurable elements deleted), finding 3 lines 8 to 14
+(`writable true` after defineProperty, every later length and element store accepted).
+
+### After
+
+- First run after the fixes: one line differed, `TypeError: Cannot delete property '0' of object` (splice's delete)
+  against node's `of [object Array]`: the delete texts, fixed with `DeleteTargetText`. Then `same output as node` on
+  Wasm and native, and under `--gc-interval 1 --verify-heap` after step 7's ordering fix.

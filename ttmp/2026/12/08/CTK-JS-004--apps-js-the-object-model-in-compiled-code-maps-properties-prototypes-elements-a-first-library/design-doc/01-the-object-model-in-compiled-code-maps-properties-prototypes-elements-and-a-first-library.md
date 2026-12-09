@@ -649,7 +649,9 @@ built instead, and why. Superseded text above is left as it was written.
    end)` with the moved layout (§13.1); its descriptor sits after the roots, below the host space at 4096. The heap
    verifier's rule 4 checks a map's invariants (`VerifyMap`: descriptors, field indices, transitions, back pointer)
    and an object's (`VerifyObject`, §7.1: mode, fields, properties dictionary, elements as their kind says) in place
-   of only the properties dictionary, which a fast-mode object does not have. Test harnesses with a root stack
+   of only the properties dictionary, which a fast-mode object does not have. An object must therefore be valid at
+   every allocation: a packed array literal's elements are `undefined` until stored, not holes (a nested literal
+   allocates while the outer one is being filled). Test harnesses with a root stack
    (`test/math-probes.ts`) set `m.gc.image` and run the root pass as `compileWhole` does.
 17. **§5.5, §13.8 inherited elements are consulted** (PR #50's review). An assignment `o[i] = v` where `o` has no own
    element `i` walks the prototype chain before adding one, as the named path does: a setter (an AccessorPair element

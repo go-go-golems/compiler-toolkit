@@ -21,14 +21,17 @@ export default (g: GateConfig) => {
     // both architectures: the root pass's reloads must survive each native backend's register allocation
     arch: ['x64', 'arm64'],
     // measured on its first run (checkpoint r2213, the job database): 264 s on uu (x64), 115 s on bling (arm64), cpu
-    // p90 1.48 and 1.0 (the C compiler beside node for the native column), peak RSS about 1 GB
+    // p90 1.48 and 1.0 (the C compiler beside node for the native column), peak RSS about 1 GB. CTK-JS-004: 88 tests,
+    // and every program carries the object model's runtime (553 s on the laptop, 2026-12-09); sized again from its
+    // first gate jobs
     jobs: 2,
-    minutes: 4.5,
-    timeout: 15,
+    minutes: 9,
+    timeout: 25,
     workspaces: ['apps/js'],
     inputs: { tools: NATIVE_TOOLS },
-    // 20 programs whole (whole.test.ts's) and 10 mixed, on two engines (more as CTK-JS-004 makes programs compile whole)
-    expect: { 'checks-off': at(60) },
+    // 20 programs whole (whole.test.ts's) and 10 mixed, on two engines; CTK-JS-004: 34 programs whole (the 40 corpus
+    // programs less the six that stop at CTK-JS-006's library) and the 10 mixed, on two engines
+    expect: { 'checks-off': at(88) },
     // every tier, so `pr` takes it where a change reaches it. apps/js depends on apps/c (its WASI runners), so changes to
     // mid, the backends and apps/c reach it too. (tools/gate's scheduler scenarios simulate a frozen copy of the
     // configuration since PR #45, so a suite added here does not change what they claim.)

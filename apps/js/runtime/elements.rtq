@@ -187,8 +187,14 @@ builtin NormalizeElements(o: JSObject): FixedArray {
     }
     i = i + 1;
   }
+  // the map first (it may allocate), then the elements and the map together: the object is valid at every allocation
+  // (the collector's heap verifier checks it then, §13.16)
+  let m: Map = o.map;
+  if (MapElementsKind(m) < DictionaryElements()) {
+    m = MapWithElementsKind(m, DictionaryElements());
+  }
   o.elements = d;
-  TransitionElementsKind(o, DictionaryElements());
+  o.map = m;
   return d;
 }
 
@@ -201,6 +207,10 @@ builtin AddElement(o: JSObject, i: int32, v: Object): void {
   const isArray: bool = Is<JSArray>(o);
   if (isArray) {
     length = ArrayLengthInt(UnsafeCast<JSArray>(o));
+    // holey first: the transition may allocate, and the array is valid then (§13.16)
+    if (i > length) {
+      TransitionElementsKind(o, HoleyElements());
+    }
   }
   if (!HasDictionaryElements(o)) {
     const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
@@ -227,13 +237,8 @@ builtin AddElement(o: JSObject, i: int32, v: Object): void {
   } else {
     o.elements = DictionaryAddEntry(UnsafeCast<FixedArray>(o.elements), SmiTag(i), v, 0);
   }
-  if (isArray) {
-    if (i > length) {
-      TransitionElementsKind(o, HoleyElements());
-    }
-    if (i >= length) {
-      UnsafeCast<JSArray>(o).length = SmiTag(i + 1);
-    }
+  if (isArray && i >= length) {
+    UnsafeCast<JSArray>(o).length = SmiTag(i + 1);
   }
 }
 
@@ -473,8 +478,9 @@ transitioning builtin DeleteElement(receiver: Object, i: int32, strict: bool): B
       }
       const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
       if (i < el.length && el.objects[i] != TheHoleConstant()) {
-        el.objects[i] = TheHoleConstant();
+        // holey first: the transition may allocate (§13.16)
         TransitionElementsKind(o, HoleyElements());
+        el.objects[i] = TheHoleConstant();
       }
       return TrueConstant();
     }

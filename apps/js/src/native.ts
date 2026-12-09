@@ -10,7 +10,9 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, writeSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, MidType, WasmModule } from '@go-go-golems/ctk-mid';
@@ -50,9 +52,13 @@ const doubleOf = (bits: bigint): number => {
 export const NO_NATIVE: string | false =
   process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch) ? `no native backend for ${process.platform} ${process.arch}` : spawnSync(process.env['CC'] || 'cc', ['--version']).status !== 0 ? 'no C compiler' : false;
 
+/** where the runtime and the host are built: one directory per checkout, since checkouts of different revisions (other
+ * worktrees on the same machine) build different runtimes, and one would replace the other's */
+export const NATIVE_DIR = join(tmpdir(), `ctk-js-native-${createHash('sha256').update(fileURLToPath(import.meta.url)).digest('hex').slice(0, 12)}`);
+
 /** Build a module as a shared object (the runtime and the host are built in `dir` once) and instantiate it in a host
  * process. */
-export function nativeInstance(mod: { shell: WasmModule; ir: ModuleOf<MidIR> }, dir: string = join(tmpdir(), 'ctk-js-native')): NativeInstance {
+export function nativeInstance(mod: { shell: WasmModule; ir: ModuleOf<MidIR> }, dir: string = NATIVE_DIR): NativeInstance {
   mkdirSync(dir, { recursive: true });
   buildRuntime(dir);
   const host = buildHost(dir);

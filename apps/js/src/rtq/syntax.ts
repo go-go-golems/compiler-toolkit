@@ -6,15 +6,15 @@
 // when the tokens up to the matching `>` could all be a type list (names, `,`, `|`, `<`, `>`) and a `(` follows.
 
 import { RtqError } from './ast.ts';
-import type { BinaryOp, BlockStmt, Case, Decl, Expr, LabelDecl, Otherwise, Param, Pos, Signature, SourceFile, Stmt, TryLabel, TypeExpr, TypeParam, TypeRef } from './ast.ts';
+import type { BinaryOp, BlockStmt, Case, Decl, Expr, LabelDecl, Otherwise, Param, Pos, Signature, SourceFile, Stmt, TryLabel, TryStmt, TypeExpr, TypeParam, TypeRef } from './ast.ts';
 
 interface Token {
-  kind: 'name' | 'number' | 'punct' | 'eof';
+  kind: 'name' | 'number' | 'string' | 'punct' | 'eof';
   text: string;
   pos: Pos;
 }
 
-const PUNCT = ['>>>', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '(', ')', '{', '}', '[', ']', ';', ':', ',', '.', '|', '&', '^', '<', '>', '=', '+', '-', '*', '/', '%', '!', '~'];
+const PUNCT = ['@', '>>>', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '(', ')', '{', '}', '[', ']', ';', ':', ',', '.', '|', '&', '^', '<', '>', '=', '+', '-', '*', '/', '%', '!', '~'];
 
 function lex(file: string, source: string): Token[] {
   const out: Token[] = [];
@@ -72,6 +72,19 @@ function lex(file: string, source: string): Token[] {
         }
       }
       out.push({ kind: 'number', text: source.slice(start, i), pos: pos(start, i) });
+      continue;
+    }
+    if (c === '"') {
+      // a string constant: JSON's escapes
+      i++;
+      while (i < source.length && source[i] !== '"') {
+        if (source[i] === '\\') i++;
+        if (source[i] === '\n') throw new RtqError(pos(start, i), 'a string constant that never ends');
+        i++;
+      }
+      if (i >= source.length) throw new RtqError(pos(start, i), 'a string constant that never ends');
+      i++;
+      out.push({ kind: 'string', text: JSON.parse(source.slice(start, i)) as string, pos: pos(start, i) });
       continue;
     }
     // `…` stands for code a document leaves out; a parser of real sources does not accept it
@@ -188,6 +201,9 @@ class Parser {
       this.expect(';');
       return { kind: 'type', pos: this.span(pos), name, type };
     }
+    const abstract = this.is('@') && this.peek().text === 'abstract';
+    if (abstract) this.k += 2;
+    if (abstract && !this.is('class')) this.fail("'class' after @abstract");
     if (this.is('class') || (this.is('transient') && this.peek().text === 'class')) {
       const transient = this.eat('transient');
       this.expect('class');
@@ -208,7 +224,7 @@ class Parser {
         this.expect(';');
         fields.push({ pos: this.span(fpos), name: fname, index, type });
       }
-      return { kind: 'class', pos: this.span(pos), name, transient, extends: ext, fields };
+      return { kind: 'class', pos: this.span(pos), name, transient, abstract, extends: ext, fields };
     }
     if (this.eat('extern')) {
       const transitioning = this.eat('transitioning');
@@ -338,8 +354,19 @@ class Parser {
         const deferred = this.eat('deferred');
         labels.push({ pos: this.span(lpos), name, params, deferred, body: this.block() });
       }
-      if (!labels.length) this.fail("'label' after the try block");
-      return { kind: 'try', pos: this.span(pos), body, labels };
+      let handler: TryStmt['catch'] = null;
+      if (this.is('catch')) {
+        const cpos = this.tok.pos;
+        this.k++;
+        this.expect('(');
+        const name = this.name('the name of the caught value');
+        this.expect(':', "':' and the type of the caught value");
+        const type = this.type();
+        this.expect(')');
+        handler = { pos: this.span(cpos), name, type, body: this.block() };
+      }
+      if (!labels.length && !handler) this.fail("'label' or 'catch' after the try block");
+      return { kind: 'try', pos: this.span(pos), body, labels, catch: handler };
     }
     if (this.eat('typeswitch')) {
       this.expect('(');
@@ -365,14 +392,13 @@ class Parser {
       this.expect(';');
       return { kind, pos: this.span(pos) };
     }
-    if (this.tok.kind === 'name' && this.peek().text === '=') {
-      const name = this.name();
-      this.expect('=');
+    const expr = this.expr();
+    if (this.eat('=')) {
+      if (expr.kind !== 'name' && expr.kind !== 'field' && expr.kind !== 'index') throw new RtqError(expr.pos, 'only a variable, a field or an element can be assigned');
       const value = this.expr();
       this.expect(';');
-      return { kind: 'assign', pos: this.span(pos), name, value };
+      return { kind: 'assign', pos: this.span(pos), target: expr, value };
     }
-    const expr = this.expr();
     this.expect(';', "';' after the expression");
     return { kind: 'expr', pos: this.span(pos), expr };
   }
@@ -398,11 +424,16 @@ class Parser {
       return { kind: 'unary', pos: this.span(pos), op, operand };
     }
     let e = this.primary();
-    while (this.eat('.')) {
-      const name = this.name('a field');
-      e = { kind: 'field', pos: this.span(pos), object: e, name };
+    for (;;) {
+      if (this.eat('.')) {
+        const name = this.name('a field');
+        e = { kind: 'field', pos: this.span(pos), object: e, name };
+      } else if (e.kind === 'field' && this.eat('[')) {
+        const index = this.expr();
+        this.expect(']');
+        e = { kind: 'index', pos: this.span(pos), field: e, index };
+      } else return e;
     }
-    return e;
   }
   primary(): Expr {
     const t = this.tok;
@@ -411,12 +442,30 @@ class Parser {
       this.k++;
       return { kind: 'number', pos, text: t.text.replace(/_/g, ''), float: !/^0[xX]/.test(t.text) && /[.eE]/.test(t.text) };
     }
+    if (t.kind === 'string') {
+      this.k++;
+      return { kind: 'string', pos, value: t.text };
+    }
     if (this.eat('(')) {
       const e = this.expr();
       this.expect(')');
       return e;
     }
     if (t.kind !== 'name') this.fail('an expression');
+    if (t.text === 'new' && this.peek().kind === 'name' && this.peek(2).text === '{') {
+      this.k++;
+      const cls = this.name('a class');
+      this.expect('{');
+      const inits: { pos: Pos; name: string; value: Expr }[] = [];
+      while (!this.eat('}')) {
+        const ipos = this.tok.pos;
+        const name = this.name('a field, or }');
+        this.expect(':');
+        inits.push({ pos: this.span(ipos), name, value: this.expr() });
+        if (!this.is('}')) this.expect(',', "',' or '}'");
+      }
+      return { kind: 'new', pos: this.span(pos), class: cls, inits };
+    }
     if (t.text === 'true' || t.text === 'false') {
       this.k++;
       return { kind: 'bool', pos, value: t.text === 'true' };

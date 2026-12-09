@@ -16,7 +16,7 @@ export class Budget extends Error {}
  * collatz(0) forever, fib(64) makes 2⁴⁴ calls).
  */
 export function bounded(program: string, fuel: number, maxCalls: number): Map<string, (args: unknown[]) => unknown> {
-  const { module } = translate(importProgram(fixture(program).listing));
+  const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
   const rt = new HostRuntime(module, Object.create(globalThis, { console: { value: { log() {} } } }));
   const closures = new Map<string, (...a: unknown[]) => unknown>();
   const make = rt.newClosure.bind(rt);

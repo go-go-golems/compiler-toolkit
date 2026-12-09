@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { HeapView, LAYOUT, OddballKind, TAGGINGS, interpreterContext } from '../src/index.ts';
+import { HeapView, LAYOUT, TAGGINGS, VALUE_ODDBALLS, interpreterContext } from '../src/index.ts';
 import type { OddballName } from '../src/index.ts';
 import { GRID, NO_NATIVE, SPECS, buildProbeModule, checkAgainstHost, interpreterEngine, nativeEngine, operandLists, randomValues, wasmEngine } from './rtq-harness.ts';
 import type { Engine } from './rtq-harness.ts';
@@ -22,8 +22,8 @@ for (const tagging of Object.values(TAGGINGS)) {
       const host = new HeapView(new DataView(new ArrayBuffer(LAYOUT.allocationLimit)), tagging).init();
       const bytes = (dv: DataView) => [...new Uint8Array(dv.buffer, 0, LAYOUT.hostSpace)];
       assert.deepEqual(bytes(ctx.dv), bytes(host.dv));
-      const want: Record<OddballName, unknown> = { undefined: undefined, null: null, true: true, false: false };
-      for (const name of Object.keys(OddballKind) as OddballName[]) assert.equal(host.value(host.oddball(name)), want[name], name);
+      const want: Record<string, unknown> = { undefined: undefined, null: null, true: true, false: false };
+      for (const name of VALUE_ODDBALLS) assert.equal(host.value(host.oddball(name)), want[name], name);
       assert.equal(host.value(host.number(-0)), -0);
     });
     const engines: [string, () => Engine, string | false][] = [

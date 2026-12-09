@@ -7,7 +7,10 @@
 //
 //   --work DIR        where the bundles go (default: a new directory under the system's temporary one; kept)
 //   --offline         do not download: the packages must be in place (node ladder/fetch.ts)
-//   --records FILE    append one ctk-records/2 line per rung (key `interp`); $GATED_RESULTS does the same
+//   --records FILE    append ctk-records/2 lines per rung (key `interp`, and `mid`, `wasm`, `native` for the program
+//                     compiled whole: CTK-JS-003); $GATED_RESULTS does the same
+// The compiled columns (CTK-JS-003 design-doc/01 §9): the program compiled whole (whole.ts) and run on each engine when
+// every function compiles; otherwise each column fails with the ops that keep the program from compiling whole.
 //   --list-items      print the rungs, one per line, and run nothing (the gate's lister)
 // $GATED_ITEMS names a file of the rungs to run (the gate's contract); rungs given as arguments do the same.
 // It exits 0 when every rung ran to a verdict, whatever the verdicts: the records carry them.
@@ -18,7 +21,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { buildSync } from 'esbuild';
-import { capture, HostRuntime, importProgram, isInternal, translate } from '../src/index.ts';
+import { capture, compileWhole, HostRuntime, importProgram, isInternal, NO_NATIVE, runWhole, translate, WHOLE_ENGINES } from '../src/index.ts';
+import type { WholeEngine } from '../src/index.ts';
 import { fetchLadder, LADDER, MANIFEST } from './fetch.ts';
 import type { Rung } from './fetch.ts';
 
@@ -33,6 +37,8 @@ export interface RungResult {
   /** what refused the others: by bytecode, the functions it refused and one example */
   refused: Map<string, { count: number; example: string }>;
   ms: number;
+  /** the program compiled whole, per engine: its outcome and why */
+  compiled: Map<WholeEngine, { outcome: 'pass' | 'fail' | 'error'; why: string; ms: number }>;
 }
 
 /** what refused a function: its bytecode's name and the reason, from an UnsupportedError's message */
@@ -62,7 +68,7 @@ export function bundle(rung: Rung, modules: string, work: string): string {
 
 export function runRung(rung: Rung, modules: string, work: string): RungResult {
   const t0 = Date.now();
-  const r: RungResult = { rung: rung.name, outcome: 'fail', why: '', functions: 0, translated: 0, refused: new Map(), ms: 0 };
+  const r: RungResult = { rung: rung.name, outcome: 'fail', why: '', functions: 0, translated: 0, refused: new Map(), ms: 0, compiled: new Map() };
   try {
     const file = bundle(rung, modules, work);
     const c = capture(file, { timeout: 120000 });
@@ -97,6 +103,7 @@ export function runRung(rung: Rung, modules: string, work: string): RungResult {
       r.why = 'node\'s output';
     } else r.why = `a different output: ${firstDifference(out, c.stdout)}`;
     writeFileSync(join(work, `${rung.name}.stdout`), c.stdout);
+    runCompiled(r, module, c.stdout, skipped.length);
     return r;
   } catch (e) {
     r.outcome = 'error';
@@ -104,6 +111,41 @@ export function runRung(rung: Rung, modules: string, work: string): RungResult {
     return r;
   } finally {
     r.ms = Date.now() - t0;
+  }
+}
+
+/** the compiled columns: the program compiled whole, run on each engine when nothing was refused */
+function runCompiled(r: RungResult, module: Parameters<typeof compileWhole>[0], stdout: string, untranslated: number): void {
+  const t0 = Date.now();
+  const all = (outcome: 'fail' | 'error', why: string) => {
+    for (const e of WHOLE_ENGINES) r.compiled.set(e, { outcome, why, ms: Date.now() - t0 });
+  };
+  let p: ReturnType<typeof compileWhole>;
+  try {
+    p = compileWhole(module);
+  } catch (e) {
+    return all('error', `compiling whole failed: ${String(e).split('\n')[0]}`);
+  }
+  if (p.rejected.size || untranslated) {
+    // the ops that refused functions, by how many functions each refused
+    const ops = new Map<string, number>();
+    for (const why of p.rejected.values()) {
+      const op = /(?:^|: )(\S+)(?: \S+)? is not compiled yet/.exec(why)?.[1] ?? why.slice(0, 60);
+      ops.set(op, (ops.get(op) ?? 0) + 1);
+    }
+    const by = [...ops].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(', ');
+    return all('fail', `not compiled whole: ${p.rejected.size} of ${p.compiled.length + p.rejected.size} functions refused (${by})${untranslated ? `, ${untranslated} not translated` : ''}`);
+  }
+  for (const e of WHOLE_ENGINES) {
+    const t = Date.now();
+    if (e === 'native' && NO_NATIVE) continue;
+    try {
+      const w = runWhole(p, e);
+      const ok = w.stdout === stdout && w.code === 0;
+      r.compiled.set(e, { outcome: ok ? 'pass' : 'fail', why: ok ? "node's output" : `exit ${w.code}, ${firstDifference(w.stdout, stdout)} ${w.stderr.slice(0, 200)}`, ms: Date.now() - t });
+    } catch (x) {
+      r.compiled.set(e, { outcome: 'error', why: String(x).split('\n')[0], ms: Date.now() - t });
+    }
   }
 }
 
@@ -117,6 +159,7 @@ export function report(results: RungResult[]): string {
   lines.push('');
   for (const r of results) {
     lines.push(`${r.rung}: ${r.why}`);
+    for (const [e, c] of r.compiled) lines.push(`  compiled (${e}): ${c.outcome}, ${c.why}`);
     for (const [k, v] of r.refused) lines.push(`  ${k}: ${v.example}`);
   }
   return lines.join('\n');
@@ -141,7 +184,10 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
     const r = runRung(rung, modules, work);
     results.push(r);
     console.error(`${r.rung}: ${r.outcome} (${r.translated}/${r.functions} functions translated) ${r.why}`);
-    if (records) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: 'interp', outcome: r.outcome, ms: r.ms, ...(r.outcome === 'pass' ? {} : { error: r.why }) }) + '\n');
+    if (records) {
+      appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: 'interp', outcome: r.outcome, ms: r.ms, ...(r.outcome === 'pass' ? {} : { error: r.why }) }) + '\n');
+      for (const [e, c] of r.compiled) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: e, outcome: c.outcome, ms: c.ms, ...(c.outcome === 'pass' ? {} : { error: c.why }) }) + '\n');
+    }
   }
   console.log(report(results));
   console.log(`\nbundles in ${work}`);

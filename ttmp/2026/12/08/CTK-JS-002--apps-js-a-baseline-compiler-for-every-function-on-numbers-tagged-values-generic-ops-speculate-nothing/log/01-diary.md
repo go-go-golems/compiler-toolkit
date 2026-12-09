@@ -501,3 +501,16 @@ and "does that mean we can restore merge-day config?" — yes: on a frozen confi
 - `npm test -w tools/gate`: 258 pass.
 - With CTK-JS-005's `.gate.d/37-suites-js-gc.ts` copied in (the live configuration then has 124 suites, `stress/js-gc`
   among them): `node --test test/scenarios.test.ts` — 29 pass, 0 fail, merge-day and no-class-starves included.
+
+### PR #45's review (the coordinator, 2026-12-09)
+Codex: `test/catalogue.test.ts` still compared the simulation's catalogue (`CAT`, now the frozen configuration's) with
+`catalogue()` (the live `.gate.d/`'s), so a branch that adds a suite still failed tools/gate's tests. The report agent
+for #44/#45 confirmed it (127 !== 128 with CTK-JS-005's `.gate.d/37-suites-js-gc.ts` added). My check before opening
+#45 ran only `test/scenarios.test.ts` with the suite added, not the whole suite; that is how it slipped through.
+The test now compares `CAT` with `catalogueOf(CONFIG)` of `sim/model.ts` (the snapshot).
+
+With `.gate.d/37-suites-js-gc.ts` copied in, `npm test -w tools/gate`: 247 pass, 11 fail. All 11 are the
+live configuration's own tests, which should see a new suite (the planner's recorded pull requests #21–#27,
+`same-plans`'s "the differences the move meant", config-api §11's list of loaded scripts); the branch that adds the
+suite updates them, as CTK-JS-003 did for the ladder. catalogue.test.ts and scenarios.test.ts pass (35). Without the
+file: 258 pass.

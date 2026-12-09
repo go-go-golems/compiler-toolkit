@@ -35,7 +35,7 @@ const run = (f: () => unknown): Outcome => {
 
 /** the function's closure on the ign interpreter, made by running the program's top level with a silent console */
 function reference(program: string, name: string): (...a: number[]) => unknown {
-  const { module } = translate(importProgram(fixture(program).listing));
+  const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
   const rt = new HostRuntime(module, Object.create(globalThis, { console: { value: { log() {} } } }));
   const closures = new Map<string, unknown>();
   const make = rt.newClosure.bind(rt);
@@ -58,7 +58,7 @@ const checks = (tjs: ModuleOf<TjsIR>, name: string): number => tjs.fn(name).valu
 test('tjs, before and after check elimination: the interpreter\'s number, or a deopt where JavaScript leaves int32', () => {
   for (const [program, name, argLists] of CASES) {
     const ref = reference(program, name);
-    const { tjs } = speculate(translate(importProgram(fixture(program).listing)).module);
+    const { tjs } = speculate(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     tjs.apply(tk.std.verifySSA);
     const before = tjs.clone();
     tjs.apply(checkElimination);
@@ -79,7 +79,7 @@ test('tjs, before and after check elimination: the interpreter\'s number, or a d
 
 test('mid lowered from tjs traps exactly where tjs deopts, and returns the same numbers', () => {
   for (const [program, name, argLists] of CASES) {
-    const { tjs } = speculate(translate(importProgram(fixture(program).listing)).module);
+    const { tjs } = speculate(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     tjs.apply(checkElimination);
     const low = lowerTjs(tjs);
     low.ir.apply(tk.std.verifySSA);
@@ -105,7 +105,7 @@ test('check elimination removes what dominating branches and constants decide', 
     ['gcd.js', 'collatz', 10, 4],
   ];
   for (const [program, name, before, after] of cases) {
-    const { tjs } = speculate(translate(importProgram(fixture(program).listing)).module);
+    const { tjs } = speculate(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     assert.equal(checks(tjs, name), before, `${name} before`);
     const stats = eliminateChecks(tjs.fn(name));
     assert.equal(stats.before, before);
@@ -135,7 +135,7 @@ test('random arguments: every integer function of the corpus, through tjs before
   let ran = 0;
   let skipped = 0;
   for (const program of PROGRAMS) {
-    const { tjs } = speculate(translate(importProgram(fixture(program).listing)).module);
+    const { tjs } = speculate(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     if (!tjs.fns.length) continue;
     const before = tjs.clone();
     tjs.apply(checkElimination);
@@ -174,6 +174,6 @@ test('random arguments: every integer function of the corpus, through tjs before
   // answered: the skipped ones are loops and recursions the bounds cut short (collatz from 0 or below, sum and countdown
   // of large counts, fib of large arguments)
   if (process.env.CTK_JS_RANDOM_STATS) console.log(`random arguments: ${functions} functions, ${ran} inputs ran, ${skipped} skipped`);
-  assert.equal(functions, 65);
+  assert.equal(functions, 69);
   assert.ok(ran > skipped * 4, `${ran} inputs ran, ${skipped} skipped`);
 });

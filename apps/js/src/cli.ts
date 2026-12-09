@@ -4,7 +4,10 @@
 //   ir       <program.js> [function]   ign of every translated function, or of one
 //   run      <program.js>              interpret the program with the host's values; --check compares with node;
 //                                      --compiled runs compiled code first (--engine wasm|native|mid, default wasm);
-//                                      --stats counts the calls
+//                                      --stats counts the calls; --whole compiles the whole program (CTK-JS-003: every
+//                                      function, the runtime, the image) and runs it as a WASI command on --engine
+//                                      mid|wasm|native (default wasm), with no interpreter; --stats then lists the
+//                                      functions compiled and refused (and why)
 //   tjs      <program.js> [function]   the integer functions in tjs, after check elimination (--raw: before it);
 //                                      --stats: the checks of each function before and after; --generic: the generic
 //                                      versions (the speculate-nothing policy) instead
@@ -37,6 +40,9 @@ import { importProgram } from './program.ts';
 import { DECLINE, HostRuntime } from './runtime.ts';
 import { compileProgram } from './tier.ts';
 import type { EngineName, Tier } from './tier.ts';
+import { compileWhole } from './whole.ts';
+import { runWhole } from './engines.ts';
+import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
 import { translate } from './translate.ts';
 
@@ -76,6 +82,22 @@ if (cmd === 'bytecode') {
   module.apply(tk.std.verifySSA);
   if (cmd === 'ir') {
     for (const f of module.fns) if (!positional[0] || f.name === positional[0]) f.print();
+  } else if (cmd === 'run' && flag('--whole')) {
+    const p = compileWhole(module);
+    if (flag('--stats')) {
+      console.error(`compiled whole: ${p.compiled.length} functions; refused ${p.rejected.size}; closures of functions without IR ${p.withoutIR.length}`);
+      for (const [f, why] of p.rejected) console.error(`  refused ${f}: ${why}`);
+      for (const f of p.withoutIR) console.error(`  without IR: ${f}`);
+    }
+    const r = runWhole(p, (value('--engine') ?? 'wasm') as WholeEngine);
+    process.stdout.write(r.stdout);
+    process.stderr.write(r.stderr);
+    if (flag('--check')) {
+      const same = r.stdout === cap.stdout;
+      console.error(same ? 'same output as node' : `DIFFERENT from node, which printed:\n${cap.stdout}`);
+      process.exit(same ? 0 : 1);
+    }
+    process.exit(r.code);
   } else if (cmd === 'run') {
     const out: string[] = [];
     const write = process.stdout.write.bind(process.stdout);

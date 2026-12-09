@@ -7,13 +7,26 @@
 // exits (a zero divisor, -0, a quotient that is no Smi), since a Number division takes the float path for all three.
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import { fieldOffset } from './classes.ts';
 import { GLOBAL } from './lib.ts';
 import type { Label, Rt } from './lib.ts';
 
 type V = AnyValue;
 export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
 
+/** the extern macros that may throw a JavaScript exception (besides every transitioning one): after a call of one, the
+ * lowering tests for a pending exception (design-doc/01 §5.7.2) */
+export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
+
+/** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
+export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext',
+  // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
+  'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
+  // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
+  'AbortScratch'] as const;
+
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
+  ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),
   SmiUntag: (rt, [s]) => rt.smiUntag(s),
@@ -43,9 +56,13 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ChangeInt32ToInt64: (rt, [x]) => rt.b['i64.extend_i32_s'](x),
   ChangeUint32ToUint64: (rt, [x]) => rt.b['i64.extend_i32_u'](x),
   TruncateInt64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  TruncateFloat64ToInt64: (rt, [x]) => rt.b['i64.trunc_sat_f64_s'](x),
+  Float64Floor: (rt, [x]) => rt.b['f64.floor'](x),
   // stopping: the reason in the global `abort`, then a trap (lib.ts ABORT)
   Abort: (rt, [reason]) => {
     rt.b['global.set'](reason, { global: GLOBAL.abort });
+    // a whole program says why on standard error (runtime/js.rtq's ReportAbort)
+    if (rt.module.has('fd_write') && rt.module.has('ReportAbort')) rt.call('ReportAbort', reason);
     return undefined;
   },
   // Oddballs
@@ -54,4 +71,41 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   TrueConstant: rt => rt.oddball('true'),
   FalseConstant: rt => rt.oddball('false'),
   SelectBooleanConstant: (rt, [c]) => rt.booleanFrom(c),
+  TheHoleConstant: rt => rt.root('the_hole'),
+  ExceptionConstant: rt => rt.root('exception'),
+  EmptyStringConstant: rt => rt.root('empty_string'),
+  EmptyFixedArrayConstant: rt => rt.root('empty_fixed_array'),
+  ObjectMapConstant: rt => rt.root('ObjectMap'),
+  NullPrototypeObjectMapConstant: rt => rt.root('NullPrototypeObjectMap'),
+  SloppyFunctionMapConstant: rt => rt.root('SloppyFunctionMap'),
+  StrictFunctionMapConstant: rt => rt.root('StrictFunctionMap'),
+  // the program: whether it is strict code (sloppy when a module has no program)
+  StrictMode: rt => rt.int32(rt.module.strict ? 1 : 0),
+  // between int32 and uint32: the same bits
+  Uint32: (_rt, [x]) => x,
+  Int32: (_rt, [x]) => x,
+  // calls of JavaScript functions (design-doc/01 §5.6.4): through the function table, with the uniform signature
+  // (a module without an image has no function values, and no table: the call is unreachable, and aborts)
+  CallCode: (rt, [code, closure, receiver, newTarget, argc, argv]) =>
+    rt.module.image ? rt.b.call_indirect(closure, receiver, newTarget, argc, argv, code, { sig: rt.jsCallType(), table: 0, ty: rt.module.tagged }) : rt.withoutImage(),
+  Call0: (rt, [f, r]) => rt.callJS(f, r, []),
+  Call1: (rt, [f, r, a]) => rt.callJS(f, r, [a]),
+  Call2: (rt, [f, r, a, b]) => rt.callJS(f, r, [a, b]),
+  GetArgument: (rt, [argc, argv, i]) => rt.argument(argc, argv, i),
+  // the host (design-doc/01 §5.8): WASI's fd_write when the module imports it, else an abort
+  FdWrite: (rt, args) => (rt.module.has('fd_write') ? rt.call('fd_write', ...args) : (rt.withoutImage(), rt.int32(0))),
+  ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(fieldOffset('ByteArray', 'bytes') - 1)),
+  // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
+  Throw: (rt, [v]) => {
+    rt.setPending(v);
+    return undefined;
+  },
+  // the number conversions (runtime/conversions.rtq): element i of a ByteArray read as a little-endian uint64 (bytes
+  // 8i to 8i + 7), and machine conversions mid has as single ops
+  ByteArrayUint64: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'i64'),
+  ChangeUint64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_u'](x),
+  ChangeInt64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_s'](x),
+  CountLeadingZeros64: (rt, [x]) => rt.b['i32.wrap_i64'](rt.b['i64.clz'](x)),
+  TruncateUint64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  Float64Sqrt: (rt, [x]) => rt.b['f64.sqrt'](x),
 };

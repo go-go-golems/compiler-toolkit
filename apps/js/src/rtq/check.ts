@@ -15,10 +15,10 @@
 // parameters (phase 4), indexed fields, transient classes and map tests (phase 3), extern runtime functions (phase 4).
 
 import { RtqError } from './ast.ts';
-import type { BinaryExpr, Case, CallExpr, CallableDecl, ClassDecl, Expr, ExternDecl, FieldExpr, LetStmt, NumberLit, Otherwise, Pos, SourceFile, Stmt, TryLabel, TypeDecl, TypeExpr, UnaryExpr, WhileStmt } from './ast.ts';
-import { EXTERN_MACROS } from './externs.ts';
+import type { AssignStmt, BinaryExpr, Case, CallExpr, CallableDecl, CatchClause, ClassDecl, Expr, ExternDecl, FieldExpr, IndexExpr, LetStmt, NewExpr, NumberLit, Otherwise, Pos, SourceFile, Stmt, TryLabel, TypeDecl, TypeExpr, UnaryExpr, WhileStmt } from './ast.ts';
+import { EXTERN_MACROS, THROWING_EXTERNS } from './externs.ts';
 import { CLASS_MAPS } from './heap.ts';
-import { MACHINE_NAMES, SMI, findField, isMachine, isSubtype, isTagged, machine, minus, narrow, show, tagged } from './types.ts';
+import { MACHINE_NAMES, NARROW, SMI, findField, isMachine, isSubtype, isTagged, lineage, machine, minus, narrow, show, tagged } from './types.ts';
 import type { ClassType, MachineName, TaggedType, Type } from './types.ts';
 
 export interface LabelSig {
@@ -36,7 +36,21 @@ export interface Callable {
 }
 /** a typeswitch case's test: the tag bit ('smi', 'heap-object'), the map of a class with a fixed map (heap.ts
  * CLASS_MAPS; `smi` when a Smi can reach the test, so the tag is tested first), or none for the last case */
-export type CaseTest = 'smi' | 'heap-object' | { map: number; smi: boolean } | null;
+export type CaseTest = 'smi' | 'heap-object' | { map: number; smi: boolean } | { range: [number, number]; smi: boolean } | null;
+
+/** the test of a value of one tagged type for another (UnsafeCast under TK_CHECKS, Cast, Is): whether a Smi passes, whether
+ * a Smi can come, and what a heap object must be ('all': any, 'none': none, else its map or its instance type range) */
+export interface TypeTest {
+  acceptSmi: boolean;
+  mayBeSmi: boolean;
+  heap: 'all' | 'none' | { map: number } | { range: [number, number] };
+}
+/** the intrinsic calls with a type argument: UnsafeCast<T>(x), Cast<T>(x) otherwise L, Is<T>(x) */
+export interface Intrinsic {
+  kind: 'UnsafeCast' | 'Cast' | 'Is';
+  type: TaggedType;
+  test: TypeTest;
+}
 
 /** the checked program: the tree, and what the lowering needs beyond it */
 export interface Checked {
@@ -61,6 +75,18 @@ export interface Checked {
   labelTypes: Map<TryLabel, Type[]>;
   /** loops that only a break leaves: `while (true)` without one */
   forever: Set<WhileStmt>;
+  /** each element access (`s.chars[i]`, read or assigned): the class of the object */
+  indexes: Map<IndexExpr, ClassType>;
+  /** each `new`: its class */
+  news: Map<NewExpr, ClassType>;
+  /** each assignment to a field or element */
+  stores: Set<AssignStmt>;
+  intrinsics: Map<CallExpr, Intrinsic>;
+  /** each catch clause's binding type */
+  catches: Map<CatchClause, Type>;
+  /** the callables that may throw a JavaScript exception (the effect `throws`, design-doc/01 §5.7.2): inferred from
+   * calls of the throwing externs (THROWING_EXTERNS, and every transitioning extern) and of callables that may throw */
+  throws: Set<string>;
 }
 
 interface Var {
@@ -144,6 +170,8 @@ class Checker {
   declare resolving: Set<string>;
   /** the macros each macro calls, with the first call's position */
   declare macroCalls: Map<string, Map<string, Pos>>;
+  /** every callable each callable calls (for the throws effect) */
+  declare calls: Map<string, Set<string>>;
 
   constructor(files: SourceFile[]) {
     this.files = files;
@@ -151,6 +179,7 @@ class Checker {
     this.resolved = new Map();
     this.resolving = new Set();
     this.macroCalls = new Map();
+    this.calls = new Map();
     this.out = {
       files,
       classes: new Map(),
@@ -164,6 +193,12 @@ class Checker {
       bindings: new Map(),
       labelTypes: new Map(),
       forever: new Set(),
+      indexes: new Map(),
+      news: new Map(),
+      stores: new Set(),
+      intrinsics: new Map(),
+      catches: new Map(),
+      throws: new Set(),
     };
   }
 
@@ -187,7 +222,7 @@ class Checker {
           claim(d.pos, d.name);
           if (d.transient) throw new RtqError(d.pos, `transient class ${d.name}: transient types come in phase 4`);
           classDecls.push(d);
-          this.out.classes.set(d.name, { kind: 'class', name: d.name, parent: null, decl: d, fields: [] });
+          this.out.classes.set(d.name, { kind: 'class', name: d.name, parent: null, decl: d, fields: [], indexed: null, abstract: d.abstract, types: { own: null, first: 0, last: -1 } });
         } else if (d.kind === 'type') {
           claim(d.pos, d.name);
           this.aliases.set(d.name, d);
@@ -207,16 +242,44 @@ class Checker {
     }
     for (const d of classDecls) {
       const c = this.out.classes.get(d.name)!;
-      for (const f of d.fields) {
-        if (f.index !== null) throw new RtqError(f.pos, `${d.name}.${f.name}[${f.index}]: indexed fields come with classes (phase 3)`);
-        if (findField(c, f.name)) throw new RtqError(f.pos, `${d.name}.${f.name} is declared twice (in ${d.name} or a class it extends)`);
+      d.fields.forEach((f, k) => {
+        if (findField(c, f.name) || lineage(c).some(x => x.indexed?.name === f.name)) throw new RtqError(f.pos, `${d.name}.${f.name} is declared twice (in ${d.name} or a class it extends)`);
         const type = this.type(f.type);
         if (isMachine(type, 'void') || isMachine(type, 'never')) throw new RtqError(f.pos, `${d.name}.${f.name}: a field holds a value, not ${show(type)}`);
+        if (f.index !== null) {
+          if (k !== d.fields.length - 1) throw new RtqError(f.pos, `${d.name}.${f.name}[${f.index}]: an indexed field is the last field of its class`);
+          if (lineage(c).some(x => x.indexed)) throw new RtqError(f.pos, `${d.name}.${f.name}[${f.index}]: ${d.name} already has an indexed field`);
+          const len = findField(c, f.index);
+          if (!len || !isMachine(len.type, 'int32')) throw new RtqError(f.pos, `${d.name}.${f.name}[${f.index}]: ${f.index} must be an int32 field of ${d.name}`);
+          c.indexed = { name: f.name, length: f.index, type };
+          return;
+        }
+        if (lineage(c).some(x => x.indexed)) throw new RtqError(f.pos, `${d.name}.${f.name}: a class with an indexed field (inherited) has no fields after it`);
         c.fields.push({ name: f.name, type });
-      }
+      });
     }
+    this.number();
     for (const d of this.aliases.values()) this.alias(d.name, d.pos);
     for (const d of callableDecls) this.out.callables.set(d.name, this.signature(d));
+  }
+
+  /** instance types: each concrete class one, in a preorder walk of the class tree, so that the subclasses of a class
+   * have contiguous instance types and "is a C" is one range test (as V8 numbers them) */
+  number(): void {
+    let next = 1;
+    const visit = (c: ClassType): void => {
+      c.types.first = next;
+      if (!c.abstract) c.types.own = next++;
+      for (const k of this.out.classes.values()) if (k.parent === c) visit(k);
+      c.types.last = next - 1;
+    };
+    for (const c of this.out.classes.values()) if (!c.parent) visit(c);
+  }
+
+  /** a variable, parameter or result cannot have a narrow type: only a field can */
+  value(t: Type, pos: Pos, what: string): Type {
+    if (t.kind === 'machine' && NARROW.has(t.name)) throw new RtqError(pos, `${what}: ${t.name} is the type of a field's elements; a value of one is an int32`);
+    return t;
   }
 
   alias(name: string, pos: Pos): Type {
@@ -257,7 +320,7 @@ class Checker {
     if (d.kind === 'builtin' && d.sig.labels.length)
       throw new RtqError(d.sig.labels[0].pos, `${what}: a builtin is a function of its own and cannot jump into its caller's blocks, so it has no labels (make it a macro)`);
     const params = d.sig.params.map(p => {
-      const type = this.type(p.type);
+      const type = this.value(this.type(p.type), p.pos, what);
       if (isMachine(type, 'void') || isMachine(type, 'never')) throw new RtqError(p.pos, `${what}: a parameter of type ${show(type)}`);
       return { name: p.name, type };
     });
@@ -272,7 +335,7 @@ class Checker {
       kind: d.kind === 'extern' ? 'extern' : d.kind,
       name: d.name,
       params,
-      result: this.type(d.sig.result),
+      result: this.value(this.type(d.sig.result), d.sig.result.pos, what),
       labels: d.sig.labels.map(l => ({ name: l.name, types: l.types.map(t => this.type(t)) })),
       transitioning: d.transitioning,
       decl: d,
@@ -294,6 +357,21 @@ class Checker {
         throw new RtqError(d.pos, `${c.name}: the end of its body is reachable, and ${c.name} returns ${show(c.result)} (end every path with return or goto)`);
     }
     this.recursion();
+    this.effects();
+  }
+
+  /** the throws effect, to a fixed point over the calls */
+  effects(): void {
+    const throws = this.out.throws;
+    for (const c of this.out.callables.values()) if (c.kind === 'extern' && (c.transitioning || THROWING_EXTERNS.has(c.name))) throws.add(c.name);
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const [caller, callees] of this.calls)
+        if (!throws.has(caller) && [...callees].some(x => throws.has(x))) {
+          throws.add(caller);
+          changed = true;
+        }
+    }
   }
 
   /** a macro is copied into its callers: a cycle of macro calls would never end */
@@ -328,7 +406,7 @@ class Checker {
       }
       case 'let': {
         if (ctx.scope.vars.has(s.name)) throw new RtqError(s.pos, `${s.name} is declared twice in this block`);
-        const declared = s.type ? this.type(s.type) : undefined;
+        const declared = s.type ? this.value(this.type(s.type), s.pos, s.name) : undefined;
         const t = this.expr(s.init, ctx, declared);
         if (declared && !isSubtype(t, declared)) throw new RtqError(s.init.pos, `${this.text(s.init.pos)}: ${show(t)} is not ${show(declared)}${this.hint(t, declared)}`);
         const type = declared ?? t;
@@ -338,11 +416,23 @@ class Checker {
         return true;
       }
       case 'assign': {
-        const v = ctx.scope.get(s.name);
-        if (!v) throw new RtqError(s.pos, `unknown name ${s.name}`);
-        if (!v.mutable) throw new RtqError(s.pos, `${s.name} = …: ${s.name} is a ${v.what} (declare a variable with let to assign it)`);
-        const t = this.expr(s.value, ctx, v.type);
-        if (!isSubtype(t, v.type)) throw new RtqError(s.value.pos, `${s.name} = ${this.text(s.value.pos)}: ${show(t)} is not ${show(v.type)}${this.hint(t, v.type)}`);
+        const target = s.target;
+        let want: Type;
+        let what: string;
+        if (target.kind === 'name') {
+          const v = ctx.scope.get(target.name);
+          if (!v) throw new RtqError(s.pos, `unknown name ${target.name}`);
+          if (!v.mutable) throw new RtqError(s.pos, `${target.name} = …: ${target.name} is a ${v.what} (declare a variable with let to assign it)`);
+          want = v.type;
+          what = target.name;
+        } else {
+          want = this.expr(target, ctx);
+          if (target.kind === 'field' && target.name === 'map') throw new RtqError(s.pos, `${this.text(target.pos)} = …: a map is set by new, not assigned`);
+          this.out.stores.add(s);
+          what = this.text(target.pos);
+        }
+        const t = this.expr(s.value, ctx, want);
+        if (!isSubtype(t, want)) throw new RtqError(s.value.pos, `${what} = ${this.text(s.value.pos)}: ${show(t)} is not ${show(want)}${this.hint(t, want)}`);
         return true;
       }
       case 'if': {
@@ -374,6 +464,14 @@ class Checker {
           labels.labels.set(l.name, { types, used: false });
         }
         let falls = this.stmt(s.body, { ...ctx, labels });
+        if (s.catch) {
+          const type = this.type(s.catch.type);
+          if (!isTagged(type)) throw new RtqError(s.catch.pos, `catch (${s.catch.name}: ${show(type)}): a JavaScript exception is a tagged value`);
+          this.out.catches.set(s.catch, type);
+          const scope = new Scope(ctx.scope);
+          scope.vars.set(s.catch.name, { type, mutable: false, what: 'const' });
+          falls = this.stmt(s.catch.body, { ...ctx, scope }) || falls;
+        }
         for (const l of s.labels) {
           if (!labels.labels.get(l.name)!.used) throw new RtqError(l.pos, `label ${l.name} is never used`);
           const scope = new Scope(ctx.scope);
@@ -449,8 +547,12 @@ class Checker {
         test = null;
       } else if (m.atoms.every(a => a.kind === 'smi')) test = 'smi';
       else if (m.atoms.every(a => a.kind !== 'smi') && rest.atoms.every(a => a.kind === 'smi')) test = 'heap-object';
-      else if (m.atoms.length === 1 && m.atoms[0].kind === 'class' && this.fixedMap(m.atoms[0]) !== null) test = { map: this.fixedMap(m.atoms[0])!, smi: left.atoms.some(a => a.kind === 'smi') };
-      else throw new RtqError(c.pos, `case (${this.text(c.type.pos)}): telling ${show(m)} from ${show(rest)} takes a map test, which comes with classes (phase 3) for classes without a fixed map`);
+      else if (m.atoms.length === 1 && m.atoms[0].kind === 'class') {
+        const k = m.atoms[0];
+        const smi = left.atoms.some(a => a.kind === 'smi');
+        const map = this.fixedMap(k);
+        test = map !== null ? { map, smi } : { range: [k.types.first, k.types.last], smi };
+      } else throw new RtqError(c.pos, `case (${this.text(c.type.pos)}): telling ${show(m)} from ${show(rest)} takes more than one test (a case of one class, Smi, or every heap object)`);
       this.out.tests.set(c, test);
       this.out.bindings.set(c, m);
       const scope = new Scope(ctx.scope);
@@ -466,6 +568,23 @@ class Checker {
     if (!(c.name in CLASS_MAPS)) return null;
     for (const k of this.out.classes.values()) if (k.parent === c) return null;
     return CLASS_MAPS[c.name];
+  }
+
+  /** how a value of type `from` is tested for type `to` */
+  typeTest(from: TaggedType, to: TaggedType, pos: Pos): TypeTest {
+    const acceptSmi = to.atoms.some(a => a.kind === 'smi');
+    const mayBeSmi = from.atoms.some(a => a.kind === 'smi');
+    const fromClasses = from.atoms.filter(a => a.kind === 'class') as ClassType[];
+    const toClasses = narrow(tagged(fromClasses), to).atoms.filter(a => a.kind === 'class') as ClassType[];
+    let heap: TypeTest['heap'];
+    if (!toClasses.length) heap = 'none';
+    else if (fromClasses.every(a => toClasses.some(b => isSubtype(tagged([a]), tagged([b]))))) heap = 'all';
+    else if (toClasses.length === 1) {
+      const k = toClasses[0];
+      const map = this.fixedMap(k);
+      heap = map !== null ? { map } : { range: [k.types.first, k.types.last] };
+    } else throw new RtqError(pos, `testing ${show(from)} for ${show(to)} takes more than one class test`);
+    return { acceptSmi, mayBeSmi, heap };
   }
 
   /** why a value of type t is not of type want, when a conversion would help */
@@ -485,6 +604,15 @@ class Checker {
         return this.literal(e, e, false, expected);
       case 'bool':
         return machine('bool');
+      case 'string': {
+        const c = this.out.classes.get('String');
+        if (!c) throw new RtqError(e.pos, 'a string constant needs the class String');
+        return tagged([c], 'String');
+      }
+      case 'index':
+        return this.index(e, ctx);
+      case 'new':
+        return this.new_(e, ctx);
       case 'name': {
         const v = ctx.scope.get(e.name);
         if (!v) throw new RtqError(e.pos, this.out.callables.has(e.name) ? `${e.name} is a callable: call it with (…)` : `unknown name ${e.name}`);
@@ -598,7 +726,64 @@ class Checker {
     );
   }
 
+  index(e: IndexExpr, ctx: Ctx): Type {
+    const t = this.expr(e.field.object, ctx);
+    const what = this.text(e.field.object.pos);
+    const only = isTagged(t) && t.atoms.length === 1 ? t.atoms[0] : null;
+    const k = only && only.kind === 'class' ? lineage(only).find(x => x.indexed?.name === e.field.name) : undefined;
+    if (!k || only?.kind !== 'class') throw new RtqError(e.pos, `${this.text(e.pos)}: ${what} has type ${show(t)}, which has no indexed field ${e.field.name}`);
+    const i = this.expr(e.index, ctx, machine('int32'));
+    if (!isMachine(i, 'int32')) throw new RtqError(e.index.pos, `${this.text(e.pos)}: the index is ${show(i)}, not int32`);
+    this.out.indexes.set(e, only);
+    const et = k.indexed!.type;
+    return et.kind === 'machine' && NARROW.has(et.name) ? machine('int32') : et;
+  }
+
+  new_(e: NewExpr, ctx: Ctx): Type {
+    const c = this.out.classes.get(e.class);
+    if (!c) throw new RtqError(e.pos, `new ${e.class}: no class ${e.class}`);
+    if (c.abstract) throw new RtqError(e.pos, `new ${e.class}: ${e.class} is abstract`);
+    const seen = new Set<string>();
+    for (const init of e.inits) {
+      if (seen.has(init.name)) throw new RtqError(init.pos, `new ${e.class}: ${init.name} is given twice`);
+      seen.add(init.name);
+      const f = findField(c, init.name);
+      if (!f) throw new RtqError(init.pos, `new ${e.class}: ${e.class} has no field ${init.name}${lineage(c).some(x => x.indexed?.name === init.name) ? ' (an indexed field\'s elements are stored one by one)' : ''}`);
+      const want = f.type.kind === 'machine' && NARROW.has(f.type.name) ? machine('int32') : f.type;
+      const t = this.expr(init.value, ctx, want);
+      if (!isSubtype(t, want)) throw new RtqError(init.value.pos, `new ${e.class}: ${init.name}: ${show(t)} is not ${show(want)}${this.hint(t, want)}`);
+    }
+    if (!seen.has('map') && !(c.name in CLASS_MAPS)) throw new RtqError(e.pos, `new ${e.class}: ${e.class} has more than one map, so give it (map: …)`);
+    for (const k of lineage(c)) for (const f of k.fields) if (f.name !== 'map' && !seen.has(f.name)) throw new RtqError(e.pos, `new ${e.class}: the field ${f.name} is not given`);
+    this.out.news.set(e, c);
+    return tagged([c], c.name);
+  }
+
+  intrinsic(e: CallExpr, ctx: Ctx): Type {
+    const kind = e.callee as Intrinsic['kind'];
+    const call = this.text(e.pos);
+    if (e.typeArgs.length !== 1 || e.args.length !== 1) throw new RtqError(e.pos, `${call}: ${kind}<T>(x) takes one type and one value`);
+    const to = this.type(e.typeArgs[0]);
+    const from = this.expr(e.args[0], ctx);
+    if (!isTagged(to) || !isTagged(from)) throw new RtqError(e.pos, `${call}: ${kind} is between tagged types`);
+    const test = this.typeTest(from, to, e.pos);
+    this.out.intrinsics.set(e, { kind, type: to, test });
+    if (kind === 'Cast') {
+      const o = e.otherwise;
+      if (!o) throw new RtqError(e.pos, `${call} can fail: say where with otherwise`);
+      if (o.kind === 'label') {
+        const target = ctx.labels.get(o.label);
+        if (!target) throw new RtqError(o.pos, `otherwise ${o.label}: no label ${o.label} here`);
+        if (target.types.length) throw new RtqError(o.pos, `otherwise ${o.label}: Cast passes no values, and ${o.label} takes ${target.types.length}`);
+        target.used = true;
+      } else if (o.kind === 'goto') this.goto(o.label, o.args, o.pos, ctx);
+      else this.ret(o.value, o.pos, ctx);
+    } else if (e.otherwise) throw new RtqError(e.otherwise.pos, `${call}: ${kind} cannot fail, so otherwise has nothing to bind`);
+    return kind === 'Is' ? machine('bool') : narrow(from, to).atoms.length ? { ...narrow(from, to), alias: to.alias } : to;
+  }
+
   call(e: CallExpr, ctx: Ctx, _expected?: Type): Type {
+    if ((e.callee === 'UnsafeCast' || e.callee === 'Cast' || e.callee === 'Is') && !this.out.callables.has(e.callee)) return this.intrinsic(e, ctx);
     const c = this.out.callables.get(e.callee);
     if (!c) throw new RtqError(e.pos, `unknown macro or builtin ${e.callee}`);
     if (e.typeArgs.length) throw new RtqError(e.pos, `${e.callee}<…>: generic calls come in phase 4`);
@@ -620,6 +805,9 @@ class Checker {
     if (c.kind === 'macro' && ctx.callable.name === c.name) throw new RtqError(e.pos, `${c.name} calls itself: a macro is copied into each caller, so it cannot recurse (make it a builtin)`);
     this.otherwise(e, c, call, ctx);
     this.out.callees.set(e, c);
+    let calls = this.calls.get(ctx.callable.name);
+    if (!calls) this.calls.set(ctx.callable.name, (calls = new Set()));
+    calls.add(c.name);
     return c.result;
   }
 

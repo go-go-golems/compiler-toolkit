@@ -18,34 +18,51 @@ extern macro BitsToFloat64(uint64): float64;
 extern macro Signed(uint64): int64;
 extern macro Unsigned(int64): uint64;
 
+// **: V8's pow on the doubles (ToNumeric of each first; BigInts come with CTK-JS-006)
+transitioning builtin GenericExponentiate(a: Object, b: Object): Number {
+  const x: float64 = ToFloat64(a);
+  const y: float64 = ToFloat64(b);
+  return Float64ToNumber(Float64Pow(x, y));
+}
+
 // ---------------------------------------------------------------- conversions
-// ToNumber in the number world: a Number is itself, an oddball its ToNumber (undefined NaN, null 0, true 1, false 0)
-builtin ToNumber(x: Object): Number {
+// ToNumber: a Number is itself, an oddball its ToNumber (undefined NaN, null 0, true 1, false 0), a string
+// StringToNumber, an object ToNumber of its ToPrimitive (hint number)
+transitioning builtin ToNumber(x: Object): Number {
   typeswitch (x) {
     case (s: Smi): return s;
     case (h: HeapNumber): return h;
     case (o: Oddball): return Float64ToNumber(o.toNumber);
+    case (s: String): return StringToNumber(s);
+    case (o: JSReceiver): return ToNumber(ToPrimitive(o, 1));
     case (HeapObject): Abort(2);
   }
 }
 
-macro ToFloat64(x: Object): float64 {
+transitioning macro ToFloat64(x: Object): float64 {
   typeswitch (x) {
     case (s: Smi): return SmiToFloat64(s);
     case (h: HeapNumber): return h.value;
     case (o: Oddball): return o.toNumber;
-    case (HeapObject): Abort(2);
+    case (HeapObject): {
+      const n: Number = ToNumber(x);
+      typeswitch (n) {
+        case (s: Smi): return SmiToFloat64(s);
+        case (h: HeapNumber): return h.value;
+      }
+    }
   }
 }
 
-macro ToInt32(x: Object): int32 {
+transitioning macro ToInt32(x: Object): int32 {
   typeswitch (x) {
     case (s: Smi): return SmiUntag(s);
     case (HeapObject): return TruncateFloat64ToInt32(ToFloat64(x));
   }
 }
 
-// ToBoolean: a Smi is true unless 0; a HeapNumber unless 0, -0 or NaN; of the oddballs only true
+// ToBoolean: a Smi is true unless 0; a HeapNumber unless 0, -0 or NaN; of the oddballs only true; a string unless
+// empty; every object
 builtin ToBoolean(x: Object): bool {
   typeswitch (x) {
     case (s: Smi): return s != SmiTag(0);
@@ -54,12 +71,13 @@ builtin ToBoolean(x: Object): bool {
       return v == v && v != 0.0;
     }
     case (o: Oddball): return o == TrueConstant();
-    case (HeapObject): Abort(2);
+    case (s: String): return s.length != 0;
+    case (HeapObject): return true;
   }
 }
 
-// what `typeof` tells apart, as a code (the CTK-JS-002 lowering compares it with the literal's): 0 number, 1 undefined,
-// 2 boolean, 3 null (typeof "object"); 4 an object and 5 a function come with CTK-JS-004 and CTK-JS-003
+// what `typeof` tells apart, as a code (the lowering compares it with the literal's): 0 number, 1 undefined,
+// 2 boolean, 3 null (typeof "object"), 4 an object, 5 a function (a callable object), 6 a string
 builtin TypeofKind(x: Object): int32 {
   typeswitch (x) {
     case (Smi): return 0;
@@ -73,6 +91,13 @@ builtin TypeofKind(x: Object): int32 {
       }
       return 2;
     }
+    case (String): return 6;
+    case (o: JSReceiver): {
+      if ((o.map.bitField & 1) != 0) {
+        return 5;
+      }
+      return 4;
+    }
     case (HeapObject): Abort(2);
   }
 }
@@ -81,18 +106,26 @@ macro IsNullish(x: Object): bool {
   return x == UndefinedConstant() || x == NullConstant();
 }
 
-// 1 for a Number, 0 for an oddball; anything else aborts
+// the double a Number holds
+macro NumberValue(x: Object): float64 {
+  typeswitch (x) {
+    case (s: Smi): return SmiToFloat64(s);
+    case (h: HeapNumber): return h.value;
+    case (HeapObject): Abort(6);
+  }
+}
+
+// whether x is a Number
 macro IsNumber(x: Object): bool {
   typeswitch (x) {
     case (Smi): return true;
     case (HeapNumber): return true;
-    case (Oddball): return false;
-    case (HeapObject): Abort(2);
+    case (HeapObject): return false;
   }
 }
 
 // ---------------------------------------------------------------- arithmetic: two Smis, else Numbers
-builtin GenericAdd(a: Object, b: Object): Object {
+transitioning builtin GenericAdd(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -104,11 +137,17 @@ builtin GenericAdd(a: Object, b: Object): Object {
       case (HeapObject): goto Slow;
     }
   } label Slow deferred {
-    return NumberAdd(ToNumber(a), ToNumber(b));
+    // ToPrimitive of both (no hint); a string on either side concatenates, else the Numbers add
+    const pa: Object = ToPrimitive(a, 0);
+    const pb: Object = ToPrimitive(b, 0);
+    if (Is<String>(pa) || Is<String>(pb)) {
+      return StringAdd(ToString(pa), ToString(pb));
+    }
+    return NumberAdd(ToNumber(pa), ToNumber(pb));
   }
 }
 
-builtin GenericSubtract(a: Object, b: Object): Object {
+transitioning builtin GenericSubtract(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -124,7 +163,7 @@ builtin GenericSubtract(a: Object, b: Object): Object {
   }
 }
 
-builtin GenericMultiply(a: Object, b: Object): Object {
+transitioning builtin GenericMultiply(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -140,7 +179,7 @@ builtin GenericMultiply(a: Object, b: Object): Object {
   }
 }
 
-builtin GenericDivide(a: Object, b: Object): Object {
+transitioning builtin GenericDivide(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -157,7 +196,7 @@ builtin GenericDivide(a: Object, b: Object): Object {
 }
 
 // the remainder: of two Smis exactly (a zero divisor and a -0 remainder leave), else fmod on the doubles
-builtin GenericModulus(a: Object, b: Object): Object {
+transitioning builtin GenericModulus(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -173,52 +212,54 @@ builtin GenericModulus(a: Object, b: Object): Object {
   }
 }
 
-builtin GenericIncrement(a: Object): Object {
-  return GenericAdd(a, SmiTag(1));
+// ++x and x++ add to ToNumber(x), never concatenate: '1' gives 2, an object its valueOf (hint number), not its
+// default primitive (PR #46 review)
+transitioning builtin GenericIncrement(a: Object): Object {
+  return GenericAdd(ToNumber(a), SmiTag(1));
 }
 
-builtin GenericDecrement(a: Object): Object {
+transitioning builtin GenericDecrement(a: Object): Object {
   return GenericSubtract(a, SmiTag(1));
 }
 
 // -x is x × -1: 0 gives -0, the smallest Smi leaves the Smi range, NaN stays NaN
-builtin GenericNegate(a: Object): Object {
+transitioning builtin GenericNegate(a: Object): Object {
   return GenericMultiply(a, SmiTag(-1));
 }
 
 // ---------------------------------------------------------------- bitwise: on ToInt32 of the operands
-builtin GenericBitwiseAnd(a: Object, b: Object): Object {
+transitioning builtin GenericBitwiseAnd(a: Object, b: Object): Object {
   return ChangeInt32ToNumber(ToInt32(a) & ToInt32(b));
 }
 
-builtin GenericBitwiseOr(a: Object, b: Object): Object {
+transitioning builtin GenericBitwiseOr(a: Object, b: Object): Object {
   return ChangeInt32ToNumber(ToInt32(a) | ToInt32(b));
 }
 
-builtin GenericBitwiseXor(a: Object, b: Object): Object {
+transitioning builtin GenericBitwiseXor(a: Object, b: Object): Object {
   return ChangeInt32ToNumber(ToInt32(a) ^ ToInt32(b));
 }
 
-builtin GenericBitwiseNot(a: Object): Object {
+transitioning builtin GenericBitwiseNot(a: Object): Object {
   return ChangeInt32ToNumber(~ToInt32(a));
 }
 
 // the shifts take the count's low five bits, which the machine shifts take as well
-builtin GenericShiftLeft(a: Object, b: Object): Object {
+transitioning builtin GenericShiftLeft(a: Object, b: Object): Object {
   return ChangeInt32ToNumber(ToInt32(a) << (ToInt32(b) & 31));
 }
 
-builtin GenericShiftRight(a: Object, b: Object): Object {
+transitioning builtin GenericShiftRight(a: Object, b: Object): Object {
   return ChangeInt32ToNumber(ToInt32(a) >> (ToInt32(b) & 31));
 }
 
 // >>> gives a uint32, which is a Number past int32 when its top bit is set
-builtin GenericShiftRightLogical(a: Object, b: Object): Object {
+transitioning builtin GenericShiftRightLogical(a: Object, b: Object): Object {
   return Float64ToNumber(ChangeUint32ToFloat64(ToInt32(a) >>> (ToInt32(b) & 31)));
 }
 
 // ---------------------------------------------------------------- comparisons: two Smis, else the doubles (NaN: false)
-builtin GenericLessThan(a: Object, b: Object): bool {
+transitioning builtin GenericLessThan(a: Object, b: Object): bool {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -230,11 +271,16 @@ builtin GenericLessThan(a: Object, b: Object): bool {
       case (HeapObject): goto Slow;
     }
   } label Slow deferred {
-    return ToFloat64(a) < ToFloat64(b);
+    const pa: Object = ToPrimitive(a, 1);
+    const pb: Object = ToPrimitive(b, 1);
+    if (Is<String>(pa) && Is<String>(pb)) {
+      return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) < 0;
+    }
+    return ToFloat64(pa) < ToFloat64(pb);
   }
 }
 
-builtin GenericLessThanOrEqual(a: Object, b: Object): bool {
+transitioning builtin GenericLessThanOrEqual(a: Object, b: Object): bool {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -246,11 +292,16 @@ builtin GenericLessThanOrEqual(a: Object, b: Object): bool {
       case (HeapObject): goto Slow;
     }
   } label Slow deferred {
-    return ToFloat64(a) <= ToFloat64(b);
+    const pa: Object = ToPrimitive(a, 1);
+    const pb: Object = ToPrimitive(b, 1);
+    if (Is<String>(pa) && Is<String>(pb)) {
+      return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) <= 0;
+    }
+    return ToFloat64(pa) <= ToFloat64(pb);
   }
 }
 
-builtin GenericGreaterThan(a: Object, b: Object): bool {
+transitioning builtin GenericGreaterThan(a: Object, b: Object): bool {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -262,11 +313,16 @@ builtin GenericGreaterThan(a: Object, b: Object): bool {
       case (HeapObject): goto Slow;
     }
   } label Slow deferred {
-    return ToFloat64(a) > ToFloat64(b);
+    const pa: Object = ToPrimitive(a, 1);
+    const pb: Object = ToPrimitive(b, 1);
+    if (Is<String>(pa) && Is<String>(pb)) {
+      return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) > 0;
+    }
+    return ToFloat64(pa) > ToFloat64(pb);
   }
 }
 
-builtin GenericGreaterThanOrEqual(a: Object, b: Object): bool {
+transitioning builtin GenericGreaterThanOrEqual(a: Object, b: Object): bool {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -278,12 +334,18 @@ builtin GenericGreaterThanOrEqual(a: Object, b: Object): bool {
       case (HeapObject): goto Slow;
     }
   } label Slow deferred {
-    return ToFloat64(a) >= ToFloat64(b);
+    const pa: Object = ToPrimitive(a, 1);
+    const pb: Object = ToPrimitive(b, 1);
+    if (Is<String>(pa) && Is<String>(pb)) {
+      return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) >= 0;
+    }
+    return ToFloat64(pa) >= ToFloat64(pb);
   }
 }
 
-// ==: undefined and null equal each other and nothing else; every other pair compares as numbers (true is 1)
-builtin GenericEqual(a: Object, b: Object): bool {
+// ==: undefined and null equal each other and nothing else; two strings by contents, two objects by identity; an
+// object and a primitive by the object's ToPrimitive; every other pair as numbers (true is 1, a string StringToNumber)
+transitioning builtin GenericEqual(a: Object, b: Object): bool {
   try {
     typeswitch (a) {
       case (a: Smi): {
@@ -297,6 +359,18 @@ builtin GenericEqual(a: Object, b: Object): bool {
   } label Slow deferred {
     if (IsNullish(a) || IsNullish(b)) {
       return IsNullish(a) && IsNullish(b);
+    }
+    if (Is<JSReceiver>(a) && Is<JSReceiver>(b)) {
+      return a == b;
+    }
+    if (Is<String>(a) && Is<String>(b)) {
+      return StringEqual(UnsafeCast<String>(a), UnsafeCast<String>(b));
+    }
+    if (Is<JSReceiver>(a)) {
+      return GenericEqual(ToPrimitive(a, 0), b);
+    }
+    if (Is<JSReceiver>(b)) {
+      return GenericEqual(a, ToPrimitive(b, 0));
     }
     return ToFloat64(a) == ToFloat64(b);
   }
@@ -317,7 +391,10 @@ builtin GenericStrictEqual(a: Object, b: Object): bool {
     }
   } label Slow deferred {
     if (IsNumber(a) && IsNumber(b)) {
-      return ToFloat64(a) == ToFloat64(b);
+      return NumberValue(a) == NumberValue(b);
+    }
+    if (Is<String>(a) && Is<String>(b)) {
+      return StringEqual(UnsafeCast<String>(a), UnsafeCast<String>(b));
     }
     return a == b;
   }

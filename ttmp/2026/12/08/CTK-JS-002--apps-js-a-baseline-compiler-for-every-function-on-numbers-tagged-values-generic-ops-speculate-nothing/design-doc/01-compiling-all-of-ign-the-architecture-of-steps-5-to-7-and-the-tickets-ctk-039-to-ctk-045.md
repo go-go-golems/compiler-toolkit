@@ -176,3 +176,17 @@ beside CTK-JS-006.
 - How compiled code finds the global object and the built-in prototypes (CTK-JS-004).
 - The collector's root finding on Wasm, where the stack is not scannable (a shadow stack of roots, as apps/c does) and
   natively (CTK-JS-005).
+
+## Addition (CTK-JS-003, 2026-12-08): shared decisions as built
+
+- **Globals** (`GLOBAL` in apps/js/src/rtq/lib.ts): 0 top, 1 limit, 2 pending_exception (i64, `the_hole` when none), 3
+  gc_interval (CTK-JS-005), 4 root_sp and 5 root_limit (the root stack), 6 abort (moved from 2).
+- **The uniform call** is built: `(closure, receiver, newTarget, argc: i32, argv: i32) → tagged`, the arguments as
+  tagged words on the root stack at argv; `CallFunction` calls any value through the function table (table 0) with
+  `call_indirect`; built-ins have the same signature. In whole programs every JavaScript function has only this entry
+  (`<name>#call`), and every call goes through it (CTK-JS-003 design-doc/01 §13, change 3).
+- **Whole programs** use the speculate-nothing policy everywhere (CTK-JS-003 design-doc/01 §12 change 3, decided in §13
+  change 9); CTK-JS-002's mixed mode (`lowerProgram`, the boundary, the tier) is unchanged, and its modules (no image)
+  lower string constants, image objects and `call_indirect` to an abort.
+- **Exceptions**: a builtin or function that throws returns the `exception` root with the value in
+  `pending_exception` (CTK-JS-003 design-doc/01 §5.7).

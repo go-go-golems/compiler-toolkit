@@ -9,7 +9,10 @@ import type { MidType } from '@go-go-golems/ctk-mid';
 import type { ClassDecl } from './ast.ts';
 import type { Tagging } from './heap.ts';
 
-export const MACHINE_NAMES = ['int32', 'uint32', 'int64', 'uint64', 'float64', 'bool', 'intptr', 'RawPtr', 'void', 'never'] as const;
+export const MACHINE_NAMES = ['int32', 'uint32', 'int64', 'uint64', 'float64', 'bool', 'intptr', 'RawPtr', 'uint8', 'uint16', 'void', 'never'] as const;
+/** the machine types that only a field can have (a character of a string, a byte): loading one gives an int32, storing
+ * one stores the int32's low bits */
+export const NARROW: ReadonlySet<string> = new Set(['uint8', 'uint16']);
 export type MachineName = (typeof MACHINE_NAMES)[number];
 
 export interface MachineType {
@@ -23,6 +26,13 @@ export interface ClassType {
   decl: ClassDecl;
   /** its own fields, in order, with their types (set when the declarations have all been read) */
   fields: { name: string; type: Type }[];
+  /** its indexed field (`chars[length]: uint8`), the last of the object, of which there is one at most in a lineage */
+  indexed: { name: string; length: string; type: Type } | null;
+  /** `@abstract`: no object is of this class itself (it has no map and no instance type of its own) */
+  abstract: boolean;
+  /** the instance types of the class and its subclasses, numbered so that they are contiguous: [first, last] (set by
+   * the checker; `own` is the class's own instance type, or null for an abstract class) */
+  types: { own: number | null; first: number; last: number };
 }
 export interface SmiAtom {
   kind: 'smi';
@@ -118,23 +128,50 @@ export function midType(t: Type, tagging: Tagging): MidType | null {
   }
 }
 
+/** the bytes a value of a narrow or machine type takes in memory */
+const BYTES: Partial<Record<MachineName, number>> = { uint8: 1, uint16: 2 };
+
 /** the bytes a field of type t takes (and its alignment) */
 export function fieldSize(t: Type, tagging: Tagging): number {
+  if (t.kind === 'machine' && BYTES[t.name]) return BYTES[t.name]!;
   const m = midType(t, tagging);
   if (m === null) throw new Error(`a field of type ${show(t)}`);
   return t.kind === 'tagged' ? tagging.fieldSize : m === 'i32' ? 4 : 8;
 }
 
-/** each field's offset in an object of class c, the inherited ones first, each aligned to its size; and the size */
-export function layout(c: ClassType, tagging: Tagging): { offsets: Map<string, number>; size: number } {
+/** an object's indexed field: where its elements start, how many bytes each takes, the field holding their number */
+export interface IndexedLayout {
+  name: string;
+  /** the byte offset of element 0 */
+  offset: number;
+  elementSize: number;
+  /** the int32 field (or Smi field) that holds the number of elements */
+  length: string;
+  type: Type;
+}
+
+/** each field's offset in an object of class c, the inherited ones first, each aligned to its size; and the size (for
+ * a class with an indexed field, the size of the header: an object is `size + length × elementSize`, rounded up to 8) */
+export function layout(c: ClassType, tagging: Tagging): { offsets: Map<string, number>; size: number; indexed: IndexedLayout | null } {
   const offsets = new Map<string, number>();
   let at = 0;
-  for (const k of lineage(c))
+  let indexed: { name: string; length: string; type: Type } | null = null;
+  for (const k of lineage(c)) {
     for (const f of k.fields) {
       const size = fieldSize(f.type, tagging);
       at = Math.ceil(at / size) * size;
       offsets.set(f.name, at);
       at += size;
     }
-  return { offsets, size: Math.ceil(at / tagging.fieldSize) * tagging.fieldSize };
+    if (k.indexed) indexed = k.indexed;
+  }
+  const size = Math.ceil(at / tagging.fieldSize) * tagging.fieldSize;
+  if (!indexed) return { offsets, size, indexed: null };
+  const elementSize = fieldSize(indexed.type, tagging);
+  const offset = Math.ceil(at / elementSize) * elementSize;
+  return { offsets, size: offset, indexed: { name: indexed.name, offset, elementSize, length: indexed.length, type: indexed.type } };
 }
+
+/** the bytes an object of a class with `length` elements takes: 8-aligned */
+export const objectSize = (l: { size: number; indexed: IndexedLayout | null }, length = 0): number =>
+  Math.ceil((l.size + (l.indexed ? length * l.indexed.elementSize : 0)) / 8) * 8;

@@ -1,0 +1,505 @@
+// objects.rtq — objects in dictionary mode (CTK-JS-003 design-doc/01 §5.5): the NameDictionary, property lookup along the
+// prototype chain, assignment, definition, deletion and `in`; the global object; the errors the runtime throws (§5.7.6).
+// CTK-JS-004 adds fast mode beside dictionary mode; the structure of GetProperty (one case per kind of receiver) is what it
+// extends.
+//
+// A NameDictionary is a FixedArray: five header slots (the number of entries, of deleted entries, the capacity, a power
+// of two, the next enumeration index, the identity hash), then `capacity` entries of three slots: the key (an
+// internalized string; undefined: empty; the_hole: deleted), the value, the details (a Smi: the attributes in bits 0 to
+// 2, the enumeration index from bit 8). Probing is quadratic, as V8's HashTable::FindEntry.
+
+extern macro ObjectPrototype(): JSObject;
+extern macro FunctionPrototype(): JSObject;
+extern macro StringPrototype(): JSObject;
+extern macro NumberPrototype(): JSObject;
+extern macro BooleanPrototype(): JSObject;
+extern macro GlobalObject(): JSObject;
+extern macro ErrorMap(): Map;
+extern macro TypeErrorMap(): Map;
+extern macro RangeErrorMap(): Map;
+extern macro ReferenceErrorMap(): Map;
+extern macro SyntaxErrorMap(): Map;
+extern macro ObjectMapConstant(): Map;
+extern macro NullPrototypeObjectMapConstant(): Map;
+extern macro StrictMode(): bool;
+
+// the attributes of a property
+macro ReadOnly(): int32 {
+  return 1;
+}
+macro DontEnum(): int32 {
+  return 2;
+}
+macro DontDelete(): int32 {
+  return 4;
+}
+
+// ---------------------------------------------------------------- the dictionary
+macro DictCount(d: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(d.objects[0]));
+}
+macro DictDeleted(d: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(d.objects[1]));
+}
+macro DictCapacity(d: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(d.objects[2]));
+}
+// the slot of entry e's key
+macro EntrySlot(e: int32): int32 {
+  return 5 + e * 3;
+}
+
+// a new empty dictionary with room for `capacity` entries (a power of two)
+builtin AllocateNameDictionary(capacity: int32): FixedArray {
+  const n: int32 = 5 + capacity * 3;
+  const d: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    d.objects[i] = UndefinedConstant();
+    i = i + 1;
+  }
+  d.objects[0] = SmiTag(0);
+  d.objects[1] = SmiTag(0);
+  d.objects[2] = SmiTag(capacity);
+  d.objects[3] = SmiTag(1);
+  d.objects[4] = SmiTag(0);
+  return d;
+}
+
+// the entry of an internalized key, or -1
+builtin DictionaryFind(d: FixedArray, key: String): int32 {
+  if (d.length < 5) {
+    return -1;
+  }
+  const capacity: int32 = DictCapacity(d);
+  const mask: uint32 = Uint32(capacity - 1);
+  let e: uint32 = StringHash(key) & mask;
+  let k: uint32 = 0;
+  while (true) {
+    const x: Object = d.objects[EntrySlot(Int32(e))];
+    if (x == key) {
+      return Int32(e);
+    }
+    if (x == UndefinedConstant()) {
+      return -1;
+    }
+    k = k + 1;
+    e = (e + k) & mask;
+  }
+}
+
+// whether a NameDictionary keeps its invariants: its size is five slots and `capacity` entries, a power of two; the
+// counts of entries and deleted entries are those of its keys, and leave an empty entry (probing ends); every key is an
+// internalized string that DictionaryFind finds at its own entry, with a Smi details below the next enumeration index.
+// It allocates nothing: CTK-JS-005's heap verifier calls it on an object's properties, the tests after mutations.
+builtin VerifyDictionary(d: FixedArray): bool {
+  if (d.length < 5) {
+    return d.length == 0;
+  }
+  const capacity: int32 = DictCapacity(d);
+  if (capacity <= 0 || (capacity & (capacity - 1)) != 0 || d.length != 5 + capacity * 3) {
+    return false;
+  }
+  const next: int32 = SmiUntag(UnsafeCast<Smi>(d.objects[3]));
+  let count: int32 = 0;
+  let deleted: int32 = 0;
+  let e: int32 = 0;
+  while (e < capacity) {
+    const at: int32 = EntrySlot(e);
+    const k: Object = d.objects[at];
+    if (k == TheHoleConstant()) {
+      deleted = deleted + 1;
+    } else if (k != UndefinedConstant()) {
+      count = count + 1;
+      if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k)) {
+        return false;
+      }
+      if (DictionaryFind(d, UnsafeCast<String>(k)) != e) {
+        return false;
+      }
+      const details: Object = d.objects[at + 2];
+      if (!Is<Smi>(details) || (SmiUntag(UnsafeCast<Smi>(details)) >> 8) >= next) {
+        return false;
+      }
+    }
+    e = e + 1;
+  }
+  return count == DictCount(d) && deleted == DictDeleted(d) && count + deleted < capacity;
+}
+
+// a free entry for a key with this hash: an empty or a deleted one
+macro DictionaryFreeEntry(d: FixedArray, h: uint32): int32 {
+  const mask: uint32 = Uint32(DictCapacity(d) - 1);
+  let e: uint32 = h & mask;
+  let k: uint32 = 0;
+  while (true) {
+    const x: Object = d.objects[EntrySlot(Int32(e))];
+    if (x == UndefinedConstant() || x == TheHoleConstant()) {
+      return Int32(e);
+    }
+    k = k + 1;
+    e = (e + k) & mask;
+  }
+}
+
+// add a property that is not there to an object's dictionary, growing it to twice its capacity when it would pass 2/3
+// full (deleted entries counted)
+builtin DictionaryAdd(o: JSReceiver, key: String, value: Object, attrs: int32): void {
+  let d: FixedArray = o.properties;
+  if (d.length < 5) {
+    d = AllocateNameDictionary(4);
+    o.properties = d;
+  }
+  const used: int32 = DictCount(d) + DictDeleted(d) + 1;
+  if (used * 3 > DictCapacity(d) * 2) {
+    d = GrowNameDictionary(d);
+    o.properties = d;
+  }
+  const e: int32 = DictionaryFreeEntry(d, StringHash(key));
+  const at: int32 = EntrySlot(e);
+  if (d.objects[at] == TheHoleConstant()) {
+    d.objects[1] = SmiTag(DictDeleted(d) - 1);
+  }
+  const index: int32 = SmiUntag(UnsafeCast<Smi>(d.objects[3]));
+  d.objects[at] = key;
+  d.objects[at + 1] = value;
+  d.objects[at + 2] = SmiTag((index << 8) | attrs);
+  d.objects[0] = SmiTag(DictCount(d) + 1);
+  d.objects[3] = SmiTag(index + 1);
+}
+
+// a dictionary of twice the capacity with the live entries of d (their enumeration indices kept)
+builtin GrowNameDictionary(d: FixedArray): FixedArray {
+  let capacity: int32 = DictCapacity(d) * 2;
+  if ((DictCount(d) + 1) * 3 > capacity * 2) {
+    capacity = capacity * 2;
+  }
+  const r: FixedArray = AllocateNameDictionary(capacity);
+  let e: int32 = 0;
+  const old: int32 = DictCapacity(d);
+  while (e < old) {
+    const at: int32 = EntrySlot(e);
+    const key: Object = d.objects[at];
+    if (key != UndefinedConstant() && key != TheHoleConstant()) {
+      const f: int32 = DictionaryFreeEntry(r, StringHash(UnsafeCast<String>(key)));
+      const to: int32 = EntrySlot(f);
+      r.objects[to] = key;
+      r.objects[to + 1] = d.objects[at + 1];
+      r.objects[to + 2] = d.objects[at + 2];
+    }
+    e = e + 1;
+  }
+  r.objects[0] = d.objects[0];
+  r.objects[3] = d.objects[3];
+  return r;
+}
+
+macro DetailsAt(d: FixedArray, e: int32): int32 {
+  return SmiUntag(UnsafeCast<Smi>(d.objects[EntrySlot(e) + 2]));
+}
+
+// ---------------------------------------------------------------- objects
+// a new plain object in dictionary mode: `{}` (its prototype Object.prototype), or `{ __proto__: null }`
+builtin AllocateDictionaryObject(nullPrototype: bool): JSObject {
+  let map: Map = ObjectMapConstant();
+  if (nullPrototype) {
+    map = NullPrototypeObjectMapConstant();
+  }
+  return new JSObject{map: map, properties: AllocateNameDictionary(4), elements: EmptyFixedArrayConstant()};
+}
+
+// the prototype of a receiver: its map's
+macro PrototypeOf(o: JSReceiver): Object {
+  return o.map.prototype;
+}
+
+// the receiver a lookup on a primitive starts at, or null for undefined and null
+macro PrototypeForPrimitive(x: Object): Object {
+  typeswitch (x) {
+    case (Smi): return NumberPrototype();
+    case (HeapNumber): return NumberPrototype();
+    case (String): return StringPrototype();
+    case (o: Oddball): {
+      if (o == TrueConstant() || o == FalseConstant()) {
+        return BooleanPrototype();
+      }
+      return NullConstant();
+    }
+    case (HeapObject): return NullConstant();
+  }
+}
+
+// an own data property of a receiver, or the_hole when it has none (functions' name and length included)
+builtin GetOwnProperty(o: JSReceiver, key: String): Object {
+  const d: FixedArray = o.properties;
+  const e: int32 = DictionaryFind(d, key);
+  if (e >= 0) {
+    return d.objects[EntrySlot(e) + 1];
+  }
+  typeswitch (o) {
+    case (f: JSFunction): {
+      // until CTK-JS-004 gives function maps descriptors with native accessors for them
+      if (key == "name") {
+        return f.shared.name;
+      }
+      if (key == "length") {
+        return f.shared.formalParameterCount;
+      }
+      return TheHoleConstant();
+    }
+    case (JSReceiver): return TheHoleConstant();
+  }
+}
+
+// receiver[key] (key internalized): the receiver's own property, else along the prototype chain; undefined when none
+transitioning builtin GetProperty(receiver: Object, key: String): Object {
+  let holder: Object = receiver;
+  typeswitch (receiver) {
+    case (s: String): {
+      if (key == "length") {
+        return SmiTag(s.length);
+      }
+      if ((StringHashField(key) & 2) != 0) {
+        const i: int32 = ArrayIndexOf(key);
+        if (i >= 0 && i < s.length) {
+          return StringFromCharCode(StringCharCodeAt(s, i));
+        }
+      }
+      holder = StringPrototype();
+    }
+    case (JSReceiver): {}
+    case (Object): {
+      holder = PrototypeForPrimitive(receiver);
+      if (holder == NullConstant()) deferred {
+        ThrowTypeError(Concat5("Cannot read properties of ", ToStringOfOddball(receiver), " (reading '", key, "')"));
+      }
+    }
+  }
+  while (true) {
+    const o: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const v: Object = GetOwnProperty(o, key);
+    if (v != TheHoleConstant()) {
+      return v;
+    }
+    holder = PrototypeOf(o);
+    if (holder == NullConstant()) {
+      return UndefinedConstant();
+    }
+  }
+}
+
+// the value of a string that is a canonical array index, or -1 when it exceeds 2^31 - 1: an array index runs to
+// 2^32 - 2, and an int32 would wrap past 2^31 - 1 (to -2 for '4294967294', which passed `i < s.length`; PR #46
+// review). Indices that large are never a string's (StringMaxLength is below 2^30) nor, so far, an element's.
+macro ArrayIndexOf(key: String): int32 {
+  const flat: String = Flatten(key);
+  let v: int32 = 0;
+  let i: int32 = 0;
+  while (i < flat.length) {
+    const digit: int32 = SeqCharAt(flat, i) - 48;
+    if (v > 214748364 || (v == 214748364 && digit > 7)) {
+      return -1;
+    }
+    v = v * 10 + digit;
+    i = i + 1;
+  }
+  return v;
+}
+
+// the attributes of a property found along the chain from o, or -1: for assignment, which a read-only property refuses
+macro FindAttributes(o: JSReceiver, key: String): int32 {
+  let holder: Object = o;
+  while (true) {
+    const r: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const d: FixedArray = r.properties;
+    const e: int32 = DictionaryFind(d, key);
+    if (e >= 0) {
+      return DetailsAt(d, e) & 7;
+    }
+    holder = PrototypeOf(r);
+    if (holder == NullConstant()) {
+      return -1;
+    }
+  }
+}
+
+// receiver[key] = value (key internalized): the own property updated, or a new one added; a read-only property or a
+// primitive receiver refuses, with a TypeError in strict code
+transitioning builtin SetProperty(receiver: Object, key: String, value: Object): void {
+  typeswitch (receiver) {
+    case (o: JSReceiver): {
+      const d: FixedArray = o.properties;
+      const e: int32 = DictionaryFind(d, key);
+      if (e >= 0) {
+        if ((DetailsAt(d, e) & ReadOnly()) != 0) deferred {
+          if (StrictMode()) {
+            ThrowTypeError(Concat3("Cannot assign to read only property '", key, "' of object"));
+          }
+          return;
+        }
+        d.objects[EntrySlot(e) + 1] = value;
+        return;
+      }
+      const inherited: int32 = FindAttributes(o, key);
+      if (inherited >= 0 && (inherited & ReadOnly()) != 0) deferred {
+        if (StrictMode()) {
+          ThrowTypeError(Concat3("Cannot assign to read only property '", key, "' of object"));
+        }
+        return;
+      }
+      DictionaryAdd(o, key, value, 0);
+      return;
+    }
+    case (Object): {
+      if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+        ThrowTypeError(Concat5("Cannot set properties of ", ToStringOfOddball(receiver), " (setting '", key, "')"));
+      }
+      if (StrictMode()) deferred {
+        ThrowTypeError(Concat3("Cannot create property '", key, "' on a primitive"));
+      }
+      return;
+    }
+  }
+}
+
+// define an own data property, writable, enumerable and configurable (CreateDataPropertyOrThrow)
+builtin DefineOwnProperty(o: JSReceiver, key: String, value: Object): void {
+  const d: FixedArray = o.properties;
+  const e: int32 = DictionaryFind(d, key);
+  if (e >= 0) {
+    d.objects[EntrySlot(e) + 1] = value;
+    const details: int32 = DetailsAt(d, e);
+    d.objects[EntrySlot(e) + 2] = SmiTag(details & -8);
+    return;
+  }
+  DictionaryAdd(o, key, value, 0);
+}
+
+// delete o[key]: true when there is no such own property afterwards; a non-configurable one refuses (TypeError in
+// strict code); undefined and null throw
+transitioning builtin DeleteProperty(receiver: Object, key: String, strict: bool): Boolean {
+  typeswitch (receiver) {
+    case (o: JSReceiver): {
+      const d: FixedArray = o.properties;
+      const e: int32 = DictionaryFind(d, key);
+      if (e < 0) {
+        return TrueConstant();
+      }
+      if ((DetailsAt(d, e) & DontDelete()) != 0) {
+        if (strict) {
+          ThrowTypeError(Concat3("Cannot delete property '", key, "' of object"));
+        }
+        return FalseConstant();
+      }
+      const at: int32 = EntrySlot(e);
+      d.objects[at] = TheHoleConstant();
+      d.objects[at + 1] = TheHoleConstant();
+      d.objects[at + 2] = SmiTag(0);
+      d.objects[0] = SmiTag(DictCount(d) - 1);
+      d.objects[1] = SmiTag(DictDeleted(d) + 1);
+      return TrueConstant();
+    }
+    case (Object): {
+      if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+        ThrowTypeError("Cannot convert undefined or null to object");
+      }
+      return TrueConstant();
+    }
+  }
+}
+
+// key in o: o must be an object
+transitioning builtin HasProperty(key: String, receiver: Object): Boolean {
+  typeswitch (receiver) {
+    case (o: JSReceiver): {
+      let holder: Object = o;
+      while (true) {
+        const r: JSReceiver = UnsafeCast<JSReceiver>(holder);
+        if (GetOwnProperty(r, key) != TheHoleConstant()) {
+          return TrueConstant();
+        }
+        holder = PrototypeOf(r);
+        if (holder == NullConstant()) {
+          return FalseConstant();
+        }
+      }
+    }
+    case (Object): {
+      ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", key, "' in a primitive"));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the global object
+// a global variable's value; a missing one is a ReferenceError
+transitioning builtin LoadGlobal(key: String): Object {
+  const v: Object = LoadGlobalInsideTypeof(key);
+  if (v == TheHoleConstant()) deferred {
+    ThrowReferenceError(StringAdd(key, " is not defined"));
+  }
+  return v;
+}
+
+// a global variable's value, the_hole when there is none (the operand of typeof makes undefined of it)
+builtin LoadGlobalInsideTypeof(key: String): Object {
+  let holder: Object = GlobalObject();
+  while (true) {
+    const r: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const v: Object = GetOwnProperty(r, key);
+    if (v != TheHoleConstant()) {
+      return v;
+    }
+    holder = PrototypeOf(r);
+    if (holder == NullConstant()) {
+      return TheHoleConstant();
+    }
+  }
+}
+
+// assign a global variable: sloppy code creates a missing one, strict code throws
+transitioning builtin StoreGlobal(key: String, value: Object): void {
+  if (StrictMode() && LoadGlobalInsideTypeof(key) == TheHoleConstant()) deferred {
+    ThrowReferenceError(StringAdd(key, " is not defined"));
+  }
+  SetProperty(GlobalObject(), key, value);
+}
+
+// ---------------------------------------------------------------- errors (§5.7.6)
+// a new error object: its map gives its prototype; an own non-enumerable message unless it is undefined
+builtin NewError(map: Map, message: Object): JSObject {
+  const e: JSObject = new JSObject{map: map, properties: AllocateNameDictionary(4), elements: EmptyFixedArrayConstant()};
+  if (message != UndefinedConstant()) {
+    DictionaryAdd(e, "message", message, DontEnum());
+  }
+  return e;
+}
+
+builtin ThrowTypeError(message: String): never {
+  Throw(NewError(TypeErrorMap(), message));
+}
+builtin ThrowRangeError(message: String): never {
+  Throw(NewError(RangeErrorMap(), message));
+}
+builtin ThrowReferenceError(message: String): never {
+  Throw(NewError(ReferenceErrorMap(), message));
+}
+
+// `let x` read before its initialization
+builtin ThrowAccessBeforeInitialization(key: String): never {
+  ThrowReferenceError(Concat3("Cannot access '", key, "' before initialization"));
+}
+
+// ---------------------------------------------------------------- strings for messages
+macro Concat3(a: String, b: String, c: String): String {
+  return StringAdd(StringAdd(a, b), c);
+}
+macro Concat5(a: String, b: String, c: String, d: String, e: String): String {
+  return StringAdd(StringAdd(StringAdd(StringAdd(a, b), c), d), e);
+}
+// "undefined" or "null", for messages about them
+macro ToStringOfOddball(x: Object): String {
+  if (x == NullConstant()) {
+    return "null";
+  }
+  return "undefined";
+}

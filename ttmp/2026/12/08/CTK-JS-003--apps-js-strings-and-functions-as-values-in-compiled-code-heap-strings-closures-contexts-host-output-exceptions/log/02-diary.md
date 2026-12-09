@@ -95,7 +95,7 @@ renamed (the user, 2026-12-08: "call yours CTK-JS-XXX to differentiate"): CTK-03
 CTK-041 → CTK-JS-003 (this ticket), CTK-042 → CTK-JS-004, CTK-043 → CTK-JS-005, CTK-044 → CTK-JS-006, CTK-045 →
 CTK-JS-007; commit, run the rename script, rename the branch to `ctk-js-003/strings-functions`, push with an explicit
 refspec, merge `origin/ctk-js-001/packages`.
-**Commits:** 7f4df5d… (merge of ctk-039/packages; see `git log`), dec0449 (rtq phase 3), 9574136 (WIP), a533a29
+**Commits:** 9372932 (merge of ctk-039/packages), dec0449 (rtq phase 3), 9574136 (WIP), a533a29
 (rename), 5165e29 (merge of ctk-js-001/packages), 4b99dd9 (string tests, native directory).
 
 ### What I did

@@ -1,0 +1,619 @@
+// regexp-methods.rtq — the string methods that take a regular expression and RegExp.prototype's Symbol.* methods
+// (CTK-JS-011 design-doc/01 §4.6), step by step from ECMA-262 §22.1.3 and §22.2.6: String.prototype.match, matchAll,
+// replace, replaceAll and search (split is arrays.rtq's) call their argument's @@match … @@split when it has one, else
+// the string algorithm; RegExp.prototype[@@match], [@@replace], [@@search], [@@split] and [@@matchAll] call `exec`
+// through RegExpExec, read `flags`, `lastIndex` and `constructor` observably; the RegExp string iterator of matchAll;
+// GetSubstitution, shared by both forms of replace.
+
+extern macro RegExpStringIteratorMap(): Map;
+extern macro RegExpConstructorFunction(): JSFunction;
+
+// ---------------------------------------------------------------- helpers
+// GetMethod(v, key): undefined for undefined or null, else the value, which must be callable
+transitioning macro GetMethod(v: Object, key: Name): Object {
+  const f: Object = GetProperty(v, key);
+  if (f == UndefinedConstant() || f == NullConstant()) {
+    return UndefinedConstant();
+  }
+  if (!IsCallable(f)) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(f), " is not a function"));
+  }
+  return f;
+}
+
+// RequireObjectCoercible(this) of String.prototype.<method>
+macro RequireCoercible(receiver: Object, method: String): void {
+  if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+    ThrowTypeError(Concat3("String.prototype.", method, " called on null or undefined"));
+  }
+}
+
+// the receiver of a RegExp.prototype[@@…] method: an object
+transitioning macro ThisRegExpObject(receiver: Object, method: String): JSReceiver {
+  if (!Is<JSReceiver>(receiver)) deferred {
+    ThrowTypeError(Concat5("Method RegExp.prototype.", method, " called on incompatible receiver ", ToStringForMessage(receiver), ""));
+  }
+  return UnsafeCast<JSReceiver>(receiver);
+}
+
+// whether s contains the code unit c
+macro HasCodeUnit(s: String, c: int32): bool {
+  const f: String = Flatten(s);
+  let i: int32 = 0;
+  while (i < f.length) {
+    if (SeqCharAt(f, i) == c) {
+      return true;
+    }
+    i = i + 1;
+  }
+  return false;
+}
+
+// IsRegExp(x): an object whose @@match is truthy, or (when it has none) a RegExp
+transitioning macro IsRegExp(x: Object): bool {
+  if (!Is<JSReceiver>(x)) {
+    return false;
+  }
+  const matcher: Object = GetProperty(x, SymbolMatch());
+  if (matcher != UndefinedConstant()) {
+    return ToBoolean(matcher);
+  }
+  return Is<JSRegExp>(x);
+}
+
+// RegExpCreate(p, f): a new RegExp of ToString(p) ("" for undefined) and the flags
+transitioning builtin RegExpCreate(p: Object, flags: String): JSRegExp {
+  let pattern: String = EmptyStringConstant();
+  if (p != UndefinedConstant()) {
+    pattern = ToString(p);
+  }
+  return AllocateJSRegExp(EscapeRegExpSource(pattern), RegExpCompile(pattern, flags));
+}
+
+// AdvanceStringIndex(s, index, unicode): one code unit, or (unicode) one code point
+macro AdvanceStringIndex(s: String, index: int32, unicode: bool): int32 {
+  if (!unicode || index + 1 >= s.length) {
+    return index + 1;
+  }
+  const c: int32 = StringCharCodeAt(s, index);
+  if (c >= 55296 && c <= 56319) {
+    const d: int32 = StringCharCodeAt(s, index + 1);
+    if (d >= 56320 && d <= 57343) {
+      return index + 2;
+    }
+  }
+  return index + 1;
+}
+
+// after an empty match: lastIndex advanced past it
+transitioning macro AdvanceLastIndex(rx: JSReceiver, s: String, unicode: bool): void {
+  const thisIndex: int32 = LastIndexLength(GetProperty(rx, "lastIndex"));
+  SetProperty(rx, "lastIndex", SmiTag(AdvanceStringIndex(s, thisIndex, unicode)));
+}
+
+// the flags string of a regexp-like (ToString of its `flags`)
+transitioning macro FlagsOf(rx: JSReceiver): String {
+  return ToString(GetProperty(rx, "flags"));
+}
+
+// SpeciesConstructor(o, %RegExp%): o.constructor[@@species], %RegExp% when either is undefined
+transitioning macro RegExpSpeciesConstructor(o: JSReceiver): Object {
+  const c: Object = GetProperty(o, "constructor");
+  if (c == UndefinedConstant()) {
+    return RegExpConstructorFunction();
+  }
+  if (!Is<JSReceiver>(c)) deferred {
+    ThrowTypeError("object.constructor is not an object");
+  }
+  const s: Object = GetProperty(c, SymbolSpecies());
+  if (s == UndefinedConstant() || s == NullConstant()) {
+    return RegExpConstructorFunction();
+  }
+  if (!IsConstructor(s)) deferred {
+    ThrowTypeError("object.constructor[Symbol.species] is not a constructor");
+  }
+  return s;
+}
+
+// new C(rx, flags)
+transitioning macro ConstructRegExp(c: Object, rx: Object, flags: String): JSReceiver {
+  const args: FixedArray = new FixedArray{length: 2};
+  args.objects[0] = rx;
+  args.objects[1] = flags;
+  return UnsafeCast<JSReceiver>(ConstructWithArgumentArray(c, c, args));
+}
+
+// ---------------------------------------------------------------- GetSubstitution
+// the replacement for a match: the template with $$, $&, $`, $', $n and $nn replaced (captures: a JSArray of strings or
+// undefined, the match's captures 1…); $< stays as it is when there are no named groups (namedCaptures undefined)
+transitioning builtin GetSubstitution(matched: String, str: String, position: int32, captures: JSArray, namedCaptures: Object, template0: String): String {
+  const template: String = Flatten(template0);
+  const m: int32 = ArrayLengthInt(captures);
+  const tailPos: int32 = Min(position + matched.length, str.length);
+  let result: String = EmptyStringConstant();
+  let last: int32 = 0;
+  let i: int32 = 0;
+  while (i + 1 < template.length) {
+    if (SeqCharAt(template, i) != 36) {
+      i = i + 1;
+      continue;
+    }
+    const c: int32 = SeqCharAt(template, i + 1);
+    let replacement: String = EmptyStringConstant();
+    let consumed: int32 = 0;
+    if (c == 36) {
+      replacement = "$";
+      consumed = 2;
+    } else if (c == 38) {
+      replacement = matched;
+      consumed = 2;
+    } else if (c == 96) {
+      replacement = SubString(str, 0, position);
+      consumed = 2;
+    } else if (c == 39) {
+      replacement = SubString(str, tailPos, str.length);
+      consumed = 2;
+    } else if (c >= 48 && c <= 57) {
+      let digits: int32 = 1;
+      let index: int32 = c - 48;
+      if (i + 2 < template.length) {
+        const d: int32 = SeqCharAt(template, i + 2);
+        if (d >= 48 && d <= 57) {
+          digits = 2;
+          index = index * 10 + (d - 48);
+          if (index > m) {
+            digits = 1;
+            index = c - 48;
+          }
+        }
+      }
+      if (index >= 1 && index <= m) {
+        const capture: Object = ListAt(captures, index - 1);
+        if (capture != UndefinedConstant()) {
+          replacement = UnsafeCast<String>(capture);
+        }
+        consumed = 1 + digits;
+      }
+    } else if (c == 60 && namedCaptures != UndefinedConstant()) {
+      // $<name>: named groups are refused by the engine (CTK-JS-006 §5.1.5); a regexp-like's groups object
+      const close: int32 = FlatIndexOf(template, ">", i + 2);
+      if (close >= 0) {
+        const name: String = SubString(template, i + 2, close);
+        const capture: Object = GetProperty(namedCaptures, Internalize(name));
+        if (capture != UndefinedConstant()) {
+          replacement = ToString(capture);
+        }
+        consumed = close + 1 - i;
+      }
+    }
+    if (consumed == 0) {
+      i = i + 1;
+    } else {
+      result = StringAdd(StringAdd(result, SubString(template, last, i)), replacement);
+      i = i + consumed;
+      last = i;
+    }
+  }
+  if (last == 0) {
+    return template;
+  }
+  return StringAdd(result, SubString(template, last, template.length));
+}
+
+macro Min(a: int32, b: int32): int32 {
+  if (a < b) {
+    return a;
+  }
+  return b;
+}
+
+// ---------------------------------------------------------------- RegExp.prototype[@@match]
+transitioning builtin RegExpPrototypeMatch(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const rx: JSReceiver = ThisRegExpObject(receiver, "@@match");
+  const s: String = ToString(GetArgument(argc, argv, 0));
+  const flags: String = FlagsOf(rx);
+  if (!HasCodeUnit(flags, 103)) {
+    return RegExpExec(rx, s);
+  }
+  const unicode: bool = HasCodeUnit(flags, 117) || HasCodeUnit(flags, 118);
+  SetProperty(rx, "lastIndex", SmiTag(0));
+  const a: JSArray = AllocateJSArray(0, 0, false);
+  while (true) {
+    const result: Object = RegExpExec(rx, s);
+    if (result == NullConstant()) {
+      if (ArrayLengthInt(a) == 0) {
+        return NullConstant();
+      }
+      return a;
+    }
+    const matchStr: String = ToString(GetElement(result, 0));
+    ListPush(a, matchStr);
+    if (matchStr.length == 0) {
+      AdvanceLastIndex(rx, s, unicode);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- RegExp.prototype[@@replace]
+transitioning builtin RegExpPrototypeReplace(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const rx: JSReceiver = ThisRegExpObject(receiver, "@@replace");
+  const s: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  let replaceValue: Object = GetArgument(argc, argv, 1);
+  const functional: bool = IsCallable(replaceValue);
+  if (!functional) {
+    replaceValue = ToString(replaceValue);
+  }
+  const flags: String = FlagsOf(rx);
+  const global: bool = HasCodeUnit(flags, 103);
+  const unicode: bool = HasCodeUnit(flags, 117) || HasCodeUnit(flags, 118);
+  if (global) {
+    SetProperty(rx, "lastIndex", SmiTag(0));
+  }
+  const results: JSArray = AllocateJSArray(0, 0, false);
+  while (true) {
+    const result: Object = RegExpExec(rx, s);
+    if (result == NullConstant()) {
+      break;
+    }
+    ListPush(results, result);
+    if (!global) {
+      break;
+    }
+    const matchStr: String = ToString(GetElement(result, 0));
+    if (matchStr.length == 0) {
+      AdvanceLastIndex(rx, s, unicode);
+    }
+  }
+  let accumulated: String = EmptyStringConstant();
+  let nextSourcePosition: int32 = 0;
+  let r: int32 = 0;
+  while (r < ArrayLengthInt(results)) {
+    const result: JSReceiver = UnsafeCast<JSReceiver>(ListAt(results, r));
+    let nCaptures: int32 = LengthOfArrayLike(result) - 1;
+    if (nCaptures < 0) {
+      nCaptures = 0;
+    }
+    const matched: String = ToString(GetElement(result, 0));
+    let position: int32 = ToIntegerClamped(GetProperty(result, "index"));
+    if (position < 0) {
+      position = 0;
+    }
+    if (position > s.length) {
+      position = s.length;
+    }
+    const captures: JSArray = AllocateJSArray(0, 0, false);
+    let n: int32 = 1;
+    while (n <= nCaptures) {
+      let capN: Object = GetElement(result, n);
+      if (capN != UndefinedConstant()) {
+        capN = ToString(capN);
+      }
+      ListPush(captures, capN);
+      n = n + 1;
+    }
+    let namedCaptures: Object = GetProperty(result, "groups");
+    let replacement: String = EmptyStringConstant();
+    if (functional) {
+      const args: FixedArray = new FixedArray{length: nCaptures + 3};
+      args.objects[0] = matched;
+      let k: int32 = 0;
+      while (k < nCaptures) {
+        args.objects[k + 1] = ListAt(captures, k);
+        k = k + 1;
+      }
+      args.objects[nCaptures + 1] = SmiTag(position);
+      args.objects[nCaptures + 2] = s;
+      let all: FixedArray = args;
+      if (namedCaptures != UndefinedConstant()) {
+        all = new FixedArray{length: nCaptures + 4};
+        let j: int32 = 0;
+        while (j < nCaptures + 3) {
+          all.objects[j] = args.objects[j];
+          j = j + 1;
+        }
+        all.objects[nCaptures + 3] = namedCaptures;
+      }
+      replacement = ToString(CallWithArgumentArray(replaceValue, UndefinedConstant(), UndefinedConstant(), all));
+    } else {
+      if (namedCaptures != UndefinedConstant()) {
+        namedCaptures = ToObject(namedCaptures);
+      }
+      replacement = GetSubstitution(matched, s, position, captures, namedCaptures, UnsafeCast<String>(replaceValue));
+    }
+    if (position >= nextSourcePosition) {
+      accumulated = StringAdd(StringAdd(accumulated, SubString(s, nextSourcePosition, position)), replacement);
+      nextSourcePosition = position + matched.length;
+    }
+    r = r + 1;
+  }
+  if (nextSourcePosition >= s.length) {
+    return accumulated;
+  }
+  return StringAdd(accumulated, SubString(s, nextSourcePosition, s.length));
+}
+
+// ---------------------------------------------------------------- RegExp.prototype[@@search]
+transitioning builtin RegExpPrototypeSearch(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const rx: JSReceiver = ThisRegExpObject(receiver, "@@search");
+  const s: String = ToString(GetArgument(argc, argv, 0));
+  const previousLastIndex: Object = GetProperty(rx, "lastIndex");
+  if (!SameValue(previousLastIndex, SmiTag(0))) {
+    SetProperty(rx, "lastIndex", SmiTag(0));
+  }
+  const result: Object = RegExpExec(rx, s);
+  const currentLastIndex: Object = GetProperty(rx, "lastIndex");
+  if (!SameValue(currentLastIndex, previousLastIndex)) {
+    SetProperty(rx, "lastIndex", previousLastIndex);
+  }
+  if (result == NullConstant()) {
+    return SmiTag(-1);
+  }
+  return GetProperty(result, "index");
+}
+
+// ---------------------------------------------------------------- RegExp.prototype[@@split]
+transitioning builtin RegExpPrototypeSplit(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const rx: JSReceiver = ThisRegExpObject(receiver, "@@split");
+  const s: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  const c: Object = RegExpSpeciesConstructor(rx);
+  const flags: String = FlagsOf(rx);
+  const unicode: bool = HasCodeUnit(flags, 117) || HasCodeUnit(flags, 118);
+  let newFlags: String = flags;
+  if (!HasCodeUnit(flags, 121)) {
+    newFlags = StringAdd(flags, "y");
+  }
+  const splitter: JSReceiver = ConstructRegExp(c, rx, newFlags);
+  const a: JSArray = AllocateJSArray(0, 0, false);
+  const lim: float64 = SplitLimit(GetArgument(argc, argv, 1));
+  if (lim == 0.0) {
+    return a;
+  }
+  const size: int32 = s.length;
+  if (size == 0) {
+    if (RegExpExec(splitter, s) != NullConstant()) {
+      return a;
+    }
+    ListPush(a, s);
+    return a;
+  }
+  let p: int32 = 0;
+  let q: int32 = p;
+  while (q < size) {
+    SetProperty(splitter, "lastIndex", SmiTag(q));
+    const z: Object = RegExpExec(splitter, s);
+    if (z == NullConstant()) {
+      q = AdvanceStringIndex(s, q, unicode);
+    } else {
+      let e: int32 = LastIndexLength(GetProperty(splitter, "lastIndex"));
+      if (e > size) {
+        e = size;
+      }
+      if (e == p) {
+        q = AdvanceStringIndex(s, q, unicode);
+      } else {
+        ListPush(a, SubString(s, p, q));
+        if (ChangeInt32ToFloat64(ArrayLengthInt(a)) == lim) {
+          return a;
+        }
+        p = e;
+        let numberOfCaptures: int32 = LengthOfArrayLike(UnsafeCast<JSReceiver>(z)) - 1;
+        if (numberOfCaptures < 0) {
+          numberOfCaptures = 0;
+        }
+        let i: int32 = 1;
+        while (i <= numberOfCaptures) {
+          ListPush(a, GetElement(z, i));
+          if (ChangeInt32ToFloat64(ArrayLengthInt(a)) == lim) {
+            return a;
+          }
+          i = i + 1;
+        }
+        q = p;
+      }
+    }
+  }
+  ListPush(a, SubString(s, p, size));
+  return a;
+}
+
+// ---------------------------------------------------------------- RegExp.prototype[@@matchAll] and its iterator
+transitioning builtin RegExpPrototypeMatchAll(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const r: JSReceiver = ThisRegExpObject(receiver, "@@matchAll");
+  const s: String = ToString(GetArgument(argc, argv, 0));
+  const c: Object = RegExpSpeciesConstructor(r);
+  const flags: String = FlagsOf(r);
+  const matcher: JSReceiver = ConstructRegExp(c, r, flags);
+  const lastIndex: int32 = LastIndexLength(GetProperty(r, "lastIndex"));
+  SetProperty(matcher, "lastIndex", SmiTag(lastIndex));
+  let bits: int32 = 0;
+  if (HasCodeUnit(flags, 103)) {
+    bits = 1;
+  }
+  if (HasCodeUnit(flags, 117) || HasCodeUnit(flags, 118)) {
+    bits = bits | 4;
+  }
+  const it: JSObject = AllocateFromMap(RegExpStringIteratorMap());
+  it.properties = EmptyFixedArrayConstant();
+  it.elements = EmptyFixedArrayConstant();
+  const i: JSRegExpStringIterator = UnsafeCast<JSRegExpStringIterator>(it);
+  i.regexp = matcher;
+  i.string = s;
+  i.flags = SmiTag(bits);
+  return i;
+}
+
+// %RegExpStringIteratorPrototype%.next: flags bit 0 global, bit 1 done, bit 2 unicode
+transitioning builtin RegExpStringIteratorPrototypeNext(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSRegExpStringIterator>(receiver)) deferred {
+    ThrowTypeError(Concat3("Method %RegExpStringIterator%.prototype.next called on incompatible receiver ", ToStringForMessage(receiver), ""));
+  }
+  const it: JSRegExpStringIterator = UnsafeCast<JSRegExpStringIterator>(receiver);
+  const bits: int32 = SmiUntag(it.flags);
+  if ((bits & 2) != 0) {
+    return IterResult(UndefinedConstant(), true);
+  }
+  const rx: JSReceiver = UnsafeCast<JSReceiver>(it.regexp);
+  const s: String = it.string;
+  const match: Object = RegExpExec(rx, s);
+  if (match == NullConstant()) {
+    it.flags = SmiTag(bits | 2);
+    return IterResult(UndefinedConstant(), true);
+  }
+  if ((bits & 1) != 0) {
+    const matchStr: String = ToString(GetElement(match, 0));
+    if (matchStr.length == 0) {
+      AdvanceLastIndex(rx, s, (bits & 4) != 0);
+    }
+    return IterResult(match, false);
+  }
+  it.flags = SmiTag(bits | 2);
+  return IterResult(match, false);
+}
+
+// RegExp[@@species]: the receiver
+builtin RegExpSpecies(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return receiver;
+}
+
+// ---------------------------------------------------------------- the String methods
+// match(regexp): its @@match, else a new RegExp's
+transitioning builtin StringPrototypeMatch(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireCoercible(receiver, "match");
+  const regexp: Object = GetArgument(argc, argv, 0);
+  if (regexp != UndefinedConstant() && regexp != NullConstant()) {
+    const matcher: Object = GetMethod(regexp, SymbolMatch());
+    if (matcher != UndefinedConstant()) {
+      return Call1(matcher, regexp, receiver);
+    }
+  }
+  const s: String = ToString(receiver);
+  const rx: JSRegExp = RegExpCreate(regexp, EmptyStringConstant());
+  return Call1(GetProperty(rx, SymbolMatch()), rx, s);
+}
+
+// matchAll(regexp): a regexp must be global; its @@matchAll, else a new global RegExp's
+transitioning builtin StringPrototypeMatchAll(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireCoercible(receiver, "matchAll");
+  const regexp: Object = GetArgument(argc, argv, 0);
+  if (regexp != UndefinedConstant() && regexp != NullConstant()) {
+    if (IsRegExp(regexp)) {
+      const flags: Object = GetProperty(regexp, "flags");
+      if (flags == UndefinedConstant() || flags == NullConstant()) deferred {
+        ThrowTypeError("String.prototype.matchAll called on null or undefined");
+      }
+      if (!HasCodeUnit(ToString(flags), 103)) deferred {
+        ThrowTypeError("String.prototype.matchAll called with a non-global RegExp argument");
+      }
+    }
+    const matcher: Object = GetMethod(regexp, SymbolMatchAll());
+    if (matcher != UndefinedConstant()) {
+      return Call1(matcher, regexp, receiver);
+    }
+  }
+  const s: String = ToString(receiver);
+  const rx: JSRegExp = RegExpCreate(regexp, "g");
+  return Call1(GetProperty(rx, SymbolMatchAll()), rx, s);
+}
+
+// search(regexp): its @@search, else a new RegExp's
+transitioning builtin StringPrototypeSearch(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireCoercible(receiver, "search");
+  const regexp: Object = GetArgument(argc, argv, 0);
+  if (regexp != UndefinedConstant() && regexp != NullConstant()) {
+    const searcher: Object = GetMethod(regexp, SymbolSearch());
+    if (searcher != UndefinedConstant()) {
+      return Call1(searcher, regexp, receiver);
+    }
+  }
+  const s: String = ToString(receiver);
+  const rx: JSRegExp = RegExpCreate(regexp, EmptyStringConstant());
+  return Call1(GetProperty(rx, SymbolSearch()), rx, s);
+}
+
+// the replacement of one occurrence of a string pattern at `position`
+transitioning macro StringReplacement(s: String, search: String, position: int32, replaceValue: Object, functional: bool): String {
+  if (functional) {
+    return ToString(Call3(replaceValue, UndefinedConstant(), search, SmiTag(position), s));
+  }
+  return GetSubstitution(search, s, position, AllocateJSArray(0, 0, false), UndefinedConstant(), UnsafeCast<String>(replaceValue));
+}
+
+// replace(searchValue, replaceValue): its @@replace, else the first occurrence of the string
+transitioning builtin StringPrototypeReplace(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireCoercible(receiver, "replace");
+  const searchValue: Object = GetArgument(argc, argv, 0);
+  let replaceValue: Object = GetArgument(argc, argv, 1);
+  if (searchValue != UndefinedConstant() && searchValue != NullConstant()) {
+    const replacer: Object = GetMethod(searchValue, SymbolReplace());
+    if (replacer != UndefinedConstant()) {
+      return Call2(replacer, searchValue, receiver, replaceValue);
+    }
+  }
+  const s: String = Flatten(ToString(receiver));
+  const search: String = Flatten(ToString(searchValue));
+  const functional: bool = IsCallable(replaceValue);
+  if (!functional) {
+    replaceValue = ToString(replaceValue);
+  }
+  const pos: int32 = FlatIndexOf(s, search, 0);
+  if (pos < 0) {
+    return s;
+  }
+  const replacement: String = StringReplacement(s, search, pos, replaceValue, functional);
+  return Concat3(SubString(s, 0, pos), replacement, SubString(s, pos + search.length, s.length));
+}
+
+// replaceAll(searchValue, replaceValue): a regexp must be global; its @@replace, else every occurrence of the string
+transitioning builtin StringPrototypeReplaceAll(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireCoercible(receiver, "replaceAll");
+  const searchValue: Object = GetArgument(argc, argv, 0);
+  let replaceValue: Object = GetArgument(argc, argv, 1);
+  if (searchValue != UndefinedConstant() && searchValue != NullConstant()) {
+    if (IsRegExp(searchValue)) {
+      const flags: Object = GetProperty(searchValue, "flags");
+      if (flags == UndefinedConstant() || flags == NullConstant()) deferred {
+        ThrowTypeError("String.prototype.replaceAll called on null or undefined");
+      }
+      if (!HasCodeUnit(ToString(flags), 103)) deferred {
+        ThrowTypeError("String.prototype.replaceAll called with a non-global RegExp argument");
+      }
+    }
+    const replacer: Object = GetMethod(searchValue, SymbolReplace());
+    if (replacer != UndefinedConstant()) {
+      return Call2(replacer, searchValue, receiver, replaceValue);
+    }
+  }
+  const s: String = Flatten(ToString(receiver));
+  const search: String = Flatten(ToString(searchValue));
+  const functional: bool = IsCallable(replaceValue);
+  if (!functional) {
+    replaceValue = ToString(replaceValue);
+  }
+  let advanceBy: int32 = search.length;
+  if (advanceBy == 0) {
+    advanceBy = 1;
+  }
+  const positions: JSArray = AllocateJSArray(0, 0, false);
+  let p: int32 = FlatIndexOf(s, search, 0);
+  while (p >= 0) {
+    ListPush(positions, SmiTag(p));
+    if (p + advanceBy > s.length) {
+      break;
+    }
+    p = FlatIndexOf(s, search, p + advanceBy);
+  }
+  let endOfLastMatch: int32 = 0;
+  let result: String = EmptyStringConstant();
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(positions)) {
+    const pos: int32 = SmiUntag(UnsafeCast<Smi>(ListAt(positions, i)));
+    const replacement: String = StringReplacement(s, search, pos, replaceValue, functional);
+    result = StringAdd(StringAdd(result, SubString(s, endOfLastMatch, pos)), replacement);
+    endOfLastMatch = pos + search.length;
+    i = i + 1;
+  }
+  if (endOfLastMatch < s.length) {
+    result = StringAdd(result, SubString(s, endOfLastMatch, s.length));
+  }
+  return result;
+}

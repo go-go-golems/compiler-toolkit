@@ -22,13 +22,14 @@ export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
 export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 
 /** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
-export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext',
+export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'URIErrorMap', 'NativeContext',
   // the object model's maps that may change at run time (CTK-JS-004 design-doc/01 §13.1), the root maps of object
   // literals by in-object count, the array prototype
   'ObjectFunctionMap', 'FunctionMap', 'PackedArrayMap', 'HoleyArrayMap', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
   'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap',
   // CTK-JS-011's: symbols, iteration, Map and Set, JSON
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
+  'RegExpStringIteratorMap', 'RegExpConstructorFunction',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating

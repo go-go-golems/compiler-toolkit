@@ -23,6 +23,7 @@ extern macro GlobalObject(): JSObject;
 extern macro ErrorMap(): Map;
 extern macro TypeErrorMap(): Map;
 extern macro RangeErrorMap(): Map;
+extern macro URIErrorMap(): Map;
 extern macro ReferenceErrorMap(): Map;
 extern macro SyntaxErrorMap(): Map;
 extern macro ObjectMapConstant(): Map;
@@ -884,6 +885,9 @@ builtin NewError(map: Map, message: Object): JSObject {
 
 builtin ThrowTypeError(message: String): never {
   Throw(NewError(TypeErrorMap(), message));
+}
+builtin ThrowURIError(message: String): never {
+  Throw(NewError(URIErrorMap(), message));
 }
 builtin ThrowRangeError(message: String): never {
   Throw(NewError(RangeErrorMap(), message));

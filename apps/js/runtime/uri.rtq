@@ -1,0 +1,174 @@
+// uri.rtq — encodeURIComponent, encodeURI, decodeURIComponent, decodeURI (ECMA-262 §19.2.6; CTK-JS-011 design-doc/01
+// §4.5): code points as UTF-8 in %XX escapes, decoding with UTF-8 validated; every malformed input is V8's
+// `URIError: URI malformed`.
+
+// whether a code unit is left as it is by encodeURIComponent (A-Z a-z 0-9 - _ . ! ~ * ' ( )), and by encodeURI (also
+// ; / ? : @ & = + $ , #)
+macro IsURIUnescaped(c: int32, component: bool): bool {
+  if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
+    return true;
+  }
+  if (c == 45 || c == 95 || c == 46 || c == 33 || c == 126 || c == 42 || c == 39 || c == 40 || c == 41) {
+    return true;
+  }
+  return !component && IsURIReserved(c);
+}
+// ; / ? : @ & = + $ , #
+macro IsURIReserved(c: int32): bool {
+  return c == 59 || c == 47 || c == 63 || c == 58 || c == 64 || c == 38 || c == 61 || c == 43 || c == 36 || c == 44 || c == 35;
+}
+
+macro URIMalformed(): never {
+  ThrowURIError("URI malformed");
+}
+
+// %XX of a byte, upper case
+macro PercentByte(b: int32): String {
+  const hex: String = "0123456789ABCDEF";
+  return Concat3("%", StringFromCharCode(SeqCharAt(hex, b >> 4)), StringFromCharCode(SeqCharAt(hex, b & 15)));
+}
+
+// Encode(string, extraUnescaped): each code point not left as it is, as the %XX escapes of its UTF-8 bytes
+builtin URIEncode(s0: String, component: bool): String {
+  const s: String = Flatten(s0);
+  let r: String = EmptyStringConstant();
+  let last: int32 = 0;
+  let k: int32 = 0;
+  while (k < s.length) {
+    const c: int32 = SeqCharAt(s, k);
+    if (IsURIUnescaped(c, component)) {
+      k = k + 1;
+      continue;
+    }
+    r = StringAdd(r, SubString(s, last, k));
+    let cp: int32 = c;
+    if (c >= 56320 && c <= 57343) {
+      URIMalformed();
+    }
+    if (c >= 55296 && c <= 56319) {
+      if (k + 1 >= s.length) {
+        URIMalformed();
+      }
+      const d: int32 = SeqCharAt(s, k + 1);
+      if (d < 56320 || d > 57343) {
+        URIMalformed();
+      }
+      cp = (c - 55296) * 1024 + (d - 56320) + 65536;
+      k = k + 1;
+    }
+    if (cp < 128) {
+      r = StringAdd(r, PercentByte(cp));
+    } else if (cp < 2048) {
+      r = StringAdd(r, StringAdd(PercentByte(192 | (cp >> 6)), PercentByte(128 | (cp & 63))));
+    } else if (cp < 65536) {
+      r = Concat3(r, PercentByte(224 | (cp >> 12)), StringAdd(PercentByte(128 | ((cp >> 6) & 63)), PercentByte(128 | (cp & 63))));
+    } else {
+      r = Concat3(r, StringAdd(PercentByte(240 | (cp >> 18)), PercentByte(128 | ((cp >> 12) & 63))), StringAdd(PercentByte(128 | ((cp >> 6) & 63)), PercentByte(128 | (cp & 63))));
+    }
+    k = k + 1;
+    last = k;
+  }
+  if (last == 0) {
+    return s;
+  }
+  return StringAdd(r, SubString(s, last, s.length));
+}
+
+// the byte of %XX at k (the % already seen), or -1
+macro URIHexByte(s: String, k: int32): int32 {
+  if (k + 2 >= s.length) {
+    return -1;
+  }
+  const h: int32 = JsonHexValue(SeqCharAt(s, k + 1));
+  const l: int32 = JsonHexValue(SeqCharAt(s, k + 2));
+  if (h < 0 || l < 0) {
+    return -1;
+  }
+  return h * 16 + l;
+}
+
+// Decode(string, reservedSet): each %XX sequence a UTF-8 encoded code point; with `component` false, an escape of a
+// reserved character (or #) stays as it is
+builtin URIDecode(s0: String, component: bool): String {
+  const s: String = Flatten(s0);
+  let r: String = EmptyStringConstant();
+  let last: int32 = 0;
+  let k: int32 = 0;
+  while (k < s.length) {
+    if (SeqCharAt(s, k) != 37) {
+      k = k + 1;
+      continue;
+    }
+    const start: int32 = k;
+    const b: int32 = URIHexByte(s, k);
+    if (b < 0) {
+      URIMalformed();
+    }
+    k = k + 2;
+    let decoded: String = EmptyStringConstant();
+    if (b < 128) {
+      if (!component && IsURIReserved(b)) {
+        decoded = SubString(s, start, k + 1);
+      } else {
+        decoded = StringFromCharCode(b);
+      }
+    } else {
+      // the number of bytes: the leading ones of b (2 to 4)
+      let n: int32 = 0;
+      if ((b & 224) == 192) {
+        n = 2;
+      } else if ((b & 240) == 224) {
+        n = 3;
+      } else if ((b & 248) == 240) {
+        n = 4;
+      } else {
+        URIMalformed();
+      }
+      let cp: int32 = b & (127 >> n);
+      let j: int32 = 1;
+      while (j < n) {
+        k = k + 1;
+        if (k >= s.length || SeqCharAt(s, k) != 37) {
+          URIMalformed();
+        }
+        const c: int32 = URIHexByte(s, k);
+        if (c < 0 || (c & 192) != 128) {
+          URIMalformed();
+        }
+        cp = (cp << 6) | (c & 63);
+        k = k + 2;
+        j = j + 1;
+      }
+      // overlong forms, surrogates and code points past U+10FFFF are not UTF-8
+      if ((n == 2 && cp < 128) || (n == 3 && cp < 2048) || (n == 4 && cp < 65536) || cp > 1114111 || (cp >= 55296 && cp <= 57343)) {
+        URIMalformed();
+      }
+      if (cp < 65536) {
+        decoded = StringFromCharCode(cp);
+      } else {
+        const v: int32 = cp - 65536;
+        decoded = StringAdd(StringFromCharCode(55296 + (v >> 10)), StringFromCharCode(56320 + (v & 1023)));
+      }
+    }
+    r = Concat3(r, SubString(s, last, start), decoded);
+    k = k + 1;
+    last = k;
+  }
+  if (last == 0) {
+    return s;
+  }
+  return StringAdd(r, SubString(s, last, s.length));
+}
+
+transitioning builtin GlobalEncodeURIComponent(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return URIEncode(ToString(GetArgument(argc, argv, 0)), true);
+}
+transitioning builtin GlobalEncodeURI(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return URIEncode(ToString(GetArgument(argc, argv, 0)), false);
+}
+transitioning builtin GlobalDecodeURIComponent(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return URIDecode(ToString(GetArgument(argc, argv, 0)), true);
+}
+transitioning builtin GlobalDecodeURI(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return URIDecode(ToString(GetArgument(argc, argv, 0)), false);
+}

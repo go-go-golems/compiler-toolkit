@@ -262,6 +262,9 @@ transitioning builtin ErrorConstructor(closure: Object, receiver: Object, newTar
 transitioning builtin TypeErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return MakeError(TypeErrorMap(), argc, argv);
 }
+transitioning builtin URIErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeError(URIErrorMap(), argc, argv);
+}
 transitioning builtin RangeErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return MakeError(RangeErrorMap(), argc, argv);
 }
@@ -298,7 +301,7 @@ transitioning builtin ErrorPrototypeToString(closure: Object, receiver: Object, 
 
 // ---------------------------------------------------------------- Object.prototype, Function.prototype
 macro IsErrorMap(m: Map): bool {
-  return m == ErrorMap() || m == TypeErrorMap() || m == RangeErrorMap() || m == ReferenceErrorMap() || m == SyntaxErrorMap();
+  return m == ErrorMap() || m == TypeErrorMap() || m == RangeErrorMap() || m == ReferenceErrorMap() || m == SyntaxErrorMap() || m == URIErrorMap();
 }
 
 // the builtinTag of Object.prototype.toString: what kind of object o is

@@ -21,7 +21,7 @@ import { censusCases, cornerCases, errorCases, generatedCases, stackCases } from
 const FILE = join(RUNTIME_DIR, 'regexp.rtq');
 const FAULTS: { name: string; from: string; to: string }[] = [
   { name: 'empty check never fails (CHECK_PROGRESS)', from: 'if (pos == ReWord(st, ReWord(prog, pc + 1)) && (counter < 0', to: 'if (false && pos == ReWord(st, ReWord(prog, pc + 1)) && (counter < 0' },
-  { name: 'non-ASCII canonicalization off (the case table unused)', from: 'return (u + SeqCharAt(t, k + 2)) & 65535;', to: 'return u;' },
+  { name: 'non-ASCII canonicalization off (the case table unused)', from: 'const v: int32 = ToUpperUnit(u);', to: 'const v: int32 = u;' },
   { name: 'negative lookahead acts as positive', from: '        kind = 2;\n', to: '        kind = 1;\n' },
   { name: "a class's last range ignored (binary search bound)", from: '  let hi: int32 = n - 1;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < ReWord(a, at + 2 * mid))', to: '  let hi: int32 = n - 2;\n  while (lo <= hi) {\n    const mid: int32 = (lo + hi) >> 1;\n    if (u < ReWord(a, at + 2 * mid))' },
   { name: 'backreference with i compares exactly', from: 'if (a != b && (op == OpBackref() || Canonicalize(a) != Canonicalize(b)))', to: 'if (a != b)' },

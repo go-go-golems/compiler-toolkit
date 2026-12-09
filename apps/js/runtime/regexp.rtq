@@ -239,32 +239,8 @@ macro ReHexValue(u: int32): int32 {
   return -1;
 }
 
-// Canonicalize (ECMA-262 §22.2.2.7.3) without u: the generated table of regexp-case.rtq, binary-searched
-builtin CanonicalizeTable(u: int32): int32 {
-  const t: String = RegExpCaseTable();
-  let lo: int32 = 0;
-  let hi: int32 = RegExpCaseRunCount() - 1;
-  while (lo <= hi) {
-    const mid: int32 = (lo + hi) >> 1;
-    if (SeqCharAt(t, mid * 4) <= u) {
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  if (hi < 0) {
-    return u;
-  }
-  const k: int32 = hi * 4;
-  const from: int32 = SeqCharAt(t, k);
-  if (u > SeqCharAt(t, k + 1)) {
-    return u;
-  }
-  if ((u - from) % SeqCharAt(t, k + 3) != 0) {
-    return u;
-  }
-  return (u + SeqCharAt(t, k + 2)) & 65535;
-}
+// Canonicalize (ECMA-262 §22.2.2.7.3) without u: toUpperCase when that is one code unit (case.rtq's upper table, the
+// one table strmethods.rtq reads), except that a non-ASCII unit never maps to an ASCII one (ſ, ı stay)
 macro Canonicalize(u: int32): int32 {
   if (u < 128) {
     if (u >= 97 && u <= 122) {
@@ -272,7 +248,11 @@ macro Canonicalize(u: int32): int32 {
     }
     return u;
   }
-  return CanonicalizeTable(u);
+  const v: int32 = ToUpperUnit(u);
+  if (v < 128) {
+    return u;
+  }
+  return v;
 }
 
 // ---------------------------------------------------------------- errors (§5.1.2, §5.1.5)
@@ -280,7 +260,7 @@ builtin RegExpSyntaxError(c: RegExpCompiler, reason: String): never {
   const m: String = Concat5("Invalid regular expression: /", c.pattern, "/", c.flagText, ": ");
   Throw(NewError(SyntaxErrorMap(), StringAdd(m, reason)));
 }
-builtin Refuse(c: RegExpCompiler, feature: String): never {
+macro RegExpRefuse(c: RegExpCompiler, feature: String): never {
   RegExpSyntaxError(c, StringAdd(feature, " is not supported by this engine"));
 }
 
@@ -532,21 +512,22 @@ macro ReInRanges(a: FixedArray, at: int32, n: int32, u: int32): bool {
   return false;
 }
 
-// with i: add the canonical form of every member whose canonical form differs (the units the case table moves), so
-// that "Canonicalize(u) is in the list" is "some member has u's canonical form" (Canonicalize is idempotent)
+// with i: add the canonical form of every member whose canonical form differs (the units case.rtq's upper table moves,
+// but for a non-ASCII unit to an ASCII one), so that "Canonicalize(u) is in the list" is "some member has u's
+// canonical form" (Canonicalize is idempotent)
 builtin CloseRangesUnderCase(c: RegExpCompiler): void {
   const n: int32 = c.rangeCount;
-  const t: String = RegExpCaseTable();
+  const t: String = CaseUpperTable();
   let k: int32 = 0;
-  while (k < RegExpCaseRunCount()) {
+  while (k < CaseUpperTableCount()) {
     const from: int32 = SeqCharAt(t, 4 * k);
     const to: int32 = SeqCharAt(t, 4 * k + 1);
     const delta: int32 = SeqCharAt(t, 4 * k + 2);
     const stride: int32 = SeqCharAt(t, 4 * k + 3);
     let u: int32 = from;
     while (u <= to) {
-      if (ReInRanges(c.ranges, 0, n, u)) {
-        const v: int32 = (u + delta) & 65535;
+      const v: int32 = (u + delta) & 65535;
+      if ((v >= 128 || u < 128) && ReInRanges(c.ranges, 0, n, u)) {
         AddRange(c, v, v);
       }
       u = u + stride;
@@ -972,11 +953,11 @@ builtin ParseGroup(c: RegExpCompiler): bool {
     } else if (k == 60) {
       const l: int32 = RePeekAt(c, 2);
       if (l == 61 || l == 33) {
-        Refuse(c, "Lookbehind");
+        RegExpRefuse(c, "Lookbehind");
       }
       ReAdvance(c, 2);
       ParseGroupName(c);
-      Refuse(c, "Named capture groups");
+      RegExpRefuse(c, "Named capture groups");
     } else {
       RegExpSyntaxError(c, "Invalid group");
     }
@@ -1162,13 +1143,13 @@ builtin RegExpCompile(pattern: String, flags: String): RegExpData {
   }
   const c: RegExpCompiler = new RegExpCompiler{pattern: p, flagText: f, code: AllocateWords(32, 0), ranges: AllocateWords(32, 0), length: p.length, pos: 0, emitted: 0, rangeCount: 0, flags: bits, captureTotal: 0, captureNext: 1, registers: 0, depth: 0, quantMin: 0, quantMax: 0};
   if ((bits & FlagUnicode()) != 0) {
-    Refuse(c, "The 'u' flag");
+    RegExpRefuse(c, "The 'u' flag");
   }
   if ((bits & FlagUnicodeSets()) != 0) {
-    Refuse(c, "The 'v' flag");
+    RegExpRefuse(c, "The 'v' flag");
   }
   if ((bits & FlagHasIndices()) != 0) {
-    Refuse(c, "The 'd' flag");
+    RegExpRefuse(c, "The 'd' flag");
   }
   RegExpScan(c);
   c.registers = 2 * (c.captureTotal + 1);

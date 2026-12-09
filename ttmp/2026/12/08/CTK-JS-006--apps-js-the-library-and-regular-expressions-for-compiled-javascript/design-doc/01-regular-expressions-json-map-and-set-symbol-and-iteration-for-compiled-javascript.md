@@ -238,14 +238,24 @@ result is the same, since matching has no side effects. Past 64 MiB of stack the
 stack size exceeded`, V8's behaviour for a regular expression whose backtracking exhausts its stack.
 
 Case-insensitive matching without `u` uses the specification's Canonicalize: a code unit maps to its upper case when
-that is one code unit and does not take a non-ASCII unit to an ASCII one. CTK-JS-003 has no case-mapping table yet
-(its `ToUpperUnit` covers Latin-1, Greek and Cyrillic), so the table is generated from the pinned node 22.23.5 by this
-ticket's `scripts/02-case-table.cjs` into `runtime/regexp-case.rtq`: 184 runs (from, to, delta, stride) as an rtq string
-constant, binary-searched; the script checks that canonicalization is idempotent and that node's own `/c/i` agrees with
-the table on every unit and its case relatives. CTK-JS-003's `toUpperCase` should end up reading the same data (one
-table). For classes, the compiler adds to the range list the canonical form of every member whose canonical form
-differs (at most the 1169 units the table moves); since Canonicalize is idempotent, "the canonical form of the unit is
-in the closed list" is exactly the specification's "some member has the same canonical form".
+that is one code unit and does not take a non-ASCII unit to an ASCII one. The case mapping is **one table for the
+runtime**, `runtime/case.rtq`, generated from the pinned node 22.23.5 by `apps/js/tools/gen-case-table.mjs`:
+toUpperCase's and toLowerCase's one-unit mappings as runs (from, to, delta, stride) in rtq string constants,
+binary-searched (186 and 173 runs), and the mappings longer than one unit (102 for toUpperCase, such as `ß` → `SS`; one
+for toLowerCase, `İ`) as sorted entries. `String.prototype.toUpperCase`/`toLowerCase` (strmethods.rtq's `ToUpperUnit`,
+`ToLowerUnit`, `MapCase`) read all four; Canonicalize is `ToUpperUnit` with the ASCII rule (ſ and ı stay). The
+generator checks that the tables give node's `toUpperCase` and `toLowerCase` of every code unit back, that
+Canonicalize is idempotent, and that node's own `/c/i` agrees with it on every unit and its case relatives (67969
+pairs). Not in the table: the final sigma (node's `toLowerCase` maps `Σ` to `ς` at a word's end) and letters of the
+supplementary planes (a surrogate pair maps as two units); neither matters to Canonicalize without `u`.
+For classes, the compiler adds to the range list the canonical form of every member whose canonical form differs (the
+units the upper table moves, but for a non-ASCII unit to an ASCII one: 1169 units); since Canonicalize is idempotent,
+"the canonical form of the unit is in the closed list" is exactly the specification's "some member has the same
+canonical form".
+
+*Changed at the merge with CTK-JS-003 (step 7 of the diary):* the first version generated `runtime/regexp-case.rtq`,
+Canonicalize's runs alone, while CTK-JS-003's `ToUpperUnit`/`ToLowerUnit` mapped Latin-1, Greek and Cyrillic by hand;
+the two are now the one table above (CTK-JS-003 design-doc/01 §13 change 13 left the reconciliation to this merge).
 
 A match from position `p` that fails is retried from `p + 1` unless the flag `y` (sticky) is set, as RegExpBuiltinExec
 does; a program that starts with `LINE_START` (a pattern whose every match starts with `^`, without `m`) is tried only

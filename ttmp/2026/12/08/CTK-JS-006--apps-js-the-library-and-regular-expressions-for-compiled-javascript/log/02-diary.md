@@ -247,3 +247,71 @@ differences (a generated pattern with `\777`). All 12 planted faults now fail th
 - No `checkpoint`: the guide says to send one only on a tree whose `test` passed, and both failures are outside this
   ticket's files (CTK-JS-003's conversions and main's gate). CTK-JS-003 has a checkpoint running on a later head
   (r2290 on 9ffaf0a, not yet on origin when I fetched; I merged b5e96d4).
+
+## Step 7: Merge 3 (main after PR #46), one case table, the refusal a macro again
+
+### Prompt Context
+
+**The coordinator's request (verbatim, its summary line):** "integrate CTK-JS-006 with main after PR #46, finish what
+waited on CTK-JS-003, and bring it to a passing checkpoint". The brief, in short: merge `origin/main` (71681a1: PR #46,
+CTK-JS-003 final; PRs #44/#45, the gate's jobs and frozen scenarios); `Refuse` can be a macro again (rtq's `never`
+macro called as a statement now ends its inlined return block); strmethods.rtq's `ToLowerUnit`/`ToUpperUnit` should
+read this ticket's case table as the one table; apps/js expects 306 tests on main; tests in both modes, `npm run gate --
+test --base 71681a1`, then `checkpoint --base 71681a1`; native engines only; no timing; keep `RegExpCompile`/
+`RegExpExecRaw` as the design states (CTK-JS-004 builds `JSRegExp` on them).
+
+### What I did
+
+- **Merge 3**: `git fetch origin && git merge --no-commit --no-ff origin/main` → "Automatic merge went well": no
+  conflicts (the branch had merged CTK-JS-003's branch at b5e96d4 in step 5; main's later changes touch other lines).
+  Commit `c27b87f`.
+- **The refusal a macro again**: `builtin Refuse` → `macro`. The first full test run then failed one test, main's own
+  rtq-classes.test.ts "a macro of result never called as a statement ends its inlined return block (CTK-JS-006 found
+  it)": `Error [RtqError]: refuse.rtq:1:1: Refuse is declared twice` — the test declares its own macro `Refuse` beside
+  the whole runtime. The engine's is now `RegExpRefuse` (beside `RegExpSyntaxError`, and in the `Re`/`RegExp` naming of
+  step 5). Checks off before the rename: `tests 310, pass 309, fail 1` (that test).
+- **One case table** (`apps/js/runtime/case.rtq`, generated; `runtime/regexp-case.rtq` removed). The generator
+  graduated from the ticket to `apps/js/tools/gen-case-table.mjs` (it now makes core runtime data; the ticket's
+  02-case-table.cjs carries a SUPERSEDED line). Under the pinned node:
+  `_third_party/node-v22.23.5-linux-x64/bin/node tools/gen-case-table.mjs runtime/case.rtq` →
+  `upper 186 runs, lower 173 runs, specials 102 upper, 1 lower; checked 67969 pairs against node's /c/i`. Four
+  constants: toUpperCase's and toLowerCase's one-unit mappings as runs (from, to, delta, stride), and their mappings
+  longer than one unit (ß → SS, ŉ, ǰ, ΐ, ﬀ…; İ → i̇) as sorted entries of 4 units. It checks that the tables give back
+  node's toUpperCase and toLowerCase of every code unit, that Canonicalize (the upper table, a non-ASCII unit never
+  mapping to ASCII) is idempotent, and node's `/c/i` on every unit's case relatives.
+  - strmethods.rtq: `CaseRunLookup` (the binary search that was regexp.rtq's `CanonicalizeTable`), `CaseSpecialEntry`,
+    `ToUpperUnit`/`ToLowerUnit` (ASCII inline, else the table), `MapCase` in two passes (length and width, then the
+    units), with V8's "Invalid string length" past the maximum. CTK-JS-003's hand-written Latin-1/Greek/Cyrillic code
+    is gone.
+  - regexp.rtq: `Canonicalize` is `ToUpperUnit` with the ASCII rule; `CloseRangesUnderCase` walks the upper table and
+    skips a non-ASCII unit whose upper case is ASCII (ſ, ı) — the same 1169 units as the old table.
+  - Not mapped (written in case.rtq's header and design §5.1.4): the final sigma (`"AΣ".toLowerCase()` is `"aς"` in node
+    22.23.5, `"aσ"` here) and the supplementary planes (a surrogate pair maps as two units). Both were so before.
+- **apps/js/test/case.test.ts** (2 tests): toUpperCase and toLowerCase through `StringPrototypeToUpperCase`/`…Lower…`
+  on the image harness against the pinned node's (a subprocess; skipped without it, since a later node's Unicode
+  differs): on Wasm every code unit (16 strings of 4096) and 12 short strings; on mid's interpreter U+00C0–U+05BF
+  (256 units of it with TK_CHECKS=1). Wasm 3.5 s, interpreter 2.7 s (checks off).
+- **Planted faults** for the new code, each by hand on case.test.ts (strmethods.rtq restored from a copy after, diff
+  checked): the special table never consulted → CAUGHT (`toUpperCase of string 0: at 223: got de df c0 c1, node de 53
+  53 c0`); toLowerCase reading the upper table → CAUGHT (`at 181: got b4 39c …, node b4 b5 …`); the third unit of a
+  special mapping not counted → CAUGHT (`lengths 4102, 4104`). The regexp fault script's fault 1 (case table unused)
+  had its anchor in the removed `CanonicalizeTable`; it now replaces `ToUpperUnit(u)` in Canonicalize. Rerun
+  `03-planted-faults.ts wasm --only 1,4` (detached): `CAUGHT non-ASCII canonicalization off (the case table unused): 4
+  differences; first: generated 20261208/284 /(a{0,1}é)|.|/is on "_1sA-}b\nÉa" …` and `CAUGHT backreference with
+  i compares exactly: 8 differences`.
+- `.gate.d/10-suites-packages.ts`: apps/js expects `checks-off` 312 and `checks-on` 311 (306 on main; regexp.test.ts
+  4, of which mid's is skipped with checks on; case.test.ts 2). `npm test -w tools/gate`: `tests 258, pass 258` (an
+  expectation's minimum changes no plan).
+- README's rtq row names regexp.rtq and case.rtq; design §5.1.4's case paragraph rewritten as built, with a "changed at
+  the merge" note. The entry points `RegExpParseFlags`, `RegExpCompile`, `RegExpExecRaw` are unchanged.
+
+### What didn't work
+
+- The second full run's log was not mine alone: the session's scratchpad is shared with CTK-JS-004's agent, which wrote
+  its own `npm test` output (paths `compiler-toolkit-wt/js-004/apps/js`, a whole.test.ts failure `mid 0 !== 134`) to the
+  same file name `test2.log`, truncating it under my run. My checks-off half had finished first and is readable:
+  `tests 312, pass 312, fail 0` (its case test titles are this branch's). I stopped my own run's process tree (its
+  checks-on half could not be told apart) and reran the checks-on half alone into a file of its own
+  (`scratchpad/js006/checks-on.log`).
+- The checks-on half alone (`TK_CHECKS=1 node --conditions=ctk-source --test --test-concurrency=4 test/*.test.ts`):
+  `tests 312, pass 311, fail 0, skipped 1` (mid's regexp run, by design), exit 0. `npm run check` (tsc) clean.

@@ -8,8 +8,9 @@
 - [x] The matcher: backtracking with a non-allocating stack, retry on overflow, captures, counted loops, empty check, lookahead, backreferences, i/m/s/y
 - [x] V8's error messages; the refusals of §5.1.5
 - [x] Differential tests against node on Wasm, native and mid (apps/js/test/regexp.test.ts)
-- [ ] Planted faults recorded (scripts/03-planted-faults.ts)
-- [ ] apps/js tests in both modes; gate test and checkpoint (--base 4b99dd9)
+- [x] Planted faults recorded (scripts/03-planted-faults.ts)
+- [x] Merge main after PR #46; one case table (runtime/case.rtq) for toUpperCase/toLowerCase and Canonicalize; the refusal a macro again
+- [ ] apps/js tests in both modes; gate test and checkpoint (--base 71681a1)
 
 ## Later phases (need CTK-JS-004's objects)
 

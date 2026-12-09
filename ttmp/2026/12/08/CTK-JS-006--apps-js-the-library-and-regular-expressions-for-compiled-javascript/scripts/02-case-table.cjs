@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SUPERSEDED (diary step 7): apps/js/tools/gen-case-table.mjs generates runtime/case.rtq, the one case table of
+// toUpperCase, toLowerCase and Canonicalize; this first version wrote runtime/regexp-case.rtq (Canonicalize alone).
 // 02-case-table.cjs — the case canonicalization of regular expressions without `u` (ECMA-262 §22.2.2.7.3
 // Canonicalize, rtq: apps/js/runtime/regexp-case.rtq), generated from the node that runs it (the pinned 22.23.5).
 //

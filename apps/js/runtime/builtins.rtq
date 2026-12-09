@@ -306,6 +306,24 @@ transitioning builtin ObjectPrototypeToString(closure: Object, receiver: Object,
   }
 }
 
+// Object(x) and new Object(x): a new object for undefined and null, an object itself; a primitive's wrapper object comes
+// with CTK-JS-004
+builtin ObjectConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const x: Object = GetArgument(argc, argv, 0);
+  if (x == UndefinedConstant() || x == NullConstant()) {
+    return AllocateDictionaryObject(false);
+  }
+  if (Is<JSReceiver>(x)) {
+    return x;
+  }
+  Abort(5);
+}
+
+// Function(...): compiling source at run time is outside this engine
+builtin FunctionConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  Abort(5);
+}
+
 // Object.prototype.valueOf: ToObject of the receiver (wrapper objects for primitives come with CTK-JS-004)
 builtin ObjectPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   if (receiver == UndefinedConstant() || receiver == NullConstant()) {

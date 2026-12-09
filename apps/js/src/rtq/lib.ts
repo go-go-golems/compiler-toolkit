@@ -601,9 +601,13 @@ export class Rt {
   /** call a JavaScript value with these arguments (they go on the root stack) through the builtin CallFunction: the
    * result, or the exception sentinel */
   callJS(callee: V, receiver: V, args: V[], newTarget: V = this.oddball('undefined')): V {
+    return this.callWithArguments('CallFunction', [callee, receiver, newTarget], args);
+  }
+  /** a builtin `(fixed…, argc, argv)` with these arguments on the root stack */
+  callWithArguments(builtin: string, fixed: V[], args: V[]): V {
     const base = this.reserveRoots(args.length);
     args.forEach((a, i) => this.store({ addr: base, offset: 8 * i }, this.module.tagged, a));
-    const r = this.call('CallFunction', callee, receiver, newTarget, this.int32(args.length), base);
+    const r = this.call(builtin, ...fixed, this.int32(args.length), base);
     this.releaseRoots(base);
     return r;
   }

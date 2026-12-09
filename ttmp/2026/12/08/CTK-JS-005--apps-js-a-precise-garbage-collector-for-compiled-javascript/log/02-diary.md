@@ -230,3 +230,52 @@ do not compile whole (arrays, construct, for-in, `arguments`: CTK-JS-004).
   suite line, rtq/lib.ts). I aborted (`git merge --abort`) and will take main through CTK-JS-003's branch once it has
   merged main, as the coordinator allowed. I applied main's change to my design doc's gate lines by hand.
 
+## Step 6: The stress column as a gate suite; checkpoint r2213; test r2315
+
+### The request
+
+The coordinator: make the stress column a suite whose cost is measured after one run (`gate db`), declare
+`minutes`/`jobs` from that, put it where it catches what it exists to catch (checkpoint, through own/reached: a change
+to packages/mid's gcroots pass reaches it), keep mid's interpreter out of default runs, and say why in the commit.
+
+### What I did
+
+- `test/gc-programs.test.ts` moved to `test/stress/` (not in `npm test`), `npm run test:gc-stress`; the suite
+  `stress/js-gc` in `.gate.d/37-suites-js-gc.ts` (node-test report, x64 and arm64), joined to `checkpoint` with
+  `when: 'reached'`. mid's interpreter only with `CTK_JS_GC_ENGINES=mid,...`.
+- gc.test.ts emits each module's Wasm code once (its Wasm tests went from about 10 s to under 1 s each).
+- `npm run gate -- checkpoint --base 4b99dd9 --detach` gave **r2213** (3368 items). `stress/js-gc` passed on x64 and
+  arm64 (`checks-off 54 (34 skipped)`). Failed: `test/apps/js @arm64` (numtext.js ×3, the same three as CTK-JS-003's own
+  r2129), `test/tools/gate @x64`, and `ladder/js` on both architectures, with "read outside its inputs:
+  apps/js/runtime" (`ENOENT … scandir …/enforce/apps/js/runtime/`): the ladder's compiled columns (CTK-JS-003) read
+  runtime/*.rtq, which the ladder's `inputs.own` does not declare.
+- The cost, from `gate db` (jobs, family stress/js-gc): x64 264 s, cpu_p90 1.48, 1046 MB; arm64 115 s, cpu_p90 1, 934 MB.
+  So I declared jobs 2 and minutes 4.5 (commit 73cf80d).
+- The tools/gate failures caused by the suite: config-api §11's test compared every join with the page's script's
+  (fixed: only `.local` joins); plan.test.ts's pinned plans (nine cases gain stress/js-gc at checkpoint; #26 also gains
+  apps/js, stale since CTK-JS-003 made apps/js depend on apps/c); same-plans.test.ts's list of added suites.
+- `npm run gate -- test --base 4b99dd9` gave **r2315** (before the plan fixes): `test/apps/js @arm64` (the same
+  numtext.js failures) and `test/tools/gate` (13 failed: the pinned plans and scenarios).
+
+### What didn't work
+
+- The merge-day scenario (tools/gate/sim/scenarios/day.ts) claims four of five pull requests get their verdict earlier
+  under gated, and with stress/js-gc only three do (`today the last pull request's verdict comes at 92:33; 3 of the
+  five come earlier under gated (bo, dax, eve)`). It fails with jobs 1 or 2 and minutes 2 or 4.5, and with
+  `when: 'own'`. With the suite out of the `full` tier, merge-day passes, but phase-4c's claim fails instead
+  (`843 core-minutes planned under gated, against 1181 as it happened under today's gate`, the bound being 70%). I kept
+  every tier and leave this to the coordinator. `scenario no-class-starves` fails without my changes as well.
+  `remote: a preempted job keeps what it finished` failed once in a full local run and passed twice when run alone.
+- Mixed `sum` on mid's interpreter: `TkError: run sum: out of fuel (ctx.fuel) in block GenericAdd.Slow1.i124`, without
+  the collector's options too (`npm run js -- run corpus/sum.listing --compiled --engine mid --check`). This is mid's
+  interpreter's step limit, not the collector.
+
+### Stress on mid's interpreter (`scripts/01`, `scripts/02`, `--gc-interval 1 --verify-heap`)
+
+- Whole programs (on the tree before the merge of step 5): bailouts, counter, coverage, fib, gcd, longjumps, nested,
+  nullish, oddballs, overflow, strmethods, sum, throw, trycatch ok. doubles, format, logic, mixed and numtext stopped
+  on "a feature this build does not support yet", as they did without stress before that merge. `sum` took more than
+  an hour, because the verifier walks the heap at every allocation on an interpreter.
+- Mixed (int32 versions where they exist): fib, gcd, nested, overflow, bailouts, coverage, doubles, mixed, oddballs ok;
+  sum stops on mid's fuel limit (above).
+

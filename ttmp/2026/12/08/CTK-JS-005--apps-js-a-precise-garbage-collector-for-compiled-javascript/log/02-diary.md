@@ -163,3 +163,70 @@ do not compile whole (arrays, construct, for-in, `arguments`: CTK-JS-004).
 - ign's `trycatch` fails `verifySSA` (`jump (jump) in b11 uses %7, which does not dominate it`): CTK-JS-001/003's
   translation, not mine; my status script no longer verifies ign before compiling whole.
 
+## Step 4: Phases C, D and E, the collector (commit ca939ff)
+
+### What I did
+
+- `runtime/gc.rtq` (new): `AllocateRawSlow`, `CollectGarbage(request)` (Cheney over two semispaces; roots: the root
+  stack, the pending exception, the image's dirty cards), `PrepareNextSpace` (growth), the zap, `VerifyHeap(phase)` with
+  object-start bitmaps written into the free semispace, `RawMessage` (an error line written from the scratch area,
+  without allocating).
+- `src/rtq/gc.ts`: the layout after the root stack (card table, first-object table, scratch, semispaces), a descriptor
+  at a fixed address that the runtime reads, globals 7-11, `HeapObjectSize` and the visitors generated from the rtq
+  class declarations, `WriteBarrier(slot)`, the externs gc.rtq uses.
+- `src/rtq/lower.ts`: barrier calls after tagged field and element stores; `new` zero-fills tagged elements.
+- CLI: `run --gc-interval N --verify-heap` with `--compiled` or `--whole`.
+- Tests: `test/gc.test.ts` (7 tests: random graphs on mid and Wasm, growth, the verifier on broken heaps, a visitor
+  missing a field), `test/gc-programs.test.ts` (the stress column).
+- Design doc §5.9, "As built", written before the commit: the descriptor, the barrier on the slot's card, the zap byte,
+  the growth rule, the verifier's bitmaps, rule 4 not built, globals 7-11, `new` zero-filling, i64 tagging only.
+
+### What didn't work
+
+- At first no collection ran under stress: `CollectorEnabled()` and the layout addresses were constants of the
+  lowering, which runs before `finishGc` lays memory out, so the runtime saw "no collector". Fixed with the descriptor
+  (runtime loads); only `verify` and messages stay compile-time.
+- Import cycles at module load (gc.ts used `GLOBAL` and `LAYOUT` in top-level constants, which lib.ts and classes.ts
+  had not defined yet): the global accessors became lazy (`g32('name')`), the descriptor a function (`gcDescriptor()`).
+- `strmethods` whole failed the verifier's rule 5 under stress: a store into a string table's slot whose card was
+  clean. The barrier marked the card of the object's start, the collector and verifier looked at the slot's card, and a
+  FixedArray spans several cards. Fixed: the barrier marks the slot's card.
+- Under the i32 tagging, gc.rtq's `CollectGarbage` failed to compile to Wasm (the pending exception global is i32
+  there and the code read it as i64): `PendingWord`/`SetPendingWord` now extend and wrap by the tagging.
+- Mixed mode: `doubles` and `oddballs` printed node's output under stress, but the tier counted aborts
+  (`1× memory access out of bounds` for doubles, `2×` for oddballs, from `remainder`, `loose`, `strict`), which it
+  absorbed by falling back to the interpreter. The boundary entry reset `root_sp` to the stack's base at its start,
+  before the root pass's reservation in the same function, so after an entry that had collected the reloads read words
+  the reset had let another frame overwrite. Fixed: the entry no longer resets `root_sp`; the tier calls a separate
+  `#reset-roots` after a trap. Afterwards: no aborts.
+- The test "a class whose visitor misses a field: the verifier finds the stale pointer" failed (`Missing expected
+  exception`): the verifier walks fields with the same generated visitors, so it cannot see a field they miss. What
+  catches it is the zap. The test now checks that the missed field still points into the zapped old space, and the
+  design doc says so.
+- "the space grows" failed on mid's interpreter only (`the next to-space is twice as large`, `actual: false`): the
+  interpreter's memory context could not grow. `interpreterContext` now grows its buffer.
+- A sanity check: with the root pass disabled (a temporary local change, since removed), `counter` and `strmethods`
+  trap under stress with "memory access out of bounds". So the collector really moves objects, and the pass is needed.
+
+### Stress results (`--gc-interval 1 --verify-heap`)
+
+- Whole programs on Wasm and native (`scripts/01-whole-status.ts`, after the merge of step 5): bailouts, counter,
+  coverage, doubles, fib, gcd, logic, longjumps, mixed, nested, nullish, oddballs, overflow, strmethods, sum, throw,
+  trycatch: ok. format and numtext abort with "a feature this build does not support yet", without stress too
+  (CTK-JS-003's numbers). The other corpus programs do not compile whole.
+- Whole programs on mid's interpreter (before step 5's merge): every program that printed node's output whole was ok
+  under stress.
+- Mixed mode, generic versions only (`scripts/02-mixed-status.ts`, `gc-programs.test.ts`): CTK-JS-002's ten programs
+  are ok on Wasm and native.
+
+## Step 5: Third merge of CTK-JS-003 (f251476); origin/main not merged
+
+- `git merge origin/ctk-js-003/strings-functions` (a451d7d: NumberToString by Ryu, Float64Pow, whole-program tests,
+  `run --whole`). Conflicts: `src/rtq/externs.ts` (imports: kept both) and `src/cli.ts` (both branches added
+  `--whole`; kept CTK-JS-003's branch and gave it `gc: gcOptions()`, removed mine). After the merge doubles, logic and
+  mixed also print node's output whole, under stress too.
+- The coordinator said main has CTK-JS-001/002 and three review fixes (af5866c). `git merge origin/main` conflicted in
+  nine files, seven of them CTK-JS-003's (generic.rtq, generic.test.ts, interpret.ts, its design doc, README, the gate
+  suite line, rtq/lib.ts). I aborted (`git merge --abort`) and will take main through CTK-JS-003's branch once it has
+  merged main, as the coordinator allowed. I applied main's change to my design doc's gate lines by hand.
+

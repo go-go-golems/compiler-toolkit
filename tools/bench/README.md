@@ -58,7 +58,7 @@ The JS kernels' builds (all by default; every node is v22.23.5, the one apps/js 
 | `node-sparkplug` | `node --max-opt=1`: Ignition and Sparkplug, V8's baseline compiler |
 | `node-jitless` | `node --jitless`: Ignition only |
 | `ours` | the whole program compiled by our native backend, run by apps/c's WASI host |
-| `ours-wasm` | the whole program as Wasm, on node's Wasm engine (Liftoff, then TurboFan) with node:wasi |
+| `ours-wasm` | the whole program as Wasm, on node's Wasm engine (Liftoff, then TurboFan); its one import, `fd_write`, in JavaScript |
 | `ign` | apps/js's ign interpreter in node, at the kernel's smaller n |
 
 The node builds run the program as apps/js's capture does (`js/node-run.cjs`: compiled as a function's body, as node

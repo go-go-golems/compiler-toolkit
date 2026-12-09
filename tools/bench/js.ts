@@ -7,7 +7,7 @@
 //   node-sparkplug  node --max-opt=1: Ignition and Sparkplug, V8's baseline compiler
 //   node-jitless    node --jitless: Ignition only
 //   ours            the whole program compiled by our native backend, run by apps/c's WASI host (ctkc-wasi)
-//   ours-wasm       the whole program as Wasm on node 22.23.5's engine (Liftoff, then TurboFan), with node:wasi
+//   ours-wasm       the whole program as Wasm on node 22.23.5's engine (Liftoff, then TurboFan), fd_write in JS
 //   ign             apps/js's ign interpreter, in node 22.23.5, at a smaller n (the kernel's `ign`)
 //
 // The node builds run a program as apps/js's capture does (js/node-run.cjs); every node is the one that captures,
@@ -168,7 +168,7 @@ export function jsCommand(work: string, kernel: string, build: string, n: number
     case 'node':
       return [node, [...(b.flags ?? []), join(HERE, 'js', 'node-run.cjs'), `${file}.js`]];
     case 'wasm':
-      return [node, ['--no-warnings', join(HERE, 'js', 'wasm-run.mjs'), `${file}.wasm`]];
+      return [node, [join(HERE, 'js', 'wasm-run.mjs'), `${file}.wasm`]];
     case 'ign':
       return [node, ['--conditions=ctk-source', '--stack-size=4000', join(HERE, 'js', 'ign-run.ts'), `${file}.listing`, `${file}.js`]];
     case 'native':

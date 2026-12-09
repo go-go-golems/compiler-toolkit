@@ -80,3 +80,54 @@ the dashboard artifact 17c01e0e… if the artifact tools are there; gates `test 
 
 - Whether `vm.compileFunction` in `node-run.cjs` (as the capture's driver runs programs) is the right way to run the
   node builds: it is what makes node run the bytecode we compile, but it is not `node file.js`.
+
+## Step 2: The JS workloads in tools/bench, the gate, the merge of main
+
+### What I did
+
+- `apps/js/bench/`: the twelve kernels of design §4 and `startup.js` (commit 876b65c).
+- `tools/bench/js.ts`: the kernels' sizes (n, ign n, check n), the six builds, `buildJs` (a capture per size, then
+  `compileWhole` once per size, the Wasm module after `optimizeMid`, the shared object by `compileNative`; always
+  rebuilt), `runJs` (one process, its wall time by `process.hrtime`, the runner's `run_ns` from standard error).
+  `tools/bench/js/`: `node-run.cjs` (as `src/driver.cjs` runs a program), `wasm-run.mjs` (node:wasi), `ign-run.ts`.
+  apps/c's native runner (`@go-go-golems/ctk-c/run/native`: `buildWasiHost`, `compileNative`) is imported only in
+  js.ts, so CTK-JS-009's move of it to apps/wasm is a one-line change there.
+- `bench.ts`: `--workloads js` / `js/<kernel>` (the startup program comes with any), `jsBuilds`, the check items
+  `<build>/js/<kernel>`, the JS cells in each round after the programs, `report --js-csv`, `FILE.js.csv` beside a run's
+  results. The `GATED_ITEMS` filter now compares the part after the build (`ours/js/fib` would otherwise have matched
+  the C kernel `fib`, which the old `endsWith('/fib')` test did).
+- `results.ts`: JS cells only in a JS section (wall times; run times; ratios to `node-sparkplug` and `node` with
+  geometric means), `jsRunTime`, `renderJsCsv`, and `combine` concatenating `detail.run_ns`.
+- A first `bench.ts check --workloads js` (laptop): `check: 78 of 78 cells equal clang's results (13 workloads × 6
+  builds)` (the message now says "their expected results (clang's; node's output for js)"). It showed the empty
+  program's in-process time at about 5 ms on full node but about 11 ms under `--max-opt=1` and `--jitless`; so a run
+  time is now each build's own measure less its own `js/startup` (design §6, refined there before the commit).
+- One edit of results.ts deleted `renderCsv` by accident (my replacement ran to the end of the file); `tsc` caught it
+  (`error TS2724: '"./results.ts"' has no exported member named 'renderCsv'`) and I restored it from HEAD.
+- A laptop look at fib and mandel, 2 rounds (not a timing: the laptop was at load 8): fib's run time ours 1950 ms
+  against node-sparkplug 2444 ms and node 735 ms; mandel's ours 1060 ms against 367 and 25 ms.
+- Tests (tools/bench 4 → 7): the JS options and items, the JS renderings on made-up cells (run times less startups, the
+  interpreter scaled, ratios, the CSV, `combine`), and `check --workloads js/fib` end to end on all six builds (skipped
+  without node 22.23.5).
+- The gate: `.gate.d/35-suites-bench.ts` gains `bench/js` (x64, arm64; 13 per build); tools/bench's suite expects 7
+  and fetches `node-22.23.5`. I tried `fetch` on the timing family too: `gate: 50-campaigns.ts: timing bench/timed:
+  unknown key \`fetch\``; reverted (the build step installs node 22 itself when it is missing, pinned).
+- `npm run gate -- plan timing --arch arm64` plans an arm64 demand, but bling has no `timing` resource and the family's
+  script is uu's (`tools/uu/timed.sh`, `~/ctk-uu/results`): bling's run uses `scripts/01-bling-bench-detached.sh`,
+  CTK-015's script 24 with `--work` in the results directory, the JS CSV fetched, and node 22's Maglev flag recorded.
+- **Gate r2448** (`npm run gate -- test --base baa5b07`, tree 8938988525410872): **PASS** after 8:41, 524 items:
+  apps/js 301/301 on x64 and arm64, tools/bench 7, ladder/js interp 7 on both, `bench` 13 per build on both,
+  `bench/js` `node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13` on x64 (uu) and arm64
+  (bling), and the type-checks.
+- A first wait loop I set up used `pgrep -f "gate -- test …"` in its own condition, which matches itself; I stopped
+  it and waited with `npm run gate -- wait r2448` instead.
+- **Merged origin/main (71681a1, PR #46 merged)** at the coordinator's request (merge 290e45e, no conflicts): #46's
+  review fixes in the runtime, `corpus/coercions.js`, apps/js expecting 306 tests, tools/gate's frozen scenarios. After
+  it: `check: 78 of 78 cells equal their expected results` locally. Gates from now on use `--base 71681a1`.
+
+### Commits
+
+- f06e423 the ticket, design-doc/01, diary step 1
+- 876b65c tools/bench: JS workloads (apps/js/bench, js.ts, runners, results, tests, README, .gate.d)
+- 9496845 the bling protocol script
+- 290e45e merge of origin/main

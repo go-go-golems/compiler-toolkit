@@ -129,7 +129,7 @@ find it (`captureNode()`: `$CTK_JS_NODE`, the third-party directory's, `~/.cache
 | `node-sparkplug` | `node --max-opt=1 node-run.cjs P.js` | Ignition → Sparkplug: the fair comparison (non-speculating, calls builtins) |
 | `node-jitless` | `node --jitless node-run.cjs P.js` | Ignition only |
 | `ours` | `ctkc-wasi P.so program` | the whole program, compiled by our native backend (x86-64 or AArch64) |
-| `ours-wasm` | `node --no-warnings wasm-run.mjs P.wasm` | the whole program as Wasm (mid's optimizer, then the Wasm emitter), on node 22.23.5's Wasm engine with its default tiering: Liftoff first, then TurboFan for hot functions (dynamic tiering) |
+| `ours-wasm` | `node wasm-run.mjs P.wasm` | the whole program as Wasm (mid's optimizer, then the Wasm emitter), on node 22.23.5's Wasm engine with its default tiering: Liftoff first, then TurboFan for hot functions (dynamic tiering) |
 | `ign` | `node --conditions=ctk-source ign-run.ts P.listing P.js` | apps/js's ign interpreter, in node 22.23.5, at ign n |
 
 `node --max-opt=2` is not a build: on this node it is `--max-opt=1` (§3). If a later node pin has Maglev, it is one
@@ -140,8 +140,12 @@ line in `js.ts`.
   the program's function), and an uncaught exception prints `uncaught <value>` as in the capture.
 - `ours` is what `runWhole`'s native engine runs, without the test harness: `compileNative` (the native backend runs
   mid's optimizer) to a shared object, run by apps/c's `ctkc-wasi`.
-- `ours-wasm` is `runWhole`'s Wasm path as a file: `optimizeMid` on a copy, `emitModule`, `encode`; run with node's own
-  WASI (`node:wasi`, preview1), not apps/c's JS host, so that the host's own code is not JavaScript we time.
+- `ours-wasm` is `runWhole`'s Wasm path as a file: `optimizeMid` on a copy, `emitModule`, `encode`. *Changed after the
+  first timed runs:* it ran with node's own WASI (`node:wasi`, preview1); pinned to one CPU, as timed runs are, node
+  22.23.5 then crashed (SIGSEGV) in about a third of the runs of every module whose memory grows, on uu and bling
+  alike (diary step 3: 6 of 16 runs; 0 of 16 with `--single-threaded-gc`). A whole program imports only `fd_write`,
+  so the runner implements it in JavaScript (called a few times per run: nothing measurable), and the crash is gone (0
+  of 16). V8's flags stay the defaults.
 - The build step (`bench.ts build`) captures each kernel at each size it needs, compiles it whole and writes
   `<work>/js/<kernel>-<n>.{js,listing,stdout,wasm,so}`; the run (`--no-build` under timed.sh) only runs them.
 

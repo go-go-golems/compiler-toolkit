@@ -950,3 +950,93 @@ every engine.
 - `apps/js/src/rtq/lib.ts` (the Smi section and "numbers from machine values"), `apps/js/test/rtq-harness.ts`.
 - `node --conditions=ctk-source --test apps/js/test/rtq-builtins.test.ts`; `CTK_JS_RTQ_SEED=n` changes the random
   values.
+
+## Step 13: rtq phase 2, the compiler for the core language, and runtime/number.rtq
+
+The runtime language now has a compiler: a parser for the whole grammar of the rtq document §8; a checker for the core
+(types, unions and narrowing, classes as layouts, the four kinds of callable minus extern runtime, labels, typeswitch,
+if, while, let and const); and a lowering onto the library. `runtime/number.rtq` holds NumberAdd as the document gives
+it, and eight more builtins in its shape. Each compiles to the same mid that number.ts builds by hand, and agrees with
+the host on all three engines.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2. Mid-step the user asked "so we ginished the first part?" and "did you write a
+vault report about ign / ignition IR?"
+**Assistant interpretation:** Phase B step 3, the rtq document's phase 2. The questions were answered in the session:
+Phase A finished (checkpoint r1568), and no vault report yet, since the request was one report once the work is
+finished, with ign as a major part of it.
+**Inferred user intent:** Same as Step 2; the user is tracking progress and expects the vault report.
+**Commit (code):** 79b31b3 — "apps/js rtq phase 2: the compiler for the core language, and number.rtq"
+
+### What I did
+- `src/rtq/ast.ts` (250 lines), `syntax.ts` (479), `types.ts` (140), `check.ts` (644), `externs.ts` (39),
+  `lower.ts` (381), `cli.ts` (59), `sources.ts` (14); `runtime/base.rtq`, `runtime/number.rtq`.
+- `src/rtq/lib.ts`: `LabelSsa` (mid's `SsaBuilder` with `adopt(block)`), `Rt.ssa`; `Rt.label(name, types, open)`,
+  `Rt.seal`; `goto`, `branch` and `branchOut` record their edges with it; `bind` seals unless the label is open.
+- `src/rtq/number.ts`: InitHeap split out (`defineInitHeap`), so a probe module can take its builtins from rtq.
+- `test/rtq-harness.ts`: `buildProbeModule(tagging, define, specs)`; `test/rtq-compiler.test.ts`, 32 tests.
+- `npm run js -- rtq check|mid`; README rows and commands.
+
+### Why
+- **Side tables, not a typed tree**: the checker records types, operators, callees and case tests in maps keyed by
+  node, so the tree stays the parser's and the lowering walks the same nodes.
+- **Rt owns the SSA hooks**: extern bindings and library macros make labels and edges themselves; if the lowering
+  wrapped only its own jumps, the builder would miss the library's edges. Rt is the one place every edge passes.
+- **Seal at bind**: in library code and in the lowering, every jump to a label is built before the label is bound, with
+  one exception, a loop header, which the lowering makes open and seals after the back edge.
+- **Map tests left to phase 3**: a typeswitch case needs only the low bit when what is left is Smi plus one class
+  family; anything finer needs the class's map, which phase 3 generates. The checker says so instead of guessing.
+- **The literal Smi range is 31 bits under both taggings**, so a source means the same under either.
+
+### What worked
+- First run: 28 of 32 tests passed; number.rtq's mid equalled number.ts's for all nine builtins under both taggings on
+  the first try.
+- `npm run js -- rtq check`: `ok: base.rtq, number.rtq: 4 classes, 9 builtins, 0 macros, 18 extern macros`.
+- `npm run js -- rtq check runtime/number.rtq bad.rtq` (the §8 mistake): `bad.rtq:2:29: b.value: b has type Number,
+  and Number has no field value (HeapNumber has; use a typeswitch or Cast<HeapNumber>)`, exit 1.
+- Planted value-preserving change, `b.value * 1.0` in NumberAdd: `✖ every builtin of number.rtq verifies, and has the
+  mid number.ts builds … AssertionError [ERR_ASSERTION]: NumberAdd` under both taggings, while the 30 other tests,
+  every value check among them, passed.
+- `npm test`: node 24.18.0 `ℹ pass 150 / ℹ skipped 24` each mode; node 22.23.5 `# pass 174` each mode.
+
+### What didn't work
+- `tsc`: `src/rtq/check.ts(513,58): error TS2367: This comparison appears to be unintentional because the types
+  '"tagged"' and '"machine"' have no overlap.` `isMachine(t, name)` was a type guard, so a false answer for one name
+  narrowed `t` to a tagged type. It returns a plain boolean now.
+- A smoke script in the scratchpad: `Cannot find package '@go-go-golems/compiler-toolkit'`; packages resolve only
+  inside the workspace, so the checks went straight into the test file.
+- First test run, four failures, all in the tests:
+  - number.rtq took 143 s per tagging: the random values went to `operandLists` without pairs, so it made all
+    400 × 400 pairs; paired as in rtq-builtins, 3 s.
+  - `Hypot2`: `actual: 4627730092099895296n, expected: 25`: mid's interpreter returns an f64 as its bits.
+  - mistake 3 expected a return-type error, and the checker rightly stopped at the argument before it
+    (`argument 1 of SmiToFloat64, SmiUntag(a): int32 is not Smi`); the case became `return SmiUntag(a)`.
+  - mistake 12: the cycle is reported at 7:10, the call that closes it (`Odd` calling `Even`), not at 3:10; the
+    expectation moved.
+- Second run: `Clamp(42, 0, 10)`: `actual: 0, expected: 10`; my test body took the `||`'s right side as intended code.
+  Rewritten so the `||` guards a division by zero, its actual purpose.
+
+### What I learned
+- Because the library is the contract, the compiler's output could be compared with hand-written code exactly: the
+  same Rt calls in the same order give the same mid, so a difference in shape is a difference in lowering.
+
+### What was tricky to build
+- `otherwise goto` and `otherwise return`: the failure path is lowered in a fresh label after the call, and building
+  then returns to the block the call continues in (`b.at(here)`), whose SSA definitions are untouched.
+- Macro returns: each `return` jumps to a label with one parameter of the result's mid type, bound after the body; the
+  caller's `b.loc` is restored after the inlined body so later values of the statement are attributed to the caller.
+
+### What warrants a second pair of eyes
+- `LabelSsa.adopt` writes `SsaBuilder.incoming` from a subclass, as translate.ts's `RegSsa` already does; a method on
+  SsaBuilder itself would be cleaner, but it is in packages/mid, outside the handoff's scope.
+- The checker stops at the first error; `rtq check` reports one at a time.
+- `deferred` parses and does nothing yet: marking cold blocks needs the backends' layout predicate (packages/backend).
+
+### What should be done in the future
+- Phase 3: classes (generated heap constants, `new`, `Cast<T>`, map tests); phase 4: context, effects, generics,
+  extern runtime. Then the PR for the ticket, and the vault report.
+
+### Code review instructions
+- `apps/js/src/rtq/lower.ts` (the header lists each construct's lowering), `check.ts`, `lib.ts`'s control section.
+- `npm run js -- rtq mid --fn NumberAdd -O --tagging i32` against the document's §3 listing.
+- `node --conditions=ctk-source --test apps/js/test/rtq-compiler.test.ts`.

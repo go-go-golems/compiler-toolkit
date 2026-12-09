@@ -330,7 +330,7 @@ table. No backend change.
    compares the reachable graph before and after (same shape, same values), with unreachable objects gone.
 4. **Every compiled program under stress**: each program of the done-when list built with `--gc-interval 1
    --verify-heap` prints exactly its node output.
-5. **apps/js's tests in both modes**, and `npm run gate -- affected`; the stress runs become a column of the corpus
+5. **apps/js's tests in both modes**, and `npm run gate -- test --base …` while working (a `checkpoint --base …` at the milestone); the stress runs become a column of the corpus
    suite and of CTK-JS-001's ladder suite, so that later tickets keep them green.
 
 ## 8. Phases, in build order
@@ -361,7 +361,7 @@ concrete, at the time this ticket lands:
 - The stress column is part of the corpus and ladder gate suites, so CTK-JS-006's and CTK-JS-007's programs are held to it.
 - The precise pass's tests pass in `packages/mid` in both modes, with `test:dist` and `test:quickjs` as the toolkit's
   rules require if any of it is in `packages/toolkit` (it is not planned to be).
-- apps/js's tests pass in both modes; `npm run gate -- affected` passes.
+- apps/js's tests pass in both modes; `npm run gate -- checkpoint --base <the commit the branch started from>` passes at the ticket's milestone (`npm run gate -- test --base …` while working, AGENTS.md), and the coordinator's `npm run gate -- pr` on the pull request's final tree.
 
 ## 10. Open questions
 

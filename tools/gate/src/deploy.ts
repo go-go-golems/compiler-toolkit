@@ -37,6 +37,7 @@ import { join } from 'node:path';
 import { treeFiles } from '../cache.ts';
 import type { Config } from '../config.ts';
 import type { Host } from '../types.ts';
+import { cpuList } from './usage.ts';
 import type { Deployment } from './hostd.ts';
 import { toolIn } from './catalogue.ts';
 import { TIMING } from './scheduler.ts';
@@ -80,8 +81,11 @@ export function hostSpec(h: Host): HostSpec {
     name: h.name,
     arch: h.arch,
     cores: h.cores.length,
-    ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
+    ...(h.cores.length && cpuList(h.cores[0]!).length > 1 ? { threadsPerCore: cpuList(h.cores[0]!).length } : {}),
+    // one unit of `timing` per reserved CPU: as many timed runs at once (CTK-042)
+    ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: h.timing.cpus.length } : {}), ...h.exclusive } } : {}),
     ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
+    ...(h.timing?.holds ? { timingHolds: h.timing.holds } : {}),
   };
 }
 

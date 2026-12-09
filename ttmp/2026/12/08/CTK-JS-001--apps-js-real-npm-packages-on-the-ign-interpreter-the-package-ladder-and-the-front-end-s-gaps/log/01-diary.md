@@ -426,3 +426,24 @@ on both hosts and apps/js's 195 tests, captures included, on both.
 
 ### Code review instructions
 - `apps/js/test/import.test.ts` (`stable`), `apps/js/corpus/closures.js` (end).
+
+## Step 6: Review of PR #39: a destructuring default before its nested pattern (the coordinator)
+
+PR #39 opened (2026-12-08); Codex's review raised one finding, on `apps/js/src/source.ts`'s `pattern`: for a
+destructuring default whose target is a nested pattern, V8 evaluates the default before destructuring it, but the
+traversal visited the pattern first, so `literalSites` listed the literals in the wrong order (and `recoverLiterals`,
+which pairs sites with instructions by index, could swap same-shaped constants or refuse).
+
+### What I did
+- Captured `function nested({ a: { b = { v: 1 } } = { v: 2, w: 3 } })`, `function member(arr, o) { [o[[7, 8, 9][0]] =
+  [1, 2]] = arr; }` and `function arrayNested([[x = { p: 1 }] = [{ q: 1, r: 2, s: 3 }]])` under node 22.23.5. The
+  bytecode creates `{v: 2, w: 3}` (`ObjectBoilerplateDescription[4]`) before `{v: 1}` (`[2]`); `[7, 8, 9]` before `[1,
+  2]`; `[{q…}]` before `{p: 1}`. The traversal gave `{ v: 1 }, { v: 2, w: 3 }`, `[7, 8, 9], [1, 2]` and `{ p: 1 },
+  [{…}]`: wrong for the nested patterns, right for the member target.
+- Fixed it as ECMA-262 orders it (DestructuringAssignmentEvaluation): a target that is a reference is evaluated before
+  the value and its default; a nested pattern after its default. The review's suggestion (always the default first)
+  would have broken the member-target case. New test in `test/source.test.ts` with the three captured orders.
+
+### What worked
+- `npm test -w apps/js`: `ℹ pass 196 ℹ fail 0 ℹ skipped 0` in both modes (node 22.23.5 found). The gate's minimum for
+  `test/apps/js` raised to 196.

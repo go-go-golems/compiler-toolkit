@@ -6,12 +6,7 @@
   "Array.prototype.join": 249,
   "Array.prototype.map": 14,
   "Array.prototype.sort": 1,
-  "console.[kFormatForStdout]": 2,
-  "console.[kGetInspectOptions]": 2,
-  "console.[kWriteToConsole]": 2,
   "console.log": 2,
-  "Function.prototype.bind": 2,
-  "Function.prototype.call": 3,
   "new RegExp": 76,
   "RegExp.prototype.[Symbol.match]": 25,
   "RegExp.prototype.[Symbol.replace]": 19,
@@ -22,7 +17,6 @@
   "String.prototype.replace": 19,
   "String.prototype.split": 248,
   "String.prototype.toLowerCase": 17,
-  "String.prototype.toString": 2,
   "String.prototype.trim": 43
  },
  "regexps": {

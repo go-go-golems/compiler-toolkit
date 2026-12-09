@@ -1,0 +1,24 @@
+result no throw!!!
+caught string a string
+caught number 42
+caught object Error: an error
+caught object TypeError: a type error
+caught object RangeError: a range error
+rethrow none
+outer a string
+rethrow kept 42
+outer Error: an error
+tf from try 403 ac42d
+through finally: a string tfRU
+finally wins
+first saw a string, second saw 42
+TypeError | Cannot read properties of null (reading 'x') | TypeError: Cannot read properties of null (reading 'x') | object
+ReferenceError | undefinedGlobal is not defined | ReferenceError: undefinedGlobal is not defined | object
+ReferenceError | Cannot access 'early' before initialization | ReferenceError: Cannot access 'early' before initialization | object
+RangeError | Invalid string length | RangeError: Invalid string length | object
+RangeError | Invalid count value: -1 | RangeError: Invalid count value: -1 | object
+fine
+nsxooo
+CustomError: custom custom [object Error]
+last line before the uncaught throw
+uncaught TypeError: a type error

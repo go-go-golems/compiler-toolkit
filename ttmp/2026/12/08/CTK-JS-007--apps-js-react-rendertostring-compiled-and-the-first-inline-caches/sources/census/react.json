@@ -7,13 +7,11 @@
   "Array.prototype.push": 22,
   "Array.prototype.splice": 5,
   "Array()": 2,
-  "console.[kFormatForStdout]": 1,
-  "console.[kWriteToConsole]": 1,
   "console.createTask": 1,
   "console.log": 1,
   "Error()": 2,
-  "Function.prototype.bind": 2,
-  "Function.prototype.call": 17,
+  "Function.prototype.bind": 1,
+  "Function.prototype.call": 14,
   "Map.prototype.forEach": 2,
   "Map.prototype.get": 6,
   "Map.prototype.set": 82,
@@ -35,7 +33,6 @@
   "String.prototype.indexOf": 1,
   "String.prototype.slice": 5,
   "String.prototype.split": 1,
-  "String.prototype.toString": 7,
   "Symbol.for": 45
  },
  "regexps": {

@@ -9,11 +9,8 @@
   "Array.prototype.pop": 5,
   "Array.prototype.push": 21,
   "Boolean()": 41,
-  "console.[kFormatForStdout]": 1,
-  "console.[kWriteToConsole]": 1,
   "console.log": 1,
-  "Function.prototype.bind": 1,
-  "Function.prototype.call": 40,
+  "Function.prototype.call": 37,
   "globalThis.parseFloat": 4,
   "new RegExp": 19,
   "Object.create": 4,
@@ -26,7 +23,6 @@
   "String.prototype.charCodeAt": 149,
   "String.prototype.replace": 20,
   "String.prototype.slice": 28,
-  "String.prototype.toString": 2,
   "String()": 1
  },
  "regexps": {

@@ -520,7 +520,9 @@ class Lowering {
     if (c.kind === 'extern') {
       v = EXTERN_MACROS[c.name](rt, args, labels) ?? null;
       const want = this.mid(c.result);
-      const got = v === null ? null : ((v as { type?: string }).type ?? null);
+      // (a builtin's own parameter has no type until its body is built, RuntimeModule.define: an identity binding of one,
+      // such as Signed(x), is not checked)
+      const got = v === null ? null : v.kind === 'param' ? want : ((v as { type?: string }).type ?? null);
       if (want !== got) throw new Error(`${where(e.pos)}: the binding of extern macro ${c.name} gave ${got ?? 'no value'}, and ${show(c.result)} is ${want ?? 'no value'} in mid`);
     } else if (c.kind === 'builtin') v = rt.call(c.name, ...args);
     else v = this.inline(c, args, labels, f);

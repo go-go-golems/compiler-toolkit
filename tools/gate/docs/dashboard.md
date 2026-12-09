@@ -30,7 +30,8 @@ node sim/run.ts NAME --serve [--port 8731] [--speed 60] [--start MIN] [--at-end]
   (red). On the right, the window (15 min, 1 h, 6 h, 24 h) and the theme (auto, light, dark).
 - **The legend** under the bar names every colour and marker the page uses.
 - **Hosts:** one lane per core, time running left to right, now at the right edge. A job is a rectangle on the cores
-  it holds, from its start to its end (or now), labelled with its suite, architecture and items done; its tint says
+  it was given, from its start to its end (or now); on a host that is not shared it may run on every core, and what it
+  counts against the host is its charge, which `hosts` prints (CTK-040), labelled with its suite, architecture and items done; its tint says
   the event it works for (below), solid while it runs and lighter once it ended; its left edge is its requester's hue;
   its end mark says how it ended (a check, a cross). A job with a failed item has a red outline; a preempted one an
   amber dashed outline; a cancelled one a grey dashed outline; the selected job a red frame. A running job's progress

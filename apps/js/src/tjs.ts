@@ -3,7 +3,7 @@
 // op has an eval, so a tjs function runs on the toolkit's interpreter like ign and mid do.
 //
 //   representations   every value is tagged, int32, float64 or bit (`v.rep`); block parameters carry theirs in ARG_REP,
-//                     a function's parameters in `fn.meta.reps`. Step 3 uses int32 and bit only.
+//                     a function's parameters in `fn.meta.reps`, its result in `fn.meta.result` (set by the policy). Step 3 uses int32 and bit only.
 //   checked ops       `checked_int32_add(a, b, fs) {checks}`: the machine operation, guarded by the checks its `checks`
 //                     attribute lists (overflow, zero, minus_zero, remainder, unsigned). The last argument is the frame
 //                     state a failed check continues from. A pass that proves a check impossible removes it from the
@@ -281,14 +281,16 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('runtime_call', { args: '*', attrs: { builtin: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `runtime_call ${v.attrs.builtin} ${show(v)}` });
   // a call of any value: (callee, receiver, arguments…), through CallFunction and the function table
   ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // new: (constructor, new.target, arguments…)
+  ir.op('construct_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   ir.op('create_closure', { args: 1, attrs: { target: 'str' }, effect: 'write', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `create_closure ${v.attrs.target} ${show(v)}` });
   // exceptions: raise makes a value pending (a jump to the handler follows); take_exception, a handler's first op,
   // takes it; throw leaves the function with it; catch_branch ends a block whose throwing ops go to edge 0 when they
   // throw, and continues on edge 1
   ir.op('raise', { args: 1, effect: 'write', result: false, eval: notEvaluable });
   ir.op('take_exception', { effect: 'write', rep: 'tagged', eval: notEvaluable });
-  ir.op('throw', { args: 1, terminator: true, control: notEvaluable });
-  ir.op('catch_branch', { terminator: true, control: notEvaluable });
+  ir.op('throw', { args: '*', terminator: true, control: notEvaluable });
+  ir.op('catch_branch', { args: '*', terminator: true, control: notEvaluable });
 });
 
 export const Tjs = tk

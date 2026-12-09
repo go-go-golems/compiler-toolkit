@@ -18,7 +18,8 @@ import { needsOf } from '../src/catalogue.ts';
 import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
-import type { Demand, RequestSpec } from '../src/types.ts';
+import type { Demand, Policy, RequestSpec } from '../src/types.ts';
+import { DEFAULT as DEFAULT_POLICY } from '../src/policy.ts';
 import { judgeRequest, renderVerdict } from '../src/verdict.ts';
 import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
@@ -49,7 +50,9 @@ const suite = (name: string, mode: string, over: Partial<Suite> = {}): Suite => 
 });
 const SUITES: Suite[] = [
   suite('listed', 'run'),
-  suite('slow', 'run', { argv: ['node', RUNNER, 'run', '400'] }),
+  // 20 items of 800 ms: the preemption test's margin for listing the test's items on a loaded machine (it failed at
+  // 400 ms in a full run of the gate's tests beside CTK-041's batch tests: the slow job ended before it was preempted)
+  suite('slow', 'run', { argv: ['node', RUNNER, 'run', '800'] }),
   suite('whole', 'whole', { list: undefined, expect: { a: { min: 2 }, b: { min: 1 } } }),
   suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
   suite('peeker', 'peek'),
@@ -57,6 +60,8 @@ const SUITES: Suite[] = [
   // runners that die before their first line: listed, and run whole (CTK-035)
   suite('crashing', 'crash'),
   suite('spinning', 'spin', { argv: ['node', RUNNER, 'spin', '120'] }),
+  // elastic (CTK-041): its items in runner processes of at most 4, as many at once as its grant
+  suite('batched', 'run', { upTo: 4, batch: 4 }),
   suite('crashing-whole', 'crash', { list: undefined }),
   // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
   suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
@@ -83,9 +88,9 @@ const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}
 
 /** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would); `node`: the
  * executor's node for its jobs and listers */
-function cluster(root: string, lostAfterMs = 60_000, node?: string) {
+function cluster(root: string, lostAfterMs = 60_000, node?: string, policy?: Partial<Policy>) {
   // enforced where strace runs: not inside an enforced gate's job, which is traced already (strace does not nest)
-  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace() });
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace(), ...(policy ? { policy } : {}) });
   const join_ = () => {
     let d: Hostd | null = null;
     const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
@@ -146,7 +151,7 @@ test('remote: a preempted job keeps what it finished; the rest runs in a new job
   try {
     // a preemptible pr job on all four cores, then a test that needs one
     const pr = await remote.submit(request('pr', [demand('slow', { cores: 4, preemptible: true, itemize: true })], 'bo'));
-    // once the pr job runs and has finished some of its 20 items (400 ms each): its agent is up and can be stopped, and
+    // once the pr job runs and has finished some of its 20 items (800 ms each): its agent is up and can be stopped, and
     // the test, which preempts after waiting preempt.afterMs (2 s), has items left to take. (A fixed 1.5 s was not
     // enough where a job's agent took longer to start: the stop came before it had a process, and it ran to the end.)
     const slowJob = () => [...remote.sched.jobs.values()].find(j => j.family === 'slow');
@@ -302,6 +307,34 @@ test("remote: the executor samples a job's CPU and memory, its end carries them,
     assert.ok(busy! >= 0 && gateCpus! >= 1 && slots === 4, `busy ${busy}, ${gateCpus} gate CPUs, ${slots} slots`);
   } finally {
     d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: an elastic job runs its items in batches, as many at once as its grant; every item reported once (CTK-041)', async () => {
+  const root = hostRoot('elastic');
+  // the executor reports this machine's real CPU pressure, which other work on it can push past the pause (20 %):
+  // this test is about batches, so the pressure guard is out of reach (its own tests are in elastic.test.ts)
+  const { remote, join: attach } = cluster(root, 60_000, undefined, { overcommit: { ...DEFAULT_POLICY.overcommit, pressureHigh: 2, pressureLow: 2 } });
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('batched', { upTo: 4, batch: 4 })]));
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'pass', jobsOf(remote, root));
+    assert.equal(remote.sched.ledger(id).length, 20);
+    const j = [...remote.sched.jobs.values()].find(x => x.family === 'batched')!;
+    assert.equal(j.workers, 4, 'alone on the host: its most');
+    const jobs = join(root, 'gated', 'jobs');
+    const log = readdirSync(jobs)
+      .map(d => join(jobs, d, 'log'))
+      .filter(f => existsSync(f))
+      .map(f => readFileSync(f, 'utf8'))
+      .join('\n');
+    assert.match(log, /20 items in batches of at most 4, 4 at once to start/);
+    const m = /batches: (\d+) runner processes, at most 4 at once/.exec(log);
+    assert.ok(m && Number(m[1]) >= 5 && Number(m[1]) <= 8, log);
+  } finally {
+    ex.d.stop();
     await remote.close();
   }
 });

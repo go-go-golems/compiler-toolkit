@@ -33,7 +33,8 @@ class Context extends FixedArray {}
 @abstract class JSReceiver extends HeapObject { properties: FixedArray; }
 class JSObject extends JSReceiver { elements: FixedArrayBase; }
 class JSGlobalObject extends JSObject {}
-// flags: bit 0 strict, bit 1 reads its arguments (argv), bit 2 has no IR (a stub); code: its index in the function table
+// flags: bit 0 strict, bit 1 reads its arguments (argv), bit 2 has no IR (a stub), bit 3 built-in; code: its index in
+// the function table
 class SharedFunctionInfo extends HeapObject { name: String; formalParameterCount: Smi; flags: int32; code: int32; }
 class JSFunction extends JSObject { shared: SharedFunctionInfo; context: Context; code: int32; }
 

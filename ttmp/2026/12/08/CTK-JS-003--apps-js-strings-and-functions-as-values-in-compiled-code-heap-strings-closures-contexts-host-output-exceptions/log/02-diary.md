@@ -147,3 +147,136 @@ refspec, merge `origin/ctk-js-001/packages`.
 ### What warrants a second pair of eyes
 - `withoutImage`: modules without an image (the probes, CTK-JS-002's mixed mode) lower string constants to a trap.
 - The `throws` inference is conservative: a call inside an rtq `try … catch` still makes its caller `throws`.
+
+## Step 3: The image, the string core, dictionary objects, the built-ins, and calls of function values
+
+Phases B, F and G of the design, up to what a whole program needs: the image (src/image.ts: roots, internalized strings
+with their hash fields, the string table, dictionaries, maps, shared function infos, function objects, contexts), the
+built-in table (src/builtins.ts: the global object, console, Object/Function/String/Number/Boolean and the error
+constructors with their prototypes), the string core (runtime/strings.rtq), dictionary-mode objects
+(runtime/objects.rtq), the value conversions that may run JavaScript (runtime/values.rtq: CallFunction, ToPrimitive,
+ToString, Typeof), console.log with node's format rules and the built-in methods (runtime/builtins.rtq,
+runtime/strmethods.rtq), and the uniform call with the root stack (lib.ts `callJS`, `argument`).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. **Coordinator's notes (summaries):** CTK-JS-005 and CTK-JS-006 build on this
+branch: push at clean points; say where the heap is allocated outside rtq's allocation path; keep case mapping in one
+table CTK-JS-006 can use. `npm run gate -- affected` does not exist: `test` while working, `checkpoint` at the end.
+**Commits:** 4b99dd9, 9a…(see `git log`), 35f5a8e, 011c921 and the ones before them on the branch.
+
+### What I did
+- A number-conversion helper agent got design §5.4 (Ryu, Eisel-Lemire with Go's fallback, parseInt/parseFloat) and
+  V8's pow, in its own worktree (`js-041-num`, branch `ctk-js-003/numbers`), with its own diary
+  (log/03-diary-numbers.md). Until it landed, runtime/temporary-numbers.rtq held integer-only stand-ins.
+- runtime/generic.rtq: strings and objects in the generic operations (`+` concatenates after ToPrimitive, comparisons
+  of two strings by code units, `==` across kinds, ToBoolean of strings and objects, TypeofKind 5 function and 6
+  string), and `GenericExponentiate`.
+- lib.ts: `typeIndex` shared by `finish` and `call_indirect`; `reserveRoots`/`releaseRoots`, `callWithArguments`,
+  `callJS`, `argument`; externs `CallCode` (call_indirect; an abort in a module without an image), `GetArgument`,
+  `FdWrite`, `ByteArrayStart`, the function maps.
+
+### What worked
+- `node --conditions=ctk-source --test test/strings-builtins.test.ts`: `ℹ pass 10`.
+- The built-in table is made lazily: the first image object any builtin names installs all of them.
+
+### What didn't work
+- After merging origin/main: 25 failures in checks-off, all `CompileError: WebAssembly.Module(): Compiling function
+  #24:"CallFunction" failed: table index 0 exceeds number of tables (0)`: CTK-JS-002's mixed-mode modules lower the
+  whole runtime, CallFunction included, and have no table. `CallCode` now lowers to an abort without an image.
+- `npm run js -- rtq check` → `builtins.rtq:426:1: extern macro Float64Floor has no binding in externs.ts`, then
+  `builtins.rtq:172:33: unknown macro or builtin ParseInt` (stand-ins added until the helper's work merged).
+
+### Where the heap is allocated outside rtq's allocation path (for CTK-JS-005)
+- Nowhere at run time: every run-time object comes from rtq's `new` (Rt.allocate). The image (src/image.ts) is made at
+  build time and is static data; the root stack is a region of its own between the image and the heap (globals 4, 5),
+  holding only tagged argument words during a call. Two in-place stores of note: `Flatten` overwrites a cons string's
+  `first`/`second` (a store into an existing object), and `DictionaryAdd` replaces `properties` on image objects (the
+  global object, `err.name = …` on an error): the image is mutable.
+
+## Step 4: Whole programs: whole.ts, engines.ts, exceptions, the new corpus programs, the ladder's columns
+
+A whole program is one mid module: every function through tjs (speculate-nothing) with the uniform signature, the rtq
+runtime, the image, the function table, and `_start`. It runs as a WASI command on apps/c's runners: mid's interpreter
+(`runWasi`), node's WebAssembly (`wasiHost` + `jsImports`), and native code (`compileNative`, `ctkc-wasi`).
+
+### What I did
+- src/whole.ts (`speculateWhole`, `compileWhole`, the lowering with the exception guards), src/engines.ts
+  (`runWhole`), tjs ops of design §13 change 4, CLI `run --whole`, test/whole.test.ts, the ladder's columns.
+- try/catch connected to CTK-JS-001's form: `catch_branch` blocks, `caught` → take_exception, `raise`, `throw`,
+  `switch` (finally), `swap_message`.
+- Four corpus programs, captured with node 22.23.5: trycatch.js, numtext.js, strmethods.js, format.js; the 30
+  listings whose only change was heap addresses restored (`git checkout`).
+
+### What worked
+- The first run: fib on mid's interpreter (`ok`), then 11 of the 12 existing done-when programs on all three engines
+  at once (logic.js waited for pow).
+- trycatch.js (throw across functions, rethrow, the six finally shapes, catch contexts in closures, runtime errors
+  caught with their messages, an uncaught throw at the end) and strmethods.js printed node's output on mid, Wasm and
+  native at the first run after `Object` was added to the global object.
+- After merging `ctk-js-003/numbers` (NumberToString by Ryu, Float64Pow): logic.js on every engine.
+- Ladder, all seven rungs: interp `pass`; compiled columns fail with the ops, e.g. `semver: not compiled whole: 14 of
+  58 functions refused (instance_of 7, regexp 5, array_literal 2)`, `acorn: 21 of 130 (new_array 8, array_literal 6,
+  regexp 5, to_object 1, instance_of 1)`.
+
+### What didn't work
+- `TypeError: catch_branch takes 0 args, got 1`: edge arguments count as a terminator's operands in the toolkit; tjs's
+  `throw` and `catch_branch` take `'*'`.
+- logic.js: `wasm trap: unreachable` with nothing on stderr: rtq's `Abort` extern did not report (only rt.abort did);
+  both call `ReportAbort` now.
+- The ign interpreter test of trycatch.js: `verify-ssa: returning: 1 problem / jump (jump) in b11 uses %7, which does
+  not dominate it`: `try { return 'from try' } finally {…}` has nothing that can throw in its range, so the handler
+  block b11 has no predecessor. translate.ts now removes blocks unreachable from the entry (a CTK-JS-001 file; a
+  three-line fix, recorded here).
+- format.js on the interpreter: `[Function (anonymous)]` for `const anonymous = function () {}`: a never-compiled
+  function is named `anonymous (never compiled)` by the translator, and runtime.ts maps `anonymous` to ''. Renamed
+  the variable in format.js (design §13 change 15); the front-end bug is an open question.
+- The generic tests failed with `TypeError: ref.get(...) is not a function`: test/reference.ts imported without the
+  source, so format.js's top level (a non-integral constant) was not translated. Every test now imports with the
+  source; coverage counts: 240 functions, 65 int32, 90 generic (was 203/65/88 before the four programs).
+- Node prints a function under `%s` by its source text, and `x is not a function` with the callee's source text:
+  neither is reproducible (open questions 3 and 8); format.js and trycatch.js avoid them. Node uppercases `ß` to `SS`
+  and maps accented Greek: strmethods.js avoids them (§13 change 13).
+
+### What warrants a second pair of eyes
+- The exception guard of an op inside a `catch_branch` block goes to the handler edge with that edge's arguments: they
+  are values from before the throwing op (CTK-JS-001's translator writes the op's result after the split), which I
+  rely on.
+- `ConvertReceiver` aborts on a primitive receiver of a sloppy function (wrappers: CTK-JS-004).
+
+## Step 5: The number conversions merged, the first gate, and main merged
+
+The helper's branch `ctk-js-003/numbers` landed in two merges (27ee54c: NumberToString by Ryu, Float64Pow; 1c4d125:
+StringToNumber, ParseFloat, ParseInt), and runtime/temporary-numbers.rtq went. All 16 done-when programs then print
+node's output on mid's interpreter, Wasm and native x86-64; doubles.js, mixed.js and oddballs.js compile whole too
+(Object.is was the only thing doubles.js lacked). The helper's report is in log/03-diary-numbers.md; its checks against
+node 22.23.5: tables identical to Ryu's and Go's, pow bit-identical on 201,140 pairs, 0 failures over 10^6 random
+doubles to string and back, 200,000 random strings, 100,000 parseInt cases.
+
+### What I did
+- Fixed the helper's finding 1: an identity extern (`Signed(x)`) on a builtin's own parameter crashed the lowering
+  (`v.fn.meta.params[...]` read before RuntimeModule.define sets it): the result-type check takes a parameter's type
+  as the declared one. Test in rtq-classes.test.ts. Finding 8: test/rtq-harness.ts builds natively in the checkout's
+  own directory (NATIVE_DIR), as src/native.ts already did.
+- `npm run gate -- test --base acf9d63 --detach` → **r2129** (tree 99f3503e, before the second numbers merge): 811 of
+  813 required items passed; 2 failed:
+  - `test/apps/js @arm64`: `checks-off 277 passed, expected at least 280; 3 failed`: the three numtext.js tests (ign
+    interpreter, fresh capture, compiled tier): node 22.23.5 on AArch64 prints `parseInt('123456789012345678901234567890',
+    36)` as `1.436287679432363e+45`, on x86-64 `1.4362876794323633e+45` (V8 accumulates in doubles). numtext.js no
+    longer prints radix-36 parses of more than 20 digits; recaptured.
+  - `test/tools/gate @x64`: `✖ scenario no-class-starves: The lowest rank still gets its turn`: the load-sensitive test
+    the coordinator named (tools/gate is untouched by this branch).
+- Merged origin/main (CTK-JS-001, CTK-JS-002 and the designs, with their review fixes). Conflicts resolved with this
+  branch's side in apps/js and main's side in CTK-JS-005/007's designs and in this ticket's design (its §13 appended
+  again). whole.ts sets `fn.meta.result = 'tagged'` (main's resultRep reads it).
+- Ticket script 04-whole-coverage.ts (the helper's 03 took that number).
+
+### Coverage before and after (scripts/04-whole-coverage.ts; COVERAGE in test/generic.test.ts)
+- Before (CTK-JS-002, mixed mode, the corpus of 34 programs): 90 of 240 functions have a generic version, 65 an int32
+  one; no program runs without the interpreter (the top level is always interpreted).
+- After: 195 of 240 functions compile in whole programs; 19 programs compile whole and print node's output on every
+  engine. Refused: new_array 24, array_literal 4, to_object 4, argv 4, array_from 3, clone_object 2, regexp 2,
+  instance_of 1, define_own_keyed 1 (all CTK-JS-004's or CTK-JS-006's).
+- The ladder: every rung runs on the interpreter; none compiles whole (ms: regexp 1; fast-deep-equal: array_literal 1;
+  cookie: regexp, clone_object; semver: instance_of 7, regexp 5, array_literal 2; picomatch: clone_object 5, regexp 2,
+  array_literal 1; acorn: new_array 8, array_literal 6, regexp 5, to_object 1, instance_of 1; react: new_array 4,
+  array_literal 5, to_object 3, regexp 1, define_own_keyed 1).

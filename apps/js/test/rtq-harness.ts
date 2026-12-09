@@ -11,10 +11,10 @@
 // allocated: one HeapNumber for each boxed operand and one for a HeapNumber result, no more; and a result the probe
 // describes as a HeapNumber or an Oddball has that object's map.
 
+import { NATIVE_DIR } from '../src/native.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
@@ -246,7 +246,8 @@ export const NO_NATIVE =
 
 /** the module as a shared object, run by apps/wasm's native host: every call of a batch in one session */
 export function nativeEngine(built: ReturnType<typeof buildProbeModule>, tag: string): Engine {
-  const dir = join(tmpdir(), 'ctk-js-rtq-native');
+  // the checkout's own directory (src/native.ts): another worktree's runtime may have another ABI
+  const dir = NATIVE_DIR;
   mkdirSync(dir, { recursive: true });
   buildRuntime(dir);
   const host = buildHost(dir);

@@ -78,6 +78,8 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       constant('NaN', { number: NaN }),
       constant('Infinity', { number: Infinity }),
       { key: 'console', value: { object: 'Console' }, attrs: DE },
+      { key: 'Object', value: { object: 'ObjectConstructor' }, attrs: DE },
+      { key: 'Function', value: { object: 'FunctionConstructor' }, attrs: DE },
       { key: 'String', value: { object: 'StringConstructor' }, attrs: DE },
       { key: 'Number', value: { object: 'NumberConstructor' }, attrs: DE },
       { key: 'Boolean', value: { object: 'BooleanConstructor' }, attrs: DE },
@@ -101,10 +103,25 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     ],
   },
   {
+    name: 'ObjectConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'ObjectConstructor', length: 1, name: 'Object' },
+    props: [constant('prototype', { object: 'ObjectPrototype' }), method('is', 'ObjectIs', 2)],
+  },
+  {
+    name: 'FunctionConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'FunctionConstructor', length: 1, name: 'Function' },
+    props: [constant('prototype', { object: 'FunctionPrototype' })],
+  },
+  {
     name: 'ObjectPrototype',
     kind: 'object',
     prototype: null,
     props: [
+      { key: 'constructor', value: { object: 'ObjectConstructor' }, attrs: DE },
       method('toString', 'ObjectPrototypeToString', 0),
       method('valueOf', 'ObjectPrototypeValueOf', 0),
       method('hasOwnProperty', 'ObjectPrototypeHasOwnProperty', 1),
@@ -116,7 +133,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     name: 'FunctionPrototype',
     kind: 'object',
     prototype: 'ObjectPrototype',
-    props: [method('call', 'FunctionPrototypeCall', 1), method('toString', 'FunctionPrototypeToString', 0)],
+    props: [{ key: 'constructor', value: { object: 'FunctionConstructor' }, attrs: DE }, method('call', 'FunctionPrototypeCall', 1), method('toString', 'FunctionPrototypeToString', 0)],
   },
   {
     name: 'StringConstructor',
@@ -216,6 +233,10 @@ export function builtinFunctionNames(): string[] {
   return [...names];
 }
 
+/** shared function info flags (base.rtq): strict, and built-in (a built-in constructor makes its own object) */
+const SFI_STRICT = 1;
+const SFI_BUILTIN = 8;
+
 /** the strict function map (built-ins behave as strict functions) */
 const FUNCTION_MAP = 'StrictFunctionMap';
 
@@ -230,7 +251,7 @@ export function installBuiltins(image: Image): void {
     let f = fns.get(key);
     if (f === undefined) {
       const code = image.tableIndex(builtin);
-      fns.set(key, (f = image.jsFunction(root(FUNCTION_MAP), image.sharedFunctionInfo(name, length, 1, code), context, code)));
+      fns.set(key, (f = image.jsFunction(root(FUNCTION_MAP), image.sharedFunctionInfo(name, length, SFI_STRICT | SFI_BUILTIN, code), context, code)));
     }
     return f;
   };

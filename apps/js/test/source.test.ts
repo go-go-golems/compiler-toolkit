@@ -35,6 +35,19 @@ test('the literals of a function in the order V8 emits them: dead code left out,
   assert.deepEqual(sites.map(s => [s.shape.count, s.shape.elementsKind ?? 'object', s.shape.shallow]), [[2, 'PACKED_SMI_ELEMENTS', true], [1, 'PACKED_SMI_ELEMENTS', true], [2, 'PACKED_ELEMENTS', false], [1, 'object', true]]);
 });
 
+test('destructuring defaults in the order V8 emits them: a nested pattern\'s default first, a member target before its default', () => {
+  // the order node 22.23.5's bytecode creates these literals in (captured from these functions; review of PR #39)
+  const cases: [string, string[]][] = [
+    ['function nested({ a: { b = { v: 1 } } = { v: 2, w: 3 } }) { return b; }', ['{ v: 2, w: 3 }', '{ v: 1 }']],
+    ['function member(arr, o) { [o[[7, 8, 9][0]] = [1, 2]] = arr; return o; }', ['[7, 8, 9]', '[1, 2]']],
+    ['function arrayNested([[x = { p: 1 }] = [{ q: 1, r: 2, s: 3 }]]) { return x; }', ['[{ q: 1, r: 2, s: 3 }]', '{ p: 1 }']],
+  ];
+  for (const [src, order] of cases) {
+    const sites = literalSites(parseSource(src).root.children[0]);
+    assert.deepEqual(sites.map(s => src.slice(s.node.start, s.node.end)), order, src);
+  }
+});
+
 test('a number two literals of the function print alike is refused, not guessed', () => {
   const c = fixture('boilerplates.js');
   // the same function with a second literal V8 prints as 0.333333

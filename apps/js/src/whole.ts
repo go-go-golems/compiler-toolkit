@@ -18,6 +18,7 @@ import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-g
 import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
+import './numtables.ts';
 import { Image } from './image.ts';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
@@ -81,7 +82,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>): WholeSpeculation {
 
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number): void {
   const at = (v: V, why: string): string => `${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`;
-  if (f.meta.argv) throw new Refusal('reads its arguments (a rest parameter or `arguments`: CTK-JS-004)');
+  if (f.meta.argv) throw new Refusal('argv is not compiled yet (the function reads its arguments: a rest parameter or `arguments`, CTK-JS-004)');
   const fn = tjs.fn(f.name, ['closure', 'receiver', 'new_target', 'argc', 'argv'], (b0: unknown, closure: V, receiver0: V, _newTarget: V, argc: V, argv: V) => {
     const b = b0 as B;
     const out = new Map<V, V>();
@@ -125,13 +126,13 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         for (const [k, x] of lv.properties) call('JSDefineOwn', o, str(k), literal(x, v));
         return o;
       }
-      if (lv.kind === 'array') throw new Refusal(at(v, 'an array literal (arrays: CTK-JS-004)'));
+      if (lv.kind === 'array') throw new Refusal(at(v, 'array_literal is not compiled yet (an array inside an object literal: CTK-JS-004)'));
       const x = lv.value;
       if (typeof x === 'number') return b.tagged_constant({ value: x });
       if (typeof x === 'string') return str(x);
       if (typeof x === 'boolean') return b.oddball_constant({ which: String(x) });
       if (x === null) return b.oddball_constant({ which: 'null' });
-      throw new Refusal(at(v, 'a BigInt (CTK-JS-006)'));
+      throw new Refusal(at(v, 'bigint is not compiled yet (a BigInt in a literal: CTK-JS-006)'));
     };
     for (const blk of rpo as Block[]) {
       b.at(start.get(blk)!);
@@ -178,12 +179,14 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'set_keyed') call('JSSetKeyed', a(0), a(1), a(2));
         else if (k === 'define_own') call('JSDefineOwn', a(0), str(v.attrs.key), a(1));
         else if (k === 'define_own_keyed') {
-          if (v.attrs.set_name) throw new Refusal(at(v, 'a function under a computed key takes its name from the key (CTK-JS-004)'));
+          if (v.attrs.set_name) throw new Refusal(at(v, 'define_own_keyed is not compiled yet (with set_name: a function under a computed key takes its name from the key, CTK-JS-004)'));
           call('JSDefineOwnKeyed', a(0), a(1), a(2));
         } else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
         else if (k === 'has') set(call('JSHas', a(0), a(1)));
         // ---- calls
         else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
+        // new: the built-in constructors (Error and its kin); constructors written in JavaScript are CTK-JS-004's
+        else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
         // ---- exceptions
         else if (k === 'caught') set(b.take_exception());
         else if (k === 'raise') b.raise(a(0));
@@ -193,7 +196,10 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // ---- control
         else if (k === 'jump') b.jump(edge(v.edges[0]));
         else if (k === 'br') b.br(bit(v.own[0] as V), edge(v.edges[0]), edge(v.edges[1]));
-        else if (k === 'ret') b.ret(tagged(v.own[0] as V));
+        else if (k === 'switch') {
+          const cases = v.attrs.cases as number[];
+          b.switch(tagged(v.own[0] as V), cases.map((c, i) => [c, edge(v.edges[i])]), edge(v.edges[cases.length]));
+        } else if (k === 'ret') b.ret(tagged(v.own[0] as V));
         else throw new Refusal(at(v, `${k}${v.kind === 'runtime' ? ` ${v.attrs.target}` : ''} is not compiled yet`));
       }
     }
@@ -201,6 +207,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     b.loc(null);
   });
   fn.meta.reps = ['tagged', 'tagged', 'tagged', 'int32', 'int32'];
+  fn.meta.result = 'tagged';
   fn.meta.name = f.name;
 }
 
@@ -377,6 +384,10 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const [callee, receiver, ...args] = (v.args as V[]).map(of);
         r = rt.callJS(callee, receiver, args);
         guard(threwTagged(r));
+      } else if (k === 'construct_js') {
+        const [callee, newTarget, ...args] = (v.args as V[]).map(of);
+        r = rt.callWithArguments('Construct', [callee, newTarget], args);
+        guard(threwTagged(r));
       } else if (k === 'create_closure') r = rt.call('CreateClosure', rt.taggedConst(w.sfiOf(v.attrs.target)), a(0));
       else if (k === 'raise') rt.setPending(a(0));
       else if (k === 'take_exception') r = rt.takePending();
@@ -387,6 +398,17 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       } else if (k === 'catch_branch') b.jump(edge(v.edges[1]));
       else if (k === 'jump') b.jump(edge(v.edges[0]));
       else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
+      else if (k === 'switch') {
+        // a Smi against each case (V8's SwitchOnSmiNoFeedback: finally's completion token)
+        const x = of(v.own[0]);
+        const cases = v.attrs.cases as number[];
+        cases.forEach((c, i) => {
+          const next = b.block(`case${++conts}`) as Block;
+          b.br(rt.compareTagged('eq', x, constant(c)), edge(v.edges[i]), next.to());
+          b.at(next);
+        });
+        b.jump(edge(v.edges[cases.length]));
+      }
       else if (k === 'ret') b.ret(of(v.own[0]));
       else throw new Error(`${f.name}: no mid lowering for tjs op ${k} in a whole program`);
       if (r) out.set(v, r);

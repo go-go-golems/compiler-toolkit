@@ -33,6 +33,11 @@ export interface HostSpec {
   /** while a job holds `timing` here, other work is capped at this many cores and no memory-heavy job is admitted
    * (design §6.4; absent: no cap) */
   quietCores?: number;
+  /** each job holding `timing` here takes this many cores from its capacity while it runs (CTK-042) */
+  timingHolds?: number;
+  /** hardware threads per core (2 where a core is a CPU and its SMT sibling): measured threads are charged as
+   * threads / threadsPerCore cores (CTK-040 design §3.1). Absent: 1 */
+  threadsPerCore?: number;
 }
 
 /** one thing a request wants proven: some items of a check family, on one architecture, for one set of inputs */
@@ -74,6 +79,10 @@ export interface Demand {
   /** what the job is given beyond its items (a timed run's command); part of what makes two jobs the same work */
   params?: Record<string, string>;
   /** it uses much memory (the xz and MicroPython round trips, the torture corpus): not admitted beside a timed run */
+  /** elastic (CTK-041): the most workers a job of it may be granted (its `cores` is the least) */
+  upTo?: number;
+  /** elastic while running: its items run in runner processes of at most this many items, as many as the grant */
+  batch?: number;
   memoryHeavy?: boolean;
   /** why the planner chose it (its event row's `why`, the event's campaigns, its timed run): shown, not part of the
    * work */
@@ -207,6 +216,10 @@ export interface Policy {
   probeMs: number;
   /** recommended work is planned into this share of a budget */
   budgetFill: number;
+  /** admission by measured use (CTK-040): a job is charged `margin` × its family's measured threads at its bursts,
+   * between `minCharge` and its width; memory is planned against `memShare` of the host's and `memReserveKb` stays
+   * free; CPU pressure (PSI some avg10) above `pressureHigh` pauses the overcommit on a host until below `pressureLow` */
+  overcommit: { enabled: boolean; margin: number; minCharge: number; memShare: number; memReserveKb: number; pressureHigh: number; pressureLow: number };
 }
 
 export type JobState = 'queued' | 'running' | 'stopping' | 'done' | 'cancelled';
@@ -231,6 +244,13 @@ export interface Job {
   params?: Record<string, string>;
   /** what it runs (Demand.run), from the request it was made for */
   run?: JobRun;
+  /** elastic (CTK-041): the most workers it may be granted, and its batch size when it grows and shrinks while running */
+  upTo?: number;
+  batch?: number;
+  /** the workers it was granted (its runner's `{jobs}`, or its batches at once); absent: its `cores` */
+  workers?: number;
+  /** the most it was granted (the job database's `workers`: its measured use is divided by it) */
+  workersMost?: number;
   memoryHeavy?: boolean;
   state: JobState;
   /** the request it was made for */
@@ -251,7 +271,12 @@ export interface Job {
   confirmOf?: string;
   /** why it is not running, as of the last scheduling pass */
   blocked?: string;
-  blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot' | 'quiet';
+  blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot' | 'quiet' | 'memory';
+  /** what it counts against its host's cores while it runs: its width, or less when its family was measured to use
+   * less (CTK-040 design §3.1). Absent: its width */
+  charge?: number;
+  /** the memory it is predicted to reach, KiB (design §3.2) */
+  memKb?: number;
   /** the last reason it waited, kept after it started (the dashboard's history: why it had waited) */
   lastBlock?: { kind: NonNullable<Job['blockKind']>; why: string };
   /** it, or a job it continues, had a failure or could not finish: jobs waiting on it are not run */
@@ -296,7 +321,7 @@ export interface JobEnd {
   firstError?: string;
 }
 
-export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string };
+export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string } | { type: 'resize'; job: string; host: string; workers: number };
 
 /** an item proven to pass: by which job, when, on which tree */
 export interface Proof {

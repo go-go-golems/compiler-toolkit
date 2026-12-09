@@ -1,0 +1,1529 @@
+// conversions.rtq — numbers to strings and strings to numbers (CTK-JS-003 design-doc/01 §5.4), and V8's pow.
+//
+//   NumberToString   ECMAScript Number::toString with radix 10: a Smi by integer division; a double by Ryu's shortest
+//                    correctly rounded digits (Ulf Adams, "Ryū: fast float-to-string conversion", PLDI 2018; a port of
+//                    ryu/d2s.c without 128-bit integers), laid out by the specification's four cases
+//   Float64Pow       Math.pow and ** as node 22.23.5 computes them: V8 12.4's base::ieee754::pow (fdlibm's e_pow.c)
+//   StringToNumber   ECMAScript StringToNumber: whitespace trimmed, 0x/0o/0b integers rounded exactly (V8's
+//                    InternalStringToIntDouble), else a StrDecimalLiteral correctly rounded by Clinger's fast path,
+//                    then Eisel-Lemire (Lemire, "Number Parsing at a Gigabyte per Second", 2021), then the exact
+//                    decimal-shift fallback of Go's strconv (decimal.go; one of its bugs fixed, see DecimalToFloat64)
+//   ParseFloat       parseFloat: the longest StrDecimalLiteral prefix after whitespace
+//   ParseInt         parseInt with a radix after ToInt32, with V8's results past 2^53 (NumberParseIntHelper)
+//
+// The tables are numtables.ts's, in the image as ByteArrays of 128-bit entries (the low uint64 first).
+
+extern macro ByteArrayUint64(ByteArray, int32): uint64;
+extern macro ChangeUint64ToFloat64(uint64): float64;
+extern macro ChangeInt64ToFloat64(int64): float64;
+extern macro CountLeadingZeros64(uint64): int32;
+extern macro TruncateUint64ToInt32(uint64): int32;
+extern macro Float64Sqrt(float64): float64;
+extern macro TruncateInt64ToInt32(int64): int32;
+extern macro ChangeInt32ToInt64(int32): int64;
+extern macro RyuPow5InvSplit(): ByteArray;
+extern macro RyuPow5Split(): ByteArray;
+extern macro EiselLemirePow10(): ByteArray;
+extern macro DecimalLeftCheats(): ByteArray;
+extern macro DecimalScratch(): ByteArray;
+
+// ---------------------------------------------------------------- 64-bit helpers
+// the high 64 bits of the 128-bit product a × b, from four 32 × 32 → 64-bit products
+macro UMulHigh64(a: uint64, b: uint64): uint64 {
+  const aLo: uint64 = a & 4294967295;
+  const aHi: uint64 = a >> 32;
+  const bLo: uint64 = b & 4294967295;
+  const bHi: uint64 = b >> 32;
+  const b00: uint64 = aLo * bLo;
+  const b01: uint64 = aLo * bHi;
+  const b10: uint64 = aHi * bLo;
+  const b11: uint64 = aHi * bHi;
+  const mid1: uint64 = b10 + (b00 >> 32);
+  const mid2: uint64 = b01 + (mid1 & 4294967295);
+  return b11 + (mid1 >> 32) + (mid2 >> 32);
+}
+
+// the low 32 bits of a uint64, as an int32 (its own binding rather than TruncateInt64ToInt32(Signed(x)): the lowering's
+// check of an extern's result type reads the type of the value an identity binding such as Signed returns, which
+// throws for a builtin's parameter while the builtin is built, since RuntimeModule.define sets its meta.params after)
+macro Low32(x: uint64): int32 {
+  return TruncateUint64ToInt32(x);
+}
+
+// a non-negative int32 as a uint64
+macro ToUint64(x: int32): uint64 {
+  return ChangeUint32ToUint64(x);
+}
+
+// ---------------------------------------------------------------- Ryu (d2s.c)
+// ⌊log10 2^e⌋ for 0 ≤ e ≤ 1650
+macro RyuLog10Pow2(e: int32): int32 {
+  return (e * 78913) >>> 18;
+}
+// ⌊log10 5^e⌋ for 0 ≤ e ≤ 2620
+macro RyuLog10Pow5(e: int32): int32 {
+  return (e * 732923) >>> 20;
+}
+// ⌈log2 5^e⌉ (1 for e = 0) for 0 ≤ e ≤ 3528
+macro RyuPow5Bits(e: int32): int32 {
+  return Low32((ToUint64(e) * 1217359) >> 19) + 1;
+}
+
+// the number of times 5 divides value (value ≠ 0)
+macro RyuPow5Factor(value: uint64): int32 {
+  let v: uint64 = value;
+  let count: int32 = 0;
+  while (true) {
+    v = v * 14757395258967641293;
+    if (v > 3689348814741910323) {
+      break;
+    }
+    count = count + 1;
+  }
+  return count;
+}
+
+macro RyuMultipleOfPowerOf5(value: uint64, p: int32): bool {
+  return RyuPow5Factor(value) >= p;
+}
+
+macro RyuMultipleOfPowerOf2(value: uint64, p: int32): bool {
+  return (value & ((ToUint64(1) << ToUint64(p)) - 1)) == 0;
+}
+
+// (m × mul) >> j for the 128-bit mul = mulHi:mulLo, 64 < j < 128 (m has at most 55 bits)
+macro RyuMulShift64(m: uint64, mulLo: uint64, mulHi: uint64, j: int32): uint64 {
+  const low1: uint64 = m * mulHi;
+  let high1: uint64 = UMulHigh64(m, mulHi);
+  const high0: uint64 = UMulHigh64(m, mulLo);
+  const sum: uint64 = high0 + low1;
+  if (sum < high0) {
+    high1 = high1 + 1;
+  }
+  const dist: uint64 = ToUint64(j - 64);
+  return (high1 << (64 - dist)) | (sum >> dist);
+}
+
+// the number of decimal digits of v (v < 10^17)
+macro DecimalLength17(v: uint64): int32 {
+  let n: int32 = 1;
+  let p: uint64 = 10;
+  while (n < 17 && v >= p) {
+    n = n + 1;
+    p = p * 10;
+  }
+  return n;
+}
+
+// the shortest correctly rounded digits of a positive finite double of these bits: Ryu's d2d (and d2d_small_int),
+// with trailing zeros moved into the exponent. The digits go to `out` (a uint64 as Smi-free machine value) through the
+// two labels' parameters: Done(digits, exponent) means digits × 10^exponent.
+macro RyuShortest(ieeeMantissa: uint64, ieeeExponent: int32): never labels Done(uint64, int32) {
+  // small integers: the integer's own digits
+  const e2s: int32 = ieeeExponent - 1075;
+  if (ieeeExponent != 0 && e2s <= 0 && e2s >= -52) {
+    const m2s: uint64 = ieeeMantissa | 4503599627370496;
+    const mask: uint64 = (ToUint64(1) << ToUint64(-e2s)) - 1;
+    if ((m2s & mask) == 0) {
+      goto Done(m2s >> ToUint64(-e2s), 0);
+    }
+  }
+  let e2: int32 = 0;
+  let m2: uint64 = 0;
+  if (ieeeExponent == 0) {
+    e2 = 1 - 1023 - 52 - 2;
+    m2 = ieeeMantissa;
+  } else {
+    e2 = ieeeExponent - 1023 - 52 - 2;
+    m2 = ieeeMantissa | 4503599627370496;
+  }
+  const acceptBounds: bool = (m2 & 1) == 0;
+  const mv: uint64 = m2 * 4;
+  let mmShift: uint64 = 0;
+  if (ieeeMantissa != 0 || ieeeExponent <= 1) {
+    mmShift = 1;
+  }
+  let vr: uint64 = 0;
+  let vp: uint64 = 0;
+  let vm: uint64 = 0;
+  let e10: int32 = 0;
+  let vmIsTrailingZeros: bool = false;
+  let vrIsTrailingZeros: bool = false;
+  if (e2 >= 0) {
+    let q: int32 = RyuLog10Pow2(e2);
+    if (e2 > 3) {
+      q = q - 1;
+    }
+    e10 = q;
+    const k: int32 = 125 + RyuPow5Bits(q) - 1;
+    const i: int32 = -e2 + q + k;
+    const table: ByteArray = RyuPow5InvSplit();
+    const lo: uint64 = ByteArrayUint64(table, 2 * q);
+    const hi: uint64 = ByteArrayUint64(table, 2 * q + 1);
+    vr = RyuMulShift64(mv, lo, hi, i);
+    vp = RyuMulShift64(mv + 2, lo, hi, i);
+    vm = RyuMulShift64(mv - 1 - mmShift, lo, hi, i);
+    if (q <= 21) {
+      if (mv % 5 == 0) {
+        vrIsTrailingZeros = RyuMultipleOfPowerOf5(mv, q);
+      } else if (acceptBounds) {
+        vmIsTrailingZeros = RyuMultipleOfPowerOf5(mv - 1 - mmShift, q);
+      } else if (RyuMultipleOfPowerOf5(mv + 2, q)) {
+        vp = vp - 1;
+      }
+    }
+  } else {
+    let q: int32 = RyuLog10Pow5(-e2);
+    if (-e2 > 1) {
+      q = q - 1;
+    }
+    e10 = q + e2;
+    const i: int32 = -e2 - q;
+    const k: int32 = RyuPow5Bits(i) - 125;
+    const j: int32 = q - k;
+    const table: ByteArray = RyuPow5Split();
+    const lo: uint64 = ByteArrayUint64(table, 2 * i);
+    const hi: uint64 = ByteArrayUint64(table, 2 * i + 1);
+    vr = RyuMulShift64(mv, lo, hi, j);
+    vp = RyuMulShift64(mv + 2, lo, hi, j);
+    vm = RyuMulShift64(mv - 1 - mmShift, lo, hi, j);
+    if (q <= 1) {
+      vrIsTrailingZeros = true;
+      if (acceptBounds) {
+        vmIsTrailingZeros = mmShift == 1;
+      } else {
+        vp = vp - 1;
+      }
+    } else if (q < 63) {
+      vrIsTrailingZeros = RyuMultipleOfPowerOf2(mv, q);
+    }
+  }
+  // the shortest representation in the interval
+  let removed: int32 = 0;
+  let lastRemovedDigit: uint64 = 0;
+  let output: uint64 = 0;
+  if (vmIsTrailingZeros || vrIsTrailingZeros) {
+    while (vp / 10 > vm / 10) {
+      vmIsTrailingZeros = vmIsTrailingZeros && vm % 10 == 0;
+      vrIsTrailingZeros = vrIsTrailingZeros && lastRemovedDigit == 0;
+      lastRemovedDigit = vr % 10;
+      vr = vr / 10;
+      vp = vp / 10;
+      vm = vm / 10;
+      removed = removed + 1;
+    }
+    if (vmIsTrailingZeros) {
+      while (vm % 10 == 0) {
+        vrIsTrailingZeros = vrIsTrailingZeros && lastRemovedDigit == 0;
+        lastRemovedDigit = vr % 10;
+        vr = vr / 10;
+        vp = vp / 10;
+        vm = vm / 10;
+        removed = removed + 1;
+      }
+    }
+    if (vrIsTrailingZeros && lastRemovedDigit == 5 && vr % 2 == 0) {
+      // round to even when the exact value is …50…0
+      lastRemovedDigit = 4;
+    }
+    output = vr;
+    if ((vr == vm && (!acceptBounds || !vmIsTrailingZeros)) || lastRemovedDigit >= 5) {
+      output = vr + 1;
+    }
+  } else {
+    let roundUp: bool = false;
+    while (vp / 10 > vm / 10) {
+      roundUp = vr % 10 >= 5;
+      vr = vr / 10;
+      vp = vp / 10;
+      vm = vm / 10;
+      removed = removed + 1;
+    }
+    output = vr;
+    if (vr == vm || roundUp) {
+      output = vr + 1;
+    }
+  }
+  goto Done(output, e10 + removed);
+}
+
+// ---------------------------------------------------------------- NumberToString (§5.4)
+// write the `count` decimal digits of v into s, ending before index `end`
+macro WriteDecimalDigits(s: SeqOneByteString, end: int32, v: uint64, count: int32): void {
+  let x: uint64 = v;
+  let i: int32 = end - 1;
+  while (i >= end - count) {
+    s.chars[i] = 48 + Low32(x % 10);
+    x = x / 10;
+    i = i - 1;
+  }
+}
+
+// the decimal string of an int32 (a Smi's value)
+builtin Int32ToString(value: int32): String {
+  let sign: int32 = 0;
+  let v: uint64 = ToUint64(value);
+  if (value < 0) {
+    sign = 1;
+    v = ToUint64(0 - value) & 4294967295;
+  }
+  const k: int32 = DecimalLength17(v);
+  const s: SeqOneByteString = AllocateSeqOneByteString(sign + k);
+  if (sign == 1) {
+    s.chars[0] = 45;
+  }
+  WriteDecimalDigits(s, sign + k, v, k);
+  return s;
+}
+
+// ECMAScript Number::toString(x) with radix 10 for a double
+builtin Float64ToString(x: float64): String {
+  if (x != x) {
+    return "NaN";
+  }
+  if (x == 0.0) {
+    return "0";
+  }
+  const bits: uint64 = Float64ToBits(x);
+  const ieeeExponent: int32 = Low32(bits >> 52) & 2047;
+  if (ieeeExponent == 2047) {
+    if (x < 0.0) {
+      return "-Infinity";
+    }
+    return "Infinity";
+  }
+  let digits: uint64 = 0;
+  let exponent: int32 = 0;
+  try {
+    RyuShortest(bits & 4503599627370495, ieeeExponent) otherwise Done;
+  } label Done(d: uint64, e: int32) {
+    digits = d;
+    exponent = e;
+  }
+  while (digits % 10 == 0) {
+    digits = digits / 10;
+    exponent = exponent + 1;
+  }
+  // x = digits × 10^exponent = 0.d₁d₂…d_k × 10^n
+  const k: int32 = DecimalLength17(digits);
+  const n: int32 = exponent + k;
+  let sign: int32 = 0;
+  if ((bits >> 63) != 0) {
+    sign = 1;
+  }
+  let s: SeqOneByteString = AllocateSeqOneByteString(0);
+  if (k <= n && n <= 21) {
+    // the digits, then n - k zeros
+    s = AllocateSeqOneByteString(sign + n);
+    WriteDecimalDigits(s, sign + k, digits, k);
+    let i: int32 = sign + k;
+    while (i < sign + n) {
+      s.chars[i] = 48;
+      i = i + 1;
+    }
+  } else if (0 < n && n <= 21) {
+    // a decimal point after n digits
+    s = AllocateSeqOneByteString(sign + k + 1);
+    WriteDecimalDigits(s, sign + k + 1, digits, k - n);
+    s.chars[sign + n] = 46;
+    WriteDecimalDigits(s, sign + n, digits / PowerOfTen(k - n), n);
+  } else if (-6 < n && n <= 0) {
+    // 0., -n zeros, the digits
+    s = AllocateSeqOneByteString(sign + 2 - n + k);
+    s.chars[sign] = 48;
+    s.chars[sign + 1] = 46;
+    let i: int32 = sign + 2;
+    while (i < sign + 2 - n) {
+      s.chars[i] = 48;
+      i = i + 1;
+    }
+    WriteDecimalDigits(s, sign + 2 - n + k, digits, k);
+  } else {
+    // d.ddd e±(n - 1)
+    let e: int32 = n - 1;
+    let esign: int32 = 43;
+    if (e < 0) {
+      esign = 45;
+      e = -e;
+    }
+    const elength: int32 = DecimalLength17(ToUint64(e));
+    let point: int32 = 0;
+    if (k > 1) {
+      point = 1;
+    }
+    s = AllocateSeqOneByteString(sign + k + point + 2 + elength);
+    WriteDecimalDigits(s, sign + k + point, digits, k - 1);
+    WriteDecimalDigits(s, sign + 1, digits / PowerOfTen(k - 1), 1);
+    if (k > 1) {
+      s.chars[sign + 1] = 46;
+    }
+    s.chars[sign + k + point] = 101;
+    s.chars[sign + k + point + 1] = esign;
+    WriteDecimalDigits(s, sign + k + point + 2 + elength, ToUint64(e), elength);
+  }
+  if (sign == 1) {
+    s.chars[0] = 45;
+  }
+  return s;
+}
+
+// 10^n as a uint64 (0 ≤ n ≤ 19)
+macro PowerOfTen(n: int32): uint64 {
+  let p: uint64 = 1;
+  let i: int32 = 0;
+  while (i < n) {
+    p = p * 10;
+    i = i + 1;
+  }
+  return p;
+}
+
+// ECMAScript Number::toString(x) with radix 10
+builtin NumberToString(x: Number): String {
+  typeswitch (x) {
+    case (s: Smi): return Int32ToString(SmiUntag(s));
+    case (h: HeapNumber): return Float64ToString(h.value);
+  }
+}
+
+// ---------------------------------------------------------------- Float64Pow
+// V8 12.4's base::ieee754::pow (v8/src/base/ieee754.cc, fdlibm's e_pow.c), which Math.pow and ** call
+// (ExternalReference::ieee754_pow_function), ported word for word: the doubles' 32-bit halves as int32s.
+
+macro HighWord(x: float64): int32 {
+  return Low32(Float64ToBits(x) >> 32);
+}
+macro LowWord(x: float64): int32 {
+  return Low32(Float64ToBits(x));
+}
+macro FromWords(hi: int32, lo: int32): float64 {
+  return BitsToFloat64((ChangeUint32ToUint64(hi) << 32) | ChangeUint32ToUint64(lo));
+}
+macro SetLowWord(x: float64, lo: int32): float64 {
+  return FromWords(HighWord(x), lo);
+}
+macro SetHighWord(x: float64, hi: int32): float64 {
+  return FromWords(hi, LowWord(x));
+}
+// 2^k for -1022 ≤ k ≤ 1023
+macro Pow2(k: int32): float64 {
+  return BitsToFloat64(ChangeUint32ToUint64(k + 1023) << 52);
+}
+macro Float64NaN(): float64 {
+  return BitsToFloat64(9221120237041090560);
+}
+
+// x × 2^n, correctly rounded (musl's scalbn: the last multiplication is the only inexact one)
+macro Scalbn(x: float64, n0: int32): float64 {
+  let y: float64 = x;
+  let n: int32 = n0;
+  if (n > 1023) {
+    y = y * Pow2(1023);
+    n = n - 1023;
+    if (n > 1023) {
+      y = y * Pow2(1023);
+      n = n - 1023;
+      if (n > 1023) {
+        n = 1023;
+      }
+    }
+  } else if (n < -1022) {
+    // make the final n < -53, so that the subnormal result is rounded once
+    y = y * Pow2(-969);
+    n = n + 969;
+    if (n < -1022) {
+      y = y * Pow2(-969);
+      n = n + 969;
+      if (n < -1022) {
+        n = -1022;
+      }
+    }
+  }
+  return y * Pow2(n);
+}
+
+builtin Float64Pow(x: float64, y: float64): float64 {
+  const two53: float64 = 9007199254740992.0;
+  const huge: float64 = 1.0e300;
+  const tiny: float64 = 1.0e-300;
+  const L1: float64 = 5.99999999999994648725e-01;
+  const L2: float64 = 4.28571428578550184252e-01;
+  const L3: float64 = 3.33333329818377432918e-01;
+  const L4: float64 = 2.72728123808534006489e-01;
+  const L5: float64 = 2.30660745775561754067e-01;
+  const L6: float64 = 2.06975017800338417784e-01;
+  const P1: float64 = 1.66666666666666019037e-01;
+  const P2: float64 = -2.77777777770155933842e-03;
+  const P3: float64 = 6.61375632143793436117e-05;
+  const P4: float64 = -1.65339022054652515390e-06;
+  const P5: float64 = 4.13813679705723846039e-08;
+  const lg2: float64 = 6.93147180559945286227e-01;
+  const lg2_h: float64 = 6.93147182464599609375e-01;
+  const lg2_l: float64 = -1.90465429995776804525e-09;
+  const ovt: float64 = 8.0085662595372944372e-17;
+  const cp: float64 = 9.61796693925975554329e-01;
+  const cp_h: float64 = 9.61796700954437255859e-01;
+  const cp_l: float64 = -7.02846165095275826516e-09;
+  const ivln2: float64 = 1.44269504088896338700e+00;
+  const ivln2_h: float64 = 1.44269502162933349609e+00;
+  const ivln2_l: float64 = 1.92596299112661746887e-08;
+
+  const hx: int32 = HighWord(x);
+  const lx: int32 = LowWord(x);
+  const hy: int32 = HighWord(y);
+  const ly: int32 = LowWord(y);
+  let ix: int32 = hx & 2147483647;
+  const iy: int32 = hy & 2147483647;
+
+  // y == 0: x ** 0 = 1
+  if ((iy | ly) == 0) {
+    return 1.0;
+  }
+  // a NaN: x + y
+  if (ix > 2146435072 || (ix == 2146435072 && lx != 0) || iy > 2146435072 || (iy == 2146435072 && ly != 0)) {
+    return x + y;
+  }
+  // when x < 0: 0 y is not an integer, 1 an odd integer, 2 an even integer
+  let yisint: int32 = 0;
+  if (hx < 0) {
+    if (iy >= 1128267776) {
+      yisint = 2;
+    } else if (iy >= 1072693248) {
+      const k: int32 = (iy >> 20) - 1023;
+      if (k > 20) {
+        const j: int32 = ly >>> (52 - k);
+        if ((j << (52 - k)) == ly) {
+          yisint = 2 - (j & 1);
+        }
+      } else if (ly == 0) {
+        const j: int32 = iy >> (20 - k);
+        if ((j << (20 - k)) == iy) {
+          yisint = 2 - (j & 1);
+        }
+      }
+    }
+  }
+  // special values of y
+  if (ly == 0) {
+    if (iy == 2146435072) {
+      // y is ±Infinity
+      if (((ix - 1072693248) | lx) == 0) {
+        return y - y;
+      } else if (ix >= 1072693248) {
+        if (hy >= 0) {
+          return y;
+        }
+        return 0.0;
+      } else {
+        if (hy < 0) {
+          return -y;
+        }
+        return 0.0;
+      }
+    }
+    if (iy == 1072693248) {
+      // y is ±1
+      if (hy < 0) {
+        return 1.0 / x;
+      }
+      return x;
+    }
+    if (hy == 1073741824) {
+      // y is 2
+      return x * x;
+    }
+    if (hy == 1071644672) {
+      // y is 0.5
+      if (hx >= 0) {
+        return Float64Sqrt(x);
+      }
+    }
+  }
+  let ax: float64 = BitsToFloat64(Float64ToBits(x) & 9223372036854775807);
+  // special values of x: ±0, ±Infinity, ±1
+  if (lx == 0) {
+    if (ix == 2146435072 || ix == 0 || ix == 1072693248) {
+      let z: float64 = ax;
+      if (hy < 0) {
+        z = 1.0 / z;
+      }
+      if (hx < 0) {
+        if (((ix - 1072693248) | yisint) == 0) {
+          // (-1) ** non-integer
+          z = Float64NaN();
+        } else if (yisint == 1) {
+          z = -z;
+        }
+      }
+      return z;
+    }
+  }
+  let n: int32 = (hx >> 31) + 1;
+  // (x < 0) ** non-integer is NaN
+  if ((n | yisint) == 0) {
+    return Float64NaN();
+  }
+  // the sign of the result: negative for (x < 0) ** odd integer
+  let s: float64 = 1.0;
+  if ((n | (yisint - 1)) == 0) {
+    s = -1.0;
+  }
+  let t1: float64 = 0.0;
+  let t2: float64 = 0.0;
+  if (iy > 1105199104) {
+    // |y| > 2^31
+    if (iy > 1139802112) {
+      // |y| > 2^64: overflow or underflow
+      if (ix <= 1072693247) {
+        if (hy < 0) {
+          return huge * huge;
+        }
+        return tiny * tiny;
+      }
+      if (ix >= 1072693248) {
+        if (hy > 0) {
+          return huge * huge;
+        }
+        return tiny * tiny;
+      }
+    }
+    // overflow or underflow when x is not close to 1
+    if (ix < 1072693247) {
+      if (hy < 0) {
+        return s * huge * huge;
+      }
+      return s * tiny * tiny;
+    }
+    if (ix > 1072693248) {
+      if (hy > 0) {
+        return s * huge * huge;
+      }
+      return s * tiny * tiny;
+    }
+    // |1 - x| ≤ 2^-20: log(x) by x - x^2/2 + x^3/3 - x^4/4
+    const t: float64 = ax - 1.0;
+    const w: float64 = (t * t) * (0.5 - t * (0.3333333333333333333333 - t * 0.25));
+    const u: float64 = ivln2_h * t;
+    const v: float64 = t * ivln2_l - w * ivln2;
+    t1 = SetLowWord(u + v, 0);
+    t2 = v - (t1 - u);
+  } else {
+    n = 0;
+    // a subnormal x
+    if (ix < 1048576) {
+      ax = ax * two53;
+      n = n - 53;
+      ix = HighWord(ax);
+    }
+    n = n + ((ix >> 20) - 1023);
+    const j: int32 = ix & 1048575;
+    // the interval of x
+    ix = j | 1072693248;
+    let k: int32 = 0;
+    if (j <= 235662) {
+      k = 0;
+    } else if (j < 767610) {
+      k = 1;
+    } else {
+      k = 0;
+      n = n + 1;
+      ix = ix - 1048576;
+    }
+    ax = SetHighWord(ax, ix);
+    let bp: float64 = 1.0;
+    let dp_h: float64 = 0.0;
+    let dp_l: float64 = 0.0;
+    if (k == 1) {
+      bp = 1.5;
+      dp_h = 5.84962487220764160156e-01;
+      dp_l = 1.35003920212974897128e-08;
+    }
+    // ss = s_h + s_l = (x - 1) / (x + 1) or (x - 1.5) / (x + 1.5)
+    let u: float64 = ax - bp;
+    let v: float64 = 1.0 / (ax + bp);
+    const ss: float64 = u * v;
+    const s_h: float64 = SetLowWord(ss, 0);
+    // t_h = ax + bp, high
+    let t_h: float64 = FromWords(((ix >> 1) | 536870912) + 524288 + (k << 18), 0);
+    let t_l: float64 = ax - (t_h - bp);
+    const s_l: float64 = v * ((u - s_h * t_h) - s_h * t_l);
+    // log(ax)
+    let s2: float64 = ss * ss;
+    let r: float64 = s2 * s2 * (L1 + s2 * (L2 + s2 * (L3 + s2 * (L4 + s2 * (L5 + s2 * L6)))));
+    r = r + s_l * (s_h + ss);
+    s2 = s_h * s_h;
+    t_h = SetLowWord(3.0 + s2 + r, 0);
+    t_l = r - ((t_h - 3.0) - s2);
+    // u + v = ss × (1 + …)
+    u = s_h * t_h;
+    v = s_l * t_h + t_l * ss;
+    // 2 / (3 log2) × (ss + …)
+    const p_h: float64 = SetLowWord(u + v, 0);
+    const p_l: float64 = v - (p_h - u);
+    const z_h: float64 = cp_h * p_h;
+    const z_l: float64 = cp_l * p_h + p_l * cp + dp_l;
+    // log2(ax) = (ss + …) × 2 / (3 log2) = n + dp_h + z_h + z_l
+    const t: float64 = ChangeInt32ToFloat64(n);
+    t1 = SetLowWord(((z_h + z_l) + dp_h) + t, 0);
+    t2 = z_l - (((t1 - t) - dp_h) - z_h);
+  }
+  // y = y1 + y2, (y1 + y2) × (t1 + t2)
+  const y1: float64 = SetLowWord(y, 0);
+  const p_l: float64 = (y - y1) * t1 + y * t2;
+  let p_h: float64 = y1 * t1;
+  let z: float64 = p_l + p_h;
+  let j: int32 = HighWord(z);
+  let i: int32 = LowWord(z);
+  if (j >= 1083179008) {
+    // z ≥ 1024
+    if (((j - 1083179008) | i) != 0) {
+      return s * huge * huge;
+    }
+    if (p_l + ovt > z - p_h) {
+      return s * huge * huge;
+    }
+  } else if ((j & 2147483647) >= 1083231232) {
+    // z ≤ -1075
+    if (((j - -1064252416) | i) != 0) {
+      return s * tiny * tiny;
+    }
+    if (p_l <= z - p_h) {
+      return s * tiny * tiny;
+    }
+  }
+  // 2 ** (p_h + p_l)
+  i = j & 2147483647;
+  let k: int32 = (i >> 20) - 1023;
+  n = 0;
+  if (i > 1071644672) {
+    // |z| > 0.5: n = [z + 0.5]
+    n = j + (1048576 >> (k + 1));
+    k = ((n & 2147483647) >> 20) - 1023;
+    const t: float64 = FromWords(n & ~(1048575 >> k), 0);
+    n = ((n & 1048575) | 1048576) >> (20 - k);
+    if (j < 0) {
+      n = -n;
+    }
+    p_h = p_h - t;
+  }
+  const t: float64 = SetLowWord(p_l + p_h, 0);
+  const u: float64 = t * lg2_h;
+  const v: float64 = (p_l - (t - p_h)) * lg2 + t * lg2_l;
+  z = u + v;
+  const w: float64 = v - (z - u);
+  const tt: float64 = z * z;
+  const tt1: float64 = z - tt * (P1 + tt * (P2 + tt * (P3 + tt * (P4 + tt * P5))));
+  const r: float64 = (z * tt1) / ((tt1 - 2.0) - (w + z * w));
+  z = 1.0 - (r - z);
+  j = HighWord(z) + (n << 20);
+  if ((j >> 20) <= 0) {
+    // a subnormal result
+    z = Scalbn(z, n);
+  } else {
+    z = SetHighWord(z, HighWord(z) + (n << 20));
+  }
+  return s * z;
+}
+
+// ---------------------------------------------------------------- strings to numbers: characters
+// StrWhiteSpaceChar: WhiteSpace (TAB, VT, FF, ZWNBSP, the Unicode Zs) and LineTerminator (LF, CR, LS, PS)
+macro IsStrWhiteSpace(c: int32): bool {
+  if (c < 256) {
+    return c == 32 || (c >= 9 && c <= 13) || c == 160;
+  }
+  return c == 5760 || (c >= 8192 && c <= 8202) || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288 || c == 65279;
+}
+
+// the value of a digit in radixes up to 36 (0-9, a-z, A-Z), 99 for any other code unit
+macro DigitValue(c: int32): int32 {
+  if (c >= 48 && c <= 57) {
+    return c - 48;
+  }
+  const l: int32 = c | 32;
+  if (l >= 97 && l <= 122) {
+    return l - 87;
+  }
+  return 99;
+}
+
+macro IsDecimalDigit(c: int32): bool {
+  return c >= 48 && c <= 57;
+}
+
+// 10^n as a double, exactly, for 0 ≤ n ≤ 22
+macro ExactPowerOfTen(n: int32): float64 {
+  let p: float64 = 1.0;
+  let i: int32 = 0;
+  while (i < n) {
+    p = p * 10.0;
+    i = i + 1;
+  }
+  return p;
+}
+
+macro Signed64(x: float64, negative: bool): float64 {
+  if (negative) {
+    return -x;
+  }
+  return x;
+}
+
+// ---------------------------------------------------------------- integers in radix 2, 4, 8, 16, 32
+// the digits of s[from, end) in radix 2^log2, rounded to the nearest double, ties to even (V8's
+// InternalStringToIntDouble). Digits run to the first code unit that is not one; when `whole`, that must be the end
+// (else NaN); there must be at least one digit (else NaN).
+builtin ParsePowerOfTwoRadix(s: String, from: int32, end: int32, log2: int32, whole: bool): float64 {
+  const radix: int32 = 1 << log2;
+  let i: int32 = from;
+  if (i == end || DigitValue(SeqCharAt(s, i)) >= radix) {
+    return Float64NaN();
+  }
+  // leading zeros
+  while (SeqCharAt(s, i) == 48) {
+    i = i + 1;
+    if (i == end) {
+      return 0.0;
+    }
+  }
+  let number: int64 = 0;
+  let exponent: int32 = 0;
+  while (true) {
+    const digit: int32 = DigitValue(SeqCharAt(s, i));
+    if (digit >= radix) {
+      if (whole) {
+        return Float64NaN();
+      }
+      break;
+    }
+    number = number * ChangeInt32ToInt64(radix) + ChangeInt32ToInt64(digit);
+    let overflow: int32 = TruncateInt64ToInt32(number >> 53);
+    if (overflow != 0) {
+      // more than 53 bits: keep 53, and round by the dropped bits and every digit after them
+      let overflowBits: int32 = 1;
+      while (overflow > 1) {
+        overflowBits = overflowBits + 1;
+        overflow = overflow >> 1;
+      }
+      const droppedMask: int32 = (1 << overflowBits) - 1;
+      const dropped: int32 = TruncateInt64ToInt32(number) & droppedMask;
+      number = number >> ChangeInt32ToInt64(overflowBits);
+      exponent = overflowBits;
+      let zeroTail: bool = true;
+      while (true) {
+        i = i + 1;
+        if (i == end || DigitValue(SeqCharAt(s, i)) >= radix) {
+          break;
+        }
+        zeroTail = zeroTail && SeqCharAt(s, i) == 48;
+        exponent = exponent + log2;
+      }
+      if (whole && i != end) {
+        return Float64NaN();
+      }
+      const middle: int32 = 1 << (overflowBits - 1);
+      if (dropped > middle) {
+        number = number + 1;
+      } else if (dropped == middle) {
+        // ties to even, unless a nonzero digit follows
+        if ((number & 1) != 0 || !zeroTail) {
+          number = number + 1;
+        }
+      }
+      if ((number & 9007199254740992) != 0) {
+        exponent = exponent + 1;
+        number = number >> 1;
+      }
+      break;
+    }
+    i = i + 1;
+    if (i == end) {
+      break;
+    }
+  }
+  if (exponent == 0) {
+    return ChangeInt64ToFloat64(number);
+  }
+  return Scalbn(ChangeInt64ToFloat64(number), exponent);
+}
+
+// ---------------------------------------------------------------- decimal to double: Eisel-Lemire
+// man × 10^exp10 correctly rounded, when the 128-bit approximation decides it (Lemire's algorithm as Go's strconv has
+// it, eisel_lemire.go); Fail when it cannot
+macro EiselLemire64(man0: uint64, exp10: int32, negative: bool): float64 labels Fail {
+  if (man0 == 0) {
+    return Signed64(0.0, negative);
+  }
+  if (exp10 < -348 || exp10 > 347) {
+    goto Fail;
+  }
+  // normalization
+  const clz: int32 = CountLeadingZeros64(man0);
+  const man: uint64 = man0 << ToUint64(clz);
+  let retExp2: uint64 = Unsigned(ChangeInt32ToInt64(((217706 * exp10) >> 16) + 64 + 1023 - clz));
+  // multiplication
+  const table: ByteArray = EiselLemirePow10();
+  const index: int32 = exp10 + 348;
+  const powLo: uint64 = ByteArrayUint64(table, 2 * index);
+  const powHi: uint64 = ByteArrayUint64(table, 2 * index + 1);
+  let xHi: uint64 = UMulHigh64(man, powHi);
+  let xLo: uint64 = man * powHi;
+  // wider approximation
+  if ((xHi & 511) == 511 && xLo + man < man) {
+    const yHi: uint64 = UMulHigh64(man, powLo);
+    const yLo: uint64 = man * powLo;
+    let mergedHi: uint64 = xHi;
+    const mergedLo: uint64 = xLo + yHi;
+    if (mergedLo < xLo) {
+      mergedHi = mergedHi + 1;
+    }
+    if ((mergedHi & 511) == 511 && mergedLo + 1 == 0 && yLo + man < man) {
+      goto Fail;
+    }
+    xHi = mergedHi;
+    xLo = mergedLo;
+  }
+  // shifting to 54 bits
+  const msb: uint64 = xHi >> 63;
+  let retMantissa: uint64 = xHi >> (msb + 9);
+  retExp2 = retExp2 - (1 ^ msb);
+  // half-way ambiguity
+  if (xLo == 0 && (xHi & 511) == 0 && (retMantissa & 3) == 1) {
+    goto Fail;
+  }
+  // from 54 to 53 bits
+  retMantissa = retMantissa + (retMantissa & 1);
+  retMantissa = retMantissa >> 1;
+  if ((retMantissa >> 53) > 0) {
+    retMantissa = retMantissa >> 1;
+    retExp2 = retExp2 + 1;
+  }
+  // subnormal, infinite or NaN space: not decided here
+  if (retExp2 - 1 >= 2046) {
+    goto Fail;
+  }
+  let retBits: uint64 = (retExp2 << 52) | (retMantissa & 4503599627370495);
+  if (negative) {
+    retBits = retBits | 9223372036854775808;
+  }
+  return BitsToFloat64(retBits);
+}
+
+// ---------------------------------------------------------------- decimal to double: the exact fallback
+// Go strconv's decimal (decimal.go): up to 800 digits, ASCII, in a ByteArray whose byte 800 is `trunc` (nonzero
+// digits were dropped); the number of digits nd and the decimal point dp travel packed in a uint64 (dp high, nd low),
+// the value being 0.d₁d₂…d_nd × 10^dp
+macro DecimalMaxDigits(): int32 {
+  return 800;
+}
+macro DecimalPack(nd: int32, dp: int32): uint64 {
+  return (ChangeUint32ToUint64(dp) << 32) | ChangeUint32ToUint64(nd);
+}
+macro DecimalNd(p: uint64): int32 {
+  return Low32(p);
+}
+macro DecimalDp(p: uint64): int32 {
+  return Low32(p >> 32);
+}
+
+// the decimal without its trailing zeros (zero: dp 0)
+macro DecimalTrim(d: ByteArray, nd0: int32, dp: int32): uint64 {
+  let nd: int32 = nd0;
+  while (nd > 0 && d.bytes[nd - 1] == 48) {
+    nd = nd - 1;
+  }
+  if (nd == 0) {
+    return DecimalPack(0, 0);
+  }
+  return DecimalPack(nd, dp);
+}
+
+// d ÷ 2^k, 0 < k ≤ 60 (decimal.go rightShift)
+macro DecimalRightShift(d: ByteArray, p: uint64, k: int32): uint64 {
+  const nd: int32 = DecimalNd(p);
+  let dp: int32 = DecimalDp(p);
+  const kk: uint64 = ToUint64(k);
+  let r: int32 = 0;
+  let w: int32 = 0;
+  let n: uint64 = 0;
+  // enough leading digits to cover the first shift
+  while ((n >> kk) == 0) {
+    if (r >= nd) {
+      if (n == 0) {
+        return DecimalPack(0, dp);
+      }
+      while ((n >> kk) == 0) {
+        n = n * 10;
+        r = r + 1;
+      }
+      break;
+    }
+    n = n * 10 + ToUint64(d.bytes[r] - 48);
+    r = r + 1;
+  }
+  dp = dp - (r - 1);
+  const mask: uint64 = (ToUint64(1) << kk) - 1;
+  // pick up a digit, put down a digit
+  while (r < nd) {
+    const c: int32 = d.bytes[r];
+    const dig: uint64 = n >> kk;
+    n = n & mask;
+    d.bytes[w] = Low32(dig) + 48;
+    w = w + 1;
+    n = n * 10 + ToUint64(c - 48);
+    r = r + 1;
+  }
+  // put down the extra digits
+  while (n > 0) {
+    const dig: uint64 = n >> kk;
+    n = n & mask;
+    if (w < DecimalMaxDigits()) {
+      d.bytes[w] = Low32(dig) + 48;
+      w = w + 1;
+    } else if (dig > 0) {
+      d.bytes[DecimalMaxDigits()] = 1;
+    }
+    n = n * 10;
+  }
+  return DecimalTrim(d, w, dp);
+}
+
+// d × 2^k, 0 < k ≤ 60 (decimal.go leftShift, with the table of new digits leftcheats)
+macro DecimalLeftShift(d: ByteArray, p: uint64, k: int32): uint64 {
+  const nd: int32 = DecimalNd(p);
+  const dp: int32 = DecimalDp(p);
+  const cheats: ByteArray = DecimalLeftCheats();
+  let delta: int32 = cheats.bytes[4 * k];
+  // one fewer when the digits are below those of 5^k
+  const cutoffLength: int32 = cheats.bytes[4 * k + 1];
+  const cutoff: int32 = cheats.bytes[4 * k + 2] | (cheats.bytes[4 * k + 3] << 8);
+  let i: int32 = 0;
+  while (i < cutoffLength) {
+    if (i >= nd) {
+      delta = delta - 1;
+      break;
+    }
+    const a: int32 = d.bytes[i];
+    const b: int32 = cheats.bytes[cutoff + i];
+    if (a != b) {
+      if (a < b) {
+        delta = delta - 1;
+      }
+      break;
+    }
+    i = i + 1;
+  }
+  const kk: uint64 = ToUint64(k);
+  let r: int32 = nd - 1;
+  let w: int32 = nd + delta;
+  let n: uint64 = 0;
+  while (r >= 0) {
+    n = n + (ToUint64(d.bytes[r] - 48) << kk);
+    const quo: uint64 = n / 10;
+    const rem: uint64 = n - 10 * quo;
+    w = w - 1;
+    if (w < DecimalMaxDigits()) {
+      d.bytes[w] = Low32(rem) + 48;
+    } else if (rem != 0) {
+      d.bytes[DecimalMaxDigits()] = 1;
+    }
+    n = quo;
+    r = r - 1;
+  }
+  while (n > 0) {
+    const quo: uint64 = n / 10;
+    const rem: uint64 = n - 10 * quo;
+    w = w - 1;
+    if (w < DecimalMaxDigits()) {
+      d.bytes[w] = Low32(rem) + 48;
+    } else if (rem != 0) {
+      d.bytes[DecimalMaxDigits()] = 1;
+    }
+    n = quo;
+  }
+  let newNd: int32 = nd + delta;
+  if (newNd >= DecimalMaxDigits()) {
+    newNd = DecimalMaxDigits();
+  }
+  return DecimalTrim(d, newNd, dp + delta);
+}
+
+// d × 2^k (k > 0) or d ÷ 2^-k (k < 0)
+builtin DecimalShift(d: ByteArray, p: uint64, k0: int32): uint64 {
+  let k: int32 = k0;
+  let q: uint64 = p;
+  if (DecimalNd(q) == 0) {
+    return q;
+  }
+  if (k > 0) {
+    while (k > 60) {
+      q = DecimalLeftShift(d, q, 60);
+      k = k - 60;
+    }
+    return DecimalLeftShift(d, q, k);
+  }
+  if (k < 0) {
+    while (k < -60) {
+      q = DecimalRightShift(d, q, 60);
+      k = k + 60;
+    }
+    return DecimalRightShift(d, q, -k);
+  }
+  return q;
+}
+
+// whether d chopped to n digits rounds up (ties to even; dropped digits make a tie round up)
+macro DecimalShouldRoundUp(d: ByteArray, nd: int32, n: int32): bool {
+  if (n < 0 || n >= nd) {
+    return false;
+  }
+  if (d.bytes[n] == 53 && n + 1 == nd) {
+    if (d.bytes[DecimalMaxDigits()] != 0) {
+      return true;
+    }
+    return n > 0 && ((d.bytes[n - 1] - 48) & 1) != 0;
+  }
+  return d.bytes[n] >= 53;
+}
+
+// the digits of s[from, to) (a decimal literal's significand, with at most one point) times 10^exp, correctly rounded
+// to a double: Go strconv's decimal.floatBits
+builtin DecimalToFloat64(s: String, from: int32, to: int32, exp: int32, negative: bool): float64 {
+  // the buffer is the image's (DecimalScratch), not allocated: nothing this builtin calls uses it
+  const d: ByteArray = DecimalScratch();
+  d.bytes[DecimalMaxDigits()] = 0;
+  // nd counts the digits kept, all every significant digit: the decimal point is after `all` of them. (Go's
+  // decimal.set puts it after the kept ones, which is wrong for more than 800 digits before the point: Go 1.25 parses
+  // 1000 nines then e-1000 as 1e-200.)
+  let nd: int32 = 0;
+  let all: int32 = 0;
+  let dp: int32 = 0;
+  let sawdot: bool = false;
+  let i: int32 = from;
+  while (i < to) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c == 46) {
+      sawdot = true;
+      dp = all;
+    } else if (c == 48 && all == 0) {
+      dp = dp - 1;
+    } else {
+      if (nd < DecimalMaxDigits()) {
+        d.bytes[nd] = c;
+        nd = nd + 1;
+      } else if (c != 48) {
+        d.bytes[DecimalMaxDigits()] = 1;
+      }
+      all = all + 1;
+    }
+    i = i + 1;
+  }
+  if (!sawdot) {
+    dp = all;
+  }
+  let p: uint64 = DecimalTrim(d, nd, dp + exp);
+  let bits: uint64 = 0;
+  try {
+    if (DecimalNd(p) == 0) {
+      goto Zero;
+    }
+    if (DecimalDp(p) > 310) {
+      goto Overflow;
+    }
+    if (DecimalDp(p) < -330) {
+      goto Zero;
+    }
+    // scale by powers of two into [1/2, 1)
+    let e: int32 = 0;
+    while (DecimalDp(p) > 0) {
+      let n: int32 = 27;
+      if (DecimalDp(p) < 9) {
+        n = DecimalPowTab(DecimalDp(p));
+      }
+      p = DecimalShift(d, p, -n);
+      e = e + n;
+    }
+    while (DecimalDp(p) < 0 || (DecimalDp(p) == 0 && d.bytes[0] < 53)) {
+      let n: int32 = 27;
+      if (-DecimalDp(p) < 9) {
+        n = DecimalPowTab(-DecimalDp(p));
+      }
+      p = DecimalShift(d, p, n);
+      e = e - n;
+    }
+    // [1/2, 1) is [1, 2) one exponent lower
+    e = e - 1;
+    // the smallest exponent is -1022: below it, a subnormal
+    if (e < -1022) {
+      const n: int32 = -1022 - e;
+      p = DecimalShift(d, p, -n);
+      e = e + n;
+    }
+    if (e + 1023 >= 2047) {
+      goto Overflow;
+    }
+    // 53 bits
+    p = DecimalShift(d, p, 53);
+    let mant: uint64 = DecimalRoundedInteger(d, p);
+    if (mant == 9007199254740992) {
+      mant = mant >> 1;
+      e = e + 1;
+      if (e + 1023 >= 2047) {
+        goto Overflow;
+      }
+    }
+    if ((mant & 4503599627370496) == 0) {
+      e = -1023;
+    }
+    bits = (mant & 4503599627370495) | (ToUint64((e + 1023) & 2047) << 52);
+  } label Zero {
+    bits = 0;
+  } label Overflow {
+    bits = 9218868437227405312;
+  }
+  if (negative) {
+    bits = bits | 9223372036854775808;
+  }
+  return BitsToFloat64(bits);
+}
+
+// decimal.go's powtab: how far to shift for a decimal point at 0 ≤ dp < 9
+macro DecimalPowTab(dp: int32): int32 {
+  if (dp == 0) {
+    return 1;
+  }
+  if (dp == 1) {
+    return 3;
+  }
+  if (dp == 2) {
+    return 6;
+  }
+  if (dp == 3) {
+    return 9;
+  }
+  if (dp == 4) {
+    return 13;
+  }
+  if (dp == 5) {
+    return 16;
+  }
+  if (dp == 6) {
+    return 19;
+  }
+  if (dp == 7) {
+    return 23;
+  }
+  return 26;
+}
+
+// the integer part of d, rounded (decimal.go RoundedInteger; d < 2^64)
+macro DecimalRoundedInteger(d: ByteArray, p: uint64): uint64 {
+  const nd: int32 = DecimalNd(p);
+  const dp: int32 = DecimalDp(p);
+  if (dp > 20) {
+    return 18446744073709551615;
+  }
+  let n: uint64 = 0;
+  let i: int32 = 0;
+  while (i < dp && i < nd) {
+    n = n * 10 + ToUint64(d.bytes[i] - 48);
+    i = i + 1;
+  }
+  while (i < dp) {
+    n = n * 10;
+    i = i + 1;
+  }
+  if (DecimalShouldRoundUp(d, nd, dp)) {
+    n = n + 1;
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------- decimal literals
+// the StrDecimalLiteral at s[from, end) as a double, NaN when there is none: when `whole`, it must run to the end
+// (StringToNumber); otherwise its longest prefix counts (parseFloat). Clinger's fast path, then Eisel-Lemire, then
+// the exact decimal fallback (Go strconv's atof64).
+builtin ParseDecimal(s: String, from: int32, end: int32, whole: bool): float64 {
+  let i: int32 = from;
+  let negative: bool = false;
+  if (i < end) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c == 43) {
+      i = i + 1;
+    } else if (c == 45) {
+      negative = true;
+      i = i + 1;
+    }
+  }
+  if (i == end) {
+    return Float64NaN();
+  }
+  // Infinity
+  if (SeqCharAt(s, i) == 73) {
+    if (end - i >= 8 && SeqCharAt(s, i + 1) == 110 && SeqCharAt(s, i + 2) == 102 && SeqCharAt(s, i + 3) == 105 && SeqCharAt(s, i + 4) == 110 && SeqCharAt(s, i + 5) == 105 && SeqCharAt(s, i + 6) == 116 && SeqCharAt(s, i + 7) == 121) {
+      if (whole && i + 8 != end) {
+        return Float64NaN();
+      }
+      return Signed64(BitsToFloat64(9218868437227405312), negative);
+    }
+    return Float64NaN();
+  }
+  // the significand: the first 19 significant digits in `mantissa`, `trunc` when a nonzero one was dropped
+  const start: int32 = i;
+  let mantissa: uint64 = 0;
+  let ndMant: int32 = 0;
+  let nd: int32 = 0;
+  let dp: int32 = 0;
+  let sawdot: bool = false;
+  let sawdigits: bool = false;
+  let trunc: bool = false;
+  while (i < end) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c == 46) {
+      if (sawdot) {
+        break;
+      }
+      sawdot = true;
+      dp = nd;
+    } else if (IsDecimalDigit(c)) {
+      sawdigits = true;
+      if (c == 48 && nd == 0) {
+        dp = dp - 1;
+      } else {
+        nd = nd + 1;
+        if (ndMant < 19) {
+          mantissa = mantissa * 10 + ToUint64(c - 48);
+          ndMant = ndMant + 1;
+        } else if (c != 48) {
+          trunc = true;
+        }
+      }
+    } else {
+      break;
+    }
+    i = i + 1;
+  }
+  if (!sawdigits) {
+    return Float64NaN();
+  }
+  if (!sawdot) {
+    dp = nd;
+  }
+  const significandEnd: int32 = i;
+  // the exponent: digits after e or E and an optional sign (a prefix without digits is not part of the literal);
+  // capped at 10^9, beyond which every literal of a string's length is zero or infinite
+  let exp: int32 = 0;
+  if (i < end && (SeqCharAt(s, i) | 32) == 101) {
+    let j: int32 = i + 1;
+    let esign: int32 = 1;
+    if (j < end) {
+      const c: int32 = SeqCharAt(s, j);
+      if (c == 43) {
+        j = j + 1;
+      } else if (c == 45) {
+        esign = -1;
+        j = j + 1;
+      }
+    }
+    if (j < end && IsDecimalDigit(SeqCharAt(s, j))) {
+      let e: int32 = 0;
+      while (j < end && IsDecimalDigit(SeqCharAt(s, j))) {
+        if (e < 100000000) {
+          e = e * 10 + (SeqCharAt(s, j) - 48);
+        }
+        j = j + 1;
+      }
+      exp = e * esign;
+      i = j;
+    }
+  }
+  if (whole && i != end) {
+    return Float64NaN();
+  }
+  if (nd == 0) {
+    return Signed64(0.0, negative);
+  }
+  const exp10: int32 = dp + exp - ndMant;
+  // Clinger's fast path: an exact significand times or over an exact power of ten
+  if (!trunc && (mantissa >> 52) == 0) {
+    let f: float64 = Signed64(ChangeUint64ToFloat64(mantissa), negative);
+    if (exp10 == 0) {
+      return f;
+    }
+    if (exp10 > 0 && exp10 <= 37) {
+      let e: int32 = exp10;
+      if (e > 22) {
+        f = f * ExactPowerOfTen(e - 22);
+        e = 22;
+      }
+      if (f <= 1.0e15 && f >= -1.0e15) {
+        return f * ExactPowerOfTen(e);
+      }
+    } else if (exp10 < 0 && exp10 >= -22) {
+      return f / ExactPowerOfTen(-exp10);
+    }
+  }
+  // Eisel-Lemire: decided unless near a tie; with dropped digits, the result must not change at mantissa + 1
+  try {
+    const f: float64 = EiselLemire64(mantissa, exp10, negative) otherwise Slow;
+    if (!trunc) {
+      return f;
+    }
+    const up: float64 = EiselLemire64(mantissa + 1, exp10, negative) otherwise Slow;
+    if (f == up) {
+      return f;
+    }
+    goto Slow;
+  } label Slow {
+    return DecimalToFloat64(s, start, significandEnd, exp, negative);
+  }
+}
+
+// ---------------------------------------------------------------- StringToNumber (§5.4)
+// ECMAScript StringToNumber as a double: whitespace and line terminators trimmed, the empty string 0, 0x/0o/0b
+// integers without a sign, else a StrDecimalLiteral (Infinity with a sign included); anything else NaN
+builtin StringToFloat64(s0: String): float64 {
+  const s: String = Flatten(s0);
+  let from: int32 = 0;
+  let end: int32 = s.length;
+  while (from < end && IsStrWhiteSpace(SeqCharAt(s, from))) {
+    from = from + 1;
+  }
+  while (end > from && IsStrWhiteSpace(SeqCharAt(s, end - 1))) {
+    end = end - 1;
+  }
+  if (from == end) {
+    return 0.0;
+  }
+  if (end - from > 2 && SeqCharAt(s, from) == 48) {
+    const p: int32 = SeqCharAt(s, from + 1) | 32;
+    if (p == 120) {
+      return ParsePowerOfTwoRadix(s, from + 2, end, 4, true);
+    }
+    if (p == 111) {
+      return ParsePowerOfTwoRadix(s, from + 2, end, 3, true);
+    }
+    if (p == 98) {
+      return ParsePowerOfTwoRadix(s, from + 2, end, 1, true);
+    }
+  }
+  return ParseDecimal(s, from, end, true);
+}
+
+builtin StringToNumber(s: String): Number {
+  return Float64ToNumber(StringToFloat64(s));
+}
+
+// ---------------------------------------------------------------- parseFloat and parseInt
+// parseFloat(s) for a string: leading whitespace skipped, then the longest prefix that is a StrDecimalLiteral
+// (Infinity with a sign included); NaN when there is none
+builtin ParseFloat(s0: String): Number {
+  const s: String = Flatten(s0);
+  let from: int32 = 0;
+  const end: int32 = s.length;
+  while (from < end && IsStrWhiteSpace(SeqCharAt(s, from))) {
+    from = from + 1;
+  }
+  return Float64ToNumber(ParseDecimal(s, from, end, false));
+}
+
+// the digits of s[from, end) (all valid in `radix`, not a power of two nor 10) as V8 accumulates them
+// (NumberParseIntHelper::HandleGenericCase): in parts whose multiplier fits 32 bits, each added to the double result
+// as result × multiplier + part, which rounds past 2^53 as V8 does
+macro ParseIntGeneric(s: String, from: int32, end: int32, radix: int32): float64 {
+  let result: float64 = 0.0;
+  let i: int32 = from;
+  let done: bool = false;
+  while (!done) {
+    let part: int32 = 0;
+    let multiplier: int32 = 1;
+    while (true) {
+      const d: int32 = DigitValue(SeqCharAt(s, i));
+      if (d >= radix) {
+        done = true;
+        break;
+      }
+      // the next multiplier must stay at most 0xFFFFFFFF / 36
+      const m: int32 = multiplier * radix;
+      if (Uint32(m) > 119304647) {
+        break;
+      }
+      part = part * radix + d;
+      multiplier = m;
+      i = i + 1;
+      if (i == end) {
+        done = true;
+        break;
+      }
+    }
+    result = result * ChangeUint32ToFloat64(multiplier) + ChangeUint32ToFloat64(part);
+  }
+  return result;
+}
+
+// parseInt(s, radix) for a string and a radix after ToInt32: whitespace, a sign, the radix (0: 10, or 16 after a
+// 0x/0X prefix; 16 strips the prefix; outside 2..36 NaN), then the digits up to the first that is not one (none: NaN).
+// Radix 10 is the digits as a decimal integer, correctly rounded; 2, 4, 8, 16 and 32 round exactly (ties to even);
+// the others accumulate as V8 does.
+builtin ParseInt(s0: String, radix0: int32): Number {
+  const s: String = Flatten(s0);
+  const end: int32 = s.length;
+  let i: int32 = 0;
+  while (i < end && IsStrWhiteSpace(SeqCharAt(s, i))) {
+    i = i + 1;
+  }
+  let negative: bool = false;
+  if (i < end) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c == 43) {
+      i = i + 1;
+    } else if (c == 45) {
+      negative = true;
+      i = i + 1;
+    }
+  }
+  let radix: int32 = radix0;
+  let strip: bool = true;
+  if (radix == 0) {
+    radix = 10;
+  } else {
+    if (radix < 2 || radix > 36) {
+      return Float64ToNumber(Float64NaN());
+    }
+    if (radix != 16) {
+      strip = false;
+    }
+  }
+  if (strip && end - i >= 2 && SeqCharAt(s, i) == 48 && (SeqCharAt(s, i + 1) | 32) == 120) {
+    i = i + 2;
+    radix = 16;
+  }
+  let j: int32 = i;
+  while (j < end && DigitValue(SeqCharAt(s, j)) < radix) {
+    j = j + 1;
+  }
+  if (j == i) {
+    return Float64ToNumber(Float64NaN());
+  }
+  // leading zeros are skipped first (StringToIntHelper::DetectRadixInternal), which matters to the generic radixes:
+  // V8's parts start at the first nonzero digit
+  while (i < j - 1 && SeqCharAt(s, i) == 48) {
+    i = i + 1;
+  }
+  let value: float64 = 0.0;
+  if (radix == 10) {
+    value = ParseDecimal(s, i, j, true);
+  } else if (radix == 2) {
+    value = ParsePowerOfTwoRadix(s, i, j, 1, true);
+  } else if (radix == 4) {
+    value = ParsePowerOfTwoRadix(s, i, j, 2, true);
+  } else if (radix == 8) {
+    value = ParsePowerOfTwoRadix(s, i, j, 3, true);
+  } else if (radix == 16) {
+    value = ParsePowerOfTwoRadix(s, i, j, 4, true);
+  } else if (radix == 32) {
+    value = ParsePowerOfTwoRadix(s, i, j, 5, true);
+  } else {
+    value = ParseIntGeneric(s, i, j, radix);
+  }
+  return Float64ToNumber(Signed64(value, negative));
+}

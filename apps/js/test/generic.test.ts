@@ -13,7 +13,11 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
 import { NO_NATIVE, engineFor, fromBoundary, importProgram, lowerProgram, speculateGeneric, toBoundary, translate } from '../src/index.ts';
 import type { CompiledProgram, EngineName, TjsIR } from '../src/index.ts';
-import { PROGRAMS, fixture } from './corpus.ts';
+import { NO_CAPTURE, PROGRAMS, fixture } from './corpus.ts';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { capture } from '../src/capture.ts';
 import { interpret } from './interpret.ts';
 import { SKIP, bounded } from './reference.ts';
 import { numberWorldArgument, rng } from './rng.ts';
@@ -62,7 +66,7 @@ test('generic versions in tjs give what the ign interpreter gives, for any argum
   let functions = 0;
   let inputs = 0;
   for (const program of PROGRAMS) {
-    const { tjs } = speculateGeneric(translate(importProgram(fixture(program).listing)).module);
+    const { tjs } = speculateGeneric(translate(importProgram(fixture(program).listing, fixture(program).source)).module);
     tjs.apply(tk.std.verifySSA);
     functions += tjs.fns.length;
     for (const { name, args, want } of references(program, tjs, 0x40, 60)) {
@@ -87,7 +91,7 @@ for (const optimize of [false, true])
   test(`generic versions${optimize ? " after mid's optimizer" : ''} on mid's interpreter, WebAssembly${optimize && !NO_NATIVE ? ' and native code' : ''} give what tjs gives`, () => {
     const engines: EngineName[] = ['mid', 'wasm', ...(optimize && !NO_NATIVE ? ['native' as const] : [])];
     for (const program of PROGRAMS) {
-      const { module } = translate(importProgram(fixture(program).listing));
+      const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
       const compiled = lowerProgram(module);
       if (!compiled.functions.size) continue;
       compiled.ir.apply(tk.std.verifySSA);
@@ -115,7 +119,7 @@ for (const [engine, skip] of [['wasm', false], ['native', NO_NATIVE]] as [Engine
     for (const program of NUMBERS_ONLY) {
       const { out, runtime, tier } = interpret(fixture(program).listing, engine, undefined, { source: fixture(program).source });
       assert.equal(out, fixture(program).stdout, program);
-      const { module } = translate(importProgram(fixture(program).listing));
+      const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
       // every function but the top level has a generic version, and the interpreter ran none of them
       assert.deepEqual([...module.fns.map(f => f.name)].filter(n => !tier!.program.functions.has(n)), ['main'], program);
       assert.deepEqual([...runtime.calls.keys()], ['main'], `${program}: interpreted ${[...runtime.calls.keys()]}`);
@@ -140,7 +144,7 @@ test('with int32 versions off (whole programs, design-doc/02 §4.9), the generic
 function coverage(): { int32: number; generic: number; refused: number; functions: number; reasons: Map<string, number> } {
   const c = { int32: 0, generic: 0, refused: 0, functions: 0, reasons: new Map<string, number>() };
   for (const program of PROGRAMS) {
-    const { module } = translate(importProgram(fixture(program).listing));
+    const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
     const p = lowerProgram(module);
     for (const f of module.fns) {
       c.functions++;
@@ -158,6 +162,26 @@ function coverage(): { int32: number; generic: number; refused: number; function
   return c;
 }
 
+test('a function with no return still returns what its policy returns: its entry is well-typed (review of PR #40)', { skip: NO_CAPTURE }, () => {
+  // spin never returns, so its tjs has no `ret`; node compiles it only when asked (%PrepareFunctionForOptimization).
+  // Its generic version used to be declared as returning i32 (from the empty set of its returns), and spin#entry,
+  // which passes the result on as a tagged value, did not validate as Wasm: "i64.and[0] expected type i64, found
+  // local.tee of type i32". mid's optimizer hid it by inlining the loop, so the module is built unoptimized here.
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-js-spin-'));
+  const file = join(dir, 'spin.js');
+  writeFileSync(file, 'function spin(x) { for (;;) { x = x + 1; } }\n%PrepareFunctionForOptimization(spin);\nfunction scale(a) { return a * 3; }\nconsole.log(scale(3));\n');
+  const { module } = translate(importProgram(capture(file).listing));
+  for (const int32 of [true, false]) {
+    const program = lowerProgram(module, { int32 });
+    assert.ok(program.functions.has('spin'), 'spin is compiled');
+    assert.deepEqual(program.module.sig('spin').results, [program.module.tagged]);
+    const engine = engineFor(program, 'wasm');
+    const [kind, x] = engine.invoke(program.functions.get('scale')!.entry, [0, 3]);
+    assert.equal(fromBoundary(kind, x), 9);
+    engine.close();
+  }
+});
+
 test('coverage of the corpus: functions with an int32 version, with a generic version, refused', () => {
   const c = coverage();
   if (process.env.CTK_JS_COVERAGE) console.log(c);
@@ -168,4 +192,4 @@ test('coverage of the corpus: functions with an int32 version, with a generic ve
 });
 
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-const COVERAGE = { functions: 203, int32: 65, generic: 88 };
+const COVERAGE = { functions: 240, int32: 65, generic: 90 };

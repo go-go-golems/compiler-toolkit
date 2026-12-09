@@ -28,9 +28,11 @@ export PATH=$HOME/ctk-uu/bin:$PATH
 export CTK_THIRD_PARTY=$HOME/ctk-uu/_third_party
 if command -v clang-18 >/dev/null; then export CLANG=clang-18; fi
 if [ -x /usr/lib/llvm-18/bin/lld ]; then export RUST_LLD=/usr/lib/llvm-18/bin/lld; fi
-# The last L3 group (cores 12-15: CPUs 12-15 and 28-31) is reserved for timed runs (tools/uu/timed.sh); everything
-# else started through this file runs on the other 24 CPUs. A timed run sets CTK_UU_TIMING and pins itself.
-if [ -z "${CTK_UU_TIMING:-}" ]; then taskset -cp 0-11,16-27 $$ >/dev/null 2>&1 || true; fi
+# Two L3 groups are reserved for timed runs (tools/uu/timed.sh, CTK-042): cores 12-15 (CPUs 12-15, 28-31) for CPU 15
+# and cores 8-11 (CPUs 8-11, 24-27) for CPU 11. Everything else started through this file runs on the other 16 CPUs.
+# A timed run sets CTK_UU_TIMING and pins itself.
+export CTK_UU_TIMING_CPUS="15 11"
+if [ -z "${CTK_UU_TIMING:-}" ]; then taskset -cp 0-7,16-23 $$ >/dev/null 2>&1 || true; fi
 # timed runs have CPUs of their own here, so the harnesses need not wait for them (apps/c/realworld/run.ts)
 export CTK_NO_TIMING_WAIT=1
 ENV

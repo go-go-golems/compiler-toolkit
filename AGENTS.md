@@ -55,8 +55,8 @@ several targets, and freezing one target's output blocks improvements for all of
   ([`tools/gate`](tools/gate)). `npm run gate -- EVENT` plans what the event needs of your worktree, uploads it,
   submits it and waits for the verdict; uu (x86-64) and bling (AArch64) run the jobs. What the gate checks (suites,
   their expected counts, hosts, the event table) is the repository's configuration, the numbered scripts in
-  [`.gate.d/`](.gate.d) (`npm run gate -- config` lists them). Timed runs are `tools/bench/uu.sh LABEL …` (a `timing` request: uu's reserved CPU, the rest
-  of uu kept quiet), never on the laptop. `tools/uu/README.md` is uu's protocol. How to use the gate (the working
+  [`.gate.d/`](.gate.d) (`npm run gate -- config` lists them). Timed runs are `tools/bench/uu.sh LABEL …` (a `timing` request: one of uu's two timing CPUs, its L3 group
+  idle while it runs), never on the laptop. `tools/uu/README.md` is uu's protocol. How to use the gate (the working
   loop, reading a failure, writing suites, task-specific setups) is its user guide,
   [`tools/gate/docs/user-guide.md`](tools/gate/docs/user-guide.md): read chapters 1 and 8 before your first request.
 - **How much to run** is policy in code, the planner's table [`.gate.d/90-events.ts`](.gate.d/90-events.ts) (`npm run

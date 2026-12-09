@@ -72,6 +72,11 @@ class JSDate extends JSObject { value: Object; }
 // a regular expression: data a RegExpData (CTK-JS-006; undefined until it compiles the pattern), flags V8's bits (g 1,
 // i 2, m 4, y 8, u 16, s 32, d 128, v 256); lastIndex is its in-object field 0
 class JSRegExp extends JSObject { data: Object; source: String; flags: Smi; }
+// an array iterator (Array.prototype.values, keys, entries; for-of over an array): iterated undefined once done, kind
+// 0 keys, 1 values, 2 entries
+class JSArrayIterator extends JSObject { iterated: Object; nextIndex: Smi; kind: Smi; }
+// a string iterator (for-of over a string): by code points
+class JSStringIterator extends JSObject { string: String; nextIndex: Smi; }
 // a getter and a setter (each a callable or undefined): the value of an accessor property
 class AccessorPair extends HeapObject { getter: Object; setter: Object; }
 // a native accessor (CTK-JS-004 design-doc/01 §5.2): its id says which (NativeAccessorGet)

@@ -197,6 +197,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         else if (k === 'arguments_object') set(call('CreateUnmappedArguments', argc, argv));
         else if (k === 'runtime' && v.attrs.target === 'DefineAccessorPropertyUnchecked') set(call('JSDefineAccessor', a(0), a(1), a(2), a(3), a(4)));
         else if (k === 'runtime' && v.attrs.target === '_CopyDataProperties') set(call('JSCopyDataProperties', a(0), a(1)));
+        else if (k === 'runtime' && v.attrs.target === 'ThrowIteratorResultNotAnObject') set(call('JSThrowIteratorResultNotAnObject', a(0)));
+        else if (k === 'runtime' && v.attrs.target === 'ThrowPatternAssignmentNonCoercible') set(call('JSThrowPatternAssignmentNonCoercible', a(0)));
         else if (k === 'runtime' && v.attrs.target === '_CopyDataPropertiesWithExcludedPropertiesOnStack') {
           const keys = call('JSNewArray');
           for (let i = 1; i < v.args.length; i++) call('JSArrayPush', keys, a(i));
@@ -215,6 +217,16 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
         // map)
         else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
+        // ---- spread and iteration (runtime/iterate.rtq): the arguments before the spread one in an array, then what
+        // the spread one yields
+        else if (k === 'call_spread' || k === 'construct_spread') {
+          const list = call('JSNewArray');
+          for (let i = 2; i < v.args.length - 1; i++) call('JSArrayPush', list, a(i));
+          const args = call('JSSpreadArguments', list, a(v.args.length - 1));
+          set(call(k === 'call_spread' ? 'JSCallSpread' : 'JSConstructSpread', a(0), a(1), args));
+        } else if (k === 'array_from') set(call('CreateArrayFromIterable', a(0)));
+        else if (k === 'get_iterator') set(call('GetIterator', a(0)));
+        else if (k === 'regexp') set(call('JSCreateRegExpLiteral', str(v.attrs.pattern), i32(regexpBits(v.attrs.flags))));
         // ---- exceptions
         else if (k === 'caught') set(b.take_exception());
         else if (k === 'raise') b.raise(a(0));
@@ -253,12 +265,16 @@ export interface WholeProgram {
   withoutIR: string[];
 }
 
-/** the JavaScript name of a function a closure names: its listing's name, or the name of one never compiled */
+/** the JavaScript name of a function a closure names: its listing's name, or the name of one never compiled. V8's
+ * listing prints a function's debug name, which for an anonymous function is the name its parser inferred from the
+ * context (`obj.method`, `console.log.f`: identifiers joined by dots); such a function's `name` is empty (CTK-JS-004
+ * design-doc/01 §13.10) */
 const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
   const f = module.fns.find(g => g.name === target);
-  if (f) return (f.meta.name as string | undefined) ?? target;
-  return target.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
+  const name = f ? ((f.meta.name as string | undefined) ?? target) : target.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
+  return INFERRED_NAME.test(name) ? '' : name;
 };
+const INFERRED_NAME = /^[\w$<>]+(\.[\w$<>]+)+$/;
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI). */
 export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
@@ -266,6 +282,7 @@ export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.strict = !!module.meta.strict;
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
+  m.importFunction('wasi_snapshot_preview1', 'clock_time_get', ['i32', 'i64', 'i32'], ['i32']);
   const image = new Image();
   m.image = image;
   image.tableIndex = n => m.tableIndex(n);
@@ -310,6 +327,9 @@ export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
   removeDeadFunctions(shell, ir);
   return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, withoutIR };
 }
+
+/** V8's flag bits (JSRegExp::Flags) of a flags string */
+const regexpBits = (flags: string): number => [...flags].reduce((bits, c) => bits | ({ g: 1, i: 2, m: 4, y: 8, u: 16, s: 32, l: 64, d: 128, v: 256 } as Record<string, number>)[c], 0);
 
 /** the distinct `this.x = …` stores of a function: the in-object slots of the objects `new` makes with it (V8's
  * parser estimates the same, CTK-JS-004 design-doc/01 §5.3) */

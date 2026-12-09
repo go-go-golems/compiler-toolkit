@@ -138,23 +138,12 @@ transitioning macro FormatNumber(x: Object): String {
   }
 }
 
-// util.inspect of a value at the top level, for the values of this ticket: strings as they are, numbers, oddballs,
-// functions as [Function: name]; errors and other objects come with CTK-JS-004's inspector (until then: an abort)
+// util.inspect of a value at the top level: a string as it is, anything else by the inspector (inspect.rtq)
 transitioning builtin Inspect(x: Object): String {
-  typeswitch (x) {
-    case (s: String): return s;
-    case (Smi): return FormatNumber(x);
-    case (HeapNumber): return FormatNumber(x);
-    case (o: Oddball): return OddballToString(o);
-    case (f: JSFunction): {
-      const name: Object = GetProperty(f, "name");
-      if (Is<String>(name) && UnsafeCast<String>(name).length != 0) {
-        return Concat3("[Function: ", UnsafeCast<String>(name), "]");
-      }
-      return "[Function (anonymous)]";
-    }
-    case (HeapObject): Abort(5);
+  if (Is<String>(x)) {
+    return UnsafeCast<String>(x);
   }
+  return InspectValue(x);
 }
 
 // what %s prints: a number as FormatNumber, a function by inspect, any other primitive by String

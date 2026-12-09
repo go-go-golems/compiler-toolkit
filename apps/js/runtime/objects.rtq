@@ -840,6 +840,9 @@ builtin ThrowTypeError(message: String): never {
 builtin ThrowRangeError(message: String): never {
   Throw(NewError(RangeErrorMap(), message));
 }
+builtin ThrowSyntaxError(message: String): never {
+  Throw(NewError(SyntaxErrorMap(), message));
+}
 builtin ThrowReferenceError(message: String): never {
   Throw(NewError(ReferenceErrorMap(), message));
 }

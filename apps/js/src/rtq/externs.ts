@@ -23,7 +23,8 @@ export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext',
   // the object model's maps that may change at run time (CTK-JS-004 design-doc/01 §13.1), the root maps of object
   // literals by in-object count, the array prototype
-  'ObjectFunctionMap', 'FunctionMap', 'PackedArrayMap', 'HoleyArrayMap', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap',
+  'ObjectFunctionMap', 'FunctionMap', 'PackedArrayMap', 'HoleyArrayMap', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
+  'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
@@ -121,8 +122,11 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   Call0: (rt, [f, r]) => rt.callJS(f, r, []),
   Call1: (rt, [f, r, a]) => rt.callJS(f, r, [a]),
   Call2: (rt, [f, r, a, b]) => rt.callJS(f, r, [a, b]),
+  Call3: (rt, [f, r, a, b, c]) => rt.callJS(f, r, [a, b, c]),
+  Call4: (rt, [f, r, a, b, c, d]) => rt.callJS(f, r, [a, b, c, d]),
   GetArgument: (rt, [argc, argv, i]) => rt.argument(argc, argv, i),
   // the host (design-doc/01 §5.8): WASI's fd_write when the module imports it, else an abort
+  ClockTimeGet: (rt, [id, at]) => (rt.module.has('clock_time_get') ? rt.call('clock_time_get', id, rt.b['i64.const'](1000000n), at) : rt.int32(1)),
   FdWrite: (rt, args) => (rt.module.has('fd_write') ? rt.call('fd_write', ...args) : (rt.withoutImage(), rt.int32(0))),
   ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(fieldOffset('ByteArray', 'bytes') - 1)),
   // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates

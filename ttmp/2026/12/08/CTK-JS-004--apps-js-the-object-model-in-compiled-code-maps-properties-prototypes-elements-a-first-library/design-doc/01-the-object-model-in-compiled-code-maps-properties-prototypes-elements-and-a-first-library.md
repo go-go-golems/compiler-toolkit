@@ -594,3 +594,17 @@ built instead, and why. Superseded text above is left as it was written.
    from the specification, for indices no corpus program or ladder package uses. Indexed accessors and read-only
    indexed properties on prototypes are not consulted by element stores (V8's "no elements" protector assumes the
    same, and invalidates when a program defines one; here such a program would see a difference).
+9. **§5.8 integrity levels are dictionary mode.** `Object.freeze`, `seal` and `preventExtensions` normalize the object
+   (named properties and, when it has any, elements) and clear the map's extensible bit on a copy of the map; V8 keeps
+   frozen objects fast with special transitions (`kFrozen`, `kSealed`), which exist for speed. `isFrozen`/`isSealed`
+   read the attributes, so they agree either way.
+10. **§5.3 function names: the listing's inferred names are empty.** V8's bytecode listing prints a function's debug
+   name, which for an anonymous function is the name its parser inferred from the context (`obj.method`,
+   `console.log.f`). Such a function's `name` property is `''`. Whole compilation takes a name that is identifiers
+   joined by dots for an inferred one and gives the function an empty name (`jsName` in `whole.ts`). A real name with
+   a dot (a computed key `['a.b']() {}`) is misread; no corpus program or ladder package has one.
+11. **§5.8 the inspector prints an error as `[Name: message]`.** node prints an error's stack, whose frames compiled
+   code does not have (node prints `[Error: boom]` itself for an error whose stack has no frames); an error's own
+   `stack`, when a program sets one, is printed as node prints it. Symbol keys, `Symbol.toStringTag`, Map, Set, typed
+   arrays and class constructors (`[class A]`) come with the tickets that add them (CTK-JS-006 for symbols and
+   collections).

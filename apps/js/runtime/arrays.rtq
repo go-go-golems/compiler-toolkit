@@ -123,3 +123,683 @@ transitioning builtin ArrayPrototypeToString(closure: Object, receiver: Object, 
   }
   return ObjectPrototypeToString(closure, o, newTarget, 0, argv);
 }
+
+// ---------------------------------------------------------------- helpers
+// a relative start or end argument (ToIntegerOrInfinity, then counted from the end when negative), clamped to [0, len]
+transitioning macro RelativeArgument(x: Object, len: int32, absent: int32): int32 {
+  if (x == UndefinedConstant()) {
+    return absent;
+  }
+  return RelativeIndex(ToIntegerClamped(x), len);
+}
+
+// a callback argument: a TypeError unless callable
+transitioning macro CallbackArgument(f: Object): JSReceiver {
+  if (!IsCallable(f)) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(f), " is not a function"));
+  }
+  return UnsafeCast<JSReceiver>(f);
+}
+
+// the result array of map, filter, slice, splice, concat, flat (no species until CTK-JS-006's symbols)
+macro NewResultArray(): JSArray {
+  return AllocateJSArray(0, 0, false);
+}
+
+// ---------------------------------------------------------------- Array.of
+builtin ArrayOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const el: FixedArray = new FixedArray{length: argc};
+  let i: int32 = 0;
+  while (i < argc) {
+    el.objects[i] = GetArgument(argc, argv, i);
+    i = i + 1;
+  }
+  return ArrayFromFixedArray(el);
+}
+
+// ---------------------------------------------------------------- mutators
+transitioning builtin ArrayPrototypeShift(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  if (n == 0) {
+    SetProperty(o, "length", SmiTag(0));
+    return UndefinedConstant();
+  }
+  const first: Object = GetElement(o, 0);
+  let k: int32 = 1;
+  while (k < n) {
+    if (HasElement(k, o) == TrueConstant()) {
+      SetElement(o, k - 1, GetElement(o, k));
+    } else {
+      DeleteElement(o, k - 1, true);
+    }
+    k = k + 1;
+  }
+  DeleteElement(o, n - 1, true);
+  SetProperty(o, "length", SmiTag(n - 1));
+  return first;
+}
+
+transitioning builtin ArrayPrototypeUnshift(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  if (argc > 0) {
+    let k: int32 = n;
+    while (k > 0) {
+      if (HasElement(k - 1, o) == TrueConstant()) {
+        SetElement(o, k + argc - 1, GetElement(o, k - 1));
+      } else {
+        DeleteElement(o, k + argc - 1, true);
+      }
+      k = k - 1;
+    }
+    let j: int32 = 0;
+    while (j < argc) {
+      SetElement(o, j, GetArgument(argc, argv, j));
+      j = j + 1;
+    }
+  }
+  SetProperty(o, "length", SmiTag(n + argc));
+  return SmiTag(n + argc);
+}
+
+transitioning builtin ArrayPrototypeReverse(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  let lower: int32 = 0;
+  while (lower < n / 2) {
+    const upper: int32 = n - lower - 1;
+    const lowerExists: bool = HasElement(lower, o) == TrueConstant();
+    let lowerValue: Object = UndefinedConstant();
+    if (lowerExists) {
+      lowerValue = GetElement(o, lower);
+    }
+    const upperExists: bool = HasElement(upper, o) == TrueConstant();
+    let upperValue: Object = UndefinedConstant();
+    if (upperExists) {
+      upperValue = GetElement(o, upper);
+    }
+    if (upperExists) {
+      SetElement(o, lower, upperValue);
+    } else if (lowerExists) {
+      DeleteElement(o, lower, true);
+    }
+    if (lowerExists) {
+      SetElement(o, upper, lowerValue);
+    } else if (upperExists) {
+      DeleteElement(o, upper, true);
+    }
+    lower = lower + 1;
+  }
+  return o;
+}
+
+transitioning builtin ArrayPrototypeFill(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const v: Object = GetArgument(argc, argv, 0);
+  let k: int32 = RelativeArgument(GetArgument(argc, argv, 1), n, 0);
+  const end: int32 = RelativeArgument(GetArgument(argc, argv, 2), n, n);
+  while (k < end) {
+    SetElement(o, k, v);
+    k = k + 1;
+  }
+  return o;
+}
+
+// splice(start, deleteCount, ...items)
+transitioning builtin ArrayPrototypeSplice(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const start: int32 = RelativeArgument(GetArgument(argc, argv, 0), n, 0);
+  let deleteCount: int32 = 0;
+  let itemCount: int32 = 0;
+  if (argc == 1) {
+    deleteCount = n - start;
+  } else if (argc > 1) {
+    itemCount = argc - 2;
+    deleteCount = ToIntegerClamped(GetArgument(argc, argv, 1));
+    if (deleteCount < 0) {
+      deleteCount = 0;
+    }
+    if (deleteCount > n - start) {
+      deleteCount = n - start;
+    }
+  }
+  const removed: JSArray = NewResultArray();
+  let k: int32 = 0;
+  while (k < deleteCount) {
+    if (HasElement(start + k, o) == TrueConstant()) {
+      DefineDataElement(removed, k, GetElement(o, start + k), 0);
+    }
+    k = k + 1;
+  }
+  ArraySetLength(removed, SmiTag(deleteCount));
+  if (itemCount < deleteCount) {
+    k = start;
+    while (k < n - deleteCount) {
+      if (HasElement(k + deleteCount, o) == TrueConstant()) {
+        SetElement(o, k + itemCount, GetElement(o, k + deleteCount));
+      } else {
+        DeleteElement(o, k + itemCount, true);
+      }
+      k = k + 1;
+    }
+    k = n;
+    while (k > n - deleteCount + itemCount) {
+      DeleteElement(o, k - 1, true);
+      k = k - 1;
+    }
+  } else if (itemCount > deleteCount) {
+    k = n - deleteCount;
+    while (k > start) {
+      if (HasElement(k + deleteCount - 1, o) == TrueConstant()) {
+        SetElement(o, k + itemCount - 1, GetElement(o, k + deleteCount - 1));
+      } else {
+        DeleteElement(o, k + itemCount - 1, true);
+      }
+      k = k - 1;
+    }
+  }
+  let j: int32 = 0;
+  while (j < itemCount) {
+    SetElement(o, start + j, GetArgument(argc, argv, j + 2));
+    j = j + 1;
+  }
+  SetProperty(o, "length", SmiTag(n - deleteCount + itemCount));
+  return removed;
+}
+
+// ---------------------------------------------------------------- copies
+transitioning builtin ArrayPrototypeSlice(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  let k: int32 = RelativeArgument(GetArgument(argc, argv, 0), n, 0);
+  const end: int32 = RelativeArgument(GetArgument(argc, argv, 1), n, n);
+  const a: JSArray = NewResultArray();
+  let i: int32 = 0;
+  while (k < end) {
+    if (HasElement(k, o) == TrueConstant()) {
+      DefineDataElement(a, i, GetElement(o, k), 0);
+    }
+    k = k + 1;
+    i = i + 1;
+  }
+  ArraySetLength(a, SmiTag(i));
+  return a;
+}
+
+// concat(...items): arrays spread, anything else one element (Symbol.isConcatSpreadable comes with CTK-JS-006)
+transitioning builtin ArrayPrototypeConcat(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSArray = NewResultArray();
+  let n: int32 = 0;
+  let j: int32 = -1;
+  while (j < argc) {
+    let e: Object = UndefinedConstant();
+    if (j < 0) {
+      e = ToObject(receiver);
+    } else {
+      e = GetArgument(argc, argv, j);
+    }
+    if (Is<JSArray>(e)) {
+      const len: int32 = LengthOfArrayLike(UnsafeCast<JSArray>(e));
+      let k: int32 = 0;
+      while (k < len) {
+        if (HasElement(k, e) == TrueConstant()) {
+          DefineDataElement(a, n, GetElement(e, k), 0);
+        }
+        n = n + 1;
+        k = k + 1;
+      }
+    } else {
+      DefineDataElement(a, n, e, 0);
+      n = n + 1;
+    }
+    j = j + 1;
+  }
+  ArraySetLength(a, SmiTag(n));
+  return a;
+}
+
+// flat(depth) and flatMap's flattening: FlattenIntoArray
+transitioning builtin FlattenIntoArray(target: JSArray, source: JSReceiver, sourceLen: int32, start: int32, depth: float64, mapper: Object, thisArg: Object): int32 {
+  let targetIndex: int32 = start;
+  let k: int32 = 0;
+  while (k < sourceLen) {
+    if (HasElement(k, source) == TrueConstant()) {
+      let e: Object = GetElement(source, k);
+      if (mapper != UndefinedConstant()) {
+        e = Call3(mapper, thisArg, e, SmiTag(k), source);
+      }
+      if (depth > 0.0 && Is<JSArray>(e)) {
+        const inner: JSArray = UnsafeCast<JSArray>(e);
+        targetIndex = FlattenIntoArray(target, inner, ArrayLengthInt(inner), targetIndex, depth - 1.0, UndefinedConstant(), UndefinedConstant());
+      } else {
+        DefineDataElement(target, targetIndex, e, 0);
+        targetIndex = targetIndex + 1;
+      }
+    }
+    k = k + 1;
+  }
+  return targetIndex;
+}
+
+transitioning builtin ArrayPrototypeFlat(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  let depth: float64 = 1.0;
+  const d: Object = GetArgument(argc, argv, 0);
+  if (d != UndefinedConstant()) {
+    depth = ToFloat64(d);
+    if (depth != depth) {
+      depth = 0.0;
+    }
+  }
+  const a: JSArray = NewResultArray();
+  FlattenIntoArray(a, o, n, 0, depth, UndefinedConstant(), UndefinedConstant());
+  return a;
+}
+
+transitioning builtin ArrayPrototypeFlatMap(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const f: JSReceiver = CallbackArgument(GetArgument(argc, argv, 0));
+  const a: JSArray = NewResultArray();
+  FlattenIntoArray(a, o, n, 0, 1.0, f, GetArgument(argc, argv, 1));
+  return a;
+}
+
+// ---------------------------------------------------------------- searching
+// indexOf (kind 0), lastIndexOf (1): strict equality over present elements; includes (2): SameValueZero over all
+transitioning builtin ArraySearch(o: JSReceiver, target: Object, fromArg: Object, kind: int32): Object {
+  const n: int32 = LengthOfArrayLike(o);
+  if (kind == 1) {
+    if (n == 0) {
+      return SmiTag(-1);
+    }
+    let k: int32 = n - 1;
+    if (fromArg != TheHoleConstant()) {
+      const f: int32 = ToIntegerClamped(fromArg);
+      if (f >= 0) {
+        if (f < n - 1) {
+          k = f;
+        }
+      } else {
+        k = n + f;
+      }
+    }
+    while (k >= 0) {
+      if (HasElement(k, o) == TrueConstant() && GenericStrictEqual(GetElement(o, k), target)) {
+        return SmiTag(k);
+      }
+      k = k - 1;
+    }
+    return SmiTag(-1);
+  }
+  if (n == 0) {
+    if (kind == 2) {
+      return FalseConstant();
+    }
+    return SmiTag(-1);
+  }
+  let k: int32 = 0;
+  if (fromArg != TheHoleConstant()) {
+    const f: int32 = ToIntegerClamped(fromArg);
+    if (f >= 0) {
+      k = f;
+    } else {
+      k = n + f;
+      if (k < 0) {
+        k = 0;
+      }
+    }
+  }
+  while (k < n) {
+    if (kind == 2) {
+      const e: Object = GetElement(o, k);
+      if (GenericStrictEqual(e, target)) {
+        return TrueConstant();
+      }
+      if (IsNumber(e) && IsNumber(target) && NumberValue(e) != NumberValue(e) && NumberValue(target) != NumberValue(target)) {
+        return TrueConstant();
+      }
+    } else if (HasElement(k, o) == TrueConstant() && GenericStrictEqual(GetElement(o, k), target)) {
+      return SmiTag(k);
+    }
+    k = k + 1;
+  }
+  if (kind == 2) {
+    return FalseConstant();
+  }
+  return SmiTag(-1);
+}
+macro FromArgument(argc: int32, argv: int32): Object {
+  if (argc > 1) {
+    return GetArgument(argc, argv, 1);
+  }
+  return TheHoleConstant();
+}
+transitioning builtin ArrayPrototypeIndexOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArraySearch(ToObject(receiver), GetArgument(argc, argv, 0), FromArgument(argc, argv), 0);
+}
+transitioning builtin ArrayPrototypeLastIndexOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArraySearch(ToObject(receiver), GetArgument(argc, argv, 0), FromArgument(argc, argv), 1);
+}
+transitioning builtin ArrayPrototypeIncludes(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArraySearch(ToObject(receiver), GetArgument(argc, argv, 0), FromArgument(argc, argv), 2);
+}
+
+transitioning builtin ArrayPrototypeAt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  let k: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  if (k < 0) {
+    k = n + k;
+  }
+  if (k < 0 || k >= n) {
+    return UndefinedConstant();
+  }
+  return GetElement(o, k);
+}
+
+// ---------------------------------------------------------------- iteration with a callback
+// forEach 0, map 1, filter 2, some 3, every 4: the callback on each present element, in order
+transitioning builtin ArrayIterate(receiver: Object, argc: int32, argv: int32, kind: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const f: JSReceiver = CallbackArgument(GetArgument(argc, argv, 0));
+  const thisArg: Object = GetArgument(argc, argv, 1);
+  let a: JSArray = UnsafeCast<JSArray>(TheHoleConstant());
+  if (kind == 1 || kind == 2) {
+    a = NewResultArray();
+  }
+  if (kind == 1) {
+    ArraySetLength(a, SmiTag(n));
+  }
+  let to: int32 = 0;
+  let k: int32 = 0;
+  while (k < n) {
+    if (HasElement(k, o) == TrueConstant()) {
+      const v: Object = GetElement(o, k);
+      const r: Object = Call3(f, thisArg, v, SmiTag(k), o);
+      if (kind == 1) {
+        DefineDataElement(a, k, r, 0);
+      } else if (kind == 2) {
+        if (ToBoolean(r)) {
+          DefineDataElement(a, to, v, 0);
+          to = to + 1;
+        }
+      } else if (kind == 3) {
+        if (ToBoolean(r)) {
+          return TrueConstant();
+        }
+      } else if (kind == 4) {
+        if (!ToBoolean(r)) {
+          return FalseConstant();
+        }
+      }
+    }
+    k = k + 1;
+  }
+  if (kind == 1 || kind == 2) {
+    return a;
+  }
+  if (kind == 3) {
+    return FalseConstant();
+  }
+  if (kind == 4) {
+    return TrueConstant();
+  }
+  return UndefinedConstant();
+}
+transitioning builtin ArrayPrototypeForEach(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayIterate(receiver, argc, argv, 0);
+}
+transitioning builtin ArrayPrototypeMap(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayIterate(receiver, argc, argv, 1);
+}
+transitioning builtin ArrayPrototypeFilter(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayIterate(receiver, argc, argv, 2);
+}
+transitioning builtin ArrayPrototypeSome(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayIterate(receiver, argc, argv, 3);
+}
+transitioning builtin ArrayPrototypeEvery(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayIterate(receiver, argc, argv, 4);
+}
+
+// find 0, findIndex 1, findLast 2, findLastIndex 3: every index (holes as undefined)
+transitioning builtin ArrayFind(receiver: Object, argc: int32, argv: int32, kind: int32): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const f: JSReceiver = CallbackArgument(GetArgument(argc, argv, 0));
+  const thisArg: Object = GetArgument(argc, argv, 1);
+  let i: int32 = 0;
+  while (i < n) {
+    let k: int32 = i;
+    if (kind >= 2) {
+      k = n - 1 - i;
+    }
+    const v: Object = GetElement(o, k);
+    if (ToBoolean(Call3(f, thisArg, v, SmiTag(k), o))) {
+      if (kind == 0 || kind == 2) {
+        return v;
+      }
+      return SmiTag(k);
+    }
+    i = i + 1;
+  }
+  if (kind == 0 || kind == 2) {
+    return UndefinedConstant();
+  }
+  return SmiTag(-1);
+}
+transitioning builtin ArrayPrototypeFind(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayFind(receiver, argc, argv, 0);
+}
+transitioning builtin ArrayPrototypeFindIndex(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayFind(receiver, argc, argv, 1);
+}
+transitioning builtin ArrayPrototypeFindLast(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayFind(receiver, argc, argv, 2);
+}
+transitioning builtin ArrayPrototypeFindLastIndex(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayFind(receiver, argc, argv, 3);
+}
+
+// reduce (right false) and reduceRight
+transitioning builtin ArrayReduce(receiver: Object, argc: int32, argv: int32, right: bool): Object {
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const f: JSReceiver = CallbackArgument(GetArgument(argc, argv, 0));
+  let i: int32 = 0;
+  let acc: Object = TheHoleConstant();
+  if (argc >= 2) {
+    acc = GetArgument(argc, argv, 1);
+  } else {
+    while (i < n && acc == TheHoleConstant()) {
+      let k: int32 = i;
+      if (right) {
+        k = n - 1 - i;
+      }
+      if (HasElement(k, o) == TrueConstant()) {
+        acc = GetElement(o, k);
+      }
+      i = i + 1;
+    }
+    if (acc == TheHoleConstant()) deferred {
+      ThrowTypeError("Reduce of empty array with no initial value");
+    }
+  }
+  while (i < n) {
+    let k: int32 = i;
+    if (right) {
+      k = n - 1 - i;
+    }
+    if (HasElement(k, o) == TrueConstant()) {
+      acc = Call4(f, UndefinedConstant(), acc, GetElement(o, k), SmiTag(k), o);
+    }
+    i = i + 1;
+  }
+  return acc;
+}
+transitioning builtin ArrayPrototypeReduce(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayReduce(receiver, argc, argv, false);
+}
+transitioning builtin ArrayPrototypeReduceRight(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ArrayReduce(receiver, argc, argv, true);
+}
+
+// ---------------------------------------------------------------- sort
+// x before y (a negative comparison): the comparator's number, or by ToString; undefined last
+transitioning macro SortCompare(cmp: Object, x: Object, y: Object): float64 {
+  if (x == UndefinedConstant()) {
+    if (y == UndefinedConstant()) {
+      return 0.0;
+    }
+    return 1.0;
+  }
+  if (y == UndefinedConstant()) {
+    return -1.0;
+  }
+  if (cmp != UndefinedConstant()) {
+    const v: float64 = ToFloat64(Call2(cmp, UndefinedConstant(), x, y));
+    if (v != v) {
+      return 0.0;
+    }
+    return v;
+  }
+  return ChangeInt32ToFloat64(StringCompare(ToString(x), ToString(y)));
+}
+
+// a stable bottom-up merge sort of the first n values of v
+transitioning builtin MergeSort(v: FixedArray, n: int32, cmp: Object): FixedArray {
+  let from: FixedArray = v;
+  let to: FixedArray = new FixedArray{length: n};
+  let width: int32 = 1;
+  while (width < n) {
+    let lo: int32 = 0;
+    while (lo < n) {
+      let mid: int32 = lo + width;
+      if (mid > n) {
+        mid = n;
+      }
+      let hi: int32 = mid + width;
+      if (hi > n) {
+        hi = n;
+      }
+      let i: int32 = lo;
+      let j: int32 = mid;
+      let k: int32 = lo;
+      while (k < hi) {
+        if (i < mid && (j >= hi || SortCompare(cmp, from.objects[j], from.objects[i]) >= 0.0)) {
+          to.objects[k] = from.objects[i];
+          i = i + 1;
+        } else {
+          to.objects[k] = from.objects[j];
+          j = j + 1;
+        }
+        k = k + 1;
+      }
+      lo = hi;
+    }
+    const t: FixedArray = from;
+    from = to;
+    to = t;
+    width = width * 2;
+  }
+  return from;
+}
+
+transitioning builtin ArrayPrototypeSort(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const cmp: Object = GetArgument(argc, argv, 0);
+  if (cmp != UndefinedConstant() && !IsCallable(cmp)) deferred {
+    ThrowTypeError("The comparison function must be either a function or undefined");
+  }
+  const o: JSReceiver = ToObject(receiver);
+  const n: int32 = LengthOfArrayLike(o);
+  const v: FixedArray = new FixedArray{length: n};
+  let m: int32 = 0;
+  let k: int32 = 0;
+  while (k < n) {
+    if (HasElement(k, o) == TrueConstant()) {
+      v.objects[m] = GetElement(o, k);
+      m = m + 1;
+    }
+    k = k + 1;
+  }
+  const sorted: FixedArray = MergeSort(v, m, cmp);
+  k = 0;
+  while (k < m) {
+    SetElement(o, k, sorted.objects[k]);
+    k = k + 1;
+  }
+  while (k < n) {
+    DeleteElement(o, k, true);
+    k = k + 1;
+  }
+  return o;
+}
+
+// ---------------------------------------------------------------- String.prototype.split (a string separator; the
+// regular-expression case is CTK-JS-006's)
+transitioning builtin StringPrototypeSplit(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const separator: Object = GetArgument(argc, argv, 0);
+  if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+    ThrowTypeError("String.prototype.split called on null or undefined");
+  }
+  if (Is<JSRegExp>(separator)) deferred {
+    Abort(5);
+  }
+  const s: String = Flatten(ToString(receiver));
+  // the limit: ToUint32, kept as a float64 (2^32 - 1 by default)
+  let lim: float64 = 4294967295.0;
+  const limit: Object = GetArgument(argc, argv, 1);
+  if (limit != UndefinedConstant()) {
+    const d: float64 = ToFloat64(limit);
+    if (!(d == d) || d - d != 0.0) {
+      lim = 0.0;
+    } else {
+      let t: float64 = Float64Floor(d);
+      if (d < 0.0) {
+        t = 0.0 - Float64Floor(0.0 - d);
+      }
+      lim = t - Float64Floor(t / 4294967296.0) * 4294967296.0;
+    }
+  }
+  const r: String = Flatten(ToString(separator));
+  const a: JSArray = AllocateJSArray(0, 0, false);
+  if (lim == 0.0) {
+    return a;
+  }
+  if (separator == UndefinedConstant()) {
+    ListPush(a, s);
+    return a;
+  }
+  if (s.length == 0) {
+    if (r.length != 0) {
+      ListPush(a, s);
+    }
+    return a;
+  }
+  if (r.length == 0) {
+    let i: int32 = 0;
+    while (i < s.length && ChangeInt32ToFloat64(i) < lim) {
+      ListPush(a, StringFromCharCode(SeqCharAt(s, i)));
+      i = i + 1;
+    }
+    return a;
+  }
+  let p: int32 = 0;
+  let q: int32 = FlatIndexOf(s, r, 0);
+  while (q >= 0) {
+    ListPush(a, SubString(s, p, q));
+    if (ChangeInt32ToFloat64(ArrayLengthInt(a)) >= lim) {
+      return a;
+    }
+    p = q + r.length;
+    q = FlatIndexOf(s, r, p);
+  }
+  ListPush(a, SubString(s, p, s.length));
+  return a;
+}

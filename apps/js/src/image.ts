@@ -271,6 +271,14 @@ export class Image implements ImageRefs {
     this.set(o - HEAP_OBJECT_TAG, cls, 'properties', this.dictionary(props));
   }
 
+  /** an AccessorPair (a getter and a setter, each a function or undefined) */
+  accessorPair(getter: number, setter: number): number {
+    const at = this.make('AccessorPair');
+    this.set(at, 'AccessorPair', 'getter', getter);
+    this.set(at, 'AccessorPair', 'setter', setter);
+    return tag(at);
+  }
+
   /** a shared function info (expected: the distinct `this.x =` stores of its code) */
   sharedFunctionInfo(name: string, length: number, flags: number, code: number, expected = 0): number {
     const at = this.make('SharedFunctionInfo');

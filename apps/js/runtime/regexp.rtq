@@ -1,0 +1,237 @@
+// regexp.rtq — RegExp objects without matching (CTK-JS-004 design-doc/01 §5.8, §12.4): the literal, the constructor,
+// RegExp.prototype's flag getters, `source`, `flags` and toString. A JSRegExp's `data` stays undefined until
+// CTK-JS-006's RegExpCompile; its `source` is the escaped source (V8's EscapeRegExpSource); lastIndex its in-object
+// field 0.
+
+extern macro RegExpMap(): Map;
+extern macro RegExpPrototype(): JSObject;
+
+// the source as `source` shows it: "(?:)" for an empty pattern; a "/" outside a character class and line terminators
+// escaped
+builtin EscapeRegExpSource(p0: String): String {
+  if (p0.length == 0) {
+    return "(?:)";
+  }
+  const p: String = Flatten(p0);
+  let r: String = EmptyStringConstant();
+  let last: int32 = 0;
+  let inClass: bool = false;
+  let i: int32 = 0;
+  while (i < p.length) {
+    const c: int32 = SeqCharAt(p, i);
+    let esc: String = EmptyStringConstant();
+    if (c == 92) {
+      // an escape: the next character stays as it is (unless a line terminator)
+      i = i + 1;
+      if (i < p.length) {
+        const d: int32 = SeqCharAt(p, i);
+        if (d == 10 || d == 13 || d == 8232 || d == 8233) {
+          r = StringAdd(r, SubString(p, last, i - 1));
+          r = StringAdd(r, EscapedLineTerminator(d));
+          last = i + 1;
+        }
+      }
+    } else if (c == 91) {
+      inClass = true;
+    } else if (c == 93) {
+      inClass = false;
+    } else if (c == 47 && !inClass) {
+      esc = "\\/";
+    } else if (c == 10 || c == 13 || c == 8232 || c == 8233) {
+      esc = EscapedLineTerminator(c);
+    }
+    if (esc.length != 0) {
+      r = Concat3(r, SubString(p, last, i), esc);
+      last = i + 1;
+    }
+    i = i + 1;
+  }
+  if (last == 0) {
+    return p;
+  }
+  if (last < p.length) {
+    r = StringAdd(r, SubString(p, last, p.length));
+  }
+  return r;
+}
+macro EscapedLineTerminator(c: int32): String {
+  if (c == 10) {
+    return "\\n";
+  }
+  if (c == 13) {
+    return "\\r";
+  }
+  if (c == 8232) {
+    return "\\u2028";
+  }
+  return "\\u2029";
+}
+
+// the flags of a string as V8's bits, or -1 when one is unknown or repeated (or u with v)
+macro ParseRegExpFlags(f0: String): int32 {
+  const f: String = Flatten(f0);
+  let bits: int32 = 0;
+  let i: int32 = 0;
+  while (i < f.length) {
+    const c: int32 = SeqCharAt(f, i);
+    let bit: int32 = 0;
+    if (c == 103) {
+      bit = 1;
+    } else if (c == 105) {
+      bit = 2;
+    } else if (c == 109) {
+      bit = 4;
+    } else if (c == 121) {
+      bit = 8;
+    } else if (c == 117) {
+      bit = 16;
+    } else if (c == 115) {
+      bit = 32;
+    } else if (c == 100) {
+      bit = 128;
+    } else if (c == 118) {
+      bit = 256;
+    } else {
+      return -1;
+    }
+    if ((bits & bit) != 0) {
+      return -1;
+    }
+    bits = bits | bit;
+    i = i + 1;
+  }
+  if ((bits & 16) != 0 && (bits & 256) != 0) {
+    return -1;
+  }
+  return bits;
+}
+
+// a new JSRegExp (each evaluation of a literal makes one)
+builtin AllocateJSRegExp(source: String, flags: int32): JSRegExp {
+  const o: JSObject = AllocateFromMap(RegExpMap());
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = EmptyFixedArrayConstant();
+  const re: JSRegExp = UnsafeCast<JSRegExp>(o);
+  re.data = UndefinedConstant();
+  re.source = source;
+  re.flags = SmiTag(flags);
+  StoreField(re, 0, SmiTag(0));
+  return re;
+}
+
+// the regexp op: a literal /pattern/flags
+builtin JSCreateRegExpLiteral(pattern: Object, flags: int32): Object {
+  return AllocateJSRegExp(EscapeRegExpSource(UnsafeCast<String>(pattern)), flags);
+}
+
+// RegExp(pattern, flags) and new RegExp(pattern, flags)
+transitioning builtin RegExpConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const pattern: Object = GetArgument(argc, argv, 0);
+  const flags: Object = GetArgument(argc, argv, 1);
+  if (newTarget == UndefinedConstant() && Is<JSRegExp>(pattern) && flags == UndefinedConstant()) {
+    if (GetProperty(pattern, "constructor") == closure) {
+      return pattern;
+    }
+  }
+  let source: String = "(?:)";
+  let bits: int32 = 0;
+  if (Is<JSRegExp>(pattern)) {
+    source = UnsafeCast<JSRegExp>(pattern).source;
+    bits = SmiUntag(UnsafeCast<JSRegExp>(pattern).flags);
+  } else if (pattern != UndefinedConstant()) {
+    source = EscapeRegExpSource(ToString(pattern));
+  }
+  if (flags != UndefinedConstant()) {
+    const f: String = ToString(flags);
+    bits = ParseRegExpFlags(f);
+    if (bits < 0) deferred {
+      ThrowSyntaxError(Concat3("Invalid flags supplied to RegExp constructor '", f, "'"));
+    }
+  }
+  return AllocateJSRegExp(source, bits);
+}
+
+// a flag getter: undefined on RegExp.prototype itself, a TypeError on anything else that is not a RegExp
+transitioning macro RegExpFlagGetter(receiver: Object, bit: int32, name: String): Object {
+  if (Is<JSRegExp>(receiver)) {
+    return SelectBooleanConstant((SmiUntag(UnsafeCast<JSRegExp>(receiver).flags) & bit) != 0);
+  }
+  if (receiver == RegExpPrototype()) {
+    return UndefinedConstant();
+  }
+  ThrowTypeError(Concat3("RegExp.prototype.", name, " getter called on non-object"));
+}
+transitioning builtin RegExpPrototypeGlobal(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 1, "global");
+}
+transitioning builtin RegExpPrototypeIgnoreCase(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 2, "ignoreCase");
+}
+transitioning builtin RegExpPrototypeMultiline(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 4, "multiline");
+}
+transitioning builtin RegExpPrototypeSticky(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 8, "sticky");
+}
+transitioning builtin RegExpPrototypeUnicode(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 16, "unicode");
+}
+transitioning builtin RegExpPrototypeDotAll(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 32, "dotAll");
+}
+transitioning builtin RegExpPrototypeHasIndices(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 128, "hasIndices");
+}
+transitioning builtin RegExpPrototypeUnicodeSets(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RegExpFlagGetter(receiver, 256, "unicodeSets");
+}
+
+transitioning builtin RegExpPrototypeSource(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (Is<JSRegExp>(receiver)) {
+    return UnsafeCast<JSRegExp>(receiver).source;
+  }
+  if (receiver == RegExpPrototype()) {
+    return "(?:)";
+  }
+  ThrowTypeError("RegExp.prototype.source getter called on non-RegExp object");
+}
+
+// flags: each flag getter read (in the specification's order: d g i m s u v y)
+transitioning builtin RegExpPrototypeFlags(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSReceiver>(receiver)) deferred {
+    ThrowTypeError(Concat3("RegExp.prototype.flags getter called on non-object ", ToStringForMessage(receiver), ""));
+  }
+  let r: String = EmptyStringConstant();
+  if (ToBoolean(GetProperty(receiver, "hasIndices"))) {
+    r = StringAdd(r, "d");
+  }
+  if (ToBoolean(GetProperty(receiver, "global"))) {
+    r = StringAdd(r, "g");
+  }
+  if (ToBoolean(GetProperty(receiver, "ignoreCase"))) {
+    r = StringAdd(r, "i");
+  }
+  if (ToBoolean(GetProperty(receiver, "multiline"))) {
+    r = StringAdd(r, "m");
+  }
+  if (ToBoolean(GetProperty(receiver, "dotAll"))) {
+    r = StringAdd(r, "s");
+  }
+  if (ToBoolean(GetProperty(receiver, "unicode"))) {
+    r = StringAdd(r, "u");
+  }
+  if (ToBoolean(GetProperty(receiver, "unicodeSets"))) {
+    r = StringAdd(r, "v");
+  }
+  if (ToBoolean(GetProperty(receiver, "sticky"))) {
+    r = StringAdd(r, "y");
+  }
+  return r;
+}
+
+transitioning builtin RegExpPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSReceiver>(receiver)) deferred {
+    ThrowTypeError(Concat3("RegExp.prototype.toString requires that 'this' be an Object", "", ""));
+  }
+  return Concat5("/", ToString(GetProperty(receiver, "source")), "/", ToString(GetProperty(receiver, "flags")), "");
+}

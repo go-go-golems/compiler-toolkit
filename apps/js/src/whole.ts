@@ -29,6 +29,7 @@ import { PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
+import type { GcOptions } from './rtq/gc.ts';
 import { fusedTypeof } from './speculate.ts';
 import { ARG_REP, GENERIC_BINARY, GENERIC_UNARY, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
@@ -231,10 +232,12 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
   return target.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
 };
 
-/** Compile a whole program: ign to one mid module with `_start` (WASI). */
-export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
+/** Compile a whole program: ign to one mid module with `_start` (WASI). `gc`: the collector's options (rtq/gc.ts: the
+ * stress mode's interval, the heap verifier). */
+export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } = {}): WholeProgram {
   const { tjs, rejected } = speculateWhole(module);
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
+  m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
   const image = new Image();
@@ -274,6 +277,7 @@ export function compileWhole(module: ModuleOf<IgnIR>): WholeProgram {
   const { datas, end } = image.finish();
   m.datas.push(...datas);
   const base = Math.ceil(end / 8) * 8;
+  m.gc.image = { end, objects: image.objects };
   m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
   m.memory.start = base + ROOT_STACK_BYTES;
   m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);

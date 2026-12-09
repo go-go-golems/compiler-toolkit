@@ -27,7 +27,7 @@ import { removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
-import { defineEntry } from './boundary.ts';
+import { defineEntry, defineResetRoots } from './boundary.ts';
 import { checkElimination } from './checks.ts';
 import { speculate, speculateGeneric } from './speculate.ts';
 import type { Speculation } from './speculate.ts';
@@ -40,6 +40,7 @@ import { check } from './rtq/check.ts';
 import type { Checked } from './rtq/check.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
+import type { GcOptions } from './rtq/gc.ts';
 import { parse } from './rtq/syntax.ts';
 import { runtimeSources } from './rtq/sources.ts';
 
@@ -118,6 +119,8 @@ export interface Lowered {
 export interface LowerOptions {
   /** remove the checks tjs's facts make impossible (checks.ts); default on */
   eliminate?: boolean;
+  /** lowerProgram: the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
+  gc?: GcOptions;
   /** lowerProgram: compile int32 versions beside the generic ones (default on). Off, every function has one version,
    * the generic one, and nothing bails out: what a whole program with no interpreter beside it uses until int32
    * versions bail out to their generic version (design-doc/02 §4.9, decision 3) */
@@ -191,6 +194,7 @@ export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): 
   // after the constants, the root stack (CTK-JS-005: the roots of compiled code for the collector), then the heap
   const rootStack = { base: LAYOUT.allocationStart + pool.size * SIZE.heapNumber, size: PROGRAM_ROOT_STACK_BYTES };
   const m = new RuntimeModule(TAGGING, { pages: HEAP_PAGES, start: rootStack.base + rootStack.size, rootStack });
+  m.gc = { ...opts.gc, image: { end: rootStack.base, objects: [...pool.values()] } };
   m.datas.push(...heapData(pool));
   const builtins = new Set(lower(checkedRuntime(), m));
   // every version is declared before any body, so that calls between them can be built in any order
@@ -205,6 +209,7 @@ export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): 
   defineTjs(m, int32.tjs, int32Name);
   defineTjs(m, generic.tjs, n => n, pool);
   for (const f of functions.values()) defineEntry(m, f.entry, f.generic, f.arity);
+  defineResetRoots(m);
   m.exported = n => n.includes('#');
   const { ir, shell } = m.finish();
   keepRoots(ir, m);

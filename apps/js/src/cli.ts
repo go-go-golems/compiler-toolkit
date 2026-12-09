@@ -4,7 +4,9 @@
 //   ir       <program.js> [function]   ign of every translated function, or of one
 //   run      <program.js>              interpret the program with the host's values; --check compares with node;
 //                                      --compiled runs compiled code first (--engine wasm|native|mid, default wasm);
-//                                      --stats counts the calls
+//                                      --stats counts the calls; --whole compiles the whole program and runs it with
+//                                      no interpreter (--engine mid|wasm|native); --gc-interval N collects at every
+//                                      N-th allocation, --verify-heap checks the heap around each collection
 //   tjs      <program.js> [function]   the integer functions in tjs, after check elimination (--raw: before it);
 //                                      --stats: the checks of each function before and after; --generic: the generic
 //                                      versions (the speculate-nothing policy) instead
@@ -38,6 +40,9 @@ import { DECLINE, HostRuntime } from './runtime.ts';
 import { compileProgram } from './tier.ts';
 import type { EngineName, Tier } from './tier.ts';
 import { rtqMain } from './rtq/cli.ts';
+import { compileWhole } from './whole.ts';
+import { runWhole } from './engines.ts';
+import type { WholeEngine } from './engines.ts';
 import { translate } from './translate.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
@@ -80,10 +85,20 @@ if (cmd === 'bytecode') {
     const out: string[] = [];
     const write = process.stdout.write.bind(process.stdout);
     if (flag('--check')) process.stdout.write = (chunk: unknown) => (out.push(String(chunk)), true);
+    // the collector's options (CTK-JS-005): a collection every N allocations, the heap verifier around each
+    const gc = { interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined };
+    if (flag('--whole')) {
+      // the whole program compiled, no interpreter: mid's interpreter, WebAssembly or native code (CTK-JS-003)
+      const r = runWhole(compileWhole(module, { gc }), (value('--engine') ?? 'wasm') as WholeEngine);
+      process.stderr.write(r.stderr);
+      write(r.stdout);
+      if (flag('--check')) console.error(r.stdout === cap.stdout ? 'same output as node' : `DIFFERENT from node, which printed:\n${cap.stdout}`);
+      process.exit(r.code || (flag('--check') && r.stdout !== cap.stdout ? 1 : 0));
+    }
     const rt = new HostRuntime(module);
     let tier: Tier | null = null;
     if (flag('--compiled')) {
-      tier = compileProgram(module, { engine: (value('--engine') ?? 'wasm') as EngineName });
+      tier = compileProgram(module, { engine: (value('--engine') ?? 'wasm') as EngineName, gc });
       rt.compiled = tier.compiled;
     }
     try {

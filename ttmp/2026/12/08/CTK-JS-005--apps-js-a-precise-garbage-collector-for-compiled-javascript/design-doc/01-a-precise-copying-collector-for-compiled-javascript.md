@@ -314,6 +314,63 @@ generator), `RawPtr` arithmetic inside the collector only, `memory.copy` for cop
 and for clearing root-stack words, `memory.grow`. mid: volatile loads and stores, globals, the SSA builder, the side
 table. No backend change.
 
+### 5.9 As built (phases B to E, 2026-12-08)
+
+What the code does where the sections above left a choice open, or where building it changed a detail. Files:
+`apps/js/runtime/gc.rtq` (the algorithm), `apps/js/src/rtq/gc.ts` (layout, generated code, marks, the barrier, the root
+pass), `packages/mid/src/opt/gcroots.ts` (the precise mode).
+
+- **Where things are.** After the root stack, `finishGc` (at `RuntimeModule.finish`) lays out the card table (a byte per
+  512 bytes of the image, `[LAYOUT.allocationStart, image end)`; the roots region below it is never written at run
+  time), the first-object table (an i32 per card: the address of the last object starting at or before the card, a data
+  segment computed from `Image.objects`), a 256-byte scratch area, then the two semispaces (4 MiB each by default). The
+  runtime is lowered before the memory is laid out, so gc.rtq reads these addresses from a 32-byte **descriptor** at a
+  fixed address in the free bytes after the roots (`gcDescriptor()`, 832 today), written as a data segment; it is zero
+  in a module without a collector. The collector's mutable state is in globals 7 to 11: the current semispace and its
+  end, the other semispace and its end, the stress mode's countdown.
+- **Which modules collect.** A module with a root stack: whole programs (CTK-JS-003) and CTK-JS-002's program modules
+  (mixed mode), which gain a 64 KiB root stack after their constants. The probes and rtq's tests have none; there
+  `AllocateRawSlow` grows the one space at the end of memory, as before.
+- **The allocator.** `Rt.allocate`'s fast path bumps `top` below `limit`; its cold path calls `AllocateRawSlow` (rtq),
+  which counts the stress interval down, collects when the space is full, collects a second time when the first
+  prepared a larger to-space, and aborts only if the request still does not fit. After a collection,
+  `PrepareNextSpace` makes the next to-space at least the space's size, twice it when the copies fill more than half,
+  and at least twice the live bytes plus the request (a large allocation); a to-space that small is a new region from
+  `memory.grow`. A module whose memory cannot grow (mixed mode: 256 pages) keeps its two spaces.
+- **Zapping** fills the old space with the byte 0xF1: each word is 0xF1F1F1F1F1F1F1F1, a tagged pointer (low bits 01)
+  whose address is past the 1 GiB maximum, so a stale pointer traps at its first use (the design's 0xFFFFFFF1 as a
+  `memory.fill` byte pattern).
+- **The barrier** marks the card of the *field written*, not of the object (§5.4's pseudocode marked the object's
+  card): the collector re-marks a card by the field's address when the field still points into the heap after
+  evacuation, and the verifier's rule 5 checks the field's card, so all three agree on one address. The barrier is a
+  function, `WriteBarrier(slot)`, which the rtq lowering calls after every store of a tagged field or element into an
+  existing object (rtq's `o.f = v` and `a.objects[i] = v`); the stores that initialize a new object (`new`) have none.
+  mid's inliner takes it into its callers.
+- **New objects.** rtq's `new` of a class with tagged indexed elements (FixedArray, Context) fills the elements with Smi
+  zero: the space it allocates from may have been zapped, and a collection between the `new` and the stores that
+  initialize the elements would otherwise visit the zap words.
+- **The root pass** runs on every module with a root stack in `compileWhole` and `lowerProgram`, before
+  `removeDeadFunctions` and the optimizer (`keepRoots` in gc.ts); `CollectGarbage` is its collector, kept out of the
+  inliner's reach. A boundary entry of mixed mode no longer resets `root_sp` itself (the pass's reservation comes first
+  in the same function); the tier calls `#reset-roots` after a trap instead.
+- **The verifier** records object starts in two bitmaps written into the free semispace (one for addresses below the
+  image's end, one for the current space), walks the roots region by a generated list of root addresses, and checks
+  rules 1, 2, 3, 5 and 6 (and the pending exception). Rule 4 (class invariants) waits for CTK-JS-003's `VerifyString`
+  and `VerifyDictionary`, which do not exist yet. The verifier walks fields with the same generated visitors as the
+  collector, so a class whose visitor misses a field is caught by the zap (its first use traps under stress), not by
+  the verifier (test: gc.test.ts).
+- **Stopping inside the collector.** CTK-JS-003's `ReportAbort` allocates (it builds a string and a ByteArray), which a
+  collection must not do. The collector's aborts (a broken heap: reason 7; memory exhausted: reason 1) set `abort`
+  and trap, after writing their message to standard error from image strings and digits gathered in the scratch area
+  (`RawMessage`, only in modules with an image and WASI output).
+- **The tagging.** The collector reads every tagged field as a 64-bit word: it supports the runtime's i64 tagging
+  (heap.ts `TAGGING`) only. The i32 tagging still lowers gc.rtq (rtq's tests compile the runtime under both) and never
+  collects.
+- **Options.** `compileWhole(module, { gc })`, `lowerProgram(module, { gc })`, `compileProgram(module, { gc })` take
+  `{ interval, verify, semispace }`; the CLI's `run` takes `--gc-interval N` and `--verify-heap`, with `--compiled`
+  (mixed) or `--whole` (the program compiled whole, `--engine mid|wasm|native`). `verify` defaults to on under
+  `TK_CHECKS`.
+
 ## 6. Alternatives considered
 
 | Decision | Alternative | Why not |

@@ -9,6 +9,7 @@
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { GLOBAL } from './lib.ts';
 import { fieldOffset } from './classes.ts';
+import { GC_EXTERNS } from './gc.ts';
 import type { Label, Rt } from './lib.ts';
 
 type V = AnyValue;
@@ -22,6 +23,8 @@ export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'NativeContext'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
+  // the collector's (CTK-JS-005, gc.ts)
+  ...GC_EXTERNS,
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // Smis
   SmiTag: (rt, [x]) => rt.smiTag(x),

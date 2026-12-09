@@ -13,9 +13,12 @@
 - [x] fast-deep-equal compiled whole on mid, Wasm and native
 - [x] Merge origin/main (PR #46, 71681a1)
 
-## TODO
+- [x] Math (helper branch ctk-js-004/math, merged 0a288b6)
+- [x] Corpus counts (273/70/98, tjs 70); apps/js 340 tests; ladder/js compiled minimums, one item per column, known failures
+- [x] Gate: test r2628; checkpoint r2681 PASS (--base 71681a1)
+- [x] Coverage after: 38 programs whole, 273 functions, 0 refused
 
-- [ ] Math (helper branch ctk-js-004/math): merge, construct.js's Math
-- [ ] Corpus counts in generic.test.ts and tjs.test.ts for the three new programs; apps/js's expected test count; ladder/js's compiled minimums
-- [ ] Gate: test --base 71681a1, then checkpoint --base 71681a1
-- [ ] Coverage after (scripts/01-whole-coverage.ts) in the diary
+## Open (later tickets)
+
+- [ ] Strings, literals, construct, conversions, exceptions, boilerplates print node's output (CTK-JS-006: JSON, Symbol, Set, regexp matching)
+- [ ] The other six ladder rungs' compiled columns (CTK-JS-006)

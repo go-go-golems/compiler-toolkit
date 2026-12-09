@@ -237,3 +237,61 @@ fast-deep-equal compiled whole first, then the library and the inspector as far 
 - A shell wait loop `until … ! pgrep -f "gate -- wait r2628"` matched itself (as the memory note warns); killed.
 - Gate r2628 (`npm run gate -- test --base 71681a1`, tree of 0a288b6): the apps/js test items ran 16 min on x64
   (sized 4 minutes); verdict below.
+- r2628's apps/js jobs: arm64 j2630 1061 s, 4029 MB, log `checks-off` 340/340, `checks-on` 339/340 (order.js, the
+  cast fixed in 6132a2d); x64 j2629 ran 1200 s, the suite's 20-minute timeout, and was rerun. Every other item of
+  r2628 passed, the whole programs natively on AArch64 included. r2628 judged a tree before the fix; not repeated.
+
+### Commits
+
+- (step 4) the corpus programs and counts; 0a288b6 Merge ctk-js-004/math; 6132a2d the ArrayIterate fix, design
+  §13.12-14, 340 tests.
+
+## Step 5: the test file's length, the suite sizes, the checkpoint
+
+### What I did
+
+- The apps/js test file had grown from about 400-640 s per job (the job database's earlier test/apps/js jobs) to
+  1061-1200 s. Under TK_CHECKS the whole-program tests (whole.test.ts, math.test.ts's program) now run on WebAssembly
+  alone: the runtime's checks are compiled into the program, so one engine exercises them; checks off they still run
+  on mid, Wasm and native.
+- `.gate.d/10-suites-packages.ts`: test/apps/js `minutes: 12` (was 4) and its count 340; ladder/js `minutes: 1.5`
+  (was 0.3; j2632 on bling: 92 s, 1511 MB with the compiled columns) and `expect` with `mid`, `wasm`, `native` at
+  least 1.
+- tools/gate's own tests after the configuration change: `tests 258, pass 258, fail 0`.
+- 6a71b44 pushed; `npm run gate -- checkpoint --base 71681a1 --detach`: `submitted r2659: checkpoint
+  ctk-js-004/objects: 31 items, expected about 25 min`.
+
+### What worked
+
+- Locally, `TK_CHECKS=1 node --test --test-concurrency=4 test/*.test.ts`: `tests 340, pass 340, fail 0`.
+
+### What failed
+
+- r2628's verdict (`npm run gate -- wait r2628`): `30 required items: 28 passed, 2 fail` (test/apps/js on both
+  architectures, the known cast), and under its suites' expectations `ladder/js/mid on uu: no record with key "mid"
+  (expected at least 1 passed); the records have keys: interp` (likewise wasm, native, on uu and bling). The job's
+  results.jsonl on uu had 28 lines, 7 per key; the server keeps the first line of each item (tools/gate
+  src/remote.ts: "the first line per item counts"), and the ladder wrote the compiled records under the rung's item.
+  CTK-JS-003's compiled keys had never reached a verdict. Fixed in the ladder (fff7b9f): items `<rung>/<engine>`
+  listed and recorded. Local check: `ladder.ts fast-deep-equal/wasm --records …` writes `fast-deep-equal` (interp)
+  and `fast-deep-equal/mid`, `/wasm`, `/native`, all pass.
+- r2659 (checkpoint on 6a71b44) was superseded by r2667 (checkpoint on fff7b9f, 73 items).
+- r2667 (checkpoint, fff7b9f): `73 required items: 37 passed, 36 fail`, the 36 being the compiled columns of ms,
+  cookie, semver, picomatch, acorn and react on both architectures (they stop at JSON, Symbol or regular
+  expressions). ladder/js now `failuresAllowed` with its minimums (interp all 7; mid, wasm, native at least 1), as the
+  real-world ladder does (b9e7822).
+
+### The checkpoint
+
+- r2681 (checkpoint `--base 71681a1`, b9e7822, tree 659d85a54a2b90c1): `PASS checkpoint ctk-js-004/objects (r2681)
+  … 73 items, 37 run, 0 shared, 36 already proven`; `test/apps/js @x64 checks-off 340, checks-on 340`, `@arm64
+  checks-off 340, checks-on 340`; `ladder/js @x64 interp 7, mid 1 (6 known failures), wasm 1 (6 known failures),
+  native 1 (6 known failures)`, the same on arm64.
+- Job sizes after the TK_CHECKS change: test/apps/js arm64 j2669 706 s, 4016 MB; ladder/js x64 j2683 72 s, 1509 MB,
+  arm64 j2684 82 s, 1270 MB.
+
+### Commits
+
+- 6a71b44 whole programs on WebAssembly alone under TK_CHECKS; suite sizes measured
+- fff7b9f ladder: one gate item per compiled column
+- b9e7822 ladder/js: the compiled columns' failing rungs are known failures until CTK-JS-006

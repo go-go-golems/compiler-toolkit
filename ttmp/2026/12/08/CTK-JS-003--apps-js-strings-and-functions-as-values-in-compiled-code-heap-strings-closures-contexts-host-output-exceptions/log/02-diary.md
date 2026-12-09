@@ -363,3 +363,5 @@ expects 296. `npm run gate -- checkpoint --base acf9d63 --detach` → r2254 (336
 - **r2325** (checkpoint on the tree before this step, de13bb31): **PASS**, 3366 items, all run; apps/js 297 on x64
   and arm64 in both modes, tools/gate 253, ladder/js interp 7 on both.
 - After this step: `npm test` in apps/js: `ℹ tests 301 / ℹ pass 301 / ℹ fail 0`, both modes; the gate expects 301.
+- **r2358** (checkpoint on the final tree, 4d905e0, tree da4663c3): **PASS**, 3366 items (1881 run, 1485 already
+  proven); apps/js 301 on x64 and arm64 in both modes, tools/gate 253, ladder/js interp 7 on both.

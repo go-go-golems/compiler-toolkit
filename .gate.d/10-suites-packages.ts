@@ -60,8 +60,10 @@ const TESTS: TestSpec[] = [
   // speculate-nothing policy's generic versions against the interpreter on mid, Wasm and native code, and the
   // numbers-only programs run with their functions compiled, on Wasm and natively. Its capturing tests need node 22's
   // V8: the job fetches node v22.23.5 (CTK-JS-001, which also added literals and constants from the source, exceptions,
-  // and the corpus's boilerplates.js and exceptions.js)
-  { ws: 'apps/js', expect: { 'checks-off': at(222), 'checks-on': at(222) }, arch: ['x64', 'arm64'], minutes: 2, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // and the corpus's boilerplates.js and exceptions.js). CTK-JS-003: rtq's classes, the string core and the number
+  // conversions against the host, and whole programs (19 corpus programs compiled with the runtime and the image, run
+  // as WASI commands on mid's interpreter, Wasm and native code)
+  { ws: 'apps/js', expect: { 'checks-off': at(280), 'checks-on': at(280) }, arch: ['x64', 'arm64'], minutes: 4, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -137,8 +139,9 @@ export default (g: GateConfig) => {
     workspaces: ['apps/js'],
     inputs: { own: ['package.json', 'src/**', 'ladder/**', 'tools/node22.*'], tools: ['node'] },
     fetch: ['node-22.23.5', 'js-ladder'],
-    // CTK-JS-003: the program compiled whole, per engine (no rung compiles whole before CTK-JS-004)
-    expect: { interp: at(7), mid: at(0), wasm: at(0), native: at(0) },
+    // the compiled columns (mid, wasm, native: CTK-JS-003) are reported, not expected: no rung compiles whole before
+    // CTK-JS-004, which adds their minimums
+    expect: { interp: at(7) },
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

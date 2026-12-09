@@ -135,3 +135,43 @@ overflowed", "series: … the training-size sensitivity"), 10 pass; reverted fro
 
 Tier-0 timings (laptop): profile.test.ts 2.5 s (checks off), 4.8 s (TK_CHECKS=1); interp.test.ts 49 s with recording
 (44 s before, without); tools/bench-js tests 31 s (fib's eight builds end to end, the profiled ones trained).
+
+## Step 3 — kernels' profiles, the profiled builds checked, commits, tier 1
+
+- `bench.ts train --work …/bench` again after the fixes (all 12 print node's output, 7 s), and
+  `--workloads series --train-n 40000`: slot 10 of series' `run` is `smi -> smi` at 40000 and
+  `smi -> smi|heapnumber (Smi inputs overflowed)` at 50000; `profile merge` of the two gives the overflow (2 runs,
+  90000 back edges). Kept in `sources/s1-kernel-profiles/` (JSON and text).
+- `bench.ts check --builds ours-pgo,ours-pgo-wasm --work …/bench-check`: "check: 26 of 26 cells print node's output
+  (13 workloads × 2 builds)", 1:36 wall (12 trainings, 24 compiles).
+- Commits: c079064 (tools/gate plans.json regenerated, the coordinator's request), 63346c0 (apps/js profiles),
+  fe8c812 (tools/bench-js training step), 3f4adde (ticket). Pushed 3f4adde.
+- Tier 1: `npm run gate -- link <ticket>` (`.gate.d/46-profiles.local.ts`), then
+  `npm run gate -- test --base origin/main --suites js/profiles,test/tools/bench-js,typecheck/apps/js,typecheck/tools/bench-js,test/tools/gate`
+  → r3175: `PASS test ctk-js-014/profiles (r3175) on tree 217f2b16c0bc4562 after 9:05: 34 items, 34 run`;
+  test/tools/bench-js x64 5, test/tools/gate x64 266 (5 skipped), typecheck apps/js and bench-js ok,
+  js/profiles x64 (uu) and arm64 (bling) 99 and 99 in both checks modes. 9:05 wall is over tier 1's 5 minutes: the
+  last item (js/profiles, interp.test.ts in both modes, ~50 s a mode on the laptop) ran past its configured 2 minutes
+  for about 5 minutes; the gate had no measured time for the new suite.
+- PR #54 still open: S1 stops here (the brief's order), waiting for it before S2.
+
+## Playbook findings
+
+1. §4.1 says `npm run corpus -w apps/js -- NAME` captures only the programs named: true on PR #54's branch, not on
+   main (main's capture-corpus.ts captures every program). Until #54 merges, a ticket on main captures one program by
+   hand (`capture()` + `programListing()`), which is what this ticket did.
+2. A property that must hold for *every* corpus program and costs one interpreter run (here: recording changes
+   nothing, and the profile reads back) is cheapest added to the corpus loop that already runs each program
+   (interp.test.ts), not a new file that runs the corpus again: "compile once" generalizes to "run once". Cost: 44 s →
+   49 s for interp.test.ts.
+3. On main, whole.test.ts has no program selector (`CTK_JS_WHOLE_PROGRAMS` comes with #54), so a ticket that adds
+   one corpus program cannot run just it whole in tier 1; it ran it by CLI (`run … --whole --engine E --check`, and
+   with `--gc-interval 1 --verify-heap`) and leaves the file to the checkpoint.
+4. The stress suite (`test/stress/gc-programs.test.ts`) compiles and runs every corpus program at load to decide what
+   to skip, so `CTK_JS_GC_ENGINES` narrows engines but not the file's fixed cost; a program selector would let tier 1
+   run one program's stress.
+5. Tier 1 ran 9:05 wall against a 5-minute budget, with one item (the new suite's) the long pole and every other
+   item done in about 3 minutes: a first run of a new suite has no measured time, so its `minutes` is a guess; the
+   playbook could say to set a new suite's `minutes` from the laptop's time of its files times the checks modes.
+6. A suite of the ticket's own that reads `bench/**` (a test that captures bench kernels) needs it in `inputs.own`
+   and `fetch: ['node-22.23.5']`; the playbook's example has neither because its tests do not capture.

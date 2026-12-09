@@ -84,8 +84,8 @@ const TESTS: TestSpec[] = [
   // planner on the pull requests of 2026-12-07 with this repository's .gate.d/. Before the merge: tools/gate 44 and
   // tools/gated 97 in an enforced run. Phase 7: 140 tests, 137 in a gated job (three skip there:
   // remote.test.ts's enforced test, since strace does not nest, and plan.test.ts's two that need the git history the
-  // uploaded tree has not; r129)
-  { ws: 'tools/gate', expect: { 'checks-off': at(137) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+  // uploaded tree has not; r129). CTK-JS-010: 265 in a gated job, per file (r2994; 270 by hand, of which 5 skip there)
+  { ws: 'tools/gate', expect: { 'checks-off': at(265) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 export default (g: GateConfig) => {

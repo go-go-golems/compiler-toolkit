@@ -393,7 +393,8 @@ transitioning builtin ObjectPrototypeHasOwnProperty(closure: Object, receiver: O
         return TrueConstant();
       }
       if ((StringHashField(key) & 2) != 0) {
-        return SelectBooleanConstant(ArrayIndexOf(key) < s.length);
+        const i: int32 = ArrayIndexOf(key);
+        return SelectBooleanConstant(i >= 0 && i < s.length);
       }
       return FalseConstant();
     }

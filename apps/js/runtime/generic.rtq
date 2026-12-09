@@ -212,8 +212,10 @@ transitioning builtin GenericModulus(a: Object, b: Object): Object {
   }
 }
 
+// ++x and x++ add to ToNumber(x), never concatenate: '1' gives 2, an object its valueOf (hint number), not its
+// default primitive (PR #46 review)
 transitioning builtin GenericIncrement(a: Object): Object {
-  return GenericAdd(a, SmiTag(1));
+  return GenericAdd(ToNumber(a), SmiTag(1));
 }
 
 transitioning builtin GenericDecrement(a: Object): Object {

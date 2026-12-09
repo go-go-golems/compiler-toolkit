@@ -261,6 +261,13 @@ the error naming the feature; none of the probes does (§3.1). Without named gro
 the body backward (QuickJS's `prev` instructions), named groups need a `groups` object, `u` reads code points instead
 of units and needs Unicode case folding and property tables, `d` an `indices` array in `exec`'s result.
 
+**A known difference from V8: group nesting deeper than 256.** The parser recurses once per group, so a pattern whose
+groups nest deeper than 256 is a `SyntaxError` with V8's form and its "too large" reason, `Invalid regular expression:
+/<pattern>/<flags>: Regular expression too large`, where V8 (whose parser keeps its own stack) accepts any depth. A
+program that hits it fails visibly at the pattern's construction; none of the census's patterns nests deeper than a few
+levels. 256 levels are accepted (tested). Removing the limit means an explicit parser stack; kept for now (the
+coordinator, 2026-12-08).
+
 ### 5.2 RegExp and the string methods that use it
 
 All follow ECMA-262 §22.2.6–7 and §22.1.3 step by step, as rtq builtins:

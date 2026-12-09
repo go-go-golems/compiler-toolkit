@@ -134,3 +134,33 @@ Every set matched the pinned node on the first full runs (scratch runs, before t
 
 A deliberately wrong expectation (`/a/` on "ba") is reported (`/a/ on "ba" from 0: 1-2, node: 0-1`), so the
 comparison can fail.
+
+## Step 3: The test's size, a fault run that died, the counts per mode
+
+### What didn't work
+
+- The first full `node --conditions=ctk-source --test test/regexp.test.ts` (four sets × three engines, a module per
+  set) ran 819 s and I stopped it (`✖ test/regexp.test.ts (819758.720743ms)`, `cancelled 1`). Timing each set alone:
+  Wasm census 7 s, Wasm 2000 generated 9 s, mid census sample 11 s, but mid's stack set did not finish in 300 s
+  (`timeout 300 … stack.ts mid` → exit 124): `(?:a|b)*c` on 6000 units without a `c` retries from every position, a
+  quadratic search, about a hundred times slower on the interpreter.
+- The first planted-fault run (`node … scripts/03-planted-faults.ts wasm 2>&1 | tail -20` in a background shell)
+  printed nothing and left fault 1 planted in `runtime/regexp.rtq` (`if (false && pos == Word(st, …`): the process died
+  without its `finally`, and the file was not yet committed. I restored the line by hand (the faults are each applied to
+  the original text, so only fault 1 could be present; the other anchors were checked unchanged), committed, added a
+  backup file that the next run restores first, and run the script detached (`setsid nohup`) since.
+
+### What I did
+
+- The coordinator asked (2026-12-08) that apps/js's `npm test` stay "just enough": the file in seconds per engine,
+  smaller counts with `TK_CHECKS=1`, a separate suite if more is needed. The test now builds **one program per engine**
+  with all its cases (a module build was most of each set's time), with these counts:
+
+| Engine | TK_CHECKS off | TK_CHECKS on |
+|---|---|---|
+| Wasm, native | 111 census patterns with all their subjects, 1000 generated, 93 error cases, stack 3000 pairs | 111 census patterns with 4 subjects each, 250 generated, 93 error cases, stack 500 |
+| mid | every 6th census pattern (19) with 3 subjects, 40 generated, 93 error cases, stack 100 | skipped (the same module runs on Wasm and native with checks on) |
+
+  Measured: checks off 15.9 s for the file (Wasm 2.8 s, native 2.6 s, mid 10.0 s); checks on 8.2 s (Wasm 4.7 s,
+  native 3.0 s). `CTK_JS_REGEXP_GENERATED=N` runs N generated patterns on Wasm and native for a larger run by hand.
+- Commit `f066627`: the engine, heap.ts's root maps, the harness, the cases, the test.

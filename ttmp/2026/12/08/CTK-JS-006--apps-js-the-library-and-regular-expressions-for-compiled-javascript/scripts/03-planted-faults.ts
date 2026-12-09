@@ -10,7 +10,9 @@
 // the test's (census, 600 generated, errors, stack), on one engine (wasm by default). Prints, per fault, how many
 // lines differ from node and the first difference.
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { RUNTIME_DIR } from '../../../../../../apps/js/src/rtq/sources.ts';
 import { differences } from '../../../../../../apps/js/test/regexp-harness.ts';
@@ -33,30 +35,40 @@ const FAULTS: { name: string; from: string; to: string }[] = [
 ];
 
 const engine = (process.argv[2] ?? 'wasm') as 'wasm' | 'native' | 'mid';
-const cases = [...censusCases(20261208), ...generatedCases(20261208, 600), ...errorCases().filter(c => !c.pattern.startsWith('(?i:')), ...stackCases()];
-// a run that dies (a signal does not run finally) leaves its fault planted: the backup, written first, is put back by
-// the next run before anything else
-const BACKUP = `${FILE}.planted-faults-backup`;
-if (existsSync(BACKUP)) {
-  writeFileSync(FILE, readFileSync(BACKUP, 'utf8'));
-  console.log('restored regexp.rtq from the backup a previous run left');
-}
-const original = readFileSync(FILE, 'utf8');
-writeFileSync(BACKUP, original);
-try {
-  for (const f of FAULTS) {
-    if (!original.includes(f.from)) throw new Error(`fault "${f.name}": the text to replace is not in regexp.rtq`);
-    writeFileSync(FILE, original.replace(f.from, f.to));
-    let line: string;
-    try {
-      const r = differences(cases, engine);
-      line = `${r.mismatches.length ? 'CAUGHT' : 'MISSED'} ${f.name}: ${r.mismatches.length}${r.mismatches.length > 20 ? '+' : ''} differences${r.code ? `, exit ${r.code}` : ''}; first: ${r.mismatches[0] ?? '-'}`;
-    } catch (e) {
-      line = `CAUGHT ${f.name}: the run failed: ${(e as Error).message.split('\n')[0]}`;
-    }
-    console.log(line.slice(0, 400));
+const one = process.argv[3] === '--fault' ? Number(process.argv[4]) : null;
+
+if (one !== null) {
+  // a child: the fault is planted by the parent; run the cases and print the line
+  const f = FAULTS[one];
+  const cases = [...censusCases(20261208), ...generatedCases(20261208, 600), ...errorCases().filter(c => !c.pattern.startsWith('(?i:')), ...stackCases()];
+  let line: string;
+  try {
+    const r = differences(cases, engine);
+    line = `${r.mismatches.length ? 'CAUGHT' : 'MISSED'} ${f.name}: ${r.mismatches.length}${r.mismatches.length > 20 ? '+' : ''} differences${r.code ? `, exit ${r.code}` : ''}; first: ${r.mismatches[0] ?? '-'}`;
+  } catch (e) {
+    line = `CAUGHT ${f.name}: the run failed: ${(e as Error).message.split('\n')[0]}`;
   }
-} finally {
-  writeFileSync(FILE, original);
-  unlinkSync(BACKUP);
+  console.log(line.slice(0, 400));
+} else {
+  // the parent: plant each fault, run a child with a time limit (a fault can make a match loop forever: a hang is a
+  // test that never passes), restore
+  const BACKUP = `${FILE}.planted-faults-backup`;
+  if (existsSync(BACKUP)) {
+    writeFileSync(FILE, readFileSync(BACKUP, 'utf8'));
+    console.log('restored regexp.rtq from the backup a previous run left');
+  }
+  const original = readFileSync(FILE, 'utf8');
+  writeFileSync(BACKUP, original);
+  try {
+    FAULTS.forEach((f, k) => {
+      if (!original.includes(f.from)) throw new Error(`fault "${f.name}": the text to replace is not in regexp.rtq`);
+      writeFileSync(FILE, original.replace(f.from, f.to));
+      const r = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), engine, '--fault', String(k)], { encoding: 'utf8', timeout: 180_000 });
+      if (r.error || r.signal) console.log(`CAUGHT ${f.name}: no result in 180 s (the matcher does not end: a hang)`);
+      else console.log((r.stdout.trim() || `CAUGHT ${f.name}: exit ${r.status}: ${r.stderr.trim().split('\n').pop()}`).slice(0, 400));
+    });
+  } finally {
+    writeFileSync(FILE, original);
+    unlinkSync(BACKUP);
+  }
 }

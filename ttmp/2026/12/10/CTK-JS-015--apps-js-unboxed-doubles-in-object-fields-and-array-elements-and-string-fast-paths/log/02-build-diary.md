@@ -342,3 +342,25 @@ uint32: 0 wrong; Div10 on 0, 9, 10, 2^63, 2^64 - 2, 2^64 - 1 and 300 000 random 
   `[133, 23, 32]` (the test's own "actual" values, which add up), the integer functions 97.
 - Whole programs (`strfast,numtext,format,numbers,doubles,text,strings,json,inspect`, wasm and native): "tests 35,
   pass 18, fail 0".
+
+Phase 6 committed as `650b0c7`; pushed.
+
+## Step 11: Phase 7, timing after and the checkpoint
+
+- `sources/timing/ctk-js-015-uu-before.js.csv`: `node tools/bench-js/bench.ts report …uu-before.json --js-csv …`.
+- uu: `OUT=$PWD/$T/sources/timing tools/bench-js/uu.sh ctk-js-015-uu-after --rounds 5 --builds
+  node,node-sparkplug,ours,ours-pgo,ours-wasm,ours-pgo-wasm`: "submitted r3471: timing timing/ctk-js-015-uu-after: 1
+  items, expected about 15 min". My `timeout 300` around the client ended the client after five minutes (the request
+  stays on the server); the results are fetched by hand from uu's `ctk-uu/results/` (the family's `results.dir`).
+  `explain r3471`: "timing on uu is held by j3410, j3414" (CTK-JS-016's two timed runs), so it queued.
+- bling: `01-bling-bench-detached.sh start . js015 ctk-js-015-bling-after --rounds 5 --builds …`: pid 2669599. While it
+  ran, `gate -- hosts` showed bling at load 14 with CTK-JS-016's gate jobs (test/apps/js, bench-js-programs, bench-js);
+  the before run had load 1.23. The after run's load is in its .md: a run made under load is repeated.
+- The checkpoint, x86-64 only. `npm run gate -- plan checkpoint --base origin/main` reaches seven suites: test/apps/js,
+  test/tools/bench-js, typecheck/apps/js, typecheck/tools/bench-js, ladder/js, bench-js, stress/js-gc, the four
+  with tests on both architectures. The CLI has no architecture filter (`--arch` is the timing event's), so a ticket
+  gate script, `gate/95-x64-only.ts` (committed as `cce9a59`), keeps their x64 column, linked with
+  `npm run gate -- link $T/gate` for this request: the plan became 7 demands, all x64.
+  `npm run gate -- checkpoint --base origin/main --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,
+  typecheck/tools/bench-js,ladder/js,bench-js,stress/js-gc --detach`: "submitted r3473: checkpoint
+  ctk-js-015/doubles-strings: 367 items, expected about 2 h 30 min (measured times)".

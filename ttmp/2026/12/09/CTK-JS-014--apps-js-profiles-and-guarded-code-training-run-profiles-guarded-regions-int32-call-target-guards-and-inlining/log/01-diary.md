@@ -258,3 +258,34 @@ after #54.
   (Smis only, doubles only, seeded), `guarded-bailouts` (every guard failing, seeded failures under gc stress).
   Measured: one variant of gcd is a compile of ~2.1 s, mid ~3.4 s, native ~5–6 s, wasm ~5.4 s (the runtime is in
   every program), so the files run native only by default (wasm under TK_CHECKS) and split for the gate.
+
+## Step 6 — first full runs, the code-size failure, S7, call guards, where an int32 pays
+
+- `node --test test/guarded-{right,wrong,bailouts}.test.ts` (all 12 programs, native): 32 pass, 4 fail, 9:12 wall.
+  doubles and mixed failed with `RangeError: Maximum call stack size exceeded` at
+  `packages/backend/src/x64/module.ts:237` (`text.push(...body)`): one function's assembly too long to spread. Cause:
+  each resume block translated the rest of its ign block, so a long block with many guards (doubles' top level, made
+  hot by the wrong profile) was copied once per guard, quadratic. Fixed by design (§5.9 updated in spirit, the text
+  already said "made only for the ign blocks a resume block reaches"): the generic region's blocks are ign blocks from
+  a resume point to the next one (`cuts`), each op in the region at most once; a resume block only converts and
+  jumps. Rerun of doubles and mixed (wrong and bailouts): 4 pass.
+- `bench.ts check --builds ours-pgo,ours-pgo-wasm`: "26 of 26 cells print node's output".
+- `profile.test.ts`'s S1 test "the tjs is the same" with a profile no longer holds: now a stale entry's function
+  compiles as without a profile, and a wrong profile changes it.
+- S7 built: `countBailouts` (a counter per bailout state in an image ByteArray, incremented on the way to the resume
+  block; `DumpBailouts` at exit prints `ctk-js-bailout <i> <count>` to stderr), `bailoutCounts`, `withBailouts`, the
+  CLI's `--count-bailouts -o`. series trained at 40000 and run at 50000: `bailout run#a9dce0301c7a@65
+  checked_int32_mul x1`; recompiled with the fed-back profile: no bailout, same output.
+- S4's call-target guard: a call whose slot saw one function of the program (`targets` of one, all calls) gets
+  `check_closure` (runtime `IsClosureOf`: a JSFunction whose shared function info is the target's) and a direct call;
+  closures' `f(i)`, `inc()` and compose's `g(f(x))`.
+- Toolkit, commit 5dd61ce: mid's simplify turns `x * 2.0` into `x + x` (f64, f32), mandel's `2 * zr`.
+- From the compiled code: fib with its profile got a guard at entry, two result guards and four conversions per call,
+  where the static types' code is all doubles with no check at all. An unboxed double already computes without calls,
+  so narrowing `number` to an int32 pays only where the int32 reaches a bitwise op, a remainder or a keyed access, or
+  is itself a remainder (`int32Pays` in narrow.ts); a Smi-only `any` that does not pay becomes a double. fib keeps
+  the static code; gcd, collatz, primes keep their integer loops. Context slots (closures' `k`, the counter's `c`) are
+  narrowed by their uses' operand kinds as parameters are.
+- `steps#direct` and `isPrime#direct` are not inlined into `run` (two call sites each, one in the generic region);
+  a call there costs a few ns against loops of hundreds: profile-weighted inlining not built (open question).
+- Gate r3222 (`test --base origin/main`, on f0be4f2 + 1c10568): submitted, 1129 items, about 2 h expected.

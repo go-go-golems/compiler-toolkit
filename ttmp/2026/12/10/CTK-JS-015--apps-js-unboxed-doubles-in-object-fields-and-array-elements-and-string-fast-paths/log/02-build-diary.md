@@ -505,3 +505,15 @@ string kernels improve: geometric mean ours-pgo 1.977 → 1.784, ours-pgo-wasm 2
 items, 367 run": test/apps/js @x64 checks-on 517 (14 skipped), checks-off 618; test/tools/bench-js 5; both typechecks;
 ladder/js interp 7, mid 7, wasm 7, native 7; bench-js 17 per build; stress/js-gc checks-off 120. x86-64 only, through
 `gate/95-x64-only.ts`; unlinked afterwards (`npm run gate -- unlink`).
+
+## Step 15: The pull request and the report
+
+- `gh pr create --base main --head ctk-js-015/doubles-strings --title "CTK-JS-015: unboxed doubles in object fields and
+  array elements, and string fast paths"`: https://github.com/go-go-golems/compiler-toolkit/pull/61. The body has the
+  uu and bling tables (ours, ours-pgo, ours-pgo-wasm before → after), the size and allocation tables, coverage, the
+  verdict r3542 and why it is narrowed and x86-64 only, and the follow-ups.
+- Vault report: `go-go-parc/Projects/2026/12/10/PROJECT REPORT - compiler-toolkit - ctk-js Unboxed Doubles and String
+  Fast Paths - … - A Technical Deep Dive.md`, committed as 38e4347 (only that file staged; `git log origin/main..HEAD`
+  showed that commit alone) and pushed. No CTK-JS-007 report exists in the vault; it links CTK-JS-004's, -005's,
+  -008's and -014's.
+- GitHub Actions on the PR: followed below.

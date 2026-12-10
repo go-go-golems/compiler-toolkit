@@ -591,6 +591,9 @@ export function installBuiltins(image: Image): void {
  * cache of object literals' root maps by in-object count */
 function installObjectModelMaps(image: Image): void {
   const E = MAP_BITS.extensible;
+  // the strings of one code unit below 256, one each (V8's single_character_string_table): StringFromCharCode's
+  // (CTK-JS-007)
+  image.name('SingleCharacterStrings', image.fixedArray(Array.from({ length: 256 }, (_, c) => image.string(String.fromCharCode(c)))));
   image.name('ObjectFunctionMap', image.map('JSObject', image.object('ObjectPrototype'), E, { inObject: 4 }));
   image.name(
     'FunctionMap',

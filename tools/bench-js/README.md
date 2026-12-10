@@ -20,8 +20,8 @@ The options are at the top of `bench.ts`. `npm test` here runs the unit tests an
 
 ## Workloads
 
-apps/js/bench's twelve programs (recursion, int32 loops, `%`, doubles, strings built and searched, number↔string,
-closures, exceptions: what apps/js compiles whole today), each n repetitions of a fixed unit of work, printing a
+apps/js/bench's sixteen programs (recursion, int32 loops, `%`, doubles, strings built and searched, number↔string,
+closures, exceptions, and since CTK-JS-007 object fields, methods on prototypes, double fields and array elements), each n repetitions of a fixed unit of work, printing a
 checksum; and `js/startup`, the empty program, which comes with any of them. A kernel's program is `const N = <n>;`
 and the file; `js.ts` holds each kernel's four sizes (n; the interpreter's smaller n; the check's n; the training
 run's n, CTK-JS-014). Each size is

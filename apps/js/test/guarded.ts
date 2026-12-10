@@ -20,8 +20,8 @@ import { PROGRAMS as CORPUS, fixture } from './corpus.ts';
 const CHECKS = !!process.env['TK_CHECKS'] && process.env['TK_CHECKS'] !== '0';
 const ENGINES = process.env['CTK_JS_WHOLE_ENGINES']?.split(',') as WholeEngine[] | undefined;
 const engines: WholeEngine[] = ENGINES ?? (CHECKS || NO_NATIVE ? ['wasm'] : ['native']);
-/** the corpus programs whose numbers a profile narrows */
-export const GUARDED = ['sum', 'fib', 'gcd', 'overflow', 'bailouts', 'doubles', 'mixed', 'numbers', 'profiles', 'closures', 'bits', 'arrays'];
+/** the corpus programs whose numbers a profile narrows, and shapes.js, whose property sites a profile shapes (CTK-JS-007) */
+export const GUARDED = ['sum', 'fib', 'gcd', 'overflow', 'bailouts', 'doubles', 'mixed', 'numbers', 'profiles', 'closures', 'bits', 'arrays', 'shapes'];
 // `all`: every corpus program; one with a function that does not compile whole is skipped
 const selected = process.env['CTK_JS_GUARDED_PROGRAMS'];
 const ALL = selected === 'all';

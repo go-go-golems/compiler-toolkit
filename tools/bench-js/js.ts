@@ -62,6 +62,12 @@ export const JS_KERNELS: readonly JsKernel[] = [
   { name: 'closures', n: 3_000_000, ign: 30_000, check: 50, train: 15_000 },
   { name: 'trycatch', n: 3_000_000, ign: 30_000, check: 50, train: 15_000 },
   { name: 'strsearch', n: 100_000, ign: 5000, check: 20, train: 2500 },
+  // objects and arrays (CTK-JS-007): named properties of plain objects, a scheduler of tasks with prototype methods,
+  // double fields, and elements of small integers and doubles
+  { name: 'props', n: 40_000_000, ign: 40_000, check: 50, train: 20_000 },
+  { name: 'sched', n: 30_000_000, ign: 40_000, check: 50, train: 20_000 },
+  { name: 'nbody', n: 3_000_000, ign: 4000, check: 10, train: 2000 },
+  { name: 'arrays', n: 40_000, ign: 40, check: 2, train: 5 },
   // the cost of starting each build's process: no work, `console.log(0)`
   { name: 'startup', n: 0, ign: 0, check: 0, train: null },
 ];

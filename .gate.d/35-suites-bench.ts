@@ -26,7 +26,7 @@ const benchSuite: Suite = {
 
 /** tools/bench-js check (CTK-JS-008): apps/js/bench's JS kernels and the startup program at their check
  * sizes, captured under node 22.23.5 and compiled whole, on every JS build (node at three tiers, ours natively and as
- * Wasm, the ign interpreter, and ours compiled with a training run's profile, CTK-JS-014): each build's output against node's (13 workloads per build). Not `bench/js`: a `bench`
+ * Wasm, the ign interpreter, and ours compiled with a training run's profile, CTK-JS-014): each build's output against node's (17 workloads per build). Not `bench/js`: a `bench`
  * pattern would take it at `test` too; it runs from `checkpoint` on (90-events.ts) */
 const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm'];
 const benchJsSuite: Suite = {
@@ -43,7 +43,7 @@ const benchJsSuite: Suite = {
   workspaces: ['tools/bench-js'],
   fetch: ['node-22.23.5'],
   inputs: { tools: NATIVE_TOOLS },
-  expect: Object.fromEntries(JS_BUILDS.map(b => [b, at(13)])),
+  expect: Object.fromEntries(JS_BUILDS.map(b => [b, at(17)])),
   tiers: ALL,
 };
 

@@ -291,6 +291,22 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('take_exception', { effect: 'write', rep: 'tagged', eval: notEvaluable });
   ir.op('throw', { args: '*', terminator: true, control: notEvaluable });
   ir.op('catch_branch', { args: '*', terminator: true, control: notEvaluable });
+  // property access with inline caches (CTK-JS-007 design-doc/01 §5): `entries` entries of the program's feedback
+  // vector, of the kinds `kinds` (whole.ts IC_KINDS); `length` (a load of `length`): the inline tests of a string's and
+  // an array's length before the entries ('any', 'string', 'array'; '' none). A miss calls the runtime's miss handler
+  const ic = (v: AnyValue) => `${v.attrs.inline}/${v.attrs.entries}x${v.attrs.kinds}${v.attrs.length ? ` ${v.attrs.length}` : ''}`;
+  ir.op('named_load', { args: 1, attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', length: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `named_load ${show(v)}.${v.attrs.key} [${ic(v)}]` });
+  // a store (`define`: an object literal's definition, which consults no prototype)
+  ir.op('named_store', { args: 2, attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', define: 'int' }, effect: 'call', result: false, eval: notEvaluable, format: (v: AnyValue) => `named_store${v.attrs.define ? ' define' : ''} ${show(v)}.${v.attrs.key} [${ic(v)}]` });
+  // a global variable's value (`inside_typeof`: undefined for a missing one), through one entry
+  ir.op('global_load', { attrs: { key: 'str', inside_typeof: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `global_load ${v.attrs.key}${v.attrs.inside_typeof ? ' inside_typeof' : ''}` });
+  // an element of an object with fast elements by an index (a tagged key, or an int32): inline, no entries
+  ir.op('keyed_load', { args: 2, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('keyed_store', { args: 3, effect: 'call', result: false, eval: notEvaluable });
+  // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
+  ir.op('char_code_at', { args: 3, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // `{}` of the `{}` map (a literal of at most four properties), allocated inline (CTK-JS-007)
+  ir.op('empty_object', { args: 0, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });
 
 /** JavaScript's % on doubles: C's fmod (the sign of the dividend) */

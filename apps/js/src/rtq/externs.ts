@@ -6,6 +6,7 @@
 // Labels the library distinguishes, an rtq declaration may merge: SmiDiv has one label, NotSmi, for the library's three
 // exits (a zero divisor, -0, a quotient that is no Smi), since a Number division takes the float path for all three.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
 import { GC_EXTERNS, writeBarrier } from './gc.ts';
@@ -33,7 +34,9 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
-  'AbortScratch'] as const;
+  'AbortScratch',
+  // the strings of one code unit below 256 (CTK-JS-007: runtime/strings.rtq StringFromCharCode)
+  'SingleCharacterStrings'] as const;
 /** runtime/math.rtq's image objects: mathtables.ts registers them (not in IMAGE_OBJECTS, for which builtins.ts
  * registers a provider of its own) */
 export const MATH_IMAGE_OBJECTS = ['TwoOverPi', 'NPio2HighWords', 'PiOver2Chunks', 'MathScratch', 'MathRandomState'] as const;
@@ -115,6 +118,10 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
     return undefined;
   },
   TaggedSize: rt => rt.int32(rt.tagging.fieldSize),
+  // the byte offset of a FixedArray's first element (runtime/ics.rtq: the handlers of inline caches)
+  FixedArrayObjectsOffset: rt => rt.int32(fieldOffset('FixedArray', 'objects', rt.tagging)),
+  // whether TK_CHECKS built the runtime: its asserts (runtime/ics.rtq)
+  RuntimeChecks: rt => rt.int32(tk.checks() ? 1 : 0),
   IsRootMap: (rt, [map]) => rt.b['i32.lt_u'](rt.address(map), rt.int32(LAYOUT.allocationStart)),
   // the root stack, for calls whose arguments are counted at run time (Function.prototype.apply, bound functions)
   ReserveRootStack: (rt, [n]) => rt.reserveRootsDynamic(n),

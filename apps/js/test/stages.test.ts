@@ -11,10 +11,10 @@ import type { Program, StagesFile } from '../src/index.ts';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'trace-repl');
 
-function stagesOf(listing: string, source: string, file: string): { program: Program; doc: StagesFile } {
+function stagesOf(listing: string, source: string, file: string, ics = true): { program: Program; doc: StagesFile } {
   const program = importProgram(listing, source);
   const { module, skipped } = translate(program);
-  return { program, doc: recordStages({ program, module, skipped, listing, source: { file, text: source } }) };
+  return { program, doc: recordStages({ program, module, skipped, listing, source: { file, text: source }, ...(ics ? {} : { ics: false }) }) };
 }
 
 /** a program of test/fixtures/trace-repl/, with its listing and source */
@@ -26,6 +26,12 @@ const fixtureProgram = (name: string) => ({
 const mandel = (() => {
   let got: ReturnType<typeof stagesOf> | undefined;
   return () => (got ??= stagesOf(readFileSync(join(FIXTURES, 'mandel-900.listing'), 'utf8'), readFileSync(join(FIXTURES, 'mandel-900.js'), 'utf8'), 'mandel-900.js'));
+})();
+/** mandel compiled without inline caches: its global loads call LoadGlobal, which mid's inliner copies (CTK-JS-007:
+ * with the caches, a global load calls only its miss handler, on a cold path that is not inlined) */
+const mandelGeneric = (() => {
+  let got: ReturnType<typeof stagesOf> | undefined;
+  return () => (got ??= stagesOf(readFileSync(join(FIXTURES, 'mandel-900.listing'), 'utf8'), readFileSync(join(FIXTURES, 'mandel-900.js'), 'utf8'), 'mandel-900.js', false));
 })();
 
 /** the instructions of each function, by its key: what a site must name */
@@ -91,7 +97,7 @@ test("every ign op with a feedback slot is at its instruction, and the slot is V
 });
 
 test("an inlined builtin's copy is charged to the call's instruction", () => {
-  const { doc } = mandel();
+  const { doc } = mandelGeneric();
   // the top level's `LdaGlobal [3], [0]` (console) at offset 21: LoadGlobal is inlined (point's arithmetic, once
   // GenericAdd's inlined copy, is doubles since CTK-JS-013 and calls nothing)
   const top = doc.stages.filter(s => s.track === 'mid' && s.fn === '#496eb512800b');

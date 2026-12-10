@@ -130,6 +130,8 @@ if (cmd === 'bytecode') {
     return {
       ...(file ? { profile: readProfile(readFileSync(file, 'utf8')) } : {}),
       ...(bail ? { bailouts: bail === 'all' ? ('all' as const) : { seed: Number(bail) } } : {}),
+      // --no-ics: property access through the generic builtins alone (CTK-JS-007's caches off, for comparisons)
+      ...(flag('--no-ics') ? { ics: false } : {}),
     };
   };
   const gcOptions = () => ({ interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined });

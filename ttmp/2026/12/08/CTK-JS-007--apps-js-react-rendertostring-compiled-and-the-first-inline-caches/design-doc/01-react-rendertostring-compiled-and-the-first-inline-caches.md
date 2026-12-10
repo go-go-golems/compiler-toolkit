@@ -1,5 +1,5 @@
 ---
-Title: React renderToString compiled, and the first inline caches
+Title: Objects and properties at V8's speed - inline caches, map-checked access from profiles, and what React needs
 Ticket: CTK-JS-007
 Status: active
 Topics:
@@ -10,6 +10,16 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: apps/js/runtime/ics.rtq
+      Note: The miss handlers, entries, handlers and the prototype epoch (§5.2-§5.5)
+    - Path: apps/js/src/ics.ts
+      Note: The inline sequences of the cache ops in mid (§5.2-§5.7)
+    - Path: apps/js/src/whole.ts
+      Note: accessPlan (§5.6), the cache ops in tjs, the feedback vector in compileWhole
+    - Path: apps/js/corpus/shapes.js
+      Note: The caches' invalidation cases (§7)
+    - Path: apps/js/bench/props.js
+      Note: The object kernels added for this ticket (props, sched, nbody, arrays; §3.2)
     - Path: ttmp/2026/12/08/CTK-JS-007--apps-js-react-rendertostring-compiled-and-the-first-inline-caches/sources/census/README.md
       Note: The census of the seven probes (library calls, syntax run, bytecodes used), the evidence of §3
     - Path: ttmp/2026/12/08/CTK-JS-007--apps-js-react-rendertostring-compiled-and-the-first-inline-caches/scripts/03-bytecodes-used.sh
@@ -19,336 +29,287 @@ RelatedFiles:
     - Path: tools/bench/README.md
       Note: The benchmark runner and its protocol, which timing returns through
 ExternalSources: []
-Summary: "CTK-JS-007's design: what React 19's renderToString still needs after CTK-JS-003 to CTK-JS-006 (from a census of its library calls, run syntax and bytecodes: nothing in the library, four bytecodes CTK-JS-001 translates, and integration), feedback vectors per function in the image, data-driven inline caches for named loads (monomorphic, polymorphic, megamorphic, with a prototype epoch) and for global loads (property cells), and the timing protocol that returns with this ticket."
-LastUpdated: 2026-12-09T00:45:00-05:00
-WhatFor: "The design of CTK-JS-007, written before its code; it refines CTK-JS-002 design-doc/01 §5 (CTK-JS-007's row) and the tjs document's step 9."
-WhenToUse: "Before building or reviewing the React rung compiled, feedback vectors, inline caches, or the first timing of compiled JavaScript."
+Summary: "CTK-JS-007 as rebuilt on 2026-12-10, after React runs compiled (CTK-JS-011) and profiles and guarded code exist (CTK-JS-014): property access through inline caches whose entries live in one feedback vector per program, the profile choosing each site's entries and kinds (S6), a prototype epoch with marked objects for prototype and dictionary holders, global loads through the global dictionary's slots, inline elements and length, charCodeAt inline; decisions D4 (learned entries, not image-constant maps) and D5 (deferred, measured); the plan, the measurements and what is left."
+LastUpdated: 2026-12-10T02:00:00-05:00
+WhatFor: "The design of CTK-JS-007 as built (2026-12-10); its first version (2026-12-08, React compiled and the first inline caches) is summarized in §13."
+WhenToUse: "Before changing how compiled code reads or writes properties, elements, globals or string characters, or the runtime's shape changes (runtime/ics.rtq's epoch)."
 ---
 
-# React renderToString compiled, and the first inline caches
+# Objects and properties at V8's speed: inline caches, map-checked access from profiles, and what React needs
+
+This document was rewritten on 2026-12-10, when the ticket was rebuilt. Its first version (2026-12-08) planned React's
+`renderToString` compiled and the first inline caches; React now runs compiled (CTK-JS-011), and profiles with guarded
+code exist (CTK-JS-014). §13 says what of the first version still holds.
 
 ## 1. Purpose and the user's request
 
-This ticket ends the sequence CTK-JS-001 to CTK-JS-007 with its largest program: React 19's server renderer,
-`renderToString`, compiled whole and run natively with node's output. It then starts the roadmap's step 9 ("feedback
-and inline caches", the milestone 1 guide §1.3) with its first part: **feedback vectors** (per-function arrays of what
-each operation has seen) and **inline caches** (fast paths in compiled code that reuse a previous lookup's result when
-the object has the same map). And timing comes back.
+After CTK-JS-013 and CTK-JS-014, compiled numeric code is at V8's level (uu: ours-pgo ÷ node 1.148; bling 0.996). The
+gap is objects, properties, strings and closures. This ticket makes property access fast: CTK-JS-012's S6
+(map-specialized access from profiles) and S8 (elements kinds, decision D5), with the inline caches the first version
+designed for code compiled without a profile, then string and closure fast paths as far as time allows.
 
-The user's request, 2026-12-08: "can we compile ign tough?", "exactly, lower ign into mid and then generate native
-code / wasm", "how would you break this into tickets?", then "ok, create the tickets and their design docs, and then
-send off agents to build them (and have them keep diaries and all)", and "we don't care about timing for any of this
-work, only once significantly bigger packages start working". React is the significantly bigger package: its bundle is
-346 KB and its render runs 74 compiled functions over Maps, Sets, symbols, regular expressions and ropes. So this
-ticket is where timing returns, against the ign interpreter and node (the ticket's index), and where the first speed
-work (inline caches) is justified by measurement.
-
-This document refines the shared architecture (CTK-JS-002 design-doc/01) §5 (CTK-JS-007's row: "what React's
-`renderToString` still needs; the first inline caches"; done when "React `renderToString` runs compiled, natively,
-with node's output") and §3.2 ("Mixing the two … is step 9's policy … not part of these tickets except where CTK-JS-007
-starts inline caches"). It builds on the designs of CTK-JS-003 to CTK-JS-006.
+The coordinator's brief (2026-12-09), with the user's direction on testing (2026-12-10): "minimal testing during
+development, just enough to move forward, and bigger testing load at the end." The brief's order: update this design,
+shape-specialized access from profiles, inline caches for unprofiled code, elements kinds, then string and closure fast
+paths; measure first, then build; one baseline timing before the first code change and one after the last.
 
 ## 2. Where this starts
 
-After CTK-JS-006: whole programs compiled (CTK-JS-003), the object model in V8's shape with maps, descriptors, field indices
-and dictionary mode (CTK-JS-004), a moving collector with a stress mode (CTK-JS-005), regular expressions, JSON, Map, Set,
-Symbol and iteration (CTK-JS-006); ms, cookie, semver, picomatch and acorn compiled natively with node's output. Every
-property access in compiled code is a call of a generic builtin (`GetProperty`, CTK-JS-003 §5.10), which in fast mode
-scans the receiver map's descriptors linearly (CTK-JS-004 §5.2). ign keeps, on every op that V8 gives a feedback slot,
-the slot's number in the attribute `slot` (`src/ir.ts`: "Nothing reads it yet; the optimizing tier will find the
-recorded types by it"). CTK-JS-004's `PrototypeInfo` has an unused `validityCell`. CTK-JS-001's ladder has React as its top
-rung, running on the ign interpreter with node's output.
+- **Whole programs** compile every function through tjs to mid; every property access is a call of a generic builtin
+  (`GetProperty`, `JSSetNamed`, `JSDefineOwn`, `JSGetKeyed`, `JSSetKeyed`, `LoadGlobal`), which scans the receiver's
+  map's descriptors, walks the prototype chain, and for dictionary-mode objects (the global object, every built-in
+  object, acorn's prototypes) probes a hash table.
+- **The object model** (CTK-JS-004): maps with descriptor arrays, transitions, in-object and out-of-object fields
+  (field f < n in-object at `instanceSize - 8(n - f)`, else slot `f - n + 1` of the PropertyArray), dictionary mode,
+  `PrototypeInfo` with an unused `validityCell`, elements packed, holey or dictionary (no Smi or double kinds).
+- **The collector** (CTK-JS-005) moves heap objects, maps included; image objects never move, and stores into them
+  take the write barrier so that the collector updates their pointers into the heap.
+- **Profiles** (CTK-JS-014) record, per load and store slot, the receivers as map paths (host objects' keys), the
+  holders (`own`, a prototype's name, `absent`), a constant a load always gave, megamorphic sites; per keyed slot the
+  key kinds, holes and out-of-bounds. Guarded code narrows values a profile proves and bails out to a cold generic
+  region of the same function.
+- **React** (the ladder's top rung) runs compiled on mid, Wasm and native with node's output (CTK-JS-011).
 
 ## 3. Problem and evidence
 
-### 3.1 What React's render still needs, after CTK-JS-003 to CTK-JS-006
+### 3.1 What the kernels show
 
-Three surveys of the React probe (`react.js` among CTK-JS-001's probes: two components, a list of two items,
-`renderToString`), each kept with its script (`sources/census/README.md`):
+The twelve CTK-JS-008 kernels have no property-heavy code; four were added (`apps/js/bench`, each printing a checksum
+checked against node): `props` (fields of literals and of `new Point`, one site seeing both), `sched` (a Richards-like
+scheduler: constructors, methods on prototypes, `Object.create` inheritance, linked packets), `nbody` (double fields
+updated in place) and `arrays` (a sieve over small integers, prefix sums over doubles). The baseline (bling, before
+any change; `sources/timing/ctk-js-007-bling-before.md`), ours ÷ node: props 79.2, sched 72.5, nbody 83.1, arrays 8.9,
+strbuild 8.6, numstr 5.3, closures 6.6 (4.4 with a profile), strsearch 1.9. Node's TurboFan inlines and escape-analyses
+props' objects away; Sparkplug (V8's baseline with inline caches) is 3.6× to 4× faster than ours on them.
 
-**Library calls** (`scripts/01-library-census.cjs`, node 24.18.0; calls made from the program): every function React
-calls is already in a ticket's design. (Counts regenerated after the review of PR #41 found the census's caller
-filter looked at its own wrapper's frame, so node's own calls were counted too: `toString` 7, three `call`s and one
-`bind` were node's.)
+### 3.2 Where the time goes, measured
 
-| Calls (count) | Ticket |
-|---|---|
-| `String.prototype.charCodeAt` 39, `slice` 5, `indexOf` 1; `Function.prototype.call` 14; `Object.prototype.hasOwnProperty` 16; `Error()` 2; `console.log` 1 | CTK-JS-003 |
-| `Array.prototype.push` 22, `splice` 5, `map` 1; `Array.isArray` 3; `Array()` 2; `Math.clz32` 16; `Object.assign` 2, `freeze` 2, `defineProperty` 2; `Function.prototype.bind` 1; `String.prototype.split` 1 (a string separator) | CTK-JS-004 |
-| `Symbol.for` 45; `Map` 9 made, `set` 82, `get` 6, `forEach` 2; `Set` 8 made, `add` 72, `clear` 10, `forEach` 11, `delete` 1; `RegExp.prototype.exec` 11, `test` 2, `RegExp()` 1; `Array.prototype[Symbol.iterator]` 2 | CTK-JS-006 |
+Micro-programs (laptop, 2M iterations, native, `scratch time.ts`, ms; before → with caches → with caches and a profile):
 
-**Syntax run** (`scripts/02-executed-syntax.cjs` over V8's block coverage): of react-dom-server-legacy's 184 functions,
-50 run; their run blocks contain `try` 7, `finally` 3 (CTK-JS-003), `switch` 9, template literals 10, `new` 19 (CTK-JS-004),
-`in` 6, `delete` 1, for-in 1 (CTK-JS-004), regular-expression literals 11 (CTK-JS-006), no class, generator, `async` function,
-spread or for-of. The rope matters: the renderer's destination is `push(chunk) { null !== chunk && (result +=
-chunk); }` (react-dom-server-legacy.node.production.js line 6661, run 30 times by the probe).
+| what | before | caches | + profile |
+|---|---:|---:|---:|
+| two field loads of one object | 84 | 40 | 15 |
+| a method call through a prototype | 145 | 64 | 39 |
+| an object literal of three properties | 303 | 187 → 75 (definitions cached, §5.4) | 75 |
+| `new Point(x, y)` | 226 | 84 | 81 |
+| `{}` alone | 87 | 35 with a 16 MiB first heap (§5.8) | |
 
-**Bytecodes** (`scripts/03-bytecodes-used.sh`, node 22.23.5, `sources/census/bytecodes-used.txt`): the bundle's
-functions that node compiled while running the probe are 74, using 121 distinct bytecodes (wide forms merged). All but
-four are translated today; the four are `CreateCatchContext` (17), `SetPendingMessage` (35), `CreateArrayLiteral` (9)
-and `ReThrow` (9), all in CTK-JS-001's scope (catch contexts, handler tables, array literals). Beside them, CTK-JS-001's
-literal boilerplates (`CreateObjectLiteral` 59). The most frequent bytecode is `GetNamedProperty` (1348 static
-occurrences), then `SetNamedProperty` (426), `DefineNamedOwnProperty` (188) and `LdaGlobal` (159).
-
-So React's render needs **no library function outside CTK-JS-003 to CTK-JS-006 and no bytecode outside CTK-JS-001**. What this
-ticket does for React is integration, of a kind the earlier tickets did not meet: a program whose run functions
-contain 357 `CreateClosure` instructions (each a function literal with its own shared function info) while 74
-functions have IR (the others become CTK-JS-003's stubs: a call of one is a visible error, not a wrong result), whose
-module initialization builds large tables (React's attribute and tag tables, Maps and Sets of
-strings), and whose render allocates and recurses through the collector under stress. React programs other than the
-probe may need more (`useId` formats with `toString(32)` at line 3430, not run by the probe: CTK-JS-006 §5.7); those are
-taken as the ladder's React drivers show them.
-
-### 3.2 Why inline caches, and which
-
-Under the baseline policy, `o.x` is a call of `GetProperty`, which loads the map, scans its descriptors comparing keys,
-decodes the details and loads the field: tens of instructions and a call for each of React's 1348 named loads, where a
-cache that remembers "for this map, the field is at offset k" needs a compare and a load. V8's baseline tier (Sparkplug)
-and its interpreter both rely on such caches. Named loads are the most frequent operation (above) and global loads
-(`LdaGlobal`, 159) the next kind that the lookup structure makes slow (the global object is a dictionary, CTK-JS-003).
-They are the two caches this ticket builds; stores are designed (§5.6) and built if the measurement of §5.8 shows
-them worth it.
+A load through `GetProperty` costs a call, a descriptor scan and root-stack traffic around the call; a cache hit is a
+map compare and a load. What remains after the caches is allocation (an object about 17 ns, a HeapNumber about 8 ns
+with the 16 MiB heap) and, on nbody, a new HeapNumber for every double stored into a field (§5.9, D5).
 
 ## 4. Principles
 
-1. **Inline caches are data, not code.** Our code is compiled ahead of time; nothing generates code at run time
-   (step 11 of the roadmap). An inline cache is therefore a fixed sequence in the compiled code that reads a
-   *feedback slot* and either takes the cached path or calls a miss builtin that updates the slot. This is how V8's
-   interpreter and Sparkplug use their caches (data handlers in feedback vectors).
-2. **A cache never changes what a program computes.** Every fast path checks its condition (the receiver's map, the
-   prototype epoch, the cell's validity) before using the cached result, and falls back to the generic builtin. The
-   gates are unchanged: correct output on every engine, under the collector's stress mode.
-3. **Feedback is V8's shape** (slots indexed by ign's `slot`, states uninitialized, monomorphic, polymorphic,
-   megamorphic), because step 9's speculation policy and step 10's optimizing compiler read it.
-4. **Timing is reported, not gated**, measured with the repository's protocol (tools/bench, uu's reserved CPU),
-   recorded in the diary; a slowdown is a finding to explain (AGENTS.md).
+1. **One mechanism for profiled and unprofiled code.** A site's compiled code compares the receiver's map with entries
+   filled at run time; the profile decides how many entries a site has and which kinds of access its code handles,
+   not which map it expects (D4).
+2. **A miss is local.** A map that no entry holds calls the miss handler, which does the generic access, updates the
+   entries, and returns to the same compiled code: a miss never sends the rest of the function into the generic
+   region (§6).
+3. **A cache never changes what a program computes.** Every entry is checked before it is used; entries that depend
+   on more than the receiver's map are checked against the prototype epoch, which every shape change of an object an
+   entry relies on increments.
+4. **Small where unused.** Megamorphic sites and sites a profiled training run never reached stay a call of the
+   generic builtin. Code without a profile gets four entries per site, the first tested inline for an own field: the
+   miss handlers test every entry before they look anything up (§5.1), so the other maps and the holders cost a call
+   but no lookup. Measured: with one entry, the polymorphic sites of props and sched missed on every other access (uu:
+   props 74× node unprofiled, 24× with a profile); with four inline and every kind, React's mid grew six times (the
+   miss handlers were inlined into every site) and its native compile went from 20 s to 507 s (laptop).
 
-## 5. Interfaces
+## 5. Interfaces (as built)
 
-### 5.1 React compiled whole
+### 5.1 The feedback vector
 
-The React rung of CTK-JS-001's ladder (the bundle of react.production.js, react-dom-server-legacy.node.production.js and
-the driver) is compiled whole by `run --engine native|wasm|mid` (CTK-JS-003 §5.9). The work, in order:
+One image FixedArray per program (`compileWhole`), four words per entry: the receiver's **map**, the **handler** (a
+Smi), the **holder** word (an object, a map, or a constant) and the **epoch** the entry was made at (a Smi). A site
+owns `entries` consecutive entries (1 to 4); global loads own one. An empty entry's map word is Smi 0. The vector is in
+the image, so it never moves and compiled code addresses an entry as a constant; the maps it holds move with the
+collector, which updates them through the write barrier of the miss handler's stores (rtq stores into a FixedArray
+take it). The vector holds maps strongly (V8's are weak; open question 3).
 
-1. **Translation**: every function with IR translates to tjs (after CTK-JS-001's four bytecodes and literals); `--stats`
-   lists any refusal.
-2. **Module initialization**: the bundle's module functions (react, react-dom, react-dom-server-legacy) run at startup, building their tables. Every builtin they
-   call is in CTK-JS-003 to CTK-JS-006; a missing one is an `Abort` naming it (CTK-JS-003 §5.8) or a `TypeError` from calling
-   `undefined`, both visible.
-3. **The render** under `--gc-interval 1 --verify-heap` (CTK-JS-005), on every engine.
-4. **Scale**: the module has the runtime of four tickets merged in (CTK-JS-003 §5.9). If mid's optimizer or the Wasm
-   module grows past what the gate tolerates, the remedy is removing unreachable runtime builtins before
-   optimization (mid's `removeDeadFunctions`, which apps/c already uses), not a separate runtime module.
+Handler bits (runtime/ics.rtq): 1 the value is in the base's properties store (PropertyArray or NameDictionary); 2 the
+base is the holder word, not the receiver; 4 the value is the holder word (a constant: `undefined` for a property found
+nowhere); 8 an addition (the holder word is the map after it); 16 the receiver must be the holder (a dictionary-mode
+receiver: its map does not identify it). Bits 8 and up: the field's byte offset in the base or its store.
 
-### 5.2 Feedback vectors
+A site's compiled code tests its first `inline` entries (§5.6); the miss handlers (`LoadICMiss`, `StoreICMiss`,
+`DefineICMiss`, never inlined) first test all of the site's entries and apply a matching one (`LoadICHit`,
+`StoreICHit`), and only then look the property up and fill an entry.
 
-A **feedback vector** holds the feedback slots of one function. V8 gives each closure-creation site one (through a
-feedback cell on the function); here each **shared function info** has one, allocated in the image at compile time,
-since an ign function has one closure site:
+### 5.2 The prototype epoch and marked objects
 
-```
-class SharedFunctionInfo { …; feedback: FeedbackVector | Undefined; }    // CTK-JS-003's SFI, one field more
-class FeedbackVector extends FixedArray {}
-// objects[2·s] and objects[2·s + 1]: the two words of slot s (ign's `slot` numbers, which are V8's)
-```
+RuntimeState slot 2 holds the **prototype epoch** (a Smi, starting at 1). An entry with bit 2, 4 or 8 is valid while
+the epoch equals its own. The objects such an entry relies on (the holder, every object between the receiver and the
+holder, a dictionary-mode receiver) are **marked** by the miss handler before it reads the epoch (`MarkPrototype`: a
+fast-mode object gets a prototype map of its own, V8's OptimizeAsPrototype; a dictionary-mode object's own map gets the
+prototype-map bit; an object with a root map cannot be marked, and the entry is not made). `ShapeChanged(o)`, called
+before every shape change of a receiver (a property added, deleted or reconfigured, a dictionary entry added or
+removed, the map replaced by `setPrototypeOf` or `preventExtensions`, normalization), increments the epoch when `o` is
+marked or is the global object. Values are read from the holder when the entry is used, so writing a property's value
+changes no shape and invalidates nothing.
 
-Two words per slot, as V8's `FeedbackVector` lays out its IC slots: *feedback* and *extra*. Slot kinds come from the
-op: `get_named` a load slot, `global_get` a global-load slot, `set_named` and `define_own` store slots, the others are
-left uninitialized until step 9 uses them. The vector's address is an image constant, so compiled code reaches a slot
-with no load. Stores into a vector go through CTK-JS-005's write barrier (the vector is in the image, the maps it holds
-may be in the heap and move: the collector updates the slots like any other image field).
+This replaces both the first version's global epoch on every prototype change and V8's validity cells per chain: a
+change of an object no entry relies on costs nothing, and the check is one compare. CTK-JS-004's `validityCell` stays
+unused.
 
-### 5.3 The named-load cache
+### 5.3 Loads (`named_load`)
 
-**States of a load slot** (feedback, extra):
+Inline, per entry: Smi check, map compare; an own field (no epoch: the map fixes the layout) in-object or through the
+property array; a holder's field or dictionary slot, or a constant, behind the epoch compare. A load of `length` first
+tests for a string (its length, a Smi) and an array (its `length` field), since an array's `length` is a native
+accessor no entry caches. The miss handler `LoadICMiss` fills an entry (`UpdateLoadIC`, which calls no JavaScript) and
+returns `GetProperty`'s result.
 
-| State | feedback | extra |
-|---|---|---|
-| uninitialized | `the_hole` | `the_hole` |
-| monomorphic | a map | its handler |
-| polymorphic (2 to 4 maps) | a FixedArray of (map, handler) pairs | `the_hole` |
-| megamorphic | the root symbol `megamorphic_symbol` | `the_hole` |
+### 5.4 Stores and definitions (`named_store`)
 
-**Handlers.** A handler says how to load the property from an object of that map. It is a Smi (a *data handler*, V8's
-`LoadHandler` encoding, simplified) or a `LoadHandler` object for lookups that go through the prototype chain:
+Entries for an own writable data field (stored with the write barrier) and for an **addition** in-object: the map
+before, the map after (the transition the generic store made), the new field's offset; compiled code stores the map and
+the field. An assignment's addition is valid while the epoch holds (no prototype gained a setter or a read-only
+property of the key; the chain is marked); a definition (object literals, `define_own`) consults no prototype and
+needs no epoch. Definitions also cache an own plain data field (attributes 0): a literal whose value is computed is
+defined twice (the boilerplate's `undefined`, then the value), and without that entry every second definition missed.
+Stores into marked or dictionary-mode receivers are not cached.
 
-| Smi handler: bits 0–2 kind | bits 3– |
+### 5.5 Globals (`global_load`)
+
+One entry: the global object's own data property's dictionary slot, valid while the epoch holds (the global object
+counts as marked: adding, deleting or reconfiguring a global, or the dictionary growing, increments the epoch; writing a
+global's value does not). This is the first version's property cell without a new object kind: the slot is the cell.
+Global stores stay generic (no kernel writes globals in a loop).
+
+### 5.6 What the profile decides (S6: `accessPlan`)
+
+| profile of the site | compiled |
 |---|---|
-| 0: in-object field | byte offset in the object |
-| 1: out-of-object field | index in the property array |
-| 2: native accessor (CTK-JS-004's `AccessorInfo` id) | the id |
-| 3: not found (the result is `undefined`) | — |
-| 4: slow (use the generic builtin; a dictionary-mode receiver, an `AccessorPair`, an interceptor-like case) | — |
+| no profile for the program | four entries, the first inline: loads an own field inline, the rest (other maps, holders, constants) from the miss handler's test of the entries; stores own fields and additions |
+| profiled program, the site never ran, or megamorphic | the generic builtin call alone |
+| k receiver maps (plus 2 entries for strings) | min(4, k) entries |
+| holders `own` / a prototype / `absent` | own fields and holders / holders / constants |
+| `length` on strings only | the string test alone |
+| loads with result kinds | as before (CTK-JS-014): the result guarded and narrowed after the load |
 
-```
-class LoadHandler extends HeapObject { smiHandler: Smi; holder: JSObject; epoch: Smi; }   // @8, @16, @24
-// the property was found on `holder`, a prototype; valid while the global prototype epoch equals `epoch`
-```
+What the brief asked and what was built instead: map guards against maps known at compile time, at offsets known at
+compile time, with failed guards resuming in the generic region. Built: map compares against entries learned at the
+first miss, offsets in the entry, misses handled locally. D4 says why; §6 the trade-offs.
 
-**The prototype epoch.** A global counter (an i32 global) that every shape change of an object whose map has the
-prototype-map bit (CTK-JS-004 §5.4) increments: adding, deleting or reconfiguring a property, changing its prototype, and
-any store into a dictionary-mode prototype (whose map does not change). A cached prototype-chain lookup is valid while
-the epoch is unchanged and the receiver's map is the cached map (the map fixes the receiver's own properties and its
-prototype). V8 invalidates more precisely, with a validity cell per prototype chain (CTK-JS-004's unused `validityCell`);
-a global epoch invalidates every prototype cache whenever any prototype changes, which happens mostly during module
-initialization (React's prototypes are built once). The cell is the refinement if timing shows epoch churn.
+### 5.7 Elements, `length` and characters
 
-**The fast path** compiled for `load_named {key, slot}` on receiver `o` (mid, after lowering):
+- `keyed_load`, `keyed_store` (no entries): an int32 or Smi index, a JSObject whose map's elements kind is packed or
+  holey, the index below the elements store's length (the elements past an array's length are holes), a load that is
+  not a hole, or a store over an element that is there. Anything else calls `JSGetKeyed`/`JSSetKeyed`. An index the
+  static types prove int32 is passed unboxed.
+- `char_code_at` (a call `s.charCodeAt(i)` whose callee is a load of `charCodeAt` from its receiver): when the callee is
+  `String.prototype.charCodeAt`'s JSFunction (an image constant), `s` a sequential string or a flattened cons string
+  and `i` in range, the code unit inline; else the call.
 
-```
-if o is a heap object:
-  m  = load o.map
-  fb = load vector[2·slot]                        // an image address + constant offset
-  if m == fb:
-    h = load vector[2·slot + 1]
-    if h is a Smi with kind 0:  r = load o + (h >> 3) - 1                   → done
-    if h is a Smi with kind 1:  r = load o.properties.objects[h >> 3]       → done
-r = call LoadIC_Miss(o, key, vector, slot)        // cold; the generic lookup, then the state update
-```
+### 5.8 The runtime around it
 
-Only the monomorphic field cases are inline; every other state and handler goes through `LoadIC_Miss`'s rtq code,
-which handles polymorphic arrays, prototype handlers, accessors and the megamorphic cache before doing the generic
-lookup. This keeps the compiled sequence short and the logic in one rtq builtin.
+`StringFromCharCode` returns the image's string for a code unit below 256 (V8's single character string table). The
+heap's first space is 16 MiB (4 before): collections were a third of an allocation's cost in allocation-heavy loops.
+`{}` and object literals of at most four properties allocate inline when the caches are on (`empty_object`: the `{}`
+map is an image constant, the object's instance size known at compile time, its slots Smi 0), as AllocateEmptyObject
+does, without the call. `new F(...)` with the caches on tests F inline (a JSFunction, a constructor, not a builtin,
+new.target F, its initial map made): the receiver is allocated inline from the initial map and F called through
+CallFunction; anything else, the first `new` of F included, calls Construct.
 
-**LoadIC_Miss** (rtq): looks the property up generically (CTK-JS-004's `GetProperty`), computes the handler for the
-receiver's map (a field, a native accessor, not found on a chain of fast-mode maps, a prototype holder with the
-current epoch, or slow), and moves the slot uninitialized → monomorphic → polymorphic (up to 4) → megamorphic. A
-deprecated map (CTK-JS-004 §5.1) is never cached.
+### 5.9 Decisions
 
-**The megamorphic cache** is V8's *stub cache*: one global table of 1024 (map, name, handler) entries in the image,
-indexed by a hash of the map's address and the name's hash. Hashing an address is acceptable here only because the
-table is **cleared after every collection** (CTK-JS-005 moves maps): a rule CTK-JS-005's collector carries out through an
-after-collection hook this ticket adds.
+> **D4 (decided here): expected maps are learned into per-site entries at run time, not built into the image.** The
+> profile's map paths name host objects' keys: they do not say how many in-object slots our root map has (a literal of
+> more than four properties, a constructor's `expectedProperties`), nor which class lays the object out (a Map, a
+> RegExp, an arguments object), so a compile-time offset would need our runtime's rules re-derived from the path; and
+> most profiled maps are made at run time (constructors' initial maps, transitions from `{}`), which D4's first form
+> already gave map cells. A cell filled at the first miss needs no path matching at all and serves code compiled
+> without a profile too. Its cost against an image constant is one load of the entry's map word (and of its handler),
+> which hits the cache; measured, a monomorphic load is a map load, a compare and a field load.
 
-### 5.4 The global-load cache and property cells
-
-The global object is a dictionary (CTK-JS-003 §5.5). This ticket makes its values **property cells**, as V8's global
-object does: each global property's dictionary value is a `PropertyCell` holding the value, and deleting the property
-or making it an accessor stores `the_hole` in the cell (V8's invalidation) before removing the entry.
-
-```
-class PropertyCell extends HeapObject { value: Object; name: Name; }   // @8, @16
-```
-
-A global-load slot holds the cell (feedback) once the name has been found. The fast path is: load the slot; if it is a
-`PropertyCell`, load its value; if that is not `the_hole`, done; else call `LoadGlobalIC_Miss`. The miss looks the name
-up (CTK-JS-003's `LoadGlobal`: dictionary, then `Object.prototype`, then `ReferenceError`), and caches the cell when the
-property is an own data property of the global object. Global stores (`global_set`) go through the cell too, so a
-cached cell always holds the current value.
-
-### 5.5 tjs and the lowering
-
-`load_named` and `load_global` carry ign's `slot`. A compile option, `--ics` (on by default once this ticket lands;
-`--no-ics` gives CTK-JS-004's calls), selects the cached lowering, so the two can be compared on the same program (§5.8).
-Nothing else in tjs changes: the caches are part of a generic op's lowering, not new speculation (that is step 9's
-policy, which reads the same vectors).
-
-### 5.6 Stores (designed, built if measured)
-
-A store slot caches (map before, handler) where the handler is a field store into an existing field (map unchanged)
-or a **transitioning store** (map before → map after, the new field's index, and whether the property array must
-grow, which is not cached). The fast path checks the receiver's map, stores the value (through `StoreTaggedField`'s
-barrier), and for a transition stores the new map. `define_own` in object literals uses the same slots (V8's
-`DefineNamedOwnProperty` feedback). Built in phase E only if §5.8's measurement shows `SetProperty` among the largest
-costs of the React render after the load caches.
-
-### 5.7 Inline-cache statistics
-
-`--ic-stats` builds count, per slot, the fast-path hits and the misses (two i32 counters per slot in a side array),
-and dump at exit the vector states (how many slots uninitialized, monomorphic, polymorphic, megamorphic) and the hit
-rate. They explain timing results; they are not a gate.
-
-### 5.8 Timing returns
-
-The protocol is the repository's (AGENTS.md, tools/bench/README.md): timed runs only through `tools/bench/uu.sh` on
-uu's reserved CPU (and AArch64 on bling, at most 4 cores), never on the laptop; the median of several rounds, each a
-fresh process. tools/bench gains a **js workload family**: for each ladder rung (React first, then the other
-packages), a bench driver that runs the package's work K times after one untimed run (React: rendering a list of 1000
-items K times) and prints a checksum of its output, which the runner checks against node's. The builds:
-
-| Build | What runs |
-|---|---|
-| `node` | node 22.23.5 with its JIT (the speed reference) |
-| `node-jitless` | node 22.23.5 `--jitless` (V8's Ignition interpreter alone: the interpreter reference node has) |
-| `ign` | apps/js's ign interpreter on the host's values (CTK-038) |
-| `ctkjs-wasm`, `ctkjs-wasm-noic` | the whole program compiled to Wasm, on node, with and without inline caches |
-| `ctkjs-native`, `ctkjs-native-noic` | compiled natively (x86-64 on uu, AArch64 on bling), with and without |
-
-Reported: time per iteration for each build, compile time of the compiled builds, code size (Wasm bytes, the shared
-object's text), heap growth (the collector's statistics: collections, bytes copied), and the inline-cache statistics of
-§5.7. The first results go into the diary and the benchmark results CSV (tools/bench's `report`); a slowdown of the
-`ics` builds against the `noic` ones is a finding to explain, not a failure.
+> **D5 (decided here): Smi and double elements kinds and double field representations are deferred to a ticket of
+> their own.** Measured: after the caches, nbody's remaining cost is a HeapNumber allocated for each double stored
+> into a field (75 per step), and arrays' prefix sums one per element stored. Both need a representation that is not
+> a tagged word: double fields need a field representation in the descriptors (with generalization when a non-number
+> is stored, and mutable boxes or unboxed slots the collector skips); double elements need a FixedDoubleArray that every
+> elements builtin (elements.rtq, arrays.rtq, keys, inspect, JSON) handles. That is CTK-JS-004's object model changed
+> throughout, larger than this ticket's remaining scope; the kernels to measure it with now exist.
 
 ## 6. Alternatives considered
 
-| Decision | Alternative | Why not |
+| decision | alternative | why not |
 |---|---|---|
-| Data-driven caches with a fixed fast path | V8's code-generating ICs of the past (a stub per map, patched into the call site) | there is no run-time code generation (step 11); V8 itself moved to data handlers for the interpreter and baseline tiers |
-| One vector per SFI | one per closure-creation site through a feedback cell (V8) | an ign function has one creation site; the cell is the place to add if closures of one function should differ |
-| A global prototype epoch | V8's validity cells per prototype chain | simpler and correct; coarser invalidation, measurable with §5.7's statistics |
-| Monomorphic field loads inline, the rest in the miss builtin | inline polymorphic dispatch | longer compiled code for each of a program's thousands of loads; polymorphism is decided at step 9 by speculation anyway |
-| Stub cache cleared after each collection | hashing maps by a stored hash field | a hash field in every map for a cache that a collection empties cheaply; clearing is V8's behaviour for its stub cache too |
-| Property cells for the global object only | cells for every dictionary-mode object | global loads are the frequent case (`LdaGlobal` 159 in React); other dictionaries are slow by design |
-| Stores designed, built on measurement | stores built unconditionally | the ticket's index names loads; the measurement decides the next cache |
+| entries learned at run time (D4) | maps built into the image from profiled paths | paths do not fix our layouts; run-time maps need cells anyway; no use without a profile |
+| a local miss | a failed map guard bails out to the generic region (CTK-JS-014's mechanism) | a load's result is tagged whatever the map, so nothing after the load depends on the guard; a bailout would run the rest of the function generically for one unexpected map, and a learned entry is empty until its first miss. A bailout pays when later code relies on the check (map checks hoisted or removed): that needs alias classes in mid (CTK-JS-012 §6), not built |
+| one vector per program | one per shared function info (the first version) | the same layout and cost; a program-wide vector is one image object and its entries are numbered at compile time |
+| an epoch with marked objects | V8's validity cells per prototype chain; the first version's global epoch on any prototype change | one compare per check, and a change to an object nothing relies on costs nothing |
+| holder values read at use | constants cached in the entry | writing a method or a constant into a prototype would have to invalidate; reading costs one load |
+| inline elements without entries | keyed caches with maps | the fast path's test is structural (instance type, elements kind, bounds, hole) and needs no state |
 
 ## 7. Invariants and tests
 
-1. **Caches change nothing**: every corpus program and ladder package prints the same output with `--ics` and
-   `--no-ics`, on every engine, and under `--gc-interval 1 --verify-heap` (maps move under the caches).
-2. **State transitions**: an rtq test drives one load slot through every state with objects of 1, 2, 4 and 5 maps,
-   a prototype change between two loads (the epoch), a property deleted from a prototype (the not-found handler must
-   miss), a dictionary-mode receiver (slow), a global deleted and re-added (the cell), and checks each result and
-   state against the generic lookup.
-3. **The heap verifier** (CTK-JS-005) checks feedback vectors: every map in a slot is a live map, every handler
-   well-formed, the stub cache empty after a collection.
-4. **React**: the React rung's output on every engine, natively on x86-64 and AArch64 in the gate.
+1. **Caches change nothing.** Every corpus program prints node's output with and without the caches (`--no-ics`), on
+   mid, Wasm and native, under the collector's stress mode, and with wrong profiles (CTK-JS-014's adversarial ones).
+2. **Invalidation.** `corpus/shapes.js` runs one site each in a loop while what it cached changes: a prototype's
+   property written, deleted, shadowed by `Object.prototype`'s and by an own property, the prototype replaced;
+   dictionary-mode receivers (two at one site); a global deleted and defined again; an addition cached before a setter
+   appears on the prototype; stores into an object frozen afterwards; holes read through `Array.prototype`; `length` of
+   strings, arrays, objects and functions; `charCodeAt` on flat and cons strings, past the end and through another
+   callee.
+3. **The heap verifier** checks the vector like any image object (its maps are live, its cards dirty).
+4. **The kernels** print node's checksums on every build (bench-js check, 17 workloads).
 
-## 8. Phases, in build order
+## 8. The plan, and what was built
 
-- **A. React compiled whole**, without caches (§5.1): the done-when's first half.
-- **B. Feedback vectors and the timing harness**: vectors in the image, `--ic-stats` plumbing, the js workload family
-  of tools/bench; a first timed run of all builds without caches, as the baseline.
-- **C. The named-load cache**: states, handlers, `LoadIC_Miss`, the epoch, the stub cache and its clearing. Timed run.
-- **D. The global-load cache**: property cells, `LoadGlobalIC_Miss`. Timed run.
-- **E. Stores**, if phase D's measurement shows `SetProperty` among the largest costs.
+| step | | status |
+|---|---|---|
+| 1 | this design updated; D4 and D5 | done |
+| 2 | S6: sites shaped by the profile (§5.6), polymorphic up to 4, prototype holders with the epoch, additions, `length` inline | built as §5; a miss is local (§6) |
+| 3 | caches for unprofiled code: loads, stores, definitions, globals | built (§5.3-§5.5); global stores generic |
+| 4 | S8 elements kinds | inline fast elements (§5.7); Smi and double kinds deferred (D5) |
+| 5 | strings and closures | `charCodeAt` inline, the one-character string table, a 16 MiB first heap; the rest left (§10) |
+
+### 8.1 Measurement
+
+CTK-JS-008's protocol: `tools/bench-js/uu.sh LABEL --rounds 5 --builds node,node-sparkplug,ours,ours-pgo,ours-wasm,ours-pgo-wasm`
+on uu, and CTK-JS-008's `01-bling-bench-detached.sh` on bling; one run before the first code change (commit a08c6ed,
+the kernels only), one after the last. Results in `sources/timing/`; the tables in the diary and the pull request.
 
 ## 9. Done when
 
-The index says: React renderToString runs compiled, natively, with node's output. Made concrete:
+- every corpus program, ladder rung and kernel prints node's output on mid, Wasm and native, under the stress mode and
+  with wrong profiles, with the caches on (the default);
+- the narrowed checkpoint passes on x86-64 and AArch64;
+- the before and after timings are in `sources/timing/`, each change explained from the compiled code.
 
-- the React rung of CTK-JS-001's ladder, compiled whole, prints node's output natively on x86-64 (and AArch64 in the
-  gate), on Wasm under node, and under `--gc-interval 1 --verify-heap` on both (mid's interpreter at the ladder
-  suite's interval);
-- the named-load and global-load caches are built, on by default, with the tests of §7 passing in both modes and every
-  corpus program and ladder package unchanged in output;
-- the timing protocol of §5.8 has run on uu (and bling for AArch64) for the React rung and the other ladder packages,
-  with and without caches, and its results are in the diary and the bench results, with each slowdown explained;
-- apps/js's tests pass in both modes; `npm run gate -- pr` (the coordinator's event, AGENTS.md) passes once on the pull request's final tree.
+## 10. Open questions and what is left
 
-## 10. Open questions
-
-1. **Which caches next.** The measurement of §5.8 decides between stores (§5.6), keyed loads (`GetKeyedProperty`, 120
-   static occurrences in React: element loads by Smi index on arrays are the candidate), call-target feedback (for
-   step 9's inlining) and binary-operation feedback (for step 9's speculation).
-2. **Feedback per SFI versus per closure** (§6): revisit when step 9 speculates on feedback, since closures of one
-   function created in different contexts would then share speculation.
-3. **Weak maps in feedback.** V8 holds maps weakly in feedback so that caches do not keep dead maps alive; here they are
-   strong. Measured by heap growth in §5.8; weakness needs CTK-JS-005's ephemeron pass (its open question 5).
-4. **Bigger React programs**: the probe renders two items. A ladder driver that renders a realistic page (hooks,
-   context, `useId`, many elements) will find what the probe does not; this ticket adds one to the ladder once the
-   probe passes, and its gaps are this ticket's open list.
-5. **What the baseline costs against node `--jitless`** is the first question timing answers: whether compiled
-   baseline code is faster than V8's own interpreter on the same bytecode, which tells how much of the remaining gap
-   is the absence of speculation (step 9 and 10) rather than the baseline's generic calls.
+1. **Allocation.** `{}`, small literals and `new F` allocate inline (§5.8); literals of more than four properties still
+   call `JSAllocateObjectLiteral`. `new F` calls F's code through CallFunction (its arguments on the root stack): with F
+   known (statically or from the profile) it could be a direct call, and F inlined, then escape analysis.
+2. **D5** (§5.9): double fields and Smi/double elements, as their own ticket.
+3. **Weak maps in the vector**: maps a vector holds stay alive (V8 holds them weakly); measured heap growth is nil on
+   the kernels, and it needs CTK-JS-005's ephemeron pass.
+4. **Map checks hoisted and removed** need alias classes in mid (CTK-JS-012 §6); with them a failed check could bail
+   out (§6) and the checks of one receiver in a loop could be made once.
+5. **Misses counted (S7)**: the entries already record what a site saw; a training build that dumps them would give
+   profiles of our own maps (CTK-JS-012 D2's training builds).
+6. **Strings and closures**: `String.fromCharCode` and other built-ins called through `CallFunction`, `GenericAdd` of
+   two strings, number-to-string, string building and searching (strsearch is rtq's `indexOf`), closures' allocation
+   and calls (escape analysis) are not done.
 
 ## 11. What this ticket hands on
 
-To step 9 (the speculation policy, tjs §5.2): feedback vectors with load and global states, the slot layout every
-other slot kind will use, the `--ics`/`--no-ics` comparison, the timing harness for compiled JavaScript, and the first
-measurements of where compiled code spends its time.
+The feedback vector's layout and the miss handlers, the epoch and marking rule every later shape-dependent cache uses,
+`--no-ics` for comparisons, four object kernels, and D5's measurements.
 
 ## 12. Changes proposed to the architecture
 
-1. **The global object's values become property cells** in this ticket (CTK-JS-003 built it as a plain dictionary). A
-   change of representation inside the global object only; `LoadGlobal` and `StoreGlobal` keep their interfaces.
-2. **Feedback vectors hang off shared function infos**, not off closures as in V8 (§6).
+1. Every shape change of a receiver calls `ShapeChanged` first (runtime/ics.rtq); a new runtime path that changes a
+   map, a dictionary's keys or attributes, or a prototype must call it too.
+2. The first version's property cells for the global object are not needed: the global dictionary's slot is the cell
+   (§5.5).
+
+## 13. The first version (2026-12-08), in short
+
+It planned React compiled (done by CTK-JS-011), feedback vectors per shared function info (built as one per program),
+monomorphic loads inline with the rest in the miss handler (built with up to four entries inline), a global prototype
+epoch (built as an epoch over marked objects), property cells for globals (§5.5), stores on measurement (built), the
+inline-cache statistics `--ic-stats` (not built) and timing with `--ics`/`--no-ics` builds (`--no-ics` built as a
+compile option; the timed builds are CTK-JS-008's).

@@ -72,6 +72,12 @@ file, move a test down a tier, narrow an input) before it costs every later run.
   finds it, and captures only the programs named). A new corpus program also changes the counts of the tests that
   enumerate the corpus (apps/js: tjs.test.ts's integer functions, test/generic.ts's `COVERAGE` and `COVERAGE_SHARES`): find them
   (`grep -ln "PROGRAMS\|corpus" test/*.ts`) and run them at tier 0, or the checkpoint finds them (CTK-JS-013's r3147).
+- A regression case goes into a corpus program only after it fails there without the fix (`git stash push` the
+  fix, run it with checks on, pop): CTK-JS-007's symbol-key case aborted in a sloppy program and printed the right
+  output in a strict one (symbols.js), whose runtime build differs.
+- Cases that need no new function (top-level code and loops only) can extend an existing corpus program without
+  changing the counts above: a function literal is a new function, a loop at the top level is not (CTK-JS-007's
+  inline-cache cases in shapes.js).
 - A speed ticket also names the compiled-code properties (no call or allocation in a loop, a direct call) and reads
   them from the optimized mid in a test, without running anything (CTK-JS-013's `test/numbers-code.test.ts`: seconds).
 
@@ -219,7 +225,11 @@ from) and once after its last, with the benchmark protocol, through a `timing` r
 bling for AArch64. Between the two, the effect of a change is read without timing, from the compiled code: the calls,
 allocations and guards in a kernel's optimized mid (`npm run js -w apps/js -- mid ../../tools/bench-js/out/js/mandel-2.listing
 point --whole -O`, the path relative to apps/js, where npm runs it; `asm … point#direct --whole` for the machine code), which
-costs seconds. Read the machine code of each kernel's hot loop once before the after run: counting calls in mid misses
+costs seconds. There is no `perf` on the laptop or on uu (`perf_event_paranoid` is 4 on both): to find where a kernel's time goes,
+write micro-programs of one operation each in a loop (a field load, a method call, a literal, `new`, `{}`), compile each
+once to a shared object and run it natively three times (CTK-JS-007's scratch `time.ts`: `compileWhole`,
+`compileNative`, the WASI host), with and without the change and the profile; a run costs seconds after its compile.
+Read the machine code of each kernel's hot loop once before the after run: counting calls in mid misses
 an inline expansion that costs more than the call it replaced (CTK-JS-013's gcd: a saturating truncation expanded into
 branches on x64). `tools/bench-js/uu.sh LABEL --rounds 5 --builds node,node-sparkplug,ours,ours-wasm` is a speed ticket's
 run on uu (about 7 minutes; ign and node-jitless are not what it compares with); its results come back to
@@ -252,3 +262,6 @@ report coverage (the ladder, functions compiled) and do not time.
   into interp-ign-1 … 4 and interp-wasm-1 … 4; generic.test.ts into thirteen files by
   corpus share (the cost is per program, not per engine); the coverage count into three shares with their own
   expected counts. §4.1 and §4.2 name the new files.
+- 2026-12-10, CTK-JS-007: §4.1, a regression case fails before its fix in the corpus program it goes into, and cases
+  without new functions extend a corpus program without changing its counts; §5, no `perf` on the laptop or uu, so
+  micro-programs compiled once and run natively find where a kernel's time goes.

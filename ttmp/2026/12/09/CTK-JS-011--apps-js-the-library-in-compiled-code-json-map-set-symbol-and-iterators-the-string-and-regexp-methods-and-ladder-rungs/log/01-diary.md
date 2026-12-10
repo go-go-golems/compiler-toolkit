@@ -533,3 +533,22 @@ highest peak 2093 MB (gc-native-10) and 2006 MB (gc-native-14), the rest 0.9–1
 uu's per-file times before this split, from r3286's results.jsonl (records' `ms`): whole-1 … 10 took 160–228 s in
 either mode, gc.test.ts 193 s with checks on, generic-coverage-1/2/3 165/166/155 s and generic-optimized-2 154 s with
 checks on; those were the tail.
+
+## Step 13: The checkpoint r3341, a time limit, resubmitted
+
+`npm run gate -- plan checkpoint --base origin/main` (main still 142696c, merged), then `npm run gate -- checkpoint
+--base origin/main --suites <the 35 suites the plan named> --detach` → r3341 on tree ff6c470f (HEAD 9f10710): 864
+items. Before bling's apps/js job ended, the ledger said `711 passed, 1 fail, 152 pending`: test/apps/js @x64 passed
+all 152 items (about 13 minutes on uu); stress/js-gc @arm64 passed; the one failure was stress/js-gc @x64,
+`checks-off/test/stress/gc-native-2.test.ts` (j3347), `✖ numbers.js whole, a collection at every allocation, the heap
+verified: native (106900ms)`: `AssertionError … Expected values to be strictly equal`, standard output cut off after
+the line starting `-1 2147483647 2147483646`, standard error empty.
+
+The cause: runNative (apps/wasm/src/run/native.ts) runs the program with `spawnSync(…, { timeout: opts.timeout ??
+60000 })`, and a signal becomes TRAP_EXIT with nothing on standard error. numbers.js natively under the stress mode
+took over 60 s on uu with many stress files at once (the file passed in 74 s and then 46 s on the laptop). Fixes:
+runWhole takes `timeout` (passed to runNative) and, when a signal stopped the program, adds `native: stopped by
+SIGTERM (the time limit)` to its standard error; the stress tests pass 10 minutes (the suite's own timeout is 25).
+Checked by hand: `runWhole(sum, 'native', { timeout: 1 })` → `{"code":134,"stdout":"","stderr":"native: stopped by
+SIGTERM (the time limit)\n"}`; gc-native-2.test.ts locally: 3 pass, 46 s, 1225 MB. r3341 was failing, so I resubmitted
+(it supersedes r3341).

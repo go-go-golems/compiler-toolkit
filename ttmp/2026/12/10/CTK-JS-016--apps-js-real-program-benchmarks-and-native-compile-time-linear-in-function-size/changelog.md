@@ -9,3 +9,16 @@
 - Design doc written (design-doc/01): ten candidate real programs (nine run compiled today; react-ssr fails), the
   native compile's superlinear passes measured on React and a synthetic function, and a linear replacement per cause.
   Scripts 01–10 and programs/ in scripts/, evidence in sources/, the diary in log/01-diary.md.
+
+## 2026-12-10
+
+- The user's answers to §8: "design questions: go with your recommendations". Q1–Q8 decided as the design recommends
+  (DeltaBlue downloaded only; one native build function with `optimizeMid`; `uses` unordered in toolkit 0.3.0; cold
+  miss paths out of line a separate ticket; no allocator size threshold unless P5 needs one; a `bench-js-programs`
+  suite; react-ssr fixed before it joins; collections reported for the allocating programs). The build starts
+  (log/02-build-diary.md).
+- The user, on testing and compatibility: "minimize test burden in both subagents. things will be tested in full at
+  integration timie, and tests really should be focused on the work at hand to make progress quickly. btw we can break
+  any backwards compatibility that would make the design more elegant / streamlined / composable / consistent". The
+  build's final verdict is one narrowed checkpoint (x86-64, the reached suites with a few real-world C suites); full
+  testing is the coordinator's at integration.

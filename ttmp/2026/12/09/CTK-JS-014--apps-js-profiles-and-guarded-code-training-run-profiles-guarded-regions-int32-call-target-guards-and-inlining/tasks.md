@@ -14,17 +14,20 @@
 
 ## After CTK-JS-013 (PR #54) merges
 
-- [ ] Merge origin/main; timing baseline (uu, bling) before the first guarded-region change
-- [ ] S2: guarded regions with a cold generic region (D3), int32 from the profile, resume frame states, bailout
-      counters, derived-pointer verifier after the optimizer (toolkit)
-- [ ] S4: call-target guards, direct entries for speculated calls, profile-weighted inlining (toolkit)
-- [ ] S3/S5 parts that need a profile (float64 from feedback)
-- [ ] S7: failed-guard counts merged into profiles
-- [ ] mid: value numbering of pure f64 ops (mandel's zr*zr, zi*zi computed once, as TurboFan does), toolkit, own tests
-- [ ] `untag_int32` cold path accepts an int32-valued HeapNumber (CTK-JS-012 §8.1)
-- [ ] each guarded-region change shown with trace-repl's two-variant comparison (apps/js/docs/trace-repl.md §8)
-- [ ] Adversarial profiles (Smi everywhere, doubles everywhere, wrong maps, random, bail-always) on every engine and
-      under the collector's stress mode
-- [ ] ours-pgo builds into the defaults and the gate's bench-js suite
+- [x] Merge origin/main (16c958e); timing baseline before the first guarded-region change (uu 1.432, bling 1.177)
+- [x] S2: guarded regions with a cold generic region (D3), int32 from the profile (where it pays), bailout states
+      with resume blocks, bailout counters (S7)
+- [ ] S2: derived-pointer verifier after the optimizer (toolkit): open (diary step 7)
+- [x] S4: call-target guards (`check_closure`), direct calls of speculated callees, profile-weighted inlining
+      (mid HOT_CALL, maxHotCallee)
+- [x] S3/S5 parts that need a profile: float64 from feedback (`untag_float64`); escape analysis not done
+- [x] S7: failed-guard counts merged into profiles (`--count-bailouts`, `withBailouts`, failed sites not narrowed)
+- [x] mid value numbering of pure f64 ops: not needed (coordinator: gvn already merges them)
+- [x] mid: `x * 2.0` as `x + x`; x64: signed trunc_sat in one cvttsd2si
+- [x] `untag_int32` cold path accepts an int32-valued HeapNumber (CTK-JS-012 §8.1)
+- [x] each guarded-region change shown with trace-repl's two-variant comparison (scripts/03, sources/two-variants)
+- [x] Adversarial profiles (Smis only, doubles only, seeded, every guard failing, seeded failures under gc stress):
+      native and Wasm (TK_CHECKS), `CTK_JS_GUARDED_PROGRAMS=all` against the static compile
+- [x] ours-pgo builds into the defaults and the gate's bench-js suite
 - [ ] Timing after; series training-size sensitivity (train 40000 vs 50000)
-- [ ] Narrowed checkpoint; GitHub Actions
+- [ ] Narrowed checkpoint; GitHub Actions (no runs: the branch has no PR)

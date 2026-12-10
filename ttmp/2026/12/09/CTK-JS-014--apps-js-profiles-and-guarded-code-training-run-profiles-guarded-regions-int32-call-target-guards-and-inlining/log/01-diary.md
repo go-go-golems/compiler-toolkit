@@ -176,6 +176,21 @@ Tier-0 timings (laptop): profile.test.ts 2.5 s (checks off), 4.8 s (TK_CHECKS=1)
 6. A suite of the ticket's own that reads `bench/**` (a test that captures bench kernels) needs it in `inputs.own`
    and `fetch: ['node-22.23.5']`; the playbook's example has neither because its tests do not capture.
 
+7. (S2) A whole program carries the runtime, so a variant of a corpus program costs about 2 s to compile, 3.4 s on
+   mid, 5–6 s natively and 5.4 s as Wasm, almost all of it the runtime's. A test of N variants × M programs ×
+   engines is minutes even for small M. "Compile once" does not cover variants of one program: each needs its own
+   compile. Here: one engine per checks mode (native, or wasm under TK_CHECKS), variants split over three files so
+   the gate runs them side by side, and a cheapest-level file (`guards.test.ts`: narrowing, liveness, the regions'
+   shape over tjs only, 7 s) as tier 0's core. The playbook could name this shape for "variants of compiled
+   programs" and suggest, as a toolkit item, reusing the runtime's compiled code between programs.
+8. A ticket's `.local` gate link makes tools/gate's own tests fail locally (10 failures: the planner's plans differ
+   from the recorded ones, which do not know the ticket's suites); `gate unlink` before running them, or before
+   `plans:update` (which otherwise records the ticket's suite into plans.json: 7168 lines of difference after the
+   merge of #54). The playbook's §3.x on plans.json could say to unlink first.
+9. Variants that change code size by construction (a wrong profile that makes every function hot) found a bug no
+   right profile showed: a quadratic generic region, an assembly too long for the emitter. Adversarial inputs are
+   worth running at tier 0 for a speculation change, not only at the checkpoint.
+
 ## Step 4 — resumed: main's #55 merged; the profiles against V8's feedback
 
 The coordinator, while S1 waited (verbatim): "main now has #55 (82502c2), trace-repl for apps/js, which puts V8's
@@ -289,3 +304,54 @@ after #54.
 - `steps#direct` and `isPrime#direct` are not inlined into `run` (two call sites each, one in the generic region);
   a call there costs a few ns against loops of hundreds: profile-weighted inlining not built (open question).
 - Gate r3222 (`test --base origin/main`, on f0be4f2 + 1c10568): submitted, 1129 items, about 2 h expected.
+
+## Step 7 — trace-repl's two variants, the profiled builds by default, profile-weighted inlining
+
+- trace-repl's ctk captures run `npm run js -- stages` with no flags, so the CLI now reads `$CTK_JS_PROFILE` when
+  `--profile` is absent. `scripts/03-two-variants.sh KERNEL N PROFILE FN…` captures a kernel without and with its
+  profile into one archive and compares the functions per bytecode instruction after mid's optimizer
+  (`03-two-variants.js`, the recipe of apps/js/docs/trace-repl.md §8). First tries: `q.variant` does not exist (the
+  archive is `a`: `a.variant(name)`); a row without a site has no `.site.text` (TypeError), guarded.
+  Results in `sources/two-variants/` (gcd, collatz, primes, closures, fib), for example gcd's `Mod a0, [1]`: 17 → 23 ops,
+  `i32.rem_s: 0 → 1` (the speculative region) beside the static `float64Mod` (now the generic region's); collatz's
+  `MulSmi [3]`: `i32.mul: 0 → 1, i32.mul_overflow: 0 → 1`; fib: no change (int32Pays).
+- The x86-64 code of collatz's steps: `imul eax, edx, 3` and, for the overflow branch, `imul r11d, edx, 3; jo`: the
+  selector's `bro` does the operation again on r11 rather than reuse the result (two instructions per checked op; not
+  changed: the backend's branch cannot define a value).
+- bench-js: the profiled builds are default builds now, and the gate's bench-js suite expects their 13 workloads
+  (`.gate.d/35-suites-bench.ts`, committed 073b6e4; plans.json regenerated without the `.local` link: unchanged).
+  tools/gate's own tests fail locally while my `.local` link is present (10 failures, e.g. "the planner's plans are the
+  recorded ones"); unlinked: 271 pass.
+- Toolkit, commit 4c94c0a: mid's inliner takes callees up to `maxHotCallee` (default 4 × maxCallee) at a call marked
+  `HOT_CALL`; apps/js marks the direct calls of call slots that ran at least HOT times in a speculated function
+  (commit after it). collatz's `steps` and primes' `isPrime` are inlined into run's speculative loop now; closures'
+  `f1` (compose's inner function, with its guards) is still above 160.
+- Gate r3222 superseded by r3248 (the narrowing changes), r3248 by r3260 (HOT_CALL): each `test --base origin/main`.
+- Not built: the derived-pointer check after mid's optimizer (§5.8's gap). After keepRoots the tagged values are
+  reloaded from the root stack, and telling a derived address from any i32 then needs the precise pass's root sets,
+  which the optimizer does not keep. Left open.
+
+## Step 8 — r3260's failures, a remainder of a call, every corpus program under the guarded variants
+
+- Gate r3260 (`test --base origin/main`, HOT_CALL commit) FAILED, 14 of 1129 required items, on both hosts:
+  - `generic.test.ts`: "Expected values to be strictly equal: 117 !== 108" and the coverage `[339, 86, 117]` against
+    `[320, 77, 108]`; `tjs.test.ts`: "86 !== 77". profiles.js (S1) adds 19 functions to the corpus; the counts were
+    never updated (S1's tier 1 did not run these files). Updated, with the history in their comments.
+  - `profile.test.ts` (also js/profiles): the stale-entry test's `assert.notEqual(square(smi profile), square(stale))`.
+    Under int32Pays square's product is a double with or without a profile, so square no longer differs.
+  - js/guarded passed: 77 per checks mode on each host; ladder/js, spec/native, bench, js typechecks passed.
+- Looking at squares under its own profile: `%15 = float64_mod %12, %14` (`%12` square's result, a double by its
+  signature), then `checked_float64_to_int32 %15` and `int32_to_float64` back for `s +=`. A remainder "paid for
+  itself" even when it was computed as fmod. Now a remainder with a call's result as an operand pays only through its
+  uses (narrow.ts). With that, profiles.js's profile changes only `main` (14 `untag_float64`), and the test checks
+  main. Kernels: gcd, collatz, primes, mandel take no call result into a remainder: unchanged.
+- `CTK_JS_GUARDED_PROGRAMS=all` (test/guarded.ts): every corpus program, the reference being the same program
+  compiled without a profile (some programs print an uncaught error where node does not, whole.test.ts's list).
+  The first run's output was lost: `… 2>&1 | grep -E "…|Error" | head -40` let the programs' own "Error" lines fill
+  the 40 and the summary never showed. Rerun with the whole log in the scratchpad.
+- Gate r3302 (test fixes) superseded by r3312 (the remainder change).
+- `CTK_JS_GUARDED_PROGRAMS=all node --conditions=ctk-source --test test/guarded-right.test.ts test/guarded-wrong.test.ts
+  test/guarded-bailouts.test.ts` (native, checks off; started before the remainder change, so on 4c94c0a's narrowing):
+  "ℹ tests 126 … ℹ pass 126 ℹ fail 0 … ℹ skipped 0", 1083 s. Every one of the 42 corpus programs compiles whole and
+  prints the unprofiled compile's output under its own profile, its own profile with gc interval 7, Smis only,
+  HeapNumbers only, a seeded random profile, every guard failing, and seeded failures with gc interval 5.

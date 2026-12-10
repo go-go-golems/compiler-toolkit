@@ -76,11 +76,12 @@ const TESTS: TestSpec[] = [
   // and two more corpus programs (regexps.js, indexed.js) 365 tests, one of them skipped with checks on: 1050 s and 7.1
   // GB on uu (j2955), 1189 s on bling (j2943), and a first job on uu stopped at the 20-minute timeout (j2942; checkpoint
   // r2930, 2026-12-09). Timeout 40: 365 tests, both modes in one job, measured about 19 minutes at 4 workers.
-  // CTK-JS-011: the library (Symbol, iteration, Map and Set, JSON, the URI functions, the string methods with regular
-  // expressions): whole-library.test.ts, 11 corpus programs whole in a file of its own (6 new, 5 that needed it), and
-  // library-builtins.test.ts, 2 tests of its string kernels against the host; with the per-program tests of the six new
-  // programs (interp, import), 413 tests checks off (j3109)
-  { ws: 'apps/js', expect: { 'checks-off': at(413), 'checks-on': at(412) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // CTK-JS-013: 12 more (numbers-builtins, numbers-types, numbers-code, and numbers.js whole); 381/380 in r3188, and
+  // CTK-JS-TRACE-REPL's stages.test.ts (7). CTK-JS-011: the library (Symbol, iteration, Map and Set, JSON, the URI
+  // functions, the string methods with regular expressions): whole-library-new and -old.test.ts, 11 corpus programs
+  // whole (6 new, 5 that needed it), library-builtins.test.ts (2), and the per-program tests of the six new programs
+  // (interp, import): 48 (413 in r3134 before the merge); generic.test.ts split into 13 files (5 tests more)
+  { ws: 'apps/js', expect: { 'checks-off': at(441), 'checks-on': at(440) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

@@ -293,9 +293,67 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('catch_branch', { args: '*', terminator: true, control: notEvaluable });
 });
 
+/** JavaScript's % on doubles: C's fmod (the sign of the dividend) */
+const fmod = (a: number, b: number): number => a % b;
+/** ToInt32 */
+const toInt32 = (x: number): number => x | 0;
+
+/** the unboxed ops (CTK-JS-013 design-doc/01 §3.3): doubles in `float64`, conditions in `bit`, and the conversions
+ * between them and tagged values. Only the static number types (numbers.ts) choose them: an op here is never a guess,
+ * so none of them checks or bails out. Their evals compute on host numbers; `to_float64` and the boxes are whole-program
+ * ops (they reach the heap) and have no evals */
+const unboxed = tk.fragment('tjs-unboxed').define(ir => {
+  const F64: Record<string, (a: number, b: number) => number> = {
+    float64_add: (a, b) => a + b,
+    float64_sub: (a, b) => a - b,
+    float64_mul: (a, b) => a * b,
+    float64_div: (a, b) => a / b,
+  };
+  for (const [name, f] of Object.entries(F64)) ir.op(name, { args: 2, rep: 'float64', eval: ([x, y]: number[]) => f(x, y) });
+  // fmod: a call of the runtime's Float64Mod (machine values, no allocation)
+  ir.op('float64_mod', { args: 2, rep: 'float64', eval: ([x, y]: number[]) => fmod(x, y) });
+  ir.op('float64_neg', { args: 1, rep: 'float64', eval: ([x]: number[]) => -x });
+  const F64_COMPARE: Record<string, (a: number, b: number) => boolean> = {
+    float64_eq: (a, b) => a === b,
+    float64_lt: (a, b) => a < b,
+    float64_le: (a, b) => a <= b,
+    float64_gt: (a, b) => a > b,
+    float64_ge: (a, b) => a >= b,
+  };
+  for (const [name, f] of Object.entries(F64_COMPARE)) ir.op(name, { args: 2, rep: 'bit', eval: ([x, y]: number[]) => f(x, y) });
+  ir.op('float64_constant', { attrs: { value: 'num' }, rep: 'float64', eval: (_: unknown, { value }: { value: number }) => value });
+  ir.op('bit_constant', { attrs: { value: 'int' }, rep: 'bit', eval: (_: unknown, { value }: { value: number }) => value !== 0 });
+  // ToBoolean of a double: not 0, -0 or NaN
+  ir.op('float64_to_bit', { args: 1, rep: 'bit', eval: ([x]: number[]) => !!x });
+  ir.op('int32_to_float64', { args: 1, rep: 'float64', eval: ([x]: number[]) => x });
+  // >>>'s result: the int32's bits as a uint32
+  ir.op('uint32_to_float64', { args: 1, rep: 'float64', eval: ([x]: number[]) => x >>> 0 });
+  // ToInt32: truncated, modulo 2^32; 0 for NaN and the infinities
+  ir.op('float64_to_int32', { args: 1, rep: 'int32', eval: ([x]: number[]) => toInt32(x) });
+  // boxes: a Smi (every int32 is one with the i64 tagging), or a Number (a Smi, else a new HeapNumber: it may collect)
+  ir.op('int32_to_tagged', { args: 1, rep: 'tagged', eval: ([x]: number[]) => x });
+  ir.op('float64_to_tagged', { args: 1, effect: 'call', rep: 'tagged', eval: ([x]: number[]) => x });
+  // the double of a tagged value the types prove a Number (a Smi or a HeapNumber): no check fails
+  ir.op('number_to_float64', { args: 1, rep: 'float64', eval: ([x]: unknown[]) => x as number });
+  // ToNumber of any tagged value, as a double: may run JavaScript (valueOf), throw and collect
+  ir.op('to_float64', { args: 1, effect: 'call', rep: 'float64', eval: ([x]: unknown[]) => (world([x], 'ToNumber'), +(x as number)) });
+  // a context slot, `depth` contexts out: loads (LoadContextSlot's, inline)
+  ir.op('load_context_slot', { args: 1, attrs: { depth: 'int', slot: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });
+  // a direct call of a function this program compiles: (closure, receiver, its declared parameters), each at the
+  // callee's representation; its result at the callee's (`rep`)
+  ir.op('call_direct', {
+    args: '*',
+    attrs: { target: 'str', rep: 'str' },
+    effect: 'call',
+    rep: (v: AnyValue) => v.attrs.rep as Rep,
+    eval: notEvaluable,
+    format: (v: AnyValue) => `call_direct ${v.attrs.target} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')} -> ${v.attrs.rep}`,
+  });
+});
+
 export const Tjs = tk
   .ir('tjs')
-  .use(tk.frag.edges, repMember, ops, generic, whole)
+  .use(tk.frag.edges, repMember, ops, generic, whole, unboxed)
   .op('int32_constant', { attrs: { value: 'i32' }, constant: true, rep: 'int32', eval: (_, { value }) => value })
   .op('bit_not', { args: 1, rep: 'bit', eval: ([b]) => !b })
   .op('int32_to_bit', { args: 1, rep: 'bit', eval: ([x]) => x !== 0 })

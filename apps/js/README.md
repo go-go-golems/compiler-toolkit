@@ -23,6 +23,7 @@ npm run js -- trace    corpus/sum.listing sum i32.add   # a mid value back throu
 npm run js -- asm      corpus/sum.listing sum   # its assembler text for this machine
 npm run js -- call     corpus/gcd.listing gcd 48.5 18   # one call on every engine: ign, mid, Wasm, native
 npm run js -- wasm     corpus/sum.listing -o sum.wasm
+npm run js -- stages   test/fixtures/trace-repl/mandel-900.js -o m.json   # every function after each compiler step, for trace-repl
 npm run js -- rtq check                          # check the runtime's rtq sources (runtime/), or the files given
 npm run js -- rtq mid --fn NumberAdd -O          # a builtin compiled from rtq to mid (--tagging i32|i64)
 ```
@@ -60,6 +61,10 @@ into the third-party directory (never into the repository) and prints, per rung,
 translated, and the program compiled whole on each engine (columns `mid`, `wasm`, `native`), or the ops that keep it
 from compiling. The rungs, in order: ms, fast-deep-equal, cookie, semver, picomatch, acorn, React's `renderToString`.
 The gate runs it as the suite `ladder/js` on every `test` (and later events) of a change that reaches apps/js.
+
+**trace-repl** (`docs/trace-repl.md`, CTK-JS-TRACE-REPL): `stages` records what each step of the whole-program compiler
+made of every function, every op keyed by its bytecode instruction, in the `ctk-stages/1` file that trace-repl reads beside
+V8's own records of the same program: its feedback, TurboFan's graph and its deopts, instruction by instruction.
 
 **The benchmark set** (`bench/`, CTK-JS-008): JavaScript kernels that compile whole, each printing a checksum, timed
 against node 22.23.5 at V8's tiers by tools/bench-js (its README says how).

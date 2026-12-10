@@ -99,8 +99,9 @@ export function coverage(): { int32: number; generic: number; refused: number; f
   return c;
 }
 
-/** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it */
-export const COVERAGE = { functions: 335, int32: 74, generic: 106 };
+/** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it (CTK-JS-013:
+ * numbers.js, 294/70/98 before; CTK-JS-011: its six programs) */
+export const COVERAGE = { functions: 361, int32: 81, generic: 116 };
 
 /** the test that generic versions (after mid's optimizer, or before it) give on these engines what tjs gives, for share
  * `part` of `parts` of the corpus (every parts-th program from the part-th): the lowering and the ign interpreter's

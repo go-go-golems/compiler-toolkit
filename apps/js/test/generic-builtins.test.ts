@@ -18,6 +18,10 @@ const FMOD_PAIRS: [number, number][] = [
   [7 * TINY, 2 * TINY], [-7 * TINY, 2 * TINY], [2.5e-310, 3e-320], [-2.5e-310, 7e-315], [1e-300, 3 * TINY], [1e308, TINY],
   [1e308, 3e-308], [5.5, 2.5e-310], [2 ** -1022, 3 * TINY], [2 ** -1021, 2 ** -1022 + TINY], [1e300, 1e-300], [-1e300, 7],
   [6, 3], [-6, 3], [6.75, 0.25], [-0.5, 0.25], [2 ** 60 + 2 ** 8, 3], [1e21, 1e-5], [123456789.125, 1e-3], [Math.PI, Math.E],
+  // the integer path (CTK-JS-013 §3.1): two positive int32s, at its edges and just outside them (0, -0, a negative
+  // dividend, 2^31, a fraction), each also as a HeapNumber operand (operandLists boxes integers)
+  [1, 1], [1, 2147483647], [2147483647, 1], [2147483647, 2147483646], [2147483646, 2147483647], [1000003, 97], [7, 9],
+  [0, 5], [-0, 5], [-7, 3], [7, -3], [2147483648, 7], [7, 2147483648], [7.5, 2], [7, 2.5], [4294967296, 3],
 ];
 const SEED = Number(process.env['CTK_JS_RTQ_SEED'] ?? 20261209);
 

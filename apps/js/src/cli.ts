@@ -14,7 +14,8 @@
 //                                      versions (the speculate-nothing policy) instead
 //   mid      <program.js> [function]   the program's module in mid: the function's versions (f, f#int32, f#entry), or
 //                                      every function, builtins included; -O runs mid's optimizer first; --raw lowers
-//                                      tjs without check elimination
+//                                      tjs without check elimination; --whole: the whole program's module instead
+//                                      (f#call, f#direct), as compileWhole makes it (also for tjs and asm)
 //   wasm     <program.js> -o out.wasm  the program's module as WebAssembly
 //   trace    <program.js> <mid function> <mid op>   where the first value of that kind in the function came from
 //   asm      <program.js> <mid function>   the function's assembler text for this machine (x86-64 or AArch64)
@@ -22,9 +23,13 @@
 //                                      compiled code on mid's interpreter, WebAssembly and native code (--no-native
 //                                      skips it); values are JSON (1.5, true, null) or undefined
 //   coverage <program.js>              which functions each policy compiles, and why the others are refused
+//   stages   <program.js> [function…] -o FILE   every function after each step of the whole-program compiler (ign,
+//                                      tjs, mid and each of mid's passes), keyed by its bytecode instructions, as JSON
+//                                      for trace-repl (`ctk-stages/1`, src/stages.ts); without -o, to stdout
 //   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { compileMid } from '@go-go-golems/ctk-backend';
@@ -45,6 +50,7 @@ import { compileWhole } from './whole.ts';
 import { runWhole } from './engines.ts';
 import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
+import { recordStages } from './stages.ts';
 import { translate } from './translate.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
@@ -54,7 +60,7 @@ const flag = (name: string): boolean => rest.includes(name);
 const value = (name: string): string | undefined => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
 const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o');
 if (!cmd || !file) {
-  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
+  console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm|stages <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
   process.exit(2);
 }
 
@@ -85,6 +91,15 @@ if (cmd === 'bytecode') {
   const gcOptions = () => ({ interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined });
   if (cmd === 'ir') {
     for (const f of module.fns) if (!positional[0] || f.name === positional[0]) f.print();
+  } else if (cmd === 'stages') {
+    const source = existsSync(sourceFile) ? { file: basename(sourceFile), text: readFileSync(sourceFile, 'utf8') } : undefined;
+    const doc = recordStages({ program, module, skipped, listing: cap.listing, source, fns: positional.length ? positional : undefined });
+    const text = JSON.stringify(doc) + '\n';
+    const out = value('-o');
+    if (out) writeFileSync(out, text);
+    else process.stdout.write(text);
+    const by = (t: string) => doc.stages.filter(s => s.track === t).length;
+    console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
   } else if (cmd === 'run' && flag('--whole')) {
     const p = compileWhole(module, { gc: gcOptions() });
     if (flag('--stats')) {
@@ -135,6 +150,27 @@ if (cmd === 'bytecode') {
       process.exit(same ? 0 : 1);
     }
   } else {
+    if (flag('--whole') && (cmd === 'mid' || cmd === 'asm' || cmd === 'tjs')) {
+      // the whole program (CTK-JS-003, CTK-JS-013): its tjs (typed, with direct calls), or a function's entries in its
+      // mid module (`f#call`, `f#direct`), or one mid function's machine code
+      const p = compileWhole(module, { gc: gcOptions() });
+      for (const [n, why] of p.rejected) console.error(`refused: ${n}: ${why}`);
+      if (cmd === 'tjs') {
+        for (const f of p.tjs.fns) if (!positional[0] || f.name === positional[0]) f.print();
+        process.exit(0);
+      }
+      if (flag('-O') || cmd === 'asm') optimizeMid(p.ir);
+      const wanted = (n: string) => !positional[0] || n === positional[0] || n.startsWith(`${positional[0]}#`);
+      if (cmd === 'mid') for (const f of p.ir.fns) if (wanted(f.name)) f.print();
+      if (cmd === 'asm') {
+        const i = p.names.indexOf(positional[0]);
+        if (i < 0) throw new Error(`${positional[0]} is not a function of the module (a JavaScript function f is f#call and f#direct)`);
+        const lines = compileMid(p.shell, p.ir, { target: hostTarget() }).asm.split('\n');
+        const from = lines.findIndex(l => l.startsWith(`__ctkw_f${i}:`));
+        console.log(lines.slice(from, lines.findIndex((l, k) => k > from && l.includes(`.size __ctkw_f${i},`))).join('\n'));
+      }
+      process.exit(0);
+    }
     if (cmd === 'coverage') {
       const program = lowerProgram(module);
       for (const f of module.fns) {

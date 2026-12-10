@@ -126,18 +126,31 @@ macro IsNumber(x: Object): bool {
   }
 }
 
-// ---------------------------------------------------------------- arithmetic: two Smis, else Numbers
+// ---------------------------------------------------------------- arithmetic: two Smis, then two Numbers, else generic
+// Each operator has three paths (CTK-JS-013 design-doc/01 §3.1): two Smis exactly, leaving for the doubles when the
+// result is no Smi; two Numbers (Smis or HeapNumbers) as doubles, the result a Smi when it is one (Float64ToNumber);
+// and everything else, deferred, which converts as JavaScript does (ToPrimitive, valueOf, strings).
 transitioning builtin GenericAdd(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
         typeswitch (b) {
-          case (b: Smi): return TrySmiAdd(a, b) otherwise Slow;
+          case (b: Smi): return TrySmiAdd(a, b) otherwise goto Floats(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return Float64ToNumber(x + y);
   } label Slow deferred {
     // ToPrimitive of both (no hint); a string on either side concatenates, else the Numbers add
     const pa: Object = ToPrimitive(a, 0);
@@ -154,12 +167,22 @@ transitioning builtin GenericSubtract(a: Object, b: Object): Object {
     typeswitch (a) {
       case (a: Smi): {
         typeswitch (b) {
-          case (b: Smi): return TrySmiSub(a, b) otherwise Slow;
+          case (b: Smi): return TrySmiSub(a, b) otherwise goto Floats(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return Float64ToNumber(x - y);
   } label Slow deferred {
     return NumberSubtract(ToNumber(a), ToNumber(b));
   }
@@ -170,12 +193,22 @@ transitioning builtin GenericMultiply(a: Object, b: Object): Object {
     typeswitch (a) {
       case (a: Smi): {
         typeswitch (b) {
-          case (b: Smi): return TrySmiMul(a, b) otherwise Slow;
+          case (b: Smi): return TrySmiMul(a, b) otherwise goto Floats(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return Float64ToNumber(x * y);
   } label Slow deferred {
     return NumberMultiply(ToNumber(a), ToNumber(b));
   }
@@ -186,29 +219,49 @@ transitioning builtin GenericDivide(a: Object, b: Object): Object {
     typeswitch (a) {
       case (a: Smi): {
         typeswitch (b) {
-          case (b: Smi): return SmiDiv(a, b) otherwise Slow;
+          case (b: Smi): return SmiDiv(a, b) otherwise goto Floats(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return Float64ToNumber(x / y);
   } label Slow deferred {
     return NumberDivide(ToNumber(a), ToNumber(b));
   }
 }
 
-// the remainder: of two Smis exactly (a zero divisor and a -0 remainder leave), else fmod on the doubles
+// the remainder: of two Smis exactly (a zero divisor and a -0 remainder leave), of two Numbers by fmod on the doubles
 transitioning builtin GenericModulus(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
       case (a: Smi): {
         typeswitch (b) {
-          case (b: Smi): return SmiMod(a, b) otherwise Slow;
+          case (b: Smi): return SmiMod(a, b) otherwise goto Floats(SmiToFloat64(a), SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return Float64ToNumber(Float64Mod(x, y));
   } label Slow deferred {
     return Float64ToNumber(Float64Mod(ToFloat64(a), ToFloat64(b)));
   }
@@ -217,16 +270,27 @@ transitioning builtin GenericModulus(a: Object, b: Object): Object {
 // ++x and x++ add to ToNumber(x), never concatenate: '1' gives 2, an object its valueOf (hint number), not its
 // default primitive (PR #46 review)
 transitioning builtin GenericIncrement(a: Object): Object {
-  return GenericAdd(ToNumber(a), SmiTag(1));
+  typeswitch (a) {
+    case (s: Smi): return TrySmiAdd(s, SmiTag(1)) otherwise return Float64ToNumber(SmiToFloat64(s) + 1.0);
+    case (h: HeapNumber): return Float64ToNumber(h.value + 1.0);
+    case (HeapObject): return GenericAdd(ToNumber(a), SmiTag(1));
+  }
 }
 
 transitioning builtin GenericDecrement(a: Object): Object {
-  return GenericSubtract(a, SmiTag(1));
+  typeswitch (a) {
+    case (s: Smi): return TrySmiSub(s, SmiTag(1)) otherwise return Float64ToNumber(SmiToFloat64(s) - 1.0);
+    case (h: HeapNumber): return Float64ToNumber(h.value - 1.0);
+    case (HeapObject): return GenericSubtract(a, SmiTag(1));
+  }
 }
 
 // -x is x × -1: 0 gives -0, the smallest Smi leaves the Smi range, NaN stays NaN
 transitioning builtin GenericNegate(a: Object): Object {
-  return GenericMultiply(a, SmiTag(-1));
+  typeswitch (a) {
+    case (h: HeapNumber): return Float64ToNumber(h.value * (0.0 - 1.0));
+    case (Object): return GenericMultiply(a, SmiTag(-1));
+  }
 }
 
 // ---------------------------------------------------------------- bitwise: on ToInt32 of the operands
@@ -267,11 +331,21 @@ transitioning builtin GenericLessThan(a: Object, b: Object): bool {
       case (a: Smi): {
         typeswitch (b) {
           case (b: Smi): return SmiLessThan(a, b);
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return x < y;
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
@@ -288,11 +362,21 @@ transitioning builtin GenericLessThanOrEqual(a: Object, b: Object): bool {
       case (a: Smi): {
         typeswitch (b) {
           case (b: Smi): return SmiLessThanOrEqual(a, b);
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return x <= y;
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
@@ -309,11 +393,21 @@ transitioning builtin GenericGreaterThan(a: Object, b: Object): bool {
       case (a: Smi): {
         typeswitch (b) {
           case (b: Smi): return SmiGreaterThan(a, b);
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return x > y;
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
@@ -330,11 +424,21 @@ transitioning builtin GenericGreaterThanOrEqual(a: Object, b: Object): bool {
       case (a: Smi): {
         typeswitch (b) {
           case (b: Smi): return SmiGreaterThanOrEqual(a, b);
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return x >= y;
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
@@ -353,11 +457,21 @@ transitioning builtin GenericEqual(a: Object, b: Object): bool {
       case (a: Smi): {
         typeswitch (b) {
           case (b: Smi): return a == b;
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return x == y;
   } label Slow deferred {
     if (IsNullish(a) || IsNullish(b)) {
       return IsNullish(a) && IsNullish(b);
@@ -389,11 +503,21 @@ builtin GenericStrictEqual(a: Object, b: Object): bool {
       case (a: Smi): {
         typeswitch (b) {
           case (b: Smi): return a == b;
+          case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: HeapNumber): {
+        typeswitch (b) {
+          case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
+          case (b: HeapNumber): goto Floats(a.value, b.value);
           case (HeapObject): goto Slow;
         }
       }
       case (HeapObject): goto Slow;
     }
+  } label Floats(x: float64, y: float64) {
+    return x == y;
   } label Slow deferred {
     if (IsNumber(a) && IsNumber(b)) {
       return NumberValue(a) == NumberValue(b);
@@ -409,6 +533,12 @@ builtin GenericStrictEqual(a: Object, b: Object): bool {
 // The remainder of two doubles, exactly, with the sign of the dividend: JavaScript's % on Numbers, which is C's fmod.
 // musl's fmod (src/math/fmod.c) on the bits: both significands made explicit, then long division one bit at a time.
 builtin Float64Mod(x: float64, y: float64): float64 {
+  // two positive int32s: the remainder of the integers, which is fmod's (positive, so never -0; CTK-JS-013 §3.1)
+  const xi: int32 = TruncateFloat64ToInt32Saturated(x);
+  const yi: int32 = TruncateFloat64ToInt32Saturated(y);
+  if (xi >= 1 && yi >= 1 && ChangeInt32ToFloat64(xi) == x && ChangeInt32ToFloat64(yi) == y) {
+    return ChangeInt32ToFloat64(xi % yi);
+  }
   const xb: uint64 = Float64ToBits(x);
   const yb: uint64 = Float64ToBits(y);
   let ex: int64 = Signed((xb >> 52) & 2047);

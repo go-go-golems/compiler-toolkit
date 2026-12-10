@@ -35,7 +35,7 @@ const COMPARE: Record<string, string> = { lt: 'int32_lt', gt: 'int32_gt', le: 'i
 
 // ---------------------------------------------------------------- which callee a call names
 /** For each function made at exactly one `closure` op: the function that makes it and the context it is closed over. */
-function creationSites(module: ModuleOf<IgnIR>): Map<string, { parent: AnyFn; context: V }> {
+export function creationSites(module: ModuleOf<IgnIR>): Map<string, { parent: AnyFn; context: V }> {
   const sites = new Map<string, { parent: AnyFn; context: V }[]>();
   for (const f of module.fns)
     for (const c of f.values('closure') as V[]) {
@@ -47,7 +47,7 @@ function creationSites(module: ModuleOf<IgnIR>): Map<string, { parent: AnyFn; co
 }
 
 /** The function a call's callee is known to be, or null. */
-function knownCallee(call: V, sites: Map<string, { parent: AnyFn; context: V }>): string | null {
+export function knownCallee(call: V, sites: Map<string, { parent: AnyFn; context: V }>): string | null {
   const callee = call.args[0] as V;
   if (callee.kind !== 'ctx_get' || !callee.attrs.immutable || callee.attrs.depth !== 0) return null;
   const c = callee.args[0] as V;

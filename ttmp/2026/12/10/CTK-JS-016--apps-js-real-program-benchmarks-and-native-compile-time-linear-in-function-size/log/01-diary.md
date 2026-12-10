@@ -272,4 +272,4 @@ ran at the same time; the ratio of optimizeMid + compileMid is 3.3 (instrumented
 
 ## Step 11 — the design doc
 
-`design-doc/01-real-program-benchmarks-and-native-compile-time-linear-in-function-size.md`. Commit: @@COMMIT@@.
+`design-doc/01-real-program-benchmarks-and-native-compile-time-linear-in-function-size.md`. Commit: 4481a15 (the design doc, scripts, evidence and this diary); this line in the next commit.

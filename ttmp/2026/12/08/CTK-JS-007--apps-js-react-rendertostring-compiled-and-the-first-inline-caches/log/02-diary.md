@@ -215,3 +215,23 @@ node 22.23.5. Make it a separate commit, tested locally with checks on."
 - The scratch tools `_time.ts` and `_cap.ts` moved out of tools/bench-js into the scratchpad.
 - After runs started on dfdd1cf: bling `01-bling-bench-detached.sh start . js007 ctk-js-007-bling-after …` (pid
   2069346), uu `tools/bench-js/uu.sh ctk-js-007-uu-after …`.
+
+## Step 5 — the after runs, one entry was too few, the checkpoint
+
+- After runs on dfdd1cf (bling 12 minutes, uu r3363 about 17): props stayed at 74× node unprofiled on uu (53× on
+  bling) against 24× with a profile. Unprofiled sites had one entry, and props' one site of `.x` sees literals and
+  Points: every other access missed. Laptop, props-20000 and sched-20000 unprofiled (loaded by the guarded run, so
+  only the trend counts): one entry 23.0 / 20.8 ms, two 10.5 / 17.7, four 10.3 / 11.4. Four entries for unprofiled
+  sites (d3e31b9); those runs are kept as `sources/timing/ctk-js-007-*-dfdd1cf.*`.
+- A zsh glob in an assignment (`D=$T/design-doc/01-*.md`) did not expand, so d3e31b9's design change failed
+  ("FileNotFoundError: … design-doc/01-*.md") and went into 64d5db5.
+- Wrong profiles and failing guards on every corpus program (`CTK_JS_GUARDED_PROGRAMS=all node --test
+  --test-concurrency=6 test/guarded-wrong.test.ts test/guarded-bailouts.test.ts`, on dfdd1cf): "tests 96, pass 96,
+  fail 0" (42 minutes).
+- Every corpus program natively on d3e31b9 with ics.test.ts: "tests 73, pass 49, fail 0, skipped 24".
+- Final runs on d3e31b9: bling `ctk-js-007-bling-after` (29 minutes), uu r3365 `ctk-js-007-uu-after`. Geometric
+  means, ours ÷ node: uu ours 3.356 → 2.418, ours-pgo 2.891 → 1.954; bling ours 2.987 → 2.038, ours-pgo 2.589 →
+  1.686. The per-kernel tables are in pr-description.md.
+- Checkpoint: `npm run gate -- plan checkpoint --base origin/main` listed test/apps/js, test/tools/bench-js,
+  test/tools/gate, typecheck/apps/js, typecheck/tools/bench-js, ladder/js, bench, bench-js and stress/js-gc (no
+  packages/ change, so no real-world C); submitted with exactly those: r3367 ("1090 items, expected about 2 h").

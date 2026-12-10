@@ -20,7 +20,7 @@ const benchSuite: Suite = {
   timeout: 20,
   workspaces: ['tools/bench'],
   inputs: { tools: NATIVE_TOOLS },
-  expect: Object.fromEntries(BENCH_BUILDS.map(b => [b, at(17)])),
+  expect: Object.fromEntries(BENCH_BUILDS.map(b => [b, at(13)])),
   tiers: ALL,
 };
 

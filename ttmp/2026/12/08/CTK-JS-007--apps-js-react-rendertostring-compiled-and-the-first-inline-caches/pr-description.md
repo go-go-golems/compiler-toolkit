@@ -33,49 +33,49 @@ is a HeapNumber per double stored, measured here.
 
 ## Timing (ours ÷ node, lower is faster; CTK-JS-008's protocol, 5 rounds)
 
-**uu (x86-64, Zen, timing CPU)**: before (a08c6ed, the kernels only) → after (d3e31b9)
+**uu (x86-64, timing CPU)**: before (a08c6ed, the kernels only) → after (a49dd78)
 
 | workload | ours | ours-pgo | ours-wasm | ours-pgo-wasm | node-sparkplug |
 |---|---:|---:|---:|---:|---:|
-| fib | 0.89 → 0.91 | 0.89 → 0.86 | 0.85 → 0.85 | 0.85 → 0.85 | 4.15 |
-| loop | 0.38 → 0.38 | 0.38 → 0.38 | 0.54 → 0.54 | 0.54 → 0.54 | 6.74 |
-| gcd | 1.02 → 1.02 | 0.67 → 0.67 | 1.04 → 1.05 | 0.71 → 0.71 | 1.43 |
-| collatz | 3.07 → 3.09 | 0.93 → 0.85 | 2.89 → 2.89 | 1.84 → 1.84 | 6.34 |
-| primes | 1.06 → 1.06 | 1.04 → 1.04 | 1.04 → 1.05 | 1.04 → 1.04 | 2.14 |
-| mandel | 0.93 → 0.95 | 0.94 → 0.95 | 1.33 → 1.31 | 1.35 → 1.33 | 12.63 |
-| series | 0.80 → 0.82 | 0.81 → 0.82 | 0.89 → 0.88 | 0.88 → 0.88 | 10.83 |
-| strbuild | 9.28 → 7.66 | 8.32 → 6.10 | 12.92 → 8.41 | 12.36 → 7.62 | 7.09 |
-| numstr | 4.63 → 3.04 | 4.48 → 2.86 | 3.87 → 1.57 | 4.19 → 1.38 | 3.44 |
-| closures | 6.80 → 7.00 | 5.04 → 5.21 | 9.07 → 8.37 | 5.91 → 5.88 | 8.53 |
+| fib | 0.89 → 0.91 | 0.89 → 0.85 | 0.85 → 0.85 | 0.85 → 0.85 | 4.17 |
+| loop | 0.38 → 0.38 | 0.38 → 0.38 | 0.54 → 0.55 | 0.54 → 0.54 | 6.72 |
+| gcd | 1.02 → 1.02 | 0.67 → 0.67 | 1.04 → 1.04 | 0.71 → 0.71 | 1.43 |
+| collatz | 3.07 → 3.10 | 0.93 → 0.85 | 2.89 → 2.90 | 1.84 → 1.84 | 6.33 |
+| primes | 1.06 → 1.06 | 1.04 → 1.04 | 1.04 → 1.04 | 1.04 → 1.04 | 2.13 |
+| mandel | 0.93 → 0.94 | 0.94 → 0.94 | 1.33 → 1.30 | 1.35 → 1.33 | 12.57 |
+| series | 0.80 → 0.81 | 0.81 → 0.81 | 0.89 → 0.88 | 0.88 → 0.87 | 10.74 |
+| strbuild | 9.28 → 8.10 | 8.32 → 6.69 | 12.92 → 9.68 | 12.36 → 7.74 | 7.09 |
+| numstr | 4.63 → 3.26 | 4.48 → 2.89 | 3.87 → 1.74 | 4.19 → 1.44 | 3.44 |
+| closures | 6.80 → 7.03 | 5.04 → 5.29 | 9.07 → 9.08 | 5.91 → 5.93 | 8.49 |
 | trycatch | 0.03 → 0.03 | 0.03 → 0.03 | 0.03 → 0.03 | 0.03 → 0.03 | 0.62 |
-| strsearch | 4.62 → 4.58 | 4.61 → 4.82 | 4.05 → 3.98 | 3.92 → 3.99 | 1.03 |
-| props | 97.26 → 24.09 | 97.85 → 24.26 | 125.97 → 30.27 | 119.50 → 25.33 | 37.34 |
-| sched | 81.75 → 20.05 | 80.64 → 17.67 | 89.29 → 19.36 | 83.03 → 14.30 | 28.26 |
-| nbody | 81.37 → 20.58 | 81.44 → 16.12 | 94.80 → 20.91 | 87.48 → 13.04 | 35.22 |
-| arrays | 11.30 → 6.61 | 8.77 → 3.54 | 14.86 → 5.82 | 10.77 → 2.89 | 16.94 |
-| geometric mean | 3.356 → 2.418 | 2.891 → 1.954 | 3.765 → 2.460 | 3.362 → 2.027 | 6.299 |
+| strsearch | 4.62 → 4.80 | 4.61 → 4.81 | 4.05 → 3.87 | 3.92 → 3.91 | 1.03 |
+| props | 97.26 → 26.32 | 97.85 → 24.85 | 125.97 → 32.52 | 119.50 → 23.34 | 37.57 |
+| sched | 81.75 → 25.74 | 80.64 → 17.71 | 89.29 → 24.55 | 83.03 → 14.80 | 28.89 |
+| nbody | 81.37 → 21.55 | 81.44 → 16.11 | 94.80 → 17.85 | 87.48 → 13.07 | 35.00 |
+| arrays | 11.30 → 6.61 | 8.77 → 3.63 | 14.86 → 5.80 | 10.77 → 2.89 | 16.95 |
+| geometric mean | 3.356 → 2.504 | 2.891 → 1.977 | 3.765 → 2.531 | 3.362 → 2.028 | 6.304 |
 
-**bling (AArch64, GB10, Cortex-X925)**: before (a08c6ed, the kernels only) → after (d3e31b9)
+**bling (AArch64, GB10, Cortex-X925)**: before (a08c6ed, the kernels only) → after (a49dd78)
 
 | workload | ours | ours-pgo | ours-wasm | ours-pgo-wasm | node-sparkplug |
 |---|---:|---:|---:|---:|---:|
 | fib | 0.65 → 0.65 | 0.65 → 0.65 | 0.74 → 0.74 | 0.74 → 0.74 | 2.35 |
-| loop | 0.30 → 0.30 | 0.30 → 0.29 | 0.98 → 0.97 | 0.98 → 0.97 | 4.20 |
-| gcd | 0.87 → 0.88 | 0.61 → 0.61 | 1.01 → 1.01 | 0.62 → 0.61 | 1.37 |
-| collatz | 2.97 → 2.98 | 1.05 → 1.06 | 3.51 → 3.52 | 2.56 → 2.56 | 6.41 |
+| loop | 0.30 → 0.30 | 0.30 → 0.29 | 0.98 → 0.98 | 0.98 → 0.98 | 4.19 |
+| gcd | 0.87 → 0.88 | 0.61 → 0.61 | 1.01 → 1.01 | 0.62 → 0.61 | 1.36 |
+| collatz | 2.97 → 2.98 | 1.05 → 1.05 | 3.51 → 3.52 | 2.56 → 2.56 | 6.39 |
 | primes | 1.07 → 1.07 | 1.04 → 1.04 | 1.92 → 1.92 | 1.08 → 1.09 | 2.58 |
-| mandel | 0.81 → 0.82 | 0.80 → 0.82 | 1.35 → 1.37 | 1.37 → 1.39 | 8.01 |
-| series | 1.25 → 1.25 | 1.23 → 1.24 | 1.91 → 1.93 | 1.89 → 1.89 | 12.84 |
-| strbuild | 8.62 → 6.81 | 7.88 → 6.20 | 13.07 → 9.27 | 12.45 → 8.63 | 4.43 |
-| numstr | 5.27 → 3.19 | 5.19 → 3.09 | 6.08 → 1.96 | 5.98 → 1.80 | 3.00 |
-| closures | 6.64 → 6.38 | 4.43 → 4.29 | 11.87 → 11.31 | 6.90 → 6.50 | 7.03 |
+| mandel | 0.81 → 0.79 | 0.80 → 0.77 | 1.35 → 1.31 | 1.37 → 1.33 | 7.72 |
+| series | 1.25 → 1.27 | 1.23 → 1.23 | 1.91 → 1.90 | 1.89 → 1.90 | 12.82 |
+| strbuild | 8.62 → 6.91 | 7.88 → 6.19 | 13.07 → 9.55 | 12.45 → 8.93 | 4.42 |
+| numstr | 5.27 → 3.45 | 5.19 → 3.10 | 6.08 → 2.34 | 5.98 → 1.81 | 3.00 |
+| closures | 6.64 → 6.19 | 4.43 → 4.21 | 11.87 → 11.19 | 6.90 → 6.39 | 6.89 |
 | trycatch | 0.03 → 0.03 | 0.03 → 0.03 | 0.05 → 0.05 | 0.05 → 0.05 | 0.58 |
-| strsearch | 1.88 → 2.00 | 1.87 → 1.83 | 2.25 → 2.21 | 2.24 → 2.22 | 1.01 |
-| props | 79.22 → 15.53 | 77.00 → 14.42 | 125.76 → 24.46 | 122.43 → 20.79 | 22.10 |
-| sched | 72.52 → 14.28 | 68.92 → 11.67 | 106.07 → 17.63 | 98.75 → 11.45 | 19.22 |
-| nbody | 83.07 → 18.01 | 81.29 → 15.33 | 129.44 → 20.75 | 129.28 → 15.45 | 29.39 |
-| arrays | 8.87 → 4.69 | 7.64 → 2.97 | 12.88 → 5.17 | 10.75 → 3.05 | 10.84 |
-| geometric mean | 2.987 → 2.038 | 2.589 → 1.686 | 4.491 → 2.794 | 3.897 → 2.239 | 5.035 |
+| strsearch | 1.88 → 1.86 | 1.87 → 2.00 | 2.25 → 2.21 | 2.24 → 2.21 | 1.01 |
+| props | 79.22 → 16.81 | 77.00 → 14.41 | 125.76 → 26.79 | 122.43 → 20.56 | 22.01 |
+| sched | 72.52 → 17.10 | 68.92 → 11.70 | 106.07 → 22.27 | 98.75 → 11.54 | 19.51 |
+| nbody | 83.07 → 18.22 | 81.29 → 15.23 | 129.44 → 21.23 | 129.28 → 15.46 | 29.41 |
+| arrays | 8.87 → 4.58 | 7.64 → 3.01 | 12.88 → 5.09 | 10.75 → 3.02 | 10.68 |
+| geometric mean | 2.987 → 2.062 | 2.589 → 1.684 | 4.491 → 2.874 | 3.897 → 2.233 | 5.013 |
 
 Why, from the compiled code:
 
@@ -84,13 +84,15 @@ Why, from the compiled code:
   store. Methods on prototypes (sched) hit a holder entry behind the epoch compare. `new` and literals allocate
   inline. All three are now faster than Sparkplug (V8's baseline with inline caches) on both hosts; TurboFan stays far
   ahead on props (escape analysis removes its objects) and on nbody (unboxed double fields, D5).
-- **Unprofiled code**: an intermediate run with one entry per unprofiled site (dfdd1cf, kept as
-  `ctk-js-007-*-dfdd1cf`) left props at 74× node on uu (53× on bling): its sites see two maps and missed on every
-  other access. Four entries brought `ours` to the profiled numbers (24×).
+- **Unprofiled code**: one entry per site (dfdd1cf, kept as `ctk-js-007-*-dfdd1cf`) left props at 74× node on uu: its
+  sites see two maps and missed on every other access. Four entries inline (d3e31b9, kept) gave 24×, but made React's
+  native compile 25 times slower (the checkpoint's ladder timed out). Final: four entries, the first tested inline for
+  an own field, the others and prototype holders tested by the (never inlined) miss handler before any lookup: props
+  26×, sched 26× unprofiled on uu (20× with all four inline); profiled code keeps its entries inline (24×, 18×).
 - **arrays**: keyed loads and stores of in-bounds fast elements inline; what remains is a HeapNumber per double
   stored (D5).
 - **numstr, strbuild**: the 16 MiB first heap (fewer collections), the one-character string table, `charCodeAt`
-  inline and global loads through a cache (`String`, `Math`). Wasm gains most (numstr 4.19 → 1.38 with a profile on uu).
+  inline and global loads through a cache (`String`, `Math`). Wasm gains most (numstr 4.19 → 1.44 with a profile on uu).
 - **Unchanged**: the numeric kernels (no property access in their loops), strsearch (rtq's `indexOf`), closures.
 
 ## Gates
@@ -110,5 +112,9 @@ and native, React included (on 321fde5); the kernels' checksums on every build (
 - Strings: `String.fromCharCode` and other built-ins through CallFunction, string concatenation through GenericAdd,
   number-to-string, strsearch's `indexOf`; closures' allocation and calls.
 - Weak maps in the feedback vector; map checks hoisted (alias classes in mid); miss counts as profiles (S7).
+- Code size: the caches double React's program mid (155 420 → about 300 000 values), and the native backend's time
+  grows faster than the size (React's native compile 20 s without caches, 48 s with them, laptop). A smaller inline
+  sequence, or caches only in the functions a profile says are hot, would help; so would a native backend linear in
+  function size.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

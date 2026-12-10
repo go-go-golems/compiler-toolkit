@@ -12,7 +12,7 @@
 //   bench.ts compile-time [--workloads LIST] [--rungs LIST] [--files LIST] [--synthetic K,K,…] [--ics on|off|both]
 //                         [--min V] [--no-cc] [--work DIR] [--label L] [--out FILE.json]
 //
-// --workloads: bench-js workloads at their timed size (js.ts); --rungs: apps/js's ladder rungs as the ladder bundles
+// --workloads: bench-js workloads at their timed size (js.ts; `kernels`, `programs`: all of a kind); --rungs: apps/js's ladder rungs as the ladder bundles
 // them (react: React's renderToString); --files: JavaScript programs. Writes FILE.json (every record, every function's
 // passes), FILE.md (the tables) and FILE.csv (a row per program and stage); --out defaults to
 // WORK/results/<date>-<host>-compile-time[-L].json. Timed runs: tools/bench-js/uu.sh LABEL compile-time … (uu's
@@ -31,7 +31,7 @@ import { execFileSync } from 'node:child_process';
 import { bundle } from '../../apps/js/ladder/ladder.ts';
 import { fetchLadder, MANIFEST } from '../../apps/js/ladder/fetch.ts';
 import { commit } from '@go-go-golems/ctk-bench/runner';
-import { jsWorkload, node22, sizeOf } from './js.ts';
+import { JS_WORKLOADS, jsWorkload, node22, sizeOf } from './js.ts';
 import { programSource } from './programs.ts';
 
 /** one pass (or the allocator, the emitter) on one function: the function's values before it, and its milliseconds */
@@ -236,7 +236,8 @@ export async function compileTime(argv: readonly string[], log: (s: string) => v
   mkdirSync(progWork, { recursive: true });
   node22(true);
   const programs: { name: string; file: string }[] = [];
-  for (const w of list('--workloads')) {
+  const named = list('--workloads').flatMap(w => (w === 'kernels' || w === 'programs' ? JS_WORKLOADS.filter(x => `${x.kind}s` === w && x.name !== 'startup').map(x => x.name) : [w]));
+  for (const w of named) {
     const wl = jsWorkload(w.replace(/^js\//, ''));
     const s = sizeOf(wl, wl.n, 'run');
     const file = join(progWork, `${wl.name}.js`);

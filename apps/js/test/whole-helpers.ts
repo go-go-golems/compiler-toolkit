@@ -3,10 +3,15 @@
 // the process, on mid's interpreter, WebAssembly and native code; each prints exactly what node printed. Output is
 // compared, never code. The other corpus programs are reported with what keeps them from compiling whole.
 //
-// The tests are in eleven files, each a runner process of its own (tools/gate/docs/playbook-feature-tests.md §2.5):
-// whole-1.test.ts … whole-10.test.ts each a fixed share of WHOLE, balanced by a program's cost (a constant for the
-// runtime it carries, plus its listing's length), and whole-other.test.ts (mid without its optimizer, the other corpus
-// programs). Setup per process is about a second (the runtime's parse and check); each program compiles in its test.
+// The tests are in files per engine and share of WHOLE, each a runner process of its own
+// (tools/gate/docs/playbook-feature-tests.md §2.5): whole-mid-k.test.ts, whole-wasm-k.test.ts, whole-native-k.test.ts
+// each compile a fixed share of the programs and run them on one engine, the shares balanced by a program's cost (a
+// constant for the runtime it carries, plus its listing's length); whole-other.test.ts has mid without its optimizer
+// and the other corpus programs. Under TK_CHECKS only the Wasm files run programs (the runtime's checks are in the
+// program: one engine runs them; mid's and native's files have one skipped test). A program costs about 23 s on three engines in one process (the coordinator's
+// measurement: compileWhole 2.8 s, mid 5.3 s, Wasm 6.9 s, native 7.8 s; mid's optimizer alone 17.2 s under TK_CHECKS),
+// so each file holds a few: SHARES per engine keeps a file near a minute with checks off and under two with checks on.
+// Setup per process is about a second (the runtime's parse and check); a file compiles each of its programs once.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,8 +35,9 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   // expressions), and the programs that waited for it
   'symbols', 'iterators', 'collections', 'json', 'uri', 'regexpstrings', 'strings', 'exceptions', 'boilerplates', 'literals', 'construct'];
 
-/** the number of files WHOLE is shared among */
-export const SHARES = 10;
+/** the number of files WHOLE is shared among, per engine (Wasm's files also run under TK_CHECKS, where a program costs
+ * the most) */
+export const SHARES: Record<WholeEngine, number> = { mid: 6, wasm: 16, native: 7 };
 
 // the programs whole-other.test.ts runs without mid's optimizer
 const KEPT = ['counter', 'trycatch', 'strmethods'];
@@ -55,37 +61,46 @@ const SELECTED = process.env['CTK_JS_WHOLE_PROGRAMS']?.split(',');
 const NARROWED = !!(ENGINES || SELECTED);
 const engines: WholeEngine[] = (CHECKS ? ['wasm'] : ['mid', 'wasm', ...(NO_NATIVE ? [] : ['native'])]).filter(e => !ENGINES || ENGINES.includes(e as WholeEngine)) as WholeEngine[];
 
-/** the share of WHOLE that file `k` (1 … SHARES) runs: the programs by cost, each to the share with the least so far
- * (a program's cost: 1000 for the runtime it carries, plus its listing's lines); a program CTK_JS_WHOLE_PROGRAMS
- * names outside WHOLE goes to share 1 */
-export function share(k: number): string[] {
-  const cost = (n: string): number => 1000 + readFileSync(join(CORPUS, `${n}.listing`), 'utf8').split('\n').length;
-  const loads = Array.from({ length: SHARES }, () => ({ cost: 0, names: [] as string[] }));
-  for (const n of [...WHOLE].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
+/** share k (1 … n) of these corpus programs: by cost, each to the share with the least so far (a program's cost: 1000
+ * for the runtime it carries, plus its listing's lines). The stress column's files share WHOLE the same way */
+export function balanced(names: readonly string[], k: number, n: number): string[] {
+  const cost = (p: string): number => 1000 + readFileSync(join(CORPUS, `${p}.listing`), 'utf8').split('\n').length;
+  const loads = Array.from({ length: n }, () => ({ cost: 0, names: [] as string[] }));
+  for (const p of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
     const least = loads.reduce((m, l) => (l.cost < m.cost ? l : m));
-    least.cost += cost(n);
-    least.names.push(n);
+    least.cost += cost(p);
+    least.names.push(p);
   }
-  const mine = loads[k - 1].names;
+  return loads[k - 1].names;
+}
+
+/** share k (1 … n) of WHOLE (balanced); a program CTK_JS_WHOLE_PROGRAMS names outside WHOLE goes to share 1 */
+export function share(k: number, n: number): string[] {
+  const mine = balanced(WHOLE, k, n);
   if (!SELECTED) return mine;
   return mine.filter(n => SELECTED.includes(n)).concat(k === 1 ? SELECTED.filter(n => !WHOLE.includes(n)) : []);
 }
 
-/** a test per program of share k: compiled whole, run on each engine */
-export function wholeTests(k: number): void {
-  for (const name of share(k))
-    test(`${name}.js compiles whole and prints node's output on ${engines.join(', ')}`, () => {
+/** a test per program of share k of the engine's SHARES: compiled whole, run on the engine; none when this mode or
+ * CTK_JS_WHOLE_ENGINES leaves the engine out */
+export function wholeTests(engine: WholeEngine, k: number): void {
+  // a file with no test counts as one passed test in node's summary (and the gate's): say why it has none instead
+  if (!engines.includes(engine)) {
+    test(`whole programs on ${engine}`, { skip: CHECKS ? 'under TK_CHECKS only Wasm runs the whole programs' : `not among the engines (${engines.join(',') || 'none'})` }, () => {});
+    return;
+  }
+  const names = share(k, SHARES[engine]);
+  if (!names.length) test(`whole programs on ${engine}, share ${k}`, { skip: 'no program of this share is selected (CTK_JS_WHOLE_PROGRAMS)' }, () => {});
+  for (const name of names)
+    test(`${name}.js compiles whole and prints node's output on ${engine}`, () => {
       const p = whole(name);
       assert.deepEqual([...p.rejected], [], 'every function compiles');
       p.ir.apply(tk.std.verifySSA);
       p.ir.apply(verifyMid);
-      const want = fixture(`${name}.js`).stdout;
-      for (const e of engines) {
-        const r = runWhole(p, e);
-        assert.equal(r.stderr, '', `${e}: standard error`);
-        assert.equal(r.stdout, want, `${e}: standard output`);
-        assert.equal(r.code, 0, `${e}: exit status`);
-      }
+      const r = runWhole(p, engine);
+      assert.equal(r.stderr, '', `${engine}: standard error`);
+      assert.equal(r.stdout, fixture(`${name}.js`).stdout, `${engine}: standard output`);
+      assert.equal(r.code, 0, `${engine}: exit status`);
     });
 }
 

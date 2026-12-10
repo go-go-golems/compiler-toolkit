@@ -88,8 +88,9 @@ file, move a test down a tier, narrow an input) before it costs every later run.
   ```
 
 - Whole programs on one engine: `npm run js -w apps/js -- run corpus/NAME.listing --whole --engine wasm --check`
-  (add `--gc-interval 1 --verify-heap` for the collector's stress mode). The whole-program files (`whole-1.test.ts` …
-  `whole-10.test.ts`, each a share of the programs, and `whole-other.test.ts`; test/whole-helpers.ts) take
+  (add `--gc-interval 1 --verify-heap` for the collector's stress mode). The whole-program files (`whole-mid-k`,
+  `whole-wasm-k`, `whole-native-k.test.ts`, each a share of the programs on one engine, and `whole-other.test.ts`;
+  test/whole-helpers.ts) take
   `CTK_JS_WHOLE_ENGINES` (`mid,wasm,native`) and `CTK_JS_WHOLE_PROGRAMS` (`numbers,doubles,…`); narrowed,
   whole-other.test.ts skips its two tests about the other programs. Run them as a glob,
   `'test/whole-*.test.ts'`: a selected program runs in whichever share holds it. The stress suite takes
@@ -246,7 +247,8 @@ report coverage (the ladder, functions compiled) and do not time.
   plans:update`); §4.1: a new corpus program changes the counts of the tests that enumerate the corpus; §5: read each
   hot loop's machine code before the after run.
 - 2026-12-10, CTK-JS-011 (at the user's direction after r3213, whose apps/js job ended on one core): apps/js's long
-  files are split so the per-file runner spreads them: whole.test.ts into whole-1 … whole-8 (shares balanced by cost)
-  and whole-other; interp.test.ts's corpus loops into interp-1 … interp-4; generic.test.ts into thirteen files by
+  files are split so the per-file runner spreads them: whole.test.ts into whole-mid-k, whole-wasm-k, whole-native-k
+  (shares per engine balanced by cost; a test per program and engine) and whole-other; interp.test.ts's corpus loops
+  into interp-ign-1 … 4 and interp-wasm-1 … 4; generic.test.ts into thirteen files by
   corpus share (the cost is per program, not per engine); the coverage count into three shares with their own
   expected counts. §4.1 and §4.2 name the new files.

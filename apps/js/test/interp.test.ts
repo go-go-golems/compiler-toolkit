@@ -1,6 +1,6 @@
 // Step 2: the interpreter. Its oracle is node: a program interpreted from its imported bytecode prints what node
 // printed when the bytecode was captured. The corpus programs, interpreted and with their functions compiled, are in
-// interp-1.test.ts … interp-4.test.ts (interp-helpers.ts); this file has the interpreter's other tests.
+// interp-ign-1 … 4 and interp-wasm-1 … 4.test.ts (interp-helpers.ts); this file has the interpreter's other tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Ign, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';

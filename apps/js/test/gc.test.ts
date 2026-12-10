@@ -1,7 +1,7 @@
 // The collector (CTK-JS-005 design-doc/01 §7.2, §7.3): random object graphs built in a module's heap from the host,
 // collected, and compared with what the roots reached before (the same graph, the same values, unreachable objects
 // gone, every heap pointer in the new space); and the heap verifier on deliberately broken heaps. On mid's interpreter
-// and WebAssembly. Programs under the stress mode are gc-programs.test.ts's.
+// and WebAssembly. Programs under the stress mode are test/stress/gc-*.test.ts's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

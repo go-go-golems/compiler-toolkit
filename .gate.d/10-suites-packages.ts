@@ -78,11 +78,13 @@ const TESTS: TestSpec[] = [
   // r2930, 2026-12-09). Timeout 40: 365 tests, both modes in one job, measured about 19 minutes at 4 workers.
   // CTK-JS-013: 12 more (numbers-builtins, numbers-types, numbers-code, and numbers.js whole); 381/380 in r3188, and
   // CTK-JS-TRACE-REPL's stages.test.ts (7). CTK-JS-011: the library (Symbol, iteration, Map and Set, JSON, the URI
-  // functions, the string methods with regular expressions): whole-library-new and -old.test.ts, 11 corpus programs
-  // whole (6 new, 5 that needed it), library-builtins.test.ts (2), and the per-program tests of the six new programs
-  // (interp, import): 48 (413 in r3134 before the merge); generic.test.ts split into 13 files (5 tests more), the
-  // coverage count into 3 shares (2 more); whole.test.ts and interp.test.ts split into shares (no change in count)
-  { ws: 'apps/js', expect: { 'checks-off': at(443), 'checks-on': at(442) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // functions, the string methods with regular expressions): 11 corpus programs whole (6 new, 5 that needed it),
+  // library-builtins.test.ts (2), the per-program tests of the six new programs; the long files split for the per-file
+  // runner (whole, interp, generic, the coverage count): 432/431 measured in r3286 (j3291, j3292); then whole-mid-k,
+  // whole-wasm-k, whole-native-k, a test per program and engine: 46 programs x 3 engines checks off (92 more), Wasm
+  // alone checks on (no change; the 13 mid and native files have one skipped test each, since node counts a file
+  // without tests as one passed)
+  { ws: 'apps/js', expect: { 'checks-off': at(524), 'checks-on': at(431) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

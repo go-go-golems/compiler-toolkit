@@ -416,3 +416,53 @@ iterators boilerplates closures strict coverage; 6 trycatch regexpstrings arrays
 strings fib; 8 numtext symbols doubles nullish sum; 9 strmethods json coercions maps bailouts; 10 oddballs exceptions
 shapes construct nested. generic-optimized's shares are by index, not cost, and uneven (162–318 s contended); a
 cost-balanced share as whole's would even them if a job shows them as the tail.
+
+## Step 12: Split by engine (whole, interp) and the stress suite per file
+
+Two requests from the coordinator, at the user's direction: split the whole files by engine as well as by share
+(`whole-mid-k`, `whole-wasm-k`, `whole-native-k`; checks on stays Wasm only; no file above about 60–90 s checks off or
+about 2 min checks on; the same for interp and generic where cheap), and split stress/js-gc the same way, run through
+the per-file runner. Recorded at the coordinator's request: every program carries all 504 runtime functions (nothing
+is pruned before mid's optimizer: 504 before, 504 after). Pruning unreachable functions, and optimizing once per
+program, are separate fixes the coordinator may ticket; not done in this branch.
+
+- **whole**: whole-1 … whole-10 → whole-mid-1 … 6, whole-wasm-1 … 16, whole-native-1 … 7 (`SHARES` in
+  whole-helpers.ts; the same cost-balanced shares, `balanced(names, k, n)`), one test per program and engine.
+  whole-other.test.ts unchanged.
+- **interp**: interp-1 … 4 → interp-ign-1 … 4 and interp-wasm-1 … 4 (`interpTests(engine, k)`); the old files already
+  had one test per program and engine, so the counts do not move.
+- **generic**: not split by engine. Its cost is per program (each compiles the program, then runs it on the engines),
+  so a per-engine file would compile everything again; the shares from step 10 stay.
+- **stress/js-gc**: gc-programs.test.ts → test/stress/gc-helpers.ts, gc-wasm-1 … 14, gc-native-1 … 14 (the whole
+  programs, balanced as whole's), gc-mixed-wasm and gc-mixed-native (the ten numbers-only programs). 30 files; the
+  runner's `--script test:gc-stress --list-items` lists 30 items. .gate.d/37-suites-js-gc.ts runs it per file:
+  `TEST_RUNNER`, `report: 'records'`, `batch: 1`, `upTo: 30`, checks off only; inputs, arch, tiers and the checkpoint
+  join as before; expect 112 (46 × 2 + 20). `minutes` stays 14 until measured.
+- **A file without tests counts as one passed test.** Running one checks-on mid file through the gate's runner
+  (`GATED_ITEMS` = a file naming `checks-on/test/whole-mid-1.test.ts`) gave
+  `{"item":"checks-on/test/whole-mid-1.test.ts","key":"checks-on","outcome":"pass","ms":502,"passed":1,...}`: node's
+  summary counts an empty file as a pass, and the gate takes it. So a file whose engine does not run (or whose share
+  the selectors empty) now registers one skipped test saying why, in whole-helpers.ts and gc-helpers.ts; the 13
+  checks-on mid and native files report a skip, not a pass.
+- **Counts**, from r3286's per-file records (results.jsonl) for the files replaced: interp-1 … 4 had 94 tests and
+  whole-1 … 10 46 per mode (plus whole-other 2, interp 5). Now interp-ign/wasm 94, whole 46 × 3 checks off and 46
+  (Wasm) checks on: apps/js expects 524 / 431 (432 + 92, 431). The duplicate records the reporter emits for helper
+  files (`checks-off/test/whole-helpers.ts`, passed 7, beside the file's own line) are why summing every line of
+  results.jsonl overstates; the gate counts the `.test.ts` items only, and that is where 432 / 431 came from.
+- Mistakes: my first try of the runner set `GATED_ITEMS=checks-on/test/whole-mid-1.test.ts` (it names a file of items,
+  not an item), so it started every item until `timeout 120` stopped it. `pkill -f "scratchpad/js-011/dispatch.sh"`
+  matched its own shell again (exit 144); nothing of mine was left (checked by each node process's cwd).
+- First per-engine measurement (before the Wasm shares went from 12 to 16; laptop, three files at a time, load 1.6
+  rising to 7.5), every file passed in both modes:
+
+| files | tests per file | checks off | checks on |
+|---|---|---|---|
+| whole-mid-1 … 6 | 7–8 | 41–47 s | skip |
+| whole-native-1 … 7 | 6–7 | 54–73 s | skip |
+| whole-wasm-1 … 12 | 3–4 | 25–33 s | 104–162 s |
+| interp-ign-1 … 4 | 11–12 | 1–2 s | 1–5 s |
+| interp-wasm-1 … 4 | 11–12 | 29–32 s | 70–118 s |
+
+  Wasm checks on went above 2 min (161–162 s for shares 4–6), so Wasm has 16 shares now (about 3 programs a file).
+  The coordinator then asked for no measurement until the split is committed: the run timing the 16 Wasm files and
+  the 30 stress files was stopped, to be run again after the commit.

@@ -81,9 +81,11 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
   text.push('  .text', `__ctkw_text_start:`);
   const named = nameSymbols(m, !!opts.cExports, '%function', [opts.initSymbol]);
   const lap = stopwatch(opts.times ?? {});
+  // the machine function of each function index (R8: one map, not a search per function)
+  const byIndex = new Map<number, Fn<any>>((mir.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
-    const f = mir.fns.find((g: Fn<any>) => g.meta.index === i);
+    const f = byIndex.get(i);
     if (!f) throw new Error(`no machine function for function ${i}`);
     lap('emit');
     const t0 = now();

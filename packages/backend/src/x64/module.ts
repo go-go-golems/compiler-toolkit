@@ -225,9 +225,11 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
   const lap = stopwatch(opts.times ?? {});
+  // the machine function of each function index (R8: one map, not a search per function)
+  const byIndex = new Map<number, Fn<any>>((x64.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
-    const f = x64.fns.find((g: Fn<any>) => g.meta.index === i);
+    const f = byIndex.get(i);
     if (!f) throw new Error(`no machine function for function ${i}`);
     lap('emit');
     const t0 = now();

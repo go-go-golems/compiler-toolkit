@@ -355,3 +355,109 @@ after #54.
   "ℹ tests 126 … ℹ pass 126 ℹ fail 0 … ℹ skipped 0", 1083 s. Every one of the 42 corpus programs compiles whole and
   prints the unprofiled compile's output under its own profile, its own profile with gc interval 7, Smis only,
   HeapNumbers only, a seeded random profile, every guard failing, and seeded failures with gc interval 5.
+
+## Step 9 — the "after" timings; the coordinator's compile-time fixes (prune the runtime, optimize once)
+
+- "after" timings on uu: `OUT=…/sources/timing tools/bench-js/uu.sh ctk-js-014-uu-after --rounds 5 --builds
+  node,node-sparkplug,ours,ours-wasm,ours-pgo,ours-pgo-wasm` (r3325, PASS; at its start 2 cores of other work, at its
+  end none). Geometric mean of run time against node: ours 1.367 (before: 1.432), ours-wasm 1.454, ours-pgo 1.148,
+  ours-pgo-wasm 1.298. bling started detached (`01-bling-bench-detached.sh start . js014 ctk-js-014-bling-after
+  --rounds 5 --builds …`, pid 1848149).
+- Training-size sensitivity: `tools/bench-js/uu.sh ctk-js-014-uu-series-train40000 --rounds 5 --workloads series
+  --train-n 40000 --builds ours,ours-pgo,ours-pgo-wasm` (r3327): series 19.5 / 19.9 / 21.3 ms against 19.8 (ours-pgo)
+  and 21.4 (ours-pgo-wasm) trained at 50000. No difference: series' profile narrows nothing either way (its squares
+  reach no op where an int32 pays, and at 50000 they overflow), so a too-small training run costs nothing here.
+
+### The coordinator's message (verbatim, first lines)
+
+> From the coordinator, at the user's direction: stop S2/S4/S7 at a clean point (commit or stash what you have,
+> noting it in your diary), and implement these two compile-time fixes first, in your branch `ctk-js-014/profiles`,
+> so they ship with your PR. […] 1. Prune unreachable functions before mid's optimizer. […] 2. Optimize once per
+> program, not once per engine. […] Then resume S2.
+
+S2/S4/S7 were at a clean point: everything committed and pushed (0eeebae; gate r3312 PASS).
+
+### What keeps every runtime function alive
+
+- whole.ts already ran mid's `removeDeadFunctions` after `keepRoots`; its roots are the module's exports, start
+  function and table segments. On fib (this branch: 411 functions, 2 imports): from `_start` alone 71 functions are
+  reachable through calls; the table's one segment has 174 entries, and with them 413 (all of them).
+- The table holds every built-in function of the image: `installBuiltins` asks `image.tableIndex(builtin)` for each
+  method, getter and constructor of BUILTIN_OBJECTS (172 of the 174; the rest are the program's `callName` adapters
+  and the stubs), since an image JSFunction's code is its table index and `CallFunction` calls through the table.
+  There are no `func.addr` uses in the reachable code, no `ref.func` globals, one export function (`_start`).
+- So the table is the only reason: 342 functions are reachable only through built-in functions' table slots (the
+  `Refuse`/abort paths, the collector's visitors and the generic ops' dispatch are reached from `_start` anyway).
+
+### Fix 1: prune what the program cannot reach (commit 7d36c97)
+
+- `src/prune.ts`, run in compileWhole before keepRoots and removeDeadFunctions. A program reaches a built-in function:
+  - by a property key its reachable code names (an image string constant of reachable code, the program's or the
+    runtime's);
+  - by the image JSFunction as a constant (`image.builtinFunctions`);
+  - by enumerating (only enumerable properties: none of the image's built-ins).
+- Every built-in stays when:
+  - a keyed load's key may be a string (`speculateWhole`'s `dynamicKeys`: `get_keyed` whose static key type is not a
+    number);
+  - or ObjectGetOwnPropertyDescriptor(s) is reachable.
+- The other table slots run `PrunedBuiltin` (Abort 8: "a built-in function the build found unreachable was called"),
+  so a wrong analysis stops loudly. mid's removeDeadFunctions then drops them and the code only they call. No mid
+  change was needed.
+- Function counts with everything kept → pruned (this branch's runtime: 411 on fib; the coordinator's 504 is
+  CTK-JS-011's tree):
+  - corpus: fib 411 → 206 (40 built-ins kept, 132 left out); arrays 424 → 229; maps 414 → 218; numbers 481 → 292;
+    order 470 → 334 (76 kept);
+  - every program that prunes: 204–334;
+  - kept whole: coercions, conversions, forin, machine and strmethods (a keyed load with a string key), and indexed
+    (reaches getOwnPropertyDescriptor);
+  - kernels: closures 427 → 222, collatz 416 → 211, fib 413 → 208, gcd 414 → 209, loop 409 → 204, mandel 414 → 209,
+    numstr 416 → 213, primes 416 → 211, series 411 → 206, startup 407 → 202, strbuild 418 → 215,
+    strsearch 416 → 225, trycatch 418 → 214. json.js is not in this branch (CTK-JS-011's).
+- Correctness:
+  - native, every corpus program pruned: the 36 in whole.test.ts's list print node's output. The 6 others
+    (boilerplates, construct, conversions, exceptions, literals, strings) print exactly what they print unpruned;
+  - whole.test.ts: 38 of 38 pass (local, checks off);
+  - `bench.ts check --builds ours,ours-wasm,ours-pgo,ours-pgo-wasm`: 52 of 52;
+  - prune.test.ts (new, 3 tests).
+
+### Fix 2: optimize once per program (commit 0ca7284)
+
+- `engines.ts`'s runWhole optimized a fresh copy for mid and for Wasm. Native got the functions **unoptimized**: the
+  backend (packages/backend `compileMid`) runs legalize, hoisting, the vectorizer, unrolling and retdup, never
+  optimizeMid. So "the native path optimizes internally again" in the request is not the case; native tested code
+  that the benchmarks' builds (which run optimizeMid first) do not ship.
+- Now one optimizeMid per program (a WeakMap on the WholeProgram), and every engine takes a copy, native included.
+  apps/wasm and the backend needed no option.
+
+### Measurements
+
+Laptop, `scripts/04-compile-time.ts` (ms; one run each; arrays with checks on ran beside other tests, noisy):
+
+| program | checks | compileWhole all → pruned | optimizeMid all → pruned | mid | wasm | native (opt.) | before total → after total |
+|---|---|---|---|---|---|---|---|
+| fib | off | 1402 → 909 | 2188 → 1315 | 665 → 313 | 1654 → 832 | 2955 → 1774 | 12395 → 5143 |
+| arrays | off | 881 → 965 | 2484 → 1393 | 419 → 197 | 1994 → 783 | 3435 → 1591 | 12898 → 4929 |
+| strmethods (keeps all) | off | 753 → 947 | 1571 → 2075 | 319 → 380 | 1286 → 1458 | 3582 → 2966 | 8403 → 7826 |
+| fib | on | 3745 → 2616 | 9854 → 4646 | 906 → 746 | 3217 → 1776 | 6029 → 3422 | 35655 → 13206 |
+
+- "before total" is the old flow: compile, two optimizer runs, mid, Wasm, native unoptimized.
+- "after total" is compile pruned, one optimizer run, the three engines on optimized functions.
+
+uu, per test file (gate r3312 job j3313 before, r3329 job j3330 after; seconds; other work on the hosts differed):
+
+| file | checks off | checks on |
+|---|---|---|
+| whole.test.ts | 892 → 515 | 1136 → 760 |
+| guarded-right.test.ts (native; Wasm with checks) | 255 → 305 | 693 → 519 |
+| guarded-wrong.test.ts | 483 → 441 | 1096 → 741 |
+| guarded-bailouts.test.ts | 328 → 333 | 779 → 552 |
+
+- The native-only files without checks pay one optimizer run they never had.
+- The stress file (laptop, before): 905 s, "ℹ pass 92 ℹ fail 0 ℹ skipped 12". The after run was stopped: the user,
+  "it's fine, no need for tests anymore".
+- Gate r3329 (`test --base origin/main`, 0ca7284): PASS, 1129 items.
+- Timings after, bling (`01-bling-bench-detached.sh … ctk-js-014-bling-after`): geometric mean against node:
+  - ours 1.186 (before 1.177);
+  - ours-wasm 1.766 (1.782);
+  - ours-pgo 0.996;
+  - ours-pgo-wasm 1.497.

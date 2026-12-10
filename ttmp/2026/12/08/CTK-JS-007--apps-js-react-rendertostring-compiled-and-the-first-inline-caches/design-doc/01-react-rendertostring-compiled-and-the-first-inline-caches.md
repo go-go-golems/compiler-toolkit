@@ -110,8 +110,11 @@ with the 16 MiB heap) and, on nbody, a new HeapNumber for every double stored in
    on more than the receiver's map are checked against the prototype epoch, which every shape change of an object an
    entry relies on increments.
 4. **Small where unused.** Megamorphic sites and sites a profiled training run never reached stay a call of the
-   generic builtin. Code without a profile gets four entries per site: with one, the polymorphic sites of props and
-   sched missed on every other access (uu: props 74× node unprofiled, 24× with a profile).
+   generic builtin. Code without a profile gets four entries per site, the first tested inline for an own field: the
+   miss handlers test every entry before they look anything up (§5.1), so the other maps and the holders cost a call
+   but no lookup. Measured: with one entry, the polymorphic sites of props and sched missed on every other access (uu:
+   props 74× node unprofiled, 24× with a profile); with four inline and every kind, React's mid grew six times (the
+   miss handlers were inlined into every site) and its native compile went from 20 s to 507 s (laptop).
 
 ## 5. Interfaces (as built)
 
@@ -128,6 +131,10 @@ Handler bits (runtime/ics.rtq): 1 the value is in the base's properties store (P
 base is the holder word, not the receiver; 4 the value is the holder word (a constant: `undefined` for a property found
 nowhere); 8 an addition (the holder word is the map after it); 16 the receiver must be the holder (a dictionary-mode
 receiver: its map does not identify it). Bits 8 and up: the field's byte offset in the base or its store.
+
+A site's compiled code tests its first `inline` entries (§5.6); the miss handlers (`LoadICMiss`, `StoreICMiss`,
+`DefineICMiss`, never inlined) first test all of the site's entries and apply a matching one (`LoadICHit`,
+`StoreICHit`), and only then look the property up and fill an entry.
 
 ### 5.2 The prototype epoch and marked objects
 
@@ -174,7 +181,7 @@ Global stores stay generic (no kernel writes globals in a loop).
 
 | profile of the site | compiled |
 |---|---|
-| no profile for the program | four entries; loads every kind; stores own fields and additions |
+| no profile for the program | four entries, the first inline: loads an own field inline, the rest (other maps, holders, constants) from the miss handler's test of the entries; stores own fields and additions |
 | profiled program, the site never ran, or megamorphic | the generic builtin call alone |
 | k receiver maps (plus 2 entries for strings) | min(4, k) entries |
 | holders `own` / a prototype / `absent` | own fields and holders / holders / constants |

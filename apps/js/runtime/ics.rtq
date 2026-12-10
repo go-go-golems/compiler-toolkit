@@ -207,7 +207,82 @@ builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32,
 }
 
 // a load site's miss: its entry updated, then the generic lookup
+// ---------------------------------------------------------------- entries past the inline ones
+// A site's compiled code tests its first entries inline (all of them with a profile, the first without: CTK-JS-007
+// design-doc/01 §5.6); the miss handlers test every entry of the site first, so a polymorphic site's other maps cost
+// a call but no lookup. TheHole: no entry applies (no property's value is the hole).
+macro LoadICHit(receiver: Object, vector: FixedArray, at: int32, count: int32): Object {
+  if (!Is<HeapObject>(receiver)) {
+    return TheHoleConstant();
+  }
+  const o: HeapObject = UnsafeCast<HeapObject>(receiver);
+  const m: Map = o.map;
+  let e: int32 = 0;
+  while (e < count) {
+    const k: int32 = (at + e) * 4;
+    if (vector.objects[k] == m) {
+      const h: int32 = SmiUntag(UnsafeCast<Smi>(vector.objects[k + 1]));
+      const holder: Object = vector.objects[k + 2];
+      let base: HeapObject = o;
+      if ((h & (HandlerHolder() | HandlerConstant())) != 0) {
+        if (vector.objects[k + 3] != PrototypeEpoch()) {
+          return TheHoleConstant();
+        }
+        if ((h & HandlerConstant()) != 0) {
+          return holder;
+        }
+        if ((h & HandlerReceiverIsHolder()) != 0 && holder != receiver) {
+          return TheHoleConstant();
+        }
+        base = UnsafeCast<HeapObject>(holder);
+      }
+      if ((h & HandlerProperties()) != 0) {
+        base = UnsafeCast<JSReceiver>(base).properties;
+      }
+      return LoadTaggedField(base, h >> 8);
+    }
+    e = e + 1;
+  }
+  return TheHoleConstant();
+}
+
+// a store or definition by an entry (an own field, or an addition in-object): whether one applied
+macro StoreICHit(receiver: Object, value: Object, vector: FixedArray, at: int32, count: int32, define: bool): bool {
+  if (!Is<JSObject>(receiver)) {
+    return false;
+  }
+  const o: JSObject = UnsafeCast<JSObject>(receiver);
+  const m: Map = o.map;
+  let e: int32 = 0;
+  while (e < count) {
+    const k: int32 = (at + e) * 4;
+    if (vector.objects[k] == m) {
+      const h: int32 = SmiUntag(UnsafeCast<Smi>(vector.objects[k + 1]));
+      if ((h & HandlerTransition()) != 0) {
+        if (!define && vector.objects[k + 3] != PrototypeEpoch()) {
+          return false;
+        }
+        o.map = UnsafeCast<Map>(vector.objects[k + 2]);
+        StoreTaggedField(o, h >> 8, value);
+        return true;
+      }
+      if ((h & HandlerProperties()) != 0) {
+        StoreTaggedField(o.properties, h >> 8, value);
+      } else {
+        StoreTaggedField(o, h >> 8, value);
+      }
+      return true;
+    }
+    e = e + 1;
+  }
+  return false;
+}
+
 transitioning builtin LoadICMiss(receiver: Object, key: Name, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  const hit: Object = LoadICHit(receiver, vector, at, count);
+  if (hit != TheHoleConstant()) {
+    return hit;
+  }
   UpdateLoadIC(receiver, key, vector, at, count, kinds);
   return GetProperty(receiver, key);
 }
@@ -263,6 +338,9 @@ macro TransitionHandler(before: Map, after: Map, key: Name): int32 {
 
 // a store site's miss (`receiver.key = value`): the generic assignment, and an entry for an own field or an addition
 transitioning builtin StoreICMiss(receiver: Object, key: Name, value: Object, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  if (StoreICHit(receiver, value, vector, at, count, false)) {
+    return UndefinedConstant();
+  }
   if (Is<JSObject>(receiver) && IndexOfKey(key) < 0) {
     const o: JSObject = UnsafeCast<JSObject>(receiver);
     const before: Map = o.map;
@@ -287,6 +365,9 @@ transitioning builtin StoreICMiss(receiver: Object, key: Name, value: Object, ve
 // a definition site's miss (an object literal's property, CreateDataProperty): the definition, and an entry for an
 // addition (no prototype is consulted: the entry depends on the receiver's map alone)
 transitioning builtin DefineICMiss(receiver: Object, key: Name, value: Object, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  if (StoreICHit(receiver, value, vector, at, count, true)) {
+    return UndefinedConstant();
+  }
   const o: JSObject = UnsafeCast<JSObject>(receiver);
   const before: Map = o.map;
   const fast: bool = !MapIsDictionary(before) && IndexOfKey(key) < 0;

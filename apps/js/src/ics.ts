@@ -48,7 +48,7 @@ const range = (cls: string): [number, number] => {
 };
 
 /** receiver.key: the length tests, then the entries; `miss` builds the call of the miss handler (and its throw test) */
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; kinds: number; length: string }, miss: () => V): V {
+export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V): V {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('loaded', [T]);
@@ -80,7 +80,7 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
     }
   }
   const k = attrs.kinds;
-  for (let j = 0; j < attrs.entries; j++) {
+  for (let j = 0; j < attrs.inline; j++) {
     const e = at + j;
     const next = rt.label('next_entry');
     rt.branchOut(rt.compareTagged('ne', map, entry(rt, c, e, 0)), next);
@@ -116,6 +116,8 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
       } else rt.goto(missed);
       rt.bind(own);
     }
+    // the entry may be a holder's or a constant (the miss handler makes every kind): those miss when not inline
+    else rt.branchOut(bit(H.holder | H.constant), missed);
     if (k & K.ownField) field(o);
     else rt.goto(missed);
     rt.bind(next);
@@ -127,7 +129,7 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
 }
 
 /** receiver.key = value (or its definition): the entries, own fields and additions in-object */
-export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value: V, at: number, attrs: { entries: number; kinds: number; define: number }, miss: () => void): void {
+export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value: V, at: number, attrs: { entries: number; inline: number; kinds: number; define: number }, miss: () => void): void {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('stored');
@@ -136,7 +138,7 @@ export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value: V, at: number
   rt.branchOut(rt.isSmi(o), missed);
   const map = rt.loadMap(o);
   const k = attrs.kinds;
-  for (let j = 0; j < attrs.entries; j++) {
+  for (let j = 0; j < attrs.inline; j++) {
     const e = at + j;
     const next = rt.label('next_entry');
     rt.branchOut(rt.compareTagged('ne', map, entry(rt, c, e, 0)), next);

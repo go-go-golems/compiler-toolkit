@@ -150,6 +150,8 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
 /** the kinds of inline-cache entries a site's compiled code handles (runtime/ics.rtq: the miss handler makes no other):
  * an own field of a fast-mode receiver; a property of a holder (a prototype, or a dictionary-mode receiver's own); a
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
+/** the runtime's miss handlers (runtime/ics.rtq), never inlined */
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss']);
 export const IC_KINDS = { ownField: 1, holder: 2, constant: 4, transition: 8 } as const;
 const ALL_LOAD_KINDS = IC_KINDS.ownField | IC_KINDS.holder | IC_KINDS.constant;
 /** the most entries a site has: V8's polymorphic limit, the profile's (profile.ts MAX_POLYMORPHISM) */
@@ -167,6 +169,8 @@ export interface Access {
  * builtin alone (no caches, a megamorphic site, or a site a profiled run never reached: unexecuted code stays small) */
 export interface AccessPlan {
   entries: number;
+  /** the entries the compiled code tests inline (the first ones); the miss handler tests them all */
+  inline: number;
   kinds: number;
   length: '' | 'any' | 'string' | 'array';
 }
@@ -176,11 +180,13 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   const k = v.kind;
   const isLength = k === 'get_named' && v.attrs.key === 'length';
   // without a profile, a site may see several maps (props.js's one site reads literals and Points): four entries, as many
-  // as a profiled site may have. A hit in the first entry costs what a one-entry site does; with one entry, the
-  // polymorphic sites of props and sched missed on every other access (uu: props 74× node with one, CTK-JS-007 diary)
+  // as a profiled site may have, the first tested inline and the others by the miss handler (a call, no lookup). With
+  // one entry, the polymorphic sites of props and sched missed on every other access (uu: props 74× node, CTK-JS-007
+  // diary); with four inline, React's code grew six times and its native compile took minutes. Inline, a load handles
+  // an own field alone; a holder's property or a constant is the miss handler's (from its entries: a call, no lookup)
   const unprofiled = (): AccessPlan =>
-    k === 'get_named' ? { entries: MAX_ENTRIES, kinds: ALL_LOAD_KINDS, length: isLength ? 'any' : '' }
-    : { entries: MAX_ENTRIES, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
+    k === 'get_named' ? { entries: MAX_ENTRIES, inline: 1, kinds: IC_KINDS.ownField, length: isLength ? 'any' : '' }
+    : { entries: MAX_ENTRIES, inline: 1, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
   if (!access.profiled) return unprofiled();
   const s = feedbackOf(access.fp, v);
   if (!s || s.count === 0 || s.megamorphic) return null;
@@ -190,7 +196,10 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   const maps = rs.filter(r => r.map !== undefined).length;
   // `length`: strings alone need only the string test; otherwise both tests (an array's length is a native accessor,
   // which no entry caches), then entries for the other receivers
-  if (isLength) return strings && !maps ? { entries: 0, kinds: 0, length: 'string' } : { entries: Math.min(MAX_ENTRIES, Math.max(1, maps)), kinds: ALL_LOAD_KINDS, length: 'any' };
+  if (isLength) {
+    const n = Math.min(MAX_ENTRIES, Math.max(1, maps));
+    return strings && !maps ? { entries: 0, inline: 0, kinds: 0, length: 'string' } : { entries: n, inline: n, kinds: ALL_LOAD_KINDS, length: 'any' };
+  }
   // a string's map is its class's (sequential, cons, internalized): two entries for strings
   const entries = Math.min(MAX_ENTRIES, Math.max(1, maps + (strings ? 2 : 0)));
   if (k === 'get_named') {
@@ -200,9 +209,9 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
     if (hs.includes('own')) kinds |= IC_KINDS.ownField | IC_KINDS.holder;
     if (hs.some(h => h !== 'own' && h !== 'absent')) kinds |= IC_KINDS.holder;
     if (hs.includes('absent')) kinds |= IC_KINDS.constant;
-    return kinds ? { entries, kinds, length: '' } : null;
+    return kinds ? { entries, inline: entries, kinds, length: '' } : null;
   }
-  return { entries, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
+  return { entries, inline: entries, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
 }
 
 /** a call `x.charCodeAt(i)`: its callee a load of `charCodeAt` from its receiver, one argument */
@@ -397,7 +406,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // code may: CTK-JS-007)
         for (const [k, x] of lv.properties) {
           const value = literal(x, v);
-          if (access.ics) b.named_store(o, value, { key: k, entries: 1, kinds: IC_KINDS.transition, define: 1 });
+          if (access.ics) b.named_store(o, value, { key: k, entries: 1, inline: 1, kinds: IC_KINDS.transition, define: 1 });
           else call('JSDefineOwn', o, str(k), value);
         }
         return o;
@@ -597,7 +606,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       }
       else if ((k === 'get_named' || k === 'set_named' || k === 'define_own') && accessPlan(access, v)) {
         const p = accessPlan(access, v)!;
-        const attrs = { key: v.attrs.key, entries: p.entries, kinds: p.kinds };
+        const attrs = { key: v.attrs.key, entries: p.entries, inline: p.inline, kinds: p.kinds };
         if (k === 'get_named') set(b.named_load(a(0), { ...attrs, length: p.length }));
         else b.named_store(a(0), a(1), { ...attrs, define: k === 'define_own' ? 1 : 0 });
       } else if ((k === 'get_keyed' || k === 'set_keyed') && accessPlan(access, v)) {
@@ -885,6 +894,9 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   }
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
   keepRoots(ir, m);
+  // the inline caches' miss handlers stay calls: each site's cold path calls one, and mid's inliner would copy the
+  // handler (and the generic access it makes) into every site, which made React's mid six times larger (CTK-JS-007)
+  for (const fn of ir.fns as AnyFn[]) if (IC_MISS_HANDLERS.has(fn.name)) (fn.meta as { noinline?: boolean }).noinline = true;
   removeDeadFunctions(shell, ir);
   return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites };
 }
@@ -1193,7 +1205,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const at = w.icAt.get(v)!;
         const site = [rt.taggedConst(w.ic.vector), rt.int32(at)];
         const key = rt.taggedConst(w.image.string(v.attrs.key));
-        if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
+        if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS)));
         else if (k === 'named_store') lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
       } else if (k === 'empty_object') {

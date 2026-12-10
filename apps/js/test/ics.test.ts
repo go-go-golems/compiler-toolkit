@@ -1,7 +1,7 @@
 // ics.test.ts — inline caches are a property of the compiled code (CTK-JS-007 design-doc/01 §5): the optimized mid of
-// corpus/shapes.js's functions, read, not run. With them, a named load or store calls its miss handler (on a cold path)
-// and never the generic builtin directly; `{}` allocates inline. Without them (`ics: false`) the generic builtins are
-// back. The whole-program tests run shapes.js, which runs the caches' invalidation, with the caches on every engine.
+// corpus/shapes.js's functions, read, not run. With them, a named load or store calls its miss handler (on a cold path,
+// never inlined) and never the generic builtin directly; `{}` allocates inline. Without them (`ics: false`) the generic
+// builtins are back. The whole-program tests run shapes.js, which runs the caches' invalidation, on every engine.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -44,7 +44,8 @@ test('stores through a cache: xy and Vec call StoreICMiss, never SetProperty; `{
   assert.ok(calls(generic, 'xy#direct').has('AllocateJSObjectFromMap'));
 });
 
-test("loads through a cache: sumX's load of .x updates its entries on a miss (UpdateLoadIC, LoadICMiss's first half)", () => {
-  assert.ok(calls(cached, 'sumX#direct').has('UpdateLoadIC'));
-  assert.ok(!calls(generic, 'sumX#direct').has('UpdateLoadIC'));
+test("loads through a cache: sumX's load of .x calls its miss handler, which stays a call (never inlined), and no GetProperty", () => {
+  const c = calls(cached, 'sumX#direct');
+  assert.ok(c.has('LoadICMiss') && !c.has('UpdateLoadIC') && !c.has('GetProperty'), `${[...c]}`);
+  assert.ok(calls(generic, 'sumX#direct').has('GetProperty'));
 });

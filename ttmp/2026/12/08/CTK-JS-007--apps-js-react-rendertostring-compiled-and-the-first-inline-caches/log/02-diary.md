@@ -235,3 +235,32 @@ node 22.23.5. Make it a separate commit, tested locally with checks on."
 - Checkpoint: `npm run gate -- plan checkpoint --base origin/main` listed test/apps/js, test/tools/bench-js,
   test/tools/gate, typecheck/apps/js, typecheck/tools/bench-js, ladder/js, bench, bench-js and stress/js-gc (no
   packages/ change, so no real-world C); submitted with exactly those: r3367 ("1090 items, expected about 2 h").
+
+## Step 6 — the checkpoint's failures: the C bench count, stages.test.ts, React's compile time
+
+- r3367 (checkpoint, tree 916292bc): "1090 required items: 1082 passed, … 4 fail, 4 timeout". Three causes:
+  - **bench @x64/@arm64**: "bench/clang on bling: 13 passed, expected at least 17" (every C build). My edit of
+    `.gate.d/35-suites-bench.ts` changed the C bench suite's count (tools/bench) as well as bench-js's. Reverted to 13.
+  - **stages.test.ts** (both modes, both hosts): "an inlined builtin's copy is charged to the call's instruction: mid
+    calls LoadGlobal at @21". With caches the top level's global load calls only LoadGlobalICMiss on a cold path, which
+    the inliner does not copy. `recordStages` takes `ics: false` now (the CLI's `--no-ics` reaches it too), and the test
+    compiles mandel without caches.
+  - **ladder/js @x64**: "react, react/mid, react/wasm, …: timeout: timed out after 30.0 min on uu, attempt 2". Locally
+    React's rung alone took 9:27. Measured (a scratch script: capture, compileWhole, runWhole per engine; laptop):
+
+    | React | compileWhole | wasm | native | mid |
+    |---|---:|---:|---:|---:|
+    | `ics: false` | 3.5 s | 7.6 s | 20.1 s | 1.5 s |
+    | four entries inline, every kind (d3e31b9) | 22.8 s | 23.6 s | 506.9 s | 4.0 s |
+    | + miss handlers `noinline` | (stopped after 15 min) | | | |
+    | + one entry inline, the rest in the handler | 9.4 s | 37.4 s | 59.8 s | 2.8 s |
+    | + inline loads of own fields only | 7.8 s | 24.8 s | 47.7 s | 1.8 s |
+
+    The mid inliner had copied LoadICMiss (UpdateLoadIC and GetProperty) into every site (sumX's calls listed
+    UpdateLoadIC and GetProperty). The miss handlers are `meta.noinline` now; they test all of a site's entries before a
+    lookup (`LoadICHit`, `StoreICHit`), so unprofiled code tests one entry inline. React's program mid: 155 420 values
+    without caches, 308 250 with them (1275 named loads, 802 named stores, 116 global loads, 119 keyed loads): the
+    native backend's time grows faster than the size (pushStartInstance: 55 849 values).
+  - Kernels, unprofiled / profiled (laptop, ms): props-20000 9.0 / 8.1, sched-20000 8.5 / 7.3, nbody-2000 9.1 / 8.4.
+- A scratch timing loop killed itself: `pkill -f "ladder/_t.ts"` in the same command line as the new run matched its
+  own shell ("failed with exit code 144"); rerun without pkill.

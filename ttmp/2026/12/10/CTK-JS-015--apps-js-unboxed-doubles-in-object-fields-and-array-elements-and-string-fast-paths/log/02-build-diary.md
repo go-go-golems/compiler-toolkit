@@ -517,3 +517,4 @@ ladder/js interp 7, mid 7, wasm 7, native 7; bench-js 17 per build; stress/js-gc
   showed that commit alone) and pushed. No CTK-JS-007 report exists in the vault; it links CTK-JS-004's, -005's,
   -008's and -014's.
 - GitHub Actions on the PR: followed below.
+- GitHub Actions on the PR head 4ad579d (run 48597777621): "gb-firmware pass 2m17s", "test pass 1h45m52s".

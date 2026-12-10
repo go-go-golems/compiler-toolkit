@@ -200,7 +200,9 @@ first miss, offsets in the entry, misses handled locally. D4 says why; §6 the t
 heap's first space is 16 MiB (4 before): collections were a third of an allocation's cost in allocation-heavy loops.
 `{}` and object literals of at most four properties allocate inline when the caches are on (`empty_object`: the `{}`
 map is an image constant, the object's instance size known at compile time, its slots Smi 0), as AllocateEmptyObject
-does, without the call.
+does, without the call. `new F(...)` with the caches on tests F inline (a JSFunction, a constructor, not a builtin,
+new.target F, its initial map made): the receiver is allocated inline from the initial map and F called through
+CallFunction; anything else, the first `new` of F included, calls Construct.
 
 ### 5.9 Decisions
 
@@ -270,9 +272,9 @@ the kernels only), one after the last. Results in `sources/timing/`; the tables 
 
 ## 10. Open questions and what is left
 
-1. **Allocation.** `{}` and small literals allocate inline (§5.8); literals of more than four properties and `new`
-   still call the runtime (`JSAllocateObjectLiteral`, `Construct`). `new F` with F known (profile or static) as an
-   allocation from F's initial map plus a direct call is the next step for props and sched.
+1. **Allocation.** `{}`, small literals and `new F` allocate inline (§5.8); literals of more than four properties still
+   call `JSAllocateObjectLiteral`. `new F` calls F's code through CallFunction (its arguments on the root stack): with F
+   known (statically or from the profile) it could be a direct call, and F inlined, then escape analysis.
 2. **D5** (§5.9): double fields and Smi/double elements, as their own ticket.
 3. **Weak maps in the vector**: maps a vector holds stay alive (V8 holds them weakly); measured heap growth is nil on
    the kernels, and it needs CTK-JS-005's ephemeron pass.

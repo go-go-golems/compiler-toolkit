@@ -5,11 +5,11 @@
 // Keyed accesses keep no entries: their fast path is an in-bounds element of fast elements, tested inline.
 //
 // The collector: every value here is used at once (a map, a handler, an address derived from a receiver); none lives
-// across the miss handler's call, which is the only call. Stores into heap objects take the write barrier (gc.ts).
+// across the miss handler's call, which is the only call, except in lowerConstruct, which marks its two (`tagged`). Stores into heap objects take the write barrier (gc.ts).
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset, runtimeClass } from './rtq/classes.ts';
-import { writeBarrier } from './rtq/gc.ts';
+import { tagged, writeBarrier } from './rtq/gc.ts';
 import { STATE } from './image.ts';
 import type { Rt } from './rtq/lib.ts';
 
@@ -307,4 +307,54 @@ export function lowerEmptyObject(rt: Rt, c: IcContext): V {
   rt.store({ addr: at, offset: fieldOffset('JSObject', 'elements') }, T, empty);
   for (let k = header; k < size; k += word) rt.store({ addr: at, offset: k }, T, rt.taggedConst(0));
   return rt.tagPointer(at);
+}
+
+/** `new F(...args)` when F is a non-builtin JSFunction constructor whose initial map exists and new.target is F: the
+ * receiver allocated inline from the initial map (Construct's AllocateJSObjectFromMap), F's code called through
+ * CallFunction with it, and the result an object F returned or the receiver; anything else `slow` (Construct). The
+ * value is the exception sentinel when the call threw (`threw` tests it). The receiver lives across the call: the root
+ * pass spills it like any tagged value. */
+export function lowerConstruct(rt: Rt, callee: V, newTarget: V, args: V[], threw: (r: V) => V, slow: () => V): V {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const done = rt.label('constructed', [T]);
+  const missed = rt.label('construct_generic');
+  rt.markCold(missed);
+  rt.branchOut(rt.compareTagged('ne', callee, newTarget), missed);
+  rt.branchOut(rt.isSmi(callee), missed);
+  const fmap = rt.loadMap(callee);
+  const [f0, f1] = range('JSFunction');
+  rt.branchOut(b['i32.eqz'](rt.inRange(rt.loadInt32Field(fmap, fieldOffset('Map', 'instanceType')), f0, f1)), missed);
+  // a constructor (the map's bit 2), not a builtin (its shared function info's flag 8)
+  rt.branchOut(b['i32.eqz'](b['i32.and'](rt.loadInt32Field(fmap, fieldOffset('Map', 'bitField')), rt.int32(2))), missed);
+  const sfi = rt.loadTaggedField(callee, fieldOffset('JSFunction', 'shared'));
+  rt.branchOut(b['i32.ne'](b['i32.and'](rt.loadInt32Field(sfi, fieldOffset('SharedFunctionInfo', 'flags')), rt.int32(8)), rt.int32(0)), missed);
+  // the map lives across the allocation and the receiver across the call: both roots (tagged) for the root pass
+  const map = tagged(rt.loadTaggedField(callee, fieldOffset('JSFunction', 'prototypeOrInitialMap')));
+  rt.branchOut(rt.isSmi(map), missed);
+  const [m0, m1] = range('Map');
+  rt.branchOut(b['i32.eqz'](rt.inRange(rt.loadInt32Field(rt.loadMap(map), fieldOffset('Map', 'instanceType')), m0, m1)), missed);
+  // AllocateFromMap and AllocateJSObjectFromMap, inline: the words past the map 0, then the empty stores
+  const size = rt.loadInt32Field(map, fieldOffset('Map', 'instanceSize'));
+  const at = rt.allocate(size);
+  rt.store({ addr: at, offset: 0 }, T, map);
+  rt.fillWords(b['i32.add'](at, rt.int32(rt.tagging.fieldSize)), b['i32.add'](at, size), rt.taggedConst(0));
+  const empty = rt.root('empty_fixed_array');
+  rt.store({ addr: at, offset: fieldOffset('JSObject', 'properties') }, T, empty);
+  rt.store({ addr: at, offset: fieldOffset('JSObject', 'elements') }, T, empty);
+  const receiver = tagged(rt.tagPointer(at));
+  const r = rt.callJS(callee, receiver, args, newTarget);
+  const object = rt.label('construct_object');
+  const primitive = rt.label('construct_primitive');
+  rt.branchOut(threw(r), object);
+  rt.branchOut(rt.isSmi(r), primitive);
+  const [r0, r1] = range('JSReceiver');
+  rt.branch(rt.inRange(rt.loadInt32Field(rt.loadMap(r), fieldOffset('Map', 'instanceType')), r0, r1), object, primitive);
+  rt.bind(object);
+  rt.goto(done, r);
+  rt.bind(primitive);
+  rt.goto(done, receiver);
+  rt.bind(missed);
+  rt.goto(done, slow());
+  return rt.bind(done)[0];
 }

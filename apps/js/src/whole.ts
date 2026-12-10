@@ -39,7 +39,7 @@ import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
-import { lowerCharCodeAt, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
+import { lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
 import type { IcContext } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
@@ -844,7 +844,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
   for (const f of tjs.fns) {
-    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt };
+    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false };
     if (!f.meta.direct) {
       m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
       continue;
@@ -912,6 +912,8 @@ interface WholeLowering {
   /** the inline caches (CTK-JS-007): the feedback vector, and each site's first entry */
   ic: IcContext;
   icAt: Map<V, number>;
+  /** inline caches and the fast paths that go with them (CTK-JS-007), off with --no-ics */
+  ics: boolean;
 }
 
 const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tagged' ? m.tagged : rep === 'float64' ? 'f64' : 'i32');
@@ -1130,7 +1132,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         guard(threwTagged(r));
       } else if (k === 'construct_js') {
         const [callee, newTarget, ...args] = (v.args as V[]).map(of);
-        r = rt.callWithArguments('Construct', [callee, newTarget], args);
+        // with the caches on, `new F` of an ordinary constructor allocates inline and calls F (CTK-JS-007 §5.8)
+        r = w.ics ? lowerConstruct(rt, callee, newTarget, args, threwTagged, () => rt.callWithArguments('Construct', [callee, newTarget], args)) : rt.callWithArguments('Construct', [callee, newTarget], args);
         guard(threwTagged(r));
       } else if (k === 'call_direct') {
         const target = v.attrs.target as string;

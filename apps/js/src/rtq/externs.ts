@@ -6,6 +6,7 @@
 // Labels the library distinguishes, an rtq declaration may merge: SmiDiv has one label, NotSmi, for the library's three
 // exits (a zero divisor, -0, a quotient that is no Smi), since a Number division takes the float path for all three.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset } from './classes.ts';
 import { GC_EXTERNS, writeBarrier } from './gc.ts';
@@ -119,6 +120,8 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   TaggedSize: rt => rt.int32(rt.tagging.fieldSize),
   // the byte offset of a FixedArray's first element (runtime/ics.rtq: the handlers of inline caches)
   FixedArrayObjectsOffset: rt => rt.int32(fieldOffset('FixedArray', 'objects', rt.tagging)),
+  // whether TK_CHECKS built the runtime: its asserts (runtime/ics.rtq)
+  RuntimeChecks: rt => rt.int32(tk.checks() ? 1 : 0),
   IsRootMap: (rt, [map]) => rt.b['i32.lt_u'](rt.address(map), rt.int32(LAYOUT.allocationStart)),
   // the root stack, for calls whose arguments are counted at run time (Function.prototype.apply, bound functions)
   ReserveRootStack: (rt, [n]) => rt.reserveRootsDynamic(n),

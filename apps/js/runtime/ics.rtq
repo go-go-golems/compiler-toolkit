@@ -54,6 +54,8 @@ macro HandlerReceiverIsHolder(): int32 {
 
 // the byte offset of a FixedArray's first element
 extern macro FixedArrayObjectsOffset(): int32;
+// whether the runtime was built with TK_CHECKS (its internal asserts)
+extern macro RuntimeChecks(): bool;
 
 // ---------------------------------------------------------------- the epoch
 macro PrototypeEpoch(): Smi {
@@ -109,6 +111,13 @@ macro DictionaryHandler(e: int32, flags: int32): Smi {
 // store an entry for map at a site of `count` entries from entry `at`: the entry of the same map, else the first empty
 // one, else the last
 builtin SetICEntry(vector: FixedArray, at: int32, count: int32, map: Object, handler: Smi, holder: Object, epoch: Smi): void {
+  // a site of no entries owns no words: compiled code never passes one (whole.ts), and with checks on that is asserted
+  if (count <= 0) {
+    if (RuntimeChecks()) {
+      Abort(6);
+    }
+    return;
+  }
   let pick: int32 = count - 1;
   let j: int32 = 0;
   while (j < count) {
@@ -130,6 +139,12 @@ builtin SetICEntry(vector: FixedArray, at: int32, count: int32, map: Object, han
 // the entry for receiver[key] at a load site, when its compiled code handles that kind of access (nothing runs that
 // JavaScript could observe: no getter is called)
 builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32, count: int32, kinds: int32): void {
+  if (count <= 0) {
+    if (RuntimeChecks()) {
+      Abort(6);
+    }
+    return;
+  }
   if (Is<Smi>(receiver) || IndexOfKey(key) >= 0) {
     return;
   }

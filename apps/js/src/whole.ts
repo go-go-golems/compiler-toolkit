@@ -1205,8 +1205,13 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const at = w.icAt.get(v)!;
         const site = [rt.taggedConst(w.ic.vector), rt.int32(at)];
         const key = rt.taggedConst(w.image.string(v.attrs.key));
-        if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS)));
-        else if (k === 'named_store') lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
+        // a site of no entries (a `length` a profile saw on strings alone) owns no words of the vector: its miss is the
+        // generic lookup, never a miss handler, which would fill the next site's entry (CTK-JS-007, PR #59)
+        if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => (v.attrs.entries ? builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS)) : builtin('GetProperty', a(0), key)));
+        else if (k === 'named_store') {
+          if (!v.attrs.entries) throw new Error(`${f.name}: a store site without entries`);
+          lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
+        }
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
       } else if (k === 'empty_object') {
         r = lowerEmptyObject(rt, w.ic);

@@ -485,3 +485,40 @@ uu, per test file (gate r3312 job j3313 before, r3329 job j3330 after; seconds; 
     rather than a second copy of the same files.
 11. `grep … | head -40` on a test run whose programs print "Error" lines loses the summary (step 8). The playbook's
     tier-0 commands could write the log to a file and grep the `ℹ` lines from it.
+
+## Step 11 — #57's review: two Codex findings
+
+The coordinator: "your PR is open as #57. Codex left two findings on 5d1300f, and the user wants them fixed before #57
+is merged. Fix both … each with a test that fails before and passes after, in its own commit. … Run only the affected
+test files locally, both checks modes. No gate request."
+
+- **P1, numbers.ts: a closed function as a stale profile's call target** (commit 4c2deff).
+  - The problem: whole.ts skipped guarded calls to closed functions and emitted an unguarded `call_js`, but the type
+    rule still gave the call the closed function's result type.
+  - The fix: numberTypes drops closed targets from `guardedCallees` once `closed` is known, so the guarded calls and
+    the typed results are the same set. whole.ts's own closed check goes.
+  - The test (guards.test.ts): a captured program. `caller(str)` is trained, then the profile's target is rewritten
+    to the closed `num`. Before the fix: "AssertionError: no guarded call to a closed function" (actual false). After:
+    the call is typed `any` and the program prints node's output natively.
+  - First try: the test's program had `function main()`, and translate failed with "TypeError: module already has a
+    function 'main'" (the top-level code is `main`): renamed `run`.
+- **P2, profile.ts: Proxy traps while recording** (commit 7ef340b).
+  - The ign interpreter's values are host values, so a program's `new Proxy` is node's. The recorder's map path
+    (ownKeys, isExtensible, descriptors, protoName's constructor descriptor), holder walk (hasOwnProperty,
+    getPrototypeOf) and keyed bounds (an array proxy's length, hasOwnProperty) were traps.
+  - The fix, with node:util `types.isProxy`:
+    - a Proxy receiver makes the slot megamorphic;
+    - the holder walk stops at a proxy ('unknown');
+    - a Proxy prototype is named 'proxy';
+    - keyed bounds skip proxies.
+  - Call targets, constants, kinds and operands read no properties (WeakMap or Map lookups, typeof).
+  - The test (profile.test.ts): a captured program with logging traps, ownKeys throwing, and a proxy as a
+    prototype. Before the fix: "Got unwanted exception … InternalError: function ownKeys (never compiled) has no IR"
+    (the recorder ran a trap node never ran). After: the recorded run prints node's output, and the proxies' sites
+    list no receivers, holder or bounds.
+  - First version of the test: its recorded output was '' because `{ out, profile: recordProfile(…) }` read `out`
+    before the run; fixed in the test.
+- Local runs, both checks modes:
+  - guards.test.ts: 6 pass, 6 pass;
+  - profile.test.ts: 13 pass, 13 pass;
+  - interp.test.ts (records every corpus program): 89 pass, 89 pass.

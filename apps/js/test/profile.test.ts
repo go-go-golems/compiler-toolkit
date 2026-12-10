@@ -1,13 +1,14 @@
 // Training-run profiles (CTK-JS-014, src/profile.ts; CTK-JS-012 design-doc/01 §4): the kinds of values, the function
 // keys, what the ign interpreter records per slot (corpus/profiles.js), the training-size sensitivity of the series
-// kernel, the format (reading, versions, merging, by seeded property tests) and tjs reading a profile without acting on
-// it. That recording changes nothing a program does is interp.test.ts's: every corpus program runs with a recorder.
+// kernel, the format (reading, versions, merging, by seeded property tests) and tjs finding a profile's entries (what it
+// speculates from them is guards.test.ts's). That recording changes nothing a program does is interp.test.ts's: every
+// corpus program runs with a recorder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
+import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, adversarialProfile, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
 import type { Kind, Profile, SlotFeedback } from '../src/index.ts';
 import { NO_CAPTURE, fixture } from './corpus.ts';
 import { rng } from './rng.ts';
@@ -218,7 +219,7 @@ test(`merging: commutative and associative, counts summed, kinds united, megamor
 });
 
 // ---------------------------------------------------------------- tjs reads it, without acting on it yet
-test('speculateWhole finds each function\'s entry by key; a stale entry goes unused; the tjs is the same', () => {
+test('speculateWhole finds each function\'s entry by key; a stale entry goes unused, and its function compiles as without a profile', () => {
   const m = matchProfile(module, profile);
   assert.equal(m.of.get('square'), profile.functions[keyOf('square')]);
   assert.deepEqual([m.unprofiled, m.unused], [[], []]);
@@ -227,5 +228,7 @@ test('speculateWhole finds each function\'s entry by key; a stale entry goes unu
   const stale = { ...profile, functions: { ...rest, 'square#000000000000': old! } };
   const s = speculateWhole(module, { profile: stale });
   assert.deepEqual([s.profile!.unprofiled, s.profile!.unused], [['square'], ['square#000000000000']]);
-  assert.equal(String(s.tjs), String(speculateWhole(module).tjs));
+  const square = (w: ReturnType<typeof speculateWhole>) => String(w.tjs.fns.find(f => f.name === 'square'));
+  assert.equal(square(s), square(speculateWhole(module)));
+  assert.notEqual(square(speculateWhole(module, { profile: adversarialProfile(profile, ['smi']) })), square(s));
 });

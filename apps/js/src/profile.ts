@@ -255,6 +255,51 @@ function mergeSlot(a: SlotFeedback, b: SlotFeedback, where: string): SlotFeedbac
 const renameMaps = (s: SlotFeedback, rename: Map<string, string>): SlotFeedback =>
   s.receivers ? { ...s, receivers: s.receivers.map(r => (r.map !== undefined ? { ...r, map: rename.get(r.map) ?? r.map } : r)) } : s;
 
+/** A deliberately wrong profile (CTK-JS-014's tests of guarded code): p with every slot that has operand or result kinds
+ * saying it saw only `kinds`, and ran (a count of at least one), and every function hot. With ['smi'] every value a
+ * profile can narrow becomes an int32, with ['heapnumber'] a double; with `seed`, each slot takes smi, heapnumber,
+ * both, or its own kinds, chosen by the seed. The guards then fail wherever the run disagrees, and each bailout must
+ * keep node's output. */
+export function adversarialProfile(p: Profile, kinds: Kind[] | { seed: number }): Profile {
+  let h = Array.isArray(kinds) ? 0 : kinds.seed >>> 0;
+  const pick = (own: Kind[] | undefined): Kind[] | undefined => {
+    if (Array.isArray(kinds)) return kinds;
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) + 0x9e3779b9;
+    h >>>= 0;
+    const choices: (Kind[] | undefined)[] = [['smi'], ['heapnumber'], ['smi', 'heapnumber'], own];
+    return choices[h % 4];
+  };
+  const slot = (s: SlotFeedback): SlotFeedback => {
+    if (!s.operands && !s.results) return s;
+    const out: SlotFeedback = { ...s, count: Math.max(1, s.count) };
+    if (s.operands) out.operands = pick(s.operands);
+    if (s.results) out.results = pick(s.results);
+    return out;
+  };
+  const functions: Record<string, FunctionProfile> = {};
+  for (const [k, fp] of Object.entries(p.functions)) {
+    const slots: Record<string, SlotFeedback> = {};
+    for (const [n, s] of Object.entries(fp.slots)) slots[n] = slot(s);
+    functions[k] = { ...fp, invocations: Math.max(fp.invocations, 1000), slots };
+  }
+  return { ...p, functions };
+}
+
+/** bailout counts of the same site and guard summed */
+function sumBailouts(bs: BailoutCount[]): BailoutCount[] {
+  const out = new Map<string, BailoutCount>();
+  for (const b of bs) {
+    const id = `${b.site} ${b.guard}`;
+    const old = out.get(id);
+    if (old) old.count += b.count;
+    else out.set(id, { ...b });
+  }
+  return [...out.values()];
+}
+
+/** p with a compiled run's failed guards added to its bailouts (S7: the next compile speculates nothing at their sites) */
+export const withBailouts = (p: Profile, bailouts: BailoutCount[]): Profile => ({ ...p, bailouts: sumBailouts([...p.bailouts, ...bailouts]) });
+
 /** Several runs' profiles as one: kinds, targets, maps and holders united, counts summed (§4.5). */
 export function mergeProfiles(...profiles: Profile[]): Profile {
   if (!profiles.length) throw new ProfileError('nothing to merge');
@@ -295,14 +340,7 @@ export function mergeProfiles(...profiles: Profile[]): Profile {
       }
     }
   });
-  const bailouts = new Map<string, BailoutCount>();
-  for (const p of profiles)
-    for (const b of p.bailouts) {
-      const id = `${b.site} ${b.guard}`;
-      const old = bailouts.get(id);
-      if (old) old.count += b.count;
-      else bailouts.set(id, { ...b });
-    }
+  const bailouts = sumBailouts(profiles.flatMap(p => p.bailouts));
   const labels = profiles.flatMap(p => p.training.labels ?? []);
   const recorders = [...new Set(profiles.map(p => p.training.recorder))];
   return {
@@ -312,7 +350,7 @@ export function mergeProfiles(...profiles: Profile[]): Profile {
     ...(profiles.every(p => p.program && p.program.sha256 === profiles[0]!.program!.sha256) ? { program: profiles[0]!.program } : {}),
     functions: sortFunctions(functions),
     maps,
-    bailouts: [...bailouts.values()],
+    bailouts,
   };
 }
 

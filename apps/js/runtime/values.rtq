@@ -23,6 +23,15 @@ transitioning builtin CallFunction(callee: Object, receiver: Object, newTarget: 
   }
 }
 
+// a call-target guard of speculated code (CTK-JS-014; CTK-JS-012 design-doc/01 §5.5): whether callee is a closure of
+// the function whose shared function info is sfi (any closure of it: one function's closures share its code)
+builtin IsClosureOf(callee: Object, sfi: SharedFunctionInfo): bool {
+  typeswitch (callee) {
+    case (f: JSFunction): return f.shared == sfi;
+    case (Object): return false;
+  }
+}
+
 // the root stack (CTK-JS-003 design-doc/01 §13.2): n words reserved (their address), released, written
 extern macro ReserveRootStack(int32): int32;
 extern macro ReleaseRootStack(int32): void;

@@ -56,13 +56,15 @@ export type { ExternMacro } from './rtq/externs.ts';
 export { layout } from './rtq/types.ts';
 export { RUNTIME_DIR, runtimeSources } from './rtq/sources.ts';
 export { CONSTANT_OPERAND, booleanBranchProblems, constantIndices, jumpDestination, registerOperands, switchTable, verifyFunction } from './verify.ts';
-export { callName, compileWhole, speculateWhole } from './whole.ts';
-export type { WholeProgram, WholeSpeculation } from './whole.ts';
+export { bailoutCounts, callName, compileWhole, ignLiveness, speculateWhole } from './whole.ts';
+export type { ForcedBailouts, GuardSite, IgnLiveness, WholeOptions, WholeProgram, WholeSpeculation } from './whole.ts';
+export { HOT, profileNarrowing } from './narrow.ts';
+export type { Narrowing } from './narrow.ts';
 export { WHOLE_ENGINES, runWhole } from './engines.ts';
 export type { WholeEngine, WholeRun } from './engines.ts';
 export { STAGES_FORMAT, recordStages } from './stages.ts';
 export type { Stage, StageEvent, StageFunction, StageOp, StagesFile, StagesInput, Track } from './stages.ts';
 // the number conversions' tables (runtime/conversions.rtq), registered as image objects
 import './numtables.ts';
-export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, ProfileRecorder, describeMatch, describeProfile, describeSlot, feedbackOf, kindOf, matchProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
+export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, ProfileRecorder, adversarialProfile, withBailouts, describeMatch, describeProfile, describeSlot, feedbackOf, kindOf, matchProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
 export type { BailoutCount, FunctionProfile, Kind, MapPath, Profile, ProfileMatch, Receiver, SlotFeedback, SlotKind, Target } from './profile.ts';

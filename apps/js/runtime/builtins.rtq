@@ -72,6 +72,20 @@ macro LoadInt32LE(a: ByteArray, at: int32): int32 {
   return a.bytes[at] | (a.bytes[at + 1] << 8) | (a.bytes[at + 2] << 16) | (a.bytes[at + 3] << 24);
 }
 
+// the guards of speculated code that failed (CTK-JS-014, S7), to standard error at exit: a line `ctk-js-bailout <i>
+// <count>` for each guard i that failed (counts: an int32 per guard of the program, compileWhole's countBailouts)
+transitioning builtin DumpBailouts(counts: ByteArray): void {
+  const n: int32 = counts.length >> 2;
+  let i: int32 = 0;
+  while (i < n) {
+    const c: int32 = LoadInt32LE(counts, i << 2);
+    if (c != 0) {
+      WriteString(2, Concat5("ctk-js-bailout ", Int32ToString(i), " ", Int32ToString(c), "\n"));
+    }
+    i = i + 1;
+  }
+}
+
 // write a string to a file descriptor (1 standard output, 2 standard error) with WASI's fd_write, until all of it is
 // written; an error ends the write
 builtin WriteString(fd: int32, s: String): void {

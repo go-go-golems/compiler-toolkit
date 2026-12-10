@@ -68,10 +68,27 @@ export interface NumberTypes {
   params: Map<string, NumType[]>;
   /** the result type of each function with a direct entry */
   results: Map<string, NumType>;
+  /** the values a profile narrowed (CTK-JS-014, narrow.ts): the type each has without the narrowing. Each is guarded
+   * where it is defined (whole.ts) */
+  narrowed: Map<V, NumType>;
+  /** the calls a profile saw go to one function of the program (CTK-JS-014, narrow.ts): its name. Each is guarded on its
+   * callee (a closure of that function) and becomes a direct call; its result has the function's result type */
+  guardedCallees: Map<V, string>;
+}
+
+export interface NumberTypeOptions {
+  /** the types whose parameters and results this one keeps: a direct entry's signature is the static types', so that
+   * a caller's generic region never passes an argument the callee would have to guard (CTK-JS-012 design-doc/01 §5.9) */
+  base?: NumberTypes;
+  /** a narrower type than t for v, from a profile (narrow.ts) */
+  narrow?: (v: V, t: NumType) => NumType;
+  /** the one function a call's profile saw it call, when its callee is not known (narrow.ts) */
+  callTarget?: (call: V) => string | null;
 }
 
 /** The types of every value of a program's functions; `skip`: functions that are not compiled (refused). */
-export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> = new Set()): NumberTypes {
+export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> = new Set(), opts: NumberTypeOptions = {}): NumberTypes {
+  const { base, narrow, callTarget } = opts;
   const fns = module.fns.filter(f => !skip.has(f.name));
   const byName = new Map(fns.map(f => [f.name, f]));
   const sites = creationSites(module);
@@ -106,12 +123,17 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
   };
   // ---- known callees
   const callees = new Map<V, string>();
+  const guardedCallees = new Map<V, string>();
   for (const f of fns)
     for (const c of f.values('call') as V[]) {
       const callee = c.args[0] as V;
       // a closure op's value, the function's own closure (a named function expression calling itself), or knownCallee's
       const target = callee.kind === 'closure' ? (callee.attrs.target as string) : callee === f.params[0] ? f.name : (slotCallee(callee) ?? knownCallee(c, sites));
       if (target && byName.has(target)) callees.set(c, target);
+      else if (callTarget) {
+        const guessed = callTarget(c);
+        if (guessed && byName.has(guessed)) guardedCallees.set(c, guessed);
+      }
     }
   // ---- closed functions
   const closed = new Set<string>();
@@ -150,18 +172,30 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
   const params = new Map<string, NumType[]>();
   const results = new Map<string, NumType>();
   for (const name of direct) {
-    params.set(name, declaredParams(byName.get(name)!).map(() => (closed.has(name) ? 'none' : 'any')));
-    results.set(name, 'none');
+    params.set(name, base ? [...base.params.get(name)!] : declaredParams(byName.get(name)!).map(() => (closed.has(name) ? 'none' : 'any')));
+    results.set(name, base ? base.results.get(name)! : 'none');
   }
+  const narrowed = new Map<V, NumType>();
+  // a declared parameter: its signature's type, narrowed once (its signature does not change with a base)
+  const paramTypes = new Map<V, NumType>();
   const paramIndex = new Map<V, [string, number]>();
   for (const name of direct) declaredParams(byName.get(name)!).forEach((p, i) => paramIndex.set(p as V, [name, i]));
   const of = (v: V): NumType => {
     if (v.kind === 'param') {
       const at = paramIndex.get(v);
-      return at ? params.get(at[0])![at[1]] : 'any';
+      const t = at ? params.get(at[0])![at[1]] : 'any';
+      if (!narrow || (at && !base)) return t;
+      let n = paramTypes.get(v);
+      if (n === undefined) {
+        paramTypes.set(v, (n = narrow(v, t)));
+        if (n !== t) narrowed.set(v, t);
+      }
+      return n;
     }
     return types.get(v) ?? 'none';
   };
+  // every narrowed parameter known before the fixed point, also those no value's rule reads
+  if (narrow) for (const f of fns) for (const p of declaredParams(f)) of(p as V);
   // a loop counter's increment: `x + 1` where a dominating branch knows x < m for an int32 m (so x + 1 <= 2^31 - 1)
   // is an int32 when x is one (CTK-JS-013 design-doc/01 §3.2: `for (let i = 0; i < n; i++)`)
   const doms = new Map(fns.map(f => [f, tk.std.dominators(f)]));
@@ -206,7 +240,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     if (INT32_RESULT.has(k)) return 'int32';
     if (BOOL_RESULT.has(k)) return 'bool';
     if (k === 'call') {
-      const target = callees.get(v);
+      const target = callees.get(v) ?? guardedCallees.get(v);
       return target && direct.has(target) ? results.get(target)! : 'any';
     }
     return 'any';
@@ -234,7 +268,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
         });
         for (const v of blk.values() as V[]) {
           if (v.kind === 'arg') continue;
-          if (v.kind === 'ret' && direct.has(f.name)) {
+          if (v.kind === 'ret' && direct.has(f.name) && !base) {
             const r = join(results.get(f.name)!, of(v.own[0] as V));
             if (r !== results.get(f.name)) {
               results.set(f.name, r);
@@ -243,7 +277,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
           }
           if (v.kind === 'call') {
             const target = callees.get(v);
-            if (target && closed.has(target)) {
+            if (target && closed.has(target) && !base) {
               const ps = params.get(target)!;
               ps.forEach((t, i) => {
                 const n = join(t, 2 + i < v.args.length ? of(v.args[2 + i] as V) : 'any');
@@ -254,10 +288,14 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
               });
             }
           }
-          raise(v, rule(v));
+          const r = rule(v);
+          const n = narrow ? narrow(v, r) : r;
+          if (n !== r) narrowed.set(v, r);
+          else narrowed.delete(v);
+          raise(v, n);
         }
       }
     }
   }
-  return { of, callees, direct, closed, params, results };
+  return { of, callees, direct, closed, params, results, narrowed, guardedCallees };
 }

@@ -351,9 +351,33 @@ const unboxed = tk.fragment('tjs-unboxed').define(ir => {
   });
 });
 
+/** the guards of speculated code (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9): a value narrowed by a profile, converted
+ * where it is defined, or a bailout to the resume block its `bailout_state` names (a cold block of the same function,
+ * which goes on in the function's generic region). Like the checked ops, their evals throw Deopt with the state */
+const guards = tk.fragment('tjs-guards').define(ir => {
+  const fail = (state: unknown, why: CheckKind): never => {
+    throw new Deopt(state as FrameState, why);
+  };
+  ir.op('bailout_state', {
+    args: '*',
+    attrs: { to: 'str', site: 'str' },
+    rep: 'frame',
+    eval: (values: unknown[], { to }: { to: string }) => ({ func: to, offset: 0, kind: 'resume', values }) as FrameState,
+    format: (v: AnyValue) => `bailout_state ${v.attrs.site} to ${v.attrs.to} (${(v.args as AnyValue[]).map(x => x.ref).join(', ')})`,
+  });
+  /** a tagged value to an int32: a Smi, or a HeapNumber that holds an int32 (CTK-JS-012 §8.1), else a bailout */
+  ir.op('untag_int32', { args: 2, effect: 'deopt', rep: 'int32', eval: ([x, s]: unknown[]) => (typeof x === 'number' && isInt32(x) && !Object.is(x, -0) ? x : fail(s, 'overflow')) });
+  /** a tagged value to a double: a Smi or a HeapNumber, else a bailout */
+  ir.op('untag_float64', { args: 2, effect: 'deopt', rep: 'float64', eval: ([x, s]: unknown[]) => (typeof x === 'number' ? x : fail(s, 'overflow')) });
+  /** a call-target guard: the callee is a closure of the function `target`, else a bailout */
+  ir.op('check_closure', { args: 2, attrs: { target: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_closure ${v.attrs.target} ${(v.args as AnyValue[])[0].ref}, state=${(v.args as AnyValue[])[1].ref}` });
+  /** a double to an int32 when it is one (not -0), else a bailout */
+  ir.op('checked_float64_to_int32', { args: 2, effect: 'deopt', rep: 'int32', eval: ([x, s]: unknown[]) => (isInt32(x as number) && !Object.is(x, -0) ? (x as number) : fail(s, 'overflow')) });
+});
+
 export const Tjs = tk
   .ir('tjs')
-  .use(tk.frag.edges, repMember, ops, generic, whole, unboxed)
+  .use(tk.frag.edges, repMember, ops, generic, whole, unboxed, guards)
   .op('int32_constant', { attrs: { value: 'i32' }, constant: true, rep: 'int32', eval: (_, { value }) => value })
   .op('bit_not', { args: 1, rep: 'bit', eval: ([b]) => !b })
   .op('int32_to_bit', { args: 1, rep: 'bit', eval: ([x]) => x !== 0 })

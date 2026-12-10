@@ -347,7 +347,7 @@ builtin NormalizeProperties(o: JSObject): void {
     if (DetailsIsField(details)) {
       value = LoadField(o, DetailsFieldIndex(details));
     }
-    dict = DictionaryAddEntry(dict, UnsafeCast<String>(DescriptorKey(d, i)), value, details & 15);
+    dict = DictionaryAddEntry(dict, UnsafeCast<Name>(DescriptorKey(d, i)), value, details & 15);
     i = i + 1;
   }
   const nm: Map = CopyNormalizedMap(m);

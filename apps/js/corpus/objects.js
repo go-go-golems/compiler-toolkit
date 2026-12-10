@@ -15,3 +15,10 @@ const words = [];
 words[0] = "milestone";
 words[1] = "one";
 console.log(total, pts.length, words.join(" "), "len:" + words[0].length, pts[4].y);
+// a symbol-keyed property of an object that goes to dictionary mode: a delete of a property other than the last
+// normalizes it, and the descriptors' keys, a symbol among them, move into the dictionary
+const sk = Symbol('k');
+const normalized = { a: 1, b: 2 };
+normalized[sk] = 3;
+delete normalized.a;
+console.log(normalized[sk], Object.keys(normalized), Object.getOwnPropertySymbols(normalized).length);

@@ -113,3 +113,28 @@ The coordinator's brief, 2026-12-09 (verbatim, abridged only where marked):
   node's output (5 workloads × 3 builds)". arrays' training run at n = 20 took 18974 ms to record (the recorder on a
   1000-element sieve), so its train n is 5.
 - `.gate.d/35-suites-bench.ts`: both bench suites expect 17 workloads per build (13 before).
+
+## Step 2 — the coordinator's bug: NormalizeProperties cast symbol keys to String
+
+The coordinator (verbatim, first lines): "a bug for you to fix early, since it's in the object model you're working on.
+In `apps/js/runtime/maps.rtq`, `NormalizeProperties` (around line 350 at 968ee80) still applies `UnsafeCast<String>`
+to each descriptor key, which predates symbol keys (#58). […] Fix it so the key is a `Name` (String or Symbol), check
+the other dictionary-mode and transition paths for the same cast, and add the case to a corpus program captured under
+node 22.23.5. Make it a separate commit, tested locally with checks on."
+
+- The cast is now `UnsafeCast<Name>` (DictionaryAddEntry takes any key). The other `UnsafeCast<String>` of a key in
+  runtime/ (`grep -n "UnsafeCast<String>" runtime/*.rtq`) are each behind an `Is<Symbol>` test or a typeswitch's Symbol
+  case (inspect.rtq 386, 784; symbols.rtq KeyText, FunctionNameForKey; objects.rtq IndexOfKey, NameHash) or read
+  lists of string keys only (keys.rtq ForInEnumerate/ForInNext: `KeysStrings()`; json.rtq JsonCircleKey: JSON skips
+  symbol keys). The transition paths (CopyAddField, FindTransition, AddTransition, DescriptorLookup) take `Object` or
+  `Name` keys.
+- The case first went into symbols.js, which is strict: there it did **not** abort without the fix (`TK_CHECKS=1 npm run
+  js -- run corpus/symbols.js --whole --engine native --check`: "3 [ 'b' ] 1", the right output), although the same
+  lines in a sloppy file abort. Not investigated further (the strict build's code around the cast differs); the case
+  went into objects.js, which is sloppy, and symbols.js was restored.
+- objects.js recaptured (`npm run corpus -- objects`, node 22.23.5: "objects.js: 40 bytes of output"). Without the fix
+  (`git stash push runtime/maps.rtq`): `TK_CHECKS=1 npm run js -- run corpus/objects.listing --whole --engine native
+  --check` → "ctk-js: abort: an internal error / wasm trap: unreachable / DIFFERENT from node", exit 1. With it: "same
+  output as node" on native and mid, checks on.
+- `CTK_JS_WHOLE_PROGRAMS=objects CTK_JS_WHOLE_ENGINES=native,wasm node --test 'test/whole-*.test.ts'`: checks off
+  "tests 31, pass 2, fail 0", checks on "pass 1, fail 0"; interp.test.ts `--test-name-pattern objects`: pass 1.

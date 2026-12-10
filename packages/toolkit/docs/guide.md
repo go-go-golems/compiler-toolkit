@@ -577,6 +577,7 @@ A value is an instance of an op. What it has:
 | `attrs`, and one getter per attribute | the attributes: `v.attrs.value`, or `v.value` |
 | `uses` | the values that use this one, in no particular order (a value used twice by one user is listed twice; since 0.3.0 removing a use moves the last one into its place, so the order is not the order the uses were made in) |
 | `block`, `fn` | where it is |
+| `next` | the value after it in its block (`null` for the last, or outside a block); a builder at `v.next` inserts right after `v` (0.3.0) |
 | `id`, `name`, `ref` | its number (`null` without a result), its name, and how it prints as an argument (`%name`, `%id`, or the op name without a result) |
 | `hasResult` | whether it defines a result |
 | `pure` | no effect, not a terminator, not a phi or block parameter: removable when unused, movable |

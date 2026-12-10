@@ -456,6 +456,13 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   get ref(): string {
     return this.name === null && this.id === null ? this.kind : '%' + (this.name ?? this.id);
   }
+  /** the value after this one in its block; null for the last, or for a value in no block (0.3.0) */
+  get next(): Val<S> | null {
+    const b = this.block;
+    if (!b) return null;
+    const k = b._indexOf(this);
+    return (b._values[k + 1] as Val<S> | undefined) ?? null;
+  }
   get erased(): boolean {
     return this._erased;
   }
@@ -547,9 +554,9 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
     if (this.block === block && before === undefined) return this;
     const from = this.block!;
     if (this.targets) countEdges(this, -1);
-    from._values.splice(from._values.indexOf(this), 1);
+    from._values.splice(from._indexOf(this), 1);
     const t = before ?? block.terminator;
-    if (t) block._values.splice(block._values.indexOf(t), 0, this);
+    if (t) block._values.splice(t === block.terminator ? block._values.length - 1 : block._indexOf(t), 0, this);
     else block._values.push(this);
     this.block = block;
     if (this.targets) countEdges(this, 1);
@@ -629,7 +636,7 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   _detach(by: string, why: string): void {
     removeUsesFrom(this, 0);
     if (this.targets) countEdges(this, -1);
-    if (this.block) this.block._values.splice(this.block._values.indexOf(this), 1);
+    if (this.block) this.block._values.splice(this.block._indexOf(this), 1);
     else if (this.fn.expr) this.fn._exprValues.splice(this.fn._exprValues.indexOf(this), 1);
     this._erased = true;
     this._history.push({ by, what: why });
@@ -686,12 +693,15 @@ export class Block<S extends Shape = any> {
   /** the blocks whose terminators go to this one, each with the number of its edges that do (T1: kept as edges are
    * made and unmade, in the order they were made) */
   declare _predEdges: Map<Block<S>, number>;
+  /** where in _values the last position search ended (T5: _indexOf looks there first) */
+  declare _hint: number;
   constructor(fn: Fn<S>, name: string) {
     this.fn = fn;
     this._name = name;
     fn._nameBlock(name, 1);
     this._values = [];
     this._predEdges = new Map();
+    this._hint = 0;
     return strict(this, t => `block ${t.name}`);
   }
   /** its name, unique in its function as addBlock gives it (a rename keeps the function's set of names) */
@@ -722,6 +732,12 @@ export class Block<S extends Shape = any> {
     return [...this._predEdges.keys()];
   }
   /** the leading values of one kind (_insert keeps a block's parameters, and its phis, first) */
+  _leadingCount(kind: string): number {
+    const vs = this._values;
+    let n = 0;
+    while (n < vs.length && vs[n].kind === kind) n++;
+    return n;
+  }
   _leading(kind: string): Val<S>[] {
     const vs = this._values;
     let n = 0;
@@ -739,16 +755,31 @@ export class Block<S extends Shape = any> {
   to(...args: Value<S>[]): Edge<S> {
     return { block: this, args: args as Val<S>[] };
   }
+  /**
+   * v's position in the block, -1 if it is not there (T5). The search starts where the last one ended and goes outward:
+   * a pass that walks a block and inserts or erases as it goes finds each place after a few steps, where an indexOf
+   * from the start made the walk quadratic in the block's size.
+   */
+  _indexOf(v: Value<S>): number {
+    const vs = this._values as Value<S>[];
+    const n = vs.length;
+    const h = this._hint < n ? this._hint : n - 1;
+    for (let d = 0; h + d < n || h - d >= 0; d++) {
+      if (h + d < n && vs[h + d] === v) return (this._hint = h + d);
+      if (h - d >= 0 && vs[h - d] === v) return (this._hint = h - d);
+    }
+    return -1;
+  }
   _insert(v: Value<S>, before?: Value<S> | null): void {
     const x = v as Val<S>;
     if (before) {
-      const k = this._values.indexOf(before as Val<S>);
+      const k = this._indexOf(before);
       if (k < 0) throw new TkError(`${before.ref} is not in block ${this.name}`);
       this._values.splice(k, 0, x);
     } else if (v.kind === 'arg') {
-      this._values.splice(this.params.length, 0, x);
+      this._values.splice(this._leadingCount('arg'), 0, x);
     } else if (v.kind === 'phi') {
-      this._values.splice(this.phis.length, 0, x);
+      this._values.splice(this._leadingCount('phi'), 0, x);
     } else {
       const t = this.terminator;
       if (t) throw new TkError(`block ${this.name} already ends with ${t.kind}: b.at(another block) first`);

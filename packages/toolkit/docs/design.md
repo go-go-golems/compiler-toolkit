@@ -718,7 +718,9 @@ build.runs('opt');                  // 2
   flow does (a block added, removed, a terminator made, erased, moved, replaced, an edge given another target), not on
   a terminator's operands; `dominators` keeps children lists and pre- and postorder numbers, so `dominates` is two
   comparisons; `loops` builds the nest from the headers, and `of`/`depthOf` read each block's innermost loop; a use
-  remembers where it sits in its operand's use list, so removing it is a swap with the last entry. That last one has a
+  remembers where it sits in its operand's use list, so removing it is a swap with the last entry; a block searches
+  for a value's position from where its last search ended, so a pass that walks a block and edits as it goes pays a
+  few steps per edit (and `Value.next` gives the value after one without copying the block). That last one has a
   visible cost: **`uses` is in no particular order** (before 0.3.0 it was in creation order), nor `preds` in block
   order. Keeping creation order
   would need a linked list of uses, more code and memory for an order no pass should depend on; a pass that wants "the

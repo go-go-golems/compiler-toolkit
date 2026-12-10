@@ -266,3 +266,53 @@ test("addBlock: a name not yet taken, renames and removed blocks counted (T6)", 
   assert.equal(f.addBlock("a'").name, "a'");
   assert.equal(mod.clone().fn('f').addBlock('a').name, "a''");
 });
+
+test('positions in a block: inserts before, erasures and moves in any order keep the order a list would (T5)', () => {
+  for (let round = 0; round < 10; round++) {
+    const mod = H().module();
+    const f = mod.fn('f', ['x'], (b, x) => {
+      const out = b.block('out');
+      for (let i = 0; i < 50; i++) b.const(i);
+      b.jump(out.to());
+      b.at(out);
+      b.ret(x);
+    });
+    const blk = f.entry;
+    const out = f.block('out');
+    const shadow: AnyValue[] = [...(blk.values() as AnyValue[])];
+    for (let step = 0; step < 300; step++) {
+      const r = rnd(4);
+      const vs = shadow.filter(v => !v.op.terminator);
+      if (r === 0 || vs.length < 5) {
+        // a sequential walk: insert before each of a run of values
+        const k = rnd(shadow.length);
+        for (let i = 0; i < 5; i++) {
+          // each insert moves the walk's next value one place on
+          const at = shadow[Math.min(shadow.length - 1, k + 2 * i)]!;
+          const v = f.builder(at).const(1000 + step) as AnyValue;
+          shadow.splice(shadow.indexOf(at), 0, v);
+        }
+      } else if (r === 1) {
+        const v = vs[rnd(vs.length)]!;
+        if (v.uses.length) continue;
+        v.erase();
+        shadow.splice(shadow.indexOf(v), 1);
+      } else if (r === 2) {
+        const v = vs[rnd(vs.length)]!;
+        const at = shadow[rnd(shadow.length)]!;
+        if (at === v) continue;
+        shadow.splice(shadow.indexOf(v), 1);
+        v.moveTo(blk, { before: at });
+        shadow.splice(shadow.indexOf(at), 0, v);
+      } else {
+        // to another block and back, before its terminator
+        const v = vs[rnd(vs.length)]!;
+        v.moveTo(out);
+        v.moveTo(blk);
+        shadow.splice(shadow.indexOf(v), 1);
+        shadow.splice(shadow.length - 1, 0, v);
+      }
+      assert.deepEqual((blk.values() as AnyValue[]).map(v => v.id), shadow.map(v => v.id));
+    }
+  }
+});

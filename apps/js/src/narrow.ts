@@ -37,6 +37,8 @@ export interface Narrowing {
   /** the one function of the program a call of one of them always called, by its apps/js name (S4's call-target
    * guard: any closure of it) */
   callTarget(call: V): string | null;
+  /** whether a call of one of them ran at least HOT times in training (S4: its direct call marked for inlining) */
+  hotCall(call: V): boolean;
 }
 
 const only = (ks: readonly Kind[], allowed: readonly Kind[]): boolean => ks.length > 0 && ks.every(k => allowed.includes(k));
@@ -138,5 +140,10 @@ export function profileNarrowing(module: ModuleOf<IgnIR>, match: ProfileMatch | 
     const t = s.targets[0]!;
     return t.fn && t.count === s.count ? (byKey.get(t.fn) ?? null) : null;
   };
-  return { narrow, functions, callTarget };
+  const hotCall = (c: V): boolean => {
+    const fp = profiles.get(c.fn?.name);
+    const s = fp && feedbackOf(fp, c);
+    return !!s && s.kind === 'call' && s.count >= HOT;
+  };
+  return { narrow, functions, callTarget, hotCall };
 }

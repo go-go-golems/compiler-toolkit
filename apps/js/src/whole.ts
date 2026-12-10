@@ -15,7 +15,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, HOT_CALL, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
@@ -88,7 +88,7 @@ export interface WholeSpeculation {
 }
 
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
-const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map(), narrowed: new Map(), guardedCallees: new Map() };
+const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map(), narrowed: new Map(), guardedCallees: new Map(), hotCalls: new Set() };
 
 /** Translate every function of a program to tjs for a whole program. The functions that refuse an op are found first,
  * untyped; then the static number types (numbers.ts) of the others choose every value's representation, and the calls
@@ -102,7 +102,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const skip = new Set(first.rejected.keys());
   const T0 = numberTypes(module, skip);
   const narrowing = profile ? profileNarrowing(module, profile) : null;
-  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget }) : T0;
+  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall }) : T0;
   return translateAll(module, T0, profile, T1);
 }
 
@@ -520,13 +520,18 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // the call
         const known = T.callees.get(v);
         const target = known ?? T.guardedCallees.get(v)!;
+        // a call the profile saw run often, in the speculative region: a hint for mid's inliner (S4)
+        const hint = (c: V): V => {
+          if (!generic && T.hotCalls.has(v)) HOT_CALL.set(c, true);
+          return c;
+        };
         if (!known) b.check_closure(tagged(x), bailoutState(null), { target });
         const args = v.args.slice(2) as V[];
         if (T.direct.has(target)) {
           const ps = T.params.get(target)!.map(repOf);
           const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
-          set(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) }));
-        } else set(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' }));
+          set(hint(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) })));
+        } else set(hint(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' })));
       } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
       // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
       // map)
@@ -1009,6 +1014,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const args = (v.args as V[]).map(of);
         if (w.fns.get(target)!.meta.direct) {
           r = rt.call(directName(target), ...args);
+          if (HOT_CALL.has(v)) HOT_CALL.set(r, true);
           guard(v.rep === 'tagged' ? threwTagged(r) : rt.hasPending());
         } else {
           const [callee, receiver, ...rest] = args;

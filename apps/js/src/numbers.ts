@@ -74,6 +74,8 @@ export interface NumberTypes {
   /** the calls a profile saw go to one function of the program (CTK-JS-014, narrow.ts): its name. Each is guarded on its
    * callee (a closure of that function) and becomes a direct call; its result has the function's result type */
   guardedCallees: Map<V, string>;
+  /** the calls a profile saw run often (CTK-JS-014, narrow.ts): their direct calls are marked for mid's inliner */
+  hotCalls: Set<V>;
 }
 
 export interface NumberTypeOptions {
@@ -84,11 +86,13 @@ export interface NumberTypeOptions {
   narrow?: (v: V, t: NumType) => NumType;
   /** the one function a call's profile saw it call, when its callee is not known (narrow.ts) */
   callTarget?: (call: V) => string | null;
+  /** whether a profile saw a call run often (narrow.ts) */
+  hotCall?: (call: V) => boolean;
 }
 
 /** The types of every value of a program's functions; `skip`: functions that are not compiled (refused). */
 export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> = new Set(), opts: NumberTypeOptions = {}): NumberTypes {
-  const { base, narrow, callTarget } = opts;
+  const { base, narrow, callTarget, hotCall } = opts;
   const fns = module.fns.filter(f => !skip.has(f.name));
   const byName = new Map(fns.map(f => [f.name, f]));
   const sites = creationSites(module);
@@ -124,11 +128,13 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
   // ---- known callees
   const callees = new Map<V, string>();
   const guardedCallees = new Map<V, string>();
+  const hotCalls = new Set<V>();
   for (const f of fns)
     for (const c of f.values('call') as V[]) {
       const callee = c.args[0] as V;
       // a closure op's value, the function's own closure (a named function expression calling itself), or knownCallee's
       const target = callee.kind === 'closure' ? (callee.attrs.target as string) : callee === f.params[0] ? f.name : (slotCallee(callee) ?? knownCallee(c, sites));
+      if (hotCall?.(c)) hotCalls.add(c);
       if (target && byName.has(target)) callees.set(c, target);
       else if (callTarget) {
         const guessed = callTarget(c);
@@ -297,5 +303,5 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
       }
     }
   }
-  return { of, callees, direct, closed, params, results, narrowed, guardedCallees };
+  return { of, callees, direct, closed, params, results, narrowed, guardedCallees, hotCalls };
 }

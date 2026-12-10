@@ -115,6 +115,8 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
     return undefined;
   },
   TaggedSize: rt => rt.int32(rt.tagging.fieldSize),
+  // the byte offset of a FixedArray's first element (runtime/ics.rtq: the handlers of inline caches)
+  FixedArrayObjectsOffset: rt => rt.int32(fieldOffset('FixedArray', 'objects', rt.tagging)),
   IsRootMap: (rt, [map]) => rt.b['i32.lt_u'](rt.address(map), rt.int32(LAYOUT.allocationStart)),
   // the root stack, for calls whose arguments are counted at run time (Function.prototype.apply, bound functions)
   ReserveRootStack: (rt, [n]) => rt.reserveRootsDynamic(n),

@@ -1,0 +1,335 @@
+// ics.rtq — inline caches (CTK-JS-007 design-doc/01 §5): the miss handlers of the property accesses compiled code makes
+// inline, and the prototype epoch that keeps their entries valid.
+//
+// A site's entries are in the program's feedback vector, an image FixedArray, four words per entry: the receiver's
+// map, the handler (a Smi), the holder (an object, a map, or a constant) and the epoch the entry was made at (a Smi).
+// Compiled code compares a receiver's map with an entry's map and, when they are equal, does what the handler says
+// without a call (whole.ts, the lowering of the `named_*` and `global_*` ops); the miss handler here does the generic
+// operation and fills an entry when the access is one the site's compiled code handles (its `kinds`).
+//
+// Handler bits: bit 0 the value is in the base's properties store (a PropertyArray or a NameDictionary), not in the
+// base itself; bit 1 the base is the entry's holder (a prototype, or a dictionary-mode receiver), not the receiver;
+// bit 2 the value is the entry's holder word itself (a constant: undefined for a property found nowhere); bit 3 a
+// store that adds the property (the holder word is the map after it); bit 4 the receiver must be the holder (a
+// dictionary-mode receiver: its map does not say which object it is). Bits 8 and up: the byte offset of the field in
+// the base or its properties store (a tagged field's offset as LoadTaggedField takes it).
+//
+// The prototype epoch (RuntimeState slot 2, a Smi) counts the shape changes of objects that entries depend on beyond
+// the receiver's map: the holders on a prototype chain, the objects between the receiver and the holder, dictionary-mode
+// receivers, and the global object. An entry with bit 1, 2 or 3 is valid while the epoch is the one it was made at. Such
+// objects are *marked* before an entry relies on them (MarkPrototype: their map gets the prototype-map bit, V8's
+// OptimizeAsPrototype), and every change of a marked object's shape (a property added, deleted or reconfigured, its
+// map or prototype replaced, its dictionary grown) calls ShapeChanged first, which increments the epoch. Values are
+// read from the holder when the cache is used, so writes of values change no shape.
+
+// the kinds of entries a site's compiled code handles (whole.ts IC_KINDS): the miss handler makes no other
+macro KindOwnField(): int32 {
+  return 1;
+}
+macro KindHolder(): int32 {
+  return 2;
+}
+macro KindConstant(): int32 {
+  return 4;
+}
+macro KindTransition(): int32 {
+  return 8;
+}
+
+macro HandlerProperties(): int32 {
+  return 1;
+}
+macro HandlerHolder(): int32 {
+  return 2;
+}
+macro HandlerConstant(): int32 {
+  return 4;
+}
+macro HandlerTransition(): int32 {
+  return 8;
+}
+macro HandlerReceiverIsHolder(): int32 {
+  return 16;
+}
+
+// the byte offset of a FixedArray's first element
+extern macro FixedArrayObjectsOffset(): int32;
+
+// ---------------------------------------------------------------- the epoch
+macro PrototypeEpoch(): Smi {
+  return UnsafeCast<Smi>(RuntimeState().objects[2]);
+}
+
+// o's shape is about to change: when an entry may rely on it (it is marked, or it is the global object), every entry
+// that depends on the epoch becomes invalid
+macro ShapeChanged(o: JSReceiver): void {
+  if (MapIsPrototypeMap(o.map) || o == GlobalObject()) {
+    const s: FixedArray = RuntimeState();
+    s.objects[2] = SmiTag(SmiUntag(UnsafeCast<Smi>(s.objects[2])) + 1);
+  }
+}
+
+// make o's shape changes count (ShapeChanged): false when they cannot (a root map, which never changes and is shared)
+builtin MarkPrototype(o: JSReceiver): bool {
+  if (o == GlobalObject()) {
+    return true;
+  }
+  const m: Map = o.map;
+  if (MapIsPrototypeMap(m)) {
+    return true;
+  }
+  if (IsRootMap(m)) {
+    return false;
+  }
+  if (MapIsDictionary(m)) {
+    // a dictionary map is the object's own (CopyNormalizedMap, or an image object's)
+    m.bitField = m.bitField | 16;
+    return true;
+  }
+  MakePrototypeMap(UnsafeCast<JSObject>(o));
+  return true;
+}
+
+// ---------------------------------------------------------------- entries
+// the handler of field f of an object of map m (bits: flags), as a Smi
+macro FieldHandler(m: Map, f: int32, flags: int32): Smi {
+  const n: int32 = InObjectProperties(m);
+  if (f < n) {
+    return SmiTag((InObjectOffset(m, f) << 8) | flags);
+  }
+  // a PropertyArray's slot 0 is the identity hash: field n is slot 1
+  return SmiTag(((FixedArrayObjectsOffset() + (f - n + 1) * TaggedSize()) << 8) | flags | HandlerProperties());
+}
+
+// the handler of entry e of a NameDictionary (its value), with the holder's bits
+macro DictionaryHandler(e: int32, flags: int32): Smi {
+  return SmiTag(((FixedArrayObjectsOffset() + (EntrySlot(e) + 1) * TaggedSize()) << 8) | flags | HandlerProperties());
+}
+
+// store an entry for map at a site of `count` entries from entry `at`: the entry of the same map, else the first empty
+// one, else the last
+builtin SetICEntry(vector: FixedArray, at: int32, count: int32, map: Object, handler: Smi, holder: Object, epoch: Smi): void {
+  let pick: int32 = count - 1;
+  let j: int32 = 0;
+  while (j < count) {
+    const m: Object = vector.objects[4 * (at + j)];
+    if (m == map || m == SmiTag(0)) {
+      pick = j;
+      break;
+    }
+    j = j + 1;
+  }
+  const k: int32 = 4 * (at + pick);
+  vector.objects[k] = map;
+  vector.objects[k + 1] = handler;
+  vector.objects[k + 2] = holder;
+  vector.objects[k + 3] = epoch;
+}
+
+// ---------------------------------------------------------------- loads
+// the entry for receiver[key] at a load site, when its compiled code handles that kind of access (nothing runs that
+// JavaScript could observe: no getter is called)
+builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32, count: int32, kinds: int32): void {
+  if (Is<Smi>(receiver) || IndexOfKey(key) >= 0) {
+    return;
+  }
+  const map: Map = UnsafeCast<HeapObject>(receiver).map;
+  let holder: Object = NullConstant();
+  let flags: int32 = HandlerHolder();
+  typeswitch (receiver) {
+    case (String): {
+      if (key == "length") {
+        return;
+      }
+      holder = StringPrototype();
+    }
+    case (o: JSReceiver): {
+      if (MapIsDictionary(map)) {
+        // its own dictionary, as a holder: only for this very object
+        holder = o;
+        flags = HandlerHolder() | HandlerReceiverIsHolder();
+      } else {
+        const e: int32 = DescriptorLookup(map, key);
+        if (e >= 0) {
+          const details: int32 = DescriptorDetails(map.descriptors, e);
+          if ((kinds & KindOwnField()) == 0 || !DetailsIsField(details) || DetailsIsAccessor(details)) {
+            return;
+          }
+          SetICEntry(vector, at, count, map, FieldHandler(map, DetailsFieldIndex(details), 0), UndefinedConstant(), SmiTag(0));
+          return;
+        }
+        holder = map.prototype;
+      }
+    }
+    case (Object): {
+      return;
+    }
+  }
+  // along the chain, every object marked before the epoch is read
+  while (holder != NullConstant()) {
+    const h: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    if (!MarkPrototype(h)) {
+      return;
+    }
+    const hm: Map = h.map;
+    if (MapIsDictionary(hm)) {
+      const e: int32 = DictionaryFind(h.properties, key);
+      if (e >= 0) {
+        if ((kinds & KindHolder()) == 0 || DetailsIsAccessor(DetailsAt(h.properties, e))) {
+          return;
+        }
+        SetICEntry(vector, at, count, map, DictionaryHandler(e, flags), h, PrototypeEpoch());
+        return;
+      }
+    } else {
+      const e: int32 = DescriptorLookup(hm, key);
+      if (e >= 0) {
+        const details: int32 = DescriptorDetails(hm.descriptors, e);
+        if ((kinds & KindHolder()) == 0 || !DetailsIsField(details) || DetailsIsAccessor(details)) {
+          return;
+        }
+        SetICEntry(vector, at, count, map, FieldHandler(hm, DetailsFieldIndex(details), flags), h, PrototypeEpoch());
+        return;
+      }
+    }
+    // a dictionary-mode receiver's own properties only: its map may be another object's too
+    if ((flags & HandlerReceiverIsHolder()) != 0) {
+      return;
+    }
+    holder = hm.prototype;
+    flags = HandlerHolder();
+  }
+  // found nowhere: undefined while the chain keeps its shape
+  if ((kinds & KindConstant()) == 0 || (flags & HandlerReceiverIsHolder()) != 0) {
+    return;
+  }
+  SetICEntry(vector, at, count, map, SmiTag(HandlerConstant()), UndefinedConstant(), PrototypeEpoch());
+}
+
+// a load site's miss: its entry updated, then the generic lookup
+transitioning builtin LoadICMiss(receiver: Object, key: Name, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  UpdateLoadIC(receiver, key, vector, at, count, kinds);
+  return GetProperty(receiver, key);
+}
+
+// ---------------------------------------------------------------- stores
+// whether every object of the chain from p on is marked (a transition relies on none of them having a setter or a
+// read-only property of the key: the epoch says they have not changed)
+builtin MarkChain(p: Object): bool {
+  let holder: Object = p;
+  while (holder != NullConstant()) {
+    const h: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    if (!MarkPrototype(h)) {
+      return false;
+    }
+    holder = h.map.prototype;
+  }
+  return true;
+}
+
+// a fast-mode receiver's own writable data field: its handler, or -1
+macro OwnFieldStoreHandler(m: Map, key: Name): int32 {
+  if (MapIsDictionary(m) || MapIsPrototypeMap(m)) {
+    return -1;
+  }
+  const e: int32 = DescriptorLookup(m, key);
+  if (e < 0) {
+    return -1;
+  }
+  const details: int32 = DescriptorDetails(m.descriptors, e);
+  if (!DetailsIsField(details) || DetailsIsAccessor(details) || (details & ReadOnly()) != 0) {
+    return -1;
+  }
+  return SmiUntag(FieldHandler(m, DetailsFieldIndex(details), 0));
+}
+
+// after an addition of key made `after` from `before`: the handler of the transition, or -1 when compiled code cannot
+// make it (a new property array, a dictionary, other attributes than a plain data property's)
+macro TransitionHandler(before: Map, after: Map, key: Name): int32 {
+  if (MapIsDictionary(before) || MapIsPrototypeMap(before) || MapIsDictionary(after) || after.backPointer != before) {
+    return -1;
+  }
+  const e: int32 = after.ownDescriptors - 1;
+  if (e != before.ownDescriptors || DescriptorKey(after.descriptors, e) != key) {
+    return -1;
+  }
+  const details: int32 = DescriptorDetails(after.descriptors, e);
+  const f: int32 = DetailsFieldIndex(details);
+  if (!DetailsIsField(details) || DetailsAttributes(details) != 0 || f >= InObjectProperties(after)) {
+    return -1;
+  }
+  return (InObjectOffset(after, f) << 8) | HandlerTransition();
+}
+
+// a store site's miss (`receiver.key = value`): the generic assignment, and an entry for an own field or an addition
+transitioning builtin StoreICMiss(receiver: Object, key: Name, value: Object, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  if (Is<JSObject>(receiver) && IndexOfKey(key) < 0) {
+    const o: JSObject = UnsafeCast<JSObject>(receiver);
+    const before: Map = o.map;
+    const own: int32 = OwnFieldStoreHandler(before, key);
+    if (own >= 0) {
+      if ((kinds & KindOwnField()) != 0) {
+        SetICEntry(vector, at, count, before, SmiTag(own), UndefinedConstant(), SmiTag(0));
+      }
+    } else if ((kinds & KindTransition()) != 0 && !MapIsDictionary(before) && DescriptorLookup(before, key) < 0) {
+      SetProperty(o, key, value);
+      const h: int32 = TransitionHandler(before, o.map, key);
+      if (h >= 0 && MarkChain(before.prototype)) {
+        SetICEntry(vector, at, count, before, SmiTag(h), o.map, PrototypeEpoch());
+      }
+      return UndefinedConstant();
+    }
+  }
+  SetProperty(receiver, key, value);
+  return UndefinedConstant();
+}
+
+// a definition site's miss (an object literal's property, CreateDataProperty): the definition, and an entry for an
+// addition (no prototype is consulted: the entry depends on the receiver's map alone)
+transitioning builtin DefineICMiss(receiver: Object, key: Name, value: Object, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  const o: JSObject = UnsafeCast<JSObject>(receiver);
+  const before: Map = o.map;
+  const fast: bool = !MapIsDictionary(before) && IndexOfKey(key) < 0;
+  const fresh: bool = fast && DescriptorLookup(before, key) < 0 && MapIsExtensible(before);
+  // an own plain data field (writable, enumerable, configurable): a definition only stores its value (DefineDataProperty)
+  if (fast && !fresh && (kinds & KindOwnField()) != 0 && !MapIsPrototypeMap(before)) {
+    const e: int32 = DescriptorLookup(before, key);
+    if (e >= 0) {
+      const details: int32 = DescriptorDetails(before.descriptors, e);
+      if (DetailsIsField(details) && !DetailsIsAccessor(details) && DetailsAttributes(details) == 0) {
+        SetICEntry(vector, at, count, before, FieldHandler(before, DetailsFieldIndex(details), 0), UndefinedConstant(), SmiTag(0));
+      }
+    }
+  }
+  DefineOwnProperty(o, key, value);
+  if (fresh && (kinds & KindTransition()) != 0) {
+    const h: int32 = TransitionHandler(before, o.map, key);
+    if (h >= 0) {
+      SetICEntry(vector, at, count, before, SmiTag(h), o.map, SmiTag(0));
+    }
+  }
+  return UndefinedConstant();
+}
+
+// ---------------------------------------------------------------- globals
+// a global load site's entry (count 1, at `at`): an own data property of the global object, read from its dictionary
+// while the epoch is the entry's (the global object's dictionary keeps its entries until it changes shape)
+builtin UpdateGlobalIC(key: String, vector: FixedArray, at: int32): void {
+  const g: JSObject = GlobalObject();
+  const e: int32 = LookupOwn(g, key);
+  if (e < 0 || !MapIsDictionary(g.map) || DetailsIsAccessor(DetailsAt(g.properties, e))) {
+    return;
+  }
+  // the map word is unused (the global object is the receiver): Smi 1, never an empty entry
+  SetICEntry(vector, at, 1, SmiTag(1), DictionaryHandler(e, 0), UndefinedConstant(), PrototypeEpoch());
+}
+
+transitioning builtin LoadGlobalICMiss(key: String, vector: FixedArray, at: int32): Object {
+  UpdateGlobalIC(key, vector, at);
+  return LoadGlobal(key);
+}
+
+transitioning builtin LoadGlobalInsideTypeofICMiss(key: String, vector: FixedArray, at: int32): Object {
+  UpdateGlobalIC(key, vector, at);
+  return JSLoadGlobalInsideTypeof(key);
+}

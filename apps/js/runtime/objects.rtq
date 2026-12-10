@@ -208,6 +208,7 @@ builtin DictionaryAddEntry(d0: FixedArray, key: Object, value: Object, details: 
 
 // add a property that is not there to an object's dictionary of properties
 builtin DictionaryAdd(o: JSReceiver, key: Name, value: Object, details: int32): void {
+  ShapeChanged(o);
   o.properties = DictionaryAddEntry(o.properties, key, value, details);
 }
 
@@ -363,6 +364,7 @@ builtin SetOwnRawValue(o: JSReceiver, e: int32, v: Object): void {
 
 // change the attributes of a property of a dictionary-mode object (and its kind): its enumeration index kept
 macro SetDictionaryDetails(o: JSReceiver, e: int32, details: int32): void {
+  ShapeChanged(o);
   const d: FixedArray = o.properties;
   d.objects[EntrySlot(e) + 2] = SmiTag((DetailsAt(d, e) & -256) | (details & 255));
 }
@@ -780,6 +782,7 @@ transitioning builtin DeleteProperty(receiver: Object, key: Name, strict: bool):
         }
         return FalseConstant();
       }
+      ShapeChanged(o);
       const m: Map = o.map;
       if (!MapIsDictionary(m)) {
         const back: Object = m.backPointer;

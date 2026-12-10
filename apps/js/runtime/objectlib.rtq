@@ -120,6 +120,7 @@ transitioning builtin SetPrototypeOfObject(o: JSObject, proto: Object): void {
   r.prototype = proto;
   r.prototypeInfo = UndefinedConstant();
   r.bitField = r.bitField & -17;
+  ShapeChanged(o);
   o.map = r;
 }
 
@@ -535,6 +536,7 @@ transitioning builtin ObjectHasOwn(closure: Object, receiver: Object, newTarget:
 builtin MakeNonExtensible(o: JSObject): void {
   const r: Map = CopyMap(o.map);
   r.bitField = r.bitField & -9;
+  ShapeChanged(o);
   o.map = r;
 }
 

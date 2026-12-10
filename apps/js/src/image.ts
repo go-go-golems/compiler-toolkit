@@ -22,8 +22,8 @@ import type { ImageRefs } from './rtq/lib.ts';
 export const ATTR = { readOnly: 1, dontEnum: 2, dontDelete: 4 } as const;
 /** the slots of a NameDictionary's header */
 export const DICT = { count: 0, deleted: 1, capacity: 2, nextIndex: 3, hash: 4, header: 5, entry: 3 } as const;
-/** the slots of the runtime's state object (a FixedArray): the string table */
-export const STATE = { stringTable: 0, hashCounter: 1, length: 2 } as const;
+/** the slots of the runtime's state object (a FixedArray): the string table, the hash counter, the prototype epoch (CTK-JS-007: runtime/ics.rtq) */
+export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, length: 3 } as const;
 /** a string table: a FixedArray whose slot 0 is the number of strings (a Smi), slots 1… the entries (undefined: empty) */
 export const STRING_TABLE = { count: 0, first: 1 } as const;
 
@@ -414,6 +414,8 @@ export class Image implements ImageRefs {
     const state = this.named.get('RuntimeState')! - HEAP_OBJECT_TAG;
     this.setTagged(state, fieldOffset('FixedArray', 'objects') + 8 * STATE.stringTable, table);
     this.setTagged(state, fieldOffset('FixedArray', 'objects') + 8 * STATE.hashCounter, smi(this.hashes));
+    // the prototype epoch starts at 1: an inline cache's entry made at epoch 0 is never valid (runtime/ics.rtq)
+    this.setTagged(state, fieldOffset('FixedArray', 'objects') + 8 * STATE.protoEpoch, smi(1));
     // the root maps' prototypes
     for (const [name, m] of Object.entries(ROOT_MAPS_PROTOTYPES()))
       if (m && this.named.has(m)) this.set(ROOT_ADDRESS[name], 'Map', 'prototype', this.named.get(m)!);

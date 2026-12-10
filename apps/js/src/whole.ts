@@ -32,13 +32,15 @@ import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
-import { matchProfile } from './profile.ts';
-import type { BailoutCount, Profile, ProfileMatch } from './profile.ts';
+import { feedbackOf, matchProfile } from './profile.ts';
+import type { BailoutCount, FunctionProfile, Profile, ProfileMatch } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
+import { lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
+import type { IcContext } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
@@ -100,16 +102,17 @@ const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new 
  * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile } = {}): WholeSpeculation {
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean } = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
-  const first = translateAll(module, UNTYPED, profile);
+  const ics = opts.ics ?? true;
+  const first = translateAll(module, UNTYPED, profile, UNTYPED, ics);
   if (opts.types === false) return first;
   const skip = new Set(first.rejected.keys());
   const T0 = numberTypes(module, skip);
   const dynamicKeys = keyedReads(module, T0);
   const narrowing = profile ? profileNarrowing(module, profile) : null;
   const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall }) : T0;
-  return { ...translateAll(module, T0, profile, T1), dynamicKeys };
+  return { ...translateAll(module, T0, profile, T1, ics), dynamicKeys };
 }
 
 /** the first keyed load of the program whose key may be a string (its static type is not a number), or null */
@@ -120,7 +123,7 @@ function keyedReads(module: ModuleOf<IgnIR>, T: NumberTypes): string | null {
   return null;
 }
 
-function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: ProfileMatch | null, speculated: NumberTypes = types): WholeSpeculation {
+function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: ProfileMatch | null, speculated: NumberTypes, ics: boolean): WholeSpeculation {
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   const rejectedAt = new Map<string, Loc | null>();
@@ -130,7 +133,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   const strict = !!module.meta.strict;
   for (const f of module.fns) {
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated);
+      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name) });
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
@@ -139,6 +142,63 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
     }
   }
   return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types' };
+}
+
+// ---------------------------------------------------------------- property access (CTK-JS-007 design-doc/01 §5)
+/** the kinds of inline-cache entries a site's compiled code handles (runtime/ics.rtq: the miss handler makes no other):
+ * an own field of a fast-mode receiver; a property of a holder (a prototype, or a dictionary-mode receiver's own); a
+ * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
+export const IC_KINDS = { ownField: 1, holder: 2, constant: 4, transition: 8 } as const;
+const ALL_LOAD_KINDS = IC_KINDS.ownField | IC_KINDS.holder | IC_KINDS.constant;
+/** the most entries a site has: V8's polymorphic limit, the profile's (profile.ts MAX_POLYMORPHISM) */
+const MAX_ENTRIES = 4;
+
+/** how a function's property accesses compile: with inline caches (`ics`), and when the program has a profile, the
+ * function's entry (`fp`; none: the function never ran in training) choosing each site's entries and kinds */
+export interface Access {
+  ics: boolean;
+  profiled: boolean;
+  fp: FunctionProfile | undefined;
+}
+
+/** a named access's plan: its entries and kinds, and for a load of `length` the inline length tests; null: the generic
+ * builtin alone (no caches, a megamorphic site, or a site a profiled run never reached: unexecuted code stays small) */
+export interface AccessPlan {
+  entries: number;
+  kinds: number;
+  length: '' | 'any' | 'string' | 'array';
+}
+
+export function accessPlan(access: Access, v: V): AccessPlan | null {
+  if (!access.ics) return null;
+  const k = v.kind;
+  const isLength = k === 'get_named' && v.attrs.key === 'length';
+  const unprofiled = (): AccessPlan =>
+    k === 'get_named' ? { entries: 1, kinds: ALL_LOAD_KINDS, length: isLength ? 'any' : '' }
+    : k === 'define_own' ? { entries: 1, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' }
+    : { entries: 1, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
+  if (!access.profiled) return unprofiled();
+  const s = feedbackOf(access.fp, v);
+  if (!s || s.count === 0 || s.megamorphic) return null;
+  if (k === 'global_get' || k === 'get_keyed' || k === 'set_keyed') return unprofiled();
+  const rs = s.receivers ?? [];
+  const strings = rs.some(r => r.primitive === 'string');
+  const maps = rs.filter(r => r.map !== undefined).length;
+  // `length`: strings alone need only the string test; otherwise both tests (an array's length is a native accessor,
+  // which no entry caches), then entries for the other receivers
+  if (isLength) return strings && !maps ? { entries: 0, kinds: 0, length: 'string' } : { entries: Math.min(MAX_ENTRIES, Math.max(1, maps)), kinds: ALL_LOAD_KINDS, length: 'any' };
+  // a string's map is its class's (sequential, cons, internalized): two entries for strings
+  const entries = Math.min(MAX_ENTRIES, Math.max(1, maps + (strings ? 2 : 0)));
+  if (k === 'get_named') {
+    const hs = s.holders ?? [];
+    let kinds = 0;
+    // an own property: a field, or a dictionary-mode receiver's (the built-in objects: Math, console)
+    if (hs.includes('own')) kinds |= IC_KINDS.ownField | IC_KINDS.holder;
+    if (hs.some(h => h !== 'own' && h !== 'absent')) kinds |= IC_KINDS.holder;
+    if (hs.includes('absent')) kinds |= IC_KINDS.constant;
+    return kinds ? { entries, kinds, length: '' } : null;
+  }
+  return { entries, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
 }
 
 /** the ign ops a block of the generic region makes again where it needs them, rather than take them as parameters */
@@ -228,7 +288,7 @@ const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 
  * makes the speculative region: each narrowed value guarded where it is defined, its bailout a jump to a resume block
  * that goes on in the generic region, translated with T0 (CTK-JS-012 design-doc/01 §5.1, §5.9). Without narrowed
  * values (T1 = T0, or none in this function) the function is its one region. */
-function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes = T0): void {
+function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access): void {
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
   // a function with a direct entry takes its declared parameters as values, at their types' representations; the
   // others the uniform (closure, receiver, newTarget, argc, argv) (CTK-JS-013 design-doc/01 §3.4). The signature is
@@ -323,7 +383,13 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       if (lv.kind === 'computed' || lv.kind === 'hole') return undef();
       if (lv.kind === 'object') {
         const o = lv.nullProto ? call('JSNewObject', i32(1)) : call('JSAllocateObjectLiteral', i32(lv.properties.length));
-        for (const [k, x] of lv.properties) call('JSDefineOwn', o, str(k), literal(x, v));
+        // each property a definition site of its own (an addition from the literal's root map, cached when compiled
+        // code may: CTK-JS-007)
+        for (const [k, x] of lv.properties) {
+          const value = literal(x, v);
+          if (access.ics) b.named_store(o, value, { key: k, entries: 1, kinds: IC_KINDS.transition, define: 1 });
+          else call('JSDefineOwn', o, str(k), value);
+        }
         return o;
       }
       if (lv.kind === 'array') {
@@ -485,6 +551,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'to_name') set(call('ToName', a(0)));
       else if (k === 'throw_if_hole') call('JSThrowIfHole', a(0), str(v.attrs.key));
       // ---- globals, contexts, closures
+      else if (k === 'global_get' && accessPlan(access, v)) set(b.global_load({ key: v.attrs.key, inside_typeof: v.attrs.inside_typeof ? 1 : 0 }));
       else if (k === 'global_get') set(v.attrs.inside_typeof ? call('JSLoadGlobalInsideTypeof', str(v.attrs.key)) : call('LoadGlobal', str(v.attrs.key)));
       else if (k === 'global_set') call('JSStoreGlobal', str(v.attrs.key), a(0));
       else if (k === 'context') set(call('FunctionContext', a(0)));
@@ -517,6 +584,17 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const keys = call('JSNewArray');
         for (let i = 1; i < v.args.length; i++) call('JSArrayPush', keys, a(i));
         set(call('JSCopyDataPropertiesExcluding', a(0), keys));
+      }
+      else if ((k === 'get_named' || k === 'set_named' || k === 'define_own') && accessPlan(access, v)) {
+        const p = accessPlan(access, v)!;
+        const attrs = { key: v.attrs.key, entries: p.entries, kinds: p.kinds };
+        if (k === 'get_named') set(b.named_load(a(0), { ...attrs, length: p.length }));
+        else b.named_store(a(0), a(1), { ...attrs, define: k === 'define_own' ? 1 : 0 });
+      } else if ((k === 'get_keyed' || k === 'set_keyed') && accessPlan(access, v)) {
+        // an int32 index stays one (the fast path takes it as it is)
+        const key = T.of(y) === 'int32' ? i32v(y) : a(1);
+        if (k === 'get_keyed') set(b.keyed_load(a(0), key));
+        else b.keyed_store(a(0), key, a(2));
       }
       else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
       else if (k === 'set_named') call('JSSetNamed', a(0), str(v.attrs.key), a(1));
@@ -654,6 +732,8 @@ export interface WholeOptions {
   countBailouts?: boolean;
   /** keep every built-in function, reachable or not (prune.ts; default false) */
   keepBuiltins?: boolean;
+  /** property access through inline caches (CTK-JS-007; default true): false gives the generic builtins alone */
+  ics?: boolean;
 }
 
 /** a guard of a compiled program (WholeProgram.guards): its site and its op */
@@ -696,7 +776,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile });
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -736,6 +816,16 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
         sites.push({ site: v.attrs.site as string, guard: user ? user.kind : 'none' });
       }
   const counters = opts.countBailouts ? image.byteArray(new Uint8Array(4 * Math.max(1, sites.length))) : null;
+  // the feedback vector (CTK-JS-007): each inline cache's entries, four words each, every word Smi 0 (no entry)
+  const icAt = new Map<V, number>();
+  let icEntries = 0;
+  for (const f of tjs.fns)
+    for (const v of f.values() as V[])
+      if (v.kind === 'named_load' || v.kind === 'named_store' || v.kind === 'global_load') {
+        icAt.set(v, icEntries);
+        icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
+      }
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject') };
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -743,7 +833,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
   for (const f of tjs.fns) {
-    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex };
+    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt };
     if (!f.meta.direct) {
       m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
       continue;
@@ -808,6 +898,9 @@ interface WholeLowering {
   /** S7's counters (a ByteArray of the image: an int32 per bailout state), and each state's number */
   counters: number | null;
   stateIndex: Map<V, number>;
+  /** the inline caches (CTK-JS-007): the feedback vector, and each site's first entry */
+  ic: IcContext;
+  icAt: Map<V, number>;
 }
 
 const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tagged' ? m.tagged : rep === 'float64' ? 'f64' : 'i32');
@@ -1078,6 +1171,20 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
           rt.goto(done, i);
         } else rt.goto(done, d);
         r = rt.bind(done)[0];
+      }
+      // ---- property access through inline caches (CTK-JS-007 design-doc/01 §5; ics.ts)
+      else if (k === 'named_load' || k === 'named_store' || k === 'global_load') {
+        const at = w.icAt.get(v)!;
+        const site = [rt.taggedConst(w.ic.vector), rt.int32(at)];
+        const key = rt.taggedConst(w.image.string(v.attrs.key));
+        if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
+        else if (k === 'named_store') lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
+        else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
+      } else if (k === 'keyed_load' || k === 'keyed_store') {
+        const int32 = (v.args[1] as V).rep === 'int32';
+        const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));
+        if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, () => builtin('JSGetKeyed', a(0), tagKey()));
+        else lowerKeyedStore(rt, a(0), a(1), a(2), int32, () => void builtin('JSSetKeyed', a(0), tagKey(), a(2)));
       }
       else if (k === 'load_context_slot') {
         // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)

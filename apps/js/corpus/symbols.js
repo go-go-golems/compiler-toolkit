@@ -41,3 +41,9 @@ function named() {}
 const holder = {};
 holder[Symbol('method')] = function () {};
 console.log(holder[Object.getOwnPropertySymbols(holder)[0]].name, named.name);
+// Function.prototype's @@hasInstance on a receiver that is not callable answers false (OrdinaryHasInstance, which
+// would throw, is not reached); on a function it is the ordinary instanceof
+const borrowed = {};
+borrowed[Symbol.hasInstance] = Function.prototype[Symbol.hasInstance];
+function Shape() {}
+console.log(({}) instanceof borrowed, [] instanceof borrowed, new Shape() instanceof Shape, ({}) instanceof Shape, [] instanceof Array);

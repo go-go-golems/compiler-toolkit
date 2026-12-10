@@ -15,3 +15,4 @@ TypeError: Symbol is not a constructor
 TypeError: app is not a symbol
 [ 'three' ] Symbol(one) Symbol(two) {"three":3}
  named
+false false true false true

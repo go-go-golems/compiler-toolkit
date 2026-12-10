@@ -201,14 +201,15 @@ transitioning builtin ToObject(x: Object): JSReceiver {
   }
 }
 
-// o instanceof c (InstanceofOperator): c's @@hasInstance when it has one (Function.prototype's is OrdinaryHasInstance),
-// its result to a boolean; else c must be callable, and OrdinaryHasInstance
+// o instanceof c (InstanceofOperator): c's @@hasInstance when it has one, its result to a boolean; else c must be
+// callable, and OrdinaryHasInstance. Function.prototype's @@hasInstance on a callable c is OrdinaryHasInstance, so that
+// case does not call it; on a c that is not callable it answers false, so it is called as any other
 transitioning builtin InstanceOf(o: Object, c: Object): Boolean {
   if (!Is<JSReceiver>(c)) deferred {
     ThrowTypeError("Right-hand side of 'instanceof' is not an object");
   }
   const h: Object = GetProperty(c, SymbolHasInstance());
-  if (h != UndefinedConstant() && h != NullConstant() && h != FunctionPrototypeHasInstanceFunction()) {
+  if (h != UndefinedConstant() && h != NullConstant() && (h != FunctionPrototypeHasInstanceFunction() || !IsCallable(c))) {
     if (!IsCallable(h)) deferred {
       ThrowTypeError(StringAdd(ToStringForMessage(h), " is not a function"));
     }

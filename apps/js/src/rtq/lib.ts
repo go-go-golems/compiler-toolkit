@@ -37,7 +37,7 @@ type B = AnyBuilder & Record<string, any>;
  *   7…11                 the collector's (CTK-JS-005, rtq/gc.ts GC_GLOBALS): the current semispace and its end, the
  *                        other semispace and its end, the stress mode's countdown
  */
-export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6, gc_space: 7, gc_space_end: 8, gc_other: 9, gc_other_end: 10, gc_countdown: 11 } as const;
+export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6, gc_space: 7, gc_space_end: 8, gc_other: 9, gc_other_end: 10, gc_countdown: 11, gc_count: 12 } as const;
 
 /** why compiled code aborted: the value of the global `abort` after its trap (the CTK-JS-002 design §4.6) */
 export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6, heapVerify: 7, pruned: 8 } as const;
@@ -189,7 +189,7 @@ export class RuntimeModule {
       tags: [],
       mems: [{ limits: { min: this.memory.pages, max: this.memory.maxPages ?? this.memory.pages } }],
       globals,
-      exports: [...names.filter(this.exported).map(n => ({ name: n, kind: 'func', index: names.indexOf(n) })), { name: 'memory', kind: 'memory', index: 0 }, { name: 'abort', kind: 'global', index: GLOBAL.abort }],
+      exports: [...names.filter(this.exported).map(n => ({ name: n, kind: 'func', index: names.indexOf(n) })), { name: 'memory', kind: 'memory', index: 0 }, { name: 'abort', kind: 'global', index: GLOBAL.abort }, { name: 'gc_count', kind: 'global', index: GLOBAL.gc_count }],
       start: null,
       elems: this.table.length ? [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 0 }], init: this.table.map(n => [{ op: 'ref.func', x: this.index(n) }]) }] : [],
       datas: this.datas.map(d => ({ mode: 'active', memory: 0, offset: [{ op: 'i32.const', value: d.at }], bytes: d.bytes })),
@@ -220,6 +220,8 @@ function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): { type: { t
     i32(rs.base + rs.size),
     i32(0),
     ...gc.values.map(i32),
+    // gc_count: the collections so far, exported for the benchmarks (CTK-JS-016 Q8)
+    i32(0),
   ];
 }
 

@@ -126,6 +126,8 @@ interface Work {
   samples: number[];
   outputs: string[];
   run_ns: number[];
+  /** the collections of each run (the Wasm build) */
+  gc: number[];
   /** a profiled build's training size */
   train?: Size;
   /** what the build's compile took (CTK-JS-016) */
@@ -141,6 +143,7 @@ function judge(w: Work): Cell {
   const ok = !w.error && out !== null && consistent && out === w.expected;
   const detail: Record<string, unknown> = {
     ...(w.run_ns.length ? { run_ns: w.run_ns } : {}),
+    ...(w.gc.length ? { gc: w.gc } : {}),
     ...(w.train !== undefined ? { train_n: w.train.n, train: w.train.tag } : {}),
     ...(jsWorkload(w.name).kind === 'program' ? { size: w.size.tag } : {}),
     ...(w.compile ? { compile: w.compile } : {}),
@@ -170,7 +173,7 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
         const train = JS_BUILDS[b]!.profiled ? trainSize(jsWorkload(k), o.trainN) : null;
         if (!w) {
           const compile = readCompileRecord(o.work, k, b, size);
-          work.push((w = { name: k, build: b, size, samples: [], outputs: [], run_ns: [], ...(train !== null ? { train } : {}), ...(compile ? { compile: { ...compile } } : {}) }));
+          work.push((w = { name: k, build: b, size, samples: [], outputs: [], run_ns: [], gc: [], ...(train !== null ? { train } : {}), ...(compile ? { compile: { ...compile } } : {}) }));
         }
         if (w.error) continue;
         try {
@@ -179,6 +182,7 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
           w.samples.push(res.ns);
           w.outputs.push(res.out);
           if (res.run_ns !== undefined) w.run_ns.push(res.run_ns);
+          if (res.gc !== undefined) w.gc.push(res.gc);
           log(`js/${k.padEnd(14)} ${b.padEnd(15)} ${(res.ns / 1e6).toFixed(1).padStart(8)} ms${res.run_ns !== undefined ? ` (run ${(res.run_ns / 1e6).toFixed(1)} ms)` : ''}  ${res.out.length > 120 ? `${res.out.slice(0, 120)}…` : res.out}`);
         } catch (e) {
           w.error = String((e as Error).message).trim().split('\n')[0];

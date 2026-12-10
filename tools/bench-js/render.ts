@@ -88,6 +88,15 @@ export function renderJsMarkdown(r: Results): string {
       return [c.workload, c.build, ...stages.map(k => (m[k] === undefined ? '' : String(Math.round(m[k]!)))), String(Math.round(Object.values(m).reduce((a, b) => a + b, 0))), String(rec(c).bytes)];
     })), '');
   }
+  // the collections each run of a program made, next to its run time (the Wasm build reports them: the module's gc_count)
+  const gcs = cells.filter(c => c.ok && Array.isArray(c.detail?.['gc']) && (c.detail!['gc'] as number[]).length && kindOf(c.workload) === 'program');
+  if (gcs.length) {
+    L.push('## JS: collections per run of a program (the Wasm build: the same program and heap as native)', '');
+    L.push(markdownTable(['workload', 'build', 'collections (median)', 'run time ms'], gcs.map(c => {
+      const t = jsRunTime(r, c);
+      return [c.workload, c.build, String(median(c.detail!['gc'] as number[])), t ? ms(t.ns) : ''];
+    })), '');
+  }
   return L.join('\n');
 }
 

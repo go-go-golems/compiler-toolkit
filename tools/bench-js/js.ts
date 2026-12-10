@@ -277,6 +277,8 @@ export interface JsRun {
   ns: number;
   /** what the runner measured inside the process (none for the native build) */
   run_ns?: number;
+  /** the collections the run made (the Wasm build's runner reads the module's gc_count) */
+  gc?: number;
   /** what the program printed, its last newline removed */
   out: string;
 }
@@ -315,7 +317,8 @@ export function runJs(work: string, name: string, build: string, s: Size, node: 
   if (r.error) throw r.error;
   const lines = (r.stderr ?? '').split('\n');
   const run = lines.find(l => l.startsWith('run_ns '));
-  const other = lines.filter(l => l && !l.startsWith('run_ns '));
+  const gc = lines.find(l => /^gc \d+$/.test(l));
+  const other = lines.filter(l => l && !l.startsWith('run_ns ') && !/^gc \d+$/.test(l));
   if (r.status !== 0 || r.signal) throw new Error(`exit ${r.status ?? r.signal}${other.length ? `: ${other.slice(0, 3).join(' ')}` : ''}`);
-  return { ns, ...(run ? { run_ns: Number(run.slice(7)) } : {}), out: (r.stdout ?? '').replace(/\n$/, '') };
+  return { ns, ...(run ? { run_ns: Number(run.slice(7)) } : {}), ...(gc ? { gc: Number(gc.slice(3)) } : {}), out: (r.stdout ?? '').replace(/\n$/, '') };
 }

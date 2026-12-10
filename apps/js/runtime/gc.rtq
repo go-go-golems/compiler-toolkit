@@ -26,6 +26,8 @@ extern macro SetHeapLimit(int32): void;
 extern macro GcSpace(): int32;
 extern macro SetGcSpace(int32): void;
 extern macro GcSpaceEnd(): int32;
+extern macro GcCount(): int32;
+extern macro SetGcCount(int32): void;
 extern macro SetGcSpaceEnd(int32): void;
 extern macro GcOther(): int32;
 extern macro SetGcOther(int32): void;
@@ -132,6 +134,7 @@ macro HeapExhausted(): never {
 // scan what was copied, evacuating its fields, until the scan reaches the end of the copies; then the spaces swap, the
 // old one is zapped, and the next to-space is made large enough. `request`: the bytes an allocation is waiting for.
 builtin CollectGarbage(request: int32): void {
+  SetGcCount(GcCount() + 1);
   if (VerifyHeapEnabled()) {
     VerifyHeap(0);
   }

@@ -284,3 +284,16 @@ as a narrowed named load is.
 - Whole programs (`CTK_JS_WHOLE_PROGRAMS=strings,strmethods,text,numtext,conversions,format,numbers,doubles,coercions,
   symbols,uri,profiles`, wasm and native): "tests 36, pass 22, fail 2": the two failures are conversions.js, "uncaught
   ReferenceError: BigInt is not defined": conversions.js is not in `WHOLE` (no BigInt), I listed it by mistake.
+
+Phase 3 committed as `2e71604`.
+
+## Step 8: Phase 4, one-byte search
+
+`FlatIndexOf`, `FlatLastIndexOf` and a new `FlatMatchAt` (startsWith's and endsWith's test) dispatch once on the two
+strings' widths: two one-byte strings go to a byte loop that scans for the pattern's first byte and then compares the
+rest; a two-byte pattern in a one-byte subject is -1 at once (invariant 1); the other pairs keep the `SeqCharAt` loop.
+
+- A seeded search program (`$S/sf/search.js`: 400 random subjects of five alphabets, one-byte and two-byte, patterns
+  cut from the subject or random, `from` from -3 to past the end, every method; plus the empty-pattern edges):
+  "same output as node" on wasm, wasm `--no-ics`, native. It goes into strfast.js (phase 6).
+- Whole programs (`strings,strmethods,text,regexpstrings,regexps,json`, wasm): "tests 32, pass 6, fail 0".

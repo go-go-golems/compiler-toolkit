@@ -39,7 +39,7 @@ import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
-import { lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
+import { lowerCharCodeAt, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
 import type { IcContext } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
@@ -58,8 +58,10 @@ export const directName = (f: string): string => `${f}#direct`;
 
 /** the root stack's size: 128 Ki arguments in flight */
 export const ROOT_STACK_BYTES = 1 << 20;
-/** the heap's first size beyond the image and the root stack; memory.grow adds to it up to MAX_PAGES */
-const HEAP_BYTES = 4 << 20;
+/** the heap's first size beyond the image and the root stack; memory.grow adds to it up to MAX_PAGES. 16 MiB since
+ * CTK-JS-007: with 4 MiB a program that allocates short-lived objects collected every 4 MiB, and the collections were a
+ * third of an allocation's cost (a loop of HeapNumbers: 44 ms at 4 MiB, 25 ms at 32 MiB, laptop) */
+const HEAP_BYTES = 16 << 20;
 export const MAX_PAGES = 16384;
 
 // ---------------------------------------------------------------- ign to tjs
@@ -200,6 +202,12 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   }
   return { entries, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
 }
+
+/** a call `x.charCodeAt(i)`: its callee a load of `charCodeAt` from its receiver, one argument */
+const isCharCodeAt = (v: V): boolean => {
+  const [callee, receiver] = v.args as V[];
+  return v.args.length === 3 && callee.kind === 'get_named' && callee.attrs.key === 'charCodeAt' && callee.args[0] === receiver;
+};
 
 /** the ign ops a block of the generic region makes again where it needs them, rather than take them as parameters */
 const CONSTANT_KINDS = new Set(['smi', 'num', 'str', 'oddball']);
@@ -605,6 +613,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
       else if (k === 'has') set(call('JSHas', a(0), a(1)));
       // ---- calls
+      // `s.charCodeAt(i)`: the built-in's work inline when the callee is it (CTK-JS-007 design-doc/01 §5.7)
+      else if (k === 'call' && access.ics && isCharCodeAt(v)) set(b.char_code_at(a(0), a(1), T.of(v.args[2] as V) === 'int32' ? i32v(v.args[2] as V) : a(2)));
       else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v)))) {
         // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
         // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly.
@@ -825,7 +835,8 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
         icAt.set(v, icEntries);
         icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
       }
-  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject') };
+  const charCodeAt = [...image.builtinFunctions].find(([, n]) => n === 'StringPrototypeCharCodeAt')?.[0] ?? 0;
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), charCodeAt };
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -1180,6 +1191,13 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         else if (k === 'named_store') lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
+      } else if (k === 'char_code_at') {
+        const int32 = (v.args[2] as V).rep === 'int32';
+        r = lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => {
+          const c = rt.callJS(a(0), a(1), [int32 ? rt.numberFromInt32(a(2)) : a(2)]);
+          guard(threwTagged(c));
+          return c;
+        });
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));

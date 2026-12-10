@@ -33,7 +33,9 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
-  'AbortScratch'] as const;
+  'AbortScratch',
+  // the strings of one code unit below 256 (CTK-JS-007: runtime/strings.rtq StringFromCharCode)
+  'SingleCharacterStrings'] as const;
 /** runtime/math.rtq's image objects: mathtables.ts registers them (not in IMAGE_OBJECTS, for which builtins.ts
  * registers a provider of its own) */
 export const MATH_IMAGE_OBJECTS = ['TwoOverPi', 'NPio2HighWords', 'PiOver2Chunks', 'MathScratch', 'MathRandomState'] as const;

@@ -27,6 +27,8 @@ export interface IcContext {
   state: number;
   /** the global object's tagged pointer */
   global: number;
+  /** String.prototype.charCodeAt's JSFunction (an image object), or 0 */
+  charCodeAt: number;
 }
 
 const objects = () => fieldOffset('FixedArray', 'objects');
@@ -241,4 +243,49 @@ export function lowerKeyedStore(rt: Rt, o: V, key: V, value: V, int32: boolean, 
   miss();
   rt.goto(done);
   rt.bind(done);
+}
+
+/** s.charCodeAt(i) when the callee is the built-in, s a flat string (sequential, or a cons string already flattened:
+ * its second part empty) and i an index in it: the code unit as a Smi; anything else `slow`, the call */
+export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V, int32: boolean, slow: () => V): V {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const done = rt.label('char_code', [T]);
+  const missed = rt.label('char_code_call');
+  rt.markCold(missed);
+  rt.branchOut(rt.compareTagged('ne', callee, rt.taggedConst(c.charCodeAt)), missed);
+  let i = index;
+  if (!int32) {
+    rt.branchOut(b['i32.eqz'](rt.isSmi(index)), missed);
+    i = rt.smiUntag(index);
+  }
+  rt.branchOut(rt.isSmi(s), missed);
+  const typeOf = (x: V): V => rt.loadInt32Field(rt.loadMap(x), fieldOffset('Map', 'instanceType'));
+  const [s0, s1] = range('String');
+  const type = typeOf(s);
+  rt.branchOut(b['i32.eqz'](rt.inRange(type, s0, s1)), missed);
+  rt.branchOut(b['i32.ge_u'](i, rt.loadInt32Field(s, fieldOffset('String', 'length'))), missed);
+  // a flattened cons string: its first part
+  const flat = rt.label('flat', [T]);
+  const cons = rt.label('cons');
+  const one = range('ConsOneByteString')[0];
+  const two = range('ConsTwoByteString')[0];
+  rt.branchOut(b['i32.or'](b['i32.eq'](type, rt.int32(one)), b['i32.eq'](type, rt.int32(two))), cons);
+  rt.goto(flat, s);
+  rt.bind(cons);
+  rt.branchOut(b['i32.ne'](rt.loadInt32Field(rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'second')), fieldOffset('String', 'length')), rt.int32(0)), missed);
+  rt.goto(flat, rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'first')));
+  const [f] = rt.bind(flat);
+  const t = typeOf(f);
+  const twoByte = rt.label('two_byte');
+  const [o0, o1] = range('SeqOneByteString');
+  const [t0, t1] = range('SeqTwoByteString');
+  rt.branchOut(rt.inRange(t, t0, t1), twoByte);
+  rt.branchOut(b['i32.eqz'](rt.inRange(t, o0, o1)), missed);
+  rt.goto(done, rt.smiTag(rt.load(rt.element(f, fieldOffset('SeqOneByteString', 'chars'), i, 1), 'u8')));
+  rt.bind(twoByte);
+  rt.goto(done, rt.smiTag(rt.load(rt.element(f, fieldOffset('SeqTwoByteString', 'chars'), i, 2), 'u16')));
+  rt.bind(missed);
+  rt.goto(done, slow());
+  return rt.bind(done)[0];
 }

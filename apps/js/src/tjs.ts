@@ -303,6 +303,8 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // an element of an object with fast elements by an index (a tagged key, or an int32): inline, no entries
   ir.op('keyed_load', { args: 2, effect: 'call', rep: 'tagged', eval: notEvaluable });
   ir.op('keyed_store', { args: 3, effect: 'call', result: false, eval: notEvaluable });
+  // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
+  ir.op('char_code_at', { args: 3, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });
 
 /** JavaScript's % on doubles: C's fmod (the sign of the dividend) */

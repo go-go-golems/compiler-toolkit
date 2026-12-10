@@ -3,6 +3,7 @@
 // exactly when its code units are all at most 0xFF (invariant 1), so equality never compares across encodings.
 
 extern macro RuntimeState(): FixedArray;
+extern macro SingleCharacterStrings(): FixedArray;
 extern macro Throw(Object): never;
 
 
@@ -32,9 +33,8 @@ macro AllocateSeqTwoByteString(n: int32): SeqTwoByteString {
 builtin StringFromCharCode(c: int32): String {
   const u: int32 = c & 65535;
   if (u <= 255) {
-    const s: SeqOneByteString = AllocateSeqOneByteString(1);
-    s.chars[0] = u;
-    return s;
+    // one string per code unit, made once in the image (V8's single character string table)
+    return UnsafeCast<String>(SingleCharacterStrings().objects[u]);
   }
   const t: SeqTwoByteString = AllocateSeqTwoByteString(1);
   t.chars[0] = u;

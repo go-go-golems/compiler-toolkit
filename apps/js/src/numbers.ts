@@ -173,6 +173,10 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     }
     if (ok) closed.add(name);
   }
+  // a profile's target that is closed cannot be what a call through an unknown callee calls (a stale profile: its
+  // closure now reaches only its own direct calls): no guarded call to it, and the call's result is not its result.
+  // whole.ts guards exactly the calls left here, and the rule below types exactly those
+  for (const [c, target] of guardedCallees) if (closed.has(target)) guardedCallees.delete(c);
   // ---- the fixed point
   const types = new Map<V, NumType>();
   const params = new Map<string, NumType[]>();

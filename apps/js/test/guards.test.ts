@@ -1,7 +1,8 @@
 // guards.test.ts — speculation from a profile at the cheapest level (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9): what
 // a profile narrows (narrow.ts), the liveness the resume blocks take their values from, and the shape of the two
-// regions tjs makes, over corpus programs with their own profiles and wrong ones. No program is compiled to mid or run
-// here: that its output stays node's is guarded-*.test.ts's.
+// regions tjs makes, over corpus programs with their own profiles and wrong ones. Corpus programs are not compiled to
+// mid or run here: that their output stays node's is guarded-*.test.ts's (one captured program below is, for a stale
+// profile's call target).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -9,7 +10,11 @@ import { COLD } from '@go-go-golems/ctk-mid';
 import { adversarialProfile, bailoutCounts, ignLiveness, importProgram, matchProfile, profileNarrowing, recordProfile, speculateWhole, translate, withBailouts } from '../src/index.ts';
 import type { Profile, WholeProgram } from '../src/index.ts';
 import { numberTypes } from '../src/numbers.ts';
-import { fixture } from './corpus.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { capture, compileWhole, runWhole } from '../src/index.ts';
+import { NO_CAPTURE, fixture } from './corpus.ts';
 import { GUARDED } from './guarded.ts';
 
 type V = any;
@@ -114,4 +119,53 @@ test("bailoutCounts: a run's ctk-js-bailout lines as a profile's bailouts, summe
   assert.deepEqual(bailouts, [{ site: 'f#1@4', guard: 'untag_int32', count: 5 }, { site: 'g#2@entry', guard: 'checked_float64_to_int32', count: 1 }]);
   assert.equal(rest, 'oops\nmore\n');
   assert.throws(() => bailoutCounts(p, 'ctk-js-bailout 7 1\n'));
+});
+
+// a profile whose call target is a function that is now closed (its closure reaches only direct calls of its own, so
+// its parameters and result are typed from those calls alone): a call through an unknown callee cannot be calling it.
+// Such a call stays a generic call_js (whole.ts), so its result must not take the closed function's result type
+// (Codex's review of #57: f() + 1 on a string read as an int32 or a number).
+const STALE = `function run() {
+  function num() { return 41; }
+  function str() { return 'x'; }
+  function caller(f) { return f() + 1; }
+  let s = 0;
+  let t = '';
+  for (let i = 0; i < 20; i++) { s += num(); t = caller(str); }
+  console.log(t, s);
+}
+run();
+`;
+test("a stale profile naming a closed function as a call's target: no guarded call to it, and the call's result is not its result", { skip: NO_CAPTURE }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-js-stale-'));
+  let c;
+  try {
+    writeFileSync(join(dir, 'stale.js'), STALE);
+    c = capture(join(dir, 'stale.js'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(c.status, 0, c.stderr);
+  const module = translate(importProgram(c.listing, STALE)).module;
+  const fn = (name: string) => module.fns.find(f => f.name === name || f.name.endsWith(`/${name}`) || f.name.endsWith(`.${name}`))!;
+  const [num, caller] = [fn('num'), fn('caller')];
+  assert.ok(num && caller, module.fns.map(f => f.name).join(' '));
+  // the training run saw caller call str; the stale profile says num
+  const own = train(module, 'stale');
+  const stale: Profile = JSON.parse(JSON.stringify(own));
+  const slots = Object.values(stale.functions[caller.meta.key as string]!.slots).filter(s => s.kind === 'call' && s.targets?.length === 1);
+  assert.equal(slots.length, 1);
+  slots[0]!.targets = [{ ...slots[0]!.targets![0]!, fn: num.meta.key as string }];
+  const narrowing = profileNarrowing(module, matchProfile(module, stale));
+  const T0 = numberTypes(module, new Set());
+  const T1 = numberTypes(module, new Set(), { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall });
+  assert.ok(T1.closed.has(num.name), 'num is closed');
+  const call = (caller.values('call') as V[])[0];
+  assert.equal(narrowing.callTarget(call), num.name, 'the profile names num');
+  assert.ok(![...T1.guardedCallees.values()].includes(num.name), 'no guarded call to a closed function');
+  assert.equal(T1.of(call), 'any', "the call's result");
+  // and the program prints node's output
+  const r = runWhole(compileWhole(module, { profile: stale }), 'native');
+  assert.equal(r.stdout, c.stdout);
+  assert.equal(r.code, 0);
 });

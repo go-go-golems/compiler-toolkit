@@ -527,7 +527,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
       else if (k === 'has') set(call('JSHas', a(0), a(1)));
       // ---- calls
-      else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v) && !T.closed.has(T.guardedCallees.get(v)!)))) {
+      else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v)))) {
         // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
         // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly.
         // A callee a profile saw (CTK-JS-014, S4) is guarded first: a closure of that function, else a bailout before

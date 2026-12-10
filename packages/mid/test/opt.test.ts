@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -129,6 +129,23 @@ test('simplify: constants fold, identities go, and branches on constants become 
   const f = fnOf(opt);
   assert.equal(f.blocks.length, 1);
   assert.deepEqual(kinds(f), ['i32.const', 'i32.add', 'ret']);
+});
+
+test('simplify: x * 2.0 is x + x in f64 and f32, either side; x * 2.5 and x * -2.0 stay multiplications', () => {
+  const two = (w: 'f64' | 'f32', c: number) => (w === 'f64' ? f64bits(c) : f32bits(c));
+  for (const w of ['f64', 'f32'] as const) {
+    const mod = module({
+      name: 'f', params: [w], results: [w],
+      body: (b, x) => {
+        const k = (c: number) => b[`${w}.const`](two(w, c));
+        b.ret(b[`${w}.add`](b[`${w}.add`](b[`${w}.mul`](x, k(2)), b[`${w}.mul`](k(2), x)), b[`${w}.add`](b[`${w}.mul`](x, k(2.5)), b[`${w}.mul`](x, k(-2)))));
+      },
+    });
+    const values = [0, -0, 1, -1.5, 3.25, 1e308, -1e308, 2 ** -1074, Infinity, -Infinity, NaN, 1.7976931348623157e308];
+    const opt = differential(mod, values.map(x => [two(w, x)]), m => void simplifyFunction(m.fn('f') as any));
+    assert.equal(count(fnOf(opt), `${w}.mul`), 2, w);
+    assert.equal(count(fnOf(opt), `${w}.add`), 5, w);
+  }
 });
 
 test('simplify: rotates in their forms become rotl; a xor of shifts by a variable count does not', () => {

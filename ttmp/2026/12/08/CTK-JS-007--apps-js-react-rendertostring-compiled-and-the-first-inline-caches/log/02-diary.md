@@ -138,3 +138,80 @@ node 22.23.5. Make it a separate commit, tested locally with checks on."
   output as node" on native and mid, checks on.
 - `CTK_JS_WHOLE_PROGRAMS=objects CTK_JS_WHOLE_ENGINES=native,wasm node --test 'test/whole-*.test.ts'`: checks off
   "tests 31, pass 2, fail 0", checks on "pass 1, fail 0"; interp.test.ts `--test-name-pattern objects`: pass 1.
+
+## Step 3 — the baselines; the caches built
+
+- Baselines, before any compiler change (commit a08c6ed, the kernels only):
+  - uu: `OUT=…/sources/timing tools/bench-js/uu.sh ctk-js-007-uu-before --rounds 5 --builds
+    node,node-sparkplug,ours,ours-pgo,ours-wasm,ours-pgo-wasm` (gate r3361; it ran past 37 minutes: the object kernels'
+    Sparkplug and ours cells take 4–17 s each);
+  - bling: `ttmp/2026/12/09/CTK-JS-008*/scripts/01-bling-bench-detached.sh start . js007 ctk-js-007-bling-before
+    --rounds 5 --builds …` (pid 2001499), fetched into `sources/timing/`. Geometric mean of ours ÷ node: ours 2.987,
+    ours-pgo 2.589 (the four object kernels pull it up: props 79.2, sched 72.5, nbody 83.1, arrays 8.9).
+- No perf on this laptop or on uu (`/proc/sys/kernel/perf_event_paranoid` is 4 on both; `perf record`: "zero-sized
+  data"), so costs were found with micro-programs (scratchpad `m/*.js`, captured under node 22.23.5 by a scratch
+  `_cap.ts`, compiled to a .so and timed by a scratch `_time.ts`: three runs, the fastest, laptop):
+
+  | program (2M iterations) | before | caches | caches + profile |
+  |---|---:|---:|---:|
+  | loads.js (two field loads) | 84.4 | 39.5 → 24.7 (branches, not selects) | 15.0 |
+  | meth.js (a prototype method call) | 145.0 | 63.9 → 45.4 | 39.4 |
+  | lit.js (a literal of three properties) | 302.7 | 186.9 | 180.2 → 75.3 (definitions cache own fields) |
+  | ctor.js (`new Point`) | 226.4 | 84.1 | 80.5 |
+  | empty.js (`{}`) | 87.3 | | 34.5 with a 16 MiB first heap |
+  | num.js (a HeapNumber stored) | 43.6 | | 17.3 with a 16 MiB first heap (24.5 at 32 MiB) |
+
+- What was built (design-doc/01 §5, rewritten as built): runtime/ics.rtq (the miss handlers, entries, the epoch and
+  `MarkPrototype`), `ShapeChanged` calls in AddDataProperty, NormalizeProperties, DeleteProperty, DictionaryAdd,
+  SetDictionaryDetails, setPrototypeOf and MakeNonExtensible; tjs ops named_load, named_store, global_load, keyed_load,
+  keyed_store, char_code_at; src/ics.ts (their mid); `accessPlan` in whole.ts (what the profile decides); the feedback
+  vector in compileWhole; `--no-ics`.
+- First version of the load's dispatch computed the epoch test, the receiver-is-holder test and the base with
+  `select`s; x86-64 made setcc/movzx chains of it (asm of loads.js's `sum#direct`). Rewritten as branches, own field
+  first: loads.js 39.5 → 24.7 ms.
+- lit.js: five definition sites per literal, not three: a property with a computed value is defined `undefined` by the
+  boilerplate, then defined again by `define_own`. The second definition always missed until DefineICMiss cached own
+  plain data fields.
+- Kernels at their training sizes, self-trained (a look, not a timing; ms, ours: --no-ics / caches / caches + profile):
+  props-20000 19.7 / 15.8 / 7.7; sched-20000 18.5 / 15.8 / 7.6; nbody-2000 21.7 / 9.1 / 8.7; arrays-20 6.0 / 6.1 / 4.8
+  (startup about 3 ms of each).
+- Strings: numstr (n 100000) 116.4 / 75.7 / 73.4; strbuild (n 3000) 79.5 / 67.2 / 61.1; strsearch and closures
+  unchanged (rtq's search builtins; closures' allocations and calls). The one-character string table did not move
+  strbuild (61.7 ms): its build loop is `String.fromCharCode` through CallFunction and `GenericAdd`.
+- Correctness so far: `CTK_JS_WHOLE_ENGINES=native node --test 'test/whole-*.test.ts'` (every corpus program): "tests
+  71, pass 47, fail 0, skipped 24" (167 s); prune, numbers-code, profile and guards tests: 27 of 27 in both checks
+  modes; bench check of the four object kernels and strbuild, numstr, strsearch, closures (ours, ours-pgo): all print
+  node's output.
+- shapes.js gained the invalidation cases (design §7.2), captured under node 22.23.5 ("shapes.js: 190 bytes of
+  output"); same output as node on native with and without `--no-ics`, on mid and Wasm, and under `--gc-interval 1
+  --verify-heap` (with objects, maps, construct). interp.test.ts for shapes: pass.
+- Commits: d4b54e3 (the caches), 6dc500e (charCodeAt, the table, the 16 MiB heap), 2baaea6 (shapes.js), 321fde5 (the
+  design rewritten).
+
+## Step 4 — the uu baseline; allocation inline; the ladder and wrong profiles
+
+- uu baseline r3361 ended after about 40 minutes ("items: 1 passed"); results in `sources/timing/ctk-js-007-uu-before.*`
+  (the JS CSV made with `bench.ts report … --js-csv`). Geometric mean ours ÷ node 3.356, ours-pgo 2.891; props 97.3,
+  sched 81.8, nbody 81.4, arrays 11.3 (8.8 with a profile), strbuild 9.3, numstr 4.6, strsearch 4.6, closures 6.8.
+- The design doc rewritten as built (321fde5): D4 learned entries, D5 deferred, the plan table.
+- `{}` and literals of at most four properties allocated inline (`empty_object`, dc76f8f): lit.js 75 → 56 ms with the
+  next change (laptop, loaded at first: an unloaded rerun).
+- `new F` inline (dfdd1cf): the receiver allocated from F's initial map in the compiled function, F called through
+  CallFunction. First version failed the heap verifier:
+  `npm run -s js -- run corpus/shapes.listing --whole --engine native --check --gc-interval 1 --verify-heap` printed
+  "ctk-js: heap verifier: broken rule 1 at address 1228744 / wasm trap: unreachable", and without the verifier on mid
+  "wasm trap: out of bounds memory access". The mid showed why: the AllocateRawSlow call's spills held the callee and
+  the arguments but not the initial map (an `i64.load` the root pass does not know is tagged), and the CallFunction
+  call's spills not the receiver. Values internal to a lowering that live across a call must be marked with gc.ts's
+  `tagged()`; results are marked by whole.ts. Fixed; every corpus program with `new` or `class` passes under
+  `--gc-interval 3 --verify-heap` natively. ctor.js 80 → 61 ms.
+- ics.test.ts (code properties of shapes.js's mid): 2 tests, 12.7 s checks off, 50 s checks on (a first version that
+  optimized the mid once per assertion and ran the program on Wasm took 208 s under checks on a loaded laptop).
+- Guarded tests on the object programs (`CTK_JS_GUARDED_PROGRAMS=shapes,objects,construct,maps,collections,inspect`,
+  right, wrong and bailouts files, native): "pass 18, fail 0". shapes.js joined GUARDED.
+- The ladder compiled (`npm run ladder -- --offline`): ms, fast-deep-equal, cookie, semver, picomatch, acorn and React
+  print node's output on mid, Wasm and native.
+- Every corpus program natively after the last change: "tests 71, pass 47, fail 0, skipped 24".
+- The scratch tools `_time.ts` and `_cap.ts` moved out of tools/bench-js into the scratchpad.
+- After runs started on dfdd1cf: bling `01-bling-bench-detached.sh start . js007 ctk-js-007-bling-after …` (pid
+  2069346), uu `tools/bench-js/uu.sh ctk-js-007-uu-after …`.

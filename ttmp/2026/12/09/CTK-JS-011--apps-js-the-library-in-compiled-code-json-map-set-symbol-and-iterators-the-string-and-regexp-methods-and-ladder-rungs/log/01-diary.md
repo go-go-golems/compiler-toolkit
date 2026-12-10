@@ -581,3 +581,54 @@ whole-native-4 … 6 175–185 s checks off; stress gc-wasm-2 267 s, gc-native-2
 gc.test.ts 109 s, the generic files 88–92 s; stress at most 45 s. uu ran these with many other items at once, so its
 per-file times are several times the laptop's alone; the new tail is gc.test.ts (CTK-JS-005's, not split here) and
 generic-engines-2 / generic-optimized-2.
+
+## Step 14: main with CTK-JS-014 (#57) merged into PR #58; pruning and symbol keys
+
+The coordinator: the branch is PR #58; the user merged #57 (CTK-JS-014: profiles, guarded code, pruning of unreachable
+built-ins in apps/js/src/prune.ts, mid's optimizer once per program in engines.ts) into main as 369a3a1; merge main,
+resolve the conflicts, check that pruning keeps the library's built-ins (symbol-keyed lookups the likely gap), and keep
+the testing light: tsc, plans.json, counts, the ladder, the six library programs through a whole-wasm and a
+whole-native file, profile.test.ts and guards.test.ts; no gate run.
+
+`git merge --no-commit origin/main`: conflicts in engines.ts, image.ts, interp.test.ts, tjs.test.ts (content), and
+generic.test.ts, whole.test.ts (modified on main, deleted here). Resolved:
+
+- **engines.ts**: #57's `optimizedOnce`/`irFor` (one optimized copy per program for every engine, native included) and
+  this branch's `timeout` and stderr line; native compiles `optimizedOnce(p)` and runs with `{ timeout }`.
+- **image.ts**: both fields, `hashes` (symbols' counter) and `builtinFunctions` (#57's pruning).
+- **interp.test.ts**: this branch's version (its corpus loop lives in interp-helpers.ts); #57's change to that loop
+  (the ign run records a profile and reads it back) moved into interpTests('ign').
+- **tjs.test.ts**: integer functions 90 (77 base, +9 profiles.js, +4 this ticket's programs); run, 5 pass.
+- **whole.test.ts**: #57 added `profiles` to WHOLE; added to whole-helpers.ts's WHOLE. **generic.test.ts**: #57 changed
+  COVERAGE; generic.ts's COVERAGE is now 380/90/125 (320/77/108 base, +19/9/9 profiles.js, +41/4/8 this ticket),
+  measured by share with coverage(k, 3): 113/5/11, 95/26/31, 172/59/83. Both old files deleted. #57's comments that
+  named whole.test.ts (guarded.ts, prune.test.ts) now name whole-helpers.ts.
+
+**Pruning broke five library programs.** After the merge, compiled whole on Wasm (a scratch script, `lib6.ts`:
+compileWhole, runWhole, the verdict and `p.pruned`): json, uri, regexpstrings, boilerplates and literals printed
+`ctk-js: abort: a built-in function the build found unreachable was called` / `wasm trap: unreachable` (code 134);
+symbols, iterators and collections passed only because a keyed load kept every built-in. The cause, as the
+coordinator suspected: prune.ts takes a key from reachable code's constants only when it is an image string
+(`image.stringAt`), and the built-ins under a symbol key (`@@iterator`, `@@replace`, `@@split`, `@@match`, …) are reached
+through the well-known symbol, an image object the runtime's code names (GetIterator, String.prototype.replace's
+dispatch). Fix: `Image.symbolKeyAt(t)` gives `@@<name>` for a well-known symbol's pointer, and prune.ts takes `stringAt(t)
+?? symbolKeyAt(t)` as a key. Then the five print node's output (pruned 144–155 built-ins each). prune.test.ts has a test
+(regexpstrings: every built-in under @@replace, @@split, @@match stays); with the rule reverted it fails,
+`AssertionError [ERR_ASSERTION]: RegExpPrototypeReplace (key @@replace)`; with it, prune.test.ts 4 pass.
+
+What I ran (checks off, laptop):
+- `npx tsc -p apps/js`: clean.
+- lib6.ts on Wasm over WHOLE's 47 programs: every one prints node's output; on native over the six library programs:
+  all six.
+- `node --test test/whole-wasm-15.test.ts test/whole-native-1.test.ts` (regexpstrings and profiles; collections and uri
+  among them): 9 pass.
+- `node --test test/profile.test.ts test/guards.test.ts`: 19 pass.
+- `npm run ladder -w apps/js -- --offline`: all 7 rungs, interpreted and compiled on mid, Wasm and native.
+- tools/gate `plans:update` (19 cases, 131 families), `node --test test/plans.test.ts`: 2 pass.
+
+Counts: `--test-name-pattern` with no match does not enumerate on node 24 (every file reported 1 test), so the counts
+come from records. #57's new files in its job j3330: prune 3, profile 12, guards 5, guarded-right, -bailouts, -wrong
+12 each, in both modes (56). With prune.test.ts's new test (1), profiles.js in interp-ign, interp-wasm and
+import.test.ts (one each per mode; import.test.ts has 2 per program: 89 on main, 99 here, 87 at the base) and in WHOLE
+(3 checks off, 1 on): apps/js expects 588 / 493 (524 + 57 + 2 + 2 + 3, 431 + 57 + 2 + 2 + 1). stress/js-gc: 47
+programs × 2 + 20 = 114.

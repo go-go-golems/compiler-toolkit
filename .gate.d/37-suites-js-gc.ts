@@ -40,8 +40,9 @@ export default (g: GateConfig) => {
     inputs: { tools: NATIVE_TOOLS, paths: TEST_RUNNER },
     // 20 programs whole (whole.test.ts's) and 10 mixed, on two engines; CTK-JS-004: 34 programs whole (the 40 corpus
     // programs less the six that stop at CTK-JS-006's library) and the 10 mixed, on two engines; CTK-JS-013: corpus/numbers.js;
-    // CTK-JS-011: 46 programs whole (the 47 less conversions.js, which stops at BigInt) and the 10 mixed
-    expect: { 'checks-off': at(112) },
+    // CTK-JS-011: 46 programs whole (the 47 less conversions.js, which stops at BigInt) and the 10 mixed; with
+    // CTK-JS-014's profiles.js, 47
+    expect: { 'checks-off': at(114) },
     // every tier, so `pr` takes it where a change reaches it. apps/js depends on apps/c (its WASI runners), so changes to
     // mid, the backends and apps/c reach it too. (tools/gate's scheduler scenarios simulate a frozen copy of the
     // configuration since PR #45, so a suite added here does not change what they claim.)

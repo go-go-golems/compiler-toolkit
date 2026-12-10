@@ -83,8 +83,10 @@ const TESTS: TestSpec[] = [
   // runner (whole, interp, generic, the coverage count): 432/431 measured in r3286 (j3291, j3292); then whole-mid-k,
   // whole-wasm-k, whole-native-k, a test per program and engine: 46 programs x 3 engines checks off (92 more), Wasm
   // alone checks on (no change; the 13 mid and native files have one skipped test each, since node counts a file
-  // without tests as one passed)
-  { ws: 'apps/js', expect: { 'checks-off': at(524), 'checks-on': at(431) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // without tests as one passed); 524/431 in r3349. Merged with CTK-JS-014 (#57): its profile, guards, prune and
+  // guarded-* files (56 per mode in its j3330), prune.test.ts's symbol-key test (1), and profiles.js in the corpus
+  // (interp-ign, interp-wasm and import.test.ts one each per mode, whole on three engines checks off and Wasm on)
+  { ws: 'apps/js', expect: { 'checks-off': at(588), 'checks-on': at(493) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

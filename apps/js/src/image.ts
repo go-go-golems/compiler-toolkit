@@ -98,6 +98,9 @@ export class Image implements ImageRefs {
   private finished = false;
   /** the symbols and identity hashes made so far: the runtime's counter starts after them */
   private hashes = 0;
+  /** the built-in functions of the image (installBuiltins): each one's tagged pointer and its builtin (whole.ts's
+   * pruning of the builtins a program cannot reach) */
+  readonly builtinFunctions = new Map<number, string>();
   /** the function table's index of a builtin (the program's module gives it: RuntimeModule.tableIndex); the image's
    * built-in functions hold it as their code */
   tableIndex: (builtin: string) => number = name => {
@@ -179,6 +182,20 @@ export class Image implements ImageRefs {
       else this.dv.setUint16(at + chars + 2 * i, s.charCodeAt(i), true);
     this.strings.set(s, (t = tag(at)));
     return t;
+  }
+
+  /** the content of the image's internalized string at tagged pointer t (undefined when t is none) */
+  stringAt(t: number): string | undefined {
+    if (this.stringsByPointer?.size !== this.strings.size) this.stringsByPointer = new Map([...this.strings].map(([s, p]) => [p, s]));
+    return this.stringsByPointer.get(t);
+  }
+  private stringsByPointer: Map<number, string> | null = null;
+
+  /** the property key `@@<name>` when t is a well-known symbol of the image (prune.ts: a symbol reachable code names is
+   * a key it can use, as a string is), else undefined */
+  symbolKeyAt(t: number): string | undefined {
+    for (const n of WELL_KNOWN_SYMBOLS) if (this.named.get(wellKnownSymbolName(n)) === t) return `@@${n}`;
+    return undefined;
   }
 
   /** a Number: a Smi, or a HeapNumber of the image (one for each value) */

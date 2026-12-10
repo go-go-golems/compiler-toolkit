@@ -34,6 +34,7 @@ import { printInstr } from './decode.ts';
 import type { IgnIR } from './ir.ts';
 import type { Program } from './program.ts';
 import { callName, compileWhole, directName } from './whole.ts';
+import type { Profile } from './profile.ts';
 
 export const STAGES_FORMAT = 'ctk-stages/1';
 
@@ -106,6 +107,8 @@ export interface StagesInput {
   source?: { file: string; text: string };
   /** only these functions (our ids or keys); default: all */
   fns?: readonly string[];
+  /** compile with this profile (CTK-JS-014): the speculated code, guards and generic regions */
+  profile?: Profile;
 }
 
 const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -143,7 +146,7 @@ export function recordStages(input: StagesInput): StagesFile {
     same: (a, b) => a.text === b.text,
   });
   const whole = tk.instrument(recorder, () => {
-    const p = compileWhole(module);
+    const p = compileWhole(module, input.profile ? { profile: input.profile } : {});
     optimizeMid(p.ir);
     return p;
   });

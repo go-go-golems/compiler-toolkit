@@ -1,0 +1,22 @@
+ctk-js-profile/1, V8 12.4.254.21, recorded by ign, 1 run (js/fib n=4)
+#c39b4c159536  invocations 1, back edges 0
+  /0    global-load global_get  .console  -> receiver  (1)
+  /2    load get_named  .log  on m1 object:Object.prototype  holder own  -> receiver  (1)
+  /4    call call  run#4afee48e9066 x1  -> smi  (1)
+  /6    call call  console.log x1  -> oddball  (1)
+fib#2605f20cff4e  invocations 207360, back edges 0
+  /0    compare lt  smi  (207360)
+  /1    binary add  smi -> smi  (103678)
+  /2    binary sub  smi -> smi  (103678)
+  /3    call call  fib#2605f20cff4e x103678  -> smi  (103678)
+  /5    binary sub  smi -> smi  (103678)
+  /6    call call  fib#2605f20cff4e x103678  -> smi  (103678)
+run#4afee48e9066  invocations 1, back edges 4
+  /0    compare lt  smi  (5)
+  /1    binary bitor  smi -> smi  (4)
+  /2    binary add  smi -> smi  (4)
+  /3    binary add  smi -> smi  (4)
+  /4    binary bitand  smi -> smi  (4)
+  /5    call call  fib#2605f20cff4e x4  -> smi  (4)
+  /7    unary inc  smi -> smi  (4)
+m1: object:Object.prototype [log] HOLEY_ELEMENTS

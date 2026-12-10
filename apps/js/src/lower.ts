@@ -73,7 +73,7 @@ export const MID: Record<string, string> = {
  * For each checked op: its checks, as mid conditions that are non-zero when the check fails. A check is `before` the
  * operation (it would make the machine instruction trap) or `after` it (it reads the result r).
  */
-const CHECK_TESTS: Record<string, Partial<Record<CheckKind, { when: 'before' | 'after'; test: (b: B, x: V, y: V, r: V) => V }>>> = {
+export const CHECK_TESTS: Record<string, Partial<Record<CheckKind, { when: 'before' | 'after'; test: (b: B, x: V, y: V, r: V) => V }>>> = {
   // add, sub, mul: mid's overflow predicates, after the result (legalizeMid's expansion reuses it on other targets)
   checked_int32_add: {
     overflow: { when: 'after', test: (b, x, y) => b['i32.add_overflow'](x, y) },

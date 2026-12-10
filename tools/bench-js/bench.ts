@@ -9,11 +9,16 @@
 //                                                              --list-items prints its items and runs nothing
 //   node tools/bench-js/bench.ts report FILE.json… [--md FILE] [--csv FILE] [--js-csv FILE]
 //                                                              the report of results files; several: their rounds together
+//   node tools/bench-js/bench.ts train  [selection]            the training runs of the profiled builds (CTK-JS-014): each
+//                                                              kernel at its train n on the ign interpreter, recorded;
+//                                                              WORK/js/<kernel>-<train>.profile.json and .profile.txt
 //   node tools/bench-js/bench.ts list                          the workloads
 // selection:
 //   --workloads LIST   the JS kernels (default all): js/fib or fib, …; js/startup, the empty program, comes with any
-//   --builds LIST      node node-sparkplug node-jitless ours ours-wasm ign (default all)
+//   --builds LIST      node node-sparkplug node-jitless ours ours-wasm ign ours-pgo ours-pgo-wasm (the default: all)
 //   --work DIR         builds and results (default tools/bench-js/out)
+//   --train-n N        the profiled builds' training size, for every kernel selected (default each kernel's train n;
+//                      never its timed n): a training-size sensitivity run
 // options:
 //   --rounds R (default 3)  --label L  --out FILE.json (default WORK/results/<date>-<host>[-L].json)  --no-build
 //
@@ -29,7 +34,7 @@ import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import { SCHEMA, combine, machineInfo, renderCsv, withSummary } from '@go-go-golems/ctk-bench/results';
 import type { Cell, Results, Round } from '@go-go-golems/ctk-bench/results';
 import { commit, log, resultsFile, startRound, timing, writeResults } from '@go-go-golems/ctk-bench/runner';
-import { JS_BUILDS, JS_KERNELS, buildJs, jsExpected, jsKernel, jsSize, jsTools, node22, runJs } from './js.ts';
+import { DEFAULT_JS_BUILDS, JS_BUILDS, JS_KERNELS, buildJs, jsExpected, jsKernel, jsSize, jsTools, node22, runJs, trainJs, trainSize } from './js.ts';
 import { PER_ROUND, renderJsCsv, renderJsMarkdown } from './render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,12 +57,14 @@ export interface Options {
   /** check: the cells asked for, and where their lines go (GATED_ITEMS, GATED_RESULTS); null: every cell, no lines */
   items: Items | null;
   listItems: boolean;
+  /** the profiled builds' training size (--train-n), else each kernel's */
+  trainN: number | undefined;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
-    cmd: argv[0] ?? '', kernels: [], builds: Object.keys(JS_BUILDS), work: join(HERE, 'out'), rounds: 3, label: '', out: null,
-    build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false,
+    cmd: argv[0] ?? '', kernels: [], builds: [...DEFAULT_JS_BUILDS], work: join(HERE, 'out'), rounds: 3, label: '', out: null,
+    build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false, trainN: undefined,
   };
   let workloads: string[] = [];
   const list = (v: string | undefined) => (v ?? '').split(',').filter(Boolean);
@@ -76,6 +83,12 @@ export function parseArgs(argv: readonly string[]): Options {
         break;
       }
       case '--label': o.label = takes() ?? ''; break;
+      case '--train-n': {
+        const x = Number(takes());
+        if (!Number.isInteger(x) || x < 1) throw new Error('--train-n needs an integer of at least 1');
+        o.trainN = x;
+        break;
+      }
       case '--out': o.out = resolve(takes() ?? ''); break;
       case '--md': o.md = resolve(takes() ?? ''); break;
       case '--csv': o.csv = resolve(takes() ?? ''); break;
@@ -105,6 +118,8 @@ interface Work {
   samples: number[];
   outputs: string[];
   run_ns: number[];
+  /** a profiled build's training size */
+  train?: number;
   expected?: string;
   error?: string;
 }
@@ -117,7 +132,7 @@ function judge(w: Work): Cell {
   return withSummary({
     workload: `js/${w.kernel}`, build: w.build, engine: 'host', unit: 'ns', n: w.n, samples: w.samples, checksum: out, expected: w.expected ?? null, ok,
     ...(w.error ? { error: w.error } : !consistent ? { error: `results differ between rounds: ${[...new Set(w.outputs)].join(', ')}` } : {}),
-    ...(w.run_ns.length ? { detail: { run_ns: w.run_ns } } : {}),
+    ...(w.run_ns.length || w.train !== undefined ? { detail: { ...(w.run_ns.length ? { run_ns: w.run_ns } : {}), ...(w.train !== undefined ? { train_n: w.train } : {}) } } : {}),
   });
 }
 
@@ -136,7 +151,8 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
         if (!items.wants(`${b}/${k}`)) continue;
         const n = jsSize(jsKernel(k), b, check);
         let w = work.find(x => x.kernel === k && x.build === b);
-        if (!w) work.push((w = { kernel: k, build: b, n, samples: [], outputs: [], run_ns: [] }));
+        const train = JS_BUILDS[b]!.profiled ? trainSize(jsKernel(k), o.trainN) : null;
+        if (!w) work.push((w = { kernel: k, build: b, n, samples: [], outputs: [], run_ns: [], ...(train !== null ? { train } : {}) }));
         if (w.error) continue;
         try {
           w.expected ??= jsExpected(o.work, k, n);
@@ -167,7 +183,7 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
     commit: commit(),
     machine,
     tools,
-    config: { rounds: o.rounds, calls: 0, warmup: 0, baseline: 'node', workloads: o.kernels.map(k => `js/${k}`), builds: o.builds, engines: ['host'] },
+    config: { rounds: o.rounds, calls: 0, warmup: 0, baseline: 'node', workloads: o.kernels.map(k => `js/${k}`), builds: o.builds, engines: ['host'], ...(o.trainN !== undefined ? { train_n: o.trainN } : {}) },
     timing: timing(),
     rounds,
     cells,
@@ -192,11 +208,18 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   switch (o.cmd) {
     case 'build':
-      buildJs(o.work, o.kernels, o.builds, false, log);
+      buildJs(o.work, o.kernels, o.builds, false, log, { trainN: o.trainN });
+      return 0;
+    case 'train':
+      node22(true);
+      for (const k of o.kernels) {
+        const n = trainSize(jsKernel(k), o.trainN);
+        if (n !== null) trainJs(o.work, k, n, log);
+      }
       return 0;
     case 'run':
     case 'check': {
-      const tools = o.build ? buildJs(o.work, o.kernels, o.builds, o.cmd === 'check', log) : jsTools();
+      const tools = o.build ? buildJs(o.work, o.kernels, o.builds, o.cmd === 'check', log, { trainN: o.trainN }) : jsTools();
       const r = await runAll(o, tools);
       const bad = r.cells.filter(c => !c.ok);
       if (o.cmd === 'run') {

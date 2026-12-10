@@ -100,14 +100,14 @@ export function coverage(part = 1, parts = 1): { int32: number; generic: number;
 }
 
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it (CTK-JS-013:
- * numbers.js, 294/70/98 before; CTK-JS-011: its six programs) */
-export const COVERAGE = { functions: 361, int32: 81, generic: 116 };
+ * numbers.js, 294/70/98 before; CTK-JS-011: its six programs, 320/77/108 before; CTK-JS-014: profiles.js) */
+export const COVERAGE = { functions: 380, int32: 90, generic: 125 };
 /** the same, by share of the corpus (every third program from the first, second, third: generic-coverage-1…3.test.ts);
  * they add up to COVERAGE */
 export const COVERAGE_SHARES = [
-  { functions: 128, int32: 5, generic: 12 },
-  { functions: 84, int32: 25, generic: 29 },
-  { functions: 149, int32: 51, generic: 75 },
+  { functions: 113, int32: 5, generic: 11 },
+  { functions: 95, int32: 26, generic: 31 },
+  { functions: 172, int32: 59, generic: 83 },
 ];
 
 /** the test that generic versions (after mid's optimizer, or before it) give on these engines what tjs gives, for share

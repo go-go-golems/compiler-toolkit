@@ -1,0 +1,361 @@
+{
+ "format": "ctk-js-profile/1",
+ "v8": "12.4.254.21",
+ "training": {
+  "recorder": "ign",
+  "runs": 1,
+  "labels": [
+   "js/trycatch n=15000"
+  ]
+ },
+ "functions": {
+  "#22220ca1bcd1": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 1,
+     "key": "console",
+     "results": [
+      "receiver"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 1,
+     "key": "log",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m1",
+       "count": 1
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "4": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "run#59913803c9e3",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "console.log",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  "check#0f55b004eca5": {
+   "invocations": 15000,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "binary",
+     "op": "mod",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "compare",
+     "op": "strict_eq",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ]
+    }
+   }
+  },
+  "guarded#60710ea22869": {
+   "invocations": 15000,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "check#0f55b004eca5",
+       "count": 15000,
+       "closures": "one"
+      }
+     ]
+    },
+    "2": {
+     "kind": "unary",
+     "op": "neg",
+     "count": 5000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "3": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "4": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  },
+  "run#59913803c9e3": {
+   "invocations": 1,
+   "backedges": 15000,
+   "slots": {
+    "0": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 15001,
+     "operands": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "2": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "3": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "guarded#60710ea22869",
+       "count": 15000,
+       "closures": "one"
+      }
+     ]
+    },
+    "5": {
+     "kind": "binary",
+     "op": "bitand",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "6": {
+     "kind": "compare",
+     "op": "strict_eq",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ]
+    },
+    "7": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 15,
+     "key": "RangeError",
+     "results": [
+      "receiver"
+     ],
+     "constant": {
+      "builtin": "RangeError"
+     }
+    },
+    "9": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15,
+     "operands": [
+      "smi",
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "10": {
+     "kind": "construct",
+     "op": "construct",
+     "count": 15,
+     "results": [
+      "receiver"
+     ],
+     "targets": [
+      {
+       "builtin": "RangeError",
+       "count": 15
+      }
+     ]
+    },
+    "12": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 15,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "13": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "14": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 15,
+     "key": "message",
+     "results": [
+      "string"
+     ],
+     "receivers": [
+      {
+       "map": "m2",
+       "count": 15
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "16": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 15,
+     "key": "length",
+     "results": [
+      "smi"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 15
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "18": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  }
+ },
+ "maps": {
+  "m1": {
+   "root": "object:Object.prototype",
+   "transitions": [
+    [
+     "log",
+     0
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  },
+  "m2": {
+   "root": "object:RangeError.prototype",
+   "transitions": [
+    [
+     "stack",
+     10
+    ],
+    [
+     "message",
+     2
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  }
+ },
+ "bailouts": []
+}

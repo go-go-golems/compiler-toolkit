@@ -31,6 +31,8 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   'regexps', 'indexed',
   // CTK-JS-013's numbers without a profile (design-doc/01 §4)
   'numbers',
+  // CTK-JS-014's: what a training run's profile records
+  'profiles',
   // CTK-JS-011's library (Symbol, iteration, Map and Set, JSON, the URI functions, the string methods with regular
   // expressions), and the programs that waited for it
   'symbols', 'iterators', 'collections', 'json', 'uri', 'regexpstrings', 'strings', 'exceptions', 'boilerplates', 'literals', 'construct'];

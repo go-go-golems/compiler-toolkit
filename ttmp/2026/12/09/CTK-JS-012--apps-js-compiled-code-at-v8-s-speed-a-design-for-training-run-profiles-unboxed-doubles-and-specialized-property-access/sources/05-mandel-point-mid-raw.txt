@@ -1,0 +1,301 @@
+(fn name point#call)
+== raw: point#call: 28 blocks, 267 values, 78 volatile stores, 64 volatile loads (the root stack); calls: GenericLessThan×1, GenericMultiply×6, FunctionContext×1, GenericAdd×3, GenericLessThanOrEqual×1, GenericSubtract×1, GenericIncrement×1, RootStackOverflow×1
+fn point#call(%0, %1, %2, %3, %4) {
+  entry:
+    %79 = global.get global=4, ty="i32"
+    %80 = i32.const 48
+    %81 = i32.add %79, %80
+    %82 = global.get global=5, ty="i32"
+    %83 = i32.gt_u %81, %82
+    br %83, root_stack_overflow(), roots_reserved()
+  b0:
+    %25 = i64.const 0
+    %26 = i64.const 0
+    %27 = i64.const 0
+    jump b6(%27, %25, %26, %9, %17)
+  b6:
+    %5 = arg
+    %6 = arg
+    %7 = arg
+    %160 = arg
+    %162 = arg
+    %28 = i64.const 214748364800
+    i64.store %79, %5 align=8 volatile
+    i64.store %79, %6 offset=8 align=8 volatile
+    i64.store %79, %7 offset=16 align=8 volatile
+    i64.store %79, %160 offset=24 align=8 volatile
+    i64.store %79, %162 offset=32 align=8 volatile
+    %84 = i64.const 0
+    i64.store %79, %84 offset=40 align=8 volatile
+    %29 = call GenericLessThan(%5, %28)
+    %85 = i64.load %79 align=8 volatile
+    %86 = i64.load %79 offset=8 align=8 volatile
+    %87 = i64.load %79 offset=16 align=8 volatile
+    %88 = i64.load %79 offset=24 align=8 volatile
+    %89 = i64.load %79 offset=32 align=8 volatile
+    %30 = global.get global=2, ty="i64"
+    %31 = i64.const 785
+    %32 = i64.ne %30, %31
+    br %32, propagate(), ok1()
+  b13:
+    i64.store %79, %85 align=8 volatile
+    i64.store %79, %86 offset=8 align=8 volatile
+    i64.store %79, %87 offset=16 align=8 volatile
+    i64.store %79, %88 offset=24 align=8 volatile
+    i64.store %79, %89 offset=32 align=8 volatile
+    %90 = i64.const 0
+    i64.store %79, %90 offset=40 align=8 volatile
+    %36 = call GenericMultiply(%86, %86)
+    %91 = i64.load %79 align=8 volatile
+    %92 = i64.load %79 offset=8 align=8 volatile
+    %93 = i64.load %79 offset=16 align=8 volatile
+    %94 = i64.load %79 offset=24 align=8 volatile
+    %95 = i64.load %79 offset=32 align=8 volatile
+    %37 = i64.const 817
+    %38 = i64.eq %36, %37
+    br %38, propagate(), ok2()
+  b89:
+    %159 = arg
+    global.set %79, 4
+    ret %159
+  b35:
+    i64.store %79, %115 align=8 volatile
+    i64.store %79, %116 offset=8 align=8 volatile
+    i64.store %79, %117 offset=16 align=8 volatile
+    i64.store %79, %118 offset=24 align=8 volatile
+    i64.store %79, %119 offset=32 align=8 volatile
+    %96 = i64.const 0
+    i64.store %79, %96 offset=40 align=8 volatile
+    %53 = call GenericMultiply(%116, %116)
+    %97 = i64.load %79 align=8 volatile
+    %98 = i64.load %79 offset=8 align=8 volatile
+    %99 = i64.load %79 offset=16 align=8 volatile
+    %100 = i64.load %79 offset=24 align=8 volatile
+    %101 = i64.load %79 offset=32 align=8 volatile
+    %54 = i64.const 817
+    %55 = i64.eq %53, %54
+    br %55, propagate(), ok6()
+  argument1:
+    %9 = arg
+    %16 = i32.const 1
+    %18 = i32.lt_s %16, %3
+    br %18, have_argument5(), no_argument6()
+  have_argument2:
+    %11 = i32.const 3
+    %12 = i32.shl %8, %11
+    %13 = i32.add %4, %12
+    %14 = i64.load %13 align=8
+    jump argument1(%14)
+  no_argument3:
+    %15 = i64.const 657
+    jump argument1(%15)
+  argument4:
+    %17 = arg
+    %24 = call FunctionContext(%0)
+    jump b0()
+  have_argument5:
+    %19 = i32.const 3
+    %20 = i32.shl %16, %19
+    %21 = i32.add %4, %20
+    %22 = i64.load %21 align=8
+    jump argument4(%22)
+  no_argument6:
+    %23 = i64.const 657
+    jump argument4(%23)
+  ok1:
+    %33 = i64.const 721
+    %34 = i64.const 753
+    %35 = select %33, %34, %29
+    br %29, b13(), b89(%85)
+  propagate:
+    %78 = i64.const 817
+    global.set %79, 4
+    ret %78
+  ok2:
+    i64.store %79, %91 align=8 volatile
+    i64.store %79, %92 offset=8 align=8 volatile
+    i64.store %79, %93 offset=16 align=8 volatile
+    i64.store %79, %94 offset=24 align=8 volatile
+    i64.store %79, %95 offset=32 align=8 volatile
+    i64.store %79, %36 offset=40 align=8 volatile
+    %39 = call GenericMultiply(%93, %93)
+    %102 = i64.load %79 align=8 volatile
+    %103 = i64.load %79 offset=8 align=8 volatile
+    %104 = i64.load %79 offset=16 align=8 volatile
+    %105 = i64.load %79 offset=24 align=8 volatile
+    %106 = i64.load %79 offset=32 align=8 volatile
+    %107 = i64.load %79 offset=40 align=8 volatile
+    %40 = i64.const 817
+    %41 = i64.eq %39, %40
+    br %41, propagate(), ok3()
+  ok3:
+    i64.store %79, %102 align=8 volatile
+    i64.store %79, %103 offset=8 align=8 volatile
+    i64.store %79, %104 offset=16 align=8 volatile
+    i64.store %79, %105 offset=24 align=8 volatile
+    i64.store %79, %106 offset=32 align=8 volatile
+    %108 = i64.const 0
+    i64.store %79, %108 offset=40 align=8 volatile
+    %42 = call GenericAdd(%107, %39)
+    %109 = i64.load %79 align=8 volatile
+    %110 = i64.load %79 offset=8 align=8 volatile
+    %111 = i64.load %79 offset=16 align=8 volatile
+    %112 = i64.load %79 offset=24 align=8 volatile
+    %113 = i64.load %79 offset=32 align=8 volatile
+    %43 = i64.const 817
+    %44 = i64.eq %42, %43
+    br %44, propagate(), ok4()
+  ok4:
+    %45 = i64.const 17179869184
+    i64.store %79, %109 align=8 volatile
+    i64.store %79, %110 offset=8 align=8 volatile
+    i64.store %79, %111 offset=16 align=8 volatile
+    i64.store %79, %112 offset=24 align=8 volatile
+    i64.store %79, %113 offset=32 align=8 volatile
+    %114 = i64.const 0
+    i64.store %79, %114 offset=40 align=8 volatile
+    %46 = call GenericLessThanOrEqual(%42, %45)
+    %115 = i64.load %79 align=8 volatile
+    %116 = i64.load %79 offset=8 align=8 volatile
+    %117 = i64.load %79 offset=16 align=8 volatile
+    %118 = i64.load %79 offset=24 align=8 volatile
+    %119 = i64.load %79 offset=32 align=8 volatile
+    %47 = global.get global=2, ty="i64"
+    %48 = i64.const 785
+    %49 = i64.ne %47, %48
+    br %49, propagate(), ok5()
+  ok5:
+    %50 = i64.const 721
+    %51 = i64.const 753
+    %52 = select %50, %51, %46
+    br %46, b35(), b89(%115)
+  ok6:
+    i64.store %79, %97 align=8 volatile
+    i64.store %79, %98 offset=8 align=8 volatile
+    i64.store %79, %99 offset=16 align=8 volatile
+    i64.store %79, %100 offset=24 align=8 volatile
+    i64.store %79, %101 offset=32 align=8 volatile
+    i64.store %79, %53 offset=40 align=8 volatile
+    %56 = call GenericMultiply(%99, %99)
+    %120 = i64.load %79 align=8 volatile
+    %121 = i64.load %79 offset=8 align=8 volatile
+    %122 = i64.load %79 offset=16 align=8 volatile
+    %123 = i64.load %79 offset=24 align=8 volatile
+    %124 = i64.load %79 offset=32 align=8 volatile
+    %125 = i64.load %79 offset=40 align=8 volatile
+    %57 = i64.const 817
+    %58 = i64.eq %56, %57
+    br %58, propagate(), ok7()
+  ok7:
+    i64.store %79, %120 align=8 volatile
+    i64.store %79, %121 offset=8 align=8 volatile
+    i64.store %79, %122 offset=16 align=8 volatile
+    i64.store %79, %123 offset=24 align=8 volatile
+    i64.store %79, %124 offset=32 align=8 volatile
+    %126 = i64.const 0
+    i64.store %79, %126 offset=40 align=8 volatile
+    %59 = call GenericSubtract(%125, %56)
+    %127 = i64.load %79 align=8 volatile
+    %128 = i64.load %79 offset=8 align=8 volatile
+    %129 = i64.load %79 offset=16 align=8 volatile
+    %130 = i64.load %79 offset=24 align=8 volatile
+    %131 = i64.load %79 offset=32 align=8 volatile
+    %60 = i64.const 817
+    %61 = i64.eq %59, %60
+    br %61, propagate(), ok8()
+  ok8:
+    i64.store %79, %127 align=8 volatile
+    i64.store %79, %128 offset=8 align=8 volatile
+    i64.store %79, %129 offset=16 align=8 volatile
+    i64.store %79, %130 offset=24 align=8 volatile
+    i64.store %79, %131 offset=32 align=8 volatile
+    %132 = i64.const 0
+    i64.store %79, %132 offset=40 align=8 volatile
+    %62 = call GenericAdd(%59, %130)
+    %133 = i64.load %79 align=8 volatile
+    %134 = i64.load %79 offset=8 align=8 volatile
+    %135 = i64.load %79 offset=16 align=8 volatile
+    %136 = i64.load %79 offset=24 align=8 volatile
+    %137 = i64.load %79 offset=32 align=8 volatile
+    %63 = i64.const 817
+    %64 = i64.eq %62, %63
+    br %64, propagate(), ok9()
+  ok9:
+    %65 = i64.const 8589934592
+    i64.store %79, %133 align=8 volatile
+    i64.store %79, %135 offset=8 align=8 volatile
+    i64.store %79, %136 offset=16 align=8 volatile
+    i64.store %79, %137 offset=24 align=8 volatile
+    i64.store %79, %62 offset=32 align=8 volatile
+    %138 = i64.const 0
+    i64.store %79, %138 offset=40 align=8 volatile
+    %66 = call GenericMultiply(%65, %134)
+    %139 = i64.load %79 align=8 volatile
+    %140 = i64.load %79 offset=8 align=8 volatile
+    %141 = i64.load %79 offset=16 align=8 volatile
+    %142 = i64.load %79 offset=24 align=8 volatile
+    %143 = i64.load %79 offset=32 align=8 volatile
+    %67 = i64.const 817
+    %68 = i64.eq %66, %67
+    br %68, propagate(), ok10()
+  ok10:
+    i64.store %79, %139 align=8 volatile
+    i64.store %79, %141 offset=8 align=8 volatile
+    i64.store %79, %142 offset=16 align=8 volatile
+    i64.store %79, %143 offset=24 align=8 volatile
+    %144 = i64.const 0
+    i64.store %79, %144 offset=32 align=8 volatile
+    i64.store %79, %144 offset=40 align=8 volatile
+    %69 = call GenericMultiply(%66, %140)
+    %145 = i64.load %79 align=8 volatile
+    %146 = i64.load %79 offset=8 align=8 volatile
+    %147 = i64.load %79 offset=16 align=8 volatile
+    %148 = i64.load %79 offset=24 align=8 volatile
+    %70 = i64.const 817
+    %71 = i64.eq %69, %70
+    br %71, propagate(), ok11()
+  ok11:
+    i64.store %79, %145 align=8 volatile
+    i64.store %79, %146 offset=8 align=8 volatile
+    i64.store %79, %147 offset=16 align=8 volatile
+    i64.store %79, %148 offset=24 align=8 volatile
+    %149 = i64.const 0
+    i64.store %79, %149 offset=32 align=8 volatile
+    i64.store %79, %149 offset=40 align=8 volatile
+    %72 = call GenericAdd(%69, %147)
+    %150 = i64.load %79 align=8 volatile
+    %151 = i64.load %79 offset=8 align=8 volatile
+    %152 = i64.load %79 offset=16 align=8 volatile
+    %153 = i64.load %79 offset=24 align=8 volatile
+    %73 = i64.const 817
+    %74 = i64.eq %72, %73
+    br %74, propagate(), ok12()
+  ok12:
+    i64.store %79, %151 align=8 volatile
+    i64.store %79, %152 offset=8 align=8 volatile
+    i64.store %79, %153 offset=16 align=8 volatile
+    i64.store %79, %72 offset=24 align=8 volatile
+    %154 = i64.const 0
+    i64.store %79, %154 offset=32 align=8 volatile
+    i64.store %79, %154 offset=40 align=8 volatile
+    %75 = call GenericIncrement(%150)
+    %155 = i64.load %79 align=8 volatile
+    %156 = i64.load %79 offset=8 align=8 volatile
+    %157 = i64.load %79 offset=16 align=8 volatile
+    %158 = i64.load %79 offset=24 align=8 volatile
+    %76 = i64.const 817
+    %77 = i64.eq %75, %76
+    br %77, propagate(), ok13()
+  ok13:
+    jump b6(%75, %157, %158, %155, %156)
+  roots_reserved:
+    global.set %81, 4
+    %8 = i32.const 0
+    %10 = i32.lt_s %8, %3
+    br %10, have_argument2(), no_argument3()
+  root_stack_overflow:
+    call RootStackOverflow()
+    unreachable
+}
+(fn name point#call)
+== optimized: point#call: 187 blocks, 1064 values, 115 volatile stores, 90 volatile loads (the root stack); calls: ToPrimitive×10, ToNumber×12, StringCompare×2, GenericMultiply×6, NumberAdd×3, ToString×6, StringAdd×3, NumberSubtract×1, GenericIncrement×1, WriteRaw×21

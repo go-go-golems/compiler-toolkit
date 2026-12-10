@@ -1,0 +1,14 @@
+[
+ {
+  "fn": "fib",
+  "static": "lower 35, inline 39, simplify 31, gvn 30",
+  "profile": "lower 35, inline 39, simplify 31, gvn 30",
+  "changed": []
+ },
+ {
+  "fn": "run",
+  "static": "lower 58, inline 62, simplify 52, gvn 51, licm 51",
+  "profile": "lower 58, inline 62, simplify 52, gvn 51, licm 51",
+  "changed": []
+ }
+]

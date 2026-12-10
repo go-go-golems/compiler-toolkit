@@ -27,6 +27,17 @@
 //                                      tjs, mid and each of mid's passes), keyed by its bytecode instructions, as JSON
 //                                      for trace-repl (`ctk-stages/1`, src/stages.ts); without -o, to stdout
 //   rtq check|mid [FILE.rtq…]           the runtime language: check its sources, print a builtin's mid (src/rtq/cli.ts)
+//   profile <program.js> [-o P.json]   a training run (CTK-JS-014): the program on the ign interpreter with a recorder;
+//                                      prints the profile as text, writes it as ctk-js-profile/1 with -o
+//   profile show P.json …              profiles as text; `profile merge A.json B.json … -o C.json` merges runs
+//   --profile P.json                   (run --whole, tjs/mid/asm --whole, stages) compile with a profile: the values it
+//                                      narrows are speculated, with guards and a generic region (CTK-JS-012 §5.9;
+//                                      $CTK_JS_PROFILE when --profile is not given);
+//                                      run's --stats says how it matched; --bail all|SEED makes every guard, or about
+//                                      one in three, fail (a test of the bailouts); --count-bailouts counts each
+//                                      guard's failures (S7) and prints them, with -o Q.json the profile and them merged,
+//                                      which the next compile reads: a site that bailed out is not speculated
+//   profile wrong P.json smi|heapnumber|seed:N -o Q.json   a deliberately wrong profile (adversarialProfile)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -46,19 +57,42 @@ import { importProgram } from './program.ts';
 import { DECLINE, HostRuntime } from './runtime.ts';
 import { compileProgram } from './tier.ts';
 import type { EngineName, Tier } from './tier.ts';
-import { compileWhole } from './whole.ts';
+import { bailoutCounts, compileWhole } from './whole.ts';
 import { runWhole } from './engines.ts';
 import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
 import { recordStages } from './stages.ts';
 import { translate } from './translate.ts';
+import { adversarialProfile, withBailouts, describeMatch, describeProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
+import type { Kind } from './profile.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
+if (process.argv[2] === 'profile' && process.argv[3] === 'wrong') {
+  // profile wrong P.json smi|heapnumber|seed:N -o Q.json: a deliberately wrong profile (adversarialProfile)
+  const [file, how] = process.argv.slice(4);
+  const args = process.argv.slice(6);
+  const p = adversarialProfile(readProfile(readFileSync(file, 'utf8')), how.startsWith('seed:') ? { seed: Number(how.slice(5)) } : (how.split(',') as Kind[]));
+  if (args.includes('-o')) writeFileSync(args[args.indexOf('-o') + 1], writeProfile(p));
+  else console.log(describeProfile(p));
+  process.exit(0);
+}
+if (process.argv[2] === 'profile' && (process.argv[3] === 'show' || process.argv[3] === 'merge')) {
+  const args = process.argv.slice(4);
+  const out = args.includes('-o') ? args[args.indexOf('-o') + 1] : undefined;
+  const ps = args.filter((a, i) => a !== '-o' && args[i - 1] !== '-o').map(f => readProfile(readFileSync(f, 'utf8')));
+  if (process.argv[3] === 'show') for (const p of ps) console.log(describeProfile(p));
+  else {
+    const m = mergeProfiles(...ps);
+    if (out) writeFileSync(out, writeProfile(m));
+    else console.log(describeProfile(m));
+  }
+  process.exit(0);
+}
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const flag = (name: string): boolean => rest.includes(name);
 const value = (name: string): string | undefined => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
-const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o');
+const positional = rest.filter((a, i) => (!a.startsWith('-') || /^-\d+$/.test(a)) && rest[i - 1] !== '-o' && rest[i - 1] !== '--profile' && rest[i - 1] !== '--bail');
 if (!cmd || !file) {
   console.error('usage: js bytecode|ir|run|tjs|mid|asm|call|trace|wasm|stages <program.js> …, or js rtq check|mid …  (see src/cli.ts)');
   process.exit(2);
@@ -88,12 +122,26 @@ if (cmd === 'bytecode') {
   for (const s of skipped) console.error(`not translated: ${s.error.message}`);
   module.apply(tk.std.verifySSA);
   /** the collector's options (CTK-JS-005): a collection at every N-th allocation, the heap verifier around each */
+  /** --profile P.json: the profile to compile with (CTK-JS-014) */
+  const profileOpt = () => {
+    // $CTK_JS_PROFILE: the profile when --profile is not given (trace-repl's ctk captures run `stages` without flags)
+    const file = value('--profile') ?? process.env['CTK_JS_PROFILE'];
+    const bail = value('--bail');
+    return {
+      ...(file ? { profile: readProfile(readFileSync(file, 'utf8')) } : {}),
+      ...(bail ? { bailouts: bail === 'all' ? ('all' as const) : { seed: Number(bail) } } : {}),
+    };
+  };
   const gcOptions = () => ({ interval: Number(value('--gc-interval') ?? 0), verify: flag('--verify-heap') || undefined });
   if (cmd === 'ir') {
     for (const f of module.fns) if (!positional[0] || f.name === positional[0]) f.print();
+  } else if (cmd === 'profile') {
+    const p = recordProfile(module, { write: text => process.stdout.write(text), label: file });
+    console.error(describeProfile(p));
+    if (value('-o')) writeFileSync(value('-o')!, writeProfile(p));
   } else if (cmd === 'stages') {
     const source = existsSync(sourceFile) ? { file: basename(sourceFile), text: readFileSync(sourceFile, 'utf8') } : undefined;
-    const doc = recordStages({ program, module, skipped, listing: cap.listing, source, fns: positional.length ? positional : undefined });
+    const doc = recordStages({ program, module, skipped, listing: cap.listing, source, fns: positional.length ? positional : undefined, ...profileOpt() });
     const text = JSON.stringify(doc) + '\n';
     const out = value('-o');
     if (out) writeFileSync(out, text);
@@ -101,15 +149,24 @@ if (cmd === 'bytecode') {
     const by = (t: string) => doc.stages.filter(s => s.track === t).length;
     console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
   } else if (cmd === 'run' && flag('--whole')) {
-    const p = compileWhole(module, { gc: gcOptions() });
+    const counting = flag('--count-bailouts');
+    const p = compileWhole(module, { gc: gcOptions(), ...profileOpt(), countBailouts: counting });
     if (flag('--stats')) {
+      if (p.profile) console.error(describeMatch(p.profile));
       console.error(`compiled whole: ${p.compiled.length} functions; refused ${p.rejected.size}; closures of functions without IR ${p.withoutIR.length}`);
       for (const [f, why] of p.rejected) console.error(`  refused ${f}: ${why}`);
       for (const f of p.withoutIR) console.error(`  without IR: ${f}`);
     }
     const r = runWhole(p, (value('--engine') ?? 'wasm') as WholeEngine);
     process.stdout.write(r.stdout);
-    process.stderr.write(r.stderr);
+    if (counting) {
+      // S7: the failed guards, as a profile's bailouts; with -o, the profile compiled with and them, merged
+      const { bailouts, rest } = bailoutCounts(p, r.stderr);
+      process.stderr.write(rest);
+      for (const x of bailouts) console.error(`bailout ${x.site} ${x.guard} x${x.count}`);
+      const out = value('-o');
+      if (out && p.profile) writeFileSync(out, writeProfile(withBailouts(p.profile.profile, bailouts)));
+    } else process.stderr.write(r.stderr);
     if (flag('--check')) {
       const same = r.stdout === cap.stdout;
       console.error(same ? 'same output as node' : `DIFFERENT from node, which printed:\n${cap.stdout}`);
@@ -153,7 +210,7 @@ if (cmd === 'bytecode') {
     if (flag('--whole') && (cmd === 'mid' || cmd === 'asm' || cmd === 'tjs')) {
       // the whole program (CTK-JS-003, CTK-JS-013): its tjs (typed, with direct calls), or a function's entries in its
       // mid module (`f#call`, `f#direct`), or one mid function's machine code
-      const p = compileWhole(module, { gc: gcOptions() });
+      const p = compileWhole(module, { gc: gcOptions(), ...profileOpt() });
       for (const [n, why] of p.rejected) console.error(`refused: ${n}: ${why}`);
       if (cmd === 'tjs') {
         for (const f of p.tjs.fns) if (!positional[0] || f.name === positional[0]) f.print();

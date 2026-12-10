@@ -170,11 +170,11 @@ test('random arguments: every integer function of the corpus, through tjs before
     }
   }
   // every integer function of the corpus (a change of the corpus or of speculation changes this count: 34 before
-  // CTK-JS-002 added doubles.js, mixed.js and oddballs.js; 70 before CTK-JS-013 added numbers.js and CTK-JS-011 its
-  // corpus programs), and most inputs
+  // CTK-JS-002 added doubles.js, mixed.js and oddballs.js; 70 before CTK-JS-013 added numbers.js, 77 before CTK-JS-014
+  // added profiles.js and CTK-JS-011 its corpus programs), and most inputs
   // answered: the skipped ones are loops and recursions the bounds cut short (collatz from 0 or below, sum and countdown
   // of large counts, fib of large arguments)
   if (process.env.CTK_JS_RANDOM_STATS) console.log(`random arguments: ${functions} functions, ${ran} inputs ran, ${skipped} skipped`);
-  assert.equal(functions, 81);
+  assert.equal(functions, 90);
   assert.ok(ran > skipped * 4, `${ran} inputs ran, ${skipped} skipped`);
 });

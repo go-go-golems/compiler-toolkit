@@ -13,8 +13,10 @@
 // (a rest parameter, the `arguments` object) has one more, last: `argv`, the arguments as the caller passed them, and
 // `fn.meta.argv` is set (declaredParams says which parameters are the declared ones).
 //
-// Each op that V8 gives a feedback slot keeps its number in `slot`. Nothing reads it yet; the optimizing tier will
-// find the recorded types by it.
+// Each op that V8 gives a feedback slot keeps its number in `slot` (ctx_get's and ctx_set's `slot` is a context slot,
+// not a feedback slot). When the runtime has a feedback recorder (`rt.feedback`, profile.ts), these ops, the tests
+// that have no slot (to_boolean, typeof, not) and the loops' back edges tell it what they see: a training run's
+// profile (CTK-JS-014), which the speculation reads by function key and slot.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { LiteralValue } from './program.ts';
@@ -368,6 +370,49 @@ export const Ign = tk
   .op('swap_message', { args: 1, effect: 'write', eval: ([v], _, rt: Rt) => rt.swapMessage(v) });
 
 export type IgnIR = typeof Ign;
+
+/**
+ * What the interpreter tells a feedback recorder (profile.ts) when the runtime has one (`rt.feedback`). `before` is
+ * called with an op's arguments before it runs, and gives a handle that `after` receives with its result when it
+ * returns (not when it throws). Both are keyed by the value's own `attrs` object, which the toolkit's interpreter
+ * passes to every eval and which no other value shares. `backEdge` is called for every `jump` an interpreted function
+ * takes; the recorder counts those that are V8's JumpLoop.
+ */
+export interface FeedbackRecorder {
+  before(op: string, attrs: object, args: readonly unknown[]): unknown;
+  after(handle: unknown, result: unknown): void;
+  backEdge(jump: object): void;
+}
+
+/** the ops that tell a feedback recorder what they see: every op with a feedback slot, and the tests without one */
+export const FEEDBACK_OPS: ReadonlySet<string> = new Set([
+  ...Ign.opNames.filter(n => 'slot' in Ign.opNamed(n).attrs && n !== 'ctx_get' && n !== 'ctx_set'),
+  'to_boolean',
+  'typeof',
+  'not',
+]);
+for (const n of FEEDBACK_OPS) {
+  const f = Ign.opNamed(n).spec.eval!;
+  Ign.extend(n as any, {
+    eval: (args: unknown[], attrs: any, rt: Rt | undefined) => {
+      const fb = rt?.feedback;
+      if (!fb) return f(args, attrs, rt);
+      const h = fb.before(n, attrs, args);
+      const r = f(args, attrs, rt);
+      fb.after(h, r);
+      return r;
+    },
+  });
+}
+{
+  const jump = Ign.opNamed('jump').spec.control!;
+  Ign.extend('jump', {
+    control: (args: unknown[], targets: unknown, rt: Rt | undefined, v: object) => {
+      rt?.feedback?.backEdge(v);
+      return (jump as (...a: unknown[]) => unknown)(args, targets, rt, v);
+    },
+  } as never);
+}
 
 // ops with an effect that cannot throw: inside a try, they need no catch_branch after them
 Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object', 'object_literal', 'array_literal', 'regexp', 'rest_args', 'arguments_object', 'caught', 'raise', 'swap_message'] as any, { throws: false });

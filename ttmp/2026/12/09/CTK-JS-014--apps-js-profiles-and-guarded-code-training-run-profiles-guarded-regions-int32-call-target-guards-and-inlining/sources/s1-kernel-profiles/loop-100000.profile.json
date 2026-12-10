@@ -1,0 +1,239 @@
+{
+ "format": "ctk-js-profile/1",
+ "v8": "12.4.254.21",
+ "training": {
+  "recorder": "ign",
+  "runs": 1,
+  "labels": [
+   "js/loop n=100000"
+  ]
+ },
+ "functions": {
+  "#4a5579b34ef6": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 1,
+     "key": "console",
+     "results": [
+      "receiver"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 1,
+     "key": "log",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m1",
+       "count": 1
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "4": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "run#7004f7c0b103",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "console.log",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  "run#7004f7c0b103": {
+   "invocations": 1,
+   "backedges": 100000,
+   "slots": {
+    "0": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 100001,
+     "operands": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "bitxor",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "2": {
+     "kind": "binary",
+     "op": "shl",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "3": {
+     "kind": "binary",
+     "op": "bitxor",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "4": {
+     "kind": "binary",
+     "op": "sar",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "5": {
+     "kind": "binary",
+     "op": "bitxor",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "6": {
+     "kind": "binary",
+     "op": "shl",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "7": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 100000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "8": {
+     "kind": "binary",
+     "op": "sub",
+     "count": 100000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ]
+    },
+    "9": {
+     "kind": "binary",
+     "op": "add",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "10": {
+     "kind": "binary",
+     "op": "bitand",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "11": {
+     "kind": "binary",
+     "op": "bitand",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "12": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 100000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  }
+ },
+ "maps": {
+  "m1": {
+   "root": "object:Object.prototype",
+   "transitions": [
+    [
+     "log",
+     0
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  }
+ },
+ "bailouts": []
+}

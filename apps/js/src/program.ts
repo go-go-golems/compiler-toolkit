@@ -139,6 +139,12 @@ export function parseConstant(text: string): Constant {
   return { kind: 'inexact', what: 'a constant V8 prints only the kind of', text: body };
 }
 
+/** A function's key before ranking (BytecodeFunction.key): its name, `#`, the first 12 hex digits of the SHA-256 of its
+ * bytecode bytes. Profiles (profile.ts) and trace-repl key functions by it. */
+export function functionKey(name: string, bytes: readonly number[]): string {
+  return `${name}#${createHash('sha256').update(Uint8Array.from(bytes)).digest('hex').slice(0, 12)}`;
+}
+
 /** One function of a listing, decoded, cross-checked with V8's text and verified (verify.ts); `id` names it. */
 export function importFunction(raw: RawFunction, id: string): BytecodeFunction {
   const bytes = raw.instrs.flatMap(i => i.bytes);
@@ -162,8 +168,7 @@ export function importFunction(raw: RawFunction, id: string): BytecodeFunction {
     if (got !== want) throw new ImportError(`${id} @${ins.offset}: decoded as «${got}», V8 printed «${want}»`);
     if (line.pos !== null) positions.set(ins.offset, line.pos);
   });
-  const digest = createHash('sha256').update(Uint8Array.from(bytes)).digest('hex').slice(0, 12);
-  const f: BytecodeFunction = { id, key: `${raw.name}#${digest}`, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
+  const f: BytecodeFunction = { id, key: functionKey(raw.name, bytes), name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
   // the instructions fit together: jumps, registers, constants and handlers (verify.ts)
   const problems = verifyFunction(f, raw.instrs.map(i => i.text));
   if (problems.length) throw new ImportError(`${id} ${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`);

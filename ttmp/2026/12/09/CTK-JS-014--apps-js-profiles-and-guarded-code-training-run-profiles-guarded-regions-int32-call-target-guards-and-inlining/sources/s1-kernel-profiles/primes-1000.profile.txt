@@ -1,0 +1,28 @@
+ctk-js-profile/1, V8 12.4.254.21, recorded by ign, 1 run (js/primes n=1000)
+#513e12f0a063  invocations 1, back edges 0
+  /0    global-load global_get  .console  -> receiver  (1)
+  /2    load get_named  .log  on m1 object:Object.prototype  holder own  -> receiver  (1)
+  /4    call call  run#a6cb90b3de7b x1  -> string  (1)
+  /6    call call  console.log x1  -> oddball  (1)
+isPrime#ba4f7d9f027a  invocations 1000, back edges 95512
+  /0    binary mod  smi -> smi  (1000)
+  /1    compare strict_eq  smi  (1000)
+  /3    binary mul  smi -> smi  (96512)
+  /4    compare le  smi  (96512)
+  /5    binary mod  smi -> smi  (96360)
+  /6    compare strict_eq  smi  (96360)
+  /7    binary add  smi -> smi  (95512)
+run#a6cb90b3de7b  invocations 1, back edges 1000
+  /0    compare lt  smi  (1001)
+  /1    binary add  smi -> smi  (1000)
+  /2    binary mul  smi -> smi  (1000)
+  /3    binary mod  smi -> smi  (1000)
+  /4    call call  isPrime#ba4f7d9f027a x1000  -> oddball  (1000)
+  /6    unary inc  smi -> smi  (152)
+  /7    binary bitor  smi -> smi  (152)
+  /8    binary add  smi -> smi  (152)
+  /9    unary inc  smi -> smi  (1000)
+  /11   binary add  smi|string -> string  (1)
+  /12   binary add  smi|string -> string  (1)
+  @46   test to_boolean  oddball  (1000)
+m1: object:Object.prototype [log] HOLEY_ELEMENTS

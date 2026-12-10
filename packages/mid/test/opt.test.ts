@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import { COLD, HOT_CALL, Mid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -129,6 +129,23 @@ test('simplify: constants fold, identities go, and branches on constants become 
   const f = fnOf(opt);
   assert.equal(f.blocks.length, 1);
   assert.deepEqual(kinds(f), ['i32.const', 'i32.add', 'ret']);
+});
+
+test('simplify: x * 2.0 is x + x in f64 and f32, either side; x * 2.5 and x * -2.0 stay multiplications', () => {
+  const two = (w: 'f64' | 'f32', c: number) => (w === 'f64' ? f64bits(c) : f32bits(c));
+  for (const w of ['f64', 'f32'] as const) {
+    const mod = module({
+      name: 'f', params: [w], results: [w],
+      body: (b, x) => {
+        const k = (c: number) => b[`${w}.const`](two(w, c));
+        b.ret(b[`${w}.add`](b[`${w}.add`](b[`${w}.mul`](x, k(2)), b[`${w}.mul`](k(2), x)), b[`${w}.add`](b[`${w}.mul`](x, k(2.5)), b[`${w}.mul`](x, k(-2)))));
+      },
+    });
+    const values = [0, -0, 1, -1.5, 3.25, 1e308, -1e308, 2 ** -1074, Infinity, -Infinity, NaN, 1.7976931348623157e308];
+    const opt = differential(mod, values.map(x => [two(w, x)]), m => void simplifyFunction(m.fn('f') as any));
+    assert.equal(count(fnOf(opt), `${w}.mul`), 2, w);
+    assert.equal(count(fnOf(opt), `${w}.add`), 5, w);
+  }
 });
 
 test('simplify: rotates in their forms become rotl; a xor of shifts by a variable count does not', () => {
@@ -319,6 +336,26 @@ test('inline: blocks marked cold do not count toward a callee\'s size, and their
     assert.equal(count(fnOf(opt), 'call'), cold ? 0 : 1, cold ? 'marked: inlined' : 'unmarked: too large');
     if (cold) assert.deepEqual((fnOf(opt).blocks as { name: string }[]).filter(blk => COLD.has(blk)).map(blk => blk.name.split('.')[1]), ['slow']);
   }
+});
+
+test('inline: a call marked HOT_CALL takes callees up to maxHotCallee; the same callee at an unmarked call stays a call', () => {
+  // g: a chain of 10 steps (about 40 values), over maxCallee 12, under maxHotCallee 48
+  for (const hot of [false, true]) {
+    const mod = module({
+      name: 'f', params: ['i32'], results: ['i32'],
+      body: (b, x) => {
+        const c = b.call(x, { func: 1, ty: 'i32' });
+        if (hot) HOT_CALL.set(c, true);
+        b.ret(b['i32.add'](c, b.call(x, { func: 1, ty: 'i32' })));
+      },
+    }, chain('g', 10));
+    const opt = differential(mod, ints.map(x => [x]), m => void inlineCalls(m, { selfLevels: 0, maxCallee: 12, maxHotCallee: 48 }));
+    assert.equal(count(fnOf(opt), 'call'), hot ? 1 : 2, hot ? 'the marked call inlined' : 'unmarked: too large');
+  }
+  // over maxHotCallee too: a call
+  const big = module({ name: 'f', params: ['i32'], results: ['i32'], body: (b, x) => { const c = b.call(x, { func: 1, ty: 'i32' }); HOT_CALL.set(c, true); b.ret(c); } }, chain('g', 20));
+  inlineCalls(big, { selfLevels: 0, maxCallee: 12, maxHotCallee: 48 });
+  assert.equal(count(fnOf(big), 'call'), 1);
 });
 
 test('inline: an always_inline callee is copied whatever its size; a recursive one is not, and is reported once', () => {

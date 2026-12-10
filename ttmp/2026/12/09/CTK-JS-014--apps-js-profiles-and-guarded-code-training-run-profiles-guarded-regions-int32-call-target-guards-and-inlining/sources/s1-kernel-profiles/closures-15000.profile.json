@@ -1,0 +1,354 @@
+{
+ "format": "ctk-js-profile/1",
+ "v8": "12.4.254.21",
+ "training": {
+  "recorder": "ign",
+  "runs": 1,
+  "labels": [
+   "js/closures n=15000"
+  ]
+ },
+ "functions": {
+  "#3ee3f06e79df": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 1,
+     "key": "console",
+     "results": [
+      "receiver"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 1,
+     "key": "log",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m1",
+       "count": 1
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "4": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "run#b073e8b690c3",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "console.log",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  "#7f06f71eef33": {
+   "invocations": 15000,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "#ac50a8c9e339",
+       "count": 15000,
+       "closures": "one"
+      }
+     ]
+    },
+    "2": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "#ac50a8c9e339",
+       "count": 15000,
+       "closures": "many"
+      }
+     ]
+    }
+   }
+  },
+  "#8da8936b63c9": {
+   "invocations": 15000,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  },
+  "#ac50a8c9e339": {
+   "invocations": 30000,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 30000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "add",
+     "count": 30000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  },
+  "adder#68b4d804fe7f": {
+   "invocations": 15001,
+   "backedges": 0,
+   "slots": {}
+  },
+  "compose#fd562e485256": {
+   "invocations": 15000,
+   "backedges": 0,
+   "slots": {}
+  },
+  "counter#0aad174995a5": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {}
+  },
+  "run#b073e8b690c3": {
+   "invocations": 1,
+   "backedges": 15000,
+   "slots": {
+    "0": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "receiver"
+     ],
+     "targets": [
+      {
+       "fn": "counter#0aad174995a5",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "2": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "receiver"
+     ],
+     "targets": [
+      {
+       "fn": "adder#68b4d804fe7f",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "4": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 15001,
+     "operands": [
+      "smi"
+     ]
+    },
+    "5": {
+     "kind": "binary",
+     "op": "bitand",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "receiver"
+     ],
+     "targets": [
+      {
+       "fn": "adder#68b4d804fe7f",
+       "count": 15000,
+       "closures": "one"
+      }
+     ]
+    },
+    "8": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "receiver"
+     ],
+     "targets": [
+      {
+       "fn": "compose#fd562e485256",
+       "count": 15000,
+       "closures": "one"
+      }
+     ]
+    },
+    "10": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "11": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "#7f06f71eef33",
+       "count": 15000,
+       "closures": "many"
+      }
+     ]
+    },
+    "13": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "14": {
+     "kind": "call",
+     "op": "call",
+     "count": 15000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "#8da8936b63c9",
+       "count": 15000,
+       "closures": "one"
+      }
+     ]
+    },
+    "16": {
+     "kind": "binary",
+     "op": "add",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "17": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 15000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  }
+ },
+ "maps": {
+  "m1": {
+   "root": "object:Object.prototype",
+   "transitions": [
+    [
+     "log",
+     0
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  }
+ },
+ "bailouts": []
+}

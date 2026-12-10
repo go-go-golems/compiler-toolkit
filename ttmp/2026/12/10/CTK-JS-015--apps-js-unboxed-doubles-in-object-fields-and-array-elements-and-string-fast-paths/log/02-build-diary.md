@@ -249,3 +249,38 @@ After: compileWhole 8.9 s, **503 849 values (+10%)**, optimizeMid 16.8 s, **457 
 wasm 11.1 s, **compileNative 59.2 s** (59.0 before), native: node's output (`sources/react-after-phase2.txt`). The
 remaining growth is mostly the loads' cold Double-field blocks and the keyed sites' kind dispatch. The design is
 changed (§4.5, §12) to say so.
+
+Phase 2 committed as `25e0ecb` and pushed.
+
+## Step 7: Phase 3, known built-ins called directly
+
+`src/known.ts` holds the table (design §5.1 as built): eleven built-ins, each a callee compare in front of its work
+called with value arguments. The work is a new `…Direct` builtin per method (strmethods.rtq, builtins.rtq), which the
+JS-callable builtin now calls with `GetArgument`. `Math.sqrt` of a number is `f64.sqrt`, fused with the guard after it
+as a narrowed named load is.
+
+### What failed
+
+- A first test program failed to compile to Wasm: "CompileError: WebAssembly.Module(): Compiling function
+  #313:"f#direct" failed: expected 0 elements on the stack for fallthru, found 1". Bisected by one call per program:
+  only `String.fromCharCode(65 + n)`. The lowering passed the receiver to every method's work; `StringFromCharCodeDirect`
+  takes the code alone. The table got a `receiver` flag (String.prototype's methods only).
+- The same program then printed "uncaught TypeError: undefined is not a function" at its last line,
+  `acc.toFixed(6)`: `Number.prototype.toFixed` does not exist in the runtime (`grep -c toFixed src/builtins.ts` → 0).
+  Not this ticket's; the program prints `acc` instead.
+
+### Results
+
+- The test program (`$S/m/kn.js`: each of the eleven on one- and two-byte strings, a user object with its own `sqrt`,
+  `String(Symbol)`, `Number()`, `String()`, a receiver that is an array, `String.prototype.indexOf.call(null)`, a
+  non-callable `startsWith`, objects with `toString`/`valueOf`, Math.sqrt in a loop): "same output as node" on wasm,
+  wasm `--no-ics`, wasm `--gc-interval 1 --verify-heap`, native; with its profile and with the profile made wrong
+  (`smi`, `heapnumber`, `seed:2`).
+- nbody with its profile (`scripts/01-alloc-count.ts`, Wasm): 4 800 bytes at N=100 and at N=200: **0 bytes per step**
+  (320 after phase 1: Math.sqrt's 20 HeapNumbers).
+- strsearch, numstr, strbuild (check sizes) with their profiles on native: "same output as node". Their `run`'s mid
+  (`-O`) calls `StringPrototypeSliceDirect`, `StringPrototypeStartsWithDirect`, `StringConstructorDirect` …; no
+  `CallFunction` left on those paths but the cold ones.
+- Whole programs (`CTK_JS_WHOLE_PROGRAMS=strings,strmethods,text,numtext,conversions,format,numbers,doubles,coercions,
+  symbols,uri,profiles`, wasm and native): "tests 36, pass 22, fail 2": the two failures are conversions.js, "uncaught
+  ReferenceError: BigInt is not defined": conversions.js is not in `WHOLE` (no BigInt), I listed it by mistake.

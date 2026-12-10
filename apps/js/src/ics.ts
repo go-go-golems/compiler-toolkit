@@ -28,8 +28,9 @@ export interface IcContext {
   state: number;
   /** the global object's tagged pointer */
   global: number;
-  /** String.prototype.charCodeAt's JSFunction (an image object), or 0 */
-  charCodeAt: number;
+  /** a built-in's JSFunction (an image object) by its builtin's name (src/builtins.ts), or 0: the callee compares of
+   * charCodeAt and the known built-ins (known.ts) */
+  functionOf: (builtin: string) => number;
   /** the `{}` map (an image object: it never moves): four in-object slots, prototype Object.prototype */
   emptyObjectMap: number;
 }
@@ -508,7 +509,7 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   const done = rt.label('char_code', [T]);
   const missed = rt.label('char_code_call');
   rt.markCold(missed);
-  rt.branchOut(rt.compareTagged('ne', callee, rt.taggedConst(c.charCodeAt)), missed);
+  rt.branchOut(rt.compareTagged('ne', callee, rt.taggedConst(c.functionOf('StringPrototypeCharCodeAt'))), missed);
   let i = index;
   if (!int32) {
     rt.branchOut(b['i32.eqz'](rt.isSmi(index)), missed);

@@ -453,6 +453,17 @@ transitioning builtin FunctionPrototypeToString(closure: Object, receiver: Objec
 }
 
 // ---------------------------------------------------------------- String, Number, Boolean as functions
+// String(x) and Number(x) as functions of one argument, called directly (CTK-JS-015 design-doc/01 §5)
+transitioning builtin StringConstructorDirect(x: Object): Object {
+  if (Is<Symbol>(x)) {
+    return SymbolDescriptiveString(UnsafeCast<Symbol>(x));
+  }
+  return ToString(x);
+}
+transitioning builtin NumberConstructorDirect(x: Object): Object {
+  return ToNumber(x);
+}
+
 transitioning builtin StringConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   let s: String = EmptyStringConstant();
   if (argc != 0) {
@@ -569,8 +580,10 @@ builtin BooleanPrototypeValueOf(closure: Object, receiver: Object, newTarget: Ob
 
 // ---------------------------------------------------------------- parseInt, parseFloat, isNaN, isFinite
 transitioning builtin GlobalParseInt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  const s: String = ToString(GetArgument(argc, argv, 0));
-  const r: Object = GetArgument(argc, argv, 1);
+  return GlobalParseIntDirect(GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+transitioning builtin GlobalParseIntDirect(a0: Object, r: Object): Object {
+  const s: String = ToString(a0);
   let radix: int32 = 0;
   if (r != UndefinedConstant()) {
     radix = ToInt32(r);

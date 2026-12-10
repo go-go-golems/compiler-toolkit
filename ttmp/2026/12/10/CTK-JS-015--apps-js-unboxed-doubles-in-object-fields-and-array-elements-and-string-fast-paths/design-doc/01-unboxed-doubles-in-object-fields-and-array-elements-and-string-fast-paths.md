@@ -641,6 +641,24 @@ The list is what the kernels show. Other built-ins join it when a kernel or a la
 > **D3.** Known built-ins are called directly behind a callee compare, generalizing CTK-JS-007's `charCodeAt`: the
 > eleven above, and no more in this ticket.
 
+### 5.1 As built (phase 3)
+
+- **The table** is `src/known.ts`: per built-in the key its callee is loaded by (a method of the receiver, or a
+  global), the builtin whose JSFunction the callee is compared with, its name in a profile's call targets, the runtime
+  builtin doing the work (`…Direct`: the method's body with its arguments as values; the JS-callable builtin now calls
+  it with `GetArgument`), whether the work takes the receiver, its arity, and the argument counts a call may have
+  (`String()` is "", not `String(undefined)`; `String.fromCharCode` of exactly one code).
+- **One op**, `known_call(callee, receiver, ...args) { work }`. The work's arguments are padded with undefined and cut
+  to its arity at the lowering; the call path passes the call's own arguments, so `arguments.length` is unchanged for
+  any other callee.
+- **Math.sqrt** only of an argument of a Number type (passed unboxed: converting another value could run user code
+  before the callee is known). Followed by its `untag_float64` guard, it is fused as a narrowed load is (§3.7): the
+  square root goes to the guard's result without a box. nbody: 0 bytes allocated per step with its profile (320
+  before, phase 1).
+- **The profile** only removes: a site whose profile saw call targets, none of them the built-in, keeps the plain call.
+- The callee compares (`charCodeAt`'s included) use `IcContext.functionOf(builtin)`, which replaces the `charCodeAt`
+  field.
+
 ## 6. Strings
 
 ### 6.1 Search: one dispatch, then one-byte loops
@@ -935,4 +953,7 @@ The user allowed any break that makes the design more consistent (2026-12-10). T
   The root maps gain `FixedDoubleArray`, which moves the roots after it. `JSStoreLiteralElement` no longer changes a
   literal's kind (the compiler's kind fits every element); the runtime's `[key, value]` pairs are tagged arrays.
   `CopyDoubleBox` is removed. `keyed_load`/`keyed_store` have a `doubles` attribute; `IC_KINDS` has `double`.
+- **Phase 3, known built-ins:** `IcContext.charCodeAt` is replaced by `IcContext.functionOf(builtin)`. The String
+  methods, `String.fromCharCode`, `String`, `Number` and `parseInt` have a `…Direct` builtin with value arguments,
+  which their JS-callable builtins call.
 

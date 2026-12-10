@@ -39,6 +39,8 @@ import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
+import { KNOWN_BY_WORK, knownBuiltinOf } from './known.ts';
+import type { KnownBuiltin } from './known.ts';
 import { lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
 import type { IcContext, StoredValue } from './ics.ts';
 import type { PruneResult } from './prune.ts';
@@ -231,6 +233,17 @@ const isCharCodeAt = (v: V): boolean => {
   const [callee, receiver] = v.args as V[];
   return v.args.length === 3 && callee.kind === 'get_named' && callee.attrs.key === 'charCodeAt' && callee.args[0] === receiver;
 };
+
+/** the known built-in a call may be (known.ts): Math.sqrt only of a number (its argument unboxed: converting another
+ * value could call user code before the callee is known); not when a profile saw the site call others only */
+function knownCallOf(access: Access, T: NumberTypes, v: V): KnownBuiltin | undefined {
+  const [callee, receiver] = v.args as V[];
+  const known = knownBuiltinOf(callee as never, receiver, v.args.length - 2);
+  if (!known || (known.work === 'f64.sqrt' && !isNum(T.of(v.args[2] as V)))) return undefined;
+  const s = access.profiled ? feedbackOf(access.fp, v) : undefined;
+  if (s?.targets?.length && !s.megamorphic && !s.targets.some(t => t.builtin === known.name)) return undefined;
+  return known;
+}
 
 /** tjs ops whose value is never a number: stored, it needs no Double field's or double element's path (CTK-JS-015: an
  * object literal's definitions of strings, functions and objects stay small) */
@@ -650,6 +663,13 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       // ---- calls
       // `s.charCodeAt(i)`: the built-in's work inline when the callee is it (CTK-JS-007 design-doc/01 §5.7)
       else if (k === 'call' && access.ics && isCharCodeAt(v)) set(b.char_code_at(a(0), a(1), T.of(v.args[2] as V) === 'int32' ? i32v(v.args[2] as V) : a(2)));
+      // a known built-in's call (CTK-JS-015 design-doc/01 §5): its work directly when the callee is it
+      else if (k === 'call' && access.ics && knownCallOf(access, T, v)) {
+        const known = knownCallOf(access, T, v)!;
+        const args = (v.args as V[]).slice(2);
+        const values = known.work === 'f64.sqrt' ? [f64(args[0]!)] : args.map((_, i) => a(i + 2));
+        set(b.known_call(a(0), a(1), ...values, { work: known.work }));
+      }
       else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v)))) {
         // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
         // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly.
@@ -870,8 +890,9 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
         icAt.set(v, icEntries);
         icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
       }
-  const charCodeAt = [...image.builtinFunctions].find(([, n]) => n === 'StringPrototypeCharCodeAt')?.[0] ?? 0;
-  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), charCodeAt, emptyObjectMap: image.object('ObjectFunctionMap') };
+  const functions = new Map<string, number>();
+  for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap') };
   image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
@@ -1144,7 +1165,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   for (const blk of f.blocks as Block[]) {
     const vs = blk.values() as V[];
     vs.forEach((v, i) => {
-      if ((v.kind === 'named_load' || v.kind === 'keyed_load') && w.ics) {
+      if ((v.kind === 'named_load' || v.kind === 'keyed_load' || (v.kind === 'known_call' && v.attrs.work === 'f64.sqrt')) && w.ics) {
         const u = (v.uses as V[]).find(x => x.kind === 'untag_float64');
         if (!u || !(v.uses as V[]).every(x => x === u || (x.kind === 'bailout_state' && x === u.args[1]))) return;
         const j = vs.indexOf(u);
@@ -1279,6 +1300,33 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
       } else if (k === 'empty_object') {
         r = lowerEmptyObject(rt, w.ic);
+      } else if (k === 'known_call') {
+        // a known built-in (known.ts): the callee compared with its JSFunction; equal, the work directly (Math.sqrt's
+        // f64.sqrt: to the fused untag_float64 guard when there is one, else boxed); otherwise the call
+        const [callee, receiver, ...args] = (v.args as V[]).map(of);
+        const work = v.attrs.work as string;
+        const known = KNOWN_BY_WORK.get(work)!;
+        const done = rt.label('known', [m.tagged]);
+        const slow = rt.label('known_call');
+        rt.markCold(slow);
+        rt.branchOut(rt.compareTagged('ne', callee, rt.taggedConst(w.ic.functionOf(known.fn))), slow);
+        const sqrt = work === 'f64.sqrt';
+        const fused = sqrt && fusedLoads.has(v) ? rt.label('known_f64', ['f64']) : null;
+        if (sqrt) {
+          const d = b['f64.sqrt'](args[0]!);
+          if (fused) rt.goto(fused, d);
+          else rt.goto(done, rt.float64ToNumber(d));
+        } else {
+          // the work's arguments: the call's, undefined for a missing one, an extra one dropped
+          const values = Array.from({ length: known.arity }, (_, i) => args[i] ?? rt.oddball('undefined'));
+          rt.goto(done, builtin(work, ...(known.receiver ? [receiver] : []), ...values));
+        }
+        rt.bind(slow);
+        const c = rt.callJS(callee, receiver, sqrt ? [rt.float64ToNumber(args[0]!)] : args);
+        guard(threwTagged(c));
+        rt.goto(done, c);
+        r = rt.bind(done)[0];
+        if (fused) fusedUntags.set(fusedLoads.get(v)!, fused);
       } else if (k === 'char_code_at') {
         const int32 = (v.args[2] as V).rep === 'int32';
         r = lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => {

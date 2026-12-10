@@ -77,9 +77,14 @@ macro Clamp(x: int32, lo: int32, hi: int32): int32 {
   return x;
 }
 
+// ---- the methods compiled code calls directly (CTK-JS-015 design-doc/01 §5): each method's work with its arguments as
+// values (undefined for a missing one), called by the method and, behind a compare of the callee, by compiled code
 transitioning builtin StringPrototypeCharAt(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return StringPrototypeCharAtDirect(receiver, GetArgument(argc, argv, 0));
+}
+transitioning builtin StringPrototypeCharAtDirect(receiver: Object, a0: Object): Object {
   const s: String = ThisString(receiver, "charAt");
-  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const i: int32 = ToIntegerClamped(a0);
   if (i < 0 || i >= s.length) {
     return EmptyStringConstant();
   }
@@ -124,16 +129,22 @@ transitioning builtin StringPrototypeAt(closure: Object, receiver: Object, newTa
 }
 
 transitioning builtin StringPrototypeIndexOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return StringPrototypeIndexOfDirect(receiver, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+transitioning builtin StringPrototypeIndexOfDirect(receiver: Object, a0: Object, a1: Object): Object {
   const s: String = Flatten(ThisString(receiver, "indexOf"));
-  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
-  const from: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 1)), 0, s.length);
+  const t: String = Flatten(ToString(a0));
+  const from: int32 = Clamp(ToIntegerClamped(a1), 0, s.length);
   return SmiTag(FlatIndexOf(s, t, from));
 }
 
 transitioning builtin StringPrototypeLastIndexOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return StringPrototypeLastIndexOfDirect(receiver, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+transitioning builtin StringPrototypeLastIndexOfDirect(receiver: Object, a0: Object, a1: Object): Object {
   const s: String = Flatten(ThisString(receiver, "lastIndexOf"));
-  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
-  const p: float64 = ToFloat64(GetArgument(argc, argv, 1));
+  const t: String = Flatten(ToString(a0));
+  const p: float64 = ToFloat64(a1);
   let from: int32 = s.length;
   if (p == p) {
     from = Clamp(ToIntegerClamped(Float64ToNumber(p)), 0, s.length);
@@ -142,16 +153,22 @@ transitioning builtin StringPrototypeLastIndexOf(closure: Object, receiver: Obje
 }
 
 transitioning builtin StringPrototypeIncludes(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return StringPrototypeIncludesDirect(receiver, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+transitioning builtin StringPrototypeIncludesDirect(receiver: Object, a0: Object, a1: Object): Object {
   const s: String = Flatten(ThisString(receiver, "includes"));
-  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
-  const from: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 1)), 0, s.length);
+  const t: String = Flatten(ToString(a0));
+  const from: int32 = Clamp(ToIntegerClamped(a1), 0, s.length);
   return SelectBooleanConstant(FlatIndexOf(s, t, from) >= 0);
 }
 
 transitioning builtin StringPrototypeStartsWith(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return StringPrototypeStartsWithDirect(receiver, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+transitioning builtin StringPrototypeStartsWithDirect(receiver: Object, a0: Object, a1: Object): Object {
   const s: String = Flatten(ThisString(receiver, "startsWith"));
-  const t: String = Flatten(ToString(GetArgument(argc, argv, 0)));
-  const from: int32 = Clamp(ToIntegerClamped(GetArgument(argc, argv, 1)), 0, s.length);
+  const t: String = Flatten(ToString(a0));
+  const from: int32 = Clamp(ToIntegerClamped(a1), 0, s.length);
   if (from + t.length > s.length) {
     return FalseConstant();
   }
@@ -188,11 +205,13 @@ transitioning builtin StringPrototypeEndsWith(closure: Object, receiver: Object,
 }
 
 transitioning builtin StringPrototypeSlice(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return StringPrototypeSliceDirect(receiver, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+transitioning builtin StringPrototypeSliceDirect(receiver: Object, a0: Object, e: Object): Object {
   const s: String = ThisString(receiver, "slice");
   const len: int32 = s.length;
-  const from: int32 = RelativeIndex(ToIntegerClamped(GetArgument(argc, argv, 0)), len);
+  const from: int32 = RelativeIndex(ToIntegerClamped(a0), len);
   let to: int32 = len;
-  const e: Object = GetArgument(argc, argv, 1);
   if (e != UndefinedConstant()) {
     to = RelativeIndex(ToIntegerClamped(e), len);
   }
@@ -521,6 +540,11 @@ transitioning builtin StringPrototypeValueOf(closure: Object, receiver: Object, 
     ThrowTypeError("String.prototype.valueOf requires that 'this' be a String");
   }
   return receiver;
+}
+
+// String.fromCharCode(c) of one code, called directly
+transitioning builtin StringFromCharCodeDirect(a0: Object): Object {
+  return StringFromCharCode(ToInt32(a0) & 65535);
 }
 
 // String.fromCharCode(...codes): each ToUint16

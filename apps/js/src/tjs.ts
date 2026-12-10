@@ -306,6 +306,9 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('keyed_store', { args: 3, attrs: { doubles: 'int' }, effect: 'call', result: false, eval: notEvaluable });
   // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
   ir.op('char_code_at', { args: 3, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // a known built-in's call (callee, receiver, its arguments: tagged, or Math.sqrt's float64): the built-in's work,
+  // `work`, directly when the callee is it, else the call (CTK-JS-015 design-doc/01 §5, known.ts)
+  ir.op('known_call', { args: '*', attrs: { work: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `known_call ${v.attrs.work} ${show(v)}` });
   // `{}` of the `{}` map (a literal of at most four properties), allocated inline (CTK-JS-007)
   ir.op('empty_object', { args: 0, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });

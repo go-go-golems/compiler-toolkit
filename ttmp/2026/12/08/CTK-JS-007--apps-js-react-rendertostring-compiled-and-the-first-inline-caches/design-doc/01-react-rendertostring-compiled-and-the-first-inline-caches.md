@@ -110,7 +110,8 @@ with the 16 MiB heap) and, on nbody, a new HeapNumber for every double stored in
    on more than the receiver's map are checked against the prototype epoch, which every shape change of an object an
    entry relies on increments.
 4. **Small where unused.** Megamorphic sites and sites a profiled training run never reached stay a call of the
-   generic builtin; code without a profile gets one entry per site.
+   generic builtin. Code without a profile gets four entries per site: with one, the polymorphic sites of props and
+   sched missed on every other access (uu: props 74× node unprofiled, 24× with a profile).
 
 ## 5. Interfaces (as built)
 
@@ -173,7 +174,7 @@ Global stores stay generic (no kernel writes globals in a loop).
 
 | profile of the site | compiled |
 |---|---|
-| no profile for the program | one entry; loads every kind; stores own fields and additions |
+| no profile for the program | four entries; loads every kind; stores own fields and additions |
 | profiled program, the site never ran, or megamorphic | the generic builtin call alone |
 | k receiver maps (plus 2 entries for strings) | min(4, k) entries |
 | holders `own` / a prototype / `absent` | own fields and holders / holders / constants |

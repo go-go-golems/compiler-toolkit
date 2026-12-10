@@ -327,7 +327,7 @@ builtin CreateUnmappedArguments(argc: int32, argv: int32): Object {
   const o: JSObject = AllocateFromMap(ArgumentsMap());
   o.properties = EmptyFixedArrayConstant();
   o.elements = elements;
-  StoreField(o, 0, SmiTag(argc));
-  StoreField(o, 1, ArrayPrototypeValuesFunction());
+  StoreFieldWord(o, 0, SmiTag(argc));
+  StoreFieldWord(o, 1, ArrayPrototypeValuesFunction());
   return o;
 }

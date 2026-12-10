@@ -35,7 +35,9 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   'profiles',
   // CTK-JS-011's library (Symbol, iteration, Map and Set, JSON, the URI functions, the string methods with regular
   // expressions), and the programs that waited for it
-  'symbols', 'iterators', 'collections', 'json', 'uri', 'regexpstrings', 'strings', 'exceptions', 'boilerplates', 'literals', 'construct'];
+  'symbols', 'iterators', 'collections', 'json', 'uri', 'regexpstrings', 'strings', 'exceptions', 'boilerplates', 'literals', 'construct',
+  // CTK-JS-015's double fields, elements kinds and string fast paths
+  'fieldreps'];
 
 /** the number of files WHOLE is shared among, per engine (Wasm's files also run under TK_CHECKS, where a program costs
  * the most) */

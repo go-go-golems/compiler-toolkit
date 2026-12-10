@@ -408,6 +408,7 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   WordToAddress: (rt, [w]) => (rt.b as unknown as B)['i32.wrap_i64'](w),
   AddressToWord: (rt, [a]) => (rt.b as unknown as B)['i64.extend_i32_u'](a),
   ObjectAt: (rt, [a]) => rt.tagPointer(a),
+  AddressOf: (rt, [o]) => (rt.b as unknown as B)['i32.sub'](rt.address(o), rt.int32(1)),
   StringCharsAddress: (rt, [s]) => (rt.b as unknown as B)['i32.add'](rt.address(s), rt.int32(fieldOffset('SeqOneByteString', 'chars') - 1)),
   // the heap's globals
   HeapTop: g32('top'),
@@ -455,6 +456,8 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   EvacuateImageObjectFields: (rt, [a]) => void visitTaggedFields(rt, a, slot => rt.call('EvacuateImageSlot', slot)),
   VerifyObjectFields: (rt, [a]) => void visitTaggedFields(rt, a, slot => rt.call('VerifySlot', slot)),
   VerifyImageObjectFields: (rt, [a]) => void visitTaggedFields(rt, a, slot => rt.call('VerifyImageSlot', slot)),
+  // rule 7's count of the references to boxes (CTK-JS-015 design-doc/01 §3.5), in image and heap objects alike
+  CountBoxReferences: (rt, [a]) => void visitTaggedFields(rt, a, slot => rt.call('CountBoxSlot', slot)),
   ForEachRootObject: (rt, [which]) => {
     // which: 0 mark each root's start, 1 verify each root's fields, 2 each root's invariants
     for (const at of rootObjects()) rt.call('VerifyRootObject', rt.int32(at), which);

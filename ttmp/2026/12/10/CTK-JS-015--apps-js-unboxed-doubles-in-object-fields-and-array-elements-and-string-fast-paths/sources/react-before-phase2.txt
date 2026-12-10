@@ -1,0 +1,8 @@
+# ttmp/…/CTK-JS-015/scripts/03-react-size.ts on 53fc3a5 + phase-0 docs (before any code change), laptop, 2026-12-10; a compile time, compared only with runs on the same machine
+compileWhole: 8.3 s
+mid values: 457861 (functions 662)
+optimizeMid: 13.7 s
+mid values after the optimizer: 420398
+emit wasm: 10.4 s
+compileNative: 59.0 s
+native: exit 0, node's output

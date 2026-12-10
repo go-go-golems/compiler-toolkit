@@ -407,6 +407,32 @@ representation (`src/tjs.ts:298-305`). `speculateWhole` sets them from T1:
 | **A map-epoch bump on generalization, checked by double store handlers** (the request's suggestion) | an epoch load and compare on every double store; the scan of §3.3 costs nothing on the hot path and happens only on generalization |
 | **Loads hand out the box when the value is used at once** ("borrowed" boxes, to avoid the copy in code without a profile) | a generic operation that reads the box may first run JavaScript (`valueOf` of its other operand) that writes the field in place, and then read the new value. Q2 measures what the copy costs instead. |
 
+### 3.7 As built (phase 1)
+
+The build changed four things in this section's design; the principles stand.
+
+- **No new tjs attributes.** `named_load {rep}` and `named_store {vrep}` (§3.4) would make the load's guard part of the
+  load: a narrowed load's bailout state takes the op's own tagged value, so the state and the op would refer to each
+  other. Instead `whole.ts`'s mid lowering fuses what speculateWhole already makes:
+  - a `named_load` followed by its `untag_float64` guard (with only the guard's `bailout_state` between them) is lowered
+    as one: a Double entry's word goes to the f64 join directly (a Smi converted, a box read at offset 7), every other
+    path gives its tagged value to the guard as before (`lowerNamedLoad(…, float64)`, `src/ics.ts`);
+  - a `float64_to_tagged` whose every use is a `named_store`'s value is not lowered; the store takes the double
+    (`StoredValue`, `{ f64 }`) and boxes it only on the paths that need a tagged value (a Tagged field, the miss).
+- **A tagged load of a Double field calls `CopyDoubleBox`**, a runtime builtin that is never inlined (with the miss
+  handlers, `IC_MISS_HANDLERS`), instead of an inline `Float64ToNumber`: unprofiled code (React) has a test and a call
+  per load site instead of an inline allocation.
+- **No `double` bit in a site's kinds.** Every site handles Double entries; the handler bit decides at run time.
+- **Runtime API** (`maps.rtq`): `LoadField(o, details)` copies; `StoreField(o, e, v)` takes the descriptor and
+  generalizes; `LoadFieldWord`/`StoreFieldWord` are the raw word accessors, for code that keeps the box in its slot or
+  drops it. `CopyAddField` takes the representation. A prototype map gets descriptors of its own
+  (`MakePrototypeMap`): generalizing a field of a prototype map (no back pointer) must not change the map it was
+  copied from, whose transitions it does not reach. `AddDataProperty` clears the slots of a PropertyArray it replaces,
+  so that no stale array references a box.
+- **Rule 7** (one reference per box) runs after a collection only (phase 1 of `VerifyHeap`), when the space holds no
+  garbage; its two bitmaps follow the start bitmaps in the other space. The program's feedback vector is RuntimeState
+  slot 3 (`STATE.feedbackVector`).
+
 > **D1.** A Double field's slot holds a Smi or a box it owns. Stores write into the box; loads copy or unbox. Double →
 > Tagged happens in place: the field's transition subtree is updated and the double IC entries are cleared.
 
@@ -861,4 +887,10 @@ the checkpoint (AGENTS.md):
 ## 12. Compatibility breaks made by the build
 
 The user allowed any break that makes the design more consistent (2026-12-10). The build records each here.
+
+- **Phase 1, `maps.rtq`:** `LoadField(o, f)` and `StoreField(o, f, v)` (a field index) became `LoadField(o, details)`
+  and `StoreField(o, e, v)` (a descriptor), which respect the representation; the raw word accessors are
+  `LoadFieldWord`/`StoreFieldWord`. `CopyAddField` takes a representation. The details word has bit 5. No shim keeps
+  the old signatures.
+- **Phase 1, the image:** RuntimeState has a fourth slot (the feedback vector); `STATE.length` is 4.
 

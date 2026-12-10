@@ -88,3 +88,86 @@ What this changes (the coordinator's reading):
   when that makes the design more elegant, streamlined, composable or consistent. No shims, no old paths. Each break is
   recorded in the design doc and here.
 - Timing before and after on uu and bling stays.
+
+## Step 4: Phase 0's results, and React's size before
+
+- uu: r3401 passed ("pass bench/timed @x64 uu 1 of 1 items"; "at its start 0 cores of other work"). Results in
+  `sources/timing/ctk-js-015-uu-before.{json,md,csv,state.txt}`. Run time ÷ node (ours-pgo): nbody 16.08, arrays 3.65,
+  strbuild 6.85, strsearch 4.76, numstr 2.89; geometric means ours 2.489, ours-pgo 1.977.
+- bling: started (pid 2537515), fetched at the end.
+- React's rung, `$T/scripts/03-react-size.ts` (new: bundles the rung as the ladder does, captures it, compiles it whole,
+  counts mid values before and after mid's optimizer, times each step, runs it natively and compares with node). A
+  compile time on the laptop: the brief's "native compile time" for design §10.3; compared only with the same script on
+  the same machine after phase 2. `sources/react-before-phase2.txt`:
+
+  | step | before |
+  |---|---:|
+  | compileWhole | 8.3 s |
+  | mid values (662 functions) | 457 861 |
+  | optimizeMid | 13.7 s |
+  | mid values after the optimizer | 420 398 |
+  | emit Wasm | 10.4 s |
+  | compileNative | 59.0 s |
+  | native run | exit 0, node's output |
+
+## Step 5: Phase 1, double fields
+
+### What I did
+
+- `runtime/maps.rtq`: details bit 5 (Double); `LoadField(o, details)` copies a box (`Float64ToNumber`), `StoreField(o,
+  e, v)` writes a number into the box (`StoreDoubleField`) or generalizes; raw `LoadFieldWord`/`StoreFieldWord`;
+  `GeneralizeField` (owner by back pointers, `ClearDoubleInTree`, the map itself, then `ClearDoubleICEntries`);
+  `CopyAddField(m, key, attrs, rep)` with `RepresentationOf(value)`; `AddDataProperty` generalizes a Double transition
+  taken with a non-number, allocates the box before the map store, clears a replaced PropertyArray;
+  `MakePrototypeMap` copies the descriptors (`CopyDescriptors`); `VerifyMap` (a representation only on fields, the
+  parent's representation inherited) and `VerifyObject` (a Double slot holds a Smi or a HeapNumber); `CopyDoubleBox`.
+- `runtime/ics.rtq`: handler bit 32; `FieldHandler(m, details, flags)` sets it; `TransitionHandler` too;
+  `LoadICHit` copies; `StoreICHit` writes into the box, stores Smis, allocates a new field's box before the map, and
+  returns false for a non-number (the generic store generalizes); `ClearDoubleICEntries` scans RuntimeState slot 3.
+- `runtime/gc.rtq` + `src/rtq/gc.ts`: rule 7, one reference per box, after a collection (`MarkBoxes`,
+  `CountBoxReferences`, `CountBoxSlot`; externs `CountBoxReferences`, `AddressOf`).
+- `src/image.ts`: `STATE.feedbackVector` (slot 3); `src/whole.ts` writes the vector there.
+- `src/ics.ts`: `lowerNamedLoad` copies (CopyDoubleBox) or, fused with the guard, reads the double; `lowerNamedStore`
+  takes `StoredValue` (`{ tagged }` or `{ f64 }`): into the box, a Smi over a Smi, a new field's own box allocated
+  inline before the map store. `src/whole.ts`: the fusion of `named_load` + `untag_float64`, and stores of doubles
+  boxed only where needed. Design §3.7 says how this differs from §3.4 (no tjs attributes), and §12 lists the
+  compatibility breaks.
+- `corpus/fieldreps.js` (captured: `npm run corpus -- fieldreps`, "364 bytes of output"); added to `WHOLE`.
+
+### What worked
+
+- `run corpus/fieldreps.listing --whole --check`: "same output as node" on wasm and native, with `--no-ics`, with
+  `--gc-interval 1 --verify-heap`, with `TK_CHECKS=1`, with its profile (wasm, native), with the wrong profiles `smi`,
+  `heapnumber`, `seed:3`, and with `--bail all`.
+- nbody, `$T/scripts/01-alloc-count.ts` at N = 100 and 200 (laptop, Wasm): with a profile 37 120 and 69 120 bytes:
+  **320 bytes per step** (20 HeapNumbers: `Math.sqrt`'s, phase 3), from 1520. Without a profile 518 096 and
+  1 030 096: **5120 bytes per step**, from 2240 (Q2's finding: tagged loads copy, 320 HeapNumbers per step).
+  `run nbody (N=10) --whole --engine native --check`: node's output, with and without the profile.
+- Tier 0, checks off: `node --test test/ics.test.ts test/ics-profiles.test.ts test/ics-setters.test.ts
+  test/verify.test.ts test/objects-builtins.test.ts`: "tests 14, pass 14, fail 0".
+
+### The planted fault (design §7.4)
+
+`LoadField` made to return the box (`return b;` for `return Float64ToNumber(b.value);`):
+
+- `run corpus/fieldreps.listing --whole --engine wasm --check --no-ics`: "DIFFERENT from node"; the aliasing line
+  printed `9.75 9.75 2.25 9.75 -1.5 -1.5` for node's `1.25 9.75 2.25 9.75 2.5 -1.5`.
+- with `--gc-interval 1 --verify-heap`: "ctk-js: heap verifier: broken rule 7 at address 172168", "wasm trap:
+  unreachable".
+
+Reverted (`grep -c "return Float64ToNumber(b.value);" runtime/maps.rtq` → 2; the run again "same output as node").
+
+### What failed
+
+- My first patch script for maps.rtq stopped on its first replacement: the header comment's text wraps across lines
+  ("AssertionError: ('// the field index in bits 8-23. Field index f < n', 0)"). Edited that line with sed instead.
+- The first tier-0 run's summary grep matched nothing (`^# tests`): node's spec reporter prints `ℹ tests N`. Rerun with
+  the output in a file.
+- Whole programs, checks off: `CTK_JS_WHOLE_PROGRAMS=fieldreps,objects,shapes,profiles,literals,construct
+  CTK_JS_WHOLE_ENGINES=wasm,native node --test 'test/whole-*.test.ts'`: "tests 33, pass 12, fail 0". Checks on
+  (`TK_CHECKS=1`, fieldreps,objects,shapes, wasm): "tests 31, pass 3, fail 0". The five tier-0 files with checks on:
+  "tests 14, pass 14, fail 0".
+- A first run of the whole-program files failed (12 of 12: "RtqError: arrays.rtq:34:48: argument 3 of
+  AllocateJSArray, true: bool is not int32"): it read the runtime's sources while I had begun phase 2's edits. I saved
+  the tree (`$S/p2/tree.tar`), put back phase 1's files alone (maps.rtq from a copy made before phase 2, the others from
+  HEAD and phase 1's one-line edits), and ran it again: the results above.

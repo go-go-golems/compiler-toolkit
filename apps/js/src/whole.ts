@@ -19,14 +19,14 @@ import { COLD, HOT_CALL, removeDeadFunctions, typedParams } from '@go-go-golems/
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
-import { Image } from './image.ts';
+import { Image, STATE } from './image.ts';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
 import { checkedRuntime, fieldOffset } from './rtq/classes.ts';
-import { HEAP_NUMBER_MAP, TAGGING, isSmiNumber } from './rtq/heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
@@ -40,7 +40,7 @@ import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
 import { lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
-import type { IcContext } from './ics.ts';
+import type { IcContext, StoredValue } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
@@ -150,8 +150,8 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
 /** the kinds of inline-cache entries a site's compiled code handles (runtime/ics.rtq: the miss handler makes no other):
  * an own field of a fast-mode receiver; a property of a holder (a prototype, or a dictionary-mode receiver's own); a
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
-/** the runtime's miss handlers (runtime/ics.rtq), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss']);
+/** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box), never inlined */
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'CopyDoubleBox']);
 export const IC_KINDS = { ownField: 1, holder: 2, constant: 4, transition: 8 } as const;
 const ALL_LOAD_KINDS = IC_KINDS.ownField | IC_KINDS.holder | IC_KINDS.constant;
 /** the most entries a site has: V8's polymorphic limit, the profile's (profile.ts MAX_POLYMORPHISM) */
@@ -848,6 +848,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
       }
   const charCodeAt = [...image.builtinFunctions].find(([, n]) => n === 'StringPrototypeCharCodeAt')?.[0] ?? 0;
   const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), charCodeAt, emptyObjectMap: image.object('ObjectFunctionMap') };
+  image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -1110,6 +1111,26 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       return b['i32.or'](b['i32.eq'](kind, rt.int32(4)), b['i32.eq'](kind, rt.int32(5)));
     },
   };
+  // ---- double fields (CTK-JS-015 design-doc/01 §3.4): a narrowed load (named_load, then its untag_float64 guard with
+  // nothing but its bailout state between them) is lowered as one, so that a Double field's double needs no box; a
+  // double boxed only to be stored (float64_to_tagged whose every use is a store's value) is boxed by the store, on the
+  // paths that need a tagged value
+  const fusedLoads = new Map<V, V>();
+  const storedDoubles = new Set<V>();
+  for (const blk of f.blocks as Block[]) {
+    const vs = blk.values() as V[];
+    vs.forEach((v, i) => {
+      if (v.kind === 'named_load' && w.ics) {
+        const u = (v.uses as V[]).find(x => x.kind === 'untag_float64');
+        if (!u || !(v.uses as V[]).every(x => x === u || (x.kind === 'bailout_state' && x === u.args[1]))) return;
+        const j = vs.indexOf(u);
+        if (j > i && vs.slice(i + 1, j).every(x => x.kind === 'bailout_state')) fusedLoads.set(v, u);
+      }
+      if (v.kind === 'float64_to_tagged' && w.ics && v.uses.length && (v.uses as V[]).every(x => x.kind === 'named_store' && x.args[1] === v && x.args[0] !== v)) storedDoubles.add(v);
+    });
+  }
+  const fusedUntags = new Map<V, ReturnType<Rt['label']>>();
+  const stored = (x: V): StoredValue => (storedDoubles.has(x) ? { f64: of(x.args[0] as V) } : { tagged: of(x) });
   for (const blk of rpo as Block[]) {
     b.at(start.get(blk)!);
     const term = blk.terminator as V | undefined;
@@ -1117,6 +1138,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     for (const v of blk.values() as V[]) {
       const k = v.kind;
       if (k === 'arg') continue;
+      if (storedDoubles.has(v)) continue;
       b.origin(v);
       if (v.loc) b.loc(v.loc.where, v.loc.text);
       let r: V | undefined;
@@ -1199,6 +1221,12 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
           rt.goto(done, i);
         } else rt.goto(done, d);
         r = rt.bind(done)[0];
+        // a fused load's double-field path joins here
+        const joined = fusedUntags.get(v);
+        if (joined) {
+          rt.goto(joined, r);
+          r = rt.bind(joined)[0];
+        }
       }
       // ---- property access through inline caches (CTK-JS-007 design-doc/01 §5; ics.ts)
       else if (k === 'named_load' || k === 'named_store' || k === 'global_load') {
@@ -1207,10 +1235,15 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const key = rt.taggedConst(w.image.string(v.attrs.key));
         // a site of no entries (a `length` a profile saw on strings alone) owns no words of the vector: its miss is the
         // generic lookup, never a miss handler, which would fill the next site's entry (CTK-JS-007, PR #59)
-        if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => (v.attrs.entries ? builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS)) : builtin('GetProperty', a(0), key)));
+        const loadMiss = (): V => (v.attrs.entries ? builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS)) : builtin('GetProperty', a(0), key));
+        if (k === 'named_load' && fusedLoads.has(v)) {
+          const l = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, loadMiss, true);
+          fusedUntags.set(fusedLoads.get(v)!, l.f64);
+          r = l.tagged;
+        } else if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, loadMiss);
         else if (k === 'named_store') {
           if (!v.attrs.entries) throw new Error(`${f.name}: a store site without entries`);
-          lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
+          lowerNamedStore(rt, w.ic, a(0), stored(v.args[1] as V), at, v.attrs as never, value => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, value, ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         }
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
       } else if (k === 'empty_object') {

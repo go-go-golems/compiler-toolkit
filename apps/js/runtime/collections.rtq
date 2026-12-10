@@ -352,7 +352,7 @@ transitioning macro AddEntriesFromIterable(target: JSObject, iterable: Object, a
   if (!IsCallable(method)) deferred {
     ThrowTypeError(StringAdd(BuiltinValueText(iterable), " is not iterable (cannot read property Symbol(Symbol.iterator))"));
   }
-  const it: Object = GetIterator(iterable);
+  const it: Object = GetIteratorFromMethod(iterable, method);
   const next: Object = GetProperty(it, "next");
   while (true) {
     const r: Object = Call0(next, it);

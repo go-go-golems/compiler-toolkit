@@ -70,3 +70,29 @@ const notFn = {};
 notFn[Symbol.iterator] = 5;
 // (V8 names the iterable by its source text, `notFn is not iterable`, which compiled code does not have)
 try { for (const x of notFn) console.log(x); } catch (e) { console.log(e.name); }
+// an accessor @@iterator is read once by Array.from and the Map and Set constructors (a getter that gives the method
+// only on its first call: a second read would find none), as by spread and for-of
+function readOnce(values) {
+  const box = { reads: 0, o: {} };
+  Object.defineProperty(box.o, Symbol.iterator, {
+    get() {
+      box.reads++;
+      return box.reads === 1 ? function () { return values[Symbol.iterator](); } : undefined;
+    },
+  });
+  return box;
+}
+let once = readOnce([1, 2, 3]);
+console.log(Array.from(once.o).join(','), once.reads);
+once = readOnce([1, 2, 3]);
+console.log(Array.from(once.o, x => x * 10).join(','), once.reads);
+once = readOnce([[1, 'a'], [2, 'b']]);
+console.log(new Map(once.o).get(2), once.reads);
+once = readOnce([4, 4, 5]);
+console.log(new Set(once.o).size, once.reads);
+once = readOnce([6, 7]);
+console.log([...once.o].join(','), once.reads);
+once = readOnce([8, 9]);
+let sum = 0;
+for (const x of once.o) sum += x;
+console.log(sum, once.reads);

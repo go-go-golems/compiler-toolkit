@@ -131,7 +131,12 @@ transitioning macro GetIteratorMethod(x: Object): Object {
 
 // GetIterator(x): x[Symbol.iterator](), which must be an object
 transitioning builtin GetIterator(x: Object): Object {
-  const method: Object = GetIteratorMethod(x);
+  return GetIteratorFromMethod(x, GetIteratorMethod(x));
+}
+
+// GetIteratorFromMethod(x, method): method called on x, for a caller that has read x[Symbol.iterator] already (an
+// accessor runs once: Array.from, the Map and Set constructors)
+transitioning builtin GetIteratorFromMethod(x: Object, method: Object): Object {
   if (!IsCallable(method)) deferred {
     ThrowTypeError(StringAdd(ToStringForMessage(x), " is not iterable"));
   }
@@ -166,18 +171,32 @@ transitioning macro IsArrayIterationUnchanged(a: JSArray): bool {
 // each value an iterable yields, appended to a list (IteratorStep and IteratorValue until done); mapFn (unless
 // undefined) called with each value and its index first (Array.from)
 transitioning builtin AppendIterated(list: JSArray, x: Object, mapFn: Object, thisArg: Object): void {
-  if (Is<JSArray>(x) && mapFn == UndefinedConstant()) {
-    const a: JSArray = UnsafeCast<JSArray>(x);
-    if (IsArrayIterationUnchanged(a)) {
-      let i: int32 = 0;
-      while (i < ArrayLengthInt(a)) {
-        ListPush(list, GetElement(a, i));
-        i = i + 1;
-      }
-      return;
-    }
+  if (mapFn == UndefinedConstant() && AppendUnchangedArray(list, x)) {
+    return;
   }
-  const it: Object = GetIterator(x);
+  AppendFromIterator(list, GetIterator(x), mapFn, thisArg);
+}
+
+// x's elements appended to list when x is an array whose iteration is unchanged (what iterating it would give, with no
+// user code run): true; otherwise false, nothing appended
+transitioning macro AppendUnchangedArray(list: JSArray, x: Object): bool {
+  if (!Is<JSArray>(x)) {
+    return false;
+  }
+  const a: JSArray = UnsafeCast<JSArray>(x);
+  if (!IsArrayIterationUnchanged(a)) {
+    return false;
+  }
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(a)) {
+    ListPush(list, GetElement(a, i));
+    i = i + 1;
+  }
+  return true;
+}
+
+// each value an iterator yields, appended to a list, through mapFn as AppendIterated says
+transitioning macro AppendFromIterator(list: JSArray, it: Object, mapFn: Object, thisArg: Object): void {
   const next: Object = GetProperty(it, "next");
   let k: int32 = 0;
   while (true) {
@@ -215,9 +234,12 @@ transitioning builtin ArrayFrom(closure: Object, receiver: Object, newTarget: Ob
   if (items == UndefinedConstant() || items == NullConstant()) deferred {
     ThrowTypeError(StringAdd(ToStringForMessage(items), " is not iterable (cannot read property Symbol(Symbol.iterator))"));
   }
+  // read once: an accessor's getter runs once, and its method is the one called
   const method: Object = GetProperty(items, SymbolIterator());
   if (method != UndefinedConstant() && method != NullConstant()) {
-    AppendIterated(a, items, mapFn, thisArg);
+    if (mapFn != UndefinedConstant() || !AppendUnchangedArray(a, items)) {
+      AppendFromIterator(a, GetIteratorFromMethod(items, method), mapFn, thisArg);
+    }
     return a;
   }
   const o: JSReceiver = ToObject(items);

@@ -330,3 +330,16 @@ moves in a block vs a list ("pass 61" both modes).
 - GitHub Actions on 8884438: test pass (1h10m7s), gb-firmware pass.
 - bling js016-before fetched (sources/timing/bling/js016-before.*); js016-after started from this worktree (pid
   2907383), 5 rounds.
+
+## Step 15 — bling's timed runs: no change
+
+- js016-after: "== done 12:21:47 exit 0"; state "before: load 1.39 1.49 1.61 … after: load 1.17 1.22 1.30; governor
+  performance; cpu7 3900000 kHz". Fetched to sources/timing/bling/; bling-before-after.md (scripts/12).
+- Geometric means × node, before → after: kernels ours 1.829 → 1.839, ours-pgo 1.486 → 1.477; programs ours 13.024
+  → 13.005, ours-pgo 6.236 → 6.207, ours-wasm 19.142 → 19.086. Every program within ±2 % (react-ssr ours 5136 →
+  5126 ms, picomatch-many ours 14565 → 14664 ms, semver-many ours-pgo 5392 → 5393 ms).
+- So the ±5–10 % per-program shifts of step 13 on uu are noise: uu ran both timed jobs at once while my checkpoint and
+  another agent's tests loaded the other cores; bling, idle, shows none. Run time is unchanged by this ticket, as the
+  design expected (the compiler's output differs only in the allocator's coalescing order).
+- PR #60's body updated (timing, checkpoint r3552, the a64 relaxation, follow-ups) with `gh api -X PATCH …/pulls/60`:
+  `gh pr edit 60 --body-file` failed with "GraphQL: Projects (classic) is being deprecated …".

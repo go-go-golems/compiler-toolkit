@@ -921,6 +921,76 @@ One gap: the derived-pointer check runs with the precise pass, before the optimi
 derived addresses than today's code, and the optimizer could in principle keep one live across a collecting call (by
 merging two address computations on opposite sides of a call). §6 adds the check after the optimizer.
 
+### 5.9 As built: guards at definitions, signatures from the static types (CTK-JS-014, 2026-12-09)
+
+CTK-JS-013 landed static number types (`numbers.ts`) and direct entries before this ticket's guarded code. Speculation
+is built on top of them, and three choices of §5.1–§5.4 changed in the building. D3 stands: a bailout is a jump into a
+cold generic region of the same function.
+
+**Two type maps.** `numberTypes` runs twice:
+
+- T0 is CTK-JS-013's static types, which are facts.
+- T1 is the same fixed point with a profile. An ign value whose T0 rule gives `number` or `any`, and whose profile says
+  narrower, is **narrowed** at its definition:
+  - result kinds only Smi give `int32`;
+  - only Smi and HeapNumber give `number`.
+  - A value without result feedback, such as a declared parameter, is narrowed from the operand feedback of its uses
+    instead: every use with operand feedback saw only Smis, or only numbers.
+  - Block parameters are never narrowed. They take the join of their incoming values, as in T0.
+
+  The set of narrowed values, G, is what needs a guard. T1 ⊑ T0 holds pointwise, so every conversion from the
+  speculative region to the generic one widens: int32 to float64 or tagged, float64 to tagged.
+
+**Guards at definitions.** §5.2 placed checks on operands, at each use. Here each value of G is guarded once, where it
+is defined, and every use after that sees the narrow representation.
+
+| what | the guard | bails |
+|---|---|---|
+| an arithmetic op whose T1 operands are int32 and whose result is narrowed to int32 | `checked_int32_*` (today's checked ops, CHECK_TESTS) | before the op, with its operands |
+| any other op in G | the op as T0 would compute it, then `checked_float64_to_int32`, `untag_int32` or `untag_float64` | after the op, with its result |
+| a declared parameter in G | the same conversion, at the function's entry | at the generic region's entry |
+
+`untag_int32` also accepts a HeapNumber that holds an int32 (§8.1). The function's guard is `bailout_state {to}`,
+which lists the live values and names the resume block. It replaces `frame_state {mode: resume}`: the tjs code is
+the same, and the target is a block of the same function, not an interpreter frame.
+
+**Signatures stay T0.** A direct entry's parameter and result representations come from T0, not T1, for two reasons:
+
+- A caller's generic region passes T0 values. It has nowhere to bail to, so it must not have to guard an argument.
+- A callee's generic region returns T0 values.
+
+What T1 knows about a call crosses the boundary as guards instead:
+
+- the callee narrows its parameters at entry;
+- the caller narrows the call's result after it, from the call slot's result kinds.
+
+§5.3's fib, with an int32 parameter and an int32 result in its signature, would need a guard on every generic path
+that reaches the boundary. These guards are cheaper and sound.
+
+**The generic region.** It is made only for the ign blocks that some resume block reaches.
+
+- Each of its blocks takes, as block parameters, the ign block's own parameters plus every ign value live into it, at
+  T0's representations. The region therefore needs no dominance from the speculative code: every value it uses is a
+  parameter, a constant (made again) or a parameter of the function.
+- A resume block takes the values live at its guard, at their T1 representations. It converts them to T0's,
+  translates the rest of the guard's ign block the T0 way, and leaves through that block's terminator into the
+  generic region.
+- Both kinds of block are marked `COLD`.
+
+**Not speculated (for now):**
+
+- functions with an exception handler (`catch_branch`). Splitting a block at a guard would separate its throwing ops
+  from the handler edge;
+- functions below the hotness threshold, or without feedback that narrows a value.
+
+*Alternatives considered:*
+
+- Guards on operands at each use (§5.2). This converts once per use, and a loop phi of a parameter and an int32 would
+  convert on every iteration.
+- T1 signatures. These are unsound for a generic caller, as above.
+- A generic region in dominance form, sharing the speculative region's values. A resume edge enters the region in the
+  middle, so a value of a dominating block may never have been computed on that path.
+
 ---
 
 ## 6. What it implies for mid and the backends, and what stays apps/js's

@@ -206,3 +206,55 @@ PR #54 still open (`gh pr view 54`: OPEN), so S2 has not started.
   holding an int32 before bailing out.
 - Noted for S2/S4: GVN of pure f64 operations in mid (mandel's `zr*zr`, `zi*zi`), and trace-repl's two-variant
   comparison to show each guarded-region change.
+
+## Step 5 — resumed after #54: merge, the "before" timings, S2's design as built, guards and generic regions
+
+The coordinator (verbatim): "PR #54 (CTK-JS-013) has merged into main as 142696c. Merge `origin/main` (a merge, not a
+rebase; regenerate `tools/gate/test/fixtures/plans.json` with `npm run -w tools/gate plans:update` if `.gate.d` changed
+on either side), then continue with S2, S4, S7 and the profile-dependent float64 work." With it: value numbering of
+pure f64 ops is not needed (mid's gvn already merges mandel's products once they are pure), gcd (x64 508 → 611 ms: `a`
+and `b` doubles, `float64_mod`'s test two saturating truncations) and collatz (3.0–3.7× V8: `x` a double phi) are mine;
+`2 * zr`, numbers through properties and elements and direct calls to escaping closures if cheap; the baseline is main
+after #54.
+
+- Merge of 142696c: conflicts in `whole.ts` (CTK-JS-013's two passes, untyped then typed, with the profile matched
+  once) and `whole.test.ts` (both `numbers` and `profiles` in WHOLE). `.gate.d` changed on main's side;
+  `plans:update` with my ticket's `.local` link present wrote a plans.json 7168 lines different from main's (it
+  records the linked `js/profiles` suite): regenerated with the link removed (`gate unlink`, `plans:update`: "19
+  cases, 131 families"), equal to main's, then relinked. Merge commit 16c958e.
+- "before" timings from merged main: `tools/bench-js/uu.sh ctk-js-014-uu-before --rounds 5 --builds
+  node,node-sparkplug,ours,ours-wasm` (uu job j3212; at its end 5 cores of other work: j3214 test/apps/js, j3220
+  ladder/js) and CTK-JS-008's `01-bling-bench-detached.sh start . js014 ctk-js-014-bling-before …`. Geometric mean of
+  ours/node run time: uu 1.432 (CTK-JS-013's after: 1.440), bling 1.177 (1.197). Saved in `sources/timing/`.
+- Read CTK-JS-013's `numbers.ts` (static types, an optimistic fixed point), `whole.ts` (direct entries, unboxed
+  conversions), `tjs.ts`'s unboxed ops. Its static types change S2's design in three places; written first into
+  CTK-JS-012 §5.9 ("As built"), before code, as the memory note on design changes asks:
+  - T0 (static) and T1 (with a profile) types; a narrowed value is guarded once where it is defined, not at each use;
+  - signatures stay T0's (a caller's generic region must not have to guard an argument; a callee's generic region
+    returns T0 values); what T1 knows crosses calls as guards (parameters at entry, results after the call);
+  - the generic region's blocks take every live-in ign value as a parameter, so a resume edge can enter it anywhere.
+- Built: `narrow.ts` (a profile's narrowing: result kinds of an op, operand kinds of a parameter's uses through the
+  block parameters it is passed to; hot functions without a handler); `numberTypes(…, {base, narrow, callTarget})`
+  (narrowed values with their unnarrowed types; signatures from the base); tjs ops `bailout_state {to}`,
+  `untag_int32`, `untag_float64`, `checked_float64_to_int32`, `check_closure {target}`; `wholeFunction` with two
+  regions (`ignLiveness`, resume blocks per guard, the generic region made on demand, both `COLD`); their lowering
+  (`bailIf` to the resume block; the checked ops with lower.ts's CHECK_TESTS; untag with a cold HeapNumber path that
+  accepts an int32 value); `--profile` for `tjs/mid/asm --whole` and `stages`; forced bailouts (`--bail all|SEED`,
+  `WholeOptions.bailouts`) and `adversarialProfile` (`profile wrong P smi|heapnumber|seed:N`).
+- First failures:
+  - the zsh loop over `"--profile $P/$k-*.profile.json --bail all"` printed `Node.js v24.18.0` for every bail variant:
+    `${=v}` splits but does not glob, so the file did not exist; rerun with the profiles copied to fixed names: all 24
+    runs (gcd, collatz, primes × bail all, 1, 2, 3 × mid, native) "same output as node".
+  - `doubles.js` with a profile of Smis only printed `1 -1` for `remainder(half(11), 2), remainder(-7, half(5))`
+    (node: `1.5 -2`): `remainder`'s parameters were narrowed, but `numberTypes` narrows a parameter lazily, when a
+    rule first reads it, and nothing in `remainder` read it before `wholeFunction` collected the narrowed values; the
+    parameter's use then converted the unguarded double with ToInt32. Fixed: every declared parameter's narrowing is
+    computed before the fixed point.
+- Toolkit, commit 7456584: x64's signed `trunc_sat` (i32 and i64) as one `cvtt*2si`, the NaN and high-side cases only
+  when it gives the integer indefinite (`cmp d, 1; jno`). The guards and `float64_mod`'s inline test use it in hot
+  loops. `apps/wasm/test/trunc-sat.test.ts`: the edges against the reference interpreter, natively, both builds (pass
+  in both checks modes; a planted wrong maximum fails it with `t32(2) = [7ffffffe]`).
+- Tests: `test/guarded.ts` with three files, `guarded-right` (own profile, and under gc stress), `guarded-wrong`
+  (Smis only, doubles only, seeded), `guarded-bailouts` (every guard failing, seeded failures under gc stress).
+  Measured: one variant of gcd is a compile of ~2.1 s, mid ~3.4 s, native ~5–6 s, wasm ~5.4 s (the runtime is in
+  every program), so the files run native only by default (wasm under TK_CHECKS) and split for the gate.

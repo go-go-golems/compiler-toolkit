@@ -539,6 +539,14 @@ compaction (readers would see holes). Both change more than T4.
 (ir.ts:495-497, :576, :674). They do not show in today's profiles; the build measures again after T1–T4 and only then
 decides between a per-block position index rebuilt lazily and a linked list.
 
+*Decided in the build (2026-12-10, build diary step 7):* after T1–T4 the crypto profile showed `_insert` (1.9 s self)
+and the allocator's `spillNode` copying a block's values to find the one after a spilled value (0.8 s). Neither a
+position index nor a linked list: each block remembers where its last position search ended, and `_indexOf` searches
+outward from there. A pass that walks a block and inserts or erases as it goes (legalize-mid's replacements, the
+allocator's stores and reloads) finds each place in a few steps; a random access costs what `indexOf` cost. Inserting a
+block parameter counts the leading parameters instead of copying them. And `Value.next` (public, 0.3.0): the value
+after one in its block, so a pass inserts after a value with `fn.builder(v.next)` without copying the block.
+
 **T6. `addBlock`'s name check** with a per-function set of block names (ir.ts:853).
 
 ### 6.2 mid (packages/mid)
@@ -596,6 +604,13 @@ postorder.
 
 **R8. The rest of x64/module.ts.** A map from function index to machine function instead of `x64.fns.find`;
 `checksInLoops` reuses the loops the emitter computes.
+
+**R9 (found in the build). Adjacency without a set of pairs.** `adjSet` held each edge as the number u·2^21 + v: not a
+small integer, so a heap number per lookup. `build` asks it at every instruction for every live value and every
+clobbered register, so a function of many calls (an inline cache's slow paths) made millions of them, and the GC
+time with them. Two nodes that are not precoloured are adjacent when one is in the other's adjacency list (a `Set` of
+small integers, kept already); a node and a precoloured register when a byte array of nodes × registers says so.
+The same answers: a coalesced node's entries stay but are never asked (every query names representatives).
 
 **Expected effect (estimate, to be measured):** each round's cost becomes O(V + E + M·d), V nodes, E edges, M moves, d
 the degree of a move's ends (the Briggs test); E is linear in the synthetic function and sparse in React. The

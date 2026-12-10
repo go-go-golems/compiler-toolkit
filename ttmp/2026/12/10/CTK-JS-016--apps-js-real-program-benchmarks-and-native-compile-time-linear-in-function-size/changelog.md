@@ -22,3 +22,15 @@
   any backwards compatibility that would make the design more elegant / streamlined / composable / consistent". The
   build's final verdict is one narrowed checkpoint (x86-64, the reached suites with a few real-world C suites); full
   testing is the coordinator's at integration.
+
+## 2026-12-10 (build)
+
+- P0/P1 (1cef6c6, 343a064): programs in tools/bench-js (11 with react-ssr), the Octane fetch, `bench.ts compile-time`,
+  allocate and emit timed apart; one native build function (`buildNative`) with mid's optimizer.
+- react-ssr fixed (3eab16e): Number.prototype.toFixed was missing in compiled code; added to the runtime, with a corpus
+  case.
+- P2 (dd08546, 60098f0): toolkit 0.3.0 — use removal O(1) (`uses` unordered), preds kept as edges change (in edge order),
+  cfgRevision only for control-flow changes, Lengauer-Tarjan dominators with O(1) dominates, linear loop nest,
+  addBlock's name counts.
+- P3/P4: legalize-mid and gcroots worklists; allocator R1–R9; T5 position search from a hint, `Value.next`; Q8's
+  collection counter.

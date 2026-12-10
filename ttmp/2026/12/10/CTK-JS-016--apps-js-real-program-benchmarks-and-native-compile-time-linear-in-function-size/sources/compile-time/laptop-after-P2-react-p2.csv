@@ -1,0 +1,3 @@
+program,ics,mid_values,capture,translate,compileWhole,optimizeMid,compileMid,cc,compileMid.legalize,compileMid.hoist,compileMid.vectorize,compileMid.unroll,compileMid.retdup,compileMid.select,compileMid.emit,compileMid.allocate
+rung/react,true,420956,293.9,317.9,7977.6,3717,45037,977.8,616.1,128.9,309.6,279.8,25.3,3683.8,896.3,39082.9
+rung/react,false,297537,301.8,229.3,3183.4,2684.5,11032.1,937.6,508.4,85.4,175.5,174.9,23.5,1877.7,534.9,7642.7

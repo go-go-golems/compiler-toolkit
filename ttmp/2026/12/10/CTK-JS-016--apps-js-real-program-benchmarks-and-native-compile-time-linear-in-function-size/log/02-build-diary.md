@@ -163,3 +163,55 @@ reads %9 before it is computed").
 Laptop, synthetic function after P2 (`compile-time --synthetic 32,64,128,256 --no-cc`, noisy): opt:gvn 14 / 88 /
 117 / 219 ms (k = 128 was 1340 before), slope 1.24; opt:simplify 824 ms at k = 128 (2147 before), slope still 1.84;
 allocate 1.86, licm 2.08, unswitch 2.03, hoist-v128 1.83, vectorize 1.69, unroll 1.56, emit 1.65.
+
+## Step 6 — P2 revised: incremental predecessors, Lengauer-Tarjan (60098f0)
+
+CPU profile of `compile-time --synthetic 256 --no-cc` after dd08546 (`--cpu-prof-interval 500`, the ticket's
+scripts/09-profile-top.mjs): `_predsOf` from simplify's `arms` 0.94 s self, `meet` (dominators from loops from
+ranges) 0.72 s; at k = 512 `meet` 2.68 s self (9.4 %). simplify changes the control flow between two `preds`
+questions, so the per-revision map was rebuilt per change; Cooper-Harvey-Kennedy's `meet` walks up the tree from each
+predecessor. Design-first: design-doc T1 revised (each block keeps a predecessor → edge-count map, updated where edges
+are made and unmade; order = order the edges were made, a 0.3.0 break), then the code; dominators became Lengauer and
+Tarjan with path compression (iterative). Tests: preds after random control-flow edits vs the filter over the blocks;
+idom vs the dataflow definition Dom(n) = {n} ∪ ⋂ Dom(preds) on random graphs. Toolkit "pass 60, fail 0" in both
+modes; mid "pass 76" both; backend "pass 13" both.
+
+Laptop synthetic after the revision (`--synthetic 64,128,256,512 --no-cc`): opt:simplify 56/77/154/300 ms (slope
+0.83), opt:gvn 15/25/51/102 (0.92), licm 1.01, unswitch 1.12, legalize 0.85, vectorize 0.81, unroll 1.08, allocate
+159/431/1393/5098 (1.67), emit 1.24.
+
+Laptop React after P2 (`compile-time --rungs react --ics both`): ICs on: compileWhole 7978, optimizeMid 3717 (was
+13021 on uu before), compileMid 45037, of which allocate 39083; ICs off: optimizeMid 2685, compileMid 11032, allocate
+7643. Slopes (ICs on): allocate 1.76, simplify 0.88, gvn 0.88, legalize 1.29. Saved as
+sources/compile-time/laptop-after-P2-*.
+
+## Step 7 — P3 and P4: mid and the allocator
+
+uu's before run arrived: `js016-ct-before` (343a064; timed job j3408, "at its start 0 cores of other work"), copied to
+sources/compile-time/js016-ct-before.*. Synthetic k = 1024, ICs on: simplify 248780 ms, gvn 154819, allocate 29455,
+emit 6863; crypto's compileWhole 94312 ms and its legalize-mid 12538 ms; React (ICs on) optimizeMid 13021, compileMid
+48123, allocate 37290.
+
+The allocator (profile at k = 512 after P2: decrementDegree 2.72 s self, enableMoves 0.71, coalesce 0.80):
+- R1 (decrementDegree enables the moves of m and its non-precoloured neighbours, no array), R4 (path compression),
+  R6 (spillParam and paramSpillable over B.preds, not every block), R7 (loops once per allocate; liveness order by an
+  index map, it was `postorder.map(indexOf)` and `order.includes`), R8 (a function-index map in x64/a64 module.ts),
+  pruneParams as a worklist backwards along the edges.
+  Synthetic (laptop) allocate at k = 512: 5098 → 1825 ms.
+- R3: worklists as `Fifo` (insertion-ordered, stamps, O(1) amortized `first`; same order as the Sets, so the same
+  decisions). R5: spill choice from a heap keyed (score, stamp), lazy re-scoring; a score that drops (combine) gets a
+  fresh entry. Briggs and George tests without building sets. React ICs on: allocate 27904 → 15606 ms.
+- R9 (found here): per-round debug logging (removed again) showed React's biggest functions with sparse graphs
+  (renderElement: 18636 nodes, 169678 edges, 2690 spilled in round 1) but 250–1400 ms per round: `adjSet` keys
+  u·2^21+v are heap numbers, made at every call's clobbers × live values. Replaced by the adjacency lists and a byte
+  array nodes × registers. React ICs on: allocate 12544 ms, slope 1.33 (was 39083, 1.76).
+
+mid: M3 (legalize-mid erases dead address chains by a worklist), M4 (gcroots' liveAcross a worklist of blocks; the SSA
+repair's positions from a per-block map). M1/M2 needed nothing more after T1/T2 (simplify 0.83, gvn 0.92 on the
+synthetic curve).
+
+T5 (design-first: the doc's T5 "decided in the build"): crypto profile (`--workloads crypto --ics on`) after the above:
+compileWhole 94312 → 6627 ms; `_insert` 1.9 s self; spillNode's `blk.values()` copy 0.84 s. Each block remembers where
+its last position search ended (`_indexOf`, outward from there); a parameter insert counts the leading parameters;
+public `Value.next` (guide §8, types test). spillNode stores at `w.next`. Toolkit test: random inserts, erasures and
+moves in a block vs a list ("pass 61" both modes).

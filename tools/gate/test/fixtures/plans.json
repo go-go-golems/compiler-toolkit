@@ -16969,7 +16969,7 @@
    "cores": 2,
    "upTo": 30,
    "batch": 1,
-   "minutes": 14,
+   "minutes": 9,
    "timeoutMin": 25,
    "items": "listed",
    "engine": null,

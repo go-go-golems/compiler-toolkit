@@ -466,3 +466,70 @@ program, are separate fixes the coordinator may ticket; not done in this branch.
   Wasm checks on went above 2 min (161–162 s for shares 4–6), so Wasm has 16 shares now (about 3 programs a file).
   The coordinator then asked for no measurement until the split is committed: the run timing the 16 Wasm files and
   the 30 stress files was stopped, to be run again after the commit.
+
+### Step 12, measured after the commit (bca41f8)
+
+The same laptop, three files at a time, load average 7.5 at the start and 6.7 at the end (8–9 in between; heavier than
+the first run). `time-one.sh FILE MODE` for the whole files, `time-gc.sh FILE` for the stress files (checks off,
+`--stack-size=4000 --test-concurrency=1`, peak RSS from `/usr/bin/time -f "maxrss %M"`). Every file passed.
+
+| file | tests | checks off | checks on |
+|---|---|---|---|
+| whole-wasm-1 | 2 | 32 s | 114 s |
+| whole-wasm-2 | 2 | 30 s | 113 s |
+| whole-wasm-3 | 3 | 35 s | 138 s |
+| whole-wasm-4 | 3 | 31 s | 127 s |
+| whole-wasm-5 | 3 | 29 s | 126 s |
+| whole-wasm-6 | 3 | 30 s | 124 s |
+| whole-wasm-7 | 3 | 30 s | 120 s |
+| whole-wasm-8 | 3 | 30 s | 129 s |
+| whole-wasm-9 | 3 | 31 s | 125 s |
+| whole-wasm-10 | 3 | 30 s | 127 s |
+| whole-wasm-11 | 3 | 31 s | 131 s |
+| whole-wasm-12 | 3 | 32 s | 135 s |
+| whole-wasm-13 | 3 | 32 s | 128 s |
+| whole-wasm-14 | 3 | 30 s | 126 s |
+| whole-wasm-15 | 3 | 31 s | 127 s |
+| whole-wasm-16 | 3 | 32 s | 130 s |
+
+| stress file | tests | checks off | peak RSS |
+|---|---|---|---|
+| gc-mixed-native | 10 | 44 s | 881 MB |
+| gc-mixed-wasm | 10 | 41 s | 1107 MB |
+| gc-native-1 | 3 | 48 s | 1222 MB |
+| gc-native-2 | 3 | 74 s | 1227 MB |
+| gc-native-3 | 3 | 35 s | 1211 MB |
+| gc-native-4 | 3 | 34 s | 1194 MB |
+| gc-native-5 | 3 | 34 s | 1704 MB |
+| gc-native-6 | 3 | 33 s | 1210 MB |
+| gc-native-7 | 3 | 30 s | 1713 MB |
+| gc-native-8 | 4 | 39 s | 1663 MB |
+| gc-native-9 | 4 | 37 s | 1219 MB |
+| gc-native-10 | 4 | 45 s | 2093 MB |
+| gc-native-11 | 3 | 34 s | 1714 MB |
+| gc-native-12 | 3 | 38 s | 1231 MB |
+| gc-native-13 | 3 | 36 s | 1301 MB |
+| gc-native-14 | 4 | 46 s | 2006 MB |
+| gc-wasm-1 | 3 | 37 s | 1048 MB |
+| gc-wasm-2 | 3 | 57 s | 1031 MB |
+| gc-wasm-3 | 3 | 25 s | 1528 MB |
+| gc-wasm-4 | 3 | 26 s | 1421 MB |
+| gc-wasm-5 | 3 | 27 s | 1547 MB |
+| gc-wasm-6 | 3 | 26 s | 1137 MB |
+| gc-wasm-7 | 3 | 27 s | 1310 MB |
+| gc-wasm-8 | 4 | 32 s | 1573 MB |
+| gc-wasm-9 | 4 | 27 s | 1745 MB |
+| gc-wasm-10 | 4 | 35 s | 1535 MB |
+| gc-wasm-11 | 3 | 28 s | 1426 MB |
+| gc-wasm-12 | 3 | 31 s | 1423 MB |
+| gc-wasm-13 | 3 | 28 s | 1426 MB |
+| gc-wasm-14 | 4 | 35 s | 1239 MB |
+
+Whole Wasm with checks on: 113–138 s for 3 programs a file at load 8 (the first run's 4-program files took 104–162 s at
+load up to 7.5); checks off 29–35 s. Stress: 1089 s in all, the largest file 74 s (gc-native-2, under contention), the
+highest peak 2093 MB (gc-native-10) and 2006 MB (gc-native-14), the rest 0.9–1.7 GB: kept at 14 shares.
+.gate.d/37-suites-js-gc.ts `minutes: 9` (1089 s at 2 jobs; uu runs up to 30 at once); plans.json regenerated.
+
+uu's per-file times before this split, from r3286's results.jsonl (records' `ms`): whole-1 … 10 took 160–228 s in
+either mode, gc.test.ts 193 s with checks on, generic-coverage-1/2/3 165/166/155 s and generic-optimized-2 154 s with
+checks on; those were the tail.

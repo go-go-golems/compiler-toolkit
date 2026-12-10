@@ -9,6 +9,6 @@
 - [x] Phase 2: elements kinds (six fast kinds, FixedDoubleArray, keyed paths, readers, elementkinds.js) (the `test` request dropped: the user's update of 2026-12-10)
 - [x] Phase 3: known built-ins called directly
 - [x] Phase 4: one-byte string search
-- [ ] Phase 5: string + and flattening
+- [x] Phase 5: string + and flattening
 - [ ] Phase 6: number to string without hardware division
 - [ ] Phase 7: timing after, narrowed checkpoint (x86-64 only, the user's update), GitHub Actions, PR description

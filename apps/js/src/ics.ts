@@ -11,7 +11,7 @@ import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { fieldOffset, runtimeClass } from './rtq/classes.ts';
 import { tagged, writeBarrier } from './rtq/gc.ts';
 import { STATE } from './image.ts';
-import { HEAP_NUMBER_MAP } from './rtq/heap.ts';
+import { HEAP_NUMBER_MAP, root } from './rtq/heap.ts';
 import type { Rt } from './rtq/lib.ts';
 
 type V = AnyValue;
@@ -610,5 +610,43 @@ export function lowerConstruct(rt: Rt, callee: V, newTarget: V, args: V[], threw
   rt.goto(done, receiver);
   rt.bind(missed);
   rt.goto(done, slow());
+  return rt.bind(done)[0];
+}
+
+/** a + b at a site whose profile saw strings alone added (CTK-JS-015 design-doc/01 §6.2): two non-empty one-byte strings
+ * of 13 or more code units together (StringAdd's ConsMinLength) are a ConsOneByteString allocated inline (map, hash 0,
+ * length, first, second); two other strings `add` (StringAdd); anything else `generic` (GenericAdd). A wrong profile
+ * costs the tests, never a bailout. */
+export function lowerStringAdd(rt: Rt, x: V, y: V, add: () => V, generic: () => V): V {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const done = rt.label('string_added', [T]);
+  const slow = rt.label('string_add_generic');
+  const call = rt.label('string_add_call');
+  rt.markCold(slow);
+  rt.branchOut(b['i32.or'](rt.isSmi(x), rt.isSmi(y)), slow);
+  const tx = rt.instanceType(x, fieldOffset('Map', 'instanceType'));
+  const ty = rt.instanceType(y, fieldOffset('Map', 'instanceType'));
+  const [s0, s1] = range('String');
+  rt.branchOut(b['i32.eqz'](b['i32.and'](rt.inRange(tx, s0, s1), rt.inRange(ty, s0, s1))), slow);
+  const [o0, o1] = range('OneByteString');
+  rt.branchOut(b['i32.eqz'](b['i32.and'](rt.inRange(tx, o0, o1), rt.inRange(ty, o0, o1))), call);
+  const lx = rt.loadInt32Field(x, fieldOffset('String', 'length'));
+  const ly = rt.loadInt32Field(y, fieldOffset('String', 'length'));
+  const n = b['i32.add'](lx, ly);
+  // an empty side (StringAdd gives the other), a short sum (a sequential copy) or one past the longest string: the call
+  rt.branchOut(b['i32.or'](b['i32.or'](b['i32.eqz'](lx), b['i32.eqz'](ly)), b['i32.or'](b['i32.lt_u'](n, rt.int32(13)), b['i32.gt_u'](n, rt.int32(536870888)))), call);
+  const size = fieldOffset('ConsOneByteString', 'second') + rt.tagging.fieldSize;
+  const at = rt.allocate(rt.int32(size));
+  rt.store({ addr: at, offset: 0 }, T, rt.taggedConst(root('ConsOneByteString')));
+  rt.store({ addr: at, offset: fieldOffset('Name', 'hashField') }, 'i32', rt.int32(0));
+  rt.store({ addr: at, offset: fieldOffset('String', 'length') }, 'i32', n);
+  rt.store({ addr: at, offset: fieldOffset('ConsOneByteString', 'first') }, T, x);
+  rt.store({ addr: at, offset: fieldOffset('ConsOneByteString', 'second') }, T, y);
+  rt.goto(done, rt.tagPointer(at));
+  rt.bind(call);
+  rt.goto(done, add());
+  rt.bind(slow);
+  rt.goto(done, generic());
   return rt.bind(done)[0];
 }

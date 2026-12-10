@@ -41,7 +41,7 @@ import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
 import { KNOWN_BY_WORK, knownBuiltinOf } from './known.ts';
 import type { KnownBuiltin } from './known.ts';
-import { lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
+import { lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
 import type { IcContext, StoredValue } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
@@ -233,6 +233,13 @@ const isCharCodeAt = (v: V): boolean => {
   const [callee, receiver] = v.args as V[];
   return v.args.length === 3 && callee.kind === 'get_named' && callee.attrs.key === 'charCodeAt' && callee.args[0] === receiver;
 };
+
+/** an add whose profile saw strings alone as its results, a string among its operands (CTK-JS-015 design-doc/01 §6.2) */
+function stringAddSite(access: Access, v: V): boolean {
+  if (!access.profiled) return false;
+  const s = feedbackOf(access.fp, v);
+  return !!s?.results?.length && s.results.every(r => r === 'string') && !!s.operands?.includes('string');
+}
 
 /** the known built-in a call may be (known.ts): Math.sqrt only of a number (its argument unboxed: converting another
  * value could call user code before the callee is known); not when a profile saw the site call others only */
@@ -589,6 +596,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if ((k === 'eq' || k === 'strict_eq') && tx === 'int32' && ty2 === 'int32') condition(v, b.int32_eq(i32v(x), i32v(y)));
       else if ((k === 'eq' || k === 'strict_eq') && isNum(tx) && isNum(ty2)) condition(v, b.float64_eq(f64(x), f64(y)));
       // ---- generic
+      else if (k === 'add' && access.ics && stringAddSite(access, v)) set(b.string_add(a(0), a(1)));
       else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
       else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
       else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
@@ -1300,6 +1308,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
       } else if (k === 'empty_object') {
         r = lowerEmptyObject(rt, w.ic);
+      } else if (k === 'string_add') {
+        r = lowerStringAdd(rt, a(0), a(1), () => builtin('StringAdd', a(0), a(1)), () => builtin('GenericAdd', a(0), a(1)));
       } else if (k === 'known_call') {
         // a known built-in (known.ts): the callee compared with its JSFunction; equal, the work directly (Math.sqrt's
         // f64.sqrt: to the fused untag_float64 guard when there is one, else boxed); otherwise the call

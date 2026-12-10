@@ -297,3 +297,22 @@ rest; a two-byte pattern in a one-byte subject is -1 at once (invariant 1); the 
   cut from the subject or random, `from` from -3 to past the end, every method; plus the empty-pattern edges):
   "same output as node" on wasm, wasm `--no-ics`, native. It goes into strfast.js (phase 6).
 - Whole programs (`strings,strmethods,text,regexpstrings,regexps,json`, wasm): "tests 32, pass 6, fail 0".
+
+Phase 4 committed as `cd1bf65`; pushed.
+
+## Step 9: Phase 5, string `+`
+
+GenericAdd's string cases, `string_add` from the profile with an inline ConsOneByteString, and WriteToFlat by leaves
+(design §6.2, as built).
+
+- A cons-string program (`$S/sf/cons.js`: `+=` chains of 0 to 300 characters with a two-byte character in the middle,
+  prepending chains, the sum of three chains, `+` of strings with -0, NaN, 1e21, true, null, an array, an object with
+  `toString`, numbers, two-byte strings, an empty side, and `t += i` 2000 times): "same output as node" on wasm,
+  wasm `--no-ics`, with its profile, with its profile under `--gc-interval 1 --verify-heap`, with the profile made wrong
+  (`smi`, `heapnumber`, `seed:4`), and native with its profile. `chain`'s optimized mid has the inline cons (16 lines
+  match `string_add|ConsOneByte`).
+- strbuild, numstr, strsearch (check sizes) with fresh profiles, native: "same output as node".
+- Whole programs (`strings,strmethods,text,numtext,format,json,inspect,coercions,regexpstrings,symbols`, wasm and
+  native): "tests 38, pass 20, fail 0".
+- bling's timing before is fetched (`01-bling-bench-detached.sh fetch ctk-js-015-bling-before $T/sources/timing`):
+  `sources/timing/ctk-js-015-bling-before.{md,json,csv,js.csv,out,state.txt}`.

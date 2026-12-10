@@ -309,6 +309,9 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // a known built-in's call (callee, receiver, its arguments: tagged, or Math.sqrt's float64): the built-in's work,
   // `work`, directly when the callee is it, else the call (CTK-JS-015 design-doc/01 §5, known.ts)
   ir.op('known_call', { args: '*', attrs: { work: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `known_call ${v.attrs.work} ${show(v)}` });
+  // a + b at a site whose profile saw strings alone added: an inline cons string for two one-byte strings, else
+  // StringAdd or GenericAdd (CTK-JS-015 design-doc/01 §6.2)
+  ir.op('string_add', { args: 2, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // `{}` of the `{}` map (a literal of at most four properties), allocated inline (CTK-JS-007)
   ir.op('empty_object', { args: 0, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });

@@ -717,6 +717,14 @@ nor our native backends can call.
   O(1).
 - Rebalancing ropes: flattening once, in place (the cons keeps the flat string), already bounds the cost.
 
+**As built (phase 5).** GenericAdd's typeswitch has the string cases (string + string, string + number, number +
+string) before its slow label. `string_add` (tjs) is chosen when the add slot's profile saw only strings as results and
+a string among the operands; its lowering (`lowerStringAdd`, ics.ts) tests both operands for strings, then for one-byte,
+and allocates the 32-byte ConsOneByteString inline when neither side is empty and the sum is from 13 to the longest
+string; other strings call StringAdd, anything else GenericAdd. `WriteToFlat` takes both halves of a cons string from
+one typeswitch, copies a sequential shorter half in place, and copies a sequential leaf with `MemoryCopy` when the
+widths agree (the chars of both widths are at offset 16), widening one code unit at a time otherwise.
+
 ### 6.3 Number to string
 
 **Decision: keep Ryu, and remove the hardware divisions.**
@@ -725,9 +733,11 @@ nor our native backends can call.
   uint64 with `Div10(x) = UMulHigh64(x, 0xCCCCCCCCCCCCCCCD) >> 3` and `x - 10 * Div10(x)`. This is exact for every
   uint64 (checked on 2 million random values and 2^64 - 1, diary step 6), and it is the form Ryu's reference
   implementation uses where division is slow. `UMulHigh64` exists (`conversions.rtq:32`, four 32 × 32 products).
-- `Int32ToString` writes two digits per step from a 200-byte "00".."99" table in the image, with the quotient by 100 as
-  `(x × 0x51EB851F) >> 37` in uint64 arithmetic. This is exact for every uint32 (checked on 50 million random values and
-  the boundaries, diary step 6).
+- `Int32ToString` writes two digits per step, with the quotient by 100 as `(x × 0x51EB851F) >> 37` in uint64
+  arithmetic. This is exact for every uint32 (checked on 50 million random values and the boundaries, diary step 6).
+  *Changed at the build (phase 6):* the two digits of the remainder r < 100 come from `t = (r × 205) >> 11` (exact for
+  r < 1029) and `r - 10t`, not from a 200-byte "00".."99" table: one multiply and a shift per pair, and no new image
+  object, extern and root for a table.
 - `'' + x` and `String(x)` reach `NumberToString` directly (§5, §6.2).
 
 **Alternatives.**

@@ -3,9 +3,12 @@
 // (int32) or only numbers (number). numberTypes takes it as `narrow` and records each narrowed value, which whole.ts then
 // guards where it is defined.
 //
-//   an op with result feedback   its result kinds: only smi → int32; only smi and heapnumber → number (from `any` only)
-//   a declared parameter         the operand kinds of its uses that have operand feedback (binary, unary and compare
-//                                slots; through the block parameters it is passed to), when there is at least one such
+//   an op with result feedback   its result kinds: only smi → int32 where an int32 pays (int32Pays: it reaches a
+//                                bitwise op, a remainder or a keyed access), else number from `any`; only smi and
+//                                heapnumber → number (from `any` only)
+//   a declared parameter, or a   the operand kinds of its uses that have operand feedback (binary, unary and compare
+//   context slot's value
+//   (no feedback of its own)     slots; through the block parameters it is passed to), when there is at least one such
 //                                use that ran: the same rule
 //   anything else                not narrowed (block parameters join their incoming values)
 //   a site that bailed out       not narrowed: the profile's `bailouts` (S7, counted by a compiled run) name the guard's
@@ -37,13 +40,47 @@ export interface Narrowing {
 }
 
 const only = (ks: readonly Kind[], allowed: readonly Kind[]): boolean => ks.length > 0 && ks.every(k => allowed.includes(k));
-/** the type kinds give, when narrower than t */
-const fromKinds = (ks: readonly Kind[] | undefined, t: NumType): NumType => {
+/** the type kinds give, when narrower than t: Smis only an int32 where an int32 pays (`int32Pays`), else a double */
+const fromKinds = (ks: readonly Kind[] | undefined, t: NumType, v: V): NumType => {
   if (!ks || (t !== 'number' && t !== 'any')) return t;
-  if (only(ks, ['smi'])) return 'int32';
+  if (only(ks, ['smi']) && int32Pays(v)) return 'int32';
   if (t === 'any' && only(ks, ['smi', 'heapnumber'])) return 'number';
+  if (t === 'any' && only(ks, ['smi'])) return 'number';
   return t;
 };
+
+/** the ops an int32 operand makes cheaper than a double: the bitwise ones (no ToInt32), the remainder (an integer
+ * division, not fmod), a keyed access's key */
+const INT32_USES = new Set(['bitand', 'bitor', 'bitxor', 'shl', 'sar', 'shr', 'bitnot', 'mod', 'get_keyed', 'set_keyed']);
+/** the ops through which an int32 stays one (the speculated arithmetic, a block parameter) */
+const INT32_CARRIERS = new Set(['add', 'sub', 'mul', 'inc', 'dec', 'neg', 'to_number', 'to_numeric']);
+
+/** Whether narrowing v to an int32 pays (CTK-JS-012 design-doc/01 §5.9): an unboxed double already computes without
+ * calls, so an int32 is worth its guard only where v is a remainder, or reaches, through arithmetic and block
+ * parameters, an op that is cheaper on int32s. A double that only meets calls, comparisons and other doubles stays one (fib: n - 1, a call's
+ * argument, compared, added). */
+const pays = new WeakMap<object, boolean>();
+function int32Pays(v: V): boolean {
+  const known = pays.get(v);
+  if (known !== undefined) return known;
+  // a remainder is itself cheaper on int32s (an integer division, not fmod)
+  if (v.kind === 'mod') return true;
+  const seen = new Set<V>();
+  const reaches = (x: V, depth: number): boolean => {
+    if (seen.has(x) || depth > 8) return false;
+    seen.add(x);
+    for (const u of x.uses as V[]) {
+      if (INT32_USES.has(u.kind)) return true;
+      if (INT32_CARRIERS.has(u.kind) && reaches(u, depth + 1)) return true;
+      for (const e of (u.edges ?? []) as { block: { params: V[] }; args: V[] }[])
+        for (let j = 0; j < e.args.length; j++) if (e.args[j] === x && reaches(e.block.params[j], depth + 1)) return true;
+    }
+    return false;
+  };
+  const r = reaches(v, 0);
+  pays.set(v, r);
+  return r;
+}
 
 const OPERAND_SLOTS = new Set(['binary', 'unary', 'compare']);
 
@@ -85,13 +122,13 @@ export function profileNarrowing(module: ModuleOf<IgnIR>, match: ProfileMatch | 
     if (t !== 'number' && t !== 'any') return t;
     const fp = profiles.get(v.fn?.name);
     if (!fp || failed.has(siteOf(v))) return t;
-    if (v.kind === 'param') {
-      if (!params.has(v)) return t;
-      return fromKinds(useKinds(fp, v), t);
+    if (v.kind === 'param' || v.kind === 'ctx_get') {
+      if (v.kind === 'param' && !params.has(v)) return t;
+      return fromKinds(useKinds(fp, v), t, v);
     }
     const s = feedbackOf(fp, v);
     if (!s || s.count === 0 || s.kind === 'compare' || s.kind === 'test') return t;
-    return fromKinds(s.results, t);
+    return fromKinds(s.results, t, v);
   };
   const byKey = new Map(module.fns.map(f => [f.meta.key as string, f.name]));
   const callTarget = (c: V): string | null => {

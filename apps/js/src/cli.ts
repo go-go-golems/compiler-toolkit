@@ -31,7 +31,8 @@
 //                                      prints the profile as text, writes it as ctk-js-profile/1 with -o
 //   profile show P.json …              profiles as text; `profile merge A.json B.json … -o C.json` merges runs
 //   --profile P.json                   (run --whole, tjs/mid/asm --whole, stages) compile with a profile: the values it
-//                                      narrows are speculated, with guards and a generic region (CTK-JS-012 §5.9);
+//                                      narrows are speculated, with guards and a generic region (CTK-JS-012 §5.9;
+//                                      $CTK_JS_PROFILE when --profile is not given);
 //                                      run's --stats says how it matched; --bail all|SEED makes every guard, or about
 //                                      one in three, fail (a test of the bailouts); --count-bailouts counts each
 //                                      guard's failures (S7) and prints them, with -o Q.json the profile and them merged,
@@ -123,7 +124,8 @@ if (cmd === 'bytecode') {
   /** the collector's options (CTK-JS-005): a collection at every N-th allocation, the heap verifier around each */
   /** --profile P.json: the profile to compile with (CTK-JS-014) */
   const profileOpt = () => {
-    const file = value('--profile');
+    // $CTK_JS_PROFILE: the profile when --profile is not given (trace-repl's ctk captures run `stages` without flags)
+    const file = value('--profile') ?? process.env['CTK_JS_PROFILE'];
     const bail = value('--bail');
     return {
       ...(file ? { profile: readProfile(readFileSync(file, 'utf8')) } : {}),

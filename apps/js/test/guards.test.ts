@@ -68,7 +68,7 @@ test("narrowing: only number and any narrow, never past the profile's kinds; a s
   }
 });
 
-test("profiles.js's own profile: square's k * k, which passed 2^31 in training, stays a double; half's x / 2 too; callTwo, called 3 times, is below HOT; made hot, its monomorphic calls are guarded", () => {
+test("profiles.js's own profile: square's k * k, which passed 2^31 in training, stays a double; half's x / 2 too; an int32 only where it pays; callTwo, called 3 times, is below HOT; made hot, its monomorphic calls are guarded", () => {
   const module = load('profiles');
   const own = train(module, 'profiles');
   const { tjs } = speculateWhole(module, { profile: own });
@@ -77,10 +77,13 @@ test("profiles.js's own profile: square's k * k, which passed 2^31 in training, 
   assert.ok(!ops('square').some(guarded));
   assert.ok(!ops('half').some(guarded));
   assert.ok(!ops('callTwo').some(guarded));
-  // with a profile of Smis only, the product is an int32, checked
+  // with a profile of Smis only: square's product, returned, stays a double (an int32 would not pay: int32Pays); the
+  // call's result in squares, whose remainder an int32 makes an integer division, is guarded to one
   const { tjs: smi } = speculateWhole(module, { profile: adversarialProfile(own, ['smi']) });
-  assert.ok((smi.fns.find(f => f.name === 'square')!.values() as V[]).some(v => v.kind === 'checked_int32_mul'));
-  assert.equal((smi.fns.find(f => f.name === 'callTwo')!.values() as V[]).filter(v => v.kind === 'check_closure').length, 2);
+  const smiOps = (fn: string) => (smi.fns.find(f => f.name === fn)!.values() as V[]).map(v => v.kind);
+  assert.ok(!smiOps('square').some(guarded));
+  assert.ok(smiOps('squares').includes('checked_float64_to_int32'));
+  assert.equal(smiOps('callTwo').filter(k => k === 'check_closure').length, 2);
 });
 
 test('the two regions: each guard names a resume block of its function that takes its state\'s values; resume and generic blocks are cold; without a profile there are none', () => {

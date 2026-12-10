@@ -686,7 +686,7 @@ build.runs('opt');                  // 2
 - **Checks are passes.** `verifySSA` is a pass like `dce`. The toolkit does not run it between steps; the author
   places it where wanted (example 9). Analysis results guard themselves instead: reading a stale one throws.
 - **Analyses depend on a revision, not on declared invalidation.** Every change bumps a function's `revision`; changes
-  to blocks and terminators also bump its `cfgRevision`. An analysis says which of the two it depends on. No list of
+  to the control flow also bump its `cfgRevision` (since 0.3.0 not a change of a terminator's operands, see below). An analysis says which of the two it depends on. No list of
   preserved analyses has to be maintained.
 - **Rule sets are values, and drivers are separate.** The greedy driver exists. An equality-saturation driver can take
   the same sets (example 12).
@@ -710,6 +710,18 @@ build.runs('opt');                  // 2
   values of another IR, often several per source value, so data about a value would not describe any one of them; a
   value is reached from its lowered values through provenance instead. Copying the entries in `tk.lower` saves every
   lowering from having to know which side tables exist. Clones copy both kinds, since a clone is the same IR.
+- **No query costs the size of the function** (added 2026-12-10, CTK-JS-016, 0.3.0). A pass asks the toolkit per
+  value, per block or per edge, so each answer must be O(1) or close: `Block.preds` reads a map the function keeps per
+  control-flow revision (and block order), not a filter over every block; `cfgRevision` moves only when the control
+  flow does (a block added, removed, a terminator made, erased, moved, replaced, an edge given another target), not on
+  a terminator's operands; `dominators` keeps children lists and pre- and postorder numbers, so `dominates` is two
+  comparisons; `loops` builds the nest from the headers, and `of`/`depthOf` read each block's innermost loop; a use
+  remembers where it sits in its operand's use list, so removing it is a swap with the last entry. That last one has a
+  visible cost: **`uses` is in no particular order** (before 0.3.0 it was in creation order). Keeping creation order
+  would need a linked list of uses, more code and memory for an order no pass should depend on; a pass that wants "the
+  first use" in some order chooses it (by block position, say). The measurements that led here: a register allocator
+  and mid's simplify, gvn and legalization, quadratic in function size through these queries (CTK-JS-016 design-doc/01
+  §5).
 - **Plain ES modules, no dependencies.** The toolkit must also run on the ESP32-P4 under QuickJS, and it does, with
   the P4's 56 KB stack.
 

@@ -104,16 +104,37 @@ export function dominators(view: any, opts: { root?: unknown } = {}): Dominators
       }
     }
   }
-  const dominates = (a: unknown, b: unknown) => {
-    for (let x: unknown = b; x !== undefined; ) {
-      if (x === a) return true;
-      const p = idom.get(x);
-      if (p === x) return false;
-      x = p;
+  // the tree's children lists, in reverse postorder, and its pre- and postorder numbers: dominates(a, b) in O(1)
+  // (CTK-JS-016 T2), children(n) without a walk over every node
+  const kids = new Map<unknown, unknown[]>();
+  for (const n of rpo) kids.set(n, []);
+  for (const n of rpo) if (n !== entry && idom.has(n)) kids.get(idom.get(n))!.push(n);
+  const pre = new Map<unknown, number>(),
+    post = new Map<unknown, number>();
+  if (entry !== undefined) {
+    let clock = 0;
+    const stack: [unknown, number][] = [[entry, 0]];
+    pre.set(entry, clock++);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const ks = kids.get(top[0])!;
+      if (top[1] < ks.length) {
+        const c = ks[top[1]++];
+        pre.set(c, clock++);
+        stack.push([c, 0]);
+      } else {
+        post.set(top[0], clock++);
+        stack.pop();
+      }
     }
-    return false;
+  }
+  const dominates = (a: unknown, b: unknown) => {
+    if (a === b) return true;
+    const pa = pre.get(a),
+      pb = pre.get(b);
+    return pa !== undefined && pb !== undefined && pa <= pb && post.get(b)! <= post.get(a)!;
   };
-  const children = (n: unknown) => [...idom].filter(([c, p]) => p === n && c !== n).map(([c]) => c);
+  const children = (n: unknown) => (kids.get(n) ?? []).slice();
   return {
     idom,
     rpo,
@@ -201,7 +222,12 @@ export interface Loops<N> {
   depthOf(block: N): number;
 }
 
-/** natural loops, one per header (all its latches), innermost first. An analysis on the control flow (on: 'cfg'). */
+/**
+ * natural loops, one per header (all its latches), innermost first. An analysis on the control flow (on: 'cfg'). In
+ * O(B + E + the loops' bodies): a loop's parent is the smallest larger loop that holds its header (natural loops of
+ * different headers are disjoint or nested), its depth one more than its parent's, and of(block) and depthOf(block)
+ * read the innermost loop of each block (CTK-JS-016 T3).
+ */
 export function loops<N>(view: GraphView<N>): Loops<N>;
 export function loops(fn: Fn<any>): Loops<Block<any>>;
 export function loops(view: any): Loops<unknown> {
@@ -246,13 +272,19 @@ export function loops(view: any): Loops<unknown> {
     } as Loop<unknown>);
   }
   all.sort((a, b) => a.body.length - b.body.length);
-  for (const l of all)
-    l.depth = all.filter(o => o.body.length > l.body.length && l.body.every(b => o.body.includes(b))).length + 1;
+  // outermost first: each block's innermost loop so far is the smallest loop seen yet that holds it
+  const innermost = new Map<unknown, Loop<unknown>>();
+  for (let i = all.length - 1; i >= 0; i--) {
+    const l = all[i];
+    const parent = innermost.get(l.header);
+    l.depth = parent ? parent.depth + 1 : 1;
+    for (const b of l.body) innermost.set(b, l);
+  }
   return {
     all,
     innermostFirst: () => [...all],
-    of: block => all.find(l => l.body.includes(block)) ?? null,
-    depthOf: block => all.filter(l => l.body.includes(block)).length,
+    of: block => innermost.get(block) ?? null,
+    depthOf: block => innermost.get(block)?.depth ?? 0,
   };
 }
 loops.on = 'cfg' as const;

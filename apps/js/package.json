@@ -25,7 +25,7 @@
     "node22": "node --conditions=ctk-source tools/node22.ts"
   },
   "dependencies": {
-    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/compiler-toolkit": "0.3.0",
     "@go-go-golems/ctk-backend": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-wasm": "0.1.0",

@@ -575,7 +575,7 @@ A value is an instance of an op. What it has:
 | `kind`, `op`, `spec`, `ir` | the op's name, the op, its spec, its IR |
 | `args`, `arg(i)` | the argument values; `arg(i)` throws for an index out of range |
 | `attrs`, and one getter per attribute | the attributes: `v.attrs.value`, or `v.value` |
-| `uses` | the values that use this one (a value used twice by one user is listed twice) |
+| `uses` | the values that use this one, in no particular order (a value used twice by one user is listed twice; since 0.3.0 removing a use moves the last one into its place, so the order is not the order the uses were made in) |
 | `block`, `fn` | where it is |
 | `id`, `name`, `ref` | its number (`null` without a result), its name, and how it prints as an argument (`%name`, `%id`, or the op name without a result) |
 | `hasResult` | whether it defines a result |
@@ -998,8 +998,10 @@ An analysis is a named function of a function: `tk.analysis(name, fn => result, 
 its JavaScript name names it. `f.get(analysis)` computes the result on the first call and returns the cached result
 until the function changes.
 
-Changes are counted, not declared. Every mutation increments `f.revision`. Adding a block, and any mutation of a
-terminator, also increments `f.cfgRevision`. An analysis made with `{ on: 'cfg' }` (a plain function: with a property
+Changes are counted, not declared. Every mutation increments `f.revision`. A change of the control flow also
+increments `f.cfgRevision`: adding or removing a block, making, erasing, moving or replacing a terminator, and giving an
+edge another target (`setEdge`). Changing a terminator's operands, its edges' arguments or its attributes does not
+(before 0.3.0 any change of a terminator did). An analysis made with `{ on: 'cfg' }` (a plain function: with a property
 `on = 'cfg'`) depends only on the control flow, so it is recomputed only when `cfgRevision` moves; others are
 recomputed when `revision` moves. `tk.std.dominators` and `tk.std.loops` are `on: 'cfg'`. No pass has to say which
 analyses it preserves.
@@ -1188,10 +1190,12 @@ view is `f.graph`.
   the edges `{ from, to }` that go back to a node on the walk's stack.
 - `tk.std.dominators(view, { root })`: `{ idom, rpo, dominates(a, b), children(n), idomOf(n) }`, by the
   Cooper-Harvey-Kennedy algorithm. `idom` is a `Map`; the entry is its own immediate dominator there, and `idomOf`
-  returns `null` for it.
+  returns `null` for it. `dominates` takes constant time (the tree's pre- and postorder numbers); `children` returns a
+  copy of the node's list, in reverse postorder. A node the entry does not reach dominates only itself.
 - `tk.std.loops(view)`: natural loops, one per header: `{ all, innermostFirst(), of(block), depthOf(block) }`. A loop
   has `header`, `latches`, `body`, `exits`, `preheader` (the single outside predecessor, if it has only one successor;
-  else `null`), `depth`, `contains(blockOrValue)`, and, for a function, `values()`.
+  else `null`), `depth`, `contains(blockOrValue)`, and, for a function, `values()`. Its cost is the graph's size plus
+  the loops' bodies; `of` and `depthOf` take constant time.
 - `tk.std.scc(view)`: the strongly connected components (Tarjan), each after every component it reaches: callees
   before callers.
 
@@ -1945,7 +1949,7 @@ an editable copy`.
 | `get(analysis)` | the analysis' result for this revision (section 9) |
 | `apply(pass)` | applies a pass; returns the function |
 | `graph` | the block graph as a view `{ nodes, entry, succ }` |
-| `revision`, `cfgRevision` | change counters (section 9) |
+| `revision`, `cfgRevision` | change counters (section 9): every change; a change of the control flow |
 | `nextId` | the id the next value with a result takes |
 | `module`, `name`, `ir`, `expr`, `root`, `meta` | the module (`null` for an expression graph); its name; its IR; whether it is an expression graph; an expression graph's root; free data |
 | `toString()`, `print()` | its text; print it and return the function |
@@ -1956,7 +1960,7 @@ an editable copy`.
 |---|---|
 | `values()` | its values, in order |
 | `terminator` | its last value if that is a terminator, else `null` |
-| `succs`, `preds` | the blocks its terminator goes to; the blocks whose terminators go to it |
+| `succs`, `preds` | the blocks its terminator goes to; the blocks whose terminators go to it, each once, in block order (a copy; from a map the function keeps until its control flow or block order changes) |
 | `phis`, `params` | its phis; its parameters (`tk.frag.edges`) |
 | `to(...args)` | an edge to this block, passing `args` to its parameters (`tk.frag.edges`) |
 | `fn`, `name` | its function, its name |

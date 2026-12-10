@@ -349,10 +349,49 @@ function newValue(op: Op, fields: Record<string, unknown>): Value<any> {
       _history: [],
       _erased: false,
       _cloneOf: null,
+      _useAt: [],
+      _useSlot: [],
     },
     fields,
   );
   return strict(raw, valueWhat);
+}
+
+/**
+ * Use lists with O(1) removal (CTK-JS-016 design-doc/01 §6.1 T4): each argument slot of a user remembers where its use
+ * sits in the argument's `uses` (`_useAt`), and each entry of `uses` which slot of its user it is (`_useSlot`). Removing
+ * a use moves the last entry into its place, so `uses` is in no particular order (toolkit 0.3.0).
+ */
+export function addUse(v: Value<any>, user: Value<any>, slot: number): void {
+  user._useAt[slot] = v.uses.length;
+  v.uses.push(user);
+  v._useSlot.push(slot);
+}
+/** remove the use of `user`'s argument `slot` (still `user.args[slot]`) from that argument's use list */
+export function removeUse(user: Value<any>, slot: number): void {
+  const v = user.args[slot];
+  const k = user._useAt[slot];
+  if (checks() && (v.uses[k] !== user || v._useSlot[k] !== slot))
+    throw new TkError(`${user.ref} (${user.kind}): its use of ${v.ref} at argument ${slot} is not where it was recorded`);
+  const last = v.uses.length - 1;
+  if (k !== last) {
+    const u = v.uses[last],
+      s = v._useSlot[last];
+    v.uses[k] = u;
+    v._useSlot[k] = s;
+    u._useAt[s] = k;
+  }
+  v.uses.pop();
+  v._useSlot.pop();
+}
+/** remove the uses of `user`'s arguments from `from` on (before the arguments array changes shape) */
+export function removeUsesFrom(user: Value<any>, from: number): void {
+  for (let i = from; i < user.args.length; i++) removeUse(user, i);
+}
+/** add the uses of `user`'s arguments from `from` on (after the arguments array changed shape) */
+export function addUsesFrom(user: Value<any>, from: number): void {
+  user._useAt.length = user.args.length;
+  for (let i = from; i < user.args.length; i++) addUse(user.args[i], user, i);
 }
 
 /**
@@ -366,7 +405,7 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   declare op: Op;
   declare args: Val<S>[];
   declare attrs: A;
-  /** the values that use this one */
+  /** the values that use this one, in no particular order (a value used twice by one user is listed twice) */
   declare uses: Val<S>[];
   declare block: Block<S> | null;
   declare fn: Fn<S>;
@@ -382,6 +421,10 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   declare _history: HistoryEntry[];
   declare _erased: boolean;
   declare _cloneOf: Value<any> | null;
+  /** per argument slot: where this value's use of it sits in that argument's `uses` (addUse) */
+  declare _useAt: number[];
+  /** per entry of `uses`: which argument slot of its user it is */
+  declare _useSlot: number[];
   get kind(): OpNames<S> {
     return this.op.name as OpNames<S>;
   }
@@ -522,10 +565,10 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   }
   setArg(i: number, v: Value<S>): this {
     this.fn._writable();
-    const old = this.arg(i);
-    old.uses.splice(old.uses.indexOf(this as any), 1);
+    this.arg(i);
+    removeUse(this, i);
     this.args[i] = v as Val<S>;
-    v.uses.push(this as any);
+    addUse(v, this, i);
     const by = currentBy();
     this._history.push({ by, what: `arg ${i} set to ${v.ref}` });
     this.fn._log(by, 'set-arg', this);
@@ -535,7 +578,9 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
     this.fn._writable();
     if (this.args.length !== 2)
       throw new TypeError(`swapArgs: ${this.ref} (${this.kind}) has ${this.args.length} args, not 2`);
+    removeUsesFrom(this, 0);
     this.args.reverse();
+    addUsesFrom(this, 0);
     const by = currentBy();
     this._history.push({ by, what: 'args swapped' });
     this.fn._log(by, 'set-arg', this);
@@ -563,16 +608,13 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   _swapArg(old: Value<any>, nu: Value<any>): void {
     for (let i = 0; i < this.args.length; i++)
       if (this.args[i] === old) {
+        removeUse(this, i);
         this.args[i] = nu as Val<S>;
-        old.uses.splice(old.uses.indexOf(this as any), 1);
-        nu.uses.push(this as any);
+        addUse(nu, this, i);
       }
   }
   _detach(by: string, why: string): void {
-    for (const a of this.args) {
-      const k = a.uses.indexOf(this as any);
-      if (k >= 0) a.uses.splice(k, 1);
-    }
+    removeUsesFrom(this, 0);
     if (this.block) this.block._values.splice(this.block._values.indexOf(this), 1);
     else if (this.fn.expr) this.fn._exprValues.splice(this.fn._exprValues.indexOf(this), 1);
     this._erased = true;
@@ -625,13 +667,23 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
 // ------------------------------------------------------------------ blocks, functions, modules
 export class Block<S extends Shape = any> {
   declare fn: Fn<S>;
-  declare name: string;
+  declare _name: string;
   declare _values: Val<S>[];
   constructor(fn: Fn<S>, name: string) {
     this.fn = fn;
-    this.name = name;
+    this._name = name;
+    fn._nameBlock(name, 1);
     this._values = [];
     return strict(this, t => `block ${t.name}`);
+  }
+  /** its name, unique in its function as addBlock gives it (a rename keeps the function's set of names) */
+  get name(): string {
+    return this._name;
+  }
+  set name(n: string) {
+    this.fn._nameBlock(this._name, -1);
+    this._name = n;
+    this.fn._nameBlock(n, 1);
   }
   values(): Val<S>[] {
     return [...this._values];
@@ -647,8 +699,9 @@ export class Block<S extends Shape = any> {
   get succs(): Block<S>[] {
     return this.terminator?.targets ?? [];
   }
+  /** the blocks whose terminators go to this one, each once, in the function's block order (a copy) */
   get preds(): Block<S>[] {
-    return this.fn.blocks.filter(b => b.succs.includes(this));
+    return this.fn._predsOf(this).slice();
   }
   /** the leading values of one kind (_insert keeps a block's parameters, and its phis, first) */
   _leading(kind: string): Val<S>[] {
@@ -728,6 +781,11 @@ export class Fn<S extends Shape = any> {
   /** whatever a frontend keeps about the function (return count, flags, …) */
   declare meta: Record<string, any>;
   declare _cache: Map<unknown, { rev: number; result: unknown }>;
+  /** each block's predecessors (Block.preds), made once per control-flow revision and block order (T1) */
+  declare _preds: Map<Block<S>, Block<S>[]> | null;
+  declare _predsRev: number;
+  /** how many blocks have each name (addBlock's uniqueness check, T6) */
+  declare _blockNames: Map<string, number>;
   constructor(module: Module<S> | null, name: string, ir: IR<S>, expr: boolean) {
     this.module = module;
     this.name = name;
@@ -743,6 +801,9 @@ export class Fn<S extends Shape = any> {
     this.nextId = 0;
     this.meta = {};
     this._cache = new Map();
+    this._preds = null;
+    this._predsRev = -1;
+    this._blockNames = new Map();
     return strict(this, t => (t.expr ? 'expression graph' : `function ${t.name}`));
   }
   static _expression<S extends Shape>(ir: IR<S>): Fn<S> {
@@ -751,9 +812,34 @@ export class Fn<S extends Shape = any> {
   _writable(): void {
     this.module?._writable();
   }
+  _nameBlock(name: string, d: number): void {
+    const n = (this._blockNames.get(name) ?? 0) + d;
+    if (n > 0) this._blockNames.set(name, n);
+    else this._blockNames.delete(name);
+  }
+  /** a block's predecessors, from a map made in one pass over the blocks when the control flow or the order changed */
+  _predsOf(b: Block<S>): Block<S>[] {
+    if (!this._preds || this._predsRev !== this.cfgRevision) {
+      const m = new Map<Block<S>, Block<S>[]>();
+      for (const x of this.blocks) m.set(x, []);
+      for (const x of this.blocks) {
+        const ss = x.succs;
+        for (let i = 0; i < ss.length; i++) {
+          const s = ss[i];
+          // each predecessor once, however many of its edges go to the block
+          if (ss.indexOf(s) === i) m.get(s)?.push(x);
+        }
+      }
+      this._preds = m;
+      this._predsRev = this.cfgRevision;
+    }
+    return this._preds.get(b) ?? [];
+  }
   _log(by: string, what: string, value?: Value<any>): void {
     this.revision++;
-    if (what === 'block' || (value && value.op.terminator)) this.cfgRevision++;
+    // the control flow: blocks added or removed, a terminator made, erased, moved or replaced, an edge given another
+    // target; not a terminator's operands or attributes
+    if (what === 'block' || what === 'set-edge' || (value && value.op.terminator && (what === 'create' || what === 'erase' || what === 'move' || what === 'replace'))) this.cfgRevision++;
     if (this.module) {
       this.module.revision++;
       this.module.log.push({ fn: this.name, by, what, value });
@@ -774,7 +860,7 @@ export class Fn<S extends Shape = any> {
       _origin: [...(place.origin ?? [])],
       _history: [{ by, what: 'created' }],
     });
-    for (const a of v.args) a.uses.push(v);
+    addUsesFrom(v, 0);
     if (place.block) place.block._insert(v, place.before);
     else if (this.expr) this._exprValues.push(v as Val<S>);
     else if (op.name !== 'param') throw new TkError(`no current block to put ${op.name} in: b.at(block) first`);
@@ -828,6 +914,7 @@ export class Fn<S extends Shape = any> {
     }
     this.eraseAll([...set].flatMap(b => b._values));
     this.blocks = this.blocks.filter(b => !set.has(b));
+    for (const b of set) this._nameBlock(b.name, -1);
     this._log(currentBy(), 'block');
     return set.size;
   }
@@ -840,6 +927,8 @@ export class Fn<S extends Shape = any> {
       throw new TkError(`orderBlocks: not an order of the blocks of ${this.name}`);
     if (blocks[0] !== this.entry) throw new TkError(`orderBlocks: the entry ${this.entry.name} must stay first`);
     this.blocks.splice(0, this.blocks.length, ...blocks);
+    // predecessors are listed in block order
+    this._preds = null;
     this._log(currentBy(), 'order');
     return this;
   }
@@ -850,7 +939,7 @@ export class Fn<S extends Shape = any> {
   addBlock(name?: string | null, at: { before?: Block<S>; after?: Block<S> } = {}): Block<S> {
     this._writable();
     let n = name ?? `b${this.blocks.length}`;
-    while (this.blocks.some(b => b.name === n)) n += "'";
+    while (this._blockNames.has(n)) n += "'";
     const b = new Block<S>(this, n);
     const ref = at.before ?? at.after;
     if (ref === undefined) this.blocks.push(b);
@@ -951,7 +1040,7 @@ export class Fn<S extends Shape = any> {
       }
     for (const [v, c] of map) {
       c.args = v.args.map(a => map.get(a)!);
-      for (const a of c.args) a.uses.push(c);
+      addUsesFrom(c, 0);
       c.targets = v.targets ? v.targets.map(t => bmap.get(t)!) : null;
       c.incomingBlocks = v.incomingBlocks ? v.incomingBlocks.map(t => bmap.get(t)!) : null;
       c.edgeArgc = v.edgeArgc ? [...v.edgeArgc] : null;

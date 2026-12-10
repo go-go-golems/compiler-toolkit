@@ -2,7 +2,7 @@
 // machine IRs (registers and assembly templates). Each is an ordinary tk.fragment: an IR takes what it needs with
 // .use(...). Each one's type says the ops it defines and the members it adds, so an IR that uses it gets them typed.
 
-import { Fragment } from './ir.ts';
+import { Fragment, addUse, addUsesFrom, removeUsesFrom } from './ir.ts';
 import type { Block, Builder, Value } from './ir.ts';
 import { TkError } from './diag.ts';
 import { currentBy } from './context.ts';
@@ -84,7 +84,7 @@ export const ssa: Fragment<SsaShape> = new Fragment('ssa')
       if (v.fn !== this.fn) throw new TkError(`incoming: ${v.ref} belongs to another function`);
       this.args.push(v);
       this.incomingBlocks!.push(block);
-      v.uses.push(this);
+      addUse(v, this, this.args.length - 1);
       this.fn._log(currentBy(), 'set-arg', this);
       return this;
     },
@@ -243,14 +243,17 @@ export const edges: Fragment<EdgesShape> = new Fragment('edges')
       if (!(k >= 0 && k < targets.length)) throw new TypeError(`${this.kind} has ${targets.length} edges: no edge ${k}`);
       let at = this.own.length;
       for (let i = 0; i < k; i++) at += argc[i];
-      const old = this.args.splice(at, argc[k], ...e.args);
-      for (const o of old) o.uses.splice(o.uses.indexOf(this), 1);
-      for (const a of e.args) a.uses.push(this);
+      // the arguments after `at` move: their uses are recorded again (addUse)
+      removeUsesFrom(this, at);
+      this.args.splice(at, argc[k], ...e.args);
+      addUsesFrom(this, at);
+      const retarget = targets[k] !== e.block;
       targets[k] = e.block;
       argc[k] = e.args.length;
       const by = currentBy();
       this._history.push({ by, what: `edge ${k} set to ${e.block.name}` });
-      fn._log(by, 'set-arg', this);
+      // only a new target changes the control flow (cfgRevision, preds)
+      fn._log(by, retarget ? 'set-edge' : 'set-arg', this);
       return this;
     },
   }) as any;

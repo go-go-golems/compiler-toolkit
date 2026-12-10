@@ -272,3 +272,27 @@ node 22.23.5. Make it a separate commit, tested locally with checks on."
   methods unprofiled now cost a call to the miss handler, no lookup).
 - Checkpoint r3387 (the same nine suites): "PASS checkpoint ctk-js-007/objects (r3387) on tree 018ba6a4ff95fdfb after
   37:30: 1090 items, 752 run, 0 shared, 338 already proven".
+
+## Step 7 — PR #59's review (Codex): two findings
+
+The coordinator: "your work is open as PR #59. CI passed on 067335d. Codex left two findings; fix both, each in its own
+commit with a test that fails before and passes after … Local runs only, no gate request."
+
+- **P1, a zero-entry site filled an entry.** A `length` site a profile saw on strings alone has no entries, but its
+  miss called LoadICMiss with count 0, and SetICEntry wrote entry `count - 1` = -1 of the site (the preceding site's,
+  or before the vector's elements). Fix (c83c70d): such a site's miss is GetProperty; a store site without entries is
+  a compile error (none exist: store, definition and global sites own at least one, keyed sites none and no handler);
+  SetICEntry and UpdateLoadIC return on count ≤ 0 and abort under TK_CHECKS (a new extern, RuntimeChecks).
+  test/ics-profiles.test.ts: shapes.js with its own profile, its `length` sites cut to strings; before the fix
+  "calls of LoadICMiss for a site of no entries / actual: 2, expected: 0"; after, 0, and the program prints node's
+  output with the heap verifier after every 3rd allocation. 45 s checks off, 52 s on.
+- **P2, an inherited setter skipped.** StoreICMiss cached the transition SetProperty made, and an inherited setter that
+  defines its receiver's own property makes exactly that transition. Fix: `ChainAllowsAddition`, after MarkChain: the
+  first object of the chain that has the key decides, and an accessor or a read-only data property there means no
+  entry. Definitions consult no prototype, and own-field store entries are for a receiver's own writable field, which
+  shadows the chain: neither needs it. shapes.js gained the case (an object with a setter of `w` that counts its calls
+  and defines `this.w` as twice the value; `o.w = i` at one site on five `Object.create` objects), captured under node
+  22.23.5: "5 0 2 4 6 8". Before the fix, compiled: "1 0 1 2 3 4" ("DIFFERENT from node"); after, node's output on
+  native, Wasm and mid, under `--gc-interval 1 --verify-heap`, and with --no-ics. test/ics-setters.test.ts compiles it
+  with and without the own profile (57 s checks off, 78 s on; a first version in ics-profiles.test.ts took 94 s, so the
+  two findings have a file each). The setter is a new corpus function: COVERAGE 385 → 386 functions, share 3 172 → 173.

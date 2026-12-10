@@ -967,14 +967,30 @@ What T1 knows about a call crosses the boundary as guards instead:
 §5.3's fib, with an int32 parameter and an int32 result in its signature, would need a guard on every generic path
 that reaches the boundary. These guards are cheaper and sound.
 
+**Where an int32 pays.** CTK-JS-013's doubles compute without calls, so `number` → int32 is worth its guard only
+where the value is a remainder, or reaches (through arithmetic and block parameters) a bitwise op, a remainder or a
+keyed access. A Smi-only `any` that does not pay becomes a double; its untag is as cheap. Without this rule fib got a
+guard at entry, two result guards and four conversions per call, where its static code has no check at all.
+
+**Calls (S4).** A call whose slot saw one function of the program (all its calls, one or many closures) is guarded by
+`check_closure` (the runtime's `IsClosureOf`: a JSFunction with that shared function info) and becomes a direct call.
+Its result has the callee's signature type.
+
+**Failed guards fed back (S7).** With `countBailouts`, every bailout state has a counter in an image ByteArray,
+incremented on the way to its resume block. `DumpBailouts` prints the nonzero ones at exit. `withBailouts` adds them
+to the profile under each guard's site: the function key and the op's bytecode offset, or `entry`. The next compile
+narrows nothing at those sites.
+
 **The generic region.** It is made only for the ign blocks that some resume block reaches.
 
 - Each of its blocks takes, as block parameters, the ign block's own parameters plus every ign value live into it, at
   T0's representations. The region therefore needs no dominance from the speculative code: every value it uses is a
   parameter, a constant (made again) or a parameter of the function.
-- A resume block takes the values live at its guard, at their T1 representations. It converts them to T0's,
-  translates the rest of the guard's ign block the T0 way, and leaves through that block's terminator into the
-  generic region.
+- A resume block takes the values live at its guard, at their T1 representations. It converts them to T0's and jumps
+  to the generic region's block for the guard's ign block, from the resume point on.
+- That block runs to the next resume point of its ign block, so every op appears in the region at most once. A first
+  version copied the rest of the block into each resume block, which is quadratic. Under a profile of Smis only, one
+  function's assembly grew too long for the x86-64 emitter.
 - Both kinds of block are marked `COLD`.
 
 **Not speculated (for now):**

@@ -1,0 +1,92 @@
+== sched (profile)
+main#call: 3530 values, 818 cold; hot calls: AllocateContext×1 CreateClosure×16 StoreContextSlot×7 WriteBarrier×34 CallFunction×4 run#direct×1
+Packet#direct: 573 values, 53 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Packet#call: 30 values, 0 cold; hot calls: Packet#direct×1
+Task#direct: 820 values, 86 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Task#call: 40 values, 0 cold; hot calls: Task#direct×1
+Worker#direct: 304 values, 58 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Worker#call: 30 values, 0 cold; hot calls: Worker#direct×1
+Handler#direct: 304 values, 58 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Handler#call: 30 values, 0 cold; hot calls: Handler#direct×1
+Sink#direct: 304 values, 58 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Sink#call: 30 values, 0 cold; hot calls: Sink#direct×1
+Scheduler#direct: 341 values, 27 cold; hot calls: WrapPrimitive×1 AllocateJSArray×1 WriteRaw×3
+Scheduler#call: 2 values, 0 cold; hot calls: Scheduler#direct×1
+run#direct: 3430 values, 845 cold; hot calls: FunctionContext×1 CallFunction×11 Construct×5 WriteBarrier×2 GenericAdd×5
+run#call: 10 values, 0 cold; hot calls: WriteRaw×3
+Packet.append#direct: 528 values, 82 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Packet.append#call: 10 values, 0 cold; hot calls: Packet.append#direct×1
+Task.ready#direct: 314 values, 35 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Task.ready#call: 11 values, 2 cold; hot calls: Task.ready#direct×1
+Task.take#direct: 792 values, 81 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Task.take#call: 2 values, 0 cold; hot calls: Task.take#direct×1
+Worker.run#direct: 3042 values, 687 cold; hot calls: WrapPrimitive×1 Task.take#direct×1 CallFunction×1 Scheduler.send#direct×1 WriteRaw×3
+Worker.run#call: 10 values, 0 cold; hot calls: Worker.run#direct×1
+Handler.run#direct: 2149 values, 501 cold; hot calls: WrapPrimitive×1 Task.take#direct×1 CallFunction×1 Scheduler.send#direct×1 WriteRaw×3
+Handler.run#call: 10 values, 0 cold; hot calls: Handler.run#direct×1
+Sink.run#direct: 2432 values, 608 cold; hot calls: WrapPrimitive×1 Task.take#direct×1 CallFunction×1 Scheduler.send#direct×1 WriteRaw×3
+Sink.run#call: 10 values, 0 cold; hot calls: Sink.run#direct×1
+Scheduler.add#direct: 422 values, 71 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Scheduler.add#call: 10 values, 0 cold; hot calls: Scheduler.add#direct×1
+Scheduler.send#direct: 2616 values, 414 cold; hot calls: WrapPrimitive×1 CallFunction×1 Packet.append#direct×1 WriteRaw×3
+Scheduler.send#call: 10 values, 0 cold; hot calls: Scheduler.send#direct×1
+Scheduler.schedule#direct: 1606 values, 337 cold; hot calls: WrapPrimitive×1 ToBoolean×1 CallFunction×2 Task.ready#direct×1 GetProperty×1 WriteRaw×3
+Scheduler.schedule#call: 10 values, 0 cold; hot calls: Scheduler.schedule#direct×1
+== sched (no profile)
+main#call: 3278 values, 668 cold; hot calls: AllocateContext×1 CreateClosure×16 CallFunction×4 run#direct×1 WriteRaw×3
+Packet#direct: 573 values, 53 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Packet#call: 30 values, 0 cold; hot calls: Packet#direct×1
+Task#direct: 820 values, 86 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Task#call: 40 values, 0 cold; hot calls: Task#direct×1
+Worker#direct: 288 values, 58 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Worker#call: 30 values, 0 cold; hot calls: Worker#direct×1
+Handler#direct: 288 values, 58 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Handler#call: 30 values, 0 cold; hot calls: Handler#direct×1
+Sink#direct: 288 values, 58 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Sink#call: 30 values, 0 cold; hot calls: Sink#direct×1
+Scheduler#direct: 341 values, 27 cold; hot calls: WrapPrimitive×1 AllocateJSArray×1 WriteRaw×3
+Scheduler#call: 2 values, 0 cold; hot calls: Scheduler#direct×1
+run#direct: 3160 values, 811 cold; hot calls: CallFunction×11 Construct×5 GenericAdd×5 WriteRaw×3
+run#call: 10 values, 0 cold; hot calls: WriteRaw×3
+Packet.append#direct: 438 values, 66 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Packet.append#call: 10 values, 0 cold; hot calls: Packet.append#direct×1
+Task.ready#direct: 117 values, 15 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Task.ready#call: 11 values, 2 cold; hot calls: Task.ready#direct×1
+Task.take#direct: 318 values, 45 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Task.take#call: 2 values, 0 cold; hot calls: Task.take#direct×1
+Worker.run#direct: 1285 values, 268 cold; hot calls: WrapPrimitive×1 CallFunction×2 GenericStrictEqual×1 GenericAdd×1 WriteRaw×3
+Worker.run#call: 10 values, 0 cold; hot calls: Worker.run#direct×1
+Handler.run#direct: 982 values, 207 cold; hot calls: WrapPrimitive×1 CallFunction×2 GenericAdd×1 WriteRaw×3
+Handler.run#call: 10 values, 0 cold; hot calls: Handler.run#direct×1
+Sink.run#direct: 1067 values, 231 cold; hot calls: WrapPrimitive×1 CallFunction×2 GenericAdd×2 WriteRaw×3
+Sink.run#call: 10 values, 0 cold; hot calls: Sink.run#direct×1
+Scheduler.add#direct: 361 values, 63 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Scheduler.add#call: 10 values, 0 cold; hot calls: Scheduler.add#direct×1
+Scheduler.send#direct: 900 values, 172 cold; hot calls: WrapPrimitive×1 CallFunction×1 WriteRaw×3
+Scheduler.send#call: 10 values, 0 cold; hot calls: Scheduler.send#direct×1
+Scheduler.schedule#direct: 584 values, 113 cold; hot calls: WrapPrimitive×1 CallFunction×2 ToBoolean×1 WriteRaw×3
+Scheduler.schedule#call: 10 values, 0 cold; hot calls: Scheduler.schedule#direct×1
+== props (profile)
+main#call: 352 values, 43 cold; hot calls: AllocateContext×1 CreateClosure×5 run#direct×1 CallFunction×1 WriteRaw×3
+Point#direct: 332 values, 25 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Point#call: 20 values, 0 cold; hot calls: Point#direct×1
+make#direct: 532 values, 55 cold; hot calls: WriteRaw×3
+make#call: 10 values, 0 cold; hot calls: WriteRaw×3
+step#direct: 2417 values, 579 cold; hot calls: WriteRaw×3
+step#call: 20 values, 0 cold; hot calls: step#direct×1
+sumX#direct: 760 values, 88 cold; hot calls: WriteRaw×3
+sumX#call: 10 values, 0 cold; hot calls: sumX#direct×1
+run#direct: 1397 values, 470 cold; hot calls: CallFunction×3 Construct×3 make#direct×1 step#direct×4 sumX#direct×4 WriteRaw×3
+run#call: 10 values, 0 cold; hot calls: WriteRaw×3
+== props (no profile)
+main#call: 309 values, 37 cold; hot calls: AllocateContext×1 CreateClosure×5 run#direct×1 CallFunction×1 WriteRaw×3
+Point#direct: 332 values, 25 cold; hot calls: WrapPrimitive×1 WriteRaw×3
+Point#call: 20 values, 0 cold; hot calls: Point#direct×1
+make#direct: 533 values, 55 cold; hot calls: WriteRaw×3
+make#call: 10 values, 0 cold; hot calls: WriteRaw×3
+step#direct: 784 values, 169 cold; hot calls: GenericAdd×3 WriteRaw×3
+step#call: 20 values, 0 cold; hot calls: step#direct×1
+sumX#direct: 146 values, 27 cold; hot calls: GenericAdd×1 WriteRaw×3
+sumX#call: 10 values, 0 cold; hot calls: sumX#direct×1
+run#direct: 737 values, 134 cold; hot calls: CallFunction×2 Construct×2 make#direct×1 step#direct×2 GenericAdd×5 sumX#direct×2 WriteRaw×3
+run#call: 10 values, 0 cold; hot calls: WriteRaw×3

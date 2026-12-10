@@ -90,3 +90,76 @@ filled.
 No `qjs-run` binary on this laptop (searched ~/.cache, ~/code/wesen, the third-party directory: only plain `qjs`
 builds, which the check script does not take); with the user's "minimize test burden", `test:quickjs` is skipped
 unless one turns up.
+
+## Step 2 — P0 and P1: the programs in tools/bench-js, compile time per stage, one native build (1cef6c6)
+
+- packages/backend: the module emitters (x64, a64) lap `allocate` (critical edges, the memory-size pin, allocate,
+  spill slots) and `emit` into compileMid's `times`; the `allocate+emit` lap is gone. Each FunctionStats has
+  `ms: { allocate, emit }`. apps/wasm: compileToSo laps `cc`; compileNative returns the Compiled record.
+- apps/js: `buildNative(p, so, { optimize, dir })` and `buildWasm(p)` (engines.ts), the one build of a program
+  (design Q2): mid's optimizer once per program (its ms kept with the IR), then the backend. runWhole uses both.
+- tools/bench-js: `JsWorkload` (kind kernel | program), `JS_WORKLOADS`, `Size` = { n, consts, tag }; programs.ts
+  makes a program (Octane pieces concatenated; a driver bundled by esbuild with its constants as a banner, `INPUT`
+  a file of the ladder's node_modules); programs/octane.ts the pinned download (`node tools/bench-js/programs/octane.ts`
+  printed "downloaded LICENSE … crypto.js" into `_third_party/ctk-js-octane-570ad1c`). Compile records
+  (`<build>.compile.json`), a table in the report, two geometric means, a `kind` CSV column; `bench.ts
+  compile-time` (compile-time.ts: the design's scripts 01, 03, 06 as one command).
+- Failure: `npx tsc` on bench-js: "Type 'Record<string, unknown>' is not assignable to type 'Record<string, string |
+  number | number[]>'" — tools/bench's Cell.detail widened to `Record<string, unknown>` (a compile record is an
+  object). Failure: the end-to-end test "Cannot read properties of null (reading 'tag')" (the startup program has
+  no training size): fixed in the build's log line.
+- First check of two programs: `bench.ts check --workloads richards,cookie-many` → "check: 24 of 24 cells print
+  node's output (3 workloads × 8 builds)", 1:19 wall.
+- First compile-time try (laptop, noisy): `compile-time --synthetic 32,64,128 --workloads cookie-many --no-cc`:
+  synthetic slopes simplify 2.37, gvn 2.33, licm 2.10, vectorize 2.07, unroll 2.08, allocate 1.58, emit 1.56.
+- Gate: ticket script gate/45-bench-js-programs.ts (suite `bench-js-programs`, fetch `js-octane` with its pin), linked
+  (`npm run gate -- link …/gate` → `.gate.d/45-bench-js-programs.local.ts`); `bench-js` now runs `--workloads
+  kernels`; the timing family runs `bench-js compile-time …` under timed.sh with no build, timeout 60 → 120 min.
+  `npm run gate -- plan checkpoint --base origin/main` loads it (52 demands: the change reaches every suite through
+  package-lock.json and packages/).
+
+## Step 3 — react-ssr: the bisection and the fix (3eab16e)
+
+At N 1, R 1 on Wasm (`src/cli.ts run r1.js --whole --engine wasm --check`, 58 s): "uncaught Error: function
+logRecoverableError has no IR …", node "444 1427533305". React's renderer had caught an error and gone to its
+recovery path, which node never runs. I patched the bundle so node calls logRecoverableError and getThrownInfo once
+(captured) and logRecoverableError prints and rethrows: "RECOVERABLE TypeError: undefined is not a function". A
+probe program of the page's builtins (toFixed, Array.from with a map function, replace with a function, Object.is,
+Symbol.for, …) compiled whole: only `toFixed` threw ("toFixed THROWS TypeError: undefined is not a function"; the
+probe's `join` and `map` entries failed in the translator for an unrelated reason, a method in an object literal:
+"CreateArrayLiteral … the literal's boilerplate: a constant V8 prints only the kind of"; WeakMap and Promise are
+not defined in compiled code; React does not need them here).
+
+Fix: Number.prototype.toFixed in the runtime (Float64ToFixed in conversions.rtq on the exact decimal
+DecimalToFloat64 already has; NumberPrototypeToFixed in builtins.rtq). corpus/tofixed.js captured (`npm run corpus
+tofixed`: 14511 bytes of output). First compiled run differed on one line: 1e-7 rounded to 1, 0.1, 0.01 …: when the
+kept digits are fewer than none (dp + f < 0) the first digit was still tested for rounding up. Fixed; the Wasm
+output equals node's ("SAME" on diff); native too. react-ssr at R 1 then "same output as node"; `bench.ts check
+--workloads react-ssr`: every compiled build printed "5179 2944188655" as node (the ign cell failed only because I
+was editing the toolkit while it ran). react-ssr joined the set (R 200 N 200; check R 20; training R 50 seed 54321).
+
+## Step 4 — the "before" timings
+
+- Old native form (bench-js's `ours` without mid's optimizer, design Q2): a worktree at origin/main e8172b7
+  (`compiler-toolkit-wt/js-016-base`), kernels only, `--builds node,ours,ours-pgo --rounds 5`:
+  uu `tools/bench-js/uu.sh js016-before-main …` → r3403 PASS after 8:00 (timed job j3404, "at its start 0 cores of
+  other work"); bling `01-bling-bench-detached.sh start … js016-before-main …` (exit 0). Results in
+  sources/timing/.
+- New form, P1 complete (343a064, the base worktree moved there): bling `js016-before` started (pid 2598493); uu
+  `js016-ct-before compile-time --rungs react --ics both --workloads programs --synthetic 64,128,256,512,1024`
+  submitted. A mistake: I passed `--detach` after the label, which uu.sh hands to the bench runner, not to the gate:
+  `js016-before --rounds 5 --detach` failed at once (bench.ts: unknown option; "rsync: … js016-before.csv … No such
+  file"); resubmitted without it. The compile-time job ignores the unknown option.
+
+## Step 5 — P2: the toolkit (dd08546, toolkit 0.3.0)
+
+T1 (preds map per control-flow revision and block order), cfgRevision only for control-flow changes, T2 (dominator
+children lists, pre/post numbers), T3 (loop nest from headers), T4 (use slots, O(1) removal), T6 (block-name counts;
+`Block.name` an accessor, since apps/gb renames a block). test/linear.test.ts: 6 tests against the plain
+definitions on random functions; `npm test` in packages/toolkit: "pass 58, fail 0" twice (checks off, on). A test
+mistake on the way: I placed a replacement constant before the entry's terminator, after its users ("%3 (sum)
+reads %9 before it is computed").
+
+Laptop, synthetic function after P2 (`compile-time --synthetic 32,64,128,256 --no-cc`, noisy): opt:gvn 14 / 88 /
+117 / 219 ms (k = 128 was 1340 before), slope 1.24; opt:simplify 824 ms at k = 128 (2147 before), slope still 1.84;
+allocate 1.86, licm 2.08, unswitch 2.03, hoist-v128 1.83, vectorize 1.69, unroll 1.56, emit 1.65.

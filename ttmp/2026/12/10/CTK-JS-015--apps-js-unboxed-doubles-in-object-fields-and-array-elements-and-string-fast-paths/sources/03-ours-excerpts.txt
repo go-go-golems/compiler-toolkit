@@ -1,0 +1,241 @@
+# excerpts of our compiled code (commit b31a3bb); kernels at N = 100 with their N = 100 profile
+
+## nbody advance#direct: calls in the optimized mid (npm run js -- mid nbody.js advance --whole -O --profile nbody.profile.json), every region
+     72 call WriteBarrier
+     64 call AllocateRawSlow
+     51 call LoadICMiss
+     22 call ToNumber
+     18 call StoreICMiss
+      6 call JSGetKeyed
+      6 call GenericAdd
+      3 call WriteRaw
+      2 call ReportAbort
+      2 call LoadGlobalICMiss
+      2 call CallFunction
+      1 call RootStackOverflow
+      1 call FunctionContext
+
+## nbody advance#direct: one double stored into a field (the box, then the store IC), lines before the first StoreICMiss
+    %803 = f64.convert_i32_s %802
+    jump untagged61(%803)
+  untagged61:
+    %796 = arg
+    %813 = f64.mul %3, %796
+    %814 = f64.add %698, %813
+    %815 = i32.trunc_sat_f64_s %814
+    %817 = f64.convert_i32_s %815
+    %818 = f64.ne %817, %814
+    br %818, box65(), ok66()
+  ok66:
+    %819 = i32.eqz %815
+    %820 = i64.reinterpret_f64 %814
+    %821 = i64.const 0
+    %822 = i64.lt_s %820, %821
+    %823 = i32.and %819, %822
+    br %823, box65(), ok67()
+  ok67:
+    %824 = i64.extend_i32_s %815
+    %825 = i64.const 32
+    %826 = i64.shl %824, %825
+    jump Number64(%826, %9716, %10098)
+  box65:
+    %827 = i32.const 16
+    %828 = global.get global=0, ty="i32"
+    %829 = i32.add %828, %827
+    %831 = global.get global=1, ty="i32"
+    %832 = i32.gt_u %829, %831
+    %833 = i32.lt_u %829, %828
+    %834 = i32.or %832, %833
+    br %834, heap_full68(), ok70()
+  ok70:
+    global.set %829, 0
+    jump allocated69(%828, %9716, %10098)
+  heap_full68:
+    %8878 = i64.const 0
+    %835 = call AllocateRawSlow(%827)
+    jump allocated69(%835, %8879, %8880)
+  allocated69:
+    %830 = arg
+    %9720 = arg
+    %10101 = arg
+    %836 = i64.const 89
+    i64.store %830, %836 align=8
+    f64.store %830, %814 offset=8 align=8
+    %837 = i64.extend_i32_u %830
+    %838 = i64.const 1
+    %839 = i64.add %837, %838
+    jump Number64(%839, %9720, %10101)
+  Number64:
+    %816 = arg
+    %9714 = arg
+    %10099 = arg
+    %840 = i64.const 155033
+    %841 = i32.const 12
+    %842 = i64.const 24049
+    %843 = i64.const 1
+    %844 = i64.and %10099, %843
+    %845 = i64.eqz %844
+    br %845, store_miss72(), ok73()
+  ok73:
+    %846 = i32.wrap_i64 %10099
+    %847 = i32.const -1
+    %848 = i32.add %846, %847
+    %849 = i64.load %848 align=8
+    %11192 = i32.const 155033
+    %852 = i64.load %11192 offset=399 align=8
+    %853 = i64.ne %849, %852
+    br %853, store_miss72(), ok75()
+  ok75:
+    %11193 = i32.const 155033
+    %856 = i64.load %11193 offset=407 align=8
+    %857 = i64.const 32
+    %858 = i64.shr_s %856, %857
+    %859 = i32.wrap_i64 %858
+    %860 = i32.const 8
+    %861 = i32.shr_u %859, %860
+    %863 = i32.and %859, %860
+    br %863, add76(), ok77()
+  ok77:
+    %866 = i32.const 1
+    %867 = i32.and %859, %866
+    br %867, via_properties78(), ok79()
+  ok79:
+    %11198 = i32.const -1
+    %11199 = i32.add %861, %11198
+    %871 = i32.add %846, %11199
+    i64.store %871, %816 align=8
+    call WriteBarrier(%871)
+    jump stored71(%9714, %10099)
+  via_properties78:
+    %873 = i64.load %846 offset=7 align=8
+    %874 = i32.wrap_i64 %873
+    %11196 = i32.const -1
+    %11197 = i32.add %861, %11196
+    %877 = i32.add %874, %11197
+    i64.store %877, %816 align=8
+    call WriteBarrier(%877)
+    jump stored71(%9714, %10099)
+  add76:
+    %11194 = i32.const 8193
+    %880 = i64.load %11194 offset=31 align=8
+    %11195 = i32.const 155033
+    %883 = i64.load %11195 offset=423 align=8
+    %884 = i64.ne %880, %883
+
+## nbody advance#direct: Math.sqrt(d2): d2 boxed, then CallFunction
+  ok311:
+    global.set %2276, 0
+    jump allocated310(%2275, %9800, %10208, %10298, %10312, %2184)
+  heap_full309:
+    %8945 = i64.const 0
+    %2282 = call AllocateRawSlow(%2274)
+    jump allocated310(%2282, %8946, %8947, %8948, %8949, %8950)
+  allocated310:
+    %2277 = arg
+    %9802 = arg
+    %10210 = arg
+    %10300 = arg
+    %10313 = arg
+    %10316 = arg
+    %2283 = i64.const 89
+    i64.store %2277, %2283 align=8
+    f64.store %2277, %2150 offset=8 align=8
+    %2284 = i64.extend_i32_u %2277
+    %2285 = i64.const 1
+    %2286 = i64.add %2284, %2285
+    jump Number305(%2286, %9802, %10210, %10300, %10313, %10316)
+  Number305:
+    %2263 = arg
+    %9801 = arg
+    %10209 = arg
+    %10299 = arg
+    %10311 = arg
+    %10315 = arg
+    %2287 = i64.const 1961
+    %2288 = global.get global=4, ty="i32"
+    %2289 = i32.const 8
+    %2290 = i32.add %2288, %2289
+    %2291 = global.get global=5, ty="i32"
+    %2292 = i32.gt_u %2290, %2291
+    br %2292, root_stack_overflow312(), ok313()
+  ok313:
+    global.set %2290, 4
+    i64.store %2288, %2263 align=8
+    %2295 = i32.const 1
+    %8951 = i64.const 0
+    %2296 = call CallFunction(%10315, %10311, %2287, %2295, %2288)
+
+## strbuild build#direct: calls (mid -O, profile)
+     12 call WriteRaw
+      2 call LoadICMiss
+      2 call LoadGlobalICMiss
+      2 call GenericAdd
+      2 call CallFunction
+      2 call AllocateRawSlow
+      1 call Float64Mod
+
+## numstr: x86-64 instructions of the runtime's number-to-string builtins (npm run js -- asm numstr.js F --whole --profile …)
+Float64ToString: 1429 lines, div: 37, imul/mul: 65
+Int32ToString: 104 lines, div: 2, imul/mul: 1
+
+## strsearch: the inner loop of StringPrototypeIndexOf (FlatIndexOf inlined), x86-64 (npm run js -- asm strsearch.js StringPrototypeIndexOf --whole)
+.L__ctkw_f256_36:
+  lea eax, [rax + 1]
+.L__ctkw_f256_37:
+  cmp eax, ebx
+  jl .L__ctkw_f256_39
+.L__ctkw_f256_38:
+  xor edx, edx
+  jmp .L__ctkw_f256_48
+.L__ctkw_f256_39:
+  lea edx, [rcx + rax]
+  mov r12, QWORD PTR [r15 + r10]
+  mov r12d, r12d
+  mov r13d, DWORD PTR [r15 + r12 + 7]
+  lea r12d, [r13 - 3]
+  cmp r12d, 1
+  jbe .L__ctkw_f256_42
+.L__ctkw_f256_40:
+  lea r12d, [r13 - 6]
+  cmp r12d, 1
+  ja .L__ctkw_f256_51
+.L__ctkw_f256_41:
+  lea edx, [r9 + rdx*2]
+  movzx r12d, WORD PTR [r15 + rdx + 15]
+  jmp .L__ctkw_f256_43
+.L__ctkw_f256_42:
+  lea edx, [r9 + rdx]
+  movzx r12d, BYTE PTR [r15 + rdx + 15]
+.L__ctkw_f256_43:
+  mov rdx, QWORD PTR [r15 + r8]
+  mov edx, edx
+  mov r13d, DWORD PTR [r15 + rdx + 7]
+  lea edx, [r13 - 3]
+  cmp edx, 1
+  jbe .L__ctkw_f256_46
+.L__ctkw_f256_44:
+  lea edx, [r13 - 6]
+  cmp edx, 1
+  ja .L__ctkw_f256_52
+.L__ctkw_f256_45:
+  lea edx, [rdi + rax*2]
+  movzx edx, WORD PTR [r15 + rdx + 15]
+  jmp .L__ctkw_f256_47
+.L__ctkw_f256_46:
+  lea edx, [rdi + rax]
+  movzx edx, BYTE PTR [r15 + rdx + 15]
+.L__ctkw_f256_47:
+  cmp r12d, edx
+  sete dl
+
+## sched Scheduler.schedule#direct: calls (mid -O, profile)
+      9 call WriteRaw
+      6 call LoadICMiss
+      3 call CallFunction
+      2 call StoreICMiss
+      2 call GetProperty
+      1 call WrapPrimitive
+      1 call ToNumber
+      1 call ToBoolean
+      1 call Task.ready#direct
+      1 call Scheduler.schedule#direct

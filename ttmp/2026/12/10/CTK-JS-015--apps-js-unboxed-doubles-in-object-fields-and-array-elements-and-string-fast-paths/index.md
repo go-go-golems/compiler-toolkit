@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Unboxed doubles in fields and elements, known built-ins called directly, string fast paths: design written, build pending approval."
 LastUpdated: 2026-12-10T06:27:31.36849192-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -21,7 +21,10 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+Unboxed doubles in object fields (owned HeapNumber boxes written in place) and array elements (V8's six fast kinds,
+FixedDoubleArray), calls of known built-ins made direct, and string fast paths (search, `+`, number-to-string), for
+the kernels CTK-JS-007's timing left furthest from V8 (nbody, arrays, strbuild, strsearch, numstr). Status: design
+written (design-doc/01), waiting for the user's answers to its questions; the diary is log/01-diary.md.
 
 ## Key Links
 

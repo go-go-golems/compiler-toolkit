@@ -1,0 +1,35 @@
+== nbody (N = 2000)
+{"ok":true,"value":[{"function":"advance","type":"compile","osr":false}]}
+
+{"ok":true,"value":"75 LoadField, 38 Float64Mul, 18 StoreField, 16 Float64Add, 12 Float64Sub, 6 Call, 6 CheckMaps, 6 CheckedTaggedToTaggedPointer, 6 Load, 5 CheckedUint32Bounds, 5 Uint32LessThan, 5 ChangeUint32ToUint64, 5 LoadElement, 4 Int32Add, 2 Float64Div, 2 CheckedTaggedToFloat64, 2 Float64Sqrt, 1 ChangeTaggedSignedToInt32, 1 LoadStackCheckOffset, 1 StackPointerGreaterThan"}
+
+{"ok":true,"value":["1x 0 LoadField[+24]","1x 0 CheckMaps[None, 0x3a99ce50, FeedbackSource(INVALID)]","1x 16 LoadField[+16]","1x 306 LoadField[+16]","2x 306 LoadElement[tagged base, 16, NonInternal, kRepTagged|kTypeAny, FullWriteBarrier]","2x 310 LoadField[+8]","2x 329 LoadField[+8]","2x 348 LoadField[+8]","1x 16 LoadElement[tagged base, 16, NonInternal, kRepTagged|kTypeAny, FullWriteBarrier]","2x 35 LoadElement[tagged base, 16, NonInternal, kRepTagged|kTypeAny, FullWriteBarrier]","2x 39 LoadField[+8]","2x 52 LoadField[+8]","2x 65 LoadField[+8]","2x 248 LoadField[+8]","2x 269 StoreField[+8]","2x 248 LoadField[+64]","2x 244 StoreField[+8]","2x 223 LoadField[+8]","2x 223 LoadField[+56]","2x 219 StoreField[+8]","2x 198 LoadField[+8]","2x 198 LoadField[+48]","2x 194 StoreField[+8]","2x 173 LoadField[+8]","2x 169 StoreField[+8]","2x 148 LoadField[+8]","2x 144 StoreField[+8]","2x 128 LoadField[+8]","2x 128 LoadField[+72]","2x 123 LoadField[+8]","2x 70 LoadField[+8]","2x 70 LoadField[+40]","2x 57 LoadField[+8]","2x 57 LoadField[+32]","2x 44 LoadField[+8]","2x 44 LoadField[+24]","2x 44 CheckMaps[TryMigrateInstance, 0x3a99e5d8, FeedbackSource(INVALID)]","2x 363 StoreField[+8]","2x 353 LoadField[+8]","2x 353 LoadField[+64]","2x 348 LoadField[+40]","2x 344 StoreField[+8]","2x 334 LoadField[+8]","2x 334 LoadField[+56]","2x 329 LoadField[+32]","2x 325 StoreField[+8]","2x 315 LoadField[+8]","2x 315 LoadField[+48]","2x 310 LoadField[+24]","2x 310 CheckMaps[TryMigrateInstance, 0x3a99e5d8, FeedbackSource(INVALID)]","1x 39 LoadField[+24]","1x 52 LoadField[+32]","1x 65 LoadField[+40]","1x 123 LoadField[+48]","1x 148 LoadField[+56]","1x 173 LoadField[+64]","1x 203 LoadField[+72]","1x 39 CheckMaps[TryMigrateInstance, 0x3a99e5d8, FeedbackSource(INVALID)]","1x 203 LoadField[+8]"]}
+
+{"ok":true,"value":"SlowToFast@2, Transition x@2, Transition y@8, Transition z@14, Transition vx@20, Transition vy@26, Transition vz@32, Transition mass@38, Deprecate@2, Deprecate@2, Deprecate@2, Deprecate@2, Deprecate@2, Deprecate@2, Deprecate@2, Transition x@2, Transition y@8, Transition z@14, Transition vx@20, Transition vy@26, Transition vz@32, Transition mass@38"}
+
+== arrays (N = 20)
+{"ok":true,"value":[{"function":"sieve","type":"compile","osr":false},{"function":"sums","type":"compile","osr":false}]}
+
+{"ok":true,"value":["1x 13 LoadField[+24]","2x 13 StoreElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier]","1x 38 CheckMaps[None, 0x11ce6920, FeedbackSource(INVALID)]","1x 38 LoadField[+24]","1x 38 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, FullWriteBarrier]","1x 68 CheckMaps[None, 0x11ce7048 {0x35dbdf3c0961 \u003cMap(FIXED_ARRAY_TYPE)\u003e}, FeedbackSource(INVALID)]","1x 38 LoadField[+16]","2x 68 StoreElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier]","1x 13 CheckMaps[None, 0x11ce7048 {0x35dbdf3c0961 \u003cMap(FIXED_ARRAY_TYPE)\u003e}, FeedbackSource(INVALID)]","1x 13 CheckMaps[None, 0x11ce6920, FeedbackSource(INVALID)]","1x 13 LoadField[+16]"]}
+
+{"ok":true,"value":["2x 47 LoadElement[tagged base, 16, Number, kRepFloat64|kTypeNumber, FullWriteBarrier]","2x 56 LoadElement[tagged base, 16, Number, kRepFloat64|kTypeNumber, FullWriteBarrier]","1x 86 LoadField[+24]","2x 86 LoadElement[tagged base, 16, Number, kRepFloat64|kTypeNumber, FullWriteBarrier]","1x 22 LoadField[+24]","2x 22 StoreElement[tagged base, 16, Number, kRepFloat64|kTypeNumber, NoWriteBarrier]","2x 62 StoreElement[tagged base, 16, Number, kRepFloat64|kTypeNumber, NoWriteBarrier]","1x 47 LoadField[+24]","1x 47 LoadField[+16]","1x 47 CheckMaps[None, 0x11ce6b90, FeedbackSource(INVALID)]","1x 86 LoadField[+16]","1x 86 CheckMaps[None, 0x11ce6b90, FeedbackSource(INVALID)]","1x 22 LoadField[+16]","1x 22 CheckMaps[None, 0x11ce6b90, FeedbackSource(INVALID)]"]}
+
+== strsearch (N = 2500)
+{"ok":true,"value":[]}
+
+{"ok":true,"value":"text preparse-resolution, run preparse-resolution, (top) full-parse, (top) interpreter-eval, (top) interpreter, (top) first-execution, run full-parse, run parse-function, run interpreter, run first-execution, text full-parse, text parse-function, text interpreter, text first-execution, text baseline"}
+
+== strbuild (N = 300)
+{"ok":true,"value":[{"function":"build","type":"compile","osr":false},{"function":"hash","type":"compile","osr":false}]}
+
+{"ok":true,"value":"build: 6 Int32Add, 3 Call, 3 Load, 2 CheckedTaggedSignedToInt32, 2 CheckedInt32Mul, 2 StringConcat, 2 CheckedInt32Add, 2 ChangeInt31ToTaggedSigned, 2 StringFromSingleCharCode, 2 CheckedUint32Bounds, 2 Word32Shr, 2 Int32MulHigh, 2 Int32Sub, 2 Word32Sar, 2 Int32Mul, 1 CheckedTaggedToTaggedSigned, 1 StringLength, 1 Int32LessThan, 1 Int64LessThan, 1 StackPointerGreaterThan, 1 LoadStackCheckOffset"}
+
+{"ok":true,"value":"hash: 3 Call, 3 Load, 2 CheckedUint32Bounds, 2 Uint32LessThan, 2 StringCharCodeAt, 2 Int32Add, 2 ChangeUint32ToUint64, 1 ChangeInt32ToTagged, 1 CheckString, 1 CheckedTaggedToTaggedPointer, 1 StringLength, 1 Int32Mul, 1 StackPointerGreaterThan, 1 LoadStackCheckOffset"}
+
+== numstr (N = 5000)
+{"ok":true,"value":[{"function":"digits","type":"compile","osr":false},{"function":"run","type":"compile","osr":true}]}
+
+{"ok":true,"value":"run: 8 Call, 8 Uint32LessThanOrEqual, 7 Int32Add, 7 CheckedInt32Add, 6 Load, 5 OsrValue, 4 CheckedUint32Bounds, 4 Uint32LessThan, 4 ChangeUint32ToUint64, 4 StringCharCodeAt, 3 ChangeInt32ToTagged, 3 CheckedTaggedSignedToInt32, 2 CheckedTaggedToTaggedSigned, 2 CheckedTaggedToFloat64, 2 StringLength, 2 LoadField, 2 Float64Mul, 1 Int64LessThan, 1 StackPointerGreaterThan, 1 NumberToString, 1 CheckedInt32Mul, 1 LoadStackCheckOffset, 1 Float64Equal, 1 CheckIf, 1 ChangeFloat64ToTagged, 1 StringToNumber, 1 CheckedInt32Mod, 1 Word64Equal, 1 ChangeTaggedToFloat64"}
+
+{"ok":true,"value":"digits: 4 Uint32LessThanOrEqual, 3 Call, 3 Load, 3 Int32Add, 2 CheckedUint32Bounds, 2 Uint32LessThan, 2 StringCharCodeAt, 2 ChangeUint32ToUint64, 1 ChangeInt32ToTagged, 1 CheckString, 1 CheckedTaggedToTaggedPointer, 1 StringLength, 1 CheckedInt32Add, 1 StackPointerGreaterThan, 1 LoadStackCheckOffset"}
+

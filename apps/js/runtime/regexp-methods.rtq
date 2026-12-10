@@ -217,7 +217,7 @@ transitioning builtin RegExpPrototypeMatch(closure: Object, receiver: Object, ne
   }
   const unicode: bool = HasCodeUnit(flags, 117) || HasCodeUnit(flags, 118);
   SetProperty(rx, "lastIndex", SmiTag(0));
-  const a: JSArray = AllocateJSArray(0, 0, false);
+  const a: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   while (true) {
     const result: Object = RegExpExec(rx, s);
     if (result == NullConstant()) {
@@ -249,7 +249,7 @@ transitioning builtin RegExpPrototypeReplace(closure: Object, receiver: Object, 
   if (global) {
     SetProperty(rx, "lastIndex", SmiTag(0));
   }
-  const results: JSArray = AllocateJSArray(0, 0, false);
+  const results: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   while (true) {
     const result: Object = RegExpExec(rx, s);
     if (result == NullConstant()) {
@@ -281,7 +281,7 @@ transitioning builtin RegExpPrototypeReplace(closure: Object, receiver: Object, 
     if (position > s.length) {
       position = s.length;
     }
-    const captures: JSArray = AllocateJSArray(0, 0, false);
+    const captures: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
     let n: int32 = 1;
     while (n <= nCaptures) {
       let capN: Object = GetElement(result, n);
@@ -363,7 +363,7 @@ transitioning builtin RegExpPrototypeSplit(closure: Object, receiver: Object, ne
     newFlags = StringAdd(flags, "y");
   }
   const splitter: JSReceiver = ConstructRegExp(c, rx, newFlags);
-  const a: JSArray = AllocateJSArray(0, 0, false);
+  const a: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   const lim: float64 = SplitLimit(GetArgument(argc, argv, 1));
   if (lim == 0.0) {
     return a;
@@ -535,7 +535,7 @@ transitioning macro StringReplacement(s: String, search: String, position: int32
   if (functional) {
     return ToString(Call3(replaceValue, UndefinedConstant(), search, SmiTag(position), s));
   }
-  return GetSubstitution(search, s, position, AllocateJSArray(0, 0, false), UndefinedConstant(), UnsafeCast<String>(replaceValue));
+  return GetSubstitution(search, s, position, AllocateJSArray(0, 0, PackedSmiElements()), UndefinedConstant(), UnsafeCast<String>(replaceValue));
 }
 
 // replace(searchValue, replaceValue): its @@replace, else the first occurrence of the string
@@ -593,7 +593,7 @@ transitioning builtin StringPrototypeReplaceAll(closure: Object, receiver: Objec
   if (advanceBy == 0) {
     advanceBy = 1;
   }
-  const positions: JSArray = AllocateJSArray(0, 0, false);
+  const positions: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   let p: int32 = FlatIndexOf(s, search, 0);
   while (p >= 0) {
     ListPush(positions, SmiTag(p));

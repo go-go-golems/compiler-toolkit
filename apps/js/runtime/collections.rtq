@@ -289,7 +289,7 @@ transitioning macro CollectionIteratorNext(receiver: Object, map: Map, entrySize
   if (kind == 1) {
     return IterResult(value, false);
   }
-  const pair: JSArray = AllocateJSArray(2, 2, false);
+  const pair: JSArray = AllocateJSArray(2, 2, PackedElements());
   JSStoreLiteralElement(pair, 0, key);
   JSStoreLiteralElement(pair, 1, value);
   return IterResult(pair, false);

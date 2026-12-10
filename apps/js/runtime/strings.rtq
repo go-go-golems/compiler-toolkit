@@ -61,42 +61,68 @@ macro SeqSetChar(s: String, i: int32, c: int32): void {
 }
 
 // ---------------------------------------------------------------- flattening (§5.2.2)
-// copy the characters of `src` into the sequential string `sink` from index `at`. A cons string is walked by recursing
-// on its shorter half and looping on its longer one, so the depth of recursion is at most log2 of the length.
+// copy the characters of the sequential string s into the sequential string `sink` from index `to`: a block copy when
+// the widths agree (CTK-JS-015 design-doc/01 §6.2; the chars of both widths start at the same offset), else widened one
+// code unit at a time (a one-byte string into a two-byte sink: the other way cannot happen, invariant 1)
+macro CopySeqChars(s: String, sink: String, to: int32): void {
+  const n: int32 = s.length;
+  if (IsOneByte(s) == IsOneByte(sink)) {
+    let w: int32 = 1;
+    if (!IsOneByte(s)) {
+      w = 2;
+    }
+    MemoryCopy(StringCharsAddress(sink) + w * to, StringCharsAddress(s), w * n);
+    return;
+  }
+  let i: int32 = 0;
+  while (i < n) {
+    SeqSetChar(sink, to + i, SeqCharAt(s, i));
+    i = i + 1;
+  }
+}
+
+macro IsSeqString(s: String): bool {
+  return Is<SeqOneByteString>(s) || Is<SeqTwoByteString>(s);
+}
+
+// copy the characters of `src` into the sequential string `sink` from index `at`. A cons string is walked by looping on
+// its longer half and recursing on its shorter one (copied in place when it is sequential), so the depth of recursion is
+// at most log2 of the length, and a left-deep chain of `s += x` is a loop over its spine with one block copy per node.
 builtin WriteToFlat(src: String, sink: String, at: int32): void {
   let s: String = src;
   let to: int32 = at;
   while (true) {
+    let first: String = EmptyStringConstant();
+    let second: String = EmptyStringConstant();
     typeswitch (s) {
       case (c: ConsOneByteString): {
-        if (c.first.length >= c.second.length) {
-          WriteToFlat(c.second, sink, to + c.first.length);
-          s = c.first;
-        } else {
-          WriteToFlat(c.first, sink, to);
-          to = to + c.first.length;
-          s = c.second;
-        }
+        first = c.first;
+        second = c.second;
       }
       case (c: ConsTwoByteString): {
-        if (c.first.length >= c.second.length) {
-          WriteToFlat(c.second, sink, to + c.first.length);
-          s = c.first;
-        } else {
-          WriteToFlat(c.first, sink, to);
-          to = to + c.first.length;
-          s = c.second;
-        }
+        first = c.first;
+        second = c.second;
       }
       case (String): {
-        const n: int32 = s.length;
-        let i: int32 = 0;
-        while (i < n) {
-          SeqSetChar(sink, to + i, SeqCharAt(s, i));
-          i = i + 1;
-        }
+        CopySeqChars(s, sink, to);
         return;
       }
+    }
+    if (first.length >= second.length) {
+      if (IsSeqString(second)) {
+        CopySeqChars(second, sink, to + first.length);
+      } else {
+        WriteToFlat(second, sink, to + first.length);
+      }
+      s = first;
+    } else {
+      if (IsSeqString(first)) {
+        CopySeqChars(first, sink, to);
+      } else {
+        WriteToFlat(first, sink, to);
+      }
+      to = to + first.length;
+      s = second;
     }
   }
 }

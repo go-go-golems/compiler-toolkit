@@ -97,8 +97,9 @@ export interface RootMap {
   prototype: string | null;
 }
 export const MAP_BITS = { callable: 1, constructor: 2, dictionary: 4, extensible: 8, prototypeMap: 16, deprecated: 32 } as const;
-/** Map.bitField2: the elements kind in bits 0 to 3 (CTK-JS-004 design-doc/01 §5.5), the in-object slots in bits 8 to 15 */
-export const ELEMENTS_KIND = { packed: 0, holey: 1, dictionary: 2 } as const;
+/** Map.bitField2: the elements kind in bits 0 to 3 (CTK-JS-015 design-doc/01 §4.1: V8's six fast kinds, numbered as V8
+ * numbers them, then dictionary), the in-object slots in bits 8 to 15 */
+export const ELEMENTS_KIND = { packedSmi: 0, holeySmi: 1, packed: 2, holey: 3, packedDouble: 4, holeyDouble: 5, dictionary: 6 } as const;
 export const bitField2 = (kind: number, inObject: number): number => kind | (inObject << 8);
 const plain = (cls: string): RootMap => ({ cls, bits: 0, prototype: null });
 export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
@@ -113,6 +114,7 @@ export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   ConsTwoByteString: plain('ConsTwoByteString'),
   FixedArray: plain('FixedArray'),
   ByteArray: plain('ByteArray'),
+  FixedDoubleArray: plain('FixedDoubleArray'),
   Context: plain('Context'),
   DescriptorArray: plain('DescriptorArray'),
   TransitionArray: plain('TransitionArray'),

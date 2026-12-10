@@ -23,7 +23,9 @@ export const ATTR = { readOnly: 1, dontEnum: 2, dontDelete: 4 } as const;
 /** the slots of a NameDictionary's header */
 export const DICT = { count: 0, deleted: 1, capacity: 2, nextIndex: 3, hash: 4, header: 5, entry: 3 } as const;
 /** the slots of the runtime's state object (a FixedArray): the string table, the hash counter, the prototype epoch (CTK-JS-007: runtime/ics.rtq) */
-export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, length: 3 } as const;
+/** RuntimeState's slots: the string table, the hash counter, the prototype epoch (CTK-JS-007), the program's feedback
+ * vector (CTK-JS-015: a Double field's generalization clears its entries; undefined without one) */
+export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, feedbackVector: 3, length: 4 } as const;
 /** a string table: a FixedArray whose slot 0 is the number of strings (a Smi), slots 1… the entries (undefined: empty) */
 export const STRING_TABLE = { count: 0, first: 1 } as const;
 

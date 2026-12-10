@@ -347,7 +347,7 @@ builtin OwnRawValue(o: JSReceiver, e: int32): Object {
   }
   const details: int32 = DescriptorDetails(m.descriptors, e);
   if (DetailsIsField(details)) {
-    return LoadField(UnsafeCast<JSObject>(o), DetailsFieldIndex(details));
+    return LoadField(UnsafeCast<JSObject>(o), details);
   }
   return DescriptorValue(m.descriptors, e);
 }
@@ -359,7 +359,7 @@ builtin SetOwnRawValue(o: JSReceiver, e: int32, v: Object): void {
     o.properties.objects[EntrySlot(e) + 1] = v;
     return;
   }
-  StoreField(UnsafeCast<JSObject>(o), DetailsFieldIndex(DescriptorDetails(m.descriptors, e)), v);
+  StoreField(UnsafeCast<JSObject>(o), e, v);
 }
 
 // change the attributes of a property of a dictionary-mode object (and its kind): its enumeration index kept
@@ -787,7 +787,7 @@ transitioning builtin DeleteProperty(receiver: Object, key: Name, strict: bool):
       if (!MapIsDictionary(m)) {
         const back: Object = m.backPointer;
         if (e == m.ownDescriptors - 1 && DetailsIsField(details) && Is<Map>(back) && UnsafeCast<Map>(back).numberOfFields == m.numberOfFields - 1) {
-          StoreField(o, DetailsFieldIndex(details), UndefinedConstant());
+          StoreFieldWord(o, DetailsFieldIndex(details), UndefinedConstant());
           o.map = UnsafeCast<Map>(back);
           return TrueConstant();
         }

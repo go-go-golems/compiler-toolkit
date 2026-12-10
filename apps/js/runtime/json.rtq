@@ -270,13 +270,13 @@ transitioning builtin JsonSerializeObject(st: FixedArray, value: JSReceiver, key
   JsonEnter(st, value, key);
   const stepback: String = JsonIndent(st);
   st.objects[2] = StringAdd(stepback, JsonGap(st));
-  let keys: JSArray = AllocateJSArray(0, 0, false);
+  let keys: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   if (st.objects[4] == UndefinedConstant()) {
     keys = OwnPropertyKeys(UnsafeCast<JSObject>(value), KeysEnumerableOnly() | KeysStrings());
   } else {
     keys = UnsafeCast<JSArray>(st.objects[4]);
   }
-  const partial: JSArray = AllocateJSArray(0, 0, false);
+  const partial: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   let colon: String = ":";
   if (JsonGap(st).length != 0) {
     colon = ": ";
@@ -301,7 +301,7 @@ transitioning builtin JsonSerializeArray(st: FixedArray, value: JSArray, key: Ob
   JsonEnter(st, value, key);
   const stepback: String = JsonIndent(st);
   st.objects[2] = StringAdd(stepback, JsonGap(st));
-  const partial: JSArray = AllocateJSArray(0, 0, false);
+  const partial: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   const n: int32 = LengthOfArrayLike(value);
   let i: int32 = 0;
   while (i < n) {
@@ -321,7 +321,7 @@ transitioning builtin JsonSerializeArray(st: FixedArray, value: JSArray, key: Ob
 
 // the property list of a replacer array: strings, numbers and their wrappers as strings, each once
 transitioning macro JsonPropertyList(replacer: JSArray): JSArray {
-  const list: JSArray = AllocateJSArray(0, 0, false);
+  const list: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   const n: int32 = LengthOfArrayLike(replacer);
   let i: int32 = 0;
   while (i < n) {
@@ -351,8 +351,8 @@ transitioning builtin JSONStringify(closure: Object, receiver: Object, newTarget
   const replacer: Object = GetArgument(argc, argv, 1);
   let space: Object = GetArgument(argc, argv, 2);
   const st: FixedArray = new FixedArray{length: 6};
-  st.objects[0] = AllocateJSArray(0, 0, false);
-  st.objects[1] = AllocateJSArray(0, 0, false);
+  st.objects[0] = AllocateJSArray(0, 0, PackedSmiElements());
+  st.objects[1] = AllocateJSArray(0, 0, PackedSmiElements());
   st.objects[2] = EmptyStringConstant();
   st.objects[3] = EmptyStringConstant();
   st.objects[4] = UndefinedConstant();
@@ -786,7 +786,7 @@ transitioning builtin JsonParseObject(ps: FixedArray): Object {
 }
 
 transitioning builtin JsonParseArray(ps: FixedArray): Object {
-  const a: JSArray = AllocateJSArray(0, 0, false);
+  const a: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   let t: int32 = JsonPeek(ps);
   if (t == 6) {
     SetJsonPos(ps, JsonPos(ps) + 1);

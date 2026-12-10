@@ -88,8 +88,8 @@ macro PushNamedKey(keys: JSArray, symbols: JSArray, key: Object, filter: int32):
 // choose enumerable ones only, strings, symbols
 transitioning builtin OwnPropertyKeys(o: JSObject, filter: int32): JSArray {
   const enumerableOnly: bool = (filter & KeysEnumerableOnly()) != 0;
-  const keys: JSArray = AllocateJSArray(0, 0, false);
-  const symbols: JSArray = AllocateJSArray(0, 0, false);
+  const keys: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
+  const symbols: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   // elements
   if ((filter & KeysStrings()) != 0) {
     const s: Object = WrappedString(o);
@@ -109,14 +109,13 @@ transitioning builtin OwnPropertyKeys(o: JSObject, filter: int32): JSArray {
         i = i + 1;
       }
     } else {
-      const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-      let n: int32 = el.length;
+      let n: int32 = FastCapacity(o);
       if (Is<JSArray>(o) && ArrayLengthInt(UnsafeCast<JSArray>(o)) < n) {
         n = ArrayLengthInt(UnsafeCast<JSArray>(o));
       }
       let i: int32 = 0;
       while (i < n) {
-        if (UnsafeCast<FixedArray>(o.elements).objects[i] != TheHoleConstant()) {
+        if (!FastElementIsHole(o, i)) {
           ListPush(keys, IndexKey(i));
         }
         i = i + 1;
@@ -162,11 +161,10 @@ macro ListKey(k: Object): Name {
 // ---------------------------------------------------------------- for-in (§5.6)
 // whether a list of keys has one equal to key
 macro ListHasKey(list: JSArray, key: Name): bool {
-  const el: FixedArray = UnsafeCast<FixedArray>(list.elements);
   const n: int32 = ArrayLengthInt(list);
   let i: int32 = 0;
   while (i < n) {
-    const k: Object = el.objects[i];
+    const k: Object = ListAt(list, i);
     if (k == key || (Is<String>(k) && Is<String>(key) && StringEqual(UnsafeCast<String>(k), UnsafeCast<String>(key)))) {
       return true;
     }
@@ -178,12 +176,12 @@ macro ListHasKey(list: JSArray, key: Name): bool {
 // the keys for-in visits: o's own enumerable string keys, then each prototype's that no object before it had
 // (enumerable or not); nothing for null and undefined
 transitioning builtin ForInEnumerate(x: Object): JSArray {
-  const result: JSArray = AllocateJSArray(0, 0, false);
+  const result: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   if (x == UndefinedConstant() || x == NullConstant()) {
     return result;
   }
   const o: JSReceiver = ToObject(x);
-  const visited: JSArray = AllocateJSArray(0, 0, false);
+  const visited: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   let holder: Object = o;
   let first: bool = true;
   while (holder != NullConstant()) {
@@ -300,7 +298,7 @@ transitioning builtin JSDefineAccessor(o: Object, k: Object, getter: Object, set
 builtin CreateRestParameter(argc: int32, argv: int32, from: int32): Object {
   let n: int32 = argc - from;
   if (n <= 0) {
-    return AllocateJSArray(0, 0, false);
+    return AllocateJSArray(0, 0, PackedSmiElements());
   }
   const el: FixedArray = new FixedArray{length: n};
   let i: int32 = 0;
@@ -327,7 +325,7 @@ builtin CreateUnmappedArguments(argc: int32, argv: int32): Object {
   const o: JSObject = AllocateFromMap(ArgumentsMap());
   o.properties = EmptyFixedArrayConstant();
   o.elements = elements;
-  StoreField(o, 0, SmiTag(argc));
-  StoreField(o, 1, ArrayPrototypeValuesFunction());
+  StoreFieldWord(o, 0, SmiTag(argc));
+  StoreFieldWord(o, 1, ArrayPrototypeValuesFunction());
   return o;
 }

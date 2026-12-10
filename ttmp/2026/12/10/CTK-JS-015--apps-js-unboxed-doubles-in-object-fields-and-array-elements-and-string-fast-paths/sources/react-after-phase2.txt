@@ -1,0 +1,8 @@
+# ttmp/…/CTK-JS-015/scripts/03-react-size.ts after phase 2 (elements kinds, the double paths at `double` sites only), laptop, 2026-12-10
+compileWhole: 8.9 s
+mid values: 503849 (functions 673)
+optimizeMid: 16.8 s
+mid values after the optimizer: 457502
+emit wasm: 11.1 s
+compileNative: 59.2 s
+native: exit 0, node's output

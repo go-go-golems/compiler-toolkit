@@ -5,7 +5,8 @@
 
 @abstract class HeapObject { map: Map; }
 // a map (CTK-JS-004 design-doc/01 §5.1, §13): bitField bit 0 callable, 1 constructor, 2 dictionary map, 3 extensible,
-// 4 prototype map, 5 deprecated; bitField2 bits 0-3 the elements kind (0 packed, 1 holey, 2 dictionary), bits 8-15 the
+// 4 prototype map, 5 deprecated; bitField2 bits 0-3 the elements kind (CTK-JS-015 design-doc/01 §4.1: 0 packed Smi, 1
+// holey Smi, 2 packed, 3 holey, 4 packed double, 5 holey double, 6 dictionary), bits 8-15 the
 // number of in-object property slots; prototype: a JSReceiver or null; ownDescriptors: how many of descriptors are this
 // map's; numberOfFields: how many of them are fields (the next field's index); descriptors: a DescriptorArray, or the
 // empty fixed array; transitions: undefined or a TransitionArray; backPointer: the map this one was reached from by one
@@ -38,6 +39,8 @@ class Symbol extends Name { flags: int32; description: Object; }
 @abstract class FixedArrayBase extends HeapObject { length: int32; }
 class FixedArray extends FixedArrayBase { objects[length]: Object; }
 class ByteArray extends FixedArrayBase { bytes[length]: uint8; }
+// the store of double elements (CTK-JS-015 design-doc/01 §4.1): each an f64, a hole the hole NaN (V8's bit pattern)
+class FixedDoubleArray extends FixedArrayBase { values[length]: float64; }
 // slot 0 V8's scope info (undefined here), slot 1 the enclosing context, slots 2… the variables
 class Context extends FixedArray {}
 // a map's descriptors (CTK-JS-004 design-doc/01 §5.2): slot 0 their number (a Smi), then for each descriptor i the key

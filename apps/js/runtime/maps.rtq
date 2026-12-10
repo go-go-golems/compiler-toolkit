@@ -5,7 +5,8 @@
 // A descriptor array (base.rtq) lists a map's own properties in the order they were added: slot 0 their number, then
 // (key, details, value) triples. Details: attributes in bits 0-2 (1 read-only, 2 not enumerable, 4 not configurable),
 // the kind in bit 3 (1 accessor), the location in bit 4 (1: the value is the descriptor's own, an AccessorInfo; 0: a
-// field of the object), the field index in bits 8-23. Field index f < n (the map's in-object slots) is the in-object
+// field of the object), the representation in bit 5 (1: Double, CTK-JS-015 design-doc/01 §3.2), the field index in
+// bits 8-23. Field index f < n (the map's in-object slots) is the in-object
 // slot at instanceSize - 8 (n - f); a larger one is slot f - n + 1 of the property array (§13.2), whose slot 0 is the
 // object's identity hash (CTK-JS-011 design-doc/01 §4.3: a Smi, 0 while it has none).
 
@@ -41,15 +42,72 @@ macro InObjectProperties(m: Map): int32 {
 macro MaxOutOfObjectFields(): int32 {
   return 128;
 }
-// the elements kinds (§5.5)
-macro PackedElements(): int32 {
+// the elements kinds (CTK-JS-015 design-doc/01 §4.1): V8's six fast kinds, numbered as V8 numbers them, then dictionary.
+// Kinds 0-3 store a FixedArray (0-1 only Smis and holes), 4-5 a FixedDoubleArray (or the empty fixed array), 6 a
+// NumberDictionary; among the fast kinds, bit 0 is holey
+macro PackedSmiElements(): int32 {
   return 0;
 }
-macro HoleyElements(): int32 {
+macro HoleySmiElements(): int32 {
   return 1;
 }
-macro DictionaryElements(): int32 {
+macro PackedElements(): int32 {
   return 2;
+}
+macro HoleyElements(): int32 {
+  return 3;
+}
+macro PackedDoubleElements(): int32 {
+  return 4;
+}
+macro HoleyDoubleElements(): int32 {
+  return 5;
+}
+macro DictionaryElements(): int32 {
+  return 6;
+}
+macro IsSmiElementsKind(k: int32): bool {
+  return k <= 1;
+}
+macro IsDoubleElementsKind(k: int32): bool {
+  return k == 4 || k == 5;
+}
+macro IsHoleyElementsKind(k: int32): bool {
+  return k != 6 && (k & 1) != 0;
+}
+// the generality of a kind: Smi 0, double 1, tagged 2, dictionary 3
+macro ElementsKindRank(k: int32): int32 {
+  if (k == 6) {
+    return 3;
+  }
+  if (k <= 1) {
+    return 0;
+  }
+  if (k >= 4) {
+    return 1;
+  }
+  return 2;
+}
+// the most specific kind as general as both a and b (V8's IsMoreGeneralElementsKindTransition, as a join)
+macro GeneralElementsKind(a: int32, b: int32): int32 {
+  let r: int32 = ElementsKindRank(a);
+  if (ElementsKindRank(b) > r) {
+    r = ElementsKindRank(b);
+  }
+  if (r == 3) {
+    return 6;
+  }
+  let holey: int32 = 0;
+  if (IsHoleyElementsKind(a) || IsHoleyElementsKind(b)) {
+    holey = 1;
+  }
+  if (r == 0) {
+    return holey;
+  }
+  if (r == 1) {
+    return 4 + holey;
+  }
+  return 2 + holey;
 }
 
 // ---------------------------------------------------------------- details
@@ -65,8 +123,24 @@ macro DetailsIsField(details: int32): bool {
 macro DetailsFieldIndex(details: int32): int32 {
   return (details >> 8) & 65535;
 }
-macro FieldDetails(attrs: int32, index: int32): int32 {
-  return attrs | (index << 8);
+// a field's representation (CTK-JS-015 design-doc/01 §3.2): Tagged holds any value; Double holds a Smi or a HeapNumber
+// that no other reference reaches (a box the slot owns: stores write into it, loads copy it)
+macro DoubleRepresentation(): int32 {
+  return 32;
+}
+macro DetailsIsDouble(details: int32): bool {
+  return (details & 32) != 0;
+}
+// a data field's details: the representation (0 or DoubleRepresentation()), the attributes and the index
+macro FieldDetails(attrs: int32, index: int32, rep: int32): int32 {
+  return attrs | rep | (index << 8);
+}
+// the representation of a field whose first value is v: Double for a number
+macro RepresentationOf(v: Object): int32 {
+  if (IsNumber(v)) {
+    return DoubleRepresentation();
+  }
+  return 0;
 }
 // an accessor whose value is the descriptor's (an AccessorInfo)
 macro AccessorConstantDetails(attrs: int32): int32 {
@@ -104,6 +178,21 @@ builtin DescriptorLookup(m: Map, key: Object): int32 {
   return -1;
 }
 
+// a descriptor array with the first n descriptors of d
+builtin CopyDescriptors(d: FixedArray, n: int32): FixedArray {
+  if (n == 0) {
+    return EmptyFixedArrayConstant();
+  }
+  const r: DescriptorArray = new DescriptorArray{length: 1 + 3 * n};
+  r.objects[0] = SmiTag(n);
+  let i: int32 = 1;
+  while (i < 1 + 3 * n) {
+    r.objects[i] = d.objects[i];
+    i = i + 1;
+  }
+  return r;
+}
+
 // a descriptor array with the first n descriptors of d and one more
 builtin CopyDescriptorsAppend(d: FixedArray, n: int32, key: Object, details: int32, value: Object): FixedArray {
   const r: DescriptorArray = new DescriptorArray{length: 1 + 3 * (n + 1)};
@@ -125,7 +214,9 @@ macro InObjectOffset(m: Map, f: int32): int32 {
   return m.instanceSize - (InObjectProperties(m) - f) * TaggedSize();
 }
 
-builtin LoadField(o: JSObject, f: int32): Object {
+// the word of field f, whatever its representation: a Double field's box itself (only for code that keeps the box in
+// its slot or drops it: never a value for JavaScript)
+macro LoadFieldWord(o: JSObject, f: int32): Object {
   const m: Map = o.map;
   const n: int32 = InObjectProperties(m);
   if (f < n) {
@@ -134,7 +225,8 @@ builtin LoadField(o: JSObject, f: int32): Object {
   return o.properties.objects[f - n + 1];
 }
 
-builtin StoreField(o: JSObject, f: int32, v: Object): void {
+// store a word into field f, whatever its representation (a fresh box, a Smi, or a value of a Tagged field)
+builtin StoreFieldWord(o: JSObject, f: int32, v: Object): void {
   const m: Map = o.map;
   const n: int32 = InObjectProperties(m);
   if (f < n) {
@@ -142,6 +234,93 @@ builtin StoreField(o: JSObject, f: int32, v: Object): void {
     return;
   }
   o.properties.objects[f - n + 1] = v;
+}
+
+// the value of the field the details describe, for JavaScript: a Double field's box is copied (a Smi when its value is
+// one), never handed out (CTK-JS-015 design-doc/01 §3.2)
+builtin LoadField(o: JSObject, details: int32): Object {
+  const v: Object = LoadFieldWord(o, DetailsFieldIndex(details));
+  if (DetailsIsDouble(details)) {
+    typeswitch (v) {
+      case (b: HeapNumber): {
+        return Float64ToNumber(b.value);
+      }
+      case (Object): {}
+    }
+  }
+  return v;
+}
+
+// a number v into Double field f: into its box when it has one (no allocation, no barrier), else v when a Smi, else a
+// fresh box
+macro StoreDoubleField(o: JSObject, f: int32, v: Object): void {
+  const old: Object = LoadFieldWord(o, f);
+  typeswitch (old) {
+    case (b: HeapNumber): {
+      b.value = NumberValue(v);
+      return;
+    }
+    case (Object): {}
+  }
+  typeswitch (v) {
+    case (h: HeapNumber): {
+      StoreFieldWord(o, f, AllocateHeapNumber(h.value));
+    }
+    case (Object): {
+      StoreFieldWord(o, f, v);
+    }
+  }
+}
+
+// store v into the field of o's descriptor e: a Double field's box written in place; a value that is not a number
+// generalizes the field to Tagged first (CTK-JS-015 design-doc/01 §3.3)
+builtin StoreField(o: JSObject, e: int32, v: Object): void {
+  const m: Map = o.map;
+  const details: int32 = DescriptorDetails(m.descriptors, e);
+  const f: int32 = DetailsFieldIndex(details);
+  if (DetailsIsDouble(details)) {
+    if (IsNumber(v)) {
+      StoreDoubleField(o, f, v);
+      return;
+    }
+    GeneralizeField(m, e);
+  }
+  StoreFieldWord(o, f, v);
+}
+
+// ---------------------------------------------------------------- generalization (CTK-JS-015 design-doc/01 §3.3)
+macro ClearDouble(m: Map, e: int32): void {
+  const d: FixedArray = m.descriptors;
+  d.objects[2 + 3 * e] = SmiTag(DescriptorDetails(d, e) & -33);
+}
+
+// descriptor e Tagged in m and in every map reachable from it by transitions (elements-kind transitions included)
+builtin ClearDoubleInTree(m: Map, e: int32): void {
+  ClearDouble(m, e);
+  const t: Object = m.transitions;
+  if (t == UndefinedConstant()) {
+    return;
+  }
+  const a: FixedArray = UnsafeCast<FixedArray>(t);
+  let i: int32 = 0;
+  while (i < a.length) {
+    ClearDoubleInTree(UnsafeCast<Map>(a.objects[i + 2]), e);
+    i = i + 3;
+  }
+}
+
+// the Double field of m's descriptor e becomes Tagged in every map that has it: the field's owner (the first map on the
+// back pointers that has it), the maps reached from the owner, and m itself (a prototype map has no back pointer); then
+// every inline-cache entry of a Double field is cleared, so that nothing writes into a box that a Tagged load may now
+// hand out. Objects need no change: a Smi or a box is a valid Tagged value.
+builtin GeneralizeField(m: Map, e: int32): void {
+  let owner: Map = m;
+  while (Is<Map>(owner.backPointer) && UnsafeCast<Map>(owner.backPointer).ownDescriptors > e) {
+    owner = UnsafeCast<Map>(owner.backPointer);
+  }
+  ClearDoubleInTree(owner, e);
+  ClearDouble(m, e);
+  ClearDoubleICEntries();
 }
 
 // the out-of-object field slots of a properties store: a PropertyArray's after its hash slot, none in the empty array
@@ -238,9 +417,9 @@ builtin AddTransition(m: Map, key: Object, details: int32, target: Map): void {
 // the map of m plus a data field (V8's CopyAddDescriptor): its field index the next free one, its back pointer m, the
 // transition recorded. A prototype map is not shared, so its successor is one too and no transition is recorded (V8's
 // rule): the object keeps its PrototypeInfo.
-builtin CopyAddField(m: Map, key: Name, attrs: int32): Map {
+builtin CopyAddField(m: Map, key: Name, attrs: int32, rep: int32): Map {
   const f: int32 = m.numberOfFields;
-  const d: FixedArray = CopyDescriptorsAppend(m.descriptors, m.ownDescriptors, key, FieldDetails(attrs, f), TheHoleConstant());
+  const d: FixedArray = CopyDescriptorsAppend(m.descriptors, m.ownDescriptors, key, FieldDetails(attrs, f, rep), TheHoleConstant());
   if (MapIsPrototypeMap(m)) {
     return new Map{instanceType: m.instanceType, instanceSize: m.instanceSize, bitField: m.bitField, bitField2: m.bitField2, prototype: m.prototype, ownDescriptors: m.ownDescriptors + 1, numberOfFields: f + 1, descriptors: d, transitions: UndefinedConstant(), backPointer: UndefinedConstant(), prototypeInfo: m.prototypeInfo};
   }
@@ -265,11 +444,14 @@ builtin MapWithElementsKind(m: Map, kind: int32): Map {
   return r;
 }
 
-// give an object's elements another kind (only toward more general kinds: packed, holey, dictionary)
+// give an object's elements the kind as general as theirs and `kind`, where only the map changes: packed to holey, Smi
+// to tagged, any kind to dictionary with its store already a dictionary (elements.rtq's transitions to and from
+// doubles change the store too)
 macro TransitionElementsKind(o: JSObject, kind: int32): void {
   const m: Map = o.map;
-  if (MapElementsKind(m) < kind) {
-    o.map = MapWithElementsKind(m, kind);
+  const to: int32 = GeneralElementsKind(MapElementsKind(m), kind);
+  if (to != MapElementsKind(m)) {
+    o.map = MapWithElementsKind(m, to);
   }
 }
 
@@ -289,9 +471,24 @@ builtin AddDataProperty(o: JSObject, key: Name, value: Object, attrs: int32): vo
       DictionaryAdd(o, key, value, attrs);
       return;
     }
-    target = CopyAddField(m, key, attrs);
+    target = CopyAddField(m, key, attrs, RepresentationOf(value));
   }
   const t: Map = UnsafeCast<Map>(target);
+  const e: int32 = t.ownDescriptors - 1;
+  // a transition made for numbers, now taken with another value: its field Tagged first
+  if (DetailsIsDouble(DescriptorDetails(t.descriptors, e)) && !IsNumber(value)) {
+    GeneralizeField(t, e);
+  }
+  // a Double field's box is the object's own (never the value's HeapNumber), allocated before the map changes
+  let stored: Object = value;
+  if (DetailsIsDouble(DescriptorDetails(t.descriptors, e))) {
+    typeswitch (value) {
+      case (h: HeapNumber): {
+        stored = AllocateHeapNumber(h.value);
+      }
+      case (Object): {}
+    }
+  }
   const f: int32 = t.numberOfFields - 1;
   const n: int32 = InObjectProperties(t);
   if (f >= n) {
@@ -314,11 +511,19 @@ builtin AddDataProperty(o: JSObject, key: Name, value: Object, attrs: int32): vo
         grown.objects[i] = UndefinedConstant();
         i = i + 1;
       }
+      // the old array keeps no reference to a box (the heap verifier's one reference per box)
+      if (Is<PropertyArray>(old)) {
+        i = 1;
+        while (i <= fields) {
+          old.objects[i] = SmiTag(0);
+          i = i + 1;
+        }
+      }
       o.properties = grown;
     }
   }
   o.map = t;
-  StoreField(o, f, value);
+  StoreFieldWord(o, f, stored);
 }
 
 // ---------------------------------------------------------------- dictionary mode
@@ -347,7 +552,7 @@ builtin NormalizeProperties(o: JSObject): void {
     const details: int32 = DescriptorDetails(d, i);
     let value: Object = DescriptorValue(d, i);
     if (DetailsIsField(details)) {
-      value = LoadField(o, DetailsFieldIndex(details));
+      value = LoadField(o, details);
     }
     dict = DictionaryAddEntry(dict, UnsafeCast<Name>(DescriptorKey(d, i)), value, details & 15);
     i = i + 1;
@@ -378,6 +583,9 @@ builtin MakePrototypeMap(o: JSObject): Map {
   const r: Map = CopyMap(m);
   r.bitField = m.bitField | 16;
   r.prototypeInfo = UndefinedConstant();
+  // descriptors of its own: generalizing a field of the prototype map (which has no back pointer) must not change m's,
+  // whose transitions it does not reach (CTK-JS-015 design-doc/01 §3.3)
+  r.descriptors = CopyDescriptors(m.descriptors, m.ownDescriptors);
   o.map = r;
   return r;
 }
@@ -444,8 +652,22 @@ builtin VerifyMap(m: Map): bool {
       }
     } else if (!Is<AccessorInfo>(DescriptorValue(d, i)) && !Is<AccessorPair>(DescriptorValue(d, i))) {
       return false;
+    } else if (DetailsIsDouble(details)) {
+      // a representation is a field's
+      return false;
     }
     i = i + 1;
+  }
+  // a map has its parent's representation for each descriptor it inherits (generalization reached it: CTK-JS-015 §3.5)
+  if (Is<Map>(m.backPointer)) {
+    const p: Map = UnsafeCast<Map>(m.backPointer);
+    let j: int32 = 0;
+    while (j < p.ownDescriptors && j < m.ownDescriptors) {
+      if (DetailsIsDouble(DescriptorDetails(p.descriptors, j)) != DetailsIsDouble(DescriptorDetails(d, j))) {
+        return false;
+      }
+      j = j + 1;
+    }
   }
   const t: Object = m.transitions;
   if (t != UndefinedConstant()) {
@@ -503,6 +725,13 @@ builtin VerifyObject(x: Object): bool {
       if (DetailsIsField(details) && DetailsFieldIndex(details) >= m.numberOfFields) {
         return false;
       }
+      // a Double field holds a Smi or a HeapNumber (CTK-JS-015 §3.5)
+      if (DetailsIsField(details) && DetailsIsDouble(details)) {
+        const w: Object = LoadFieldWord(o, DetailsFieldIndex(details));
+        if (!Is<Smi>(w) && !Is<HeapNumber>(w)) {
+          return false;
+        }
+      }
       i = i + 1;
     }
   }
@@ -529,17 +758,55 @@ builtin VerifyObject(x: Object): bool {
     }
     return true;
   }
+  // elements as the kind says (CTK-JS-015 design-doc/01 §7.1 invariants 4 and 5): a FixedDoubleArray exactly for the
+  // double kinds with a store, holding no NaN but the canonical one and the hole; kinds 0-1 only Smis and holes; no hole
+  // below a packed array's length; only holes past an array's length
+  const packed: bool = !IsHoleyElementsKind(kind) && Is<JSArray>(o);
+  if (Is<FixedDoubleArray>(o.elements)) {
+    if (!IsDoubleElementsKind(kind)) {
+      return false;
+    }
+    const d: FixedDoubleArray = UnsafeCast<FixedDoubleArray>(o.elements);
+    let i: int32 = 0;
+    while (i < d.length) {
+      const bits: uint64 = Float64ToBits(d.values[i]);
+      const hole: bool = bits == HoleNanBits();
+      if (!hole && d.values[i] != d.values[i] && bits != CanonicalNanBits()) {
+        return false;
+      }
+      if (i < length && hole && packed) {
+        return false;
+      }
+      if (i >= length && !hole) {
+        return false;
+      }
+      i = i + 1;
+    }
+    return true;
+  }
+  if (IsDoubleElementsKind(kind) && o.elements.length != 0) {
+    return false;
+  }
   const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
   let i: int32 = 0;
   while (i < el.length) {
     const hole: bool = el.objects[i] == TheHoleConstant();
-    if (i < length && hole && kind == PackedElements() && Is<JSArray>(o)) {
+    if (i < length && hole && packed) {
       return false;
     }
     if (i >= length && !hole) {
       return false;
     }
+    if (IsSmiElementsKind(kind) && !hole && !Is<Smi>(el.objects[i])) {
+      return false;
+    }
     i = i + 1;
   }
   return true;
+}
+
+// a copy of a Double field's box (compiled code's tagged loads, CTK-JS-015 design-doc/01 §3.2): a Smi when its value is
+// one, else a new HeapNumber; never inlined (a cold call per load site)
+builtin CopyDoubleBox(b: HeapNumber): Object {
+  return Float64ToNumber(b.value);
 }

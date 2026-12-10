@@ -301,10 +301,17 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // a global variable's value (`inside_typeof`: undefined for a missing one), through one entry
   ir.op('global_load', { attrs: { key: 'str', inside_typeof: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `global_load ${v.attrs.key}${v.attrs.inside_typeof ? ' inside_typeof' : ''}` });
   // an element of an object with fast elements by an index (a tagged key, or an int32): inline, no entries
-  ir.op('keyed_load', { args: 2, effect: 'call', rep: 'tagged', eval: notEvaluable });
-  ir.op('keyed_store', { args: 3, effect: 'call', result: false, eval: notEvaluable });
+  // `doubles`: double elements inline (a profile saw HeapNumbers at the site: CTK-JS-015 design-doc/01 §4.4)
+  ir.op('keyed_load', { args: 2, attrs: { doubles: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('keyed_store', { args: 3, attrs: { doubles: 'int' }, effect: 'call', result: false, eval: notEvaluable });
   // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
   ir.op('char_code_at', { args: 3, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // a known built-in's call (callee, receiver, its arguments: tagged, or Math.sqrt's float64): the built-in's work,
+  // `work`, directly when the callee is it, else the call (CTK-JS-015 design-doc/01 §5, known.ts)
+  ir.op('known_call', { args: '*', attrs: { work: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `known_call ${v.attrs.work} ${show(v)}` });
+  // a + b at a site whose profile saw strings alone added: an inline cons string for two one-byte strings, else
+  // StringAdd or GenericAdd (CTK-JS-015 design-doc/01 §6.2)
+  ir.op('string_add', { args: 2, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // `{}` of the `{}` map (a literal of at most four properties), allocated inline (CTK-JS-007)
   ir.op('empty_object', { args: 0, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });

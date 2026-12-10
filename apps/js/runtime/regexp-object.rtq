@@ -108,7 +108,7 @@ builtin AllocateJSRegExp(source: String, data: RegExpData): JSRegExp {
   re.data = data;
   re.source = source;
   re.flags = SmiTag(data.flags);
-  StoreField(re, 0, SmiTag(0));
+  StoreFieldWord(re, 0, SmiTag(0));
   return re;
 }
 

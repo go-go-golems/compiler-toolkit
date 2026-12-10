@@ -11,7 +11,9 @@
 // base itself; bit 1 the base is the entry's holder (a prototype, or a dictionary-mode receiver), not the receiver;
 // bit 2 the value is the entry's holder word itself (a constant: undefined for a property found nowhere); bit 3 a
 // store that adds the property (the holder word is the map after it); bit 4 the receiver must be the holder (a
-// dictionary-mode receiver: its map does not say which object it is). Bits 8 and up: the byte offset of the field in
+// dictionary-mode receiver: its map does not say which object it is); bit 5 the field is Double (CTK-JS-015
+// design-doc/01 §3.4: the slot holds a Smi or a box it owns; for an addition, the new field is). Bits 8 and up: the
+// byte offset of the field in
 // the base or its properties store (a tagged field's offset as LoadTaggedField takes it).
 //
 // The prototype epoch (RuntimeState slot 2, a Smi) counts the shape changes of objects that entries depend on beyond
@@ -50,6 +52,9 @@ macro HandlerTransition(): int32 {
 }
 macro HandlerReceiverIsHolder(): int32 {
   return 16;
+}
+macro HandlerDouble(): int32 {
+  return 32;
 }
 
 // the byte offset of a FixedArray's first element
@@ -93,14 +98,41 @@ builtin MarkPrototype(o: JSReceiver): bool {
 }
 
 // ---------------------------------------------------------------- entries
-// the handler of field f of an object of map m (bits: flags), as a Smi
-macro FieldHandler(m: Map, f: int32, flags: int32): Smi {
+// the handler of the field the details describe, of an object of map m (bits: flags, and the representation's), as a
+// Smi
+macro FieldHandler(m: Map, details: int32, flags0: int32): Smi {
+  const f: int32 = DetailsFieldIndex(details);
+  let flags: int32 = flags0;
+  if (DetailsIsDouble(details)) {
+    flags = flags | HandlerDouble();
+  }
   const n: int32 = InObjectProperties(m);
   if (f < n) {
     return SmiTag((InObjectOffset(m, f) << 8) | flags);
   }
   // a PropertyArray's slot 0 is the identity hash: field n is slot 1
   return SmiTag(((FixedArrayObjectsOffset() + (f - n + 1) * TaggedSize()) << 8) | flags | HandlerProperties());
+}
+
+// every entry of a Double field cleared (a field became Tagged: GeneralizeField); the program's feedback vector is
+// RuntimeState slot 3 (a FixedArray: undefined in a program without one)
+builtin ClearDoubleICEntries(): void {
+  const v: Object = RuntimeState().objects[3];
+  if (!Is<FixedArray>(v)) {
+    return;
+  }
+  const vector: FixedArray = UnsafeCast<FixedArray>(v);
+  let k: int32 = 0;
+  while (k + 3 < vector.length) {
+    const h: Object = vector.objects[k + 1];
+    if (Is<Smi>(h) && (SmiUntag(UnsafeCast<Smi>(h)) & HandlerDouble()) != 0 && vector.objects[k] != SmiTag(1)) {
+      vector.objects[k] = SmiTag(0);
+      vector.objects[k + 1] = SmiTag(0);
+      vector.objects[k + 2] = SmiTag(0);
+      vector.objects[k + 3] = SmiTag(0);
+    }
+    k = k + 4;
+  }
 }
 
 // the handler of entry e of a NameDictionary (its value), with the holder's bits
@@ -170,7 +202,7 @@ builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32,
           if ((kinds & KindOwnField()) == 0 || !DetailsIsField(details) || DetailsIsAccessor(details)) {
             return;
           }
-          SetICEntry(vector, at, count, map, FieldHandler(map, DetailsFieldIndex(details), 0), UndefinedConstant(), SmiTag(0));
+          SetICEntry(vector, at, count, map, FieldHandler(map, details, 0), UndefinedConstant(), SmiTag(0));
           return;
         }
         holder = map.prototype;
@@ -203,7 +235,7 @@ builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32,
         if ((kinds & KindHolder()) == 0 || !DetailsIsField(details) || DetailsIsAccessor(details)) {
           return;
         }
-        SetICEntry(vector, at, count, map, FieldHandler(hm, DetailsFieldIndex(details), flags), h, PrototypeEpoch());
+        SetICEntry(vector, at, count, map, FieldHandler(hm, details, flags), h, PrototypeEpoch());
         return;
       }
     }
@@ -254,7 +286,17 @@ macro LoadICHit(receiver: Object, vector: FixedArray, at: int32, count: int32): 
       if ((h & HandlerProperties()) != 0) {
         base = UnsafeCast<JSReceiver>(base).properties;
       }
-      return LoadTaggedField(base, h >> 8);
+      const v: Object = LoadTaggedField(base, h >> 8);
+      // a Double field's box is copied, never handed out
+      if ((h & HandlerDouble()) != 0) {
+        typeswitch (v) {
+          case (b: HeapNumber): {
+            return Float64ToNumber(b.value);
+          }
+          case (Object): {}
+        }
+      }
+      return v;
     }
     e = e + 1;
   }
@@ -273,19 +315,56 @@ macro StoreICHit(receiver: Object, value: Object, vector: FixedArray, at: int32,
     const k: int32 = (at + e) * 4;
     if (vector.objects[k] == m) {
       const h: int32 = SmiUntag(UnsafeCast<Smi>(vector.objects[k + 1]));
+      const double: bool = (h & HandlerDouble()) != 0;
+      // a Double field takes numbers only: anything else is the generic store's (which generalizes the field)
+      if (double && !IsNumber(value)) {
+        return false;
+      }
       if ((h & HandlerTransition()) != 0) {
         if (!define && vector.objects[k + 3] != PrototypeEpoch()) {
           return false;
         }
+        // a new Double field's box is the object's own, allocated before the map changes
+        let stored: Object = value;
+        if (double) {
+          typeswitch (value) {
+            case (n: HeapNumber): {
+              stored = AllocateHeapNumber(n.value);
+            }
+            case (Object): {}
+          }
+        }
         o.map = UnsafeCast<Map>(vector.objects[k + 2]);
-        StoreTaggedField(o, h >> 8, value);
+        StoreTaggedField(o, h >> 8, stored);
         return true;
       }
+      let base: HeapObject = o;
       if ((h & HandlerProperties()) != 0) {
-        StoreTaggedField(o.properties, h >> 8, value);
-      } else {
-        StoreTaggedField(o, h >> 8, value);
+        base = o.properties;
       }
+      if (double) {
+        const old: Object = LoadTaggedField(base, h >> 8);
+        typeswitch (old) {
+          case (b: HeapNumber): {
+            b.value = NumberValue(value);
+            return true;
+          }
+          case (Object): {}
+        }
+        typeswitch (value) {
+          case (n: HeapNumber): {
+            const box: HeapNumber = AllocateHeapNumber(n.value);
+            if ((h & HandlerProperties()) != 0) {
+              StoreTaggedField(o.properties, h >> 8, box);
+            } else {
+              StoreTaggedField(o, h >> 8, box);
+            }
+            return true;
+          }
+          case (Object): {}
+        }
+      }
+      StoreTaggedField(base, h >> 8, value);
       return true;
     }
     e = e + 1;
@@ -359,7 +438,7 @@ macro OwnFieldStoreHandler(m: Map, key: Name): int32 {
   if (!DetailsIsField(details) || DetailsIsAccessor(details) || (details & ReadOnly()) != 0) {
     return -1;
   }
-  return SmiUntag(FieldHandler(m, DetailsFieldIndex(details), 0));
+  return SmiUntag(FieldHandler(m, details, 0));
 }
 
 // after an addition of key made `after` from `before`: the handler of the transition, or -1 when compiled code cannot
@@ -376,6 +455,9 @@ macro TransitionHandler(before: Map, after: Map, key: Name): int32 {
   const f: int32 = DetailsFieldIndex(details);
   if (!DetailsIsField(details) || DetailsAttributes(details) != 0 || f >= InObjectProperties(after)) {
     return -1;
+  }
+  if (DetailsIsDouble(details)) {
+    return (InObjectOffset(after, f) << 8) | HandlerTransition() | HandlerDouble();
   }
   return (InObjectOffset(after, f) << 8) | HandlerTransition();
 }
@@ -424,7 +506,7 @@ transitioning builtin DefineICMiss(receiver: Object, key: Name, value: Object, v
     if (e >= 0) {
       const details: int32 = DescriptorDetails(before.descriptors, e);
       if (DetailsIsField(details) && !DetailsIsAccessor(details) && DetailsAttributes(details) == 0) {
-        SetICEntry(vector, at, count, before, FieldHandler(before, DetailsFieldIndex(details), 0), UndefinedConstant(), SmiTag(0));
+        SetICEntry(vector, at, count, before, FieldHandler(before, details, 0), UndefinedConstant(), SmiTag(0));
       }
     }
   }

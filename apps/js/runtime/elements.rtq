@@ -1,10 +1,182 @@
-// elements.rtq — elements and arrays (CTK-JS-004 design-doc/01 §5.5, §13.8): the integer-indexed part of every object.
-// An object's elements are a FixedArray, where the_hole marks an absent index (the map's elements kind is packed when
-// an array has none below its length, holey otherwise), or a NumberDictionary (the dictionary kind: sparse elements, or
-// elements with attributes or accessors) whose keys are Smi indices. A JSArray's `length` is a field, read and written
+// elements.rtq — elements and arrays (CTK-JS-004 design-doc/01 §5.5, §13.8; CTK-JS-015 design-doc/01 §4): the
+// integer-indexed part of every object. An object's elements are fast (a FixedArray, where the_hole marks an absent
+// index, or for the double kinds a FixedDoubleArray of f64s, where V8's hole NaN marks one) or a NumberDictionary (the
+// dictionary kind: sparse elements, or elements with attributes or accessors) whose keys are Smi indices. The map's
+// elements kind (maps.rtq) says which, and whether an array has no hole below its length (packed) and its elements are
+// all Smis (the Smi kinds) or all numbers (the double kinds); kinds only become more general. Every reader and writer of
+// fast elements goes through FastElementAt and FastElementStore. A JSArray's `length` is a field, read and written
 // through the native accessor ArrayLength. A string wrapper's characters are its read-only elements.
 
 extern macro ArrayPrototype(): JSObject;
+// the image's array maps by elements kind (builtins.ts)
+extern macro ArrayMaps(): FixedArray;
+macro ArrayMapOfKind(kind: int32): Map {
+  return UnsafeCast<Map>(ArrayMaps().objects[kind]);
+}
+
+// ---------------------------------------------------------------- fast elements (CTK-JS-015 design-doc/01 §4)
+// V8's hole NaN (kHoleNanUpper32, kHoleNanLower32: 0xFFF7FFFF each), compared as bits; a NaN stored is the canonical one
+macro HoleNanBits(): uint64 {
+  const h: uint64 = ChangeUint32ToUint64(-524289);
+  return (h << 32) | h;
+}
+macro CanonicalNanBits(): uint64 {
+  return Float64ToBits(Float64NaN());
+}
+macro HoleNan(): float64 {
+  return BitsToFloat64(HoleNanBits());
+}
+macro IsHoleNan(d: float64): bool {
+  return Float64ToBits(d) == HoleNanBits();
+}
+macro CanonicalizeNan(d: float64): float64 {
+  if (d != d) {
+    return Float64NaN();
+  }
+  return d;
+}
+
+// the slots of o's fast elements
+macro FastCapacity(o: JSObject): int32 {
+  return o.elements.length;
+}
+
+// element i of o's fast elements (i below their capacity) as a value: a double as a Number, a hole as the_hole
+macro FastElementAt(o: JSObject, i: int32): Object {
+  if (IsDoubleElementsKind(MapElementsKind(o.map))) {
+    const d: float64 = UnsafeCast<FixedDoubleArray>(o.elements).values[i];
+    if (IsHoleNan(d)) {
+      return TheHoleConstant();
+    }
+    return Float64ToNumber(d);
+  }
+  return UnsafeCast<FixedArray>(o.elements).objects[i];
+}
+
+macro FastElementIsHole(o: JSObject, i: int32): bool {
+  if (IsDoubleElementsKind(MapElementsKind(o.map))) {
+    return IsHoleNan(UnsafeCast<FixedDoubleArray>(o.elements).values[i]);
+  }
+  return UnsafeCast<FixedArray>(o.elements).objects[i] == TheHoleConstant();
+}
+
+// element i a hole (i below the capacity)
+macro FastElementClear(o: JSObject, i: int32): void {
+  if (IsDoubleElementsKind(MapElementsKind(o.map))) {
+    UnsafeCast<FixedDoubleArray>(o.elements).values[i] = HoleNan();
+    return;
+  }
+  UnsafeCast<FixedArray>(o.elements).objects[i] = TheHoleConstant();
+}
+
+// a Smi kind's elements as doubles (a Smi to its f64, a hole to the hole NaN): the store allocated first, then the map
+// and the store together, so that the object is valid at every allocation (the heap verifier, §13.16)
+builtin ElementsToDouble(o: JSObject): void {
+  const m: Map = MapWithElementsKind(o.map, MapElementsKind(o.map) + 4);
+  const n: int32 = FastCapacity(o);
+  if (n == 0) {
+    o.map = m;
+    return;
+  }
+  const d: FixedDoubleArray = new FixedDoubleArray{length: n};
+  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+  let i: int32 = 0;
+  while (i < n) {
+    const v: Object = el.objects[i];
+    if (v == TheHoleConstant()) {
+      d.values[i] = HoleNan();
+    } else {
+      d.values[i] = SmiToFloat64(UnsafeCast<Smi>(v));
+    }
+    i = i + 1;
+  }
+  o.elements = d;
+  o.map = m;
+}
+
+// a double kind's elements as tagged values (each f64 a Number, the hole NaN the_hole): the FixedArray all holes
+// first, filled while the object keeps its doubles, then the map and the store together
+builtin ElementsToTagged(o: JSObject): void {
+  const m: Map = MapWithElementsKind(o.map, MapElementsKind(o.map) - 2);
+  const n: int32 = FastCapacity(o);
+  if (n == 0) {
+    o.map = m;
+    return;
+  }
+  const el: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    el.objects[i] = TheHoleConstant();
+    i = i + 1;
+  }
+  i = 0;
+  while (i < n) {
+    const d: float64 = UnsafeCast<FixedDoubleArray>(o.elements).values[i];
+    if (!IsHoleNan(d)) {
+      el.objects[i] = Float64ToNumber(d);
+    }
+    i = i + 1;
+  }
+  o.elements = el;
+  o.map = m;
+}
+
+// o[i] = v into o's fast elements (i below their capacity), the kind made more general when v does not fit it: a
+// Smi kind takes Smis (a HeapNumber makes it double, anything else tagged), a double kind numbers (anything else makes
+// it tagged)
+builtin FastElementStore(o: JSObject, i: int32, v: Object): void {
+  const kind: int32 = MapElementsKind(o.map);
+  if (IsSmiElementsKind(kind)) {
+    if (Is<Smi>(v)) {
+      UnsafeCast<FixedArray>(o.elements).objects[i] = v;
+      return;
+    }
+    if (Is<HeapNumber>(v)) {
+      ElementsToDouble(o);
+      UnsafeCast<FixedDoubleArray>(o.elements).values[i] = CanonicalizeNan(UnsafeCast<HeapNumber>(v).value);
+      return;
+    }
+    TransitionElementsKind(o, PackedElements());
+  } else if (IsDoubleElementsKind(kind)) {
+    if (IsNumber(v)) {
+      UnsafeCast<FixedDoubleArray>(o.elements).values[i] = CanonicalizeNan(NumberValue(v));
+      return;
+    }
+    ElementsToTagged(o);
+  }
+  UnsafeCast<FixedArray>(o.elements).objects[i] = v;
+}
+
+// o's fast elements with capacity n (at least the present one): the same kind, the new slots holes
+builtin GrowFastElements(o: JSObject, n: int32): void {
+  const capacity: int32 = FastCapacity(o);
+  if (IsDoubleElementsKind(MapElementsKind(o.map))) {
+    const d: FixedDoubleArray = new FixedDoubleArray{length: n};
+    let k: int32 = 0;
+    while (k < capacity) {
+      d.values[k] = UnsafeCast<FixedDoubleArray>(o.elements).values[k];
+      k = k + 1;
+    }
+    while (k < n) {
+      d.values[k] = HoleNan();
+      k = k + 1;
+    }
+    o.elements = d;
+    return;
+  }
+  const grown: FixedArray = new FixedArray{length: n};
+  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+  let k: int32 = 0;
+  while (k < capacity) {
+    grown.objects[k] = el.objects[k];
+    k = k + 1;
+  }
+  while (k < n) {
+    grown.objects[k] = TheHoleConstant();
+    k = k + 1;
+  }
+  o.elements = grown;
+}
 
 // V8's kMaxGap: a store this far past the capacity makes the elements a dictionary
 macro MaxGap(): int32 {
@@ -59,9 +231,8 @@ transitioning builtin GetOwnElement(o: JSObject, i: int32): Object {
     }
     return v;
   }
-  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-  if (i < el.length) {
-    return el.objects[i];
+  if (i < FastCapacity(o)) {
+    return FastElementAt(o, i);
   }
   return TheHoleConstant();
 }
@@ -74,8 +245,7 @@ builtin HasOwnElement(o: JSObject, i: int32): bool {
   if (HasDictionaryElements(o)) {
     return DictionaryFind(UnsafeCast<FixedArray>(o.elements), SmiTag(i)) >= 0;
   }
-  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-  return i < el.length && el.objects[i] != TheHoleConstant();
+  return i < FastCapacity(o) && !FastElementIsHole(o, i);
 }
 
 // the attributes of an own element (0 for fast elements; -1 when there is none)
@@ -130,9 +300,8 @@ transitioning builtin GetElement(receiver: Object, i: int32): Object {
         return v;
       }
     } else {
-      const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-      if (i < el.length) {
-        const v: Object = el.objects[i];
+      if (i < FastCapacity(o)) {
+        const v: Object = FastElementAt(o, i);
         if (v != TheHoleConstant()) {
           return v;
         }
@@ -177,11 +346,10 @@ builtin NormalizeElements(o: JSObject): FixedArray {
   if (HasDictionaryElements(o)) {
     return UnsafeCast<FixedArray>(o.elements);
   }
-  const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
   let d: FixedArray = AllocateNameDictionary(4);
   let i: int32 = 0;
-  while (i < el.length) {
-    const v: Object = el.objects[i];
+  while (i < FastCapacity(o)) {
+    const v: Object = FastElementAt(o, i);
     if (v != TheHoleConstant()) {
       d = DictionaryAddEntry(d, SmiTag(i), v, 0);
     }
@@ -209,28 +377,17 @@ builtin AddElement(o: JSObject, i: int32, v: Object): void {
     length = ArrayLengthInt(UnsafeCast<JSArray>(o));
     // holey first: the transition may allocate, and the array is valid then (§13.16)
     if (i > length) {
-      TransitionElementsKind(o, HoleyElements());
+      TransitionElementsKind(o, HoleySmiElements());
     }
   }
   if (!HasDictionaryElements(o)) {
-    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-    const capacity: int32 = el.length;
+    const capacity: int32 = FastCapacity(o);
     if (i < capacity) {
-      el.objects[i] = v;
+      FastElementStore(o, i, v);
     } else if (i - capacity < MaxGap() && i < MaxFastElements()) {
       const n: int32 = i + 1;
-      const grown: FixedArray = new FixedArray{length: n + (n >> 1) + 16};
-      let k: int32 = 0;
-      while (k < capacity) {
-        grown.objects[k] = el.objects[k];
-        k = k + 1;
-      }
-      while (k < grown.length) {
-        grown.objects[k] = TheHoleConstant();
-        k = k + 1;
-      }
-      grown.objects[i] = v;
-      o.elements = grown;
+      GrowFastElements(o, n + (n >> 1) + 16);
+      FastElementStore(o, i, v);
     } else {
       o.elements = DictionaryAddEntry(NormalizeElements(o), SmiTag(i), v, 0);
     }
@@ -280,8 +437,7 @@ transitioning builtin SetInheritedElement(o: JSObject, i: int32, receiver: Objec
         return false;
       }
     } else {
-      const el: FixedArray = UnsafeCast<FixedArray>(h.elements);
-      if (i < el.length && el.objects[i] != TheHoleConstant()) {
+      if (i < FastCapacity(h) && !FastElementIsHole(h, i)) {
         return false;
       }
       const s: Object = WrappedString(h);
@@ -317,9 +473,8 @@ transitioning builtin SetElement(receiver: Object, i: int32, value: Object): voi
           return;
         }
       } else {
-        const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-        if (i < el.length && el.objects[i] != TheHoleConstant()) {
-          el.objects[i] = value;
+        if (i < FastCapacity(o) && !FastElementIsHole(o, i)) {
+          FastElementStore(o, i, value);
           return;
         }
         const s: Object = WrappedString(o);
@@ -372,9 +527,8 @@ builtin DefineDataElement(o: JSObject, i: int32, value: Object, attrs: int32): b
     return false;
   }
   if (!HasDictionaryElements(o) && attrs == 0) {
-    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-    if (i < el.length && el.objects[i] != TheHoleConstant()) {
-      el.objects[i] = value;
+    if (i < FastCapacity(o) && !FastElementIsHole(o, i)) {
+      FastElementStore(o, i, value);
       return true;
     }
     if (!MapIsExtensible(o.map) || GrowsReadOnlyLength(o, i)) {
@@ -383,7 +537,7 @@ builtin DefineDataElement(o: JSObject, i: int32, value: Object, attrs: int32): b
     AddElement(o, i, value);
     return true;
   }
-  if (DictionaryFind(UnsafeCast<FixedArray>(o.elements), SmiTag(i)) < 0 && GrowsReadOnlyLength(o, i)) {
+  if (!HasOwnElement(o, i) && GrowsReadOnlyLength(o, i)) {
     return false;
   }
   const d: FixedArray = NormalizeElements(o);
@@ -476,11 +630,10 @@ transitioning builtin DeleteElement(receiver: Object, i: int32, strict: bool): B
         DictionaryRemove(d, e);
         return TrueConstant();
       }
-      const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-      if (i < el.length && el.objects[i] != TheHoleConstant()) {
+      if (i < FastCapacity(o) && !FastElementIsHole(o, i)) {
         // holey first: the transition may allocate (§13.16)
-        TransitionElementsKind(o, HoleyElements());
-        el.objects[i] = TheHoleConstant();
+        TransitionElementsKind(o, HoleySmiElements());
+        FastElementClear(o, i);
       }
       return TrueConstant();
     }
@@ -503,33 +656,50 @@ transitioning builtin DeleteElement(receiver: Object, i: int32, strict: bool): B
 }
 
 // ---------------------------------------------------------------- arrays
-// a new array of `capacity` holes and the given length, packed or holey (an array literal's; new_array's is 0, 0)
-builtin AllocateJSArray(capacity: int32, length: int32, holey: bool): JSArray {
-  let map: Map = PackedArrayMap();
-  if (holey) {
-    map = HoleyArrayMap();
-  }
+// a new array of elements kind `kind` with `capacity` slots and the given length (an array literal's; `[]`'s is 0, 0):
+// past the length and in a holey array the slots are holes; below the length of a packed one they are 0 (Smi kinds),
+// 0.0 (double kinds) or undefined, so that the array is valid until its elements are stored
+builtin AllocateJSArray(capacity: int32, length: int32, kind: int32): JSArray {
   let elements: FixedArrayBase = EmptyFixedArrayConstant();
-  if (capacity > 0) {
+  const holey: bool = IsHoleyElementsKind(kind);
+  if (capacity > 0 && IsDoubleElementsKind(kind)) {
+    const d: FixedDoubleArray = new FixedDoubleArray{length: capacity};
+    let i: int32 = 0;
+    while (i < capacity) {
+      if (i < length && !holey) {
+        d.values[i] = 0.0;
+      } else {
+        d.values[i] = HoleNan();
+      }
+      i = i + 1;
+    }
+    elements = d;
+  } else if (capacity > 0) {
+    let filler: Object = UndefinedConstant();
+    if (IsSmiElementsKind(kind)) {
+      filler = SmiTag(0);
+    }
     const el: FixedArray = new FixedArray{length: capacity};
     let i: int32 = 0;
     while (i < capacity) {
-      el.objects[i] = TheHoleConstant();
+      if (i < length && !holey) {
+        el.objects[i] = filler;
+      } else {
+        el.objects[i] = TheHoleConstant();
+      }
       i = i + 1;
     }
     elements = el;
   }
-  return new JSArray{map: map, properties: EmptyFixedArrayConstant(), elements: elements, length: SmiTag(length)};
+  return new JSArray{map: ArrayMapOfKind(kind), properties: EmptyFixedArrayConstant(), elements: elements, length: SmiTag(length)};
 }
-extern macro PackedArrayMap(): Map;
-extern macro HoleyArrayMap(): Map;
 
-// a new array with these elements (a FixedArray of exactly them, no holes): packed
+// a new array with these elements (a FixedArray of exactly them, no holes): packed, tagged
 builtin ArrayFromFixedArray(el: FixedArray): JSArray {
   if (el.length == 0) {
-    return AllocateJSArray(0, 0, false);
+    return AllocateJSArray(0, 0, PackedSmiElements());
   }
-  return new JSArray{map: PackedArrayMap(), properties: EmptyFixedArrayConstant(), elements: el, length: SmiTag(el.length)};
+  return new JSArray{map: ArrayMapOfKind(PackedElements()), properties: EmptyFixedArrayConstant(), elements: el, length: SmiTag(el.length)};
 }
 
 // ArraySetLength's result when the length is read-only (§13.18)
@@ -601,17 +771,16 @@ transitioning builtin ArraySetLength(a: JSArray, value: Object): int32 {
         return stop;
       }
       // fast elements are all configurable
-      const el: FixedArray = UnsafeCast<FixedArray>(a.elements);
       let i: int32 = n;
-      while (i < old && i < el.length) {
-        el.objects[i] = TheHoleConstant();
+      while (i < old && i < FastCapacity(a)) {
+        FastElementClear(a, i);
         i = i + 1;
       }
     } else if (n > old) {
-      TransitionElementsKind(a, HoleyElements());
+      TransitionElementsKind(a, HoleySmiElements());
     }
   } else {
-    TransitionElementsKind(a, HoleyElements());
+    TransitionElementsKind(a, HoleySmiElements());
   }
   a.length = Float64ToNumber(d);
   return -1;

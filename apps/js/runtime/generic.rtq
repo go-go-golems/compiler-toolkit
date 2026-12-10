@@ -130,6 +130,8 @@ macro IsNumber(x: Object): bool {
 // Each operator has three paths (CTK-JS-013 design-doc/01 §3.1): two Smis exactly, leaving for the doubles when the
 // result is no Smi; two Numbers (Smis or HeapNumbers) as doubles, the result a Smi when it is one (Float64ToNumber);
 // and everything else, deferred, which converts as JavaScript does (ToPrimitive, valueOf, strings).
+// a + b: numbers, and strings with strings or numbers (CTK-JS-015 design-doc/01 §6.2), before the slow label: no
+// ToPrimitive and no ToString for them
 transitioning builtin GenericAdd(a: Object, b: Object): Object {
   try {
     typeswitch (a) {
@@ -137,6 +139,7 @@ transitioning builtin GenericAdd(a: Object, b: Object): Object {
         typeswitch (b) {
           case (b: Smi): return TrySmiAdd(a, b) otherwise goto Floats(SmiToFloat64(a), SmiToFloat64(b));
           case (b: HeapNumber): goto Floats(SmiToFloat64(a), b.value);
+          case (b: String): return StringAdd(NumberToString(a), b);
           case (HeapObject): goto Slow;
         }
       }
@@ -144,6 +147,15 @@ transitioning builtin GenericAdd(a: Object, b: Object): Object {
         typeswitch (b) {
           case (b: Smi): goto Floats(a.value, SmiToFloat64(b));
           case (b: HeapNumber): goto Floats(a.value, b.value);
+          case (b: String): return StringAdd(NumberToString(a), b);
+          case (HeapObject): goto Slow;
+        }
+      }
+      case (a: String): {
+        typeswitch (b) {
+          case (b: String): return StringAdd(a, b);
+          case (b: Smi): return StringAdd(a, NumberToString(b));
+          case (b: HeapNumber): return StringAdd(a, NumberToString(b));
           case (HeapObject): goto Slow;
         }
       }

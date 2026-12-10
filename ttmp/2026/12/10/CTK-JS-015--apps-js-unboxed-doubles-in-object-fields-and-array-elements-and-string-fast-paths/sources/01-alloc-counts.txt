@@ -1,0 +1,26 @@
+# bytes allocated by whole programs (scripts/01-alloc-count.ts), commit b31a3bb, 2026-12-10, laptop, Wasm in node v24.18.0
+# each kernel at N = 100 and N = 200 (const N prepended to apps/js/bench/<kernel>.js); profile: a training run at N = 100 (npm run js -- profile)
+nbody.js no-profile: stdout "-166392\n" allocated 227888 bytes
+nbody.js profile: stdout "-166392\n" allocated 155888 bytes
+nbody200.js no-profile: stdout "-166370\n" allocated 451888 bytes
+nbody200.js profile: stdout "-166370\n" allocated 307888 bytes
+arrays.js no-profile: stdout "54300\n" allocated 2072968 bytes
+arrays.js profile: stdout "54300\n" allocated 1672968 bytes
+arrays200.js no-profile: stdout "108600\n" allocated 4072168 bytes
+arrays200.js profile: stdout "108600\n" allocated 3272168 bytes
+sched.js no-profile: stdout "2919\n" allocated 11816 bytes
+sched.js profile: stdout "2919\n" allocated 11816 bytes
+sched200.js no-profile: stdout "19489\n" allocated 11816 bytes
+sched200.js profile: stdout "19489\n" allocated 11816 bytes
+strsearch.js no-profile: stdout "400331\n" allocated 137152 bytes
+strsearch.js profile: stdout "400331\n" allocated 137152 bytes
+strsearch200.js no-profile: stdout "800663\n" allocated 141952 bytes
+strsearch200.js profile: stdout "800663\n" allocated 141952 bytes
+strbuild.js no-profile: stdout "165602106\n" allocated 1257176 bytes
+strbuild.js profile: stdout "165602106\n" allocated 653304 bytes
+strbuild200.js no-profile: stdout "-387550960\n" allocated 2513400 bytes
+strbuild200.js profile: stdout "-387550960\n" allocated 1306104 bytes
+numstr.js no-profile: stdout "8088\n" allocated 9400 bytes
+numstr.js profile: stdout "8088\n" allocated 9400 bytes
+numstr200.js no-profile: stdout "16835\n" allocated 18424 bytes
+numstr200.js profile: stdout "16835\n" allocated 18424 bytes

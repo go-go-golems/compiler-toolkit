@@ -56,6 +56,8 @@ extern macro EvacuateObjectFields(int32): void;
 extern macro EvacuateImageObjectFields(int32): void;
 extern macro VerifyObjectFields(int32): void;
 extern macro VerifyImageObjectFields(int32): void;
+extern macro CountBoxReferences(int32): void;
+extern macro AddressOf(HeapObject): int32;
 extern macro ForEachRootObject(int32): void;
 extern macro ObjectAt(int32): HeapObject;
 extern macro GcAbort(int32): never;
@@ -325,6 +327,120 @@ builtin VerifyHeap(phase: int32): void {
   while (o < HeapTop()) {
     VerifyInvariants(o);
     o = o + HeapObjectSize(o);
+  }
+  // after a collection the space holds only live objects: each box is reached once
+  if (phase == 1) {
+    VerifyBoxes();
+  }
+}
+
+// ---------------------------------------------------------------- rule 7: one reference per box (CTK-JS-015 §3.5)
+// A Double field's HeapNumber (its box) is written in place, so no reference but its slot's may reach it. Two bitmaps
+// over the current space, after the start bitmaps in the other space: the boxes (marked from every fast-mode object's
+// Double fields; a box in two slots fails), then the boxes seen (every tagged slot of the image and the heap, the root
+// stack and the pending exception; a box seen twice fails). Run only after a collection, when no garbage remains to
+// hold a stale reference.
+macro VerifyBoxes(): void {
+  if (SeenBitmap() + SpaceBitmapBytes() > GcOtherEnd()) {
+    VerifyFailed(0, 1);
+  }
+  MemoryFill(BoxBitmap(), 0, 2 * SpaceBitmapBytes());
+  let o: int32 = ImageStart();
+  while (o < ImageEnd()) {
+    MarkBoxes(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = GcSpace();
+  while (o < HeapTop()) {
+    MarkBoxes(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = ImageStart();
+  while (o < ImageEnd()) {
+    CountBoxReferences(o);
+    o = o + HeapObjectSize(o);
+  }
+  o = GcSpace();
+  while (o < HeapTop()) {
+    CountBoxReferences(o);
+    o = o + HeapObjectSize(o);
+  }
+  let r: int32 = RootStackBase();
+  while (r < RootStackTop()) {
+    CountBoxSlot(r);
+    r = r + 8;
+  }
+  CountBoxWord(PendingWord(), -1);
+}
+
+// the two bitmaps of rule 7, over the current space: after the start bitmaps in the other space
+macro BoxBitmap(): int32 {
+  return VerifyBitmaps() + ImageBitmapBytes() + SpaceBitmapBytes();
+}
+macro SeenBitmap(): int32 {
+  return BoxBitmap() + SpaceBitmapBytes();
+}
+macro SpaceBitmapBytes(): int32 {
+  return ((GcSpaceEnd() - GcSpace()) >> 6) + 8;
+}
+macro BoxBit(a: int32): int32 {
+  return (a - GcSpace()) >> 3;
+}
+// whether the bit of address a is set in the bitmap at `bits`, and set it
+macro TestAndSet(bits: int32, a: int32): bool {
+  const bit: int32 = BoxBit(a);
+  const at: int32 = bits + (bit >> 3);
+  const old: int32 = LoadByte(at);
+  StoreByte(at, old | (1 << (bit & 7)));
+  return (old & (1 << (bit & 7))) != 0;
+}
+
+// the boxes of the object at o: each in the first bitmap, once
+builtin MarkBoxes(o: int32): void {
+  typeswitch (ObjectAt(o)) {
+    case (x: JSObject): {
+      const m: Map = x.map;
+      if (MapIsDictionary(m)) {
+        return;
+      }
+      const d: FixedArray = m.descriptors;
+      let i: int32 = 0;
+      while (i < m.ownDescriptors) {
+        const details: int32 = DescriptorDetails(d, i);
+        if (DetailsIsField(details) && DetailsIsDouble(details)) {
+          const w: Object = LoadFieldWord(x, DetailsFieldIndex(details));
+          if (Is<HeapNumber>(w)) {
+            const a: int32 = AddressOf(UnsafeCast<HeapObject>(w));
+            if (a >= GcSpace() && a < HeapTop() && TestAndSet(BoxBitmap(), a)) {
+              VerifyFailed(7, a);
+            }
+          }
+        }
+        i = i + 1;
+      }
+    }
+    case (HeapObject): {}
+  }
+}
+
+builtin CountBoxSlot(slot: int32): void {
+  CountBoxWord(LoadWord(slot), slot);
+}
+
+macro CountBoxWord(w: uint64, at: int32): void {
+  if ((w & 3) != 1) {
+    return;
+  }
+  const a: int32 = WordToAddress(w) - 1;
+  if (a < GcSpace() || a >= HeapTop()) {
+    return;
+  }
+  const bit: int32 = BoxBit(a);
+  if ((LoadByte(BoxBitmap() + (bit >> 3)) & (1 << (bit & 7))) == 0) {
+    return;
+  }
+  if (TestAndSet(SeenBitmap(), a)) {
+    VerifyFailed(7, at);
   }
 }
 

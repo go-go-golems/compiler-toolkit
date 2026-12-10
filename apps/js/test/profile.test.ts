@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, adversarialProfile, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
+import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, HostRuntime, ProfileError, adversarialProfile, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
 import type { Kind, Profile, SlotFeedback } from '../src/index.ts';
 import { NO_CAPTURE, fixture } from './corpus.ts';
 import { rng } from './rng.ts';
@@ -234,4 +234,69 @@ test('speculateWhole finds each function\'s entry by key; a stale entry goes unu
   // or without a profile: an int32 pays only where a bitwise op, a remainder or a keyed access uses it, narrow.ts)
   assert.notEqual(fn(s, 'main'), fn(speculateWhole(module), 'main'));
   assert.match(fn(s, 'main'), /untag_float64/);
+});
+
+// ---------------------------------------------------------------- recording runs no code of the program
+// A Proxy's traps are the program's code: recording a receiver's map (its keys, extensibility, descriptors,
+// prototype), a holder (hasOwnProperty up the chain) or a keyed access's bounds (an array proxy's length) through one
+// would run them, printing or throwing where the program does not (#57's review). The traps here log every call, and
+// ownKeys throws: the recorded run prints node's output, the unrecorded interpreter's too, and the profile says
+// nothing about a proxy's map.
+const PROXIES = `const log = [];
+const handler = {
+  ownKeys(t) { log.push('ownKeys'); throw new Error('ownKeys trap'); },
+  getOwnPropertyDescriptor(t, k) { log.push('gopd:' + String(k)); return Reflect.getOwnPropertyDescriptor(t, k); },
+  getPrototypeOf(t) { log.push('getPrototypeOf'); return Reflect.getPrototypeOf(t); },
+  isExtensible(t) { log.push('isExtensible'); return Reflect.isExtensible(t); },
+  has(t, k) { log.push('has:' + String(k)); return Reflect.has(t, k); },
+  get(t, k, r) { log.push('get:' + String(k)); return Reflect.get(t, k, r); },
+  set(t, k, v, r) { log.push('set:' + String(k)); return Reflect.set(t, k, v, r); },
+};
+const p = new Proxy({ x: 1 }, handler);
+const a = new Proxy([1, 2, 3], handler);
+const child = Object.create(p);
+function readX(o) { return o.x; }
+function writeY(o) { o.y = 2; }
+function at(o, i) { return o[i]; }
+function put(o, i) { o[i] = 9; }
+let s = 0;
+for (let i = 0; i < 3; i++) {
+  s += readX(p) + readX(child) + at(a, 1) + (at(a, 7) === undefined ? 1 : 0);
+  writeY(p);
+  put(a, 0);
+}
+console.log(s, log.join(','));
+`;
+test('recording runs none of a Proxy\'s traps: a proxy receiver, holder or keyed access is recorded as unknown', { skip: NO_CAPTURE }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-js-proxies-'));
+  let c;
+  try {
+    writeFileSync(join(dir, 'proxies.js'), PROXIES);
+    c = capture(join(dir, 'proxies.js'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(c.status, 0, c.stderr);
+  const m = translated(c.listing, PROXIES);
+  const run = (record: boolean): { out: string; profile: Profile | null } => {
+    let out = '';
+    const global = Object.create(globalThis, { console: { value: { log: (...a: unknown[]) => (out += `${a.join(' ')}\n`) } } });
+    if (!record) {
+      new HostRuntime(m, global).runMain(() => {});
+      return { out, profile: null };
+    }
+    const profile = recordProfile(m, { global });
+    return { out, profile };
+  };
+  const plain = run(false);
+  assert.equal(plain.out, c.stdout, 'the interpreter without a recorder prints node\'s output');
+  let recorded: { out: string; profile: Profile | null } | undefined;
+  assert.doesNotThrow(() => (recorded = run(true)), 'recording throws nothing the program does not');
+  assert.equal(recorded!.out, c.stdout, 'the recorded run prints node\'s output (the same trap calls)');
+  // readX and at saw proxies: no map of a proxy, no holder found through one, no bounds read through one
+  const fns = recorded!.profile!.functions;
+  const slotsOf = (name: string) => Object.values(fns[Object.keys(fns).find(k => k.startsWith(`${name}#`))!]!.slots);
+  for (const name of ['readX', 'writeY', 'at', 'put']) for (const s of slotsOf(name)) if (s.kind !== 'call') assert.equal(s.receivers, undefined, `${name}: ${JSON.stringify(s)}`);
+  for (const s of slotsOf('readX')) if (s.holders) assert.ok(!s.holders.includes('own') && !s.holders.includes('absent'), `readX: holders ${s.holders}`);
+  for (const s of slotsOf('at')) assert.ok(!s.outOfBounds && !s.hole, `at: ${JSON.stringify(s)}`);
 });

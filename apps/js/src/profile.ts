@@ -27,6 +27,7 @@
 // maps and holders, a sum of counts; a call or property slot with more than four targets or receivers is megamorphic,
 // and stays so.
 
+import { types } from 'node:util';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { V8_VERSION } from './bytecodes.ts';
 import { HOLE } from './ir.ts';
@@ -100,12 +101,13 @@ export interface SlotFeedback {
   overflow?: true;
   /** calls and constructions: the targets, most frequent first */
   targets?: Target[];
-  /** more than four targets or receivers: none listed */
+  /** more than four targets or receivers, or a Proxy receiver (its map is its traps): none listed */
   megamorphic?: true;
   /** named property accesses and globals: the key */
   key?: string;
   receivers?: Receiver[];
-  /** loads: where the property was found (`own`, a prototype's name, `absent`) */
+  /** loads: where the property was found (`own`, a prototype's name, `proxy` for a Proxy prototype, `absent`;
+   * `unknown` past a Proxy on the chain, whose traps recording does not run) */
   holders?: string[];
   /** loads from a prototype and global loads that always gave the same function: it */
   constant?: { builtin?: string; fn?: string };
@@ -587,6 +589,13 @@ export class ProfileRecorder implements FeedbackRecorder {
       this.see(r, `primitive:${k}`, () => ({ receiver: { primitive: k, count: 0 } }));
       return;
     }
+    // a Proxy's keys, extensibility, descriptors and prototype are its traps, the program's code: recording never runs
+    // them (#57's review), and a site that saw a proxy has no map to speculate on (megamorphic: none listed)
+    if (types.isProxy(o)) {
+      r.megamorphic = true;
+      r.seen = null;
+      return;
+    }
     const path = this.mapPath(o);
     const text = JSON.stringify([path.root, path.transitions, path.elements, path.extensible ?? true]);
     if (!this.maps.has(text)) this.maps.set(text, path);
@@ -597,6 +606,8 @@ export class ProfileRecorder implements FeedbackRecorder {
     if (p === null) return 'null';
     const b = this.builtinName(p);
     if (b !== undefined) return b;
+    // a Proxy as a prototype: its constructor's descriptor would be a trap
+    if (types.isProxy(p)) return 'proxy';
     const ctor = Reflect.getOwnPropertyDescriptor(p, 'constructor')?.value as unknown;
     const fn = closureFunction(ctor);
     if (fn !== undefined && (ctor as { prototype?: unknown }).prototype === p) return `${this.keys.get(fn) ?? fn}.prototype`;
@@ -622,11 +633,17 @@ export class ProfileRecorder implements FeedbackRecorder {
     if (o === null || o === undefined) return;
     let p: object | null = Object(o) as object;
     let where = 'absent';
-    for (let depth = 0; p !== null; depth++, p = Object.getPrototypeOf(p) as object | null)
+    for (let depth = 0; p !== null; depth++, p = Object.getPrototypeOf(p) as object | null) {
+      // a Proxy on the chain: its own properties and its prototype are traps; the holder is unknown
+      if (types.isProxy(p)) {
+        where = 'unknown';
+        break;
+      }
       if (Object.prototype.hasOwnProperty.call(p, key)) {
         where = depth === 0 ? 'own' : this.protoName(p);
         break;
       }
+    }
     (r.holders ??= new Set()).add(where);
   }
   constantOf(r: Rec, v: unknown): void {
@@ -643,7 +660,8 @@ export class ProfileRecorder implements FeedbackRecorder {
     const kind = kindOf(k);
     const index = kind === 'smi' ? (k as number) : kind === 'string' && isIndex(k as string) ? Number(k) : -1;
     r.keys |= 1 << KINDS.indexOf(kind);
-    if (index < 0) return;
+    // an array Proxy's length and own indices are traps (Array.isArray sees through it)
+    if (index < 0 || types.isProxy(o)) return;
     const length = typeof o === 'string' ? o.length : Array.isArray(o) ? o.length : -1;
     if (length < 0) return;
     if (index >= length) r.outOfBounds = true;

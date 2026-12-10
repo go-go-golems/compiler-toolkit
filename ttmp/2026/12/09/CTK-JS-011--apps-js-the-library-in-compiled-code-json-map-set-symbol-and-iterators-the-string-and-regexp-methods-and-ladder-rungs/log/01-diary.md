@@ -632,3 +632,34 @@ come from records. #57's new files in its job j3330: prune 3, profile 12, guards
 import.test.ts (one each per mode; import.test.ts has 2 per program: 89 on main, 99 here, 87 at the base) and in WHOLE
 (3 checks off, 1 on): apps/js expects 588 / 493 (524 + 57 + 2 + 2 + 3, 431 + 57 + 2 + 2 + 1). stress/js-gc: 47
 programs × 2 + 20 = 114.
+
+## Step 15: Two review findings on #58 (Codex, P2)
+
+The coordinator relayed two findings on a599729; each fixed in its own commit with a test that fails before, checks off,
+on Wasm and native code and the ign interpreter; no gate request.
+
+**1. @@iterator read twice (984cfbe).** Array.from read `items[Symbol.iterator]` to choose its path, then
+AppendIterated → GetIterator read it again; AddEntriesFromIterable (the Map and Set constructors) the same. A getter
+ran twice and its second answer was called. Spread, for-of and destructuring go through GetIterator alone (one read).
+Fix: GetIteratorFromMethod(x, method), which GetIterator now calls; Array.from and AddEntriesFromIterable pass the
+method they read; AppendIterated is split into AppendUnchangedArray (the array fast path, no user code) and
+AppendFromIterator. Test: iterators.js gains `readOnce(values)`, an object whose @@iterator getter counts its reads and
+gives the method on the first only, through Array.from (with and without mapFn), new Map, new Set, spread and for-of;
+node 22 prints each result with 1 read. Before the fix, `npm run js -- run corpus/iterators.listing --whole --engine
+wasm --check` exited 1 with `uncaught TypeError: #<Object> is not iterable` (native the same); after it, exit 0 on mid,
+Wasm and native, the stress mode (`--gc-interval 1 --verify-heap`) on Wasm, and `same output as node` on ign. The new
+functions moved tjs's integer functions to 91 (`91 !== 90`) and coverage share 2 to 99/27/32 (384/91/126).
+
+**2. instanceof with Function.prototype's @@hasInstance on a non-callable (ae7a281).** InstanceOf skipped the call when
+the handler was the default and called OrdinaryHasInstance, which throws for a non-callable c; the handler answers
+false. Fix: the shortcut only when c is callable. Test: symbols.js gains `borrowed[Symbol.hasInstance] =
+Function.prototype[Symbol.hasInstance]`, `({}) instanceof borrowed`, `[] instanceof borrowed` (false, false) and
+ordinary cases with a function and Array. My first version used `class Shape {}`: the ign interpreter then stopped
+with `not translated: main @1432: LdaConstant [54]: the constant is a constant V8 prints only the kind of`, so it is
+`function Shape() {}`. Before the fix compiled code printed `uncaught TypeError: Right-hand side of 'instanceof' is not
+callable` (exit 1, Wasm and native); after it, exit 0 on mid, Wasm, native and the stress mode, `same output as node`
+on ign. Coverage 385/91/127 (share 2: 100/27/33).
+
+Both programs recaptured under node 22.23.5 (`~/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node --conditions=ctk-source
+tools/capture-corpus.ts`, which recaptures every listing; the others reverted with `git checkout`, so only
+iterators.* and symbols.* change). `npx tsc -p apps/js`: clean.

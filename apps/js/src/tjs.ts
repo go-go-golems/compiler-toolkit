@@ -305,6 +305,8 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('keyed_store', { args: 3, effect: 'call', result: false, eval: notEvaluable });
   // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
   ir.op('char_code_at', { args: 3, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // `{}` of the `{}` map (a literal of at most four properties), allocated inline (CTK-JS-007)
+  ir.op('empty_object', { args: 0, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });
 
 /** JavaScript's % on doubles: C's fmod (the sign of the dividend) */

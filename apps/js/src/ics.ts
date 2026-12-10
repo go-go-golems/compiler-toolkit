@@ -29,6 +29,8 @@ export interface IcContext {
   global: number;
   /** String.prototype.charCodeAt's JSFunction (an image object), or 0 */
   charCodeAt: number;
+  /** the `{}` map (an image object: it never moves): four in-object slots, prototype Object.prototype */
+  emptyObjectMap: number;
 }
 
 const objects = () => fieldOffset('FixedArray', 'objects');
@@ -288,4 +290,21 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   rt.bind(missed);
   rt.goto(done, slow());
   return rt.bind(done)[0];
+}
+
+/** `{}` inline: the `{}` map's instance size (the JSObject header and four in-object slots) bumped from the allocation
+ * space, the map, the empty properties and elements, the slots Smi 0 (AllocateEmptyObject's object, without the call).
+ * The object is new, so its stores need no write barrier. */
+export function lowerEmptyObject(rt: Rt, c: IcContext): V {
+  const T = rt.module.tagged;
+  const word = rt.tagging.fieldSize;
+  const header = fieldOffset('JSObject', 'elements') + word;
+  const size = header + 4 * word;
+  const at = rt.allocate(rt.int32(size));
+  rt.store({ addr: at, offset: 0 }, T, rt.taggedConst(c.emptyObjectMap));
+  const empty = rt.root('empty_fixed_array');
+  rt.store({ addr: at, offset: fieldOffset('JSObject', 'properties') }, T, empty);
+  rt.store({ addr: at, offset: fieldOffset('JSObject', 'elements') }, T, empty);
+  for (let k = header; k < size; k += word) rt.store({ addr: at, offset: k }, T, rt.taggedConst(0));
+  return rt.tagPointer(at);
 }

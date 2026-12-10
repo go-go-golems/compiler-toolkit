@@ -198,6 +198,9 @@ first miss, offsets in the entry, misses handled locally. D4 says why; §6 the t
 
 `StringFromCharCode` returns the image's string for a code unit below 256 (V8's single character string table). The
 heap's first space is 16 MiB (4 before): collections were a third of an allocation's cost in allocation-heavy loops.
+`{}` and object literals of at most four properties allocate inline when the caches are on (`empty_object`: the `{}`
+map is an image constant, the object's instance size known at compile time, its slots Smi 0), as AllocateEmptyObject
+does, without the call.
 
 ### 5.9 Decisions
 
@@ -267,9 +270,9 @@ the kernels only), one after the last. Results in `sources/timing/`; the tables 
 
 ## 10. Open questions and what is left
 
-1. **Allocation.** Literals and `new` still call the runtime to allocate (`JSAllocateObjectLiteral`, `Construct`):
-   inline allocation with the root map known at compile time, and `new F` with F known (profile or static) as an
-   allocation plus a direct call, are the next step for props.
+1. **Allocation.** `{}` and small literals allocate inline (§5.8); literals of more than four properties and `new`
+   still call the runtime (`JSAllocateObjectLiteral`, `Construct`). `new F` with F known (profile or static) as an
+   allocation from F's initial map plus a direct call is the next step for props and sched.
 2. **D5** (§5.9): double fields and Smi/double elements, as their own ticket.
 3. **Weak maps in the vector**: maps a vector holds stay alive (V8 holds them weakly); measured heap growth is nil on
    the kernels, and it needs CTK-JS-005's ephemeron pass.

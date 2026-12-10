@@ -39,7 +39,7 @@ import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
-import { lowerCharCodeAt, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
+import { lowerCharCodeAt, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
 import type { IcContext } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
@@ -390,7 +390,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     const literal = (lv: LiteralValue, v: V): V => {
       if (lv.kind === 'computed' || lv.kind === 'hole') return undef();
       if (lv.kind === 'object') {
-        const o = lv.nullProto ? call('JSNewObject', i32(1)) : call('JSAllocateObjectLiteral', i32(lv.properties.length));
+        const o = lv.nullProto ? call('JSNewObject', i32(1)) : access.ics && lv.properties.length <= 4 ? b.empty_object() : call('JSAllocateObjectLiteral', i32(lv.properties.length));
         // each property a definition site of its own (an addition from the literal's root map, cached when compiled
         // code may: CTK-JS-007)
         for (const [k, x] of lv.properties) {
@@ -568,7 +568,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
       else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
       // ---- objects (CTK-JS-004 design-doc/01 §5)
-      else if (k === 'new_object') set(call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
+      else if (k === 'new_object') set(access.ics && !v.attrs.null_proto ? b.empty_object() : call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
       else if (k === 'new_array') set(call('JSNewArray'));
       else if (k === 'object_literal') set(literal({ kind: 'object', properties: v.attrs.properties, nullProto: !!v.attrs.null_proto }, v));
       else if (k === 'array_literal') set(literal({ kind: 'array', elements: v.attrs.elements }, v));
@@ -836,7 +836,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
         icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
       }
   const charCodeAt = [...image.builtinFunctions].find(([, n]) => n === 'StringPrototypeCharCodeAt')?.[0] ?? 0;
-  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), charCodeAt };
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), charCodeAt, emptyObjectMap: image.object('ObjectFunctionMap') };
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -1191,6 +1191,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         else if (k === 'named_store') lowerNamedStore(rt, w.ic, a(0), a(1), at, v.attrs as never, () => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, a(1), ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
+      } else if (k === 'empty_object') {
+        r = lowerEmptyObject(rt, w.ic);
       } else if (k === 'char_code_at') {
         const int32 = (v.args[2] as V).rep === 'int32';
         r = lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => {

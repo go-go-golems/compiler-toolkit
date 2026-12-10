@@ -1,0 +1,649 @@
+train: js/fib n=4: recorded in 888 ms, 3 functions
+build: js/fib n=2000: captured in 612 ms, compiled whole in 6631 ms (3 functions), compiled whole with the profile of n = 4 in 5701 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/loop n=100000: recorded in 662 ms, 2 functions
+build: js/loop n=100000000: captured in 522 ms, compiled whole in 5921 ms (2 functions), compiled whole with the profile of n = 100000 in 5435 ms (2 functions; profile: 1 of 2 functions profiled, 1 entries unused (stale or of another program))
+train: js/gcd n=10000: recorded in 301 ms, 3 functions
+build: js/gcd n=3000000: captured in 619 ms, compiled whole in 5596 ms (3 functions), compiled whole with the profile of n = 10000 in 5824 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/collatz n=1500: recorded in 422 ms, 3 functions
+build: js/collatz n=1000000: captured in 302 ms, compiled whole in 5589 ms (3 functions), compiled whole with the profile of n = 1500 in 5899 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/primes n=1000: recorded in 332 ms, 3 functions
+build: js/primes n=2000000: captured in 700 ms, compiled whole in 5340 ms (3 functions), compiled whole with the profile of n = 1000 in 5409 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/mandel n=8: recorded in 246 ms, 3 functions
+build: js/mandel n=900: captured in 185 ms, compiled whole in 5816 ms (3 functions), compiled whole with the profile of n = 8 in 5284 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/series n=50000: recorded in 395 ms, 2 functions
+build: js/series n=5000000: captured in 128 ms, compiled whole in 5716 ms (2 functions), compiled whole with the profile of n = 50000 in 5297 ms (2 functions; profile: 1 of 2 functions profiled, 1 entries unused (stale or of another program))
+train: js/strbuild n=100: recorded in 265 ms, 4 functions
+build: js/strbuild n=30000: captured in 251 ms, compiled whole in 5639 ms (4 functions), compiled whole with the profile of n = 100 in 5666 ms (4 functions; profile: 3 of 4 functions profiled, 1 entries unused (stale or of another program))
+train: js/numstr n=5000: recorded in 481 ms, 3 functions
+build: js/numstr n=2000000: captured in 757 ms, compiled whole in 5963 ms (3 functions), compiled whole with the profile of n = 5000 in 5465 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/closures n=15000: recorded in 429 ms, 8 functions
+build: js/closures n=3000000: captured in 209 ms, compiled whole in 5880 ms (8 functions), compiled whole with the profile of n = 15000 in 5361 ms (8 functions; profile: 7 of 8 functions profiled, 1 entries unused (stale or of another program))
+train: js/trycatch n=15000: recorded in 266 ms, 4 functions
+build: js/trycatch n=3000000: captured in 1607 ms, compiled whole in 5673 ms (4 functions), compiled whole with the profile of n = 15000 in 5891 ms (4 functions; profile: 3 of 4 functions profiled, 1 entries unused (stale or of another program))
+train: js/strsearch n=2500: recorded in 81 ms, 3 functions
+build: js/strsearch n=100000: captured in 628 ms, compiled whole in 5733 ms (3 functions), compiled whole with the profile of n = 2500 in 6245 ms (3 functions; profile: 2 of 3 functions profiled, 1 entries unused (stale or of another program))
+train: js/props n=20000: recorded in 1655 ms, 6 functions
+build: js/props n=40000000: captured in 405 ms, compiled whole in 5829 ms (6 functions), compiled whole with the profile of n = 20000 in 5888 ms (6 functions; profile: 5 of 6 functions profiled, 1 entries unused (stale or of another program))
+train: js/sched n=20000: recorded in 1782 ms, 17 functions
+build: js/sched n=30000000: captured in 448 ms, compiled whole in 11802 ms (17 functions), compiled whole with the profile of n = 20000 in 9824 ms (17 functions; profile: 16 of 17 functions profiled, 1 entries unused (stale or of another program))
+train: js/nbody n=2000: recorded in 2396 ms, 6 functions
+build: js/nbody n=3000000: captured in 546 ms, compiled whole in 8712 ms (6 functions), compiled whole with the profile of n = 2000 in 8430 ms (6 functions; profile: 5 of 6 functions profiled, 1 entries unused (stale or of another program))
+train: js/arrays n=5: recorded in 5296 ms, 4 functions
+build: js/arrays n=40000: captured in 502 ms, compiled whole in 6152 ms (4 functions), compiled whole with the profile of n = 5 in 5575 ms (4 functions; profile: 3 of 4 functions profiled, 1 entries unused (stale or of another program))
+build: js/startup n=0: captured in 164 ms, compiled whole in 5668 ms (1 functions), compiled whole with the profile of n = null in 5363 ms (1 functions)
+node22 v22.23.5, v8_enable_maglev=0; runner node v26.8.1
+before: load 1.03 0.72 0.52; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-10T00:57:40-05:00
+== round 1 of 5
+js/fib        node               310.4 ms (run 293.9 ms)  32039500
+js/fib        node-sparkplug     704.9 ms (run 689.5 ms)  32039500
+js/fib        ours               192.2 ms  32039500
+js/fib        ours-pgo           190.4 ms  32039500
+js/fib        ours-wasm          236.8 ms (run 218.5 ms)  32039500
+js/fib        ours-pgo-wasm      237.5 ms (run 218.2 ms)  32039500
+js/loop       node               311.5 ms (run 295.9 ms)  -788523043
+js/loop       node-sparkplug    1254.7 ms (run 1239.0 ms)  -788523043
+js/loop       ours                89.3 ms  -788523043
+js/loop       ours-pgo            88.2 ms  -788523043
+js/loop       ours-wasm          303.9 ms (run 286.7 ms)  -788523043
+js/loop       ours-pgo-wasm      306.9 ms (run 288.2 ms)  -788523043
+js/gcd        node               388.1 ms (run 371.9 ms)  26008069
+js/gcd        node-sparkplug     526.5 ms (run 509.6 ms)  26008069
+js/gcd        ours               326.7 ms  26008069
+js/gcd        ours-pgo           227.8 ms  26008069
+js/gcd        ours-wasm          394.5 ms (run 377.3 ms)  26008069
+js/gcd        ours-pgo-wasm      248.4 ms (run 230.4 ms)  26008069
+js/collatz    node               125.9 ms (run 111.3 ms)  350 77031 107537187
+js/collatz    node-sparkplug     720.0 ms (run 704.6 ms)  350 77031 107537187
+js/collatz    ours               327.2 ms  350 77031 107537187
+js/collatz    ours-pgo           117.3 ms  350 77031 107537187
+js/collatz    ours-wasm          405.1 ms (run 386.7 ms)  350 77031 107537187
+js/collatz    ours-pgo-wasm      301.1 ms (run 281.8 ms)  350 77031 107537187
+js/primes     node               398.6 ms (run 383.4 ms)  288640 -1928611136
+js/primes     node-sparkplug    1005.4 ms (run 989.1 ms)  288640 -1928611136
+js/primes     ours               411.2 ms  288640 -1928611136
+js/primes     ours-pgo           406.2 ms  288640 -1928611136
+js/primes     ours-wasm          752.7 ms (run 733.6 ms)  288640 -1928611136
+js/primes     ours-pgo-wasm      436.2 ms (run 417.0 ms)  288640 -1928611136
+js/mandel     node                28.6 ms (run 13.5 ms)  3854354
+js/mandel     node-sparkplug     112.0 ms (run 95.5 ms)  3854354
+js/mandel     ours                11.7 ms  3854354
+js/mandel     ours-pgo            10.9 ms  3854354
+js/mandel     ours-wasm           35.1 ms (run 18.1 ms)  3854354
+js/mandel     ours-pgo-wasm       37.1 ms (run 18.3 ms)  3854354
+js/series     node                23.1 ms (run 9.5 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     node-sparkplug     117.1 ms (run 100.2 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours                11.5 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo            10.8 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-wasm           35.2 ms (run 16.9 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo-wasm       34.9 ms (run 16.5 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/strbuild   node                65.7 ms (run 50.7 ms)  -1699922886
+js/strbuild   node-sparkplug     234.1 ms (run 219.1 ms)  -1699922886
+js/strbuild   ours               331.4 ms  -1699922886
+js/strbuild   ours-pgo           301.8 ms  -1699922886
+js/strbuild   ours-wasm          470.4 ms (run 450.5 ms)  -1699922886
+js/strbuild   ours-pgo-wasm      440.9 ms (run 420.1 ms)  -1699922886
+js/numstr     node               312.8 ms (run 293.2 ms)  248407713
+js/numstr     node-sparkplug     890.9 ms (run 870.2 ms)  248407713
+js/numstr     ours               940.9 ms  248407713
+js/numstr     ours-pgo           903.3 ms  248407713
+js/numstr     ours-wasm          594.1 ms (run 573.8 ms)  248407713
+js/numstr     ours-pgo-wasm      546.8 ms (run 527.6 ms)  248407713
+js/closures   node                40.7 ms (run 25.4 ms)  2075014880
+js/closures   node-sparkplug     184.6 ms (run 167.5 ms)  2075014880
+js/closures   ours               149.4 ms  2075014880
+js/closures   ours-pgo           100.0 ms  2075014880
+js/closures   ours-wasm          280.2 ms (run 261.4 ms)  2075014880
+js/closures   ours-pgo-wasm      171.5 ms (run 151.8 ms)  2075014880
+js/trycatch   node               809.9 ms (run 794.2 ms)  1060936048
+js/trycatch   node-sparkplug     472.0 ms (run 456.9 ms)  1060936048
+js/trycatch   ours                33.6 ms  1060936048
+js/trycatch   ours-pgo            23.9 ms  1060936048
+js/trycatch   ours-wasm           62.1 ms (run 40.7 ms)  1060936048
+js/trycatch   ours-pgo-wasm       61.9 ms (run 40.9 ms)  1060936048
+js/strsearch  node               341.1 ms (run 325.8 ms)  400346270
+js/strsearch  node-sparkplug     350.9 ms (run 332.4 ms)  400346270
+js/strsearch  ours               649.8 ms  400346270
+js/strsearch  ours-pgo           593.9 ms  400346270
+js/strsearch  ours-wasm          738.2 ms (run 719.0 ms)  400346270
+js/strsearch  ours-pgo-wasm      742.4 ms (run 722.1 ms)  400346270
+js/props      node               201.2 ms (run 184.9 ms)  1966809600
+js/props      node-sparkplug    4044.9 ms (run 4028.6 ms)  1966809600
+js/props      ours              2825.4 ms  1966809600
+js/props      ours-pgo          2621.8 ms  1966809600
+js/props      ours-wasm         4477.2 ms (run 4456.5 ms)  1966809600
+js/props      ours-pgo-wasm     4139.9 ms (run 4120.4 ms)  1966809600
+js/sched      node               167.6 ms (run 152.0 ms)  -387981955
+js/sched      node-sparkplug    2892.7 ms (run 2877.2 ms)  -387981955
+js/sched      ours              2136.4 ms  -387981955
+js/sched      ours-pgo          1746.0 ms  -387981955
+js/sched      ours-wasm         2652.2 ms (run 2633.2 ms)  -387981955
+js/sched      ours-pgo-wasm     1733.9 ms (run 1714.2 ms)  -387981955
+js/nbody      node               157.7 ms (run 141.0 ms)  -166397
+js/nbody      node-sparkplug    4034.1 ms (run 4015.4 ms)  -166397
+js/nbody      ours              2460.4 ms  -166397
+js/nbody      ours-pgo          2096.8 ms  -166397
+js/nbody      ours-wasm         2860.2 ms (run 2838.7 ms)  -166397
+js/nbody      ours-pgo-wasm     2156.9 ms (run 2133.8 ms)  -166397
+js/arrays     node               214.6 ms (run 199.2 ms)  21720000
+js/arrays     node-sparkplug    2155.4 ms (run 2139.5 ms)  21720000
+js/arrays     ours               927.9 ms  21720000
+js/arrays     ours-pgo           587.8 ms  21720000
+js/arrays     ours-wasm         1042.3 ms (run 1022.5 ms)  21720000
+js/arrays     ours-pgo-wasm      622.2 ms (run 602.8 ms)  21720000
+js/startup    node                18.6 ms (run 2.0 ms)  0
+js/startup    node-sparkplug      20.8 ms (run 4.6 ms)  0
+js/startup    ours                 2.6 ms  0
+js/startup    ours-pgo             1.6 ms  0
+js/startup    ours-wasm           19.6 ms (run 2.5 ms)  0
+js/startup    ours-pgo-wasm       20.3 ms (run 2.4 ms)  0
+== round 2 of 5
+js/fib        node               309.4 ms (run 294.2 ms)  32039500
+js/fib        node-sparkplug     704.5 ms (run 689.5 ms)  32039500
+js/fib        ours               191.6 ms  32039500
+js/fib        ours-pgo           190.1 ms  32039500
+js/fib        ours-wasm          234.9 ms (run 218.0 ms)  32039500
+js/fib        ours-pgo-wasm      237.0 ms (run 217.7 ms)  32039500
+js/loop       node               311.5 ms (run 295.5 ms)  -788523043
+js/loop       node-sparkplug    1254.1 ms (run 1239.1 ms)  -788523043
+js/loop       ours                89.1 ms  -788523043
+js/loop       ours-pgo            88.1 ms  -788523043
+js/loop       ours-wasm          304.4 ms (run 286.4 ms)  -788523043
+js/loop       ours-pgo-wasm      308.4 ms (run 289.0 ms)  -788523043
+js/gcd        node               387.9 ms (run 371.2 ms)  26008069
+js/gcd        node-sparkplug     525.0 ms (run 509.7 ms)  26008069
+js/gcd        ours               327.1 ms  26008069
+js/gcd        ours-pgo           227.5 ms  26008069
+js/gcd        ours-wasm          394.7 ms (run 377.1 ms)  26008069
+js/gcd        ours-pgo-wasm      248.7 ms (run 229.7 ms)  26008069
+js/collatz    node               126.5 ms (run 111.5 ms)  350 77031 107537187
+js/collatz    node-sparkplug     721.6 ms (run 705.7 ms)  350 77031 107537187
+js/collatz    ours               326.9 ms  350 77031 107537187
+js/collatz    ours-pgo           116.9 ms  350 77031 107537187
+js/collatz    ours-wasm          404.2 ms (run 386.7 ms)  350 77031 107537187
+js/collatz    ours-pgo-wasm      300.4 ms (run 282.0 ms)  350 77031 107537187
+js/primes     node               398.5 ms (run 383.4 ms)  288640 -1928611136
+js/primes     node-sparkplug    1003.8 ms (run 988.0 ms)  288640 -1928611136
+js/primes     ours               411.4 ms  288640 -1928611136
+js/primes     ours-pgo           397.3 ms  288640 -1928611136
+js/primes     ours-wasm          751.0 ms (run 733.5 ms)  288640 -1928611136
+js/primes     ours-pgo-wasm      436.5 ms (run 416.9 ms)  288640 -1928611136
+js/mandel     node                29.0 ms (run 13.5 ms)  3854354
+js/mandel     node-sparkplug     112.6 ms (run 95.3 ms)  3854354
+js/mandel     ours                11.4 ms  3854354
+js/mandel     ours-pgo            10.7 ms  3854354
+js/mandel     ours-wasm           36.0 ms (run 18.1 ms)  3854354
+js/mandel     ours-pgo-wasm       36.1 ms (run 18.3 ms)  3854354
+js/series     node                25.2 ms (run 9.5 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     node-sparkplug     115.6 ms (run 100.0 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours                11.3 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo            10.8 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-wasm           33.5 ms (run 17.1 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo-wasm       34.6 ms (run 16.6 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/strbuild   node                65.7 ms (run 50.6 ms)  -1699922886
+js/strbuild   node-sparkplug     235.8 ms (run 219.2 ms)  -1699922886
+js/strbuild   ours               330.7 ms  -1699922886
+js/strbuild   ours-pgo           300.7 ms  -1699922886
+js/strbuild   ours-wasm          470.2 ms (run 450.7 ms)  -1699922886
+js/strbuild   ours-pgo-wasm      439.9 ms (run 419.9 ms)  -1699922886
+js/numstr     node               313.2 ms (run 293.5 ms)  248407713
+js/numstr     node-sparkplug     899.7 ms (run 880.1 ms)  248407713
+js/numstr     ours               931.2 ms  248407713
+js/numstr     ours-pgo           910.6 ms  248407713
+js/numstr     ours-wasm          592.7 ms (run 572.9 ms)  248407713
+js/numstr     ours-pgo-wasm      547.5 ms (run 528.1 ms)  248407713
+js/closures   node                39.3 ms (run 23.5 ms)  2075014880
+js/closures   node-sparkplug     183.6 ms (run 166.3 ms)  2075014880
+js/closures   ours               148.7 ms  2075014880
+js/closures   ours-pgo           100.0 ms  2075014880
+js/closures   ours-wasm          279.7 ms (run 260.9 ms)  2075014880
+js/closures   ours-pgo-wasm      171.7 ms (run 151.9 ms)  2075014880
+js/trycatch   node               798.3 ms (run 782.3 ms)  1060936048
+js/trycatch   node-sparkplug     475.0 ms (run 458.6 ms)  1060936048
+js/trycatch   ours                25.6 ms  1060936048
+js/trycatch   ours-pgo            23.7 ms  1060936048
+js/trycatch   ours-wasm           61.2 ms (run 42.6 ms)  1060936048
+js/trycatch   ours-pgo-wasm       61.6 ms (run 40.7 ms)  1060936048
+js/strsearch  node               341.0 ms (run 325.5 ms)  400346270
+js/strsearch  node-sparkplug     347.5 ms (run 332.1 ms)  400346270
+js/strsearch  ours               649.4 ms  400346270
+js/strsearch  ours-pgo           599.9 ms  400346270
+js/strsearch  ours-wasm          737.3 ms (run 718.7 ms)  400346270
+js/strsearch  ours-pgo-wasm      738.2 ms (run 719.0 ms)  400346270
+js/props      node               200.4 ms (run 183.8 ms)  1966809600
+js/props      node-sparkplug    4040.6 ms (run 4023.2 ms)  1966809600
+js/props      ours              2827.6 ms  1966809600
+js/props      ours-pgo          2618.7 ms  1966809600
+js/props      ours-wasm         4469.1 ms (run 4449.0 ms)  1966809600
+js/props      ours-pgo-wasm     3803.3 ms (run 3782.7 ms)  1966809600
+js/sched      node               166.8 ms (run 151.7 ms)  -387981955
+js/sched      node-sparkplug    2918.2 ms (run 2901.6 ms)  -387981955
+js/sched      ours              2135.8 ms  -387981955
+js/sched      ours-pgo          1745.1 ms  -387981955
+js/sched      ours-wasm         2702.0 ms (run 2683.1 ms)  -387981955
+js/sched      ours-pgo-wasm     1733.0 ms (run 1713.4 ms)  -387981955
+js/nbody      node               153.8 ms (run 138.6 ms)  -166397
+js/nbody      node-sparkplug    4068.0 ms (run 4048.2 ms)  -166397
+js/nbody      ours              2453.1 ms  -166397
+js/nbody      ours-pgo          2093.9 ms  -166397
+js/nbody      ours-wasm         2853.1 ms (run 2832.3 ms)  -166397
+js/nbody      ours-pgo-wasm     2134.2 ms (run 2111.5 ms)  -166397
+js/arrays     node               216.3 ms (run 199.2 ms)  21720000
+js/arrays     node-sparkplug    2159.3 ms (run 2140.9 ms)  21720000
+js/arrays     ours               927.6 ms  21720000
+js/arrays     ours-pgo           588.1 ms  21720000
+js/arrays     ours-wasm         1040.7 ms (run 1021.2 ms)  21720000
+js/arrays     ours-pgo-wasm      624.1 ms (run 603.5 ms)  21720000
+js/startup    node                17.1 ms (run 2.1 ms)  0
+js/startup    node-sparkplug      19.1 ms (run 4.6 ms)  0
+js/startup    ours                 3.1 ms  0
+js/startup    ours-pgo             1.4 ms  0
+js/startup    ours-wasm           19.8 ms (run 2.6 ms)  0
+js/startup    ours-pgo-wasm       19.8 ms (run 2.6 ms)  0
+== round 3 of 5
+js/fib        node               312.3 ms (run 294.0 ms)  32039500
+js/fib        node-sparkplug     706.1 ms (run 690.2 ms)  32039500
+js/fib        ours               191.3 ms  32039500
+js/fib        ours-pgo           190.1 ms  32039500
+js/fib        ours-wasm          236.1 ms (run 218.3 ms)  32039500
+js/fib        ours-pgo-wasm      238.3 ms (run 218.3 ms)  32039500
+js/loop       node               311.2 ms (run 296.1 ms)  -788523043
+js/loop       node-sparkplug    1256.6 ms (run 1239.3 ms)  -788523043
+js/loop       ours                89.2 ms  -788523043
+js/loop       ours-pgo            88.2 ms  -788523043
+js/loop       ours-wasm          304.9 ms (run 287.4 ms)  -788523043
+js/loop       ours-pgo-wasm      306.3 ms (run 287.9 ms)  -788523043
+js/gcd        node               387.0 ms (run 371.8 ms)  26008069
+js/gcd        node-sparkplug     525.7 ms (run 509.3 ms)  26008069
+js/gcd        ours               326.2 ms  26008069
+js/gcd        ours-pgo           226.8 ms  26008069
+js/gcd        ours-wasm          393.8 ms (run 376.8 ms)  26008069
+js/gcd        ours-pgo-wasm      250.4 ms (run 229.4 ms)  26008069
+js/collatz    node               126.9 ms (run 111.8 ms)  350 77031 107537187
+js/collatz    node-sparkplug     722.5 ms (run 705.4 ms)  350 77031 107537187
+js/collatz    ours               327.2 ms  350 77031 107537187
+js/collatz    ours-pgo           116.8 ms  350 77031 107537187
+js/collatz    ours-wasm          404.9 ms (run 386.9 ms)  350 77031 107537187
+js/collatz    ours-pgo-wasm      299.9 ms (run 281.5 ms)  350 77031 107537187
+js/primes     node               398.0 ms (run 383.3 ms)  288640 -1928611136
+js/primes     node-sparkplug    1002.8 ms (run 987.0 ms)  288640 -1928611136
+js/primes     ours               411.0 ms  288640 -1928611136
+js/primes     ours-pgo           397.1 ms  288640 -1928611136
+js/primes     ours-wasm          752.7 ms (run 733.3 ms)  288640 -1928611136
+js/primes     ours-pgo-wasm      435.5 ms (run 417.3 ms)  288640 -1928611136
+js/mandel     node                27.7 ms (run 13.5 ms)  3854354
+js/mandel     node-sparkplug     112.6 ms (run 96.3 ms)  3854354
+js/mandel     ours                11.4 ms  3854354
+js/mandel     ours-pgo            10.7 ms  3854354
+js/mandel     ours-wasm           35.1 ms (run 18.2 ms)  3854354
+js/mandel     ours-pgo-wasm       37.6 ms (run 18.3 ms)  3854354
+js/series     node                25.0 ms (run 11.3 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     node-sparkplug     117.5 ms (run 100.2 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours                11.4 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo            10.6 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-wasm           34.3 ms (run 16.9 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo-wasm       35.6 ms (run 16.6 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/strbuild   node                65.9 ms (run 50.5 ms)  -1699922886
+js/strbuild   node-sparkplug     235.1 ms (run 218.8 ms)  -1699922886
+js/strbuild   ours               333.3 ms  -1699922886
+js/strbuild   ours-pgo           302.6 ms  -1699922886
+js/strbuild   ours-wasm          470.5 ms (run 450.0 ms)  -1699922886
+js/strbuild   ours-pgo-wasm      442.0 ms (run 422.7 ms)  -1699922886
+js/numstr     node               312.5 ms (run 293.6 ms)  248407713
+js/numstr     node-sparkplug     898.5 ms (run 878.0 ms)  248407713
+js/numstr     ours               932.3 ms  248407713
+js/numstr     ours-pgo           902.2 ms  248407713
+js/numstr     ours-wasm          594.8 ms (run 573.5 ms)  248407713
+js/numstr     ours-pgo-wasm      549.5 ms (run 529.1 ms)  248407713
+js/closures   node                39.7 ms (run 23.5 ms)  2075014880
+js/closures   node-sparkplug     181.2 ms (run 165.2 ms)  2075014880
+js/closures   ours               148.5 ms  2075014880
+js/closures   ours-pgo           101.0 ms  2075014880
+js/closures   ours-wasm          281.8 ms (run 262.0 ms)  2075014880
+js/closures   ours-pgo-wasm      171.8 ms (run 152.2 ms)  2075014880
+js/trycatch   node               797.7 ms (run 782.3 ms)  1060936048
+js/trycatch   node-sparkplug     473.7 ms (run 458.6 ms)  1060936048
+js/trycatch   ours                26.3 ms  1060936048
+js/trycatch   ours-pgo            23.8 ms  1060936048
+js/trycatch   ours-wasm           63.0 ms (run 42.2 ms)  1060936048
+js/trycatch   ours-pgo-wasm       60.5 ms (run 40.6 ms)  1060936048
+js/strsearch  node               343.3 ms (run 326.9 ms)  400346270
+js/strsearch  node-sparkplug     347.2 ms (run 332.0 ms)  400346270
+js/strsearch  ours               649.1 ms  400346270
+js/strsearch  ours-pgo           593.9 ms  400346270
+js/strsearch  ours-wasm          737.0 ms (run 718.9 ms)  400346270
+js/strsearch  ours-pgo-wasm      739.0 ms (run 719.2 ms)  400346270
+js/props      node               199.7 ms (run 183.9 ms)  1966809600
+js/props      node-sparkplug    4030.7 ms (run 4013.7 ms)  1966809600
+js/props      ours              2826.1 ms  1966809600
+js/props      ours-pgo          2623.6 ms  1966809600
+js/props      ours-wasm         4463.8 ms (run 4443.9 ms)  1966809600
+js/props      ours-pgo-wasm     3794.6 ms (run 3773.9 ms)  1966809600
+js/sched      node               166.8 ms (run 151.1 ms)  -387981955
+js/sched      node-sparkplug    2909.3 ms (run 2894.2 ms)  -387981955
+js/sched      ours              2135.1 ms  -387981955
+js/sched      ours-pgo          1745.6 ms  -387981955
+js/sched      ours-wasm         2707.2 ms (run 2686.5 ms)  -387981955
+js/sched      ours-pgo-wasm     1736.6 ms (run 1714.7 ms)  -387981955
+js/nbody      node               154.0 ms (run 138.5 ms)  -166397
+js/nbody      node-sparkplug    4026.6 ms (run 4006.3 ms)  -166397
+js/nbody      ours              2436.5 ms  -166397
+js/nbody      ours-pgo          2093.2 ms  -166397
+js/nbody      ours-wasm         2855.0 ms (run 2834.2 ms)  -166397
+js/nbody      ours-pgo-wasm     2133.8 ms (run 2108.7 ms)  -166397
+js/arrays     node               219.2 ms (run 201.1 ms)  21720000
+js/arrays     node-sparkplug    2160.7 ms (run 2143.5 ms)  21720000
+js/arrays     ours               930.4 ms  21720000
+js/arrays     ours-pgo           587.7 ms  21720000
+js/arrays     ours-wasm         1038.9 ms (run 1019.6 ms)  21720000
+js/arrays     ours-pgo-wasm      623.2 ms (run 602.8 ms)  21720000
+js/startup    node                16.2 ms (run 2.1 ms)  0
+js/startup    node-sparkplug      20.9 ms (run 4.6 ms)  0
+js/startup    ours                 2.1 ms  0
+js/startup    ours-pgo             1.5 ms  0
+js/startup    ours-wasm           20.8 ms (run 2.6 ms)  0
+js/startup    ours-pgo-wasm       20.7 ms (run 2.7 ms)  0
+== round 4 of 5
+js/fib        node               310.6 ms (run 294.0 ms)  32039500
+js/fib        node-sparkplug     705.5 ms (run 689.4 ms)  32039500
+js/fib        ours               191.5 ms  32039500
+js/fib        ours-pgo           190.1 ms  32039500
+js/fib        ours-wasm          235.5 ms (run 218.3 ms)  32039500
+js/fib        ours-pgo-wasm      236.9 ms (run 218.1 ms)  32039500
+js/loop       node               312.2 ms (run 296.9 ms)  -788523043
+js/loop       node-sparkplug    1254.9 ms (run 1239.4 ms)  -788523043
+js/loop       ours                89.0 ms  -788523043
+js/loop       ours-pgo            88.1 ms  -788523043
+js/loop       ours-wasm          304.2 ms (run 287.1 ms)  -788523043
+js/loop       ours-pgo-wasm      307.7 ms (run 289.6 ms)  -788523043
+js/gcd        node               385.9 ms (run 371.4 ms)  26008069
+js/gcd        node-sparkplug     527.7 ms (run 510.8 ms)  26008069
+js/gcd        ours               327.1 ms  26008069
+js/gcd        ours-pgo           227.3 ms  26008069
+js/gcd        ours-wasm          396.0 ms (run 377.3 ms)  26008069
+js/gcd        ours-pgo-wasm      249.6 ms (run 230.2 ms)  26008069
+js/collatz    node               126.9 ms (run 111.3 ms)  350 77031 107537187
+js/collatz    node-sparkplug     719.4 ms (run 704.2 ms)  350 77031 107537187
+js/collatz    ours               326.8 ms  350 77031 107537187
+js/collatz    ours-pgo           116.2 ms  350 77031 107537187
+js/collatz    ours-wasm          405.2 ms (run 386.6 ms)  350 77031 107537187
+js/collatz    ours-pgo-wasm      300.4 ms (run 282.3 ms)  350 77031 107537187
+js/primes     node               399.9 ms (run 383.5 ms)  288640 -1928611136
+js/primes     node-sparkplug    1009.5 ms (run 992.4 ms)  288640 -1928611136
+js/primes     ours               411.3 ms  288640 -1928611136
+js/primes     ours-pgo           396.8 ms  288640 -1928611136
+js/primes     ours-wasm          751.7 ms (run 734.2 ms)  288640 -1928611136
+js/primes     ours-pgo-wasm      435.6 ms (run 417.0 ms)  288640 -1928611136
+js/mandel     node                28.1 ms (run 13.4 ms)  3854354
+js/mandel     node-sparkplug     113.3 ms (run 95.4 ms)  3854354
+js/mandel     ours                11.5 ms  3854354
+js/mandel     ours-pgo            10.6 ms  3854354
+js/mandel     ours-wasm           35.9 ms (run 18.2 ms)  3854354
+js/mandel     ours-pgo-wasm       37.3 ms (run 18.3 ms)  3854354
+js/series     node                28.2 ms (run 9.4 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     node-sparkplug     116.5 ms (run 100.0 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours                11.4 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo            10.6 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-wasm           35.5 ms (run 17.0 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo-wasm       36.2 ms (run 17.0 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/strbuild   node                66.1 ms (run 50.4 ms)  -1699922886
+js/strbuild   node-sparkplug     235.2 ms (run 219.2 ms)  -1699922886
+js/strbuild   ours               331.6 ms  -1699922886
+js/strbuild   ours-pgo           300.6 ms  -1699922886
+js/strbuild   ours-wasm          470.7 ms (run 450.9 ms)  -1699922886
+js/strbuild   ours-pgo-wasm      440.4 ms (run 420.5 ms)  -1699922886
+js/numstr     node               314.7 ms (run 294.7 ms)  248407713
+js/numstr     node-sparkplug     898.7 ms (run 879.2 ms)  248407713
+js/numstr     ours               932.0 ms  248407713
+js/numstr     ours-pgo           902.8 ms  248407713
+js/numstr     ours-wasm          593.8 ms (run 573.4 ms)  248407713
+js/numstr     ours-pgo-wasm      547.2 ms (run 527.7 ms)  248407713
+js/closures   node                41.6 ms (run 25.1 ms)  2075014880
+js/closures   node-sparkplug     182.4 ms (run 166.0 ms)  2075014880
+js/closures   ours               148.7 ms  2075014880
+js/closures   ours-pgo            99.7 ms  2075014880
+js/closures   ours-wasm          285.0 ms (run 264.9 ms)  2075014880
+js/closures   ours-pgo-wasm      168.4 ms (run 148.3 ms)  2075014880
+js/trycatch   node               796.2 ms (run 780.0 ms)  1060936048
+js/trycatch   node-sparkplug     474.0 ms (run 458.7 ms)  1060936048
+js/trycatch   ours                25.5 ms  1060936048
+js/trycatch   ours-pgo            23.8 ms  1060936048
+js/trycatch   ours-wasm           60.5 ms (run 41.0 ms)  1060936048
+js/trycatch   ours-pgo-wasm       60.4 ms (run 41.0 ms)  1060936048
+js/strsearch  node               341.0 ms (run 325.5 ms)  400346270
+js/strsearch  node-sparkplug     347.0 ms (run 331.7 ms)  400346270
+js/strsearch  ours               649.4 ms  400346270
+js/strsearch  ours-pgo           594.7 ms  400346270
+js/strsearch  ours-wasm          737.0 ms (run 718.8 ms)  400346270
+js/strsearch  ours-pgo-wasm      737.3 ms (run 718.5 ms)  400346270
+js/props      node               200.9 ms (run 183.9 ms)  1966809600
+js/props      node-sparkplug    4040.2 ms (run 4023.8 ms)  1966809600
+js/props      ours              2824.1 ms  1966809600
+js/props      ours-pgo          2622.6 ms  1966809600
+js/props      ours-wasm         4471.6 ms (run 4449.6 ms)  1966809600
+js/props      ours-pgo-wasm     3808.6 ms (run 3787.4 ms)  1966809600
+js/sched      node               167.4 ms (run 151.0 ms)  -387981955
+js/sched      node-sparkplug    2891.6 ms (run 2874.8 ms)  -387981955
+js/sched      ours              2136.3 ms  -387981955
+js/sched      ours-pgo          1745.9 ms  -387981955
+js/sched      ours-wasm         2655.7 ms (run 2636.3 ms)  -387981955
+js/sched      ours-pgo-wasm     1734.8 ms (run 1715.6 ms)  -387981955
+js/nbody      node               153.8 ms (run 138.7 ms)  -166397
+js/nbody      node-sparkplug    4034.2 ms (run 4015.4 ms)  -166397
+js/nbody      ours              2466.1 ms  -166397
+js/nbody      ours-pgo          2095.4 ms  -166397
+js/nbody      ours-wasm         2854.4 ms (run 2833.1 ms)  -166397
+js/nbody      ours-pgo-wasm     2132.8 ms (run 2110.3 ms)  -166397
+js/arrays     node               215.1 ms (run 199.0 ms)  21720000
+js/arrays     node-sparkplug    2159.3 ms (run 2141.1 ms)  21720000
+js/arrays     ours               926.3 ms  21720000
+js/arrays     ours-pgo           587.6 ms  21720000
+js/arrays     ours-wasm         1044.6 ms (run 1024.3 ms)  21720000
+js/arrays     ours-pgo-wasm      624.1 ms (run 603.0 ms)  21720000
+js/startup    node                16.6 ms (run 2.1 ms)  0
+js/startup    node-sparkplug      19.5 ms (run 4.6 ms)  0
+js/startup    ours                 2.1 ms  0
+js/startup    ours-pgo             1.4 ms  0
+js/startup    ours-wasm           19.1 ms (run 2.5 ms)  0
+js/startup    ours-pgo-wasm       20.6 ms (run 2.6 ms)  0
+== round 5 of 5
+js/fib        node               310.6 ms (run 293.9 ms)  32039500
+js/fib        node-sparkplug     705.0 ms (run 689.9 ms)  32039500
+js/fib        ours               191.4 ms  32039500
+js/fib        ours-pgo           190.1 ms  32039500
+js/fib        ours-wasm          235.6 ms (run 218.0 ms)  32039500
+js/fib        ours-pgo-wasm      236.7 ms (run 218.1 ms)  32039500
+js/loop       node               311.0 ms (run 296.1 ms)  -788523043
+js/loop       node-sparkplug    1253.9 ms (run 1239.0 ms)  -788523043
+js/loop       ours                89.0 ms  -788523043
+js/loop       ours-pgo            88.1 ms  -788523043
+js/loop       ours-wasm          303.9 ms (run 286.4 ms)  -788523043
+js/loop       ours-pgo-wasm      307.4 ms (run 289.3 ms)  -788523043
+js/gcd        node               386.8 ms (run 371.6 ms)  26008069
+js/gcd        node-sparkplug     526.3 ms (run 510.5 ms)  26008069
+js/gcd        ours               327.2 ms  26008069
+js/gcd        ours-pgo           227.3 ms  26008069
+js/gcd        ours-wasm          394.1 ms (run 376.9 ms)  26008069
+js/gcd        ours-pgo-wasm      250.3 ms (run 229.8 ms)  26008069
+js/collatz    node               126.0 ms (run 110.7 ms)  350 77031 107537187
+js/collatz    node-sparkplug     721.1 ms (run 705.0 ms)  350 77031 107537187
+js/collatz    ours               327.1 ms  350 77031 107537187
+js/collatz    ours-pgo           116.8 ms  350 77031 107537187
+js/collatz    ours-wasm          404.0 ms (run 386.6 ms)  350 77031 107537187
+js/collatz    ours-pgo-wasm      302.1 ms (run 281.7 ms)  350 77031 107537187
+js/primes     node               400.5 ms (run 384.0 ms)  288640 -1928611136
+js/primes     node-sparkplug    1007.3 ms (run 991.1 ms)  288640 -1928611136
+js/primes     ours               411.2 ms  288640 -1928611136
+js/primes     ours-pgo           397.0 ms  288640 -1928611136
+js/primes     ours-wasm          752.5 ms (run 733.9 ms)  288640 -1928611136
+js/primes     ours-pgo-wasm      435.9 ms (run 416.9 ms)  288640 -1928611136
+js/mandel     node                28.8 ms (run 13.5 ms)  3854354
+js/mandel     node-sparkplug     111.1 ms (run 95.8 ms)  3854354
+js/mandel     ours                11.4 ms  3854354
+js/mandel     ours-pgo            10.6 ms  3854354
+js/mandel     ours-wasm           36.0 ms (run 18.1 ms)  3854354
+js/mandel     ours-pgo-wasm       36.5 ms (run 18.3 ms)  3854354
+js/series     node                26.0 ms (run 11.4 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     node-sparkplug     116.1 ms (run 100.3 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours                11.5 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo            10.6 ms  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-wasm           36.2 ms (run 16.7 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/series     ours-pgo-wasm       35.8 ms (run 16.5 ms)  3.1415924535897797 16.002164235298594 0.8224670334240585
+js/strbuild   node                66.4 ms (run 50.4 ms)  -1699922886
+js/strbuild   node-sparkplug     234.9 ms (run 219.0 ms)  -1699922886
+js/strbuild   ours               331.2 ms  -1699922886
+js/strbuild   ours-pgo           301.3 ms  -1699922886
+js/strbuild   ours-wasm          474.3 ms (run 453.9 ms)  -1699922886
+js/strbuild   ours-pgo-wasm      439.4 ms (run 419.8 ms)  -1699922886
+js/numstr     node               313.1 ms (run 293.7 ms)  248407713
+js/numstr     node-sparkplug     890.9 ms (run 871.2 ms)  248407713
+js/numstr     ours               933.2 ms  248407713
+js/numstr     ours-pgo           898.9 ms  248407713
+js/numstr     ours-wasm          593.2 ms (run 573.9 ms)  248407713
+js/numstr     ours-pgo-wasm      549.8 ms (run 530.2 ms)  248407713
+js/closures   node                43.5 ms (run 27.7 ms)  2075014880
+js/closures   node-sparkplug     182.1 ms (run 165.9 ms)  2075014880
+js/closures   ours               148.1 ms  2075014880
+js/closures   ours-pgo            99.7 ms  2075014880
+js/closures   ours-wasm          281.8 ms (run 263.3 ms)  2075014880
+js/closures   ours-pgo-wasm      170.8 ms (run 151.4 ms)  2075014880
+js/trycatch   node               791.5 ms (run 774.1 ms)  1060936048
+js/trycatch   node-sparkplug     473.1 ms (run 458.0 ms)  1060936048
+js/trycatch   ours                26.2 ms  1060936048
+js/trycatch   ours-pgo            23.8 ms  1060936048
+js/trycatch   ours-wasm           62.6 ms (run 42.1 ms)  1060936048
+js/trycatch   ours-pgo-wasm       61.3 ms (run 41.2 ms)  1060936048
+js/strsearch  node               341.5 ms (run 325.4 ms)  400346270
+js/strsearch  node-sparkplug     346.8 ms (run 332.0 ms)  400346270
+js/strsearch  ours               649.2 ms  400346270
+js/strsearch  ours-pgo           599.0 ms  400346270
+js/strsearch  ours-wasm          736.8 ms (run 718.3 ms)  400346270
+js/strsearch  ours-pgo-wasm      742.4 ms (run 719.1 ms)  400346270
+js/props      node               202.0 ms (run 186.3 ms)  1966809600
+js/props      node-sparkplug    4038.0 ms (run 4020.7 ms)  1966809600
+js/props      ours              2826.3 ms  1966809600
+js/props      ours-pgo          2705.7 ms  1966809600
+js/props      ours-wasm         4459.9 ms (run 4439.5 ms)  1966809600
+js/props      ours-pgo-wasm     3804.9 ms (run 3783.2 ms)  1966809600
+js/sched      node               167.1 ms (run 151.5 ms)  -387981955
+js/sched      node-sparkplug    2890.8 ms (run 2875.0 ms)  -387981955
+js/sched      ours              2135.8 ms  -387981955
+js/sched      ours-pgo          1745.4 ms  -387981955
+js/sched      ours-wasm         2655.9 ms (run 2634.5 ms)  -387981955
+js/sched      ours-pgo-wasm     1732.5 ms (run 1712.2 ms)  -387981955
+js/nbody      node               154.0 ms (run 138.3 ms)  -166397
+js/nbody      node-sparkplug    4030.9 ms (run 4012.1 ms)  -166397
+js/nbody      ours              2460.0 ms  -166397
+js/nbody      ours-pgo          2093.5 ms  -166397
+js/nbody      ours-wasm         2892.2 ms (run 2870.4 ms)  -166397
+js/nbody      ours-pgo-wasm     2151.3 ms (run 2129.4 ms)  -166397
+js/arrays     node               219.2 ms (run 203.1 ms)  21720000
+js/arrays     node-sparkplug    2144.2 ms (run 2127.3 ms)  21720000
+js/arrays     ours               908.2 ms  21720000
+js/arrays     ours-pgo           587.9 ms  21720000
+js/arrays     ours-wasm         1044.5 ms (run 1024.7 ms)  21720000
+js/arrays     ours-pgo-wasm      624.4 ms (run 603.5 ms)  21720000
+js/startup    node                16.5 ms (run 2.1 ms)  0
+js/startup    node-sparkplug      18.9 ms (run 4.6 ms)  0
+js/startup    ours                 2.1 ms  0
+js/startup    ours-pgo             1.4 ms  0
+js/startup    ours-wasm           19.0 ms (run 2.5 ms)  0
+js/startup    ours-pgo-wasm       22.4 ms (run 2.6 ms)  0
+wrote /home/manuel/ctk-arm64/results/ctk-js-007-bling-after.json (and .md, .csv, .js.csv)
+# Benchmarks: ctk-js-007-bling-after
+
+- **Run:** 2026-12-10 05:57 UTC, commit d3e31b9; 5 round(s).
+- **Machine:** bling, unknown (arm64), 20 threads, 122 GiB; Ubuntu 24.04.5 LTS, kernel 7.0.0-1019-nvidia; governor performance; load 1.03 0.72 0.52 → 1.01 0.96 0.71.
+- **Timing:** not a timed run (no tools/uu/timed.sh): numbers for a look, not for a comparison.
+- **Tools:** node22 v22.23.5 (V8 12.4.254.21).
+- **Checks:** every cell's result equals its expected one.
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## JS: wall time of a process, median ms (startup included)
+
+| workload | node | node-sparkplug | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|---:|
+| js/fib | 311 | 705 | 192 | 190 | 236 | 237 |
+| js/loop | 311 | 1255 | 89.1 | 88.1 | 304 | 307 |
+| js/gcd | 387 | 526 | 327 | 227 | 394 | 250 |
+| js/collatz | 126 | 721 | 327 | 117 | 405 | 300 |
+| js/primes | 399 | 1005 | 411 | 397 | 752 | 436 |
+| js/mandel | 28.6 | 113 | 11.4 | 10.7 | 35.9 | 37.1 |
+| js/series | 25.2~ | 117 | 11.4 | 10.6 | 35.2 | 35.6 |
+| js/strbuild | 65.9 | 235 | 331 | 301 | 471 | 440 |
+| js/numstr | 313 | 899 | 932 | 903 | 594 | 547 |
+| js/closures | 40.7~ | 182 | 149 | 100.0 | 282 | 172 |
+| js/trycatch | 798 | 474 | 26.2~ | 23.8 | 62.1 | 61.3 |
+| js/strsearch | 341 | 347 | 649 | 595 | 737 | 739 |
+| js/props | 201 | 4040 | 2826 | 2623 | 4469 | 3805 |
+| js/sched | 167 | 2893 | 2136 | 1746 | 2656 | 1734 |
+| js/nbody | 154 | 4034 | 2460 | 2094 | 2855 | 2134 |
+| js/arrays | 216 | 2159 | 928 | 588 | 1042 | 624 |
+| js/startup | 16.6~ | 19.5~ | 2.14~ | 1.43~ | 19.6 | 20.6~ |
+
+## JS: run time, median ms (the time inside the process, or the native build's wall time, less the same of the build's js/startup; `*` scaled from a smaller n)
+
+| workload | node | node-sparkplug | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|---:|
+| js/fib | 292 | 685 | 189 | 189 | 216 | 216 |
+| js/loop | 294 | 1234 | 86.9 | 86.7 | 284 | 286 |
+| js/gcd | 369 | 505 | 325 | 226 | 375 | 227 |
+| js/collatz | 109 | 700 | 325 | 115 | 384 | 279 |
+| js/primes | 381 | 985 | 409 | 396 | 731 | 414 |
+| js/mandel | 11.4 | 90.9 | 9.31 | 9.26 | 15.6 | 15.8 |
+| js/series | 7.44 | 95.5 | 9.30 | 9.19 | 14.4 | 14.1 |
+| js/strbuild | 48.4 | 214 | 329 | 300 | 448 | 418 |
+| js/numstr | 291 | 873 | 930 | 901 | 571 | 526 |
+| js/closures | 23.0 | 161 | 147 | 98.5 | 259 | 149 |
+| js/trycatch | 780 | 454 | 24.1 | 22.3 | 39.5 | 38.4 |
+| js/strsearch | 323 | 327 | 647 | 593 | 716 | 717 |
+| js/props | 182 | 4019 | 2824 | 2621 | 4447 | 3781 |
+| js/sched | 149 | 2873 | 2134 | 1744 | 2634 | 1712 |
+| js/nbody | 136 | 4011 | 2458 | 2093 | 2832 | 2109 |
+| js/arrays | 197 | 2136 | 925 | 586 | 1020 | 600 |
+
+## JS: run time relative to node-sparkplug (lower is faster)
+
+| workload | node | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|
+| js/fib | 0.43 | 0.28 | 0.28 | 0.31 | 0.31 |
+| js/loop | 0.24 | 0.07 | 0.07 | 0.23 | 0.23 |
+| js/gcd | 0.73 | 0.64 | 0.45 | 0.74 | 0.45 |
+| js/collatz | 0.16 | 0.46 | 0.16 | 0.55 | 0.40 |
+| js/primes | 0.39 | 0.42 | 0.40 | 0.74 | 0.42 |
+| js/mandel | 0.12 | 0.10 | 0.10 | 0.17 | 0.17 |
+| js/series | 0.08 | 0.10 | 0.10 | 0.15 | 0.15 |
+| js/strbuild | 0.23 | 1.54 | 1.40 | 2.09 | 1.95 |
+| js/numstr | 0.33 | 1.06 | 1.03 | 0.65 | 0.60 |
+| js/closures | 0.14 | 0.91 | 0.61 | 1.61 | 0.93 |
+| js/trycatch | 1.72 | 0.05 | 0.05 | 0.09 | 0.08 |
+| js/strsearch | 0.99 | 1.98 | 1.81 | 2.19 | 2.19 |
+| js/props | 0.05 | 0.70 | 0.65 | 1.11 | 0.94 |
+| js/sched | 0.05 | 0.74 | 0.61 | 0.92 | 0.60 |
+| js/nbody | 0.03 | 0.61 | 0.52 | 0.71 | 0.53 |
+| js/arrays | 0.09 | 0.43 | 0.27 | 0.48 | 0.28 |
+| **geometric mean** | **0.199** | **0.405** | **0.335** | **0.555** | **0.445** |
+
+## JS: run time relative to node (lower is faster)
+
+| workload | node-sparkplug | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|
+| js/fib | 2.35 | 0.65 | 0.65 | 0.74 | 0.74 |
+| js/loop | 4.20 | 0.30 | 0.29 | 0.97 | 0.97 |
+| js/gcd | 1.37 | 0.88 | 0.61 | 1.01 | 0.61 |
+| js/collatz | 6.41 | 2.98 | 1.06 | 3.52 | 2.56 |
+| js/primes | 2.58 | 1.07 | 1.04 | 1.92 | 1.09 |
+| js/mandel | 8.01 | 0.82 | 0.82 | 1.37 | 1.39 |
+| js/series | 12.84 | 1.25 | 1.24 | 1.93 | 1.89 |
+| js/strbuild | 4.43 | 6.81 | 6.20 | 9.27 | 8.63 |
+| js/numstr | 3.00 | 3.19 | 3.09 | 1.96 | 1.80 |
+| js/closures | 7.03 | 6.38 | 4.29 | 11.31 | 6.50 |
+| js/trycatch | 0.58 | 0.03 | 0.03 | 0.05 | 0.05 |
+| js/strsearch | 1.01 | 2.00 | 1.83 | 2.21 | 2.22 |
+| js/props | 22.10 | 15.53 | 14.42 | 24.46 | 20.79 |
+| js/sched | 19.22 | 14.28 | 11.67 | 17.63 | 11.45 |
+| js/nbody | 29.39 | 18.01 | 15.33 | 20.75 | 15.45 |
+| js/arrays | 10.84 | 4.69 | 2.97 | 5.17 | 3.05 |
+| **geometric mean** | **5.035** | **2.038** | **1.686** | **2.794** | **2.239** |
+after: load 1.01 0.96 0.71; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-10T01:03:44-05:00; exit 0
+== done 01:03:44 exit 0

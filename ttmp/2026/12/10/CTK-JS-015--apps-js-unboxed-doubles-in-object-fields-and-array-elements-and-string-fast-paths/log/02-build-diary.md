@@ -316,3 +316,29 @@ GenericAdd's string cases, `string_add` from the profile with an inline ConsOneB
   native): "tests 38, pass 20, fail 0".
 - bling's timing before is fetched (`01-bling-bench-detached.sh fetch ctk-js-015-bling-before $T/sources/timing`):
   `sources/timing/ctk-js-015-bling-before.{md,json,csv,js.csv,out,state.txt}`.
+
+Phase 5 committed as `e7e8002`.
+
+## Step 10: Phase 6, number to string without division, and strfast.js
+
+`Div10(x) = UMulHigh64(x, 0xCCCCCCCCCCCCCCCD) >> 3` replaces every `/ 10` and `% 10` in Ryu's digit removal, in
+`WriteDecimalDigits` and in Float64ToString's trailing-zero loop. Int32ToString writes two digits per step
+(`WriteUint32Digits`: the quotient by 100 as `(x × 0x51EB851F) >> 37`). **A change of the design** (written into §6.3
+first): the two digits of the remainder come from `t = (r × 205) >> 11` and `r - 10t`, not from a 200-byte table in the
+image. The constants checked in node with BigInt before the code: `(r*205)>>11` against `floor(r/10)` for every
+r < 1029: 0 wrong; the quotient by 100 on 0, 1, 99, 100, 2^31 - 1, 2^31, 999999999, 10^9, 2^32 - 1 and 2 million random
+uint32: 0 wrong; Div10 on 0, 9, 10, 2^63, 2^64 - 2, 2^64 - 1 and 300 000 random uint64: 0 wrong.
+
+- The number program (`$S/sf/numstr.js`: 0, -0, ±2^31, 2^32 ± 1, 1e21, 1e-7, 1e-6, 5e-324, `Number.MAX_VALUE`,
+  0.1 + 0.2, 9007199254740993, integers of 1 to 10 digits and their neighbours, 3 000 seeded int32s, quotients and
+  eighths): "same output as node" on wasm and native.
+- `test/conversions.test.ts test/strings-builtins.test.ts`: "tests 33, pass 33, fail 0" with checks off and on;
+  `test/rtq-*.test.ts`: "tests 49, pass 49, fail 0".
+- **corpus/strfast.js** (design §7.2): the known-call program of phase 3, the search program of phase 4, the cons
+  program of phase 5 and the number program, each in a function. Captured with `npm run corpus -- strfast` under
+  node 22.23.5 ("1863 bytes of output"); added to `WHOLE`. "same output as node" on wasm, wasm `--no-ics`, with its
+  profile, with its profile under `--gc-interval 1 --verify-heap`, native with its profile, and with `TK_CHECKS=1`.
+- Its coverage: 22 functions, 2 int32, 2 generic; `COVERAGE` 434/97/142, the shares `[123, 25, 40]`, `[178, 49, 70]`,
+  `[133, 23, 32]` (the test's own "actual" values, which add up), the integer functions 97.
+- Whole programs (`strfast,numtext,format,numbers,doubles,text,strings,json,inspect`, wasm and native): "tests 35,
+  pass 18, fail 0".

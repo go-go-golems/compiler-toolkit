@@ -10,5 +10,5 @@
 - [x] Phase 3: known built-ins called directly
 - [x] Phase 4: one-byte string search
 - [x] Phase 5: string + and flattening
-- [ ] Phase 6: number to string without hardware division
+- [x] Phase 6: number to string without hardware division
 - [ ] Phase 7: timing after, narrowed checkpoint (x86-64 only, the user's update), GitHub Actions, PR description

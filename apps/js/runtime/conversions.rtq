@@ -43,6 +43,13 @@ macro UMulHigh64(a: uint64, b: uint64): uint64 {
   return b11 + (mid1 >> 32) + (mid2 >> 32);
 }
 
+// x / 10 for every uint64, without a division (CTK-JS-015 design-doc/01 §6.3): the high half of x × 0xCCCCCCCCCCCCCCCD,
+// shifted right by 3 (Ryu's reference form where division is slow)
+macro Div10(x: uint64): uint64 {
+  const m: uint64 = 3435973836;
+  return UMulHigh64(x, (m << 32) | 3435973837) >> 3;
+}
+
 // the low 32 bits of a uint64, as an int32 (its own binding rather than TruncateInt64ToInt32(Signed(x)): the lowering's
 // check of an extern's result type reads the type of the value an identity binding such as Signed returns, which
 // throws for a builtin's parameter while the builtin is built, since RuntimeModule.define sets its meta.params after)
@@ -203,23 +210,30 @@ macro RyuShortest(ieeeMantissa: uint64, ieeeExponent: int32): never labels Done(
   let lastRemovedDigit: uint64 = 0;
   let output: uint64 = 0;
   if (vmIsTrailingZeros || vrIsTrailingZeros) {
-    while (vp / 10 > vm / 10) {
-      vmIsTrailingZeros = vmIsTrailingZeros && vm % 10 == 0;
+    let vpDiv: uint64 = Div10(vp);
+    let vmDiv: uint64 = Div10(vm);
+    while (vpDiv > vmDiv) {
+      const vrDiv: uint64 = Div10(vr);
+      vmIsTrailingZeros = vmIsTrailingZeros && vm - 10 * vmDiv == 0;
       vrIsTrailingZeros = vrIsTrailingZeros && lastRemovedDigit == 0;
-      lastRemovedDigit = vr % 10;
-      vr = vr / 10;
-      vp = vp / 10;
-      vm = vm / 10;
+      lastRemovedDigit = vr - 10 * vrDiv;
+      vr = vrDiv;
+      vp = vpDiv;
+      vm = vmDiv;
       removed = removed + 1;
+      vpDiv = Div10(vp);
+      vmDiv = Div10(vm);
     }
     if (vmIsTrailingZeros) {
-      while (vm % 10 == 0) {
+      while (vm - 10 * vmDiv == 0) {
+        const vrDiv: uint64 = Div10(vr);
         vrIsTrailingZeros = vrIsTrailingZeros && lastRemovedDigit == 0;
-        lastRemovedDigit = vr % 10;
-        vr = vr / 10;
-        vp = vp / 10;
-        vm = vm / 10;
+        lastRemovedDigit = vr - 10 * vrDiv;
+        vr = vrDiv;
+        vp = Div10(vp);
+        vm = vmDiv;
         removed = removed + 1;
+        vmDiv = Div10(vm);
       }
     }
     if (vrIsTrailingZeros && lastRemovedDigit == 5 && vr % 2 == 0) {
@@ -232,12 +246,17 @@ macro RyuShortest(ieeeMantissa: uint64, ieeeExponent: int32): never labels Done(
     }
   } else {
     let roundUp: bool = false;
-    while (vp / 10 > vm / 10) {
-      roundUp = vr % 10 >= 5;
-      vr = vr / 10;
-      vp = vp / 10;
-      vm = vm / 10;
+    let vpDiv: uint64 = Div10(vp);
+    let vmDiv: uint64 = Div10(vm);
+    while (vpDiv > vmDiv) {
+      const vrDiv: uint64 = Div10(vr);
+      roundUp = vr - 10 * vrDiv >= 5;
+      vr = vrDiv;
+      vp = vpDiv;
+      vm = vmDiv;
       removed = removed + 1;
+      vpDiv = Div10(vp);
+      vmDiv = Div10(vm);
     }
     output = vr;
     if (vr == vm || roundUp) {
@@ -253,9 +272,29 @@ macro WriteDecimalDigits(s: SeqOneByteString, end: int32, v: uint64, count: int3
   let x: uint64 = v;
   let i: int32 = end - 1;
   while (i >= end - count) {
-    s.chars[i] = 48 + Low32(x % 10);
-    x = x / 10;
+    const q: uint64 = Div10(x);
+    s.chars[i] = 48 + Low32(x - 10 * q);
+    x = q;
     i = i - 1;
+  }
+}
+
+// the same for v below 2^32, two digits per step (CTK-JS-015 design-doc/01 §6.3): the quotient by 100 is
+// (x × 0x51EB851F) >> 37, exact for every uint32; the remainder r's tens digit (r × 205) >> 11, exact for r < 1029
+macro WriteUint32Digits(s: SeqOneByteString, end: int32, v: uint64, count: int32): void {
+  let x: uint64 = v;
+  let i: int32 = end - 1;
+  while (i > end - count) {
+    const q: uint64 = (x * 1374389535) >> 37;
+    const r: int32 = Low32(x - 100 * q);
+    const t: int32 = (r * 205) >> 11;
+    s.chars[i] = 48 + r - 10 * t;
+    s.chars[i - 1] = 48 + t;
+    x = q;
+    i = i - 2;
+  }
+  if (i == end - count) {
+    s.chars[i] = 48 + Low32(x);
   }
 }
 
@@ -272,7 +311,7 @@ builtin Int32ToString(value: int32): String {
   if (sign == 1) {
     s.chars[0] = 45;
   }
-  WriteDecimalDigits(s, sign + k, v, k);
+  WriteUint32Digits(s, sign + k, v, k);
   return s;
 }
 
@@ -300,8 +339,8 @@ builtin Float64ToString(x: float64): String {
     digits = d;
     exponent = e;
   }
-  while (digits % 10 == 0) {
-    digits = digits / 10;
+  while (digits - 10 * Div10(digits) == 0) {
+    digits = Div10(digits);
     exponent = exponent + 1;
   }
   // x = digits × 10^exponent = 0.d₁d₂…d_k × 10^n

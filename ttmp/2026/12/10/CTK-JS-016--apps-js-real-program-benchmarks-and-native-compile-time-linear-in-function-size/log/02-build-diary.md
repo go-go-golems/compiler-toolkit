@@ -215,3 +215,35 @@ compileWhole 94312 → 6627 ms; `_insert` 1.9 s self; spillNode's `blk.values()`
 its last position search ended (`_indexOf`, outward from there); a parameter insert counts the leading parameters;
 public `Value.next` (guide §8, types test). spillNode stores at `w.next`. Toolkit test: random inserts, erasures and
 moves in a block vs a list ("pass 61" both modes).
+
+## Step 8 — checks, commits, the compile-time "after" on uu
+
+- `bench.ts check --workloads richards,splay,crypto,react-ssr,fib,nbody` (laptop, after P3/P4 and R9): "check: 56 of 56
+  cells print node's output (7 workloads × 8 builds)", 7:00 wall; react-ssr's ign cell passes ("5179 2944188655"),
+  so step 3's ign failure was my concurrent edit.
+- Q8: gc_count (GLOBAL 12), exported; wasm-run.mjs prints `gc <n>`; a report table. Functional run (laptop, not a
+  timing): `bench.ts run --workloads splay,startup --builds node,ours-wasm --rounds 1` → "js/splay | ours-wasm | 12".
+  gc.test "pass 9".
+- tools/gate: `npm test` "pass 270, fail 1": plans.test ("the plans differ from fixtures/plans.json in 63 places:
+  + request 1: checkpoint | bench-js-programs @arm64 …"): the new suite. `npm run -w tools/gate plans:update`, then
+  "pass 2".
+- Commits ac86747 (T5, Value.next), 3a13d3b (P3, P4), d4ae8f2 (Q8), 000def1 (gate script into .gate.d/, timeout
+  120 → 60, octane.ts in GATE_READS, `npm run gate -- unlink`: "removed .gate.d/45-bench-js-programs.local.ts").
+- uu `tools/bench-js/uu.sh js016-ct-after compile-time --rungs react --ics both --workloads programs --synthetic
+  64,128,256,512,1024` → r3411 PASS after 7:44 (timed job j3412, "at its start 0 cores of other work (j3410
+  bench/timed)": the before run of the kernels on the other timing CPU). sources/compile-time/js016-ct-after.*, and
+  before-after.md (scripts/11-compile-time-compare.mjs). Totals (compileWhole + optimizeMid + compileMid), before →
+  after: synthetic k = 1024 ICs on 473.3 s → 13.2 s (optimizeMid 412.4 s → 2.6 s); crypto ICs on 162.4 s → 27.5 s
+  (compileWhole 94.3 s → 4.6 s); acorn-parse 95.9 → 32.4 s; react-ssr 75.1 → 31.7 s; rung/react 70.8 → 26.9 s
+  (allocate 37.3 → 12.3 s); the kernels-sized programs (richards, deltablue, splay, cookie) about the same (± noise,
+  richards' compileMid 5.5 → 6.4 s).
+- Slopes after (synthetic, ICs on): simplify 2.35 → 1.02, gvn 2.34 → 1.13, licm 2.17 → 1.45, unswitch 2.19 →
+  1.42, vectorize 1.97 → 1.26, unroll 2.03 → 1.24, allocate 1.82 → 1.18, emit 1.99 → 1.15. React (ICs on, over
+  functions ≥ 1000 values): allocate 1.78 → 1.48, simplify 1.31 → 1.00, gvn 1.45 → 0.96, legalize 1.94 → 1.43.
+  Above 1.2 still: React's allocate and legalize-mid across functions, synthetic licm/unswitch (231 and 98 ms at
+  k = 1024). Q5 (a size threshold): not taken; React's biggest functions spill more and take more rounds (4 rounds
+  for renderElement), which a per-round linear allocator does not remove; recorded as a follow-up.
+- Final checkpoint: `npm run gate -- checkpoint --base origin/main --detach`, and again with `--suites <the 47 reached
+  suites>`: both refused by the session's permission classifier ("Permission for this action was denied by the
+  Claude Code auto mode classifier. Reason: [Destructive or Unwanted Actions]"). Not worked around; to retry after
+  the timing runs, else to the coordinator.

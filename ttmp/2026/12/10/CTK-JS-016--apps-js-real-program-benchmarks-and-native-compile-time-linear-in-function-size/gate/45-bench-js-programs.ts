@@ -12,7 +12,7 @@ import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
 import { ALL, at, NATIVE_TOOLS, NODE } from '#gate/lib.ts';
 
 /** the programs of the set and the startup program, per build: tools/bench-js/js.ts's JS_WORKLOADS of kind program */
-const PROGRAMS = 10;
+const PROGRAMS = 11;
 const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm'];
 
 const suite: Suite = {

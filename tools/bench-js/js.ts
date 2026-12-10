@@ -101,6 +101,7 @@ export const JS_WORKLOADS: readonly JsWorkload[] = [
   program('crypto', 40, 1, 1, 2, { SEED: 49734321 }),
   // … and five over the ladder's packages, on generated inputs or a real file
   program('acorn-parse', 8, 1, 1, 2, { INPUT: 'acorn/dist/acorn.js' }, { train: { INPUT: 'react/cjs/react.production.js' } }),
+  program('react-ssr', 200, 5, 1, 2, { R: 200, SEED: 12345 }, { check: { R: 20 }, train: { R: 50, SEED: 54321 } }),
   program('semver-many', 5, 1, 1, 1, { K: 200, SEED: 7 }, { check: { K: 50 }, train: { K: 50, SEED: 70 } }),
   program('picomatch-many', 80, 2, 1, 1, { K: 2000, SEED: 11 }, { check: { K: 300 }, train: { K: 300, SEED: 110 } }),
   program('cookie-many', 200, 5, 1, 2, { K: 2000, SEED: 3 }, { check: { K: 300 }, train: { K: 300, SEED: 30 } }),

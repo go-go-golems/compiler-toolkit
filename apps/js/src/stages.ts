@@ -109,6 +109,8 @@ export interface StagesInput {
   fns?: readonly string[];
   /** compile with this profile (CTK-JS-014): the speculated code, guards and generic regions */
   profile?: Profile;
+  /** false: compile without inline caches (CTK-JS-007's --no-ics), the generic builtins' calls */
+  ics?: boolean;
 }
 
 const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -146,7 +148,7 @@ export function recordStages(input: StagesInput): StagesFile {
     same: (a, b) => a.text === b.text,
   });
   const whole = tk.instrument(recorder, () => {
-    const p = compileWhole(module, input.profile ? { profile: input.profile } : {});
+    const p = compileWhole(module, { ...(input.profile ? { profile: input.profile } : {}), ...(input.ics === false ? { ics: false } : {}) });
     optimizeMid(p.ir);
     return p;
   });

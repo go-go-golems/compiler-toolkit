@@ -1,7 +1,7 @@
 # tools/bench-js: the JS benchmarks against node
 
-apps/js's JavaScript kernels, compiled whole by apps/js, timed against node v22.23.5 at V8's tiers (CTK-JS-008, its
-design-doc/01). It is tools/bench's kind of runner — workloads × builds in rounds, one results format, the same timing
+apps/js's JavaScript kernels and real programs, compiled whole by apps/js, timed against node v22.23.5 at V8's tiers
+(CTK-JS-008, its design-doc/01; the real programs and the compile-time command are CTK-JS-016's, its design-doc/01). It is tools/bench's kind of runner — workloads × builds in rounds, one results format, the same timing
 context on uu — in a workspace of its own, so that apps/js reaches only these benchmarks and the C compilers only
 tools/bench's. It uses tools/bench's results format, statistics and runner pieces (`@go-go-golems/ctk-bench/results`,
 `/stats`, `/runner`).
@@ -11,8 +11,11 @@ node --conditions=ctk-source tools/bench-js/bench.ts check                   # e
 tools/bench-js/uu.sh LABEL --rounds 5                                         # a timed run on uu (a gated `timing` request)
 node --conditions=ctk-source tools/bench-js/bench.ts run --workloads fib,mandel --rounds 2   # a look, here (not a timing)
 node --conditions=ctk-source tools/bench-js/bench.ts report A.json B.json --js-csv js.csv    # several runs as one report
-node --conditions=ctk-source tools/bench-js/bench.ts list                    # the workloads
+node --conditions=ctk-source tools/bench-js/bench.ts list                    # the workloads and their kinds
 node --conditions=ctk-source tools/bench-js/bench.ts train                   # the training runs' profiles (out/js/*.profile.*)
+node --conditions=ctk-source tools/bench-js/bench.ts check --workloads programs   # the real programs only (`kernels`: the kernels)
+node --conditions=ctk-source tools/bench-js/bench.ts compile-time --rungs react --ics both --synthetic 64,128,256,512
+tools/bench-js/uu.sh LABEL compile-time --rungs react --ics both              # the same, timed on uu's timing CPU
 ```
 
 The options are at the top of `bench.ts`. `npm test` here runs the unit tests and one kernel on every build end to end
@@ -29,6 +32,30 @@ captured under node v22.23.5 (apps/js's capture: node's output is the expected o
 sizes of the kernels that allocate are bounded by apps/js's arena (1 GiB, no collector before CTK-JS-005), not by
 node's time. In the results a workload is `js/<kernel>`; a check item is `<build>/<kernel>`.
 
+## Real programs (CTK-JS-016)
+
+Ten programs, chosen where V8's inline caches, collector and speculation matter (CTK-JS-016 design-doc/01 §2, §3): five
+Octane benchmarks (richards, deltablue, navier-stokes, splay, crypto) from a pinned commit, downloaded by
+`programs/octane.ts` into the third-party directory and checked by sha256 (never committed: DeltaBlue is GPL-2.0), and
+programs over apps/js's ladder's pinned packages: acorn parsing its own 245 KB `dist/acorn.js`, semver, picomatch and
+cookie over generated inputs, and React's `renderToString` of a product page (react-ssr, once it runs compiled).
+`programs.ts` makes each one file: an Octane benchmark is its constants, `programs/octane-shim.js` (the benchmark
+registry, a deterministic `Math.random` from `SEED`, an `alert` that throws), the downloaded file, its
+`programs/<name>.check.js` and `programs/octane-run.js`; a package program is `programs/<name>.driver.js` bundled with the
+ladder's packages by esbuild. A program's constants (`N`, and `K`, `R`, `SEED`, `INPUT`: a file under the ladder's
+node_modules whose text it is) are put before it; its sizes are js.ts's table, and its training run has an input of
+its own (a smaller N, another seed or file), never the timed one. In the reports, kernels and programs each have their
+own geometric mean.
+
+## Compile time
+
+Each compiled build's compile is recorded when it is built (`<build file>.compile.json`): `compileWhole`, then
+`optimizeMid` and the backend's stages (legalize … select, allocate, emit) and `cc`, and the binary's bytes; `run`
+puts it in the cell's `detail.compile` and a table of the report. `bench.ts compile-time` measures the native compile in
+detail (compile-time.ts): per stage, and per toolkit pass, allocation and emission on every function against the
+function's size, with each pass's slope of log(ms) on log(values) (1 linear, 2 quadratic); `--synthetic K,…` is one
+function of k statements of property loads and stores, the controlled growth curve.
+
 ## Builds
 
 All of them by default; every node is v22.23.5, the one apps/js captures with, never the machine's:
@@ -38,8 +65,8 @@ All of them by default; every node is v22.23.5, the one apps/js captures with, n
 | `node` | node with all of V8's tiers: Ignition, Sparkplug, TurboFan (this node is built without Maglev, so `--max-opt=2` is `--max-opt=1`) |
 | `node-sparkplug` | `node --max-opt=1`: Ignition and Sparkplug, V8's baseline compiler |
 | `node-jitless` | `node --jitless`: Ignition only |
-| `ours` | the whole program compiled by our native backend, run by apps/wasm's WASI host |
-| `ours-wasm` | the whole program as Wasm, on node's Wasm engine (Liftoff, then TurboFan); its one import, `fd_write`, in JavaScript |
+| `ours` | the whole program compiled by our native backend (apps/js's `buildNative`: mid's optimizer, then the backend, as `runWhole` builds it), run by apps/wasm's WASI host |
+| `ours-wasm` | the whole program as Wasm (apps/js's `buildWasm`), on node's Wasm engine (Liftoff, then TurboFan); its imports, `fd_write` and `clock_time_get`, in JavaScript |
 | `ign` | apps/js's ign interpreter in node, at the kernel's smaller n |
 | `ours-pgo` | `ours`, compiled with the profile of a training run (below) |
 | `ours-pgo-wasm` | `ours-wasm`, compiled with the same profile |

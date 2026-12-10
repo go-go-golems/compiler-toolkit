@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-bench-js",
   "version": "0.1.0",
   "private": true,
-  "description": "The JS benchmarks (CTK-JS-008): apps/js's kernels compiled whole, timed against node 22.23.5 at V8's tiers, on tools/bench's results format and timing context",
+  "description": "The JS benchmarks (CTK-JS-008, CTK-JS-016): apps/js's kernels and real programs compiled whole, timed against node 22.23.5 at V8's tiers, on tools/bench's results format and timing context; the native compile's time per stage and pass",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -14,11 +14,13 @@
     "bench": "node --conditions=ctk-source --stack-size=4000 bench.ts"
   },
   "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.2.0",
     "@go-go-golems/ctk-backend": "0.1.0",
     "@go-go-golems/ctk-bench": "0.1.0",
     "@go-go-golems/ctk-js": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
-    "@go-go-golems/ctk-wasm": "0.1.0"
+    "@go-go-golems/ctk-wasm": "0.1.0",
+    "esbuild": "0.28.2"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

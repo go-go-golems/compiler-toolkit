@@ -33,7 +33,7 @@ export interface Cell {
   ok: boolean;
   error?: string;
   /** engine-specific numbers: init_ns, instret, code_bytes, calls_ns of the last round … */
-  detail?: Record<string, number | string | number[]>;
+  detail?: Record<string, unknown>;
 }
 
 export interface Round {

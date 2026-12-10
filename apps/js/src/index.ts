@@ -62,8 +62,8 @@ export type { PruneResult } from './prune.ts';
 export type { ForcedBailouts, GuardSite, IgnLiveness, WholeOptions, WholeProgram, WholeSpeculation } from './whole.ts';
 export { HOT, profileNarrowing } from './narrow.ts';
 export type { Narrowing } from './narrow.ts';
-export { WHOLE_ENGINES, runWhole } from './engines.ts';
-export type { WholeEngine, WholeRun } from './engines.ts';
+export { WHOLE_ENGINES, buildNative, buildWasm, runWhole } from './engines.ts';
+export type { BuildTimes, WholeEngine, WholeRun } from './engines.ts';
 export { STAGES_FORMAT, recordStages } from './stages.ts';
 export type { Stage, StageEvent, StageFunction, StageOp, StagesFile, StagesInput, Track } from './stages.ts';
 // the number conversions' tables (runtime/conversions.rtq), registered as image objects

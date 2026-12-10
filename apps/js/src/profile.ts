@@ -127,6 +127,9 @@ export interface FunctionProfile {
   sites?: Record<string, SlotFeedback>;
 }
 
+/** an object of more own keys than this keeps its map path across sightings (ProfileRecorder.mapPath) */
+const LARGE = 256;
+
 export interface MapPath {
   root: string;
   transitions: [string, number][];
@@ -457,6 +460,8 @@ export class ProfileRecorder implements FeedbackRecorder {
   declare invocations: Map<string, number>;
   declare jumps: Map<object, number>;
   declare maps: Map<string, MapPath>;
+  /** the map paths of objects with many own keys (a large array): reused while the length stays (see mapPath) */
+  declare large: WeakMap<object, { length: number; seen: number; path: MapPath }>;
   declare names: Map<unknown, string> | null;
   declare keys: Map<string, string>;
 
@@ -467,6 +472,7 @@ export class ProfileRecorder implements FeedbackRecorder {
     this.invocations = new Map();
     this.jumps = new Map();
     this.maps = new Map();
+    this.large = new WeakMap();
     this.names = null;
     this.keys = new Map(module.fns.map(f => [f.name, (f.meta.key as string | undefined) ?? f.name]));
   }
@@ -613,8 +619,25 @@ export class ProfileRecorder implements FeedbackRecorder {
     if (fn !== undefined && (ctor as { prototype?: unknown }).prototype === p) return `${this.keys.get(fn) ?? fn}.prototype`;
     return 'prototype';
   }
+  /**
+   * An object's map path: its own keys in order, their attributes, its prototype, its elements' kind. The keys of a
+   * large array are its indices, and listing them at every access the array is the receiver of made recording
+   * quadratic (navier-stokes' grids of 16 900 numbers: over an hour for one training frame, CTK-JS-016). An object of
+   * more than LARGE own keys keeps its path while its length stays the same, recomputed at its 2nd, 4th, 8th, …
+   * sighting: a change the program makes later shows up at the next power of two, which is enough for a profile (the
+   * compiled code guards what it speculates).
+   */
   mapPath(o: object): MapPath {
+    const length = Array.isArray(o) ? o.length : -1;
+    const cached = this.large.get(o);
+    if (cached && cached.length === length && (++cached.seen & (cached.seen - 1)) !== 0) return cached.path;
     const keys = Reflect.ownKeys(o);
+    const path = this.pathOf(o, keys);
+    if (cached && cached.length === length) cached.path = path;
+    else if (keys.length > LARGE) this.large.set(o, { length, seen: 1, path });
+    return path;
+  }
+  pathOf(o: object, keys: (string | symbol)[]): MapPath {
     const type = Array.isArray(o) ? 'array' : typeof o === 'function' ? 'function' : 'object';
     const indices = keys.filter(isIndex).length;
     const elements = type === 'array' ? (indices === (o as unknown[]).length ? 'PACKED_ELEMENTS' : 'HOLEY_ELEMENTS') : 'HOLEY_ELEMENTS';

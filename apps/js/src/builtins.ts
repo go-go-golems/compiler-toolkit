@@ -381,6 +381,21 @@ export function builtinFunctionNames(): string[] {
   return [...names];
 }
 
+/** each built-in function a property holds (a method, a getter, a constructor): the property's key, the builtin, and
+ * whether the property is enumerable (whole.ts's pruning: a program reaches such a function only by its key, or by
+ * enumerating) */
+export function builtinsByKey(): { key: string; builtin: string; enumerable: boolean }[] {
+  const constructors = new Map(BUILTIN_OBJECTS.filter(o => o.fn).map(o => [o.name, o.fn!.builtin]));
+  const out: { key: string; builtin: string; enumerable: boolean }[] = [];
+  for (const o of BUILTIN_OBJECTS)
+    for (const p of o.props) {
+      const v = p.value;
+      const builtin = 'fn' in v ? v.fn : 'getter' in v ? v.getter : 'object' in v ? constructors.get(v.object) : undefined;
+      if (builtin !== undefined) out.push({ key: p.key, builtin, enumerable: !((p.attrs ?? 0) & ATTR.dontEnum) });
+    }
+  return out;
+}
+
 /** shared function info flags (base.rtq): strict, built-in (a built-in constructor makes its own object), a built-in
  * that is a constructor */
 const SFI_STRICT = 1;
@@ -410,6 +425,7 @@ export function installBuiltins(image: Image): void {
       const code = image.tableIndex(builtin);
       const sfi = image.sharedFunctionInfo(name, length, SFI_STRICT | SFI_BUILTIN | (constructor ? SFI_CONSTRUCTOR : 0), code);
       fns.set(key, (f = image.jsFunction(root(FUNCTION_MAP), sfi, context, code, fnProps(name, length))));
+      image.builtinFunctions.set(f, builtin);
     }
     return f;
   };

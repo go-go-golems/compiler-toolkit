@@ -74,6 +74,9 @@ export class Image implements ImageRefs {
   private readonly named = new Map<string, number>();
   private readonly numbers = new Map<string, number>();
   private finished = false;
+  /** the built-in functions of the image (installBuiltins): each one's tagged pointer and its builtin (whole.ts's
+   * pruning of the builtins a program cannot reach) */
+  readonly builtinFunctions = new Map<number, string>();
   /** the function table's index of a builtin (the program's module gives it: RuntimeModule.tableIndex); the image's
    * built-in functions hold it as their code */
   tableIndex: (builtin: string) => number = name => {
@@ -156,6 +159,13 @@ export class Image implements ImageRefs {
     this.strings.set(s, (t = tag(at)));
     return t;
   }
+
+  /** the content of the image's internalized string at tagged pointer t (undefined when t is none) */
+  stringAt(t: number): string | undefined {
+    if (this.stringsByPointer?.size !== this.strings.size) this.stringsByPointer = new Map([...this.strings].map(([s, p]) => [p, s]));
+    return this.stringsByPointer.get(t);
+  }
+  private stringsByPointer: Map<number, string> | null = null;
 
   /** a Number: a Smi, or a HeapNumber of the image (one for each value) */
   number(x: number): number {

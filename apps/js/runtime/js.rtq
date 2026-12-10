@@ -228,6 +228,8 @@ builtin ReportAbort(reason: int32): void {
     what = "the root stack overflowed";
   } else if (reason == 5) {
     what = "a feature this build does not support yet";
+  } else if (reason == 8) {
+    what = "a built-in function the build found unreachable was called";
   }
   WriteRaw(2, UnsafeCast<SeqOneByteString>("ctk-js: abort: "));
   WriteRaw(2, UnsafeCast<SeqOneByteString>(what));

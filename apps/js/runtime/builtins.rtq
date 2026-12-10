@@ -580,6 +580,12 @@ transitioning builtin NoIRStub(closure: Object, receiver: Object, newTarget: Obj
   ThrowError(Concat3("function ", f.shared.name, " has no IR: node never called it during the capture, or it uses a bytecode the translator does not support"));
 }
 
+// a built-in function whole.ts found no way for the program to reach (prune.ts): its table slot runs this, which
+// stops the program, so that a wrong analysis is loud
+builtin PrunedBuiltin(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  Abort(8);
+}
+
 // a function this build refused to compile (whole.ts names the op): calling it stops the program
 builtin NotCompiledStub(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   Abort(5);

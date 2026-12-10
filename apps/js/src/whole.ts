@@ -38,6 +38,8 @@ import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
+import { pruneBuiltins } from './prune.ts';
+import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
 
@@ -85,6 +87,9 @@ export interface WholeSpeculation {
   profile: ProfileMatch | null;
   /** where each refused function stopped: the refused op's source position (its bytecode instruction), when it has one */
   rejectedAt: Map<string, Loc | null>;
+  /** why the program may read a property by a key it computes (a keyed load whose key may be a string), or null:
+   * prune.ts then keeps every built-in function */
+  dynamicKeys: string | null;
 }
 
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
@@ -101,9 +106,18 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   if (opts.types === false) return first;
   const skip = new Set(first.rejected.keys());
   const T0 = numberTypes(module, skip);
+  const dynamicKeys = keyedReads(module, T0);
   const narrowing = profile ? profileNarrowing(module, profile) : null;
   const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall }) : T0;
-  return translateAll(module, T0, profile, T1);
+  return { ...translateAll(module, T0, profile, T1), dynamicKeys };
+}
+
+/** the first keyed load of the program whose key may be a string (its static type is not a number), or null */
+function keyedReads(module: ModuleOf<IgnIR>, T: NumberTypes): string | null {
+  for (const f of module.fns)
+    for (const v of f.values() as V[])
+      if (v.kind === 'get_keyed' && !isNum(T.of(v.args[1]!))) return `${f.name}: a keyed load ${v.loc?.where ?? ''}`.trim();
+  return null;
 }
 
 function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: ProfileMatch | null, speculated: NumberTypes = types): WholeSpeculation {
@@ -124,7 +138,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
       rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected, rejectedAt, profile };
+  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types' };
 }
 
 /** the ign ops a block of the generic region makes again where it needs them, rather than take them as parameters */
@@ -611,6 +625,8 @@ export interface WholeProgram {
   profile: ProfileMatch | null;
   /** the guards of speculated code, by their number in countBailouts's output */
   guards: GuardSite[];
+  /** the built-in functions kept and left out (prune.ts) */
+  pruned: PruneResult;
 }
 
 /** the JavaScript name of a function a closure names: its listing's name, or the name of one never compiled. V8's
@@ -636,6 +652,8 @@ export interface WholeOptions {
   /** count each guard's failures and print them to standard error at exit (S7: `ctk-js-bailout <i> <count>` lines,
    * read back by bailoutCounts) */
   countBailouts?: boolean;
+  /** keep every built-in function, reachable or not (prune.ts; default false) */
+  keepBuiltins?: boolean;
 }
 
 /** a guard of a compiled program (WholeProgram.guards): its site and its op */
@@ -678,7 +696,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile } = speculateWhole(module, { profile: opts.profile });
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -762,9 +780,10 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
     fn.orderBlocks(rpo);
   }
+  const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
   keepRoots(ir, m);
   removeDeadFunctions(shell, ir);
-  return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites };
+  return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites };
 }
 
 

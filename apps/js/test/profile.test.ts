@@ -230,8 +230,8 @@ test('speculateWhole finds each function\'s entry by key; a stale entry goes unu
   assert.deepEqual([s.profile!.unprofiled, s.profile!.unused], [['square'], ['square#000000000000']]);
   const fn = (w: ReturnType<typeof speculateWhole>, name: string) => String(w.tjs.fns.find(f => f.name === name));
   assert.equal(fn(s, 'square'), fn(speculateWhole(module), 'square'));
-  // the rest of the profile is used: squares' remainder of Smis is guarded as an int32 (square's product, a double
-  // either way, is not: an int32 pays only where a bitwise op, a remainder or a keyed access uses it, narrow.ts)
-  assert.notEqual(fn(s, 'squares'), fn(speculateWhole(module), 'squares'));
-  assert.match(fn(s, 'squares'), /bailout_state squares#/);
+  // the rest of the profile is used: main's guards (square's product and squares' remainder of it stay doubles with
+  // or without a profile: an int32 pays only where a bitwise op, a remainder or a keyed access uses it, narrow.ts)
+  assert.notEqual(fn(s, 'main'), fn(speculateWhole(module), 'main'));
+  assert.match(fn(s, 'main'), /untag_float64/);
 });

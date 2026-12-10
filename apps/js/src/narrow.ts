@@ -65,8 +65,9 @@ const pays = new WeakMap<object, boolean>();
 function int32Pays(v: V): boolean {
   const known = pays.get(v);
   if (known !== undefined) return known;
-  // a remainder is itself cheaper on int32s (an integer division, not fmod)
-  if (v.kind === 'mod') return true;
+  // a remainder is itself cheaper on int32s (an integer division, not fmod), unless an operand is a call's result: a
+  // call keeps its callee's result type, so the remainder would be fmod and a guard after it (squares' square(k) % 1000)
+  if (v.kind === 'mod' && !(v.args as V[]).some(a => a.kind === 'call')) return true;
   const seen = new Set<V>();
   const reaches = (x: V, depth: number): boolean => {
     if (seen.has(x) || depth > 8) return false;

@@ -290,3 +290,43 @@ moves in a block vs a list ("pass 61" both modes).
 - Resubmitted: checkpoint r3503 ("supersedes r3487"). The before tree for bling also gets the fix (904748e on
   034594d): bling's js016-before restarted (pid 2775614); without it, its profiled semver-many build would not link.
   uu's runs are x86-64 and keep their trees (before 034594d, after d1af2e5).
+
+## Step 12 — CI's coverage counts; the checkpoint once more
+
+- The old recorder's training of navier-stokes N 1 (started before the fix, as a measurement): `timeout 1800` ended
+  it: "1800.03 s", not finished. With the fix, N 2: 30.8 s.
+- GitHub Actions on PR #60 (run 48576759147, head 0200793): `test` failed after 22m55s; apps/js "pass 602, fail 3":
+  "not ok 26 - coverage of the corpus (programs 1 of 3) … + 114 - 113" (and 2 of 3, 3 of 3). tofixed.js moved the
+  corpus's every-third shares. test/generic.ts: COVERAGE 386/91/127 → 390/91/127, shares 114/90/186 functions (the
+  printed values of `CTK_JS_COVERAGE=1`); the three tests pass. Every other workspace passed in CI (backend 15, mid
+  76, toolkit 61, workbench 14, c 223, gb 13, query 36, …).
+- Commit 8884438; checkpoint r3552 ("supersedes r3503"), which had 1200 of 4535 items passed and none failed when
+  superseded (its test/apps/js would have failed the same way).
+
+## Step 13 — uu's timed runs, before and after
+
+- `timing/js016-before` r3481 (tree 034594d: 343a064 + the recorder fix) PASS after 92:59 (timed job j3482: "at its
+  start 11 cores of other work (… test/apps/js; … stress/js-gc; …)"); `timing/js016-after` r3485 (d1af2e5) PASS after
+  95:16 (j3486, "at its start 6 cores of other work"). Both ran at the same time, on uu's two timing CPUs, while my
+  checkpoint and the CTK-JS-015 agent's tests used other cores: the timing CPUs' L3 groups are reserved, the rest
+  of the machine was not idle. sources/timing/js016-{before,after}.*, uu-before-after.md (scripts/12-timing-compare.mjs).
+- Run time relative to node, geometric means, before → after: kernels ours 2.117 → 2.105, ours-pgo 1.747 → 1.760,
+  ours-wasm 2.520 → 2.501; programs ours 13.129 → 12.715, ours-pgo 6.572 → 6.597, ours-wasm 15.824 → 15.922.
+  Per program (ours, ms): react-ssr 8438 → 7602 (0.90), picomatch-many 25659 → 22842 (0.89), acorn-parse 7587 →
+  7023 (0.93), semver-many 17526 → 16281 (0.93); ours-pgo: deltablue 2261 → 2445 (1.08), nbody 4679 → 5063 (1.08),
+  splay 873 → 919 (1.05), cookie-many 2267 → 2381 (1.05). The compiler's decisions differ only in the allocator's
+  coalescing order (R1) and, for the large programs, in which moves get coalesced first; the gains on the four large
+  programs and the 5–8 % losses on four profiled builds are findings not yet explained by a look at the code.
+- Collections per run (Wasm, after): richards 0, deltablue 72, navier-stokes 343 (73 profiled), splay 12, crypto 0,
+  acorn-parse 68, react-ssr 482, semver-many 6067, picomatch-many and cookie-many in the table.
+- bling: js016-before (034594d + 904748e) in its timed run since about 11:55; the after run starts when it ends.
+
+## Step 14 — the final checkpoint passes; CI green
+
+- r3552 (tree 5968f694…, head 8884438): "PASS after 76.0 min", "4535 required items: 4408 passed, 127 known failures
+  (suites that allow them)". Among them: test/apps/js, bench-js-programs (x64 and arm64, 8 engines × 11),
+  bench-js, bench, spec/native(-checked) on both arches (v1 18830, v2 52811, eh 205), ladder/js, stress/js-gc,
+  c-testsuite (219, 1 known), torture (1518, 126 known), libc-test 120, realworld doom/lua/sqlite/zstd native.
+- GitHub Actions on 8884438: test pass (1h10m7s), gb-firmware pass.
+- bling js016-before fetched (sources/timing/bling/js016-before.*); js016-after started from this worktree (pid
+  2907383), 5 rounds.

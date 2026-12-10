@@ -275,3 +275,18 @@ moves in a block vs a list ("pass 61" both modes).
 - Cancelled my timing requests r3413 (after) and r3409 (before), and killed bling's js016-before (pids 2598493/4,
   2598523). The before tree is now 343a064 + the recorder fix (034594d, detached HEAD in js016-base): the fix touches
   only the training run's speed, so before and after differ in the compiler only. All four timed runs resubmitted.
+
+## Step 11 — AArch64 branches out of range; the checkpoint again
+
+- Checkpoint r3487 (on d1af2e5): bench-js-programs @arm64 (j3502 on bling) "88 items … did not report: exited 1:
+  …/semver-many-N1-K50-SEED7.pgo.s:168743: Error: conditional branch out of range", dozens of lines; everything else
+  that had run passed (1837 of 1925 by then). The a64 emitter wrote b.cond (±1 MiB), cbz/cbnz (±1 MiB) and
+  tbz/tbnz (±32 KiB) to any label of a function, with no relaxation; the programs are the first functions that big.
+- Fix (fa885e3): packages/backend/src/a64/relax.ts, run on each function's lines: estimated byte positions, each
+  conditional branch farther than its reach less 1/8 becomes the inverted branch over `b`, repeated to a fixpoint.
+  test/a64-relax.test.ts (2 tests); backend "pass 15" in both modes. A local AArch64 build to assemble with
+  aarch64-linux-gnu-as was not possible: faking process.arch made the capture pick the arm64 node
+  ("aarch64-binfmt-P: Could not open '/lib/ld-linux-aarch64.so.1'"); the gate's arm64 job is the check.
+- Resubmitted: checkpoint r3503 ("supersedes r3487"). The before tree for bling also gets the fix (904748e on
+  034594d): bling's js016-before restarted (pid 2775614); without it, its profiled semver-many build would not link.
+  uu's runs are x86-64 and keep their trees (before 034594d, after d1af2e5).

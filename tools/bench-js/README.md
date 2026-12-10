@@ -31,7 +31,7 @@ node's time. In the results a workload is `js/<kernel>`; a check item is `<build
 
 ## Builds
 
-All but the profiled ones by default; every node is v22.23.5, the one apps/js captures with, never the machine's:
+All of them by default; every node is v22.23.5, the one apps/js captures with, never the machine's:
 
 | build | what runs a sample |
 |---|---|

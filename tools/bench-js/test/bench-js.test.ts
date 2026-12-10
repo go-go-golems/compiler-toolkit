@@ -18,7 +18,7 @@ import { PER_ROUND, jsRunTime, renderJsCsv, renderJsMarkdown } from '../render.t
 test('options: the kernels with their startup program, the builds, check items, sizes', () => {
   const o = parseArgs(['run', '--workloads', 'js/mandel,fib']);
   assert.deepEqual(o.kernels, ['fib', 'mandel', 'startup']);
-  assert.deepEqual(o.builds, ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign']);
+  assert.deepEqual(o.builds, ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm']);
   assert.equal(parseArgs(['run']).kernels.length, JS_KERNELS.length);
   assert.equal(parseArgs(['run', '--workloads', 'js']).kernels.length, JS_KERNELS.length);
   const c = parseArgs(['check', '--builds', 'ours-wasm,node']);
@@ -34,7 +34,7 @@ test('options: the kernels with their startup program, the builds, check items, 
   for (const k of JS_KERNELS) assert.ok(k.train === null ? k.name === 'startup' : k.train !== k.n && k.train !== k.ign && k.train <= k.ign, `${k.name}: train n`);
   assert.ok(jsKernel('series').train! >= 46341);
   assert.deepEqual(parseArgs(['run', '--train-n', '40000']).trainN, 40000);
-  assert.ok(!parseArgs(['run']).builds.includes('ours-pgo'), 'the profiled builds are asked for by name');
+  assert.ok(parseArgs(['run']).builds.includes('ours-pgo'), 'the profiled builds are among the default ones');
 });
 
 const cell = (workload: string, build: string, n: number, samples: number[], run_ns?: number[]): Cell =>

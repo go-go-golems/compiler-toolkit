@@ -15,7 +15,7 @@
 //   node tools/bench-js/bench.ts list                          the workloads
 // selection:
 //   --workloads LIST   the JS kernels (default all): js/fib or fib, …; js/startup, the empty program, comes with any
-//   --builds LIST      node node-sparkplug node-jitless ours ours-wasm ign (the default), ours-pgo ours-pgo-wasm
+//   --builds LIST      node node-sparkplug node-jitless ours ours-wasm ign ours-pgo ours-pgo-wasm (the default: all)
 //   --work DIR         builds and results (default tools/bench-js/out)
 //   --train-n N        the profiled builds' training size, for every kernel selected (default each kernel's train n;
 //                      never its timed n): a training-size sensitivity run

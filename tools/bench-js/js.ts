@@ -86,9 +86,8 @@ export const JS_BUILDS: Record<string, JsBuild> = {
   'ours-pgo': { runner: 'native', profiled: true, what: 'ours, compiled with the profile of a training run at the kernel\'s train n' },
   'ours-pgo-wasm': { runner: 'wasm', profiled: true, what: 'ours-wasm, compiled with the profile of a training run at the kernel\'s train n' },
 };
-/** the builds a run makes when none are named: every build but the profiled ones, which come with CTK-JS-014's guarded
- * code (until then they compile as ours does) */
-export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS).filter(b => !JS_BUILDS[b]!.profiled);
+/** the builds a run makes when none are named: every one (the profiled builds since CTK-JS-014's guarded code) */
+export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS);
 
 export const jsKernel = (name: string): JsKernel => {
   const k = JS_KERNELS.find(x => x.name === name);

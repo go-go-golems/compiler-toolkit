@@ -317,6 +317,35 @@ builtin MarkChain(p: Object): bool {
   return true;
 }
 
+// whether an assignment of key to an object whose prototype is p adds a plain own data property: no object of the chain
+// has key as an accessor (a setter would run instead, and whatever it does is not the addition) or as a read-only data
+// property (the assignment would fail); the first object that has key decides. Run after MarkChain: a later change of
+// the chain changes the epoch (CTK-JS-007, PR #59)
+macro ChainAllowsAddition(p: Object, key: Name): bool {
+  let holder: Object = p;
+  while (holder != NullConstant()) {
+    const h: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const hm: Map = h.map;
+    let details: int32 = -1;
+    if (MapIsDictionary(hm)) {
+      const e: int32 = DictionaryFind(h.properties, key);
+      if (e >= 0) {
+        details = DetailsAt(h.properties, e);
+      }
+    } else {
+      const e: int32 = DescriptorLookup(hm, key);
+      if (e >= 0) {
+        details = DescriptorDetails(hm.descriptors, e);
+      }
+    }
+    if (details >= 0) {
+      return !DetailsIsAccessor(details) && (details & ReadOnly()) == 0;
+    }
+    holder = hm.prototype;
+  }
+  return true;
+}
+
 // a fast-mode receiver's own writable data field: its handler, or -1
 macro OwnFieldStoreHandler(m: Map, key: Name): int32 {
   if (MapIsDictionary(m) || MapIsPrototypeMap(m)) {
@@ -367,7 +396,9 @@ transitioning builtin StoreICMiss(receiver: Object, key: Name, value: Object, ve
     } else if ((kinds & KindTransition()) != 0 && !MapIsDictionary(before) && DescriptorLookup(before, key) < 0) {
       SetProperty(o, key, value);
       const h: int32 = TransitionHandler(before, o.map, key);
-      if (h >= 0 && MarkChain(before.prototype)) {
+      // the addition is cached only when it was one: SetProperty may have run an inherited setter that made the same
+      // transition (defining an own property of key), and an entry would skip the setter for later receivers
+      if (h >= 0 && MarkChain(before.prototype) && ChainAllowsAddition(before.prototype, key)) {
         SetICEntry(vector, at, count, before, SmiTag(h), o.map, PrototypeEpoch());
       }
       return UndefinedConstant();

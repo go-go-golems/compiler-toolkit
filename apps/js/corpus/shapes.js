@@ -124,3 +124,21 @@ let codes = 0;
 for (let i = 0; i < 41; i++) codes += rope.charCodeAt(i) || 0;
 const fake = { x: 2, y: 3, charCodeAt: Vec.prototype.dot };
 console.log(made.join(' '), fz.x, els, grownArr.join(','), lens, codes, 'abc'.charCodeAt(5), fake.charCodeAt(fake));
+// an inherited setter that defines its receiver's own property of the same name: the assignment runs it every time,
+// though its first run made the transition a plain addition makes (CTK-JS-007, PR #59)
+let setterCalls = 0;
+const WithSetter = {};
+Object.defineProperty(WithSetter, 'w', {
+  set(v) {
+    setterCalls++;
+    Object.defineProperty(this, 'w', { value: v * 2, writable: true, enumerable: true, configurable: true });
+  },
+  configurable: true,
+});
+const viaSetter = [];
+for (let i = 0; i < 5; i++) {
+  const o = Object.create(WithSetter);
+  o.w = i;
+  viaSetter.push(o.w);
+}
+console.log(setterCalls, viaSetter.join(' '));

@@ -29,7 +29,7 @@
     "helpers": "node --conditions=ctk-source tools/rv32-helpers.ts"
   },
   "dependencies": {
-    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/compiler-toolkit": "0.3.0",
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/rv32": "0.1.0"
   },

@@ -1,6 +1,6 @@
 {
   "name": "@go-go-golems/compiler-toolkit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A composable compiler toolkit in TypeScript: typed IRs, passes, rewrite rules, a standard library of algorithms, and provenance",
   "keywords": [
     "compiler",

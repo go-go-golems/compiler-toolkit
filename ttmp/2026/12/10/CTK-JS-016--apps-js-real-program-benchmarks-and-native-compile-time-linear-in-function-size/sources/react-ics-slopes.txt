@@ -1,0 +1,31 @@
+optimizeMid: pass, functions >= 1000 values, slope of log(ms) on log(values), total ms (all functions)
+  simplify	121	1.24	10782
+  gvn	64	1.46	5408
+  licm	51	0.91	261
+  unswitch	50	1.02	133
+  sr	50	1.08	122
+  tre	52	0.88	40
+  idiom	50	0.00	0
+  promote	50	0.00	0
+compileMid (toolkit passes): pass, functions >= 1000 values, slope of log(ms) on log(values), total ms (all functions)
+  legalize-mid	50	1.84	5183
+  vectorize-loops	50	0.85	386
+  unroll-loops	50	0.93	344
+  dce	55	0.98	160
+  hoist-v128-constants	50	1.00	158
+  fold-loads	55	0.90	142
+allocate+emit steps: pass, functions >= 1000 values, slope of log(ms) on log(values), total ms (all functions)
+  x64.allocate	42	1.70	45498
+  ra.worklists	42	1.87	29818
+  ra.wl.coalesce	42	1.86	22051
+  ra.spillRewrite	38	2.58	5895
+  ra.wl.simplify	42	1.90	5789
+  ra.build	42	1.40	5529
+  ra.spill.nodeWithParam	29	2.35	5308
+  ra.spill.param.edgeScan+stores	29	2.47	5138
+  ra.round.nodes+instrs	42	1.28	2465
+  ra.first(Set)	42	2.08	1869
+  ra.assignColors	42	1.38	1356
+  x64.emitFunction	42	0.97	1188
+  ra.liveness	42	1.24	1092
+  ra.wl.selectSpill	38	2.78	1003

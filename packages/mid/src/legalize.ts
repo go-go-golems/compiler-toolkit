@@ -234,13 +234,15 @@ function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
     u.setArg(0, sum);
     u.setAttr('offset', off);
   }
-  for (let again = true; again; ) {
-    again = false;
-    for (const p of chains)
-      if (!p.erased && !p.uses.length) {
-        p.erase();
-        again = true;
-      }
+  // the address chains nothing reads any more, erased from their ends back (M3: a worklist, not a sweep per level)
+  const inChain = new Set(chains);
+  const dead = chains.filter(p => !p.erased && !p.uses.length);
+  while (dead.length) {
+    const p = dead.pop()!;
+    if (p.erased || p.uses.length) continue;
+    const args = p.args as AnyValue[];
+    p.erase();
+    for (const a of args) if (inChain.has(a) && !a.erased && !a.uses.length) dead.push(a);
   }
   for (const v of f.values() as AnyValue[]) {
     const k = v.kind,

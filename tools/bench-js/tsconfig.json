@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["*.ts", "js/*.ts", "test"]
+  "include": ["*.ts", "js/*.ts", "programs/*.ts", "test"]
 }

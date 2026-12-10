@@ -57,7 +57,7 @@ export interface Compiled {
   asm: string;
   module: WasmModule;
   stats: FunctionStats[];
-  /** milliseconds per stage */
+  /** milliseconds per stage: legalize, hoist, vectorize, unroll, retdup, checks, select, allocate, emit (those that ran) */
   times: Record<string, number>;
 }
 
@@ -111,7 +111,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name }), mir);
-  timer('allocate+emit');
+  // the emitter laps `allocate` and `emit` into times itself
+  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
   return { asm, module: m, stats, times };
 }

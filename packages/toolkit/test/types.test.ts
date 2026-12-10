@@ -71,6 +71,10 @@ test('is() narrows a value to its op; values(kind) gives values of that op', () 
     b.ret(b.add(x, b.const(41)));
   });
   const sum = f.values()[1];
+  // the value after one in its block is a value of the same IR, or null (0.3.0)
+  expect<Equal<typeof sum.next, ValueOf<typeof Mini> | null>>();
+  assert.equal(f.values()[0].next, sum);
+  assert.equal(f.values()[2].next, null);
   // @ts-expect-error not every value has a value attribute
   if (tk.checks()) assert.throws(() => sum.value, /has no 'value'/);
   for (const v of f.values()) {

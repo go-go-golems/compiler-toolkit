@@ -1,6 +1,7 @@
 // std/graph.ts — graph algorithms over any view { nodes, entry, succ } (a function's blocks, a call graph, anything).
 // Ported from the workbench's stdlib (src/stdlib/graph/: orders, dominators, loops, scc), same algorithms and
-// conventions: Cooper-Harvey-Kennedy dominators (the entry is its own immediate dominator), natural loops grouped by
+// conventions: dominators (the entry is its own immediate dominator; Lengauer-Tarjan since CTK-JS-016, Cooper-Harvey-
+// Kennedy before), natural loops grouped by
 // header with the single-outside-predecessor preheader rule. Each takes a view of nodes N, or a function (whose nodes
 // are its blocks).
 
@@ -81,39 +82,110 @@ export function dominators(fn: Fn<any>, opts?: { root?: Block<any> }): Dominator
 export function dominators(view: any, opts: { root?: unknown } = {}): Dominators<unknown> {
   const g = asGraph(view as GraphView<unknown>, opts);
   const { rpo } = depthFirst(g);
-  const index = new Map(rpo.map((n, i) => [n, i]));
   const preds = predecessors(g);
   const entry = rpo[0];
   const idom = new Map<unknown, unknown>(entry === undefined ? [] : [[entry, entry]]);
-  const meet = (a: unknown, b: unknown) => {
-    while (a !== b) {
-      while (index.get(a)! > index.get(b)!) a = idom.get(a);
-      while (index.get(b)! > index.get(a)!) b = idom.get(b);
+  if (entry !== undefined) {
+    // Lengauer and Tarjan's algorithm with path compression (O(E log V)), not Cooper, Harvey and Kennedy's iteration,
+    // whose meet walks up the tree from every predecessor: a block of many predecessors far apart (a shared exit, an
+    // inline cache's slow paths) made it quadratic (CTK-JS-016). Same tree: immediate dominators are unique.
+    const num = new Map<unknown, number>();
+    const vertex: unknown[] = [entry];
+    const parent: number[] = [-1];
+    num.set(entry, 0);
+    const walk: [unknown, number, unknown[]][] = [[entry, 0, g.succ(entry)]];
+    while (walk.length) {
+      const top = walk[walk.length - 1];
+      if (top[1] < top[2].length) {
+        const s = top[2][top[1]++];
+        if (!num.has(s)) {
+          num.set(s, vertex.length);
+          parent.push(num.get(top[0])!);
+          vertex.push(s);
+          walk.push([s, 0, g.succ(s)]);
+        }
+      } else walk.pop();
     }
-    return a;
-  };
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const n of rpo) {
-      if (n === entry) continue;
-      let pick: unknown = null;
-      for (const p of preds.get(n)!) if (idom.has(p)) pick = pick === null ? p : meet(p, pick);
-      if (pick !== null && idom.get(n) !== pick) {
-        idom.set(n, pick);
-        changed = true;
+    const n = vertex.length;
+    const semi = new Int32Array(n),
+      best = new Int32Array(n),
+      anc = new Int32Array(n),
+      dom = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      semi[i] = i;
+      best[i] = i;
+      anc[i] = -1;
+    }
+    const bucket: number[][] = vertex.map(() => []);
+    const path: number[] = [];
+    // the vertex of least semidominator on v's path in the forest, the path compressed (iteratively: a deep tree)
+    const evaluate = (v: number): number => {
+      if (anc[v] < 0) return v;
+      let x = v;
+      while (anc[anc[x]] >= 0) {
+        path.push(x);
+        x = anc[x];
+      }
+      while (path.length) {
+        const y = path.pop()!;
+        const a = anc[y];
+        if (semi[best[a]] < semi[best[y]]) best[y] = best[a];
+        anc[y] = anc[a];
+      }
+      return best[v];
+    };
+    for (let w = n - 1; w >= 1; w--) {
+      for (const p of preds.get(vertex[w])!) {
+        const v = num.get(p);
+        if (v === undefined) continue; // a predecessor the entry does not reach
+        const u = evaluate(v);
+        if (semi[u] < semi[w]) semi[w] = semi[u];
+      }
+      bucket[semi[w]].push(w);
+      const pw = parent[w];
+      anc[w] = pw;
+      for (const v of bucket[pw]) {
+        const u = evaluate(v);
+        dom[v] = semi[u] < semi[v] ? u : pw;
+      }
+      bucket[pw].length = 0;
+    }
+    for (let w = 1; w < n; w++) {
+      if (dom[w] !== semi[w]) dom[w] = dom[dom[w]];
+      idom.set(vertex[w], vertex[dom[w]]);
+    }
+  }
+  // the tree's children lists, in reverse postorder, and its pre- and postorder numbers: dominates(a, b) in O(1)
+  // (CTK-JS-016 T2), children(n) without a walk over every node
+  const kids = new Map<unknown, unknown[]>();
+  for (const n of rpo) kids.set(n, []);
+  for (const n of rpo) if (n !== entry && idom.has(n)) kids.get(idom.get(n))!.push(n);
+  const pre = new Map<unknown, number>(),
+    post = new Map<unknown, number>();
+  if (entry !== undefined) {
+    let clock = 0;
+    const stack: [unknown, number][] = [[entry, 0]];
+    pre.set(entry, clock++);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const ks = kids.get(top[0])!;
+      if (top[1] < ks.length) {
+        const c = ks[top[1]++];
+        pre.set(c, clock++);
+        stack.push([c, 0]);
+      } else {
+        post.set(top[0], clock++);
+        stack.pop();
       }
     }
   }
   const dominates = (a: unknown, b: unknown) => {
-    for (let x: unknown = b; x !== undefined; ) {
-      if (x === a) return true;
-      const p = idom.get(x);
-      if (p === x) return false;
-      x = p;
-    }
-    return false;
+    if (a === b) return true;
+    const pa = pre.get(a),
+      pb = pre.get(b);
+    return pa !== undefined && pb !== undefined && pa <= pb && post.get(b)! <= post.get(a)!;
   };
-  const children = (n: unknown) => [...idom].filter(([c, p]) => p === n && c !== n).map(([c]) => c);
+  const children = (n: unknown) => (kids.get(n) ?? []).slice();
   return {
     idom,
     rpo,
@@ -201,7 +273,12 @@ export interface Loops<N> {
   depthOf(block: N): number;
 }
 
-/** natural loops, one per header (all its latches), innermost first. An analysis on the control flow (on: 'cfg'). */
+/**
+ * natural loops, one per header (all its latches), innermost first. An analysis on the control flow (on: 'cfg'). In
+ * O(B + E + the loops' bodies): a loop's parent is the smallest larger loop that holds its header (natural loops of
+ * different headers are disjoint or nested), its depth one more than its parent's, and of(block) and depthOf(block)
+ * read the innermost loop of each block (CTK-JS-016 T3).
+ */
 export function loops<N>(view: GraphView<N>): Loops<N>;
 export function loops(fn: Fn<any>): Loops<Block<any>>;
 export function loops(view: any): Loops<unknown> {
@@ -246,13 +323,19 @@ export function loops(view: any): Loops<unknown> {
     } as Loop<unknown>);
   }
   all.sort((a, b) => a.body.length - b.body.length);
-  for (const l of all)
-    l.depth = all.filter(o => o.body.length > l.body.length && l.body.every(b => o.body.includes(b))).length + 1;
+  // outermost first: each block's innermost loop so far is the smallest loop seen yet that holds it
+  const innermost = new Map<unknown, Loop<unknown>>();
+  for (let i = all.length - 1; i >= 0; i--) {
+    const l = all[i];
+    const parent = innermost.get(l.header);
+    l.depth = parent ? parent.depth + 1 : 1;
+    for (const b of l.body) innermost.set(b, l);
+  }
   return {
     all,
     innermostFirst: () => [...all],
-    of: block => all.find(l => l.body.includes(block)) ?? null,
-    depthOf: block => all.filter(l => l.body.includes(block)).length,
+    of: block => innermost.get(block) ?? null,
+    depthOf: block => innermost.get(block)?.depth ?? 0,
   };
 }
 loops.on = 'cfg' as const;

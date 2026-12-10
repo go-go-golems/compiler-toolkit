@@ -1,0 +1,20 @@
+acorn-parse	N10	all tiers	516 ms	0	244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockS
+acorn-parse	N10	--max-opt=1	1737 ms	0	244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockS
+acorn-parse	N100	all tiers	2575 ms	0	244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockS
+acorn-parse	N100	--max-opt=1	14103 ms	0	244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockS
+react-ssr	N10-R200	all tiers	105 ms	0	51078 891038458
+react-ssr	N10-R200	--max-opt=1	152 ms	0	51078 891038458
+react-ssr	N100-R200	all tiers	247 ms	0	51078 891038458
+react-ssr	N100-R200	--max-opt=1	740 ms	0	51078 891038458
+semver-many	N10-K1000	all tiers	4789 ms	0	6548 0.0.0-beta.0 4.17.20 289
+semver-many	N10-K1000	--max-opt=1	8376 ms	0	6548 0.0.0-beta.0 4.17.20 289
+semver-many	N100-K1000	all tiers	45727 ms	0	6548 0.0.0-beta.0 4.17.20 289
+semver-many	N100-K1000	--max-opt=1	84048 ms	0	6548 0.0.0-beta.0 4.17.20 289
+picomatch-many	N10-K2000	all tiers	130 ms	0	629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+picomatch-many	N10-K2000	--max-opt=1	272 ms	0	629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+picomatch-many	N100-K2000	all tiers	561 ms	0	629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+picomatch-many	N100-K2000	--max-opt=1	1879 ms	0	629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+cookie-many	N10-K2000	all tiers	71 ms	0	2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"
+cookie-many	N10-K2000	--max-opt=1	93 ms	0	2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"
+cookie-many	N100-K2000	all tiers	220 ms	0	2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"
+cookie-many	N100-K2000	--max-opt=1	560 ms	0	2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"

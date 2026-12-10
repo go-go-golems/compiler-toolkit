@@ -305,7 +305,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     name: 'NumberPrototype',
     kind: 'object',
     prototype: 'ObjectPrototype',
-    props: [{ key: 'constructor', value: { object: 'NumberConstructor' }, attrs: DE }, method('toString', 'NumberPrototypeToString', 1), method('valueOf', 'NumberPrototypeValueOf', 0)],
+    props: [{ key: 'constructor', value: { object: 'NumberConstructor' }, attrs: DE }, method('toString', 'NumberPrototypeToString', 1), method('toFixed', 'NumberPrototypeToFixed', 1), method('valueOf', 'NumberPrototypeValueOf', 0)],
   },
   {
     name: 'BooleanConstructor',

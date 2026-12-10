@@ -65,7 +65,9 @@ export function compileToSo(input: Uint8Array | { module: WasmModule; ir: Module
   const c = input instanceof Uint8Array ? compileWasm(input, o) : compileMid(input.module, input.ir, o);
   const asm = so.replace(/\.so$/, '') + '.s';
   writeFileSync(asm, c.asm);
+  const t0 = performance.now();
   execFileSync(CC, linkArgs(asm, so, libDir), { stdio: ['ignore', 'inherit', 'inherit'] });
+  c.times.cc = performance.now() - t0;
   return c;
 }
 

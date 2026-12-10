@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NATIVE_SRC, buildRuntime, compileToSo } from '../native/build.ts';
 import type { MidProgram } from '../runtime.ts';
+import type { Compiled } from '@go-go-golems/ctk-backend';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** the native WASI host's source */
@@ -38,9 +39,9 @@ export function buildWasiHost(dir: string = NATIVE_OUT): string {
 /** compile a program (or a Wasm binary: the real-world ladder's reference builds) to the shared object `so` (with its
    assembler text next to it), linked with the runtime in `dir`. A binary is compiled for imports that cannot throw
    (apps/wasm's `importsThrow: false`): the WASI host links only its own C functions, which cannot */
-export function compileNative(prog: MidProgram | Uint8Array, so: string, dir: string = NATIVE_OUT): void {
+export function compileNative(prog: MidProgram | Uint8Array, so: string, dir: string = NATIVE_OUT): Compiled {
   // the backend optimizes the module in place: it gets a copy, the program stays as it is
-  compileToSo(prog instanceof Uint8Array ? prog : { module: prog.module, ir: prog.ir.clone() }, so, dir, { importsThrow: false });
+  return compileToSo(prog instanceof Uint8Array ? prog : { module: prog.module, ir: prog.ir.clone() }, so, dir, { importsThrow: false });
 }
 
 export interface NativeRun {

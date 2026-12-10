@@ -1,7 +1,7 @@
 // stopwatch.ts — milliseconds per stage of a compile, the `times` record of every backend's result. A front end laps
 // its own stages (apps/wasm's decode and translate) into the same record before it hands the module on.
 
-const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+export const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 /** milliseconds per stage, and a lap timer */
 export function stopwatch(times: Record<string, number>): (stage: string) => void {

@@ -421,6 +421,8 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   SetGcOther: s32('gc_other'),
   GcOtherEnd: g32('gc_other_end'),
   SetGcOtherEnd: s32('gc_other_end'),
+  GcCount: g32('gc_count'),
+  SetGcCount: s32('gc_count'),
   GcCountdown: g32('gc_countdown'),
   SetGcCountdown: s32('gc_countdown'),
   GcInterval: g32('gc_interval'),

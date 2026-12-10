@@ -348,3 +348,10 @@ Name. The new builtins enter the function table through the image's built-in obj
     `test/whole-library.test.ts`, a file of its own (the list is `LIBRARY` in test/corpus.ts), not in whole.test.ts's
     list: two files run in parallel and neither grows into a long pole (tools/gate/docs/playbook-feature-tests.md §2.5).
     `CTK_JS_ENGINES` narrows its engines for tiers 0 and 1.
+12. **§5 and item 11, the test files.** Superseded: once the gate ran workspace tests per file (CTK-JS-010), the long
+    files were split instead. The eleven programs joined `WHOLE` (test/whole-helpers.ts), whose programs run one engine
+    per file in cost-balanced shares (whole-mid-1 … 6, whole-wasm-1 … 16, whole-native-1 … 7; Wasm alone under
+    TK_CHECKS), and whole-library*.ts and `LIBRARY` are gone. The interpreter's corpus loops (interp-ign-k,
+    interp-wasm-k), the generic tests and the coverage count are split the same way, and stress/js-gc runs per file
+    (test/stress/gc-wasm-k, gc-native-k, gc-mixed-*). The selectors are CTK_JS_WHOLE_ENGINES, CTK_JS_WHOLE_PROGRAMS,
+    CTK_JS_GC_ENGINES and CTK_JS_GC_PROGRAMS. The diary's steps 10–12 have the per-file times.

@@ -23,6 +23,7 @@ extern macro GlobalObject(): JSObject;
 extern macro ErrorMap(): Map;
 extern macro TypeErrorMap(): Map;
 extern macro RangeErrorMap(): Map;
+extern macro URIErrorMap(): Map;
 extern macro ReferenceErrorMap(): Map;
 extern macro SyntaxErrorMap(): Map;
 extern macro ObjectMapConstant(): Map;
@@ -58,20 +59,31 @@ macro DetailsAt(d: FixedArray, e: int32): int32 {
   return SmiUntag(UnsafeCast<Smi>(d.objects[EntrySlot(e) + 2]));
 }
 
-// the hash of a dictionary key: a string's, or an index's (V8's ComputeUnseededHash, Thomas Wang's integer hash)
+// V8's ComputeUnseededHash (Thomas Wang's integer hash) of an int32's bits: its low 30 bits
+macro IntegerHash(n: int32): uint32 {
+  let h: uint32 = Uint32(n);
+  h = ~h + (h << 15);
+  h = h ^ (h >>> 12);
+  h = h + (h << 2);
+  h = h ^ (h >>> 4);
+  h = h * 2057;
+  h = h ^ (h >>> 16);
+  return h & 1073741823;
+}
+
+// the hash of a name: a string's (computed on first use), a symbol's (fixed when it was made)
+macro NameHash(n: Name): uint32 {
+  typeswitch (n) {
+    case (s: Symbol): return s.hashField >> 2;
+    case (Name): return StringHash(UnsafeCast<String>(n));
+  }
+}
+
+// the hash of a dictionary key: a name's, or an index's
 macro KeyHash(key: Object): uint32 {
   typeswitch (key) {
-    case (s: Smi): {
-      let h: uint32 = Uint32(SmiUntag(s));
-      h = ~h + (h << 15);
-      h = h ^ (h >>> 12);
-      h = h + (h << 2);
-      h = h ^ (h >>> 4);
-      h = h * 2057;
-      h = h ^ (h >>> 16);
-      return h & 1073741823;
-    }
-    case (h: HeapObject): return StringHash(UnsafeCast<String>(h));
+    case (s: Smi): return IntegerHash(SmiUntag(s));
+    case (h: HeapObject): return NameHash(UnsafeCast<Name>(h));
   }
 }
 
@@ -138,7 +150,7 @@ builtin VerifyDictionary(d: FixedArray): bool {
       deleted = deleted + 1;
     } else if (k != UndefinedConstant()) {
       count = count + 1;
-      if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k) && !Is<Smi>(k)) {
+      if (!Is<InternalizedOneByteString>(k) && !Is<InternalizedTwoByteString>(k) && !Is<Symbol>(k) && !Is<Smi>(k)) {
         return false;
       }
       if (DictionaryFind(d, k) != e) {
@@ -195,7 +207,7 @@ builtin DictionaryAddEntry(d0: FixedArray, key: Object, value: Object, details: 
 }
 
 // add a property that is not there to an object's dictionary of properties
-builtin DictionaryAdd(o: JSReceiver, key: String, value: Object, details: int32): void {
+builtin DictionaryAdd(o: JSReceiver, key: Name, value: Object, details: int32): void {
   o.properties = DictionaryAddEntry(o.properties, key, value, details);
 }
 
@@ -232,6 +244,7 @@ builtin GrowNameDictionary(d: FixedArray): FixedArray {
   }
   r.objects[0] = d.objects[0];
   r.objects[3] = d.objects[3];
+  r.objects[4] = d.objects[4];
   return r;
 }
 
@@ -270,6 +283,7 @@ macro PrototypeForPrimitive(x: Object): Object {
     case (Smi): return NumberPrototype();
     case (HeapNumber): return NumberPrototype();
     case (String): return StringPrototype();
+    case (Symbol): return SymbolPrototype();
     case (o: Oddball): {
       if (o == TrueConstant() || o == FalseConstant()) {
         return BooleanPrototype();
@@ -281,11 +295,15 @@ macro PrototypeForPrimitive(x: Object): Object {
 }
 
 // the element index a property key names, or -1 (a name): an array index below 2^31 - 1 (§13.8)
-builtin IndexOfKey(key: String): int32 {
-  if ((StringHashField(key) & 2) == 0) {
+builtin IndexOfKey(key: Name): int32 {
+  if (Is<Symbol>(key)) {
     return -1;
   }
-  const flat: String = Flatten(key);
+  const str: String = UnsafeCast<String>(key);
+  if ((StringHashField(str) & 2) == 0) {
+    return -1;
+  }
+  const flat: String = Flatten(str);
   let v: int32 = 0;
   let i: int32 = 0;
   while (i < flat.length) {
@@ -302,7 +320,7 @@ builtin IndexOfKey(key: String): int32 {
 // ---------------------------------------------------------------- own properties: one lookup for both modes
 // the own property of o named key (internalized, not an element index): -1 when there is none, else its descriptor
 // (fast mode) or its dictionary entry (dictionary mode)
-builtin LookupOwn(o: JSReceiver, key: String): int32 {
+builtin LookupOwn(o: JSReceiver, key: Name): int32 {
   const m: Map = o.map;
   if (MapIsDictionary(m)) {
     return DictionaryFind(o.properties, key);
@@ -473,7 +491,7 @@ builtin InitialMap(f: JSFunction): Map {
 
 // ---------------------------------------------------------------- reading (OrdinaryGet)
 // receiver[key] (key internalized): the receiver's own property, else along the prototype chain; undefined when none
-transitioning builtin GetProperty(receiver: Object, key: String): Object {
+transitioning builtin GetProperty(receiver: Object, key: Name): Object {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return GetElement(receiver, index);
@@ -490,7 +508,7 @@ transitioning builtin GetProperty(receiver: Object, key: String): Object {
     case (Object): {
       holder = PrototypeForPrimitive(receiver);
       if (holder == NullConstant()) deferred {
-        ThrowTypeError(Concat5("Cannot read properties of ", ToStringOfOddball(receiver), " (reading '", key, "')"));
+        ThrowTypeError(Concat5("Cannot read properties of ", ToStringOfOddball(receiver), " (reading '", KeyText(key), "')"));
       }
     }
   }
@@ -508,7 +526,7 @@ transitioning builtin GetProperty(receiver: Object, key: String): Object {
 }
 
 // an own property's value (a getter called with o as the receiver), or the_hole when o has none
-transitioning builtin GetOwnProperty(o: JSReceiver, key: String): Object {
+transitioning builtin GetOwnProperty(o: JSReceiver, key: Name): Object {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return GetOwnElement(UnsafeCast<JSObject>(o), index);
@@ -521,7 +539,7 @@ transitioning builtin GetOwnProperty(o: JSReceiver, key: String): Object {
 }
 
 // whether o has an own property key
-builtin HasOwnProperty(o: JSReceiver, key: String): bool {
+builtin HasOwnProperty(o: JSReceiver, key: Name): bool {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return HasOwnElement(UnsafeCast<JSObject>(o), index);
@@ -532,9 +550,9 @@ builtin HasOwnProperty(o: JSReceiver, key: String): bool {
 // ---------------------------------------------------------------- assignment (OrdinarySet)
 // a failed assignment to o's property key: a TypeError in strict code (V8's text: an array is '[object Array]', another
 // object '#<Object>'), nothing in sloppy code
-macro FailReadOnly(key: String, o: Object): void {
+macro FailReadOnly(key: Name, o: Object): void {
   if (StrictMode()) {
-    ThrowTypeError(Concat5("Cannot assign to read only property '", key, "' of object", ObjectForMessage(o), ""));
+    ThrowTypeError(Concat5("Cannot assign to read only property '", KeyText(key), "' of object", ObjectForMessage(o), ""));
   }
 }
 // V8's text after the key of a failed delete: "' of [object Array]", "' of #<Object>" (the constructor's name left out,
@@ -562,7 +580,7 @@ macro ObjectForMessage(o: Object): String {
 
 // receiver[key] = value (key internalized): an own data property updated; a setter along the chain called; a read-only
 // property refuses; else a new own property (when the object is extensible)
-transitioning builtin SetProperty(receiver: Object, key: String, value: Object): void {
+transitioning builtin SetProperty(receiver: Object, key: Name, value: Object): void {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     SetElement(receiver, index, value);
@@ -610,7 +628,7 @@ transitioning builtin SetProperty(receiver: Object, key: String, value: Object):
       }
       if (!MapIsExtensible(o.map)) deferred {
         if (StrictMode()) {
-          ThrowTypeError(Concat3("Cannot add property ", key, ", object is not extensible"));
+          ThrowTypeError(Concat3("Cannot add property ", KeyText(key), ", object is not extensible"));
         }
         return;
       }
@@ -619,10 +637,10 @@ transitioning builtin SetProperty(receiver: Object, key: String, value: Object):
     }
     case (Object): {
       if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
-        ThrowTypeError(Concat5("Cannot set properties of ", ToStringOfOddball(receiver), " (setting '", key, "')"));
+        ThrowTypeError(Concat5("Cannot set properties of ", ToStringOfOddball(receiver), " (setting '", KeyText(key), "')"));
       }
       if (StrictMode()) deferred {
-        ThrowTypeError(Concat3("Cannot create property '", key, "' on a primitive"));
+        ThrowTypeError(Concat3("Cannot create property '", KeyText(key), "' on a primitive"));
       }
       return;
     }
@@ -630,7 +648,7 @@ transitioning builtin SetProperty(receiver: Object, key: String, value: Object):
 }
 
 // an assignment through an accessor: a setter called with the receiver, a native setter, or a refusal (no setter)
-transitioning macro SetThroughAccessor(raw: Object, holder: JSReceiver, receiver: Object, key: String, value: Object): void {
+transitioning macro SetThroughAccessor(raw: Object, holder: JSReceiver, receiver: Object, key: Name, value: Object): void {
   typeswitch (raw) {
     case (ai: AccessorInfo): {
       if (!NativeAccessorSet(SmiUntag(ai.id), holder, value)) {
@@ -640,7 +658,7 @@ transitioning macro SetThroughAccessor(raw: Object, holder: JSReceiver, receiver
     case (p: AccessorPair): {
       if (p.setter == UndefinedConstant()) deferred {
         if (StrictMode()) {
-          ThrowTypeError(Concat3("Cannot set property ", key, " of #<Object> which has only a getter"));
+          ThrowTypeError(Concat3("Cannot set property ", KeyText(key), " of #<Object> which has only a getter"));
         }
         return;
       }
@@ -653,7 +671,7 @@ transitioning macro SetThroughAccessor(raw: Object, holder: JSReceiver, receiver
 // ---------------------------------------------------------------- definition (CreateDataProperty, DefineOwnProperty)
 // define an own data property with these attributes: a new one, or an existing one redefined (its value, and its
 // attributes when it is configurable). False when the object is not extensible or the property cannot be redefined.
-builtin DefineDataProperty(o: JSObject, key: String, value: Object, attrs: int32): bool {
+builtin DefineDataProperty(o: JSObject, key: Name, value: Object, attrs: int32): bool {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return DefineDataElement(o, index, value, attrs);
@@ -690,7 +708,7 @@ builtin DefineDataProperty(o: JSObject, key: String, value: Object, attrs: int32
 
 // define an own accessor property (getter and setter each a callable, undefined, or the_hole: kept from an existing
 // accessor, else undefined), in dictionary mode (§13.5). False when it cannot be.
-builtin DefineAccessorProperty(o: JSObject, key: String, getter: Object, setter: Object, attrs: int32): bool {
+builtin DefineAccessorProperty(o: JSObject, key: Name, getter: Object, setter: Object, attrs: int32): bool {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return DefineAccessorElement(o, index, getter, setter, attrs);
@@ -733,9 +751,9 @@ builtin DefineAccessorProperty(o: JSObject, key: String, getter: Object, setter:
 }
 
 // define an own data property, writable, enumerable and configurable (CreateDataPropertyOrThrow: a literal's)
-transitioning builtin DefineOwnProperty(o: JSReceiver, key: String, value: Object): void {
+transitioning builtin DefineOwnProperty(o: JSReceiver, key: Name, value: Object): void {
   if (!DefineDataProperty(UnsafeCast<JSObject>(o), key, value, 0)) deferred {
-    ThrowTypeError(Concat3("Cannot define property ", key, ", object is not extensible"));
+    ThrowTypeError(Concat3("Cannot define property ", KeyText(key), ", object is not extensible"));
   }
 }
 
@@ -743,7 +761,7 @@ transitioning builtin DefineOwnProperty(o: JSReceiver, key: String, value: Objec
 // delete o[key]: true when there is no such own property afterwards; a non-configurable one refuses (TypeError in
 // strict code); undefined and null throw. Deleting a fast-mode object's last property goes back to its map's back
 // pointer (V8's rule); deleting another one normalizes the object first.
-transitioning builtin DeleteProperty(receiver: Object, key: String, strict: bool): Boolean {
+transitioning builtin DeleteProperty(receiver: Object, key: Name, strict: bool): Boolean {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return DeleteElement(receiver, index, strict);
@@ -758,7 +776,7 @@ transitioning builtin DeleteProperty(receiver: Object, key: String, strict: bool
       const details: int32 = OwnDetails(o, e);
       if ((details & DontDelete()) != 0) {
         if (strict) {
-          ThrowTypeError(Concat3("Cannot delete property '", key, DeleteTargetText(o)));
+          ThrowTypeError(Concat3("Cannot delete property '", KeyText(key), DeleteTargetText(o)));
         }
         return FalseConstant();
       }
@@ -796,7 +814,7 @@ transitioning builtin DeleteProperty(receiver: Object, key: String, strict: bool
 
 // ---------------------------------------------------------------- `in`
 // key in o: o must be an object
-transitioning builtin HasProperty(key: String, receiver: Object): Boolean {
+transitioning builtin HasProperty(key: Name, receiver: Object): Boolean {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     return HasElement(index, receiver);
@@ -816,7 +834,7 @@ transitioning builtin HasProperty(key: String, receiver: Object): Boolean {
       }
     }
     case (Object): {
-      ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", key, "' in a primitive"));
+      ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", KeyText(key), "' in a primitive"));
     }
   }
 }
@@ -869,6 +887,9 @@ builtin NewError(map: Map, message: Object): JSObject {
 builtin ThrowTypeError(message: String): never {
   Throw(NewError(TypeErrorMap(), message));
 }
+builtin ThrowURIError(message: String): never {
+  Throw(NewError(URIErrorMap(), message));
+}
 builtin ThrowRangeError(message: String): never {
   Throw(NewError(RangeErrorMap(), message));
 }
@@ -900,7 +921,7 @@ macro ToStringOfOddball(x: Object): String {
 }
 
 // the attributes of an own property (element or named), or -1 when there is none
-builtin OwnPropertyAttributes(o: JSObject, key: String): int32 {
+builtin OwnPropertyAttributes(o: JSObject, key: Name): int32 {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     const d: int32 = OwnElementDetails(o, index);

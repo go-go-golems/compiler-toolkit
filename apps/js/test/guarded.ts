@@ -36,7 +36,7 @@ export function guardedTests(variants: Variant[]): void {
       const f = fixture(`${name}.js`);
       const { module, skipped } = translate(importProgram(f.listing, f.source));
       // with `all`, the reference is the program compiled without a profile (some corpus programs need what apps/js does
-      // not have yet and print an uncaught error where node does not: whole.test.ts); otherwise node's output
+      // not have yet and print an uncaught error where node does not: whole-helpers.ts); otherwise node's output
       let reference: Map<WholeEngine, { stdout: string; code: number }> | null = null;
       if (ALL) {
         if (skipped.length) return t.skip('a function does not translate');

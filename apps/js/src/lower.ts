@@ -269,7 +269,7 @@ export const COMPARE_BUILTIN: Record<string, string> = {
 };
 /** TypeofKind's codes (generic.rtq) each typeof literal is true for; the literals of kinds that do not exist yet match no
  * code the builtin gives */
-export const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5], string: [6] };
+export const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5], string: [6], symbol: [7] };
 /** TypeofKind's codes of receivers: objects and functions */
 const RECEIVER_CODES = [4, 5];
 

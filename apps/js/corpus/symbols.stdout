@@ -1,0 +1,18 @@
+symbol Symbol(desc) Symbol(desc) desc undefined Symbol()
+2 [ 'a', 'b' ] 1 true
+true [ 'a', 'b' ]
+true app undefined
+Cannot convert a Symbol value to a string
+Cannot convert a Symbol value to a number
+[object Symbol] [ Symbol(desc) ] true true
+2 2 [ 'a', 'b' ]
+42 forty-two default 84
+true false
+[object Tagged] [object Tagged] Object [Tagged] {}
+Symbol(Symbol.iterator) Symbol.asyncIterator function Symbol
+true true object desc
+TypeError: Symbol is not a constructor
+TypeError: app is not a symbol
+[ 'three' ] Symbol(one) Symbol(two) {"three":3}
+ named
+false false true false true

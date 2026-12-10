@@ -6,10 +6,11 @@
 // `(closure, receiver, newTarget, argc, argv) → tagged` (runtime/builtins.rtq), in the function table; its shared
 // function info gives `name` and `length`. Built-ins behave as strict functions (their map is the strict function map).
 
-import { ACCESSOR, ATTR, Image, registerImageObject } from './image.ts';
+import { ACCESSOR, ATTR, Image, functionNameOfKey, registerImageObject } from './image.ts';
 import type { Property } from './image.ts';
 import { IMAGE_OBJECTS } from './rtq/externs.ts';
 import { ELEMENTS_KIND, MAP_BITS, root } from './rtq/heap.ts';
+import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './rtq/symbols.ts';
 import { MATH_OBJECT } from './math.ts';
 
 /** the value of a built-in property */
@@ -40,9 +41,12 @@ export interface BuiltinObject {
 
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;
-const method = (key: string, builtin: string, length: number): BuiltinProperty => ({ key, value: { fn: builtin, length, name: key }, attrs: DE });
+// a key `@@<name>` is the well-known symbol (image.ts), and a function under it is named `[Symbol.<name>]`
+const method = (key: string, builtin: string, length: number): BuiltinProperty => ({ key, value: { fn: builtin, length, name: functionNameOfKey(key) }, attrs: DE });
 const constant = (key: string, value: BuiltinValue): BuiltinProperty => ({ key, value, attrs: FROZEN });
-const getter = (key: string, builtin: string): BuiltinProperty => ({ key, value: { getter: builtin, name: key }, attrs: ATTR.dontEnum });
+const getter = (key: string, builtin: string): BuiltinProperty => ({ key, value: { getter: builtin, name: functionNameOfKey(key) }, attrs: ATTR.dontEnum });
+/** a `@@toStringTag` (read-only, not enumerable, configurable) */
+const toStringTag = (tag: string): BuiltinProperty => ({ key: '@@toStringTag', value: { string: tag }, attrs: ATTR.readOnly | DE });
 /** the kind bit of a dictionary entry's details: an accessor (image.ts Property) */
 const ACCESSOR_KIND = 8;
 
@@ -70,7 +74,7 @@ function errorObjects(name: string, parent: string | null): BuiltinObject[] {
   ];
 }
 
-export const ERROR_NAMES = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError'] as const;
+export const ERROR_NAMES = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError'] as const;
 
 /** Array.prototype's methods (runtime/arrays.rtq: ArrayPrototype<Name>) and their lengths */
 const ARRAY_PROTOTYPE_METHODS: [string, number][] = [
@@ -128,12 +132,21 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Array', value: { object: 'ArrayConstructor' }, attrs: DE },
       { key: 'RegExp', value: { object: 'RegExpConstructor' }, attrs: DE },
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
+      { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
+      { key: 'JSON', value: { object: 'JSONObject' }, attrs: DE },
+      { key: 'Map', value: { object: 'MapConstructor' }, attrs: DE },
+      { key: 'Set', value: { object: 'SetConstructor' }, attrs: DE },
       { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
       ...ERROR_NAMES.map(n => ({ key: n, value: { object: `${n}Constructor` }, attrs: DE })),
       method('parseInt', 'GlobalParseInt', 2),
       method('parseFloat', 'GlobalParseFloat', 1),
       method('isNaN', 'GlobalIsNaN', 1),
       method('isFinite', 'GlobalIsFinite', 1),
+      // CTK-JS-011's (runtime/uri.rtq)
+      method('decodeURI', 'GlobalDecodeURI', 1),
+      method('decodeURIComponent', 'GlobalDecodeURIComponent', 1),
+      method('encodeURI', 'GlobalEncodeURI', 1),
+      method('encodeURIComponent', 'GlobalEncodeURIComponent', 1),
     ],
   },
   {
@@ -213,6 +226,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       method('bind', 'FunctionPrototypeBind', 1),
       method('call', 'FunctionPrototypeCall', 1),
       method('toString', 'FunctionPrototypeToString', 0),
+      { ...method('@@hasInstance', 'FunctionPrototypeHasInstance', 1), attrs: FROZEN },
     ],
   },
   {
@@ -252,10 +266,16 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
           ['repeat', 1],
           ['concat', 1],
           ['split', 2],
+          ['match', 1],
+          ['matchAll', 1],
+          ['replace', 2],
+          ['replaceAll', 2],
+          ['search', 1],
           ['toString', 0],
           ['valueOf', 0],
         ] as const
       ).map(([k, n]) => method(k, `StringPrototype${k[0].toUpperCase()}${k.slice(1)}`, n)),
+      method('@@iterator', 'StringPrototypeIterator', 0),
     ],
   },
   {
@@ -305,24 +325,113 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     kind: 'function',
     prototype: 'FunctionPrototype',
     fn: { builtin: 'ArrayConstructor', length: 1, name: 'Array' },
-    props: [constant('prototype', { object: 'ArrayPrototype' }), method('isArray', 'ArrayIsArray', 1), method('of', 'ArrayOf', 0)],
+    props: [constant('prototype', { object: 'ArrayPrototype' }), method('isArray', 'ArrayIsArray', 1), method('of', 'ArrayOf', 0), method('from', 'ArrayFrom', 1)],
   },
   {
     name: 'ArrayPrototype',
     kind: 'object',
     prototype: 'ObjectPrototype',
-    props: [{ key: 'constructor', value: { object: 'ArrayConstructor' }, attrs: DE }, ...ARRAY_PROTOTYPE_METHODS.map(([k, n]) => method(k, `ArrayPrototype${k[0].toUpperCase()}${k.slice(1)}`, n))],
+    props: [
+      { key: 'constructor', value: { object: 'ArrayConstructor' }, attrs: DE },
+      ...ARRAY_PROTOTYPE_METHODS.map(([k, n]) => method(k, `ArrayPrototype${k[0].toUpperCase()}${k.slice(1)}`, n)),
+      // the same function as `values` (CTK-JS-011 design-doc/01 §4.2)
+      { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE },
+    ],
   },
-  // the iterators' prototypes (runtime/iterate.rtq); %IteratorPrototype%'s Symbol.iterator waits for symbols
-  { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [] },
-  { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0)] },
-  { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0)] },
+  // the iterators' prototypes (runtime/iterate.rtq)
+  { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
+  { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
+  { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0), toStringTag('String Iterator')] },
+  // CTK-JS-011's Map and Set (runtime/collections.rtq, design-doc/01 §4.3)
+  {
+    name: 'MapConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'MapConstructor', length: 0, name: 'Map' },
+    props: [constant('prototype', { object: 'MapPrototype' }), getter('@@species', 'RegExpSpecies')],
+  },
+  {
+    name: 'MapPrototype',
+    kind: 'object',
+    prototype: 'ObjectPrototype',
+    props: [
+      { key: 'constructor', value: { object: 'MapConstructor' }, attrs: DE },
+      method('get', 'MapPrototypeGet', 1),
+      method('set', 'MapPrototypeSet', 2),
+      method('has', 'MapPrototypeHas', 1),
+      method('delete', 'MapPrototypeDelete', 1),
+      method('clear', 'MapPrototypeClear', 0),
+      method('entries', 'MapPrototypeEntries', 0),
+      method('forEach', 'MapPrototypeForEach', 1),
+      method('keys', 'MapPrototypeKeys', 0),
+      getter('size', 'MapPrototypeSize'),
+      method('values', 'MapPrototypeValues', 0),
+      toStringTag('Map'),
+      { key: '@@iterator', value: { fn: 'MapPrototypeEntries', length: 0, name: 'entries' }, attrs: DE },
+    ],
+  },
+  {
+    name: 'SetConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'SetConstructor', length: 0, name: 'Set' },
+    props: [constant('prototype', { object: 'SetPrototype' }), getter('@@species', 'RegExpSpecies')],
+  },
+  {
+    name: 'SetPrototype',
+    kind: 'object',
+    prototype: 'ObjectPrototype',
+    props: [
+      { key: 'constructor', value: { object: 'SetConstructor' }, attrs: DE },
+      method('has', 'SetPrototypeHas', 1),
+      method('add', 'SetPrototypeAdd', 1),
+      method('delete', 'SetPrototypeDelete', 1),
+      method('clear', 'SetPrototypeClear', 0),
+      method('entries', 'SetPrototypeEntries', 0),
+      method('forEach', 'SetPrototypeForEach', 1),
+      getter('size', 'SetPrototypeSize'),
+      method('values', 'SetPrototypeValues', 0),
+      { key: 'keys', value: { fn: 'SetPrototypeValues', length: 0, name: 'values' }, attrs: DE },
+      toStringTag('Set'),
+      { key: '@@iterator', value: { fn: 'SetPrototypeValues', length: 0, name: 'values' }, attrs: DE },
+    ],
+  },
+  { name: 'MapIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'MapIteratorPrototypeNext', 0), toStringTag('Map Iterator')] },
+  { name: 'SetIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'SetIteratorPrototypeNext', 0), toStringTag('Set Iterator')] },
+  // CTK-JS-011's JSON (runtime/json.rtq, design-doc/01 §4.4)
+  { name: 'JSONObject', kind: 'object', prototype: 'ObjectPrototype', props: [method('parse', 'JSONParse', 2), method('stringify', 'JSONStringify', 3), toStringTag('JSON')] },
+  // CTK-JS-011's symbols (runtime/symbols.rtq, design-doc/01 §4.1)
+  {
+    name: 'SymbolConstructor',
+    kind: 'function',
+    prototype: 'FunctionPrototype',
+    fn: { builtin: 'SymbolConstructor', length: 0, name: 'Symbol' },
+    props: [
+      constant('prototype', { object: 'SymbolPrototype' }),
+      method('for', 'SymbolFor', 1),
+      method('keyFor', 'SymbolKeyFor', 1),
+      ...WELL_KNOWN_SYMBOLS.map(n => constant(n, { object: wellKnownSymbolName(n) })),
+    ],
+  },
+  {
+    name: 'SymbolPrototype',
+    kind: 'object',
+    prototype: 'ObjectPrototype',
+    props: [
+      { key: 'constructor', value: { object: 'SymbolConstructor' }, attrs: DE },
+      method('toString', 'SymbolPrototypeToString', 0),
+      method('valueOf', 'SymbolPrototypeValueOf', 0),
+      getter('description', 'SymbolPrototypeDescription'),
+      toStringTag('Symbol'),
+      { ...method('@@toPrimitive', 'SymbolPrototypeToPrimitive', 1), attrs: ATTR.readOnly | DE },
+    ],
+  },
   {
     name: 'RegExpConstructor',
     kind: 'function',
     prototype: 'FunctionPrototype',
     fn: { builtin: 'RegExpConstructor', length: 2, name: 'RegExp' },
-    props: [constant('prototype', { object: 'RegExpPrototype' })],
+    props: [constant('prototype', { object: 'RegExpPrototype' }), getter('@@species', 'RegExpSpecies')],
   },
   {
     name: 'RegExpPrototype',
@@ -343,8 +452,15 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       method('toString', 'RegExpPrototypeToString', 0),
       method('test', 'RegExpPrototypeTest', 1),
       getter('unicodeSets', 'RegExpPrototypeUnicodeSets'),
+      // CTK-JS-011's (runtime/regexp-methods.rtq)
+      method('@@match', 'RegExpPrototypeMatch', 1),
+      method('@@matchAll', 'RegExpPrototypeMatchAll', 1),
+      method('@@replace', 'RegExpPrototypeReplace', 2),
+      method('@@search', 'RegExpPrototypeSearch', 1),
+      method('@@split', 'RegExpPrototypeSplit', 2),
     ],
   },
+  { name: 'RegExpStringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'RegExpStringIteratorPrototypeNext', 0), toStringTag('RegExp String Iterator')] },
   {
     name: 'DateConstructor',
     kind: 'function',
@@ -445,6 +561,8 @@ export function installBuiltins(image: Image): void {
     else if (o.kind === 'function' && o.prototype !== 'FunctionPrototype') image.setMap(t, image.map('JSFunction', proto(o.prototype), MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible));
   for (const n of ERROR_NAMES) image.name(`${n}Map`, image.map('JSObject', image.object(`${n}Prototype`)));
   installObjectModelMaps(image);
+  // the registry of Symbol.for: a dictionary-mode object with a null prototype (symbols.rtq)
+  image.name('SymbolRegistry', image.jsObject('JSObject', root('NullPrototypeObjectMap')));
   // the properties
   const value = (v: BuiltinValue): number => {
     if ('fn' in v) return fn(v.fn, v.length, v.name ?? v.fn);
@@ -460,6 +578,11 @@ export function installBuiltins(image: Image): void {
     if (!props.length) continue;
     image.setProperties(t, o.kind === 'function' ? 'JSFunction' : o.kind === 'global' ? 'JSGlobalObject' : 'JSObject', props);
   }
+  // the built-in functions the runtime compares with (an unchanged @@hasInstance, array iteration nobody changed)
+  image.name('FunctionPrototypeHasInstanceFunction', fn('FunctionPrototypeHasInstance', 1, '[Symbol.hasInstance]'));
+  image.name('ArrayPrototypeValuesFunction', fn('ArrayPrototypeValues', 0, 'values'));
+  image.name('ArrayIteratorNextFunction', fn('ArrayIteratorPrototypeNext', 0, 'next'));
+  image.name('RegExpConstructorFunction', image.object('RegExpConstructor'));
 }
 
 /** the maps of the object model that are image objects (CTK-JS-004 design-doc/01 §13.1): the `{}` map (4 in-object
@@ -499,11 +622,21 @@ function installObjectModelMaps(image: Image): void {
   image.name('DateMap', image.map('JSDate', image.object('DatePrototype'), E, {}));
   image.name('ArrayIteratorMap', image.map('JSArrayIterator', image.object('ArrayIteratorPrototype'), E, {}));
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));
+  image.name('RegExpStringIteratorMap', image.map('JSRegExpStringIterator', image.object('RegExpStringIteratorPrototype'), E, {}));
+  image.name('JSMapMap', image.map('JSMap', image.object('MapPrototype'), E, {}));
+  image.name('JSSetMap', image.map('JSSet', image.object('SetPrototype'), E, {}));
+  image.name('MapIteratorMap', image.map('JSCollectionIterator', image.object('MapIteratorPrototype'), E, {}));
+  image.name('SetIteratorMap', image.map('JSCollectionIterator', image.object('SetIteratorPrototype'), E, {}));
   image.name('NumberWrapperMap', image.map('JSPrimitiveWrapper', image.object('NumberPrototype'), E, {}));
   image.name('BooleanWrapperMap', image.map('JSPrimitiveWrapper', image.object('BooleanPrototype'), E, {}));
+  image.name('SymbolWrapperMap', image.map('JSPrimitiveWrapper', image.object('SymbolPrototype'), E, {}));
   image.name('LiteralMaps', image.fixedArray(new Array(33).fill(root('undefined'))));
-  // an unmapped arguments object: `length` its in-object field 0, not enumerable
-  image.name('ArgumentsMap', image.map('JSArgumentsObject', image.object('ObjectPrototype'), E, { inObject: 1, descriptors: [{ key: 'length', attrs: ATTR.dontEnum, field: 0 }] }));
+  // an unmapped arguments object: `length` its in-object field 0, `@@iterator` field 1 (Array.prototype.values), not
+  // enumerable
+  image.name(
+    'ArgumentsMap',
+    image.map('JSArgumentsObject', image.object('ObjectPrototype'), E, { inObject: 2, descriptors: [{ key: 'length', attrs: ATTR.dontEnum, field: 0 }, { key: '@@iterator', attrs: ATTR.dontEnum, field: 1 }] }),
+  );
 }
 const smiValue = (n: number): number => n * 2 ** 32;
 

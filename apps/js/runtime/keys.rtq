@@ -61,75 +61,113 @@ macro EntryRank(d: FixedArray, e: int32, order: int32): int32 {
   return DetailsAt(d, e) >> 8;
 }
 
-// o's own property keys as strings (OrdinaryOwnPropertyKeys; symbols come with CTK-JS-006): its element indices
-// ascending, then its named keys in the order they were added; with enumerableOnly, the enumerable ones
-transitioning builtin OwnPropertyKeys(o: JSObject, enumerableOnly: bool): JSArray {
-  const keys: JSArray = AllocateJSArray(0, 0, false);
-  // elements
-  const s: Object = WrappedString(o);
-  if (s != NullConstant()) {
-    let i: int32 = 0;
-    while (i < UnsafeCast<String>(s).length) {
-      ListPush(keys, IndexKey(i));
-      i = i + 1;
+// the filters of OwnPropertyKeys: bit 0 enumerable only, bit 1 string keys (the indices among them), bit 2 symbols
+macro KeysEnumerableOnly(): int32 {
+  return 1;
+}
+macro KeysStrings(): int32 {
+  return 2;
+}
+macro KeysSymbols(): int32 {
+  return 4;
+}
+
+// a named key into the right list: a string into keys, a symbol into symbols (in order), a private symbol nowhere
+macro PushNamedKey(keys: JSArray, symbols: JSArray, key: Object, filter: int32): void {
+  if (Is<Symbol>(key)) {
+    if ((filter & KeysSymbols()) != 0 && !IsPrivateKey(key)) {
+      ListPush(symbols, key);
     }
+  } else if ((filter & KeysStrings()) != 0) {
+    ListPush(keys, key);
   }
-  if (HasDictionaryElements(o)) {
-    const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
-    const entries: FixedArray = SortedDictionaryEntries(d, 1, enumerableOnly);
-    let i: int32 = 0;
-    while (i < entries.length) {
-      ListPush(keys, IndexKey(SmiUntag(UnsafeCast<Smi>(d.objects[EntrySlot(SmiUntag(UnsafeCast<Smi>(entries.objects[i])))]))));
-      i = i + 1;
-    }
-  } else {
-    const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
-    let n: int32 = el.length;
-    if (Is<JSArray>(o) && ArrayLengthInt(UnsafeCast<JSArray>(o)) < n) {
-      n = ArrayLengthInt(UnsafeCast<JSArray>(o));
-    }
-    let i: int32 = 0;
-    while (i < n) {
-      if (el.objects[i] != TheHoleConstant()) {
+}
+
+// o's own property keys (OrdinaryOwnPropertyKeys, CTK-JS-011 design-doc/01 §4.1): its element indices ascending, then
+// its string keys in the order they were added, then its symbols in the order they were added; the filter's bits
+// choose enumerable ones only, strings, symbols
+transitioning builtin OwnPropertyKeys(o: JSObject, filter: int32): JSArray {
+  const enumerableOnly: bool = (filter & KeysEnumerableOnly()) != 0;
+  const keys: JSArray = AllocateJSArray(0, 0, false);
+  const symbols: JSArray = AllocateJSArray(0, 0, false);
+  // elements
+  if ((filter & KeysStrings()) != 0) {
+    const s: Object = WrappedString(o);
+    if (s != NullConstant()) {
+      let i: int32 = 0;
+      while (i < UnsafeCast<String>(s).length) {
         ListPush(keys, IndexKey(i));
+        i = i + 1;
       }
-      i = i + 1;
+    }
+    if (HasDictionaryElements(o)) {
+      const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
+      const entries: FixedArray = SortedDictionaryEntries(d, 1, enumerableOnly);
+      let i: int32 = 0;
+      while (i < entries.length) {
+        ListPush(keys, IndexKey(SmiUntag(UnsafeCast<Smi>(UnsafeCast<FixedArray>(o.elements).objects[EntrySlot(SmiUntag(UnsafeCast<Smi>(entries.objects[i])))]))));
+        i = i + 1;
+      }
+    } else {
+      const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
+      let n: int32 = el.length;
+      if (Is<JSArray>(o) && ArrayLengthInt(UnsafeCast<JSArray>(o)) < n) {
+        n = ArrayLengthInt(UnsafeCast<JSArray>(o));
+      }
+      let i: int32 = 0;
+      while (i < n) {
+        if (UnsafeCast<FixedArray>(o.elements).objects[i] != TheHoleConstant()) {
+          ListPush(keys, IndexKey(i));
+        }
+        i = i + 1;
+      }
     }
   }
   // named properties
   const m: Map = o.map;
   if (MapIsDictionary(m)) {
-    const d: FixedArray = o.properties;
-    if (d.length >= 5) {
-      const entries: FixedArray = SortedDictionaryEntries(d, 0, enumerableOnly);
+    if (o.properties.length >= 5) {
+      const entries: FixedArray = SortedDictionaryEntries(o.properties, 0, enumerableOnly);
       let i: int32 = 0;
       while (i < entries.length) {
-        ListPush(keys, d.objects[EntrySlot(SmiUntag(UnsafeCast<Smi>(entries.objects[i])))]);
+        PushNamedKey(keys, symbols, o.properties.objects[EntrySlot(SmiUntag(UnsafeCast<Smi>(entries.objects[i])))], filter);
         i = i + 1;
       }
     }
   } else {
-    const d: FixedArray = m.descriptors;
     let i: int32 = 0;
     while (i < m.ownDescriptors) {
-      if (!enumerableOnly || (DescriptorDetails(d, i) & DontEnum()) == 0) {
-        ListPush(keys, DescriptorKey(d, i));
+      if (!enumerableOnly || (DescriptorDetails(m.descriptors, i) & DontEnum()) == 0) {
+        PushNamedKey(keys, symbols, DescriptorKey(m.descriptors, i), filter);
       }
       i = i + 1;
     }
   }
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(symbols)) {
+    ListPush(keys, ListAt(symbols, i));
+    i = i + 1;
+  }
   return keys;
+}
+
+// a key of an OwnPropertyKeys list as a property key: a symbol itself, a string internalized (an index's string is not)
+macro ListKey(k: Object): Name {
+  if (Is<Symbol>(k)) {
+    return UnsafeCast<Symbol>(k);
+  }
+  return Internalize(UnsafeCast<String>(k));
 }
 
 // ---------------------------------------------------------------- for-in (§5.6)
 // whether a list of keys has one equal to key
-macro ListHasKey(list: JSArray, key: String): bool {
+macro ListHasKey(list: JSArray, key: Name): bool {
   const el: FixedArray = UnsafeCast<FixedArray>(list.elements);
   const n: int32 = ArrayLengthInt(list);
   let i: int32 = 0;
   while (i < n) {
     const k: Object = el.objects[i];
-    if (k == key || StringEqual(UnsafeCast<String>(k), key)) {
+    if (k == key || (Is<String>(k) && Is<String>(key) && StringEqual(UnsafeCast<String>(k), UnsafeCast<String>(key)))) {
       return true;
     }
     i = i + 1;
@@ -150,7 +188,7 @@ transitioning builtin ForInEnumerate(x: Object): JSArray {
   let first: bool = true;
   while (holder != NullConstant()) {
     const h: JSObject = UnsafeCast<JSObject>(holder);
-    const own: JSArray = OwnPropertyKeys(h, false);
+    const own: JSArray = OwnPropertyKeys(h, KeysStrings());
     const n: int32 = ArrayLengthInt(own);
     let i: int32 = 0;
     while (i < n) {
@@ -184,18 +222,18 @@ transitioning builtin ForInNext(o: Object, i: Object, keys: Object): Object {
 }
 
 // ---------------------------------------------------------------- CopyDataProperties
-// the own enumerable properties of source (string keys in order), each read and defined on target, except the keys
-// in `excluded` (an array of keys, or undefined)
+// the own enumerable properties of source (string keys in order, then symbols), each read and defined on target,
+// except the keys in `excluded` (an array of keys, or undefined)
 transitioning builtin CopyDataProperties(target: JSObject, source: Object, excluded: Object): void {
   if (source == UndefinedConstant() || source == NullConstant()) {
     return;
   }
   const from: JSObject = UnsafeCast<JSObject>(ToObject(source));
-  const keys: JSArray = OwnPropertyKeys(from, false);
+  const keys: JSArray = OwnPropertyKeys(from, KeysStrings() | KeysSymbols());
   const n: int32 = ArrayLengthInt(keys);
   let i: int32 = 0;
   while (i < n) {
-    const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+    const key: Name = ListKey(GetElement(keys, i));
     let skip: bool = false;
     if (excluded != UndefinedConstant()) {
       skip = ListHasKey(UnsafeCast<JSArray>(excluded), key);
@@ -290,5 +328,6 @@ builtin CreateUnmappedArguments(argc: int32, argv: int32): Object {
   o.properties = EmptyFixedArrayConstant();
   o.elements = elements;
   StoreField(o, 0, SmiTag(argc));
+  StoreField(o, 1, ArrayPrototypeValuesFunction());
   return o;
 }

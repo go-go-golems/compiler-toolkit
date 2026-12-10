@@ -147,6 +147,7 @@ transitioning macro ToStringForMessage(x: Object): String {
   typeswitch (x) {
     case (f: JSFunction): return f.shared.name;
     case (JSReceiver): return "#<Object>";
+    case (y: Symbol): return SymbolDescriptiveString(y);
     case (Object): return ToString(x);
   }
 }
@@ -179,6 +180,8 @@ builtin WrapPrimitive(x: Object): JSPrimitiveWrapper {
   let map: Map = NumberWrapperMap();
   if (Is<String>(x)) {
     map = StringWrapperMap();
+  } else if (Is<Symbol>(x)) {
+    map = SymbolWrapperMap();
   } else if (x == TrueConstant() || x == FalseConstant()) {
     map = BooleanWrapperMap();
   }
@@ -198,9 +201,36 @@ transitioning builtin ToObject(x: Object): JSReceiver {
   }
 }
 
-// o instanceof c (Symbol.hasInstance comes with CTK-JS-006): c must be callable; a bound function's target stands for
-// it; else OrdinaryHasInstance: c.prototype along o's prototype chain
+// o instanceof c (InstanceofOperator): c's @@hasInstance when it has one, its result to a boolean; else c must be
+// callable, and OrdinaryHasInstance. Function.prototype's @@hasInstance on a callable c is OrdinaryHasInstance, so that
+// case does not call it; on a c that is not callable it answers false, so it is called as any other
 transitioning builtin InstanceOf(o: Object, c: Object): Boolean {
+  if (!Is<JSReceiver>(c)) deferred {
+    ThrowTypeError("Right-hand side of 'instanceof' is not an object");
+  }
+  const h: Object = GetProperty(c, SymbolHasInstance());
+  if (h != UndefinedConstant() && h != NullConstant() && (h != FunctionPrototypeHasInstanceFunction() || !IsCallable(c))) {
+    if (!IsCallable(h)) deferred {
+      ThrowTypeError(StringAdd(ToStringForMessage(h), " is not a function"));
+    }
+    return SelectBooleanConstant(ToBoolean(Call1(h, c, o)));
+  }
+  return OrdinaryHasInstance(c, o);
+}
+
+extern macro FunctionPrototypeHasInstanceFunction(): JSFunction;
+
+// Function.prototype[@@hasInstance](v): OrdinaryHasInstance(this, v)
+transitioning builtin FunctionPrototypeHasInstance(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!IsCallable(receiver)) {
+    return FalseConstant();
+  }
+  return OrdinaryHasInstance(receiver, GetArgument(argc, argv, 0));
+}
+
+// OrdinaryHasInstance(c, o): c must be callable; a bound function's target stands for it; c.prototype along o's
+// prototype chain
+transitioning builtin OrdinaryHasInstance(c: Object, o: Object): Boolean {
   if (!IsCallable(c)) deferred {
     ThrowTypeError("Right-hand side of 'instanceof' is not callable");
   }
@@ -226,10 +256,30 @@ transitioning builtin InstanceOf(o: Object, c: Object): Boolean {
 }
 
 // ---------------------------------------------------------------- primitives
-// ToPrimitive with a hint: 0 default, 1 number, 2 string; Symbol.toPrimitive comes with CTK-JS-006
+// ToPrimitive with a hint: 0 default, 1 number, 2 string: an object's @@toPrimitive when it has one (called with the
+// hint's name; its result must be a primitive), else OrdinaryToPrimitive (the number hint for the default one)
 transitioning builtin ToPrimitive(x: Object, hint: int32): Object {
   typeswitch (x) {
-    case (o: JSReceiver): return OrdinaryToPrimitive(o, hint);
+    case (o: JSReceiver): {
+      const exotic: Object = GetProperty(o, SymbolToPrimitive());
+      if (exotic != UndefinedConstant() && exotic != NullConstant()) {
+        if (!IsCallable(exotic)) deferred {
+          ThrowTypeError(StringAdd(ToStringForMessage(exotic), " is not a function"));
+        }
+        let name: String = "default";
+        if (hint == 1) {
+          name = "number";
+        } else if (hint == 2) {
+          name = "string";
+        }
+        const r: Object = Call1(exotic, o, name);
+        if (Is<JSReceiver>(r)) deferred {
+          ThrowTypeError("Cannot convert object to primitive value");
+        }
+        return r;
+      }
+      return OrdinaryToPrimitive(o, hint);
+    }
     case (Object): return x;
   }
 }
@@ -279,13 +329,19 @@ transitioning builtin ToString(x: Object): String {
     case (h: HeapNumber): return NumberToString(h);
     case (o: Oddball): return OddballToString(o);
     case (r: JSReceiver): return ToString(ToPrimitive(r, 2));
+    case (Symbol): ThrowTypeError("Cannot convert a Symbol value to a string");
     case (HeapObject): Abort(6);
   }
 }
 
-// ToPropertyKey: an internalized string (symbols are names from CTK-JS-006 on)
-transitioning builtin ToName(x: Object): String {
-  return Internalize(ToString(x));
+// ToPropertyKey: a symbol, or an internalized string (ToPrimitive with the string hint first)
+transitioning builtin ToName(x: Object): Name {
+  typeswitch (x) {
+    case (s: Symbol): return s;
+    case (s: String): return Internalize(s);
+    case (r: JSReceiver): return ToName(ToPrimitive(r, 2));
+    case (Object): return Internalize(ToString(x));
+  }
 }
 
 // typeof x
@@ -305,6 +361,9 @@ builtin Typeof(x: Object): String {
   }
   if (k == 6) {
     return "string";
+  }
+  if (k == 7) {
+    return "symbol";
   }
   return "object";
 }

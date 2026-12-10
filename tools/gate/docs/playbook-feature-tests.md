@@ -70,7 +70,7 @@ file, move a test down a tier, narrow an input) before it costs every later run.
 - Decide which whole programs prove the integration: usually existing corpus programs, plus one new corpus program per
   feature area. Corpus programs of apps/js are captured only under node 22.23.5 (`npm run corpus -w apps/js -- NAME`
   finds it, and captures only the programs named). A new corpus program also changes the counts of the tests that
-  enumerate the corpus (apps/js: tjs.test.ts's integer functions, generic.test.ts's `COVERAGE`): find them
+  enumerate the corpus (apps/js: tjs.test.ts's integer functions, test/generic.ts's `COVERAGE` and `COVERAGE_SHARES`): find them
   (`grep -ln "PROGRAMS\|corpus" test/*.ts`) and run them at tier 0, or the checkpoint finds them (CTK-JS-013's r3147).
 - A speed ticket also names the compiled-code properties (no call or allocation in a loop, a direct call) and reads
   them from the optimized mid in a test, without running anything (CTK-JS-013's `test/numbers-code.test.ts`: seconds).
@@ -88,9 +88,13 @@ file, move a test down a tier, narrow an input) before it costs every later run.
   ```
 
 - Whole programs on one engine: `npm run js -w apps/js -- run corpus/NAME.listing --whole --engine wasm --check`
-  (add `--gc-interval 1 --verify-heap` for the collector's stress mode). whole.test.ts takes `CTK_JS_WHOLE_ENGINES`
-  (`mid,wasm,native`) and `CTK_JS_WHOLE_PROGRAMS` (`numbers,doubles,…`); narrowed, it skips its two tests about the
-  other programs. The stress suite takes `CTK_JS_GC_ENGINES` and `CTK_JS_GC_PROGRAMS`: it compiles every selected
+  (add `--gc-interval 1 --verify-heap` for the collector's stress mode). The whole-program files (`whole-mid-k`,
+  `whole-wasm-k`, `whole-native-k.test.ts`, each a share of the programs on one engine, and `whole-other.test.ts`;
+  test/whole-helpers.ts) take
+  `CTK_JS_WHOLE_ENGINES` (`mid,wasm,native`) and `CTK_JS_WHOLE_PROGRAMS` (`numbers,doubles,…`); narrowed,
+  whole-other.test.ts skips its two tests about the other programs. Run them as a glob,
+  `'test/whole-*.test.ts'`: a selected program runs in whichever share holds it. The stress suite takes
+  `CTK_JS_GC_ENGINES` and `CTK_JS_GC_PROGRAMS`: it compiles every selected
   program at load, so the engine selector alone leaves the whole corpus's compile as a fixed cost (CTK-JS-014);
   `CTK_JS_GC_PROGRAMS=numbers` stresses one program (about a minute). When a test file has no way to select engines
   or programs, add one; the tier-1 suite uses it too.
@@ -109,7 +113,7 @@ through the gate. Main's configuration does not change (config API §11; user gu
 import type { GateConfig } from '@go-go-golems/ctk-gate';
 import { ALL, NATIVE_TOOLS, NODE, at } from '#gate/lib.ts';
 
-const FILES = ['test/numbers-builtins.test.ts', 'test/numbers-types.test.ts', 'test/numbers-code.test.ts', 'test/whole.test.ts'];
+const FILES = ['test/numbers-builtins.test.ts', 'test/numbers-types.test.ts', 'test/numbers-code.test.ts', 'test/whole-*.test.ts'];
 const run = `${NODE.join(' ')} --test --test-concurrency=$CTK_TEST_JOBS ${FILES.join(' ')}`;
 
 export default (g: GateConfig) => {
@@ -153,7 +157,7 @@ workspace's package.json (removed at §4.6), of the form the runner reads, `[VAR
 per checks mode joined by `&&`:
 
 ```json
-"test:numbers": "CTK_JS_WHOLE_ENGINES=wasm CTK_JS_WHOLE_PROGRAMS=numbers,doubles node --conditions=ctk-source --test test/numbers-types.test.ts test/whole.test.ts && TK_CHECKS=1 CTK_JS_WHOLE_ENGINES=wasm CTK_JS_WHOLE_PROGRAMS=numbers node --conditions=ctk-source --test test/numbers-types.test.ts test/whole.test.ts"
+"test:numbers": "CTK_JS_WHOLE_ENGINES=wasm CTK_JS_WHOLE_PROGRAMS=numbers,doubles node --conditions=ctk-source --test test/numbers-types.test.ts 'test/whole-*.test.ts' && TK_CHECKS=1 CTK_JS_WHOLE_ENGINES=wasm CTK_JS_WHOLE_PROGRAMS=numbers node --conditions=ctk-source --test test/numbers-types.test.ts 'test/whole-*.test.ts'"
 ```
 
 and the suite as `test/<ws>`'s in `.gate.d/10-suites-packages.ts`: `argv: ['node', '../../tools/gate/node-tests.ts',
@@ -242,3 +246,9 @@ report coverage (the ladder, functions compiled) and do not time.
   pass can break `tools/gate/test/fixtures/plans.json` together (the second to merge runs `npm run -w tools/gate
   plans:update`); §4.1: a new corpus program changes the counts of the tests that enumerate the corpus; §5: read each
   hot loop's machine code before the after run.
+- 2026-12-10, CTK-JS-011 (at the user's direction after r3213, whose apps/js job ended on one core): apps/js's long
+  files are split so the per-file runner spreads them: whole.test.ts into whole-mid-k, whole-wasm-k, whole-native-k
+  (shares per engine balanced by cost; a test per program and engine) and whole-other; interp.test.ts's corpus loops
+  into interp-ign-1 … 4 and interp-wasm-1 … 4; generic.test.ts into thirteen files by
+  corpus share (the cost is per program, not per engine); the coverage count into three shares with their own
+  expected counts. §4.1 and §4.2 name the new files.

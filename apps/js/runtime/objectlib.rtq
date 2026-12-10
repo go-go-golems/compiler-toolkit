@@ -2,35 +2,33 @@
 // §5.8), each the specification's algorithm on the object model's generic operations. Frozen, sealed and
 // non-extensible objects are in dictionary mode (§13.9).
 
-// the property key of a value (ToPropertyKey): an internalized string
-transitioning macro PropertyKey(k: Object): String {
+// the property key of a value (ToPropertyKey): a symbol or an internalized string
+transitioning macro PropertyKey(k: Object): Name {
   return ToName(k);
 }
 
 // ---------------------------------------------------------------- keys, values, entries
 transitioning builtin ObjectKeys(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return OwnPropertyKeys(UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0))), true);
+  return OwnPropertyKeys(UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0))), KeysEnumerableOnly() | KeysStrings());
 }
 
 transitioning builtin ObjectGetOwnPropertyNames(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return OwnPropertyKeys(UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0))), false);
+  return OwnPropertyKeys(UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0))), KeysStrings());
 }
 
-// symbols as keys come with CTK-JS-006: no object has one yet
 transitioning builtin ObjectGetOwnPropertySymbols(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  ToObject(GetArgument(argc, argv, 0));
-  return AllocateJSArray(0, 0, false);
+  return OwnPropertyKeys(UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0))), KeysSymbols());
 }
 
 // Object.values (kind 0) and Object.entries (kind 1): each own enumerable key still there when it is reached
 transitioning builtin EnumerableOwnValues(o: JSObject, kind: int32): JSArray {
-  const keys: JSArray = OwnPropertyKeys(o, true);
+  const keys: JSArray = OwnPropertyKeys(o, KeysEnumerableOnly() | KeysStrings());
   const out: JSArray = AllocateJSArray(0, 0, false);
   const n: int32 = ArrayLengthInt(keys);
   let i: int32 = 0;
   while (i < n) {
     const k: Object = GetElement(keys, i);
-    const key: String = Internalize(UnsafeCast<String>(k));
+    const key: Name = ListKey(k);
     const attrs: int32 = OwnPropertyAttributes(o, key);
     if (attrs >= 0 && (attrs & DontEnum()) == 0) {
       const v: Object = GetProperty(o, key);
@@ -62,11 +60,11 @@ transitioning builtin ObjectAssign(closure: Object, receiver: Object, newTarget:
     const source: Object = GetArgument(argc, argv, s);
     if (source != UndefinedConstant() && source != NullConstant()) {
       const from: JSObject = UnsafeCast<JSObject>(ToObject(source));
-      const keys: JSArray = OwnPropertyKeys(from, false);
+      const keys: JSArray = OwnPropertyKeys(from, KeysStrings() | KeysSymbols());
       const n: int32 = ArrayLengthInt(keys);
       let i: int32 = 0;
       while (i < n) {
-        const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+        const key: Name = ListKey(GetElement(keys, i));
         const attrs: int32 = OwnPropertyAttributes(from, key);
         if (attrs >= 0 && (attrs & DontEnum()) == 0) {
           SetProperty(to, key, GetProperty(from, key));
@@ -90,7 +88,7 @@ transitioning builtin ObjectFromEntries(closure: Object, receiver: Object, newTa
     if (!Is<JSReceiver>(e)) deferred {
       ThrowTypeError(Concat3("Iterator value ", ToString(e), " is not an entry object"));
     }
-    const k: String = PropertyKey(GetElement(e, 0));
+    const k: Name = PropertyKey(GetElement(e, 0));
     DefineDataProperty(o, k, GetElement(e, 1), 0);
     i = i + 1;
   }
@@ -232,7 +230,7 @@ macro SameValue(a: Object, b: Object): bool {
 }
 
 // define a property from a descriptor (ValidateAndApplyPropertyDescriptor): false when the specification refuses
-transitioning builtin DefinePropertyFromDescriptor(o: JSObject, key: String, desc: FixedArray): bool {
+transitioning builtin DefinePropertyFromDescriptor(o: JSObject, key: Name, desc: FixedArray): bool {
   const flags: int32 = SmiUntag(UnsafeCast<Smi>(desc.objects[0]));
   const isAccessor: bool = (flags & (128 | 256)) != 0;
   const attrs0: int32 = OwnPropertyAttributes(o, key);
@@ -344,7 +342,7 @@ transitioning builtin DefinePropertyFromDescriptor(o: JSObject, key: String, des
 }
 
 // an existing property made a data property with these attributes (after validation)
-builtin RedefineDataProperty(o: JSObject, key: String, value: Object, attrs: int32): bool {
+builtin RedefineDataProperty(o: JSObject, key: Name, value: Object, attrs: int32): bool {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     const d: FixedArray = NormalizeElements(o);
@@ -369,7 +367,7 @@ builtin RedefineDataProperty(o: JSObject, key: String, value: Object, attrs: int
 }
 
 // an existing property made an accessor (getter or setter the_hole: kept from the current accessor)
-builtin RedefineAccessorProperty(o: JSObject, key: String, getter: Object, setter: Object, attrs: int32): bool {
+builtin RedefineAccessorProperty(o: JSObject, key: Name, getter: Object, setter: Object, attrs: int32): bool {
   const index: int32 = IndexOfKey(key);
   if (index >= 0) {
     const d: FixedArray = NormalizeElements(o);
@@ -385,7 +383,7 @@ builtin RedefineAccessorProperty(o: JSObject, key: String, getter: Object, sette
 
 // an own property as a descriptor FixedArray (ToPropertyDescriptor's form): an AccessorInfo shows as a data property
 // whose value its getter gives
-transitioning builtin OwnPropertyDescriptorArray(o: JSObject, key: String): FixedArray {
+transitioning builtin OwnPropertyDescriptorArray(o: JSObject, key: Name): FixedArray {
   const r: FixedArray = new FixedArray{length: 4};
   r.objects[1] = UndefinedConstant();
   r.objects[2] = UndefinedConstant();
@@ -438,10 +436,10 @@ transitioning builtin ObjectDefineProperty(closure: Object, receiver: Object, ne
   if (!Is<JSReceiver>(o)) deferred {
     ThrowTypeError("Object.defineProperty called on non-object");
   }
-  const key: String = PropertyKey(GetArgument(argc, argv, 1));
+  const key: Name = PropertyKey(GetArgument(argc, argv, 1));
   const desc: FixedArray = ToPropertyDescriptor(GetArgument(argc, argv, 2));
   if (!DefinePropertyFromDescriptor(UnsafeCast<JSObject>(o), key, desc)) deferred {
-    ThrowTypeError(StringAdd("Cannot redefine property: ", key));
+    ThrowTypeError(StringAdd("Cannot redefine property: ", KeyText(key)));
   }
   return o;
 }
@@ -449,13 +447,13 @@ transitioning builtin ObjectDefineProperty(closure: Object, receiver: Object, ne
 // define every own enumerable property of props on o (the descriptors read first, then defined)
 transitioning builtin DefineProperties(o: JSObject, props: Object): void {
   const p: JSObject = UnsafeCast<JSObject>(ToObject(props));
-  const keys: JSArray = OwnPropertyKeys(p, false);
+  const keys: JSArray = OwnPropertyKeys(p, KeysStrings() | KeysSymbols());
   const n: int32 = ArrayLengthInt(keys);
   const descs: FixedArray = new FixedArray{length: n};
   let i: int32 = 0;
   while (i < n) {
     descs.objects[i] = UndefinedConstant();
-    const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+    const key: Name = ListKey(GetElement(keys, i));
     const attrs: int32 = OwnPropertyAttributes(p, key);
     if (attrs >= 0 && (attrs & DontEnum()) == 0) {
       descs.objects[i] = ToPropertyDescriptor(GetProperty(p, key));
@@ -465,9 +463,9 @@ transitioning builtin DefineProperties(o: JSObject, props: Object): void {
   i = 0;
   while (i < n) {
     if (descs.objects[i] != UndefinedConstant()) {
-      const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+      const key: Name = ListKey(GetElement(keys, i));
       if (!DefinePropertyFromDescriptor(o, key, UnsafeCast<FixedArray>(descs.objects[i]))) deferred {
-        ThrowTypeError(StringAdd("Cannot redefine property: ", key));
+        ThrowTypeError(StringAdd("Cannot redefine property: ", KeyText(key)));
       }
     }
     i = i + 1;
@@ -501,7 +499,7 @@ builtin FromPropertyDescriptor(d: FixedArray): JSObject {
 
 transitioning builtin ObjectGetOwnPropertyDescriptor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const o: JSObject = UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0)));
-  const key: String = PropertyKey(GetArgument(argc, argv, 1));
+  const key: Name = PropertyKey(GetArgument(argc, argv, 1));
   if (OwnPropertyAttributes(o, key) < 0) {
     return UndefinedConstant();
   }
@@ -510,12 +508,12 @@ transitioning builtin ObjectGetOwnPropertyDescriptor(closure: Object, receiver: 
 
 transitioning builtin ObjectGetOwnPropertyDescriptors(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const o: JSObject = UnsafeCast<JSObject>(ToObject(GetArgument(argc, argv, 0)));
-  const keys: JSArray = OwnPropertyKeys(o, false);
+  const keys: JSArray = OwnPropertyKeys(o, KeysStrings() | KeysSymbols());
   const r: JSObject = AllocateEmptyObject();
   const n: int32 = ArrayLengthInt(keys);
   let i: int32 = 0;
   while (i < n) {
-    const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+    const key: Name = ListKey(GetElement(keys, i));
     DefineDataProperty(r, key, FromPropertyDescriptor(OwnPropertyDescriptorArray(o, key)), 0);
     i = i + 1;
   }
@@ -586,11 +584,11 @@ transitioning builtin TestIntegrityLevel(o: JSObject, frozen: bool): bool {
   if (MapIsExtensible(o.map)) {
     return false;
   }
-  const keys: JSArray = OwnPropertyKeys(o, false);
+  const keys: JSArray = OwnPropertyKeys(o, KeysStrings() | KeysSymbols());
   const n: int32 = ArrayLengthInt(keys);
   let i: int32 = 0;
   while (i < n) {
-    const key: String = Internalize(UnsafeCast<String>(GetElement(keys, i)));
+    const key: Name = ListKey(GetElement(keys, i));
     const d: FixedArray = OwnPropertyDescriptorArray(o, key);
     const flags: int32 = SmiUntag(UnsafeCast<Smi>(d.objects[0]));
     if ((flags & 8) != 0) {

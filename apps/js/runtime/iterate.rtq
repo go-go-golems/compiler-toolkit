@@ -1,8 +1,11 @@
-// iterate.rtq — iteration over arrays and strings (CTK-JS-004 design-doc/01 §13.12): the iterator objects of
-// Array.prototype.values/keys/entries and of strings, their `next`, and what the bytecode's iteration uses: GetIterator
-// (for-of), CreateArrayFromIterable ([...x]), the spread argument of a call. Symbols come with CTK-JS-006: until then
-// an object is iterable when it is an array, an arguments object, a string or one of these iterators, as
-// Symbol.iterator would make it.
+// iterate.rtq — the iteration protocol (CTK-JS-011 design-doc/01 §4.2): GetIterator through Symbol.iterator, the
+// iterator objects of Array.prototype.values/keys/entries and of strings and their `next`, and what the bytecode's
+// iteration uses: GetIterator (for-of), CreateArrayFromIterable ([...x]), the spread argument of a call; Array.from;
+// IteratorClose.
+
+extern macro ArrayPrototypeValuesFunction(): JSFunction;
+extern macro ArrayIteratorNextFunction(): JSFunction;
+extern macro ArrayIteratorPrototype(): JSObject;
 
 extern macro ArrayIteratorMap(): Map;
 extern macro StringIteratorMap(): Map;
@@ -105,69 +108,165 @@ builtin StringIteratorPrototypeNext(closure: Object, receiver: Object, newTarget
   return IterResult(c, false);
 }
 
+// String.prototype[Symbol.iterator]: an iterator over the string's code points
+transitioning builtin StringPrototypeIterator(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
+    ThrowTypeError("String.prototype[Symbol.iterator] called on null or undefined");
+  }
+  return NewStringIterator(ToString(receiver));
+}
+
 // %IteratorPrototype%[Symbol.iterator] (reached as GetIterator of an iterator): the iterator itself
 builtin IteratorPrototypeIterator(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return receiver;
 }
 
-// GetIterator(x): x[Symbol.iterator]() for the iterables there are without symbols
-transitioning builtin GetIterator(x: Object): Object {
-  typeswitch (x) {
-    case (s: String): return NewStringIterator(s);
-    case (a: JSArray): return NewArrayIterator(a, 1);
-    case (a: JSArgumentsObject): return NewArrayIterator(a, 1);
-    case (i: JSArrayIterator): return i;
-    case (i: JSStringIterator): return i;
-    case (w: JSPrimitiveWrapper): {
-      if (Is<String>(w.value)) {
-        return NewStringIterator(UnsafeCast<String>(w.value));
-      }
-    }
-    case (Object): {}
-  }
+// GetMethod(x, key) of the iteration protocol: the value, or undefined for undefined and null; else it must be callable
+transitioning macro GetIteratorMethod(x: Object): Object {
   if (x == UndefinedConstant() || x == NullConstant()) deferred {
     ThrowTypeError(Concat3(ToStringForMessage(x), " is not iterable (cannot read property Symbol(Symbol.iterator))", ""));
   }
-  ThrowTypeError(StringAdd(ToStringForMessage(x), " is not iterable"));
+  return GetProperty(x, SymbolIterator());
 }
 
-// each value an iterable yields, appended to a list (IteratorStep and IteratorValue until done)
-transitioning builtin AppendIterated(list: JSArray, x: Object): void {
-  // an array whose iteration nobody can have changed (no symbols yet): its elements, holes read through the chain
-  if (Is<JSArray>(x)) {
-    const a: JSArray = UnsafeCast<JSArray>(x);
-    let i: int32 = 0;
-    while (i < ArrayLengthInt(a)) {
-      ListPush(list, GetElement(a, i));
-      i = i + 1;
+// GetIterator(x): x[Symbol.iterator](), which must be an object
+transitioning builtin GetIterator(x: Object): Object {
+  return GetIteratorFromMethod(x, GetIteratorMethod(x));
+}
+
+// GetIteratorFromMethod(x, method): method called on x, for a caller that has read x[Symbol.iterator] already (an
+// accessor runs once: Array.from, the Map and Set constructors)
+transitioning builtin GetIteratorFromMethod(x: Object, method: Object): Object {
+  if (!IsCallable(method)) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(x), " is not iterable"));
+  }
+  const it: Object = Call0(method, x);
+  if (!Is<JSReceiver>(it)) deferred {
+    ThrowTypeError("Result of the Symbol.iterator method is not an object");
+  }
+  return it;
+}
+
+// IteratorClose(it) on an abrupt completion that is a throw: `return` called when there is one, its own errors and
+// result dropped (the throw wins)
+transitioning macro IteratorCloseOnThrow(it: Object): void {
+  try {
+    const ret: Object = GetProperty(it, "return");
+    if (ret != UndefinedConstant() && ret != NullConstant()) {
+      Call0(ret, it);
     }
+  } catch (e: Object) {
+  }
+}
+
+// whether iterating a is what reading its elements by index gives: no own @@iterator, Array.prototype its prototype
+// with its own @@iterator, and %ArrayIteratorPrototype%.next, the image's (V8's array iteration protector)
+transitioning macro IsArrayIterationUnchanged(a: JSArray): bool {
+  if (PrototypeOf(a) != ArrayPrototype() || LookupOwn(a, SymbolIterator()) >= 0) {
+    return false;
+  }
+  return GetOwnProperty(ArrayPrototype(), SymbolIterator()) == ArrayPrototypeValuesFunction() && GetOwnProperty(ArrayIteratorPrototype(), "next") == ArrayIteratorNextFunction();
+}
+
+// each value an iterable yields, appended to a list (IteratorStep and IteratorValue until done); mapFn (unless
+// undefined) called with each value and its index first (Array.from)
+transitioning builtin AppendIterated(list: JSArray, x: Object, mapFn: Object, thisArg: Object): void {
+  if (mapFn == UndefinedConstant() && AppendUnchangedArray(list, x)) {
     return;
   }
-  const it: Object = GetIterator(x);
+  AppendFromIterator(list, GetIterator(x), mapFn, thisArg);
+}
+
+// x's elements appended to list when x is an array whose iteration is unchanged (what iterating it would give, with no
+// user code run): true; otherwise false, nothing appended
+transitioning macro AppendUnchangedArray(list: JSArray, x: Object): bool {
+  if (!Is<JSArray>(x)) {
+    return false;
+  }
+  const a: JSArray = UnsafeCast<JSArray>(x);
+  if (!IsArrayIterationUnchanged(a)) {
+    return false;
+  }
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(a)) {
+    ListPush(list, GetElement(a, i));
+    i = i + 1;
+  }
+  return true;
+}
+
+// each value an iterator yields, appended to a list, through mapFn as AppendIterated says
+transitioning macro AppendFromIterator(list: JSArray, it: Object, mapFn: Object, thisArg: Object): void {
   const next: Object = GetProperty(it, "next");
+  let k: int32 = 0;
   while (true) {
-    const r: Object = CallFunction(next, it, UndefinedConstant(), 0, 0);
+    const r: Object = Call0(next, it);
     if (!Is<JSReceiver>(r)) deferred {
       ThrowTypeError(Concat3("Iterator result ", ToStringForMessage(r), " is not an object"));
     }
     if (ToBoolean(GetProperty(r, "done"))) {
       break;
     }
-    ListPush(list, GetProperty(r, "value"));
+    let v: Object = GetProperty(r, "value");
+    if (mapFn != UndefinedConstant()) {
+      try {
+        v = Call2(mapFn, thisArg, v, SmiTag(k));
+      } catch (e: Object) {
+        IteratorCloseOnThrow(it);
+        Throw(e);
+      }
+    }
+    ListPush(list, v);
+    k = k + 1;
   }
+}
+
+// Array.from(items, mapFn, thisArg): an iterable's values, else an array-like's elements, each through mapFn; a new
+// array (the receiver as a constructor is not consulted: Array's subclasses are left out)
+transitioning builtin ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const items: Object = GetArgument(argc, argv, 0);
+  const mapFn: Object = GetArgument(argc, argv, 1);
+  const thisArg: Object = GetArgument(argc, argv, 2);
+  if (mapFn != UndefinedConstant() && !IsCallable(mapFn)) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(mapFn), " is not a function"));
+  }
+  const a: JSArray = AllocateJSArray(0, 0, false);
+  if (items == UndefinedConstant() || items == NullConstant()) deferred {
+    ThrowTypeError(StringAdd(ToStringForMessage(items), " is not iterable (cannot read property Symbol(Symbol.iterator))"));
+  }
+  // read once: an accessor's getter runs once, and its method is the one called
+  const method: Object = GetProperty(items, SymbolIterator());
+  if (method != UndefinedConstant() && method != NullConstant()) {
+    if (mapFn != UndefinedConstant() || !AppendUnchangedArray(a, items)) {
+      AppendFromIterator(a, GetIteratorFromMethod(items, method), mapFn, thisArg);
+    }
+    return a;
+  }
+  const o: JSReceiver = ToObject(items);
+  const n: int32 = LengthOfArrayLike(o);
+  let i: int32 = 0;
+  while (i < n) {
+    let v: Object = GetElement(o, i);
+    if (mapFn != UndefinedConstant()) {
+      v = Call2(mapFn, thisArg, v, SmiTag(i));
+    }
+    ListPush(a, v);
+    i = i + 1;
+  }
+  return a;
 }
 
 // [...x]
 transitioning builtin CreateArrayFromIterable(x: Object): Object {
   const a: JSArray = AllocateJSArray(0, 0, false);
-  AppendIterated(a, x);
+  AppendIterated(a, x, UndefinedConstant(), UndefinedConstant());
   return a;
 }
 
 // the arguments of a call with a spread last argument: the others, then what it yields (a FixedArray)
 transitioning builtin JSSpreadArguments(list: Object, spread: Object): Object {
   const a: JSArray = UnsafeCast<JSArray>(list);
-  AppendIterated(a, spread);
+  AppendIterated(a, spread, UndefinedConstant(), UndefinedConstant());
   const n: int32 = ArrayLengthInt(a);
   const r: FixedArray = new FixedArray{length: n};
   let i: int32 = 0;

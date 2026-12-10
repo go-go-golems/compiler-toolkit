@@ -14,6 +14,7 @@
 
 import { classLayout, fieldOffset, instanceType, runtimeClass, stringHashField } from './rtq/classes.ts';
 import { ELEMENTS_KIND, HEAP_OBJECT_TAG, LAYOUT, MAP_BITS, ROOT_ADDRESS, ROOT_MAPS, TAGGING, bitField2, fixedObjects, isSmiNumber, root } from './rtq/heap.ts';
+import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './rtq/symbols.ts';
 import { lineage } from './rtq/types.ts';
 import type { ImageRefs } from './rtq/lib.ts';
 
@@ -22,7 +23,7 @@ export const ATTR = { readOnly: 1, dontEnum: 2, dontDelete: 4 } as const;
 /** the slots of a NameDictionary's header */
 export const DICT = { count: 0, deleted: 1, capacity: 2, nextIndex: 3, hash: 4, header: 5, entry: 3 } as const;
 /** the slots of the runtime's state object (a FixedArray): the string table */
-export const STATE = { stringTable: 0, length: 1 } as const;
+export const STATE = { stringTable: 0, hashCounter: 1, length: 2 } as const;
 /** a string table: a FixedArray whose slot 0 is the number of strings (a Smi), slots 1… the entries (undefined: empty) */
 export const STRING_TABLE = { count: 0, first: 1 } as const;
 
@@ -32,6 +33,25 @@ const oneByte = (s: string): boolean => {
   for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0xff) return false;
   return true;
 };
+/** V8's ComputeUnseededHash of a uint32 (objects.rtq's KeyHash of a Smi): its low 30 bits */
+export function integerHash(n: number): number {
+  let h = n >>> 0;
+  h = (~h + (h << 15)) >>> 0;
+  h = (h ^ (h >>> 12)) >>> 0;
+  h = (h + (h << 2)) >>> 0;
+  h = (h ^ (h >>> 4)) >>> 0;
+  h = Math.imul(h, 2057) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h & 0x3fffffff;
+}
+/** the hash field of the n-th symbol or identity hash (runtime/symbols.rtq NextHashField): the integer hash of n,
+ * never 0, above the computed bit (array-index bit clear) */
+export const symbolHashField = (n: number): number => (((integerHash(n) || 1) << 2) | 1) >>> 0;
+/** a property key of the built-in table: a string, or `@@<name>` for a well-known symbol */
+export const isSymbolKey = (key: string): boolean => key.startsWith('@@');
+/** the name a function defined under a key gets (SetFunctionName): `[Symbol.iterator]` for a symbol */
+export const functionNameOfKey = (key: string): string => (isSymbolKey(key) ? `[Symbol.${key.slice(2)}]` : key);
+
 /** the smallest power of two at least n */
 const pow2 = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(n, 1)));
 
@@ -64,6 +84,8 @@ const PROVIDERS = new Map<string, (image: Image) => number>();
 export function registerImageObject(name: string, make: (image: Image) => number): void {
   PROVIDERS.set(name, make);
 }
+// the well-known symbols: flag bit 1 (symbols.rtq)
+for (const n of WELL_KNOWN_SYMBOLS) registerImageObject(wellKnownSymbolName(n), image => image.symbol(`Symbol.${n}`, 2));
 
 export class Image implements ImageRefs {
   private buf = new ArrayBuffer(1 << 16);
@@ -74,6 +96,8 @@ export class Image implements ImageRefs {
   private readonly named = new Map<string, number>();
   private readonly numbers = new Map<string, number>();
   private finished = false;
+  /** the symbols and identity hashes made so far: the runtime's counter starts after them */
+  private hashes = 0;
   /** the built-in functions of the image (installBuiltins): each one's tagged pointer and its builtin (whole.ts's
    * pruning of the builtins a program cannot reach) */
   readonly builtinFunctions = new Map<number, string>();
@@ -167,6 +191,13 @@ export class Image implements ImageRefs {
   }
   private stringsByPointer: Map<number, string> | null = null;
 
+  /** the property key `@@<name>` when t is a well-known symbol of the image (prune.ts: a symbol reachable code names is
+   * a key it can use, as a string is), else undefined */
+  symbolKeyAt(t: number): string | undefined {
+    for (const n of WELL_KNOWN_SYMBOLS) if (this.named.get(wellKnownSymbolName(n)) === t) return `@@${n}`;
+    return undefined;
+  }
+
   /** a Number: a Smi, or a HeapNumber of the image (one for each value) */
   number(x: number): number {
     if (isSmiNumber(x)) return smi(x);
@@ -178,6 +209,21 @@ export class Image implements ImageRefs {
       this.numbers.set(key, (t = tag(at)));
     }
     return t;
+  }
+
+  /** a new symbol: its tagged pointer (its hash field the next of the image's counter) */
+  symbol(description: string | undefined, flags: number): number {
+    const at = this.make('Symbol');
+    this.dv.setUint32(at + fieldOffset('Symbol', 'hashField'), symbolHashField(++this.hashes), true);
+    this.set(at, 'Symbol', 'flags', flags);
+    this.set(at, 'Symbol', 'description', description === undefined ? root('undefined') : this.string(description));
+    return tag(at);
+  }
+  /** a property key: an internalized string, or `@@<name>` the well-known symbol; its tagged pointer and its hash */
+  key(k: string): { value: number; hash: number } {
+    if (!isSymbolKey(k)) return { value: this.string(k), hash: stringHashField(k) >>> 2 };
+    const value = this.object(wellKnownSymbolName(k.slice(2)));
+    return { value, hash: this.dv.getUint32(value - HEAP_OBJECT_TAG + fieldOffset('Symbol', 'hashField'), true) >>> 2 };
   }
 
   /** a FixedArray holding these tagged values: its tagged pointer */
@@ -209,8 +255,7 @@ export class Image implements ImageRefs {
     slots[DICT.nextIndex] = smi(props.length + 1);
     slots[DICT.hash] = smi(0);
     props.forEach((p, i) => {
-      const key = this.string(p.key);
-      const h = stringHashField(p.key) >>> 2;
+      const { value: key, hash: h } = this.key(p.key);
       for (let k = 0; ; k++) {
         const e = (h + (k * (k + 1)) / 2) & (capacity - 1);
         const at = DICT.header + DICT.entry * e;
@@ -247,7 +292,7 @@ export class Image implements ImageRefs {
    * AccessorInfo, a field's the_hole) */
   descriptorArray(ds: Descriptor[]): number {
     const slots = [smi(ds.length)];
-    for (const d of ds) slots.push(this.string(d.key), smi(detailsOf(d)), 'accessor' in d ? this.accessorInfo(d.accessor) : root('the_hole'));
+    for (const d of ds) slots.push(this.key(d.key).value, smi(detailsOf(d)), 'accessor' in d ? this.accessorInfo(d.accessor) : root('the_hole'));
     return this.fixedArray(slots, root('DescriptorArray'));
   }
   /** the AccessorInfo of a native accessor (one per id) */
@@ -368,6 +413,7 @@ export class Image implements ImageRefs {
     const table = this.fixedArray(slots);
     const state = this.named.get('RuntimeState')! - HEAP_OBJECT_TAG;
     this.setTagged(state, fieldOffset('FixedArray', 'objects') + 8 * STATE.stringTable, table);
+    this.setTagged(state, fieldOffset('FixedArray', 'objects') + 8 * STATE.hashCounter, smi(this.hashes));
     // the root maps' prototypes
     for (const [name, m] of Object.entries(ROOT_MAPS_PROTOTYPES()))
       if (m && this.named.has(m)) this.set(ROOT_ADDRESS[name], 'Map', 'prototype', this.named.get(m)!);

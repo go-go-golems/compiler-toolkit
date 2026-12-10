@@ -5,8 +5,9 @@
 // table segments, kept them all and everything they call. A program reaches a built-in function only:
 //
 //   - by a property's key: `Math.max`, `s.charCodeAt`, `new Array`, a getter (`size`), the runtime's own lookups
-//     (`toString` in ToPrimitive, `next` in iteration). A key is a string constant of the code that reads it, so the
-//     keys a program can use are the image strings its reachable code (its own and the runtime's) names;
+//     (`toString` in ToPrimitive, `next` in iteration, `@@iterator` in GetIterator, `@@replace` in
+//     String.prototype.replace). A key is a constant of the code that reads it, so the keys a program can use are the
+//     image strings and the well-known symbols its reachable code (its own and the runtime's) names (CTK-JS-011);
 //   - by the image object itself, a constant of reachable code (`rt.imageObject('ErrorConstructor')`);
 //   - by enumerating properties: only enumerable ones (keys, for-in, entries, values, assign, spread). The image's
 //     built-in methods are not enumerable; one that is stays;
@@ -85,7 +86,7 @@ export function pruneBuiltins(shell: WasmModule, ir: ModuleOf<MidIR>, image: Ima
         const t = Number(v.attrs.value);
         const fn = image.builtinFunctions.get(t);
         if (fn !== undefined) want(fn);
-        const s = image.stringAt(t);
+        const s = image.stringAt(t) ?? image.symbolKeyAt(t);
         if (s !== undefined && !keys.has(s)) {
           keys.add(s);
           for (const b of byKey.get(s) ?? []) want(b);

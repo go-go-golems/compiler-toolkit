@@ -1,0 +1,864 @@
+// json.rtq — JSON.stringify and JSON.parse (CTK-JS-011 design-doc/01 §4.4): the specification's SerializeJSONProperty,
+// -Object and -Array with toJSON, a replacer (function or list), the gap, QuoteJSONString and V8's message for a
+// circular structure; a recursive-descent parser over the flattened text with V8's JsonParser messages, and the
+// reviver (InternalizeJSONProperty). Both run JavaScript (getters, toJSON, the replacer, the reviver) and allocate
+// between reads: the serializer's state and the parser's position live in FixedArrays, the text is re-read by index.
+
+// ---------------------------------------------------------------- stringify
+// the serializer's state: slot 0 the stack of objects being serialized (a JSArray), 1 the key that reached each (a
+// String, or a Smi index), 2 the indent, 3 the gap, 4 the property list (a JSArray) or undefined, 5 the replacer
+// function or undefined
+macro JsonStack(st: FixedArray): JSArray {
+  return UnsafeCast<JSArray>(st.objects[0]);
+}
+macro JsonStackKeys(st: FixedArray): JSArray {
+  return UnsafeCast<JSArray>(st.objects[1]);
+}
+macro JsonIndent(st: FixedArray): String {
+  return UnsafeCast<String>(st.objects[2]);
+}
+macro JsonGap(st: FixedArray): String {
+  return UnsafeCast<String>(st.objects[3]);
+}
+
+// the four hex digits of a code unit, lower case
+macro JsonHex4(c: int32): String {
+  let r: String = EmptyStringConstant();
+  let shift: int32 = 12;
+  while (shift >= 0) {
+    const d: int32 = (c >> shift) & 15;
+    if (d < 10) {
+      r = StringAdd(r, StringFromCharCode(48 + d));
+    } else {
+      r = StringAdd(r, StringFromCharCode(87 + d));
+    }
+    shift = shift - 4;
+  }
+  return r;
+}
+
+// QuoteJSONString: the string in double quotes, with JSON's escapes; a lone surrogate as \udxxx (well-formed)
+builtin QuoteJSONString(s0: String): String {
+  const s: String = Flatten(s0);
+  let r: String = "\"";
+  let last: int32 = 0;
+  let i: int32 = 0;
+  while (i < s.length) {
+    const c: int32 = SeqCharAt(s, i);
+    let esc: String = EmptyStringConstant();
+    if (c == 8) {
+      esc = "\\b";
+    } else if (c == 9) {
+      esc = "\\t";
+    } else if (c == 10) {
+      esc = "\\n";
+    } else if (c == 12) {
+      esc = "\\f";
+    } else if (c == 13) {
+      esc = "\\r";
+    } else if (c == 34) {
+      esc = "\\\"";
+    } else if (c == 92) {
+      esc = "\\\\";
+    } else if (c < 32) {
+      esc = StringAdd("\\u", JsonHex4(c));
+    } else if (c >= 55296 && c <= 57343) {
+      let paired: bool = false;
+      if (c <= 56319 && i + 1 < s.length) {
+        const d: int32 = SeqCharAt(s, i + 1);
+        if (d >= 56320 && d <= 57343) {
+          paired = true;
+        }
+      }
+      if (paired) {
+        i = i + 1;
+      } else {
+        esc = StringAdd("\\u", JsonHex4(c));
+      }
+    }
+    if (esc.length != 0) {
+      r = StringAdd(StringAdd(r, SubString(s, last, i)), esc);
+      last = i + 1;
+    }
+    i = i + 1;
+  }
+  r = StringAdd(r, SubString(s, last, s.length));
+  return StringAdd(r, "\"");
+}
+
+// an own data property's value, or the_hole (no getter runs: V8's GetDataProperty)
+macro OwnDataProperty(o: JSReceiver, key: Name): Object {
+  if (IndexOfKey(key) >= 0) {
+    return TheHoleConstant();
+  }
+  const e: int32 = LookupOwn(o, key);
+  if (e < 0 || DetailsIsAccessor(OwnDetails(o, e))) {
+    return TheHoleConstant();
+  }
+  return OwnRawValue(o, e);
+}
+
+// the name V8's message gives an object (JSReceiver::GetConstructorName): along the chain, a string @@toStringTag, or
+// (from the prototype on) a `constructor` function's name other than "" and "Object"; else its class's name
+transitioning builtin JsonConstructorName(o: JSReceiver): String {
+  let h: Object = o;
+  while (h != NullConstant()) {
+    const holder: JSReceiver = UnsafeCast<JSReceiver>(h);
+    const tag: Object = OwnDataProperty(holder, SymbolToStringTag());
+    if (Is<String>(tag)) {
+      return UnsafeCast<String>(tag);
+    }
+    if (holder != o) {
+      const c: Object = OwnDataProperty(holder, "constructor");
+      if (Is<JSFunction>(c)) {
+        const name: String = UnsafeCast<JSFunction>(c).shared.name;
+        if (name.length != 0 && !StringEqual(name, "Object")) {
+          return name;
+        }
+      }
+    }
+    h = PrototypeOf(holder);
+  }
+  if (Is<JSArray>(o)) {
+    return "Array";
+  }
+  if (IsCallable(o)) {
+    return "Function";
+  }
+  return "Object";
+}
+
+// a key of the circle's message: `index n` for an array's, `property 'k'` for an object's
+macro JsonCircleKey(key: Object): String {
+  if (Is<Smi>(key)) {
+    return StringAdd("index ", NumberToString(UnsafeCast<Smi>(key)));
+  }
+  return Concat3("property '", UnsafeCast<String>(key), "'");
+}
+
+// V8's CircularStructureMessageBuilder: the start line, at most two lines after it, an ellipsis when more are left out,
+// the last line before the closing one, and the key that closes the circle
+transitioning builtin JsonThrowCircular(st: FixedArray, start: int32, closingKey: Object): never {
+  const stack: JSArray = JsonStack(st);
+  const keys: JSArray = JsonStackKeys(st);
+  const size: int32 = ArrayLengthInt(stack);
+  let m: String = Concat3("Converting circular structure to JSON\n    --> starting at object with constructor '", JsonConstructorName(UnsafeCast<JSReceiver>(ListAt(stack, start))), "'");
+  let index: int32 = start + 1;
+  let prefixEnd: int32 = index + 2;
+  if (prefixEnd > size) {
+    prefixEnd = size;
+  }
+  while (index < prefixEnd) {
+    m = Concat5(m, "\n    |     ", JsonCircleKey(ListAt(keys, index)), " -> object with constructor '", JsonConstructorName(UnsafeCast<JSReceiver>(ListAt(stack, index))));
+    m = StringAdd(m, "'");
+    index = index + 1;
+  }
+  if (size > index + 1) {
+    m = StringAdd(m, "\n    |     ...");
+  }
+  if (index < size - 1) {
+    index = size - 1;
+  }
+  while (index < size) {
+    m = Concat5(m, "\n    |     ", JsonCircleKey(ListAt(keys, index)), " -> object with constructor '", JsonConstructorName(UnsafeCast<JSReceiver>(ListAt(stack, index))));
+    m = StringAdd(m, "'");
+    index = index + 1;
+  }
+  m = Concat5(m, "\n    --- ", JsonCircleKey(closingKey), " closes the circle", "");
+  ThrowTypeError(m);
+}
+
+// enter an object: a TypeError when it is on the stack already, else pushed with the key that reached it
+transitioning macro JsonEnter(st: FixedArray, value: JSReceiver, key: Object): void {
+  const stack: JSArray = JsonStack(st);
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(stack)) {
+    if (ListAt(stack, i) == value) deferred {
+      JsonThrowCircular(st, i, key);
+    }
+    i = i + 1;
+  }
+  ListPush(stack, value);
+  ListPush(JsonStackKeys(st), key);
+}
+transitioning macro JsonLeave(st: FixedArray): void {
+  const stack: JSArray = JsonStack(st);
+  ArraySetLength(stack, SmiTag(ArrayLengthInt(stack) - 1));
+  const keys: JSArray = JsonStackKeys(st);
+  ArraySetLength(keys, SmiTag(ArrayLengthInt(keys) - 1));
+}
+
+// SerializeJSONProperty(key, holder) with the value already read: a string, or undefined when the value has no JSON
+// form. The key is a String, or a Smi index (an array's element)
+transitioning builtin JsonSerializeProperty(st: FixedArray, key: Object, value0: Object, holder: JSReceiver): Object {
+  let value: Object = value0;
+  let keyString: Object = key;
+  if (Is<Smi>(key)) {
+    keyString = NumberToString(UnsafeCast<Smi>(key));
+  }
+  if (Is<JSReceiver>(value)) {
+    const toJSON: Object = GetProperty(value, "toJSON");
+    if (IsCallable(toJSON)) {
+      value = Call1(toJSON, value, keyString);
+    }
+  }
+  const replacer: Object = st.objects[5];
+  if (replacer != UndefinedConstant()) {
+    value = Call2(replacer, holder, keyString, value);
+  }
+  if (Is<JSPrimitiveWrapper>(value)) {
+    const inner: Object = UnsafeCast<JSPrimitiveWrapper>(value).value;
+    if (IsNumber(inner)) {
+      value = ToNumber(value);
+    } else if (Is<String>(inner)) {
+      value = ToString(value);
+    } else if (inner == TrueConstant() || inner == FalseConstant()) {
+      value = inner;
+    }
+  }
+  typeswitch (value) {
+    case (s: String): return QuoteJSONString(s);
+    case (n: Smi): return NumberToString(n);
+    case (h: HeapNumber): {
+      const d: float64 = h.value;
+      if (d - d != 0.0) {
+        return "null";
+      }
+      return NumberToString(h);
+    }
+    case (o: Oddball): {
+      if (o == NullConstant()) {
+        return "null";
+      }
+      if (o == TrueConstant()) {
+        return "true";
+      }
+      if (o == FalseConstant()) {
+        return "false";
+      }
+      return UndefinedConstant();
+    }
+    case (r: JSReceiver): {
+      if (IsCallable(r)) {
+        return UndefinedConstant();
+      }
+      if (Is<JSArray>(r)) {
+        return JsonSerializeArray(st, UnsafeCast<JSArray>(r), key);
+      }
+      return JsonSerializeObject(st, r, key);
+    }
+    case (Object): return UndefinedConstant();
+  }
+}
+
+// the members joined: `{a,b}` without a gap, else one per line at the indent
+macro JsonJoin(st: FixedArray, partial: JSArray, open: String, close: String, stepback: String): String {
+  const n: int32 = ArrayLengthInt(partial);
+  if (n == 0) {
+    return StringAdd(open, close);
+  }
+  const gap: String = JsonGap(st);
+  if (gap.length == 0) {
+    return Concat3(open, JoinList(partial, ","), close);
+  }
+  const indent: String = JsonIndent(st);
+  const separator: String = StringAdd(",\n", indent);
+  return Concat5(open, StringAdd("\n", indent), JoinList(partial, separator), StringAdd("\n", stepback), close);
+}
+
+transitioning builtin JsonSerializeObject(st: FixedArray, value: JSReceiver, key: Object): String {
+  JsonEnter(st, value, key);
+  const stepback: String = JsonIndent(st);
+  st.objects[2] = StringAdd(stepback, JsonGap(st));
+  let keys: JSArray = AllocateJSArray(0, 0, false);
+  if (st.objects[4] == UndefinedConstant()) {
+    keys = OwnPropertyKeys(UnsafeCast<JSObject>(value), KeysEnumerableOnly() | KeysStrings());
+  } else {
+    keys = UnsafeCast<JSArray>(st.objects[4]);
+  }
+  const partial: JSArray = AllocateJSArray(0, 0, false);
+  let colon: String = ":";
+  if (JsonGap(st).length != 0) {
+    colon = ": ";
+  }
+  let i: int32 = 0;
+  while (i < ArrayLengthInt(keys)) {
+    const p: String = UnsafeCast<String>(ListAt(keys, i));
+    const k: Name = ListKey(p);
+    const str: Object = JsonSerializeProperty(st, p, GetProperty(value, k), value);
+    if (str != UndefinedConstant()) {
+      ListPush(partial, Concat3(QuoteJSONString(p), colon, UnsafeCast<String>(str)));
+    }
+    i = i + 1;
+  }
+  const r: String = JsonJoin(st, partial, "{", "}", stepback);
+  JsonLeave(st);
+  st.objects[2] = stepback;
+  return r;
+}
+
+transitioning builtin JsonSerializeArray(st: FixedArray, value: JSArray, key: Object): String {
+  JsonEnter(st, value, key);
+  const stepback: String = JsonIndent(st);
+  st.objects[2] = StringAdd(stepback, JsonGap(st));
+  const partial: JSArray = AllocateJSArray(0, 0, false);
+  const n: int32 = LengthOfArrayLike(value);
+  let i: int32 = 0;
+  while (i < n) {
+    const str: Object = JsonSerializeProperty(st, SmiTag(i), GetElement(value, i), value);
+    if (str == UndefinedConstant()) {
+      ListPush(partial, "null");
+    } else {
+      ListPush(partial, str);
+    }
+    i = i + 1;
+  }
+  const r: String = JsonJoin(st, partial, "[", "]", stepback);
+  JsonLeave(st);
+  st.objects[2] = stepback;
+  return r;
+}
+
+// the property list of a replacer array: strings, numbers and their wrappers as strings, each once
+transitioning macro JsonPropertyList(replacer: JSArray): JSArray {
+  const list: JSArray = AllocateJSArray(0, 0, false);
+  const n: int32 = LengthOfArrayLike(replacer);
+  let i: int32 = 0;
+  while (i < n) {
+    const v: Object = GetElement(replacer, i);
+    let item: Object = UndefinedConstant();
+    if (Is<String>(v)) {
+      item = v;
+    } else if (IsNumber(v)) {
+      item = ToString(v);
+    } else if (Is<JSPrimitiveWrapper>(v)) {
+      const inner: Object = UnsafeCast<JSPrimitiveWrapper>(v).value;
+      if (Is<String>(inner) || IsNumber(inner)) {
+        item = ToString(v);
+      }
+    }
+    if (item != UndefinedConstant() && !ListHasKey(list, Internalize(UnsafeCast<String>(item)))) {
+      ListPush(list, Internalize(UnsafeCast<String>(item)));
+    }
+    i = i + 1;
+  }
+  return list;
+}
+
+// JSON.stringify(value, replacer, space)
+transitioning builtin JSONStringify(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const value: Object = GetArgument(argc, argv, 0);
+  const replacer: Object = GetArgument(argc, argv, 1);
+  let space: Object = GetArgument(argc, argv, 2);
+  const st: FixedArray = new FixedArray{length: 6};
+  st.objects[0] = AllocateJSArray(0, 0, false);
+  st.objects[1] = AllocateJSArray(0, 0, false);
+  st.objects[2] = EmptyStringConstant();
+  st.objects[3] = EmptyStringConstant();
+  st.objects[4] = UndefinedConstant();
+  st.objects[5] = UndefinedConstant();
+  if (Is<JSReceiver>(replacer)) {
+    if (IsCallable(replacer)) {
+      st.objects[5] = replacer;
+    } else if (Is<JSArray>(replacer)) {
+      st.objects[4] = JsonPropertyList(UnsafeCast<JSArray>(replacer));
+    }
+  }
+  if (Is<JSPrimitiveWrapper>(space)) {
+    const inner: Object = UnsafeCast<JSPrimitiveWrapper>(space).value;
+    if (IsNumber(inner)) {
+      space = ToNumber(space);
+    } else if (Is<String>(inner)) {
+      space = ToString(space);
+    }
+  }
+  if (IsNumber(space)) {
+    let n: int32 = ToIntegerClamped(space);
+    if (n > 10) {
+      n = 10;
+    }
+    if (n > 0) {
+      st.objects[3] = Spaces(n);
+    }
+  } else if (Is<String>(space)) {
+    const s: String = UnsafeCast<String>(space);
+    if (s.length > 10) {
+      st.objects[3] = SubString(s, 0, 10);
+    } else {
+      st.objects[3] = s;
+    }
+  }
+  const wrapper: JSObject = AllocateEmptyObject();
+  AddDataProperty(wrapper, EmptyStringConstant(), value, 0);
+  return JsonSerializeProperty(st, EmptyStringConstant(), value, wrapper);
+}
+
+// ---------------------------------------------------------------- parse
+// the parser's state: slot 0 the flat text, slot 1 the position (a Smi)
+macro JsonText(ps: FixedArray): String {
+  return UnsafeCast<String>(ps.objects[0]);
+}
+macro JsonPos(ps: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(ps.objects[1]));
+}
+macro SetJsonPos(ps: FixedArray, p: int32): void {
+  ps.objects[1] = SmiTag(p);
+}
+
+// V8's JsonToken of a character: 0 the end, 1 STRING, 2 NUMBER, 3 LBRACE, 4 RBRACE, 5 LBRACK, 6 RBRACK, 7 TRUE,
+// 8 FALSE, 9 NULL, 10 COLON, 11 COMMA, 12 ILLEGAL
+macro JsonTokenOf(c: int32): int32 {
+  if (c == 34) {
+    return 1;
+  }
+  if (c == 45 || (c >= 48 && c <= 57)) {
+    return 2;
+  }
+  if (c == 123) {
+    return 3;
+  }
+  if (c == 125) {
+    return 4;
+  }
+  if (c == 91) {
+    return 5;
+  }
+  if (c == 93) {
+    return 6;
+  }
+  if (c == 116) {
+    return 7;
+  }
+  if (c == 102) {
+    return 8;
+  }
+  if (c == 110) {
+    return 9;
+  }
+  if (c == 58) {
+    return 10;
+  }
+  if (c == 44) {
+    return 11;
+  }
+  return 12;
+}
+
+// the token at the position after whitespace (the position moved past the whitespace)
+macro JsonPeek(ps: FixedArray): int32 {
+  const s: String = JsonText(ps);
+  let p: int32 = JsonPos(ps);
+  while (p < s.length) {
+    const c: int32 = SeqCharAt(s, p);
+    if (c != 32 && c != 9 && c != 10 && c != 13) {
+      SetJsonPos(ps, p);
+      return JsonTokenOf(c);
+    }
+    p = p + 1;
+  }
+  SetJsonPos(ps, p);
+  return 0;
+}
+
+// the messages a caller gives ReportUnexpectedToken (V8's MessageTemplates; 0: none, the token decides)
+macro JsonMessageText(message: int32): String {
+  if (message == 1) {
+    return "Expected property name or '}'";
+  }
+  if (message == 2) {
+    return "Expected ',' or ']' after array element";
+  }
+  if (message == 3) {
+    return "Expected ',' or '}' after property value";
+  }
+  if (message == 4) {
+    return "Expected ':' after property name";
+  }
+  if (message == 5) {
+    return "Expected double-quoted property name";
+  }
+  if (message == 6) {
+    return "Exponent part is missing a number";
+  }
+  if (message == 7) {
+    return "Unterminated string";
+  }
+  if (message == 8) {
+    return "Bad control character in string literal";
+  }
+  if (message == 9) {
+    return "Bad escaped character";
+  }
+  if (message == 10) {
+    return "Bad Unicode escape";
+  }
+  if (message == 11) {
+    return "No number after minus sign";
+  }
+  if (message == 12) {
+    return "Unexpected non-whitespace character after JSON";
+  }
+  return "Unterminated fractional number";
+}
+
+// " at position p (line l column c)": lines counted as V8 counts them (\r\n is one line break)
+macro JsonPositionText(s: String, pos: int32): String {
+  let line: int32 = 1;
+  let lineStart: int32 = 0;
+  let i: int32 = 0;
+  while (i < pos) {
+    let c: int32 = SeqCharAt(s, i);
+    if (c == 13 && i < pos - 1 && SeqCharAt(s, i + 1) == 10) {
+      i = i + 1;
+      c = 10;
+    }
+    if (c == 13 || c == 10) {
+      line = line + 1;
+      lineStart = i + 1;
+    }
+    i = i + 1;
+  }
+  return Concat5(" at position ", Int32ToString(pos), Concat3(" (line ", Int32ToString(line), " column "), Int32ToString(pos - lineStart + 1), ")");
+}
+
+// whether the text is one V8 names whole: what JSON.parse of undefined, NaN, Infinity or an object gets
+macro JsonIsSpecialString(s: String): bool {
+  return StringEqual(s, "undefined") || StringEqual(s, "NaN") || StringEqual(s, "Infinity") || StringEqual(s, "[object Object]");
+}
+
+// JsonParser::ReportUnexpectedToken: a SyntaxError with V8's message for the token at the position (or the caller's)
+builtin JsonReportUnexpectedToken(ps: FixedArray, token: int32, message: int32): never {
+  const s: String = JsonText(ps);
+  const pos: int32 = JsonPos(ps);
+  if (message != 0) {
+    if (message == 12) {
+      ThrowSyntaxError(StringAdd(JsonMessageText(message), JsonPositionText(s, pos)));
+    }
+    ThrowSyntaxError(Concat3(JsonMessageText(message), " in JSON", JsonPositionText(s, pos)));
+  }
+  if (token == 0) {
+    ThrowSyntaxError("Unexpected end of JSON input");
+  }
+  if (token == 2) {
+    ThrowSyntaxError(StringAdd("Unexpected number in JSON", JsonPositionText(s, pos)));
+  }
+  if (token == 1) {
+    ThrowSyntaxError(StringAdd("Unexpected string in JSON", JsonPositionText(s, pos)));
+  }
+  if (JsonIsSpecialString(s)) {
+    ThrowSyntaxError(Concat3("\"", s, "\" is not valid JSON"));
+  }
+  const c: String = Concat3("Unexpected token '", StringFromCharCode(SeqCharAt(s, pos)), "', ");
+  const n: int32 = s.length;
+  if (n < 21) {
+    ThrowSyntaxError(Concat5(c, "\"", s, "\" is not valid JSON", ""));
+  }
+  if (pos < 10) {
+    ThrowSyntaxError(Concat5(c, "\"", SubString(s, 0, pos + 10), "\"... is not valid JSON", ""));
+  }
+  if (pos < n - 10) {
+    ThrowSyntaxError(Concat5(c, "...\"", SubString(s, pos - 10, pos + 10), "\"... is not valid JSON", ""));
+  }
+  ThrowSyntaxError(Concat5(c, "...\"", SubString(s, pos - 10, n), "\" is not valid JSON", ""));
+}
+
+macro IsJsonDigit(s: String, p: int32): bool {
+  if (p >= s.length) {
+    return false;
+  }
+  const c: int32 = SeqCharAt(s, p);
+  return c >= 48 && c <= 57;
+}
+macro SkipJsonDigits(s: String, p0: int32): int32 {
+  let p: int32 = p0;
+  while (IsJsonDigit(s, p)) {
+    p = p + 1;
+  }
+  return p;
+}
+macro JsonFail(ps: FixedArray, p: int32, token: int32, message: int32): never {
+  SetJsonPos(ps, p);
+  JsonReportUnexpectedToken(ps, token, message);
+}
+
+// a number at the position (its first character a minus or a digit)
+builtin JsonParseNumber(ps: FixedArray): Object {
+  const s: String = JsonText(ps);
+  const start: int32 = JsonPos(ps);
+  let p: int32 = start;
+  if (SeqCharAt(s, p) == 45) {
+    p = p + 1;
+  }
+  if (p < s.length && SeqCharAt(s, p) == 48) {
+    p = p + 1;
+    if (IsJsonDigit(s, p)) {
+      JsonFail(ps, p, 2, 0);
+    }
+  } else {
+    if (!IsJsonDigit(s, p)) {
+      JsonFail(ps, p, 12, 11);
+    }
+    p = SkipJsonDigits(s, p);
+  }
+  if (p < s.length && SeqCharAt(s, p) == 46) {
+    p = p + 1;
+    if (!IsJsonDigit(s, p)) {
+      JsonFail(ps, p, 12, 13);
+    }
+    p = SkipJsonDigits(s, p);
+  }
+  if (p < s.length && (SeqCharAt(s, p) | 32) == 101) {
+    p = p + 1;
+    if (p < s.length && (SeqCharAt(s, p) == 43 || SeqCharAt(s, p) == 45)) {
+      p = p + 1;
+    }
+    if (!IsJsonDigit(s, p)) {
+      JsonFail(ps, p, 12, 6);
+    }
+    p = SkipJsonDigits(s, p);
+  }
+  SetJsonPos(ps, p);
+  return StringToNumber(SubString(s, start, p));
+}
+
+// the value of a hex digit, or -1
+macro JsonHexValue(c: int32): int32 {
+  if (c >= 48 && c <= 57) {
+    return c - 48;
+  }
+  const l: int32 = c | 32;
+  if (l >= 97 && l <= 102) {
+    return l - 87;
+  }
+  return -1;
+}
+
+// a string's contents (the position just after its opening quote), escapes decoded; the position after its closing
+// quote
+builtin JsonScanString(ps: FixedArray): String {
+  const s: String = JsonText(ps);
+  let p: int32 = JsonPos(ps);
+  let r: String = EmptyStringConstant();
+  let chunk: int32 = p;
+  while (true) {
+    if (p >= s.length) {
+      JsonFail(ps, p, 12, 7);
+    }
+    const c: int32 = SeqCharAt(s, p);
+    if (c == 34) {
+      SetJsonPos(ps, p + 1);
+      return StringAdd(r, SubString(s, chunk, p));
+    }
+    if (c == 92) {
+      r = StringAdd(r, SubString(s, chunk, p));
+      p = p + 1;
+      if (p >= s.length) {
+        JsonFail(ps, p, 0, 0);
+      }
+      const e: int32 = SeqCharAt(s, p);
+      let u: int32 = -1;
+      if (e == 34 || e == 92 || e == 47) {
+        u = e;
+      } else if (e == 98) {
+        u = 8;
+      } else if (e == 102) {
+        u = 12;
+      } else if (e == 110) {
+        u = 10;
+      } else if (e == 114) {
+        u = 13;
+      } else if (e == 116) {
+        u = 9;
+      } else if (e == 117) {
+        u = 0;
+        let k: int32 = 1;
+        while (k <= 4) {
+          if (p + k >= s.length) {
+            JsonFail(ps, p + k, 12, 10);
+          }
+          const h: int32 = JsonHexValue(SeqCharAt(s, p + k));
+          if (h < 0) {
+            JsonFail(ps, p + k, 12, 10);
+          }
+          u = u * 16 + h;
+          k = k + 1;
+        }
+        p = p + 4;
+      } else {
+        JsonFail(ps, p, 12, 9);
+      }
+      r = StringAdd(r, StringFromCharCode(u));
+      p = p + 1;
+      chunk = p;
+    } else if (c < 32) {
+      JsonFail(ps, p, 12, 8);
+    } else {
+      p = p + 1;
+    }
+  }
+}
+
+// a literal (true, false, null) whose first character is at the position
+builtin JsonScanLiteral(ps: FixedArray, literal: String): void {
+  const s: String = JsonText(ps);
+  let p: int32 = JsonPos(ps) + 1;
+  let i: int32 = 1;
+  while (i < literal.length) {
+    if (p >= s.length) {
+      JsonFail(ps, p, 0, 0);
+    }
+    const c: int32 = SeqCharAt(s, p);
+    if (c != SeqCharAt(literal, i)) {
+      JsonFail(ps, p, JsonTokenOf(c), 0);
+    }
+    p = p + 1;
+    i = i + 1;
+  }
+  SetJsonPos(ps, p);
+}
+
+transitioning builtin JsonParseValue(ps: FixedArray): Object {
+  const t: int32 = JsonPeek(ps);
+  if (t == 1) {
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    return JsonScanString(ps);
+  }
+  if (t == 2) {
+    return JsonParseNumber(ps);
+  }
+  if (t == 3) {
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    return JsonParseObject(ps);
+  }
+  if (t == 5) {
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    return JsonParseArray(ps);
+  }
+  if (t == 7) {
+    JsonScanLiteral(ps, "true");
+    return TrueConstant();
+  }
+  if (t == 8) {
+    JsonScanLiteral(ps, "false");
+    return FalseConstant();
+  }
+  if (t == 9) {
+    JsonScanLiteral(ps, "null");
+    return NullConstant();
+  }
+  JsonReportUnexpectedToken(ps, t, 0);
+}
+
+transitioning builtin JsonParseObject(ps: FixedArray): Object {
+  const o: JSObject = AllocateEmptyObject();
+  let t: int32 = JsonPeek(ps);
+  if (t == 4) {
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    return o;
+  }
+  if (t != 1) {
+    JsonReportUnexpectedToken(ps, t, 1);
+  }
+  while (true) {
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    const key: String = Internalize(JsonScanString(ps));
+    t = JsonPeek(ps);
+    if (t != 10) {
+      JsonReportUnexpectedToken(ps, t, 4);
+    }
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    const v: Object = JsonParseValue(ps);
+    DefineDataProperty(o, key, v, 0);
+    t = JsonPeek(ps);
+    if (t == 4) {
+      SetJsonPos(ps, JsonPos(ps) + 1);
+      return o;
+    }
+    if (t != 11) {
+      JsonReportUnexpectedToken(ps, t, 3);
+    }
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    t = JsonPeek(ps);
+    if (t != 1) {
+      JsonReportUnexpectedToken(ps, t, 5);
+    }
+  }
+}
+
+transitioning builtin JsonParseArray(ps: FixedArray): Object {
+  const a: JSArray = AllocateJSArray(0, 0, false);
+  let t: int32 = JsonPeek(ps);
+  if (t == 6) {
+    SetJsonPos(ps, JsonPos(ps) + 1);
+    return a;
+  }
+  while (true) {
+    ListPush(a, JsonParseValue(ps));
+    t = JsonPeek(ps);
+    if (t == 6) {
+      SetJsonPos(ps, JsonPos(ps) + 1);
+      return a;
+    }
+    if (t != 11) {
+      JsonReportUnexpectedToken(ps, t, 2);
+    }
+    SetJsonPos(ps, JsonPos(ps) + 1);
+  }
+}
+
+// InternalizeJSONProperty(holder, name, reviver): the value's own parts revived first (undefined deletes), then the
+// reviver called with the holder (node 22's third argument, the source text of a primitive, is left out: design-doc/01
+// §6)
+transitioning builtin JsonInternalize(holder: JSReceiver, name: String, reviver: Object): Object {
+  const val: Object = GetProperty(holder, ListKey(name));
+  if (Is<JSReceiver>(val)) {
+    const o: JSObject = UnsafeCast<JSObject>(val);
+    if (Is<JSArray>(o)) {
+      const n: int32 = LengthOfArrayLike(o);
+      let i: int32 = 0;
+      while (i < n) {
+        const e: Object = JsonInternalize(o, NumberToString(SmiTag(i)), reviver);
+        if (e == UndefinedConstant()) {
+          DeleteElement(o, i, false);
+        } else {
+          DefineDataElement(o, i, e, 0);
+        }
+        i = i + 1;
+      }
+    } else {
+      const keys: JSArray = OwnPropertyKeys(o, KeysEnumerableOnly() | KeysStrings());
+      let i: int32 = 0;
+      while (i < ArrayLengthInt(keys)) {
+        const p: String = UnsafeCast<String>(ListAt(keys, i));
+        const e: Object = JsonInternalize(o, p, reviver);
+        if (e == UndefinedConstant()) {
+          DeleteProperty(o, ListKey(p), false);
+        } else {
+          DefineDataProperty(o, ListKey(p), e, 0);
+        }
+        i = i + 1;
+      }
+    }
+  }
+  return Call2(reviver, holder, name, val);
+}
+
+// JSON.parse(text, reviver)
+transitioning builtin JSONParse(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const text: String = Flatten(ToString(GetArgument(argc, argv, 0)));
+  const reviver: Object = GetArgument(argc, argv, 1);
+  const ps: FixedArray = new FixedArray{length: 2};
+  ps.objects[0] = text;
+  ps.objects[1] = SmiTag(0);
+  const value: Object = JsonParseValue(ps);
+  const t: int32 = JsonPeek(ps);
+  if (t != 0) {
+    JsonReportUnexpectedToken(ps, t, 12);
+  }
+  if (!IsCallable(reviver)) {
+    return value;
+  }
+  const root: JSObject = AllocateEmptyObject();
+  AddDataProperty(root, EmptyStringConstant(), value, 0);
+  return JsonInternalize(root, EmptyStringConstant(), reviver);
+}

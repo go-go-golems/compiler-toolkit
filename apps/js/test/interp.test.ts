@@ -1,20 +1,11 @@
 // Step 2: the interpreter. Its oracle is node: a program interpreted from its imported bytecode prints what node
-// printed when the bytecode was captured.
+// printed when the bytecode was captured. The corpus programs, interpreted and with their functions compiled, are in
+// interp-ign-1 … 4 and interp-wasm-1 … 4.test.ts (interp-helpers.ts); this file has the interpreter's other tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Ign, ProfileRecorder, importProgram, parseConstant, parseListing, readProfile, translate, translateFunction, UnsupportedError, writeProfile } from '../src/index.ts';
-import { PROGRAMS, fixture } from './corpus.ts';
+import { Ign, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
+import { fixture } from './corpus.ts';
 import { interpret } from './interpret.ts';
-
-// with a feedback recorder (CTK-JS-014): recording changes nothing a program does, and its profile reads back as written
-for (const program of PROGRAMS)
-  test(`${program}: interpreted from node's bytecode (recording a profile), it prints what node printed`, () => {
-    const c = fixture(program);
-    let rec: ProfileRecorder | null = null;
-    assert.equal(interpret(c.listing, false, rt => (rec = ProfileRecorder.on(rt)), { source: c.source }).out, c.stdout);
-    const p = rec!.finish();
-    assert.deepEqual(readProfile(writeProfile(p)), p);
-  });
 
 test('sum.js: registers are gone, the loop is two block parameters', () => {
   const { module } = translate(importProgram(fixture('sum.js').listing));
@@ -63,12 +54,6 @@ test('a listing that does not show whether the program is strict code is refused
   assert.equal(importProgram(fixture('strict.js').listing).strict, true);
   assert.throws(() => importProgram(listing.replace(/^ - language_mode: .*\n/m, '')), /does not show whether the program is strict code/);
 });
-
-for (const program of PROGRAMS)
-  test(`${program}: with its functions compiled (WebAssembly), it still prints what node printed`, () => {
-    const c = fixture(program);
-    assert.equal(interpret(c.listing, 'wasm', undefined, { source: c.source }).out, c.stdout);
-  });
 
 test('compiled code runs first: the int32 version, and the generic version where it bails out', () => {
   // fib.js: the one call from the top level runs the int32 version, and so does the whole recursion under it

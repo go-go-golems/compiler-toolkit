@@ -1,0 +1,512 @@
+// collections.rtq — Map and Set (CTK-JS-011 design-doc/01 §4.3): V8's ordered hash tables (OrderedHashMap and
+// OrderedHashSet: chaining within buckets, entries in insertion order, deletion leaving a hole), rehashed into a new
+// table when full, the old one kept as a forwarding record so that a live iterator or forEach moves to the new table
+// with its index adjusted; keys compared by SameValueZero and hashed by kind, a receiver by its identity hash
+// (maps.rtq GetIdentityHash). The constructors, Map.prototype and Set.prototype, and their iterators.
+//
+// A table (base.rtq OrderedHashTable): slot 0 the live entries, 1 the deleted ones, 2 the buckets B (a power of 2), 3
+// the next table (undefined unless obsolete), B bucket heads (an entry index, or -1), then 2B entries of S slots: a
+// Map's (key, value, chain), a Set's (key, chain); a deleted entry's key and value are the_hole. An obsolete table's
+// slot 1 is the number of holes it removed (-1: it was cleared), their entry indices ascending after its buckets.
+
+extern macro JSMapMap(): Map;
+extern macro JSSetMap(): Map;
+extern macro MapIteratorMap(): Map;
+extern macro SetIteratorMap(): Map;
+
+// ---------------------------------------------------------------- tables
+macro TableBuckets(t: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(t.objects[2]));
+}
+macro TableLive(t: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(t.objects[0]));
+}
+macro TableUsed(t: FixedArray): int32 {
+  return SmiUntag(UnsafeCast<Smi>(t.objects[0])) + SmiUntag(UnsafeCast<Smi>(t.objects[1]));
+}
+// the slot of entry e's key (S slots an entry)
+macro EntryAt(t: FixedArray, e: int32, entrySize: int32): int32 {
+  return 4 + TableBuckets(t) + e * entrySize;
+}
+
+// a new empty table of `buckets` buckets and twice as many entries
+builtin AllocateOrderedHashTable(buckets: int32, entrySize: int32): FixedArray {
+  const n: int32 = 4 + buckets + 2 * buckets * entrySize;
+  const t: OrderedHashTable = new OrderedHashTable{length: n};
+  t.objects[0] = SmiTag(0);
+  t.objects[1] = SmiTag(0);
+  t.objects[2] = SmiTag(buckets);
+  t.objects[3] = UndefinedConstant();
+  let i: int32 = 4;
+  while (i < 4 + buckets) {
+    t.objects[i] = SmiTag(-1);
+    i = i + 1;
+  }
+  while (i < n) {
+    t.objects[i] = UndefinedConstant();
+    i = i + 1;
+  }
+  return t;
+}
+
+// SameValueZero
+macro SameValueZero(a: Object, b: Object): bool {
+  if (a == b) {
+    return true;
+  }
+  if (IsNumber(a) && IsNumber(b)) {
+    const x: float64 = NumberValue(a);
+    const y: float64 = NumberValue(b);
+    return x == y || (x != x && y != y);
+  }
+  if (Is<String>(a) && Is<String>(b)) {
+    return StringEqual(UnsafeCast<String>(a), UnsafeCast<String>(b));
+  }
+  return false;
+}
+
+// the hash of a key: a Smi's integer hash; a HeapNumber's of its halves (-0 as +0, every NaN one); a name's; an
+// oddball's of its kind; a receiver's identity hash
+builtin CollectionHash(key: Object): uint32 {
+  typeswitch (key) {
+    case (s: Smi): return IntegerHash(SmiUntag(s));
+    case (h: HeapNumber): {
+      const d: float64 = h.value;
+      if (d != d) {
+        return 1048573;
+      }
+      if (d == 0.0) {
+        return IntegerHash(0);
+      }
+      const bits: uint64 = Float64ToBits(d);
+      return IntegerHash(TruncateInt64ToInt32(Signed(bits ^ (bits >> 32))));
+    }
+    case (s: String): return StringHash(s);
+    case (y: Symbol): return y.hashField >> 2;
+    case (o: Oddball): return IntegerHash(o.kind + 7);
+    case (r: JSReceiver): return Uint32(GetIdentityHash(r));
+    case (HeapObject): return 0;
+  }
+}
+
+// the entry of a key, or -1
+builtin TableFindEntry(t: FixedArray, key: Object, entrySize: int32): int32 {
+  const b: int32 = Int32(CollectionHash(key) & Uint32(TableBuckets(t) - 1));
+  let e: int32 = SmiUntag(UnsafeCast<Smi>(t.objects[4 + b]));
+  while (e >= 0) {
+    const at: int32 = EntryAt(t, e, entrySize);
+    if (SameValueZero(t.objects[at], key)) {
+      return e;
+    }
+    e = SmiUntag(UnsafeCast<Smi>(t.objects[at + entrySize - 1]));
+  }
+  return -1;
+}
+
+// a Map's or a Set's table
+macro TableOf(holder: JSObject): FixedArray {
+  typeswitch (holder) {
+    case (m: JSMap): return UnsafeCast<FixedArray>(m.table);
+    case (s: JSSet): return UnsafeCast<FixedArray>(s.table);
+    case (JSObject): Abort(6);
+  }
+}
+macro SetTableOf(holder: JSObject, t: FixedArray): void {
+  typeswitch (holder) {
+    case (m: JSMap): {
+      m.table = t;
+    }
+    case (s: JSSet): {
+      s.table = t;
+    }
+    case (JSObject): Abort(6);
+  }
+}
+
+// the holder's table rehashed into a new one (twice the buckets unless at least half the entries are holes), the live
+// entries in order; the old table becomes a forwarding record (its holes' indices written over its entries, which are
+// read before they are overwritten: hole i is written at slot i of the entries, at or below the entry being read)
+builtin TableRehash(holder: JSObject, entrySize: int32): FixedArray {
+  const old: FixedArray = TableOf(holder);
+  const buckets: int32 = TableBuckets(old);
+  let newBuckets: int32 = buckets * 2;
+  if (SmiUntag(UnsafeCast<Smi>(old.objects[1])) >= buckets) {
+    newBuckets = buckets;
+  }
+  const t: FixedArray = AllocateOrderedHashTable(newBuckets, entrySize);
+  const used: int32 = TableUsed(old);
+  let holes: int32 = 0;
+  let live: int32 = 0;
+  let e: int32 = 0;
+  while (e < used) {
+    const at: int32 = EntryAt(old, e, entrySize);
+    const key: Object = old.objects[at];
+    if (key == TheHoleConstant()) {
+      old.objects[4 + buckets + holes] = SmiTag(e);
+      holes = holes + 1;
+    } else {
+      const to: int32 = EntryAt(t, live, entrySize);
+      const b: int32 = Int32(CollectionHash(key) & Uint32(newBuckets - 1));
+      t.objects[to] = key;
+      if (entrySize == 3) {
+        t.objects[to + 1] = old.objects[at + 1];
+      }
+      t.objects[to + entrySize - 1] = t.objects[4 + b];
+      t.objects[4 + b] = SmiTag(live);
+      live = live + 1;
+    }
+    e = e + 1;
+  }
+  t.objects[0] = SmiTag(live);
+  old.objects[1] = SmiTag(holes);
+  old.objects[3] = t;
+  SetTableOf(holder, t);
+  return t;
+}
+
+// add (or, for a Map, replace the value of) a key; -0 becomes +0
+builtin TableAdd(holder: JSObject, key0: Object, value: Object, entrySize: int32): void {
+  let key: Object = key0;
+  if (Is<HeapNumber>(key) && UnsafeCast<HeapNumber>(key).value == 0.0) {
+    key = SmiTag(0);
+  }
+  let t: FixedArray = TableOf(holder);
+  const found: int32 = TableFindEntry(t, key, entrySize);
+  if (found >= 0) {
+    if (entrySize == 3) {
+      t.objects[EntryAt(t, found, entrySize) + 1] = value;
+    }
+    return;
+  }
+  if (TableUsed(t) >= 2 * TableBuckets(t)) {
+    t = TableRehash(holder, entrySize);
+  }
+  const hash: uint32 = CollectionHash(key);
+  const e: int32 = TableUsed(t);
+  const at: int32 = EntryAt(t, e, entrySize);
+  const b: int32 = 4 + Int32(hash & Uint32(TableBuckets(t) - 1));
+  t.objects[at] = key;
+  if (entrySize == 3) {
+    t.objects[at + 1] = value;
+  }
+  t.objects[at + entrySize - 1] = t.objects[b];
+  t.objects[b] = SmiTag(e);
+  t.objects[0] = SmiTag(TableLive(t) + 1);
+}
+
+// delete a key: its entry becomes a hole (its chain kept, so that later entries of the bucket stay reachable)
+builtin TableDelete(holder: JSObject, key: Object, entrySize: int32): bool {
+  const t: FixedArray = TableOf(holder);
+  const e: int32 = TableFindEntry(t, key, entrySize);
+  if (e < 0) {
+    return false;
+  }
+  const at: int32 = EntryAt(t, e, entrySize);
+  t.objects[at] = TheHoleConstant();
+  if (entrySize == 3) {
+    t.objects[at + 1] = TheHoleConstant();
+  }
+  t.objects[0] = SmiTag(TableLive(t) - 1);
+  t.objects[1] = SmiTag(SmiUntag(UnsafeCast<Smi>(t.objects[1])) + 1);
+  return true;
+}
+
+// clear: a new empty table; the old one forwards to it, marked cleared
+builtin TableClear(holder: JSObject, entrySize: int32): void {
+  const old: FixedArray = TableOf(holder);
+  const t: FixedArray = AllocateOrderedHashTable(2, entrySize);
+  old.objects[1] = SmiTag(-1);
+  old.objects[3] = t;
+  SetTableOf(holder, t);
+}
+
+// ---------------------------------------------------------------- iteration
+// the next live entry of an iterator (its table followed to the live one first, its index adjusted), or -1 when done
+// (the iterator then stays done); the iterator's table is the entry's
+builtin CollectionIteratorStep(it: JSCollectionIterator, entrySize: int32): int32 {
+  if (it.table == UndefinedConstant()) {
+    return -1;
+  }
+  let t: FixedArray = UnsafeCast<FixedArray>(it.table);
+  let index: int32 = SmiUntag(it.index);
+  while (t.objects[3] != UndefinedConstant()) {
+    const removed: int32 = SmiUntag(UnsafeCast<Smi>(t.objects[1]));
+    if (removed < 0) {
+      index = 0;
+    } else {
+      const base: int32 = 4 + TableBuckets(t);
+      let below: int32 = 0;
+      while (below < removed && SmiUntag(UnsafeCast<Smi>(t.objects[base + below])) < index) {
+        below = below + 1;
+      }
+      index = index - below;
+    }
+    t = UnsafeCast<FixedArray>(t.objects[3]);
+  }
+  it.table = t;
+  const used: int32 = TableUsed(t);
+  while (index < used) {
+    if (t.objects[EntryAt(t, index, entrySize)] != TheHoleConstant()) {
+      it.index = SmiTag(index + 1);
+      return index;
+    }
+    index = index + 1;
+  }
+  it.table = UndefinedConstant();
+  it.index = SmiTag(index);
+  return -1;
+}
+
+builtin NewCollectionIterator(map: Map, table: Object, kind: int32): JSCollectionIterator {
+  const o: JSObject = AllocateFromMap(map);
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = EmptyFixedArrayConstant();
+  const it: JSCollectionIterator = UnsafeCast<JSCollectionIterator>(o);
+  it.table = table;
+  it.index = SmiTag(0);
+  it.kind = SmiTag(kind);
+  return it;
+}
+
+// an iterator's `next`: the entry's key, value or [key, value]
+transitioning macro CollectionIteratorNext(receiver: Object, map: Map, entrySize: int32, method: String): Object {
+  if (!Is<JSCollectionIterator>(receiver) || UnsafeCast<JSObject>(receiver).map != map) deferred {
+    ThrowTypeError(Concat5("Method ", method, " called on incompatible receiver ", ToStringForMessage(receiver), ""));
+  }
+  const it: JSCollectionIterator = UnsafeCast<JSCollectionIterator>(receiver);
+  const e: int32 = CollectionIteratorStep(it, entrySize);
+  if (e < 0) {
+    return IterResult(UndefinedConstant(), true);
+  }
+  const t: FixedArray = UnsafeCast<FixedArray>(it.table);
+  const at: int32 = EntryAt(t, e, entrySize);
+  const key: Object = t.objects[at];
+  const value: Object = t.objects[at + entrySize - 2];
+  const kind: int32 = SmiUntag(it.kind);
+  if (kind == 0) {
+    return IterResult(key, false);
+  }
+  if (kind == 1) {
+    return IterResult(value, false);
+  }
+  const pair: JSArray = AllocateJSArray(2, 2, false);
+  JSStoreLiteralElement(pair, 0, key);
+  JSStoreLiteralElement(pair, 1, value);
+  return IterResult(pair, false);
+}
+
+transitioning builtin MapIteratorPrototypeNext(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return CollectionIteratorNext(receiver, MapIteratorMap(), 3, "Map Iterator.prototype.next");
+}
+transitioning builtin SetIteratorPrototypeNext(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return CollectionIteratorNext(receiver, SetIteratorMap(), 2, "Set Iterator.prototype.next");
+}
+
+// forEach(callback, thisArg): callback(value, key, collection) for each entry, entries added meanwhile included
+transitioning macro CollectionForEach(holder: JSObject, argc: int32, argv: int32, entrySize: int32): Object {
+  const callback: Object = GetArgument(argc, argv, 0);
+  const thisArg: Object = GetArgument(argc, argv, 1);
+  if (!IsCallable(callback)) deferred {
+    ThrowTypeError(StringAdd(BuiltinValueText(callback), " is not a function"));
+  }
+  const it: JSCollectionIterator = NewCollectionIterator(MapIteratorMap(), TableOf(holder), 2);
+  while (true) {
+    const e: int32 = CollectionIteratorStep(it, entrySize);
+    if (e < 0) {
+      return UndefinedConstant();
+    }
+    const t: FixedArray = UnsafeCast<FixedArray>(it.table);
+    const at: int32 = EntryAt(t, e, entrySize);
+    Call3(callback, thisArg, t.objects[at + entrySize - 2], t.objects[at], holder);
+  }
+}
+
+// ---------------------------------------------------------------- the constructors
+// a value as V8's built-ins name it in a message: `number 5`, `string "a"`, `object` for an object
+transitioning macro BuiltinValueText(x: Object): String {
+  typeswitch (x) {
+    case (s: String): return Concat3("string \"", s, "\"");
+    case (JSReceiver): {
+      if (IsCallable(x)) {
+        return ToStringForMessage(x);
+      }
+      return "object";
+    }
+    case (Object): {
+      if (x == UndefinedConstant() || x == NullConstant()) {
+        return ToStringForMessage(x);
+      }
+      return Concat3(Typeof(x), " ", ToStringForMessage(x));
+    }
+  }
+}
+
+// the entries of an iterable added to a new Map or Set through its `set` or `add` (read once), as the constructors
+// of ECMA-262 §24.1.1.1 and §24.2.1.1 do; the iterator closed when an add throws
+transitioning macro AddEntriesFromIterable(target: JSObject, iterable: Object, adderName: String, pairs: bool): void {
+  const adder: Object = GetProperty(target, adderName);
+  if (!IsCallable(adder)) deferred {
+    ThrowTypeError(Concat5("'", ToStringForMessage(adder), "' returned for property '", adderName, "' of object '#<Object>' is not a function"));
+  }
+  const method: Object = GetProperty(iterable, SymbolIterator());
+  if (!IsCallable(method)) deferred {
+    ThrowTypeError(StringAdd(BuiltinValueText(iterable), " is not iterable (cannot read property Symbol(Symbol.iterator))"));
+  }
+  const it: Object = GetIteratorFromMethod(iterable, method);
+  const next: Object = GetProperty(it, "next");
+  while (true) {
+    const r: Object = Call0(next, it);
+    if (!Is<JSReceiver>(r)) deferred {
+      ThrowTypeError(Concat3("Iterator result ", ToStringForMessage(r), " is not an object"));
+    }
+    if (ToBoolean(GetProperty(r, "done"))) {
+      return;
+    }
+    const item: Object = GetProperty(r, "value");
+    try {
+      if (pairs) {
+        if (!Is<JSReceiver>(item)) deferred {
+          ThrowTypeError(Concat3("Iterator value ", ToStringForMessage(item), " is not an entry object"));
+        }
+        Call2(adder, target, GetElement(item, 0), GetElement(item, 1));
+      } else {
+        Call1(adder, target, item);
+      }
+    } catch (e: Object) {
+      IteratorCloseOnThrow(it);
+      Throw(e);
+    }
+  }
+}
+
+transitioning builtin MapConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget == UndefinedConstant()) deferred {
+    ThrowTypeError("Constructor Map requires 'new'");
+  }
+  const o: JSObject = AllocateFromMap(JSMapMap());
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = EmptyFixedArrayConstant();
+  const m: JSMap = UnsafeCast<JSMap>(o);
+  m.table = AllocateOrderedHashTable(2, 3);
+  const iterable: Object = GetArgument(argc, argv, 0);
+  if (iterable != UndefinedConstant() && iterable != NullConstant()) {
+    AddEntriesFromIterable(m, iterable, "set", true);
+  }
+  return m;
+}
+
+transitioning builtin SetConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget == UndefinedConstant()) deferred {
+    ThrowTypeError("Constructor Set requires 'new'");
+  }
+  const o: JSObject = AllocateFromMap(JSSetMap());
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = EmptyFixedArrayConstant();
+  const s: JSSet = UnsafeCast<JSSet>(o);
+  s.table = AllocateOrderedHashTable(2, 2);
+  const iterable: Object = GetArgument(argc, argv, 0);
+  if (iterable != UndefinedConstant() && iterable != NullConstant()) {
+    AddEntriesFromIterable(s, iterable, "add", false);
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------- Map.prototype
+transitioning macro ThisMap(receiver: Object, method: String): JSMap {
+  if (!Is<JSMap>(receiver)) deferred {
+    ThrowTypeError(Concat5("Method Map.prototype.", method, " called on incompatible receiver ", ReceiverTextForMethod(receiver), ""));
+  }
+  return UnsafeCast<JSMap>(receiver);
+}
+transitioning macro ThisSet(receiver: Object, method: String): JSSet {
+  if (!Is<JSSet>(receiver)) deferred {
+    ThrowTypeError(Concat5("Method Set.prototype.", method, " called on incompatible receiver ", ReceiverTextForMethod(receiver), ""));
+  }
+  return UnsafeCast<JSSet>(receiver);
+}
+// a receiver in "called on incompatible receiver": an array as [object Array], another object as #<Object>
+transitioning macro ReceiverTextForMethod(x: Object): String {
+  if (Is<JSArray>(x)) {
+    return "[object Array]";
+  }
+  return ToStringForMessage(x);
+}
+
+transitioning builtin MapPrototypeGet(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const m: JSMap = ThisMap(receiver, "get");
+  const t: FixedArray = UnsafeCast<FixedArray>(m.table);
+  const e: int32 = TableFindEntry(t, GetArgument(argc, argv, 0), 3);
+  if (e < 0) {
+    return UndefinedConstant();
+  }
+  return t.objects[EntryAt(t, e, 3) + 1];
+}
+transitioning builtin MapPrototypeSet(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const m: JSMap = ThisMap(receiver, "set");
+  TableAdd(m, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), 3);
+  return m;
+}
+transitioning builtin MapPrototypeHas(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const m: JSMap = ThisMap(receiver, "has");
+  return SelectBooleanConstant(TableFindEntry(UnsafeCast<FixedArray>(m.table), GetArgument(argc, argv, 0), 3) >= 0);
+}
+transitioning builtin MapPrototypeDelete(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const m: JSMap = ThisMap(receiver, "delete");
+  return SelectBooleanConstant(TableDelete(m, GetArgument(argc, argv, 0), 3));
+}
+transitioning builtin MapPrototypeClear(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  TableClear(ThisMap(receiver, "clear"), 3);
+  return UndefinedConstant();
+}
+transitioning builtin MapPrototypeForEach(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return CollectionForEach(ThisMap(receiver, "forEach"), argc, argv, 3);
+}
+transitioning builtin MapPrototypeSize(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSMap>(receiver)) deferred {
+    ThrowTypeError(Concat3("Method get Map.prototype.size called on incompatible receiver ", ReceiverTextForMethod(receiver), ""));
+  }
+  return SmiTag(TableLive(UnsafeCast<FixedArray>(UnsafeCast<JSMap>(receiver).table)));
+}
+transitioning builtin MapPrototypeKeys(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewCollectionIterator(MapIteratorMap(), ThisMap(receiver, "keys").table, 0);
+}
+transitioning builtin MapPrototypeValues(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewCollectionIterator(MapIteratorMap(), ThisMap(receiver, "values").table, 1);
+}
+transitioning builtin MapPrototypeEntries(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewCollectionIterator(MapIteratorMap(), ThisMap(receiver, "entries").table, 2);
+}
+
+// ---------------------------------------------------------------- Set.prototype
+transitioning builtin SetPrototypeAdd(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: JSSet = ThisSet(receiver, "add");
+  TableAdd(s, GetArgument(argc, argv, 0), UndefinedConstant(), 2);
+  return s;
+}
+transitioning builtin SetPrototypeHas(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: JSSet = ThisSet(receiver, "has");
+  return SelectBooleanConstant(TableFindEntry(UnsafeCast<FixedArray>(s.table), GetArgument(argc, argv, 0), 2) >= 0);
+}
+transitioning builtin SetPrototypeDelete(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const s: JSSet = ThisSet(receiver, "delete");
+  return SelectBooleanConstant(TableDelete(s, GetArgument(argc, argv, 0), 2));
+}
+transitioning builtin SetPrototypeClear(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  TableClear(ThisSet(receiver, "clear"), 2);
+  return UndefinedConstant();
+}
+transitioning builtin SetPrototypeForEach(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return CollectionForEach(ThisSet(receiver, "forEach"), argc, argv, 2);
+}
+transitioning builtin SetPrototypeSize(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (!Is<JSSet>(receiver)) deferred {
+    ThrowTypeError(Concat3("Method get Set.prototype.size called on incompatible receiver ", ReceiverTextForMethod(receiver), ""));
+  }
+  return SmiTag(TableLive(UnsafeCast<FixedArray>(UnsafeCast<JSSet>(receiver).table)));
+}
+transitioning builtin SetPrototypeValues(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewCollectionIterator(SetIteratorMap(), ThisSet(receiver, "values").table, 1);
+}
+transitioning builtin SetPrototypeEntries(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewCollectionIterator(SetIteratorMap(), ThisSet(receiver, "entries").table, 2);
+}

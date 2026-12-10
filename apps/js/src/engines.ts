@@ -49,8 +49,10 @@ function optimizedOnce(p: WholeProgram): WholeProgram['ir'] {
 const irFor = (p: WholeProgram, optimize: boolean): WholeProgram['ir'] => (optimize ? optimizedOnce(p) : p.ir).clone();
 
 /** Run a whole program on an engine. `optimize` (default true) runs mid's optimizer first, once per program whatever
- * the engines: mid, Wasm and native take the same optimized functions (the native backend's own passes follow). */
-export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?: boolean } = {}): WholeRun {
+ * the engines: mid, Wasm and native take the same optimized functions (the native backend's own passes follow).
+ * `timeout` limits the native program's run, in ms (runNative's 60 s by default): a program it stops exits as a trap
+ * would, with a line on standard error that says so. */
+export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?: boolean; timeout?: number } = {}): WholeRun {
   const optimize = opts.optimize !== false;
   if (engine === 'mid') {
     const r = runWasi({ module: p.shell, ir: irFor(p, optimize), features: WASM3 });
@@ -87,8 +89,9 @@ export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?
     const so = join(work, 'program.so');
     // compileNative copies the functions it is given
     compileNative({ module: p.shell, ir: optimize ? optimizedOnce(p) : p.ir, features: WASM3 }, so, NATIVE_DIR);
-    const r = runNative(host, so, ['program']);
-    return { code: r.signal ? TRAP_EXIT : r.code, stdout: utf8(r.stdout), stderr: utf8(r.stderr) };
+    const r = runNative(host, so, ['program'], { timeout: opts.timeout });
+    const killed = r.signal ? `native: stopped by ${r.signal}${r.signal === 'SIGTERM' ? ' (the time limit)' : ''}\n` : '';
+    return { code: r.signal ? TRAP_EXIT : r.code, stdout: utf8(r.stdout), stderr: utf8(r.stderr) + killed };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

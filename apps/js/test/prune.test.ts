@@ -1,6 +1,6 @@
 // prune.test.ts — the built-in functions a whole program cannot reach, left out (src/prune.ts, CTK-JS-014). Whether the
-// programs still print node's output is whole.test.ts's and the stress suites' (they compile with pruning); this file
-// checks the analysis's own properties on the compiled module, without running it.
+// programs still print node's output is the whole-program files' (whole-helpers.ts) and the stress suite's (they
+// compile with pruning); this file checks the analysis's own properties on the compiled module, without running it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUILTIN_OBJECTS, builtinFunctionNames, compileWhole, importProgram, translate } from '../src/index.ts';
@@ -45,4 +45,13 @@ test('a keyed load whose key may be a string keeps every built-in', () => {
   const { p } = compile('strmethods');
   assert.match(p.pruned.keptAll ?? '', /a keyed load/);
   assert.equal(p.pruned.pruned, 0);
+});
+
+test('a well-known symbol reachable code names is a key: the methods under it stay (CTK-JS-011)', () => {
+  // regexpstrings.js calls replace, split and match with regular expressions: the String methods reach
+  // RegExp.prototype[@@replace] and the others through the symbol, a constant of the runtime's code, not a string
+  const { p } = compile('regexpstrings');
+  assert.equal(p.pruned.keptAll, null);
+  const kept = new Set(p.pruned.kept);
+  for (const k of ['@@replace', '@@split', '@@match']) for (const b of underKey(k)) assert.ok(kept.has(b), `${b} (key ${k})`);
 });

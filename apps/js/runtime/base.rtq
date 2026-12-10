@@ -29,6 +29,10 @@ class ConsOneByteString extends OneByteString { first: String; second: String; }
 class SeqTwoByteString extends TwoByteString { chars[length]: uint16; }
 class InternalizedTwoByteString extends SeqTwoByteString {}
 class ConsTwoByteString extends TwoByteString { first: String; second: String; }
+// a symbol (CTK-JS-011 design-doc/01 §4.1): its hash field set when it is made (bit 0 set, bit 1 clear, the hash in bits
+// 2 to 31); flags bit 0 private (never a key JavaScript sees), bit 1 well-known, bit 2 registered (Symbol.for);
+// description a String or undefined
+class Symbol extends Name { flags: int32; description: Object; }
 
 // ---------------------------------------------------------------- arrays
 @abstract class FixedArrayBase extends HeapObject { length: int32; }
@@ -77,6 +81,19 @@ class JSRegExp extends JSObject { data: Object; source: String; flags: Smi; }
 class JSArrayIterator extends JSObject { iterated: Object; nextIndex: Smi; kind: Smi; }
 // a string iterator (for-of over a string): by code points
 class JSStringIterator extends JSObject { string: String; nextIndex: Smi; }
+// Map and Set (CTK-JS-011 design-doc/01 §4.3): table an OrderedHashTable (collections.rtq), V8's ordered hash table:
+// slot 0 the live entries, 1 the deleted ones (in an obsolete table: the removed holes, or -1 when it was cleared), 2
+// the buckets B, 3 the next table (undefined unless obsolete), B bucket heads, then 2B entries (key, value, chain) of a
+// Map or (key, chain) of a Set in insertion order
+class OrderedHashTable extends FixedArray {}
+class JSMap extends JSObject { table: Object; }
+class JSSet extends JSObject { table: Object; }
+// an iterator of a Map or a Set (its map tells which: MapIteratorMap, SetIteratorMap): its table and index (following
+// forwarding records); table undefined once done; kind 0 keys, 1 values, 2 entries
+class JSCollectionIterator extends JSObject { table: Object; index: Smi; kind: Smi; }
+// the iterator of String.prototype.matchAll (CTK-JS-011 design-doc/01 §4.6): flags bit 0 global, bit 1 done, bit 2
+// unicode
+class JSRegExpStringIterator extends JSObject { regexp: Object; string: String; flags: Smi; }
 // a getter and a setter (each a callable or undefined): the value of an accessor property
 class AccessorPair extends HeapObject { getter: Object; setter: Object; }
 // a native accessor (CTK-JS-004 design-doc/01 §5.2): its id says which (NativeAccessorGet)

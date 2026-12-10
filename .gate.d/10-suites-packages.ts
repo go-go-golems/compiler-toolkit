@@ -77,8 +77,16 @@ const TESTS: TestSpec[] = [
   // GB on uu (j2955), 1189 s on bling (j2943), and a first job on uu stopped at the 20-minute timeout (j2942; checkpoint
   // r2930, 2026-12-09). Timeout 40: 365 tests, both modes in one job, measured about 19 minutes at 4 workers.
   // CTK-JS-013: 12 more (numbers-builtins, numbers-types, numbers-code, and numbers.js whole); 381/380 in r3188, and
-  // CTK-JS-TRACE-REPL's stages.test.ts (7)
-  { ws: 'apps/js', expect: { 'checks-off': at(388), 'checks-on': at(387) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
+  // CTK-JS-TRACE-REPL's stages.test.ts (7). CTK-JS-011: the library (Symbol, iteration, Map and Set, JSON, the URI
+  // functions, the string methods with regular expressions): 11 corpus programs whole (6 new, 5 that needed it),
+  // library-builtins.test.ts (2), the per-program tests of the six new programs; the long files split for the per-file
+  // runner (whole, interp, generic, the coverage count): 432/431 measured in r3286 (j3291, j3292); then whole-mid-k,
+  // whole-wasm-k, whole-native-k, a test per program and engine: 46 programs x 3 engines checks off (92 more), Wasm
+  // alone checks on (no change; the 13 mid and native files have one skipped test each, since node counts a file
+  // without tests as one passed); 524/431 in r3349. Merged with CTK-JS-014 (#57): its profile, guards, prune and
+  // guarded-* files (56 per mode in its j3330), prune.test.ts's symbol-key test (1), and profiles.js in the corpus
+  // (interp-ign, interp-wasm and import.test.ts one each per mode, whole on three engines checks off and Wasm on)
+  { ws: 'apps/js', expect: { 'checks-off': at(588), 'checks-on': at(493) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 19, timeout: 40, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
@@ -167,12 +175,10 @@ export default (g: GateConfig) => {
     // runtime/**: the rtq runtime the compiled columns lower (CTK-JS-003); the C compiler for their native code
     inputs: { own: ['package.json', 'src/**', 'runtime/**', 'ladder/**', 'tools/node22.*'], tools: ['node', ...NATIVE_TOOLS] },
     fetch: ['node-22.23.5', 'js-ladder'],
-    // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, fast-deep-equal prints
-    // node's output, and ms and picomatch with RegExp exec and test on CTK-JS-006's engine (gate r2918); the others
-    // need CTK-JS-006's library (JSON, Symbol, the string methods with regular expressions)
-    expect: { interp: at(7), mid: at(3), wasm: at(3), native: at(3) },
-    // the compiled columns of the other six rungs are known failures until CTK-JS-006; interp's minimum is every rung
-    failuresAllowed: "the compiled columns' failing rungs need CTK-JS-006's library (JSON, Symbol, regular expressions): the pass counts are the gate, interp's all seven rungs",
+    // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, and every rung prints node's
+    // output on each engine since CTK-JS-011's library (JSON for cookie, the string methods with regular expressions for
+    // semver and acorn, Symbol, Map and Set for React)
+    expect: { interp: at(7), mid: at(7), wasm: at(7), native: at(7) },
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

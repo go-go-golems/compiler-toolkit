@@ -739,32 +739,39 @@ transitioning builtin ArrayPrototypeSort(closure: Object, receiver: Object, newT
   return o;
 }
 
-// ---------------------------------------------------------------- String.prototype.split (a string separator; the
-// regular-expression case is CTK-JS-006's)
+// ---------------------------------------------------------------- String.prototype.split
+// ToUint32 of a split's limit, kept as a float64 (2^32 - 1 when undefined)
+transitioning macro SplitLimit(limit: Object): float64 {
+  if (limit == UndefinedConstant()) {
+    return 4294967295.0;
+  }
+  const d: float64 = ToFloat64(limit);
+  if (!(d == d) || d - d != 0.0) {
+    return 0.0;
+  }
+  let t: float64 = Float64Floor(d);
+  if (d < 0.0) {
+    t = 0.0 - Float64Floor(0.0 - d);
+  }
+  return t - Float64Floor(t / 4294967296.0) * 4294967296.0;
+}
+
+// split(separator, limit): the separator's @@split when it has one (a RegExp's: regexp-methods.rtq), else the string
+// algorithm
 transitioning builtin StringPrototypeSplit(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const separator: Object = GetArgument(argc, argv, 0);
+  const limit: Object = GetArgument(argc, argv, 1);
   if (receiver == UndefinedConstant() || receiver == NullConstant()) deferred {
     ThrowTypeError("String.prototype.split called on null or undefined");
   }
-  if (Is<JSRegExp>(separator)) deferred {
-    Abort(5);
-  }
-  const s: String = Flatten(ToString(receiver));
-  // the limit: ToUint32, kept as a float64 (2^32 - 1 by default)
-  let lim: float64 = 4294967295.0;
-  const limit: Object = GetArgument(argc, argv, 1);
-  if (limit != UndefinedConstant()) {
-    const d: float64 = ToFloat64(limit);
-    if (!(d == d) || d - d != 0.0) {
-      lim = 0.0;
-    } else {
-      let t: float64 = Float64Floor(d);
-      if (d < 0.0) {
-        t = 0.0 - Float64Floor(0.0 - d);
-      }
-      lim = t - Float64Floor(t / 4294967296.0) * 4294967296.0;
+  if (separator != UndefinedConstant() && separator != NullConstant()) {
+    const splitter: Object = GetMethod(separator, SymbolSplit());
+    if (splitter != UndefinedConstant()) {
+      return Call2(splitter, separator, receiver, limit);
     }
   }
+  const s: String = Flatten(ToString(receiver));
+  const lim: float64 = SplitLimit(limit);
   const r: String = Flatten(ToString(separator));
   const a: JSArray = AllocateJSArray(0, 0, false);
   if (lim == 0.0) {

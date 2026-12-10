@@ -94,9 +94,9 @@ transitioning builtin JSDefineOwnKeyed(o: Object, k: Object, v: Object): Object 
 // an anonymous function defined under a computed key takes the key as its name (SetFunctionName): an own `name` data
 // property, read-only, not enumerable, configurable
 transitioning builtin JSDefineOwnKeyedSetName(o: Object, k: Object, v: Object): Object {
-  const key: String = ToName(k);
+  const key: Name = ToName(k);
   if (Is<JSFunction>(v)) {
-    DefineDataProperty(UnsafeCast<JSObject>(v), "name", key, ReadOnly() | DontEnum());
+    DefineDataProperty(UnsafeCast<JSObject>(v), "name", FunctionNameForKey(key), ReadOnly() | DontEnum());
   }
   DefineOwnProperty(UnsafeCast<JSReceiver>(o), key, v);
   return UndefinedConstant();
@@ -112,7 +112,7 @@ transitioning builtin JSDelete(o: Object, k: Object, strict: bool): Object {
 
 transitioning builtin JSHas(k: Object, o: Object): Object {
   if (!Is<JSReceiver>(o)) {
-    ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", ToString(k), "' in a primitive"));
+    ThrowTypeError(Concat3("Cannot use 'in' operator to search for '", ToStringForMessage(k), "' in a primitive"));
   }
   const i: int32 = KeyedIndex(k);
   if (i >= 0) {

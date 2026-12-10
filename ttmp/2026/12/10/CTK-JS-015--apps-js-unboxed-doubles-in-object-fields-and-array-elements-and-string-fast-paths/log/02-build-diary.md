@@ -364,3 +364,64 @@ Phase 6 committed as `650b0c7`; pushed.
   `npm run gate -- checkpoint --base origin/main --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,
   typecheck/tools/bench-js,ladder/js,bench-js,stress/js-gc --detach`: "submitted r3473: checkpoint
   ctk-js-015/doubles-strings: 367 items, expected about 2 h 30 min (measured times)".
+- r3471 **failed**: `npm run gate -- log r3471 bench/timed@x64`: "Error: unknown option --detach" from
+  `tools/bench-js/bench.ts:99`. I had added `--detach` to the uu.sh command line: `tools/bench/uu.sh` passes every
+  argument after the label to the benchmark runner (`gate timing --label … --out … -- "$@"`), not to the gate. Resubmitted
+  without it, the client left running in the background so that it copies the results back.
+- While r3471 waited (23 minutes queued behind CTK-JS-016's timed runs j3410 and j3414), the bling run waited for its
+  load gate ("started only when the 1-minute load is below 1.5"): bling's load stayed at 9 to 13 from CTK-JS-016's gate
+  jobs.
+
+## Step 12: The first timing after, three regressions, and a change of the inline policy
+
+r3483 passed ("results: …/sources/timing/ctk-js-015-uu-after.{json,md,csv,state.txt}"; the timed job's start: "8 cores of
+other work", load 16.93; uu's reserved CPU 15, other reserved CPUs at most 5.3 % busy). Run time ÷ node, before → after
+(`$S/cmp.py` over the two `.js.csv`):
+
+| kernel | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|
+| arrays | 6.61 → **14.17** | 3.65 → 3.03 | 5.79 → **13.29** | 2.88 → 2.38 |
+| nbody | 19.64 → **58.23** | 16.08 → 14.72 | 18.02 → **56.78** | 13.11 → 6.82 |
+| numstr | 3.24 → 1.77 | 2.89 → 1.45 | 1.74 → 1.70 | 1.44 → 1.42 |
+| props | 26.92 → **32.78** | 24.59 → **27.54** | 30.99 → 35.83 | 23.48 → 25.53 |
+| sched | 25.97 → **28.59** | 17.66 → **19.63** | 22.91 → 25.83 | 14.38 → 15.24 |
+| strbuild | 8.24 → 7.06 | 6.85 → 5.22 | 9.33 → 7.77 | 8.52 → 6.02 |
+| strsearch | 4.74 → 2.29 | 4.76 → 2.27 | 4.01 → 1.22 | 3.84 → 1.23 |
+| geometric mean (17) | 2.489 → 2.582 | 1.977 → 1.772 | 2.517 → 2.642 | 2.034 → 1.771 |
+
+Three regressions, each explained by the step-1 policy of step 6 (double paths only where a profile saw HeapNumbers):
+
+1. **Unprofiled nbody (×3) and arrays (×2).** Without a profile every load of a Double field holding a box went to the
+   miss handler (`LoadICMiss`: a call, an entry scan, then LoadICHit's copy), every store of a HeapNumber into a Double
+   field missed (`StoreICMiss`), and every double element was read through `JSGetKeyed`.
+2. **props and sched, profiled or not (+10 to +20 %).** A field becomes Double when its first value is a number, Smis
+   included, so every integer field is Double. Step 3 of step 6 had put the tagged load's whole Double-field path in a
+   cold block: every load of an integer field went through it.
+3. **nbody ours-pgo, native, only 16.08 → 14.72** while ours-pgo-wasm went 13.11 → 6.82. The native x86-64 code of
+   `advance#direct` (`npm run js -- asm …/nbody-c.js 'advance#direct' --whole --profile …`) evaluates each combined
+   condition as `setcc`/`movzx`/`and`/`test` chains before the branch; V8's Wasm tiers fuse them. That is the toolkit
+   backend's instruction selection, outside this ticket (D7); it is a finding for the PR.
+
+The changes (design §4.5 updated):
+
+- A tagged load reads the word on one path (the base by a `select` of the receiver and its properties store) and tests
+  `double && !smi` once; a box is copied in a cold block by `CopyDoubleBox` (a call, never inlined), as in phase 1. An
+  integer field's load is the word and one combined test, with no cold block.
+- A named store handles an own Double field inline at every site (a Smi over a Smi, a number into the box); the profile
+  decides only an addition's new box. A value statically not a number still takes no Double path.
+- Keyed sites inline the double paths without a profile; with one, where it saw HeapNumbers.
+
+React's rung after them: compileWhole 11.0 s, **534 078 values** (681 functions; 457 861 at the start, +16.6 %),
+optimizeMid 24.0 s, **486 611 after the optimizer** (+15.7 %), emit wasm 21.0 s, compileNative 65.9 s (the laptop was
+running the allocation counts at the same time), native: node's output. The extra 30 000 values over step 6's 503 849
+are the own-field Double paths of unprofiled stores and the keyed double paths: the price of not regressing code
+without a profile.
+
+Allocation (Wasm, unprofiled) is unchanged by this: nbody 5 440 bytes per step, arrays 35 984 per unit (tagged loads
+copy, design Q2); the copies are now a call (nbody) or inline (arrays' double elements) instead of a miss.
+- Tier 0 after the change: `test/ics.test.ts test/verify.test.ts test/objects-builtins.test.ts test/profile.test.ts`:
+  "tests 25, pass 25, fail 0"; whole programs (`fieldreps,elementkinds,strfast,objects,shapes,arrays,literals,profiles,
+  closures,collections`, wasm and native): "tests 37, pass 20, fail 0"; fieldreps, elementkinds, strfast under
+  `--gc-interval 1 --verify-heap`: "same output as node".
+- r3473 (the checkpoint on the tree before this change, 197 of 367 items passed, 0 failed) is superseded by a new
+  checkpoint on this tree.

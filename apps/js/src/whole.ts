@@ -152,8 +152,9 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
 /** the kinds of inline-cache entries a site's compiled code handles (runtime/ics.rtq: the miss handler makes no other):
  * an own field of a fast-mode receiver; a property of a holder (a prototype, or a dictionary-mode receiver's own); a
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
-/** the runtime's miss handlers (runtime/ics.rtq), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss']);
+/** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box, in a
+ * cold block), never inlined */
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'CopyDoubleBox']);
 /** `double` (CTK-JS-015 design-doc/01 §3.4, §4.4): the site's compiled code handles numbers in Double fields' boxes
  * and double elements inline (a profile saw HeapNumbers there); otherwise a box or a double element is the miss
  * handler's, and only Smis are inline (unprofiled code stays small: React's rung, diary) */
@@ -220,10 +221,10 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   return { entries, inline: entries, kinds: IC_KINDS.ownField | IC_KINDS.transition | (s.operands?.includes('heapnumber') ? IC_KINDS.double : 0), length: '' };
 }
 
-/** whether a keyed site's compiled code reads and writes double elements inline: a profile saw HeapNumbers loaded or
- * stored there (CTK-JS-015 design-doc/01 §4.4) */
+/** whether a keyed site's compiled code reads and writes double elements inline: without a profile, always; with one,
+ * when it saw HeapNumbers loaded or stored there (CTK-JS-015 design-doc/01 §4.4) */
 function keyedDoubles(access: Access, v: V): boolean {
-  if (!access.profiled) return false;
+  if (!access.profiled) return true;
   const s = feedbackOf(access.fp, v);
   return !!s && (v.kind === 'get_keyed' ? !!s.results?.includes('heapnumber') : !!s.operands?.includes('heapnumber'));
 }

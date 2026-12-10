@@ -804,3 +804,9 @@ builtin VerifyObject(x: Object): bool {
   }
   return true;
 }
+
+// a copy of a Double field's box (compiled code's tagged loads, CTK-JS-015 design-doc/01 §3.2): a Smi when its value is
+// one, else a new HeapNumber; never inlined (a cold call per load site)
+builtin CopyDoubleBox(b: HeapNumber): Object {
+  return Float64ToNumber(b.value);
+}

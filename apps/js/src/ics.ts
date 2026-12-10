@@ -120,8 +120,8 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
      * as a double */
     const field = (base: V): void => {
       const at = (x: V) => fieldAddress(rt, x, b['i32.shr_u'](h, rt.int32(8)));
-      const viaProperties = rt.label('via_properties');
       if (doneF64) {
+        const viaProperties = rt.label('via_properties');
         // narrowed: a Double field's double, every other field's value to the guard
         const word = rt.label('field_word', [T]);
         rt.branchOut(bit(H.properties), viaProperties);
@@ -136,19 +136,16 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
         rt.goto(doneF64, doubleWord(rt, w));
         return;
       }
-      // tagged: a Double field's Smi is its value; its box is copied by the miss handler (LoadICHit), never handed out.
-      // One test of the bit on the fast path, the Double field in a cold block of its own
-      const doubleField = rt.label('double_field');
-      rt.markCold(doubleField);
-      rt.branchOut(bit(H.double), doubleField);
-      rt.branchOut(bit(H.properties), viaProperties);
-      rt.goto(done, rt.load(at(base), T));
-      rt.bind(viaProperties);
-      rt.goto(done, rt.load(at(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties'))), T));
-      rt.bind(doubleField);
+      // tagged: the word, in the object or in its properties store (one path: a select of the base); a Double field's
+      // Smi is its value, its box is copied in a cold block (CopyDoubleBox, a call), never handed out. Every field of
+      // integers is Double, so its loads stay on this path
       const w = rt.load(at(b.select(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties')), base, bit(H.properties))), T);
-      rt.branchOut(b['i32.eqz'](rt.isSmi(w)), missed);
+      const copy = rt.label('copy_box');
+      rt.markCold(copy);
+      rt.branchOut(b['i32.and'](b['i32.ne'](bit(H.double), rt.int32(0)), b['i32.eqz'](rt.isSmi(w))), copy);
       rt.goto(done, w);
+      rt.bind(copy);
+      rt.goto(done, rt.call('CopyDoubleBox', w));
     };
     // an own field first (no epoch: the receiver's map fixes its layout), then a holder or a constant
     if (k & (K.holder | K.constant)) {
@@ -236,15 +233,15 @@ export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value0: StoredValue,
     if (add) rt.branchOut(b['i32.ne'](b['i32.and'](h, rt.int32(H.transition)), rt.int32(0)), add);
     if (k & K.ownField) {
       const where = fieldAt();
-      if (!doubles) {
-        // a Double field takes only a Smi over a Smi here
-        if (other !== null) rt.branchOut(double(), missed);
-        else if (smi !== null) rt.branchOut(b['i32.and'](double(), notSmi(rt.load(where, T))), missed);
-        else rt.branchOut(b['i32.and'](double(), b['i32.or'](notSmi(rt.load(where, T)), notSmi(tagged!))), missed);
+      if (other !== null) {
+        // not a number: a Double field is the miss handler's (it generalizes)
+        rt.branchOut(double(), missed);
         rt.store(where, T, tagged!);
-        if (smi === null) writeBarrier(rt, where);
+        writeBarrier(rt, where);
         rt.goto(done);
       } else {
+        // a Double field's own paths are inline at every site (without them, unprofiled nbody's stores all missed);
+        // a profile decides only an addition's new box (below)
         const taggedField = rt.label('tagged_field');
         rt.branchOut(b['i32.eqz'](double()), taggedField);
         // a Double field: a Smi over a Smi, a number into its box

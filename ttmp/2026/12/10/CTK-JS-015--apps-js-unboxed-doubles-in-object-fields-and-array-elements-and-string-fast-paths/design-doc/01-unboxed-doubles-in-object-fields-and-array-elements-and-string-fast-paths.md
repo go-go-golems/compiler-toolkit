@@ -419,10 +419,10 @@ The build changed four things in this section's design; the principles stand.
     path gives its tagged value to the guard as before (`lowerNamedLoad(…, float64)`, `src/ics.ts`);
   - a `float64_to_tagged` whose every use is a `named_store`'s value is not lowered; the store takes the double
     (`StoredValue`, `{ f64 }`) and boxes it only on the paths that need a tagged value (a Tagged field, the miss).
-- **A tagged load of a Double field calls `CopyDoubleBox`**, a runtime builtin that is never inlined (with the miss
+- *(Phase 2 sent the box to the miss handler instead; the timing restored `CopyDoubleBox`, §4.5.)* **A tagged load of a Double field calls `CopyDoubleBox`**, a runtime builtin that is never inlined (with the miss
   handlers, `IC_MISS_HANDLERS`), instead of an inline `Float64ToNumber`: unprofiled code (React) has a test and a call
   per load site instead of an inline allocation.
-- **No `double` bit in a site's kinds.** Every site handles Double entries; the handler bit decides at run time.
+- *(Superseded in phase 2, §4.5: sites have a `double` kind, set from the profile.)* **No `double` bit in a site's kinds.** Every site handles Double entries; the handler bit decides at run time.
 - **Runtime API** (`maps.rtq`): `LoadField(o, details)` copies; `StoreField(o, e, v)` takes the descriptor and
   generalizes; `LoadFieldWord`/`StoreFieldWord` are the raw word accessors, for code that keeps the box in its slot or
   drops it. `CopyAddField` takes the representation. A prototype map gets descriptors of its own
@@ -604,6 +604,13 @@ paths, and the kind is tested at run time.
   element stores (`JSStoreLiteralElement`) never change the kind and never allocate: a call that may collect makes the
   values live across it spill to the root stack, which had grown React's module function by a third. The rung after:
   503 849 values (+10%), 457 502 after the optimizer (+9%), compileNative 59.2 s (diary, step 6).
+- **Revised after the first timing (diary, step 12):** the policy above made code without a profile slow (nbody ours
+  19.6 → 58.2 × node on uu: every Double field's box went through the miss handler) and made every integer field's load
+  take the cold block (props, sched +10 to 20 %). Now: a tagged load reads the word on one path (a `select` of the base)
+  and tests `double && !smi` once, copying a box in a cold block by `CopyDoubleBox` (a call); a named store handles an
+  own Double field inline at every site, the profile deciding only an addition's new box; keyed sites inline the double
+  paths without a profile, and with one where it saw HeapNumbers. React's rung: 534 078 values (+16.6 %), 486 611 after
+  the optimizer (+15.7 %).
 - **A found bug, fixed:** `Object.freeze` of an array left its `length` writable (`SetIntegrityLevel` made only data
   properties read-only; the native accessor `length` keeps its writability in the same bit). Failing before the
   change, as elementkinds.js showed (`Object.isFrozen` false).
@@ -962,7 +969,7 @@ The user allowed any break that makes the design more consistent (2026-12-10). T
   `JSAllocateArrayLiteral(n, kind)` likewise. The externs `PackedArrayMap`/`HoleyArrayMap` are replaced by `ArrayMaps`.
   The root maps gain `FixedDoubleArray`, which moves the roots after it. `JSStoreLiteralElement` no longer changes a
   literal's kind (the compiler's kind fits every element); the runtime's `[key, value]` pairs are tagged arrays.
-  `CopyDoubleBox` is removed. `keyed_load`/`keyed_store` have a `doubles` attribute; `IC_KINDS` has `double`.
+  `keyed_load`/`keyed_store` have a `doubles` attribute; `IC_KINDS` has `double`.
 - **Phase 3, known built-ins:** `IcContext.charCodeAt` is replaced by `IcContext.functionOf(builtin)`. The String
   methods, `String.fromCharCode`, `String`, `Number` and `parseInt` have a `…Direct` builtin with value arguments,
   which their JS-callable builtins call.

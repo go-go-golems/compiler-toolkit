@@ -1,0 +1,8 @@
+# scripts/03-react-size.ts after the inline policy revised by the first timing (diary step 12), laptop, 2026-12-10, other work running
+compileWhole: 11.0 s
+mid values: 534078 (functions 681)
+optimizeMid: 24.0 s
+mid values after the optimizer: 486611
+emit wasm: 21.0 s
+compileNative: 65.9 s
+native: exit 0, node's output

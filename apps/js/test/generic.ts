@@ -8,14 +8,14 @@
 // infinities and the four oddballs. Whole programs: every numbers-only corpus program prints node's output with every
 // function but its top level compiled, on WebAssembly and natively.
 //
-// The tests are in thirteen files, each a runner process of its own, so that none is a long pole
+// The tests are in fifteen files, each a runner process of its own, so that none is a long pole
 // (tools/gate/docs/playbook-feature-tests.md §2.5; generic.test.ts took about 400 s under TK_CHECKS):
 // generic-tjs.test.ts (tjs against ign); against tjs, on mid's interpreter and WebAssembly before mid's optimizer
 // generic-engines-1…3.test.ts, and on those and native code after it generic-optimized-1…4.test.ts, each a share of
 // the corpus (the lowering and the reference answers per program are the cost, not the engine: under TK_CHECKS, mid's
 // interpreter alone took 196 s over the whole corpus and WebAssembly alone 228 s); generic-programs-wasm.test.ts and
 // generic-programs-native.test.ts (the numbers-only programs); generic-int32-off.test.ts (int32 versions off, a
-// function with no return); generic-coverage.test.ts (the counts).
+// function with no return); generic-coverage-1…3.test.ts (the counts, by share).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,9 +78,9 @@ export const callEntry = (engine: ReturnType<typeof engineFor>, program: Compile
 
 
 /** how each corpus function is compiled: int32 and generic, generic only, or refused */
-export function coverage(): { int32: number; generic: number; refused: number; functions: number; reasons: Map<string, number> } {
+export function coverage(part = 1, parts = 1): { int32: number; generic: number; refused: number; functions: number; reasons: Map<string, number> } {
   const c = { int32: 0, generic: 0, refused: 0, functions: 0, reasons: new Map<string, number>() };
-  for (const program of PROGRAMS) {
+  for (const program of PROGRAMS.filter((_, i) => i % parts === part - 1)) {
     const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
     const p = lowerProgram(module);
     for (const f of module.fns) {
@@ -102,6 +102,13 @@ export function coverage(): { int32: number; generic: number; refused: number; f
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it (CTK-JS-013:
  * numbers.js, 294/70/98 before; CTK-JS-011: its six programs) */
 export const COVERAGE = { functions: 361, int32: 81, generic: 116 };
+/** the same, by share of the corpus (every third program from the first, second, third: generic-coverage-1…3.test.ts);
+ * they add up to COVERAGE */
+export const COVERAGE_SHARES = [
+  { functions: 128, int32: 5, generic: 12 },
+  { functions: 84, int32: 25, generic: 29 },
+  { functions: 149, int32: 51, generic: 75 },
+];
 
 /** the test that generic versions (after mid's optimizer, or before it) give on these engines what tjs gives, for share
  * `part` of `parts` of the corpus (every parts-th program from the part-th): the lowering and the ign interpreter's

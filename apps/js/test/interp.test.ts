@@ -1,16 +1,11 @@
 // Step 2: the interpreter. Its oracle is node: a program interpreted from its imported bytecode prints what node
-// printed when the bytecode was captured.
+// printed when the bytecode was captured. The corpus programs, interpreted and with their functions compiled, are in
+// interp-1.test.ts … interp-4.test.ts (interp-helpers.ts); this file has the interpreter's other tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Ign, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
-import { PROGRAMS, fixture } from './corpus.ts';
+import { fixture } from './corpus.ts';
 import { interpret } from './interpret.ts';
-
-for (const program of PROGRAMS)
-  test(`${program}: interpreted from node's bytecode, it prints what node printed`, () => {
-    const c = fixture(program);
-    assert.equal(interpret(c.listing, false, undefined, { source: c.source }).out, c.stdout);
-  });
 
 test('sum.js: registers are gone, the loop is two block parameters', () => {
   const { module } = translate(importProgram(fixture('sum.js').listing));
@@ -59,12 +54,6 @@ test('a listing that does not show whether the program is strict code is refused
   assert.equal(importProgram(fixture('strict.js').listing).strict, true);
   assert.throws(() => importProgram(listing.replace(/^ - language_mode: .*\n/m, '')), /does not show whether the program is strict code/);
 });
-
-for (const program of PROGRAMS)
-  test(`${program}: with its functions compiled (WebAssembly), it still prints what node printed`, () => {
-    const c = fixture(program);
-    assert.equal(interpret(c.listing, 'wasm', undefined, { source: c.source }).out, c.stdout);
-  });
 
 test('compiled code runs first: the int32 version, and the generic version where it bails out', () => {
   // fib.js: the one call from the top level runs the int32 version, and so does the whole recursion under it

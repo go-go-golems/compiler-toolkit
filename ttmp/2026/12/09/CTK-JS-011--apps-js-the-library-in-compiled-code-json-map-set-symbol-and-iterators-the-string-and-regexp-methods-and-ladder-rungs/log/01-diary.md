@@ -284,3 +284,135 @@ the planted fault: 2000 cases' strings exhaust the harness's 64-page heap, which
 the allocation pointer back before each case (7 s checks off, 12 s on, locally). The count was also wrong: my 378
 left out the per-program tests the six new corpus programs add to interp.test.ts and import.test.ts; uu counted 413
 (412 passed + 1 failed), so apps/js expects 413 / 412. I cancelled r3108 (it was failing) and resubmitted.
+
+## Step 9: The checkpoint (r3134) and main's #56
+
+`npm run gate -- plan checkpoint --base origin/main`, then `npm run gate -- checkpoint --base origin/main --suites
+bench-js,ladder/js,stress/js-gc,test/apps/c,test/apps/gb,test/apps/js,test/apps/query,test/apps/tensor,test/apps/typed,test/apps/wasm,test/apps/workbench,test/packages/backend,test/packages/mid,test/packages/rv32,test/packages/toolkit,test/packages/workbench,test/tools/bench,test/tools/bench-js,test/tools/gate`
+(every suite the plan named; native engines only) on HEAD f0e067f:
+
+```
+PASS  checkpoint ctk-js-011/library (r3134) on tree ecb1c8da9123071e after 49:18: 232 items, 190 run, 0 shared, 42 already proven
+pass  test/apps/js @x64                    uu        checks-off 413, checks-on 412 (1 skipped)
+pass  test/apps/js @arm64                  bling     checks-off 413, checks-on 412 (1 skipped)
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7
+pass  bench-js @x64                        uu        node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13
+pass  bench-js @arm64                      bling     node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13
+pass  stress/js-gc @x64                    uu        checks-off 110 (2 skipped)
+pass  stress/js-gc @arm64                  bling     checks-off 110 (2 skipped)
+```
+
+(and every dependent workspace's tests: toolkit, mid, rv32, backend, apps/c, query, tensor, typed, gb, wasm on both
+architectures, workbench, tools/bench, tools/bench-js, tools/gate.)
+
+Then, at the coordinator's word: merged origin/main (c2ead36, PR #56: workspace tests per file and checks mode,
+elastic) as 4192a3d, no conflicts; `npm run -w tools/gate plans:update` (6 lines of plans.json: apps/js 4 → 19
+minutes and 20 → 40 timeout, ladder/js 0.3 → 5.5 and 10 → 15, stress/js-gc 4.5 → 14 and 15 → 25), committed alone as
+dee9ab7 ("tools/gate: plans.json regenerated for main's #50 sizes"); tools/gate's `npm test` locally: 271 pass.
+CI (GitHub Actions) runs on pushes to main and on pull requests only (.github/workflows/test.yml): there is no run for
+this branch until its pull request exists.
+
+## Step 10: r3184 cancelled; generic.test.ts split; main merged twice more
+
+- r3184 (`test --base origin/main --suites test/apps/js,test/tools/gate`, after merging #56) was cancelled at the
+  user's word so the gate server could be redeployed with #56's code.
+- **The split** (the coordinator's request: generic.test.ts took about 400 s under TK_CHECKS, one core). First cut, five
+  files by kind; measured one at a time on the laptop (`node --conditions=ctk-source --test test/<file>`):
+
+  | file | checks off | checks on |
+  |---|---|---|
+  | generic-tjs (tjs against ign) | 3 s | 5 s |
+  | generic-engines (mid, Wasm, before the optimizer) | 70 s | 241 s |
+  | generic-optimized (mid, Wasm, native, after it) | 92 s | 388 s |
+  | generic-programs (numbers-only programs, Wasm and native) | 38 s | 152 s |
+  | generic-int32-off (int32 off, a function with no return, coverage) | 64 s | 273 s |
+
+  Second cut, per engine, measured under checks: mid alone 196 s, Wasm alone 228 s, mid after the optimizer 283 s. So
+  the cost is per program (the lowering, mid's optimizer and verifier under TK_CHECKS, the ign interpreter's reference
+  answers), not per engine. Third cut, kept: shares of the corpus. `engineTest(optimize, engines, part, parts)` in
+  test/generic.ts takes every parts-th program; generic-engines-1…3 (before the optimizer, mid and Wasm),
+  generic-optimized-1…4 (after it, mid, Wasm, native), generic-programs-wasm and -native, generic-int32-off (2 tests),
+  generic-coverage, generic-tjs: 13 files, 13 tests a mode (8 before). Commit 68d8073. Estimated per file under checks
+  from the measurements: about 80 s (engines) and 100 s (optimized); the gate's per-file records (r3213) give the real
+  ones (below).
+- A self-inflicted failure: `pkill -f "test/generic-" ; …` matched its own shell and killed the command (exit 144)
+  before the Python ran; rerun without the pkill.
+- Merged origin/main 142696c (#55 trace-repl, #54 numbers and the playbook) as fcaef50. Conflicts: `.gate.d/10-…`
+  (apps/js: main's 388/387 + this branch's 48 + the split's 5 = 441/440; main's new test files do not iterate the
+  corpus, so no cross term), `.gate.d/37-…` (stress/js-gc 112: 46 programs whole and 10 mixed, on two engines),
+  tjs.test.ts (81 integer functions, measured: `random arguments: 81 functions, 23057 inputs ran, 1243 skipped`),
+  whole.test.ts (main's NARROWED skip kept with the LIBRARY exclusion), generic.test.ts (main changed COVERAGE; the
+  file is split: generic.ts has 361/81/116, measured with CTK_JS_COVERAGE=1), plans.json (main's side, then
+  `npm run -w tools/gate plans:update`; plans.test.ts 2 pass). collections, json and symbols still print node's output
+  whole natively after #54's whole.ts changes.
+
+## Step 11: r3213 cancelled; the long files split
+
+`npm run gate -- test --base origin/main --detach` → r3213 (257 items). The coordinator cancelled it at the user's
+request after 13.7 min: the apps/js job's tail was one process on one core (uu: checks-off whole.test.ts 588 s,
+checks-on whole.test.ts over 800 s, checks-on interp.test.ts 468 s, checks-on generic-coverage.test.ts 352 s,
+whole-library-new 256 s, whole-library-old 202 s with checks on). The user's direction: no more full `test` requests
+while working; split the long files; one narrowed checkpoint at the end.
+
+- **Setup per process** is small, so splitting multiplies nothing heavy (a scratch script timing an import and two
+  compiles): `import 536 ms, checkedRuntime 333 ms, first compileWhole 2047 ms, second 1571 ms`; under TK_CHECKS
+  `import 525 ms, checkedRuntime 268 ms, first compileWhole 6399 ms, second 6202 ms`. No disk cache.
+- **whole.test.ts** → test/whole-helpers.ts (`WHOLE`, `share(k)`, `wholeTests(k)`, `otherTests()`), whole-1 … whole-10
+  (ten shares: each program, by cost = 1000 + its listing's lines, to the share with the least so far) and
+  whole-other.test.ts (mid without its optimizer; the other corpus programs). CTK-JS-011's eleven programs join WHOLE,
+  so whole-library-new/-old.test.ts and whole-library.ts are gone (and `LIBRARY` from corpus.ts). The selectors
+  CTK_JS_WHOLE_ENGINES and CTK_JS_WHOLE_PROGRAMS work as before; a named program outside WHOLE goes to share 1. The
+  in-process cache of compiled programs is gone: each test compiles its own (the three programs without the optimizer
+  compile again in whole-other).
+- **interp.test.ts** → its two corpus loops in interp-1 … interp-4 (every fourth program; test/interp-helpers.ts); the
+  five other tests stay.
+- **generic-coverage.test.ts** → generic-coverage-1 … 3, each a share's counts (`COVERAGE_SHARES`: 128/5/12, 84/25/29,
+  149/51/75, which each file checks add up to `COVERAGE` 361/81/116).
+- Counts: whole and interp unchanged; coverage +2, so apps/js expects 443 / 442. plans.json unchanged by
+  `plans:update`. The playbook (§4.1, §4.2, the change log) names the new files.
+
+Measured on the laptop, three files at a time while other agents loaded it (load average about 7 at the start), with
+`time-one.sh FILE MODE` in the scratch directory (`node --conditions=ctk-source --test FILE`, TK_CHECKS=1 for "on");
+the same tests run alone took about 2.5 times less (step 10's sequential generic numbers), so these are upper bounds:
+
+| file | tests | checks off | checks on |
+|---|---|---|---|
+| interp | 5 | 13 s | 46 s |
+| interp-1 | 24 | 41 s | 135 s |
+| interp-2 | 24 | 37 s | 133 s |
+| interp-3 | 24 | 28 s | 117 s |
+| interp-4 | 22 | 28 s | 103 s |
+| generic-tjs | 1 | 5 s | 13 s |
+| generic-engines-1 | 1 | 57 s | 199 s |
+| generic-engines-2 | 1 | 69 s | 215 s |
+| generic-engines-3 | 1 | 61 s | 233 s |
+| generic-optimized-1 | 1 | 70 s | 271 s |
+| generic-optimized-2 | 1 | 105 s | 318 s |
+| generic-optimized-3 | 1 | 88 s | 232 s |
+| generic-optimized-4 | 1 | 43 s | 162 s |
+| generic-programs-wasm | 1 | 32 s | 144 s |
+| generic-programs-native | 1 | 41 s | 151 s |
+| generic-int32-off | 2 | 47 s | 145 s |
+| generic-coverage-1 | 1 | 27 s | 111 s |
+| generic-coverage-2 | 1 | 29 s | 131 s |
+| generic-coverage-3 | 1 | 33 s | 142 s |
+| whole-other | 2 | 18 s | 66 s |
+| whole-1 | 4 | 91 s | 154 s |
+| whole-2 | 4 | 114 s | 153 s |
+| whole-3 | 4 | 133 s | 249 s |
+| whole-4 | 4 | 134 s | 249 s |
+| whole-5 | 5 | 157 s | 294 s |
+| whole-6 | 5 | 155 s | 293 s |
+| whole-7 | 5 | 156 s | 290 s |
+| whole-8 | 5 | 155 s | 294 s |
+| whole-9 | 5 | 159 s | 294 s |
+| whole-10 | 5 | 139 s | 281 s |
+
+The whole files are from a second run after going from eight shares to ten (eight gave 200–350 s with checks on; load
+average 11 when the ten started). Every file passed in both modes. Programs per share (from `share(k)`): 1 collections
+machine bits counter; 2 numbers mixed logic gcd; 3 longjumps regexps literals objects; 4 order inspect uri forin; 5
+iterators boilerplates closures strict coverage; 6 trycatch regexpstrings arrays overflow throw; 7 indexed format text
+strings fib; 8 numtext symbols doubles nullish sum; 9 strmethods json coercions maps bailouts; 10 oddballs exceptions
+shapes construct nested. generic-optimized's shares are by index, not cost, and uneven (162–318 s contended); a
+cost-balanced share as whole's would even them if a job shows them as the tail.

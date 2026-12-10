@@ -1,0 +1,142 @@
+{
+ "program": "react",
+ "ics": true,
+ "host": "linux-x64",
+ "midFunctions": 662,
+ "wholeValues": 457861,
+ "midValues": 420398,
+ "machineFunctions": 662,
+ "machineValues": 402606,
+ "asmBytes": 15353783,
+ "soBytes": 3097984,
+ "stages": {
+  "capture": 415,
+  "translate": 512,
+  "compileWhole": 10459,
+  "optimizeMid": 19164,
+  "compileMid": 58872,
+  "cc": 1112
+ },
+ "compileMidLaps": {
+  "legalize": 5585,
+  "hoist": 159,
+  "vectorize": 359,
+  "unroll": 345,
+  "retdup": 34,
+  "select": 3492,
+  "allocate+emit": 47245
+ },
+ "backendTotals": {},
+ "passes": [
+  {
+   "name": "allocate+emit",
+   "runs": 1,
+   "self": 47245,
+   "ms": 47245
+  },
+  {
+   "name": "legalize-mid",
+   "runs": 662,
+   "self": 5566,
+   "ms": 5566
+  },
+  {
+   "name": "select-x64",
+   "runs": 1,
+   "self": 3050,
+   "ms": 3050
+  },
+  {
+   "name": "vectorize-loops",
+   "runs": 662,
+   "self": 344,
+   "ms": 344
+  },
+  {
+   "name": "unroll-loops",
+   "runs": 662,
+   "self": 330,
+   "ms": 330
+  },
+  {
+   "name": "dce",
+   "runs": 662,
+   "self": 199,
+   "ms": 199
+  },
+  {
+   "name": "hoist-v128-constants",
+   "runs": 662,
+   "self": 147,
+   "ms": 147
+  },
+  {
+   "name": "fold-loads",
+   "runs": 662,
+   "self": 116,
+   "ms": 116
+  },
+  {
+   "name": "retdup",
+   "runs": 1,
+   "self": 34,
+   "ms": 34
+  }
+ ],
+ "optPasses": [
+  {
+   "name": "simplify",
+   "runs": 1329,
+   "self": 10788,
+   "ms": 10788
+  },
+  {
+   "name": "gvn",
+   "runs": 790,
+   "self": 5709,
+   "ms": 5709
+  },
+  {
+   "name": "inline",
+   "runs": 1,
+   "self": 498,
+   "ms": 9704
+  },
+  {
+   "name": "licm",
+   "runs": 662,
+   "self": 278,
+   "ms": 278
+  },
+  {
+   "name": "sr",
+   "runs": 662,
+   "self": 153,
+   "ms": 153
+  },
+  {
+   "name": "unswitch",
+   "runs": 662,
+   "self": 148,
+   "ms": 148
+  },
+  {
+   "name": "tre",
+   "runs": 662,
+   "self": 54,
+   "ms": 54
+  },
+  {
+   "name": "idiom",
+   "runs": 662,
+   "self": 1,
+   "ms": 1
+  },
+  {
+   "name": "promote",
+   "runs": 662,
+   "self": 1,
+   "ms": 1
+  }
+ ]
+}

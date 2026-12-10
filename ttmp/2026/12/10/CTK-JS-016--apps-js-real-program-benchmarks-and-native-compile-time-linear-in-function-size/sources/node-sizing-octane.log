@@ -1,0 +1,24 @@
+richards	N10	all tiers	62 ms	0	Richards 10 2322 928
+richards	N10	--max-opt=1	86 ms	0	Richards 10 2322 928
+richards	N100	all tiers	106 ms	0	Richards 100 2322 928
+richards	N100	--max-opt=1	337 ms	0	Richards 100 2322 928
+richards	N1000	all tiers	339 ms	0	Richards 1000 2322 928
+richards	N1000	--max-opt=1	3405 ms	0	Richards 1000 2322 928
+deltablue	N10	all tiers	92 ms	0	DeltaBlue 10 3070
+deltablue	N10	--max-opt=1	103 ms	0	DeltaBlue 10 3070
+deltablue	N100	all tiers	125 ms	0	DeltaBlue 100 30700
+deltablue	N100	--max-opt=1	585 ms	0	DeltaBlue 100 30700
+deltablue	N1000	all tiers	332 ms	0	DeltaBlue 1000 307000
+deltablue	N1000	--max-opt=1	7519 ms	0	DeltaBlue 1000 307000
+navier-stokes	N10	all tiers	247 ms	0	NavierStokes 10 6022
+navier-stokes	N10	--max-opt=1	1496 ms	0	NavierStokes 10 6022
+navier-stokes	N100	all tiers	975 ms	0	NavierStokes 100 27376
+navier-stokes	N100	--max-opt=1	12955 ms	0	NavierStokes 100 27376
+splay	N10	all tiers	199 ms	0	Splay 10 8000 0.0001611746847629547 0.9999594986438751
+splay	N10	--max-opt=1	309 ms	0	Splay 10 8000 0.0001611746847629547 0.9999594986438751
+splay	N100	all tiers	379 ms	0	Splay 100 8000 0.0009346529841423035 0.9999959245324135
+splay	N100	--max-opt=1	557 ms	0	Splay 100 8000 0.0009346529841423035 0.9999959245324135
+crypto	N10	all tiers	140 ms	0	Encrypt 10 256 7dfde65cbf6f3dd2
+crypto	N10	--max-opt=1	1544 ms	0	Encrypt 10 256 7dfde65cbf6f3dd2
+crypto	N100	all tiers	874 ms	0	Encrypt 100 256 70a1fc7416f015fc
+crypto	N100	--max-opt=1	10491 ms	0	Encrypt 100 256 70a1fc7416f015fc

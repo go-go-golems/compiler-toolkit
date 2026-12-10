@@ -1,0 +1,81 @@
+total 139.0 s
+  14.12 s  10.2%  decrementDegree packages/backend/src/common/regalloc.ts:749
+            < combine packages/backend/src/common/regalloc.ts:815 < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715
+   8.79 s   6.3%  coalesce packages/backend/src/common/regalloc.ts:787
+            < (anon) packages/backend/src/common/regalloc.ts:715 < ptime packages/backend/src/common/prof.ts:13 < run packages/backend/src/common/regalloc.ts:686
+   8.44 s   6.1%  (garbage collector) :0
+            < (root) :0
+   7.33 s   5.3%  _detach packages/toolkit/src/ir.ts:571
+            < erase packages/toolkit/src/ir.ts:463 < legalizeFunction packages/mid/src/legalize.ts:186 < (anon) packages/mid/src/legalize.ts:181
+   6.84 s   4.9%  selects packages/mid/src/opt/simplify.ts:499
+            < branch packages/mid/src/opt/simplify.ts:556 < sweep packages/mid/src/opt/simplify.ts:591 < simplifyFunction packages/mid/src/opt/simplify.ts:616
+   5.03 s   3.6%  scan packages/mid/src/opt/gcroots.ts:165
+            < liveAcross packages/mid/src/opt/gcroots.ts:162 < keepPreciseRoots packages/mid/src/opt/gcroots.ts:348 < keepGcRoots packages/mid/src/opt/gcroots.ts:228
+   4.13 s   3.0%  enableMoves packages/backend/src/common/regalloc.ts:759
+            < decrementDegree packages/backend/src/common/regalloc.ts:749 < combine packages/backend/src/common/regalloc.ts:815 < coalesce packages/backend/src/common/regalloc.ts:787
+   3.74 s   2.7%  addEdge packages/backend/src/common/regalloc.ts:621
+            < (anon) packages/backend/src/common/regalloc.ts:654 < build packages/backend/src/common/regalloc.ts:637 < (anon) packages/backend/src/common/regalloc.ts:687
+   3.70 s   2.7%  branch packages/mid/src/opt/simplify.ts:556
+            < sweep packages/mid/src/opt/simplify.ts:591 < simplifyFunction packages/mid/src/opt/simplify.ts:616 < (anon) packages/mid/src/opt/pipeline.ts:60
+   2.79 s   2.0%  spillParam packages/backend/src/common/regalloc.ts:275
+            < spillNode packages/backend/src/common/regalloc.ts:237 < (anon) packages/backend/src/common/regalloc.ts:187 < ptime packages/backend/src/common/prof.ts:13
+   2.79 s   2.0%  enter packages/mid/src/opt/gvn.ts:156
+            < gvnFunction packages/mid/src/opt/gvn.ts:127 < (anon) packages/mid/src/opt/pipeline.ts:62 < (anon) packages/mid/src/opt/pipeline.ts:59
+   2.59 s   1.9%  arms packages/mid/src/opt/simplify.ts:480
+            < selects packages/mid/src/opt/simplify.ts:499 < branch packages/mid/src/opt/simplify.ts:556 < sweep packages/mid/src/opt/simplify.ts:591
+   2.53 s   1.8%  first packages/backend/src/common/regalloc.ts:953
+            < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715 < ptime packages/backend/src/common/prof.ts:13
+   2.29 s   1.6%  children packages/toolkit/src/std/graph.ts:116
+            < gvnFunction packages/mid/src/opt/gvn.ts:127 < (anon) packages/mid/src/opt/pipeline.ts:62 < (anon) packages/mid/src/opt/pipeline.ts:59
+   2.12 s   1.5%  adjacent packages/backend/src/common/regalloc.ts:724
+            < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715 < ptime packages/backend/src/common/prof.ts:13
+   2.12 s   1.5%  get own packages/toolkit/src/frag.ts:227
+            < get edges packages/toolkit/src/frag.ts:231 < spillParam packages/backend/src/common/regalloc.ts:275 < spillNode packages/backend/src/common/regalloc.ts:237
+   2.06 s   1.5%  newValue packages/toolkit/src/ir.ts:331
+            < _create packages/toolkit/src/ir.ts:762 < _make packages/toolkit/src/ir.ts:1258 < opsProto.<computed> packages/toolkit/src/ir.ts:265
+   2.00 s   1.4%  get terminator packages/toolkit/src/ir.ts:643
+            < get succs packages/toolkit/src/ir.ts:647 < (anon) packages/toolkit/src/ir.ts:651 < get preds packages/toolkit/src/ir.ts:650
+   1.87 s   1.3%  get edges packages/toolkit/src/frag.ts:231
+            < spillParam packages/backend/src/common/regalloc.ts:275 < spillNode packages/backend/src/common/regalloc.ts:237 < (anon) packages/backend/src/common/regalloc.ts:187
+   1.83 s   1.3%  combine packages/backend/src/common/regalloc.ts:815
+            < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715 < ptime packages/backend/src/common/prof.ts:13
+   1.81 s   1.3%  get preds packages/toolkit/src/ir.ts:650
+            < enter packages/mid/src/opt/gvn.ts:156 < gvnFunction packages/mid/src/opt/gvn.ts:127 < (anon) packages/mid/src/opt/pipeline.ts:62
+   1.66 s   1.2%  selectSpill packages/backend/src/common/regalloc.ts:864
+            < (anon) packages/backend/src/common/regalloc.ts:717 < ptime packages/backend/src/common/prof.ts:13 < run packages/backend/src/common/regalloc.ts:686
+   1.33 s   1.0%  spillNode packages/backend/src/common/regalloc.ts:237
+            < (anon) packages/backend/src/common/regalloc.ts:187 < ptime packages/backend/src/common/prof.ts:13 < allocate packages/backend/src/common/regalloc.ts:149
+   1.31 s   0.9%  (anon) packages/backend/src/common/regalloc.ts:654
+            < build packages/backend/src/common/regalloc.ts:637 < (anon) packages/backend/src/common/regalloc.ts:687 < ptime packages/backend/src/common/prof.ts:13
+   1.20 s   0.9%  assignColors packages/backend/src/common/regalloc.ts:875
+            < (anon) packages/backend/src/common/regalloc.ts:721 < ptime packages/backend/src/common/prof.ts:13 < run packages/backend/src/common/regalloc.ts:686
+   1.20 s   0.9%  (anon) packages/backend/src/common/regalloc.ts:715
+            < ptime packages/backend/src/common/prof.ts:13 < run packages/backend/src/common/regalloc.ts:686 < allocate packages/backend/src/common/regalloc.ts:149
+   1.10 s   0.8%  _make packages/toolkit/src/ir.ts:1258
+            < opsProto.<computed> packages/toolkit/src/ir.ts:265 < (anon) packages/backend/src/x64/select.ts:517 < (anon) packages/backend/src/x64/select.ts:241
+   1.04 s   0.7%  liveAcross packages/mid/src/opt/gcroots.ts:162
+            < keepPreciseRoots packages/mid/src/opt/gcroots.ts:348 < keepGcRoots packages/mid/src/opt/gcroots.ts:228 < keepRoots apps/js/src/rtq/gc.ts:228
+   1.01 s   0.7%  _create packages/toolkit/src/ir.ts:762
+            < _make packages/toolkit/src/ir.ts:1258 < opsProto.<computed> packages/toolkit/src/ir.ts:265 < (anon) packages/backend/src/x64/select.ts:517
+   0.95 s   0.7%  gvnFunction packages/mid/src/opt/gvn.ts:127
+            < (anon) packages/mid/src/opt/pipeline.ts:62 < (anon) packages/mid/src/opt/pipeline.ts:59 < _run packages/toolkit/src/pass.ts:136
+   0.93 s   0.7%  ok packages/backend/src/common/regalloc.ts:779
+            < (anon) packages/backend/src/common/regalloc.ts:807 < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715
+   0.92 s   0.7%  liveness packages/backend/src/common/regalloc.ts:580
+            < build packages/backend/src/common/regalloc.ts:637 < (anon) packages/backend/src/common/regalloc.ts:687 < ptime packages/backend/src/common/prof.ts:13
+   0.91 s   0.7%  values packages/toolkit/src/ir.ts:636
+            < pos packages/mid/src/opt/gcroots.ts:424 < reaching packages/mid/src/opt/gcroots.ts:466 < repairUses packages/mid/src/opt/gcroots.ts:422
+   0.87 s   0.6%  _cloneInto packages/toolkit/src/ir.ts:919
+            < clone packages/toolkit/src/ir.ts:1124 < (anon) file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-016/ttmp/2026/12/10/CTK-JS-016--apps-js-real-program-benchmarks-and-native-compile-time-linear-in-function-size/scripts/01-native-compile-phases.ts:1 < evaluate :0
+   0.84 s   0.6%  (anon) packages/toolkit/src/frag.ts:235
+            < get edges packages/toolkit/src/frag.ts:231 < spillParam packages/backend/src/common/regalloc.ts:275 < spillNode packages/backend/src/common/regalloc.ts:237
+   0.81 s   0.6%  run packages/backend/src/common/regalloc.ts:686
+            < allocate packages/backend/src/common/regalloc.ts:149 < (anon) packages/backend/src/x64/module.ts:222 < emitModule packages/backend/src/x64/module.ts:165
+   0.77 s   0.6%  buildNodes packages/backend/src/common/regalloc.ts:487
+            < Round packages/backend/src/common/regalloc.ts:463 < (anon) packages/backend/src/common/regalloc.ts:161 < ptime packages/backend/src/common/prof.ts:13
+   0.72 s   0.5%  build packages/backend/src/common/regalloc.ts:637
+            < (anon) packages/backend/src/common/regalloc.ts:687 < ptime packages/backend/src/common/prof.ts:13 < run packages/backend/src/common/regalloc.ts:686
+   0.69 s   0.5%  k packages/backend/src/common/regalloc.ts:482
+            < conservative packages/backend/src/common/regalloc.ts:782 < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715
+   0.69 s   0.5%  now :0
+            < now node:internal/perf/performance:137 < pnow packages/backend/src/common/prof.ts:6 < first packages/backend/src/common/regalloc.ts:953

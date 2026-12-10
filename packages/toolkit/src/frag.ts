@@ -2,7 +2,7 @@
 // machine IRs (registers and assembly templates). Each is an ordinary tk.fragment: an IR takes what it needs with
 // .use(...). Each one's type says the ops it defines and the members it adds, so an IR that uses it gets them typed.
 
-import { Fragment, addUse, addUsesFrom, removeUsesFrom } from './ir.ts';
+import { Fragment, addUse, addUsesFrom, countEdge, removeUsesFrom } from './ir.ts';
 import type { Block, Builder, Value } from './ir.ts';
 import { TkError } from './diag.ts';
 import { currentBy } from './context.ts';
@@ -248,6 +248,10 @@ export const edges: Fragment<EdgesShape> = new Fragment('edges')
       this.args.splice(at, argc[k], ...e.args);
       addUsesFrom(this, at);
       const retarget = targets[k] !== e.block;
+      if (retarget && this.block) {
+        countEdge(this.block, targets[k], -1);
+        countEdge(this.block, e.block, 1);
+      }
       targets[k] = e.block;
       argc[k] = e.args.length;
       const by = currentBy();

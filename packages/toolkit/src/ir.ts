@@ -384,6 +384,17 @@ export function removeUse(user: Value<any>, slot: number): void {
   v.uses.pop();
   v._useSlot.pop();
 }
+/** a terminator's edges in its block counted in (d = 1) or out (d = -1) of its targets' predecessors (T1) */
+export function countEdges(t: Value<any>, d: 1 | -1): void {
+  const from = t.block;
+  if (!from || !t.targets) return;
+  for (const to of t.targets) countEdge(from, to, d);
+}
+export function countEdge(from: Block<any>, to: Block<any>, d: 1 | -1): void {
+  const n = (to._predEdges.get(from) ?? 0) + d;
+  if (n > 0) to._predEdges.set(from, n);
+  else to._predEdges.delete(from);
+}
 /** remove the uses of `user`'s arguments from `from` on (before the arguments array changes shape) */
 export function removeUsesFrom(user: Value<any>, from: number): void {
   for (let i = from; i < user.args.length; i++) removeUse(user, i);
@@ -535,11 +546,13 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
     if (before === this) return this;
     if (this.block === block && before === undefined) return this;
     const from = this.block!;
+    if (this.targets) countEdges(this, -1);
     from._values.splice(from._values.indexOf(this), 1);
     const t = before ?? block.terminator;
     if (t) block._values.splice(block._values.indexOf(t), 0, this);
     else block._values.push(this);
     this.block = block;
+    if (this.targets) countEdges(this, 1);
     const by = currentBy();
     this._history.push({ by, what: `moved to ${block.name}` });
     fn._log(by, 'move', this);
@@ -615,6 +628,7 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   }
   _detach(by: string, why: string): void {
     removeUsesFrom(this, 0);
+    if (this.targets) countEdges(this, -1);
     if (this.block) this.block._values.splice(this.block._values.indexOf(this), 1);
     else if (this.fn.expr) this.fn._exprValues.splice(this.fn._exprValues.indexOf(this), 1);
     this._erased = true;
@@ -669,11 +683,15 @@ export class Block<S extends Shape = any> {
   declare fn: Fn<S>;
   declare _name: string;
   declare _values: Val<S>[];
+  /** the blocks whose terminators go to this one, each with the number of its edges that do (T1: kept as edges are
+   * made and unmade, in the order they were made) */
+  declare _predEdges: Map<Block<S>, number>;
   constructor(fn: Fn<S>, name: string) {
     this.fn = fn;
     this._name = name;
     fn._nameBlock(name, 1);
     this._values = [];
+    this._predEdges = new Map();
     return strict(this, t => `block ${t.name}`);
   }
   /** its name, unique in its function as addBlock gives it (a rename keeps the function's set of names) */
@@ -699,9 +717,9 @@ export class Block<S extends Shape = any> {
   get succs(): Block<S>[] {
     return this.terminator?.targets ?? [];
   }
-  /** the blocks whose terminators go to this one, each once, in the function's block order (a copy) */
+  /** the blocks whose terminators go to this one, each once, in the order their edges were made (a copy) */
   get preds(): Block<S>[] {
-    return this.fn._predsOf(this).slice();
+    return [...this._predEdges.keys()];
   }
   /** the leading values of one kind (_insert keeps a block's parameters, and its phis, first) */
   _leading(kind: string): Val<S>[] {
@@ -781,9 +799,6 @@ export class Fn<S extends Shape = any> {
   /** whatever a frontend keeps about the function (return count, flags, …) */
   declare meta: Record<string, any>;
   declare _cache: Map<unknown, { rev: number; result: unknown }>;
-  /** each block's predecessors (Block.preds), made once per control-flow revision and block order (T1) */
-  declare _preds: Map<Block<S>, Block<S>[]> | null;
-  declare _predsRev: number;
   /** how many blocks have each name (addBlock's uniqueness check, T6) */
   declare _blockNames: Map<string, number>;
   constructor(module: Module<S> | null, name: string, ir: IR<S>, expr: boolean) {
@@ -801,8 +816,6 @@ export class Fn<S extends Shape = any> {
     this.nextId = 0;
     this.meta = {};
     this._cache = new Map();
-    this._preds = null;
-    this._predsRev = -1;
     this._blockNames = new Map();
     return strict(this, t => (t.expr ? 'expression graph' : `function ${t.name}`));
   }
@@ -817,24 +830,7 @@ export class Fn<S extends Shape = any> {
     if (n > 0) this._blockNames.set(name, n);
     else this._blockNames.delete(name);
   }
-  /** a block's predecessors, from a map made in one pass over the blocks when the control flow or the order changed */
-  _predsOf(b: Block<S>): Block<S>[] {
-    if (!this._preds || this._predsRev !== this.cfgRevision) {
-      const m = new Map<Block<S>, Block<S>[]>();
-      for (const x of this.blocks) m.set(x, []);
-      for (const x of this.blocks) {
-        const ss = x.succs;
-        for (let i = 0; i < ss.length; i++) {
-          const s = ss[i];
-          // each predecessor once, however many of its edges go to the block
-          if (ss.indexOf(s) === i) m.get(s)?.push(x);
-        }
-      }
-      this._preds = m;
-      this._predsRev = this.cfgRevision;
-    }
-    return this._preds.get(b) ?? [];
-  }
+
   _log(by: string, what: string, value?: Value<any>): void {
     this.revision++;
     // the control flow: blocks added or removed, a terminator made, erased, moved or replaced, an edge given another
@@ -861,7 +857,10 @@ export class Fn<S extends Shape = any> {
       _history: [{ by, what: 'created' }],
     });
     addUsesFrom(v, 0);
-    if (place.block) place.block._insert(v, place.before);
+    if (place.block) {
+      place.block._insert(v, place.before);
+      if (v.targets) countEdges(v, 1);
+    }
     else if (this.expr) this._exprValues.push(v as Val<S>);
     else if (op.name !== 'param') throw new TkError(`no current block to put ${op.name} in: b.at(block) first`);
     this._log(by, 'create', v);
@@ -927,8 +926,6 @@ export class Fn<S extends Shape = any> {
       throw new TkError(`orderBlocks: not an order of the blocks of ${this.name}`);
     if (blocks[0] !== this.entry) throw new TkError(`orderBlocks: the entry ${this.entry.name} must stay first`);
     this.blocks.splice(0, this.blocks.length, ...blocks);
-    // predecessors are listed in block order
-    this._preds = null;
     this._log(currentBy(), 'order');
     return this;
   }
@@ -1042,6 +1039,7 @@ export class Fn<S extends Shape = any> {
       c.args = v.args.map(a => map.get(a)!);
       addUsesFrom(c, 0);
       c.targets = v.targets ? v.targets.map(t => bmap.get(t)!) : null;
+      if (c.targets) countEdges(c, 1);
       c.incomingBlocks = v.incomingBlocks ? v.incomingBlocks.map(t => bmap.get(t)!) : null;
       c.edgeArgc = v.edgeArgc ? [...v.edgeArgc] : null;
     }

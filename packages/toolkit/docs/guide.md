@@ -1188,8 +1188,9 @@ view is `f.graph`.
 
 - `tk.std.depthFirst(view)`: `{ postorder, rpo, retreating }`, the orders of a depth-first walk from the entry and
   the edges `{ from, to }` that go back to a node on the walk's stack.
-- `tk.std.dominators(view, { root })`: `{ idom, rpo, dominates(a, b), children(n), idomOf(n) }`, by the
-  Cooper-Harvey-Kennedy algorithm. `idom` is a `Map`; the entry is its own immediate dominator there, and `idomOf`
+- `tk.std.dominators(view, { root })`: `{ idom, rpo, dominates(a, b), children(n), idomOf(n) }`, by
+  Lengauer and Tarjan's algorithm with path compression (before 0.3.0, Cooper, Harvey and Kennedy's iteration, which
+  is quadratic when a block has many predecessors far apart). `idom` is a `Map`; the entry is its own immediate dominator there, and `idomOf`
   returns `null` for it. `dominates` takes constant time (the tree's pre- and postorder numbers); `children` returns a
   copy of the node's list, in reverse postorder. A node the entry does not reach dominates only itself.
 - `tk.std.loops(view)`: natural loops, one per header: `{ all, innermostFirst(), of(block), depthOf(block) }`. A loop
@@ -1960,7 +1961,7 @@ an editable copy`.
 |---|---|
 | `values()` | its values, in order |
 | `terminator` | its last value if that is a terminator, else `null` |
-| `succs`, `preds` | the blocks its terminator goes to; the blocks whose terminators go to it, each once, in block order (a copy; from a map the function keeps until its control flow or block order changes) |
+| `succs`, `preds` | the blocks its terminator goes to; the blocks whose terminators go to it, each once, in the order their edges were made (a copy; kept as edges are made and unmade, so asking costs no walk over the function; before 0.3.0 in block order) |
 | `phis`, `params` | its phis; its parameters (`tk.frag.edges`) |
 | `to(...args)` | an edge to this block, passing `args` to its parameters (`tk.frag.edges`) |
 | `fn`, `name` | its function, its name |

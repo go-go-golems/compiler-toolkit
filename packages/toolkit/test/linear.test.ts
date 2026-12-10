@@ -1,6 +1,7 @@
 // linear.test.ts — the toolkit's queries that a pass asks per value, per block or per edge answer without walking the
 // function (CTK-JS-016 design-doc/01 §6.1): use lists with O(1) removal (T4: `uses` in no particular order since 0.3.0),
-// predecessors from a map kept per control-flow revision (T1, and cfgRevision moves only when the control flow does),
+// predecessors kept as edges are made and unmade (T1; since 0.3.0 in the order the edges were made, and cfgRevision
+// moves only when the control flow does),
 // dominators with children lists and an O(1) dominates (T2), the loop nest from the headers (T3), addBlock's names (T6).
 // Each is checked against the plain definition it replaces, on hand-made and on random functions.
 import { test } from 'node:test';
@@ -101,7 +102,7 @@ test('use lists: random edits, erasures and replacements against the plain defin
   }
 });
 
-test('predecessors: in block order, each once, kept until the control flow or the order changes (T1)', () => {
+test('predecessors: each once, kept as edges are made and unmade, against the filter over the blocks (T1)', () => {
   const mod = H().module();
   const f = mod.fn('f', ['x'], (b, x) => {
     const a = b.block('a'),
@@ -115,8 +116,11 @@ test('predecessors: in block order, each once, kept until the control flow or th
     b.at(d);
     b.ret(x);
   });
-  const names = (bs: Block<any>[]) => bs.map(b => b.name);
+  const names = (bs: Block<any>[]) => bs.map(b => b.name).sort();
   const plain = (b: Block<any>) => names(f.blocks.filter(p => p.succs.includes(b)));
+  const agree = () => {
+    for (const g of [f, mod.clone().fn('f')]) for (const b of g.blocks) assert.deepEqual(names(b.preds), names(g.blocks.filter(p => p.succs.includes(b))), b.name);
+  };
   const d = f.block('d');
   assert.deepEqual(names(d.preds), ['a', 'c']);
   const preds = d.preds;
@@ -128,20 +132,48 @@ test('predecessors: in block order, each once, kept until the control flow or th
   f.block('a').terminator!.setArg(0, k);
   (f.block('c').terminator! as AnyValue).setEdge(0, d.to());
   assert.equal(f.cfgRevision, cfg);
-  // a new target is
+  // a new target is; a's other edge still reaches d
   (f.block('a').terminator! as AnyValue).setEdge(1, f.block('c').to());
   assert.ok(f.cfgRevision > cfg);
-  for (const b of f.blocks) assert.deepEqual(names(b.preds), plain(b), b.name);
-  f.orderBlocks([f.entry, f.block('c'), f.block('a'), d]);
-  assert.deepEqual(names(d.preds), ['c', 'a']);
+  assert.deepEqual(names(d.preds), ['a', 'c']);
+  assert.deepEqual(names(f.block('c').preds), ['a', 'entry']);
+  agree();
+  (f.block('a').terminator! as AnyValue).setEdge(0, f.block('c').to());
+  assert.deepEqual(names(d.preds), ['c']);
+  agree();
   const e = f.addBlock('e');
   f.builder(e).jump(d.to());
-  assert.deepEqual(names(d.preds), ['c', 'a', 'e']);
+  assert.deepEqual(names(d.preds), ['c', 'e']);
+  // a terminator erased, made again, moved to another block, replaced
   f.block('a').terminator!.erase();
   f.builder(f.block('a')).jump(d.to());
-  for (const b of f.blocks) assert.deepEqual(names(b.preds), plain(b), b.name);
+  agree();
+  const t = e.terminator!;
+  t.erase();
+  f.builder(e).ret(f.params[0]!);
+  agree();
   e.remove();
-  assert.deepEqual(names(d.preds), ['c', 'a']);
+  agree();
+  for (const b of f.blocks) assert.deepEqual(names(b.preds), plain(b), b.name);
+});
+
+test('predecessors: random edits of the control flow against the filter over the blocks (T1)', () => {
+  for (let round = 0; round < 30; round++) {
+    const f = randomFn(3 + rnd(20));
+    for (let step = 0; step < 30; step++) {
+      const bs = f.blocks;
+      const b = bs[rnd(bs.length)]!;
+      const t = b.terminator as AnyValue | null;
+      if (t && t.kind !== 'ret' && rnd(2)) t.setEdge(rnd(t.targets!.length), bs[rnd(bs.length)]!.to());
+      else if (t) {
+        t.erase();
+        const bb = f.builder(b);
+        if (rnd(2)) bb.jump(bs[rnd(bs.length)]!.to());
+        else bb.br(f.params[0]!, bs[rnd(bs.length)]!.to(), bs[rnd(bs.length)]!.to());
+      }
+      for (const x of f.blocks) assert.deepEqual(x.preds.map(p => p.name).sort(), f.blocks.filter(p => p.succs.includes(x)).map(p => p.name).sort());
+    }
+  }
 });
 
 /** a random function of n blocks: each block jumps, branches or returns */
@@ -176,6 +208,35 @@ test('dominators: dominates and children against the walk up the tree, on random
       assert.deepEqual(dom.children(a).map(b => b.name).sort(), [...dom.idom].filter(([c, p]) => p === a && c !== a).map(([c]) => c.name).sort());
       for (const b of f.blocks) assert.equal(dom.dominates(a, b), walk(a, b), `${a.name} dominates ${b.name}`);
     }
+  }
+});
+
+test('dominators: the immediate dominators of the dataflow definition (Dom(n) = {n} ∪ ⋂ Dom(preds)), on random graphs', () => {
+  for (let round = 0; round < 40; round++) {
+    const f = randomFn(3 + rnd(40));
+    const { rpo } = tk.std.depthFirst(f);
+    const reach = new Set(rpo);
+    const all = new Set(rpo);
+    const D = new Map<any, Set<any>>(rpo.map(b => [b, b === f.entry ? new Set([b]) : new Set(all)]));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const b of rpo) {
+        if (b === f.entry) continue;
+        const sets = b.preds.filter(p => reach.has(p)).map(p => D.get(p)!);
+        const meet = sets.length ? [...sets[0]!].filter(y => sets.every(d => d.has(y))) : [];
+        const nx = new Set([...meet, b]);
+        if (nx.size !== D.get(b)!.size) changed = true;
+        D.set(b, nx);
+      }
+    }
+    const dom = tk.std.dominators(f);
+    for (const b of rpo) {
+      // the immediate dominator: the strict dominator that every other strict dominator dominates
+      const strict = [...D.get(b)!].filter(x => x !== b);
+      const want = b === f.entry ? b : strict.find(x => strict.every(y => D.get(x)!.has(y)))!;
+      assert.equal(dom.idom.get(b), want, `idom of ${b.name}`);
+    }
+    assert.equal(dom.idom.size, rpo.length, 'only the reachable blocks');
   }
 });
 

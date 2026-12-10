@@ -497,6 +497,17 @@ fn._predsOf(b):
 The copy keeps today's contract (a fresh array). A caller that asks for many blocks' predecessors pays O(B + E) once
 per control-flow change instead of O(B) per query.
 
+*Revised in the build (2026-12-10, build diary step 6):* the map per control-flow revision was built and measured,
+and it is not enough. mid's simplify changes the control flow between two `preds` queries (a branch on a constant
+becomes a jump, a branch on `eqz` is rebuilt with its arms swapped), so the map was rebuilt per change: in the
+synthetic k = 256 profile after P2, `_predsOf` called from `arms` was the largest self time of mid (0.94 s). T1 is
+therefore **incremental**: each block keeps its predecessors as a map from predecessor to the number of its edges
+that reach the block, updated where edges are made or unmade: a terminator created in a block, erased (or
+replaced), moved to another block, or an edge given another target (`setEdge`); a clone builds its blocks' maps once.
+`preds` is that map's keys, a fresh array, each predecessor once. The order changes: **in the order the edges were
+made, not in block order** (an API change of 0.3.0, beside `uses`'). `orderBlocks` no longer touches it, and
+`cfgRevision` keeps its precise meaning for the analyses (dominators, loops).
+
 **T2. Dominators with children lists and O(1) `dominates`.** `tk.std.dominators` builds each node's children once
 (O(B)) and numbers the dominator tree in pre- and post-order; `dominates(a, b)` is `pre[a] <= pre[b] && post[b] <=
 post[a]`. The result's shape (`idom`, `rpo`, `dominates`, `children`, `idomOf`) is unchanged.

@@ -711,13 +711,16 @@ build.runs('opt');                  // 2
   value is reached from its lowered values through provenance instead. Copying the entries in `tk.lower` saves every
   lowering from having to know which side tables exist. Clones copy both kinds, since a clone is the same IR.
 - **No query costs the size of the function** (added 2026-12-10, CTK-JS-016, 0.3.0). A pass asks the toolkit per
-  value, per block or per edge, so each answer must be O(1) or close: `Block.preds` reads a map the function keeps per
-  control-flow revision (and block order), not a filter over every block; `cfgRevision` moves only when the control
+  value, per block or per edge, so each answer must be O(1) or close: `Block.preds` is kept as edges are made and
+  unmade (a terminator made, erased, moved, an edge retargeted), not a filter over every block, and lists them in the
+  order they were made; a map rebuilt per control-flow change was tried first and was still quadratic in a pass
+  that changes the control flow between two questions (mid's simplify); `cfgRevision` moves only when the control
   flow does (a block added, removed, a terminator made, erased, moved, replaced, an edge given another target), not on
   a terminator's operands; `dominators` keeps children lists and pre- and postorder numbers, so `dominates` is two
   comparisons; `loops` builds the nest from the headers, and `of`/`depthOf` read each block's innermost loop; a use
   remembers where it sits in its operand's use list, so removing it is a swap with the last entry. That last one has a
-  visible cost: **`uses` is in no particular order** (before 0.3.0 it was in creation order). Keeping creation order
+  visible cost: **`uses` is in no particular order** (before 0.3.0 it was in creation order), nor `preds` in block
+  order. Keeping creation order
   would need a linked list of uses, more code and memory for an order no pass should depend on; a pass that wants "the
   first use" in some order chooses it (by block position, say). The measurements that led here: a register allocator
   and mid's simplify, gvn and legalization, quadratic in function size through these queries (CTK-JS-016 design-doc/01

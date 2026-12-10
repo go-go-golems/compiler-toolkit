@@ -425,3 +425,83 @@ copy, design Q2); the copies are now a call (nbody) or inline (arrays' double el
   `--gc-interval 1 --verify-heap`: "same output as node".
 - r3473 (the checkpoint on the tree before this change, 197 of 367 items passed, 0 failed) is superseded by a new
   checkpoint on this tree.
+- bling: the run started at step 11 (pid 2669599) was still waiting for bling's load to fall below 1.5 and would have
+  timed the tree before a820da5; stopped (`kill`, "gone"), restarted on a820da5:
+  `01-bling-bench-detached.sh start . js015 ctk-js-015-bling-after --rounds 5 --builds …`: pid 2817022.
+- uu: `tools/bench-js/uu.sh ctk-js-015-uu-after2 …` on a820da5: r3550. The checkpoint on a820da5: r3542 (it
+  superseded r3473).
+- Tried, not kept: the tagged load's box copied inline (`rt.allocateHeapNumber`) instead of by the CopyDoubleBox call,
+  to spare unprofiled code the call's root spills. React's rung: 569 026 values (+24 % over the start) and 521 523 after
+  the optimizer, against 534 078 and 486 611 with the call. Reverted.
+
+## Step 13: bling's timing after (a820da5)
+
+`01-bling-bench-detached.sh fetch ctk-js-015-bling-after $T/sources/timing` ("== done 11:14:31 exit 0"; the run's
+load 1.07 → 1.00 at its start and end, commit a820da5, 5 rounds). Run time ÷ node 22.23.5, before (53fc3a5) → after:
+
+| kernel | ours before → after | ours-pgo before → after | ours-wasm before → after | ours-pgo-wasm before → after |
+|---|---:|---:|---:|---:|
+| js/arrays | 4.71 → 4.98 | 3.05 → 2.44 | 5.14 → 5.58 | 3.04 → 2.70 |
+| js/closures | 6.30 → 6.42 | 4.30 → 4.07 | 11.35 → 11.18 | 6.52 → 6.54 |
+| js/collatz | 3.00 → 2.99 | 1.05 → 1.06 | 3.52 → 3.51 | 2.56 → 2.57 |
+| js/fib | 0.65 → 0.65 | 0.65 → 0.65 | 0.74 → 0.74 | 0.74 → 0.74 |
+| js/gcd | 0.88 → 0.88 | 0.61 → 0.61 | 1.01 → 1.01 | 0.62 → 0.62 |
+| js/loop | 0.29 → 0.30 | 0.29 → 0.29 | 0.98 → 0.97 | 0.98 → 0.97 |
+| js/mandel | 0.78 → 0.77 | 0.81 → 0.76 | 1.35 → 1.28 | 1.37 → 1.30 |
+| js/nbody | 18.26 → 27.84 | 15.33 → 10.75 | 21.20 → 34.92 | 15.45 → 8.52 |
+| js/numstr | 3.45 → 2.01 | 3.09 → 1.68 | 2.34 → 2.30 | 1.80 → 1.84 |
+| js/primes | 1.07 → 1.07 | 1.04 → 1.04 | 1.92 → 1.92 | 1.09 → 1.09 |
+| js/props | 16.68 → 19.55 | 14.63 → 16.26 | 26.81 → 28.77 | 20.59 → 21.84 |
+| js/sched | 16.91 → 19.79 | 11.70 → 14.71 | 22.13 → 24.00 | 11.46 → 13.66 |
+| js/series | 1.19 → 1.25 | 1.23 → 1.23 | 1.91 → 1.90 | 1.88 → 1.96 |
+| js/strbuild | 6.92 → 6.77 | 6.20 → 5.35 | 9.56 → 8.18 | 8.94 → 7.20 |
+| js/strsearch | 1.84 → 0.89 | 1.99 → 0.87 | 2.20 → 0.66 | 2.20 → 0.66 |
+| js/trycatch | 0.03 → 0.03 | 0.03 → 0.03 | 0.05 → 0.05 | 0.05 → 0.05 |
+| **geometric mean** | **2.052 → 2.000** | **1.695 → 1.503** | **2.881 → 2.747** | **2.238 → 1.988** |
+
+- Profiled code improves where the ticket aimed: nbody ours-pgo 15.33 → 10.75 and ours-pgo-wasm 15.45 → 8.52, arrays
+  3.05 → 2.44, strsearch 1.99 → 0.87 (faster than node), numstr 3.09 → 1.68, strbuild 6.20 → 5.35.
+- **Regressions, findings to explain:** nbody without a profile 18.26 → 27.84 (tagged loads of Double fields copy their
+  box: a CopyDoubleBox call and an allocation per load, design Q2); props +17 % (ours) and +11 % (pgo); sched +17 %
+  (ours) and +26 % (pgo). In props and sched every integer field is Double (a field is Double when its first value is
+  a number), so their loads take the Double paths (a join and a bit test on the fused path; a combined test on the
+  tagged path), and the native backend evaluates combined conditions as `setcc` chains. Not timed on the laptop (the
+  protocol times on uu and bling only); the follow-up is a Smi representation (V8's), with the Double test compiled only
+  at sites whose profile saw HeapNumbers.
+
+## Step 14: uu's timing after (a820da5) and the checkpoint's verdict
+
+r3550 (`tools/bench-js/uu.sh ctk-js-015-uu-after2 …`, commit a820da5, uu's CPU 15, clock 3770–3792 MHz, other
+reserved CPUs at most 14.2 % busy; queued about an hour behind CTK-JS-016's timed runs). Run time ÷ node 22.23.5, before
+(r3401, 53fc3a5) → after (`sources/timing/ctk-js-015-uu-after2.*`; the first after, r3483 on 650b0c7, is kept as
+`ctk-js-015-uu-after.*`):
+
+| kernel | ours before → after | ours-pgo before → after | ours-wasm before → after | ours-pgo-wasm before → after |
+|---|---:|---:|---:|---:|
+| js/arrays | 6.61 → 7.42 | 3.65 → 2.97 | 5.79 → 6.55 | 2.88 → 2.40 |
+| js/closures | 6.89 → 6.93 | 5.24 → 5.13 | 9.28 → 9.25 | 5.87 → 5.83 |
+| js/collatz | 3.09 → 3.05 | 0.86 → 0.90 | 2.90 → 2.95 | 1.84 → 1.88 |
+| js/fib | 0.90 → 0.93 | 0.86 → 0.90 | 0.85 → 0.85 | 0.85 → 0.85 |
+| js/gcd | 1.02 → 1.05 | 0.67 → 0.69 | 1.04 → 1.05 | 0.71 → 0.71 |
+| js/loop | 0.38 → 0.38 | 0.38 → 0.38 | 0.55 → 0.55 | 0.54 → 0.55 |
+| js/mandel | 0.94 → 0.89 | 0.94 → 0.92 | 1.30 → 1.27 | 1.33 → 1.33 |
+| js/nbody | 19.64 → 34.14 | 16.08 → 13.47 | 18.02 → 31.57 | 13.11 → 6.85 |
+| js/numstr | 3.24 → 1.78 | 2.89 → 1.54 | 1.74 → 1.69 | 1.44 → 1.41 |
+| js/primes | 1.06 → 1.06 | 1.04 → 1.04 | 1.05 → 1.04 | 1.04 → 1.04 |
+| js/props | 26.92 → 32.63 | 24.59 → 28.52 | 30.99 → 33.35 | 23.48 → 26.11 |
+| js/sched | 25.97 → 28.65 | 17.66 → 21.31 | 22.91 → 26.57 | 14.38 → 16.41 |
+| js/series | 0.81 → 0.75 | 0.81 → 0.78 | 0.88 → 0.85 | 0.88 → 0.93 |
+| js/strbuild | 8.24 → 7.49 | 6.85 → 5.45 | 9.33 → 7.77 | 8.52 → 6.14 |
+| js/strsearch | 4.74 → 1.86 | 4.76 → 1.88 | 4.01 → 1.26 | 3.84 → 1.22 |
+| js/trycatch | 0.03 → 0.03 | 0.03 → 0.03 | 0.03 → 0.04 | 0.03 → 0.03 |
+| **geometric mean** | **2.489 → 2.385** | **1.977 → 1.784** | **2.517 → 2.446** | **2.034 → 1.798** |
+
+Against r3483 (step 12), the revision brought unprofiled nbody from 58.23 to 34.14 and unprofiled arrays from 14.17 to
+7.42; both remain above their start (19.64, 6.61): tagged loads copy boxes (nbody), double elements are read and boxed
+(arrays). props and sched stay 10–20 % slower than at the start, as on bling (step 13). The profiled columns and the
+string kernels improve: geometric mean ours-pgo 1.977 → 1.784, ours-pgo-wasm 2.034 → 1.798, ours 2.489 → 2.385.
+
+**The checkpoint:** "PASS checkpoint ctk-js-015/doubles-strings (r3542) on tree 062b1b82fed5d58b after 72:11: 367
+items, 367 run": test/apps/js @x64 checks-on 517 (14 skipped), checks-off 618; test/tools/bench-js 5; both typechecks;
+ladder/js interp 7, mid 7, wasm 7, native 7; bench-js 17 per build; stress/js-gc checks-off 120. x86-64 only, through
+`gate/95-x64-only.ts`; unlinked afterwards (`npm run gate -- unlink`).

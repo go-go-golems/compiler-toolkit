@@ -16,3 +16,9 @@ V8's seven elements kinds with a FixedDoubleArray store, an array map per kind, 
 (design §4.5). The double paths of named and keyed sites are inline only where a profile saw HeapNumbers (a design
 change for the React rung's size: +38% values when every site inlined them, +10% now; compileNative 59.2 s against
 59.0). Fixed a found bug: `Object.freeze` left an array's `length` writable. New corpus program elementkinds.js.
+
+## 2026-12-10 — phases 3 to 7
+
+Known built-ins called directly (2e71604), one-byte search (cd1bf65), string + and flattening (e7e8002), number to
+string without division and corpus strfast.js (650b0c7), the inline policy revised after the first timing (a820da5).
+Timing before and after on uu (r3401, r3550) and bling; narrowed x86-64 checkpoint r3542 PASS (367 of 367).

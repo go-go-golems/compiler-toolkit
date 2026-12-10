@@ -2,14 +2,18 @@
 // printed when the bytecode was captured.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Ign, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
+import { Ign, ProfileRecorder, importProgram, parseConstant, parseListing, readProfile, translate, translateFunction, UnsupportedError, writeProfile } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 import { interpret } from './interpret.ts';
 
+// with a feedback recorder (CTK-JS-014): recording changes nothing a program does, and its profile reads back as written
 for (const program of PROGRAMS)
-  test(`${program}: interpreted from node's bytecode, it prints what node printed`, () => {
+  test(`${program}: interpreted from node's bytecode (recording a profile), it prints what node printed`, () => {
     const c = fixture(program);
-    assert.equal(interpret(c.listing, false, undefined, { source: c.source }).out, c.stdout);
+    let rec: ProfileRecorder | null = null;
+    assert.equal(interpret(c.listing, false, rt => (rec = ProfileRecorder.on(rt)), { source: c.source }).out, c.stdout);
+    const p = rec!.finish();
+    assert.deepEqual(readProfile(writeProfile(p)), p);
   });
 
 test('sum.js: registers are gone, the loop is two block parameters', () => {

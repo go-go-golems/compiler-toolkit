@@ -1,0 +1,31 @@
+ctk-js-profile/1, V8 12.4.254.21, recorded by ign, 1 run (js/trycatch n=15000)
+#22220ca1bcd1  invocations 1, back edges 0
+  /0    global-load global_get  .console  -> receiver  (1)
+  /2    load get_named  .log  on m1 object:Object.prototype  holder own  -> receiver  (1)
+  /4    call call  run#59913803c9e3 x1  -> smi  (1)
+  /6    call call  console.log x1  -> oddball  (1)
+check#0f55b004eca5  invocations 15000, back edges 0
+  /0    binary mod  smi -> smi  (15000)
+  /1    compare strict_eq  smi  (15000)
+guarded#60710ea22869  invocations 15000, back edges 0
+  /0    call call  check#0f55b004eca5 x15000  -> smi  (15000)
+  /2    unary neg  smi -> smi|heapnumber (Smi inputs overflowed)  (5000)
+  /3    binary bitor  smi -> smi  (15000)
+  /4    binary add  smi|heapnumber -> smi  (15000)
+run#59913803c9e3  invocations 1, back edges 15000
+  /0    compare lt  smi  (15001)
+  /1    binary bitor  smi -> smi  (15000)
+  /2    binary add  smi -> smi  (15000)
+  /3    call call  guarded#60710ea22869 x15000  -> smi  (15000)
+  /5    binary bitand  smi -> smi  (15000)
+  /6    compare strict_eq  smi  (15000)
+  /7    global-load global_get  .RangeError  constant RangeError  -> receiver  (15)
+  /9    binary add  smi|string -> string  (15)
+  /10   construct construct  RangeError x15  -> receiver  (15)
+  /12   binary bitor  smi -> smi  (15)
+  /13   binary add  smi -> smi  (15)
+  /14   load get_named  .message  on m2 object:RangeError.prototype  holder own  -> string  (15)
+  /16   load get_named  .length  on string  holder own  -> smi  (15)
+  /18   unary inc  smi -> smi  (15000)
+m1: object:Object.prototype [log] HOLEY_ELEMENTS
+m2: object:RangeError.prototype [stack:10, message:2] HOLEY_ELEMENTS

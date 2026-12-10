@@ -15,14 +15,14 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, HOT_CALL, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
 import { Image } from './image.ts';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
-import { BINARY_BUILTIN, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
+import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
 import { checkedRuntime, fieldOffset } from './rtq/classes.ts';
@@ -32,11 +32,16 @@ import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
+import { matchProfile } from './profile.ts';
+import type { BailoutCount, Profile, ProfileMatch } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
-import type { NumberTypes } from './numbers.ts';
-import { ARG_REP, GENERIC_BINARY, GENERIC_UNARY, Tjs } from './tjs.ts';
-import type { Rep, TjsIR } from './tjs.ts';
+import type { NumType, NumberTypes } from './numbers.ts';
+import { profileNarrowing } from './narrow.ts';
+import { pruneBuiltins } from './prune.ts';
+import type { PruneResult } from './prune.ts';
+import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
+import type { CheckKind, Rep, TjsIR } from './tjs.ts';
 
 type V = AnyValue;
 type Block = TkBlock<any>;
@@ -77,23 +82,45 @@ export interface WholeSpeculation {
   tjs: ModuleOf<TjsIR>;
   /** the functions not compiled, and why (the first op each refuses) */
   rejected: Map<string, string>;
+  /** the profile compiled with, matched with the program's functions (profile.ts): the values it narrowed are guarded
+   * where they are defined, with a generic region to bail out to (CTK-JS-012 design-doc/01 §5.9) */
+  profile: ProfileMatch | null;
   /** where each refused function stopped: the refused op's source position (its bytecode instruction), when it has one */
   rejectedAt: Map<string, Loc | null>;
+  /** why the program may read a property by a key it computes (a keyed load whose key may be a string), or null:
+   * prune.ts then keeps every built-in function */
+  dynamicKeys: string | null;
 }
 
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
-const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map() };
+const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map(), narrowed: new Map(), guardedCallees: new Map(), hotCalls: new Set() };
 
 /** Translate every function of a program to tjs for a whole program. The functions that refuse an op are found first,
  * untyped; then the static number types (numbers.ts) of the others choose every value's representation, and the calls
- * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean } = {}): WholeSpeculation {
-  const first = translateAll(module, UNTYPED);
+ * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
+ * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
+ * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile } = {}): WholeSpeculation {
+  const profile = opts.profile ? matchProfile(module, opts.profile) : null;
+  const first = translateAll(module, UNTYPED, profile);
   if (opts.types === false) return first;
-  return translateAll(module, numberTypes(module, new Set(first.rejected.keys())));
+  const skip = new Set(first.rejected.keys());
+  const T0 = numberTypes(module, skip);
+  const dynamicKeys = keyedReads(module, T0);
+  const narrowing = profile ? profileNarrowing(module, profile) : null;
+  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall }) : T0;
+  return { ...translateAll(module, T0, profile, T1), dynamicKeys };
 }
 
-function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes): WholeSpeculation {
+/** the first keyed load of the program whose key may be a string (its static type is not a number), or null */
+function keyedReads(module: ModuleOf<IgnIR>, T: NumberTypes): string | null {
+  for (const f of module.fns)
+    for (const v of f.values() as V[])
+      if (v.kind === 'get_keyed' && !isNum(T.of(v.args[1]!))) return `${f.name}: a keyed load ${v.loc?.where ?? ''}`.trim();
+  return null;
+}
+
+function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: ProfileMatch | null, speculated: NumberTypes = types): WholeSpeculation {
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   const rejectedAt = new Map<string, Loc | null>();
@@ -103,7 +130,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes): WholeSpecula
   const strict = !!module.meta.strict;
   for (const f of module.fns) {
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1, types);
+      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated);
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
@@ -111,30 +138,129 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes): WholeSpecula
       rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected, rejectedAt };
+  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types' };
 }
 
-function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T: NumberTypes): void {
+/** the ign ops a block of the generic region makes again where it needs them, rather than take them as parameters */
+const CONSTANT_KINDS = new Set(['smi', 'num', 'str', 'oddball']);
+/** the checked int32 op of a narrowed arithmetic op whose operands are int32s (CTK-JS-012 design-doc/01 §5.3) */
+const CHECKED: Record<string, string> = {
+  add: 'checked_int32_add',
+  sub: 'checked_int32_sub',
+  mul: 'checked_int32_mul',
+  div: 'checked_int32_div',
+  mod: 'checked_int32_mod',
+  inc: 'checked_int32_add',
+  dec: 'checked_int32_sub',
+  neg: 'checked_int32_neg',
+};
+
+/** the checks a checked int32 op for ign op k needs, those a constant operand decides left out: a positive factor never
+ * makes -0; a constant divisor other than 0 never divides by zero, other than -1 never overflows, and a positive one
+ * never makes -0 of a quotient */
+function checksOf2(k: string, x: V, y: V | undefined): CheckKind[] {
+  const all = ARITH[CHECKED[k]].kinds;
+  const c = (v: V | undefined): number | null => (v && (v.kind === 'smi' || v.kind === 'num') ? (v.attrs.value as number) : null);
+  const cx = c(x);
+  const cy = k === 'inc' || k === 'dec' ? 1 : c(y);
+  return all.filter(ch => {
+    if (k === 'mul' && ch === 'minus_zero') return !((cx !== null && cx > 0) || (cy !== null && cy > 0));
+    if ((k === 'div' || k === 'mod') && ch === 'zero') return cy === null || cy === 0;
+    if (k === 'div' && ch === 'overflow') return cy === null || cy === -1;
+    if (k === 'div' && ch === 'minus_zero') return cy === null || cy <= 0;
+    return true;
+  });
+}
+
+/** the values of an ign function live at each point that matters to a bailout (block-parameter SSA): into each block,
+ * not counting its parameters, and before each op. Constants and the function's parameters are not counted (the generic
+ * region makes the first again and sees the second everywhere); a `typeof` fused into its comparison is its operand */
+export interface IgnLiveness {
+  liveIn(blk: Block): V[];
+  /** live before the i-th op of a block (its block parameters not counted as ops) */
+  before(blk: Block, i: number): V[];
+}
+
+export function ignLiveness(f: AnyFn): IgnLiveness {
+  const usesOf = (v: V): V[] => {
+    if (v.kind === 'ref_eq') {
+      const t = fusedTypeof(v);
+      if (t) return [t.of];
+    }
+    if (v.kind === 'typeof' && (v.uses as V[]).every(u => u.kind === 'ref_eq' && fusedTypeof(u))) return [];
+    return v.args as V[];
+  };
+  const tracked = (x: V): boolean => !CONSTANT_KINDS.has(x.kind) && x.kind !== 'param';
+  const succs = (blk: Block): Block[] => ((blk.terminator as V | undefined)?.edges ?? []).map((e: { block: Block }) => e.block);
+  const rpo = tk.std.depthFirst(f).rpo as Block[];
+  const live = new Map<Block, Set<V>>(rpo.map(x => [x, new Set<V>()]));
+  const outOf = (blk: Block): Set<V> => {
+    const s = new Set<V>();
+    for (const t of succs(blk)) for (const x of live.get(t) ?? []) s.add(x);
+    return s;
+  };
+  const scan = (blk: Block, from: number): Set<V> => {
+    const s = outOf(blk);
+    const ops = opsOf(blk);
+    for (let j = ops.length - 1; j >= from; j--) {
+      s.delete(ops[j]);
+      for (const x of usesOf(ops[j])) if (tracked(x)) s.add(x);
+    }
+    return s;
+  };
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let i = rpo.length - 1; i >= 0; i--) {
+      const s = scan(rpo[i], 0);
+      for (const p of rpo[i].params as V[]) s.delete(p);
+      if (s.size !== live.get(rpo[i])!.size) {
+        live.set(rpo[i], s);
+        changed = true;
+      }
+    }
+  }
+  return { liveIn: blk => [...live.get(blk)!], before: (blk, i) => [...scan(blk, i)] };
+}
+/** a block's ops: its values but its parameters */
+const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');
+
+/** One function to tjs. T0: the static types; T1: the same with a profile's narrowing (numbers.ts `narrowed`), which
+ * makes the speculative region: each narrowed value guarded where it is defined, its bailout a jump to a resume block
+ * that goes on in the generic region, translated with T0 (CTK-JS-012 design-doc/01 §5.1, §5.9). Without narrowed
+ * values (T1 = T0, or none in this function) the function is its one region. */
+function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes = T0): void {
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
   // a function with a direct entry takes its declared parameters as values, at their types' representations; the
-  // others the uniform (closure, receiver, newTarget, argc, argv) (CTK-JS-013 design-doc/01 §3.4)
-  const isDirect = T.direct.has(f.name);
+  // others the uniform (closure, receiver, newTarget, argc, argv) (CTK-JS-013 design-doc/01 §3.4). The signature is
+  // the static types' (design-doc §5.9)
+  const isDirect = T0.direct.has(f.name);
   const declared = declaredParams(f) as V[];
-  const paramReps: Rep[] = isDirect ? T.params.get(f.name)!.map(repOf) : [];
-  const resultRep: Rep = isDirect ? repOf(T.results.get(f.name)!) : 'tagged';
+  const paramReps: Rep[] = isDirect ? T0.params.get(f.name)!.map(repOf) : [];
+  const resultRep: Rep = isDirect ? repOf(T0.results.get(f.name)!) : 'tagged';
+  // the values of this function a profile narrowed: each the type it has without the narrowing
+  const narrowed = new Map<V, NumType>();
+  if (T1 !== T0) for (const [v, t] of T1.narrowed) if (v.fn === f) narrowed.set(v, t);
+  const guardsCalls = T1 !== T0 && [...T1.guardedCallees.keys()].some(c => c.fn === f);
+  const live = narrowed.size || guardsCalls ? ignLiveness(f) : null;
   const names = isDirect ? ['closure', 'receiver', ...declared.map((_, i) => `a${i}`)] : ['closure', 'receiver', 'new_target', 'argc', 'argv'];
   const fn = tjs.fn(f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
     const b = b0 as B;
     const [, argc, argv] = isDirect ? [] : rest;
-    const out = new Map<V, V>();
+    // the function's parameters, which every block of both regions sees
+    const fnOut = new Map<V, V>();
     const [igClosure, igReceiver] = f.params as V[];
-    out.set(igClosure, closure);
+    fnOut.set(igClosure, closure);
     // a sloppy function that uses `this` sees the global object for undefined and null
-    out.set(igReceiver, !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
-    if (isDirect) declared.forEach((p, i) => out.set(p, rest[i]));
-    else declared.forEach((p, i) => out.set(p, b.argument(argc, argv, { index: i })));
+    fnOut.set(igReceiver, !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
+    if (isDirect) declared.forEach((p, i) => fnOut.set(p, rest[i]));
+    else declared.forEach((p, i) => fnOut.set(p, b.argument(argc, argv, { index: i })));
     // ign's argv parameter: only rest_args and arguments_object read it, from the call's argc and argv
-    if (f.meta.argv) out.set((f.params as V[])[f.params.length - 1], b.oddball_constant({ which: 'undefined' }));
+    if (f.meta.argv) fnOut.set((f.params as V[])[f.params.length - 1], b.oddball_constant({ which: 'undefined' }));
+    // the region being built: its types, and the tjs value of each ign value (the speculative region's blocks share one
+    // map, as dominance allows; each block of the generic region has its own, from its parameters)
+    let T = T1;
+    let generic = false;
+    let out = new Map<V, V>();
     const { rpo } = tk.std.depthFirst(f);
     const start = new Map<Block, Block>();
     for (const blk of rpo as Block[]) {
@@ -147,9 +273,10 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       });
     }
     const value = (v: V): V => {
-      const r = out.get(v);
-      if (!r) throw new Error(`${f.name}: ${v.kind} has no tjs value`);
-      return r;
+      const r = out.get(v) ?? fnOut.get(v);
+      if (r) return r;
+      if (generic && CONSTANT_KINDS.has(v.kind)) return remake(v);
+      throw new Error(`${f.name}: ${v.kind} has no tjs value`);
     };
     /** x (a tjs value) at representation `to`; `num`: the types prove it a Number (a tagged one then converts without
      * ToNumber). Conversions to a double from a tagged value that may be anything run ToNumber (valueOf: effects) */
@@ -189,7 +316,6 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     const str = (s: string): V => b.string_constant({ value: s });
     const i32 = (n: number): V => b.int32_constant({ value: n });
     const call = (builtin: string, ...args: V[]): V => b.runtime_call(...args, { builtin });
-    const edge = (e: { block: Block; args: V[] }) => start.get(e.block)!.to(...e.args.map((x, j) => conv(x, repOf(T.of((e.block.params as V[])[j])))));
     /** a literal's value (CTK-JS-004 design-doc/01 §5.3): the object allocated with the root map of literals of its
      * size, then each property defined in order; an array of its length, then each element stored; nested literals
      * first; a computed value (stored by the code after the literal) undefined until then */
@@ -215,140 +341,263 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       if (x === null) return b.oddball_constant({ which: 'null' });
       throw refuse(v, 'bigint is not compiled yet (a BigInt in a literal: CTK-JS-006)');
     };
+    /** a constant's value in the generic region's block being built */
+    const remake = (v: V): V => {
+      const ty = T.of(v);
+      const k = v.kind;
+      const r =
+        k === 'str' ? str(v.attrs.value)
+        : k === 'oddball' ? (ty === 'bool' ? b.bit_constant({ value: v.attrs.which === 'true' ? 1 : 0 }) : b.oddball_constant({ which: v.attrs.which }))
+        : ty === 'int32' ? i32(v.attrs.value)
+        : ty === 'number' ? b.float64_constant({ value: v.attrs.value })
+        : b.tagged_constant({ value: v.attrs.value });
+      out.set(v, r);
+      return r;
+    };
+    // ---- the generic region (CTK-JS-012 design-doc/01 §5.9): made only for the parts of ign blocks a resume block
+    // reaches. A block of it is an ign block from one op on: from its start, with the block's parameters and the values
+    // live into it; from a resume point, with the values live there; all at T0's representations. It runs to the next
+    // resume point of its ign block, where it jumps to that point's block, so that every op is in the region at most
+    // once however many guards resume in its block
+    const pending: (() => void)[] = [];
+    const genericAt = new Map<Block, Map<number, Block>>();
+    /** the resume points of each ign block: the op positions a bailout goes on from (all known before the generic
+     * region is built: only the speculative region has guards) */
+    const cuts = new Map<Block, Set<number>>();
+    const genericVals = (blk: Block, from: number): V[] => (from === 0 ? [...(blk.params as V[]), ...live!.liveIn(blk)] : live!.before(blk, from));
+    const genericBlock = (blk: Block, from = 0): Block => {
+      const at = genericAt.get(blk) ?? new Map<number, Block>();
+      genericAt.set(blk, at);
+      const known = at.get(from);
+      if (known) return known;
+      const t = b.block(`generic_${blk.name}${from ? `_${from}` : ''}`) as Block;
+      COLD.set(t, true);
+      at.set(from, t);
+      const vals = genericVals(blk, from);
+      const ps = b.params(t, vals.length) as V[];
+      vals.forEach((x, i) => ARG_REP.set(ps[i], repOf(T0.of(x))));
+      pending.push(() => {
+        b.at(t);
+        out = new Map(vals.map((x, i) => [x, ps[i]]));
+        const next = Math.min(...[...(cuts.get(blk) ?? [])].filter(c => c > from), Infinity);
+        translate(blk, from, next);
+        if (next !== Infinity) b.jump(genericBlock(blk, next).to(...genericVals(blk, next).map(x => conv(x, repOf(T0.of(x))))));
+      });
+      return t;
+    };
+    const edge = (e: { block: Block; args: V[] }) =>
+      generic
+        ? genericBlock(e.block).to(...e.args.map((x, j) => conv(x, repOf(T0.of((e.block.params as V[])[j])))), ...live!.liveIn(e.block).map(x => conv(x, repOf(T0.of(x)))))
+        : start.get(e.block)!.to(...e.args.map((x, j) => conv(x, repOf(T.of((e.block.params as V[])[j])))));
+    // ---- bailouts: a resume block takes the values live at the guard (and, after an op, the op's own value before its
+    // guard), at the speculative region's representations, converts them to T0's, and jumps to the generic region's
+    // block of the guard's ign block from the resume point on
+    let at: { blk: Block; i: number } = { blk: f.entry as Block, i: 0 };
+    let resumes = 0;
+    /** a guard's site (S7: its failures are counted under it, and a profile with them narrows nothing there): the ign
+     * op's bytecode offset in the function's key, or `entry` for the parameters */
+    const siteOf = (v: V | null): string => `${f.meta.key ?? f.name}@${v === null ? 'entry' : (v.loc?.where.split('@').pop() ?? `v${v.id}`)}`;
+    const bailoutState = (after: V | null, entry = false): V => {
+      const { blk, i } = at;
+      const site = siteOf(entry ? null : (after ?? opsOf(blk)[i]));
+      const from = after ? i + 1 : i;
+      if (from > 0) cuts.set(blk, (cuts.get(blk) ?? new Set()).add(from));
+      const vals = live!.before(blk, from).filter(x => x !== after);
+      const args = vals.map(value);
+      if (after) args.push(out.get(after)!);
+      const r = b.block(`resume${++resumes}`) as Block;
+      COLD.set(r, true);
+      const ps = b.params(r, args.length) as V[];
+      args.forEach((x, j) => ARG_REP.set(ps[j], repIn(x)));
+      pending.push(() => {
+        b.at(r);
+        out = new Map(vals.map((x, j) => [x, ps[j]]));
+        if (after) out.set(after, ps[vals.length]);
+        b.jump(genericBlock(blk, from).to(...genericVals(blk, from).map(x => conv(x, repOf(T0.of(x))))));
+      });
+      return b.bailout_state(...args, { to: r.name, site });
+    };
+    /** a narrowed value's guard: x converted from the representation of its type without the narrowing to its narrowed
+     * one */
+    const guard = (x: V, to: NumType, state: V): V => {
+      const from = repIn(x);
+      const rep = repOf(to);
+      if (from === 'float64' && rep === 'int32') return b.checked_float64_to_int32(x, state);
+      if (from === 'tagged' && rep === 'int32') return b.untag_int32(x, state);
+      if (from === 'tagged' && rep === 'float64') return b.untag_float64(x, state);
+      throw new Error(`${f.name}: no guard from ${from} to ${rep}`);
+    };
+    const translateOp = (v: V): void => {
+      const k = v.kind;
+      b.origin(v);
+      if (v.loc) b.loc(v.loc.where, v.loc.text);
+      const a = (i: number): V => tagged(v.args[i] as V);
+      // a narrowed value is made at the type it has without the narrowing, then guarded
+      const guarded = !generic && narrowed.has(v);
+      const ty = guarded ? narrowed.get(v)! : T.of(v);
+      // the value at its type's representation (a tagged result of a Number type, `**`'s, converts without a check)
+      const set = (r: V) => out.set(v, convert(r, repOf(ty), isNum(ty)));
+      const condition = (_v: V, c: V): void => void set(c);
+      const [x, y] = v.args as V[];
+      const tx = x ? T.of(x) : 'none';
+      const ty2 = y ? T.of(y) : 'none';
+      // a narrowed int32 arithmetic op on int32s: the checked op, which bails out before it (with its operands)
+      if (guarded && T.of(v) === 'int32' && k in CHECKED && tx === 'int32' && (k === 'inc' || k === 'dec' || k === 'neg' || ty2 === 'int32')) {
+        const op = CHECKED[k];
+        const operands = k === 'inc' || k === 'dec' ? [i32v(x), i32(1)] : k === 'neg' ? [i32v(x)] : [i32v(x), i32v(y)];
+        out.set(v, b[op](...operands, bailoutState(null), { checks: checksOf2(k, x, y).join(',') }));
+        return;
+      }
+      if (k === 'smi' || k === 'num') set(ty === 'int32' ? i32(v.attrs.value) : ty === 'number' ? b.float64_constant({ value: v.attrs.value }) : b.tagged_constant({ value: v.attrs.value }));
+      else if (k === 'str') set(str(v.attrs.value));
+      else if (k === 'oddball') set(ty === 'bool' ? b.bit_constant({ value: v.attrs.which === 'true' ? 1 : 0 }) : b.oddball_constant({ which: v.attrs.which }));
+      // ---- numbers (CTK-JS-013 design-doc/01 §3.2, §3.3): unboxed where the types say so; each operand that may be
+      // anything is converted by ToNumber, in operand order
+      else if ((k === 'add' || k === 'sub') && ty === 'int32') set(b[k === 'add' ? 'int32_add' : 'int32_sub'](i32v(x), i32v(y)));
+      else if (k === 'add' && isNum(tx) && isNum(ty2)) set(b.float64_add(f64(x), f64(y)));
+      else if (k in F64_BINARY) set(b[F64_BINARY[k]](f64(x), f64(y)));
+      else if (k in I32_BINARY) set(b[I32_BINARY[k]](i32v(x), i32v(y)));
+      else if (k === 'shr') set(b.uint32_to_float64(b.int32_shr_logical(i32v(x), i32v(y))));
+      else if (k === 'inc' && ty === 'int32') set(b.int32_add(i32v(x), i32(1)));
+      else if (k === 'inc' || k === 'dec') set(b[k === 'inc' ? 'float64_add' : 'float64_sub'](f64(x), b.float64_constant({ value: 1 })));
+      else if (k === 'neg') set(b.float64_neg(f64(x)));
+      else if (k === 'bitnot') set(b.int32_xor(i32v(x), i32(-1)));
+      else if (k === 'to_number' || k === 'to_numeric') set(tx === 'int32' ? value(x) : f64(x));
+      else if (k in ORDER && tx === 'int32' && ty2 === 'int32') condition(v, b[`int32_${ORDER[k]}`](i32v(x), i32v(y)));
+      else if (k in ORDER && (isNum(tx) || isNum(ty2))) condition(v, b[`float64_${ORDER[k]}`](f64(x), f64(y)));
+      else if ((k === 'eq' || k === 'strict_eq') && tx === 'int32' && ty2 === 'int32') condition(v, b.int32_eq(i32v(x), i32v(y)));
+      else if ((k === 'eq' || k === 'strict_eq') && isNum(tx) && isNum(ty2)) condition(v, b.float64_eq(f64(x), f64(y)));
+      // ---- generic
+      else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
+      else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
+      else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
+      else if (k === 'ref_eq') {
+        const t = fusedTypeof(v);
+        condition(v, t ? b.generic_typeof_is(tagged(t.of), { literal: t.literal }) : b.generic_compare(a(0), a(1), { operator: 'strict_eq' }));
+      } else if (k === 'typeof') {
+        // only its fused uses (typeof x === 'literal') need no string
+        if ((v.uses as V[]).every(u => u.kind === 'ref_eq' && fusedTypeof(u))) return;
+        set(call('Typeof', a(0)));
+      } else if (k === 'is') condition(v, b.generic_is(a(0), { which: v.attrs.which }));
+      else if (k === 'to_boolean') condition(v, bit(v.args[0] as V));
+      else if (k === 'not') condition(v, b.bit_not(bit(v.args[0] as V)));
+      else if (k === 'to_string') set(call('ToString', a(0)));
+      else if (k === 'to_name') set(call('ToName', a(0)));
+      else if (k === 'throw_if_hole') call('JSThrowIfHole', a(0), str(v.attrs.key));
+      // ---- globals, contexts, closures
+      else if (k === 'global_get') set(v.attrs.inside_typeof ? call('JSLoadGlobalInsideTypeof', str(v.attrs.key)) : call('LoadGlobal', str(v.attrs.key)));
+      else if (k === 'global_set') call('JSStoreGlobal', str(v.attrs.key), a(0));
+      else if (k === 'context') set(call('FunctionContext', a(0)));
+      else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
+      else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
+      else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
+      else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
+      // ---- objects (CTK-JS-004 design-doc/01 §5)
+      else if (k === 'new_object') set(call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
+      else if (k === 'new_array') set(call('JSNewArray'));
+      else if (k === 'object_literal') set(literal({ kind: 'object', properties: v.attrs.properties, nullProto: !!v.attrs.null_proto }, v));
+      else if (k === 'array_literal') set(literal({ kind: 'array', elements: v.attrs.elements }, v));
+      else if (k === 'clone_object') set(call('CloneObject', a(0), i32(v.attrs.flags)));
+      else if (k === 'instance_of') set(call('InstanceOf', a(0), a(1)));
+      else if (k === 'to_object') set(call('ToObject', a(0)));
+      else if (k === 'for_in_keys') set(call('ForInEnumerate', a(0)));
+      else if (k === 'for_in_length') set(call('ForInLength', a(0)));
+      else if (k === 'for_in_continue') condition(v, b.generic_compare(a(0), a(1), { operator: 'lt' }));
+      else if (k === 'for_in_next') set(call('ForInNext', a(0), a(1), a(2)));
+      else if (k === 'for_in_step') set(b.generic_unary(a(0), { operator: 'inc' }));
+      else if ((k === 'rest_args' || k === 'arguments_object') && isDirect) throw new Error(`${f.name}: ${k} in a function with a direct entry`);
+      else if (k === 'rest_args') set(call('CreateRestParameter', argc, argv, i32(v.attrs.from)));
+      else if (k === 'arguments_object') set(call('CreateUnmappedArguments', argc, argv));
+      else if (k === 'runtime' && v.attrs.target === 'DefineAccessorPropertyUnchecked') set(call('JSDefineAccessor', a(0), a(1), a(2), a(3), a(4)));
+      else if (k === 'runtime' && v.attrs.target === '_CopyDataProperties') set(call('JSCopyDataProperties', a(0), a(1)));
+      else if (k === 'runtime' && v.attrs.target === 'HaveSameMap') set(call('JSHaveSameMap', a(0), a(1)));
+      else if (k === 'runtime' && v.attrs.target === 'ThrowIteratorResultNotAnObject') set(call('JSThrowIteratorResultNotAnObject', a(0)));
+      else if (k === 'runtime' && v.attrs.target === 'ThrowPatternAssignmentNonCoercible') set(call('JSThrowPatternAssignmentNonCoercible', a(0)));
+      else if (k === 'runtime' && v.attrs.target === '_CopyDataPropertiesWithExcludedPropertiesOnStack') {
+        const keys = call('JSNewArray');
+        for (let i = 1; i < v.args.length; i++) call('JSArrayPush', keys, a(i));
+        set(call('JSCopyDataPropertiesExcluding', a(0), keys));
+      }
+      else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
+      else if (k === 'set_named') call('JSSetNamed', a(0), str(v.attrs.key), a(1));
+      else if (k === 'get_keyed') set(call('JSGetKeyed', a(0), a(1)));
+      else if (k === 'set_keyed') call('JSSetKeyed', a(0), a(1), a(2));
+      else if (k === 'define_own') call('JSDefineOwn', a(0), str(v.attrs.key), a(1));
+      else if (k === 'define_own_keyed') call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
+      else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
+      else if (k === 'has') set(call('JSHas', a(0), a(1)));
+      // ---- calls
+      else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v)))) {
+        // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
+        // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly.
+        // A callee a profile saw (CTK-JS-014, S4) is guarded first: a closure of that function, else a bailout before
+        // the call
+        const known = T.callees.get(v);
+        const target = known ?? T.guardedCallees.get(v)!;
+        // a call the profile saw run often, in the speculative region: a hint for mid's inliner (S4)
+        const hint = (c: V): V => {
+          if (!generic && T.hotCalls.has(v)) HOT_CALL.set(c, true);
+          return c;
+        };
+        if (!known) b.check_closure(tagged(x), bailoutState(null), { target });
+        const args = v.args.slice(2) as V[];
+        if (T.direct.has(target)) {
+          const ps = T.params.get(target)!.map(repOf);
+          const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
+          set(hint(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) })));
+        } else set(hint(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' })));
+      } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
+      // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
+      // map)
+      else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
+      // ---- spread and iteration (runtime/iterate.rtq): the arguments before the spread one in an array, then what
+      // the spread one yields
+      else if (k === 'call_spread' || k === 'construct_spread') {
+        const list = call('JSNewArray');
+        for (let i = 2; i < v.args.length - 1; i++) call('JSArrayPush', list, a(i));
+        const args = call('JSSpreadArguments', list, a(v.args.length - 1));
+        set(call(k === 'call_spread' ? 'JSCallSpread' : 'JSConstructSpread', a(0), a(1), args));
+      } else if (k === 'array_from') set(call('CreateArrayFromIterable', a(0)));
+      else if (k === 'get_iterator') set(call('GetIterator', a(0)));
+      else if (k === 'regexp') set(call('JSCreateRegExpLiteral', str(v.attrs.pattern), str(v.attrs.flags)));
+      // ---- exceptions
+      else if (k === 'caught') set(b.take_exception());
+      else if (k === 'raise') b.raise(a(0));
+      else if (k === 'swap_message') set(undef());
+      else if (k === 'catch_branch') b.branch('catch_branch', [], v.edges.map(edge));
+      else if (k === 'throw') b.branch('throw', [a(0)], []);
+      // ---- control
+      else if (k === 'jump') b.jump(edge(v.edges[0]));
+      else if (k === 'br') b.br(bit(v.own[0] as V), edge(v.edges[0]), edge(v.edges[1]));
+      else if (k === 'switch') {
+        const cases = v.attrs.cases as number[];
+        b.switch(tagged(v.own[0] as V), cases.map((c, i) => [c, edge(v.edges[i])]), edge(v.edges[cases.length]));
+      } else if (k === 'ret') b.ret(conv(v.own[0] as V, resultRep));
+      else throw refuse(v, `${k}${v.kind === 'runtime' ? ` ${v.attrs.target}` : ''} is not compiled yet`);
+      // any other narrowed value: guarded after its op, which a bailout does not run again
+      if (guarded && out.has(v)) out.set(v, guard(out.get(v)!, T.of(v), bailoutState(v)));
+    };
+    /** the ops of an ign block from the i-th on (before the `until`-th), in the region being built */
+    const translate = (blk: Block, from: number, until = Infinity): void => {
+      const ops = opsOf(blk);
+      for (let i = from; i < Math.min(ops.length, until); i++) {
+        at = { blk, i };
+        translateOp(ops[i]);
+      }
+    };
     for (const blk of rpo as Block[]) {
       b.at(start.get(blk)!);
-      for (const v of blk.values() as V[]) {
-        const k = v.kind;
-        if (k === 'arg') continue;
-        b.origin(v);
-        if (v.loc) b.loc(v.loc.where, v.loc.text);
-        const a = (i: number): V => tagged(v.args[i] as V);
-        const ty = T.of(v);
-        // the value at its type's representation (a tagged result of a Number type, `**`'s, converts without a check)
-        const set = (r: V) => out.set(v, convert(r, repOf(ty), isNum(ty)));
-        const condition = (_v: V, c: V): void => void set(c);
-        const [x, y] = v.args as V[];
-        const tx = x ? T.of(x) : 'none';
-        const ty2 = y ? T.of(y) : 'none';
-        if (k === 'smi' || k === 'num') set(ty === 'int32' ? i32(v.attrs.value) : ty === 'number' ? b.float64_constant({ value: v.attrs.value }) : b.tagged_constant({ value: v.attrs.value }));
-        else if (k === 'str') set(str(v.attrs.value));
-        else if (k === 'oddball') set(ty === 'bool' ? b.bit_constant({ value: v.attrs.which === 'true' ? 1 : 0 }) : b.oddball_constant({ which: v.attrs.which }));
-        // ---- numbers (CTK-JS-013 design-doc/01 §3.2, §3.3): unboxed where the types say so; each operand that may be
-        // anything is converted by ToNumber, in operand order
-        else if ((k === 'add' || k === 'sub') && ty === 'int32') set(b[k === 'add' ? 'int32_add' : 'int32_sub'](i32v(x), i32v(y)));
-        else if (k === 'add' && isNum(tx) && isNum(ty2)) set(b.float64_add(f64(x), f64(y)));
-        else if (k in F64_BINARY) set(b[F64_BINARY[k]](f64(x), f64(y)));
-        else if (k in I32_BINARY) set(b[I32_BINARY[k]](i32v(x), i32v(y)));
-        else if (k === 'shr') set(b.uint32_to_float64(b.int32_shr_logical(i32v(x), i32v(y))));
-        else if (k === 'inc' && ty === 'int32') set(b.int32_add(i32v(x), i32(1)));
-        else if (k === 'inc' || k === 'dec') set(b[k === 'inc' ? 'float64_add' : 'float64_sub'](f64(x), b.float64_constant({ value: 1 })));
-        else if (k === 'neg') set(b.float64_neg(f64(x)));
-        else if (k === 'bitnot') set(b.int32_xor(i32v(x), i32(-1)));
-        else if (k === 'to_number' || k === 'to_numeric') set(tx === 'int32' ? value(x) : f64(x));
-        else if (k in ORDER && tx === 'int32' && ty2 === 'int32') condition(v, b[`int32_${ORDER[k]}`](i32v(x), i32v(y)));
-        else if (k in ORDER && (isNum(tx) || isNum(ty2))) condition(v, b[`float64_${ORDER[k]}`](f64(x), f64(y)));
-        else if ((k === 'eq' || k === 'strict_eq') && tx === 'int32' && ty2 === 'int32') condition(v, b.int32_eq(i32v(x), i32v(y)));
-        else if ((k === 'eq' || k === 'strict_eq') && isNum(tx) && isNum(ty2)) condition(v, b.float64_eq(f64(x), f64(y)));
-        // ---- generic
-        else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
-        else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
-        else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
-        else if (k === 'ref_eq') {
-          const t = fusedTypeof(v);
-          condition(v, t ? b.generic_typeof_is(tagged(t.of), { literal: t.literal }) : b.generic_compare(a(0), a(1), { operator: 'strict_eq' }));
-        } else if (k === 'typeof') {
-          // only its fused uses (typeof x === 'literal') need no string
-          if ((v.uses as V[]).every(u => u.kind === 'ref_eq' && fusedTypeof(u))) continue;
-          set(call('Typeof', a(0)));
-        } else if (k === 'is') condition(v, b.generic_is(a(0), { which: v.attrs.which }));
-        else if (k === 'to_boolean') condition(v, bit(v.args[0] as V));
-        else if (k === 'not') condition(v, b.bit_not(bit(v.args[0] as V)));
-        else if (k === 'to_string') set(call('ToString', a(0)));
-        else if (k === 'to_name') set(call('ToName', a(0)));
-        else if (k === 'throw_if_hole') call('JSThrowIfHole', a(0), str(v.attrs.key));
-        // ---- globals, contexts, closures
-        else if (k === 'global_get') set(v.attrs.inside_typeof ? call('JSLoadGlobalInsideTypeof', str(v.attrs.key)) : call('LoadGlobal', str(v.attrs.key)));
-        else if (k === 'global_set') call('JSStoreGlobal', str(v.attrs.key), a(0));
-        else if (k === 'context') set(call('FunctionContext', a(0)));
-        else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
-        else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
-        else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
-        else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
-        // ---- objects (CTK-JS-004 design-doc/01 §5)
-        else if (k === 'new_object') set(call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
-        else if (k === 'new_array') set(call('JSNewArray'));
-        else if (k === 'object_literal') set(literal({ kind: 'object', properties: v.attrs.properties, nullProto: !!v.attrs.null_proto }, v));
-        else if (k === 'array_literal') set(literal({ kind: 'array', elements: v.attrs.elements }, v));
-        else if (k === 'clone_object') set(call('CloneObject', a(0), i32(v.attrs.flags)));
-        else if (k === 'instance_of') set(call('InstanceOf', a(0), a(1)));
-        else if (k === 'to_object') set(call('ToObject', a(0)));
-        else if (k === 'for_in_keys') set(call('ForInEnumerate', a(0)));
-        else if (k === 'for_in_length') set(call('ForInLength', a(0)));
-        else if (k === 'for_in_continue') condition(v, b.generic_compare(a(0), a(1), { operator: 'lt' }));
-        else if (k === 'for_in_next') set(call('ForInNext', a(0), a(1), a(2)));
-        else if (k === 'for_in_step') set(b.generic_unary(a(0), { operator: 'inc' }));
-        else if ((k === 'rest_args' || k === 'arguments_object') && isDirect) throw new Error(`${f.name}: ${k} in a function with a direct entry`);
-        else if (k === 'rest_args') set(call('CreateRestParameter', argc, argv, i32(v.attrs.from)));
-        else if (k === 'arguments_object') set(call('CreateUnmappedArguments', argc, argv));
-        else if (k === 'runtime' && v.attrs.target === 'DefineAccessorPropertyUnchecked') set(call('JSDefineAccessor', a(0), a(1), a(2), a(3), a(4)));
-        else if (k === 'runtime' && v.attrs.target === '_CopyDataProperties') set(call('JSCopyDataProperties', a(0), a(1)));
-        else if (k === 'runtime' && v.attrs.target === 'HaveSameMap') set(call('JSHaveSameMap', a(0), a(1)));
-        else if (k === 'runtime' && v.attrs.target === 'ThrowIteratorResultNotAnObject') set(call('JSThrowIteratorResultNotAnObject', a(0)));
-        else if (k === 'runtime' && v.attrs.target === 'ThrowPatternAssignmentNonCoercible') set(call('JSThrowPatternAssignmentNonCoercible', a(0)));
-        else if (k === 'runtime' && v.attrs.target === '_CopyDataPropertiesWithExcludedPropertiesOnStack') {
-          const keys = call('JSNewArray');
-          for (let i = 1; i < v.args.length; i++) call('JSArrayPush', keys, a(i));
-          set(call('JSCopyDataPropertiesExcluding', a(0), keys));
-        }
-        else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
-        else if (k === 'set_named') call('JSSetNamed', a(0), str(v.attrs.key), a(1));
-        else if (k === 'get_keyed') set(call('JSGetKeyed', a(0), a(1)));
-        else if (k === 'set_keyed') call('JSSetKeyed', a(0), a(1), a(2));
-        else if (k === 'define_own') call('JSDefineOwn', a(0), str(v.attrs.key), a(1));
-        else if (k === 'define_own_keyed') call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
-        else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
-        else if (k === 'has') set(call('JSHas', a(0), a(1)));
-        // ---- calls
-        else if (k === 'call' && T.callees.has(v)) {
-          // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
-          // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly
-          const target = T.callees.get(v)!;
-          const args = v.args.slice(2) as V[];
-          if (T.direct.has(target)) {
-            const ps = T.params.get(target)!.map(repOf);
-            const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
-            set(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) }));
-          } else set(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' }));
-        } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
-        // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
-        // map)
-        else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
-        // ---- spread and iteration (runtime/iterate.rtq): the arguments before the spread one in an array, then what
-        // the spread one yields
-        else if (k === 'call_spread' || k === 'construct_spread') {
-          const list = call('JSNewArray');
-          for (let i = 2; i < v.args.length - 1; i++) call('JSArrayPush', list, a(i));
-          const args = call('JSSpreadArguments', list, a(v.args.length - 1));
-          set(call(k === 'call_spread' ? 'JSCallSpread' : 'JSConstructSpread', a(0), a(1), args));
-        } else if (k === 'array_from') set(call('CreateArrayFromIterable', a(0)));
-        else if (k === 'get_iterator') set(call('GetIterator', a(0)));
-        else if (k === 'regexp') set(call('JSCreateRegExpLiteral', str(v.attrs.pattern), str(v.attrs.flags)));
-        // ---- exceptions
-        else if (k === 'caught') set(b.take_exception());
-        else if (k === 'raise') b.raise(a(0));
-        else if (k === 'swap_message') set(undef());
-        else if (k === 'catch_branch') b.branch('catch_branch', [], v.edges.map(edge));
-        else if (k === 'throw') b.branch('throw', [a(0)], []);
-        // ---- control
-        else if (k === 'jump') b.jump(edge(v.edges[0]));
-        else if (k === 'br') b.br(bit(v.own[0] as V), edge(v.edges[0]), edge(v.edges[1]));
-        else if (k === 'switch') {
-          const cases = v.attrs.cases as number[];
-          b.switch(tagged(v.own[0] as V), cases.map((c, i) => [c, edge(v.edges[i])]), edge(v.edges[cases.length]));
-        } else if (k === 'ret') b.ret(conv(v.own[0] as V, resultRep));
-        else throw refuse(v, `${k}${v.kind === 'runtime' ? ` ${v.attrs.target}` : ''} is not compiled yet`);
+      // the narrowed parameters: guarded at the entry, which bails out to the generic region's entry
+      if (blk === f.entry && declared.some(p => narrowed.has(p))) {
+        at = { blk, i: 0 };
+        const state = bailoutState(null, true);
+        for (const p of declared) if (narrowed.has(p)) out.set(p, guard(fnOut.get(p)!, T.of(p), state));
       }
+      translate(blk, 0);
     }
+    generic = true;
+    T = T0;
+    while (pending.length) pending.shift()!();
     b.origin();
     b.loc(null);
   });
@@ -356,6 +605,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
   fn.meta.result = resultRep;
   fn.meta.direct = isDirect;
   fn.meta.name = f.name;
+  fn.meta.key = f.meta.key;
 }
 
 // ---------------------------------------------------------------- the module
@@ -371,6 +621,12 @@ export interface WholeProgram {
   rejected: Map<string, string>;
   rejectedAt: Map<string, Loc | null>;
   withoutIR: string[];
+  /** the profile compiled with, matched with the program's functions (null: none) */
+  profile: ProfileMatch | null;
+  /** the guards of speculated code, by their number in countBailouts's output */
+  guards: GuardSite[];
+  /** the built-in functions kept and left out (prune.ts) */
+  pruned: PruneResult;
 }
 
 /** the JavaScript name of a function a closure names: its listing's name, or the name of one never compiled. V8's
@@ -382,10 +638,65 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
   return functionNameOf(f ? ((f.meta.name as string | undefined) ?? target) : target);
 };
 
-/** Compile a whole program: ign to one mid module with `_start` (WASI). `gc`: the collector's options (rtq/gc.ts: the
- * stress mode's interval, the heap verifier). */
-export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt } = speculateWhole(module);
+/** which guards of speculated code fail whatever their values (CTK-JS-014's tests of the bailout paths): every one, or
+ * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
+export type ForcedBailouts = 'all' | { seed: number };
+
+export interface WholeOptions {
+  /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
+  gc?: GcOptions;
+  /** a training run's profile (speculateWhole) */
+  profile?: Profile;
+  /** guards made to fail (a test of the generic regions: the output stays node's) */
+  bailouts?: ForcedBailouts;
+  /** count each guard's failures and print them to standard error at exit (S7: `ctk-js-bailout <i> <count>` lines,
+   * read back by bailoutCounts) */
+  countBailouts?: boolean;
+  /** keep every built-in function, reachable or not (prune.ts; default false) */
+  keepBuiltins?: boolean;
+}
+
+/** a guard of a compiled program (WholeProgram.guards): its site and its op */
+export interface GuardSite {
+  site: string;
+  guard: string;
+}
+
+/** The failed guards a program compiled with countBailouts printed to standard error, as a profile's bailouts; and its
+ * standard error without those lines. */
+export function bailoutCounts(p: WholeProgram, stderr: string): { bailouts: BailoutCount[]; rest: string } {
+  const counts = new Map<string, BailoutCount>();
+  const rest: string[] = [];
+  for (const line of stderr.split(/(?<=\n)/)) {
+    const m = /^ctk-js-bailout (\d+) (\d+)\n?$/.exec(line);
+    if (!m) {
+      rest.push(line);
+      continue;
+    }
+    const g = p.guards[Number(m[1])];
+    if (!g) throw new Error(`bailout of guard ${m[1]}: the program has ${p.guards.length}`);
+    const id = `${g.site} ${g.guard}`;
+    const c = counts.get(id) ?? { ...g, count: 0 };
+    c.count += Number(m[2]);
+    counts.set(id, c);
+  }
+  return { bailouts: [...counts.values()], rest: rest.join('') };
+}
+
+/** whether forced bailouts make guard number n fail */
+const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | null => {
+  if (!f) return null;
+  if (f === 'all') return () => true;
+  return n => {
+    let h = (Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(f.seed + 1, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    return (h ^ (h >>> 13)) % 3 === 0;
+  };
+};
+
+/** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
+export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -412,6 +723,19 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
   };
   const T = m.tagged;
   const fns = new Map(tjs.fns.map(f => [f.name, f]));
+  const forced = forcedOf(opts.bailouts);
+  const guards = { n: 0 };
+  // S7: one counter per bailout state (a guard op; the parameters' guards share their state), in an image ByteArray
+  const sites: GuardSite[] = [];
+  const stateIndex = new Map<V, number>();
+  for (const f of tjs.fns)
+    for (const v of f.values() as V[])
+      if (v.kind === 'bailout_state') {
+        stateIndex.set(v, sites.length);
+        const user = (v.uses as V[])[0];
+        sites.push({ site: v.attrs.site as string, guard: user ? user.kind : 'none' });
+      }
+  const counters = opts.countBailouts ? image.byteArray(new Uint8Array(4 * Math.max(1, sites.length))) : null;
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -419,7 +743,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
     if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
   for (const f of tjs.fns) {
-    const w = { sfiOf, image, fns };
+    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex };
     if (!f.meta.direct) {
       m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
       continue;
@@ -432,6 +756,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
   m.define('_start', [], [], rt => {
     const closure = rt.call('CreateClosure', rt.taggedConst(sfiOf(main)), rt.imageObject('NativeContext'));
     rt.call('RunMain', closure);
+    if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));
     rt.ret();
   });
   m.exported = n => n === '_start';
@@ -455,9 +780,10 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: { gc?: GcOptions } =
     fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
     fn.orderBlocks(rpo);
   }
+  const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
   keepRoots(ir, m);
   removeDeadFunctions(shell, ir);
-  return { ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR };
+  return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites };
 }
 
 
@@ -475,6 +801,13 @@ interface WholeLowering {
   image: Image;
   /** the program's functions in tjs, by name (a direct call's callee: whether it has a direct entry) */
   fns: Map<string, AnyFn>;
+  /** forced bailouts: whether guard number n fails whatever its value */
+  forced: ((n: number) => boolean) | null;
+  /** the guards lowered so far (their numbers) */
+  guards: { n: number };
+  /** S7's counters (a ByteArray of the image: an int32 per bailout state), and each state's number */
+  counters: number | null;
+  stateIndex: Map<V, number>;
 }
 
 const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tagged' ? m.tagged : rep === 'float64' ? 'f64' : 'i32');
@@ -573,10 +906,14 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   const out = new Map<V, V>();
   // values of representation tagged are roots for the collector's root pass (rtq/gc.ts)
   (f.params as V[]).forEach((p, i) => out.set(p, p.rep === 'tagged' ? tagged(params[i]) : params[i]));
-  const { rpo } = tk.std.depthFirst(f);
+  // the blocks in reverse postorder, then the resume blocks and the generic region (CTK-JS-014), which tjs reaches only
+  // through the bailout_state of a guard; they use only their parameters and the entry block's values
+  const { rpo: reached } = tk.std.depthFirst(f);
+  const rpo = [...(reached as Block[]), ...(f.blocks as Block[]).filter(x => !(reached as Block[]).includes(x))];
   const start = new Map<Block, Block>();
   for (const blk of rpo as Block[]) {
     const mb = blk === f.entry ? (b.current as Block) : (b.block(blk.name) as Block);
+    if (COLD.has(blk)) COLD.set(mb, true);
     start.set(blk, mb);
     const ps = typedParams(b, mb, (blk.params as V[]).map(p => midOf(m, ARG_REP.get(p) as Rep)));
     (blk.params as V[]).forEach((p, i) => out.set(p, ps[i]));
@@ -609,6 +946,28 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     b.at(cont);
   };
   const threwTagged = (r: V): V => rt.compareTagged('eq', r, rt.root('exception'));
+  /** a guard (CTK-JS-014): to the resume block its bailout_state names, with the state's values, when c is not zero */
+  const bailIf = (c0: V, state: V): void => {
+    const c = w.forced?.(w.guards.n++) ? rt.int32(1) : c0;
+    const cont = b.block(`ok${++conts}`) as Block;
+    if (COLD.has(b.current as Block)) COLD.set(cont, true);
+    const resume = start.get(f.block(state.attrs.to as string))!.to(...(state.args as V[]).map(of));
+    if (w.counters === null) b.br(c, resume, cont.to());
+    else {
+      // S7: the state's counter incremented on the way to its resume block
+      const count = b.block(`count${conts}`) as Block;
+      COLD.set(count, true);
+      b.br(c, count.to(), cont.to());
+      b.at(count);
+      const at = rt.element(rt.taggedConst(w.counters), fieldOffset('ByteArray', 'bytes'), rt.int32(4 * w.stateIndex.get(state)!), 1);
+      rt.store(at, 'i32', b['i32.add'](rt.load(at, 'i32'), rt.int32(1)));
+      b.jump(resume);
+    }
+    b.at(cont);
+  };
+  /** 1 when the double d is not the int32 i (NaN, a fraction, out of range, or -0) */
+  const notInt32 = (d: V, i: V): V =>
+    b['i32.or'](b['f64.ne'](b['f64.convert_i32_s'](i), d), b['i32.and'](b['i32.eqz'](i), b['i64.lt_s'](b['i64.reinterpret_f64'](d), b['i64.const'](0n))));
   /** a call of a builtin; when it may throw, the test after it */
   const builtin = (name: string, ...args: V[]): V => {
     const r = rt.call(name, ...args);
@@ -674,12 +1033,51 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const args = (v.args as V[]).map(of);
         if (w.fns.get(target)!.meta.direct) {
           r = rt.call(directName(target), ...args);
+          if (HOT_CALL.has(v)) HOT_CALL.set(r, true);
           guard(v.rep === 'tagged' ? threwTagged(r) : rt.hasPending());
         } else {
           const [callee, receiver, ...rest] = args;
           r = rt.callWithArguments(callName(target), [callee, receiver, rt.oddball('undefined')], rest);
           guard(threwTagged(r));
         }
+      }
+      // ---- guards (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9)
+      else if (k === 'bailout_state') continue;
+      else if (k === 'check_closure') bailIf(b['i32.eqz'](rt.call('IsClosureOf', a(0), rt.taggedConst(w.sfiOf(v.attrs.target as string)))), v.args[1] as V);
+      else if (k in ARITH) {
+        const [x, y] = (v.args as V[]).slice(0, ARITH[k].arity).map(of);
+        const state = v.args[ARITH[k].arity] as V;
+        const tests = CHECK_TESTS[k];
+        const checks = checksOf(v);
+        for (const c of checks) if (tests[c]!.when === 'before') bailIf(tests[c]!.test(b, x, y, x), state);
+        r = k === 'checked_int32_neg' ? b['i32.sub'](rt.int32(0), x) : b[MID[ARITH[k].plain]](x, y);
+        for (const c of checks) if (tests[c]!.when === 'after') bailIf(tests[c]!.test(b, x, y, r!), state);
+      } else if (k === 'checked_float64_to_int32') {
+        const d = a(0);
+        const i = b['i32.trunc_sat_f64_s'](d);
+        bailIf(notInt32(d, i), v.args[1] as V);
+        r = i;
+      } else if (k === 'untag_int32' || k === 'untag_float64') {
+        // a Smi inline; a HeapNumber cold (for untag_int32, one that holds an int32: CTK-JS-012 §8.1); else a bailout
+        const x = a(0);
+        const state = v.args[1] as V;
+        const ty = k === 'untag_int32' ? 'i32' : 'f64';
+        const done = rt.label('untagged', [ty]);
+        const smi = rt.label('smi');
+        const heap = rt.label('not_smi');
+        rt.markCold(heap);
+        rt.branch(rt.isSmi(x), smi, heap);
+        rt.bind(smi);
+        rt.goto(done, ty === 'i32' ? rt.smiUntag(x) : rt.smiToFloat64(x));
+        rt.bind(heap);
+        bailIf(b['i32.eqz'](rt.hasMap(x, HEAP_NUMBER_MAP)), state);
+        const d = rt.heapNumberValue(x);
+        if (ty === 'i32') {
+          const i = b['i32.trunc_sat_f64_s'](d);
+          bailIf(notInt32(d, i), state);
+          rt.goto(done, i);
+        } else rt.goto(done, d);
+        r = rt.bind(done)[0];
       }
       else if (k === 'load_context_slot') {
         // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)

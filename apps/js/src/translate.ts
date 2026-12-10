@@ -588,6 +588,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   fn.removeBlocks(fn.blocks.filter(blk => !reachable.has(blk)));
   fn.meta.name = f.name;
   fn.meta.address = f.address;
+  fn.meta.key = f.key;
   if (readsArgv) fn.meta.argv = true;
   // JumpIfTrue and JumpIfFalse branch on the accumulator as it is: V8 emits them only where it holds a boolean
   const problems = booleanBranchProblems(fn);

@@ -330,9 +330,22 @@ function carriedStep(x: V, next: V): boolean {
   return false;
 }
 
+/** the bits of 2.0 in f32 and f64 */
+const TWO: Record<string, number | bigint> = { 'f32.const': 0x40000000, 'f64.const': 0x4000000000000000n };
+
 function arith(v: V): V | null {
   const k = v.kind;
   const w = k.slice(0, 3);
+  // x * 2 as x + x: both are the exact double of x rounded once (NaN, the infinities and -0 alike), an addition in
+  // place of a multiplication (apps/js's mandel: 2 * zr, CTK-JS-014)
+  if ((k === 'f64.mul' || k === 'f32.mul') && v.args.length === 2) {
+    const [x, y] = v.args as V[];
+    const two = (c: V): boolean => c.kind === `${w}.const` && c.attrs.bits === TWO[c.kind];
+    if (two(y) || two(x)) {
+      const z = two(y) ? x : y;
+      return make(v.fn.builder(v) as unknown as AnyBuilder, `${w}.add`, [z, z]);
+    }
+  }
   if (w !== 'i32' && w !== 'i64') return null;
   const op = k.slice(4);
   const fn = v.fn;

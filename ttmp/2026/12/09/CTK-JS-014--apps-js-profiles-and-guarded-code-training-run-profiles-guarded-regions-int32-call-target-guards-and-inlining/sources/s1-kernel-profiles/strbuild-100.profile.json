@@ -1,0 +1,438 @@
+{
+ "format": "ctk-js-profile/1",
+ "v8": "12.4.254.21",
+ "training": {
+  "recorder": "ign",
+  "runs": 1,
+  "labels": [
+   "js/strbuild n=100"
+  ]
+ },
+ "functions": {
+  "#4dc4e07aca3f": {
+   "invocations": 1,
+   "backedges": 0,
+   "slots": {
+    "0": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 1,
+     "key": "console",
+     "results": [
+      "receiver"
+     ]
+    },
+    "2": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 1,
+     "key": "log",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m1",
+       "count": 1
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "4": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "run#12a6b9c0752b",
+       "count": 1,
+       "closures": "one"
+      }
+     ]
+    },
+    "6": {
+     "kind": "call",
+     "op": "call",
+     "count": 1,
+     "results": [
+      "oddball"
+     ],
+     "targets": [
+      {
+       "builtin": "console.log",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  "build#c1a5760f2819": {
+   "invocations": 100,
+   "backedges": 20000,
+   "slots": {
+    "0": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 20100,
+     "operands": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "add",
+     "count": 20000,
+     "operands": [
+      "string"
+     ],
+     "results": [
+      "string"
+     ]
+    },
+    "2": {
+     "kind": "global-load",
+     "op": "global_get",
+     "count": 20000,
+     "key": "String",
+     "results": [
+      "receiver"
+     ],
+     "constant": {
+      "builtin": "String"
+     }
+    },
+    "4": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 20000,
+     "key": "fromCharCode",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "map": "m2",
+       "count": 20000
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "6": {
+     "kind": "binary",
+     "op": "add",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "7": {
+     "kind": "binary",
+     "op": "mod",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "8": {
+     "kind": "binary",
+     "op": "add",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "9": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "10": {
+     "kind": "call",
+     "op": "call",
+     "count": 20000,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "builtin": "String.fromCharCode",
+       "count": 20000
+      }
+     ]
+    },
+    "12": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  },
+  "hash#ec4a54d4524f": {
+   "invocations": 100,
+   "backedges": 20000,
+   "slots": {
+    "0": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 20100,
+     "key": "length",
+     "results": [
+      "smi"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 20100
+      }
+     ],
+     "holders": [
+      "own"
+     ]
+    },
+    "2": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 20100,
+     "operands": [
+      "smi"
+     ]
+    },
+    "3": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 20000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "4": {
+     "kind": "binary",
+     "op": "add",
+     "count": 20000,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ]
+    },
+    "5": {
+     "kind": "binary",
+     "op": "mul",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "6": {
+     "kind": "load",
+     "op": "get_named",
+     "count": 20000,
+     "key": "charCodeAt",
+     "results": [
+      "receiver"
+     ],
+     "receivers": [
+      {
+       "primitive": "string",
+       "count": 20000
+      }
+     ],
+     "holders": [
+      "String.prototype"
+     ],
+     "constant": {
+      "builtin": "String.prototype.charCodeAt"
+     }
+    },
+    "8": {
+     "kind": "call",
+     "op": "call",
+     "count": 20000,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "builtin": "String.prototype.charCodeAt",
+       "count": 20000
+      }
+     ]
+    },
+    "10": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 20000,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  },
+  "run#12a6b9c0752b": {
+   "invocations": 1,
+   "backedges": 100,
+   "slots": {
+    "0": {
+     "kind": "compare",
+     "op": "lt",
+     "count": 101,
+     "operands": [
+      "smi"
+     ]
+    },
+    "1": {
+     "kind": "binary",
+     "op": "bitor",
+     "count": 100,
+     "operands": [
+      "smi",
+      "heapnumber"
+     ],
+     "results": [
+      "smi"
+     ]
+    },
+    "2": {
+     "kind": "binary",
+     "op": "add",
+     "count": 100,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi",
+      "heapnumber"
+     ],
+     "overflow": true
+    },
+    "3": {
+     "kind": "call",
+     "op": "call",
+     "count": 100,
+     "results": [
+      "string"
+     ],
+     "targets": [
+      {
+       "fn": "build#c1a5760f2819",
+       "count": 100,
+       "closures": "one"
+      }
+     ]
+    },
+    "5": {
+     "kind": "call",
+     "op": "call",
+     "count": 100,
+     "results": [
+      "smi"
+     ],
+     "targets": [
+      {
+       "fn": "hash#ec4a54d4524f",
+       "count": 100,
+       "closures": "one"
+      }
+     ]
+    },
+    "7": {
+     "kind": "unary",
+     "op": "inc",
+     "count": 100,
+     "operands": [
+      "smi"
+     ],
+     "results": [
+      "smi"
+     ]
+    }
+   }
+  }
+ },
+ "maps": {
+  "m1": {
+   "root": "object:Object.prototype",
+   "transitions": [
+    [
+     "log",
+     0
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  },
+  "m2": {
+   "root": "function:Function.prototype",
+   "transitions": [
+    [
+     "length",
+     3
+    ],
+    [
+     "name",
+     3
+    ],
+    [
+     "prototype",
+     7
+    ],
+    [
+     "fromCharCode",
+     2
+    ],
+    [
+     "fromCodePoint",
+     2
+    ],
+    [
+     "raw",
+     2
+    ]
+   ],
+   "elements": "HOLEY_ELEMENTS"
+  }
+ },
+ "bailouts": []
+}

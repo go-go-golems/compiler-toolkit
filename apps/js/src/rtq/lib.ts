@@ -40,7 +40,7 @@ type B = AnyBuilder & Record<string, any>;
 export const GLOBAL = { top: 0, limit: 1, pending_exception: 2, gc_interval: 3, root_sp: 4, root_limit: 5, abort: 6, gc_space: 7, gc_space_end: 8, gc_other: 9, gc_other_end: 10, gc_countdown: 11 } as const;
 
 /** why compiled code aborted: the value of the global `abort` after its trap (the CTK-JS-002 design §4.6) */
-export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6, heapVerify: 7 } as const;
+export const ABORT = { heapExhausted: 1, notNumberOrOddball: 2, boundaryValue: 3, rootStackOverflow: 4, unsupported: 5, internal: 6, heapVerify: 7, pruned: 8 } as const;
 export const ABORT_REASONS: Readonly<Record<number, string>> = {
   [ABORT.heapExhausted]: 'the heap is full: memory cannot grow',
   [ABORT.notNumberOrOddball]: 'an operand that is not a number or an oddball (strings and objects come with CTK-JS-003 and CTK-JS-004)',
@@ -49,6 +49,7 @@ export const ABORT_REASONS: Readonly<Record<number, string>> = {
   [ABORT.unsupported]: 'a feature compiled code does not have yet was reached (objects and the library beyond CTK-JS-003: CTK-JS-004, CTK-JS-006)',
   [ABORT.internal]: 'an internal error of the runtime',
   [ABORT.heapVerify]: 'the heap verifier found a broken heap (CTK-JS-005)',
+  [ABORT.pruned]: 'a built-in function the build found unreachable was called (prune.ts: a bug of its analysis)',
 };
 
 /** the memory of a runtime module: its first size in 64 KiB pages and the most it may grow to, where the allocation

@@ -1,0 +1,2338 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "ctk-js-014-bling-after",
+ "started": "2026-12-10T02:02:46.608Z",
+ "finished": "2026-12-10T02:05:08.195Z",
+ "commit": "0eeebae",
+ "machine": {
+  "host": "bling",
+  "arch": "arm64",
+  "cpu": "unknown",
+  "threads": 20,
+  "memory_gib": 122,
+  "os": "Ubuntu 24.04.5 LTS",
+  "kernel": "7.0.0-1019-nvidia",
+  "scaling_driver": "cppc_cpufreq",
+  "scaling_governor": "performance",
+  "loadavg_start": [
+   1.26,
+   3.85,
+   6.65
+  ],
+  "loadavg_end": [
+   1.17,
+   2.82,
+   5.87
+  ]
+ },
+ "tools": {
+  "node22": "v22.23.5 (V8 12.4.254.21)"
+ },
+ "config": {
+  "rounds": 5,
+  "calls": 0,
+  "warmup": 0,
+  "baseline": "node",
+  "workloads": [
+   "js/fib",
+   "js/loop",
+   "js/gcd",
+   "js/collatz",
+   "js/primes",
+   "js/mandel",
+   "js/series",
+   "js/strbuild",
+   "js/numstr",
+   "js/closures",
+   "js/trycatch",
+   "js/strsearch",
+   "js/startup"
+  ],
+  "builds": [
+   "node",
+   "node-sparkplug",
+   "ours",
+   "ours-wasm",
+   "ours-pgo",
+   "ours-pgo-wasm"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": false,
+  "cpu": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-10T02:02:46.627Z",
+   "seconds": 28.3,
+   "clock_mhz": null,
+   "interference": null
+  },
+  {
+   "round": 2,
+   "started": "2026-12-10T02:03:14.910Z",
+   "seconds": 28.4,
+   "clock_mhz": null,
+   "interference": null
+  },
+  {
+   "round": 3,
+   "started": "2026-12-10T02:03:43.261Z",
+   "seconds": 28.3,
+   "clock_mhz": null,
+   "interference": null
+  },
+  {
+   "round": 4,
+   "started": "2026-12-10T02:04:11.550Z",
+   "seconds": 28.3,
+   "clock_mhz": null,
+   "interference": null
+  },
+  {
+   "round": 5,
+   "started": "2026-12-10T02:04:39.825Z",
+   "seconds": 28.4,
+   "clock_mhz": null,
+   "interference": null
+  }
+ ],
+ "cells": [
+  {
+   "workload": "js/fib",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000,
+   "samples": [
+    311434456,
+    311823378,
+    310397972,
+    311021778,
+    311172919
+   ],
+   "checksum": "32039500",
+   "expected": "32039500",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     294037560,
+     294271043,
+     293949548,
+     293962824,
+     294205565
+    ]
+   },
+   "median": 311172919,
+   "min": 310397972,
+   "max": 311823378,
+   "spread": 0.004580752093018737,
+   "noisy": false
+  },
+  {
+   "workload": "js/fib",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000,
+   "samples": [
+    705688259,
+    734971995,
+    733087276,
+    706899424,
+    703637755
+   ],
+   "checksum": "32039500",
+   "expected": "32039500",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     689516026,
+     719062021,
+     715406894,
+     691853473,
+     689178979
+    ]
+   },
+   "median": 706899424,
+   "min": 703637755,
+   "max": 734971995,
+   "spread": 0.044326305746148126,
+   "noisy": false
+  },
+  {
+   "workload": "js/fib",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000,
+   "samples": [
+    191273765,
+    190761748,
+    190991895,
+    191163852,
+    191075276
+   ],
+   "checksum": "32039500",
+   "expected": "32039500",
+   "ok": true,
+   "median": 191075276,
+   "min": 190761748,
+   "max": 191273765,
+   "spread": 0.002679661182329,
+   "noisy": false
+  },
+  {
+   "workload": "js/fib",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000,
+   "samples": [
+    235701720,
+    235393029,
+    236279576,
+    235248291,
+    235366289
+   ],
+   "checksum": "32039500",
+   "expected": "32039500",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     217759351,
+     217785989,
+     217669654,
+     217722823,
+     217647342
+    ]
+   },
+   "median": 235393029,
+   "min": 235248291,
+   "max": 236279576,
+   "spread": 0.004381119544538424,
+   "noisy": false
+  },
+  {
+   "workload": "js/fib",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000,
+   "samples": [
+    191117684,
+    191106374,
+    190885559,
+    191053643,
+    190964033
+   ],
+   "checksum": "32039500",
+   "expected": "32039500",
+   "ok": true,
+   "detail": {
+    "train_n": 4
+   },
+   "median": 191053643,
+   "min": 190885559,
+   "max": 191117684,
+   "spread": 0.0012149729068500412,
+   "noisy": false
+  },
+  {
+   "workload": "js/fib",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000,
+   "samples": [
+    235431798,
+    234978098,
+    236485881,
+    235542244,
+    235330657
+   ],
+   "checksum": "32039500",
+   "expected": "32039500",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     218018455,
+     217823126,
+     217777734,
+     217857655,
+     218202551
+    ],
+    "train_n": 4
+   },
+   "median": 235431798,
+   "min": 234978098,
+   "max": 236485881,
+   "spread": 0.006404330310555586,
+   "noisy": false
+  },
+  {
+   "workload": "js/loop",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000000,
+   "samples": [
+    310869347,
+    311918608,
+    314654409,
+    311402434,
+    310840696
+   ],
+   "checksum": "-788523043",
+   "expected": "-788523043",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     295153341,
+     296922288,
+     297491694,
+     296516052,
+     295515386
+    ]
+   },
+   "median": 311402434,
+   "min": 310840696,
+   "max": 314654409,
+   "spread": 0.012246895282777398,
+   "noisy": false
+  },
+  {
+   "workload": "js/loop",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000000,
+   "samples": [
+    1254623621,
+    1254338516,
+    1254572444,
+    1254304501,
+    1256436196
+   ],
+   "checksum": "-788523043",
+   "expected": "-788523043",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1239814451,
+     1238981201,
+     1239723708,
+     1238930180,
+     1239237403
+    ]
+   },
+   "median": 1254572444,
+   "min": 1254304501,
+   "max": 1256436196,
+   "spread": 0.001699140619734511,
+   "noisy": false
+  },
+  {
+   "workload": "js/loop",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000000,
+   "samples": [
+    89281944,
+    88906799,
+    89026969,
+    89054387,
+    89099567
+   ],
+   "checksum": "-788523043",
+   "expected": "-788523043",
+   "ok": true,
+   "median": 89054387,
+   "min": 88906799,
+   "max": 89281944,
+   "spread": 0.0042125381201040665,
+   "noisy": false
+  },
+  {
+   "workload": "js/loop",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000000,
+   "samples": [
+    306957372,
+    304129894,
+    308090549,
+    305113376,
+    304266293
+   ],
+   "checksum": "-788523043",
+   "expected": "-788523043",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     287115695,
+     286512614,
+     289849939,
+     287267122,
+     286385027
+    ]
+   },
+   "median": 305113376,
+   "min": 304129894,
+   "max": 308090549,
+   "spread": 0.012980928767934448,
+   "noisy": false
+  },
+  {
+   "workload": "js/loop",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000000,
+   "samples": [
+    89303511,
+    89056912,
+    89246410,
+    89056867,
+    89016704
+   ],
+   "checksum": "-788523043",
+   "expected": "-788523043",
+   "ok": true,
+   "detail": {
+    "train_n": 100000
+   },
+   "median": 89056912,
+   "min": 89016704,
+   "max": 89303511,
+   "spread": 0.003220491184333901,
+   "noisy": false
+  },
+  {
+   "workload": "js/loop",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000000,
+   "samples": [
+    305884517,
+    304854393,
+    305194581,
+    303770537,
+    303992794
+   ],
+   "checksum": "-788523043",
+   "expected": "-788523043",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     287408273,
+     287614604,
+     286637794,
+     286950657,
+     287065068
+    ],
+    "train_n": 100000
+   },
+   "median": 304854393,
+   "min": 303770537,
+   "max": 305884517,
+   "spread": 0.006934392446166915,
+   "noisy": false
+  },
+  {
+   "workload": "js/gcd",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    387770901,
+    388152585,
+    388014396,
+    389065912,
+    386829290
+   ],
+   "checksum": "26008069",
+   "expected": "26008069",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     372539057,
+     371699968,
+     371962040,
+     372521745,
+     371875238
+    ]
+   },
+   "median": 388014396,
+   "min": 386829290,
+   "max": 389065912,
+   "spread": 0.005764275818261135,
+   "noisy": false
+  },
+  {
+   "workload": "js/gcd",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    526732794,
+    526884707,
+    524073022,
+    528132433,
+    524687084
+   ],
+   "checksum": "26008069",
+   "expected": "26008069",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     511363542,
+     511269983,
+     508079705,
+     510317298,
+     509857191
+    ]
+   },
+   "median": 526732794,
+   "min": 524073022,
+   "max": 528132433,
+   "spread": 0.007706774756082493,
+   "noisy": false
+  },
+  {
+   "workload": "js/gcd",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    325747729,
+    326155226,
+    325693745,
+    325596731,
+    325494385
+   ],
+   "checksum": "26008069",
+   "expected": "26008069",
+   "ok": true,
+   "median": 325693745,
+   "min": 325494385,
+   "max": 326155226,
+   "spread": 0.002029025764679638,
+   "noisy": false
+  },
+  {
+   "workload": "js/gcd",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    392715182,
+    391793915,
+    393041702,
+    391987286,
+    392892415
+   ],
+   "checksum": "26008069",
+   "expected": "26008069",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     374876108,
+     374745520,
+     374145106,
+     374098152,
+     374666560
+    ]
+   },
+   "median": 392715182,
+   "min": 391793915,
+   "max": 393041702,
+   "spread": 0.0031773332358716907,
+   "noisy": false
+  },
+  {
+   "workload": "js/gcd",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    228428270,
+    228060618,
+    228041113,
+    228103515,
+    227880640
+   ],
+   "checksum": "26008069",
+   "expected": "26008069",
+   "ok": true,
+   "detail": {
+    "train_n": 10000
+   },
+   "median": 228060618,
+   "min": 227880640,
+   "max": 228428270,
+   "spread": 0.0024012475490178668,
+   "noisy": false
+  },
+  {
+   "workload": "js/gcd",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    249804338,
+    247370369,
+    247498449,
+    248389797,
+    248654327
+   ],
+   "checksum": "26008069",
+   "expected": "26008069",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     229674244,
+     229961348,
+     229520706,
+     230429111,
+     230226249
+    ],
+    "train_n": 10000
+   },
+   "median": 248389797,
+   "min": 247370369,
+   "max": 249804338,
+   "spread": 0.009798989448829896,
+   "noisy": false
+  },
+  {
+   "workload": "js/collatz",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000000,
+   "samples": [
+    128354844,
+    126080278,
+    126224765,
+    126572679,
+    126213631
+   ],
+   "checksum": "350 77031 107537187",
+   "expected": "350 77031 107537187",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     112671302,
+     111511144,
+     110241065,
+     111335607,
+     111392520
+    ]
+   },
+   "median": 126224765,
+   "min": 126080278,
+   "max": 128354844,
+   "spread": 0.0180199662086913,
+   "noisy": false
+  },
+  {
+   "workload": "js/collatz",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000000,
+   "samples": [
+    719129152,
+    719252283,
+    720070684,
+    719684057,
+    721225748
+   ],
+   "checksum": "350 77031 107537187",
+   "expected": "350 77031 107537187",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     704500544,
+     703473333,
+     704929355,
+     704109368,
+     706372238
+    ]
+   },
+   "median": 719684057,
+   "min": 719129152,
+   "max": 721225748,
+   "spread": 0.0029132172369354015,
+   "noisy": false
+  },
+  {
+   "workload": "js/collatz",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000000,
+   "samples": [
+    327658090,
+    327913138,
+    327753498,
+    327769157,
+    327816713
+   ],
+   "checksum": "350 77031 107537187",
+   "expected": "350 77031 107537187",
+   "ok": true,
+   "median": 327769157,
+   "min": 327658090,
+   "max": 327913138,
+   "spread": 0.0007781330077985343,
+   "noisy": false
+  },
+  {
+   "workload": "js/collatz",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000000,
+   "samples": [
+    404993503,
+    404906720,
+    403429515,
+    404966776,
+    405345942
+   ],
+   "checksum": "350 77031 107537187",
+   "expected": "350 77031 107537187",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     386987772,
+     386801375,
+     386284560,
+     386874793,
+     386942471
+    ]
+   },
+   "median": 404966776,
+   "min": 403429515,
+   "max": 405345942,
+   "spread": 0.0047323067312563935,
+   "noisy": false
+  },
+  {
+   "workload": "js/collatz",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000000,
+   "samples": [
+    119108665,
+    118804350,
+    118330516,
+    119173871,
+    118455979
+   ],
+   "checksum": "350 77031 107537187",
+   "expected": "350 77031 107537187",
+   "ok": true,
+   "detail": {
+    "train_n": 1500
+   },
+   "median": 118804350,
+   "min": 118330516,
+   "max": 119173871,
+   "spread": 0.007098687884744961,
+   "noisy": false
+  },
+  {
+   "workload": "js/collatz",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000000,
+   "samples": [
+    300886567,
+    300235005,
+    300289096,
+    300612885,
+    301373099
+   ],
+   "checksum": "350 77031 107537187",
+   "expected": "350 77031 107537187",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     283232583,
+     283345202,
+     282732075,
+     283173818,
+     282848430
+    ],
+    "train_n": 1500
+   },
+   "median": 300612885,
+   "min": 300235005,
+   "max": 301373099,
+   "spread": 0.003785912237261553,
+   "noisy": false
+  },
+  {
+   "workload": "js/primes",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    398794540,
+    399807635,
+    398291024,
+    398534293,
+    401170209
+   ],
+   "checksum": "288640 -1928611136",
+   "expected": "288640 -1928611136",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     383580585,
+     383230666,
+     383325808,
+     383636632,
+     383498569
+    ]
+   },
+   "median": 398794540,
+   "min": 398291024,
+   "max": 401170209,
+   "spread": 0.007219720209810295,
+   "noisy": false
+  },
+  {
+   "workload": "js/primes",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    1003414839,
+    1005870185,
+    1003344277,
+    1001914906,
+    1036072304
+   ],
+   "checksum": "288640 -1928611136",
+   "expected": "288640 -1928611136",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     987749410,
+     989522033,
+     987466368,
+     987191852,
+     1020222372
+    ]
+   },
+   "median": 1003414839,
+   "min": 1001914906,
+   "max": 1036072304,
+   "spread": 0.034041152943324174,
+   "noisy": false
+  },
+  {
+   "workload": "js/primes",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    411423743,
+    411218672,
+    411256210,
+    411192807,
+    410702735
+   ],
+   "checksum": "288640 -1928611136",
+   "expected": "288640 -1928611136",
+   "ok": true,
+   "median": 411218672,
+   "min": 410702735,
+   "max": 411423743,
+   "spread": 0.001753344507663796,
+   "noisy": false
+  },
+  {
+   "workload": "js/primes",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    752201356,
+    751202815,
+    750895304,
+    751275768,
+    751121070
+   ],
+   "checksum": "288640 -1928611136",
+   "expected": "288640 -1928611136",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     734203642,
+     734015123,
+     733416492,
+     733734317,
+     733702420
+    ]
+   },
+   "median": 751202815,
+   "min": 750895304,
+   "max": 752201356,
+   "spread": 0.0017386143580944914,
+   "noisy": false
+  },
+  {
+   "workload": "js/primes",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    398441255,
+    398012471,
+    397858282,
+    398012561,
+    398068637
+   ],
+   "checksum": "288640 -1928611136",
+   "expected": "288640 -1928611136",
+   "ok": true,
+   "detail": {
+    "train_n": 1000
+   },
+   "median": 398012561,
+   "min": 397858282,
+   "max": 398441255,
+   "spread": 0.0014647100547160873,
+   "noisy": false
+  },
+  {
+   "workload": "js/primes",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    433572597,
+    434566875,
+    433043269,
+    434170061,
+    433092232
+   ],
+   "checksum": "288640 -1928611136",
+   "expected": "288640 -1928611136",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     415537252,
+     415864038,
+     415536504,
+     415731868,
+     415683356
+    ],
+    "train_n": 1000
+   },
+   "median": 433572597,
+   "min": 433043269,
+   "max": 434566875,
+   "spread": 0.0035140735612495364,
+   "noisy": false
+  },
+  {
+   "workload": "js/mandel",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 900,
+   "samples": [
+    29332704,
+    29684560,
+    28316870,
+    27092717,
+    28764092
+   ],
+   "checksum": "3854354",
+   "expected": "3854354",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     13905692,
+     13990315,
+     13498888,
+     13558183,
+     13471912
+    ]
+   },
+   "median": 28764092,
+   "min": 27092717,
+   "max": 29684560,
+   "spread": 0.09010689438762746,
+   "noisy": false
+  },
+  {
+   "workload": "js/mandel",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 900,
+   "samples": [
+    112040594,
+    112495100,
+    111069067,
+    113523169,
+    113079428
+   ],
+   "checksum": "3854354",
+   "expected": "3854354",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     96838735,
+     95643377,
+     95550554,
+     97557038,
+     96195603
+    ]
+   },
+   "median": 112495100,
+   "min": 111069067,
+   "max": 113523169,
+   "spread": 0.021815190172727525,
+   "noisy": false
+  },
+  {
+   "workload": "js/mandel",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 900,
+   "samples": [
+    11666559,
+    11600366,
+    11603469,
+    11988782,
+    11386527
+   ],
+   "checksum": "3854354",
+   "expected": "3854354",
+   "ok": true,
+   "median": 11603469,
+   "min": 11386527,
+   "max": 11988782,
+   "spread": 0.05190301279729364,
+   "noisy": false
+  },
+  {
+   "workload": "js/mandel",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 900,
+   "samples": [
+    36057604,
+    35978065,
+    35386220,
+    35967243,
+    35031284
+   ],
+   "checksum": "3854354",
+   "expected": "3854354",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     18112386,
+     18207649,
+     18291008,
+     18208207,
+     18220242
+    ]
+   },
+   "median": 35967243,
+   "min": 35031284,
+   "max": 36057604,
+   "spread": 0.028534853227421407,
+   "noisy": false
+  },
+  {
+   "workload": "js/mandel",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 900,
+   "samples": [
+    11644896,
+    11443133,
+    11368108,
+    11432444,
+    11445551
+   ],
+   "checksum": "3854354",
+   "expected": "3854354",
+   "ok": true,
+   "detail": {
+    "train_n": 8
+   },
+   "median": 11443133,
+   "min": 11368108,
+   "max": 11644896,
+   "spread": 0.024188130995244046,
+   "noisy": false
+  },
+  {
+   "workload": "js/mandel",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 900,
+   "samples": [
+    35932739,
+    36630708,
+    36012750,
+    37084322,
+    36660275
+   ],
+   "checksum": "3854354",
+   "expected": "3854354",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     18453812,
+     18412898,
+     18423042,
+     18401088,
+     18440096
+    ],
+    "train_n": 8
+   },
+   "median": 36630708,
+   "min": 35932739,
+   "max": 37084322,
+   "spread": 0.03143763969836455,
+   "noisy": false
+  },
+  {
+   "workload": "js/series",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5000000,
+   "samples": [
+    27422357,
+    24611908,
+    26484252,
+    27623857,
+    24753593
+   ],
+   "checksum": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "expected": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     11703999,
+     9762148,
+     11429373,
+     12383025,
+     9476373
+    ]
+   },
+   "median": 26484252,
+   "min": 24611908,
+   "max": 27623857,
+   "spread": 0.11372603613649349,
+   "noisy": true
+  },
+  {
+   "workload": "js/series",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5000000,
+   "samples": [
+    116727899,
+    117390870,
+    117418206,
+    116422769,
+    117490082
+   ],
+   "checksum": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "expected": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     100950020,
+     101158511,
+     101841355,
+     100480781,
+     102049312
+    ]
+   },
+   "median": 117390870,
+   "min": 116422769,
+   "max": 117490082,
+   "spread": 0.00909195919580458,
+   "noisy": false
+  },
+  {
+   "workload": "js/series",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5000000,
+   "samples": [
+    11710816,
+    11431998,
+    11394253,
+    11433772,
+    11421215
+   ],
+   "checksum": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "expected": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "ok": true,
+   "median": 11431998,
+   "min": 11394253,
+   "max": 11710816,
+   "spread": 0.02769096005790064,
+   "noisy": false
+  },
+  {
+   "workload": "js/series",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5000000,
+   "samples": [
+    34612797,
+    36117185,
+    34106676,
+    34519317,
+    35040277
+   ],
+   "checksum": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "expected": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     17060717,
+     16886907,
+     17196683,
+     16902360,
+     16954305
+    ]
+   },
+   "median": 34612797,
+   "min": 34106676,
+   "max": 36117185,
+   "spread": 0.05808571321179273,
+   "noisy": false
+  },
+  {
+   "workload": "js/series",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5000000,
+   "samples": [
+    11660592,
+    11408381,
+    11435708,
+    11453116,
+    11385567
+   ],
+   "checksum": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "expected": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "ok": true,
+   "detail": {
+    "train_n": 50000
+   },
+   "median": 11435708,
+   "min": 11385567,
+   "max": 11660592,
+   "spread": 0.024049669683765974,
+   "noisy": false
+  },
+  {
+   "workload": "js/series",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5000000,
+   "samples": [
+    34503020,
+    34821483,
+    34910152,
+    34191827,
+    34221119
+   ],
+   "checksum": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "expected": "3.1415924535897797 16.002164235298594 0.8224670334240585",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     16726571,
+     16722026,
+     16910281,
+     17143402,
+     16725459
+    ],
+    "train_n": 50000
+   },
+   "median": 34503020,
+   "min": 34191827,
+   "max": 34910152,
+   "spread": 0.020819192059129896,
+   "noisy": false
+  },
+  {
+   "workload": "js/strbuild",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30000,
+   "samples": [
+    65889078,
+    66089970,
+    66486016,
+    67954211,
+    66995150
+   ],
+   "checksum": "-1699922886",
+   "expected": "-1699922886",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     50475603,
+     50451359,
+     50474827,
+     52047520,
+     50357881
+    ]
+   },
+   "median": 66486016,
+   "min": 65889078,
+   "max": 67954211,
+   "spread": 0.031061163297858005,
+   "noisy": false
+  },
+  {
+   "workload": "js/strbuild",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30000,
+   "samples": [
+    234436858,
+    234334696,
+    233904742,
+    236617685,
+    234806669
+   ],
+   "checksum": "-1699922886",
+   "expected": "-1699922886",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     219274552,
+     218779589,
+     218554101,
+     218795576,
+     218669170
+    ]
+   },
+   "median": 234436858,
+   "min": 233904742,
+   "max": 236617685,
+   "spread": 0.011572169253351791,
+   "noisy": false
+  },
+  {
+   "workload": "js/strbuild",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30000,
+   "samples": [
+    407698407,
+    406227266,
+    406047749,
+    408248293,
+    408504809
+   ],
+   "checksum": "-1699922886",
+   "expected": "-1699922886",
+   "ok": true,
+   "median": 407698407,
+   "min": 406047749,
+   "max": 408504809,
+   "spread": 0.006026660781139623,
+   "noisy": false
+  },
+  {
+   "workload": "js/strbuild",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30000,
+   "samples": [
+    649694474,
+    643194007,
+    643925566,
+    643596074,
+    646790856
+   ],
+   "checksum": "-1699922886",
+   "expected": "-1699922886",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     630363393,
+     622971803,
+     624118517,
+     624199763,
+     626386622
+    ]
+   },
+   "median": 643925566,
+   "min": 643194007,
+   "max": 649694474,
+   "spread": 0.010095059651661664,
+   "noisy": false
+  },
+  {
+   "workload": "js/strbuild",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30000,
+   "samples": [
+    376252172,
+    369560076,
+    375675779,
+    369541728,
+    369438810
+   ],
+   "checksum": "-1699922886",
+   "expected": "-1699922886",
+   "ok": true,
+   "detail": {
+    "train_n": 100
+   },
+   "median": 369560076,
+   "min": 369438810,
+   "max": 376252172,
+   "spread": 0.018436412487370525,
+   "noisy": false
+  },
+  {
+   "workload": "js/strbuild",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30000,
+   "samples": [
+    622620566,
+    674195035,
+    621697719,
+    645633125,
+    621411159
+   ],
+   "checksum": "-1699922886",
+   "expected": "-1699922886",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     602624777,
+     655188934,
+     602529090,
+     626592792,
+     601798578
+    ],
+    "train_n": 100
+   },
+   "median": 622620566,
+   "min": 621411159,
+   "max": 674195035,
+   "spread": 0.08477695547242813,
+   "noisy": false
+  },
+  {
+   "workload": "js/numstr",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    313134004,
+    313470271,
+    311558718,
+    313191181,
+    314147248
+   ],
+   "checksum": "248407713",
+   "expected": "248407713",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     293865132,
+     293116226,
+     292797292,
+     293618358,
+     294488379
+    ]
+   },
+   "median": 313191181,
+   "min": 311558718,
+   "max": 314147248,
+   "spread": 0.008265015610385274,
+   "noisy": false
+  },
+  {
+   "workload": "js/numstr",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    896599187,
+    897228996,
+    890914756,
+    890109151,
+    902328017
+   ],
+   "checksum": "248407713",
+   "expected": "248407713",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     875722913,
+     876896982,
+     871585357,
+     870389947,
+     880809329
+    ]
+   },
+   "median": 896599187,
+   "min": 890109151,
+   "max": 902328017,
+   "spread": 0.013628013695711727,
+   "noisy": false
+  },
+  {
+   "workload": "js/numstr",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    1529165943,
+    1522124720,
+    1523738015,
+    1526370795,
+    1526547703
+   ],
+   "checksum": "248407713",
+   "expected": "248407713",
+   "ok": true,
+   "median": 1526370795,
+   "min": 1522124720,
+   "max": 1529165943,
+   "spread": 0.004613048823434806,
+   "noisy": false
+  },
+  {
+   "workload": "js/numstr",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    1778713609,
+    1776942493,
+    1777447364,
+    1778980364,
+    1774919153
+   ],
+   "checksum": "248407713",
+   "expected": "248407713",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1755791948,
+     1756013901,
+     1757365786,
+     1758429633,
+     1755120253
+    ]
+   },
+   "median": 1777447364,
+   "min": 1774919153,
+   "max": 1778980364,
+   "spread": 0.00228485584566655,
+   "noisy": false
+  },
+  {
+   "workload": "js/numstr",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    1499429881,
+    1503371744,
+    1507206684,
+    1499974222,
+    1494129813
+   ],
+   "checksum": "248407713",
+   "expected": "248407713",
+   "ok": true,
+   "detail": {
+    "train_n": 5000
+   },
+   "median": 1499974222,
+   "min": 1494129813,
+   "max": 1507206684,
+   "spread": 0.008718063822832817,
+   "noisy": false
+  },
+  {
+   "workload": "js/numstr",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2000000,
+   "samples": [
+    1746324762,
+    1741974260,
+    1742164123,
+    1748119030,
+    1832696188
+   ],
+   "checksum": "248407713",
+   "expected": "248407713",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1725427625,
+     1721786920,
+     1722697829,
+     1727428554,
+     1811062859
+    ],
+    "train_n": 5000
+   },
+   "median": 1746324762,
+   "min": 1741974260,
+   "max": 1832696188,
+   "spread": 0.051950204208351024,
+   "noisy": false
+  },
+  {
+   "workload": "js/closures",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    40333210,
+    43695593,
+    39570129,
+    42288958,
+    43679919
+   ],
+   "checksum": "2075014880",
+   "expected": "2075014880",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     24445588,
+     27664323,
+     23329019,
+     23768488,
+     28348504
+    ]
+   },
+   "median": 42288958,
+   "min": 39570129,
+   "max": 43695593,
+   "spread": 0.09755416532135883,
+   "noisy": false
+  },
+  {
+   "workload": "js/closures",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    180027806,
+    181133846,
+    181657101,
+    181411531,
+    181139176
+   ],
+   "checksum": "2075014880",
+   "expected": "2075014880",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     164915964,
+     165129201,
+     165500584,
+     165479799,
+     165176088
+    ]
+   },
+   "median": 181139176,
+   "min": 180027806,
+   "max": 181657101,
+   "spread": 0.008994713545566753,
+   "noisy": false
+  },
+  {
+   "workload": "js/closures",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    149754889,
+    154967131,
+    150108134,
+    149580643,
+    149484436
+   ],
+   "checksum": "2075014880",
+   "expected": "2075014880",
+   "ok": true,
+   "median": 149754889,
+   "min": 149484436,
+   "max": 154967131,
+   "spread": 0.03661112526349641,
+   "noisy": false
+  },
+  {
+   "workload": "js/closures",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    279134198,
+    280317608,
+    281526890,
+    280264965,
+    279356352
+   ],
+   "checksum": "2075014880",
+   "expected": "2075014880",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     260414544,
+     261257314,
+     261210015,
+     260994151,
+     260609950
+    ]
+   },
+   "median": 280264965,
+   "min": 279134198,
+   "max": 281526890,
+   "spread": 0.008537249741508005,
+   "noisy": false
+  },
+  {
+   "workload": "js/closures",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    101214324,
+    101286412,
+    100882227,
+    101493608,
+    101816689
+   ],
+   "checksum": "2075014880",
+   "expected": "2075014880",
+   "ok": true,
+   "detail": {
+    "train_n": 15000
+   },
+   "median": 101286412,
+   "min": 100882227,
+   "max": 101816689,
+   "spread": 0.009225936446440614,
+   "noisy": false
+  },
+  {
+   "workload": "js/closures",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    173208841,
+    172224007,
+    171686712,
+    172889218,
+    176377137
+   ],
+   "checksum": "2075014880",
+   "expected": "2075014880",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     153013068,
+     153066432,
+     152978693,
+     153845505,
+     157477328
+    ],
+    "train_n": 15000
+   },
+   "median": 172889218,
+   "min": 171686712,
+   "max": 176377137,
+   "spread": 0.02712965593956241,
+   "noisy": false
+  },
+  {
+   "workload": "js/trycatch",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    794987721,
+    812681311,
+    800256164,
+    797074447,
+    794234214
+   ],
+   "checksum": "1060936048",
+   "expected": "1060936048",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     779223876,
+     796545768,
+     784470498,
+     781250698,
+     778306324
+    ]
+   },
+   "median": 797074447,
+   "min": 794234214,
+   "max": 812681311,
+   "spread": 0.023143505690629673,
+   "noisy": false
+  },
+  {
+   "workload": "js/trycatch",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    477392260,
+    472885865,
+    477844883,
+    469575780,
+    474132585
+   ],
+   "checksum": "1060936048",
+   "expected": "1060936048",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     459149729,
+     455229547,
+     461483165,
+     454401542,
+     458672244
+    ]
+   },
+   "median": 474132585,
+   "min": 469575780,
+   "max": 477844883,
+   "spread": 0.017440486609879385,
+   "noisy": false
+  },
+  {
+   "workload": "js/trycatch",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    25593994,
+    25321143,
+    26795214,
+    26656056,
+    25325467
+   ],
+   "checksum": "1060936048",
+   "expected": "1060936048",
+   "ok": true,
+   "median": 25593994,
+   "min": 25321143,
+   "max": 26795214,
+   "spread": 0.0575944106261805,
+   "noisy": false
+  },
+  {
+   "workload": "js/trycatch",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    58536060,
+    57150001,
+    58432356,
+    60665003,
+    57564474
+   ],
+   "checksum": "1060936048",
+   "expected": "1060936048",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     38452847,
+     37997387,
+     38850524,
+     39719872,
+     38458123
+    ]
+   },
+   "median": 58432356,
+   "min": 57150001,
+   "max": 60665003,
+   "spread": 0.060155062034465974,
+   "noisy": false
+  },
+  {
+   "workload": "js/trycatch",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    26063581,
+    23874960,
+    23800285,
+    23899656,
+    23869626
+   ],
+   "checksum": "1060936048",
+   "expected": "1060936048",
+   "ok": true,
+   "detail": {
+    "train_n": 15000
+   },
+   "median": 23874960,
+   "min": 23800285,
+   "max": 26063581,
+   "spread": 0.09479789704359715,
+   "noisy": false
+  },
+  {
+   "workload": "js/trycatch",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 3000000,
+   "samples": [
+    58036602,
+    58051829,
+    58668629,
+    56899831,
+    56901649
+   ],
+   "checksum": "1060936048",
+   "expected": "1060936048",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     38491392,
+     37831081,
+     38047913,
+     38131427,
+     38574858
+    ],
+    "train_n": 15000
+   },
+   "median": 58036602,
+   "min": 56899831,
+   "max": 58668629,
+   "spread": 0.0304772839733105,
+   "noisy": false
+  },
+  {
+   "workload": "js/strsearch",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000,
+   "samples": [
+    342298073,
+    340902681,
+    341052722,
+    340917887,
+    341385543
+   ],
+   "checksum": "400346270",
+   "expected": "400346270",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     325692576,
+     325522935,
+     325578257,
+     325788767,
+     325479589
+    ]
+   },
+   "median": 341052722,
+   "min": 340902681,
+   "max": 342298073,
+   "spread": 0.004091426075760803,
+   "noisy": false
+  },
+  {
+   "workload": "js/strsearch",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000,
+   "samples": [
+    348574667,
+    347503403,
+    346810288,
+    347362132,
+    347814505
+   ],
+   "checksum": "400346270",
+   "expected": "400346270",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     331689040,
+     331962473,
+     331699201,
+     331652876,
+     331850567
+    ]
+   },
+   "median": 347503403,
+   "min": 346810288,
+   "max": 348574667,
+   "spread": 0.005077299919275899,
+   "noisy": false
+  },
+  {
+   "workload": "js/strsearch",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000,
+   "samples": [
+    655350643,
+    655054546,
+    655502247,
+    654721675,
+    655114494
+   ],
+   "checksum": "400346270",
+   "expected": "400346270",
+   "ok": true,
+   "median": 655114494,
+   "min": 654721675,
+   "max": 655502247,
+   "spread": 0.0011915047020773135,
+   "noisy": false
+  },
+  {
+   "workload": "js/strsearch",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000,
+   "samples": [
+    747359971,
+    749131957,
+    748687008,
+    747694026,
+    747307985
+   ],
+   "checksum": "400346270",
+   "expected": "400346270",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     728945423,
+     729280044,
+     728875369,
+     729155042,
+     728910714
+    ]
+   },
+   "median": 747694026,
+   "min": 747307985,
+   "max": 749131957,
+   "spread": 0.0024394631180321884,
+   "noisy": false
+  },
+  {
+   "workload": "js/strsearch",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000,
+   "samples": [
+    654519149,
+    654800366,
+    662289705,
+    654559584,
+    654624990
+   ],
+   "checksum": "400346270",
+   "expected": "400346270",
+   "ok": true,
+   "detail": {
+    "train_n": 2500
+   },
+   "median": 654624990,
+   "min": 654519149,
+   "max": 662289705,
+   "spread": 0.011870240395191757,
+   "noisy": false
+  },
+  {
+   "workload": "js/strsearch",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 100000,
+   "samples": [
+    747452641,
+    748032365,
+    747743369,
+    748267506,
+    747758116
+   ],
+   "checksum": "400346270",
+   "expected": "400346270",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     729048749,
+     728955208,
+     729046247,
+     729446189,
+     728749987
+    ],
+    "train_n": 2500
+   },
+   "median": 747758116,
+   "min": 747452641,
+   "max": 748267506,
+   "spread": 0.001089744106501948,
+   "noisy": false
+  },
+  {
+   "workload": "js/startup",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    16388857,
+    15492050,
+    16846984,
+    16151397,
+    16454190
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     2095547,
+     2006698,
+     2100091,
+     2008249,
+     2048458
+    ]
+   },
+   "median": 16388857,
+   "min": 15492050,
+   "max": 16846984,
+   "spread": 0.08267409984723156,
+   "noisy": false
+  },
+  {
+   "workload": "js/startup",
+   "build": "node-sparkplug",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    19769610,
+    20148155,
+    20498091,
+    19822042,
+    18720597
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     4567289,
+     4607352,
+     4565368,
+     4676426,
+     4568734
+    ]
+   },
+   "median": 19822042,
+   "min": 18720597,
+   "max": 20498091,
+   "spread": 0.08967259780803613,
+   "noisy": false
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2283820,
+    2069755,
+    2066251,
+    2092184,
+    2084169
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "median": 2084169,
+   "min": 2066251,
+   "max": 2283820,
+   "spread": 0.10439124658317056,
+   "noisy": true
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    19241335,
+    21965077,
+    20796653,
+    20142006,
+    20785967
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     2502446,
+     2569901,
+     2635854,
+     3681830,
+     2614980
+    ]
+   },
+   "median": 20785967,
+   "min": 19241335,
+   "max": 21965077,
+   "spread": 0.1310375408562902,
+   "noisy": true
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2311965,
+    2141436,
+    3120912,
+    2120536,
+    3244717
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "median": 2311965,
+   "min": 2120536,
+   "max": 3244717,
+   "spread": 0.48624481771999145,
+   "noisy": true
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    19858267,
+    20337148,
+    18874995,
+    20009656,
+    20311188
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     2607102,
+     2604654,
+     2567005,
+     2644722,
+     2647219
+    ]
+   },
+   "median": 20009656,
+   "min": 18874995,
+   "max": 20337148,
+   "spread": 0.07307237065944562,
+   "noisy": false
+  }
+ ]
+}

@@ -1,0 +1,149 @@
+[
+ {
+  "fn": "gcd",
+  "static": "lower 31, inline 35, simplify 28, gvn 27",
+  "profile": "lower 78, inline 86, simplify 68, gvn 67",
+  "changed": [
+   {
+    "key": "gcd#5e49917f9e73@8",
+    "text": "Mod a0, [1]",
+    "static": 17,
+    "profile": 23,
+    "kinds": "i32.and: 3 → 4, i32.const: 1 → 2, i32.rem_s: 0 → 1, i32.eqz: 0 → 1, i32.lt_s: 0 → 1, br: 0 → 1"
+   },
+   {
+    "key": "gcd#5e49917f9e73@26",
+    "text": "Return",
+    "static": 1,
+    "profile": 9,
+    "kinds": "ret: 1 → 2, f64.convert_i32_s: 0 → 3, jump: 0 → 2, i32.wrap_i64: 0 → 1, i64.load: 0 → 1"
+   }
+  ]
+ },
+ {
+  "fn": "run",
+  "static": "lower 109, inline 142, simplify 117, gvn 114, licm 114",
+  "profile": "lower 251, inline 255, simplify 187, gvn 185, licm 185",
+  "changed": [
+   {
+    "key": "run#9ac4b932a624@7",
+    "text": "TestLessThanOrEqual r1, [0]",
+    "static": 2,
+    "profile": 3,
+    "kinds": "i32.le_s: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@12",
+    "text": "LdaImmutableCurrentContextSlot [2]",
+    "static": 2,
+    "profile": 4,
+    "kinds": "i32.wrap_i64: 1 → 2, i64.load: 1 → 2"
+   },
+   {
+    "key": "run#9ac4b932a624@2",
+    "text": "LdaSmi [1]",
+    "static": 1,
+    "profile": 2,
+    "kinds": "i32.const: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@10",
+    "text": "JumpIfFalse [71]",
+    "static": 1,
+    "profile": 2,
+    "kinds": "br: 1 → 2"
+   },
+   {
+    "key": "run#9ac4b932a624@83",
+    "text": "Return",
+    "static": 1,
+    "profile": 2,
+    "kinds": "ret: 1 → 2"
+   },
+   {
+    "key": "run#9ac4b932a624@17",
+    "text": "MulSmi.Wide [7919], [4]",
+    "static": 1,
+    "profile": 6,
+    "kinds": "i32.const: 0 → 1, i32.mul: 0 → 1, i32.mul_overflow: 0 → 1, br: 0 → 1, jump: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@23",
+    "text": "ModSmi.ExtraWide [1000003], [3]",
+    "static": 13,
+    "profile": 21,
+    "kinds": "i32.and: 3 → 4, i32.const: 1 → 3, jump: 2 → 3, i32.rem_s: 0 → 1, i32.eqz: 0 → 1, i32.lt_s: 0 → 1, br: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@36",
+    "text": "MulSmi.ExtraWide [104729], [7]",
+    "static": 1,
+    "profile": 5,
+    "kinds": "i32.const: 0 → 1, i32.mul: 0 → 1, i32.mul_overflow: 0 → 1, br: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@46",
+    "text": "ModSmi.ExtraWide [999983], [6]",
+    "static": 13,
+    "profile": 21,
+    "kinds": "i32.and: 3 → 4, i32.const: 1 → 3, jump: 2 → 3, i32.rem_s: 0 → 1, i32.eqz: 0 → 1, i32.lt_s: 0 → 1, br: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@56",
+    "text": "AddSmi [1], [5]",
+    "static": 1,
+    "profile": 3,
+    "kinds": "f64.add: 1 → 2, f64.convert_i32_s: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@60",
+    "text": "CallUndefinedReceiver2 r3, r4, r5, [8]",
+    "static": 9,
+    "profile": 23,
+    "kinds": "i32.wrap_i64: 1 → 0, i64.load: 1 → 0, jump: 1 → 0, f64.const: 1 → 0, br: 2 → 3, global.get: 1 → 2, i64.const: 1 → 5, i64.ne: 1 → 2, f64.convert_i32_s: 0 → 2, call: 0 → 2, i32.trunc_sat_f64_s: 0 → 1, f64.ne: 0 → 1, i32.eqz: 0 → 1, i64.reinterpret_f64: 0 → 1, i64.lt_s: 0 → 1, i32.and: 0 → 1, i32.or: 0 → 1"
+   },
+   {
+    "key": "gcd#5e49917f9e73@1",
+    "text": "TestEqualStrict a1, [0]",
+    "static": 1,
+    "profile": 0,
+    "kinds": "f64.eq: 1 → 0"
+   },
+   {
+    "key": "gcd#5e49917f9e73@4",
+    "text": "JumpIfTrue [20]",
+    "static": 1,
+    "profile": 0,
+    "kinds": "br: 1 → 0"
+   },
+   {
+    "key": "gcd#5e49917f9e73@8",
+    "text": "Mod a0, [1]",
+    "static": 17,
+    "profile": 0,
+    "kinds": "i32.trunc_sat_f64_s: 2 → 0, f64.convert_i32_s: 3 → 0, f64.eq: 2 → 0, i32.and: 3 → 0, i32.const: 1 → 0, i32.gt_s: 2 → 0, call: 1 → 0, jump: 2 → 0, i32.rem_u: 1 → 0"
+   },
+   {
+    "key": "run#9ac4b932a624@65",
+    "text": "Add r0, [2]",
+    "static": 2,
+    "profile": 3,
+    "kinds": "i32.add: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@74",
+    "text": "Inc [10]",
+    "static": 2,
+    "profile": 6,
+    "kinds": "i32.const: 0 → 1, i32.add: 0 → 1, i32.add_overflow: 0 → 1, br: 0 → 1"
+   },
+   {
+    "key": "run#9ac4b932a624@77",
+    "text": "JumpLoop [72], [0], [11]",
+    "static": 1,
+    "profile": 16,
+    "kinds": "jump: 1 → 6, f64.convert_i32_s: 0 → 10"
+   }
+  ]
+ }
+]

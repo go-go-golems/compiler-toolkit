@@ -808,6 +808,26 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
 
   function truncSat(to: string, from: string, fs: string, unsigned: boolean, d: string, a: string) {
     const w = to === 'i32' ? 32 : 64;
+    if (!unsigned) {
+      // signed: cvtt*2si gives the truncation, or the integer indefinite (the minimum) for NaN and out of range. `cmp d,
+      // 1` overflows exactly for the minimum, so only then are NaN (0) and the high side (the maximum) told apart; a
+      // value that truncates to the minimum, or is below it, keeps it
+      const done = m.label(),
+        zero = m.label();
+      convertInRange(w, from, fs, false, d, a);
+      emit(`cmp ${R(d, w)}, 1`);
+      emit(`jno ${done}`);
+      emit(`ucomi${fs} ${a}, ${a}`);
+      emit(`jp ${zero}`);
+      emit(`ucomi${fs} ${a}, ${bound(from, 0)}`);
+      emit(`jb ${done}`);
+      emitImm(d, w, w === 32 ? 0x7fffffff : 0x7fffffffffffffffn);
+      emit(`jmp ${done}`);
+      out.push(`${zero}:`);
+      emitImm(d, 64, 0n);
+      out.push(`${done}:`);
+      return;
+    }
     const zero = m.label(),
       low = m.label(),
       high = m.label(),

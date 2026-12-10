@@ -1,0 +1,7 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/series,ours,host,ns,5000000,22378649,22303380,22729338,0.019,false,true,
+js/series,ours-pgo,host,ns,5000000,22360499,22241810,22519440,0.0124,false,true,
+js/series,ours-pgo-wasm,host,ns,5000000,56324486,55126802,57808660,0.0476,false,true,
+js/startup,ours,host,ns,0,2889458,2881297,3297765,0.1441,true,true,
+js/startup,ours-pgo,host,ns,0,2495268,2475899,2768109,0.1171,true,true,
+js/startup,ours-pgo-wasm,host,ns,0,34395385,33969697,35140783,0.034,false,true,

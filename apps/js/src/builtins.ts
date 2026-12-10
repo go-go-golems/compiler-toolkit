@@ -607,13 +607,27 @@ function installObjectModelMaps(image: Image): void {
   );
   const arrayMap = (kind: number) =>
     image.map('JSArray', image.object('ArrayPrototype'), E, { kind, descriptors: [{ key: 'length', attrs: ATTR.dontEnum | ATTR.dontDelete, accessor: ACCESSOR.arrayLength }] });
-  const packed = image.name('PackedArrayMap', arrayMap(ELEMENTS_KIND.packed));
-  const holey = image.name('HoleyArrayMap', arrayMap(ELEMENTS_KIND.holey));
-  const dictionary = image.name('DictionaryArrayMap', arrayMap(ELEMENTS_KIND.dictionary));
-  image.transitions(packed, [[smiValue(ELEMENTS_KIND.holey), -1, holey], [smiValue(ELEMENTS_KIND.dictionary), -1, dictionary]]);
-  image.transitions(holey, [[smiValue(ELEMENTS_KIND.dictionary), -1, dictionary]]);
-  image.backPointer(holey, packed);
-  image.backPointer(dictionary, holey);
+  // an array map per elements kind (CTK-JS-015 design-doc/01 §4.1), each with its transitions to the more general kinds
+  // (V8's lattice: Smi, then double, then tagged; packed, then holey; any kind, then dictionary) and a back pointer to
+  // the kind it is reached from first
+  const K = ELEMENTS_KIND;
+  const names: [number, string][] = [
+    [K.packedSmi, 'PackedSmiArrayMap'], [K.holeySmi, 'HoleySmiArrayMap'], [K.packed, 'PackedArrayMap'], [K.holey, 'HoleyArrayMap'],
+    [K.packedDouble, 'PackedDoubleArrayMap'], [K.holeyDouble, 'HoleyDoubleArrayMap'], [K.dictionary, 'DictionaryArrayMap'],
+  ];
+  const kindMap = new Map(names.map(([k, n]) => [k, image.name(n, arrayMap(k))]));
+  const rank = (k: number): number => (k === K.dictionary ? 3 : k <= K.holeySmi ? 0 : k >= K.packedDouble ? 1 : 2);
+  const holeyKind = (k: number): boolean => k !== K.dictionary && (k & 1) === 1;
+  const moreGeneral = (from: number, to: number): boolean =>
+    from !== to && (to === K.dictionary || (from !== K.dictionary && rank(to) >= rank(from) && (holeyKind(to) || !holeyKind(from))));
+  for (const [from] of names) {
+    const to = names.filter(([k]) => moreGeneral(from, k));
+    if (to.length) image.transitions(kindMap.get(from)!, to.map(([k]) => [smiValue(k), -1, kindMap.get(k)!]));
+  }
+  // the runtime's ArrayMapOfKind (runtime/elements.rtq): the maps by kind
+  image.name('ArrayMaps', image.fixedArray(names.map(([k]) => kindMap.get(k)!)));
+  const back: [number, number][] = [[K.holeySmi, K.packedSmi], [K.packed, K.packedSmi], [K.holey, K.holeySmi], [K.packedDouble, K.packedSmi], [K.holeyDouble, K.holeySmi], [K.dictionary, K.holey]];
+  for (const [k, from] of back) image.backPointer(kindMap.get(k)!, kindMap.get(from)!);
   image.name(
     'StringWrapperMap',
     image.map('JSPrimitiveWrapper', image.object('StringPrototype'), E, { descriptors: [{ key: 'length', attrs: ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete, accessor: ACCESSOR.stringWrapperLength }] }),

@@ -171,3 +171,81 @@ Reverted (`grep -c "return Float64ToNumber(b.value);" runtime/maps.rtq` → 2; t
   AllocateJSArray, true: bool is not int32"): it read the runtime's sources while I had begun phase 2's edits. I saved
   the tree (`$S/p2/tree.tar`), put back phase 1's files alone (maps.rtq from a copy made before phase 2, the others from
   HEAD and phase 1's one-line edits), and ran it again: the results above.
+
+## Step 6: Phase 2, elements kinds
+
+V8's seven kinds (0 packed Smi … 5 holey double, 6 dictionary), a `FixedDoubleArray` store with the hole NaN
+`0xFFF7FFFF_FFF7FFFF`, the NaN canonical on every store, an array map per kind in the image (`ArrayMaps`) with
+transitions to every more general kind, and compiled keyed loads and stores that dispatch on the kind. The as-built
+notes are design §4.5; the breaks, §12.
+
+### Commands and results
+
+- `npm run -s js -- run corpus/elementkinds.listing --whole --engine wasm --check` with `--no-ics`, without, and with
+  `--gc-interval 1 --verify-heap`: "same output as node" each; native, its profile, and its profile made wrong (`smi`,
+  `heapnumber`, `seed:5`) on wasm: "same output as node" each.
+- Arrays kernel allocations (`scripts/01-alloc-count.ts`, Wasm, laptop): with its profile 73 920 bytes at N=100 and at
+  N=200 (nothing per step); without a profile 3 672 320 at N=100 and 7 270 720 at N=200 (36 000 bytes per step).
+  `mid … sums --whole -O --profile`: no `AllocateRawSlow` in the loops; the calls left are `JSGetKeyed`/`JSSetKeyed`
+  miss paths, `GenericAdd`, `WriteRaw` (console.log).
+- nbody with its profile, after the changes below: 37 120 bytes at N=100, 69 120 at N=200: 320 bytes per step, as after
+  phase 1.
+- Tier 0: `node --test test/objects-builtins.test.ts test/library-builtins.test.ts test/verify.test.ts test/gc.test.ts
+  test/rtq-classes.test.ts test/ics.test.ts test/prune.test.ts test/profile.test.ts`: checks off "tests 47, pass 47,
+  fail 0"; `TK_CHECKS=1`: "tests 47, pass 47, fail 0".
+- Whole programs (`CTK_JS_WHOLE_PROGRAMS=elementkinds,arrays,iterators,json,inspect,collections,indexed,literals,
+  boilerplates,regexpstrings,strings,objects,fieldreps,machine,regexps,uri,symbols,order,classes,closures`, mid, wasm
+  and native): "tests 63, pass 57, fail 3": the three failures are `classes.js` on each engine, "ENOENT: no such file
+  or directory, open '…/corpus/classes.listing'": I named a program the corpus does not have. With `TK_CHECKS=1`
+  (elementkinds, fieldreps, arrays, literals, objects, collections, wasm): "tests 32, pass 6, fail 0".
+- The coverage counts: `node --test --test-name-pattern "random arguments|coverage" test/tjs.test.ts
+  test/generic*.test.ts` failed four tests: shares `[135, 24, 41]`, `[166, 49, 68]`, `[111, 22, 31]` for the expected
+  `[113, 5, 11]`, `[100, 27, 33]`, `[173, 59, 83]`, and "actual: 95" integer functions for 91. The two new programs
+  account for all of it (a script lowering them alone: fieldreps.js 8 functions / 0 int32 / 1 generic, elementkinds.js
+  18 / 4 / 12; 386 + 26 = 412, 91 + 4 = 95, 127 + 13 = 140); the shares move because programs are dealt by their
+  sorted position. `COVERAGE`, `COVERAGE_SHARES` and the 91 updated (phase 1 had not run these tests).
+
+### A bug found: `Object.freeze` left an array's `length` writable
+
+elementkinds.js printed `false 4` for node's `true 4` (`Object.isFrozen(Object.freeze([1.5, 2.5]))`). A repro showed the
+frozen array's `length` descriptor `{ value: 2, writable: true, … configurable: false }`, for a Smi array as well. On
+the committed tree (phase 2 stashed): the same output, `false`: the bug predates this ticket. `SetIntegrityLevel` set
+ReadOnly only on data properties; an array's `length` is a native accessor (`AccessorInfo`) whose writability
+`ArrayLengthWritable` reads from the same bit. Fixed in objectlib.rtq: freeze also makes such an accessor read-only.
+
+### React's rung, and a change of the design for size
+
+`scripts/03-react-size.ts` (laptop; compile times compare only with each other) after the first complete phase 2:
+
+    compileWhole: 43.5 s      mid values: 631331 (functions 674)      optimizeMid: 71.0 s
+    after the optimizer: 568336      emit wasm: 45.5 s      compileNative: 123.3 s      native: node's output
+
+(the times were inflated by the tier-0 tests running at the same time; the values are not). Against the baseline,
+457 861 and 420 398 values: +38% and +35%. Every named and keyed site inlined the double paths (box writes, box
+allocations, FixedDoubleArray reads and writes), and React's large functions have hundreds of sites.
+
+The changes, in order, each measured (values before the optimizer):
+
+1. The double paths inline only at a site of the new `double` IC kind (the profile saw a HeapNumber loaded or stored
+   there) or for a narrowed double; elsewhere a box, a double element or a stored double is the miss handler's. A
+   tagged load leaves a Double field's box to LoadICHit (which copies it), so `CopyDoubleBox` went. 524 901.
+2. A stored value known not to be a number (`{ other }`) takes no Double path. 519 684.
+3. A per-function comparison against a worktree of the base (`scripts/03-react-size.ts react SIZES.json`, a new
+   optional argument) and an op histogram of the module function (`react-dom-server-legacy…#direct`: 27 698 lines of
+   mid text before, 36 797 after) showed the loads' double checks on both of their paths, each with a block of its own.
+   Rewritten: one test of the Double bit, the field in a cold block; the store's base by a `select` rather than a
+   join. 517 481.
+4. The module function still had 3 700 more volatile root-stack stores and as many reloads: 234 more calls spilled
+   their live values. The 234 were the `JSStoreLiteralElement` calls: storing through `FastElementStore` made them
+   calls that may collect (a kind change allocates). An array literal with a computed element is now tagged, so a
+   literal's stores never change its kind, and `JSStoreLiteralElement` stores without a transition. The runtime's
+   `[key, value]` pairs (Object.entries, Map iteration, array entries) used it on a packed Smi array; they are tagged
+   arrays now (elementkinds under `--gc-interval 1 --verify-heap` had failed "heap verifier: broken rule 4" in between).
+   513 061; the module function 29 114 lines.
+5. A narrowed double stored at a site that saw no HeapNumber is boxed once before the site, not on each path.
+   503 849.
+
+After: compileWhole 8.9 s, **503 849 values (+10%)**, optimizeMid 16.8 s, **457 502 after the optimizer (+9%)**, emit
+wasm 11.1 s, **compileNative 59.2 s** (59.0 before), native: node's output (`sources/react-after-phase2.txt`). The
+remaining growth is mostly the loads' cold Double-field blocks and the keyed sites' kind dispatch. The design is
+changed (§4.5, §12) to say so.

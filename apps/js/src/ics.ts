@@ -20,7 +20,7 @@ type B = Record<string, (...a: unknown[]) => V>;
 /** the handler's bits (runtime/ics.rtq) */
 const H = { properties: 1, holder: 2, constant: 4, transition: 8, receiverIsHolder: 16, double: 32 } as const;
 /** the kinds of a site (whole.ts IC_KINDS) */
-const K = { ownField: 1, holder: 2, constant: 4, transition: 8 } as const;
+const K = { ownField: 1, holder: 2, constant: 4, transition: 8, double: 16 } as const;
 
 export interface IcContext {
   /** the feedback vector's tagged pointer, and the runtime state's (whose slot STATE.protoEpoch is the epoch) */
@@ -67,8 +67,9 @@ const doubleWord = (rt: Rt, w: V): V => {
 };
 
 /** receiver.key: the length tests, then the entries; `miss` builds the call of the miss handler (and its throw test).
- * A Double field's box is never handed out (CTK-JS-015 design-doc/01 §3.2): a tagged load copies it (CopyDoubleBox, a
- * call); a narrowed one (`float64`) reads the double from it, and gives the other paths' tagged value to its caller. */
+ * A Double field's box is never handed out (CTK-JS-015 design-doc/01 §3.2): a tagged load takes a Smi inline and leaves a
+ * box to the miss handler, which copies it; a narrowed one (`float64`) reads the double, and gives the other paths' tagged
+ * value to its caller. */
 export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V): V;
 export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V, float64: true): Float64Load;
 export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V, float64 = false): V | Float64Load {
@@ -117,25 +118,36 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
     /** the field at the handler's offset of base, or of base's properties store; a Double field's word copied or read
      * as a double */
     const field = (base: V): void => {
-      const word = rt.label('field_word', [T]);
+      const at = (x: V) => fieldAddress(rt, x, b['i32.shr_u'](h, rt.int32(8)));
       const viaProperties = rt.label('via_properties');
-      rt.branchOut(bit(H.properties), viaProperties);
-      rt.goto(word, rt.load(fieldAddress(rt, base, b['i32.shr_u'](h, rt.int32(8))), T));
-      rt.bind(viaProperties);
-      rt.goto(word, rt.load(fieldAddress(rt, rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties')), b['i32.shr_u'](h, rt.int32(8))), T));
-      const [w] = rt.bind(word);
-      const double = rt.label('double_field');
-      rt.branchOut(bit(H.double), double);
-      rt.goto(done, w);
-      rt.bind(double);
-      if (doneF64) rt.goto(doneF64, doubleWord(rt, w));
-      else {
-        const box = rt.label('copy_box');
-        rt.branchOut(b['i32.eqz'](rt.isSmi(w)), box);
+      if (doneF64) {
+        // narrowed: a Double field's double, every other field's value to the guard
+        const word = rt.label('field_word', [T]);
+        rt.branchOut(bit(H.properties), viaProperties);
+        rt.goto(word, rt.load(at(base), T));
+        rt.bind(viaProperties);
+        rt.goto(word, rt.load(at(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties'))), T));
+        const [w] = rt.bind(word);
+        const double = rt.label('double_field');
+        rt.branchOut(bit(H.double), double);
         rt.goto(done, w);
-        rt.bind(box);
-        rt.goto(done, rt.call('CopyDoubleBox', w));
+        rt.bind(double);
+        rt.goto(doneF64, doubleWord(rt, w));
+        return;
       }
+      // tagged: a Double field's Smi is its value; its box is copied by the miss handler (LoadICHit), never handed out.
+      // One test of the bit on the fast path, the Double field in a cold block of its own
+      const doubleField = rt.label('double_field');
+      rt.markCold(doubleField);
+      rt.branchOut(bit(H.double), doubleField);
+      rt.branchOut(bit(H.properties), viaProperties);
+      rt.goto(done, rt.load(at(base), T));
+      rt.bind(viaProperties);
+      rt.goto(done, rt.load(at(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties'))), T));
+      rt.bind(doubleField);
+      const w = rt.load(at(b.select(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties')), base, bit(H.properties))), T);
+      rt.branchOut(b['i32.eqz'](rt.isSmi(w)), missed);
+      rt.goto(done, w);
     };
     // an own field first (no epoch: the receiver's map fixes its layout), then a holder or a constant
     if (k & (K.holder | K.constant)) {
@@ -171,9 +183,10 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
   return finish();
 }
 
-/** a stored value: tagged, or a double (`f64`, a narrowed value: boxed only on the paths that need it, CTK-JS-015
- * design-doc/01 §3.4) */
-export type StoredValue = { tagged: V } | { f64: V };
+/** a stored value: tagged, a double (`f64`, a narrowed value: boxed only on the paths that need it), a tagged value known
+ * to be a Smi (`smi`: no write barrier), or one known not to be a number (`other`: a Double field's or a double
+ * element's path is the miss handler's) */
+export type StoredValue = { tagged: V } | { f64: V } | { smi: V } | { other: V };
 
 /** the Smi of double x when x is an int32 and not -0, else a jump to `no` */
 const smiOf = (rt: Rt, x: V, no: ReturnType<Rt['label']>): V => {
@@ -184,18 +197,27 @@ const smiOf = (rt: Rt, x: V, no: ReturnType<Rt['label']>): V => {
   return rt.smiTag(i);
 };
 
-/** receiver.key = value (or its definition): the entries, own fields and additions in-object. A Double field's box is
- * written in place; a Smi stored as it is; a new box only for a new field (CTK-JS-015 design-doc/01 §3.4). `miss` takes
- * the value tagged. */
-export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value: StoredValue, at: number, attrs: { entries: number; inline: number; kinds: number; define: number }, miss: (value: V) => void): void {
+/** receiver.key = value (or its definition): the entries, own fields and additions in-object (CTK-JS-015 design-doc/01
+ * §3.4). A Double field takes a Smi over a Smi inline; a site of the `double` kind (a profile saw HeapNumbers stored,
+ * or the value is a narrowed double) also writes a number into the field's box and allocates a new field's own box;
+ * anything else is the miss handler's. `miss` takes the value tagged. Few blocks per site: every block of a large
+ * function carries its live values (React's module function, diary). */
+export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value0: StoredValue, at: number, attrs: { entries: number; inline: number; kinds: number; define: number }, miss: (value: V) => void): void {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
+  // a double at a site that saw no HeapNumber stored: boxed once, here (one allocation, not one per path)
+  const value: StoredValue = 'f64' in value0 && !(attrs.kinds & K.double) ? { tagged: rt.float64ToNumber(value0.f64) } : value0;
   const done = rt.label('stored');
   const missed = rt.label('store_miss');
   rt.markCold(missed);
   const f64 = 'f64' in value ? value.f64 : null;
+  const smi = 'smi' in value ? value.smi : null;
+  const other = 'other' in value ? value.other : null;
+  const tagged = 'tagged' in value ? value.tagged : (smi ?? other);
   /** the value tagged: a double boxed where it is needed (an allocation: o is a root across it) */
-  const taggedValue = (): V => (f64 === null ? (value as { tagged: V }).tagged : rt.float64ToNumber(f64));
+  const taggedValue = (): V => (f64 === null ? tagged! : rt.float64ToNumber(f64));
+  const doubles = (attrs.kinds & K.double) !== 0;
+  const notSmi = (x: V): V => b['i32.eqz'](rt.isSmi(x));
   rt.branchOut(rt.isSmi(o), missed);
   const map = rt.loadMap(o);
   const k = attrs.kinds;
@@ -205,56 +227,60 @@ export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value: StoredValue, 
     rt.branchOut(rt.compareTagged('ne', map, entry(rt, c, e, 0)), next);
     const h = rt.smiUntag(entry(rt, c, e, 1));
     const off = b['i32.shr_u'](h, rt.int32(8));
-    const double = (): V => b['i32.and'](h, rt.int32(H.double));
+    const double = (): V => b['i32.ne'](b['i32.and'](h, rt.int32(H.double)), rt.int32(0));
+    /** the field's address: in the receiver, or in its properties store (every receiver has one) */
+    const fieldAt = (): { addr: V; offset: number } =>
+      fieldAddress(rt, b.select(rt.loadTaggedField(o, fieldOffset('JSReceiver', 'properties')), o, b['i32.and'](h, rt.int32(H.properties))), off);
     const add = k & K.transition ? rt.label('add') : null;
     if (add) rt.branchOut(b['i32.ne'](b['i32.and'](h, rt.int32(H.transition)), rt.int32(0)), add);
     if (k & K.ownField) {
-      // the field's base: the receiver, or its properties store (read after any allocation)
-      const baseOf = (): V => {
-        const r = rt.label('field_base', [T]);
-        const viaProperties = rt.label('via_properties');
-        rt.branchOut(b['i32.and'](h, rt.int32(H.properties)), viaProperties);
-        rt.goto(r, o);
-        rt.bind(viaProperties);
-        rt.goto(r, rt.loadTaggedField(o, fieldOffset('JSReceiver', 'properties')));
-        return rt.bind(r)[0];
-      };
-      const tagged = rt.label('tagged_field');
-      rt.branchOut(b['i32.eqz'](double()), tagged);
-      // a Double field: the box's double written, or a Smi stored over a Smi
-      {
-        const where = fieldAddress(rt, baseOf(), off);
+      const where = fieldAt();
+      if (!doubles) {
+        // a Double field takes only a Smi over a Smi here
+        if (other !== null) rt.branchOut(double(), missed);
+        else if (smi !== null) rt.branchOut(b['i32.and'](double(), notSmi(rt.load(where, T))), missed);
+        else rt.branchOut(b['i32.and'](double(), b['i32.or'](notSmi(rt.load(where, T)), notSmi(tagged!))), missed);
+        rt.store(where, T, tagged!);
+        if (smi === null) writeBarrier(rt, where);
+        rt.goto(done);
+      } else {
+        const taggedField = rt.label('tagged_field');
+        rt.branchOut(b['i32.eqz'](double()), taggedField);
+        // a Double field: a Smi over a Smi, a number into its box
         const w = rt.load(where, T);
         const box = rt.label('into_box');
-        rt.branchOut(b['i32.eqz'](rt.isSmi(w)), box);
+        rt.branchOut(notSmi(w), box);
         if (f64 !== null) rt.store(where, T, smiOf(rt, f64, missed));
         else {
-          const v = (value as { tagged: V }).tagged;
-          rt.branchOut(b['i32.eqz'](rt.isSmi(v)), missed);
-          rt.store(where, T, v);
+          if (smi === null) rt.branchOut(notSmi(tagged!), missed);
+          rt.store(where, T, tagged!);
         }
         rt.goto(done);
         rt.bind(box);
         const into = { addr: rt.address(w), offset: fieldOffset('HeapNumber', 'value') - 1 };
         if (f64 !== null) rt.store(into, 'f64', f64);
+        else if (smi !== null) rt.store(into, 'f64', rt.smiToFloat64(smi));
         else {
-          const v = (value as { tagged: V }).tagged;
           const heap = rt.label('heap_number_value');
-          rt.branchOut(b['i32.eqz'](rt.isSmi(v)), heap);
-          rt.store(into, 'f64', rt.smiToFloat64(v));
+          rt.branchOut(notSmi(tagged!), heap);
+          rt.store(into, 'f64', rt.smiToFloat64(tagged!));
           rt.goto(done);
           rt.bind(heap);
-          rt.branchOut(b['i32.eqz'](rt.hasMap(v, HEAP_NUMBER_MAP)), missed);
-          rt.store(into, 'f64', rt.heapNumberValue(v));
+          rt.branchOut(b['i32.eqz'](rt.hasMap(tagged!, HEAP_NUMBER_MAP)), missed);
+          rt.store(into, 'f64', rt.heapNumberValue(tagged!));
         }
         rt.goto(done);
-      }
-      rt.bind(tagged);
-      {
-        const v = taggedValue();
-        const where = fieldAddress(rt, baseOf(), off);
-        rt.store(where, T, v);
-        writeBarrier(rt, where);
+        rt.bind(taggedField);
+        if (f64 === null) {
+          rt.store(where, T, tagged!);
+          if (smi === null) writeBarrier(rt, where);
+        } else {
+          // the double boxed first: the field's address after the allocation
+          const v = rt.float64ToNumber(f64);
+          const after = fieldAt();
+          rt.store(after, T, v);
+          writeBarrier(rt, after);
+        }
         rt.goto(done);
       }
     } else rt.goto(missed);
@@ -263,27 +289,34 @@ export function lowerNamedStore(rt: Rt, c: IcContext, o: V, value: StoredValue, 
       // an assignment's addition relies on the prototypes having no setter or read-only property of the key (the
       // epoch); a definition consults none
       if (!attrs.define) rt.branchOut(rt.compareTagged('ne', epochNow(rt, c), entry(rt, c, e, 3)), missed);
-      // the word to store: a new Double field's own box (allocated before the map changes), else the value
-      const word = rt.label('new_field_word', [T]);
-      const doubleField = rt.label('new_double_field');
-      rt.branchOut(double(), doubleField);
-      rt.goto(word, taggedValue());
-      rt.bind(doubleField);
-      if (f64 !== null) {
-        const box = rt.label('new_box');
-        rt.goto(word, smiOf(rt, f64, box));
-        rt.bind(box);
-        rt.goto(word, rt.allocateHeapNumber(f64));
+      // the word to store: a new Double field's own box (allocated before the map changes), a Smi, or the value
+      let w: V;
+      if (!doubles) {
+        if (other !== null) rt.branchOut(double(), missed);
+        else if (smi === null) rt.branchOut(b['i32.and'](double(), notSmi(tagged!)), missed);
+        w = tagged!;
       } else {
-        const v = (value as { tagged: V }).tagged;
-        const box = rt.label('new_box');
-        rt.branchOut(b['i32.eqz'](rt.isSmi(v)), box);
-        rt.goto(word, v);
-        rt.bind(box);
-        rt.branchOut(b['i32.eqz'](rt.hasMap(v, HEAP_NUMBER_MAP)), missed);
-        rt.goto(word, rt.allocateHeapNumber(rt.heapNumberValue(v)));
+        const word = rt.label('new_field_word', [T]);
+        const doubleField = rt.label('new_double_field');
+        rt.branchOut(double(), doubleField);
+        rt.goto(word, taggedValue());
+        rt.bind(doubleField);
+        if (f64 !== null) {
+          const box = rt.label('new_box');
+          rt.goto(word, smiOf(rt, f64, box));
+          rt.bind(box);
+          rt.goto(word, rt.allocateHeapNumber(f64));
+        } else if (smi !== null) rt.goto(word, smi);
+        else {
+          const box = rt.label('new_box');
+          rt.branchOut(notSmi(tagged!), box);
+          rt.goto(word, tagged!);
+          rt.bind(box);
+          rt.branchOut(b['i32.eqz'](rt.hasMap(tagged!, HEAP_NUMBER_MAP)), missed);
+          rt.goto(word, rt.allocateHeapNumber(rt.heapNumberValue(tagged!)));
+        }
+        w = rt.bind(word)[0];
       }
-      const [w] = rt.bind(word);
       const mapAt = rt.at(o, 0);
       rt.store(mapAt, T, entry(rt, c, e, 2));
       writeBarrier(rt, mapAt);
@@ -317,9 +350,15 @@ export function lowerGlobalLoad(rt: Rt, c: IcContext, at: number, miss: () => V)
   return rt.bind(done)[0];
 }
 
-/** the element of o at index k (an int32 when `int32`, else tagged) when o is a JSObject with fast elements and the
- * element is there; else `miss`. The element at k for a store too (`value`): stored when it is there (not a hole) */
-function elementAccess(rt: Rt, o: V, key: V, int32: boolean, missed: ReturnType<Rt['label']>): { addr: V; offset: number } {
+/** V8's hole NaN (runtime/elements.rtq HoleNanBits), and the canonical NaN a double element holds instead of any other */
+const HOLE_NAN = 0xfff7fffffff7ffffn;
+const CANONICAL_NAN = NaN;
+
+/** o's fast elements and the index k (an int32 when `int32`, else tagged) when o is a JSObject with fast elements and k
+ * is below their capacity; else `missed`. The elements kind (CTK-JS-015 design-doc/01 §4.1: 0-3 a FixedArray, 4-5 a
+ * FixedDoubleArray) is the caller's to dispatch on. The elements past an array's length are holes, so the store's
+ * length bounds the index. */
+function elementsOf(rt: Rt, o: V, key: V, int32: boolean, missed: ReturnType<Rt['label']>): { el: V; i: V; kind: V } {
   const b = rt.b as unknown as B;
   let i = key;
   if (!int32) {
@@ -330,41 +369,133 @@ function elementAccess(rt: Rt, o: V, key: V, int32: boolean, missed: ReturnType<
   const map = rt.loadMap(o);
   const [j0, j1] = range('JSObject');
   rt.branchOut(b['i32.eqz'](rt.inRange(rt.loadInt32Field(map, fieldOffset('Map', 'instanceType')), j0, j1)), missed);
-  // packed or holey elements (bitField2's bits 0-3: 0, 1), whose store is a FixedArray
-  rt.branchOut(b['i32.gt_u'](b['i32.and'](rt.loadInt32Field(map, fieldOffset('Map', 'bitField2')), rt.int32(15)), rt.int32(1)), missed);
+  const kind = b['i32.and'](rt.loadInt32Field(map, fieldOffset('Map', 'bitField2')), rt.int32(15));
+  // the dictionary kind (6) misses
+  rt.branchOut(b['i32.gt_u'](kind, rt.int32(5)), missed);
   const el = rt.loadTaggedField(o, fieldOffset('JSObject', 'elements'));
-  // the elements past an array's length are holes (elements.rtq), so the store's length bounds the index
   rt.branchOut(b['i32.ge_u'](i, rt.loadInt32Field(el, fieldOffset('FixedArrayBase', 'length'))), missed);
-  return rt.element(el, objects(), i, 8);
+  return { el, i, kind };
 }
+const doubleElement = (rt: Rt, el: V, i: V) => rt.element(el, fieldOffset('FixedDoubleArray', 'values'), i, 8);
 
-export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, miss: () => V): V {
+/** o[key]: an element of fast elements that is not a hole, as a value (a double element as a Number) or, for a
+ * narrowed load fused with its guard (`float64`), a double element's f64 and every other path's tagged value (as
+ * lowerNamedLoad's Float64Load); anything else `miss` */
+export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: boolean, miss: () => V): V;
+export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: boolean, miss: () => V, float64: true): Float64Load;
+export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: boolean, miss: () => V, float64 = false): V | Float64Load {
+  const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('element', [T]);
+  const doneF64 = float64 ? rt.label('element_f64', ['f64']) : null;
   const missed = rt.label('element_miss');
   rt.markCold(missed);
-  const at = elementAccess(rt, o, key, int32, missed);
-  const v = rt.load(at, T);
+  const { el, i, kind } = elementsOf(rt, o, key, int32, missed);
+  // a double element: read inline by a narrowed load or a `double` site (a profile saw HeapNumbers), else the miss
+  // handler's (unprofiled code keeps the FixedArray path alone: CTK-JS-015 design-doc/01 §10.3)
+  const inline = doubles || float64;
+  const doubleKinds = inline ? rt.label('double_elements') : missed;
+  rt.branchOut(b['i32.ge_u'](kind, rt.int32(4)), doubleKinds);
+  const v = rt.load(rt.element(el, objects(), i, 8), T);
   rt.branchOut(rt.compareTagged('eq', v, rt.root('the_hole')), missed);
   rt.goto(done, v);
+  if (!inline) {
+    rt.bind(missed);
+    rt.goto(done, miss());
+    return rt.bind(done)[0];
+  }
+  rt.bind(doubleKinds);
+  const bits = rt.load(doubleElement(rt, el, i), 'i64');
+  rt.branchOut(b['i64.eq'](bits, b['i64.const'](BigInt.asIntN(64, HOLE_NAN))), missed);
+  const d = b['f64.reinterpret_i64'](bits);
+  if (doneF64) rt.goto(doneF64, d);
+  else rt.goto(done, rt.float64ToNumber(d));
   rt.bind(missed);
   rt.goto(done, miss());
-  return rt.bind(done)[0];
+  const [x] = rt.bind(done);
+  return doneF64 ? { tagged: x, f64: doneF64 } : x;
 }
 
-export function lowerKeyedStore(rt: Rt, o: V, key: V, value: V, int32: boolean, miss: () => void): void {
+/** o[key] = value: an element of fast elements that is there (a hole is an addition, which consults the prototypes:
+ * elements.rtq SetElement), when the value fits the kind (CTK-JS-015 design-doc/01 §4.4): a Smi kind takes a Smi (with
+ * no barrier), a double kind a number (a NaN canonical), a tagged kind anything; anything else `miss`, with the value
+ * tagged (the runtime makes the kind more general) */
+export function lowerKeyedStore(rt: Rt, o: V, key: V, value0: StoredValue, int32: boolean, doubles0: boolean, miss: (value: V) => void): void {
+  // a double at a site that saw no HeapNumber stored: boxed once, here (as named stores)
+  const value: StoredValue = 'f64' in value0 && !doubles0 ? { tagged: rt.float64ToNumber(value0.f64) } : value0;
+  const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('element_stored');
   const missed = rt.label('element_store_miss');
   rt.markCold(missed);
-  const at = elementAccess(rt, o, key, int32, missed);
-  // a hole is an addition (which consults the prototypes: elements.rtq SetElement)
-  rt.branchOut(rt.compareTagged('eq', rt.load(at, T), rt.root('the_hole')), missed);
-  rt.store(at, T, value);
-  writeBarrier(rt, at);
-  rt.goto(done);
+  const f64 = 'f64' in value ? value.f64 : null;
+  const smi = 'smi' in value ? value.smi : null;
+  const other = 'other' in value ? value.other : null;
+  const tagged = 'tagged' in value ? value.tagged : (smi ?? other);
+  const taggedValue = (): V => (f64 === null ? tagged! : rt.float64ToNumber(f64));
+  const { el, i, kind } = elementsOf(rt, o, key, int32, missed);
+  // the double kinds inline for a narrowed double or a `double` site, else the miss handler's
+  const inline = doubles0 && other === null;
+  const doubles = inline ? rt.label('double_elements') : missed;
+  const taggedKinds = other === null ? rt.label('tagged_elements') : missed;
+  rt.branchOut(b['i32.ge_u'](kind, rt.int32(4)), doubles);
+  if (other !== null) rt.branchOut(b['i32.lt_u'](kind, rt.int32(2)), missed);
+  else rt.branchOut(b['i32.ge_u'](kind, rt.int32(2)), taggedKinds);
+  // the Smi kinds: a Smi, stored with no barrier (a Smi is not a pointer)
+  if (other === null) {
+    const at = rt.element(el, objects(), i, 8);
+    rt.branchOut(rt.compareTagged('eq', rt.load(at, T), rt.root('the_hole')), missed);
+    if (f64 !== null) rt.store(at, T, smiOf(rt, f64, missed));
+    else {
+      if (smi === null) rt.branchOut(b['i32.eqz'](rt.isSmi(tagged!)), missed);
+      rt.store(at, T, tagged!);
+    }
+    rt.goto(done);
+  }
+  if (other === null) rt.bind(taggedKinds);
+  {
+    rt.branchOut(rt.compareTagged('eq', rt.load(rt.element(el, objects(), i, 8), T), rt.root('the_hole')), missed);
+    // a double boxed first (it may allocate: the store's address after it)
+    const v = taggedValue();
+    const at = rt.element(rt.loadTaggedField(o, fieldOffset('JSObject', 'elements')), objects(), i, 8);
+    rt.store(at, T, v);
+    if (smi === null) writeBarrier(rt, at);
+    rt.goto(done);
+  }
+  if (inline) rt.bind(doubles);
+  if (inline) {
+    const at = doubleElement(rt, el, i);
+    rt.branchOut(b['i64.eq'](rt.load(at, 'i64'), b['i64.const'](BigInt.asIntN(64, HOLE_NAN))), missed);
+    let d: V;
+    if (f64 !== null) {
+      const nan = rt.label('nan');
+      const join = rt.label('canonical', ['f64']);
+      rt.branchOut(b['f64.ne'](f64, f64), nan);
+      rt.goto(join, f64);
+      rt.bind(nan);
+      rt.goto(join, rt.float64(CANONICAL_NAN));
+      d = rt.bind(join)[0];
+    } else if (smi !== null) d = rt.smiToFloat64(smi);
+    else {
+      const join = rt.label('element_double', ['f64']);
+      const heap = rt.label('heap_number');
+      rt.branchOut(b['i32.eqz'](rt.isSmi(tagged!)), heap);
+      rt.goto(join, rt.smiToFloat64(tagged!));
+      rt.bind(heap);
+      rt.branchOut(b['i32.eqz'](rt.hasMap(tagged!, HEAP_NUMBER_MAP)), missed);
+      const x = rt.heapNumberValue(tagged!);
+      const nan = rt.label('nan');
+      rt.branchOut(b['f64.ne'](x, x), nan);
+      rt.goto(join, x);
+      rt.bind(nan);
+      rt.goto(join, rt.float64(CANONICAL_NAN));
+      d = rt.bind(join)[0];
+    }
+    rt.store(at, 'f64', d);
+    rt.goto(done);
+  }
   rt.bind(missed);
-  miss();
+  miss(taggedValue());
   rt.goto(done);
   rt.bind(done);
 }

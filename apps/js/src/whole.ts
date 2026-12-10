@@ -26,7 +26,7 @@ import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
 import { checkedRuntime, fieldOffset } from './rtq/classes.ts';
-import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
+import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
@@ -150,9 +150,12 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
 /** the kinds of inline-cache entries a site's compiled code handles (runtime/ics.rtq: the miss handler makes no other):
  * an own field of a fast-mode receiver; a property of a holder (a prototype, or a dictionary-mode receiver's own); a
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
-/** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'CopyDoubleBox']);
-export const IC_KINDS = { ownField: 1, holder: 2, constant: 4, transition: 8 } as const;
+/** the runtime's miss handlers (runtime/ics.rtq), never inlined */
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss']);
+/** `double` (CTK-JS-015 design-doc/01 §3.4, §4.4): the site's compiled code handles numbers in Double fields' boxes
+ * and double elements inline (a profile saw HeapNumbers there); otherwise a box or a double element is the miss
+ * handler's, and only Smis are inline (unprofiled code stays small: React's rung, diary) */
+export const IC_KINDS = { ownField: 1, holder: 2, constant: 4, transition: 8, double: 16 } as const;
 const ALL_LOAD_KINDS = IC_KINDS.ownField | IC_KINDS.holder | IC_KINDS.constant;
 /** the most entries a site has: V8's polymorphic limit, the profile's (profile.ts MAX_POLYMORPHISM) */
 const MAX_ENTRIES = 4;
@@ -209,9 +212,18 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
     if (hs.includes('own')) kinds |= IC_KINDS.ownField | IC_KINDS.holder;
     if (hs.some(h => h !== 'own' && h !== 'absent')) kinds |= IC_KINDS.holder;
     if (hs.includes('absent')) kinds |= IC_KINDS.constant;
+    if (kinds && s.results?.includes('heapnumber')) kinds |= IC_KINDS.double;
     return kinds ? { entries, inline: entries, kinds, length: '' } : null;
   }
-  return { entries, inline: entries, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
+  return { entries, inline: entries, kinds: IC_KINDS.ownField | IC_KINDS.transition | (s.operands?.includes('heapnumber') ? IC_KINDS.double : 0), length: '' };
+}
+
+/** whether a keyed site's compiled code reads and writes double elements inline: a profile saw HeapNumbers loaded or
+ * stored there (CTK-JS-015 design-doc/01 §4.4) */
+function keyedDoubles(access: Access, v: V): boolean {
+  if (!access.profiled) return false;
+  const s = feedbackOf(access.fp, v);
+  return !!s && (v.kind === 'get_keyed' ? !!s.results?.includes('heapnumber') : !!s.operands?.includes('heapnumber'));
 }
 
 /** a call `x.charCodeAt(i)`: its callee a load of `charCodeAt` from its receiver, one argument */
@@ -220,6 +232,10 @@ const isCharCodeAt = (v: V): boolean => {
   return v.args.length === 3 && callee.kind === 'get_named' && callee.attrs.key === 'charCodeAt' && callee.args[0] === receiver;
 };
 
+/** tjs ops whose value is never a number: stored, it needs no Double field's or double element's path (CTK-JS-015: an
+ * object literal's definitions of strings, functions and objects stay small) */
+const NOT_NUMBERS = new Set(['string_constant', 'oddball_constant', 'bit_to_tagged', 'create_closure', 'empty_object']);
+const NOT_NUMBER_BUILTINS = new Set(['JSAllocateObjectLiteral', 'JSAllocateArrayLiteral', 'JSNewObject', 'JSNewArray', 'JSCreateRegExpLiteral', 'CreateClosure', 'Typeof']);
 /** the ign ops a block of the generic region makes again where it needs them, rather than take them as parameters */
 const CONSTANT_KINDS = new Set(['smi', 'num', 'str', 'oddball']);
 /** the checked int32 op of a narrowed arithmetic op whose operands are int32s (CTK-JS-012 design-doc/01 §5.3) */
@@ -412,8 +428,15 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         return o;
       }
       if (lv.kind === 'array') {
-        const holey = lv.elements.some(e => e.kind === 'hole');
-        const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(holey ? 1 : 0));
+        // the elements kind from the elements (CTK-JS-015 design-doc/01 §4.2): tagged with an element that is not a
+        // number constant (a computed one included: its stores then never transition, so they never allocate), double
+        // with a number that is not a Smi, else Smi; holey with a hole
+        const holey = lv.elements.some(e => e.kind === 'hole') ? 1 : 0;
+        const constants = lv.elements.filter(e => e.kind !== 'hole');
+        const tagged = constants.some(e => e.kind !== 'value' || typeof e.value !== 'number');
+        const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
+        const kind = (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
+        const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(kind));
         lv.elements.forEach((e, i) => {
           if (e.kind !== 'hole') call('JSStoreLiteralElement', a, i32(i), literal(e, v));
         });
@@ -612,8 +635,9 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       } else if ((k === 'get_keyed' || k === 'set_keyed') && accessPlan(access, v)) {
         // an int32 index stays one (the fast path takes it as it is)
         const key = T.of(y) === 'int32' ? i32v(y) : a(1);
-        if (k === 'get_keyed') set(b.keyed_load(a(0), key));
-        else b.keyed_store(a(0), key, a(2));
+        const doubles = keyedDoubles(access, v) ? 1 : 0;
+        if (k === 'get_keyed') set(b.keyed_load(a(0), key, { doubles }));
+        else b.keyed_store(a(0), key, a(2), { doubles });
       }
       else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
       else if (k === 'set_named') call('JSSetNamed', a(0), str(v.attrs.key), a(1));
@@ -1120,17 +1144,24 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   for (const blk of f.blocks as Block[]) {
     const vs = blk.values() as V[];
     vs.forEach((v, i) => {
-      if (v.kind === 'named_load' && w.ics) {
+      if ((v.kind === 'named_load' || v.kind === 'keyed_load') && w.ics) {
         const u = (v.uses as V[]).find(x => x.kind === 'untag_float64');
         if (!u || !(v.uses as V[]).every(x => x === u || (x.kind === 'bailout_state' && x === u.args[1]))) return;
         const j = vs.indexOf(u);
         if (j > i && vs.slice(i + 1, j).every(x => x.kind === 'bailout_state')) fusedLoads.set(v, u);
       }
-      if (v.kind === 'float64_to_tagged' && w.ics && v.uses.length && (v.uses as V[]).every(x => x.kind === 'named_store' && x.args[1] === v && x.args[0] !== v)) storedDoubles.add(v);
+      const storedAt = (x: V): number => (x.kind === 'named_store' ? 1 : x.kind === 'keyed_store' ? 2 : -1);
+      if (v.kind === 'float64_to_tagged' && w.ics && v.uses.length && (v.uses as V[]).every(x => storedAt(x) >= 0 && x.args[storedAt(x)] === v && x.args.indexOf(v) === storedAt(x))) storedDoubles.add(v);
     });
   }
   const fusedUntags = new Map<V, ReturnType<Rt['label']>>();
-  const stored = (x: V): StoredValue => (storedDoubles.has(x) ? { f64: of(x.args[0] as V) } : { tagged: of(x) });
+  /** a stored value: a double boxed by the store, a value known to be a Smi (an int32 tagged: a Smi with the i64
+   * tagging; a Smi constant), or a tagged value */
+  const stored = (x: V): StoredValue =>
+    storedDoubles.has(x) ? { f64: of(x.args[0] as V) }
+    : (x.kind === 'int32_to_tagged' && TAGGING.type === 'i64') || (x.kind === 'tagged_constant' && isSmiNumber(x.attrs.value)) ? { smi: of(x) }
+    : NOT_NUMBERS.has(x.kind) || (x.kind === 'runtime_call' && NOT_NUMBER_BUILTINS.has(x.attrs.builtin as string)) ? { other: of(x) }
+    : { tagged: of(x) };
   for (const blk of rpo as Block[]) {
     b.at(start.get(blk)!);
     const term = blk.terminator as V | undefined;
@@ -1258,8 +1289,13 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));
-        if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, () => builtin('JSGetKeyed', a(0), tagKey()));
-        else lowerKeyedStore(rt, a(0), a(1), a(2), int32, () => void builtin('JSSetKeyed', a(0), tagKey(), a(2)));
+        const loadMiss = (): V => builtin('JSGetKeyed', a(0), tagKey());
+        if (k === 'keyed_load' && fusedLoads.has(v)) {
+          const l = lowerKeyedLoad(rt, a(0), a(1), int32, !!v.attrs.doubles, loadMiss, true);
+          fusedUntags.set(fusedLoads.get(v)!, l.f64);
+          r = l.tagged;
+        } else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, !!v.attrs.doubles, loadMiss);
+        else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, !!v.attrs.doubles, value => void builtin('JSSetKeyed', a(0), tagKey(), value));
       }
       else if (k === 'load_context_slot') {
         // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)

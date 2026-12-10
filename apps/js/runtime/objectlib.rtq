@@ -23,7 +23,7 @@ transitioning builtin ObjectGetOwnPropertySymbols(closure: Object, receiver: Obj
 // Object.values (kind 0) and Object.entries (kind 1): each own enumerable key still there when it is reached
 transitioning builtin EnumerableOwnValues(o: JSObject, kind: int32): JSArray {
   const keys: JSArray = OwnPropertyKeys(o, KeysEnumerableOnly() | KeysStrings());
-  const out: JSArray = AllocateJSArray(0, 0, false);
+  const out: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   const n: int32 = ArrayLengthInt(keys);
   let i: int32 = 0;
   while (i < n) {
@@ -35,7 +35,7 @@ transitioning builtin EnumerableOwnValues(o: JSObject, kind: int32): JSArray {
       if (kind == 0) {
         ListPush(out, v);
       } else {
-        const pair: JSArray = AllocateJSArray(2, 2, false);
+        const pair: JSArray = AllocateJSArray(2, 2, PackedElements());
         JSStoreLiteralElement(pair, 0, k);
         JSStoreLiteralElement(pair, 1, v);
         ListPush(out, pair);
@@ -551,7 +551,9 @@ builtin SetIntegrityLevel(o: JSObject, freeze: bool): void {
       const k: Object = d.objects[EntrySlot(e)];
       if (k != UndefinedConstant() && k != TheHoleConstant()) {
         let details: int32 = DetailsAt(d, e) | DontDelete();
-        if (freeze && (details & 8) == 0) {
+        // a data property, or a native accessor that holds a value (an array's length: ArrayLengthWritable reads the
+        // bit), becomes read-only
+        if (freeze && ((details & 8) == 0 || Is<AccessorInfo>(d.objects[EntrySlot(e) + 1]))) {
           details = details | ReadOnly();
         }
         d.objects[EntrySlot(e) + 2] = SmiTag(details);
@@ -560,7 +562,7 @@ builtin SetIntegrityLevel(o: JSObject, freeze: bool): void {
     }
   }
   const s: Object = WrappedString(o);
-  if (!HasDictionaryElements(o) && UnsafeCast<FixedArray>(o.elements).length == 0 && s == NullConstant()) {
+  if (!HasDictionaryElements(o) && o.elements.length == 0 && s == NullConstant()) {
     MakeNonExtensible(o);
     return;
   }

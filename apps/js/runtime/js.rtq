@@ -151,7 +151,7 @@ builtin JSNewObject(nullPrototype: bool): Object {
 
 // `[]`
 builtin JSNewArray(): Object {
-  return AllocateJSArray(0, 0, false);
+  return AllocateJSArray(0, 0, PackedSmiElements());
 }
 
 // ---------------------------------------------------------------- literals (CTK-JS-004 design-doc/01 §5.3)
@@ -178,25 +178,24 @@ builtin JSAllocateObjectLiteral(n0: int32): Object {
   return AllocateJSObjectFromMap(UnsafeCast<Map>(m));
 }
 
-// an array literal of n elements (holey when it has holes): its elements stored after, by JSStoreLiteralElement
-builtin JSAllocateArrayLiteral(n: int32, holey: bool): Object {
-  const a: JSArray = AllocateJSArray(n, n, holey);
-  if (!holey) {
-    // a packed literal's elements are undefined until stored, not holes: the array is a valid packed array while its
-    // elements are made (a nested literal allocates, and a collection's heap verifier checks it then)
-    const el: FixedArray = UnsafeCast<FixedArray>(a.elements);
-    let i: int32 = 0;
-    while (i < n) {
-      el.objects[i] = UndefinedConstant();
-      i = i + 1;
-    }
-  }
-  return a;
+// an array literal of n elements, of the elements kind the compiler chose from its constants (CTK-JS-015 design-doc/01
+// §4.2: holey when it has holes; double for number constants with a non-integral one, tagged with a non-number one,
+// else Smi): its elements stored after, by JSStoreLiteralElement. A packed literal's elements are valid values (0, 0.0,
+// undefined) until stored, not holes: the array is a valid packed array while its elements are made (a nested literal
+// allocates, and a collection's heap verifier checks it then)
+builtin JSAllocateArrayLiteral(n: int32, kind: int32): Object {
+  return AllocateJSArray(n, n, kind);
 }
 
-// element i of a fresh array literal (i below its length)
+// element i of a fresh array literal (i below its length), of the kind the compiler chose to fit every element: no
+// transition, so no allocation (the call collects nothing: the values live across it stay in registers)
 builtin JSStoreLiteralElement(a: Object, i: int32, v: Object): Object {
-  UnsafeCast<FixedArray>(UnsafeCast<JSArray>(a).elements).objects[i] = v;
+  const o: JSArray = UnsafeCast<JSArray>(a);
+  if (IsDoubleElementsKind(MapElementsKind(o.map))) {
+    UnsafeCast<FixedDoubleArray>(o.elements).values[i] = CanonicalizeNan(NumberValue(v));
+  } else {
+    UnsafeCast<FixedArray>(o.elements).objects[i] = v;
+  }
   return UndefinedConstant();
 }
 

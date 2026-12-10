@@ -74,7 +74,7 @@ transitioning builtin ArrayIteratorPrototypeNext(closure: Object, receiver: Obje
   if (kind == 1) {
     return IterResult(v, false);
   }
-  const pair: JSArray = AllocateJSArray(2, 2, false);
+  const pair: JSArray = AllocateJSArray(2, 2, PackedElements());
   JSStoreLiteralElement(pair, 0, SmiTag(index));
   JSStoreLiteralElement(pair, 1, v);
   return IterResult(pair, false);
@@ -230,7 +230,7 @@ transitioning builtin ArrayFrom(closure: Object, receiver: Object, newTarget: Ob
   if (mapFn != UndefinedConstant() && !IsCallable(mapFn)) deferred {
     ThrowTypeError(StringAdd(ToStringForMessage(mapFn), " is not a function"));
   }
-  const a: JSArray = AllocateJSArray(0, 0, false);
+  const a: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   if (items == UndefinedConstant() || items == NullConstant()) deferred {
     ThrowTypeError(StringAdd(ToStringForMessage(items), " is not iterable (cannot read property Symbol(Symbol.iterator))"));
   }
@@ -258,7 +258,7 @@ transitioning builtin ArrayFrom(closure: Object, receiver: Object, newTarget: Ob
 
 // [...x]
 transitioning builtin CreateArrayFromIterable(x: Object): Object {
-  const a: JSArray = AllocateJSArray(0, 0, false);
+  const a: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   AppendIterated(a, x, UndefinedConstant(), UndefinedConstant());
   return a;
 }

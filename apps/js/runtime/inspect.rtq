@@ -28,8 +28,8 @@ macro CtxDepth(ctx: FixedArray): int32 {
 }
 builtin NewInspectContext(depth: int32): FixedArray {
   const ctx: FixedArray = new FixedArray{length: 5};
-  ctx.objects[0] = AllocateJSArray(0, 0, false);
-  ctx.objects[1] = AllocateJSArray(0, 0, false);
+  ctx.objects[0] = AllocateJSArray(0, 0, PackedSmiElements());
+  ctx.objects[1] = AllocateJSArray(0, 0, PackedSmiElements());
   ctx.objects[2] = SmiTag(0);
   ctx.objects[3] = SmiTag(0);
   ctx.objects[4] = SmiTag(depth);
@@ -76,7 +76,6 @@ builtin InspectPad(s: String, width: int32, start: bool): String {
 
 // the strings of a list joined by sep
 builtin JoinList(list: JSArray, sep: String): String {
-  const el: FixedArray = UnsafeCast<FixedArray>(list.elements);
   const n: int32 = ArrayLengthInt(list);
   let r: String = EmptyStringConstant();
   let i: int32 = 0;
@@ -84,13 +83,14 @@ builtin JoinList(list: JSArray, sep: String): String {
     if (i > 0) {
       r = StringAdd(r, sep);
     }
-    r = StringAdd(r, UnsafeCast<String>(el.objects[i]));
+    r = StringAdd(r, UnsafeCast<String>(ListAt(list, i)));
     i = i + 1;
   }
   return r;
 }
+// element i of a list the runtime made (a fast array, below its length): of any fast kind
 macro ListAt(list: JSArray, i: int32): Object {
-  return UnsafeCast<FixedArray>(list.elements).objects[i];
+  return FastElementAt(list, i);
 }
 
 // a non-negative number in hexadecimal (upper or lower case digits)
@@ -378,7 +378,7 @@ transitioning builtin InspectKeys(o: JSObject, nonIndex: bool): JSArray {
   if (!nonIndex) {
     return all;
   }
-  const keys: JSArray = AllocateJSArray(0, 0, false);
+  const keys: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   const n: int32 = ArrayLengthInt(all);
   let i: int32 = 0;
   while (i < n) {
@@ -653,7 +653,7 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
   recurseTimes = recurseTimes + 1;
   ListPush(CtxSeen(ctx), o);
   ctx.objects[3] = SmiTag(recurseTimes);
-  let output: JSArray = AllocateJSArray(0, 0, false);
+  let output: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   if (formatter == 1) {
     output = FormatArray(ctx, UnsafeCast<JSArray>(o), recurseTimes);
   } else if (formatter >= 2) {
@@ -687,7 +687,7 @@ transitioning builtin FormatRaw(ctx: FixedArray, o: JSObject, recurseTimes0: int
 // formatSet, formatMap (the first 100 entries: `v`, `k => v`) and formatIterator (what is left of the iterator, which
 // does not move: formatSetIterInner's values, formatMapIterInner's `[ k, v ]`)
 transitioning builtin FormatCollection(ctx: FixedArray, o: JSObject, recurseTimes: int32, formatter: int32): JSArray {
-  const output: JSArray = AllocateJSArray(0, 0, false);
+  const output: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   // a new iterator over the entries (for an iterator: a copy, which the preview steps instead of the iterator)
   let entrySize: int32 = 2;
   let pairs: bool = false;
@@ -738,7 +738,7 @@ transitioning builtin FormatCollection(ctx: FixedArray, o: JSObject, recurseTime
       const k: String = FormatValue(ctx, key, recurseTimes);
       ListPush(output, Concat3(k, " => ", FormatValue(ctx, value, recurseTimes)));
     } else if (pairs) {
-      const pair: JSArray = AllocateJSArray(0, 0, false);
+      const pair: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
       ListPush(pair, FormatValue(ctx, key, recurseTimes));
       ListPush(pair, FormatValue(ctx, value, recurseTimes));
       ListPush(output, ReduceToSingleString(ctx, pair, EmptyStringConstant(), "[", "]", true, recurseTimes, pair));
@@ -813,7 +813,7 @@ transitioning builtin FormatArray(ctx: FixedArray, a: JSArray, recurseTimes: int
   if (len > 100) {
     len = 100;
   }
-  const output: JSArray = AllocateJSArray(0, 0, false);
+  const output: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
   let i: int32 = 0;
   while (i < len) {
     if (!HasOwnElement(a, i)) {
@@ -929,7 +929,7 @@ transitioning builtin GroupArrayElements(ctx: FixedArray, output: JSArray, value
       }
       i = i + 1;
     }
-    const tmp: JSArray = AllocateJSArray(0, 0, false);
+    const tmp: JSArray = AllocateJSArray(0, 0, PackedSmiElements());
     i = 0;
     while (i < outputLength) {
       let max: int32 = i + columns;

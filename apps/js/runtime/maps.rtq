@@ -42,15 +42,72 @@ macro InObjectProperties(m: Map): int32 {
 macro MaxOutOfObjectFields(): int32 {
   return 128;
 }
-// the elements kinds (§5.5)
-macro PackedElements(): int32 {
+// the elements kinds (CTK-JS-015 design-doc/01 §4.1): V8's six fast kinds, numbered as V8 numbers them, then dictionary.
+// Kinds 0-3 store a FixedArray (0-1 only Smis and holes), 4-5 a FixedDoubleArray (or the empty fixed array), 6 a
+// NumberDictionary; among the fast kinds, bit 0 is holey
+macro PackedSmiElements(): int32 {
   return 0;
 }
-macro HoleyElements(): int32 {
+macro HoleySmiElements(): int32 {
   return 1;
 }
-macro DictionaryElements(): int32 {
+macro PackedElements(): int32 {
   return 2;
+}
+macro HoleyElements(): int32 {
+  return 3;
+}
+macro PackedDoubleElements(): int32 {
+  return 4;
+}
+macro HoleyDoubleElements(): int32 {
+  return 5;
+}
+macro DictionaryElements(): int32 {
+  return 6;
+}
+macro IsSmiElementsKind(k: int32): bool {
+  return k <= 1;
+}
+macro IsDoubleElementsKind(k: int32): bool {
+  return k == 4 || k == 5;
+}
+macro IsHoleyElementsKind(k: int32): bool {
+  return k != 6 && (k & 1) != 0;
+}
+// the generality of a kind: Smi 0, double 1, tagged 2, dictionary 3
+macro ElementsKindRank(k: int32): int32 {
+  if (k == 6) {
+    return 3;
+  }
+  if (k <= 1) {
+    return 0;
+  }
+  if (k >= 4) {
+    return 1;
+  }
+  return 2;
+}
+// the most specific kind as general as both a and b (V8's IsMoreGeneralElementsKindTransition, as a join)
+macro GeneralElementsKind(a: int32, b: int32): int32 {
+  let r: int32 = ElementsKindRank(a);
+  if (ElementsKindRank(b) > r) {
+    r = ElementsKindRank(b);
+  }
+  if (r == 3) {
+    return 6;
+  }
+  let holey: int32 = 0;
+  if (IsHoleyElementsKind(a) || IsHoleyElementsKind(b)) {
+    holey = 1;
+  }
+  if (r == 0) {
+    return holey;
+  }
+  if (r == 1) {
+    return 4 + holey;
+  }
+  return 2 + holey;
 }
 
 // ---------------------------------------------------------------- details
@@ -387,11 +444,14 @@ builtin MapWithElementsKind(m: Map, kind: int32): Map {
   return r;
 }
 
-// give an object's elements another kind (only toward more general kinds: packed, holey, dictionary)
+// give an object's elements the kind as general as theirs and `kind`, where only the map changes: packed to holey, Smi
+// to tagged, any kind to dictionary with its store already a dictionary (elements.rtq's transitions to and from
+// doubles change the store too)
 macro TransitionElementsKind(o: JSObject, kind: int32): void {
   const m: Map = o.map;
-  if (MapElementsKind(m) < kind) {
-    o.map = MapWithElementsKind(m, kind);
+  const to: int32 = GeneralElementsKind(MapElementsKind(m), kind);
+  if (to != MapElementsKind(m)) {
+    o.map = MapWithElementsKind(m, to);
   }
 }
 
@@ -698,23 +758,49 @@ builtin VerifyObject(x: Object): bool {
     }
     return true;
   }
+  // elements as the kind says (CTK-JS-015 design-doc/01 §7.1 invariants 4 and 5): a FixedDoubleArray exactly for the
+  // double kinds with a store, holding no NaN but the canonical one and the hole; kinds 0-1 only Smis and holes; no hole
+  // below a packed array's length; only holes past an array's length
+  const packed: bool = !IsHoleyElementsKind(kind) && Is<JSArray>(o);
+  if (Is<FixedDoubleArray>(o.elements)) {
+    if (!IsDoubleElementsKind(kind)) {
+      return false;
+    }
+    const d: FixedDoubleArray = UnsafeCast<FixedDoubleArray>(o.elements);
+    let i: int32 = 0;
+    while (i < d.length) {
+      const bits: uint64 = Float64ToBits(d.values[i]);
+      const hole: bool = bits == HoleNanBits();
+      if (!hole && d.values[i] != d.values[i] && bits != CanonicalNanBits()) {
+        return false;
+      }
+      if (i < length && hole && packed) {
+        return false;
+      }
+      if (i >= length && !hole) {
+        return false;
+      }
+      i = i + 1;
+    }
+    return true;
+  }
+  if (IsDoubleElementsKind(kind) && o.elements.length != 0) {
+    return false;
+  }
   const el: FixedArray = UnsafeCast<FixedArray>(o.elements);
   let i: int32 = 0;
   while (i < el.length) {
     const hole: bool = el.objects[i] == TheHoleConstant();
-    if (i < length && hole && kind == PackedElements() && Is<JSArray>(o)) {
+    if (i < length && hole && packed) {
       return false;
     }
     if (i >= length && !hole) {
       return false;
     }
+    if (IsSmiElementsKind(kind) && !hole && !Is<Smi>(el.objects[i])) {
+      return false;
+    }
     i = i + 1;
   }
   return true;
-}
-
-// a copy of a Double field's box (compiled code's tagged loads of a Double field: CTK-JS-015 design-doc/01 §3.4): a
-// call, never inlined (whole.ts)
-builtin CopyDoubleBox(b: HeapNumber): Object {
-  return Float64ToNumber(b.value);
 }

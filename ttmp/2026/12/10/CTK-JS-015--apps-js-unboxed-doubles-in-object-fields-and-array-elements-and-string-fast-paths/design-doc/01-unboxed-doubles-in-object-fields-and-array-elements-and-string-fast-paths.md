@@ -572,6 +572,42 @@ region.
 The profile's keyed records (`src/profile.ts:620`) need no new field: result kinds and the value's T1 type select the
 paths, and the kind is tested at run time.
 
+### 4.5 As built (phase 2)
+
+- **Runtime API** (`elements.rtq`): `FastCapacity`, `FastElementAt` (a double as a Number, the hole NaN as the_hole),
+  `FastElementIsHole`, `FastElementClear`, `FastElementStore` (the transitions of §4.2), `GrowFastElements`,
+  `ElementsToDouble` and `ElementsToTagged` (the store allocated first, then the map and the store together).
+  `AllocateJSArray(capacity, length, kind)` takes a kind; a packed array's slots below its length are 0, 0.0 or
+  undefined until stored, so that it is valid at every allocation. `TransitionElementsKind` joins kinds in the lattice
+  (`GeneralElementsKind`) and changes only the map.
+- **The image** has an array map per kind (`ArrayMaps`, a FixedArray indexed by kind, replacing the `PackedArrayMap`
+  and `HoleyArrayMap` externs), each with transitions to every more general kind; `FixedDoubleArray` is a root map.
+- **Which arrays start Smi** (Q4): the arrays the runtime makes from a program's values (`[]`, literals without a
+  non-number constant, `new Array(n)`, the arrays of `Array.prototype`'s methods, `Array.of`, `Array.from`, spread, rest
+  parameters, `Object.values`/`entries` and their pairs, JSON.parse); the runtime's internal lists (keys, inspect's and
+  JSON.stringify's lists, the regular-expression results) are tagged. Every reader of a list goes through `ListAt`,
+  which is `FastElementAt`, so a list of any kind reads correctly.
+- **Compiled keyed access** (`src/ics.ts`): `elementsOf` tests the receiver and the bound and gives the kind;
+  `lowerKeyedLoad` dispatches FixedArray / FixedDoubleArray and, fused with its `untag_float64` guard (as named loads,
+  §3.7), gives the f64 of a double element without a box; `lowerKeyedStore` takes a `StoredValue` (`{ tagged }`,
+  `{ f64 }`, or `{ smi }` for an int32 or a Smi constant: no write barrier) and stores into a Smi kind with no barrier,
+  a double kind with the NaN canonical, a tagged kind with the barrier unless the value is a Smi.
+- **Which sites inline the double paths (a change of §4.4 and §3.4, made for size):** inlining every path at every site
+  grew the React rung's mid by 38% (457 861 values to 631 331 before the optimizer) and its native compile from 59 s to
+  123 s. The double paths are now inline only at a site of the `double` IC kind (`IC_KINDS.double`, set when the
+  site's profile saw a HeapNumber loaded or stored) or for a narrowed double; elsewhere a Double field's box, a double
+  element and a double stored are the miss handler's, and only a Smi in a Double field is inline. A tagged load tests
+  the Double bit once and reads such a field in a cold block of its own (a box goes to LoadICHit, which copies it:
+  `CopyDoubleBox` is gone). A narrowed double stored at a site that saw no HeapNumber is boxed once before the site.
+  A stored value known not to be a number (`{ other }`: a string, oddball, closure or fresh object) takes no Double
+  field's or double element's path at all. An array literal with a computed element is tagged, so the literal's
+  element stores (`JSStoreLiteralElement`) never change the kind and never allocate: a call that may collect makes the
+  values live across it spill to the root stack, which had grown React's module function by a third. The rung after:
+  503 849 values (+10%), 457 502 after the optimizer (+9%), compileNative 59.2 s (diary, step 6).
+- **A found bug, fixed:** `Object.freeze` of an array left its `length` writable (`SetIntegrityLevel` made only data
+  properties read-only; the native accessor `length` keeps its writability in the same bit). Failing before the
+  change, as elementkinds.js showed (`Object.isFrozen` false).
+
 > **D2.** V8's six fast kinds, with a FixedDoubleArray and V8's hole NaN, NaN canonicalized on store, and transitions
 > only towards more general kinds. Arrays built from a program's values start SMI; the runtime's internal lists stay
 > tagged.
@@ -893,4 +929,10 @@ The user allowed any break that makes the design more consistent (2026-12-10). T
   `LoadFieldWord`/`StoreFieldWord`. `CopyAddField` takes a representation. The details word has bit 5. No shim keeps
   the old signatures.
 - **Phase 1, the image:** RuntimeState has a fourth slot (the feedback vector); `STATE.length` is 4.
+- **Phase 2, elements kinds:** the kinds are renumbered (V8's numbers: 0 packed Smi … 5 holey double, 6 dictionary;
+  `ELEMENTS_KIND` in `src/rtq/heap.ts`). `AllocateJSArray`'s third argument is a kind, not `holey: bool`;
+  `JSAllocateArrayLiteral(n, kind)` likewise. The externs `PackedArrayMap`/`HoleyArrayMap` are replaced by `ArrayMaps`.
+  The root maps gain `FixedDoubleArray`, which moves the roots after it. `JSStoreLiteralElement` no longer changes a
+  literal's kind (the compiler's kind fits every element); the runtime's `[key, value]` pairs are tagged arrays.
+  `CopyDoubleBox` is removed. `keyed_load`/`keyed_store` have a `doubles` attribute; `IC_KINDS` has `double`.
 

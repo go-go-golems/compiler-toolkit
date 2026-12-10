@@ -558,6 +558,23 @@ transitioning builtin NumberPrototypeToString(closure: Object, receiver: Object,
 builtin NumberPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return ThisNumber(receiver, "Number.prototype.valueOf");
 }
+// Number.prototype.toFixed(fractionDigits) (CTK-JS-016): ToIntegerOrInfinity of the digits, a RangeError outside
+// [0, 100]; NaN, the infinities and |x| ≥ 10^21 as Number::toString; else the sign and Float64ToFixed's digits
+transitioning builtin NumberPrototypeToFixed(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const x: float64 = ToFloat64(ThisNumber(receiver, "Number.prototype.toFixed"));
+  const fd: float64 = ToFloat64(GetArgument(argc, argv, 0));
+  if (fd <= -1.0 || fd >= 101.0 || (fd == fd && fd - fd != 0.0)) deferred {
+    ThrowRangeError("toFixed() digits argument must be between 0 and 100");
+  }
+  const f: int32 = ToIntegerClamped(Float64ToNumber(fd));
+  if (x != x || x >= 1.0e21 || x <= -1.0e21) {
+    return Float64ToString(x);
+  }
+  if (x < 0.0) {
+    return StringAdd("-", Float64ToFixed(0.0 - x, f));
+  }
+  return Float64ToFixed(x, f);
+}
 
 macro ThisBoolean(receiver: Object, method: String): Oddball {
   if (receiver == TrueConstant() || receiver == FalseConstant()) {

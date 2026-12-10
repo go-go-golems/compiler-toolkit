@@ -36,6 +36,8 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   // CTK-JS-011's library (Symbol, iteration, Map and Set, JSON, the URI functions, the string methods with regular
   // expressions), and the programs that waited for it
   'symbols', 'iterators', 'collections', 'json', 'uri', 'regexpstrings', 'strings', 'exceptions', 'boilerplates', 'literals', 'construct',
+  // CTK-JS-016's: Number.prototype.toFixed, which React's server renderer of tools/bench-js's react-ssr calls
+  'tofixed',
   // CTK-JS-015's double fields, elements kinds and string fast paths
   'fieldreps', 'elementkinds', 'strfast'];
 

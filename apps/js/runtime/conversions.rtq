@@ -1277,6 +1277,96 @@ macro DecimalRoundedInteger(d: ByteArray, p: uint64): uint64 {
   return n;
 }
 
+// ---------------------------------------------------------------- Number.prototype.toFixed (CTK-JS-016)
+// the digits of a double 0 ≤ x < 10^21 with f digits after the point (0 ≤ f ≤ 100): x's exact decimal value (the
+// decimal above, as DecimalToFloat64 uses it: its 53-bit significand shifted by its binary exponent), rounded at f
+// digits after the point with ties up (ECMA-262 Number.prototype.toFixed: of two nearest n, the larger)
+builtin Float64ToFixed(x: float64, f: int32): String {
+  const d: ByteArray = DecimalScratch();
+  d.bytes[DecimalMaxDigits()] = 0;
+  const bits: uint64 = Float64ToBits(x);
+  const ieee: int32 = Low32(bits >> 52) & 2047;
+  let m: uint64 = bits & 4503599627370495;
+  let e: int32 = -1074;
+  if (ieee != 0) {
+    m = m | 4503599627370496;
+    e = ieee - 1075;
+  }
+  // m's digits, the point after them: 0.d₁…d_nd × 10^nd = m
+  let nd: int32 = 0;
+  if (m != 0) {
+    nd = DecimalLength17(m);
+    let v: uint64 = m;
+    let i: int32 = nd - 1;
+    while (i >= 0) {
+      d.bytes[i] = 48 + Low32(v % 10);
+      v = v / 10;
+      i = i - 1;
+    }
+  }
+  const p: uint64 = DecimalShift(d, DecimalTrim(d, nd, nd), e);
+  nd = DecimalNd(p);
+  // k digits are kept: those before the point and f after it (none when x < 10^-(f+1), which rounds to 0)
+  let k: int32 = DecimalDp(p) + f;
+  let up: bool = false;
+  if (nd == 0 || k < 0) {
+    k = 0;
+  } else {
+    up = k < nd && d.bytes[k] >= 53;
+  }
+  let i: int32 = nd;
+  while (i < k) {
+    d.bytes[i] = 48;
+    i = i + 1;
+  }
+  let lead: int32 = 0;
+  if (up) {
+    i = k - 1;
+    while (i >= 0 && d.bytes[i] == 57) {
+      d.bytes[i] = 48;
+      i = i - 1;
+    }
+    if (i >= 0) {
+      d.bytes[i] = d.bytes[i] + 1;
+    } else {
+      lead = 1;
+    }
+  }
+  // the integer n of x × 10^f has lead + k digits; written with at least f + 1 of them, the point before the last f
+  const l: int32 = lead + k;
+  let t: int32 = l;
+  if (t < f + 1) {
+    t = f + 1;
+  }
+  const pad: int32 = t - l;
+  let point: int32 = 0;
+  if (f > 0) {
+    point = 1;
+  }
+  const s: SeqOneByteString = AllocateSeqOneByteString(t + point);
+  let j: int32 = 0;
+  while (j < t) {
+    let c: int32 = 48;
+    if (j >= pad) {
+      if (lead == 1 && j == pad) {
+        c = 49;
+      } else {
+        c = d.bytes[j - pad - lead];
+      }
+    }
+    if (j < t - f) {
+      s.chars[j] = c;
+    } else {
+      s.chars[j + 1] = c;
+    }
+    j = j + 1;
+  }
+  if (f > 0) {
+    s.chars[t - f] = 46;
+  }
+  return s;
+}
+
 // ---------------------------------------------------------------- decimal literals
 // the StrDecimalLiteral at s[from, end) as a double, NaN when there is none: when `whole`, it must run to the end
 // (StringToNumber); otherwise its longest prefix counts (parseFloat). Clinger's fast path, then Eisel-Lemire, then

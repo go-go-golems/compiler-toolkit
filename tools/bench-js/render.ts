@@ -1,15 +1,20 @@
-// render.ts — the JS benchmarks' reports (CTK-JS-008): under tools/bench's common header, the wall times, the run times
-// (the program's work without its process's startup) and the run times' ratios to V8's baseline tier and to node with
-// all its tiers; and the JS CSV, the form the benchmark dashboard takes.
+// render.ts — the JS benchmarks' reports (CTK-JS-008; CTK-JS-016's programs): under tools/bench's common header, the
+// wall times, the run times (the program's work without its process's startup), the run times' ratios to V8's baseline
+// tier and to node with all its tiers with a geometric mean for the kernels and one for the real programs (never one
+// over both), and what each compiled build's compile took and made; and the JS CSV, the form the benchmark dashboard
+// takes.
 
 import { fmtValue, markdownTable, renderHeader } from '@go-go-golems/ctk-bench/results';
 import type { Cell, Results } from '@go-go-golems/ctk-bench/results';
 import { geomean, median } from '@go-go-golems/ctk-bench/stats';
-import { JS_KERNELS } from './js.ts';
+import { JS_WORKLOADS } from './js.ts';
+import type { CompileRecord } from './js.ts';
 
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];
 /** the builds a JS run's ratios are taken against: V8's baseline tier, and node with all of them */
 export const JS_REFERENCES = ['node-sparkplug', 'node'] as const;
+/** a workload's kind: a kernel, or a real program (CTK-JS-016); a workload the table no longer has is a kernel */
+export const kindOf = (workload: string): 'kernel' | 'program' => JS_WORKLOADS.find(k => `js/${k.name}` === workload)?.kind ?? 'kernel';
 /** the per-round detail of a JS cell (combine puts several files' together) */
 export const PER_ROUND = ['run_ns'] as const;
 
@@ -20,7 +25,7 @@ export const PER_ROUND = ['run_ns'] as const;
  * that less the same of the build's `js/startup`, the empty program (what remains there is the first console.log, and
  * for node under other flags than its defaults the internal code its code cache then does not hold). A cell that ran
  * at a smaller n than the workload's full size (the interpreter) is scaled to it: every JS kernel is n repetitions of one
- * unit of work. The full size is the largest n of the workload's other builds on the engine, or, when the run had
+ * unit of work (a program, N repetitions of its timed unit: its setup is scaled with it, an approximation). The full size is the largest n of the workload's other builds on the engine, or, when the run had
  * only the interpreter, the kernel table's n (PR #51 review: `--builds node-sparkplug,ign` has no `node` cell). Null for
  * js/startup, and without a startup cell.
  */
@@ -36,7 +41,7 @@ export function jsRunTime(r: Results, c: Cell): { ns: number; scaled: boolean } 
   if (t === null || t0 === null) return null;
   const ns = Math.max(0, t - t0);
   const full = r.cells.filter(x => x.workload === c.workload && x.engine === c.engine && x.build !== 'ign' && x.n !== null).map(x => x.n!);
-  const ref = full.length ? Math.max(...full) : (JS_KERNELS.find(k => `js/${k.name}` === c.workload)?.n ?? c.n);
+  const ref = full.length ? Math.max(...full) : (JS_WORKLOADS.find(k => `js/${k.name}` === c.workload)?.n ?? c.n);
   const scaled = ref !== null && c.n !== null && c.n > 0 && ref !== c.n;
   return { ns: scaled ? (ns * ref!) / c.n! : ns, scaled };
 }
@@ -60,15 +65,42 @@ export function renderJsMarkdown(r: Results): string {
     const others = builds.filter(b => b !== ref);
     L.push(`## JS: run time relative to ${ref} (lower is faster)`, '');
     const ratio = (w: string, b: string) => { const x = run(w, b); const y = run(w, ref); return x && y && y.ns ? x.ns / y.ns : null; };
-    const rows = kernels.map(w => [w, ...others.map(b => { const x = ratio(w, b); return x ? x.toFixed(2) : ''; })]);
-    const gm = others.map(b => geomean(kernels.map(w => ratio(w, b)).filter((x): x is number => !!x)));
-    rows.push(['**geometric mean**', ...gm.map(g => (g ? `**${g.toFixed(3)}**` : ''))]);
+    const rows: string[][] = [];
+    // a geometric mean per kind: the kernels and the real programs answer different questions (CTK-JS-016 §4)
+    for (const kind of ['kernel', 'program'] as const) {
+      const these = kernels.filter(w => kindOf(w) === kind);
+      if (!these.length) continue;
+      rows.push(...these.map(w => [w, ...others.map(b => { const x = ratio(w, b); return x ? x.toFixed(2) : ''; })]));
+      const gm = others.map(b => geomean(these.map(w => ratio(w, b)).filter((x): x is number => !!x)));
+      rows.push([`**geometric mean (${kind}s)**`, ...gm.map(g => (g ? `**${g.toFixed(3)}**` : ''))]);
+    }
     L.push(markdownTable(['workload', ...others], rows), '');
+  }
+  const compiles = cells.filter(c => c.detail?.['compile']);
+  if (compiles.length) {
+    // the stages of every record, in the order a compile runs them
+    const ORDER = ['compileWhole', 'optimizeMid', 'legalize', 'hoist', 'vectorize', 'unroll', 'retdup', 'checks', 'select', 'allocate', 'emit', 'cc'];
+    const rec = (c: Cell) => c.detail!['compile'] as CompileRecord;
+    const stages = ORDER.filter(k => compiles.some(c => rec(c).ms[k] !== undefined));
+    L.push('## JS: compile time (ms per stage) and size of each compiled build (taken when it was built; reported, not gated)', '');
+    L.push(markdownTable(['workload', 'build', ...stages, 'total', 'bytes'], compiles.map(c => {
+      const m = rec(c).ms;
+      return [c.workload, c.build, ...stages.map(k => (m[k] === undefined ? '' : String(Math.round(m[k]!)))), String(Math.round(Object.values(m).reduce((a, b) => a + b, 0))), String(rec(c).bytes)];
+    })), '');
+  }
+  // the collections each run of a program made, next to its run time (the Wasm build reports them: the module's gc_count)
+  const gcs = cells.filter(c => c.ok && Array.isArray(c.detail?.['gc']) && (c.detail!['gc'] as number[]).length && kindOf(c.workload) === 'program');
+  if (gcs.length) {
+    L.push('## JS: collections per run of a program (the Wasm build: the same program and heap as native)', '');
+    L.push(markdownTable(['workload', 'build', 'collections (median)', 'run time ms'], gcs.map(c => {
+      const t = jsRunTime(r, c);
+      return [c.workload, c.build, String(median(c.detail!['gc'] as number[])), t ? ms(t.ns) : ''];
+    })), '');
   }
   return L.join('\n');
 }
 
-/** the JS cells as CSV, one row per cell (times in ms): the wall time, the time inside the process, the run time
+/** the JS cells as CSV, one row per cell (times in ms): the workload's kind, the wall time, the time inside the process, the run time
  * (jsRunTime), the build's startup wall time, the run time's ratios to JS_REFERENCES */
 export function renderJsCsv(r: Results): string {
   const cells = r.cells;
@@ -81,7 +113,7 @@ export function renderJsCsv(r: Results): string {
     const startup = cells.find(s => s.workload === 'js/startup' && s.build === c.build)?.median;
     const ratios = JS_REFERENCES.map(ref => { const y = runOf(c.workload, ref); return x && y && y.ns ? num(x.ns / y.ns, 4) : ''; });
     const ms = (v: number | null | undefined) => num(v === null || v === undefined ? v : v / 1e6, 3);
-    return [r.machine.host, r.machine.arch, c.workload, c.build, c.n ?? '', ms(c.median), ms(c.min), ms(c.max), ms(inside), ms(x?.ns), x?.scaled ?? false, ms(startup), ...ratios, c.noisy, c.ok].join(',');
+    return [r.machine.host, r.machine.arch, c.workload, kindOf(c.workload), c.build, c.n ?? '', ms(c.median), ms(c.min), ms(c.max), ms(inside), ms(x?.ns), x?.scaled ?? false, ms(startup), ...ratios, c.noisy, c.ok].join(',');
   });
-  return ['host,arch,workload,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok', ...rows].join('\n') + '\n';
+  return ['host,arch,workload,kind,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok', ...rows].join('\n') + '\n';
 }

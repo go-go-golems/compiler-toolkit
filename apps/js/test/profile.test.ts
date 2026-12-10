@@ -300,3 +300,23 @@ test('recording runs none of a Proxy\'s traps: a proxy receiver, holder or keyed
   for (const s of slotsOf('readX')) if (s.holders) assert.ok(!s.holders.includes('own') && !s.holders.includes('absent'), `readX: holders ${s.holders}`);
   for (const s of slotsOf('at')) assert.ok(!s.outOfBounds && !s.hole, `at: ${JSON.stringify(s)}`);
 });
+
+test("a large array's map path is kept while its length stays, and recomputed at the powers of two (CTK-JS-016)", async () => {
+  const { ProfileRecorder } = await import('../src/profile.ts');
+  const r = new ProfileRecorder({ fns: [] } as never);
+  const a = Array.from({ length: 1000 }, (_, i) => i);
+  assert.equal(r.mapPath(a).elements, 'PACKED_ELEMENTS');
+  delete a[5];
+  // the 2nd sighting is a power of two: recomputed at once
+  assert.equal(r.mapPath(a).elements, 'HOLEY_ELEMENTS');
+  a[5] = 5;
+  assert.equal(r.mapPath(a).elements, 'HOLEY_ELEMENTS', 'the 3rd sighting reuses the path');
+  assert.equal(r.mapPath(a).elements, 'PACKED_ELEMENTS', 'the 4th recomputes it');
+  // a new length recomputes at once; a small array is never kept
+  a.push(1000);
+  assert.equal(r.mapPath(a).elements, 'PACKED_ELEMENTS');
+  const b = [1, 2, 3];
+  r.mapPath(b);
+  delete b[1];
+  assert.equal(r.mapPath(b).elements, 'HOLEY_ELEMENTS');
+});

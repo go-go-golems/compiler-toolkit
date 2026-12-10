@@ -1,0 +1,142 @@
+{
+ "program": "react",
+ "ics": false,
+ "host": "linux-x64",
+ "midFunctions": 654,
+ "wholeValues": 302676,
+ "midValues": 296979,
+ "machineFunctions": 654,
+ "machineValues": 294382,
+ "asmBytes": 10186054,
+ "soBytes": 1970984,
+ "stages": {
+  "capture": 413,
+  "translate": 547,
+  "compileWhole": 4461,
+  "optimizeMid": 5377,
+  "compileMid": 18030,
+  "cc": 826
+ },
+ "compileMidLaps": {
+  "legalize": 4648,
+  "hoist": 104,
+  "vectorize": 242,
+  "unroll": 211,
+  "retdup": 25,
+  "select": 2771,
+  "allocate+emit": 9437
+ },
+ "backendTotals": {},
+ "passes": [
+  {
+   "name": "allocate+emit",
+   "runs": 1,
+   "self": 9437,
+   "ms": 9437
+  },
+  {
+   "name": "legalize-mid",
+   "runs": 654,
+   "self": 4639,
+   "ms": 4639
+  },
+  {
+   "name": "select-x64",
+   "runs": 1,
+   "self": 2413,
+   "ms": 2413
+  },
+  {
+   "name": "vectorize-loops",
+   "runs": 654,
+   "self": 232,
+   "ms": 232
+  },
+  {
+   "name": "unroll-loops",
+   "runs": 654,
+   "self": 201,
+   "ms": 201
+  },
+  {
+   "name": "dce",
+   "runs": 654,
+   "self": 117,
+   "ms": 117
+  },
+  {
+   "name": "fold-loads",
+   "runs": 654,
+   "self": 107,
+   "ms": 107
+  },
+  {
+   "name": "hoist-v128-constants",
+   "runs": 654,
+   "self": 96,
+   "ms": 96
+  },
+  {
+   "name": "retdup",
+   "runs": 1,
+   "self": 25,
+   "ms": 25
+  }
+ ],
+ "optPasses": [
+  {
+   "name": "simplify",
+   "runs": 1313,
+   "self": 2498,
+   "ms": 2498
+  },
+  {
+   "name": "gvn",
+   "runs": 777,
+   "self": 1346,
+   "ms": 1346
+  },
+  {
+   "name": "inline",
+   "runs": 1,
+   "self": 416,
+   "ms": 2507
+  },
+  {
+   "name": "licm",
+   "runs": 654,
+   "self": 165,
+   "ms": 165
+  },
+  {
+   "name": "unswitch",
+   "runs": 654,
+   "self": 79,
+   "ms": 79
+  },
+  {
+   "name": "sr",
+   "runs": 654,
+   "self": 64,
+   "ms": 64
+  },
+  {
+   "name": "tre",
+   "runs": 654,
+   "self": 29,
+   "ms": 29
+  },
+  {
+   "name": "idiom",
+   "runs": 654,
+   "self": 1,
+   "ms": 1
+  },
+  {
+   "name": "promote",
+   "runs": 654,
+   "self": 0,
+   "ms": 0
+  }
+ ]
+}

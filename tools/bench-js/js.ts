@@ -1,75 +1,110 @@
-// js.ts — the JS workloads (CTK-JS-008, its design-doc/01): apps/js/bench's JavaScript kernels, compiled whole by
-// apps/js and timed against node 22.23.5 at V8's tiers. Every build runs one process per sample, and the sample is its
-// wall time; each runner but the native one also reports the time of the program alone inside the process (`run_ns`
-// on standard error, kept in the cell's `detail.run_ns`):
+// js.ts — the JS workloads (CTK-JS-008, its design-doc/01; CTK-JS-016's real programs): apps/js/bench's JavaScript
+// kernels and real programs, compiled whole by apps/js and timed against node 22.23.5 at V8's tiers. Every build runs
+// one process per sample, and the sample is its wall time; each runner but the native one also reports the time of the
+// program alone inside the process (`run_ns` on standard error, kept in the cell's `detail.run_ns`):
 //
 //   node            node 22.23.5, all of V8's tiers (Ignition, Sparkplug, TurboFan; this node has no Maglev)
 //   node-sparkplug  node --max-opt=1: Ignition and Sparkplug, V8's baseline compiler
 //   node-jitless    node --jitless: Ignition only
 //   ours            the whole program compiled by our native backend, run by apps/wasm's WASI host (ctkc-wasi)
 //   ours-wasm       the whole program as Wasm on node 22.23.5's engine (Liftoff, then TurboFan), fd_write in JS
-//   ign             apps/js's ign interpreter, in node 22.23.5, at a smaller n (the kernel's `ign`)
-//   ours-pgo        ours, compiled with the profile of a training run (CTK-JS-014): the kernel at its training size
+//   ign             apps/js's ign interpreter, in node 22.23.5, at a smaller n (the workload's `ign`)
+//   ours-pgo        ours, compiled with the profile of a training run (CTK-JS-014): the workload at its training size
 //                   (`train`, never the timed size) on the ign interpreter, recorded (apps/js's profile.ts)
 //   ours-pgo-wasm   the same as Wasm
 //
+// ours and ours-wasm are apps/js's buildNative and buildWasm, runWhole's builds: mid's optimizer, then the backend.
 // The node builds run a program as apps/js's capture does (js/node-run.cjs); every node is the one that captures,
-// node v22.23.5, never the machine's. A kernel is `apps/js/bench/<name>.js`, whose `run(n)` the program calls with
-// `const N = <n>;` put before the file; each size is its own program, captured (node's output is the expected one)
-// and compiled whole. Work directory: js/<kernel>-<n>.{js,listing,stdout,wasm,so}, js/<kernel>-<n>.pgo.{wasm,so} (the
-// profiled builds), js/<kernel>-<train>.profile.json and .profile.txt (a training run's profile), js/native/ (the WASI
-// host).
+// node v22.23.5, never the machine's. A workload is a kernel (`apps/js/bench/<name>.js`, whose `run(n)` the program
+// calls) or a program (CTK-JS-016: an Octane benchmark with programs/octane-shim.js, its check and octane-run.js, or a
+// driver bundled with apps/js's ladder's packages; programs.ts). Its constants (`N`, and a program's `K`, `R`, `SEED`,
+// `INPUT`) are put before it; each size is its own program, captured (node's output is the expected one) and
+// compiled whole. Work directory: js/<name>-<tag>.{js,listing,stdout,wasm,so} with the tag the size's constants,
+// js/<name>-<tag>.pgo.{wasm,so} (the profiled builds), <build file>.compile.json (what each compile took, CTK-JS-016),
+// js/<name>-<train tag>.profile.json and .profile.txt (a training run's profile), js/native/ (the WASI host).
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NODE_RELEASE, V8_VERSION, capture, captureNode, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
+import { NODE_RELEASE, V8_VERSION, buildNative, buildWasm, capture, captureNode, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
 import type { Profile } from '@go-go-golems/ctk-js';
-import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import { WASM3, optimizeMid } from '@go-go-golems/ctk-mid';
-import { buildWasiHost, compileNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import { installNode22 } from '../../apps/js/tools/node22.ts';
+import { programSource } from './programs.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const JS_KERNEL_DIR = resolve(HERE, '../../apps/js/bench');
 
-export interface JsKernel {
+/** a program's constants: numbers and strings; `INPUT` names a file under the ladder's node_modules whose text it is */
+export type Consts = Record<string, number | string>;
+
+export interface JsWorkload {
   name: string;
-  /** the timed size; `ign` the interpreter's (smaller: run times are scaled by n / ign); `check` the checks'; `train`
-   * the training run's, whose profile the profiled builds are compiled with (never n; null: no training, the startup
-   * program) */
+  /** a kernel (apps/js/bench) or a real program (CTK-JS-016: programs.ts makes it) */
+  kind: 'kernel' | 'program';
+  /** the timed size (the constant N); `ign` the interpreter's (smaller: run times are scaled by n / ign); `check` the
+   * checks'; `train` the training run's, whose profile the profiled builds are compiled with (never n; null: no
+   * training, the startup program) */
   n: number;
   ign: number;
   check: number;
   train: number | null;
+  /** a program's other constants at every size, and those a size overrides: a training input of its own (another
+   * seed, another file), a smaller check input */
+  consts?: Consts;
+  at?: { ign?: Consts; check?: Consts; train?: Consts };
 }
 
-// sizes (design-doc/01 §4): n for about 0.3-2 s of full node, or, for the kernels that allocate, for at most about
-// 600 MB of ours' arena (no collector before CTK-JS-005); ign n for one or two seconds of the interpreter; train n
+/** one size of a workload: its N, all its constants, and the tag its files are named by */
+export interface Size {
+  n: number;
+  consts: Consts;
+  tag: string;
+}
+
+// kernel sizes (design-doc/01 §4): n for about 0.3-2 s of full node, or, for the kernels that allocate, for at most
+// about 600 MB of ours' arena (no collector before CTK-JS-005); ign n for one or two seconds of the interpreter; train n
 // (CTK-JS-014) about half the interpreter's, a size of its own: under a second of recording each. series' is past
-// 46341, where (k + 1) * (k + 1) leaves int32 (CTK-JS-012 §2.4): a training run below it records Smi results there
-export const JS_KERNELS: readonly JsKernel[] = [
-  { name: 'fib', n: 2000, ign: 8, check: 2, train: 4 },
-  { name: 'loop', n: 100_000_000, ign: 200_000, check: 1000, train: 100_000 },
-  { name: 'gcd', n: 3_000_000, ign: 20_000, check: 100, train: 10_000 },
-  { name: 'collatz', n: 1_000_000, ign: 3000, check: 50, train: 1500 },
-  { name: 'primes', n: 2_000_000, ign: 2000, check: 50, train: 1000 },
-  { name: 'mandel', n: 900, ign: 16, check: 2, train: 8 },
-  { name: 'series', n: 5_000_000, ign: 100_000, check: 100, train: 50_000 },
-  { name: 'strbuild', n: 30_000, ign: 200, check: 5, train: 100 },
-  { name: 'numstr', n: 2_000_000, ign: 10_000, check: 50, train: 5000 },
-  { name: 'closures', n: 3_000_000, ign: 30_000, check: 50, train: 15_000 },
-  { name: 'trycatch', n: 3_000_000, ign: 30_000, check: 50, train: 15_000 },
-  { name: 'strsearch', n: 100_000, ign: 5000, check: 20, train: 2500 },
+// 46341, where (k + 1) * (k + 1) leaves int32 (CTK-JS-012 §2.4): a training run below it records Smi results there.
+// Program sizes (CTK-JS-016 design-doc/01 §2.3): n for 0.3-0.6 s of full node; ign N 1 (or a few) at the timed input;
+// check N 1 at a small input; the training run at a small N on an input of its own where the program has one (an
+// Octane benchmark's input is fixed: a smaller N, and for splay another seed)
+const kernel = (name: string, n: number, ign: number, check: number, train: number | null): JsWorkload => ({ name, kind: 'kernel', n, ign, check, train });
+const program = (name: string, n: number, ign: number, check: number, train: number, consts: Consts, at: JsWorkload['at'] = {}): JsWorkload => ({ name, kind: 'program', n, ign, check, train, consts, at });
+export const JS_WORKLOADS: readonly JsWorkload[] = [
+  kernel('fib', 2000, 8, 2, 4),
+  kernel('loop', 100_000_000, 200_000, 1000, 100_000),
+  kernel('gcd', 3_000_000, 20_000, 100, 10_000),
+  kernel('collatz', 1_000_000, 3000, 50, 1500),
+  kernel('primes', 2_000_000, 2000, 50, 1000),
+  kernel('mandel', 900, 16, 2, 8),
+  kernel('series', 5_000_000, 100_000, 100, 50_000),
+  kernel('strbuild', 30_000, 200, 5, 100),
+  kernel('numstr', 2_000_000, 10_000, 50, 5000),
+  kernel('closures', 3_000_000, 30_000, 50, 15_000),
+  kernel('trycatch', 3_000_000, 30_000, 50, 15_000),
+  kernel('strsearch', 100_000, 5000, 20, 2500),
   // objects and arrays (CTK-JS-007): named properties of plain objects, a scheduler of tasks with prototype methods,
   // double fields, and elements of small integers and doubles
-  { name: 'props', n: 40_000_000, ign: 40_000, check: 50, train: 20_000 },
-  { name: 'sched', n: 30_000_000, ign: 40_000, check: 50, train: 20_000 },
-  { name: 'nbody', n: 3_000_000, ign: 4000, check: 10, train: 2000 },
-  { name: 'arrays', n: 40_000, ign: 40, check: 2, train: 5 },
+  kernel('props', 40_000_000, 40_000, 50, 20_000),
+  kernel('sched', 30_000_000, 40_000, 50, 20_000),
+  kernel('nbody', 3_000_000, 4000, 10, 2000),
+  kernel('arrays', 40_000, 40, 2, 5),
   // the cost of starting each build's process: no work, `console.log(0)`
-  { name: 'startup', n: 0, ign: 0, check: 0, train: null },
+  kernel('startup', 0, 0, 0, null),
+  // real programs (CTK-JS-016): five Octane benchmarks (downloaded, programs/octane.ts) …
+  program('richards', 1000, 10, 1, 5, { SEED: 49734321 }),
+  program('deltablue', 1000, 10, 1, 5, { SEED: 49734321 }),
+  program('navier-stokes', 30, 1, 1, 2, { SEED: 49734321 }),
+  program('splay', 150, 1, 1, 2, { SEED: 49734321 }, { train: { SEED: 1234567 } }),
+  program('crypto', 40, 1, 1, 2, { SEED: 49734321 }),
+  // … and five over the ladder's packages, on generated inputs or a real file
+  program('acorn-parse', 8, 1, 1, 2, { INPUT: 'acorn/dist/acorn.js' }, { train: { INPUT: 'react/cjs/react.production.js' } }),
+  program('react-ssr', 200, 5, 1, 2, { R: 200, SEED: 12345 }, { check: { R: 20 }, train: { R: 50, SEED: 54321 } }),
+  program('semver-many', 5, 1, 1, 1, { K: 200, SEED: 7 }, { check: { K: 50 }, train: { K: 50, SEED: 70 } }),
+  program('picomatch-many', 80, 2, 1, 1, { K: 2000, SEED: 11 }, { check: { K: 300 }, train: { K: 300, SEED: 110 } }),
+  program('cookie-many', 200, 5, 1, 2, { K: 2000, SEED: 3 }, { check: { K: 300 }, train: { K: 300, SEED: 30 } }),
 ];
 
 export type JsRunner = 'node' | 'native' | 'wasm' | 'ign';
@@ -86,29 +121,39 @@ export const JS_BUILDS: Record<string, JsBuild> = {
   node: { runner: 'node', flags: [], what: 'node 22.23.5: Ignition, Sparkplug, TurboFan' },
   'node-sparkplug': { runner: 'node', flags: ['--max-opt=1'], what: 'node 22.23.5 --max-opt=1: Ignition and Sparkplug' },
   'node-jitless': { runner: 'node', flags: ['--jitless'], what: 'node 22.23.5 --jitless: Ignition' },
-  ours: { runner: 'native', what: 'the whole program, natively (our backend; apps/c\'s WASI host)' },
+  ours: { runner: 'native', what: 'the whole program, natively (mid\'s optimizer, our backend; apps/wasm\'s WASI host)' },
   'ours-wasm': { runner: 'wasm', what: 'the whole program as Wasm on node 22.23.5 (Liftoff, then TurboFan)' },
   ign: { runner: 'ign', what: 'the ign interpreter in node 22.23.5, at a smaller n' },
-  'ours-pgo': { runner: 'native', profiled: true, what: 'ours, compiled with the profile of a training run at the kernel\'s train n' },
-  'ours-pgo-wasm': { runner: 'wasm', profiled: true, what: 'ours-wasm, compiled with the profile of a training run at the kernel\'s train n' },
+  'ours-pgo': { runner: 'native', profiled: true, what: 'ours, compiled with the profile of a training run at the workload\'s train size' },
+  'ours-pgo-wasm': { runner: 'wasm', profiled: true, what: 'ours-wasm, compiled with the profile of a training run at the workload\'s train size' },
 };
 /** the builds a run makes when none are named: every one (the profiled builds since CTK-JS-014's guarded code) */
 export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS);
 
-export const jsKernel = (name: string): JsKernel => {
-  const k = JS_KERNELS.find(x => x.name === name);
-  if (!k) throw new Error(`no JS kernel ${name}`);
+export const jsWorkload = (name: string): JsWorkload => {
+  const k = JS_WORKLOADS.find(x => x.name === name);
+  if (!k) throw new Error(`no JS workload ${name}`);
   return k;
 };
 
-/** the size a build of a kernel runs at: the check size in checks, the interpreter's for ign, else n */
-export const jsSize = (k: JsKernel, build: string, check: boolean): number => (check ? k.check : build === 'ign' ? k.ign : k.n);
+/** a size of a workload: N and its constants at that role */
+export function sizeOf(w: JsWorkload, n: number, role: 'run' | 'ign' | 'check' | 'train'): Size {
+  const consts: Consts = { N: n, ...(w.consts ?? {}), ...((role !== 'run' && w.at?.[role]) || {}) };
+  const tag = w.kind === 'kernel' ? String(n) : Object.entries(consts).map(([k, v]) => `${k}${k === 'INPUT' ? String(v).replace(/^.*\//, '').replace(/\.js$/, '') : v}`).join('-');
+  return { n, consts, tag };
+}
+/** the size a build of a workload runs at: the check size in checks, the interpreter's for ign, else n */
+export const jsSize = (w: JsWorkload, build: string, check: boolean): Size => (check ? sizeOf(w, w.check, 'check') : build === 'ign' ? sizeOf(w, w.ign, 'ign') : sizeOf(w, w.n, 'run'));
+/** the training size of a workload: `trainN` when given (a sensitivity run), else its table's */
+export const trainSize = (w: JsWorkload, trainN?: number): Size | null => (w.train === null ? null : sizeOf(w, trainN ?? w.train, 'train'));
 
-const base = (work: string, kernel: string, n: number) => join(work, 'js', `${kernel}-${n}`);
+const base = (work: string, name: string, s: Size) => join(work, 'js', `${name}-${s.tag}`);
 /** a build's compiled program (`.so`, `.wasm`): the profiled builds' have their own */
-const compiled = (work: string, kernel: string, build: string, n: number) => `${base(work, kernel, n)}${JS_BUILDS[build]?.profiled ? '.pgo' : ''}`;
+const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${JS_BUILDS[build]?.profiled ? '.pgo' : ''}`;
+/** what a build's compile took (CTK-JS-016): beside its `.so` or `.wasm` */
+const compileRecord = (work: string, name: string, build: string, s: Size) => `${compiled(work, name, build, s)}.${JS_BUILDS[build]!.runner}.compile.json`;
 /** a training run's profile */
-export const profileFile = (work: string, kernel: string, train: number) => `${base(work, kernel, train)}.profile.json`;
+export const profileFile = (work: string, name: string, train: Size) => `${base(work, name, train)}.profile.json`;
 const nativeDir = (work: string) => join(work, 'js', 'native');
 
 /** node v22.23.5, as apps/js's captures find it; installed into the third-party directory when it is not there */
@@ -123,86 +168,105 @@ export function jsTools(): Record<string, string> {
   return { node22: `${NODE_RELEASE} (V8 ${V8_VERSION})` };
 }
 
-/**
- * Build what the JS builds need at each size they run at: the program, its capture (listing and node's output), and
- * for ours and ours-wasm the program compiled whole (a shared object, a Wasm module). Always built anew: the compiler
- * may have changed since.
- */
-/** the kernel at one size: its program and capture (listing, node's output) in the work directory */
-function captureKernel(work: string, name: string, n: number): { source: string; listing: string; stdout: string; ms: number } {
-  const file = base(work, name, n);
-  const source = `const N = ${n};\n${readFileSync(join(JS_KERNEL_DIR, `${name}.js`), 'utf8')}`;
+/** the workload at one size: its program and capture (listing, node's output) in the work directory */
+function captureWorkload(work: string, w: JsWorkload, s: Size): { source: string; listing: string; stdout: string; ms: number } {
+  const file = base(work, w.name, s);
+  const source = w.kind === 'kernel' ? `const N = ${s.n};\n${readFileSync(join(JS_KERNEL_DIR, `${w.name}.js`), 'utf8')}` : programSource(w.name, s.consts, join(work, 'js'));
   writeFileSync(`${file}.js`, source);
   const t0 = Date.now();
   const cap = capture(`${file}.js`, { timeout: 600_000 });
-  if (cap.status !== 0) throw new Error(`js/${name} at n = ${n}: the capture failed: ${cap.stderr.trim().split('\n').slice(-1)[0]}`);
+  if (cap.status !== 0) throw new Error(`js/${w.name} at ${s.tag}: the capture failed: ${cap.stderr.trim().split('\n').slice(-1)[0]}`);
   writeFileSync(`${file}.listing`, cap.listing, 'latin1');
   writeFileSync(`${file}.stdout`, cap.stdout);
   return { source, listing: cap.listing, stdout: cap.stdout, ms: Date.now() - t0 };
 }
 
 /**
- * A training run (CTK-JS-014): the kernel at size `train`, captured, run on the ign interpreter with a recorder; its
- * output must be node's. Writes the profile (`<kernel>-<train>.profile.json`) and its text (`.profile.txt`).
+ * A training run (CTK-JS-014): the workload at its training size, captured, run on the ign interpreter with a
+ * recorder; its output must be node's. Writes the profile (`<name>-<tag>.profile.json`) and its text (`.profile.txt`).
  */
-export function trainJs(work: string, name: string, train: number, log: (s: string) => void): Profile {
+export function trainJs(work: string, name: string, train: Size, log: (s: string) => void): Profile {
   mkdirSync(join(work, 'js'), { recursive: true });
-  const cap = captureKernel(work, name, train);
+  const cap = captureWorkload(work, jsWorkload(name), train);
   const { module, skipped } = translate(importProgram(cap.listing, cap.source));
   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
   let out = '';
   const global = Object.create(globalThis, { console: { value: { log: (...a: unknown[]) => void (out += `${a.map(String).join(' ')}\n`) } } }) as object;
   const t0 = Date.now();
-  const profile = recordProfile(module, { global, write: t => void (out += t), label: `js/${name} n=${train}` });
-  if (out !== cap.stdout) throw new Error(`js/${name}: the training run at n = ${train} printed ${JSON.stringify(out)}, node ${JSON.stringify(cap.stdout)}`);
+  const profile = recordProfile(module, { global, write: t => void (out += t), label: `js/${name} ${train.tag}` });
+  if (out !== cap.stdout) throw new Error(`js/${name}: the training run at ${train.tag} printed ${JSON.stringify(out.slice(0, 300))}, node ${JSON.stringify(cap.stdout.slice(0, 300))}`);
   writeFileSync(profileFile(work, name, train), writeProfile(profile));
   writeFileSync(profileFile(work, name, train).replace(/\.json$/, '.txt'), `${describeProfile(profile)}\n`);
-  log(`train: js/${name} n=${train}: recorded in ${Date.now() - t0} ms, ${Object.keys(profile.functions).length} functions`);
+  log(`train: js/${name} ${train.tag}: recorded in ${Date.now() - t0} ms, ${Object.keys(profile.functions).length} functions`);
   return profile;
 }
 
-/** the training size of a kernel: `trainN` when given (a sensitivity run), else its table's */
-export const trainSize = (k: JsKernel, trainN?: number): number | null => (k.train === null ? null : (trainN ?? k.train));
+/** what a compiled build's compile took (CTK-JS-016 design-doc/01 §4), ms per stage: `compileWhole` (apps/js), then
+ * the build's own (buildNative's, buildWasm's: optimizeMid, the backend's stages, cc), and the binary's bytes */
+export interface CompileRecord {
+  ms: Record<string, number>;
+  bytes: number;
+}
+const rounded = (t: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 10) / 10]));
 
-export function buildJs(work: string, kernels: readonly string[], builds: readonly string[], check: boolean, log: (s: string) => void, opts: { trainN?: number } = {}): Record<string, string> {
+/** the compile record of a build of a workload at a size, when its build wrote one */
+export function readCompileRecord(work: string, name: string, build: string, s: Size): CompileRecord | null {
+  const f = compileRecord(work, name, build, s);
+  return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as CompileRecord) : null;
+}
+
+/**
+ * Build what the JS builds need at each size they run at: the program, its capture (listing and node's output), and
+ * for ours and ours-wasm the program compiled whole (a shared object, a Wasm module), with what each compile took.
+ * Always built anew: the compiler may have changed since.
+ */
+export function buildJs(work: string, names: readonly string[], builds: readonly string[], check: boolean, log: (s: string) => void, opts: { trainN?: number } = {}): Record<string, string> {
   node22(true);
   mkdirSync(join(work, 'js'), { recursive: true });
   const host = builds.some(b => JS_BUILDS[b]?.runner === 'native') ? buildWasiHost(nativeDir(work)) : null;
-  for (const name of kernels) {
-    const k = jsKernel(name);
-    const sizes = new Map<number, Set<string>>();
+  for (const name of names) {
+    const w = jsWorkload(name);
+    const sizes = new Map<string, { size: Size; builds: Set<string> }>();
     for (const b of builds) {
-      const n = jsSize(k, b, check);
-      if (!sizes.has(n)) sizes.set(n, new Set());
-      sizes.get(n)!.add(b);
+      const s = jsSize(w, b, check);
+      if (!sizes.has(s.tag)) sizes.set(s.tag, { size: s, builds: new Set() });
+      sizes.get(s.tag)!.builds.add(b);
     }
-    // the profiled builds' training run, once per kernel, at its training size: never the size they run at
-    const train = trainSize(k, opts.trainN);
-    const profiled = [...sizes].filter(([, bs]) => [...bs].some(b => JS_BUILDS[b]!.profiled));
-    for (const [n] of profiled) if (train === n && n !== 0) throw new Error(`js/${name}: trained at n = ${n}, the size it runs at (a training size must be its own)`);
+    // the profiled builds' training run, once per workload, at its training size: never the size they run at
+    const train = trainSize(w, opts.trainN);
+    const profiled = [...sizes.values()].filter(x => [...x.builds].some(b => JS_BUILDS[b]!.profiled));
+    for (const { size } of profiled) if (train && train.tag === size.tag && size.n !== 0) throw new Error(`js/${name}: trained at ${size.tag}, the size it runs at (a training size must be its own)`);
     const profile = profiled.length && train !== null ? trainJs(work, name, train, log) : null;
-    for (const [n, bs] of sizes) {
-      const cap = captureKernel(work, name, n);
+    for (const { size, builds: bs } of sizes.values()) {
+      const cap = captureWorkload(work, w, size);
       const done: string[] = [`captured in ${cap.ms} ms`];
       for (const withProfile of [false, true]) {
         const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign');
         if (!these.length) continue;
-        const t1 = Date.now();
+        const t1 = performance.now();
         const { module, skipped } = translate(importProgram(cap.listing, cap.source));
         if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
         const p = compileWhole(module, withProfile && profile ? { profile } : {});
+        const whole = performance.now() - t1;
         if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
         for (const b of these) {
-          const file = compiled(work, name, b, n);
+          const file = compiled(work, name, b, size);
+          let times: Record<string, number>, bytes: number;
           if (JS_BUILDS[b]!.runner === 'wasm') {
-            const ir = p.ir.clone();
-            optimizeMid(ir);
-            writeFileSync(`${file}.wasm`, encode(emitModule(p.shell, ir).module));
-          } else compileNative({ module: p.shell, ir: p.ir.clone(), features: WASM3 }, `${file}.so`, nativeDir(work));
+            const r = buildWasm(p);
+            writeFileSync(`${file}.wasm`, r.bytes);
+            times = r.times;
+            bytes = r.bytes.length;
+          } else {
+            times = buildNative(p, `${file}.so`, { dir: nativeDir(work) }).times;
+            bytes = statSync(`${file}.so`).size;
+          }
+          const rec: CompileRecord = { ms: rounded({ compileWhole: whole, ...times }), bytes };
+          writeFileSync(compileRecord(work, name, b, size), JSON.stringify(rec));
         }
-        done.push(`compiled whole${withProfile ? ` with the profile of n = ${train}` : ''} in ${Date.now() - t1} ms (${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''})`);
+        done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}` : ''} in ${Math.round(performance.now() - t1)} ms (${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''})`);
       }
-      log(`build: js/${name} n=${n}: ${done.join(', ')}`);
+      log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
     }
   }
   return { ...jsTools(), ...(host ? { 'ctkc-wasi': host } : {}) };
@@ -213,23 +277,25 @@ export interface JsRun {
   ns: number;
   /** what the runner measured inside the process (none for the native build) */
   run_ns?: number;
+  /** the collections the run made (the Wasm build's runner reads the module's gc_count) */
+  gc?: number;
   /** what the program printed, its last newline removed */
   out: string;
 }
 
 /** node's output at that size, from the build's capture */
-export function jsExpected(work: string, kernel: string, n: number): string {
-  const f = `${base(work, kernel, n)}.stdout`;
-  if (!existsSync(f)) throw new Error(`js/${kernel} at n = ${n} is not built (bench.ts build --workloads js/${kernel})`);
+export function jsExpected(work: string, name: string, s: Size): string {
+  const f = `${base(work, name, s)}.stdout`;
+  if (!existsSync(f)) throw new Error(`js/${name} at ${s.tag} is not built (bench.ts build --workloads js/${name})`);
   return readFileSync(f, 'utf8').replace(/\n$/, '');
 }
 
 /** the command of one run of a build */
-export function jsCommand(work: string, kernel: string, build: string, n: number, node: string): [string, string[]] {
+export function jsCommand(work: string, name: string, build: string, s: Size, node: string): [string, string[]] {
   const b = JS_BUILDS[build];
   if (!b) throw new Error(`no JS build ${build}`);
-  const file = base(work, kernel, n);
-  const code = compiled(work, kernel, build, n);
+  const file = base(work, name, s);
+  const code = compiled(work, name, build, s);
   switch (b.runner) {
     case 'node':
       return [node, [...(b.flags ?? []), join(HERE, 'js', 'node-run.cjs'), `${file}.js`]];
@@ -242,16 +308,17 @@ export function jsCommand(work: string, kernel: string, build: string, n: number
   }
 }
 
-/** one run of a build of a kernel: its wall time, the runner's own time, and what it printed */
-export function runJs(work: string, kernel: string, build: string, n: number, node: string, timeout = 600_000): JsRun {
-  const [cmd, args] = jsCommand(work, kernel, build, n, node);
+/** one run of a build of a workload: its wall time, the runner's own time, and what it printed */
+export function runJs(work: string, name: string, build: string, s: Size, node: string, timeout = 600_000): JsRun {
+  const [cmd, args] = jsCommand(work, name, build, s, node);
   const t0 = process.hrtime.bigint();
   const r = spawnSync(cmd, args, { encoding: 'utf8', timeout, maxBuffer: 1 << 26, env: { ...process.env, NODE_OPTIONS: '' } });
   const ns = Number(process.hrtime.bigint() - t0);
   if (r.error) throw r.error;
   const lines = (r.stderr ?? '').split('\n');
   const run = lines.find(l => l.startsWith('run_ns '));
-  const other = lines.filter(l => l && !l.startsWith('run_ns '));
+  const gc = lines.find(l => /^gc \d+$/.test(l));
+  const other = lines.filter(l => l && !l.startsWith('run_ns ') && !/^gc \d+$/.test(l));
   if (r.status !== 0 || r.signal) throw new Error(`exit ${r.status ?? r.signal}${other.length ? `: ${other.slice(0, 3).join(' ')}` : ''}`);
-  return { ns, ...(run ? { run_ns: Number(run.slice(7)) } : {}), out: (r.stdout ?? '').replace(/\n$/, '') };
+  return { ns, ...(run ? { run_ns: Number(run.slice(7)) } : {}), ...(gc ? { gc: Number(gc.slice(3)) } : {}), out: (r.stdout ?? '').replace(/\n$/, '') };
 }

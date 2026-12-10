@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { WASM3, optimizeMid } from '@go-go-golems/ctk-mid';
+import type { FunctionStats } from '@go-go-golems/ctk-backend';
 import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 import { TRAP_EXIT, WasiExit, jsImports, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
@@ -34,19 +35,49 @@ interface Wasm {
 const utf8 = (latin1: string): string => new TextDecoder().decode(Uint8Array.from(latin1, c => c.charCodeAt(0)));
 
 /** each program's functions after mid's optimizer, made once for all the engines it runs on (CTK-JS-014: the
- * optimizer was the largest part of a whole-program test, and ran once per engine) */
-const OPTIMIZED = new WeakMap<WholeProgram, WholeProgram['ir']>();
-function optimizedOnce(p: WholeProgram): WholeProgram['ir'] {
-  let ir = OPTIMIZED.get(p);
-  if (!ir) {
-    ir = p.ir.clone();
+ * optimizer was the largest part of a whole-program test, and ran once per engine), and the optimizer's time (ms) */
+const OPTIMIZED = new WeakMap<WholeProgram, { ir: WholeProgram['ir']; ms: number }>();
+function optimizedOnce(p: WholeProgram): { ir: WholeProgram['ir']; ms: number } {
+  let o = OPTIMIZED.get(p);
+  if (!o) {
+    const t0 = performance.now();
+    const ir = p.ir.clone();
     optimizeMid(ir);
-    OPTIMIZED.set(p, ir);
+    o = { ir, ms: performance.now() - t0 };
+    OPTIMIZED.set(p, o);
   }
-  return ir;
+  return o;
 }
 /** the program's functions an engine takes (in place: a copy), after mid's optimizer unless `optimize` is false */
-const irFor = (p: WholeProgram, optimize: boolean): WholeProgram['ir'] => (optimize ? optimizedOnce(p) : p.ir).clone();
+const irFor = (p: WholeProgram, optimize: boolean): WholeProgram['ir'] => (optimize ? optimizedOnce(p).ir : p.ir).clone();
+
+/** what a build took, in ms per stage: `optimizeMid` (the program's one run of mid's optimizer, whichever build made
+ * it), then the backend's stages (the native backend's legalize … select, allocate, emit, and `cc`; the Wasm
+ * emitter's `emit`) */
+export type BuildTimes = Record<string, number>;
+
+/**
+ * A whole program's native code (CTK-JS-016, its design's Q2): mid's optimizer (once per program, unless `optimize`
+ * is false), then the native backend (this machine's target) and cc, into the shared object `so`. runWhole's native
+ * engine and tools/bench-js's native builds are this one build. `dir` holds the runtime it links with.
+ */
+export function buildNative(p: WholeProgram, so: string, opts: { optimize?: boolean; dir?: string } = {}): { times: BuildTimes; stats: FunctionStats[] } {
+  const optimize = opts.optimize !== false;
+  const o = optimize ? optimizedOnce(p) : null;
+  // compileNative copies the functions it is given
+  const c = compileNative({ module: p.shell, ir: o ? o.ir : p.ir, features: WASM3 }, so, opts.dir ?? NATIVE_DIR);
+  return { times: { ...(o ? { optimizeMid: o.ms } : {}), ...c.times }, stats: c.stats };
+}
+
+/** A whole program as a Wasm module (its bytes), after mid's optimizer as buildNative's; runWhole's Wasm engine and
+ * tools/bench-js's Wasm builds */
+export function buildWasm(p: WholeProgram, opts: { optimize?: boolean } = {}): { bytes: Uint8Array; times: BuildTimes } {
+  const optimize = opts.optimize !== false;
+  const o = optimize ? optimizedOnce(p) : null;
+  const t0 = performance.now();
+  const bytes = encode(emitModule(p.shell, (o ? o.ir : p.ir).clone()).module);
+  return { bytes, times: { ...(o ? { optimizeMid: o.ms } : {}), emit: performance.now() - t0 } };
+}
 
 /** Run a whole program on an engine. `optimize` (default true) runs mid's optimizer first, once per program whatever
  * the engines: mid, Wasm and native take the same optimized functions (the native backend's own passes follow).
@@ -63,9 +94,8 @@ export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?
     let stderr = '';
     const bytes: number[][] = [[], []];
     const host = wasiHost({ write: (fd, b) => void bytes[fd === 1 ? 0 : 1].push(...b) });
-    const { module } = emitModule(p.shell, irFor(p, optimize));
     const W = (globalThis as unknown as { WebAssembly: Wasm }).WebAssembly;
-    const inst = new W.Instance(new W.Module(encode(module)), { wasi_snapshot_preview1: jsImports(host) });
+    const inst = new W.Instance(new W.Module(buildWasm(p, { optimize }).bytes), { wasi_snapshot_preview1: jsImports(host) });
     const memory = inst.exports.memory as { buffer: ArrayBuffer };
     host.bindBytes(() => new Uint8Array(memory.buffer));
     let code = 0;
@@ -87,8 +117,7 @@ export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?
   const work = mkdtempSync(join(tmpdir(), 'ctk-js-whole-'));
   try {
     const so = join(work, 'program.so');
-    // compileNative copies the functions it is given
-    compileNative({ module: p.shell, ir: optimize ? optimizedOnce(p) : p.ir, features: WASM3 }, so, NATIVE_DIR);
+    buildNative(p, so, { optimize });
     const r = runNative(host, so, ['program'], { timeout: opts.timeout });
     const killed = r.signal ? `native: stopped by ${r.signal}${r.signal === 'SIGTERM' ? ' (the time limit)' : ''}\n` : '';
     return { code: r.signal ? TRAP_EXIT : r.code, stdout: utf8(r.stdout), stderr: utf8(r.stderr) + killed };

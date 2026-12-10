@@ -238,8 +238,10 @@ for (const [name, run] of ENGINES)
       r.setGlobal(GLOBAL.root_sp, base + 24);
       before.push(canon(r, pending));
       const oldSpace = r.global(GLOBAL.gc_space);
+      const count = r.global(GLOBAL.gc_count);
       r.call('CollectGarbage', [0]);
       assert.notEqual(r.global(GLOBAL.gc_space), oldSpace, 'the spaces swapped');
+      assert.equal(r.global(GLOBAL.gc_count), count + 1, 'gc_count counts the collection');
       const after = [base, base + 8, slot, base + 16].map(at => word(r.dv(), at));
       assert.deepEqual(after.map(t => canon(r, t)), before, `seed ${seed}: the same graph`);
       assert.ok(after.every(t => allInSpace(r, t)), `seed ${seed}: every pointer in the new space`);

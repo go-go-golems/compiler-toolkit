@@ -1,0 +1,61 @@
+total 37.9 s
+   4.59 s  12.1%  selects packages/mid/src/opt/simplify.ts:499
+            < branch packages/mid/src/opt/simplify.ts:556 < sweep packages/mid/src/opt/simplify.ts:591 < simplifyFunction packages/mid/src/opt/simplify.ts:616
+   2.84 s   7.5%  (anon) packages/toolkit/src/ir.ts:651
+            < get preds packages/toolkit/src/ir.ts:650 < arms packages/mid/src/opt/simplify.ts:480 < selects packages/mid/src/opt/simplify.ts:499
+   2.83 s   7.5%  enter packages/mid/src/opt/gvn.ts:156
+            < gvnFunction packages/mid/src/opt/gvn.ts:127 < (anon) packages/mid/src/opt/pipeline.ts:62 < (anon) packages/mid/src/opt/pipeline.ts:59
+   2.13 s   5.6%  arms packages/mid/src/opt/simplify.ts:480
+            < selects packages/mid/src/opt/simplify.ts:499 < branch packages/mid/src/opt/simplify.ts:556 < sweep packages/mid/src/opt/simplify.ts:591
+   1.94 s   5.1%  get preds packages/toolkit/src/ir.ts:650
+            < enter packages/mid/src/opt/gvn.ts:156 < gvnFunction packages/mid/src/opt/gvn.ts:127 < (anon) packages/mid/src/opt/pipeline.ts:62
+   1.78 s   4.7%  children packages/toolkit/src/std/graph.ts:116
+            < gvnFunction packages/mid/src/opt/gvn.ts:127 < (anon) packages/mid/src/opt/pipeline.ts:62 < (anon) packages/mid/src/opt/pipeline.ts:59
+   1.42 s   3.8%  (garbage collector) :0
+            < (root) :0
+   1.28 s   3.4%  dominates packages/toolkit/src/std/graph.ts:107
+            < loops packages/toolkit/src/std/graph.ts:207 < buildInstrs packages/backend/src/common/regalloc.ts:547 < Round packages/backend/src/common/regalloc.ts:463
+   1.23 s   3.2%  get succs packages/toolkit/src/ir.ts:647
+            < (anon) packages/toolkit/src/ir.ts:651 < get preds packages/toolkit/src/ir.ts:650 < arms packages/mid/src/opt/simplify.ts:480
+   1.00 s   2.6%  get terminator packages/toolkit/src/ir.ts:643
+            < get succs packages/toolkit/src/ir.ts:647 < (anon) packages/toolkit/src/ir.ts:651 < get preds packages/toolkit/src/ir.ts:650
+   0.72 s   1.9%  branch packages/mid/src/opt/simplify.ts:556
+            < sweep packages/mid/src/opt/simplify.ts:591 < simplifyFunction packages/mid/src/opt/simplify.ts:616 < (anon) packages/mid/src/opt/pipeline.ts:60
+   0.69 s   1.8%  loops packages/toolkit/src/std/graph.ts:207
+            < buildInstrs packages/backend/src/common/regalloc.ts:547 < Round packages/backend/src/common/regalloc.ts:463 < (anon) packages/backend/src/common/regalloc.ts:161
+   0.64 s   1.7%  decrementDegree packages/backend/src/common/regalloc.ts:749
+            < combine packages/backend/src/common/regalloc.ts:815 < coalesce packages/backend/src/common/regalloc.ts:787 < (anon) packages/backend/src/common/regalloc.ts:715
+   0.57 s   1.5%  meet packages/toolkit/src/std/graph.ts:88
+            < dominators packages/toolkit/src/std/graph.ts:81 < loops packages/toolkit/src/std/graph.ts:207 < analyzeRanges packages/mid/src/opt/ranges.ts:211
+   0.52 s   1.4%  newValue packages/toolkit/src/ir.ts:331
+            < copy packages/toolkit/src/ir.ts:930 < _cloneInto packages/toolkit/src/ir.ts:919 < clone packages/toolkit/src/ir.ts:1124
+   0.43 s   1.1%  scan packages/mid/src/opt/gcroots.ts:165
+            < liveAcross packages/mid/src/opt/gcroots.ts:162 < keepPreciseRoots packages/mid/src/opt/gcroots.ts:348 < keepGcRoots packages/mid/src/opt/gcroots.ts:228
+   0.41 s   1.1%  spawnSync node:internal/child_process:1128
+            < spawnSync node:child_process:866 < capture apps/js/src/capture.ts:64 < (anon) file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-016/ttmp/2026/12/10/CTK-JS-016--apps-js-real-program-benchmarks-and-native-compile-time-linear-in-function-size/scripts/01-native-compile-phases.ts:1
+   0.37 s   1.0%  coalesce packages/backend/src/common/regalloc.ts:787
+            < (anon) packages/backend/src/common/regalloc.ts:715 < run packages/backend/src/common/regalloc.ts:686 < allocate packages/backend/src/common/regalloc.ts:149
+   0.33 s   0.9%  _make packages/toolkit/src/ir.ts:1258
+            < opsProto.<computed> packages/toolkit/src/ir.ts:265 < copyValue packages/mid/src/opt/util.ts:55 < copyCallee packages/mid/src/opt/inline.ts:84
+   0.31 s   0.8%  _create packages/toolkit/src/ir.ts:762
+            < _make packages/toolkit/src/ir.ts:1258 < br packages/toolkit/src/frag.ts:187 < branch apps/js/src/rtq/lib.ts:769
+   0.28 s   0.7%  dominators packages/toolkit/src/std/graph.ts:81
+            < loops packages/toolkit/src/std/graph.ts:207 < buildInstrs packages/backend/src/common/regalloc.ts:547 < Round packages/backend/src/common/regalloc.ts:463
+   0.27 s   0.7%  addBlock packages/toolkit/src/ir.ts:850
+            < (anon) packages/toolkit/src/lower.ts:63 < withBy packages/toolkit/src/context.ts:10 < _fn packages/toolkit/src/lower.ts:59
+   0.25 s   0.7%  label apps/js/src/rtq/lib.ts:731
+            < lowerWholeBody apps/js/src/whole.ts:1022 < (anon) apps/js/src/whole.ts:863 < (anon) apps/js/src/rtq/lib.ts:166
+   0.22 s   0.6%  addEdge packages/backend/src/common/regalloc.ts:621
+            < (anon) packages/backend/src/common/regalloc.ts:654 < build packages/backend/src/common/regalloc.ts:637 < (anon) packages/backend/src/common/regalloc.ts:687
+   0.22 s   0.6%  depthFirst packages/toolkit/src/std/graph.ts:31
+            < dominators packages/toolkit/src/std/graph.ts:81 < loops packages/toolkit/src/std/graph.ts:207 < analyzeRanges packages/mid/src/opt/ranges.ts:211
+   0.22 s   0.6%  _cloneInto packages/toolkit/src/ir.ts:919
+            < clone packages/toolkit/src/ir.ts:1124 < (anon) file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-016/ttmp/2026/12/10/CTK-JS-016--apps-js-real-program-benchmarks-and-native-compile-time-linear-in-function-size/scripts/01-native-compile-phases.ts:1 < evaluate :0
+   0.20 s   0.5%  copy packages/toolkit/src/ir.ts:930
+            < _cloneInto packages/toolkit/src/ir.ts:919 < clone packages/toolkit/src/ir.ts:1124 < (anon) file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-016/ttmp/2026/12/10/CTK-JS-016--apps-js-real-program-benchmarks-and-native-compile-time-linear-in-function-size/scripts/01-native-compile-phases.ts:1
+   0.20 s   0.5%  rewrite packages/mid/src/opt/simplify.ts:201
+            < sweep packages/mid/src/opt/simplify.ts:591 < simplifyFunction packages/mid/src/opt/simplify.ts:616 < (anon) packages/mid/src/opt/pipeline.ts:60
+   0.19 s   0.5%  get own packages/toolkit/src/frag.ts:227
+            < get edges packages/toolkit/src/frag.ts:231 < spillParam packages/backend/src/common/regalloc.ts:275 < spillNode packages/backend/src/common/regalloc.ts:237
+   0.18 s   0.5%  (anon) packages/backend/src/common/regalloc.ts:654
+            < build packages/backend/src/common/regalloc.ts:637 < (anon) packages/backend/src/common/regalloc.ts:687 < ptime packages/backend/src/common/prof.ts:13

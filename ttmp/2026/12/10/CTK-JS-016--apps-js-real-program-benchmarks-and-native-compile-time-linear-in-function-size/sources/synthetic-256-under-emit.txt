@@ -1,0 +1,13 @@
+under emitFunction: 0.81 s
+   0.19 s  dominates packages/toolkit/src/std/graph.ts:107
+   0.16 s  loops packages/toolkit/src/std/graph.ts:207
+   0.08 s  meet packages/toolkit/src/std/graph.ts:88
+   0.06 s  emitFunction packages/backend/src/x64/emit.ts:90
+   0.05 s  (anon) packages/backend/src/x64/emit.ts:185
+   0.05 s  dominators packages/toolkit/src/std/graph.ts:81
+   0.03 s  instr packages/backend/src/x64/emit.ts:307
+   0.02 s  depthFirst packages/toolkit/src/std/graph.ts:31
+   0.02 s  layoutBlocks packages/backend/src/common/layout.ts:20
+   0.01 s  reg packages/backend/src/x64/emit.ts:62
+   0.01 s  get kind packages/toolkit/src/ir.ts:385
+   0.01 s  shape packages/backend/src/x64/shrink.ts:45

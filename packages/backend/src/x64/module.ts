@@ -14,6 +14,7 @@ import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { splitEntry } from './shrink.ts';
 import { coalesceSlots } from '../common/slots.ts';
+import { now, stopwatch } from '../common/stopwatch.ts';
 import { MEMSIZE_REG, emitFunction, R } from './emit.ts';
 import type { Target } from '../common/target.ts';
 import type { ModuleEmitContext } from './emit.ts';
@@ -65,6 +66,9 @@ export interface EmitOptions {
   initSymbol?: string;
   /** a name for messages */
   name?: string;
+  /** milliseconds per stage (compileMid's `times`): the module's emitter laps `allocate` (critical edges, the memory-size
+   * pin, register allocation, spill slots) and `emit` (the code and the module's text) into it */
+  times?: Record<string, number>;
 }
 
 export interface FunctionStats {
@@ -73,6 +77,8 @@ export interface FunctionStats {
   alloc: Allocation;
   /** spill slots after coalescing (common/slots.ts; `alloc.slots` is the count before) */
   slots: number;
+  /** milliseconds: allocating the function (with its critical edges split and the memory-size pin decided), emitting it */
+  ms: { allocate: number; emit: number };
 }
 
 const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 };
@@ -218,10 +224,15 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const stats: FunctionStats[] = [];
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
+  const lap = stopwatch(opts.times ?? {});
+  // the machine function of each function index (R8: one map, not a search per function)
+  const byIndex = new Map<number, Fn<any>>((x64.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
-    const f = x64.fns.find((g: Fn<any>) => g.meta.index === i);
+    const f = byIndex.get(i);
     if (!f) throw new Error(`no machine function for function ${i}`);
+    lap('emit');
+    const t0 = now();
     splitCriticalEdges(f);
     const n = f.size;
     const pinMemsize = checksInLoops(f) && pinPays(f);
@@ -229,12 +240,14 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     const wide = !!f.meta.v128;
     const alloc = allocate(f, targetOf(pinMemsize, wide));
     const { slots } = coalesceSlots(f, alloc.slots);
-    stats.push({ name: f.name, values: n, alloc, slots });
+    const t1 = now();
+    lap('allocate');
     const { pre, post } = named(i);
     const tail = tails.has(i);
     if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
     const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines;
     text.push(...(tail ? body : [...pre, ...body, ...post]));
+    stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
   });
 
   // array entries of exported functions, and the C symbols
@@ -260,7 +273,9 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
   out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
   out.push('  .section .note.GNU-stack,"",@progbits', '');
-  return { asm: out.join('\n'), stats };
+  const asm = out.join('\n');
+  lap('emit');
+  return { asm, stats };
 }
 
 /** Raw array entries for host calls and potential targets of a direct or indirect tail call. */

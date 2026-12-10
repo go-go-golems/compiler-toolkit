@@ -12,6 +12,7 @@ import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { coalesceSlots } from '../common/slots.ts';
+import { now, stopwatch } from '../common/stopwatch.ts';
 import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, nameSymbols, spillCost, tailAdapters, tailBodySymbol, tailEntries, weight } from '../x64/module.ts';
 import type { EmitOptions, FunctionStats } from '../x64/module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -79,22 +80,29 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
   const stats: FunctionStats[] = [];
   text.push('  .text', `__ctkw_text_start:`);
   const named = nameSymbols(m, !!opts.cExports, '%function', [opts.initSymbol]);
+  const lap = stopwatch(opts.times ?? {});
+  // the machine function of each function index (R8: one map, not a search per function)
+  const byIndex = new Map<number, Fn<any>>((mir.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
-    const f = mir.fns.find((g: Fn<any>) => g.meta.index === i);
+    const f = byIndex.get(i);
     if (!f) throw new Error(`no machine function for function ${i}`);
+    lap('emit');
+    const t0 = now();
     splitCriticalEdges(f);
     const n = f.size;
     const pinMemsize = checksInLoops(f) && pinPays(f);
     const wide = !!f.meta.v128;
     const alloc = allocate(f, a64Target(pinMemsize, wide));
     const { slots } = coalesceSlots(f, alloc.slots);
-    stats.push({ name: f.name, values: n, alloc, slots });
+    const t1 = now();
+    lap('allocate');
     const { pre, post } = named(i);
     const tail = tails.has(i);
     if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
     const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, { pinMemsize, wide }).lines;
     text.push(...(tail ? body : [...pre, ...body, ...post]));
+    stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
   });
 
   const exported = entryFunctions(m, nIF);
@@ -121,7 +129,9 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
   out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...descriptor(m, layout, opts, nIF));
   out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
   out.push('  .section .note.GNU-stack,"",%progbits', '');
-  return { asm: out.join('\n'), stats };
+  const asm = out.join('\n');
+  lap('emit');
+  return { asm, stats };
 }
 
 const ctxLoad = (d: string, off: number): string[] => {

@@ -1,0 +1,5 @@
+program,ics,mid_values,capture,translate,compileWhole,optimizeMid,compileMid,compileMid.legalize,compileMid.hoist,compileMid.vectorize,compileMid.unroll,compileMid.retdup,compileMid.select,compileMid.emit,compileMid.allocate
+synthetic-64,true,82524,192.3,45.8,1908.1,1750.8,2553.5,88.9,40,143.5,83.1,14.8,751.1,209.1,1218.8
+synthetic-128,true,91420,172.8,20.5,1255.4,1105.5,2539.7,81.9,32.9,93.9,82,10.8,732.7,193,1309.4
+synthetic-256,true,109212,182.1,23.3,1379,1311.1,3661.1,74.3,44.7,94.9,95.4,12.8,794.4,270.7,2269.1
+synthetic-512,true,144796,195,39.1,1561.6,1322.2,7790.8,85.9,63.8,142.5,150,9.6,1028.2,387.2,5919.3

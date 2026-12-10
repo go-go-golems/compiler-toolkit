@@ -1,6 +1,6 @@
-// bench.ts — the JS benchmarks (CTK-JS-008, its design-doc/01 §11): apps/js's kernels compiled whole, timed against
-// node 22.23.5 at V8's tiers (js.ts), in rounds, into tools/bench's results format. The same shape as tools/bench's
-// runner:
+// bench.ts — the JS benchmarks (CTK-JS-008, its design-doc/01 §11; CTK-JS-016's real programs): apps/js's kernels and
+// real programs compiled whole, timed against node 22.23.5 at V8's tiers (js.ts), in rounds, into tools/bench's results
+// format. The same shape as tools/bench's runner:
 //
 //   node tools/bench-js/bench.ts build  [selection]            capture and compile what a run of the selection needs
 //   node tools/bench-js/bench.ts run    [selection] [options]  build (unless --no-build), run, write FILE.json/.md/.csv/.js.csv
@@ -10,19 +10,21 @@
 //   node tools/bench-js/bench.ts report FILE.json… [--md FILE] [--csv FILE] [--js-csv FILE]
 //                                                              the report of results files; several: their rounds together
 //   node tools/bench-js/bench.ts train  [selection]            the training runs of the profiled builds (CTK-JS-014): each
-//                                                              kernel at its train n on the ign interpreter, recorded;
-//                                                              WORK/js/<kernel>-<train>.profile.json and .profile.txt
-//   node tools/bench-js/bench.ts list                          the workloads
+//                                                              workload at its train size on the ign interpreter, recorded;
+//                                                              WORK/js/<name>-<train tag>.profile.json and .profile.txt
+//   node tools/bench-js/bench.ts compile-time [options]        what the native compile takes per stage and pass (compile-time.ts)
+//   node tools/bench-js/bench.ts list                          the workloads and their kinds
 // selection:
-//   --workloads LIST   the JS kernels (default all): js/fib or fib, …; js/startup, the empty program, comes with any
+//   --workloads LIST   the JS workloads (default all): js/fib or fib, …; `kernels`, `programs` (CTK-JS-016's real
+//                      programs); js/startup, the empty program, comes with any
 //   --builds LIST      node node-sparkplug node-jitless ours ours-wasm ign ours-pgo ours-pgo-wasm (the default: all)
 //   --work DIR         builds and results (default tools/bench-js/out)
-//   --train-n N        the profiled builds' training size, for every kernel selected (default each kernel's train n;
+//   --train-n N        the profiled builds' training size N, for every workload selected (default each one's train n;
 //                      never its timed n): a training-size sensitivity run
 // options:
 //   --rounds R (default 3)  --label L  --out FILE.json (default WORK/results/<date>-<host>[-L].json)  --no-build
 //
-// check's items (tools/gate and gated) are `<build>/<kernel>` (`ours-wasm/fib`), keyed by the build; GATED_ITEMS checks
+// check's items (tools/gate and gated) are `<build>/<workload>` (`ours-wasm/fib`), keyed by the build; GATED_ITEMS checks
 // only those, GATED_RESULTS gets a line per cell as it is judged. A sample is one process's wall time; the runners'
 // own times are each cell's `detail.run_ns`. Timed runs: tools/bench-js/uu.sh (a gated `timing` request) on uu.
 
@@ -34,7 +36,9 @@ import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import { SCHEMA, combine, machineInfo, renderCsv, withSummary } from '@go-go-golems/ctk-bench/results';
 import type { Cell, Results, Round } from '@go-go-golems/ctk-bench/results';
 import { commit, log, resultsFile, startRound, timing, writeResults } from '@go-go-golems/ctk-bench/runner';
-import { DEFAULT_JS_BUILDS, JS_BUILDS, JS_KERNELS, buildJs, jsExpected, jsKernel, jsSize, jsTools, node22, runJs, trainJs, trainSize } from './js.ts';
+import { DEFAULT_JS_BUILDS, JS_BUILDS, JS_WORKLOADS, buildJs, jsExpected, jsSize, jsTools, jsWorkload, node22, readCompileRecord, runJs, trainJs, trainSize } from './js.ts';
+import type { Size } from './js.ts';
+import { compileTime } from './compile-time.ts';
 import { PER_ROUND, renderJsCsv, renderJsMarkdown } from './render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -42,8 +46,8 @@ const REPO = resolve(HERE, '../..');
 
 export interface Options {
   cmd: string;
-  /** the kernels, in JS_KERNELS' order, `startup` among them */
-  kernels: string[];
+  /** the workloads, in JS_WORKLOADS' order, `startup` among them */
+  workloads: string[];
   builds: string[];
   work: string;
   rounds: number;
@@ -57,13 +61,13 @@ export interface Options {
   /** check: the cells asked for, and where their lines go (GATED_ITEMS, GATED_RESULTS); null: every cell, no lines */
   items: Items | null;
   listItems: boolean;
-  /** the profiled builds' training size (--train-n), else each kernel's */
+  /** the profiled builds' training size (--train-n), else each workload's */
   trainN: number | undefined;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
-    cmd: argv[0] ?? '', kernels: [], builds: [...DEFAULT_JS_BUILDS], work: join(HERE, 'out'), rounds: 3, label: '', out: null,
+    cmd: argv[0] ?? '', workloads: [], builds: [...DEFAULT_JS_BUILDS], work: join(HERE, 'out'), rounds: 3, label: '', out: null,
     build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false, trainN: undefined,
   };
   let workloads: string[] = [];
@@ -100,26 +104,34 @@ export function parseArgs(argv: readonly string[]): Options {
         o.files.push(resolve(a));
     }
   }
-  const asked = !workloads.length || workloads.includes('js') ? JS_KERNELS.map(k => k.name) : workloads.map(w => jsKernel(w.replace(/^js\//, '')).name);
-  // the startup program is what each build's run time is taken less (render.ts), so it comes with any kernel
-  o.kernels = JS_KERNELS.map(k => k.name).filter(k => asked.includes(k) || k === 'startup');
+  const asked = new Set<string>();
+  for (const w of workloads.length ? workloads : ['js'])
+    if (w === 'js') JS_WORKLOADS.forEach(x => asked.add(x.name));
+    else if (w === 'kernels' || w === 'programs') JS_WORKLOADS.filter(x => `${x.kind}s` === w).forEach(x => asked.add(x.name));
+    else asked.add(jsWorkload(w.replace(/^js\//, '')).name);
+  // the startup program is what each build's run time is taken less (render.ts), so it comes with any workload
+  o.workloads = JS_WORKLOADS.map(k => k.name).filter(k => asked.has(k) || k === 'startup');
   for (const b of o.builds) if (!(b in JS_BUILDS)) throw new Error(`unknown build ${b} (${Object.keys(JS_BUILDS).join(' ')})`);
   if (o.cmd === 'check') o.rounds = 1;
   return o;
 }
 
-/** check's items: every build of every kernel */
-export const checkItems = (o: Options): string[] => o.kernels.flatMap(k => o.builds.map(b => `${b}/${k}`));
+/** check's items: every build of every workload */
+export const checkItems = (o: Options): string[] => o.workloads.flatMap(k => o.builds.map(b => `${b}/${k}`));
 
 interface Work {
-  kernel: string;
+  name: string;
   build: string;
-  n: number;
+  size: Size;
   samples: number[];
   outputs: string[];
   run_ns: number[];
+  /** the collections of each run (the Wasm build) */
+  gc: number[];
   /** a profiled build's training size */
-  train?: number;
+  train?: Size;
+  /** what the build's compile took (CTK-JS-016) */
+  compile?: Record<string, unknown>;
   expected?: string;
   error?: string;
 }
@@ -129,10 +141,17 @@ function judge(w: Work): Cell {
   const out = w.outputs[0] ?? null;
   const consistent = w.outputs.every(x => x === out);
   const ok = !w.error && out !== null && consistent && out === w.expected;
+  const detail: Record<string, unknown> = {
+    ...(w.run_ns.length ? { run_ns: w.run_ns } : {}),
+    ...(w.gc.length ? { gc: w.gc } : {}),
+    ...(w.train !== undefined ? { train_n: w.train.n, train: w.train.tag } : {}),
+    ...(jsWorkload(w.name).kind === 'program' ? { size: w.size.tag } : {}),
+    ...(w.compile ? { compile: w.compile } : {}),
+  };
   return withSummary({
-    workload: `js/${w.kernel}`, build: w.build, engine: 'host', unit: 'ns', n: w.n, samples: w.samples, checksum: out, expected: w.expected ?? null, ok,
+    workload: `js/${w.name}`, build: w.build, engine: 'host', unit: 'ns', n: w.size.n, samples: w.samples, checksum: out, expected: w.expected ?? null, ok,
     ...(w.error ? { error: w.error } : !consistent ? { error: `results differ between rounds: ${[...new Set(w.outputs)].join(', ')}` } : {}),
-    ...(w.run_ns.length || w.train !== undefined ? { detail: { ...(w.run_ns.length ? { run_ns: w.run_ns } : {}), ...(w.train !== undefined ? { train_n: w.train } : {}) } } : {}),
+    ...(Object.keys(detail).length ? { detail } : {}),
   });
 }
 
@@ -146,21 +165,25 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
   const rounds: Round[] = [];
   for (let r = 1; r <= o.rounds; r++) {
     const endRound = startRound(r, o.rounds);
-    for (const k of o.kernels)
+    for (const k of o.workloads)
       for (const b of o.builds) {
         if (!items.wants(`${b}/${k}`)) continue;
-        const n = jsSize(jsKernel(k), b, check);
-        let w = work.find(x => x.kernel === k && x.build === b);
-        const train = JS_BUILDS[b]!.profiled ? trainSize(jsKernel(k), o.trainN) : null;
-        if (!w) work.push((w = { kernel: k, build: b, n, samples: [], outputs: [], run_ns: [], ...(train !== null ? { train } : {}) }));
+        const size = jsSize(jsWorkload(k), b, check);
+        let w = work.find(x => x.name === k && x.build === b);
+        const train = JS_BUILDS[b]!.profiled ? trainSize(jsWorkload(k), o.trainN) : null;
+        if (!w) {
+          const compile = readCompileRecord(o.work, k, b, size);
+          work.push((w = { name: k, build: b, size, samples: [], outputs: [], run_ns: [], gc: [], ...(train !== null ? { train } : {}), ...(compile ? { compile: { ...compile } } : {}) }));
+        }
         if (w.error) continue;
         try {
-          w.expected ??= jsExpected(o.work, k, n);
-          const res = runJs(o.work, k, b, n, node);
+          w.expected ??= jsExpected(o.work, k, size);
+          const res = runJs(o.work, k, b, size, node);
           w.samples.push(res.ns);
           w.outputs.push(res.out);
           if (res.run_ns !== undefined) w.run_ns.push(res.run_ns);
-          log(`js/${k.padEnd(10)} ${b.padEnd(15)} ${(res.ns / 1e6).toFixed(1).padStart(8)} ms${res.run_ns !== undefined ? ` (run ${(res.run_ns / 1e6).toFixed(1)} ms)` : ''}  ${res.out}`);
+          if (res.gc !== undefined) w.gc.push(res.gc);
+          log(`js/${k.padEnd(14)} ${b.padEnd(15)} ${(res.ns / 1e6).toFixed(1).padStart(8)} ms${res.run_ns !== undefined ? ` (run ${(res.run_ns / 1e6).toFixed(1)} ms)` : ''}  ${res.out.length > 120 ? `${res.out.slice(0, 120)}…` : res.out}`);
         } catch (e) {
           w.error = String((e as Error).message).trim().split('\n')[0];
           log(`js/${k} ${b}: ${w.error}`);
@@ -183,7 +206,7 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
     commit: commit(),
     machine,
     tools,
-    config: { rounds: o.rounds, calls: 0, warmup: 0, baseline: 'node', workloads: o.kernels.map(k => `js/${k}`), builds: o.builds, engines: ['host'], ...(o.trainN !== undefined ? { train_n: o.trainN } : {}) },
+    config: { rounds: o.rounds, calls: 0, warmup: 0, baseline: 'node', workloads: o.workloads.map(k => `js/${k}`), builds: o.builds, engines: ['host'], ...(o.trainN !== undefined ? { train_n: o.trainN } : {}) },
     timing: timing(),
     rounds,
     cells,
@@ -191,6 +214,8 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
 }
 
 async function main(argv: readonly string[]): Promise<number> {
+  // compile-time has options of its own
+  if (argv[0] === 'compile-time') return compileTime(argv.slice(1), log);
   const o = parseArgs(argv);
   if (o.cmd === 'check' && o.listItems) {
     printItems(checkItems(o));
@@ -202,24 +227,24 @@ async function main(argv: readonly string[]): Promise<number> {
     // only what the items ask for is built and run
     if (o.items.wanted) {
       const wanted = [...o.items.wanted];
-      o.kernels = o.kernels.filter(k => wanted.some(i => i.endsWith(`/${k}`)));
+      o.workloads = o.workloads.filter(k => wanted.some(i => i.endsWith(`/${k}`)));
       o.builds = o.builds.filter(b => wanted.some(i => i.startsWith(`${b}/`)));
     }
   }
   switch (o.cmd) {
     case 'build':
-      buildJs(o.work, o.kernels, o.builds, false, log, { trainN: o.trainN });
+      buildJs(o.work, o.workloads, o.builds, false, log, { trainN: o.trainN });
       return 0;
     case 'train':
       node22(true);
-      for (const k of o.kernels) {
-        const n = trainSize(jsKernel(k), o.trainN);
-        if (n !== null) trainJs(o.work, k, n, log);
+      for (const k of o.workloads) {
+        const t = trainSize(jsWorkload(k), o.trainN);
+        if (t !== null) trainJs(o.work, k, t, log);
       }
       return 0;
     case 'run':
     case 'check': {
-      const tools = o.build ? buildJs(o.work, o.kernels, o.builds, o.cmd === 'check', log, { trainN: o.trainN }) : jsTools();
+      const tools = o.build ? buildJs(o.work, o.workloads, o.builds, o.cmd === 'check', log, { trainN: o.trainN }) : jsTools();
       const r = await runAll(o, tools);
       const bad = r.cells.filter(c => !c.ok);
       if (o.cmd === 'run') {
@@ -227,7 +252,7 @@ async function main(argv: readonly string[]): Promise<number> {
         process.stdout.write(renderJsMarkdown(r));
       } else {
         for (const c of bad) log(`WRONG: ${c.workload} ${c.build}: ${c.error ?? `${c.checksum}, expected ${c.expected}`}`);
-        log(`check: ${r.cells.length - bad.length} of ${r.cells.length} cells print node's output (${o.kernels.length} workloads × ${o.builds.length} builds)`);
+        log(`check: ${r.cells.length - bad.length} of ${r.cells.length} cells print node's output (${o.workloads.length} workloads × ${o.builds.length} builds)`);
       }
       return bad.length ? 1 : 0;
     }
@@ -242,7 +267,7 @@ async function main(argv: readonly string[]): Promise<number> {
       return 0;
     }
     case 'list':
-      process.stdout.write(JS_KERNELS.map(k => `js/${k.name}`).join('\n') + '\n');
+      process.stdout.write(JS_WORKLOADS.map(k => `js/${k.name}\t${k.kind}`).join('\n') + '\n');
       return 0;
     default:
       process.stderr.write(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n') + '\n');

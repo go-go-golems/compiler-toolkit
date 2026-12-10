@@ -150,6 +150,8 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
   let slots = 0;
   let spilled = 0;
   let rematerialized = 0;
+  // R7: loop depths once per allocation (spill code adds no blocks and no edges)
+  const lp = tk.std.loops(fn);
   for (let round = 1; ; round++) {
     if (round > 50) throw new Error(`${fn.name}: register allocation did not converge`);
     // Parameters read only as arguments of parameters nobody reads (themselves included: a chain or a cycle of them
@@ -157,7 +159,7 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
     // of one block one register, which the emitters, copying into every parameter that has a use, write twice; and a
     // spilled loop parameter that its back edge passes on unchanged would be spilled again every round.
     pruneParams(fn);
-    const r = new Round(fn, t);
+    const r = new Round(fn, t, lp);
     r.run();
     if (!r.spilledNodes.size && !r.stuck.size) {
       r.commit();
@@ -240,9 +242,7 @@ function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, para
       continue;
     }
     if (!w.uses.some((u: AnyValue) => !set.has(u) && registerReads(u, w, deadParam).length)) continue;
-    const blk = w.block!;
-    const vals = blk.values() as AnyValue[];
-    const st = store(fn, t, vals[vals.indexOf(w) + 1], w, slot);
+    const st = store(fn, t, w.next!, w, slot);
     NO_SPILL.set(w, true);
     reloadUses(fn, t, w, slot, cls, new Set([...set, st]), deadParam);
   }
@@ -252,7 +252,7 @@ function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, para
 function paramSpillable(fn: AnyFn, p: AnyValue): boolean {
   const B = p.block!;
   const i = (B.params as AnyValue[]).indexOf(p);
-  for (const b of fn.blocks) {
+  for (const b of B.preds as AnyBlock[]) {
     const term = b.terminator as AnyValue | null;
     if (!term || !term.targets || (term.targets as AnyBlock[]).length < 2) continue;
     const args = new Set<AnyValue>();
@@ -268,7 +268,8 @@ function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string
   const i = (B.params as AnyValue[]).indexOf(p);
   const dead = (q: AnyValue) => q === p || deadParam(q);
   reloadUses(fn, t, p, slot, cls, new Set(), dead);
-  for (const b of fn.blocks) {
+  // R6: only B's predecessors have edges into it
+  for (const b of B.preds as AnyBlock[]) {
     const term = b.terminator as AnyValue | null;
     if (!term || !term.targets) continue;
     const stored = new Set<AnyValue>();
@@ -362,18 +363,38 @@ function relieve(fn: AnyFn, t: Target, r: Round, newSlot: () => number, params: 
 function pruneParams(fn: AnyFn): number {
   const all: AnyValue[] = [];
   for (const b of fn.blocks) if (b !== fn.entry) all.push(...(b.params as AnyValue[]));
+  if (!all.length) return 0;
+  // live: read by an instruction or as a terminator's own operand, or passed on an edge to a live parameter. A
+  // worklist from the parameters read directly, backwards along the edges into their blocks.
   const live = new Set<AnyValue>();
-  const read = (p: AnyValue): boolean =>
-    (p.uses as AnyValue[]).some(
-      u => !u.op.terminator || (u.own as AnyValue[]).includes(p) || ((u.edges ?? []) as Edge[]).some(e => e.args.some((a, j) => a === p && live.has(e.block.params[j]))),
-    );
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const p of all) if (!live.has(p) && read(p)) (live.add(p), (changed = true));
+  const work: AnyValue[] = [];
+  const isParam = new Set(all);
+  for (const p of all)
+    if ((p.uses as AnyValue[]).some(u => !u.op.terminator || (u.own as AnyValue[]).includes(p))) {
+      live.add(p);
+      work.push(p);
+    }
+  while (work.length) {
+    const q = work.pop()!;
+    const B = q.block!;
+    const j = (B.params as AnyValue[]).indexOf(q);
+    for (const pb of B.preds as AnyBlock[]) {
+      const term = pb.terminator as AnyValue | null;
+      if (!term || !term.targets) continue;
+      for (const e of term.edges as Edge[]) {
+        const a = e.block === B ? e.args[j] : undefined;
+        if (a && isParam.has(a) && !live.has(a)) {
+          live.add(a);
+          work.push(a);
+        }
+      }
+    }
   }
   const dead = new Set(all.filter(p => !live.has(p)));
   if (!dead.size) return 0;
-  for (const b of fn.blocks) {
+  const blocks = new Set<AnyBlock>();
+  for (const p of dead) for (const pb of p.block!.preds as AnyBlock[]) blocks.add(pb);
+  for (const b of blocks) {
     const term = b.terminator as AnyValue | null;
     if (!term || !term.targets) continue;
     (term.edges as Edge[]).forEach((e, k) => {
@@ -402,8 +423,6 @@ interface BlockInfo {
   depth: number;
 }
 
-const KEY = 2 ** 21;
-
 /** One round of iterated register coalescing over a function. */
 class Round {
   declare fn: AnyFn;
@@ -418,7 +437,10 @@ class Round {
   declare K: Map<string, number>;
   declare blocks: BlockInfo[];
   // the interference graph
-  declare adjSet: Set<number>;
+  /** whether node n interferes with precoloured register r: preAdj[n * P + r] (the edges between two other nodes are
+   * their adjacency lists; there is no set of pairs, whose keys u·2^21 + v were not small integers: a heap number per
+   * edge, made again at every call that clobbers the registers again) */
+  declare preAdj: Uint8Array;
   declare adjList: Set<number>[];
   declare degree: number[];
   declare cost: number[];
@@ -428,15 +450,17 @@ class Round {
   // moves
   declare moves: [number, number][];
   declare moveList: Set<number>[];
-  declare worklistMoves: Set<number>;
+  declare worklistMoves: Fifo;
   declare activeMoves: Set<number>;
   declare coalescedMoves: Set<number>;
   declare constrainedMoves: Set<number>;
   declare frozenMoves: Set<number>;
   // node sets
-  declare simplifyWorklist: Set<number>;
-  declare freezeWorklist: Set<number>;
-  declare spillWorklist: Set<number>;
+  declare simplifyWorklist: Fifo;
+  declare freezeWorklist: Fifo;
+  declare spillWorklist: Fifo;
+  /** the spill worklist's nodes by spill score (R5), see selectSpill */
+  declare spillHeap: SpillHeap;
   declare spilledNodes: Set<number>;
   /** nodes that cannot be spilled and got no color (allocate relieves them, see relieve) */
   declare stuck: Set<number>;
@@ -447,7 +471,7 @@ class Round {
   declare alias: number[];
   declare color: (string | null)[];
 
-  constructor(fn: AnyFn, t: Target) {
+  constructor(fn: AnyFn, t: Target, lp: { depthOf(b: AnyBlock): number }) {
     this.fn = fn;
     this.t = t;
     this.regs = t.classes.flatMap(c => [...c.regs]);
@@ -460,7 +484,7 @@ class Round {
     this.color = this.regs.map(r => r);
     this.buildNodes();
     this.remat = this.nodeValues.map((vs, n) => !this.isPre(n) && rematerializable(t, vs));
-    this.buildInstrs();
+    this.buildInstrs(lp);
   }
 
   isPre(n: number): boolean {
@@ -531,8 +555,7 @@ class Round {
     return n;
   }
 
-  buildInstrs(): void {
-    const lp = tk.std.loops(this.fn);
+  buildInstrs(lp: { depthOf(b: AnyBlock): number }): void {
     const index = new Map(this.fn.blocks.map((b, i) => [b, i]));
     this.blocks = this.fn.blocks.map(blk => {
       const own = (blk === this.fn.entry ? [...(this.fn.params as AnyValue[]), ...(blk.params as AnyValue[])] : (blk.params as AnyValue[])) as AnyValue[];
@@ -584,8 +607,10 @@ class Round {
     const liveIn: Set<number>[] = this.blocks.map(() => new Set());
     const liveOut: Set<number>[] = this.blocks.map(() => new Set());
     const { postorder } = tk.std.depthFirst(this.fn);
-    const order = postorder.map(b => this.fn.blocks.indexOf(b));
-    for (let i = 0; i < nb; i++) if (!order.includes(i)) order.push(i);
+    const index = new Map(this.fn.blocks.map((b, i) => [b, i]));
+    const order = postorder.map(b => index.get(b)!);
+    const seen = new Set(order);
+    for (let i = 0; i < nb; i++) if (!seen.has(i)) order.push(i);
     for (let changed = true; changed; ) {
       changed = false;
       for (const i of order) {
@@ -605,12 +630,16 @@ class Round {
     return liveOut;
   }
 
+  /** whether u and v interfere (two precoloured registers always do) */
+  adjacentTo(u: number, v: number): boolean {
+    if (this.isPre(u)) return this.isPre(v) || this.preAdj[v * this.P + u] === 1;
+    if (this.isPre(v)) return this.preAdj[u * this.P + v] === 1;
+    return this.adjList[u].has(v);
+  }
   addEdge(u: number, v: number): void {
-    if (u === v || this.nodeClass[u] !== this.nodeClass[v]) return;
-    const key = u * KEY + v;
-    if (this.adjSet.has(key)) return;
-    this.adjSet.add(key);
-    this.adjSet.add(v * KEY + u);
+    if (u === v || this.nodeClass[u] !== this.nodeClass[v] || this.adjacentTo(u, v)) return;
+    if (this.isPre(u)) this.preAdj[v * this.P + u] = 1;
+    else if (this.isPre(v)) this.preAdj[u * this.P + v] = 1;
     if (!this.isPre(u)) {
       this.adjList[u].add(v);
       this.degree[u]++;
@@ -623,8 +652,7 @@ class Round {
 
   build(): void {
     const N = this.nodeClass.length;
-    if (N >= KEY) throw new Error(`${this.fn.name}: too many register nodes (${N})`);
-    this.adjSet = new Set();
+    this.preAdj = new Uint8Array(N * this.P);
     this.adjList = Array.from({ length: N }, () => new Set());
     this.degree = Array.from({ length: N }, (_, i) => (i < this.P ? Infinity : 0));
     this.cost = new Array(N).fill(0);
@@ -673,14 +701,16 @@ class Round {
   run(): void {
     this.build();
     const N = this.nodeClass.length;
-    this.worklistMoves = new Set(this.moves.map((_, i) => i));
+    this.worklistMoves = new Fifo(this.moves.length);
+    for (let i = 0; i < this.moves.length; i++) this.worklistMoves.add(i);
     this.activeMoves = new Set();
     this.coalescedMoves = new Set();
     this.constrainedMoves = new Set();
     this.frozenMoves = new Set();
-    this.simplifyWorklist = new Set();
-    this.freezeWorklist = new Set();
-    this.spillWorklist = new Set();
+    this.simplifyWorklist = new Fifo(N);
+    this.freezeWorklist = new Fifo(N);
+    this.spillWorklist = new Fifo(N);
+    this.spillHeap = new SpillHeap();
     this.spilledNodes = new Set();
     this.stuck = new Set();
     this.coalescedNodes = new Set();
@@ -691,7 +721,7 @@ class Round {
     // makeWorklist
     for (let n = this.P; n < N; n++) {
       if (!this.nodeValues[n].length) continue;
-      if (this.degree[n] >= this.k(n)) this.spillWorklist.add(n);
+      if (this.degree[n] >= this.k(n)) this.spillAdd(n);
       else if (this.moveRelated(n)) this.freezeWorklist.add(n);
       else this.simplifyWorklist.add(n);
     }
@@ -721,7 +751,7 @@ class Round {
   }
 
   simplify(): void {
-    const n = first(this.simplifyWorklist);
+    const n = this.simplifyWorklist.first();
     this.simplifyWorklist.delete(n);
     this.selectStack.push(n);
     this.onStack.add(n);
@@ -731,23 +761,33 @@ class Round {
     if (this.isPre(m)) return;
     const d = this.degree[m]--;
     if (d === this.k(m)) {
-      this.enableMoves([m, ...this.adjacent(m)]);
+      // R1: the moves of m and of its neighbours that are not precoloured. A precoloured register's moves are with
+      // nodes whose own entries enable them (George's test looks at the other end's neighbours); its list holds every
+      // copy into or out of that register in the function, and walking it at every drop below K was quadratic.
+      this.enableMovesOf(m);
+      for (const a of this.adjList[m]) if (!this.isPre(a) && !this.onStack.has(a) && !this.coalescedNodes.has(a)) this.enableMovesOf(a);
       this.spillWorklist.delete(m);
       if (this.moveRelated(m)) this.freezeWorklist.add(m);
       else this.simplifyWorklist.add(m);
     }
   }
-  enableMoves(nodes: number[]): void {
-    for (const n of nodes)
-      for (const m of this.nodeMoves(n))
-        if (this.activeMoves.has(m)) {
-          this.activeMoves.delete(m);
-          this.worklistMoves.add(m);
-        }
+  enableMovesOf(n: number): void {
+    for (const m of this.moveList[n])
+      if (this.activeMoves.has(m)) {
+        this.activeMoves.delete(m);
+        this.worklistMoves.add(m);
+      }
   }
+  /** the node n was coalesced into, the path compressed (R4) */
   getAlias(n: number): number {
-    while (this.coalescedNodes.has(n)) n = this.alias[n];
-    return n;
+    let r = n;
+    while (this.coalescedNodes.has(r)) r = this.alias[r];
+    while (n !== r) {
+      const next = this.alias[n];
+      this.alias[n] = r;
+      n = next;
+    }
+    return r;
   }
   addWorkList(u: number): void {
     if (!this.isPre(u) && !this.moveRelated(u) && this.degree[u] < this.k(u)) {
@@ -756,15 +796,26 @@ class Round {
     }
   }
   ok(t: number, r: number): boolean {
-    return this.degree[t] < this.k(t) || this.isPre(t) || this.adjSet.has(t * KEY + r);
+    return this.degree[t] < this.k(t) || this.isPre(t) || this.adjacentTo(t, r);
   }
-  conservative(nodes: Set<number>, kk: number): boolean {
+  /** George's test for a precoloured u: every neighbour of v is of low degree, precoloured or a neighbour of u */
+  george(u: number, v: number): boolean {
+    for (const t of this.adjList[v]) if (!this.onStack.has(t) && !this.coalescedNodes.has(t) && !this.ok(t, u)) return false;
+    return true;
+  }
+  /** Briggs's test: fewer than K neighbours of u and v together are of significant degree (each counted once) */
+  briggs(u: number, v: number): boolean {
+    const kk = this.k(u);
     let k = 0;
-    for (const n of nodes) if (this.degree[n] >= this.k(n)) k++;
-    return k < kk;
+    for (const t of this.adjList[u])
+      if (!this.onStack.has(t) && !this.coalescedNodes.has(t) && this.degree[t] >= this.k(t) && ++k >= kk) return false;
+    const au = this.adjList[u];
+    for (const t of this.adjList[v])
+      if (!au.has(t) && !this.onStack.has(t) && !this.coalescedNodes.has(t) && this.degree[t] >= this.k(t) && ++k >= kk) return false;
+    return true;
   }
   coalesce(): void {
-    const m = first(this.worklistMoves);
+    const m = this.worklistMoves.first();
     this.worklistMoves.delete(m);
     const x = this.getAlias(this.moves[m][0]),
       y = this.getAlias(this.moves[m][1]);
@@ -774,7 +825,7 @@ class Round {
     if (u === v) {
       this.coalescedMoves.add(m);
       this.addWorkList(u);
-    } else if (this.isPre(v) || this.adjSet.has(u * KEY + v)) {
+    } else if (this.isPre(v) || this.adjacentTo(u, v)) {
       this.constrainedMoves.add(m);
       this.addWorkList(u);
       this.addWorkList(v);
@@ -782,8 +833,8 @@ class Round {
       // an unlimited class coalesces every move whose ends do not interfere (both tests always pass; skipping them
       // saves building neighbour sets of thousands for every move of a large function)
       this.k(u) === Infinity ||
-      (this.isPre(u) && this.adjacent(v).every(t => this.ok(t, u))) ||
-      (!this.isPre(u) && this.conservative(new Set([...this.adjacent(u), ...this.adjacent(v)]), this.k(u)))
+      (this.isPre(u) && this.george(u, v)) ||
+      (!this.isPre(u) && this.briggs(u, v))
     ) {
       this.coalescedMoves.add(m);
       this.combine(u, v);
@@ -799,29 +850,29 @@ class Round {
     this.noSpill[u] = this.noSpill[u] && this.noSpill[v];
     this.remat[u] = this.remat[u] && this.remat[v];
     this.cost[u] += this.cost[v];
-    this.enableMoves([v]);
+    this.enableMovesOf(v);
     for (const t of this.adjacent(v)) {
       this.addEdge(t, u);
       this.decrementDegree(t);
       this.adjList[t].delete(v);
+      // t's degree may have grown (an edge to u it did not have, then one less to v: the same), never its score
+      // down otherwise; u's below
     }
+    // u's score may have dropped (more neighbours, noSpill or remat cleared): a fresh entry
+    if (this.spillWorklist.has(u)) this.spillHeap.push(u, this.spillScore(u), this.spillWorklist.stamp[u]);
     // v is gone. Its edges now end at u, except those to nodes already on the select stack, which keep v in their
-    // adjacency (their colors are chosen after u's and look v up through its alias). Every query of adjSet names
-    // representatives, so v's entries go, and so does v's own adjacency: the graph keeps the size of what is left.
-    // (With an unlimited class every move coalesces, and each merge would otherwise copy the merged node's edges once
-    // more: QuickJS's JS_CallInternal passed the 2^24 entries a Set can hold, then the heap.)
-    for (const t of this.adjList[v]) {
-      this.adjSet.delete(v * KEY + t);
-      this.adjSet.delete(t * KEY + v);
-    }
+    // adjacency (their colors are chosen after u's and look v up through its alias). Every adjacency query names
+    // representatives, so v's own adjacency goes: the graph keeps the size of what is left. (With an unlimited class
+    // every move coalesces, and each merge would otherwise copy the merged node's edges once more: QuickJS's
+    // JS_CallInternal passed the 2^24 entries a Set can hold, then the heap.)
     this.adjList[v] = new Set();
     if (!this.isPre(u) && this.degree[u] >= this.k(u) && this.freezeWorklist.has(u)) {
       this.freezeWorklist.delete(u);
-      this.spillWorklist.add(u);
+      this.spillAdd(u);
     }
   }
   freeze(): void {
-    const u = first(this.freezeWorklist);
+    const u = this.freezeWorklist.first();
     this.freezeWorklist.delete(u);
     this.simplifyWorklist.add(u);
     this.freezeMoves(u);
@@ -838,12 +889,31 @@ class Round {
       }
     }
   }
+  spillAdd(n: number): void {
+    this.spillWorklist.add(n);
+    this.spillHeap.push(n, this.spillScore(n), this.spillWorklist.stamp[n]);
+  }
+  spillScore(n: number): number {
+    return this.noSpill[n] ? Infinity : ((this.remat[n] ? 0.5 : 1) * this.cost[n]) / Math.max(1, this.degree[n]);
+  }
+  /**
+   * The node of least spill score, the first added among equals (R5: a heap, not a scan of the worklist per pick). An
+   * entry is (score, the node's insertion stamp in the worklist); one whose node left or re-entered the worklist since
+   * is dropped, one whose score rose since is pushed again with the new score. A score that drops (in combine) gets a
+   * fresh entry at once, so the least entry whose score is current is the least node.
+   */
   selectSpill(): void {
-    let best = -1,
-      bestScore = Infinity;
-    for (const n of this.spillWorklist) {
-      const score = this.noSpill[n] ? Infinity : ((this.remat[n] ? 0.5 : 1) * this.cost[n]) / Math.max(1, this.degree[n]);
-      if (best < 0 || score < bestScore) (best = n), (bestScore = score);
+    let best = -1;
+    for (;;) {
+      const [n, score, stamp] = this.spillHeap.pop();
+      if (this.spillWorklist.stamp[n] !== stamp) continue;
+      const now = this.spillScore(n);
+      if (now !== score) {
+        this.spillHeap.push(n, now, stamp);
+        continue;
+      }
+      best = n;
+      break;
     }
     this.spillWorklist.delete(best);
     this.simplifyWorklist.add(best);
@@ -924,6 +994,123 @@ class Round {
       if (c === null) throw new Error(`${this.fn.name}: ${v.ref} got no register`);
       tk.regs.set(v, c);
     }
+  }
+}
+
+/**
+ * A set of small integers that iterates in insertion order, as a Set does, and finds its first element in amortized
+ * constant time (R3): a Set whose front entries are deleted again and again (a worklist) skips their holes at every
+ * `first`, quadratic in a large function. Entries live in a queue with the stamp of their insertion; a deleted or
+ * re-added entry's old place no longer matches its stamp and is skipped once.
+ */
+/** a binary min-heap of (score, stamp, node), ordered by score, then stamp */
+class SpillHeap {
+  declare score: number[];
+  declare stamp: number[];
+  declare node: number[];
+  constructor() {
+    this.score = [];
+    this.stamp = [];
+    this.node = [];
+  }
+  less(i: number, j: number): boolean {
+    return this.score[i] < this.score[j] || (this.score[i] === this.score[j] && this.stamp[i] < this.stamp[j]);
+  }
+  swap(i: number, j: number): void {
+    const s = this.score[i],
+      t = this.stamp[i],
+      n = this.node[i];
+    this.score[i] = this.score[j];
+    this.stamp[i] = this.stamp[j];
+    this.node[i] = this.node[j];
+    this.score[j] = s;
+    this.stamp[j] = t;
+    this.node[j] = n;
+  }
+  push(n: number, score: number, stamp: number): void {
+    this.score.push(score);
+    this.stamp.push(stamp);
+    this.node.push(n);
+    for (let i = this.node.length - 1; i > 0; ) {
+      const p = (i - 1) >> 1;
+      if (!this.less(i, p)) break;
+      this.swap(i, p);
+      i = p;
+    }
+  }
+  pop(): [number, number, number] {
+    if (!this.node.length) throw new Error('empty heap');
+    const top: [number, number, number] = [this.node[0], this.score[0], this.stamp[0]];
+    const last = this.node.length - 1;
+    this.swap(0, last);
+    this.score.pop();
+    this.stamp.pop();
+    this.node.pop();
+    for (let i = 0; ; ) {
+      const l = 2 * i + 1,
+        r = l + 1;
+      let m = i;
+      if (l < last && this.less(l, m)) m = l;
+      if (r < last && this.less(r, m)) m = r;
+      if (m === i) break;
+      this.swap(i, m);
+      i = m;
+    }
+    return top;
+  }
+}
+
+class Fifo {
+  declare stamp: Int32Array;
+  declare q: number[];
+  declare at: number[];
+  declare head: number;
+  declare next: number;
+  declare size: number;
+  constructor(n: number) {
+    this.stamp = new Int32Array(n).fill(-1);
+    this.q = [];
+    this.at = [];
+    this.head = 0;
+    this.next = 0;
+    this.size = 0;
+  }
+  has(x: number): boolean {
+    return this.stamp[x] >= 0;
+  }
+  add(x: number): void {
+    if (this.stamp[x] >= 0) return;
+    this.stamp[x] = this.next;
+    this.q.push(x);
+    this.at.push(this.next++);
+    this.size++;
+  }
+  delete(x: number): boolean {
+    if (this.stamp[x] < 0) return false;
+    this.stamp[x] = -1;
+    this.size--;
+    return true;
+  }
+  first(): number {
+    while (this.head < this.q.length && this.stamp[this.q[this.head]] !== this.at[this.head]) this.head++;
+    if (this.head >= this.q.length) throw new Error('empty set');
+    if (this.head > 4096 && this.head * 2 > this.q.length) {
+      this.q.splice(0, this.head);
+      this.at.splice(0, this.head);
+      this.head = 0;
+    }
+    return this.q[this.head];
+  }
+  *[Symbol.iterator](): IterableIterator<number> {
+    if (this.q.length - this.head > 2 * this.size + 4096) {
+      const q: number[] = [],
+        at: number[] = [];
+      for (let i = this.head; i < this.q.length; i++) if (this.stamp[this.q[i]] === this.at[i]) (q.push(this.q[i]), at.push(this.at[i]));
+      this.q = q;
+      this.at = at;
+      this.head = 0;
+    }
+    for (let i = this.head; i < this.q.length; i++) if (this.stamp[this.q[i]] === this.at[i]) yield this.q[i];
   }
 }
 

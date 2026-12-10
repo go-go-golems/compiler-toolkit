@@ -178,15 +178,22 @@ function liveAcross(fn: AnyFn, calls: Set<V>): Map<V, V[]> {
     }
     return live;
   };
-  // blocks in postorder, repeated until nothing changes
-  const order = [...blocks].reverse();
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const b of order) {
-      const now = scan(b, null);
-      const old = liveIn.get(b)!;
-      if (now.size !== old.size || [...now].some(x => !old.has(x))) (liveIn.set(b, now), (changed = true));
-    }
+  // a worklist of blocks, last first; a block whose live-in grew queues its predecessors again (M4: not every block
+  // per round until nothing changes)
+  const work = [...blocks].reverse();
+  const queued = new Set(work);
+  for (let i = 0; i < work.length; i++) {
+    const b = work[i];
+    queued.delete(b);
+    const now = scan(b, null);
+    const old = liveIn.get(b)!;
+    if (now.size === old.size && [...now].every(x => old.has(x))) continue;
+    liveIn.set(b, now);
+    for (const p of b.preds as AnyBlock[])
+      if (!queued.has(p)) {
+        queued.add(p);
+        work.push(p);
+      }
   }
   const out = new Map<V, V[]>();
   for (const b of blocks) scan(b, out);
@@ -421,7 +428,19 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
  */
 function repairUses(fn: AnyFn, reloads: Map<V, V[]>): void {
   const s = SsaBuilder.updater(fn);
-  const pos = (v: V): number => (v.kind === 'arg' || !v.block ? -1 : ((v.block as AnyBlock).values() as V[]).indexOf(v));
+  // a value's place in its block, from a map made once per block (M4: not an indexOf per query). The repair adds only
+  // block parameters, which come first: the order of the other values does not change.
+  const at = new Map<V, number>();
+  const indexed = new Set<AnyBlock>();
+  const pos = (v: V): number => {
+    if (v.kind === 'arg' || !v.block) return -1;
+    const b = v.block as AnyBlock;
+    if (!indexed.has(b)) {
+      indexed.add(b);
+      (b.values() as V[]).forEach((x, i) => at.set(x, i));
+    }
+    return at.get(v)!;
+  };
   for (const [x, rs] of reloads) {
     const ty = (x.type === 'ptr' ? 'ptr' : x.type) as 'i32' | 'i64' | 'ptr';
     const k = s.addVar(ty as never);

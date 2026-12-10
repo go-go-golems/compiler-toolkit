@@ -1,0 +1,194 @@
+{
+ "program": "react",
+ "ics": true,
+ "host": "linux-x64",
+ "midFunctions": 662,
+ "wholeValues": 457861,
+ "midValues": 420398,
+ "machineFunctions": 662,
+ "machineValues": 402606,
+ "asmBytes": 15353783,
+ "soBytes": null,
+ "stages": {
+  "capture": 387,
+  "translate": 523,
+  "compileWhole": 9921,
+  "optimizeMid": 18297,
+  "compileMid": 59617
+ },
+ "compileMidLaps": {
+  "legalize": 5199,
+  "hoist": 173,
+  "vectorize": 403,
+  "unroll": 360,
+  "retdup": 45,
+  "select": 3738,
+  "allocate+emit": 48136
+ },
+ "backendTotals": {
+  "x64.findFn": 20,
+  "x64.splitCriticalEdges": 147,
+  "x64.pinPays": 172,
+  "x64.splitEntry": 28,
+  "ra.tieOperands": 141,
+  "ra.pruneParams": 172,
+  "ra.round.nodes+instrs": 2465,
+  "ra.liveness": 1092,
+  "ra.build": 5529,
+  "#moves": 452121,
+  "#moveRelated.scan": 5042578,
+  "ra.first(Set)": 1869,
+  "#adjacent.scan": 132105962,
+  "ra.wl.simplify": 5789,
+  "#coalesce.calls": 3400716,
+  "#getAlias.steps": 4118969,
+  "ra.wl.coalesce": 22051,
+  "#combine.moveListCopy": 541314,
+  "#nodeMoves.scan": 13305718,
+  "ra.wl.freeze": 118,
+  "ra.wl.selectSpill": 1003,
+  "#nodeMoves.scan.precolored": 256600469,
+  "ra.worklists": 29819,
+  "ra.assignColors": 1356,
+  "#spillNode.blockValues": 9983105,
+  "ra.spill.node": 474,
+  "ra.spillRewrite": 5895,
+  "ra.commit": 106,
+  "x64.allocate": 45498,
+  "x64.coalesceSlots": 526,
+  "x64.emitFunction": 1188,
+  "ra.spill.param.reloads": 154,
+  "#spillParam.blocks": 15799822,
+  "#spillParam.calls": 7955,
+  "ra.spill.param.edgeScan+stores": 5138,
+  "ra.spill.nodeWithParam": 5308,
+  "ra.spill.remat": 29,
+  "#paramSpillable.blocks": 40024,
+  "ra.spill.relieve": 54
+ },
+ "passes": [
+  {
+   "name": "allocate+emit",
+   "runs": 1,
+   "self": 48136,
+   "ms": 48136
+  },
+  {
+   "name": "legalize-mid",
+   "runs": 662,
+   "self": 5183,
+   "ms": 5183
+  },
+  {
+   "name": "select-x64",
+   "runs": 1,
+   "self": 3285,
+   "ms": 3285
+  },
+  {
+   "name": "vectorize-loops",
+   "runs": 662,
+   "self": 386,
+   "ms": 386
+  },
+  {
+   "name": "unroll-loops",
+   "runs": 662,
+   "self": 344,
+   "ms": 344
+  },
+  {
+   "name": "dce",
+   "runs": 662,
+   "self": 160,
+   "ms": 160
+  },
+  {
+   "name": "hoist-v128-constants",
+   "runs": 662,
+   "self": 158,
+   "ms": 158
+  },
+  {
+   "name": "fold-loads",
+   "runs": 662,
+   "self": 142,
+   "ms": 142
+  },
+  {
+   "name": "retdup",
+   "runs": 1,
+   "self": 45,
+   "ms": 45
+  }
+ ],
+ "optPasses": [
+  {
+   "name": "simplify",
+   "runs": 1329,
+   "self": 10782,
+   "ms": 10782
+  },
+  {
+   "name": "gvn",
+   "runs": 790,
+   "self": 5408,
+   "ms": 5408
+  },
+  {
+   "name": "inline",
+   "runs": 1,
+   "self": 399,
+   "ms": 9661
+  },
+  {
+   "name": "licm",
+   "runs": 662,
+   "self": 261,
+   "ms": 261
+  },
+  {
+   "name": "unswitch",
+   "runs": 662,
+   "self": 133,
+   "ms": 133
+  },
+  {
+   "name": "sr",
+   "runs": 662,
+   "self": 123,
+   "ms": 123
+  },
+  {
+   "name": "tre",
+   "runs": 662,
+   "self": 39,
+   "ms": 39
+  },
+  {
+   "name": "idiom",
+   "runs": 662,
+   "self": 1,
+   "ms": 1
+  },
+  {
+   "name": "promote",
+   "runs": 662,
+   "self": 1,
+   "ms": 1
+  }
+ ]
+}
+{"name":"pushStartInstance#direct","values":49872,"blocks":3807,"x64.splitCriticalEdges":31.26,"x64.pinPays":17.66,"x64.splitEntry":2.76,"ra.tieOperands":10.86,"ra.pruneParams":32.6,"ra.round.nodes+instrs":461.52,"ra.liveness":247.51,"ra.build":931.94,"#moves":72028,"#moveRelated.scan":570914,"ra.first(Set)":619.85,"#adjacent.scan":31977944,"ra.wl.simplify":1932.41,"#nodeMoves.scan":2092518,"#nodeMoves.scan.precolored":102804336,"#coalesce.calls":1213598,"#getAlias.steps":707427,"ra.wl.coalesce":8411.77,"#combine.moveListCopy":86016,"ra.wl.freeze":26.39,"ra.wl.selectSpill":178.75,"ra.worklists":10811.36,"ra.assignColors":192.83,"rounds":4,"nodes":27008,"edges":155801,"ra.spill.param.reloads":18.77,"#spillParam.blocks":4174921,"#spillParam.calls":907,"ra.spill.param.edgeScan+stores":1575.36,"ra.spill.nodeWithParam":1599.38,"#spillNode.blockValues":56614,"ra.spill.node":27.04,"ra.spill.remat":5.52,"ra.spillRewrite":1636.69,"spilledNodes":2160,"ra.commit":24.97,"x64.allocate":14103.04,"valuesAfter":60630,"x64.coalesceSlots":48.86,"x64.emitFunction":97.35,"x64.findFn":0.04}
+{"name":"renderElement#direct","values":36824,"blocks":2887,"x64.splitCriticalEdges":13.01,"x64.pinPays":14.34,"x64.splitEntry":1.51,"ra.tieOperands":8.55,"ra.pruneParams":27.89,"ra.round.nodes+instrs":336.78,"ra.liveness":142.74,"ra.build":765.39,"#moves":59051,"#moveRelated.scan":462043,"ra.first(Set)":435.52,"#adjacent.scan":26616641,"#nodeMoves.scan":1670064,"#nodeMoves.scan.precolored":46445992,"ra.wl.simplify":1222.11,"#coalesce.calls":649372,"#getAlias.steps":620348,"ra.wl.coalesce":3829.22,"#combine.moveListCopy":58747,"ra.wl.freeze":18.43,"ra.wl.selectSpill":240.8,"ra.worklists":5435.61,"ra.assignColors":192.83,"rounds":4,"nodes":39427,"edges":168080,"ra.spill.param.reloads":25.49,"#spillParam.blocks":4494670,"#spillParam.calls":1315,"ra.spill.param.edgeScan+stores":1283.48,"ra.spill.nodeWithParam":1305.1,"#spillNode.blockValues":74470,"ra.spill.node":168.53,"ra.spill.remat":2.25,"ra.spillRewrite":1516.98,"spilledNodes":2591,"#paramSpillable.blocks":23926,"ra.spill.relieve":35.72,"ra.commit":9.63,"x64.allocate":8293.98,"valuesAfter":65764,"x64.coalesceSlots":67.31,"x64.emitFunction":78.92,"x64.findFn":0.04}
+{"name":"../../home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/ctk-js-ladder-b015f933e5f6/node_modules/react-dom/cjs/react-dom-server-legacy.node.production.js#direct","values":25718,"blocks":1123,"x64.splitCriticalEdges":3.26,"x64.pinPays":9.38,"x64.splitEntry":0.64,"ra.tieOperands":4.81,"ra.pruneParams":10.1,"ra.round.nodes+instrs":199.8,"ra.liveness":53.88,"ra.build":434.74,"#moves":29855,"#moveRelated.scan":209609,"ra.first(Set)":80.02,"#adjacent.scan":4144467,"ra.wl.simplify":754.56,"#nodeMoves.scan":412786,"#nodeMoves.scan.precolored":38295606,"#coalesce.calls":84461,"#getAlias.steps":251623,"ra.wl.coalesce":1583.46,"#combine.moveListCopy":32274,"ra.wl.freeze":4.36,"ra.wl.selectSpill":164.07,"ra.worklists":2545.53,"ra.assignColors":128.38,"rounds":4,"nodes":16178,"edges":121065,"#spillNode.blockValues":9629320,"ra.spill.node":62.88,"ra.spill.param.reloads":16.12,"#spillParam.blocks":897342,"#spillParam.calls":694,"ra.spill.param.edgeScan+stores":390.4,"ra.spill.nodeWithParam":409.89,"ra.spill.remat":9.19,"ra.spillRewrite":486.75,"spilledNodes":2991,"ra.commit":3.01,"x64.allocate":3813.24,"valuesAfter":35160,"x64.coalesceSlots":35.69,"x64.emitFunction":44.34,"x64.findFn":0.03}
+{"name":"flushCompletedQueues#direct","values":20908,"blocks":2381,"x64.splitCriticalEdges":16.89,"x64.pinPays":14.57,"x64.splitEntry":1.81,"ra.tieOperands":6.44,"ra.pruneParams":9.92,"ra.round.nodes+instrs":143.73,"ra.liveness":75.81,"ra.build":244.93,"#moves":32921,"#moveRelated.scan":1355064,"ra.first(Set)":188.61,"#adjacent.scan":15185207,"ra.wl.simplify":418.56,"#nodeMoves.scan":1225552,"#nodeMoves.scan.precolored":29480693,"#coalesce.calls":474637,"#getAlias.steps":379322,"ra.wl.coalesce":2415.68,"#combine.moveListCopy":54306,"ra.wl.freeze":9.31,"ra.wl.selectSpill":3.09,"ra.worklists":2919.86,"ra.assignColors":43.99,"rounds":3,"nodes":12535,"edges":45024,"ra.spill.param.reloads":2.63,"#spillParam.blocks":307528,"#spillParam.calls":104,"ra.spill.param.edgeScan+stores":96.86,"ra.spill.nodeWithParam":99.99,"#spillNode.blockValues":1002,"ra.spill.node":1.47,"ra.spill.remat":0.64,"ra.spillRewrite":102.6,"spilledNodes":180,"ra.commit":2.18,"x64.allocate":3473.73,"valuesAfter":23870,"x64.coalesceSlots":18.96,"x64.emitFunction":82.71,"x64.findFn":0.06}
+{"name":"createRenderState#direct","values":17882,"blocks":1175,"x64.splitCriticalEdges":3,"x64.pinPays":4.63,"x64.splitEntry":0.48,"ra.tieOperands":3.15,"ra.pruneParams":11.82,"ra.round.nodes+instrs":178.6,"ra.liveness":45.03,"ra.build":1155.58,"#moves":24771,"#moveRelated.scan":162383,"ra.first(Set)":158.65,"#adjacent.scan":6788142,"ra.wl.simplify":348.4,"#nodeMoves.scan":590357,"#nodeMoves.scan.precolored":5452348,"#coalesce.calls":108120,"#getAlias.steps":395555,"ra.wl.coalesce":651.78,"#combine.moveListCopy":26646,"ra.wl.freeze":6.65,"ra.wl.selectSpill":158.11,"ra.worklists":1213.22,"ra.assignColors":130.81,"rounds":4,"nodes":22064,"edges":133740,"ra.spill.param.reloads":26.57,"#spillParam.blocks":2089400,"#spillParam.calls":1550,"ra.spill.param.edgeScan+stores":653.55,"ra.spill.nodeWithParam":684.18,"#spillNode.blockValues":68530,"ra.spill.node":70.9,"ra.spill.remat":0.92,"ra.spillRewrite":768.3,"spilledNodes":2770,"#paramSpillable.blocks":4044,"ra.spill.relieve":8.32,"ra.commit":3.1,"x64.allocate":3464.68,"valuesAfter":36169,"x64.coalesceSlots":41.32,"x64.emitFunction":46.24,"x64.findFn":0.08}
+{"name":"retryNode#direct","values":20732,"blocks":1441,"x64.splitCriticalEdges":4.83,"x64.pinPays":4.71,"x64.splitEntry":0.68,"ra.tieOperands":3.6,"ra.pruneParams":13.65,"ra.round.nodes+instrs":168.72,"ra.liveness":69.59,"ra.build":396.1,"#moves":33099,"#moveRelated.scan":285778,"ra.first(Set)":136.35,"#adjacent.scan":10719624,"ra.wl.simplify":329.16,"#nodeMoves.scan":997673,"#nodeMoves.scan.precolored":8650994,"#coalesce.calls":175502,"#getAlias.steps":324159,"ra.wl.coalesce":1080,"#combine.moveListCopy":29853,"ra.wl.freeze":9.98,"ra.wl.selectSpill":151.41,"ra.worklists":1644.5,"ra.assignColors":177.2,"rounds":4,"nodes":25265,"edges":133139,"ra.spill.param.reloads":19.45,"#spillParam.blocks":2273040,"#spillParam.calls":1320,"ra.spill.param.edgeScan+stores":619.84,"ra.spill.nodeWithParam":639.56,"#spillNode.blockValues":94422,"ra.spill.node":97.27,"ra.spill.remat":1.21,"ra.spillRewrite":751.78,"spilledNodes":2741,"#paramSpillable.blocks":12054,"ra.spill.relieve":9.85,"ra.commit":7.87,"x64.allocate":3163.5,"valuesAfter":42204,"x64.coalesceSlots":96.31,"x64.emitFunction":63.59,"x64.findFn":0.04}
+{"name":"performWork#direct","values":14620,"blocks":1212,"x64.splitCriticalEdges":5.21,"x64.pinPays":4.83,"x64.splitEntry":0.63,"ra.tieOperands":2.96,"ra.pruneParams":10.54,"ra.round.nodes+instrs":104.94,"ra.liveness":57.42,"ra.build":232.29,"#moves":33609,"#moveRelated.scan":707835,"ra.first(Set)":113.15,"#adjacent.scan":12416506,"ra.wl.simplify":199.48,"#nodeMoves.scan":2726417,"#coalesce.calls":256769,"#getAlias.steps":311990,"ra.wl.coalesce":1445.34,"#combine.moveListCopy":41908,"#nodeMoves.scan.precolored":8827249,"ra.wl.freeze":16.57,"ra.wl.selectSpill":53.88,"ra.worklists":1767.27,"ra.assignColors":65.57,"rounds":4,"nodes":9859,"edges":69597,"#spillNode.blockValues":9336,"ra.spill.node":5.26,"ra.spill.param.reloads":7.18,"#spillParam.blocks":637550,"#spillParam.calls":410,"ra.spill.param.edgeScan+stores":188.15,"ra.spill.nodeWithParam":196.59,"ra.spill.remat":4.51,"ra.spillRewrite":207.78,"spilledNodes":750,"ra.commit":1.82,"x64.allocate":2393.27,"valuesAfter":18812,"x64.coalesceSlots":16.78,"x64.emitFunction":36.99,"x64.findFn":0.04}
+{"name":"../../home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/ctk-js-ladder-b015f933e5f6/node_modules/react/cjs/react.production.js#direct","values":10802,"blocks":874,"x64.splitCriticalEdges":3.86,"x64.pinPays":8.28,"x64.splitEntry":0.65,"ra.tieOperands":4.8,"ra.pruneParams":6.29,"ra.round.nodes+instrs":70.61,"ra.liveness":27.87,"ra.build":108.88,"#moves":11958,"#moveRelated.scan":66380,"ra.first(Set)":16.67,"#adjacent.scan":1856049,"ra.wl.simplify":121.58,"#nodeMoves.scan":209363,"#nodeMoves.scan.precolored":4715033,"#coalesce.calls":38700,"#getAlias.steps":60214,"ra.wl.coalesce":296.03,"#combine.moveListCopy":10480,"ra.wl.freeze":3.31,"ra.wl.selectSpill":12.94,"ra.worklists":446.74,"ra.assignColors":47.14,"rounds":3,"nodes":6852,"edges":43423,"#spillNode.blockValues":11237,"ra.spill.node":5.72,"ra.spill.param.reloads":6.12,"#spillParam.blocks":259844,"#spillParam.calls":263,"ra.spill.param.edgeScan+stores":107.85,"ra.spill.nodeWithParam":115.03,"ra.spill.remat":0.53,"ra.spillRewrite":122.08,"spilledNodes":457,"ra.commit":1.26,"x64.allocate":807.89,"valuesAfter":13517,"x64.coalesceSlots":16.43,"x64.emitFunction":29.62,"x64.findFn":0.05}
+{"name":"safelyEmitEarlyPreloads#direct","values":6359,"blocks":539,"x64.splitCriticalEdges":2.12,"x64.pinPays":3.56,"x64.splitEntry":0.44,"ra.tieOperands":2.15,"ra.pruneParams":3.79,"ra.round.nodes+instrs":33.54,"ra.liveness":20.53,"ra.build":78.18,"#moves":9396,"#moveRelated.scan":116098,"ra.first(Set)":15.74,"#adjacent.scan":3833421,"ra.wl.simplify":52.48,"#nodeMoves.scan":380459,"#nodeMoves.scan.precolored":1750670,"#coalesce.calls":60548,"#getAlias.steps":90586,"ra.wl.coalesce":310.26,"#combine.moveListCopy":10194,"ra.wl.freeze":3.03,"ra.wl.selectSpill":10.3,"ra.worklists":389.39,"ra.assignColors":19.36,"rounds":3,"nodes":4528,"edges":33483,"#spillNode.blockValues":5712,"ra.spill.node":2.11,"ra.spill.param.reloads":4.91,"#spillParam.blocks":207320,"#spillParam.calls":292,"ra.spill.param.edgeScan+stores":59,"ra.spill.nodeWithParam":64.67,"ra.spill.remat":0.48,"ra.spillRewrite":67.92,"spilledNodes":432,"ra.commit":1,"x64.allocate":595.4,"valuesAfter":8685,"x64.coalesceSlots":6.43,"x64.emitFunction":10.48,"x64.findFn":0.04}
+{"name":"renderNode#direct","values":5999,"blocks":535,"x64.splitCriticalEdges":1.4,"x64.pinPays":1.79,"x64.splitEntry":0.27,"ra.tieOperands":1.48,"ra.pruneParams":3.7,"ra.round.nodes+instrs":41.96,"ra.liveness":19.14,"ra.build":82.75,"#moves":9855,"#moveRelated.scan":75062,"ra.first(Set)":15.09,"#adjacent.scan":2033966,"ra.wl.simplify":58.88,"#nodeMoves.scan":310151,"#coalesce.calls":38683,"#getAlias.steps":60255,"ra.wl.coalesce":235.29,"#combine.moveListCopy":9375,"#nodeMoves.scan.precolored":2009720,"ra.wl.freeze":2.89,"ra.wl.selectSpill":7.92,"ra.worklists":317.03,"ra.assignColors":33.1,"rounds":4,"nodes":4005,"edges":26654,"#spillNode.blockValues":3133,"ra.spill.node":2.61,"ra.spill.param.reloads":4.29,"#spillParam.blocks":99593,"#spillParam.calls":163,"ra.spill.param.edgeScan+stores":44.15,"ra.spill.nodeWithParam":48.93,"ra.spill.remat":0.51,"ra.spillRewrite":52.53,"spilledNodes":270,"ra.commit":0.89,"x64.allocate":533.52,"valuesAfter":7788,"x64.coalesceSlots":6.1,"x64.emitFunction":11.43,"x64.findFn":0.04}
+{"name":"renderChildrenArray#direct","values":5273,"blocks":524,"x64.splitCriticalEdges":1.61,"x64.pinPays":1.58,"x64.splitEntry":0.24,"ra.tieOperands":1.55,"ra.pruneParams":3.84,"ra.round.nodes+instrs":36.25,"ra.liveness":26.11,"ra.build":84.67,"#moves":10867,"#moveRelated.scan":123821,"ra.first(Set)":17.05,"#adjacent.scan":2216745,"ra.wl.simplify":48.41,"#nodeMoves.scan":449802,"#nodeMoves.scan.precolored":1649226,"#coalesce.calls":50159,"#getAlias.steps":85404,"ra.wl.coalesce":270.77,"#combine.moveListCopy":14433,"ra.wl.freeze":3.38,"ra.wl.selectSpill":2.69,"ra.worklists":343.15,"ra.assignColors":23,"rounds":4,"nodes":3543,"edges":22522,"ra.spill.param.reloads":2.01,"#spillParam.blocks":64575,"#spillParam.calls":105,"ra.spill.param.edgeScan+stores":19.69,"ra.spill.nodeWithParam":21.98,"#spillNode.blockValues":1972,"ra.spill.node":1.55,"ra.spill.remat":0.5,"ra.spillRewrite":24.38,"spilledNodes":187,"ra.commit":0.71,"x64.allocate":517.64,"valuesAfter":6473,"x64.coalesceSlots":5.27,"x64.emitFunction":11.79,"x64.findFn":0.04}
+{"name":"FormatRaw","values":5078,"blocks":460,"x64.splitCriticalEdges":2.21,"x64.pinPays":2.5,"x64.splitEntry":0.35,"ra.tieOperands":1.37,"ra.pruneParams":1.17,"ra.round.nodes+instrs":20.45,"ra.liveness":11.99,"ra.build":41.96,"#moves":3366,"#moveRelated.scan":17580,"ra.first(Set)":4.89,"#adjacent.scan":2966785,"ra.wl.simplify":17.33,"#nodeMoves.scan":121753,"#nodeMoves.scan.precolored":604470,"#coalesce.calls":17384,"#getAlias.steps":13970,"ra.wl.coalesce":254.56,"#combine.moveListCopy":3318,"ra.wl.freeze":1.2,"ra.wl.selectSpill":0.38,"ra.worklists":278.89,"ra.assignColors":8.17,"rounds":2,"nodes":2383,"edges":16397,"#spillNode.blockValues":285,"ra.spill.node":0.53,"ra.spill.remat":0.41,"ra.spill.param.reloads":0.02,"#spillParam.blocks":1088,"#spillParam.calls":2,"ra.spill.param.edgeScan+stores":1.03,"ra.spill.nodeWithParam":1.07,"ra.spillRewrite":2.19,"spilledNodes":9,"ra.commit":0.56,"x64.allocate":354.83,"valuesAfter":5278,"x64.coalesceSlots":2.88,"x64.emitFunction":12.93,"x64.findFn":0.02}
+node --conditions=ctk-source --stack-size=4000 01-native-compile-phases.ts     111.35s user 2.90s system 127% cpu 1:29.79 total

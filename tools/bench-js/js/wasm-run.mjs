@@ -1,6 +1,7 @@
 // wasm-run.mjs — the `ours-wasm` build of a JS workload (../js.ts): `node wasm-run.mjs PROGRAM.wasm` runs the whole
 // program's module (a WASI command) on node's WebAssembly engine. On standard error `run_ns <ns>`: the time of the
-// module's compilation, instantiation and run, without node's own startup.
+// module's compilation, instantiation and run, without node's own startup; `gc <n>`: the collections the run made (the
+// module's exported gc_count, CTK-JS-016).
 //
 // A whole program imports two WASI functions (apps/js's whole.ts), fd_write and clock_time_get (Date, since CTK-JS-004),
 // so they are here, in JavaScript, reading the memory afresh at each call. Not node:wasi: under node 22.23.5, pinned to one CPU as timed runs are, node:wasi
@@ -35,3 +36,4 @@ const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), { wasi_
 memory = instance.exports.memory;
 instance.exports._start();
 process.stderr.write(`run_ns ${process.hrtime.bigint() - t0}\n`);
+if (instance.exports.gc_count) process.stderr.write(`gc ${instance.exports.gc_count.value}\n`);

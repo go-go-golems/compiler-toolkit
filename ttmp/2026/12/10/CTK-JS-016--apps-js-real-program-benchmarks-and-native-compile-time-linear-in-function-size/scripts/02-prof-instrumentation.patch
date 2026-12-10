@@ -1,0 +1,271 @@
+diff --git a/packages/backend/src/common/prof.ts b/packages/backend/src/common/prof.ts
+new file mode 100644
+index 0000000..cf73d36
+--- /dev/null
++++ b/packages/backend/src/common/prof.ts
+@@ -0,0 +1,27 @@
++// prof.ts — SCRATCH (CTK-JS-016 design measurements, never committed): per-function and total milliseconds of the
++// native backend's steps, into globalThis.__ctkProf when a measuring script installed one.
++type Rec = Record<string, number>;
++interface Prof { total: Rec; cur: Rec | null; fns: { name: string; rec: Rec }[] }
++const G = globalThis as unknown as { __ctkProf?: Prof; performance: { now(): number } };
++export const pnow = (): number => G.performance.now();
++export function padd(k: string, ms: number): void {
++  const p = G.__ctkProf;
++  if (!p) return;
++  p.total[k] = (p.total[k] ?? 0) + ms;
++  if (p.cur) p.cur[k] = (p.cur[k] ?? 0) + ms;
++}
++export function ptime<T>(k: string, f: () => T): T {
++  if (!G.__ctkProf) return f();
++  const t = pnow();
++  try { return f(); } finally { padd(k, pnow() - t); }
++}
++export function pbegin(name: string): void {
++  const p = G.__ctkProf;
++  if (!p) return;
++  p.cur = {};
++  p.fns.push({ name, rec: p.cur });
++}
++export function pset(k: string, n: number): void {
++  const p = G.__ctkProf;
++  if (p?.cur) p.cur[k] = n;
++}
+diff --git a/packages/backend/src/common/regalloc.ts b/packages/backend/src/common/regalloc.ts
+index f3362e2..7089983 100644
+--- a/packages/backend/src/common/regalloc.ts
++++ b/packages/backend/src/common/regalloc.ts
+@@ -40,6 +40,7 @@
+ import { tk } from '@go-go-golems/compiler-toolkit';
+ import type { AnyBuilder, AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
+ import type { Target } from './target.ts';
++import { padd, pnow, pset, ptime } from './prof.ts';
+ 
+ type AnyFn = Fn<any>;
+ type AnyBlock = Block<any>;
+@@ -146,7 +147,7 @@ function rematNode(fn: AnyFn, t: Target, w: AnyValue): void {
+ 
+ /** Allocate registers for one function of a machine IR; sets tk.regs for every value with a register class. */
+ export function allocate(fn: AnyFn, t: Target): Allocation {
+-  tieOperands(fn, t);
++  ptime('ra.tieOperands', () => tieOperands(fn, t));
+   let slots = 0;
+   let spilled = 0;
+   let rematerialized = 0;
+@@ -156,17 +157,21 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
+     // that ends dead, as translation or spilling leaves) are removed. A round sees them as never live: it may give two
+     // of one block one register, which the emitters, copying into every parameter that has a use, write twice; and a
+     // spilled loop parameter that its back edge passes on unchanged would be spilled again every round.
+-    pruneParams(fn);
+-    const r = new Round(fn, t);
++    ptime('ra.pruneParams', () => pruneParams(fn));
++    const r = ptime('ra.round.nodes+instrs', () => new Round(fn, t));
+     r.run();
++    pset('rounds', round);
++    pset('nodes', r.nodeClass.length);
++    if (round === 1) pset('edges', r.adjSet.size / 2);
+     if (!r.spilledNodes.size && !r.stuck.size) {
+-      r.commit();
++      ptime('ra.commit', () => r.commit());
+       return { slots, rounds: round, spilled, coalesced: r.coalescedMoves.size, moves: r.moves.length, rematerialized };
+     }
+     // the parameters spilled in this round, so that none is spilled twice
++    const tsp = pnow();
+     const params = new Set<AnyValue>();
+     if (r.stuck.size) {
+-      const relief = relieve(fn, t, r, () => slots++, params);
++      const relief = ptime('ra.spill.relieve', () => relieve(fn, t, r, () => slots++, params));
+       if (!relief.changes) {
+         const n = first(r.stuck);
+         throw new Error(`${fn.name}: no register left for a value that cannot be spilled (${r.nodeValues[n].map(v => v.ref).join(', ')})`);
+@@ -175,13 +180,15 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
+     }
+     for (const n of r.spilledNodes) {
+       if (rematerializable(t, r.nodeValues[n])) {
+-        rematNode(fn, t, r.nodeValues[n][0]);
++        ptime('ra.spill.remat', () => rematNode(fn, t, r.nodeValues[n][0]));
+         rematerialized++;
+         continue;
+       }
+-      spillNode(fn, t, r.nodeValues[n], slots++, params);
++      ptime(r.nodeValues[n].some(v => v.kind === 'arg') ? 'ra.spill.nodeWithParam' : 'ra.spill.node', () => spillNode(fn, t, r.nodeValues[n], slots++, params));
+       spilled += r.nodeValues[n].length;
+     }
++    padd('ra.spillRewrite', pnow() - tsp);
++    pset('spilledNodes', spilled);
+   }
+ }
+ 
+@@ -242,6 +249,7 @@ function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, para
+     if (!w.uses.some((u: AnyValue) => !set.has(u) && registerReads(u, w, deadParam).length)) continue;
+     const blk = w.block!;
+     const vals = blk.values() as AnyValue[];
++    padd('#spillNode.blockValues', vals.length);
+     const st = store(fn, t, vals[vals.indexOf(w) + 1], w, slot);
+     NO_SPILL.set(w, true);
+     reloadUses(fn, t, w, slot, cls, new Set([...set, st]), deadParam);
+@@ -252,6 +260,7 @@ function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, para
+ function paramSpillable(fn: AnyFn, p: AnyValue): boolean {
+   const B = p.block!;
+   const i = (B.params as AnyValue[]).indexOf(p);
++  padd('#paramSpillable.blocks', fn.blocks.length);
+   for (const b of fn.blocks) {
+     const term = b.terminator as AnyValue | null;
+     if (!term || !term.targets || (term.targets as AnyBlock[]).length < 2) continue;
+@@ -267,7 +276,10 @@ function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string
+   const B = p.block!;
+   const i = (B.params as AnyValue[]).indexOf(p);
+   const dead = (q: AnyValue) => q === p || deadParam(q);
+-  reloadUses(fn, t, p, slot, cls, new Set(), dead);
++  ptime('ra.spill.param.reloads', () => reloadUses(fn, t, p, slot, cls, new Set(), dead));
++  padd('#spillParam.blocks', fn.blocks.length);
++  padd('#spillParam.calls', 1);
++  const tb = pnow();
+   for (const b of fn.blocks) {
+     const term = b.terminator as AnyValue | null;
+     if (!term || !term.targets) continue;
+@@ -282,6 +294,7 @@ function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string
+       store(fn, t, term, x, slot);
+     }
+   }
++  padd('ra.spill.param.edgeScan+stores', pnow() - tb);
+ }
+ 
+ type Edge = { block: AnyBlock; args: AnyValue[] };
+@@ -637,7 +650,7 @@ class Round {
+       this.moveList[d].add(m);
+       this.moveList[s].add(m);
+     };
+-    const liveOut = this.liveness();
++    const liveOut = ptime('ra.liveness', () => this.liveness());
+     this.blocks.forEach((b, bi) => {
+       const w = 10 ** Math.min(b.depth, 6);
+       const live = new Set(liveOut[bi]);
+@@ -671,8 +684,10 @@ class Round {
+   }
+ 
+   run(): void {
+-    this.build();
++    ptime('ra.build', () => this.build());
++    const tw = pnow();
+     const N = this.nodeClass.length;
++    padd('#moves', this.moves.length);
+     this.worklistMoves = new Set(this.moves.map((_, i) => i));
+     this.activeMoves = new Set();
+     this.coalescedMoves = new Set();
+@@ -696,26 +711,30 @@ class Round {
+       else this.simplifyWorklist.add(n);
+     }
+     for (;;) {
+-      if (this.simplifyWorklist.size) this.simplify();
+-      else if (this.worklistMoves.size) this.coalesce();
+-      else if (this.freezeWorklist.size) this.freeze();
+-      else if (this.spillWorklist.size) this.selectSpill();
++      if (this.simplifyWorklist.size) ptime('ra.wl.simplify', () => this.simplify());
++      else if (this.worklistMoves.size) ptime('ra.wl.coalesce', () => this.coalesce());
++      else if (this.freezeWorklist.size) ptime('ra.wl.freeze', () => this.freeze());
++      else if (this.spillWorklist.size) ptime('ra.wl.selectSpill', () => this.selectSpill());
+       else break;
+     }
+-    this.assignColors();
++    padd('ra.worklists', pnow() - tw);
++    ptime('ra.assignColors', () => this.assignColors());
+   }
+ 
+   adjacent(n: number): number[] {
++    padd('#adjacent.scan', this.adjList[n].size);
+     const out: number[] = [];
+     for (const m of this.adjList[n]) if (!this.onStack.has(m) && !this.coalescedNodes.has(m)) out.push(m);
+     return out;
+   }
+   nodeMoves(n: number): number[] {
++    padd(this.isPre(n) ? '#nodeMoves.scan.precolored' : '#nodeMoves.scan', this.moveList[n].size);
+     const out: number[] = [];
+     for (const m of this.moveList[n]) if (this.activeMoves.has(m) || this.worklistMoves.has(m)) out.push(m);
+     return out;
+   }
+   moveRelated(n: number): boolean {
++    padd(this.isPre(n) ? '#moveRelated.scan.precolored' : '#moveRelated.scan', this.moveList[n].size);
+     for (const m of this.moveList[n]) if (this.activeMoves.has(m) || this.worklistMoves.has(m)) return true;
+     return false;
+   }
+@@ -746,7 +765,9 @@ class Round {
+         }
+   }
+   getAlias(n: number): number {
+-    while (this.coalescedNodes.has(n)) n = this.alias[n];
++    let steps = 0;
++    while (this.coalescedNodes.has(n)) (n = this.alias[n]), steps++;
++    padd('#getAlias.steps', steps);
+     return n;
+   }
+   addWorkList(u: number): void {
+@@ -764,6 +785,7 @@ class Round {
+     return k < kk;
+   }
+   coalesce(): void {
++    padd('#coalesce.calls', 1);
+     const m = first(this.worklistMoves);
+     this.worklistMoves.delete(m);
+     const x = this.getAlias(this.moves[m][0]),
+@@ -795,6 +817,7 @@ class Round {
+     else this.spillWorklist.delete(v);
+     this.coalescedNodes.add(v);
+     this.alias[v] = u;
++    padd('#combine.moveListCopy', this.moveList[v].size);
+     for (const m of this.moveList[v]) this.moveList[u].add(m);
+     this.noSpill[u] = this.noSpill[u] && this.noSpill[v];
+     this.remat[u] = this.remat[u] && this.remat[v];
+@@ -928,6 +951,7 @@ class Round {
+ }
+ 
+ function first<T>(s: Set<T>): T {
+-  for (const x of s) return x;
++  const t0 = pnow();
++  for (const x of s) return (padd('ra.first(Set)', pnow() - t0), x);
+   throw new Error('empty set');
+ }
+diff --git a/packages/backend/src/x64/module.ts b/packages/backend/src/x64/module.ts
+index 25816af..ee9ff77 100644
+--- a/packages/backend/src/x64/module.ts
++++ b/packages/backend/src/x64/module.ts
+@@ -10,6 +10,7 @@ import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-gole
+ import { ABI_VERSION, CTX, FUNC, tailAdapterSymbol } from '../abi.ts';
+ import type { Layout } from '../abi.ts';
+ import { allocate } from '../common/regalloc.ts';
++import { pbegin, pset, ptime } from '../common/prof.ts';
+ import type { Allocation } from '../common/regalloc.ts';
+ import { splitCriticalEdges } from '../common/edges.ts';
+ import { splitEntry } from './shrink.ts';
+@@ -220,20 +221,24 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
+   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
+   m.funcs.forEach((_, j) => {
+     const i = nIF + j;
+-    const f = x64.fns.find((g: Fn<any>) => g.meta.index === i);
++    const f = ptime('x64.findFn', () => x64.fns.find((g: Fn<any>) => g.meta.index === i));
+     if (!f) throw new Error(`no machine function for function ${i}`);
+-    splitCriticalEdges(f);
++    pbegin(f.name);
++    pset('values', f.size);
++    pset('blocks', f.blocks.length);
++    ptime('x64.splitCriticalEdges', () => splitCriticalEdges(f));
+     const n = f.size;
+-    const pinMemsize = checksInLoops(f) && pinPays(f);
+-    if (!pinMemsize) splitEntry(f);
++    const pinMemsize = ptime('x64.pinPays', () => checksInLoops(f) && pinPays(f));
++    if (!pinMemsize) ptime('x64.splitEntry', () => splitEntry(f));
+     const wide = !!f.meta.v128;
+-    const alloc = allocate(f, targetOf(pinMemsize, wide));
+-    const { slots } = coalesceSlots(f, alloc.slots);
++    const alloc = ptime('x64.allocate', () => allocate(f, targetOf(pinMemsize, wide)));
++    pset('valuesAfter', f.size);
++    const { slots } = ptime('x64.coalesceSlots', () => coalesceSlots(f, alloc.slots));
+     stats.push({ name: f.name, values: n, alloc, slots });
+     const { pre, post } = named(i);
+     const tail = tails.has(i);
+     if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
+-    const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines;
++    const body = ptime('x64.emitFunction', () => emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines);
+     text.push(...(tail ? body : [...pre, ...body, ...post]));
+   });
+ 

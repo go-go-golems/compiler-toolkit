@@ -102,15 +102,15 @@ export function coverage(part = 1, parts = 1): { int32: number; generic: number;
 /** the corpus's coverage when this test was written; a change of the corpus or of a policy changes it (CTK-JS-013:
  * numbers.js, 294/70/98 before; CTK-JS-011: its six programs, 320/77/108 before; CTK-JS-014: profiles.js; 380/90/125
  * before iterators.js read @@iterator accessors, 384/91/126 before symbols.js's borrowed @@hasInstance, 385/91/127
- * before shapes.js's inherited setter, CTK-JS-007; 386/91/127 before CTK-JS-015's fieldreps.js (8/0/1) and
- * elementkinds.js (18/4/12), 412/95/140 before its strfast.js (22/2/2); each also moves the shares) */
-export const COVERAGE = { functions: 434, int32: 97, generic: 142 };
+ * before shapes.js's inherited setter, CTK-JS-007; 386/91/127 before tofixed.js, CTK-JS-016; 390/91/127 before CTK-JS-015's
+ * fieldreps.js, elementkinds.js and strfast.js; each also moves the shares) */
+export const COVERAGE = { functions: 438, int32: 97, generic: 142 };
 /** the same, by share of the corpus (every third program from the first, second, third: generic-coverage-1…3.test.ts);
  * they add up to COVERAGE */
 export const COVERAGE_SHARES = [
-  { functions: 123, int32: 25, generic: 40 },
-  { functions: 178, int32: 49, generic: 70 },
-  { functions: 133, int32: 23, generic: 32 },
+  { functions: 124, int32: 25, generic: 40 },
+  { functions: 168, int32: 49, generic: 70 },
+  { functions: 146, int32: 23, generic: 32 },
 ];
 
 /** the test that generic versions (after mid's optimizer, or before it) give on these engines what tjs gives, for share

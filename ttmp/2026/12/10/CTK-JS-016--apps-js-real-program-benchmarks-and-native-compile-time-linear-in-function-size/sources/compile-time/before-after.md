@@ -1,0 +1,34 @@
+| program | ICs | compileWhole | optimizeMid | compileMid | allocate | legalize | total |
+|---|---|---:|---:|---:|---:|---:|---:|
+| js/richards | true | 2664 ms → 2733 ms | 3691 ms → 2976 ms | 5535 ms → 6367 ms | 2400 ms → 2836 ms | 316 ms → 286 ms | 11.9 s → 12.1 s |
+| js/richards | false | 1685 ms → 1672 ms | 2354 ms → 1853 ms | 4343 ms → 3768 ms | 1535 ms → 1205 ms | 211 ms → 147 ms | 8383 ms → 7292 ms |
+| js/deltablue | true | 2254 ms → 1914 ms | 3239 ms → 2167 ms | 5428 ms → 6003 ms | 2588 ms → 2710 ms | 253 ms → 220 ms | 10.9 s → 10.1 s |
+| js/deltablue | false | 1497 ms → 1537 ms | 2203 ms → 1695 ms | 3575 ms → 4456 ms | 1431 ms → 1138 ms | 226 ms → 136 ms | 7275 ms → 7688 ms |
+| js/navier-stokes | true | 1982 ms → 1633 ms | 2780 ms → 1852 ms | 4356 ms → 3760 ms | 1918 ms → 1289 ms | 169 ms → 150 ms | 9118 ms → 7244 ms |
+| js/navier-stokes | false | 1437 ms → 1362 ms | 2405 ms → 1663 ms | 3887 ms → 3449 ms | 1638 ms → 1215 ms | 159 ms → 217 ms | 7728 ms → 6474 ms |
+| js/splay | true | 1518 ms → 1818 ms | 1523 ms → 1265 ms | 3066 ms → 2994 ms | 1207 ms → 816 ms | 107 ms → 73 ms | 6107 ms → 6077 ms |
+| js/splay | false | 1399 ms → 1452 ms | 1428 ms → 1043 ms | 2042 ms → 1903 ms | 851 ms → 635 ms | 92 ms → 71 ms | 4869 ms → 4398 ms |
+| js/crypto | true | 94.3 s → 4599 ms | 5717 ms → 3132 ms | 62.3 s → 19.8 s | 45.2 s → 12.8 s | 12.5 s → 1772 ms | 162.4 s → 27.5 s |
+| js/crypto | false | 101.1 s → 3061 ms | 3426 ms → 2478 ms | 33.6 s → 10.5 s | 18.4 s → 5853 ms | 11.6 s → 1068 ms | 138.1 s → 16.0 s |
+| js/acorn-parse | true | 23.8 s → 6267 ms | 17.2 s → 6350 ms | 54.9 s → 19.8 s | 43.2 s → 11.3 s | 3741 ms → 782 ms | 95.9 s → 32.4 s |
+| js/acorn-parse | false | 3296 ms → 3990 ms | 3703 ms → 2699 ms | 12.0 s → 9832 ms | 4624 ms → 4844 ms | 3163 ms → 670 ms | 19.0 s → 16.5 s |
+| js/react-ssr | true | 9998 ms → 4890 ms | 13.1 s → 5247 ms | 52.0 s → 21.6 s | 40.5 s → 13.2 s | 4017 ms → 839 ms | 75.1 s → 31.7 s |
+| js/react-ssr | false | 4927 ms → 3076 ms | 4018 ms → 3747 ms | 16.0 s → 9529 ms | 7475 ms → 3809 ms | 3776 ms → 735 ms | 24.9 s → 16.4 s |
+| js/semver-many | true | 6603 ms → 2889 ms | 4612 ms → 2353 ms | 30.5 s → 10.4 s | 23.1 s → 5375 ms | 4244 ms → 407 ms | 41.8 s → 15.6 s |
+| js/semver-many | false | 1970 ms → 1857 ms | 2450 ms → 1813 ms | 13.7 s → 7082 ms | 6661 ms → 2983 ms | 3737 ms → 364 ms | 18.2 s → 10.8 s |
+| js/picomatch-many | true | 4457 ms → 3139 ms | 10.2 s → 2795 ms | 41.6 s → 11.8 s | 32.8 s → 5950 ms | 3684 ms → 419 ms | 56.3 s → 17.7 s |
+| js/picomatch-many | false | 2368 ms → 2119 ms | 3322 ms → 2879 ms | 13.1 s → 5929 ms | 6816 ms → 2569 ms | 3411 ms → 389 ms | 18.8 s → 10.9 s |
+| js/cookie-many | true | 1435 ms → 1500 ms | 2322 ms → 1616 ms | 3819 ms → 3331 ms | 1643 ms → 1134 ms | 144 ms → 140 ms | 7575 ms → 6447 ms |
+| js/cookie-many | false | 1247 ms → 1332 ms | 2100 ms → 1629 ms | 3385 ms → 3280 ms | 1430 ms → 1121 ms | 138 ms → 128 ms | 6732 ms → 6242 ms |
+| rung/react | true | 9702 ms → 4584 ms | 13.0 s → 3657 ms | 48.1 s → 18.6 s | 37.3 s → 12.3 s | 3994 ms → 825 ms | 70.8 s → 26.9 s |
+| rung/react | false | 4974 ms → 2744 ms | 3859 ms → 3190 ms | 14.5 s → 8114 ms | 7291 ms → 3560 ms | 3755 ms → 699 ms | 23.4 s → 14.0 s |
+| synthetic-64 | true | 1394 ms → 1514 ms | 1751 ms → 963 ms | 2161 ms → 1818 ms | 1017 ms → 602 ms | 83 ms → 62 ms | 5306 ms → 4295 ms |
+| synthetic-64 | false | 1236 ms → 1277 ms | 1963 ms → 881 ms | 2120 ms → 2455 ms | 902 ms → 617 ms | 74 ms → 54 ms | 5319 ms → 4613 ms |
+| synthetic-128 | true | 1503 ms → 1613 ms | 3380 ms → 1051 ms | 2747 ms → 2074 ms | 1323 ms → 740 ms | 78 ms → 61 ms | 7630 ms → 4737 ms |
+| synthetic-128 | false | 1294 ms → 1328 ms | 2057 ms → 884 ms | 2167 ms → 1795 ms | 871 ms → 578 ms | 88 ms → 57 ms | 5519 ms → 4006 ms |
+| synthetic-256 | true | 2158 ms → 1628 ms | 8944 ms → 1152 ms | 4998 ms → 3621 ms | 2624 ms → 1116 ms | 95 ms → 72 ms | 16.1 s → 6401 ms |
+| synthetic-256 | false | 1545 ms → 1626 ms | 4605 ms → 1050 ms | 3506 ms → 1995 ms | 1164 ms → 605 ms | 93 ms → 68 ms | 9656 ms → 4670 ms |
+| synthetic-512 | true | 2840 ms → 1989 ms | 36.9 s → 1549 ms | 13.8 s → 4038 ms | 7688 ms → 1654 ms | 151 ms → 105 ms | 53.6 s → 7576 ms |
+| synthetic-512 | false | 1882 ms → 2137 ms | 15.3 s → 1222 ms | 6251 ms → 2769 ms | 2049 ms → 940 ms | 133 ms → 79 ms | 23.5 s → 6127 ms |
+| synthetic-1024 | true | 5805 ms → 3339 ms | 412.4 s → 2596 ms | 55.0 s → 7277 ms | 30.4 s → 3068 ms | 309 ms → 173 ms | 473.3 s → 13.2 s |
+| synthetic-1024 | false | 3582 ms → 2693 ms | 85.1 s → 1784 ms | 21.8 s → 4012 ms | 6195 ms → 1218 ms | 261 ms → 139 ms | 110.5 s → 8488 ms |

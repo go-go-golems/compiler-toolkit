@@ -24,17 +24,18 @@ const benchSuite: Suite = {
   tiers: ALL,
 };
 
-/** tools/bench-js check (CTK-JS-008): apps/js/bench's JS kernels and the startup program at their check
- * sizes, captured under node 22.23.5 and compiled whole, on every JS build (node at three tiers, ours natively and as
- * Wasm, the ign interpreter, and ours compiled with a training run's profile, CTK-JS-014): each build's output against node's (17 workloads per build). Not `bench/js`: a `bench`
+/** tools/bench-js check --workloads kernels (CTK-JS-008): apps/js/bench's JS kernels and the startup program at their
+ * check sizes, captured under node 22.23.5 and compiled whole, on every JS build (node at three tiers, ours natively and
+ * as Wasm, the ign interpreter, and ours compiled with a training run's profile, CTK-JS-014): each build's output against
+ * node's (17 workloads per build). The real programs (CTK-JS-016) are bench-js-programs'. Not `bench/js`: a `bench`
  * pattern would take it at `test` too; it runs from `checkpoint` on (90-events.ts) */
 const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm'];
 const benchJsSuite: Suite = {
   name: 'bench-js',
   what: "tools/bench-js check: every JS kernel build's output against node 22.23.5's",
   cwd: '.',
-  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--work', '{work}'],
-  list: [...NODE, 'tools/bench-js/bench.ts', 'check', '--list-items'],
+  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'kernels', '--work', '{work}'],
+  list: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'kernels', '--list-items'],
   report: 'records',
   arch: ['x64', 'arm64'],
   jobs: 2,

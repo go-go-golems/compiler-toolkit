@@ -589,8 +589,12 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 
 ## Status
 
-Version 0.2: the API may still change between minor versions. 0.2 is 0.1 written in TypeScript, with declarations;
-the run time is unchanged. Its first real user is
+Version 0.3: the API may still change between minor versions. 0.2 is 0.1 written in TypeScript, with declarations;
+the run time is unchanged. 0.3 (CTK-JS-016) makes the queries a pass asks per value, block or edge cost no more than
+constant time: `Block.preds` kept as edges change, `dominates` in O(1), `loops` linear, use removal in O(1), and
+adds `Value.next`. What it
+breaks: **`Value.uses` is no longer in creation order, nor `Block.preds` in block order**, and `cfgRevision` no longer
+moves when only a terminator's operands or attributes change (guide sections 8 and 9). Its first real user is
 [gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32)'s Game Boy compiler, which runs on the toolkit from its
 regions' IR to RV32 machine code and gives machine code identical to its original compiler's on all 1,728 regions of
 three games. Not in the toolkit yet: SSA construction from variables, register allocation (gb-riscv32 has its own),

@@ -552,3 +552,32 @@ SIGTERM (the time limit)` to its standard error; the stress tests pass 10 minute
 Checked by hand: `runWhole(sum, 'native', { timeout: 1 })` → `{"code":134,"stdout":"","stderr":"native: stopped by
 SIGTERM (the time limit)\n"}`; gc-native-2.test.ts locally: 3 pass, 46 s, 1225 MB. r3341 was failing, so I resubmitted
 (it supersedes r3341).
+
+### The verdict: r3349 PASS
+
+`npm run gate -- checkpoint --base origin/main --suites <the same 35 suites> --detach` → r3349 (superseding r3341) on
+tree 51b5ea70970c5470 (HEAD 3760f54): `PASS checkpoint ctk-js-011/library (r3349) … after 21:36: 864 items, 579 run, 0
+shared, 285 already proven`. The lines for this ticket:
+
+```
+pass  test/apps/js @x64                    uu        checks-on 431 (14 skipped), checks-off 524
+pass  test/apps/js @arm64                  bling     checks-on 431 (14 skipped), checks-off 524
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7
+pass  bench-js @x64                        uu        node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13
+pass  bench-js @arm64                      bling     node 13, node-sparkplug 13, node-jitless 13, ours 13, ours-wasm 13, ign 13
+pass  stress/js-gc @x64                    uu        checks-off 112
+pass  stress/js-gc @arm64                  bling     checks-off 112
+```
+
+The 14 skipped with checks on: the 13 mid and native whole files, and the regex engine's mid test. Every other reached
+suite passed (toolkit, mid, rv32, backend, apps c, query, tensor, typed, gb, wasm on both architectures, workbench,
+tools bench, bench-js, gate, and every type-check).
+
+Job wall times (end.json `ms`): test/apps/js 795 s on uu (j3350), 1296 s on bling (j3351); stress/js-gc 398 s on uu
+(j3359), 446 s on bling (j3360), against about 19 minutes and 599 s / 442 s before the split. The slowest files
+(results.jsonl): on uu, gc.test.ts checks on 258 s, generic-engines-2 196 s and generic-optimized-2 186 s checks on,
+whole-native-4 … 6 175–185 s checks off; stress gc-wasm-2 267 s, gc-native-2 258 s, gc-mixed-wasm 235 s. On bling,
+gc.test.ts 109 s, the generic files 88–92 s; stress at most 45 s. uu ran these with many other items at once, so its
+per-file times are several times the laptop's alone; the new tail is gc.test.ts (CTK-JS-005's, not split here) and
+generic-engines-2 / generic-optimized-2.

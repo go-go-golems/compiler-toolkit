@@ -9,6 +9,6 @@
 - [x] P2 toolkit: preds cache, dominators (children, O(1) dominates), loops, O(1) use removal, addBlock's name set
 - [x] P3 mid: simplify, gvn, legalize-mid, gcroots without whole-function scans
 - [x] P4 register allocator: R1–R9 (R9 found in the build: adjacency without a set of pairs)
-- [ ] P5 the curves again; T5 or a size threshold only if needed
+- [x] P5 the curves again (sources/compile-time/before-after.md); T5 done; the size threshold not needed (Q5, follow-up)
 - [x] Q8 collections per run: gc_count exported, the Wasm runner prints it, the report's table
-- [ ] P6 timed runs on uu and bling, before P2 and after P5; compile-time table
+- [x] P6 timed runs on uu (r3481, r3485) and bling (js016-before, js016-after), compile-time table (r3407, r3411)

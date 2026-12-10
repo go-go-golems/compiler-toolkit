@@ -34,3 +34,9 @@
   addBlock's name counts.
 - P3/P4: legalize-mid and gcroots worklists; allocator R1–R9; T5 position search from a hint, `Value.next`; Q8's
   collection counter.
+- Measurement (P5/P6): compile time on uu before → after: synthetic k=1024 with ICs 473 s → 13 s, crypto 162 s →
+  28 s, React 71 s → 27 s; run time unchanged in the geometric means (programs, ours 13.13 → 12.72 × node).
+- Profile recorder: `mapPath` cached for objects of more than 256 own keys (navier-stokes training: > 30 min → 31 s).
+- AArch64 (fa885e3): conditional branches out of range relaxed over `b` (semver-many's profiled build did not
+  assemble).
+- Corpus coverage counts updated for tofixed.js (8884438). Final checkpoint r3552 PASS; CI green.

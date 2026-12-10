@@ -175,10 +175,12 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   if (!access.ics) return null;
   const k = v.kind;
   const isLength = k === 'get_named' && v.attrs.key === 'length';
+  // without a profile, a site may see several maps (props.js's one site reads literals and Points): four entries, as many
+  // as a profiled site may have. A hit in the first entry costs what a one-entry site does; with one entry, the
+  // polymorphic sites of props and sched missed on every other access (uu: props 74× node with one, CTK-JS-007 diary)
   const unprofiled = (): AccessPlan =>
-    k === 'get_named' ? { entries: 1, kinds: ALL_LOAD_KINDS, length: isLength ? 'any' : '' }
-    : k === 'define_own' ? { entries: 1, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' }
-    : { entries: 1, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
+    k === 'get_named' ? { entries: MAX_ENTRIES, kinds: ALL_LOAD_KINDS, length: isLength ? 'any' : '' }
+    : { entries: MAX_ENTRIES, kinds: IC_KINDS.ownField | IC_KINDS.transition, length: '' };
   if (!access.profiled) return unprofiled();
   const s = feedbackOf(access.fp, v);
   if (!s || s.count === 0 || s.megamorphic) return null;

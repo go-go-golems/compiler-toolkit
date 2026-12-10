@@ -671,8 +671,12 @@ The user's rule (2026-12-10): "minimal testing during development, just enough t
 at the end". The playbook's tiers (`tools/gate/docs/playbook-feature-tests.md`) apply as follows:
 
 - tier 0 locally while building;
-- one `test` request after phase 2, because the object model changes throughout;
-- one narrowed checkpoint at the end.
+- one narrowed checkpoint at the end, on x86-64.
+
+The user's update during the build (2026-12-10): "minimize test burden … things will be tested in full at integration
+timie, and tests really should be focused on the work at hand … we can break any backwards compatibility that would
+make the design more elegant / streamlined / composable / consistent". It dropped the `test` request after phase 2 and
+the AArch64 checkpoint; every compatibility break the build makes is listed in §12.
 
 ### 7.1 Invariants
 
@@ -816,7 +820,7 @@ the checkpoint (AGENTS.md):
 | D6 | Ryu kept; divisions by constants as multiplications in rtq | 6.3 |
 | D7 | no toolkit change | 9 |
 | D8 | no profile format change: T1 types and result kinds choose the paths, and kinds are tested at run time | 3.4, 4.4 |
-| D9 | tests: tier 0 per phase, one `test` request after phase 2, the narrowed checkpoint at the end | 7 |
+| D9 | tests: tier 0 per phase and one narrowed checkpoint at the end, on x86-64 (the user's update of 2026-12-10 dropped the `test` request after phase 2 and the AArch64 checkpoint) | 7 |
 
 ### 10.3 Risks
 
@@ -853,3 +857,8 @@ the checkpoint (AGENTS.md):
   `src/common/globals.h`, `src/objects/fixed-array-inl.h`, `src/strings/string-search.h`, `src/objects/string.h`,
   `src/numbers/conversions.cc`, `src/base/numbers/dtoa.cc`.
 - Ryu: Ulf Adams, "Ryū: fast float-to-string conversion", PLDI 2018.
+
+## 12. Compatibility breaks made by the build
+
+The user allowed any break that makes the design more consistent (2026-12-10). The build records each here.
+

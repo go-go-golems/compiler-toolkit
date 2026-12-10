@@ -71,3 +71,20 @@ On 53fc3a5 (origin/main e8172b7 plus the ticket's documents), before any code ch
   items, expected about 15 min (measured times)".
 - bling: `ttmp/2026/12/09/CTK-JS-008*/scripts/01-bling-bench-detached.sh start . js015 ctk-js-015-bling-before
   --rounds 5 --builds node,node-sparkplug,ours,ours-pgo,ours-wasm,ours-pgo-wasm`: pid 2537515.
+
+## Step 3: The user's update on testing and compatibility
+
+**The user (2026-12-10, verbatim, as the coordinator relayed it):** "minimize test burden in both subagents. things will
+be tested in full at integration timie, and tests really should be focused on the work at hand to make progress
+quickly. btw we can break any backwards compatibility that would make the design more elegant / streamlined /
+composable / consistent".
+
+What this changes (the coordinator's reading):
+
+- Tests: only focused tests of what I touch, while I work. **No `test` gate request after phase 2** (D9's middle step
+  is dropped). At the end, one narrowed checkpoint (`--suites` limited to what the change reaches) **on x86-64 only**,
+  unless something is AArch64-specific. GitHub CI on the PR is still checked.
+- Compatibility: any backwards compatibility (APIs, image or runtime formats, flags, internal interfaces) may be broken
+  when that makes the design more elegant, streamlined, composable or consistent. No shims, no old paths. Each break is
+  recorded in the design doc and here.
+- Timing before and after on uu and bling stays.

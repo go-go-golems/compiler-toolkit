@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import { COLD, HOT_CALL, Mid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -336,6 +336,26 @@ test('inline: blocks marked cold do not count toward a callee\'s size, and their
     assert.equal(count(fnOf(opt), 'call'), cold ? 0 : 1, cold ? 'marked: inlined' : 'unmarked: too large');
     if (cold) assert.deepEqual((fnOf(opt).blocks as { name: string }[]).filter(blk => COLD.has(blk)).map(blk => blk.name.split('.')[1]), ['slow']);
   }
+});
+
+test('inline: a call marked HOT_CALL takes callees up to maxHotCallee; the same callee at an unmarked call stays a call', () => {
+  // g: a chain of 10 steps (about 40 values), over maxCallee 12, under maxHotCallee 48
+  for (const hot of [false, true]) {
+    const mod = module({
+      name: 'f', params: ['i32'], results: ['i32'],
+      body: (b, x) => {
+        const c = b.call(x, { func: 1, ty: 'i32' });
+        if (hot) HOT_CALL.set(c, true);
+        b.ret(b['i32.add'](c, b.call(x, { func: 1, ty: 'i32' })));
+      },
+    }, chain('g', 10));
+    const opt = differential(mod, ints.map(x => [x]), m => void inlineCalls(m, { selfLevels: 0, maxCallee: 12, maxHotCallee: 48 }));
+    assert.equal(count(fnOf(opt), 'call'), hot ? 1 : 2, hot ? 'the marked call inlined' : 'unmarked: too large');
+  }
+  // over maxHotCallee too: a call
+  const big = module({ name: 'f', params: ['i32'], results: ['i32'], body: (b, x) => { const c = b.call(x, { func: 1, ty: 'i32' }); HOT_CALL.set(c, true); b.ret(c); } }, chain('g', 20));
+  inlineCalls(big, { selfLevels: 0, maxCallee: 12, maxHotCallee: 48 });
+  assert.equal(count(fnOf(big), 'call'), 1);
 });
 
 test('inline: an always_inline callee is copied whatever its size; a recursive one is not, and is reported once', () => {

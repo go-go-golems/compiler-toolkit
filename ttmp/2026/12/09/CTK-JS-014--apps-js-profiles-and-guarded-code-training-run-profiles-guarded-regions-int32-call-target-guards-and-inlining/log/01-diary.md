@@ -461,3 +461,27 @@ uu, per test file (gate r3312 job j3313 before, r3329 job j3330 after; seconds; 
   - ours-wasm 1.766 (1.782);
   - ours-pgo 0.996;
   - ours-pgo-wasm 1.497.
+
+## Step 10 — the pull request
+
+- The user, verbatim: "it's fine, no need for tests anymore." and "diary and open PR". The stress run after the fixes
+  was stopped. No narrowed checkpoint was run; the last verdict is gate r3329 (`test --base origin/main`, PASS, on
+  0ca7284). This diary entry and the PR are the last steps.
+- The ticket's gate configuration (`gate/46-profiles.ts`, suites js/profiles and js/guarded) was unlinked
+  (`npm run gate -- unlink`: "removed .gate.d/46-profiles.local.ts"). Main does not need it: test/apps/js runs every
+  test file of apps/js, per file and checks mode, since #56, and these suites ran a subset of those files.
+  plans.json was regenerated without the link earlier and is main's.
+- Not done:
+  - the derived-pointer verifier after mid's optimizer (step 7);
+  - escape analysis for closures;
+  - x86-64 computing a checked op twice (step 7);
+  - a remainder of a call's result stays fmod (step 8).
+- The coordinator's brief said the coordinator opens PRs; the user asked for it directly.
+
+## Playbook findings (continued)
+
+10. A tier-1 suite that runs files the workspace suite already runs (here js/profiles, js/guarded) only orders them
+    earlier. Since #56 runs files elastically, the playbook could say to use a selector (`CTK_JS_GUARDED_PROGRAMS`)
+    rather than a second copy of the same files.
+11. `grep … | head -40` on a test run whose programs print "Error" lines loses the summary (step 8). The playbook's
+    tier-0 commands could write the log to a file and grep the `ℹ` lines from it.

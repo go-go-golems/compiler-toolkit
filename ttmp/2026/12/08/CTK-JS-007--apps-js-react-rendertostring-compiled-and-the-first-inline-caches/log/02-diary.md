@@ -264,3 +264,11 @@ node 22.23.5. Make it a separate commit, tested locally with checks on."
   - Kernels, unprofiled / profiled (laptop, ms): props-20000 9.0 / 8.1, sched-20000 8.5 / 7.3, nbody-2000 9.1 / 8.4.
 - A scratch timing loop killed itself: `pkill -f "ladder/_t.ts"` in the same command line as the new run matched its
   own shell ("failed with exit code 144"); rerun without pkill.
+- Fixes committed: 5686623 (the C bench count), 298810e (stages), a49dd78 (miss handlers noinline, one entry inline
+  unprofiled). The ladder locally after them: all 7 rungs, 21 of 21 compiled runs pass, 6:29 in all.
+- After timings on a49dd78: uu r3385 `ctk-js-007-uu-after`, bling `ctk-js-007-bling-after`. Geometric means ours ÷
+  node: uu ours 3.356 → 2.504, ours-pgo 2.891 → 1.977; bling ours 2.987 → 2.062, ours-pgo 2.589 → 1.684. The
+  d3e31b9 runs are kept as `ctk-js-007-*-d3e31b9` (unprofiled props 24× there, 26× now; sched 20× → 26×: prototype
+  methods unprofiled now cost a call to the miss handler, no lookup).
+- Checkpoint r3387 (the same nine suites): "PASS checkpoint ctk-js-007/objects (r3387) on tree 018ba6a4ff95fdfb after
+  37:30: 1090 items, 752 run, 0 shared, 338 already proven".

@@ -97,7 +97,15 @@ Why, from the compiled code:
 
 ## Gates
 
-CHECKPOINT_VERDICT
+**Narrowed checkpoint r3387: PASS** on tree 018ba6a4 (commit a49dd78 plus the timing results; later commits change
+only the ticket's documents), 1090 items on x86-64 (uu) and AArch64 (bling). The suites are exactly those `npm run
+gate -- plan checkpoint --base origin/main` reached: test/apps/js (checks on 500, off 595, both hosts),
+test/tools/bench-js, test/tools/gate, typecheck/apps/js, typecheck/tools/bench-js, ladder/js (interp, mid, wasm, native
+7 each, both hosts), bench (the C benchmarks' 13, both hosts), bench-js (17 workloads on every JS build, both hosts),
+stress/js-gc (114, both hosts). It is narrowed, not `pr`: the change reaches no `packages/` code and no other app's
+lowering, so the real-world C suites are not reached (AGENTS.md). The first checkpoint, r3367, failed: the C bench
+suite's count had been raised with bench-js's, stages.test.ts relied on LoadGlobal being inlined, and React's native
+compile had grown 25 times (the ladder timed out on uu); all three are fixed (diary step 6).
 
 Locally, after the last code change unless noted: every corpus program natively (47 that compile whole, 0 failures);
 the object programs and every program with `new` or `class` under the collector's stress mode with the heap verifier;

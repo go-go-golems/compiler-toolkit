@@ -17,6 +17,7 @@ import { LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { addImm, addImmText, fmovImm, memImm, movCost, movImm } from './imm.ts';
 import { simdRule } from './simd.ts';
 import type { SimdAttrs, SimdEmitter } from './simd.ts';
+import { relaxBranches } from './relax.ts';
 
 type V = AnyValue;
 type AnyBlock = Block<any>;
@@ -812,7 +813,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   }
   out.push(...tables);
   out.push(`  .size ${sym}, .-${sym}`);
-  return { lines: out };
+  return { lines: relaxBranches(out, sym) };
 }
 
 /** the bits of a number as an f32 or f64 */

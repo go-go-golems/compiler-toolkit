@@ -1,0 +1,9 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/startup,node,host,ns,0,29299192,27388348,33573993,0.2111,true,true,1
+js/startup,node-sparkplug,host,ns,0,35978014,33977738,36740878,0.0768,false,true,1.228
+js/startup,ours,host,ns,0,3267324,3025754,3311325,0.0874,false,true,0.1115
+js/startup,ours-wasm,host,ns,0,35988201,35263864,44235285,0.2493,true,true,1.2283
+js/acorn-parse,node,host,ns,8,447328784,431849399,458710195,0.06,false,true,1
+js/acorn-parse,node-sparkplug,host,ns,8,1038440742,1021169501,1044675919,0.0226,false,true,2.3214
+js/acorn-parse,ours,host,ns,8,7776670353,7750276884,7848723830,0.0127,false,true,17.3847
+js/acorn-parse,ours-wasm,host,ns,8,11905670791,11119889766,13435575337,0.1945,true,true,26.615

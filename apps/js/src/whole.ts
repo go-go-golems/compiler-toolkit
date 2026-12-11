@@ -126,7 +126,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTargets: narrowing.callTargets, hotCall: narrowing.hotCall }) : T0;
   const spec = translateAll(module, T0, profile, T1, ics);
   // the hot calls inlined (CTK-JS-017 D4)
-  const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs) : null;
+  const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs, { entered: fn => spec.profile?.of.get(fn)?.invocations ?? 0 }) : null;
   // the new objects that do not escape made virtual (CTK-JS-017 D7)
   const virtual = T1 !== T0 ? virtualizeAll(spec.tjs) : null;
   return { ...spec, dynamicKeys, inlined, virtual };

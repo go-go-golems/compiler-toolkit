@@ -227,3 +227,92 @@ user's "continue". State on resuming: the uu baseline requests r3620 (`-p3`, rea
 (`-k`, kernels) PASS after 50.9 min, r3626 (`-p1`) PASS after 44.9 min, r3624 (`-p2`, acorn-parse, semver-many,
 picomatch-many, cookie-many) FAIL after 35.5 min. The guarded runs above had finished. C3, C4 and C5 are committed
 together below: whole.ts carries all three, and splitting its hunks after the fact would cost more than it shows.
+
+## Step 8 — C6 begins: baselines completed, checkpoint and after timing submitted
+
+- uu before: the clients of r3620/r3622/r3626 had lost their connection ("gate: the connection closed"), so the
+  results were fetched by hand (`rsync manuel@uu.local:ctk-uu/results/ctk-js-017c-uu-before-$t.* …`) into
+  sources/track-c/timing/uu/. r3624 (p2) failed: `npm run gate -- log r3624 bench/timed@x64` shows acorn-parse's
+  profiled build out of memory right after training ("train: js/acorn-parse N2-INPUTreact.production: recorded in
+  20295 ms, 204 functions", then "FATAL ERROR: Ineffective mark-compacts near heap limit …"), at the base commit: a
+  limit of the base tree's profiled compile of acorn under node's default heap, not of this branch. Resubmitted as
+  r3642 (`-p2b`: semver-many, picomatch-many, cookie-many, every build) and r3640 (`-acorn`: acorn-parse without the
+  profiled builds).
+- bling: `bling.local` stopped resolving from the laptop ("Could not resolve hostname bling.local"); uu reaches it at
+  192.168.0.93. The detached script runs through a PATH wrapper in the scratchpad (`ssh -o HostKeyAlias=bling.local
+  -o HostName=192.168.0.93`), nothing in ~/.ssh changed. before-k, -p1, -p3 fetched to sources/track-c/timing/bling/;
+  before-p2 died of the same acorn OOM. Started: before-p2b and before-acorn (base worktree), after-k, -p1, -p2b,
+  -acorn, -p3 (branch at 94263fe); bling's timing lock runs them one at a time.
+- Gate script `gate-track-c/95-x64-only.ts` (the reached suites' x64 column only), linked; committed 94263fe.
+- Checkpoint: `npm run gate -- checkpoint --base origin/main --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,
+  typecheck/tools/bench-js,ladder/js,bench-js,stress/js-gc,bench-js-programs --detach` → r3650 (455 items).
+- uu after: r3659 (`-k`), r3665 (`-p1`), r3663 (`-p2b`), r3661 (`-acorn`), r3667 (`-p3`), from the branch at 94263fe.
+
+## Step 9 — first results: sizes, compile times, uu timing, checkpoint r3650
+
+**Sizes and compile times** (laptop; `bench.ts check --workloads W --builds ours,ours-pgo` one program per process with
+`--max-old-space-size=12000`, base worktree and branch at 94263fe; the `.pgo.native.compile.json` files: `bytes` and
+the per-stage `ms`). Every program printed node's output on both trees. semver-many's profiled build is named by
+another size and is not in the table.
+
+| program | ours-pgo .so before | after | × | compile before (ms) | after | × | of which register allocation before → after |
+|---|---:|---:|---:|---:|---:|---:|---|
+| acorn-parse | 5,137,480 | 10,691,656 | 2.08 | 41,405 | 131,361 | 3.17 | 14,658 → 64,887 |
+| cookie-many | 1,017,720 | 1,038,200 | 1.02 | 7,875 | 8,347 | 1.06 | 1,540 → 1,613 |
+| crypto | 3,399,240 | 5,217,864 | 1.54 | 24,422 | 43,717 | 1.79 | 9,660 → 19,422 |
+| deltablue | 1,388,696 | 2,539,672 | 1.83 | 10,936 | 22,832 | 2.09 | 2,372 → 6,906 |
+| navier-stokes | 1,170,584 | 1,199,256 | 1.02 | 9,900 | 10,041 | 1.01 | 2,211 → 2,290 |
+| picomatch-many | 2,725,784 | 2,717,592 | 1.00 | 20,870 | 21,750 | 1.04 | 7,767 → 7,828 |
+| react-ssr | 3,297,568 | 3,510,560 | 1.06 | 28,496 | 30,950 | 1.09 | 12,146 → 13,262 |
+| richards | 1,110,056 | 1,421,352 | 1.28 | 8,522 | 11,526 | 1.35 | 1,672 → 2,470 |
+| splay | 875,656 | 2,063,496 | 2.36 | 7,139 | 23,673 | 3.32 | 1,483 → 11,044 |
+
+The growth is the inlining: splay's tjs has 2,438 values at the base, 2,501 on the branch with inlining switched off,
+7,631 with it (23 calls, 3,529 bytes of bytecode inlined); about 60% of each grown function is cold, the copied
+generic regions of its callees (SplaySetup 1,285 values, 796 of them cold). Restricting the speculative region of
+D6/D7 to hot functions changed little (deltablue 2,539,672 → 2,490,520 bytes, splay 2,063,496 → 2,055,304) and was
+reverted.
+
+**uu, before → after** (r3622/r3626/r3620/r3640 against r3659/r3665/r3667/r3661): the native profiled build gains on
+props (7671 → 6286 ms, 0.82), nbody (0.75), closures (0.73); sched unchanged (4827 → 4898). The profiled Wasm build
+loses: nbody 2104 → 6066 (2.88), crypto 2.21, splay 1.84, sched 1.76; geometric mean of ours-pgo-wasm 1.220.
+splay's unprofiled builds also read 25% slower, but every cell of that run is flagged noisy, node's included (467 →
+518 ms), and the unprofiled assembly differs only in image tables: the machine, while the checkpoint ran; p1 to be
+timed again.
+
+**Why Wasm loses.** Laptop diagnostic: nbody's profiled `.wasm` from each tree run by
+`tools/bench-js/js/wasm-run.mjs` on node 22.23.5: base 1922 ms (1954 with `--no-liftoff`), branch 4263 ms (2007 with
+`--no-liftoff`, 5894 with `--wasm-tiering-budget=1000`). V8 tiers a Wasm function up from Liftoff only on entry (no
+on-stack replacement): inlining moved the loop's callees into a function entered once, which then runs its loop at
+Liftoff for the whole run. Rule added to the inliner: no inlining into a caller that training entered fewer than HOT
+times ("caller entered rarely"); the profile's invocations, not its back edges.
+
+**Checkpoint r3650** (still running at this point): test/apps/js failed 7 items: generic-coverage-1..3 (checks off
+and on) and tjs.test.ts's "random arguments" ("103 !== 97"), the corpus counts that polycalls.js and virtual.js
+change: COVERAGE 438/97/142 → 498/103/152, the shares [124,25,40] [168,49,70] [146,23,32] → [154,25,40] [185,46,68]
+[159,32,44] (from the local runs' actual values), tjs.test 97 → 103. bench-js-programs: "killed by SIGABRT: FATAL
+ERROR: Ineffective mark-compacts near heap limit" while building acorn-parse's profiled build, after crypto (one
+process builds every program; the profiled compiles are 1.3–3.3× longer and larger).
+
+With the rule (laptop, one program per process at node's default heap, `/usr/bin/time` peak RSS):
+
+| program | ours-pgo bytes before | after | × | compile ms before | after | × | peak RSS after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| crypto | 3,399,240 | 4,890,184 | 1.44 | 24,422 | 43,737 | 1.79 | 4.01 GB |
+| deltablue | 1,388,696 | 2,420,888 | 1.74 | 10,936 | 33,412 | 3.06 | 3.22 GB |
+| react-ssr | 3,297,568 | 3,498,272 | 1.06 | 28,496 | 32,490 | 1.14 | 3.70 GB |
+| richards | 1,110,056 | 1,343,528 | 1.21 | 8,522 | 11,114 | 1.30 | 1.76 GB |
+| splay | 875,656 | 1,686,664 | 1.93 | 7,139 | 26,041 | 3.65 | 2.91 GB |
+| acorn-parse | 5,137,480 | (out of memory) | | | | | 4.44 GB |
+
+(The compile times ran beside other work on the laptop: indicative only.) acorn-parse's profiled build runs out of
+memory at the default heap *at the base too* (`base acorn maxrss 4440712 KB, 96.99 s`, "FATAL ERROR: Ineffective
+mark-compacts near heap limit"), so bench-js-programs, which builds every program in one process, is checked on the
+base tree: r3713 (`checkpoint --base 1542ac4 --suites bench-js-programs`, from the base worktree with the x64-only
+script linked there too).
+
+Laptop diagnostic with the rule (one round, beside other work; the base column ran while the laptop was busier:
+startup 43 vs 31 ms): nbody ours-pgo-wasm 3275 → 1980 ms, crypto ours-pgo-wasm 1273 → 1253: the Wasm loss is gone.
+
+bling: after-k and after-p1 were on 94263fe, before the rule; stopped (`kill -TERM -- -221314 -223254`, their own
+process groups). after-p2b died on semver-many (OOM), after-acorn and after-p3 finished (on 94263fe: superseded).

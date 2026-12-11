@@ -31,6 +31,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD } from '@go-go-golems/ctk-mid';
+import { HOT } from './narrow.ts';
 import { ARG_REP } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
 
@@ -218,7 +219,7 @@ function calleesFirst(fns: AnyFn[], byName: Map<string, AnyFn>): { order: AnyFn[
 }
 
 /** Inline the hot calls of a program's tjs (see the file's header). */
-export function inlineHotCalls(tjs: ModuleOf<TjsIR>, opts: { maxCallee?: number; maxCumulative?: number } = {}): InlineStats {
+export function inlineHotCalls(tjs: ModuleOf<TjsIR>, opts: { maxCallee?: number; maxCumulative?: number; entered?: (fn: string) => number } = {}): InlineStats {
   copies = 0;
   const maxCallee = opts.maxCallee ?? MAX_CALLEE;
   const maxCumulative = opts.maxCumulative ?? MAX_CUMULATIVE;
@@ -236,6 +237,7 @@ export function inlineHotCalls(tjs: ModuleOf<TjsIR>, opts: { maxCallee?: number;
       if (!g) continue;
       const why =
         component.get(g) === component.get(f) ? 'recursive'
+        : opts.entered && opts.entered(f.name) < HOT ? 'caller entered rarely'
         : copyable(g) ?? ((c.block as Block).terminator?.kind === 'catch_branch' ? 'inside a handler' : null)
           ?? (stateAfter(c) ? null : 'no generic continuation')
           ?? ((g.meta.bytecodeSize as number) > maxCallee ? 'callee too large' : null)

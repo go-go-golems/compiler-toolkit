@@ -1,0 +1,242 @@
+## sched: per unit (profiles at N = 2000 and 4000), named accesses 26.68
+   11.01  load own mono
+    5.67  store mono
+    4.00  call 1 target(s)
+    3.00  load own poly3
+    3.00  load prototype constant mono
+    2.00  store poly3
+    1.00  load prototype constant poly3
+    1.00  load prototype poly3
+    1.00  call 3 target(s)
+    1.00  keyed-load
+    0.00  global-load
+  sites:
+    3.00  Packet.append slot 2 load link mono m27 holders own results oddball,receiver
+    1.00  Packet.append slot 0 store link mono m27  operands oddball
+    1.00  Scheduler.schedule slot 3 load ready poly3 m23,m24,m26 holders Task#6012233d9a64.prototype constant results receiver
+    1.00  Scheduler.schedule slot 5 call  mono   results oddball
+    1.00  Scheduler.schedule slot 13 load run poly3 m23,m24,m26 holders prototype results receiver
+    1.00  Scheduler.schedule slot 15 call  mono   results receiver
+    1.00  Scheduler.send slot 0 load tasks mono m25 holders own results receiver
+    1.00  Scheduler.send slot 2 load id mono m27 holders own results smi
+    1.00  Scheduler.send slot 4 keyed-load  mono m28  results receiver
+    1.00  Scheduler.send slot 6 load sent mono m25 holders own results smi
+    1.00  Scheduler.send slot 9 store sent mono m25  operands smi
+    1.00  Scheduler.send slot 11 load append mono m27 holders Packet#eaeea373ca6a.prototype constant results receiver
+    1.00  Scheduler.send slot 13 load queue poly3 m24,m26,m23 holders own results oddball,receiver
+    1.00  Scheduler.send slot 15 call  mono   results receiver
+    1.00  Scheduler.send slot 17 store queue poly3 m24,m26,m23  operands receiver
+    1.00  Task.ready slot 0 load queue poly3 m23,m24,m26 holders own results receiver
+    1.00  Task.take slot 0 load queue poly3 m23,m24,m26 holders own results receiver
+    1.00  Task.take slot 2 load link mono m27 holders own results oddball,receiver
+    1.00  Task.take slot 4 store queue poly3 m23,m24,m26  operands oddball,receiver
+    0.33  Handler.run slot 0 load take mono m24 holders Task#6012233d9a64.prototype constant results receiver
+    0.33  Handler.run slot 2 call  mono   results receiver
+    0.33  Handler.run slot 4 load count mono m24 holders own results smi
+    0.33  Handler.run slot 7 store count mono m24  operands smi
+    0.33  Handler.run slot 11 load total mono m24 holders own results smi
+    0.33  Handler.run slot 13 load value mono m27 holders own results smi
+    0.33  Handler.run slot 15 store total mono m24  operands smi
+    0.33  Handler.run slot 17 store id mono m27  operands smi
+    0.33  Handler.run slot 19 load send mono m25 holders Scheduler#5ab28db089d6.prototype constant results receiver
+    0.33  Handler.run slot 21 call  mono   results receiver
+    0.33  Packet.append slot 5 store link mono m27  operands receiver
+    0.33  Sink.run slot 0 load take mono m26 holders Task#6012233d9a64.prototype constant results receiver
+    0.33  Sink.run slot 2 call  mono   results receiver
+    0.33  Sink.run slot 4 load count mono m26 holders own results smi
+    0.33  Sink.run slot 7 store count mono m26  operands smi
+    0.33  Sink.run slot 10 load seen mono m26 holders own results smi
+    0.33  Sink.run slot 12 load value mono m27 holders own results smi
+    0.33  Sink.run slot 15 load kind mono m27 holders own results smi
+    0.33  Sink.run slot 18 store seen mono m26  operands smi
+    0.33  Sink.run slot 20 store id mono m27  operands smi
+    0.33  Sink.run slot 22 load send mono m25 holders Scheduler#5ab28db089d6.prototype constant results receiver
+    0.33  Sink.run slot 24 call  mono   results receiver
+    0.33  Worker.run slot 0 load take mono m23 holders Task#6012233d9a64.prototype constant results receiver
+    0.33  Worker.run slot 2 call  mono   results receiver
+    0.33  Worker.run slot 4 load count mono m23 holders own results smi
+    0.33  Worker.run slot 7 store count mono m23  operands smi
+    0.33  Worker.run slot 9 load dest mono m23 holders own results smi
+    0.33  Worker.run slot 12 store dest mono m23  operands smi
+    0.33  Worker.run slot 16 load value mono m27 holders own results smi
+    0.33  Worker.run slot 18 load count mono m23 holders own results smi
+    0.33  Worker.run slot 20 store value mono m27  operands smi
+    0.33  Worker.run slot 22 load dest mono m23 holders own results smi
+    0.33  Worker.run slot 24 store id mono m27  operands smi
+    0.33  Worker.run slot 26 load send mono m25 holders Scheduler#5ab28db089d6.prototype constant results receiver
+    0.33  Worker.run slot 28 call  mono   results receiver
+    0.00   slot 0 load prototype mono m1 holders own results receiver
+    0.00   slot 2 store append mono m2  operands receiver
+    0.00   slot 4 load prototype mono m1 holders own results receiver
+    0.00   slot 6 store ready mono m2  operands receiver
+    0.00   slot 8 store take mono m3  operands receiver
+    0.00   slot 10 global-load Object mono   constant results receiver
+    0.00   slot 12 load create mono m4 holders own results receiver
+    0.00   slot 14 call  mono   results receiver
+    0.00   slot 16 store prototype mono m1  operands receiver
+    0.00   slot 18 load prototype mono m1 holders own results receiver
+    0.00   slot 20 store run mono m5  operands receiver
+    0.00   slot 22 call  mono   results receiver
+    0.00   slot 24 store prototype mono m1  operands receiver
+    0.00   slot 26 load prototype mono m1 holders own results receiver
+    0.00   slot 28 store run mono m5  operands receiver
+    0.00   slot 30 call  mono   results receiver
+    0.00   slot 32 store prototype mono m1  operands receiver
+    0.00   slot 34 load prototype mono m1 holders own results receiver
+    0.00   slot 36 store run mono m5  operands receiver
+    0.00   slot 38 load prototype mono m1 holders own results receiver
+    0.00   slot 40 store add mono m2  operands receiver
+    0.00   slot 42 store send mono m6  operands receiver
+    0.00   slot 44 store schedule mono m7  operands receiver
+    0.00   slot 46 global-load console mono   results receiver
+    0.00   slot 48 load log mono m8 holders own results receiver
+    0.00   slot 50 call  mono   results smi
+    0.00   slot 52 call  mono   results oddball
+  maps:
+    m1: function:Function.prototype [length:3, name:3, prototype:6] HOLEY_ELEMENTS
+    m2: object:Object.prototype [constructor:2] HOLEY_ELEMENTS
+    m3: object:Object.prototype [constructor:2, ready] HOLEY_ELEMENTS
+    m4: function:Function.prototype [length:3, name:3, prototype:7, assign:2, getOwnPropertyDescriptor:2, getOwnPropertyDescriptors:2, getOwnPropertyNames:2, getOwnPropertySymbols:2, hasOwn:2, is:2, preventExtensions:2, seal:2, create:2, defineProperties:2, defineProperty:2, freeze:2, getPrototypeOf:2, setPrototypeOf:2, isExtensible:2, isFrozen:2, isSealed:2, keys:2, entries:2, fromEntries:2, values:2, groupBy:2] HOLEY_ELEMENTS
+    m5: object:Task#6012233d9a64.prototype [] HOLEY_ELEMENTS
+    m6: object:Object.prototype [constructor:2, add] HOLEY_ELEMENTS
+    m7: object:Object.prototype [constructor:2, add, send] HOLEY_ELEMENTS
+    m8: object:prototype [log, info, debug, warn, error, dir, time, timeEnd, timeLog, trace, assert, clear, count, countReset, group, groupEnd, table, dirxml, groupCollapsed, _stdoutErrorHandler:2, _stderrErrorHandler:2, _ignoreErrors:2, _times:2, Console, profile, profileEnd, timeStamp, context, createTask, _stdout:10, _stderr:10, @@kBindStreamsEager:2, @@kBindStreamsLazy:2, @@kBindProperties:2, @@kWriteToConsole:2, @@kGetInspectOptions:2, @@kFormatForStdout:2, @@kFormatForStderr:2, @@counts:2, @@kColorMode:2, @@kIsConsole:2, @@kGroupIndentWidth:2, @@kGroupIndentationString:2, @@Symbol.toStringTag:3] HOLEY_ELEMENTS
+    m9: object:Packet#eaeea373ca6a.prototype [] HOLEY_ELEMENTS
+    m10: object:Packet#eaeea373ca6a.prototype [link] HOLEY_ELEMENTS
+    m11: object:Packet#eaeea373ca6a.prototype [link, id] HOLEY_ELEMENTS
+    m12: object:Packet#eaeea373ca6a.prototype [link, id, kind] HOLEY_ELEMENTS
+    m13: object:prototype [] HOLEY_ELEMENTS
+    m14: object:prototype [id] HOLEY_ELEMENTS
+    m15: object:prototype [id, next] HOLEY_ELEMENTS
+    m16: object:prototype [id, next, queue] HOLEY_ELEMENTS
+    m17: object:prototype [id, next, queue, kind] HOLEY_ELEMENTS
+    m18: object:prototype [id, next, queue, kind, count] HOLEY_ELEMENTS
+    m19: object:prototype [id, next, queue, kind, count, state] HOLEY_ELEMENTS
+    m20: object:Scheduler#5ab28db089d6.prototype [] HOLEY_ELEMENTS
+    m21: object:Scheduler#5ab28db089d6.prototype [tasks] HOLEY_ELEMENTS
+    m22: object:Scheduler#5ab28db089d6.prototype [tasks, current] HOLEY_ELEMENTS
+    m23: object:prototype [id, next, queue, kind, count, state, dest] HOLEY_ELEMENTS
+    m24: object:prototype [id, next, queue, kind, count, state, total] HOLEY_ELEMENTS
+    m25: object:Scheduler#5ab28db089d6.prototype [tasks, current, sent] HOLEY_ELEMENTS
+    m26: object:prototype [id, next, queue, kind, count, state, seen] HOLEY_ELEMENTS
+    m27: object:Packet#eaeea373ca6a.prototype [link, id, kind, value] HOLEY_ELEMENTS
+    m28: array:Array.prototype [length:6] PACKED_ELEMENTS
+## props: per unit (profiles at N = 2000 and 4000), named accesses 26.00
+    9.00  load own mono
+    8.00  load own poly2
+    6.00  store mono
+    5.00  call 1 target(s)
+    3.00  define mono
+    1.00  construct 1 target(s)
+    0.00  global-load
+  sites:
+    4.00  step slot 2 load x mono m7 holders own results smi
+    4.00  step slot 10 load y mono m7 holders own results smi
+    2.00  step slot 4 load x poly2 m8,m7 holders own results smi
+    2.00  step slot 6 store x mono m7  operands smi
+    2.00  step slot 12 load y poly2 m8,m7 holders own results smi
+    2.00  step slot 14 store y mono m7  operands smi
+    2.00  sumX slot 1 load x poly2 m8,m7 holders own results smi
+    2.00  sumX slot 3 load y poly2 m8,m7 holders own results smi
+    1.00  Point slot 0 store x mono m2  operands smi
+    1.00  Point slot 2 store y mono m3  operands smi
+    1.00  make slot 2 define x mono m4  operands smi
+    1.00  make slot 6 define y mono m5  operands smi
+    1.00  make slot 9 define z mono m6  operands smi
+    1.00  run slot 3 call  mono   results receiver
+    1.00  run slot 7 construct  mono   results receiver
+    1.00  run slot 10 call  mono   results smi
+    1.00  run slot 13 call  mono   results smi
+    1.00  run slot 16 call  mono   results smi
+    1.00  run slot 19 call  mono   results smi
+    1.00  run slot 22 load z mono m8 holders own results smi
+    0.00   slot 0 global-load console mono   results receiver
+    0.00   slot 2 load log mono m1 holders own results receiver
+    0.00   slot 4 call  mono   results smi
+    0.00   slot 6 call  mono   results oddball
+  maps:
+    m1: object:prototype [log, info, debug, warn, error, dir, time, timeEnd, timeLog, trace, assert, clear, count, countReset, group, groupEnd, table, dirxml, groupCollapsed, _stdoutErrorHandler:2, _stderrErrorHandler:2, _ignoreErrors:2, _times:2, Console, profile, profileEnd, timeStamp, context, createTask, _stdout:10, _stderr:10, @@kBindStreamsEager:2, @@kBindStreamsLazy:2, @@kBindProperties:2, @@kWriteToConsole:2, @@kGetInspectOptions:2, @@kFormatForStdout:2, @@kFormatForStderr:2, @@counts:2, @@kColorMode:2, @@kIsConsole:2, @@kGroupIndentWidth:2, @@kGroupIndentationString:2, @@Symbol.toStringTag:3] HOLEY_ELEMENTS
+    m2: object:Point#f354a8b5c615.prototype [] HOLEY_ELEMENTS
+    m3: object:Point#f354a8b5c615.prototype [x] HOLEY_ELEMENTS
+    m4: object:Object.prototype [x:8, y:8, z:8] HOLEY_ELEMENTS
+    m5: object:Object.prototype [x, y:8, z:8] HOLEY_ELEMENTS
+    m6: object:Object.prototype [x, y, z:8] HOLEY_ELEMENTS
+    m7: object:Point#f354a8b5c615.prototype [x, y] HOLEY_ELEMENTS
+    m8: object:Object.prototype [x, y, z] HOLEY_ELEMENTS
+## nbody: per unit (profiles at N = 200 and 400), named accesses 296.00
+  221.00  load own mono
+   75.00  store mono
+   20.00  keyed-load
+   11.01  call 1 target(s)
+   10.01  global-load
+  sites:
+   30.00  advance slot 40 load mass mono m10 holders own results heapnumber
+   30.00  advance slot 63 load mass mono m10 holders own results heapnumber
+   10.00  advance slot 7 keyed-load  mono m9  results receiver
+   10.00  advance slot 10 load x mono m10 holders own results smi,heapnumber
+   10.00  advance slot 12 load x mono m10 holders own results heapnumber
+   10.00  advance slot 15 load y mono m10 holders own results smi,heapnumber
+   10.00  advance slot 17 load y mono m10 holders own results heapnumber
+   10.00  advance slot 20 load z mono m10 holders own results smi,heapnumber
+   10.00  advance slot 22 load z mono m10 holders own results heapnumber
+   10.00  advance slot 31 global-load Math mono   results receiver
+   10.00  advance slot 33 load sqrt mono m11 holders own results receiver
+   10.00  advance slot 35 call  mono   results heapnumber
+   10.00  advance slot 37 load vx mono m10 holders own results smi,heapnumber
+   10.00  advance slot 44 store vx mono m10  operands heapnumber
+   10.00  advance slot 46 load vy mono m10 holders own results smi,heapnumber
+   10.00  advance slot 51 store vy mono m10  operands heapnumber
+   10.00  advance slot 53 load vz mono m10 holders own results smi,heapnumber
+   10.00  advance slot 58 store vz mono m10  operands heapnumber
+   10.00  advance slot 60 load vx mono m10 holders own results heapnumber
+   10.00  advance slot 67 store vx mono m10  operands heapnumber
+   10.00  advance slot 69 load vy mono m10 holders own results heapnumber
+   10.00  advance slot 74 store vy mono m10  operands heapnumber
+   10.00  advance slot 76 load vz mono m10 holders own results heapnumber
+   10.00  advance slot 81 store vz mono m10  operands heapnumber
+    5.00  advance slot 3 keyed-load  mono m9  results receiver
+    5.00  advance slot 88 keyed-load  mono m9  results receiver
+    5.00  advance slot 90 load x mono m10 holders own results smi,heapnumber
+    5.00  advance slot 94 load vx mono m10 holders own results heapnumber
+    5.00  advance slot 96 store x mono m10  operands heapnumber
+    5.00  advance slot 98 load y mono m10 holders own results smi,heapnumber
+    5.00  advance slot 102 load vy mono m10 holders own results heapnumber
+    5.00  advance slot 104 store y mono m10  operands heapnumber
+    5.00  advance slot 106 load z mono m10 holders own results smi,heapnumber
+    5.00  advance slot 110 load vz mono m10 holders own results heapnumber
+    5.00  advance slot 112 store z mono m10  operands heapnumber
+    1.00  advance slot 0 load length mono m9 holders own results smi
+    1.00  run slot 3 call  mono   results oddball
+    0.01   slot 0 global-load console mono   results receiver
+    0.01   slot 2 load log mono m1 holders own results receiver
+    0.01   slot 4 call  mono   results smi
+    0.01   slot 6 call  mono   results oddball
+  maps:
+    m1: object:prototype [log, info, debug, warn, error, dir, time, timeEnd, timeLog, trace, assert, clear, count, countReset, group, groupEnd, table, dirxml, groupCollapsed, _stdoutErrorHandler:2, _stderrErrorHandler:2, _ignoreErrors:2, _times:2, Console, profile, profileEnd, timeStamp, context, createTask, _stdout:10, _stderr:10, @@kBindStreamsEager:2, @@kBindStreamsLazy:2, @@kBindProperties:2, @@kWriteToConsole:2, @@kGetInspectOptions:2, @@kFormatForStdout:2, @@kFormatForStderr:2, @@counts:2, @@kColorMode:2, @@kIsConsole:2, @@kGroupIndentWidth:2, @@kGroupIndentationString:2, @@Symbol.toStringTag:3] HOLEY_ELEMENTS
+    m2: object:Body#8f3c22aee66e.prototype [] HOLEY_ELEMENTS
+    m3: object:Body#8f3c22aee66e.prototype [x] HOLEY_ELEMENTS
+    m4: object:Body#8f3c22aee66e.prototype [x, y] HOLEY_ELEMENTS
+    m5: object:Body#8f3c22aee66e.prototype [x, y, z] HOLEY_ELEMENTS
+    m6: object:Body#8f3c22aee66e.prototype [x, y, z, vx] HOLEY_ELEMENTS
+    m7: object:Body#8f3c22aee66e.prototype [x, y, z, vx, vy] HOLEY_ELEMENTS
+    m8: object:Body#8f3c22aee66e.prototype [x, y, z, vx, vy, vz] HOLEY_ELEMENTS
+    m9: array:Array.prototype [length:6] PACKED_ELEMENTS
+    m10: object:Body#8f3c22aee66e.prototype [x, y, z, vx, vy, vz, mass] HOLEY_ELEMENTS
+    m11: object:Object.prototype [abs:2, acos:2, acosh:2, asin:2, asinh:2, atan:2, atanh:2, atan2:2, ceil:2, cbrt:2, expm1:2, clz32:2, cos:2, cosh:2, exp:2, floor:2, fround:2, hypot:2, imul:2, log:2, log1p:2, log2:2, log10:2, max:2, min:2, pow:2, random:2, round:2, sign:2, sin:2, sinh:2, sqrt:2, tan:2, tanh:2, trunc:2, E:7, LN10:7, LN2:7, LOG10E:7, LOG2E:7, PI:7, SQRT1_2:7, SQRT2:7, f16round:2, @@Symbol.toStringTag:3] HOLEY_ELEMENTS
+## closures: per unit (profiles at N = 2000 and 4000), named accesses 0.00
+    6.00  call 1 target(s)
+    0.00  global-load
+    0.00  load own mono
+  sites:
+    1.00   slot 0 call  mono   results smi
+    1.00   slot 2 call  mono   results smi
+    1.00  run slot 6 call  mono   results receiver
+    1.00  run slot 8 call  mono   results receiver
+    1.00  run slot 11 call  mono   results smi
+    1.00  run slot 14 call  mono   results smi
+    0.00   slot 0 global-load console mono   results receiver
+    0.00   slot 2 load log mono m1 holders own results receiver
+    0.00   slot 4 call  mono   results smi
+    0.00   slot 6 call  mono   results oddball
+  maps:
+    m1: object:prototype [log, info, debug, warn, error, dir, time, timeEnd, timeLog, trace, assert, clear, count, countReset, group, groupEnd, table, dirxml, groupCollapsed, _stdoutErrorHandler:2, _stderrErrorHandler:2, _ignoreErrors:2, _times:2, Console, profile, profileEnd, timeStamp, context, createTask, _stdout:10, _stderr:10, @@kBindStreamsEager:2, @@kBindStreamsLazy:2, @@kBindProperties:2, @@kWriteToConsole:2, @@kGetInspectOptions:2, @@kFormatForStdout:2, @@kFormatForStderr:2, @@counts:2, @@kColorMode:2, @@kIsConsole:2, @@kGroupIndentWidth:2, @@kGroupIndentationString:2, @@Symbol.toStringTag:3] HOLEY_ELEMENTS

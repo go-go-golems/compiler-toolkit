@@ -21,6 +21,8 @@
 //   --work DIR         builds and results (default tools/bench-js/out)
 //   --train-n N        the profiled builds' training size N, for every workload selected (default each one's train n;
 //                      never its timed n): a training-size sensitivity run
+//   --jobs N           build N workloads at once (default 1), each in a process of its own with an 8 GB heap
+//                      (js.ts's BUILD_HEAP_MB): at most N × 8 GB; the runs stay one at a time
 // options:
 //   --rounds R (default 3)  --label L  --out FILE.json (default WORK/results/<date>-<host>[-L].json)  --no-build
 //
@@ -63,12 +65,14 @@ export interface Options {
   listItems: boolean;
   /** the profiled builds' training size (--train-n), else each workload's */
   trainN: number | undefined;
+  /** the workloads built at once (--jobs) */
+  jobs: number;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
     cmd: argv[0] ?? '', workloads: [], builds: [...DEFAULT_JS_BUILDS], work: join(HERE, 'out'), rounds: 3, label: '', out: null,
-    build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false, trainN: undefined,
+    build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false, trainN: undefined, jobs: 1,
   };
   let workloads: string[] = [];
   const list = (v: string | undefined) => (v ?? '').split(',').filter(Boolean);
@@ -91,6 +95,12 @@ export function parseArgs(argv: readonly string[]): Options {
         const x = Number(takes());
         if (!Number.isInteger(x) || x < 1) throw new Error('--train-n needs an integer of at least 1');
         o.trainN = x;
+        break;
+      }
+      case '--jobs': {
+        const x = Number(takes());
+        if (!Number.isInteger(x) || x < 1) throw new Error('--jobs needs an integer of at least 1');
+        o.jobs = x;
         break;
       }
       case '--out': o.out = resolve(takes() ?? ''); break;
@@ -233,7 +243,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   switch (o.cmd) {
     case 'build':
-      buildJs(o.work, o.workloads, o.builds, false, log, { trainN: o.trainN });
+      await buildJs(o.work, o.workloads, o.builds, false, { trainN: o.trainN, jobs: o.jobs });
       return 0;
     case 'train':
       node22(true);
@@ -244,7 +254,7 @@ async function main(argv: readonly string[]): Promise<number> {
       return 0;
     case 'run':
     case 'check': {
-      const tools = o.build ? buildJs(o.work, o.workloads, o.builds, o.cmd === 'check', log, { trainN: o.trainN }) : jsTools();
+      const tools = o.build ? await buildJs(o.work, o.workloads, o.builds, o.cmd === 'check', { trainN: o.trainN, jobs: o.jobs }) : jsTools();
       const r = await runAll(o, tools);
       const bad = r.cells.filter(c => !c.ok);
       if (o.cmd === 'run') {

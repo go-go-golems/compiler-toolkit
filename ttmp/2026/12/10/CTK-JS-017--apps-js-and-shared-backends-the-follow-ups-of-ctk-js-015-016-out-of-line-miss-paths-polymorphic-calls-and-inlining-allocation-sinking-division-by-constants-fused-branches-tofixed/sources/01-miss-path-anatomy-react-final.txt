@@ -1,0 +1,35 @@
+react: 683 functions
+function	values	cold	params	repairParams	calls	missCalls	saves	zeros	reloads
+(all)	460001	91709	40553	29227	15098	3722	36440	1144	43034
+(program #direct)	303457	77994	28447	25950	9534	3582	33383	476	39272
+pushStartInstance#direct	50545	13161	5057	4556	1542	610	6087	20	7580
+renderElement#direct	42840	11148	4061	3778	1125	494	4820	24	5980
+flushCompletedQueues#direct	27142	7321	2496	2124	692	394	2996	10	3095
+retryNode#direct	24556	7984	3246	3055	539	250	3617	48	4089
+createRenderState#direct	20404	6284	2727	2626	482	164	2984	20	3228
+../../home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/ctk-js-ladder-b015f933e5f6/node_modules/react-dom/cjs/react-dom-server-legacy.node.production.js#direct	18766	4412	1536	1446	1222	196	1849	16	2531
+performWork#direct	18328	5825	1970	1817	410	218	2779	24	3050
+../../home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/ctk-js-ladder-b015f933e5f6/node_modules/react/cjs/react.production.js#direct	11527	2416	783	736	463	135	911	11	1193
+program #direct: reloads used only by later saves 16; saves whose value is a reload 3542
+cold values by kind (program #direct):
+  root reload	30580
+  root save	27067
+  i32.const	5186
+  call (miss handler)	3582
+  i64.const	2554
+  br	2473
+  i64.eq	2437
+  jump	1596
+  call (other)	1017
+  global.set	584
+  unreachable	566
+  i64.extend_i32_s	58
+  i64.shl	58
+  ret	57
+  root zero store	42
+  global.get	38
+  f64.sub	27
+  f64.const	27
+  f64.ne	27
+  i32.add	9
+  i32.gt_u	9

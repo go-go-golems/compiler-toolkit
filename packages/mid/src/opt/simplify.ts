@@ -6,7 +6,8 @@
 //               numeric.ts), unless it traps or a fact it carries is violated (POISON: left for run time);
 //   identities  x + 0, x * 1, x & -1, x | 0, x ^ 0, x << 0, x - x, x ^ x, x & x … ; constants to the right of
 //               commutative ops; x - c as x + (-c); (x + a) + b as x + (a + b); multiplications by powers of two and
-//               divisions and remainders by them as shifts and masks (signed ones rounding toward zero); inverted
+//               divisions and remainders by them as shifts and masks (signed ones rounding toward zero); divisions
+//               and remainders by other constants as multiplications by a magic number (divide.ts); inverted
 //               comparisons for `eqz`;
 //   rotates     (x << k) | (x >> (w - k)) and its variants as `rotl`/`rotr` (exact under Wasm's shift semantics, the
 //               counts taken modulo the width; mid's SSA makes "the same x" one value);
@@ -34,6 +35,7 @@ import { BINARY, UNARY } from '../numeric.ts';
 import { POISON } from '../facts.ts';
 import { LOADS, STORES } from '../opcodes.ts';
 import { V128_ACCESS_KINDS } from '../ir.ts';
+import { divideByConstant } from './divide.ts';
 import { attrsOf, constValue, dce, deadSlots, edgesOf, i32Of, intConst, intOf, isConst, jumpAlong, makeConst, removeRedundantParams, simplifyCfg } from './util.ts';
 import type { AnyBlock, AnyFn, OptOptions, V } from './util.ts';
 
@@ -432,7 +434,7 @@ function arith(v: V): V | null {
       return ky !== null && ky % bits === 0n ? x : null;
     case 'div_u':
       if (ky !== null && isPow2(BigInt.asUintN(width(w), ky))) return make(B(), `${w}.shr_u`, [x, C(log2(BigInt.asUintN(width(w), ky)))], v.attrs.exact ? { exact: true } : {});
-      return null;
+      return ky !== null ? divideByConstant(B(), w as 'i32' | 'i64', op, x, ky, !!v.attrs.exact) : null;
     case 'div_s':
     case 'rem_s':
       // by 2^k: (x + (2^k - 1 if x < 0, else 0)) >> k, rounding toward zero; the remainder x - that << k
@@ -444,10 +446,10 @@ function arith(v: V): V | null {
         if (op === 'div_s') return make(b, `${w}.shr_s`, [sum, intConst(b, w, n)]);
         return make(b, `${w}.sub`, [x, make(b, `${w}.and`, [sum, intConst(b, w, -ky)])]);
       }
-      return null;
+      return ky !== null ? divideByConstant(B(), w as 'i32' | 'i64', op, x, ky, !!v.attrs.exact) : null;
     case 'rem_u':
       if (ky !== null && isPow2(BigInt.asUintN(width(w), ky))) return make(B(), `${w}.and`, [x, C(BigInt.asUintN(width(w), ky) - 1n)]);
-      return null;
+      return ky !== null ? divideByConstant(B(), w as 'i32' | 'i64', op, x, ky, false) : null;
     case 'ne':
       // (a cmp b) != 0 is the comparison itself
       if (ky === 0n && w === 'i32' && BOOLEAN.test(x.kind)) return x;

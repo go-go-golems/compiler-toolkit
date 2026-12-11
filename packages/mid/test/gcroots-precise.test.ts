@@ -21,13 +21,14 @@ const HALF = 4096;
 const HEAP = 8192;
 const POISON = 0xdeadn;
 // globals: 0 top (the next free cell), 1 root_sp, 2 root_limit, 3 overflows (the overflow function counts)
-const G = { top: 0, sp: 1, limit: 2, overflows: 3 };
+// 4 stale: words below the top a collection found neither zero nor in the current half (the contract says none)
+const G = { top: 0, sp: 1, limit: 2, overflows: 3, stale: 4 };
 
 function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: ModuleMeta }, limit = ROOT_LIMIT): MidRuntime & { globals: MidGlobal[] } {
   const buf = new ArrayBuffer(65536);
   const u8 = new Uint8Array(buf);
   const dv = new DataView(buf);
-  const globals: MidGlobal[] = [{ value: HEAP }, { value: ROOT_STACK }, { value: limit }, { value: 0 }];
+  const globals: MidGlobal[] = [{ value: HEAP }, { value: ROOT_STACK }, { value: limit }, { value: 0 }, { value: 0 }];
   const fail = () => {
     throw new Error('not in this test');
   };
@@ -82,6 +83,8 @@ const RUNTIME: FnSpec[] = [
       const cell = b.block('cell');
       const roots = b.block('roots');
       const root = b.block('root');
+      const bad = b.block('bad');
+      const good = b.block('good');
       const done = b.block('done');
       const top = b['global.get']({ global: G.top, ty: 'i32' });
       const base = b['i32.and'](top, b['i32.const'](~(HALF - 1)));
@@ -99,6 +102,12 @@ const RUNTIME: FnSpec[] = [
       b.at(root);
       // a zero word is no root; a cell's tagged address changes by the same xor
       const word = b['i64.load'](w, { offset: 0, align: 3 });
+      const half = b['i32.and'](b['i32.wrap_i64'](word), b['i32.const'](~(HALF - 1)));
+      b.br(b['i32.and'](b['i32.eqz'](b['i64.eqz'](word)), b['i32.ne'](half, base)), bad.to(), good.to());
+      b.at(bad);
+      b['global.set'](b['i32.add'](b['global.get']({ global: G.stale, ty: 'i32' }), b['i32.const'](1)), { global: G.stale });
+      b.jump(good.to());
+      b.at(good);
       b['i64.store'](w, b.select(word, b['i64.xor'](word, b['i64.const'](BigInt(HALF))), b['i64.eqz'](word)), { offset: 0, align: 3 });
       b.jump(roots.to(b['i32.add'](w, b['i32.const'](8))));
       b.at(done);
@@ -130,7 +139,7 @@ function module(...fns: FnSpec[]) {
     funcTypes: all.map(s => ({ params: s.params, results: s.results })),
     types: [],
     imports: 0,
-    globals: [0, 1, 2, 3].map(() => ({ type: 'i32', mutable: true })),
+    globals: Object.values(G).map(() => ({ type: 'i32', mutable: true })),
     tables: [],
   } as unknown as ModuleMeta);
   mod.apply(tk.seq(tk.std.verifySSA, verifyMid));
@@ -341,6 +350,101 @@ test('precise: recursion holds a word per frame, and an overflow calls the overf
   const ctx = runtime(mod as never, ROOT_STACK + 8 * 4);
   assert.throws(() => mod.run('f', [10], ctx), /unreachable/);
   assert.equal(ctx.globals[G.overflows]!.value, 1);
+});
+
+// ---------------------------------------------------------------- words a call does not keep (CTK-JS-017 §2.2)
+const STALE: FnSpec[] = [
+  {
+    // h(): two roots across a collection; its words are left holding them when it returns
+    name: 'h',
+    params: [],
+    results: ['i64'],
+    body: b => {
+      const a = root(call(b, STALE, 'alloc', b['i64.const'](1n)));
+      const c = root(call(b, STALE, 'alloc', b['i64.const'](2n)));
+      call(b, STALE, 'collect');
+      b.ret(b['i64.add'](load(b, a), load(b, c)));
+    },
+  },
+  {
+    // k(): its first collecting call keeps one root, its second two: the first does not write word 1
+    name: 'k',
+    params: [],
+    results: ['i64'],
+    body: b => {
+      const a = root(call(b, STALE, 'alloc', b['i64.const'](5n)));
+      call(b, STALE, 'collect');
+      const d = root(call(b, STALE, 'alloc', b['i64.const'](6n)));
+      call(b, STALE, 'collect');
+      b.ret(b['i64.add'](b['i64.mul'](load(b, a), b['i64.const'](10n)), load(b, d)));
+    },
+  },
+  {
+    // main(): h, a collection with h's words above the top, then k over them
+    name: 'main',
+    params: [],
+    results: ['i64'],
+    body: b => {
+      const x = b.call({ func: index('h', ...STALE), ty: 'i64' });
+      call(b, STALE, 'collect');
+      const y = b.call({ func: index('k', ...STALE), ty: 'i64' });
+      b.ret(b['i64.add'](b['i64.mul'](x, b['i64.const'](100n)), y));
+    },
+  },
+];
+
+test('precise: a call stores only the roots it keeps; the entry zeroes the words, so no frame sees an earlier one\'s', () => {
+  const mod = module(...STALE);
+  const stats = precise(mod);
+  verified(mod);
+  // h: 2 stores; k: 1, then only d (a's word holds its reload: D2), no zero store before a call; 2 + 2 + 0 words
+  // zeroed in the entries (main keeps nothing)
+  assert.equal(stats.stores, 4);
+  assert.equal(stats.zeros, 4);
+  const { r, ctx } = run(mod, 'main', []);
+  assert.equal(r, 356n);
+  // k's first collection: its word 1 was h's, which pointed into the half main's collection left; zeroed at k's entry
+  assert.equal(ctx.globals[G.stale]!.value, 0, 'every word below the top is zero or a cell of the current half');
+  assert.equal(ctx.globals[G.sp]!.value, ROOT_STACK);
+});
+
+// ---------------------------------------------------------------- one save per root per path (CTK-JS-017 D2)
+const CHAIN: FnSpec[] = [
+  {
+    // f(c): a root across three collections in a row, then across a diamond whose one arm collects, then used
+    name: 'f',
+    params: ['i32'],
+    results: ['i64'],
+    body: (b, c) => {
+      const a = root(call(b, CHAIN, 'alloc', b['i64.const'](8n)));
+      call(b, CHAIN, 'collect');
+      call(b, CHAIN, 'collect');
+      call(b, CHAIN, 'collect');
+      const yes = b.block('yes');
+      const join = b.block('join');
+      b.br(c, yes.to(), join.to());
+      b.at(yes);
+      call(b, CHAIN, 'collect');
+      b.jump(join.to());
+      b.at(join);
+      call(b, CHAIN, 'collect');
+      b.ret(load(b, a));
+    },
+  },
+];
+
+test('precise: a root kept across calls in a row is stored once; a word that holds the value on every path is not stored again', () => {
+  const mod = module(...CHAIN);
+  const stats = precise(mod);
+  verified(mod);
+  // stored before the first call only: after it, each word holds the reload the next call would store, on the arm
+  // too, and at the join the word holds the repair's parameter on both edges; reloaded only after the last call
+  assert.deepEqual([stats.calls, stats.stores, stats.reloads], [5, 1, 1]);
+  for (const c of [0, 1]) {
+    const { r, ctx } = run(mod, 'f', [c]);
+    assert.equal(r, 8n);
+    assert.equal(ctx.globals[G.stale]!.value, 0);
+  }
 });
 
 // ---------------------------------------------------------------- the derived-pointer check

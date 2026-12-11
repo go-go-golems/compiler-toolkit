@@ -36,6 +36,8 @@ const OPERANDS: Record<string, readonly string[]> = {
   'i32.add_overflow': ['i32', 'i32'],
   'i32.sub_overflow': ['i32', 'i32'],
   'i32.mul_overflow': ['i32', 'i32'],
+  'i64.mulh_u': ['i64', 'i64'],
+  'i64.mulh_s': ['i64', 'i64'],
 };
 const PARAM_FACT_KEYS: ReadonlySet<string> = new Set(['noalias', 'nonnull', 'deref']);
 

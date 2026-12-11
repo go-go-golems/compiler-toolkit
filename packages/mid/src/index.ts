@@ -18,7 +18,8 @@
 //   legalize.ts  `legalizeMid` (mid to the Wasm subset the targets read), the bounds legalization (`mem.check` before
 //                every access), and the IR passes by command-line name
 //   opt/         ranges (unsigned, signed), unroll, checks (the bounds-check optimization), clone (loop versioning),
-//                vectorize, inline, retdup (tail duplication of return blocks)
+//                vectorize, inline, retdup (tail duplication of return blocks), divide (division by a constant: the
+//                magic numbers simplify multiplies by)
 //   instrument/  profile: `profileMid`, counters of calls, blocks and time in the program's own memory (-fprofile),
 //                `readProfile` of them (CTK-028)
 //
@@ -43,6 +44,7 @@ export * from './opt/vectorize.ts';
 export * from './opt/inline.ts';
 export * from './opt/retdup.ts';
 export * from './opt/simplify.ts';
+export * from './opt/divide.ts';
 export * from './opt/pipeline.ts';
 export * from './opt/gvn.ts';
 export * from './opt/alias.ts';

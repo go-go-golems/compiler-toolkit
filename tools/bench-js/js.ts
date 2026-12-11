@@ -14,6 +14,7 @@
 //   ours-pgo-wasm   the same as Wasm
 //
 // ours and ours-wasm are apps/js's buildNative and buildWasm, runWhole's builds: mid's optimizer, then the backend.
+// Each workload is built in a node process of its own, with a heap of BUILD_HEAP_MB (buildJs, buildWorkload).
 // The node builds run a program as apps/js's capture does (js/node-run.cjs); every node is the one that captures,
 // node v22.23.5, never the machine's. A workload is a kernel (`apps/js/bench/<name>.js`, whose `run(n)` the program
 // calls) or a program (CTK-JS-016: an Octane benchmark with programs/octane-shim.js, its check and octane-run.js, or a
@@ -23,12 +24,13 @@
 // js/<name>-<tag>.pgo.{wasm,so} (the profiled builds), <build file>.compile.json (what each compile took, CTK-JS-016),
 // js/<name>-<train tag>.profile.json and .profile.txt (a training run's profile), js/native/ (the WASI host).
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NODE_RELEASE, V8_VERSION, buildNative, buildWasm, capture, captureNode, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
-import type { Profile } from '@go-go-golems/ctk-js';
+import type { BuildInput, Profile } from '@go-go-golems/ctk-js';
+import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import { installNode22 } from '../../apps/js/tools/node22.ts';
 import { programSource } from './programs.ts';
@@ -201,8 +203,9 @@ export function trainJs(work: string, name: string, train: Size, log: (s: string
   return profile;
 }
 
-/** what a compiled build's compile took (CTK-JS-016 design-doc/01 §4), ms per stage: `compileWhole` (apps/js), then
- * the build's own (buildNative's, buildWasm's: optimizeMid, the backend's stages, cc), and the binary's bytes */
+/** what a compiled build's compile took (CTK-JS-016 design-doc/01 §4), ms per stage: `compileWhole` (apps/js),
+ * `optimizeMid` (mid's optimizer, once for the builds of one compile), then the build's own (buildNative's, buildWasm's:
+ * the backend's stages, cc), and the binary's bytes */
 export interface CompileRecord {
   ms: Record<string, number>;
   bytes: number;
@@ -215,63 +218,129 @@ export function readCompileRecord(work: string, name: string, build: string, s: 
   return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as CompileRecord) : null;
 }
 
+/** a workload's capture compiled whole (with the profile, when there is one), as what its builds take: its functions
+ * and its shell. The rest of compileWhole's result (the ign module, the TJS IR, the image: hundreds of MB for a real
+ * program) is gone when this returns; `note` is what the build's log line says of it */
+function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, tierUpOnEntry: boolean): { input: BuildInput; note: string } {
+  const { module, skipped } = translate(importProgram(cap.listing, cap.source));
+  if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
+  const p = compileWhole(module, profile ? { profile, tierUpOnEntry } : {});
+  if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
+  return { input: { ir: p.ir, shell: p.shell }, note: `${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''}` };
+}
+
+/**
+ * The compiled builds of a workload at a size (`builds`: ours and ours-wasm, or their profiled twins) from one whole
+ * compile: mid's optimizer once, in place, then each build's backend, and what each compile took. While a backend
+ * runs, only the optimized functions and the shell are live (and the backend's own copy); none of it outlives the
+ * call, so the next compile starts from an empty heap. Holding compileWhole's whole result, the functions before the
+ * optimizer and the previous compile's program besides, acorn-parse's profiled native build needed more than node's
+ * 4 GB heap (r3628).
+ */
+function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, tierUpOnEntry = false): string {
+  const t0 = performance.now();
+  const { input, note } = compileWholeFor(name, cap, profile, tierUpOnEntry);
+  const whole = performance.now() - t0;
+  const t1 = performance.now();
+  optimizeMid(input.ir);
+  const optimized = performance.now() - t1;
+  for (const b of builds) {
+    const file = compiled(work, name, b, size);
+    let times: Record<string, number>, bytes: number;
+    if (JS_BUILDS[b]!.runner === 'wasm') {
+      const r = buildWasm(input, { optimize: false });
+      writeFileSync(`${file}.wasm`, r.bytes);
+      times = r.times;
+      bytes = r.bytes.length;
+    } else {
+      times = buildNative(input, `${file}.so`, { optimize: false, dir: nativeDir(work) }).times;
+      bytes = statSync(`${file}.so`).size;
+    }
+    const rec: CompileRecord = { ms: rounded({ compileWhole: whole, optimizeMid: optimized, ...times }), bytes };
+    writeFileSync(compileRecord(work, name, b, size), JSON.stringify(rec));
+  }
+  return note;
+}
+
+/**
+ * The heap of a workload's build process, in MB (`--max-old-space-size`). node's default is about 4 GB on these hosts;
+ * one real program's build has needed more (r3628: acorn-parse's profiled native build, before compileBuilds kept only
+ * the optimized functions; CTK-JS-017's inlining measured profiled native builds up to 4.0 GB of the old build). 8 GB
+ * is twice the largest measured, a ceiling rather than a reservation: uu has 62 GB, bling 128 GB, and one build
+ * process runs per bench.ts.
+ */
+export const BUILD_HEAP_MB = 8192;
+
 /**
  * Build what the JS builds need at each size they run at: the program, its capture (listing and node's output), and
  * for ours and ours-wasm the program compiled whole (a shared object, a Wasm module), with what each compile took.
- * Always built anew: the compiler may have changed since.
+ * Always built anew: the compiler may have changed since. Each workload is built in a process of its own
+ * (buildWorkload, with a BUILD_HEAP_MB heap), so that one program's build starts from nothing and gives everything
+ * back; its lines go to standard error. `jobs` (default 1) of them run at once, the workloads in their order: at most
+ * `jobs` × BUILD_HEAP_MB of heap.
  */
-export function buildJs(work: string, names: readonly string[], builds: readonly string[], check: boolean, log: (s: string) => void, opts: { trainN?: number } = {}): Record<string, string> {
+export async function buildJs(work: string, names: readonly string[], builds: readonly string[], check: boolean, opts: { trainN?: number; jobs?: number } = {}): Promise<Record<string, string>> {
   node22(true);
   mkdirSync(join(work, 'js'), { recursive: true });
   const host = builds.some(b => JS_BUILDS[b]?.runner === 'native') ? buildWasiHost(nativeDir(work)) : null;
-  for (const name of names) {
-    const w = jsWorkload(name);
-    const sizes = new Map<string, { size: Size; builds: Set<string> }>();
-    for (const b of builds) {
-      const s = jsSize(w, b, check);
-      if (!sizes.has(s.tag)) sizes.set(s.tag, { size: s, builds: new Set() });
-      sizes.get(s.tag)!.builds.add(b);
+  const queue = [...names];
+  const failed: string[] = [];
+  const worker = async (): Promise<void> => {
+    for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      const job: BuildJob = { work, name, builds: [...builds], check, ...(opts.trainN !== undefined ? { trainN: opts.trainN } : {}) };
+      const argv = ['--conditions=ctk-source', '--stack-size=4000', `--max-old-space-size=${BUILD_HEAP_MB}`, fileURLToPath(import.meta.url), JSON.stringify(job)];
+      const end = await new Promise<string | null>(res => {
+        const c = spawn(process.execPath, argv, { stdio: ['ignore', 'inherit', 'inherit'] });
+        c.on('error', e => res(e.message));
+        c.on('close', (code, signal) => res(code === 0 ? null : (signal ?? `exit ${code}`)));
+      });
+      if (end !== null) failed.push(`js/${name} (${end})`);
     }
-    // the profiled builds' training run, once per workload, at its training size: never the size they run at
-    const train = trainSize(w, opts.trainN);
-    const profiled = [...sizes.values()].filter(x => [...x.builds].some(b => JS_BUILDS[b]!.profiled));
-    for (const { size } of profiled) if (train && train.tag === size.tag && size.n !== 0) throw new Error(`js/${name}: trained at ${size.tag}, the size it runs at (a training size must be its own)`);
-    const profile = profiled.length && train !== null ? trainJs(work, name, train, log) : null;
-    for (const { size, builds: bs } of sizes.values()) {
-      const cap = captureWorkload(work, w, size);
-      const done: string[] = [`captured in ${cap.ms} ms`];
-      // one compile per kind: unprofiled (native and Wasm alike), profiled for native, profiled for Wasm (whose engine
-      // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4)
-      for (const [withProfile, wasm] of [[false, null], [true, false], [true, true]] as const) {
-        const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
-        if (!these.length) continue;
-        const t1 = performance.now();
-        const { module, skipped } = translate(importProgram(cap.listing, cap.source));
-        if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
-        const p = compileWhole(module, withProfile && profile ? { profile, tierUpOnEntry: !!wasm } : {});
-        const whole = performance.now() - t1;
-        if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
-        for (const b of these) {
-          const file = compiled(work, name, b, size);
-          let times: Record<string, number>, bytes: number;
-          if (JS_BUILDS[b]!.runner === 'wasm') {
-            const r = buildWasm(p);
-            writeFileSync(`${file}.wasm`, r.bytes);
-            times = r.times;
-            bytes = r.bytes.length;
-          } else {
-            times = buildNative(p, `${file}.so`, { dir: nativeDir(work) }).times;
-            bytes = statSync(`${file}.so`).size;
-          }
-          const rec: CompileRecord = { ms: rounded({ compileWhole: whole, ...times }), bytes };
-          writeFileSync(compileRecord(work, name, b, size), JSON.stringify(rec));
-        }
-        done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''} in ${Math.round(performance.now() - t1)} ms (${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''})`);
-      }
-      log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
-    }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(opts.jobs ?? 1, names.length)) }, worker));
+  if (failed.length) throw new Error(`the builds of ${failed.join(', ')} failed (their errors are above)`);
   return { ...jsTools(), ...(host ? { 'ctkc-wasi': host } : {}) };
+}
+
+/** one workload's build, as buildJs hands it to its process */
+interface BuildJob {
+  work: string;
+  name: string;
+  builds: string[];
+  check: boolean;
+  trainN?: number;
+}
+
+/** a workload's build, in this process: its training run (the profiled builds'), then at each size its capture and
+ * compiles (buildJs runs it in a process of its own; the WASI host is built) */
+export function buildWorkload(job: BuildJob, log: (s: string) => void): void {
+  const { work, name } = job;
+  const w = jsWorkload(name);
+  const sizes = new Map<string, { size: Size; builds: Set<string> }>();
+  for (const b of job.builds) {
+    const s = jsSize(w, b, job.check);
+    if (!sizes.has(s.tag)) sizes.set(s.tag, { size: s, builds: new Set() });
+    sizes.get(s.tag)!.builds.add(b);
+  }
+  // the profiled builds' training run, once per workload, at its training size: never the size they run at
+  const train = trainSize(w, job.trainN);
+  const profiled = [...sizes.values()].filter(x => [...x.builds].some(b => JS_BUILDS[b]!.profiled));
+  for (const { size } of profiled) if (train && train.tag === size.tag && size.n !== 0) throw new Error(`js/${name}: trained at ${size.tag}, the size it runs at (a training size must be its own)`);
+  const profile = profiled.length && train !== null ? trainJs(work, name, train, log) : null;
+  for (const { size, builds: bs } of sizes.values()) {
+    const cap = captureWorkload(work, w, size);
+    const done: string[] = [`captured in ${cap.ms} ms`];
+    // one compile per kind: unprofiled (native and Wasm alike), profiled for native, profiled for Wasm (whose engine
+    // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4)
+    for (const [withProfile, wasm] of [[false, null], [true, false], [true, true]] as const) {
+      const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
+      if (!these.length) continue;
+      const t0 = performance.now();
+      const note = compileBuilds(work, name, size, cap, these, withProfile ? profile : null, !!wasm);
+      done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''} in ${Math.round(performance.now() - t0)} ms (${note})`);
+    }
+    log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
+  }
 }
 
 export interface JsRun {
@@ -324,3 +393,6 @@ export function runJs(work: string, name: string, build: string, s: Size, node: 
   if (r.status !== 0 || r.signal) throw new Error(`exit ${r.status ?? r.signal}${other.length ? `: ${other.slice(0, 3).join(' ')}` : ''}`);
   return { ns, ...(run ? { run_ns: Number(run.slice(7)) } : {}), ...(gc ? { gc: Number(gc.slice(3)) } : {}), out: (r.stdout ?? '').replace(/\n$/, '') };
 }
+
+// a workload's build process (buildJs): the job as its one argument
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildWorkload(JSON.parse(process.argv[2]!) as BuildJob, s => void process.stderr.write(`${s}\n`));

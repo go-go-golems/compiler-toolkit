@@ -20,7 +20,10 @@
 // `array:Array.prototype`, `object:<function key>.prototype` for instances of a function of the program, `dictionary`
 // for objects of more than 128 own keys), the transitions in order (each a key and its attributes: 1 read-only,
 // 2 not enumerable, 4 not configurable, 8 an accessor, as CTK-JS-004's property details), and the elements kind
-// (PACKED_ELEMENTS, HOLEY_ELEMENTS). A profile lists each map once under `maps` and its slots name them (`m1`).
+// (PACKED_ELEMENTS, HOLEY_ELEMENTS), and how the objects were made (`made`, CTK-JS-018 §4.2: `new:<function key>` for
+// `new F` of a function of the program, `literal:<n>` for an object literal of n properties or `{}`, `create` for
+// Object.create; absent otherwise), which decides their in-object slots in our runtime: two objects with the same keys
+// made differently are two maps. A profile lists each map once under `maps` and its slots name them (`m1`).
 //
 // Versioning. `format` is `ctk-js-profile/<major>`. Within a major version fields are only added, and readers ignore
 // what they do not know; a reader refuses another major version. Merging (mergeProfiles) is a union of kinds, targets,
@@ -80,6 +83,11 @@ export interface Receiver {
   map?: string;
   primitive?: Kind;
   count: number;
+  /** loads (CTK-JS-018 §4.2): where the key was found for this receiver (`own`, a prototype's name, `absent`), when it
+   * was always the same place */
+  holder?: string;
+  /** loads: the function every load through this receiver gave, when it was always the same one (not for `own`) */
+  constant?: { builtin?: string; fn?: string };
 }
 
 export type SlotKind =
@@ -135,7 +143,12 @@ export interface MapPath {
   transitions: [string, number][];
   elements: string;
   extensible?: false;
+  /** how the objects were made (see the head of this file), when the recorder saw it */
+  made?: string;
 }
+
+/** a map path's identity: two paths are one map when this text is the same */
+export const mapPathText = (m: MapPath): string => JSON.stringify([m.root, m.transitions, m.elements, m.extensible ?? true, m.made ?? '']);
 
 /** a guard of compiled code that failed (written by specialized builds, S7): its site key, its kind, how often */
 export interface BailoutCount {
@@ -210,6 +223,8 @@ const targetId = (t: Target): string => (t.fn !== undefined ? `fn:${t.fn}` : t.b
 const receiverId = (r: Receiver): string => (r.map !== undefined ? `map:${r.map}` : `primitive:${r.primitive}`);
 const byCount = <T extends { count: number }>(xs: T[], id: (x: T) => string): T[] => xs.sort((a, b) => b.count - a.count || (id(a) < id(b) ? -1 : 1));
 
+const sameRef = (x: SlotFeedback['constant'], y: SlotFeedback['constant']): boolean => !!x && !!y && x.builtin === y.builtin && x.fn === y.fn;
+
 function mergeSlot(a: SlotFeedback, b: SlotFeedback, where: string): SlotFeedback {
   if (a.kind !== b.kind) throw new ProfileError(`${where}: a ${a.kind} ${a.op} in one profile, a ${b.kind} ${b.op} in the other (the same key must be the same bytecode)`);
   // two ops may share a slot, as V8's bytecodes do (a postfix `x++`: ToNumeric and Inc): their feedback is united
@@ -241,16 +256,20 @@ function mergeSlot(a: SlotFeedback, b: SlotFeedback, where: string): SlotFeedbac
     for (const r of [...(a.receivers ?? []), ...(b.receivers ?? [])]) {
       const id = receiverId(r);
       const old = m.get(id);
-      if (old) old.count += r.count;
-      else m.set(id, { ...r });
+      if (!old) m.set(id, { ...r });
+      else {
+        old.count += r.count;
+        // a receiver's holder and constant stay when both runs agree
+        if (old.holder !== r.holder) delete old.holder;
+        if (!sameRef(old.constant, r.constant)) delete old.constant;
+      }
     }
     if (m.size > MAX_POLYMORPHISM) mega = true;
     if (!mega) s.receivers = byCount([...m.values()], receiverId);
   }
   if (mega) s.megamorphic = true;
   if (a.holders || b.holders) s.holders = [...new Set([...(a.holders ?? []), ...(b.holders ?? [])])].sort();
-  const same = (x: SlotFeedback['constant'], y: SlotFeedback['constant']) => !!x && !!y && x.builtin === y.builtin && x.fn === y.fn;
-  if (same(a.constant, b.constant)) s.constant = { ...a.constant };
+  if (sameRef(a.constant, b.constant)) s.constant = { ...a.constant };
   if (a.outOfBounds || b.outOfBounds) s.outOfBounds = true;
   if (a.hole || b.hole) s.hole = true;
   return s;
@@ -290,6 +309,45 @@ export function adversarialProfile(p: Profile, kinds: Kind[] | { seed: number })
   return { ...p, functions };
 }
 
+/** A profile whose receivers are wrong (CTK-JS-018 §5.6): each map's `made`, and each load's or store's receivers' maps,
+ * holders and constants, changed by a seed (another map of the profile, `own` for a prototype holder and back, another
+ * function of the profile as a constant). Compiled code then checks and splits accesses on maps the run does not have, and
+ * each failed check must keep node's output. */
+export function wrongMaps(p: Profile, seed: number): Profile {
+  let h = seed >>> 0;
+  const next = (n: number): number => {
+    h = (Math.imul(h ^ (h >>> 16), 0x45d9f3b) + 0x9e3779b9) >>> 0;
+    return n ? h % n : 0;
+  };
+  const ids = Object.keys(p.maps);
+  const fns = Object.keys(p.functions);
+  const mades = [...new Set(Object.values(p.maps).map(m => m.made).filter(x => x !== undefined))] as string[];
+  const maps: Record<string, MapPath> = {};
+  for (const [id, m] of Object.entries(p.maps)) {
+    const c = next(3);
+    const made = c === 0 ? undefined : c === 1 ? (mades[next(mades.length)] ?? 'literal:0') : m.made;
+    const { made: _, ...rest } = m;
+    maps[id] = made === undefined ? rest : { ...rest, made };
+  }
+  const receiver = (r: Receiver): Receiver => {
+    if (r.map === undefined) return r;
+    const out: Receiver = { ...r };
+    if (next(2) && ids.length) out.map = ids[next(ids.length)]!;
+    const c = next(4);
+    if (c === 0) out.holder = r.holder === 'own' ? 'prototype' : 'own';
+    if (c === 1 && fns.length) out.constant = { fn: fns[next(fns.length)]! };
+    if (c === 2) delete out.constant;
+    return out;
+  };
+  const functions: Record<string, FunctionProfile> = {};
+  for (const [k, fp] of Object.entries(p.functions)) {
+    const slots: Record<string, SlotFeedback> = {};
+    for (const [n, s] of Object.entries(fp.slots)) slots[n] = s.receivers && (s.kind === 'load' || s.kind === 'store') ? { ...s, receivers: s.receivers.map(receiver) } : s;
+    functions[k] = { ...fp, slots };
+  }
+  return { ...p, maps, functions };
+}
+
 /** bailout counts of the same site and guard summed */
 function sumBailouts(bs: BailoutCount[]): BailoutCount[] {
   const out = new Map<string, BailoutCount>();
@@ -316,7 +374,7 @@ export function mergeProfiles(...profiles: Profile[]): Profile {
   const renames = profiles.map(p => {
     const r = new Map<string, string>();
     for (const [id, m] of Object.entries(p.maps)) {
-      const text = JSON.stringify([m.root, m.transitions, m.elements, m.extensible ?? true]);
+      const text = mapPathText(m);
       let to = ids.get(text);
       if (!to) {
         ids.set(text, (to = `m${ids.size + 1}`));
@@ -376,6 +434,18 @@ for (const op of ['add', 'sub', 'mul', 'div', 'mod', 'exp', 'bitor', 'bitxor', '
 /** ops that record their results */
 const RESULTS = new Set<SlotKind>(['binary', 'unary', 'call', 'construct', 'load', 'keyed-load', 'global-load']);
 
+/** a target or receiver a slot saw; for a load's receiver, also where the key was found and the function it gave
+ * (undefined: not yet; false: it varied) */
+interface Seen {
+  count: number;
+  closure: unknown;
+  many: boolean;
+  target?: Target;
+  receiver?: Receiver;
+  holder?: string | false;
+  constant?: { builtin?: string; fn?: string } | false;
+}
+
 /** what the recorder keeps for one ign value while the program runs */
 class Rec {
   declare op: string;
@@ -386,7 +456,7 @@ class Rec {
   declare overflow: boolean;
   declare key: string | undefined;
   /** targets or receivers by id, until more than MAX_POLYMORPHISM (then megamorphic, and null) */
-  declare seen: Map<string, { count: number; closure: unknown; many: boolean; target?: Target; receiver?: Receiver }> | null;
+  declare seen: Map<string, Seen> | null;
   declare megamorphic: boolean;
   declare holders: Set<string> | null;
   /** the one function value a load or global load gave, null when none yet, false when it varied */
@@ -464,6 +534,8 @@ export class ProfileRecorder implements FeedbackRecorder {
   declare large: WeakMap<object, { length: number; seen: number; path: MapPath }>;
   declare names: Map<unknown, string> | null;
   declare keys: Map<string, string>;
+  /** how each object the program made was made (MapPath.made) */
+  declare made: WeakMap<object, string>;
 
   constructor(module: ModuleOf<IgnIR>, global: object = globalThis) {
     this.module = module;
@@ -475,6 +547,12 @@ export class ProfileRecorder implements FeedbackRecorder {
     this.large = new WeakMap();
     this.names = null;
     this.keys = new Map(module.fns.map(f => [f.name, (f.meta.key as string | undefined) ?? f.name]));
+    this.made = new WeakMap();
+  }
+
+  allocated(o: object, how: string): void {
+    if (this.made.has(o)) return;
+    this.made.set(o, how.startsWith('new:') ? `new:${this.keys.get(how.slice(4)) ?? how.slice(4)}` : how);
   }
 
   /** a recorder for this runtime, installed as its feedback recorder */
@@ -515,11 +593,14 @@ export class ProfileRecorder implements FeedbackRecorder {
       case 'call':
       case 'construct':
         this.target(r, args[0]);
-        return r;
-      case 'load':
-        this.receiver(r, args[0]);
-        this.holder(r, args[0], r.key!);
-        return r;
+        // Object.create's object: made `create`
+        return r.kind === 'call' && args[0] === (this.global as { Object?: { create?: unknown } }).Object?.create ? { rec: r, create: true } : r;
+      case 'load': {
+        const seen = this.receiver(r, args[0]);
+        const where = this.holder(r, args[0], r.key!);
+        if (seen && where !== undefined) seen.holder = seen.holder === undefined || seen.holder === where ? where : false;
+        return { rec: r, seen };
+      }
       case 'store':
       case 'define':
         this.receiver(r, args[0]);
@@ -550,6 +631,12 @@ export class ProfileRecorder implements FeedbackRecorder {
     r.results |= b;
     if (smiInputs && b !== SMI && (r.kind === 'binary' || r.kind === 'unary')) r.overflow = true;
     if (r.kind === 'load' || r.kind === 'global-load') this.constantOf(r, result);
+    const h = handle as { seen?: Seen | null; create?: boolean };
+    if (h.seen && h.seen.constant !== false) {
+      const ref = typeof result === 'function' ? this.functionRef(result) : null;
+      h.seen.constant = ref && (h.seen.constant === undefined || sameRef(h.seen.constant, ref)) ? ref : false;
+    }
+    if (h.create && typeof result === 'object' && result !== null) this.allocated(result, 'create');
   }
 
   // ---- what calls, loads and stores see
@@ -565,19 +652,20 @@ export class ProfileRecorder implements FeedbackRecorder {
     return b !== undefined ? { builtin: b } : null;
   }
   /** the id of a group of targets or receivers, until there are too many */
-  see(r: Rec, id: string, make: () => { target?: Target; receiver?: Receiver }, closure?: unknown): void {
-    if (r.megamorphic) return;
+  see(r: Rec, id: string, make: () => { target?: Target; receiver?: Receiver }, closure?: unknown): Seen | null {
+    if (r.megamorphic) return null;
     r.seen ??= new Map();
     let s = r.seen.get(id);
     if (!s) {
       if (r.seen.size === MAX_POLYMORPHISM) {
         r.megamorphic = true;
         r.seen = null;
-        return;
+        return null;
       }
       r.seen.set(id, (s = { count: 0, closure, many: false, ...make() }));
     } else if (closure !== undefined && s.closure !== closure) s.many = true;
     s.count++;
+    return s;
   }
   target(r: Rec, callee: unknown): void {
     const ref = this.functionRef(callee);
@@ -588,24 +676,23 @@ export class ProfileRecorder implements FeedbackRecorder {
       this.see(r, `other:${other}`, () => ({ target: { other, count: 0 } }));
     }
   }
-  receiver(r: Rec, o: unknown): void {
-    if (r.megamorphic) return;
+  receiver(r: Rec, o: unknown): Seen | null {
+    if (r.megamorphic) return null;
     if ((typeof o !== 'object' || o === null) && typeof o !== 'function') {
       const k = kindOf(o);
-      this.see(r, `primitive:${k}`, () => ({ receiver: { primitive: k, count: 0 } }));
-      return;
+      return this.see(r, `primitive:${k}`, () => ({ receiver: { primitive: k, count: 0 } }));
     }
     // a Proxy's keys, extensibility, descriptors and prototype are its traps, the program's code: recording never runs
     // them (#57's review), and a site that saw a proxy has no map to speculate on (megamorphic: none listed)
     if (types.isProxy(o)) {
       r.megamorphic = true;
       r.seen = null;
-      return;
+      return null;
     }
     const path = this.mapPath(o);
-    const text = JSON.stringify([path.root, path.transitions, path.elements, path.extensible ?? true]);
+    const text = mapPathText(path);
     if (!this.maps.has(text)) this.maps.set(text, path);
-    this.see(r, `map:${text}`, () => ({ receiver: { map: text, count: 0 } }));
+    return this.see(r, `map:${text}`, () => ({ receiver: { map: text, count: 0 } }));
   }
   /** the name of a prototype: a built-in's (`String.prototype`), a program function's (`<key>.prototype`), or `prototype` */
   protoName(p: object | null): string {
@@ -642,6 +729,8 @@ export class ProfileRecorder implements FeedbackRecorder {
     const indices = keys.filter(isIndex).length;
     const elements = type === 'array' ? (indices === (o as unknown[]).length ? 'PACKED_ELEMENTS' : 'HOLEY_ELEMENTS') : 'HOLEY_ELEMENTS';
     const extensible = Object.isExtensible(o) ? {} : { extensible: false as const };
+    const how = this.made.get(o);
+    const made = how !== undefined && type === 'object' ? { made: how } : {};
     if (keys.length - indices > 128) return { root: 'dictionary', transitions: [], elements, ...extensible };
     const transitions: [string, number][] = [];
     for (const k of keys) {
@@ -650,10 +739,10 @@ export class ProfileRecorder implements FeedbackRecorder {
       const accessor = !('value' in d);
       transitions.push([typeof k === 'symbol' ? `@@${k.description ?? ''}` : k, (!accessor && !d.writable ? 1 : 0) | (d.enumerable ? 0 : 2) | (d.configurable ? 0 : 4) | (accessor ? 8 : 0)]);
     }
-    return { root: `${type}:${this.protoName(Object.getPrototypeOf(o) as object | null)}`, transitions, elements, ...extensible };
+    return { root: `${type}:${this.protoName(Object.getPrototypeOf(o) as object | null)}`, transitions, elements, ...extensible, ...made };
   }
-  holder(r: Rec, o: unknown, key: string): void {
-    if (o === null || o === undefined) return;
+  holder(r: Rec, o: unknown, key: string): string | undefined {
+    if (o === null || o === undefined) return undefined;
     let p: object | null = Object(o) as object;
     let where = 'absent';
     for (let depth = 0; p !== null; depth++, p = Object.getPrototypeOf(p) as object | null) {
@@ -668,6 +757,7 @@ export class ProfileRecorder implements FeedbackRecorder {
       }
     }
     (r.holders ??= new Set()).add(where);
+    return where;
   }
   constantOf(r: Rec, v: unknown): void {
     if (r.constant === false) return;
@@ -715,7 +805,14 @@ export class ProfileRecorder implements FeedbackRecorder {
       const seen = r.seen ? [...r.seen.values()].sort((a, b) => b.count - a.count) : [];
       if (r.kind === 'call' || r.kind === 'construct') {
         if (!r.megamorphic) s.targets = seen.map(x => ({ ...x.target!, count: x.count, ...(x.target!.fn !== undefined ? { closures: x.many ? ('many' as const) : ('one' as const) } : {}) }));
-      } else if (seen.length) s.receivers = seen.map(x => (x.receiver!.map !== undefined ? { map: mapId(x.receiver!.map), count: x.count } : { primitive: x.receiver!.primitive!, count: x.count }));
+      } else if (seen.length)
+        s.receivers = seen.map(x => {
+          if (x.receiver!.map === undefined) return { primitive: x.receiver!.primitive!, count: x.count };
+          const rv: Receiver = { map: mapId(x.receiver!.map), count: x.count };
+          if (r.kind === 'load' && typeof x.holder === 'string') rv.holder = x.holder;
+          if (r.kind === 'load' && x.constant && x.holder !== 'own') rv.constant = x.constant;
+          return rv;
+        });
       if (r.holders) s.holders = [...r.holders].sort();
       if (r.constant && !(r.holders?.has('own') ?? false)) s.constant = r.constant;
       if (r.keys) s.keys = kindsOf(r.keys);
@@ -830,7 +927,8 @@ export function describeSlot(s: SlotFeedback, maps: Record<string, MapPath> = {}
   if (s.kind === 'binary' || s.kind === 'unary') parts.push(`${kinds(s.operands)} -> ${kinds(s.results)}${s.overflow ? ' (Smi inputs overflowed)' : ''}`);
   else if (s.kind === 'compare' || s.kind === 'test') parts.push(kinds(s.operands));
   if (s.targets) parts.push(s.targets.map(t => `${t.fn ?? t.builtin ?? t.other} x${t.count}${t.closures === 'many' ? ' (many closures)' : ''}`).join(', '));
-  if (s.receivers) parts.push(`on ${s.receivers.map(r => (r.map !== undefined ? `${r.map} ${maps[r.map]?.root ?? ''}`.trim() : r.primitive)).join(', ')}`);
+  if (s.receivers)
+    parts.push(`on ${s.receivers.map(r => (r.map !== undefined ? `${r.map} ${maps[r.map]?.root ?? ''}${r.holder !== undefined && r.holder !== 'own' ? ` (${r.holder}${r.constant ? `: ${refText(r.constant)}` : ''})` : ''}`.trim() : r.primitive)).join(', ')}`);
   if (s.megamorphic) parts.push('megamorphic');
   if (s.holders) parts.push(`holder ${s.holders.join('|')}`);
   if (s.constant) parts.push(`constant ${refText(s.constant)}`);
@@ -848,7 +946,7 @@ export function describeProfile(p: Profile): string {
     for (const [n, s] of Object.entries(f.slots)) lines.push(`  /${n.padEnd(4)} ${describeSlot(s, p.maps)}`);
     for (const [n, s] of Object.entries(f.sites ?? {})) lines.push(`  @${n.padEnd(4)} ${describeSlot(s, p.maps)}`);
   }
-  for (const [id, m] of Object.entries(p.maps)) lines.push(`${id}: ${m.root} [${m.transitions.map(([k, a]) => (a ? `${k}:${a}` : k)).join(', ')}] ${m.elements}${m.extensible === false ? ' not extensible' : ''}`);
+  for (const [id, m] of Object.entries(p.maps)) lines.push(`${id}: ${m.root} [${m.transitions.map(([k, a]) => (a ? `${k}:${a}` : k)).join(', ')}] ${m.elements}${m.extensible === false ? ' not extensible' : ''}${m.made ? ` made ${m.made}` : ''}`);
   for (const b of p.bailouts) lines.push(`bailout ${b.site} ${b.guard} x${b.count}`);
   return lines.join('\n');
 }

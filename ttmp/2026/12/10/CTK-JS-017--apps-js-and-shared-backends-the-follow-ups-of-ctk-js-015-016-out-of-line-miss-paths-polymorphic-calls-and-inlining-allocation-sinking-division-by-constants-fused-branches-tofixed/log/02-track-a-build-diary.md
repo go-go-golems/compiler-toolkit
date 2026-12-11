@@ -466,8 +466,8 @@ Design first (`design-doc/01` §2.2, a new paragraph "D1 as built" after the ver
 
 The cancelled checkpoint (r3669, on the A1+A2 tree; cancelled at 1 125 of 1 225 items because the tree changes) had
 one failure: `test/apps/js` checks-off `test/stages.test.ts` "an inlined builtin's copy is charged to the call's
-instruction: the call is inlined" — with A1's rejoining overflow call, LoadGlobal was no longer inlined at the top
-level's @21. On this tree: `node --test --test-name-pattern="inlined builtin" test/stages.test.ts`: pass 1.
+instruction: the call is inlined" — LoadGlobal was no longer inlined at the top level's @21 on that tree (whose
+overflow call rejoined the body; whether that or the missing zeros changed the inliner's choice was not isolated). On this tree: `node --test --test-name-pattern="inlined builtin" test/stages.test.ts`: pass 1.
 
 Cancelled too, now moot: r3735 and r3737 (the bisect), and the bling after runs of the old tree (killed by their
 process groups); the uu after timings of caa030a stay as the measurement of the version that was replaced.
@@ -565,3 +565,17 @@ nothing (the plan prints the engine, the pattern is the suite's name). Resubmitt
 "PASS checkpoint ctk-js-017/track-a (r3812) on tree 9cd0f54a54dbf4de after 3:15: 1277 items, 52 run, 0 shared, 1225
 already proven": realworld/lua/native (lua/native 8, lua/ref 35), realworld/sqlite/native (sqlite/native 4,
 sqlite/ref 5). The track's verdict is r3812 (it contains r3747's items). `npm run gate -- unlink` after it.
+
+## Step 7 — the pull request
+
+`gh pr create --base main --head ctk-js-017/track-a --title "CTK-JS-017 Track A: the root stack without per-call
+zeros, one save per root, division by constants as multiplication"` → https://github.com/go-go-golems/compiler-toolkit/pull/64.
+GitHub Actions on 0c961bd: `gb-firmware` pass (2m11s), `test` pass (51m21s). This diary commit re-runs them.
+
+Vault report: `go-go-parc/Projects/2026/12/11/PROJECT REPORT - CTK-JS-017 Track A The Root Stack Without Per-Call
+Zeros and Division by Constants - A Technical Deep Dive.md`, commit 96a1a2c (the only commit ahead of origin/main;
+pushed).
+
+Unresolved: Q4 (remove HOT_CALL) waits for Track C; fib/strbuild/props `ours` on uu and acorn-parse's remaining
+3.4 % relative to node are not explained; numstr's Wasm build is 3–6 % slower for a reason not found; the bench build
+needs more than node's default heap. The real programs' timing of the final tree is the integration's.

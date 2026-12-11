@@ -250,6 +250,18 @@ make (`untag_int32(int32_to_tagged y)` and the float64 and bit pairs, `construct
 `ConvertReceiver` of a new object) and drops unused pure values. mid's HOT_CALL is no longer set by apps/js (Q4: mid
 keeps the attribute for Track A to remove).
 
+Two findings of the measurements (Track C diary steps 9–10):
+
+- **No inlining into a caller entered fewer than HOT times.** V8 tiers a Wasm function up from Liftoff only when it is
+  entered (no on-stack replacement for Wasm): inlining a loop's callees into a function entered once kept the loop at
+  Liftoff for the whole run (uu: nbody's profiled Wasm build 2104 → 6066 ms; with `--no-liftoff` the same module ran as
+  fast as before). The profile's invocation count decides, not its back edges.
+- **The copies' generic regions are most of the growth.** Each inlined copy carries its callee's generic region, so
+  profiled programs grow (splay's tjs 2,501 → 5,784 values, two thirds of the growth cold; its binary 1.9×, its compile
+  up to 3.6×). The design's next step, not built: a *resume entry* per function, which a copy's bailout calls with its
+  state (the callee's generic region once per callee, not once per call site), its result continuing in the caller's
+  generic region as a copy's generic `ret` does now.
+
 **D5 (small, measured first). Own-field load sites without a holder path.** `accessPlan` (`src/whole.ts:215`) gives a
 site whose profile saw only own properties both the own-field and the holder kind, because a dictionary-mode receiver's
 own property is served by the holder path. The holder kind is given only when the profile saw a dictionary-mode

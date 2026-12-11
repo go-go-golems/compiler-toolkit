@@ -316,3 +316,30 @@ startup 43 vs 31 ms): nbody ours-pgo-wasm 3275 → 1980 ms, crypto ours-pgo-wasm
 
 bling: after-k and after-p1 were on 94263fe, before the rule; stopped (`kill -TERM -- -221314 -223254`, their own
 process groups). after-p2b died on semver-many (OOM), after-acorn and after-p3 finished (on 94263fe: superseded).
+
+## Step 10 — main fails bench-js-programs too; a 16 GB heap; final checkpoint and timing
+
+r3713 (bench-js-programs on the base tree, x64): "FAIL bench-js-programs @x64 uu did not report (88 items): killed by
+SIGABRT: FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory".
+main fails the suite already: acorn-parse's profiled compile alone passes node's default heap since CTK-JS-015. With a
+16 GB heap semver-many, which printed nothing in the per-program size runs, also prints node's output on the branch
+(laptop: ours 730.8 ms, ours-pgo 523.2 ms; "check: 4 of 4 cells print node's output").
+
+Commit 5bf8f5d: `.gate.d/45-bench-js-programs.ts` runs the suite's node with `--max-old-space-size=16384`; the timing
+family's node line in `.gate.d/50-campaigns.ts` too (the timed builds died the same way). Shared configuration, a
+commit of its own. The bling script is CTK-JS-008's; copied as `scripts/10-track-c-bling-bench-detached.sh` with the
+heap flag and `BLING_ADDR` (bling.local does not resolve from the laptop).
+
+- Checkpoint r3715 (supersedes r3650), the reached suites with test/tools/gate (the config change reaches it), x64.
+- uu final: r3729 (`ctk-js-017c-uu-final-k`), r3725 (`-p1`), r3727 (`-p2`: acorn-parse, semver-many, picomatch-many,
+  cookie-many), r3731 (`-p3`), on 5bf8f5d; r3733 `ctk-js-017c-uu-before-p2d` from the base worktree with the two gate
+  files copied in (configuration only; the code measured is the base's).
+- bling: before-p2d (base), final-k, -p1, -p2, -p3 (5bf8f5d) through the copied script.
+
+Design doc D4 "as built": the caller rule, and the copies' generic regions as the growth, with the resume entry as the
+next step (not built).
+
+First start of the bling runs failed for each: "cat: /home/manuel/ctk-arm64/results/ctk-js-017c-bling-final-k.pid: No
+such file or directory": the script starts the run with `timeout 30 ssh …`, and `timeout` runs the ssh binary, not
+the shell function the copy had defined. The copy now puts an ssh wrapper first on PATH. Started: before-p2d 321670,
+final-k 322631, final-p1 323591, final-p2 324566, final-p3 325563.

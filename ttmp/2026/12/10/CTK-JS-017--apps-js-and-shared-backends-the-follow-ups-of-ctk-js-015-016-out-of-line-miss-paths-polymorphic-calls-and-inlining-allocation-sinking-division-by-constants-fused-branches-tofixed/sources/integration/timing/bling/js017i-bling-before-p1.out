@@ -1,0 +1,209 @@
+build: js/startup 0: captured in 157 ms, compiled whole in 6158 ms (1 functions), compiled whole in 5821 ms (1 functions)
+train: js/richards N5-SEED49734321: recorded in 4330 ms, 40 functions
+build: js/richards N1000-SEED49734321: captured in 319 ms, compiled whole in 11168 ms (40 functions), compiled whole with the profile of N5-SEED49734321 in 11466 ms (40 functions; profile: 39 of 40 functions profiled, 1 entries unused (stale or of another program))
+train: js/deltablue N5-SEED49734321: recorded in 7461 ms, 79 functions
+build: js/deltablue N1000-SEED49734321: captured in 376 ms, compiled whole in 12236 ms (79 functions), compiled whole with the profile of N5-SEED49734321 in 14784 ms (79 functions; profile: 78 of 79 functions profiled, 1 entries unused (stale or of another program))
+train: js/navier-stokes N2-SEED49734321: recorded in 19907 ms, 33 functions
+build: js/navier-stokes N30-SEED49734321: captured in 367 ms, compiled whole in 11533 ms (34 functions), compiled whole with the profile of N2-SEED49734321 in 14580 ms (34 functions; profile: 32 of 34 functions profiled, 1 entries unused (stale or of another program))
+train: js/splay N2-SEED1234567: recorded in 19938 ms, 26 functions
+build: js/splay N150-SEED49734321: captured in 569 ms, compiled whole in 7043 ms (26 functions), compiled whole with the profile of N2-SEED1234567 in 9814 ms (26 functions; profile: 25 of 26 functions profiled, 1 entries unused (stale or of another program))
+train: js/crypto N2-SEED49734321: recorded in 58240 ms, 70 functions
+build: js/crypto N40-SEED49734321: captured in 428 ms, compiled whole in 34122 ms (70 functions), compiled whole with the profile of N2-SEED49734321 in 33331 ms (70 functions; profile: 69 of 70 functions profiled, 1 entries unused (stale or of another program))
+node22 v22.23.5, v8_enable_maglev=0; runner node v26.8.1
+before: load 1.21 1.05 0.86; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-11T15:21:25-05:00
+== round 1 of 3
+js/startup        node                19.5 ms (run 2.0 ms)  0
+js/startup        ours                 2.3 ms  0
+js/startup        ours-pgo             1.8 ms  0
+js/startup        ours-wasm           19.2 ms (run 2.6 ms)  0
+js/startup        ours-pgo-wasm       20.6 ms (run 2.7 ms)  0
+js/richards       node                96.8 ms (run 79.5 ms)  Richards 1000 2322 928
+js/richards       ours               800.7 ms  Richards 1000 2322 928
+js/richards       ours-pgo           591.9 ms  Richards 1000 2322 928
+js/richards       ours-wasm         1006.6 ms (run 987.4 ms)  Richards 1000 2322 928
+js/richards       ours-pgo-wasm      670.9 ms (run 650.9 ms)  Richards 1000 2322 928
+js/deltablue      node               126.3 ms (run 109.4 ms)  DeltaBlue 1000 307000
+js/deltablue      ours              1722.5 ms  DeltaBlue 1000 307000
+js/deltablue      ours-pgo          1252.9 ms  DeltaBlue 1000 307000
+js/deltablue      ours-wasm         2352.5 ms (run 2331.5 ms)  DeltaBlue 1000 307000
+js/deltablue      ours-pgo-wasm     1646.4 ms (run 1624.0 ms)  DeltaBlue 1000 307000
+js/navier-stokes  node               128.9 ms (run 113.2 ms)  NavierStokes 30 8898
+js/navier-stokes  ours               648.1 ms  NavierStokes 30 8898
+js/navier-stokes  ours-pgo           191.0 ms  NavierStokes 30 8898
+js/navier-stokes  ours-wasm          949.4 ms (run 928.9 ms)  NavierStokes 30 8898
+js/navier-stokes  ours-pgo-wasm      463.7 ms (run 438.8 ms)  NavierStokes 30 8898
+js/splay          node               275.8 ms (run 234.0 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours               448.1 ms  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-pgo           421.4 ms  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-wasm          581.2 ms (run 523.9 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-pgo-wasm      634.4 ms (run 572.8 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/crypto         node               126.3 ms (run 108.0 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours               662.1 ms  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-pgo           313.5 ms  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-wasm         1599.2 ms (run 1558.8 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-pgo-wasm     1298.8 ms (run 1258.8 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+== round 2 of 3
+js/startup        node                16.5 ms (run 2.0 ms)  0
+js/startup        ours                 2.0 ms  0
+js/startup        ours-pgo             1.4 ms  0
+js/startup        ours-wasm           20.8 ms (run 2.6 ms)  0
+js/startup        ours-pgo-wasm       21.6 ms (run 2.7 ms)  0
+js/richards       node                94.3 ms (run 77.9 ms)  Richards 1000 2322 928
+js/richards       ours               801.1 ms  Richards 1000 2322 928
+js/richards       ours-pgo           591.0 ms  Richards 1000 2322 928
+js/richards       ours-wasm         1008.4 ms (run 988.3 ms)  Richards 1000 2322 928
+js/richards       ours-pgo-wasm      670.7 ms (run 649.2 ms)  Richards 1000 2322 928
+js/deltablue      node               133.0 ms (run 116.1 ms)  DeltaBlue 1000 307000
+js/deltablue      ours              1722.6 ms  DeltaBlue 1000 307000
+js/deltablue      ours-pgo          1250.3 ms  DeltaBlue 1000 307000
+js/deltablue      ours-wasm         2352.3 ms (run 2330.7 ms)  DeltaBlue 1000 307000
+js/deltablue      ours-pgo-wasm     1646.8 ms (run 1623.5 ms)  DeltaBlue 1000 307000
+js/navier-stokes  node               129.5 ms (run 112.5 ms)  NavierStokes 30 8898
+js/navier-stokes  ours               648.7 ms  NavierStokes 30 8898
+js/navier-stokes  ours-pgo           190.9 ms  NavierStokes 30 8898
+js/navier-stokes  ours-wasm          953.3 ms (run 930.8 ms)  NavierStokes 30 8898
+js/navier-stokes  ours-pgo-wasm      459.8 ms (run 435.0 ms)  NavierStokes 30 8898
+js/splay          node               279.0 ms (run 233.7 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours               448.5 ms  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-pgo           421.1 ms  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-wasm          578.4 ms (run 521.8 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-pgo-wasm      637.4 ms (run 574.9 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/crypto         node               123.9 ms (run 104.7 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours               661.5 ms  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-pgo           312.6 ms  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-wasm         1597.7 ms (run 1555.6 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-pgo-wasm     1299.5 ms (run 1260.6 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+== round 3 of 3
+js/startup        node                16.0 ms (run 2.0 ms)  0
+js/startup        ours                 2.0 ms  0
+js/startup        ours-pgo             1.4 ms  0
+js/startup        ours-wasm           20.7 ms (run 2.7 ms)  0
+js/startup        ours-pgo-wasm       19.1 ms (run 2.7 ms)  0
+js/richards       node                97.9 ms (run 81.2 ms)  Richards 1000 2322 928
+js/richards       ours               802.1 ms  Richards 1000 2322 928
+js/richards       ours-pgo           591.1 ms  Richards 1000 2322 928
+js/richards       ours-wasm         1007.8 ms (run 987.6 ms)  Richards 1000 2322 928
+js/richards       ours-pgo-wasm      672.3 ms (run 650.2 ms)  Richards 1000 2322 928
+js/deltablue      node               119.3 ms (run 102.8 ms)  DeltaBlue 1000 307000
+js/deltablue      ours              1723.6 ms  DeltaBlue 1000 307000
+js/deltablue      ours-pgo          1252.1 ms  DeltaBlue 1000 307000
+js/deltablue      ours-wasm         2354.0 ms (run 2331.9 ms)  DeltaBlue 1000 307000
+js/deltablue      ours-pgo-wasm     1641.8 ms (run 1618.2 ms)  DeltaBlue 1000 307000
+js/navier-stokes  node               130.5 ms (run 113.4 ms)  NavierStokes 30 8898
+js/navier-stokes  ours               647.5 ms  NavierStokes 30 8898
+js/navier-stokes  ours-pgo           190.9 ms  NavierStokes 30 8898
+js/navier-stokes  ours-wasm          952.2 ms (run 930.8 ms)  NavierStokes 30 8898
+js/navier-stokes  ours-pgo-wasm      461.7 ms (run 436.7 ms)  NavierStokes 30 8898
+js/splay          node               274.4 ms (run 232.5 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours               449.1 ms  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-pgo           421.9 ms  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-wasm          581.6 ms (run 523.0 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/splay          ours-pgo-wasm      638.9 ms (run 576.0 ms)  Splay 150 8000 0.0009346529841423035 0.9999959245324135
+js/crypto         node               124.9 ms (run 108.5 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours               661.7 ms  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-pgo           312.7 ms  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-wasm         1602.9 ms (run 1560.6 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+js/crypto         ours-pgo-wasm     1289.0 ms (run 1252.8 ms)  Encrypt 40 256 78fc2f4477733ae8
+Decrypt 40 ok
+wrote /home/manuel/ctk-arm64/results/js017i-bling-before-p1.json (and .md, .csv, .js.csv)
+# Benchmarks: js017i-bling-before-p1
+
+- **Run:** 2026-12-11 20:21 UTC, commit 80a7cd2; 3 round(s).
+- **Machine:** bling, unknown (arm64), 20 threads, 122 GiB; Ubuntu 24.04.5 LTS, kernel 7.0.0-1019-nvidia; governor performance; load 1.21 1.05 0.86 → 1.21 1.08 0.89.
+- **Timing:** not a timed run (no tools/uu/timed.sh): numbers for a look, not for a comparison.
+- **Tools:** node22 v22.23.5 (V8 12.4.254.21).
+- **Checks:** every cell's result equals its expected one.
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## JS: wall time of a process, median ms (startup included)
+
+| workload | node | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|
+| js/startup | 16.5~ | 2.03~ | 1.41~ | 20.7 | 20.6~ |
+| js/richards | 96.8 | 801 | 591 | 1008 | 671 |
+| js/deltablue | 126~ | 1723 | 1252 | 2352 | 1646 |
+| js/navier-stokes | 130 | 648 | 191 | 952 | 462 |
+| js/splay | 276 | 448 | 421 | 581 | 637 |
+| js/crypto | 125 | 662 | 313 | 1599 | 1299 |
+
+## JS: run time, median ms (the time inside the process, or the native build's wall time, less the same of the build's js/startup; `*` scaled from a smaller n)
+
+| workload | node | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|
+| js/richards | 77.5 | 799 | 590 | 985 | 648 |
+| js/deltablue | 107 | 1721 | 1251 | 2329 | 1621 |
+| js/navier-stokes | 111 | 646 | 189 | 928 | 434 |
+| js/splay | 232 | 446 | 420 | 520 | 572 |
+| js/crypto | 106 | 660 | 311 | 1556 | 1256 |
+
+## JS: run time relative to node (lower is faster)
+
+| workload | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|
+| js/richards | 10.31 | 7.61 | 12.71 | 8.36 |
+| js/deltablue | 16.02 | 11.64 | 21.68 | 15.09 |
+| js/navier-stokes | 5.81 | 1.70 | 8.35 | 3.90 |
+| js/splay | 1.93 | 1.81 | 2.25 | 2.47 |
+| js/crypto | 6.22 | 2.94 | 14.68 | 11.85 |
+| **geometric mean (programs)** | **6.489** | **3.811** | **9.462** | **6.787** |
+
+## JS: compile time (ms per stage) and size of each compiled build (taken when it was built; reported, not gated)
+
+| workload | build | compileWhole | optimizeMid | legalize | hoist | vectorize | unroll | select | allocate | emit | cc | total | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| js/startup | ours | 1568 | 1320 | 78 | 31 | 86 | 72 | 754 | 592 | 205 | 145 | 4852 | 617400 |
+| js/startup | ours-pgo | 1440 | 1261 | 75 | 29 | 80 | 75 | 752 | 544 | 190 | 144 | 4589 | 617400 |
+| js/startup | ours-wasm | 1568 | 1320 |  |  |  |  |  |  | 1120 |  | 4008 | 428270 |
+| js/startup | ours-pgo-wasm | 1440 | 1261 |  |  |  |  |  |  | 1065 |  | 3765 | 428270 |
+| js/richards | ours | 1485 | 2488 | 152 | 66 | 161 | 153 | 1901 | 1123 | 431 | 310 | 8271 | 1106848 |
+| js/richards | ours-pgo | 1548 | 2624 | 155 | 72 | 162 | 164 | 1708 | 1180 | 432 | 326 | 8371 | 1172624 |
+| js/richards | ours-wasm | 1485 | 2488 |  |  |  |  |  |  | 2471 |  | 6445 | 814477 |
+| js/richards | ours-pgo-wasm | 1548 | 2624 |  |  |  |  |  |  | 2638 |  | 6809 | 834022 |
+| js/deltablue | ours | 1729 | 2982 | 177 | 71 | 174 | 167 | 1710 | 1302 | 441 | 357 | 9110 | 1242232 |
+| js/deltablue | ours-pgo | 2243 | 3024 | 209 | 80 | 199 | 202 | 2180 | 1572 | 550 | 401 | 10659 | 1373424 |
+| js/deltablue | ours-wasm | 1729 | 2982 |  |  |  |  |  |  | 2680 |  | 7391 | 944917 |
+| js/deltablue | ours-pgo-wasm | 2243 | 3024 |  |  |  |  |  |  | 3588 |  | 8855 | 1070960 |
+| js/navier-stokes | ours | 2087 | 2535 | 149 | 68 | 160 | 161 | 1585 | 1221 | 415 | 316 | 8695 | 1106048 |
+| js/navier-stokes | ours-pgo | 1766 | 2919 | 183 | 80 | 178 | 184 | 1813 | 1601 | 466 | 349 | 9540 | 1171800 |
+| js/navier-stokes | ours-wasm | 2087 | 2535 |  |  |  |  |  |  | 2417 |  | 7038 | 797255 |
+| js/navier-stokes | ours-pgo-wasm | 1766 | 2919 |  |  |  |  |  |  | 4529 |  | 9214 | 1026192 |
+| js/splay | ours | 1394 | 1466 | 85 | 37 | 94 | 95 | 966 | 742 | 239 | 193 | 5311 | 753696 |
+| js/splay | ours-pgo | 1647 | 1936 | 116 | 53 | 123 | 124 | 1307 | 1230 | 297 | 245 | 7078 | 884960 |
+| js/splay | ours-wasm | 1394 | 1466 |  |  |  |  |  |  | 1495 |  | 4355 | 552638 |
+| js/splay | ours-pgo-wasm | 1647 | 1936 |  |  |  |  |  |  | 2395 |  | 5977 | 667749 |
+| js/crypto | ours | 4621 | 4461 | 1029 | 97 | 239 | 242 | 4676 | 8884 | 891 | 716 | 25857 | 2224680 |
+| js/crypto | ours-pgo | 4055 | 5818 | 1030 | 112 | 282 | 288 | 4086 | 6114 | 952 | 772 | 23507 | 2421504 |
+| js/crypto | ours-wasm | 4621 | 4461 |  |  |  |  |  |  | 7413 |  | 16495 | 1891820 |
+| js/crypto | ours-pgo-wasm | 4055 | 5818 |  |  |  |  |  |  | 8919 |  | 18791 | 2197060 |
+
+## JS: collections per run of a program (the Wasm build: the same program and heap as native)
+
+| workload | build | collections (median) | run time ms |
+|---|---:|---:|---:|
+| js/richards | ours-wasm | 0 | 985 |
+| js/richards | ours-pgo-wasm | 0 | 648 |
+| js/deltablue | ours-wasm | 72 | 2329 |
+| js/deltablue | ours-pgo-wasm | 72 | 1621 |
+| js/navier-stokes | ours-wasm | 1142 | 928 |
+| js/navier-stokes | ours-pgo-wasm | 1 | 434 |
+| js/splay | ours-wasm | 12 | 520 |
+| js/splay | ours-pgo-wasm | 12 | 572 |
+| js/crypto | ours-wasm | 0 | 1556 |
+| js/crypto | ours-pgo-wasm | 0 | 1256 |
+after: load 1.21 1.08 0.89; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-11T15:22:23-05:00; exit 0
+== done 15:22:23 exit 0

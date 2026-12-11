@@ -88,6 +88,8 @@ export interface StartJob {
   /** elastic (CTK-041): its grant at start, and its batch size when it runs in batches (job.ts, batches.ts) */
   workers?: number;
   batch?: number;
+  /** a timed job: the timing slot (CPU) the scheduler gave it, which tools/uu/timed.sh takes (CTK-043) */
+  slot?: number;
 }
 
 export interface Tracked {
@@ -156,8 +158,9 @@ export class Hostd {
 
   constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string>; timingLocks?: string[]; sys?: string } = {}) {
     this.host = host;
-    this.lockPaths = o.timingLocks ?? (host.timing ? timingLocks(host.timing.cpus, join(homedir(), 'ctk-uu')) : []);
-    this.groups = host.timing?.holds ? host.timing.cpus.map(c => l3Group(c, o.sys)) : [];
+    const cpus = host.timing?.groups.flat() ?? [];
+    this.lockPaths = o.timingLocks ?? timingLocks(cpus, join(homedir(), 'ctk-uu'));
+    this.groups = host.timing?.holds ? cpus.map(c => l3Group(c, o.sys)) : [];
     this.trees = o.trees ?? {};
     this.root = expand(o.root ?? host.root);
     this.jobsDir = join(this.root, 'gated', 'jobs');
@@ -285,8 +288,11 @@ export class Hostd {
     if (!this.complete(j.tree, tree) || !existsSync(join(tree, j.run.tool, 'job.ts'))) return end(`the tree ${j.tree} is not on ${this.host.name}${existsSync(tree) ? ` (incomplete, or without ${j.run.tool}/job.ts)` : ''}`);
     const now = new Date();
     if (!this.trees[j.tree]) utimesSync(join(tree, '.complete'), now, now); // in use: not pruned
-    // a host with timing CPUs tells its jobs which (tools/uu/timed.sh picks the first whose lock is free, CTK-042)
-    const env = this.host.timing ? { ...this.host.env, CTK_UU_TIMING_CPUS: this.host.timing.cpus.join(' ') } : this.host.env;
+    // a host with timing CPUs tells its jobs which (the lock files are named by their order), and a timed job its slot:
+    // tools/uu/timed.sh takes that CPU's lock (CTK-043)
+    const env = this.host.timing
+      ? { ...this.host.env, CTK_UU_TIMING_CPUS: this.host.timing.groups.flat().join(' '), ...(j.slot !== undefined ? { CTK_UU_TIMING_CPU: String(j.slot) } : {}) }
+      : this.host.env;
     // a timing group whose run holds its lock now is not the job's: timed.sh would move it off within 5 s (CTK-042)
     if (j.cpus && this.groups.length) j = { ...j, cpus: withoutHeld(j.cpus, this.heldGroups()) };
     writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env }));

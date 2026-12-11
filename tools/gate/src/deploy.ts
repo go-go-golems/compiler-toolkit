@@ -40,7 +40,6 @@ import type { Host } from '../types.ts';
 import { cpuList } from './usage.ts';
 import type { Deployment } from './hostd.ts';
 import { toolIn } from './catalogue.ts';
-import { TIMING } from './scheduler.ts';
 import type { RemoteHost } from './remote.ts';
 import type { HostSpec } from './types.ts';
 
@@ -82,10 +81,10 @@ export function hostSpec(h: Host): HostSpec {
     arch: h.arch,
     cores: h.cores.length,
     ...(h.cores.length && cpuList(h.cores[0]!).length > 1 ? { threadsPerCore: cpuList(h.cores[0]!).length } : {}),
-    // one unit of `timing` per reserved CPU: as many timed runs at once (CTK-042)
-    ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: h.timing.cpus.length } : {}), ...h.exclusive } } : {}),
+    ...(h.exclusive ? { exclusive: { ...h.exclusive } } : {}),
+    // its timing slots by L3 group (CTK-043): every group firm unless the configuration says how many are
+    ...(h.timing ? { timing: { groups: h.timing.groups.map(g => [...g]), firm: h.timing.firm ?? h.timing.groups.length, holds: h.timing.holds ?? 0 } } : {}),
     ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
-    ...(h.timing?.holds ? { timingHolds: h.timing.holds } : {}),
   };
 }
 

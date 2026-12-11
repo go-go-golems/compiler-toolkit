@@ -424,7 +424,7 @@ function hostOf(src: DashSource, name: string, from: number, t: number, live: bo
     ...(f.load ? { load: f.load, nproc: f.nproc } : {}),
     ...(f.sampledAt ? { sampledAt: f.sampledAt } : {}),
     ...(st.spec.quietCores !== undefined ? { quietCores: st.spec.quietCores } : {}),
-    timing: !!st.spec.exclusive?.['timing'],
+    timing: !!st.spec.timing,
     shared: !!f.shared,
     ...(f.cpus ? { cpus: f.cpus } : {}),
     ...(others ? { others } : {}),

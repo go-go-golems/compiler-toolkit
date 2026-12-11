@@ -1,0 +1,527 @@
+build: Ubuntu clang version 18.1.3 (1ubuntu1); LLD 23.1.5 (/checkout/src/llvm-project/llvm 0a5579eb649d3634a9c30ac873300cc2944fa070) (/home/manuel/.rustup/toolchains/stable-aarch64-unknown-linux-gnu/lib/rustlib/aarch64-unknown-linux-gnu/bin/rust-lld)
+build: 13 benchmarks → /home/manuel/ctk-arm64/js017i-a/tools/bench/out/base
+build: bench-native
+selftest: fib: ok
+selftest: sieve: ok
+selftest: matmul: ok
+selftest: nbody: ok
+selftest: mandelbrot: none
+selftest: fannkuch: ok
+selftest: sha256: ok
+selftest: chacha20: ok
+selftest: crc32: ok
+selftest: quicksort: ok
+selftest: xorshift64: none
+selftest: jacobi2d: none
+selftest: binary_trees: ok
+build: ctk-c's modules of 13 kernels
+build: ours, 13 objects, 0.6 s
+build: ctkc, 13 objects, 0.4 s
+programs: no ours build (its compiler is not there)
+coremark: sha256 ok: coremark-v1.01.tar.gz
+coremark: extracted already: /home/manuel/ctk-arm64/_third_party/coremark-1.01
+build: coremark/coremark-2k-performance clang: ok
+build: coremark/coremark-2k-performance ctkc: ok
+embench: sha256 ok: embench-iot-embench-1.0.tar.gz
+embench: extracted already: /home/manuel/ctk-arm64/_third_party/embench-1.0
+build: embench/aha-mont64 clang: ok
+build: embench/aha-mont64 ctkc: ok
+build: embench/crc32 clang: ok
+build: embench/crc32 ctkc: ok
+build: embench/cubic clang: ok
+build: embench/cubic ctkc: ok
+build: embench/edn clang: ok
+build: embench/edn ctkc: ok
+build: embench/huffbench clang: ok
+build: embench/huffbench ctkc: ok
+build: embench/matmult-int clang: ok
+build: embench/matmult-int ctkc: ok
+build: embench/minver clang: ok
+build: embench/minver ctkc: ok
+build: embench/nbody clang: ok
+build: embench/nbody ctkc: ok
+build: embench/nettle-aes clang: ok
+build: embench/nettle-aes ctkc: ok
+build: embench/nettle-sha256 clang: ok
+build: embench/nettle-sha256 ctkc: ok
+build: embench/nsichneu clang: ok
+build: embench/nsichneu ctkc: ok
+build: embench/picojpeg clang: ok
+build: embench/picojpeg ctkc: ok
+build: embench/qrduino clang: ok
+build: embench/qrduino ctkc: ok
+build: embench/sglib-combined clang: ok
+build: embench/sglib-combined ctkc: ok
+build: embench/slre clang: ok
+build: embench/slre ctkc: ok
+build: embench/st clang: ok
+build: embench/st ctkc: ok
+build: embench/statemate clang: ok
+build: embench/statemate ctkc: ok
+build: embench/ud clang: ok
+build: embench/ud ctkc: ok
+build: embench/wikisort clang: ok
+build: embench/wikisort ctkc: ok
+zlib: sha256 ok: zlib-1.3.1.tar.gz
+zlib: extracted already: /home/manuel/ctk-arm64/_third_party/zlib-1.3.1
+build: zlib/zbench clang: ok
+build: zlib/zbench ctkc: ok
+chibicc: sha256 ok: chibicc-90d1f7f.tar.gz
+chibicc: extracted already: /home/manuel/ctk-arm64/_third_party/chibicc-90d1f7f-patched-a63b2a7b9226
+build: chibicc/chibicc clang: ok
+build: chibicc/chibicc ctkc: ok
+xz: sha256 ok: xz-5.8.4.tar.gz
+xz: extracted already: /home/manuel/ctk-arm64/_third_party/xz-5.8.4
+build: xz/xzbench clang: ok
+build: xz/xzbench ctkc: ok
+zstd: sha256 ok: zstd-1.6.0.tar.gz
+zstd: extracted already: /home/manuel/ctk-arm64/_third_party/zstd-1.6.0-patched-711ef05399f9
+build: zstd/zbench clang: ok
+build: zstd/zbench ctkc: ok
+before: load 0.93 1.07 3.48; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-11T17:38:57-05:00
+programs: no ours build (its compiler is not there)
+coremark: sha256 ok: coremark-v1.01.tar.gz
+coremark: extracted already: /home/manuel/ctk-arm64/_third_party/coremark-1.01
+build: coremark/coremark-2k-performance clang: ok
+build: coremark/coremark-2k-performance ctkc: ok
+embench: sha256 ok: embench-iot-embench-1.0.tar.gz
+embench: extracted already: /home/manuel/ctk-arm64/_third_party/embench-1.0
+build: embench/aha-mont64 clang: ok
+build: embench/aha-mont64 ctkc: ok
+build: embench/crc32 clang: ok
+build: embench/crc32 ctkc: ok
+build: embench/cubic clang: ok
+build: embench/cubic ctkc: ok
+build: embench/edn clang: ok
+build: embench/edn ctkc: ok
+build: embench/huffbench clang: ok
+build: embench/huffbench ctkc: ok
+build: embench/matmult-int clang: ok
+build: embench/matmult-int ctkc: ok
+build: embench/minver clang: ok
+build: embench/minver ctkc: ok
+build: embench/nbody clang: ok
+build: embench/nbody ctkc: ok
+build: embench/nettle-aes clang: ok
+build: embench/nettle-aes ctkc: ok
+build: embench/nettle-sha256 clang: ok
+build: embench/nettle-sha256 ctkc: ok
+build: embench/nsichneu clang: ok
+build: embench/nsichneu ctkc: ok
+build: embench/picojpeg clang: ok
+build: embench/picojpeg ctkc: ok
+build: embench/qrduino clang: ok
+build: embench/qrduino ctkc: ok
+build: embench/sglib-combined clang: ok
+build: embench/sglib-combined ctkc: ok
+build: embench/slre clang: ok
+build: embench/slre ctkc: ok
+build: embench/st clang: ok
+build: embench/st ctkc: ok
+build: embench/statemate clang: ok
+build: embench/statemate ctkc: ok
+build: embench/ud clang: ok
+build: embench/ud ctkc: ok
+build: embench/wikisort clang: ok
+build: embench/wikisort ctkc: ok
+zlib: sha256 ok: zlib-1.3.1.tar.gz
+zlib: extracted already: /home/manuel/ctk-arm64/_third_party/zlib-1.3.1
+build: zlib/zbench clang: ok
+build: zlib/zbench ctkc: ok
+chibicc: sha256 ok: chibicc-90d1f7f.tar.gz
+chibicc: extracted already: /home/manuel/ctk-arm64/_third_party/chibicc-90d1f7f-patched-a63b2a7b9226
+build: chibicc/chibicc clang: ok
+build: chibicc/chibicc ctkc: ok
+xz: sha256 ok: xz-5.8.4.tar.gz
+xz: extracted already: /home/manuel/ctk-arm64/_third_party/xz-5.8.4
+build: xz/xzbench clang: ok
+build: xz/xzbench ctkc: ok
+zstd: sha256 ok: zstd-1.6.0.tar.gz
+zstd: extracted already: /home/manuel/ctk-arm64/_third_party/zstd-1.6.0-patched-711ef05399f9
+build: zstd/zbench clang: ok
+build: zstd/zbench ctkc: ok
+== round 1 of 3
+fib           clang                 350.2 ms  1642422317
+fib           ours                  322.7 ms  1642422317
+fib           ctkc                  368.5 ms  1642422317
+sieve         clang                 325.8 ms  2797815334
+sieve         ours                  419.2 ms  2797815334
+sieve         ctkc                  327.5 ms  2797815334
+matmul        clang                 218.9 ms  1578386146
+matmul        ours                  242.2 ms  1578386146
+matmul        ctkc                  255.9 ms  1578386146
+nbody         clang                 322.2 ms  2232682365
+nbody         ours                  413.6 ms  2232682365
+nbody         ctkc                  418.1 ms  2232682365
+mandelbrot    clang                 326.7 ms  3500306912
+mandelbrot    ours                  323.3 ms  3500306912
+mandelbrot    ctkc                  327.4 ms  3500306912
+fannkuch      clang                 288.7 ms  4238091581
+fannkuch      ours                  297.5 ms  4238091581
+fannkuch      ctkc                  309.0 ms  4238091581
+sha256        clang                 349.3 ms  1366162767
+sha256        ours                  411.7 ms  1366162767
+sha256        ctkc                  366.0 ms  1366162767
+chacha20      clang                 383.2 ms  215418840
+chacha20      ours                  383.7 ms  215418840
+chacha20      ctkc                  369.3 ms  215418840
+crc32         clang                 501.1 ms  2088482682
+crc32         ours                  500.8 ms  2088482682
+crc32         ctkc                  503.0 ms  2088482682
+quicksort     clang                 303.9 ms  215715050
+quicksort     ours                  321.4 ms  215715050
+quicksort     ctkc                  332.1 ms  215715050
+xorshift64    clang                 154.1 ms  9486261279022053048
+xorshift64    ours                  154.1 ms  9486261279022053048
+xorshift64    ctkc                  154.1 ms  9486261279022053048
+jacobi2d      clang                 251.9 ms  3293430099
+jacobi2d      ours                  261.5 ms  3293430099
+jacobi2d      ctkc                  275.8 ms  3293430099
+binary_trees  clang                 417.3 ms  1133944041
+binary_trees  ours                  344.9 ms  1133944041
+binary_trees  ctkc                  390.0 ms  1133944041
+coremark/coremark-2k-performance clang: 2548.5 ms
+coremark/coremark-2k-performance ours: not built
+coremark/coremark-2k-performance ctkc: 3696.6 ms
+embench/aha-mont64 clang: 632.5 ms
+embench/aha-mont64 ours: not built
+embench/aha-mont64 ctkc: 275.0 ms
+embench/crc32 clang: 846.8 ms
+embench/crc32 ours: not built
+embench/crc32 ctkc: 618.1 ms
+embench/cubic clang: 111.0 ms
+embench/cubic ours: not built
+embench/cubic ctkc: 23.1 ms
+embench/edn clang: 238.3 ms
+embench/edn ours: not built
+embench/edn ctkc: 362.2 ms
+embench/huffbench clang: 197.0 ms
+embench/huffbench ours: not built
+embench/huffbench ctkc: 249.3 ms
+embench/matmult-int clang: 113.9 ms
+embench/matmult-int ours: not built
+embench/matmult-int ctkc: 568.0 ms
+embench/minver clang: 43.9 ms
+embench/minver ours: not built
+embench/minver ctkc: 51.8 ms
+embench/nbody clang: 3.5 ms
+embench/nbody ours: not built
+embench/nbody ctkc: 5.7 ms
+embench/nettle-aes clang: 237.5 ms
+embench/nettle-aes ours: not built
+embench/nettle-aes ctkc: 312.5 ms
+embench/nettle-sha256 clang: 221.3 ms
+embench/nettle-sha256 ours: not built
+embench/nettle-sha256 ctkc: 368.4 ms
+embench/nsichneu clang: 159.6 ms
+embench/nsichneu ours: not built
+embench/nsichneu ctkc: 231.1 ms
+embench/picojpeg clang: 159.0 ms
+embench/picojpeg ours: not built
+embench/picojpeg ctkc: 360.4 ms
+embench/qrduino clang: 188.3 ms
+embench/qrduino ours: not built
+embench/qrduino ctkc: 256.6 ms
+embench/sglib-combined clang: 371.8 ms
+embench/sglib-combined ours: not built
+embench/sglib-combined ctkc: 424.6 ms
+embench/slre clang: 202.0 ms
+embench/slre ours: not built
+embench/slre ctkc: 246.0 ms
+embench/st clang: 18.4 ms
+embench/st ours: not built
+embench/st ctkc: 22.2 ms
+embench/statemate clang: 241.8 ms
+embench/statemate ours: not built
+embench/statemate ctkc: 215.7 ms
+embench/ud clang: 195.0 ms
+embench/ud ours: not built
+embench/ud ctkc: 226.1 ms
+embench/wikisort clang: 31.0 ms
+embench/wikisort ours: not built
+embench/wikisort ctkc: 90.0 ms
+zlib/zbench clang: 1063.2 ms
+zlib/zbench ours: not built
+zlib/zbench ctkc: 1222.2 ms
+chibicc/chibicc clang: 231.6 ms
+chibicc/chibicc ours: not built
+chibicc/chibicc ctkc: 201.7 ms
+xz/xzbench clang: 575.5 ms
+xz/xzbench ours: not built
+xz/xzbench ctkc: 1138.1 ms
+zstd/zbench clang: 362.8 ms
+zstd/zbench ours: not built
+zstd/zbench ctkc: 1932.0 ms
+== round 2 of 3
+fib           clang                 350.3 ms  1642422317
+fib           ours                  322.8 ms  1642422317
+fib           ctkc                  369.1 ms  1642422317
+sieve         clang                 326.1 ms  2797815334
+sieve         ours                  421.4 ms  2797815334
+sieve         ctkc                  324.8 ms  2797815334
+matmul        clang                 218.5 ms  1578386146
+matmul        ours                  242.9 ms  1578386146
+matmul        ctkc                  256.1 ms  1578386146
+nbody         clang                 322.2 ms  2232682365
+nbody         ours                  413.6 ms  2232682365
+nbody         ctkc                  418.1 ms  2232682365
+mandelbrot    clang                 326.6 ms  3500306912
+mandelbrot    ours                  323.3 ms  3500306912
+mandelbrot    ctkc                  327.4 ms  3500306912
+fannkuch      clang                 288.8 ms  4238091581
+fannkuch      ours                  297.8 ms  4238091581
+fannkuch      ctkc                  309.3 ms  4238091581
+sha256        clang                 350.0 ms  1366162767
+sha256        ours                  412.1 ms  1366162767
+sha256        ctkc                  366.4 ms  1366162767
+chacha20      clang                 383.3 ms  215418840
+chacha20      ours                  383.9 ms  215418840
+chacha20      ctkc                  374.7 ms  215418840
+crc32         clang                 501.2 ms  2088482682
+crc32         ours                  501.0 ms  2088482682
+crc32         ctkc                  503.2 ms  2088482682
+quicksort     clang                 304.3 ms  215715050
+quicksort     ours                  321.6 ms  215715050
+quicksort     ctkc                  332.7 ms  215715050
+xorshift64    clang                 154.1 ms  9486261279022053048
+xorshift64    ours                  154.1 ms  9486261279022053048
+xorshift64    ctkc                  154.1 ms  9486261279022053048
+jacobi2d      clang                 250.1 ms  3293430099
+jacobi2d      ours                  260.5 ms  3293430099
+jacobi2d      ctkc                  275.3 ms  3293430099
+binary_trees  clang                 407.5 ms  1133944041
+binary_trees  ours                  344.7 ms  1133944041
+binary_trees  ctkc                  389.8 ms  1133944041
+coremark/coremark-2k-performance clang: 2544.2 ms
+coremark/coremark-2k-performance ctkc: 3706.8 ms
+embench/aha-mont64 clang: 632.8 ms
+embench/aha-mont64 ctkc: 274.2 ms
+embench/crc32 clang: 846.2 ms
+embench/crc32 ctkc: 617.9 ms
+embench/cubic clang: 110.9 ms
+embench/cubic ctkc: 23.6 ms
+embench/edn clang: 237.9 ms
+embench/edn ctkc: 362.1 ms
+embench/huffbench clang: 197.2 ms
+embench/huffbench ctkc: 249.6 ms
+embench/matmult-int clang: 113.7 ms
+embench/matmult-int ctkc: 567.6 ms
+embench/minver clang: 43.5 ms
+embench/minver ctkc: 51.6 ms
+embench/nbody clang: 3.4 ms
+embench/nbody ctkc: 5.7 ms
+embench/nettle-aes clang: 237.4 ms
+embench/nettle-aes ctkc: 312.5 ms
+embench/nettle-sha256 clang: 221.3 ms
+embench/nettle-sha256 ctkc: 368.7 ms
+embench/nsichneu clang: 159.5 ms
+embench/nsichneu ctkc: 230.8 ms
+embench/picojpeg clang: 159.3 ms
+embench/picojpeg ctkc: 360.0 ms
+embench/qrduino clang: 189.2 ms
+embench/qrduino ctkc: 256.6 ms
+embench/sglib-combined clang: 371.7 ms
+embench/sglib-combined ctkc: 425.3 ms
+embench/slre clang: 199.9 ms
+embench/slre ctkc: 245.5 ms
+embench/st clang: 18.1 ms
+embench/st ctkc: 22.0 ms
+embench/statemate clang: 237.5 ms
+embench/statemate ctkc: 225.6 ms
+embench/ud clang: 194.9 ms
+embench/ud ctkc: 224.3 ms
+embench/wikisort clang: 31.2 ms
+embench/wikisort ctkc: 90.7 ms
+zlib/zbench clang: 1061.4 ms
+zlib/zbench ctkc: 1223.1 ms
+chibicc/chibicc clang: 230.3 ms
+chibicc/chibicc ctkc: 201.8 ms
+xz/xzbench clang: 575.7 ms
+xz/xzbench ctkc: 1151.5 ms
+zstd/zbench clang: 362.5 ms
+zstd/zbench ctkc: 1931.5 ms
+== round 3 of 3
+fib           clang                 349.5 ms  1642422317
+fib           ours                  322.5 ms  1642422317
+fib           ctkc                  368.5 ms  1642422317
+sieve         clang                 323.7 ms  2797815334
+sieve         ours                  418.5 ms  2797815334
+sieve         ctkc                  327.3 ms  2797815334
+matmul        clang                 220.1 ms  1578386146
+matmul        ours                  242.3 ms  1578386146
+matmul        ctkc                  255.8 ms  1578386146
+nbody         clang                 322.3 ms  2232682365
+nbody         ours                  413.7 ms  2232682365
+nbody         ctkc                  418.2 ms  2232682365
+mandelbrot    clang                 326.7 ms  3500306912
+mandelbrot    ours                  323.2 ms  3500306912
+mandelbrot    ctkc                  327.3 ms  3500306912
+fannkuch      clang                 288.8 ms  4238091581
+fannkuch      ours                  297.5 ms  4238091581
+fannkuch      ctkc                  309.0 ms  4238091581
+sha256        clang                 349.3 ms  1366162767
+sha256        ours                  411.8 ms  1366162767
+sha256        ctkc                  366.0 ms  1366162767
+chacha20      clang                 382.9 ms  215418840
+chacha20      ours                  383.6 ms  215418840
+chacha20      ctkc                  369.2 ms  215418840
+crc32         clang                 500.9 ms  2088482682
+crc32         ours                  500.7 ms  2088482682
+crc32         ctkc                  503.0 ms  2088482682
+quicksort     clang                 304.4 ms  215715050
+quicksort     ours                  321.4 ms  215715050
+quicksort     ctkc                  332.6 ms  215715050
+xorshift64    clang                 154.1 ms  9486261279022053048
+xorshift64    ours                  154.1 ms  9486261279022053048
+xorshift64    ctkc                  154.1 ms  9486261279022053048
+jacobi2d      clang                 251.9 ms  3293430099
+jacobi2d      ours                  260.9 ms  3293430099
+jacobi2d      ctkc                  276.3 ms  3293430099
+binary_trees  clang                 416.3 ms  1133944041
+binary_trees  ours                  344.8 ms  1133944041
+binary_trees  ctkc                  390.3 ms  1133944041
+coremark/coremark-2k-performance clang: 2546.7 ms
+coremark/coremark-2k-performance ctkc: 3730.4 ms
+embench/aha-mont64 clang: 632.0 ms
+embench/aha-mont64 ctkc: 279.3 ms
+embench/crc32 clang: 846.2 ms
+embench/crc32 ctkc: 618.1 ms
+embench/cubic clang: 111.4 ms
+embench/cubic ctkc: 23.2 ms
+embench/edn clang: 238.0 ms
+embench/edn ctkc: 362.1 ms
+embench/huffbench clang: 196.9 ms
+embench/huffbench ctkc: 249.5 ms
+embench/matmult-int clang: 113.8 ms
+embench/matmult-int ctkc: 567.9 ms
+embench/minver clang: 43.5 ms
+embench/minver ctkc: 51.6 ms
+embench/nbody clang: 3.4 ms
+embench/nbody ctkc: 5.7 ms
+embench/nettle-aes clang: 237.3 ms
+embench/nettle-aes ctkc: 312.6 ms
+embench/nettle-sha256 clang: 221.8 ms
+embench/nettle-sha256 ctkc: 369.5 ms
+embench/nsichneu clang: 159.9 ms
+embench/nsichneu ctkc: 230.9 ms
+embench/picojpeg clang: 158.8 ms
+embench/picojpeg ctkc: 359.3 ms
+embench/qrduino clang: 189.1 ms
+embench/qrduino ctkc: 256.4 ms
+embench/sglib-combined clang: 372.0 ms
+embench/sglib-combined ctkc: 422.0 ms
+embench/slre clang: 199.9 ms
+embench/slre ctkc: 248.3 ms
+embench/st clang: 18.2 ms
+embench/st ctkc: 22.0 ms
+embench/statemate clang: 237.3 ms
+embench/statemate ctkc: 225.4 ms
+embench/ud clang: 194.7 ms
+embench/ud ctkc: 226.0 ms
+embench/wikisort clang: 31.2 ms
+embench/wikisort ctkc: 90.2 ms
+zlib/zbench clang: 1061.4 ms
+zlib/zbench ctkc: 1222.3 ms
+chibicc/chibicc clang: 230.9 ms
+chibicc/chibicc ctkc: 202.8 ms
+xz/xzbench clang: 575.8 ms
+xz/xzbench ctkc: 1137.1 ms
+zstd/zbench clang: 362.1 ms
+zstd/zbench ctkc: 1931.9 ms
+wrote /home/manuel/ctk-arm64/results/js017i-bling-c-after.json (and .md, .csv)
+# Benchmarks: js017i-bling-c-after
+
+- **Run:** 2026-12-11 22:38 UTC, commit 1d5f069; 3 round(s), a kernel's sample being the median of 9 timed calls after 1 untimed.
+- **Machine:** bling, unknown (arm64), 20 threads, 122 GiB; Ubuntu 24.04.5 LTS, kernel 7.0.0-1019-nvidia; governor performance; load 0.93 1.07 3.48 → 1.07 1.13 2.56.
+- **Timing:** not a timed run (no tools/uu/timed.sh): numbers for a look, not for a comparison.
+- **Tools:** clang Ubuntu clang version 18.1.3 (1ubuntu1); rust-lld LLD 23.1.5; node 26.8.1.
+- **Checks:** **24 cell(s) failed**: coremark/coremark-2k-performance ours host (not built); embench/aha-mont64 ours host (not built); embench/crc32 ours host (not built); embench/cubic ours host (not built); embench/edn ours host (not built); embench/huffbench ours host (not built); embench/matmult-int ours host (not built); embench/minver ours host (not built); embench/nbody ours host (not built); embench/nettle-aes ours host (not built); embench/nettle-sha256 ours host (not built); embench/nsichneu ours host (not built); embench/picojpeg ours host (not built); embench/qrduino ours host (not built); embench/sglib-combined ours host (not built); embench/slre ours host (not built); embench/st ours host (not built); embench/statemate ours host (not built); embench/ud ours host (not built); embench/wikisort ours host (not built); zlib/zbench ours host (not built); chibicc/chibicc ours host (not built); xz/xzbench ours host (not built); zstd/zbench ours host (not built).
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## host: median ms
+
+| workload | clang | ours | ctkc |
+|---|---:|---:|---:|
+| kernel/fib | 350 | 323 | 369 |
+| kernel/sieve | 326 | 419 | 327 |
+| kernel/matmul | 219 | 242 | 256 |
+| kernel/nbody | 322 | 414 | 418 |
+| kernel/mandelbrot | 327 | 323 | 327 |
+| kernel/fannkuch | 289 | 298 | 309 |
+| kernel/sha256 | 349 | 412 | 366 |
+| kernel/chacha20 | 383 | 384 | 369 |
+| kernel/crc32 | 501 | 501 | 503 |
+| kernel/quicksort | 304 | 321 | 333 |
+| kernel/xorshift64 | 154 | 154 | 154 |
+| kernel/jacobi2d | 252 | 261 | 276 |
+| kernel/binary_trees | 416 | 345 | 390 |
+| coremark/coremark-2k-performance | 2547 | failed | 3707 |
+| embench/aha-mont64 | 633 | failed | 275 |
+| embench/crc32 | 846 | failed | 618 |
+| embench/cubic | 111 | failed | 23.2 |
+| embench/edn | 238 | failed | 362 |
+| embench/huffbench | 197 | failed | 249 |
+| embench/matmult-int | 114 | failed | 568 |
+| embench/minver | 43.5 | failed | 51.6 |
+| embench/nbody | 3.39 | failed | 5.68 |
+| embench/nettle-aes | 237 | failed | 313 |
+| embench/nettle-sha256 | 221 | failed | 369 |
+| embench/nsichneu | 160 | failed | 231 |
+| embench/picojpeg | 159 | failed | 360 |
+| embench/qrduino | 189 | failed | 257 |
+| embench/sglib-combined | 372 | failed | 425 |
+| embench/slre | 200 | failed | 246 |
+| embench/st | 18.2 | failed | 22.0 |
+| embench/statemate | 237 | failed | 225 |
+| embench/ud | 195 | failed | 226 |
+| embench/wikisort | 31.2 | failed | 90.2 |
+| zlib/zbench | 1061 | failed | 1222 |
+| chibicc/chibicc | 231 | failed | 202 |
+| xz/xzbench | 576 | failed | 1138 |
+| zstd/zbench | 362 | failed | 1932 |
+
+## host: time relative to clang (lower is faster)
+
+| workload | ours | ctkc |
+|---|---:|---:|
+| kernel/fib | 0.92 | 1.05 |
+| kernel/sieve | 1.29 | 1.00 |
+| kernel/matmul | 1.11 | 1.17 |
+| kernel/nbody | 1.28 | 1.30 |
+| kernel/mandelbrot | 0.99 | 1.00 |
+| kernel/fannkuch | 1.03 | 1.07 |
+| kernel/sha256 | 1.18 | 1.05 |
+| kernel/chacha20 | 1.00 | 0.96 |
+| kernel/crc32 | 1.00 | 1.00 |
+| kernel/quicksort | 1.06 | 1.09 |
+| kernel/xorshift64 | 1.00 | 1.00 |
+| kernel/jacobi2d | 1.04 | 1.10 |
+| kernel/binary_trees | 0.83 | 0.94 |
+| coremark/coremark-2k-performance |  | 1.46 |
+| embench/aha-mont64 |  | 0.43 |
+| embench/crc32 |  | 0.73 |
+| embench/cubic |  | 0.21 |
+| embench/edn |  | 1.52 |
+| embench/huffbench |  | 1.27 |
+| embench/matmult-int |  | 4.99 |
+| embench/minver |  | 1.18 |
+| embench/nbody |  | 1.68 |
+| embench/nettle-aes |  | 1.32 |
+| embench/nettle-sha256 |  | 1.67 |
+| embench/nsichneu |  | 1.45 |
+| embench/picojpeg |  | 2.26 |
+| embench/qrduino |  | 1.36 |
+| embench/sglib-combined |  | 1.14 |
+| embench/slre |  | 1.23 |
+| embench/st |  | 1.21 |
+| embench/statemate |  | 0.95 |
+| embench/ud |  | 1.16 |
+| embench/wikisort |  | 2.89 |
+| zlib/zbench |  | 1.15 |
+| chibicc/chibicc |  | 0.87 |
+| xz/xzbench |  | 1.98 |
+| zstd/zbench |  | 5.33 |
+| **geometric mean** | **1.048** | **1.228** |
+after: load 1.07 1.13 2.56; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-11T17:46:34-05:00; exit 1
+== done 17:46:34 exit 1

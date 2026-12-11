@@ -7,7 +7,7 @@ import { Driver, demand } from './sched-helpers.ts';
 import type { HostSpec } from '../src/types.ts';
 
 const BLING: HostSpec = { name: 'bling', arch: 'arm64', cores: 4 };
-const UU: HostSpec = { name: 'uu', arch: 'x64', cores: 12, exclusive: { timing: 1 }, quietCores: 4 };
+const UU: HostSpec = { name: 'uu', arch: 'x64', cores: 12, timing: { groups: [[15]], firm: 1, holds: 0 }, quietCores: 4 };
 
 test('capacity: a shared host takes only what its other work leaves; running jobs keep their cores', () => {
   const d = new Driver([BLING]);

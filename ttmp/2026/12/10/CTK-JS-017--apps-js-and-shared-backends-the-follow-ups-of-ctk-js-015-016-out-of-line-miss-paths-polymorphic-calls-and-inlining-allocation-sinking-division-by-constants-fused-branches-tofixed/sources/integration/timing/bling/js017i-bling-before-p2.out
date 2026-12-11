@@ -1,0 +1,23 @@
+build: js/startup 0: captured in 155 ms, compiled whole in 6182 ms (1 functions), compiled whole in 5782 ms (1 functions)
+train: js/acorn-parse N2-INPUTreact.production: recorded in 12079 ms, 204 functions
+build: js/acorn-parse N8-INPUTacorn: captured in 756 ms, compiled whole in 40677 ms (229 functions), compiled whole with the profile of N2-INPUTreact.production in 54497 ms (229 functions; profile: 203 of 229 functions profiled, 1 entries unused (stale or of another program))
+train: js/react-ssr N2-R50-SEED54321: recorded in 2287 ms, 73 functions
+build: js/react-ssr N200-R200-SEED12345: captured in 644 ms, compiled whole in 35693 ms (75 functions), compiled whole with the profile of N2-R50-SEED54321 in 32342 ms (75 functions; profile: 71 of 75 functions profiled, 2 entries unused (stale or of another program))
+train: js/semver-many N1-K50-SEED70: recorded in 5283 ms, 58 functions
+file:///home/manuel/ctk-arm64/js017i-b/packages/backend/src/a64/module.ts:104
+    text.push(...(tail ? body : [...pre, ...body, ...post]));
+         ^
+
+RangeError: Maximum call stack size exceeded
+    at file:///home/manuel/ctk-arm64/js017i-b/packages/backend/src/a64/module.ts:104:10
+    at Array.forEach (<anonymous>)
+    at emitModule (file:///home/manuel/ctk-arm64/js017i-b/packages/backend/src/a64/module.ts:86:11)
+    at file:///home/manuel/ctk-arm64/js017i-b/packages/backend/src/compile.ts:115:92
+    at withBy (file:///home/manuel/ctk-arm64/js017i-b/packages/toolkit/src/context.ts:13:12)
+    at stageStep (file:///home/manuel/ctk-arm64/js017i-b/packages/toolkit/src/instrument.ts:174:38)
+    at Object.stage (file:///home/manuel/ctk-arm64/js017i-b/packages/toolkit/src/instrument.ts:169:10)
+    at compileMid (file:///home/manuel/ctk-arm64/js017i-b/packages/backend/src/compile.ts:115:29)
+    at compileToSo (file:///home/manuel/ctk-arm64/js017i-b/apps/wasm/src/native/build.ts:65:67)
+    at compileNative (file:///home/manuel/ctk-arm64/js017i-b/apps/wasm/src/run/native.ts:44:10)
+
+Node.js v26.8.1

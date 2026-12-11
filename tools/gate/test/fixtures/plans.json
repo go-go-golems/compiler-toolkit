@@ -404,7 +404,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -935,7 +936,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -1453,7 +1455,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -1989,7 +1992,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -2487,7 +2491,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -2972,7 +2977,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -3482,7 +3488,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -3980,7 +3987,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -4479,7 +4487,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -4922,7 +4931,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -5270,7 +5280,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -5624,7 +5635,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -5951,7 +5963,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -6272,7 +6285,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -6594,7 +6608,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -6918,7 +6933,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -7229,7 +7245,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -7538,7 +7555,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -7847,7 +7865,8 @@
    },
    "timing": {
     "request 1: timing": [
-     "bench/timed @x64 required cores 0 1 item needs timing"
+     "bench/timed @x64 required cores 0 1 item at most 1 items a job needs timing after build",
+     "bench/timed:build @x64 required cores 1 1 item needs timing-host label build"
     ]
    },
    "sweep": {
@@ -8845,6 +8864,7 @@
      "package-lock.json",
      "tools/gate/**",
      ".gate.d/**",
+     "tools/bench/timing.sh",
      "apps/c/realworld/*/manifest.json",
      "apps/c/realworld/*/**/*.patch",
      "apps/c/libc/fetch.ts",
@@ -17472,8 +17492,8 @@
     "arm64"
    ],
    "cores": 0,
-   "minutes": 6,
-   "timeoutMin": 120,
+   "minutes": 2,
+   "timeoutMin": 30,
    "items": 1,
    "engine": null,
    "tiers": [],

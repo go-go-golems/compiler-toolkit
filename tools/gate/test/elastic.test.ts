@@ -20,7 +20,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'gate-elastic-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 /** uu's shape, smaller: 4 cores of 2 hardware threads */
-const SMT: HostSpec = { name: 'uu', arch: 'x64', cores: 4, threadsPerCore: 2, exclusive: { [TIMING]: 1 }, quietCores: 4 };
+const SMT: HostSpec = { name: 'uu', arch: 'x64', cores: 4, threadsPerCore: 2, timing: { groups: [[15]], firm: 1, holds: 0 }, quietCores: 4 };
 
 /** a driver whose model says each worker bursts to `threads` hardware threads */
 function measured(threads: number | undefined): Driver {

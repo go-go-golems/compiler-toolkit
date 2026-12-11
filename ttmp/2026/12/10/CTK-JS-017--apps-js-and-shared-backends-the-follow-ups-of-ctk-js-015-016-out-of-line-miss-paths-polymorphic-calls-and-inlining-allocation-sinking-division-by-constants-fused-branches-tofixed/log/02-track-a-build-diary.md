@@ -479,3 +479,89 @@ this tree: 19 360 288 420 instructions (base 19 417 000 917), 2 560 282 objects 
 same output; static code 796 166 instructions (base 893 366, −10.9 %). React's anatomy
 (`sources/01-miss-path-anatomy-react-final.txt`), all functions: values 460 001 (before 534 750), saves 36 440,
 constant stores to the root stack 1 144 (before 47 591: the entries' zeros now), reloads 43 034.
+
+Committed 4b15a13 and pushed. The after timings again, from 4b15a13: uu r3739 `js017a-after2-k`, r3741
+`js017a-after2-p`, r3743 `js017a-ct-after2`, r3745 `js017a-ab-after2` (the A/B's other half against r3707); bling
+`js017a-bling-after2-k`, `js017a-bling-after2-p`, `js017a-bling-c-after2`. The C benchmarks on uu are not rerun: C
+does not use the precise mode, and nothing else changed since caa030a's r3700 (`git diff caa030a 4b15a13 --stat`:
+gcroots.ts, its test, apps/js's runtime). The checkpoint on 4b15a13: r3747 (same suites as r3669).
+
+### The coordinator's note (2026-12-11)
+
+"The user (2026-12-11) asked to cut timing that isn't needed: 'kill the timing parts that are not needed'. I cancelled
+your r3741 (js017a-after2-p, the real programs). The real programs are timed once at integration, on the combined
+branch. Keep r3739 (kernels), r3743 (compile time) and r3745. Also: `bench-js-programs` runs out of memory on
+origin/main itself (r3628). A separate agent is fixing that on main, so a failure of that suite in your checkpoint
+r3747 is not yours. Report it as known, and don't spend time on it."
+
+So: no real-program timing of the final tree here (r3741 cancelled by the coordinator; bling's `js017a-bling-after2-p`
+killed by its process group for the same reason). The real programs' numbers in this ticket are the A1+A2 tree's
+(r3696, which found the regression) and the A/B pair (r3707/r3709, and r3745 for the final tree). A `bench-js-programs`
+failure in r3747 is known (out of memory on origin/main, r3628) and not investigated.
+
+### uu after (final tree), the JS kernels (r3739)
+
+"PASS timing timing/js017a-after2-k (r3739) … after 15:54", CPU 11 (the before: CPU 15), load ~9.5–10. Against
+before-k, run time after/before, geomean: node 0.998, ours 0.993, ours-pgo 0.965, ours-wasm 0.994; ratio to node:
+ours 2.875 → 2.862, ours-pgo 2.065 → 1.997, ours-wasm 3.326 → 3.312. Largest gains: closures pgo 178 → 133 ms (0.750),
+strsearch pgo 608 → 504 (0.828), splay pgo 1 060 → 892 (0.842) and ours 1 047 → 928 (0.886), numstr pgo 1 059 → 919
+(0.868) and ours 1 240 → 1 133 (0.914), props wasm 9 409 → 8 332 (0.886). Losses: fib ours 172 → 192 (1.115; its pgo
+build 1.018, wasm 1.001; fib has no root stack traffic in its loop), strbuild ours 575 → 621 (1.080; pgo 0.984), props
+ours 7 316 → 7 944 (1.086; pgo 0.989), gcd pgo 338 → 362 (1.071). strsearch ours, 1.196 with the A1+A2 tree, is 0.946.
+
+### uu after (final tree), compile time (r3743)
+
+"PASS timing timing/js017a-ct-after2 (r3743) … after 18:29", CPU 15, load 9.6–9.9. rung/react:
+
+| caches on | before (CPU 11, load 4) | before2 (CPU 15, load 8–14) | final (CPU 15, load ~9.6) |
+|---|---:|---:|---:|
+| mid values whole → optimized | 534 750 → 487 173 | same | 460 001 → 415 425 |
+| machine values | 463 406 | same | 397 876 |
+| compileMid ms | 26 072 | 49 527 | 26 672 |
+| compileMid.allocate ms | 18 674 | 34 279 | 15 574 |
+| allocate slope | 1.47 | 1.49 | 1.55 |
+| `.so` bytes | 3 886 168 | same | 3 005 528 |
+
+Caches off: values 315 587 → 223 578, `.so` 2 017 712 → 1 341 872, compileMid 8 347 / 14 133 → 6 944 ms. The other
+programs, caches on, `.so`: crypto 3.52 → 2.43 MB, acorn-parse 4.44 → 3.96, react-ssr 3.98 → 3.08, semver-many 2.40 →
+1.98. Under comparable load (before2 → final) React's compileMid is 46 % lower and allocate 55 % lower; against the
+quiet before, compileMid is 2 % higher and allocate 17 % lower. The slope over the functions of at least 1 000 values rises
+(1.47 → 1.55, 48 → 39 functions) while the total falls; why was not examined.
+
+### The A/B pair on the final tree (r3745)
+
+"PASS timing timing/js017a-ab-after2 (r3745) … after 18:53", CPU 11 (r3707's before: CPU 15). node 400 → 424 and
+641 → 643 ms; ours-pgo acorn-parse 2 006 → 2 195 (1.094; the A1+A2 tree: 2 304), semver-many 9 956 → 9 986 (1.003;
+A1+A2: 11 148). Against node in the same run, acorn-parse's ratio goes 5.02 → 5.18 (+3.4 %); under callgrind the final
+build executes 19.36 G instructions to the before's 19.42 G and copies the same objects. The rest is not explained
+here (the two runs are on different timing CPUs; node itself moved +5.8 % on acorn-parse between them).
+
+### bling after, the C benchmarks (`js017a-bling-c-after2`, from 4b15a13)
+
+"== done 12:07:41 exit 1" (the same 24 "ours host (not built)" cells as the before: no Wasm clang on bling).
+`06-compare-timing.ts js017a-bling-c-before2.csv js017a-bling-c-after2.csv`: geomean after/before clang 0.996, ours
+1.001, ctkc 0.995; ratio to clang ours 1.050 → 1.048, ctkc 1.224 → 1.222. ctkc's largest moves: embench/st 25.7 →
+23.5 ms (0.916), statemate 220 → 227 (1.031). The C side is unchanged within the noise, as on uu.
+
+### bling after (final tree), the JS kernels (`js017a-bling-after2-k`)
+
+"== done 12:10:32 exit 0". Against `js017a-bling-before-k` (3b0b671), run time after/before, geomean: node 1.004,
+ours 1.030, ours-pgo 0.985, ours-wasm 0.968; ratio to node ours 2.353 → 2.415, ours-pgo 1.719 → 1.687, ours-wasm
+3.703 → 3.571. numstr ours 549 → 492 (0.895), pgo 454 → 393 (0.865); crypto ours-wasm 1 557 → 900 (0.578); props wasm
+5 259 → 4 464 (0.849). ours' rise comes from the short kernels: series 2.86 → 4.12 ms and mandel 6.79 → 7.82 ms of run
+time (wall 6.38~ and 10.1 ms, startup subtracted), trycatch 18.1 → 19.4; the long ones are within ±2 %.
+
+### The checkpoint on 4b15a13 (r3747), and the real-world suites it did not have
+
+"PASS checkpoint ctk-js-017/track-a (r3747) on tree 37ee4655ade2258c after 67:10: 1225 items, 1225 run": test/packages/mid
+(84 + 84), test/packages/backend (15 + 15), test/apps/c (223 + 223), test/apps/wasm x64 (284 + 284) and arm64 (286 +
+286), test/apps/js (checks-on 523, checks-off 626), test/apps/workbench, test/tools/bench, test/tools/bench-js, the eight
+type-checks, ladder/js (interp, mid, wasm, native 7 each), spec/native (v1 18 830, v2 52 811, eh 205), bench x64 and
+arm64, bench-js, stress/js-gc (122), bench-js-programs (passed here, though it runs out of memory on main in r3628).
+Its list had no realworld line: `--suites "…,realworld/lua engine=native,realworld/sqlite engine=native,…"` matched
+nothing (the plan prints the engine, the pattern is the suite's name). Resubmitted with `realworld/lua,realworld/sqlite`
+(the plan shows both, `engine=native`, x64): r3812, 1 277 items, the 1 225 already proven are reused.
+
+"PASS checkpoint ctk-js-017/track-a (r3812) on tree 9cd0f54a54dbf4de after 3:15: 1277 items, 52 run, 0 shared, 1225
+already proven": realworld/lua/native (lua/native 8, lua/ref 35), realworld/sqlite/native (sqlite/native 4,
+sqlite/ref 5). The track's verdict is r3812 (it contains r3747's items). `npm run gate -- unlink` after it.

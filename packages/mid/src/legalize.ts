@@ -6,8 +6,10 @@
 //            i32, `global.addr` and `func.addr` constants (a static object's address in the offset of an access at an
 //            `inbounds` index into it), frames `__stack_pointer` arithmetic with each frame laid out from the slots
 //            that remain, facts are dropped, and the overflow predicates (`i32.add_overflow`, …) become sign tests.
-//            A translated module is in the subset already. `legalizeMidWith({ overflow: 'branches' })` keeps the
-//            predicates used only as branch conditions, for a backend that selects them (x86-64: add and jo).
+//            The high multiplies (`i64.mulh_u`, `i64.mulh_s`) become four 32 × 32 products. A translated module is in
+//            the subset already. `legalizeMidWith({ overflow: 'branches' })` keeps the predicates used only as branch
+//            conditions, for a backend that selects them (x86-64: add and jo); `{ mulh: 'keep' }` keeps the high
+//            multiplies, for a backend that has one (x86-64's mul and imul, AArch64's umulh and smulh).
 //   bounds   an explicit `mem.check` before every load and store, for targets without a guard region (RV32 always,
 //            x86-64's `ours-checked` build). The access itself is unchanged: on x86-64 the guard region stays. The
 //            module is marked `meta.boundsChecked`: the interpreter then runs its accesses in strict mode (an access
@@ -19,7 +21,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { ARG_TYPE, OVERFLOW_OPS, accessWidth } from './ir.ts';
+import { ARG_TYPE, MULH_OPS, OVERFLOW_OPS, accessWidth } from './ir.ts';
 import type { MidIR, MidType } from './ir.ts';
 import { NUMERIC_FACTS } from './facts.ts';
 import { LOADS, STORES } from './opcodes.ts';
@@ -161,6 +163,31 @@ function expandOverflow(v: AnyValue): void {
   });
 }
 
+/**
+ * A high multiply as ops of the Wasm subset: the four 32 × 32 products of the operands' halves, each exact in 64 bits,
+ * summed with their carries (the high half of x·y as unsigned); for the signed one, minus y where x is negative and
+ * minus x where y is negative (x·y as signed differs from the unsigned product by 2^64 times those).
+ */
+function expandMulh(v: AnyValue): void {
+  const [x, y] = v.args as AnyValue[];
+  v.replaceWith((b: AnyBuilder) => {
+    const k = (n: bigint) => b['i64.const'](n);
+    const lo = (a: AnyValue) => b['i64.and'](a, k(0xffffffffn));
+    const hi = (a: AnyValue) => b['i64.shr_u'](a, k(32n));
+    const [xl, xh, yl, yh] = [lo(x), hi(x), lo(y), hi(y)];
+    const ll = b['i64.mul'](xl, yl),
+      lh = b['i64.mul'](xl, yh),
+      hl = b['i64.mul'](xh, yl),
+      hh = b['i64.mul'](xh, yh);
+    // the middle column: below 3 · 2^32, so its sum does not wrap
+    const mid = b['i64.add'](b['i64.add'](hi(ll), lo(lh)), lo(hl));
+    const u = b['i64.add'](b['i64.add'](hh, hi(lh)), b['i64.add'](hi(hl), hi(mid)));
+    if (v.kind === 'i64.mulh_u') return u;
+    const neg = (a: AnyValue, c: AnyValue) => b['i64.and'](b['i64.shr_s'](a, k(63n)), c);
+    return b['i64.sub'](b['i64.sub'](u, neg(x, y)), neg(y, x));
+  });
+}
+
 /** an overflow predicate whose every use is the condition of a branch (and only that operand of it) */
 const onlyBranches = (v: AnyValue): boolean =>
   (v.uses as AnyValue[]).every(u => u.kind === 'br' && u.args[0] === v && u.args.indexOf(v, 1) < 0);
@@ -171,16 +198,18 @@ export interface LegalizeMidOptions {
    * conditions (`'branches'`), for a backend that selects an arithmetic instruction and a branch on its overflow flag
    */
   overflow?: 'expand' | 'branches';
+  /** the high multiplies: expand them (`'expand'`, the default), or keep them, for a backend that selects them */
+  mulh?: 'expand' | 'keep';
 }
 
 /** mid → the Wasm subset (the header), with options: `legalizeMid` is `legalizeMidWith({})` */
 export const legalizeMidWith = (opts: LegalizeMidOptions = {}) =>
   tk
     .pass('legalize-mid')
-    .about('mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped, overflow predicates expanded')
+    .about('mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped, overflow predicates and high multiplies expanded')
     .run(fn => legalizeFunction(fn, opts));
 
-/** mid → the Wasm subset (the header): pointers, symbols, frames, facts and overflow predicates */
+/** mid → the Wasm subset (the header): pointers, symbols, frames, facts, overflow predicates and high multiplies */
 export const legalizeMid = legalizeMidWith();
 
 function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
@@ -264,6 +293,7 @@ function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
   // after the facts are dropped: an expansion reuses a plain op of its block, which must not be poison when it wraps
   for (const v of f.values() as AnyValue[])
     if (OVERFLOW_OPS.has(v.kind) && !(opts.overflow === 'branches' && onlyBranches(v))) expandOverflow(v);
+    else if (MULH_OPS.has(v.kind) && opts.mulh !== 'keep') expandMulh(v);
   if (f.meta.params) f.meta.params = f.meta.params.map(legalType);
   if (f.meta.results) f.meta.results = f.meta.results.map(legalType);
   delete f.meta.paramFacts;

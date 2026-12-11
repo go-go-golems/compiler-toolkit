@@ -71,9 +71,10 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const lap = (stage: string) => timer(stage);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
-  // x86-64 selects a branch on an overflow predicate (bro); AArch64 expands them for now
+  // x86-64 selects a branch on an overflow predicate (bro); AArch64 expands them for now. Both select the high
+  // multiplies (x86-64: mul and imul; AArch64: umulh and smulh)
   const keepOverflow = opts.target !== 'a64' && opts.overflowBranches !== false;
-  ir.apply(keepOverflow ? legalizeMidWith({ overflow: 'branches' }) : legalizeMid);
+  ir.apply(legalizeMidWith({ overflow: keepOverflow ? 'branches' : 'expand', mulh: 'keep' }));
   verify();
   lap('legalize');
   if (opts.opt !== false) {

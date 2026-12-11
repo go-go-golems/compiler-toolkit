@@ -397,8 +397,12 @@ it; a compile-time check on react-ssr's profiled build is in the phase.
 | mid's interpreter, `numeric.ts` | BigInt product, shifted |
 | x86-64 | one-operand `mul`/`imul` (rdx:rax; the selector constrains the operands to rax and rdx) |
 | AArch64 | `umulh` / `smulh` |
-| Wasm | expanded by the emitter into the four 32 × 32 products (`UMulHigh64`'s form; the signed one corrected by the operands' signs) |
-| RV32 | the i64 legalization's words with `mulhu`/`mulh` |
+| Wasm | expanded by `legalizeMid` into the four 32 × 32 products (`UMulHigh64`'s form; the signed one corrected by the operands' signs) |
+| RV32 | the same expansion; RV32's i64 legalization then makes each 32 × 32 product of zero-extended words one `mul` and one `mulhu` (`rv32/legal/i64.ts`), which is the word sequence a lowering of its own would emit |
+
+As built (Track A): the ops are mid-only, like the overflow predicates. `legalizeMid` expands them by default;
+`legalizeMidWith({ mulh: 'keep' })` keeps them, and the native pipeline (`compileMid`, x86-64 and AArch64) asks for
+that. So the Wasm emitter and RV32 share one expansion and no backend but the two native ones knows the ops.
 
 **D9. Division by a constant in simplify** (Granlund–Montgomery, as Hacker's Delight 10 gives it), for a divisor d
 that is not 0, ±1 or ±2^k:
@@ -417,6 +421,15 @@ are computed once per divisor at compile time with BigInt.
 rtq follows: `Div10(x)` becomes `x / 10`, `UMulHigh64` becomes an extern bound to `i64.mulh_u`, and CTK-JS-015's
 two-digit `Int32ToString` step is written with `/ 100` and `% 100`. Each is checked by `test/conversions.test.ts`'s
 seeded round trips.
+
+As built (Track A): the rule is `opt/divide.ts` (`magicUnsigned`, `magicSigned`, `inverseOdd`, `divideByConstant`),
+called from simplify's `div_u`, `div_s`, `rem_u`, `rem_s` cases after its power-of-two rules. Details the design left
+open: a divisor above half the unsigned range is `x ≥ d`; a negative signed divisor divides by −d (the quotient negated,
+the remainder unchanged), so −2^k reaches the existing power-of-two rule; 0, ±1 and a signed MIN are left alone (the
+unsigned all-ones divisor is −1 as a constant, so it is left too); the i32 unsigned magic of 33 bits is summed in 64
+bits ((x·m′ >> 32) + x) >> l, the i64 one as t + ((x − t) >> 1). The two-digit step divides a `uint32` (an `i32.div_u`
+whose rule is one 64-bit multiply, as the hand-written form was), not the `uint64` it held: an i64 division would cost
+the four-product expansion on Wasm. `UMulHigh64` is renamed `MulHigh64`, an extern.
 
 ### 5.3 Alternatives considered
 

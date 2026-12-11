@@ -147,3 +147,58 @@ Tests:
 - The planted fault: the fill commented out in gc.rtq, `gc-wasm-1` and `gc-mixed-wasm`: "fail 3": collections.js,
   tofixed.js, objects.js with "ctk-js: heap verifier: broken rule 2 at address 205544 / wasm trap: unreachable".
   Reverted (`git diff` of gc.rtq shows only the change).
+
+React's rung after A1, natively and on the other engines (`npm run -s ladder -- react/native`, laptop): "react: pass
+(65/65 functions translated)"; "compiled (mid): pass, node's output / compiled (wasm): pass / compiled (native): pass".
+
+Commit 9b1f79f (A1), pushed to `ctk-js-017/track-a`.
+
+uu, `timing/js017a-ct-before` (r3565, tree 50ad3a06, 3b0b671): PASS after 17:32. React rung, ICs on: mid values
+534 750 → 487 173, compileMid 26 072 ms, allocate 18 674 ms, allocate's slope 1.47 (48 functions ≥ 1000 values).
+For Q1, the same table after A1 is submitted from the base worktree moved to 9b1f79f (`git checkout --detach 9b1f79f`
+in js017a-base), since this worktree already holds A3's edits: `tools/bench-js/uu.sh js017a-ct-a1 compile-time --rungs
+react --ics both --workloads programs`.
+
+## Step 3 — A3 and A4: the high multiplies and the division rule
+
+**The ops (A3).** `i64.mulh_u`, `i64.mulh_s` are mid-only ops in `ir.ts` (`MULH_OPS`, in `MID_ONLY_OPS`), evals by
+BigInt, operand types in `verify.ts`. `legalize.ts`: `expandMulh` (the four 32 × 32 products with the middle column's
+carries; the signed one less `(x >> 63) & y` and `(y >> 63) & x`), done by default; `LegalizeMidOptions.mulh: 'keep'`
+leaves them. `packages/backend/src/compile.ts` (x86-64 and AArch64) asks for `mulh: 'keep'`; the Wasm emitter and RV32
+(`compileRv32Mid`) call plain `legalizeMid`, so both take the expansion, and RV32's i64 legalization makes each product
+of zero-extended words a `mul` and a `mulhu`: no RV32 code of its own (design §5.2 updated with this, as built).
+x86-64: a machine op `mulh` (operand 0 precolored rax, result precolored rdx, clobbers rax, early), emitted as one-operand
+`mul`/`imul`; AArch64: `alu` with `o: 'umulh' | 'smulh'`. Both selector changes are new `op(...)` registrations beside
+the unary ops, away from `br` (Track B's).
+
+**The rule (A4).** `packages/mid/src/opt/divide.ts`: `magicUnsigned`, `magicSigned` (smallest p ≥ w satisfying
+Granlund–Montgomery's bound), `inverseOdd` (Newton), `divideByConstant` (header of the file has the forms). simplify's
+`div_u`, `div_s`/`rem_s`, `rem_u` cases call it after their power-of-two rules. A first review of my own draft caught
+two holes before any test ran: d = 0 would loop forever in `magicSigned`, and `div_s` by −1 rewritten as `0 − x/1` would
+lose the trap at MIN; both return null now (0, ±1, signed MIN are left alone).
+
+Tests:
+
+- packages/mid `test/divide.test.ts`: the magic numbers against Hacker's Delight's (10 → 0xCCCCCCCD, 35; 7 unsigned
+  64-bit → 2^64 + 0x2492492492492493, 67; 7 signed 32-bit → 0x92492493, 34; 3 signed 64-bit → 0x5555555555555556,
+  64), the inverse; the ops and the expansion on 51 × 51 operand pairs; per width every op over ~150 divisors (3…40,
+  then every 37th to 1 000, 2^k ± 1, 10^k, the calendar's, negatives, the extremes) × ~50 operands, simplified and also
+  legalized, against BigInt ("> 10 000 results" asserted); exact divisions on multiples. First run: 4 failures, all of
+  the test: a context of `null` ("Cannot read properties of null (reading 'fuel')": `{}` instead), duplicate divisors
+  after normalisation ("module already has a function 'div_u_-2147483647'"), and the exact test making non-multiples
+  for an unsigned divisor above half the range ("i32.div_u -6, -3 exact: actual 2, expected 0": quotients ≥ the limit
+  filtered). Then pass 6 in both modes. packages/mid `npm test`: pass 83, fail 0, twice.
+- apps/wasm `test/divide.test.ts` (new): Wasm functions `x op d` for 12–13 divisors per width, translated and
+  simplified; no division left and both high multiplies made; selection (x86-64 `mul r…`/`imul r…` with one operand;
+  AArch64 `umulh`/`smulh x…, x…, x…`, checked as text, and `aarch64-linux-gnu-as` assembles both forms); natively
+  (x86-64 here, through compileToSo and the spec host's line protocol), as Wasm on node (the expansion), on the RV32
+  emulator (the expansion, `mulhu` present): 864 calls each, every result BigInt's. Pass 5, both modes, first run.
+- packages/backend `npm test`: pass 15, twice.
+
+**rtq.** `conversions.rtq`: `UMulHigh64` (the four-product macro) is gone, `MulHigh64` an extern bound to `i64.mulh_u`
+(`src/rtq/externs.ts`); the 16 `Div10(e)` are `e / 10`; `WriteUint32Digits` divides a `uint32` by 100 and 10 (an
+i32.div_u's rule is one 64-bit multiply, the form it had by hand; dividing the `uint64` would cost the four-product
+expansion on Wasm). `test/conversions.test.ts`: pass 19, both modes. Corpus, `npm run -s js -- run corpus/P.listing
+--whole --engine E --check` for numbers, tofixed, format × native, wasm: "same output as node" each.
+`scripts/04-branch-and-division-counts.ts corpus/numbers.js`: no division or remainder by a non-power-of-two constant
+left after mid's optimizer (nbody's count was 127+ in hot blocks before, `sources/04-nbody-profile.txt`).

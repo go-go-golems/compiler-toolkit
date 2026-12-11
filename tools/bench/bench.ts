@@ -5,8 +5,12 @@
 //   node tools/bench/bench.ts check  [selection]            each build once, one call, results against the baseline's:
 //                                                           the correctness gate (tools/gate); nothing timed;
 //                                                           --list-items prints its items and runs nothing
-//   node tools/bench/bench.ts report FILE.json… [--baseline B] [--md FILE] [--csv FILE]
-//                                                           the tables of results files; several: their rounds together
+//   node tools/bench/bench.ts report FILE.json… [--baseline B] [--md FILE] [--csv FILE] [--out FILE.json] [--parts]
+//                                                           the tables of results files; several: their rounds together,
+//                                                           or with --parts the parts of one run (each its workloads,
+//                                                           measured apart: a timed run in gated's items, CTK-043)
+//   node tools/bench/bench.ts items  [selection]            a timed run's items (CTK-043): each kernel, each program
+//                                                           project (or a program named alone)
 // selection:
 //   --workloads LIST   kernels (default), programs, or names: kernel/fib or fib, coremark (a project), zlib/zbench
 //   --builds LIST      kernels: clang clang-novec gcc ours ours-checked ours-novec ours+simd ours-checked+simd ctkc
@@ -27,7 +31,8 @@
 //
 // A round runs every cell once, workload by workload and build after build, so that drift touches every build alike;
 // a cell's statistics are over its rounds. Timed runs belong on uu, under tools/uu/timed.sh (tools/bench/uu.sh does
-// it all); a run records the clock and the interference of each round when timed.sh's environment says so.
+// it all); a run records the clock and the interference of each round when timed.sh's environment says so. `run
+// --no-build` takes programs as `build` left them, as it takes kernels.
 
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -73,13 +78,15 @@ export interface Options {
   items: Items | null;
   /** check: print the items and stop */
   listItems: boolean;
+  /** report: the files are parts of one run (results.ts combine) */
+  parts: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
     cmd: argv[0] ?? '', kernels: [], programs: null, builds: null, engines: ['host'], extras: [], work: join(HERE, 'out'),
     rounds: 3, calls: 9, warmup: 1, baseline: 'clang', label: '', out: null, build: true, div: 8, jobs: 4, offline: false,
-    files: [], md: null, csv: null, items: null, listItems: false,
+    files: [], md: null, csv: null, items: null, listItems: false, parts: false,
   };
   let workloads = ['kernels'];
   const int = (v: string | undefined, f: string, min: number) => {
@@ -112,6 +119,7 @@ export function parseArgs(argv: readonly string[]): Options {
       case '--md': o.md = resolve(takes() ?? ''); break;
       case '--csv': o.csv = resolve(takes() ?? ''); break;
       case '--list-items': o.listItems = true; break;
+      case '--parts': o.parts = true; break;
       case '--div': o.div = int(takes(), a, 1); break;
       case '--jobs': o.jobs = int(takes(), a, 1); break;
       case '--no-build': o.build = false; break;
@@ -181,6 +189,13 @@ export function checkItems(o: Options): string[] {
   ]);
 }
 
+/** a timed run's items (CTK-043): each kernel; each program project whose programs the selection takes, or a program
+ * named on its own. A project's programs share its sources and generated files, so they are one item */
+export function timingItems(o: Options): string[] {
+  const progs = o.programs === null ? [] : listPrograms().filter(w => !o.programs!.length || o.programs!.some(p => w === p || w.startsWith(`${p}/`)));
+  return [...new Set([...o.kernels.map(k => `kernel/${k}`), ...progs.map(w => (o.programs!.includes(w) ? w : w.split('/')[0]!))])];
+}
+
 /** p4model cells in worker processes, `jobs` at a time (deterministic: one run each) */
 async function p4model(o: Options, builds: string[]): Promise<Work[]> {
   const items = o.kernels.flatMap(k => builds.filter(b => KERNEL_BUILDS[b]?.module).map(b => ({ k, b })));
@@ -234,7 +249,7 @@ export async function buildAll(o: Options): Promise<Built> {
   const pb = o.programs ? programBuilds(o) : [];
   const own = kb.filter(b => !o.extras.some(x => x.name === b));
   const tools = !o.kernels.length ? {} : o.build ? buildKernels(o.work, own, o.kernels, log) : kernelTools();
-  const progs = o.programs ? await buildPrograms(o.work, pb, o.programs, log, o.offline) : [];
+  const progs = o.programs ? await buildPrograms(o.work, pb, o.programs, log, o.offline, !o.build) : [];
   return { kb, pb, tools, progs };
 }
 
@@ -372,8 +387,9 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     case 'report': {
       if (!o.files.length) throw new Error('report: name one or more results files');
-      const r = combine(o.files.map(f => JSON.parse(readFileSync(f, 'utf8')) as Results));
+      const r = combine(o.files.map(f => JSON.parse(readFileSync(f, 'utf8')) as Results), { parts: o.parts });
       const md = renderMarkdown(r, { baseline: o.baseline });
+      if (o.out) writeFileSync(o.out, `${JSON.stringify(r, null, 1)}\n`);
       if (o.md) writeFileSync(o.md, md);
       if (o.csv) writeFileSync(o.csv, renderCsv(r, { baseline: o.baseline }));
       process.stdout.write(md);
@@ -381,6 +397,9 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     case 'list':
       process.stdout.write([...KERNELS.map(k => `kernel/${k.name}`), ...listPrograms()].join('\n') + '\n');
+      return 0;
+    case 'items':
+      process.stdout.write(timingItems(o).map(x => `${x}\n`).join(''));
       return 0;
     default:
       process.stderr.write(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n') + '\n');

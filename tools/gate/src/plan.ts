@@ -44,7 +44,7 @@ import { hostSpec } from './deploy.ts';
 import { fingerprinter, treeOf } from './inputs.ts';
 import { REUSE } from './policy.ts';
 import { about } from './render.ts';
-import { Scheduler } from './scheduler.ts';
+import { Scheduler, TIMING_HOST } from './scheduler.ts';
 import type { Arch, Demand, EventClass, ForecastResult, RequestSpec, Strength } from './types.ts';
 
 /** what a change touches: select.ts's reading of the changed files, against which each family's declared inputs are
@@ -217,7 +217,20 @@ export function plan(o: PlanOptions): Plan {
     const timings = cat.timings();
     if (timings.length !== 1) throw new Error(`${o.event}: a timed run needs one timing family (g.timing), and the configuration has ${timings.length}`);
     const f = timings[0]!;
-    if (kept(f)) demands.push({ ...cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }), why: `${o.event} is a timed run (the timing family, g.timing)` });
+    const arch = o.arch ?? 'x64';
+    const inputs = o.inputs(f, arch);
+    const b = f.timing!.build;
+    const why = `${o.event} is a timed run (the timing family, g.timing)`;
+    // CTK-043: the build once, on the gate's cores of a host with timing slots; then one measure job per item (the
+    // client lists them), each on a timing slot after the build
+    if (kept(f) && b) {
+      const total = b.minutes * MIN;
+      const fixedMs = Math.min(total * 0.15, 8_000);
+      // the family's run (where the gate is in the tree): the executor runs no job without one
+      const run = cat.run(f);
+      demands.push({ family: `${f.name}:build`, variant: f.variant, arch, items: ['build'], inputs, strength: 'required', cores: b.jobs, fixedMs, perItemMs: total - fixedMs, timeoutMs: b.timeout * MIN, needs: [TIMING_HOST], label: 'build', ...(run ? { run } : {}), why: `${why}: its build` });
+    }
+    if (kept(f)) demands.push({ ...cat.demand(f, arch, { inputs, maxItems: 1, ...(b ? { after: ['build'] } : {}) }), why });
   }
   const requests: RequestSpec[] = [];
   if (demands.length || p.campaigns !== 'all') {

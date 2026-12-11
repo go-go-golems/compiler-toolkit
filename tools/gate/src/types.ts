@@ -26,15 +26,18 @@ export interface HostSpec {
   cores: number;
   /** what is on the host and any number of jobs may read: `data:gcc-torture`, `data:gb-roms` */
   data?: string[];
-  /** what only so many jobs may hold at once: `{ timing: 1, 'board:p4': 1 }` */
+  /** what only so many jobs may hold at once: `{ 'board:p4': 1 }` */
   exclusive?: Record<string, number>;
   /** under a slots policy: how many requests may use the host at once (default 1) */
   slots?: number;
   /** while a job holds `timing` here, other work is capped at this many cores and no memory-heavy job is admitted
    * (design §6.4; absent: no cap) */
   quietCores?: number;
-  /** each job holding `timing` here takes this many cores from its capacity while it runs (CTK-042) */
-  timingHolds?: number;
+  /** its timing slots (CTK-043): the timing CPUs by L3 group. A job that needs `timing` holds one slot while it runs;
+   * a group is held while any of its slots is, and takes `holds` cores from the host's capacity then. The first `firm`
+   * groups are taken whenever a timed job is first in the queue (the host quiets for it); the others are elastic: taken
+   * only while no other job of the host's architecture waits and the hold fits beside the host's work */
+  timing?: { groups: number[][]; firm: number; holds: number };
   /** hardware threads per core (2 where a core is a CPU and its SMT sibling): measured threads are charged as
    * threads / threadsPerCore cores (CTK-040 design §3.1). Absent: 1 */
   threadsPerCore?: number;
@@ -57,7 +60,7 @@ export interface Demand {
   fixedMs: number;
   perItemMs: number;
   timeoutMs: number;
-  /** host data or exclusive resources a job needs */
+  /** host data, exclusive resources, or `timing` (a timing slot) a job needs */
   needs?: string[];
   /** at most this many items in one job (a sweep is cut into pieces that can be placed, shared and preempted) */
   maxItems?: number;
@@ -291,6 +294,8 @@ export interface Job {
   width?: number;
   /** a timed job: the other work on its host when it started and when it ended (design §6.4) */
   neighbours?: { start: Neighbours; end?: Neighbours };
+  /** a timed job: the timing slot (CPU) it holds while it runs (CTK-043) */
+  slot?: number;
 }
 
 /** what ran beside a timed job: the other jobs' cores, and the host's load average as its executor sampled it */

@@ -85,7 +85,7 @@ test("inputs: a family's workspaces and, transitively, what they depend on", () 
 test('the simulation reads its frozen catalogue: its hosts have the data of every suite of their architecture', () => {
   assert.equal(CAT.families.length, catalogueOf(SIM_CONFIG).families.length);
   for (const f of CAT.families.filter(x => x.suite)) assert.ok(CAT.ofSuite(f.suite!.name));
-  const has = (h: (typeof CLUSTER)[number], n: string) => (h.data ?? []).includes(n) || n in (h.exclusive ?? {});
+  const has = (h: (typeof CLUSTER)[number], n: string) => (h.data ?? []).includes(n) || n in (h.exclusive ?? {}) || (n === 'timing' && !!h.timing);
   for (const f of CAT.families) for (const arch of f.archs) for (const n of f.needs) assert.ok(CLUSTER.some(h => h.arch === arch && has(h, n)), `${f.name} @${arch}: ${n}`);
   // the model's items: test files as the repository has them, the expected counts of suites with records
   assert.ok(CAT.family('test/apps/c').items.includes('test/native.test.ts'));

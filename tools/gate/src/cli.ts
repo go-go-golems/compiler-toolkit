@@ -382,8 +382,18 @@ async function submitPlanned(
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');
     const commit = `${info.head}${info.dirty ? '+' : ''}`;
-    const argv = timing!.timing!.argv.flatMap(x => (x === '{args}' ? extra : [x.replaceAll('{label}', label).replaceAll('{commit}', commit)]));
-    requests = requests.map(r => ({ ...r, task: `timing/${label}`, demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, params: { argv: JSON.stringify(argv), label, commit } } : dm)) }));
+    const t = timing!.timing!;
+    // {label}, {commit}, {tree} in every command, `{args}` the arguments after `--`; `{item}` is the job's (job.ts)
+    const argvOf = (a: string[]) => a.flatMap(x => (x === '{args}' ? extra : [x.replaceAll('{label}', label).replaceAll('{commit}', commit).replaceAll('{tree}', tree.slice(0, 16))]));
+    // CTK-043: the items are what the family's lister says for these arguments, in this worktree
+    const items = t.list ? timingItems(config.root, argvOf(t.list)) : undefined;
+    if (items) log(`timing ${label}: ${items.length} items: ${items.slice(0, 8).join(', ')}${items.length > 8 ? `, and ${items.length - 8} more` : ''}`);
+    const params = (argv: string[]) => ({ argv: JSON.stringify(argvOf(argv)), label, commit });
+    requests = requests.map(r => ({
+      ...r,
+      task: `timing/${label}`,
+      demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, ...(items ? { items } : {}), params: params(t.argv) } : dm.family === `${timing!.name}:build` && t.build ? { ...dm, params: params(t.build.argv) } : dm)),
+    }));
   }
   // what gated cannot run: a campaign without a runner (Csmith's is still CTK-011's ticket script)
   for (const r of requests) for (const dm of r.demands) if (!dm.suite && !dm.params?.['argv']) notes.push(`${dm.family}: no runner in the configuration (g.campaign's argv), not submitted`);
@@ -426,6 +436,15 @@ async function submitPlanned(
     log(r.status === 0 ? `results: ${to}/${results.files.map(f => f.replaceAll('{label}', label)).join(', ')}` : `the results could not be fetched: ${r.stderr.trim()}`);
   }
   return code;
+}
+
+/** a timing request's items (CTK-043): the lines its family's lister prints, run in the worktree */
+export function timingItems(root: string, argv: string[]): string[] {
+  const r = spawnSync(argv[0]!, argv.slice(1), { cwd: root, encoding: 'utf8' });
+  if (r.error || r.status !== 0) throw new Error(`timing: the items could not be listed (${argv.join(' ')}): ${r.error?.message ?? (r.stderr.trim().split('\n').pop() || `exit ${r.status}`)}`);
+  const items = [...new Set(r.stdout.split('\n').map(l => l.trim()).filter(Boolean))];
+  if (!items.length) throw new Error(`timing: the lister (${argv.join(' ')}) printed no items`);
+  return items;
 }
 
 /** one command's requests, submitted in order, each with its submission (RequestSpec.submission): the command's event,

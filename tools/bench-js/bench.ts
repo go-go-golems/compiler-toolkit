@@ -7,8 +7,12 @@
 //   node tools/bench-js/bench.ts check  [selection]            each build once at the check sizes, its output against
 //                                                              node's: the correctness gate (bench-js); nothing timed;
 //                                                              --list-items prints its items and runs nothing
-//   node tools/bench-js/bench.ts report FILE.json… [--md FILE] [--csv FILE] [--js-csv FILE]
-//                                                              the report of results files; several: their rounds together
+//   node tools/bench-js/bench.ts report FILE.json… [--md FILE] [--csv FILE] [--js-csv FILE] [--out FILE.json] [--parts]
+//                                                              the report of results files; several: their rounds together,
+//                                                              or with --parts the parts of one run, its workloads measured
+//                                                              apart (a timed run in gated's items, CTK-043)
+//   node tools/bench-js/bench.ts items  [selection]            a timed run's items (CTK-043): each workload (js/startup
+//                                                              comes with every one, so it is an item only alone)
 //   node tools/bench-js/bench.ts train  [selection]            the training runs of the profiled builds (CTK-JS-014): each
 //                                                              workload at its train size on the ign interpreter, recorded;
 //                                                              WORK/js/<name>-<train tag>.profile.json and .profile.txt
@@ -65,6 +69,8 @@ export interface Options {
   listItems: boolean;
   /** the profiled builds' training size (--train-n), else each workload's */
   trainN: number | undefined;
+  /** report: the files are parts of one run (results.ts combine) */
+  parts: boolean;
   /** the workloads built at once (--jobs) */
   jobs: number;
 }
@@ -72,7 +78,7 @@ export interface Options {
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
     cmd: argv[0] ?? '', workloads: [], builds: [...DEFAULT_JS_BUILDS], work: join(HERE, 'out'), rounds: 3, label: '', out: null,
-    build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false, trainN: undefined, jobs: 1,
+    build: true, files: [], md: null, csv: null, jsCsv: null, items: null, listItems: false, trainN: undefined, parts: false, jobs: 1,
   };
   let workloads: string[] = [];
   const list = (v: string | undefined) => (v ?? '').split(',').filter(Boolean);
@@ -108,6 +114,7 @@ export function parseArgs(argv: readonly string[]): Options {
       case '--csv': o.csv = resolve(takes() ?? ''); break;
       case '--js-csv': o.jsCsv = resolve(takes() ?? ''); break;
       case '--list-items': o.listItems = true; break;
+      case '--parts': o.parts = true; break;
       case '--no-build': o.build = false; break;
       default:
         if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
@@ -268,8 +275,9 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     case 'report': {
       if (!o.files.length) throw new Error('report: name one or more results files');
-      const r = combine(o.files.map(f => JSON.parse(readFileSync(f, 'utf8')) as Results), { perRound: PER_ROUND });
+      const r = combine(o.files.map(f => JSON.parse(readFileSync(f, 'utf8')) as Results), { perRound: PER_ROUND, parts: o.parts });
       const md = renderJsMarkdown(r);
+      if (o.out) writeFileSync(o.out, `${JSON.stringify(r, null, 1)}\n`);
       if (o.md) writeFileSync(o.md, md);
       if (o.csv) writeFileSync(o.csv, renderCsv(r, { baseline: 'node' }));
       if (o.jsCsv) writeFileSync(o.jsCsv, renderJsCsv(r));
@@ -279,6 +287,12 @@ async function main(argv: readonly string[]): Promise<number> {
     case 'list':
       process.stdout.write(JS_WORKLOADS.map(k => `js/${k.name}\t${k.kind}`).join('\n') + '\n');
       return 0;
+    case 'items': {
+      // js/startup comes with every workload (parseArgs): an item of its own only when nothing else is asked for
+      const own = o.workloads.filter(k => k !== 'startup');
+      process.stdout.write((own.length ? own : o.workloads).map(k => `js/${k}\n`).join(''));
+      return 0;
+    }
     default:
       process.stderr.write(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n') + '\n');
       return o.cmd ? 2 : 0;

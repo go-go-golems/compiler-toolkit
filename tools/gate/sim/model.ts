@@ -67,9 +67,9 @@ const data = (arch?: Arch): string[] => CAT.needs(arch).filter(n => n.startsWith
 export const HOSTS = {
   /** AMD Ryzen 9 3950X: twelve cores for the gate; the reserved timing CPUs are the `timing` resource, and while a
    * timed run holds it the rest keeps to four cores (design §6.4); the P4 board hangs off it */
-  uu: { name: 'uu', arch: 'x64', cores: 12, slots: 2, data: data(), exclusive: { timing: 1, 'board:p4': 1 }, quietCores: 4 },
+  uu: { name: 'uu', arch: 'x64', cores: 12, slots: 2, data: data(), exclusive: { 'board:p4': 1 }, timing: { groups: [[15]], firm: 1, holds: 0 }, quietCores: 4 },
   /** NVIDIA GB10: four Cortex-A725 cores for the gate */
-  bling: { name: 'bling', arch: 'arm64', cores: 4, slots: 1, data: data('arm64'), exclusive: { timing: 1 } },
+  bling: { name: 'bling', arch: 'arm64', cores: 4, slots: 1, data: data('arm64'), timing: { groups: [[7]], firm: 1, holds: 0 } },
   /** imagined: a second x86-64 machine without the corpora */
   vv: { name: 'vv', arch: 'x64', cores: 8, slots: 1, data: ['data:spec', 'data:wasi-libc-wasi-sdk-34'] },
 } satisfies Record<string, HostSpec>;

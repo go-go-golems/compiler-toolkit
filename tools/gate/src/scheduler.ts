@@ -19,8 +19,19 @@ import { etaText } from './render.ts';
 import type { Use } from './use.ts';
 import type { Action, Arch, Demand, Failure, ForecastResult, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
 
-/** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
+/** what a timed job needs (design §6.4, CTK-043): one of its host's timing slots, held while it runs; while one is held
+ * the host's other work is capped */
 export const TIMING = 'timing';
+/** what a timing request's build needs: a host with timing slots (its items run there, on its build), no slot */
+export const TIMING_HOST = 'timing-host';
+
+/** a timing slot a timed job could take now: its CPU, the cores its group's hold would add (0 when the group is held
+ * already), and whether its group is firm */
+interface SlotChoice {
+  slot: number;
+  cost: number;
+  firm: boolean;
+}
 
 interface HostState {
   spec: HostSpec;
@@ -201,24 +212,91 @@ export class Scheduler {
     return this.cap(h);
   }
 
-  /** the cores the timed jobs running on a host hold now (CTK-042) */
+  /** the cores the timing groups held on a host take from its capacity now (CTK-042, CTK-043) */
   held(name: string): number {
     return this.holds(this.host(name));
   }
 
-  private holds(h: HostState): number {
-    return h.spec.timingHolds ? h.running.filter(x => this.jobs.get(x)!.needs.includes(TIMING)).length * h.spec.timingHolds : 0;
+  /** the timing slots in use on a host: CPU -> the timed job on it. A running timed job without a slot (restored from a
+   * scheduler before CTK-043) is put on the first free one, as the tree's timed.sh takes the first free lock */
+  slotsInUse(name: string): Map<number, string> {
+    return this.slotUse(this.host(name));
   }
 
-  /** what other work may use: the host's cores, its limit, less what running timed jobs hold (CTK-042) */
+  private slotUse(h: HostState): Map<number, string> {
+    const used = new Map<number, string>();
+    const t = h.spec.timing;
+    if (!t) return used;
+    const timed = h.running.map(id => this.jobs.get(id)!).filter(x => x.needs.includes(TIMING));
+    for (const x of timed) if (x.slot !== undefined) used.set(x.slot, x.id);
+    for (const x of timed)
+      if (x.slot === undefined) {
+        const free = t.groups.flat().find(c => !used.has(c));
+        if (free !== undefined) used.set(free, x.id);
+      }
+    return used;
+  }
+
+  /** the timing groups held on a host: those with a slot in use */
+  private groupsHeld(h: HostState, used = this.slotUse(h)): number[] {
+    return (h.spec.timing?.groups ?? []).flatMap((g, i) => (g.some(c => used.has(c)) ? [i] : []));
+  }
+
+  private holds(h: HostState): number {
+    return h.spec.timing?.holds ? this.groupsHeld(h).length * h.spec.timing.holds : 0;
+  }
+
+  /** what other work may use: the host's cores, its limit, less what the held timing groups take (CTK-042) */
   private cap(h: HostState): number {
     return Math.max(0, Math.min(h.spec.cores, h.limit ?? h.spec.cores) - this.holds(h));
   }
 
-  /** the cores other work keeps to beside timed jobs: quietCores, and the capacity their holds leave; a timed job about
-   * to start counts its own hold */
-  private quietCap(h: HostState, starting: boolean): number {
-    return Math.min(h.spec.quietCores!, this.cap(h) - (starting ? (h.spec.timingHolds ?? 0) : 0));
+  /** the cores other work keeps to beside timed jobs: quietCores, and the capacity the held groups leave; a timed job
+   * about to start counts the hold its slot adds (`adds`) */
+  private quietCap(h: HostState, adds: number): number {
+    return Math.min(h.spec.quietCores!, this.cap(h) - adds);
+  }
+
+  /** the slot a timed job would take on a host now, or why there is none (CTK-043 design §3.3): a free slot in a group
+   * held already (no cores), else one of a firm group, else one of an elastic group while it is open */
+  private slotFor(j: Job, h: HostState): SlotChoice | string {
+    const t = h.spec.timing!;
+    const used = this.slotUse(h);
+    const held = new Set(this.groupsHeld(h, used));
+    const free = (gi: number) => t.groups[gi]!.filter(c => !used.has(c));
+    for (const gi of held) {
+      const c = free(gi)[0];
+      if (c !== undefined) return { slot: c, cost: 0, firm: gi < t.firm };
+    }
+    for (let gi = 0; gi < t.firm; gi++) if (!held.has(gi)) return { slot: t.groups[gi]![0]!, cost: t.holds, firm: true };
+    let closed = '';
+    for (let gi = t.firm; gi < t.groups.length; gi++) {
+      if (held.has(gi)) continue;
+      const why = this.elasticClosed(j, h, t.holds);
+      if (!why) return { slot: t.groups[gi]![0]!, cost: t.holds, firm: false };
+      closed = why;
+      break;
+    }
+    const inUse = [...used].map(([c, id]) => `${c}: ${id}`).join(', ');
+    const elastic = t.groups.slice(t.firm).flat();
+    return `timing on ${h.spec.name}: every open slot is in use (${inUse})${closed ? `; ${elastic.join(', ')} ${elastic.length > 1 ? 'are' : 'is'} elastic and closed: ${closed}` : ''}`;
+  }
+
+  /** why an elastic timing group may not be taken on a host now, or '' (CTK-043 design §3.3): it is taken only while no
+   * other job of the host's architecture waits, the host is not paused, nothing memory-heavy runs there, and its hold
+   * fits beside the host's work (its charge, and its given cores, which the quiet rule counts) with the share kept for
+   * test work, so that nothing is stopped or quieted for it */
+  private elasticClosed(j: Job, h: HostState, holds: number): string {
+    for (const x of this.jobs.values())
+      if (x.state === 'queued' && x !== j && x.arch === h.spec.arch && !x.needs.includes(TIMING) && this.depsReady(x) && x.needs.every(n => this.has(h, n))) return `${x.id} ${x.family} waits`;
+    if (h.paused) return `CPU pressure on ${h.spec.name}`;
+    const heavy = h.running.find(id => this.jobs.get(id)!.memoryHeavy);
+    if (heavy) return `memory-heavy ${heavy} runs`;
+    const keep = Math.floor(h.spec.cores * this.policy.headroom.share);
+    const cap = this.cap(h);
+    const busy = Math.max(this.busy(h), this.declared(h));
+    if (busy + holds + keep > Math.min(cap, h.spec.quietCores ?? cap)) return `${num(busy)} of ${cap} cores in use, a group holds ${holds}${keep ? ` and ${keep} stay free` : ''}`;
+    return '';
   }
 
   /** a paused host ran a job: it takes jobs again */
@@ -598,7 +676,7 @@ export class Scheduler {
       return;
     }
     let work = 0;
-    for (const j of this.jobs.values()) if (j.createdFor === r.id && j.state === 'queued') work += j.cores * this.estimate(j);
+    for (const j of this.jobs.values()) if (j.createdFor === r.id && j.state === 'queued') work += this.width(j) * this.estimate(j);
     let serving = Number.POSITIVE_INFINITY;
     for (const h of this.hosts.values())
       for (const id of h.running)
@@ -662,11 +740,17 @@ export class Scheduler {
   }
 
   private has(h: HostState, need: string): boolean {
-    return !!h.spec.data?.includes(need) || h.spec.exclusive?.[need] !== undefined;
+    return need === TIMING || need === TIMING_HOST ? !!h.spec.timing : !!h.spec.data?.includes(need) || h.spec.exclusive?.[need] !== undefined;
   }
 
   private perItem(d: Pick<Demand, 'family' | 'variant' | 'arch' | 'perItemMs'>): number {
     return this.history.get(`${d.family}|${d.variant}|${d.arch}`)?.perItemMs ?? d.perItemMs;
+  }
+
+  /** what a job occupies while it runs, for fair queueing's work: its cores, and a timed job its timing slot (it keeps
+   * none of the gate's cores busy, but two timing requests share the slots by their work, CTK-043) */
+  private width(j: Job): number {
+    return j.needs.includes(TIMING) ? Math.max(1, j.cores) : j.cores;
   }
 
   /** a job's expected wall time: its fixed part and its items at the observed rate, or the declared one */
@@ -733,7 +817,7 @@ export class Scheduler {
 
   /** a job that takes over some items of one that ended without their outcomes */
   private continueJob(old: Job, items: string[], now: number, patch: Partial<Job>): Job {
-    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, lastBlock: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, avoid: [...old.avoid],
+    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, lastBlock: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, slot: undefined, avoid: [...old.avoid],
       // its own grant: the measured use is divided by the most workers it had, not the job it replaces (PR #42 review)
       workers: undefined, workersMost: undefined, ...patch };
     this.jobs.set(j.id, j);
@@ -1052,7 +1136,7 @@ export class Scheduler {
     // what each request still has queued, in core-milliseconds: among requests with equal tags the one with the
     // least left goes first
     const left = new Map<string, number>();
-    for (const j of this.jobs.values()) if (j.state === 'queued') left.set(j.createdFor, (left.get(j.createdFor) ?? 0) + j.cores * this.estimate(j));
+    for (const j of this.jobs.values()) if (j.state === 'queued') left.set(j.createdFor, (left.get(j.createdFor) ?? 0) + this.width(j) * this.estimate(j));
     const place = (j: Job): { tag: number; work: number; first: number } => {
       let best = { tag: Number.POSITIVE_INFINITY, work: 0, first: 0 };
       for (const d of j.dependents) {
@@ -1133,7 +1217,7 @@ export class Scheduler {
     const fresh = open.filter(h => !j.avoid.includes(h.spec.name));
     const hosts = fresh.length ? fresh : open;
 
-    const fits: { h: HostState; free: number; width: number; charge: number; memKb: number | undefined; workers: number; viaExtra: boolean }[] = [];
+    const fits: { h: HostState; free: number; width: number; charge: number; memKb: number | undefined; workers: number; viaExtra: boolean; slot?: number }[] = [];
     const short: { h: HostState; width: number; charge: number; keep: number }[] = [];
     let why = '';
     const timed = j.needs.includes(TIMING);
@@ -1151,6 +1235,17 @@ export class Scheduler {
         j.blockKind = 'resource';
         continue;
       }
+      // a timed job takes a timing slot (CTK-043): one free in a held group, a firm group's, or an open elastic group's
+      let slot: SlotChoice | undefined;
+      if (timed) {
+        const s = this.slotFor(j, h);
+        if (typeof s === 'string') {
+          why ||= s;
+          j.blockKind = 'resource';
+          continue;
+        }
+        slot = s;
+      }
       const prepBy = this.preparing.get(h.spec.name);
       if (prepBy && !timed && j.memoryHeavy && !j.preemptible) {
         why ||= `memory-heavy and not preemptible: it waits while ${prepBy} builds to time on ${h.spec.name} (it could not be stopped when the timing starts)`;
@@ -1165,20 +1260,21 @@ export class Scheduler {
           continue;
         }
         const others = this.declared(h) - h.running.filter(x => x === quietBy).reduce((n, x) => n + this.widthOf(this.jobs.get(x)!, h), 0);
-        if (others + width > this.quietCap(h, false)) {
-          why ||= `${h.spec.name} keeps to ${this.quietCap(h, false)} cores of other work beside the timed ${quietBy} (${others} in use)`;
+        if (others + width > this.quietCap(h, 0)) {
+          why ||= `${h.spec.name} keeps to ${this.quietCap(h, 0)} cores of other work beside the timed ${quietBy} (${others} in use)`;
           j.blockKind = 'quiet';
           continue;
         }
       }
-      if (timed && h.spec.quietCores !== undefined) {
+      // a firm group's slot quiets the host; an elastic group opens only when nothing need be quieted (slotFor)
+      if (timed && slot!.firm && h.spec.quietCores !== undefined) {
         // a host whose executor reports its timing lock quiets when the measurement begins: the timed job waits only for
         // what could not be stopped then (CTK-040 design §3.6)
         const phased = h.measuring !== undefined;
         const live = h.running.map(x => this.jobs.get(x)!).filter(x => !phased || !x.preemptible);
         const others = live.reduce((n, x) => n + this.widthOf(x, h), 0);
         const heavy = live.filter(x => x.memoryHeavy);
-        const room = this.quietCap(h, true);
+        const room = this.quietCap(h, slot!.cost);
         if (others > room || heavy.length) {
           // the host quiets for it: nothing more starts there beyond the cap, and preemptible work above it is stopped
           this.quiet.set(h.spec.name, j.id);
@@ -1233,12 +1329,12 @@ export class Scheduler {
           j.blockKind = 'cores';
           continue;
         }
-        fits.push({ h, free, width, charge, memKb, workers: j.cores, viaExtra: true });
-      } else fits.push({ h, free, ...grown, workers, viaExtra: false });
+        fits.push({ h, free, width, charge, memKb, workers: j.cores, viaExtra: true, ...(slot ? { slot: slot.slot } : {}) });
+      } else fits.push({ h, free, ...grown, workers, viaExtra: false, ...(slot ? { slot: slot.slot } : {}) });
     }
     if (fits.length) {
       fits.sort((a, b) => b.free - b.charge - (a.free - a.charge) || (a.h.spec.name < b.h.spec.name ? -1 : 1));
-      const { h, width, charge, memKb, workers, viaExtra } = fits[0]!;
+      const { h, width, charge, memKb, workers, viaExtra, slot } = fits[0]!;
       if (viaExtra) reserved.get(j.arch)!.extra -= charge;
       this.account(h, now);
       if (h.drainedUntil) h.probeAt = now;
@@ -1256,6 +1352,7 @@ export class Scheduler {
       if (memKb !== undefined) j.memKb = memKb;
       else delete j.memKb;
       if (timed) {
+        j.slot = slot;
         j.neighbours = { start: this.neighbours(h, j.id, now) };
         if (h.spec.quietCores !== undefined) (h.measuring === false ? this.preparing : this.quiet).set(h.spec.name, j.id);
       }
@@ -1367,7 +1464,9 @@ export class Scheduler {
     const p = this.policy.preempt;
     const name = h.spec.name;
     const live = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'running' && x.id !== j.id);
-    const room = this.quietCap(h, j.state !== 'running'); // a running timed job's hold is in the capacity already
+    // a running timed job's hold is in the capacity already; a waiting one adds its slot's
+    const adds = j.state === 'running' ? 0 : ((s: SlotChoice | string) => (typeof s === 'string' ? 0 : s.cost))(this.slotFor(j, h));
+    const room = this.quietCap(h, adds);
     let excess = live.reduce((n, x) => n + this.widthOf(x, h), 0) - room;
     const victims = live
       .filter(x => x.preemptible && this.baseRank(x) >= p.victimsRankAtLeast)

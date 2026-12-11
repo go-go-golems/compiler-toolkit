@@ -8,7 +8,8 @@
 //     and, orr, eor (`add x, y, z, lsl #k`), a multiply into an add or sub of which it is the only use (madd, msub),
 //     and a multiply by a power of two is a shift;
 //   - a compare used only by the branch or select right after it is fused with it (b.cond, csel), a compare with 0
-//     into cbz/cbnz, and a branch on `x & 2^k` into tbz/tbnz (functions small enough for tbz's ±32 KiB reach);
+//     into cbz/cbnz; an integer compare is fused with every branch that uses it, wherever it is (the compare done
+//     again, as on x86-64), and a branch on `x & 2^k` into tbz/tbnz (functions small enough for tbz's ±32 KiB reach);
 //   - loads and stores address [x28 + index*scale + disp]; several in a block with the same index and scale share
 //     one computed address (shareAddresses, after the lowering), so an unrolled loop's accesses are one add and
 //     loads with immediate offsets.
@@ -245,12 +246,17 @@ export function makeSelect(ctx: SelectContext) {
     ARG_CLASS.set(p, clsOfType(ARG_TYPE.get(v)));
     return p;
   });
+  /** integer compares a branch does again (with the flags it sets) when their value is used elsewhere too */
+  const REDO = new Set(['setcc', 'setcci', 'settst']);
   op('jump', (v, b, args, bmap) => void b.jump(edges(v, args, bmap)[0]));
   op('br', (v, b, args, bmap) => {
     const [t, e] = edges(v, args, bmap);
     const c = v.arg(0);
     const lc = args[0];
-    const fuse = c.uses.length === 1 && c.block === v.block;
+    // an integer compare is done again by the branch, also when its value has other uses or comes from another block
+    // (x86-64's rule): cmp and b.cond, not cset and cbnz (the compare's operands dominate it, so they are available
+    // here; the cset stays for its other uses, or dce removes it)
+    const fuse = (c.uses.length === 1 && c.block === v.block) || REDO.has(lc.kind);
     const a = lc.attrs;
     if (fuse && lc.kind === 'setcci' && a.imm === 0 && (a.cc === 'eq' || a.cc === 'ne')) b.branch('brz', [lc.args[0]], [t, e], { w: a.w, cc: a.cc });
     else if (fuse && lc.kind === 'setcc') b.branch('brc', [...lc.args], [t, e], { w: a.w, cc: a.cc });

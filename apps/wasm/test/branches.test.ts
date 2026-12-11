@@ -3,6 +3,8 @@
 // carries a value), in a loop, and with i64 and f64 compares.
 //   - x86-64 and AArch64: no setcc (cset) is left in those functions: every compare is fused with a branch; with the
 //     pass off (`splitBranches: false`), they are there.
+//   - AArch64 redoes a compare whose value has other uses at the branch (x86-64's rule): cmp and b.cond, not cset and
+//     cbnz.
 //   - RV32: the selected machine IR has no compare value either, and the emulator gives the reference outcomes.
 //   - The outcomes are the reference interpreter's on the interpreter after the passes and natively in both builds
 //     (differential.ts; the machine's own target).
@@ -115,3 +117,11 @@ test('RV32: no compare value is left in the selected code; the emulator gives th
 
 test('combined conditions: the reference outcomes natively, both builds', () => scriptAgrees('branches', bytes, calls, reference));
 
+test('AArch64: a compare whose value is also used elsewhere is done again by its branch (cmp and b.cond, not cbnz)', () => {
+  // t = x < 5; r = t ? 10 : 20; return r + t
+  const body = [...I.get(0), ...I.i32(5), ...I['i32.lt_s'], ...I.tee(1), ...I.if('i32'), ...I.i32(10), ...I.else, ...I.i32(20), ...I.end, ...I.get(1), ...I['i32.add']];
+  const m = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, locals: ['i32'], export: 'redo', body: [body] }] });
+  const f = bodies(compileWasm(m, { target: 'a64', verify: true }).asm).find(p => p.startsWith('__ctkw_f0:'))!;
+  assert.match(f, /\n\s+b\.lt\s/);
+  assert.doesNotMatch(f, /\n\s+(cbnz|cbz|tbnz|tbz)\s/);
+});

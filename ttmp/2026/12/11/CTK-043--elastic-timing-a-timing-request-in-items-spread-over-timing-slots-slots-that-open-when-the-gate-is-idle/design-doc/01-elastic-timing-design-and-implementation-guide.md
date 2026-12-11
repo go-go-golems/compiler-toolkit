@@ -12,42 +12,295 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
-LastUpdated: 2026-12-11T11:57:28.02719423-05:00
-WhatFor: ""
-WhenToUse: ""
+Summary: "A timing request becomes a build job on the gate's cores and one measure item per workload; the items spread over timing slots. Slots are uu's timing CPUs in all four L3 groups: two groups firm (as today), two elastic (they open only when the gate needs nothing). Calibration C1 decides whether a group may hold more than one slot."
+LastUpdated: 2026-12-11T12:30:00-05:00
+WhatFor: "Why and how timed benchmark runs became elastic in gated"
+WhenToUse: "Changing the timing family, gated's timing slots, tools/uu/timed.sh, or reading a split timing result"
 ---
 
 # Elastic timing: design and implementation guide
 
-## Executive Summary
+## 1. The request
 
-<!-- Provide a high-level overview of the design proposal -->
+The user, 2026-12-11, looking at uu while three build agents ran: "currently how are the cores allocated on uu, because
+quite a few are idle." Then: "can't the timing also be elastic, if we hahve so much idle? we can still grow to multiple
+CPUs ...". The coordinator answered with the picture below and three options (a timing CPU in every L3 group; several
+timed processes in one group after a calibration; a timing request split into items spread over free slots), and the
+user said "yes" to a ticket.
 
-## Problem Statement
+The machine: uu is a Ryzen 9 3950X, 16 cores and 32 hardware threads in four L3 groups of four cores (CPUs 0-3, 4-7,
+8-11, 12-15 with their SMT siblings 16-31). Today (CTK-042) a timed run holds the whole L3 group of its timing CPU
+(`timing: { cpus: [15, 11], holds: 4 }`) and measures on one hardware thread of it.
 
-<!-- Describe the problem this design addresses -->
+## 2. The evidence
 
-## Proposed Solution
+All numbers are from gated's job database (`npm run gate -- db`, CTK-037) and from the timed jobs' directories and
+results on uu, 2026-12-10 00:00 to 2026-12-11 17:00 UTC. The queries are in the diary.
 
-<!-- Describe the proposed solution in detail -->
+**Timed requests queue.** Timed jobs on uu per day:
 
-## Design Decisions
+| day (UTC) | timed jobs | mean wait | longest wait | mean run | run hours |
+|---|---:|---:|---:|---:|---:|
+| 12-08 | 11 | 1.0 min | 7.1 min | 13.3 min | 2.4 |
+| 12-09 | 11 | 2.0 min | 22.3 min | 10.4 min | 1.9 |
+| 12-10 | 20 | 6.4 min | 53.1 min | 28.9 min | 9.6 |
+| 12-11 | 40 | 17.8 min | 47.5 min | 9.0 min | 5.7 |
 
-<!-- Document key design decisions and rationale -->
+The agents already split their own work: on 12-11 track A and track C sent each run as three to five requests (`-k`
+kernels, `-p1`, `-p2`, `-p3` program groups, `-ct` compile time), by hand, and those requests queued behind each other
+on two timing CPUs.
 
-## Alternatives Considered
+**A third of a timed job is its build, and the build holds the slot.** Of the 33 timed jobs since 12-10 whose log
+shows when `timed.sh` began to measure (compile-time runs left out, they build nothing), 221 of 604 minutes (37 %)
+went to building the benchmarks before the measurement. During that time the timing CPU is idle and its L3 group is
+held: `js017a-after-k` built for 587 s and measured for 365 s; `ctk-js-017c-uu-final-p1` 596 s and 265 s;
+`js016-before` 2,280 s and 3,071 s.
 
-<!-- List alternative approaches that were considered and why they were rejected -->
+**One workload measures in seconds to minutes.** Per workload (the sum of its cells' samples over the rounds) in the
+results of the same period: medians of 7 to 80 s per run, the longest single workloads `coremark` at 447 s,
+`js/picomatch-many` at 458 s, `micropython` at 374 s, `js/props` at 214 s with six builds and five rounds. So a request
+cut into workloads has items of at most about 7.5 minutes.
 
-## Implementation Plan
+**uu's other cores were mostly idle while timed requests waited.** In the 1,916 ten-second samples of uu since 12-10
+during which at least one timed job was queued (5.3 hours): on average 2.9 timed jobs queued and 1.97 running, so 8
+cores held for timing; the gate's running jobs were charged 4.8 cores and kept 4.5 cores busy (hardware threads / 2)
+of the 8 left to it. The spare capacity (16 − 4 × timed runs − charged) was at least 4 cores in 463 samples (24 %) and
+at least 8 in 271 (14 %). Inside the two held groups, 6 of 8 cores were idle all the time.
 
-<!-- Outline the steps to implement this design -->
+**The quiet rule already costs the gate.** Jobs whose last wait was the quiet rule beside a timed run (memory-heavy,
+or the host keeping to its cap): 24 jobs and 99 min on 12-08, 16 and 20 min on 12-09, 18 and 307 min on 12-10, 7 and
+183 min on 12-11. More timing must not mean more of this; §7 comes back to it.
 
-## Open Questions
+What follows from the evidence:
+1. Moving the build off the timing slot frees about a third of the slots' time with no other change.
+2. A request cut into workloads can use several slots, and its items are short enough that a slot can be given back
+   by not refilling it.
+3. More slots inside the held groups cost the gate nothing, if the measurements allow it (calibration C1).
+4. More groups for timing are worth having only some of the time (14-24 % of the waiting time had 4 or more spare
+   cores), so they must open and close with the gate's load, never displace it.
 
-<!-- List any unresolved questions or concerns -->
+## 3. The design
 
-## References
+### 3.1 In one paragraph
 
-<!-- Link to related documents, RFCs, or external resources -->
+A timing request is no longer one job. It is a **build** demand (one gate job on the gate's cores, charged like any
+other job, building the selection once into a directory of the request on the host) and a **measure** demand whose
+items are the selection's workloads, one job per item, each `after` the build. A measure job holds one **timing
+slot** while it runs: one timing CPU whose L3 group gated keeps idle. uu has a timing CPU in each of its four L3 groups;
+the groups of CPUs 15 and 11 are **firm** (a measure job takes a free slot there whenever it is first in the queue, and
+the gate gives way, as today), the groups of CPUs 7 and 3 are **elastic** (a measure job takes one only while no gate
+job waits on uu and the group's cores are spare beside the gate's work). An elastic slot closes by not being refilled:
+its item ends within minutes, and the next item goes to a firm slot or waits. A request with many items spreads over
+every open slot; two requests share the slots by gated's fair queueing. Each item's results are written beside the
+others' and merged into the request's one results file after each item.
+
+### 3.2 A timing request
+
+The timing family (`g.timing`, `.gate.d/50-campaigns.ts`) declares three commands instead of one:
+
+```ts
+g.timing({
+  name: 'bench/timed',
+  …
+  list:  ['bash', 'tools/bench/timing.sh', 'items', '{args}'],        // run by the client in the worktree: one item per line
+  build: { argv: ['bash', 'tools/bench/timing.sh', 'build', '{label}-{tree}', '{args}'], jobs: 1, minutes: 8, timeout: 60 },
+  argv:  ['bash', 'tools/bench/timing.sh', 'measure', '{label}', '{commit}', '{label}-{tree}', '{item}', '{args}'],
+  minutes: 2,            // a measure item's estimate
+  timeout: 30,           // a measure item's timeout
+  needs: ['timing'],
+  results: { dir: 'ctk-uu/results', files: ['{label}.json', '{label}.md', '{label}.csv', '{label}.state.txt'], to: 'tools/bench/out/results' },
+});
+```
+
+- `list` is run by the client before it submits (`npm run gate -- timing --label L -- ARGS`), in the worktree, with the
+  request's arguments: its lines are the measure demand's items. Without `list`, the request has one item, `timed`.
+- `build` becomes a demand of its own, family `bench/timed:build`, one item `build`, a gate job of `jobs` cores with no
+  timing need. Without `build`, there is no build demand.
+- `argv` is the measure command, run once per item with `{item}` replaced by it on the host (job.ts). The demand has
+  `maxItems: 1`, so each item is a job of its own, and `after: ['build']`.
+- `{label}`, `{commit}`, `{tree}` (the request's tree hash, 16 hex digits) and `{args}` are replaced by the client, as
+  `{label}`, `{commit}` and `{args}` are today.
+
+The repository's `tools/bench/timing.sh` (new; it replaces the inline `TIMED` script of `50-campaigns.ts`):
+
+| phase | what it does |
+|---|---|
+| `items ARGS` | the selection's items: `node tools/bench/bench.ts items ARGS`, or `tools/bench-js/bench.ts items ARGS` with `bench-js` first; `compile-time` is one item |
+| `build DIR ARGS` | `bench.ts build ARGS --work ~/ctk-uu/timing/DIR/work` (or bench-js's); prunes request directories older than two days |
+| `measure LABEL COMMIT DIR ITEM ARGS` | `timed.sh ~/ctk-uu/results/LABEL/ITEM node … run --no-build --workloads ITEM --work ~/ctk-uu/timing/DIR/work --out ~/ctk-uu/results/LABEL/ITEM.json ARGS`, then the merge (§3.5) |
+
+The items:
+- tools/bench: each kernel (`kernel/fib`), and each program **project** (`coremark`, `embench`, `zlib`, `micropython`,
+  …): a project's programs share its sources and generated files, so one job per project never builds or runs two of
+  them at once.
+- tools/bench-js: each workload (`js/fib`, `js/richards`); `js/startup` comes with every item, as it comes with every
+  selection today (the startup time is what each build's run time is taken less).
+- `bench-js compile-time …`: one item, `compile-time`; its build phase does nothing.
+
+### 3.3 Slots in the scheduler
+
+The host configuration names the timing CPUs by L3 group, which groups are firm, and the cores a group holds:
+
+```ts
+timing: { groups: [[15], [11], [7], [3]], firm: 2, holds: 4 },
+```
+
+- **A slot** is a timing CPU. A running measure job holds exactly one (`Job.slot`, the CPU), chosen by the scheduler:
+  the first free slot in the configuration's order that is open.
+- **A group is held** while any of its slots is: it takes `holds` cores from the host's capacity
+  (`cap = min(cores, limit) − holds × groups held`). A slot in a group already held costs no cores.
+- **A firm group** (the first `firm` groups) is taken whenever a measure job is first in the queue, as a timed job takes
+  its group today: the host quiets for it (preemptible work above the cap is stopped, memory-heavy work waits).
+- **An elastic group** (the others) is taken only when both hold:
+  1. no queued, ready job of the host's architecture that is not a measure job could run on the host (the rule CTK-041
+     uses before it grows a job, `extrasAllowed`);
+  2. its hold fits beside the gate's work: `busy + holds ≤ cap`, nothing stopped, nobody quieted.
+  It is never taken by quieting or preempting gate work, and nothing is stopped to give it back: when gate work arrives,
+  the elastic slots are not refilled.
+- **Fairness among timing requests** is gated's: each measure job is a job of rank 0; among equal ranks start-time fair
+  queueing over requests, the request with less work left first. Two requests of 30 items each alternate on the slots.
+
+So uu has 2 slots that behave as today and up to 2 more while the gate is idle. If C1 passes for two slots per group,
+the configuration becomes `groups: [[15, 13], [11, 9], [7, 5], [3, 1]]`: 4 firm slots for the same 8 held cores, up to
+8 slots in all.
+
+`timing` stays an exclusive need (`needs: ['timing']`): a host has it when it has `timing` groups. The scheduler's
+`exclusive.timing` units and `timingHolds` (CTK-042) are replaced by `HostSpec.timing: { groups, firm, holds }`.
+
+### 3.4 The executor and timed.sh
+
+- The executor starts a measure job with `CTK_UU_TIMING_CPU=<its slot>` beside `CTK_UU_TIMING_CPUS` (every timing CPU,
+  in the configuration's order: the lock files' names).
+- `timed.sh` takes the lock of `CTK_UU_TIMING_CPU` (waiting for it, which gated never makes it do); without it, as
+  before, the first free lock. The lock files are CTK-042's: the first timing CPU's (15) is `~/ctk-uu/.timing.lock`,
+  another's `~/ctk-uu/.timing.CPU.lock`.
+- The idle check covers the run's group less the group's timing CPUs and their siblings (with one slot per group:
+  as today). The re-pin and the executor's choice of CPUs for new jobs are unchanged: every group whose lock is held is
+  kept free of other work.
+
+### 3.5 tools/bench, tools/bench-js and the results
+
+- `bench.ts items [selection]`, `bench-js/bench.ts items [selection]`: the items of §3.2, one per line.
+- `bench.ts run --no-build` no longer rebuilds program workloads: their outputs from `build` are taken as they are
+  (today a program is always rebuilt inside the timed command, on the timing CPU).
+- **The merge.** Each item writes `~/ctk-uu/results/LABEL/ITEM.json` and `ITEM.state.txt`. After each item the measure
+  command merges every item file present into `~/ctk-uu/results/LABEL.json` (and `.md`, `.csv`, and bench-js's
+  `.js.csv`), and the state files into `LABEL.state.txt`, under a lock: the last item's merge holds every item. The
+  merge is `combine(parts, { parts: true })` in `tools/bench/results.ts`: the parts measure different workloads with
+  the same rounds, so their cells are put together (a cell in several parts, `js/startup`, has its samples together),
+  `config.rounds` stays the parts' rounds, `rounds` lists every part's rounds with its CPU, and each cell records the
+  CPU it ran on (`cpu`; null for a cell measured on several). `combine` without `parts` stays what it is: several runs
+  of the same selection, rounds added.
+- **The comparison within a workload is on one CPU.** A workload's builds and rounds all run in one item, on one slot,
+  in today's order (build after build, round after round), so its ratios to the baseline compare like with like. Two
+  workloads of one request may run on different CPUs: their absolute times carry the CPU-to-CPU difference that
+  calibration C2 measures.
+
+### 3.6 What a user sees
+
+- `npm run gate -- timing --label L -- ARGS` prints the items it found and submits one request; `status` shows
+  `bench/timed:build` and `bench/timed` with N items; the results come back as before.
+- `hosts`: `may use 8 of 16 cores (timing holds 2 groups: CPUs 15, 11)`, and each measure job with its slot.
+- `explain`: a measure item waits for `timing on uu: every open slot is in use (15: j1, 11: j2); 7, 3 are elastic and
+  closed: j9 test/apps/c waits for cores`.
+
+## 4. The calibration
+
+The threshold is uu's own drift, ≤ 2.7 % (CTK-029 phase 5: the same clang kernels on the reserved CPU, alone, beside
+gate work, and alone again).
+
+**C1, slots sharing a group (option 2).** Run as a gated `timing` request (`scripts/01-calib-in-group.sh`, linked by
+`gate/55-calib-in-group.ts`): inside the one group gated holds for it, a probe set of 8 C kernels of tools/bench (clang
+-O2) and 6 JS workloads of tools/bench-js (node and ours) is timed on the timing CPU alone, beside the same workloads in
+a loop on one other core of the group, beside them on all three other cores, and alone again (5 rounds each). Every SMT
+sibling stays idle. **Acceptance:** two slots per group if every cell's median beside one loop is within 2.7 % of its
+median alone; four if the same holds beside three loops. Otherwise one slot per group, as today.
+
+**C2, slots in different groups (options 1 and 3).** After the deployment: one request of repeated identical items
+(the same probe set, `rep-1 … rep-8`) spread over the four slots at once, against the same request with one slot open.
+It measures what a split request changes: the CPU-to-CPU difference and the effect of four measuring groups at once.
+**Acceptance:** for each cell, the median on each slot within 2.7 % of its median over all slots, and the ratio to the
+baseline build within 2.7 % between slots. If a slot fails, it is left out of the configuration.
+
+The C1 run is placed between other agents' timed runs (it is a timing request like theirs, in its own group), and the
+diary names the runs beside it.
+
+## 5. Alternatives
+
+- **One elastic job per request with a grant of slots** (CTK-041's model: the job's workers are its slots). One build
+  in the job's own directory and no shared directory, but the slot would still sit idle during the build, the
+  scheduler would need a progress feed (how many items are left) to give slots back, and fairness among timing
+  requests would be a second mechanism beside fair queueing. Rejected: more scheduler, less throughput.
+- **Each item builds its own workload.** No build demand and no shared directory; but every slot would idle through
+  its item's build (37 % of today's slot time) and shared parts (the WASI host, the reference libc) would be built
+  once per item. Rejected.
+- **Elastic slots taken back by preemption.** The gate would get the cores at once, but a measurement would be thrown
+  away; an item ends within minutes anyway (§2). Rejected.
+- **Several slots per group without a calibration.** The shared L3 and the boost budget of a busier CCX could move the
+  numbers; C1 decides.
+- **The CPU picked by timed.sh** (CTK-042: the first free lock). The scheduler now has to know which group a job holds
+  (firm or elastic, a hold or none), so it picks; the lock stays the guard against runs outside gated.
+
+## 6. Compatibility breaks
+
+1. `timing: { cpus, holds }` in a host's configuration becomes `timing: { groups, firm, holds }`.
+2. `HostSpec.exclusive.timing` and `HostSpec.timingHolds` are gone: `HostSpec.timing` replaces them.
+3. A timing request is two demands and N jobs, not one job: `status`, the dashboard and the job database show
+   `bench/timed:build` and one `bench/timed` job per item. The job database's history of `bench/timed` jobs (one per
+   request) is not comparable with the new ones (one per item).
+4. The timing family's inline `TIMED` script is gone; `tools/bench/timing.sh` replaces it, and the family declares
+   `list`, `build` and `argv` with `{item}` and `{tree}`.
+5. `~/ctk-uu/results/LABEL/` holds the items' files; `LABEL.json` is their merge, with `cpu` on each cell and every
+   part's rounds.
+6. `bench.ts run --no-build` reuses program builds.
+7. Trees from before this change keep the old timing family and timed.sh. Their requests still run (one job, one item
+   `timed`, the build inside it); their timed.sh ignores `CTK_UU_TIMING_CPU` and takes the first free lock of the four,
+   which may not be the slot gated gave it. The locks still keep two runs off one CPU and the re-pin still keeps gate
+   work off the group it measures on; only gated's count of held cores may name the wrong group until the run ends.
+
+## 7. Risks
+
+- **Memory-heavy gate work waits longer.** The quiet rule holds while any timing lock is held; with timing elastic
+  and itemized, the host measures more of the time. Elastic slots open only when no gate job waits, so they never make
+  a memory-heavy job wait that was not already waiting; firm slots behave as today.
+- **The build on the gate's cores.** A build job is a rank-0 gate job (the `timing` event's rank), charged by its
+  measured use. JS builds use up to 12 GB (`--max-old-space-size=12288`); the memory plan admits them.
+- **A shared directory per request.** A request's build and its items share `~/ctk-uu/timing/LABEL-TREE`; a second
+  request with the same label and tree (supersession) rebuilds into it while the first one's jobs are stopped. The
+  build prunes directories older than two days.
+- **CPU-to-CPU differences** in a split request's absolute times: C2 measures them; the state file and each cell's
+  `cpu` say where each workload ran.
+
+## 8. Questions and recommendations
+
+1. **bling.** Its timed AArch64 runs use only CPU 7, an X925, under `~/ctk-arm64/.timing.lock`, run by hand; gated has
+   no timing on bling. The X925 cores (CPUs 5-9, 15-19) are reserved by the user for other work and timing
+   (2026-12-09). Recommendation: no change here. Elastic slots on the X925 cores would take cores the user kept out of
+   the gate, which is the user's decision; the item split and the build off the slot carry over the day bling gets
+   gated timing.
+2. **Elastic groups 7 and 3.** Recommendation: yes, as designed: they never take cores the gate is waiting for.
+3. **Two slots per group.** Recommendation: adopt only what C1 accepts.
+4. **Items per program project, not per program.** Recommendation: yes (§3.2); embench's twenty programs then are one
+   item of about two minutes.
+
+## 9. Tests
+
+Focused on the change, in tools/gate's suite:
+- the configuration: `timing: { groups, firm, holds }` loads, and the old forms are refused with a message;
+- the scheduler (`test/timing.test.ts`): slots by order; a group's hold once for its slots; firm groups quiet the host
+  as before; an elastic group opens only when no gate job waits and its hold fits, and is not refilled once one waits;
+  items of one request spread over the open slots; two requests share them; a measure job waits for its build;
+- the planner and client: a timing request with `list` and `build` has two demands, the items listed, `{item}` and
+  `{tree}` replaced;
+- the executor: `CTK_UU_TIMING_CPU` in a measure job's environment;
+- tools/bench: `combine(…, { parts: true })`; `items`.
+
+## 10. The plan
+
+1. The design (this document), committed. C1 submitted.
+2. The scheduler's slots, the host configuration, the executor's slot variable; their tests.
+3. The planner and client: `list`, `build`, `{item}`, `{tree}`; job.ts's `{item}`.
+4. tools/bench and bench-js: `items`, `--no-build` for programs, the parts merge; `tools/bench/timing.sh`;
+   `.gate.d/50-campaigns.ts` and `01-hosts.ts`.
+5. tools/uu/timed.sh and README, the gate's docs (scheduler.md, config-api.md, user-guide.md).
+6. The narrowed checkpoint; the deployment when the gate is quiet; C2; an elastic request against today's wall time.

@@ -1793,12 +1793,14 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         if (fused) fusedUntags.set(fusedLoads.get(v)!, fused);
       } else if (k === 'char_code_at') {
         const int32 = (v.args[2] as V).rep === 'int32';
-        r = lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => {
-          if (v.attrs.bail) return bailOut(v.args[3] as V, rt.oddball('undefined'));
+        const callBuiltin = (): V => {
           const c = rt.callJS(a(0), a(1), [int32 ? rt.numberFromInt32(a(2)) : a(2)]);
           guard(threwTagged(c));
           return c;
-        });
+        };
+        // in the speculative region another callee or receiver bails out (CTK-JS-018 §4.6); the built-in itself on a
+        // string and an integer index (a cons string to flatten, an index out of bounds) runs no JavaScript: called
+        r = v.attrs.bail ? lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => bailOut(v.args[3] as V, rt.oddball('undefined')), callBuiltin) : lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, callBuiltin);
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));

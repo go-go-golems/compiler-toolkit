@@ -480,12 +480,17 @@ export function lowerKeyedStore(rt: Rt, o: V, key: V, value0: StoredValue, int32
 
 /** s.charCodeAt(i) when the callee is the built-in, s a flat string (sequential, or a cons string already flattened:
  * its second part empty) and i an index in it: the code unit as a Smi; anything else `slow`, the call */
-export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V, int32: boolean, slow: () => V): V {
+// `builtin`: when given, the path of the built-in on a string and an integer index that the inline code does not read
+// (an index out of bounds, a cons string to flatten), which runs no JavaScript; `slow` the rest (another callee or
+// receiver, an index that is not an integer)
+export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V, int32: boolean, slow: () => V, builtin?: () => V): V {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('char_code', [T]);
   const missed = rt.label('char_code_call');
   rt.markCold(missed);
+  const unread = builtin ? rt.label('char_code_builtin') : missed;
+  if (builtin) rt.markCold(unread);
   rt.branchOut(rt.compareTagged('ne', callee, rt.taggedConst(c.functionOf('StringPrototypeCharCodeAt'))), missed);
   let i = index;
   if (!int32) {
@@ -497,7 +502,7 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   const [s0, s1] = range('String');
   const type = typeOf(s);
   rt.branchOut(b['i32.eqz'](rt.inRange(type, s0, s1)), missed);
-  rt.branchOut(b['i32.ge_u'](i, rt.loadInt32Field(s, fieldOffset('String', 'length'))), missed);
+  rt.branchOut(b['i32.ge_u'](i, rt.loadInt32Field(s, fieldOffset('String', 'length'))), unread);
   // a flattened cons string: its first part
   const flat = rt.label('flat', [T]);
   const cons = rt.label('cons');
@@ -506,7 +511,7 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   rt.branchOut(b['i32.or'](b['i32.eq'](type, rt.int32(one)), b['i32.eq'](type, rt.int32(two))), cons);
   rt.goto(flat, s);
   rt.bind(cons);
-  rt.branchOut(b['i32.ne'](rt.loadInt32Field(rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'second')), fieldOffset('String', 'length')), rt.int32(0)), missed);
+  rt.branchOut(b['i32.ne'](rt.loadInt32Field(rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'second')), fieldOffset('String', 'length')), rt.int32(0)), unread);
   rt.goto(flat, rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'first')));
   const [f] = rt.bind(flat);
   const t = typeOf(f);
@@ -514,10 +519,14 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   const [o0, o1] = range('SeqOneByteString');
   const [t0, t1] = range('SeqTwoByteString');
   rt.branchOut(rt.inRange(t, t0, t1), twoByte);
-  rt.branchOut(b['i32.eqz'](rt.inRange(t, o0, o1)), missed);
+  rt.branchOut(b['i32.eqz'](rt.inRange(t, o0, o1)), unread);
   rt.goto(done, rt.smiTag(rt.load(rt.element(f, fieldOffset('SeqOneByteString', 'chars'), i, 1), 'u8')));
   rt.bind(twoByte);
   rt.goto(done, rt.smiTag(rt.load(rt.element(f, fieldOffset('SeqTwoByteString', 'chars'), i, 2), 'u16')));
+  if (builtin) {
+    rt.bind(unread);
+    rt.goto(done, builtin());
+  }
   rt.bind(missed);
   rt.goto(done, slow());
   return rt.bind(done)[0];

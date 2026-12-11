@@ -116,6 +116,14 @@ export class Layout {
           this.numbers.set(id, (this.numbers.get(id) ?? true) && numbers);
         }
       }
+    // a literal's computed property: the training run's literal holds a placeholder there until its definition (the
+    // path's key with attributes 8), and the runtime's literal defines it `undefined` first (whole.ts `literal`), so the
+    // field's first value is not a number and the runtime makes it Tagged whatever the definitions store
+    for (const m of Object.values(this.maps))
+      if (/^literal:/.test(m.made ?? ''))
+        m.transitions.forEach(([, a], i) => {
+          if ((a as number) & 8) this.numbers.set(this.fieldId(m, m.transitions.slice(0, i + 1).map(([k]) => k)), false);
+        });
   }
 
   /** the runtime's root map of a path, as far as the model knows it: `{}` and literals of up to four properties share one */

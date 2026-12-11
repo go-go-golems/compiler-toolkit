@@ -235,3 +235,46 @@ Timing, kernels only (`tools/bench-js/uu.sh LABEL --workloads kernels`): before 
 
 props keeps one check in `run`'s loop: `CTK_JS_MAPS_DEBUG=1` says `loop b21: addition_guard in construct_target'` (the
 virtual Point's construction), which maps.ts counts as a transition of unknown objects; left as an open item.
+
+## Step 9 — the first timing, and two slow paths it found
+
+The first "before" request (r4033) failed: `could not be run: node_modules: Cannot overwrite non-directory
+…/trees/67cde743812e553f/node_modules with directory …/gate-cache/node_modules/…`. The base worktree had a
+`node_modules` symlink to this worktree's (made to run the gate client), and `.gitignore`'s `node_modules/` matches only
+directories, so the symlink was uploaded. Removed it; resubmitted as `js018t1-before2` (r4055).
+
+uu, kernels, run time (ms, median of 3; before b546bbc r4055, after 52c552d r4050):
+
+```
+            ours-pgo         ours-pgo-wasm
+sched       4147 → 1141      4425 → 1492
+nbody       3116 → 1750      2020 → 1928
+props       4944 → 7754      7010 → 9807     <- slower
+arrays       874 →  823       752 →  670
+collatz      209 →  275       223 →  223
+strbuild     424 →  467       584 →  583
+geomean (15 kernels, startup excluded): ours-pgo 0.955, ours-pgo-wasm 0.945; ours 1.015, ours-wasm 1.005
+```
+
+props contradicted the callgrind count (865 → 381 per unit at N 1e6/3e6). At the timed N (4e7) `run`'s
+`checked_int32_add` of `t` overflows once (`--count-bailouts` at N 8e6: `run@67 checked_int32_add x1`), the rest of
+`run` goes on in its generic region, which calls the compiled `step` and `sumX` with real literal objects, and their
+checks failed on every call (`step@5 check_maps x3339412`, `sumX@0 check_maps x3339412`). Reduced to a variant starting
+`t` near 2^31: only the literal `{x, y, z}` fails. The layout model said its fields are Double (the profile saw only
+numbers stored), but the runtime's literal defines a computed property `undefined` first (whole.ts `literal`), so the
+field is Tagged, and `FillMapCell` refused the map: every call a failed check, a cold call and a bailout. The training
+run's literal shows the same thing: the key carries attributes 8 (a placeholder) in the path before its definition
+(`m4: [x:8, y:8, z:8] made literal:3`). Fixed in `layout.ts`: a literal path's key with a placeholder is Tagged.
+After: the variant has no failed check.
+
+strbuild: `hash@24 char_code_at x30000`, a bailout on every call: the strings are cons strings built by `+=`, and the
+inline path reads only flat ones; the slow path bailed out. Fixed: `lowerCharCodeAt` takes the built-in's own path
+(an index out of bounds, a cons string to flatten) apart from the rest; in the speculative region the built-in is
+called there (it runs no JavaScript) and only another callee, receiver or a non-integer index bails out. After: no
+bailout in strbuild.
+
+collatz has no property access, and its only bailout is a `string_add` after its loop (`run@74 string_add x1`); its
+209 → 275 is not explained by this work (uu at load 12 during both runs).
+
+Verification after both fixes: the three kernels print node's output natively; maps-1, maps-2 and ics: `ℹ pass 15 ℹ fail 0`.
+The checkpoint r4035 (on 52c552d) is superseded by a new one on this tree.

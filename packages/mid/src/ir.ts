@@ -65,12 +65,6 @@ export type IrType = MidType | 'tuple' | undefined;
 export const COLD = tk.attr<true>('mid.cold');
 /** whether a block is marked cold */
 export const isCold = (blk: object): boolean => COLD.has(blk);
-/**
- * Calls marked as often run (a front end's profile: apps/js's training runs, CTK-JS-014): the inliner copies their
- * callees up to `InlineOptions.maxHotCallee` values rather than `maxCallee`. Like COLD a hint: a pass that rebuilds the
- * call may drop it, which costs only an inlining.
- */
-export const HOT_CALL = tk.attr<true>('mid.hot-call', { follows: 'replace' });
 
 /** the overflow predicates (`i32.add_overflow`, …), and the plain op each one tests */
 export const OVERFLOW_OPS: ReadonlySet<string> = new Set(['i32.add_overflow', 'i32.sub_overflow', 'i32.mul_overflow']);

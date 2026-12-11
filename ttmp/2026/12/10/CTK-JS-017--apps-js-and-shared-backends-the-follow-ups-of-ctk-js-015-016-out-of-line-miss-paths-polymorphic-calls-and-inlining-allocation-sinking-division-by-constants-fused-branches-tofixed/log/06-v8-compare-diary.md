@@ -213,4 +213,11 @@ reference`, as the vocabulary has no `analysis` type; moved to `analysis/01-…`
 
 ## Commits
 
-(filled in below as they are made)
+- 62b14e5 `CTK-JS-017: V8 against ours on sched, props and nbody (analysis/01)`: the report, this diary, scripts
+  `v8c-01`..`12`, `sources/v8-compare/`. Pushed: `git push origin HEAD:ctk-js-017/v8-compare` →
+  `* [new branch] HEAD -> ctk-js-017/v8-compare`.
+- Vault copy: go-go-parc e5c76a5, `Projects/2026/12/11/PROJECT REPORT - CTK-JS-017 V8 against ours on sched, props and
+  nbody - A Technical Deep Dive.md` (vault frontmatter, a summary callout naming the source, the report's body).
+  `git pull --rebase` first; only that file staged (two other agents' untracked CTK-JS-017 reports left alone);
+  `git log origin/main..HEAD` listed only e5c76a5, so pushed: `b208a18..e5c76a5  HEAD -> main`.
+- trace-repl servers stopped with `pgrep -f '^trace-repl serve'` and `kill`; none left.

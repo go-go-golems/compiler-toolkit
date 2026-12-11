@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { geomean, median, summarize } from '../stats.ts';
-import { buildAll, kernelBuilds, parseArgs, runAll } from '../bench.ts';
+import { buildAll, kernelBuilds, parseArgs, runAll, timingItems } from '../bench.ts';
 import { SCHEMA, combine, renderCsv, renderMarkdown, withSummary } from '../results.ts';
 import type { Cell, Results } from '../results.ts';
 import { findRustLld } from '../../../apps/wasm/bench/build.ts';
@@ -34,6 +34,13 @@ test('options: workloads, builds, the baseline first, check is one call', () => 
   assert.ok(kernelBuilds(c).includes('ctkc-checked'));
   assert.throws(() => parseArgs(['run', '--builds', 'nonesuch']), /unknown build nonesuch/);
   assert.throws(() => parseArgs(['run', '--engines', 'qemu']), /unknown engine/);
+});
+
+test("a timed run's items (CTK-043): each kernel, each program project, a program named alone", () => {
+  assert.deepEqual(timingItems(parseArgs(['items', '--workloads', 'fib,embench/crc32,zstd'])), ['kernel/fib', 'embench/crc32', 'zstd']);
+  assert.equal(timingItems(parseArgs(['items'])).length, 13);
+  const progs = timingItems(parseArgs(['items', '--workloads', 'programs']));
+  assert.ok(progs.includes('embench') && progs.includes('coremark') && !progs.some(x => x.includes('/')), progs.join(' '));
 });
 
 const cell = (workload: string, build: string, samples: number[], ok = true): Cell =>
@@ -68,6 +75,28 @@ test('results: ratios to the baseline with their geometric mean, CSV rows, sever
   assert.throws(() => combine([results('a', [sized(1)]), results('b', [sized(2)])]), /kernel\/fib clang host: n is 1 in one file and 2 in another/);
   assert.throws(() => combine([results('a', [sized(1)]), results('b', [sized(1, '7')])]), /checksum is 1 in one file and 7 in another/);
   assert.equal(combine([results('a', [sized(1)]), results('b', [{ ...sized(1), checksum: null }])]).cells[0]!.samples.length, 2);
+});
+
+test('results: the parts of one run measured apart (a timed run in items, CTK-043): rounds kept, each cell with its CPU', () => {
+  const part = (cpu: number, workload: string, started: string, cells: Cell[]): Results => {
+    const r = results(`p${cpu}`, cells);
+    return { ...r, started, timing: { timed: true, cpu }, config: { ...r.config, workloads: [workload, 'js/startup'], builds: ['clang', 'ours'] } };
+  };
+  const fib = part(15, 'kernel/fib', '2026-12-11T10:00:01.000Z', [cell('kernel/fib', 'clang', [100e6, 102e6]), cell('kernel/fib', 'ours', [200e6, 204e6]), cell('js/startup', 'clang', [1e6, 1e6])]);
+  const sieve = part(11, 'kernel/sieve', '2026-12-11T10:00:00.000Z', [cell('kernel/sieve', 'clang', [50e6, 51e6]), cell('kernel/sieve', 'ours', [25e6, 26e6]), cell('js/startup', 'clang', [2e6, 2e6])]);
+  const r = combine([fib, sieve], { parts: true });
+  assert.equal(r.config.rounds, 2);
+  assert.deepEqual(r.config.workloads, ['kernel/fib', 'js/startup', 'kernel/sieve']);
+  assert.deepEqual(r.timing, { timed: true, cpu: null, cpus: [15, 11] });
+  assert.equal(r.started, '2026-12-11T10:00:00.000Z');
+  assert.equal(r.label, 'p15');
+  assert.deepEqual(r.rounds.map(x => [x.cpu, x.workloads?.[0]]), [[11, 'kernel/sieve'], [15, 'kernel/fib']]);
+  const at = (w: string, b: string) => r.cells.find(c => c.workload === w && c.build === b)!;
+  assert.deepEqual([at('kernel/fib', 'ours').cpu, at('kernel/sieve', 'ours').cpu, at('js/startup', 'clang').cpu], [15, 11, null]);
+  assert.deepEqual(at('js/startup', 'clang').samples, [1e6, 1e6, 2e6, 2e6]);
+  assert.match(renderMarkdown(r), /CPUs 15, 11 \(each workload on one/);
+  // one part alone is a merged run too: its cells say their CPU
+  assert.equal(combine([fib], { parts: true }).cells[0]!.cpu, 15);
 });
 
 const haveTools = (() => {

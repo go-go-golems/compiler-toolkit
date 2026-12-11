@@ -2,8 +2,9 @@
 //
 // - uu.local (AMD Ryzen 9 3950X, Ubuntu 22.04): tools/uu/README.md is the protocol. Everything in ~/ctk-uu; the env
 //   file puts node on PATH, sets CTK_THIRD_PARTY and pins what is started by hand to CPUs 0-7 and 16-23. The gate's
-//   budget is all 16 cores (CPUs 0-15 with their SMT siblings 16-31), less 4 for each timed run while it runs: a timed
-//   run holds the L3 group of its CPU (15: cores 12-15; 11: cores 8-11, CTK-042). Jobs are charged what they were
+//   budget is all 16 cores (CPUs 0-15 with their SMT siblings 16-31), less 4 for each L3 group a timed item measures in:
+//   the groups of CPUs 15 (cores 12-15) and 11 (cores 8-11) when timing needs them, the group of CPU 7 (cores 4-7)
+//   only when the gate needs nothing (CTK-042, CTK-043). Jobs are charged what they were
 //   measured to use and float over the gate's CPUs (CTK-040). gated's server runs here, and starts bling's executor
 //   over ssh.
 // - bling.local (NVIDIA GB10, AArch64): only ~/ctk-arm64. The gate's are its 10 Cortex-A725 cores, CPUs 0-4 and 10-14;
@@ -32,13 +33,17 @@ export default (g: GateConfig) => {
     root: '~/ctk-uu',
     envFile: '~/ctk-uu/env',
     env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
-    // all four L3 groups; the last two are a timed run's while it runs (timing.holds)
+    // all four L3 groups; the timing groups are a timed item's while it measures (timing.holds)
     cores: Array.from({ length: 16 }, (_, c) => `${c},${c + 16}`),
     thirdParty: '~/ctk-uu/_third_party',
-    // CTK-042: two timed runs at once, each on a CPU of its own L3 group (CPU 15: cores 12-15; CPU 11: cores 8-11),
-    // tools/uu/timed.sh taking the first whose lock is free. A run holds its group's 4 cores while it runs, and only
-    // then: the user, 2026-12-09, "block a timing cpu only when a timing job is scheduled"
-    timing: { cpus: [15, 11], holds: 4 },
+    // CTK-043: timing slots, one per L3 group (CTK-043's calibration C1 decides whether a group may hold more). A group
+    // is held while one of its slots measures, and only then: the user, 2026-12-09, "block a timing cpu only when a
+    // timing job is scheduled". The groups of CPUs 15 (cores 12-15) and 11 (cores 8-11) are firm: a timed item takes a
+    // free one whenever it is first in the queue, as before. The group of CPU 7 (cores 4-7) is elastic: taken only while
+    // no other job waits on uu and its 4 cores fit beside the gate's work with the 2 cores kept for agents' tests. A
+    // group of CPU 3 would never open: beside three held groups (12 cores) the gate keeps 4, and its hold would leave
+    // fewer than the 2 kept for tests. tools/uu/timed.sh takes the lock of the slot gated gives the item
+    timing: { groups: [[15], [11], [7]], firm: 2, holds: 4 },
     // CTK-029 phase 5's calibration (ttmp/2026/12/07/CTK-029--*/scripts/02-quiet-calibration.sh): clang kernels on the
     // reserved CPU moved by no more than the machine's own drift (<= 2.7 %) beside 4 or 12 cores of gate work, the
     // torture corpus included. So all of gated's cores may run beside a timed run; memory-heavy jobs still wait.

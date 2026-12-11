@@ -102,7 +102,8 @@ const TESTS: TestSpec[] = [
   // tools/gated 97 in an enforced run. Phase 7: 140 tests, 137 in a gated job (three skip there:
   // remote.test.ts's enforced test, since strace does not nest, and plan.test.ts's two that need the git history the
   // uploaded tree has not; r129). CTK-JS-010: 265 in a gated job, per file (r2994; 270 by hand, of which 5 skip there)
-  { ws: 'tools/gate', expect: { 'checks-off': at(265) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+  // test/timing.test.ts runs the repository's timed commands, tools/bench/timing.sh, with a stub node (CTK-043)
+  { ws: 'tools/gate', expect: { 'checks-off': at(265) }, minutes: 1, inputs: { paths: ['.gate.d/**', 'tools/bench/timing.sh', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 export default (g: GateConfig) => {

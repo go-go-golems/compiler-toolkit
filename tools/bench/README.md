@@ -7,12 +7,18 @@ correctness gate.
 
 ```sh
 node --conditions=ctk-source tools/bench/bench.ts check                       # every kernel build, one call each: checksums
-tools/bench/uu.sh LABEL                                                       # a timed run on uu (a gated `timing` request); results back in tools/bench/out/results
+tools/bench/uu.sh LABEL                                                       # a timed run on uu (a gated `timing` request, its workloads spread over the timing slots); results back in tools/bench/out/results
 tools/bench/uu.sh LABEL --workloads programs --rounds 5                        # the real-world workloads
 node --conditions=ctk-source tools/bench/bench.ts run --engines p4model --jobs 8   # the P4 cycle model (deterministic, untimed)
 node --conditions=ctk-source tools/bench/bench.ts report A.json B.json --csv all.csv   # several runs as one table
 node --conditions=ctk-source tools/bench/bench.ts list                        # the workloads
+node --conditions=ctk-source tools/bench/bench.ts items --workloads programs   # a timed run's items: kernels, program projects
 ```
+
+A timed run on uu (CTK-043, `tools/bench/timing.sh`, `tools/uu/README.md`) builds once, on the gate's cores, then
+measures each item, a kernel or a program project with all its builds and rounds, as a job of its own on one of uu's
+timing slots, from that build (`run --no-build`, which takes programs as `build` left them too); the items' results are
+merged with `report --parts`.
 
 The options are at the top of `bench.ts`. `npm test` here runs the unit tests and one small check end to end.
 
@@ -79,12 +85,14 @@ The JSON (`results.ts`, schema `ctk-bench/1`):
 | `label`, `started`, `finished`, `commit` | the run (`commit` from `CTK_COMMIT` or git, `+` when the tree had changes) |
 | `machine`, `tools` | host, CPU, architecture, kernel, governor, load before and after; compiler versions |
 | `config` | rounds, calls, warmup, baseline, and the workloads, builds and engines |
-| `timing` | whether it ran under `timed.sh`, and on which CPU |
-| `rounds[]` | each round's start, duration, clock (MHz) and interference (busy % per other reserved CPU) |
-| `cells[]` | one per workload × build × engine: `unit` (ns or cycles), `n`, `samples`, `median`, `min`, `max`, `spread`, `noisy`, `checksum`, `expected`, `ok`, `error`, `detail` (init time, the last round's call times, instret and code bytes on the model) |
+| `timing` | whether it ran under `timed.sh`, and on which CPU; a run merged from parts: `cpus`, every part's CPU, and `cpu` only when they are one |
+| `rounds[]` | each round's start, duration, clock (MHz) and interference (busy % per other reserved CPU); merged from parts: each part's rounds, with its `cpu` and `workloads` |
+| `cells[]` | one per workload × build × engine: `unit` (ns or cycles), `n`, `samples`, `median`, `min`, `max`, `spread`, `noisy`, `checksum`, `expected`, `ok`, `error`, `detail` (init time, the last round's call times, instret and code bytes on the model); merged from parts: `cpu`, the timing CPU it ran on (null when its samples come from parts on several) |
 
 The CSV has one row per cell with its ratio to the baseline: the form the benchmark dashboard reads. `report` renders
-any results files; given several, it puts their rounds together, so separate sessions combine into one table.
+any results files; given several, it puts their rounds together, so separate sessions combine into one table. With
+`--parts` the files are the parts of one run, its workloads measured apart (a timed run's items): their cells go
+together, the rounds stay the run's, and `--out FILE.json` writes the merge.
 
 ## History
 

@@ -147,7 +147,9 @@ const KEYS = {
   suite: { required: ['name', 'what', 'cwd', 'argv', 'report', 'arch', 'jobs', 'minutes', 'timeout', 'workspaces', 'expect', 'tiers'], optional: ['prefix', 'list', 'env', 'inputs', 'data', 'fetch', 'failuresAllowed', 'memoryHeavy', 'optIn', 'engine', 'upTo', 'batch'] },
   host: { required: ['name', 'arch', 'root', 'env', 'cores'], optional: ['ssh', 'envFile', 'thirdParty', 'timing', 'exclusive', 'quietCores', 'shared', 'node'] },
   campaign: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces'], optional: ['variant', 'inputs', 'needs', 'engine', 'argv', 'maxItems'] },
-  timing: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'argv'], optional: ['variant', 'inputs', 'needs', 'engine', 'results'] },
+  timing: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'argv'], optional: ['variant', 'inputs', 'needs', 'engine', 'results', 'list', 'build'] },
+  timingBuild: { required: ['argv', 'jobs', 'minutes', 'timeout'], optional: [] },
+  hostTiming: { required: ['groups'], optional: ['firm', 'holds'] },
   proposal: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'why'], optional: ['variant', 'inputs', 'needs', 'engine'] },
   fetch: { required: ['name', 'what', 'argv'], optional: ['timeout', 'dir'] },
   event: { required: ['sentBy', 'runs', 'take', 'tier', 'mayTakeEverything', 'campaigns', 'timing', 'preemptible'], optional: ['campaignItems', 'budgetMin', 'maxItems'] },
@@ -218,6 +220,30 @@ function checkFamily(kind: 'campaign' | 'timing' | 'proposal', f: Campaign | Tim
   strings(f.workspaces, `${where}, workspaces`);
   if (!Array.isArray(f.items) && (typeof f.items.prefix !== 'string' || !(f.items.count >= 1))) throw new ConfigError(`${where}: items is a list, or { prefix, count }`);
   if ('argv' in f && f.argv !== undefined) strings(f.argv, `${where}, argv`);
+  if ('list' in f && f.list !== undefined) strings(f.list, `${where}, list`);
+  if ('build' in f && f.build !== undefined) {
+    const b = f.build;
+    if (typeof b !== 'object' || b === null) throw new ConfigError(`${where}: build is { argv, jobs, minutes, timeout }`);
+    checkKeys('timingBuild', b, `${where}, build`);
+    strings(b.argv, `${where}, build.argv`);
+    number(b.jobs, `${where}, build.jobs`);
+    number(b.minutes, `${where}, build.minutes`);
+    number(b.timeout, `${where}, build.timeout`);
+  }
+}
+
+/** a host's timing slots (CTK-043): CPUs by L3 group, each once; the firm groups first; the holds of every group fit
+ * in its cores */
+function checkTiming(t: NonNullable<Host['timing']>, cores: number, where: string): void {
+  const shape = `${where}: timing is { groups: [[cpu, …], …], firm?, holds? }: the timing CPUs by L3 group, at least one, each CPU once`;
+  if (typeof t !== 'object' || t === null || !Array.isArray(t.groups) || !t.groups.length) throw new ConfigError(shape);
+  checkKeys('hostTiming', t, `${where}, timing`);
+  const cpus = t.groups.flat();
+  if (t.groups.some(g => !Array.isArray(g) || !g.length) || cpus.some(c => !Number.isInteger(c) || c < 0) || new Set(cpus).size !== cpus.length) throw new ConfigError(shape);
+  if (t.firm !== undefined && (!Number.isInteger(t.firm) || t.firm < 0 || t.firm > t.groups.length))
+    throw new ConfigError(`${where}: timing.firm is how many groups, the first ones, are firm: a whole number from 0 to ${t.groups.length}`);
+  if (t.holds !== undefined && (!Number.isInteger(t.holds) || t.holds < 1 || t.holds * t.groups.length > cores))
+    throw new ConfigError(`${where}: timing.holds is the cores a group holds while one of its slots is in use, a whole number from 1, and every group's together fit in its ${cores} cores`);
 }
 
 function checkTake(t: Take, where: string): void {
@@ -341,10 +367,7 @@ export class Builder {
         archs([h.arch], `${where}, arch`);
         strings(h.cores, `${where}, cores`);
         if (!h.cores.length) throw new ConfigError(`${where}: no cores`);
-        if (h.timing !== undefined && (typeof h.timing !== 'object' || !Array.isArray(h.timing.cpus) || !h.timing.cpus.length || h.timing.cpus.some(c => !Number.isInteger(c) || c < 0) || new Set(h.timing.cpus).size !== h.timing.cpus.length))
-          throw new ConfigError(`${where}: timing is { cpus: [...] }, the CPUs reserved for timed runs, at least one, each once`);
-        if (h.timing?.holds !== undefined && (!Number.isInteger(h.timing.holds) || h.timing.holds < 1 || h.timing.holds * h.timing.cpus.length > h.cores.length))
-          throw new ConfigError(`${where}: timing.holds is the cores each timed run holds while it runs, a whole number from 1, and all the timing CPUs' holds together fit in its ${h.cores.length} cores`);
+        if (h.timing !== undefined) checkTiming(h.timing, h.cores.length, where);
       }),
       campaign: this.declarer<Campaign>('campaign', (f, w) => checkFamily('campaign', f, w)),
       timing: this.declarer<Timing>('timing', (f, w) => checkFamily('timing', f, w)),

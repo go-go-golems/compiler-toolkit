@@ -117,12 +117,15 @@ export interface Host {
   cores: string[];
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
   thirdParty?: string;
-  /** gated (CTK-029, CTK-042): the CPUs reserved for timed runs (tools/uu/timed.sh), one timed run on each at once:
-   * the `timing` resource has as many units. tools/uu/timed.sh takes the first whose lock is free (the first CPU's is
-   * ~/ctk-uu/.timing.lock, another's ~/ctk-uu/.timing.CPU.lock), and keeps its L3 group idle. `holds`: the gate
-   * cores a timed run takes from the host's capacity while it runs, its CPU's group (absent: none, the groups are
-   * outside `cores`). With `holds`, `cores` may include the groups: they are the gate's while no timed run uses them */
-  timing?: { cpus: number[]; holds?: number };
+  /** gated (CTK-029, CTK-042, CTK-043): the timing CPUs, by L3 group. Each CPU is a slot: one timed item measures on it at
+   * once (tools/uu/timed.sh, under that CPU's lock: the first CPU's is ~/ctk-uu/.timing.lock, another's
+   * ~/ctk-uu/.timing.CPU.lock), and its group is kept idle while any of its slots measures. `holds`: the gate cores a
+   * group takes from the host's capacity while one of its slots is in use (absent: none, the groups are outside
+   * `cores`); with `holds`, `cores` may include the groups, which are the gate's while no slot of them is in use.
+   * `firm`: how many groups, the first ones, a timed item takes whenever one is free (the host quiets for it); the
+   * others are elastic, taken only while no other job waits on the host and their hold fits beside its work
+   * (absent: every group is firm) */
+  timing?: { groups: number[][]; firm?: number; holds?: number };
   /** gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) */
   quietCores?: number;
   /** gated: other projects share it, so the cores it may use follow its load (design §6.5) */
@@ -193,7 +196,7 @@ export interface FamilyDecl {
   /** the workspaces it reads, and what beyond them (inputs.ts) */
   workspaces: string[];
   inputs?: InputDecl;
-  /** host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs */
+  /** host data (`data:NAME` under the third-party directory), exclusive resources (`board:p4`) and a timing slot (`timing`) it needs */
   needs?: string[];
   engine?: string;
 }
@@ -206,10 +209,16 @@ export interface Campaign extends FamilyDecl {
   maxItems?: number;
 }
 
-/** a timed run (the `timing` event): its command, run in the tree's root on a host's reserved CPU */
+/** a timed run (the `timing` event, CTK-043): a request is a build, once, on the gate's cores, then one measure job per
+ * item, each on a timing slot of the host (Host.timing). `{label}`, `{commit}`, `{tree}` (the request's tree) are
+ * replaced in every command, and an element `{args}` becomes the arguments after `--` */
 export interface Timing extends FamilyDecl {
-  /** the command; `{label}`, `{commit}` are replaced, and an element `{args}` becomes the arguments after `--` */
+  /** the measure command, run once per item in the tree's root on a timing slot; `{item}` is the item */
   argv: string[];
+  /** run by the client in the worktree before it submits: its output's lines are the items (absent: the `items`) */
+  list?: string[];
+  /** run once per request before any item, as a job of `jobs` cores with no timing slot (absent: no build) */
+  build?: { argv: string[]; jobs: number; minutes: number; timeout: number };
   /** where its results are on the server's host, and where the client copies them */
   results?: { dir: string; files: string[]; to: string };
 }

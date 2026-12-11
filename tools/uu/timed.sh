@@ -7,24 +7,24 @@
 # uu is shared with throughput work, so the protocol keeps that work away from the timed process rather than waiting
 # for a quiet machine:
 #   - the Ryzen 9 3950X has four L3 groups of 4 cores. The timing CPUs (CTK_UU_TIMING_CPUS, from the gate's host
-#     configuration: `15 11`; `15` when unset) each reserve their group: CPU 15 cores 12-15 (CPUs 12-15, 28-31), CPU 11
-#     cores 8-11 (CPUs 8-11, 24-27), read from sysfs (the CPUs that share the CPU's L3), while it runs: the rest of
-#     the time the groups are the gate's (its host has all 16 cores, and a timed run holds 4 of them). ~/ctk-uu/env
-#     pins what is started by hand to 0-7,16-23, outside both groups. A timed command runs pinned to one timing CPU,
-#     its SMT sibling and the other 3 cores of its group idle, so it has a core, its L2 and a 16 MB L3 to itself.
-#     Memory bandwidth and the chip's power budget stay shared (CTK-042: two timed runs at once, one per group);
+#     configuration: `15 11 7`; `15` when unset) each reserve their group while they measure: CPU 15 cores 12-15 (CPUs
+#     12-15, 28-31), CPU 11 cores 8-11 (CPUs 8-11, 24-27), CPU 7 cores 4-7 (CPUs 4-7, 20-23), read from sysfs (the CPUs
+#     that share the CPU's L3): the rest of the time the groups are the gate's. ~/ctk-uu/env pins what is started by
+#     hand to 0-7,16-23. A timed command runs pinned to one timing CPU, its SMT sibling and the other cores of its
+#     group idle, so it has a core, its L2 and a 16 MB L3 to itself. Memory bandwidth and the chip's power budget stay
+#     shared (CTK-042, CTK-043: a timed item in each group at once);
 #   - one lock per timing CPU: the first CPU's is ~/ctk-uu/.timing.lock (every timed run's before CTK-042, so a tree's
 #     older script, which knows only CPU 15 and that lock, never times on it beside this one), another's
-#     ~/ctk-uu/.timing.CPU.lock. The run takes the first lock that is free and times on its CPU; with none free it
-#     waits for the first. gated's `timing` resource (one unit per timing CPU) already keeps it to as many runs at once;
-#     the locks also cover a timed run started outside gated, and gated's executor reads them (/proc/locks) to know a
-#     run measures;
+#     ~/ctk-uu/.timing.CPU.lock. gated gives each timed item a slot, CTK_UU_TIMING_CPU (CTK-043): the run takes that
+#     CPU's lock, waiting for it if a run outside gated holds it. Without CTK_UU_TIMING_CPU (by hand, or an older
+#     gate) it takes the first lock that is free, and with none free it waits for the first. The locks cover a timed
+#     run started outside gated, and gated's executor reads them (/proc/locks) to know a run measures;
 #   - every process of this user that is not a timed one (CTK_UU_TIMING in its environment) is re-pinned, before the
 #     run and every 5 s during it, to the CPUs outside the groups whose timing lock is held then (this run's
 #     included): gate work that started on the group while it was the gate's moves off it, and so do jobs started
 #     without the env file. gated's executor starts a new job on its CPUs less those groups;
-#   - before the run, wait until the run's group (its CPU's L3 group, the CPU itself left out) is idle (under 3 % busy
-#     over 2 s), at most 2 minutes;
+#   - before the run, wait until the run's group (its CPU's L3 group, the timing CPUs left out: another slot of the
+#     group may measure) is idle (under 3 % busy over 2 s), at most 2 minutes;
 #   - OUT_STEM.state.txt records the CPU, the load, how busy the group's other CPUs were during the run (interference),
 #     and the timed CPU's effective clock before and after (calib.c; acpi-cpufreq reports only P-states, and the 3950X
 #     boosts per core with the chip's load and temperature: the clock is the number to look at when two runs differ).
@@ -64,7 +64,19 @@ away() {
   echo "${out%,}"
 }
 cpu=""
+if [ -n "${CTK_UU_TIMING_CPU:-}" ]; then
+  # the slot gated gave this item (CTK-043)
+  for k in "${!timing[@]}"; do [ "${timing[$k]}" = "$CTK_UU_TIMING_CPU" ] && slot=$k; done
+  [ -n "${slot:-}" ] || { echo "timed.sh: CPU $CTK_UU_TIMING_CPU is not a timing CPU (${timing[*]})" >&2; exit 2; }
+  exec {fd}> "$(lockfile "$slot")"
+  if ! flock -n "$fd"; then
+    echo "waiting for $(lockfile "$slot"): CPU $CTK_UU_TIMING_CPU is timing a run outside gated"
+    flock "$fd"
+  fi
+  cpu=$CTK_UU_TIMING_CPU
+fi
 for k in "${!timing[@]}"; do
+  [ -z "$cpu" ] || break
   exec {fd}> "$(lockfile "$k")"
   if flock -n "$fd"; then cpu=${timing[$k]}; break; fi
   exec {fd}>&-
@@ -99,7 +111,8 @@ repin() {
 repin
 for i in $(seq 1 60); do
   snap > "$tmp/a"; sleep 2; snap > "$tmp/b"
-  max=$(join <(sort "$tmp/a") <(sort "$tmp/b") | awk -v x="$cpu" '$1 != x { dt = $5 - $3; p = dt ? 100 * ($4 - $2) / dt : 0; if (p > m) m = p } END { print m + 0 }')
+  # the timing CPUs left out: this one, and another slot of the group that may be measuring
+  max=$(join <(sort "$tmp/a") <(sort "$tmp/b") | awk -v t=" ${timing[*]} " 'index(t, " " $1 " ") == 0 { dt = $5 - $3; p = dt ? 100 * ($4 - $2) / dt : 0; if (p > m) m = p } END { print m + 0 }')
   awk -v m="$max" 'BEGIN { exit !(m < 3) }' && break
   echo "waiting: CPU $cpu's group is busy ($(busy "$tmp/a" "$tmp/b"))"
   ps -eo pid,psr,stat,pcpu,comm --no-headers | awk -v r=" $reserved " 'index(r, " " $2 " ") && $3 ~ /R/' | head -5

@@ -323,6 +323,7 @@ export function hoistInvariants(f: AnyFn, stats: MapsStats): void {
   const rpo = tk.std.depthFirst(f).rpo as Block[];
   const index = new Map(rpo.map((b, i) => [b, i]));
   const dom = tk.std.dominators(f);
+  const states = entries.map(le => le.args[0] as V);
   for (const le of entries) {
     const h = le.block as Block;
     const state = le.args[0] as V;
@@ -385,6 +386,8 @@ export function hoistInvariants(f: AnyFn, stats: MapsStats): void {
         stats.loadsHoisted++;
       }
   }
+  // the headers' states nothing else uses go: every state is some guard's (guards.test), and its resume block with it
+  for (const s of states) if (s.uses.length === 0) s.erase();
 }
 
 /** Load elimination over every function. */

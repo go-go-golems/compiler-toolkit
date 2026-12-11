@@ -278,3 +278,48 @@ collatz has no property access, and its only bailout is a `string_add` after its
 
 Verification after both fixes: the three kernels print node's output natively; maps-1, maps-2 and ics: `ℹ pass 15 ℹ fail 0`.
 The checkpoint r4035 (on 52c552d) is superseded by a new one on this tree.
+
+The coordinator (during r4081): CTK-043's elastic timing is merged (origin/main 7238e1e) and deployed; let r4081 finish,
+and merge origin/main before any further timing request so it uses the new format. `--arch x64` does not narrow a
+checkpoint today (r4068 runs test/apps/js on bling too); accepted.
+
+## Step 10 — timing after the fixes
+
+uu, kernels, run time (ms, median of 3; before b546bbc r4055, after 0671452 r4081):
+
+```
+            ours-pgo                 ours-pgo-wasm
+sched       4147 → 1124 (0.27)       4425 → 1490 (0.34)
+nbody       3116 → 1747 (0.56)       2020 → 1924 (0.95)
+props       4944 → 4377 (0.89)       7010 → 6351 (0.91)
+arrays       874 →  799 (0.91)        752 →  670 (0.89)
+strbuild     424 →  392 (0.92)        584 →  508 (0.87)
+closures     125 →  122 (0.98)        236 →  209 (0.89)
+collatz      209 →  274 (1.31)        223 →  223 (1.00)
+fib          178 →  197 (1.11)        286 →  286 (1.00)
+numstr       878 →  937 (1.07)       1093 → 1175 (1.08)
+strsearch    471 →  507 (1.08)        332 →  340 (1.02)
+geomean (15 kernels): ours-pgo 0.902, ours-pgo-wasm 0.909; ours 1.009, ours-wasm 1.002
+```
+
+props gains less on uu than its count says (0.44 by callgrind): at the timed N its `t` overflows (a bailout the
+training size never shows), and the rest of `run` runs in the generic region on both trees.
+
+collatz has no property access. Its instructions at N 1e5 (callgrind, v8c-07 build, same profile): base 131,244,009,
+after 131,147,473 (the base measured from `../js-018t1-base` with a copy of node_modules whose workspace links point into
+it). The 1.31 is not in the instructions executed; code placement is the remaining candidate. The tjs of collatz's
+`run` keeps the loop headers' states after `loop_entry` is erased; erasing them changed collatz's count by nothing
+(131,147,473 both), so it is not that, and the change was not kept.
+
+## Step 11 — the checkpoint's first failures
+
+r4068 (tree of 0671452) at 720 of 913: `test/apps/js` `guards.test.ts` fails on both architectures:
+
+- `the two regions: … a state some guard uses`: the loop headers' `bailout_state`s stayed after `loop_entry` was erased
+  (the step 10 cleanup, reverted because it changed no count, is what this test asks for). Restored: `hoistInvariants`
+  erases each header state nothing else uses.
+- `polycalls.js: a call dispatches on its profiled targets …`: `Expected 1, actual 0` for sumOne's `closure_is` count.
+  sumOne's `shapes[i].area()` is now an R3 map dispatch, whose arms' cell constants name the function, so no closure
+  test is left. The test counts the dispatched targets from both: closure tests and cell constants' functions.
+
+Locally `test/guards.test.ts`: `ℹ pass 8 ℹ fail 0`.

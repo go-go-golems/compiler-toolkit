@@ -217,3 +217,21 @@ Tests on the worktree after replaying: maps-1, maps-2 (12 programs), ics, profil
 native: `ℹ pass 40 ℹ fail 0`. A new `passTests` in test/maps.ts (run by maps-2) asserts what the passes did, since a
 lost optimization changes no output: zero-trip's `sum` has one check, hoisted (≥1 check and ≥2 loads hoisted); dispatch's
 `step` has a three-way `map_dispatch`. Alone: `✔ … (1444ms)`.
+
+## Step 8 — Wasm, the checkpoint, timing
+
+Wasm (laptop): the three kernels with their profiles, `--engine wasm --check`: `same output as node` each;
+`CTK_JS_WHOLE_ENGINES=wasm` maps-1 and maps-2: `ℹ pass 13 ℹ fail 0`.
+
+`npm run gate -- plan checkpoint --base origin/main` (origin/main 874cfa6) reached only apps/js's suites (13 demands:
+test/apps/js, test/tools/bench-js, typecheck/apps/js, typecheck/tools/bench-js, ladder/js, bench-js, stress/js-gc,
+bench-js-programs; no real-world C suite). `--arch` applies to `timing` only, so the narrowed checkpoint keeps arm64.
+Submitted: `npm run gate -- checkpoint --base origin/main --suites test/apps/js,typecheck/apps/js,ladder/js,bench-js,stress/js-gc,bench-js-programs --detach`
+→ r4035 (11 demands, 913 items, expected about 1 h 30 min), tree cfd7a4131add55af (HEAD 52c552d).
+
+Timing, kernels only (`tools/bench-js/uu.sh LABEL --workloads kernels`): before from a worktree at b546bbc
+(`../js-018t1-base`, `git worktree add`), r4033 `js018t1-before`; after from this worktree at 52c552d, r4050
+`js018t1-after`.
+
+props keeps one check in `run`'s loop: `CTK_JS_MAPS_DEBUG=1` says `loop b21: addition_guard in construct_target'` (the
+virtual Point's construction), which maps.ts counts as a transition of unknown objects; left as an open item.

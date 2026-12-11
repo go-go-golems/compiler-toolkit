@@ -323,3 +323,23 @@ r4068 (tree of 0671452) at 720 of 913: `test/apps/js` `guards.test.ts` fails on 
   test is left. The test counts the dispatched targets from both: closure tests and cell constants' functions.
 
 Locally `test/guards.test.ts`: `ℹ pass 8 ℹ fail 0`.
+
+## Step 12 — merge, and the checkpoint that passed
+
+r4068's verdict: FAIL only in guards.test (both architectures), everything else passed (ladder/js, bench-js,
+stress/js-gc, bench-js-programs on x64 and arm64, typecheck). Merged origin/main (cef3006, with CTK-043's elastic
+timing) as 1ad83c9; no conflict. Resubmitted the same narrowed checkpoint:
+
+```
+PASS  checkpoint ctk-js-018/track-1 (r4109) on tree f68f5e2879b160c4 after 43:12: 913 items, 913 run, 0 shared, 0 already proven
+pass  test/apps/js @x64        checks-on 556 (14 skipped), checks-off 663
+pass  test/apps/js @arm64      checks-on 556 (14 skipped), checks-off 663
+pass  typecheck/apps/js @x64   ok 1
+pass  ladder/js @x64, @arm64   interp 7, mid 7, wasm 7, native 7
+pass  bench-js @x64, @arm64    17 per build (node, node-sparkplug, node-jitless, ours, ours-wasm, ign, ours-pgo, ours-pgo-wasm)
+pass  stress/js-gc @x64, @arm64   checks-off 126
+pass  bench-js-programs @x64, @arm64   11 per build
+```
+
+No timing request after the merge: the tree after r4081 changed only the unused loop states (no instruction changed
+in collatz, step 10) and guards.test.

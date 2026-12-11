@@ -170,3 +170,9 @@ Written in `design-doc/01-property-access-as-turbofan-does-it.md`. Decisions wor
 
 The estimates in §12 come from the counts above and a per-op cost model read off analysis/01's x86 listings; they are
 labelled as estimates. Laptop only: no gate request, no timing run.
+
+## Step 9 — commit
+
+`docmgr doctor --ticket CTK-JS-018` first failed on the design doc's frontmatter (`yaml: unmarshal errors: line 29:
+cannot unmarshal !!map into string`: the ExternalSources entry had an unquoted colon); quoted, 0 errors (the topics
+warnings are the vocabulary's, as for CTK-JS-017). Committed as 66d1c45 and pushed to `ctk-js-018/map-access`. No PR.

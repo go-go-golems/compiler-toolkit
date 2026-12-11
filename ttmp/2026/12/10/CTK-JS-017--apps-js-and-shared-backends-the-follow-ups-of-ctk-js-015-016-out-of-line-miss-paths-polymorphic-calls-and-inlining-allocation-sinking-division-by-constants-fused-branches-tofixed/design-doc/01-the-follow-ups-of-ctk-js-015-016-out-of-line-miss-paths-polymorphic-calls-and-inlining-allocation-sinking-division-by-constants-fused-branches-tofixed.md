@@ -278,6 +278,16 @@ copy), and inlines polymorphic calls (`polymorphic_inlining`, :1187).
 A failed target compare no longer bails out: it takes the local generic call, as an IC miss is local (CTK-JS-007,
 principle 2). Monomorphic calls use the same op with one target.
 
+*As built (C2):* the dispatch is tjs control flow, not one op: per target a `closure_is(callee) {target}` (a bit,
+lowered as `IsClosureOf` with the target's SharedFunctionInfo) branches to an arm with that target's `call_direct`;
+the last compare's false edge goes to a cold block with `call_js`; the arms and the fallback jump to a join block whose
+parameter is the call's value at the join's representation. The fallback's tagged value is guarded to it by
+`untag_int32`, `untag_float64` or the new `untag_bit` (true or false), whose bailout state is after the call (its site
+is the call's: a failure counted by S7 makes `callTargets` give null there next time). Being plain tjs, the arms'
+`call_direct` ops are what D4 inlines, with nothing to undo. `check_closure` is gone. A site qualifies when it is not
+megamorphic, saw at most four targets, every one a function of the program, and every call it counted went to one of
+them (`narrow.ts` `callTargets`); a closed target is dropped from the list (a stale profile).
+
 **D4. Inlining of hot calls in tjs, measured in bytecode.** Before lowering, `speculateWhole` inlines the arms of
 `call_targets` and the direct calls whose profile count is at least `HOT` (10):
 
@@ -296,11 +306,52 @@ principle 2). Monomorphic calls use the same op with one target.
 Inlining in tjs, before the IC sites are lowered, is what makes §4 possible: there the allocation and its accesses are
 still named operations with keys.
 
+*As built (C3):* `src/inline.ts`. The hot calls are D3's arms and the known-callee calls narrow.ts's `hotCall` marks
+(`call_direct … hot`). Refused: the caller's own SCC (recursion), a callee with an exception handler or that raises or
+takes an exception (`copyable`), a call whose block ends in a `catch_branch`, more than 460 bytes, more than 920 per
+caller; callees are inlined first, so nested hot calls come along. One change to the design, found while building D7:
+**a copy's generic region does not rejoin the caller's continuation.** Its `ret`s continue in the caller's generic
+region, at the resume block of the call's own bailout state (named by `call_direct`'s `resume` attribute; the state is
+erased with the call), its value as the call's result there. So the continuation after an inlined call is reached from
+the speculative region only through the copy's speculative `ret`s, and a value of the caller that is virtual (D7) is
+never live in a block that a bailout also reaches. `simplify` then folds the boxes the copy's parameters and `ret`
+make (`untag_int32(int32_to_tagged y)` and the float64 and bit pairs, `construct_result` of a non-object,
+`ConvertReceiver` of a new object) and drops unused pure values. mid's HOT_CALL is no longer set by apps/js (Q4: mid
+keeps the attribute for Track A to remove).
+
+Two findings of the measurements (Track C diary steps 9–10):
+
+- **For Wasm, no inlining into a caller entered fewer than HOT times** (`WholeOptions.tierUpOnEntry`). V8 tiers a Wasm
+  function up from Liftoff only when it is entered (no on-stack replacement for Wasm): inlining a loop's callees into a
+  function entered once kept the loop at Liftoff for the whole run (uu: nbody's profiled Wasm build 2104 → 6066 ms;
+  with `--no-liftoff` the same module ran as fast as before). The profile's invocation count decides, not its back
+  edges. The native build keeps every inlining (with the rule everywhere, props inlined nothing and its native
+  profiled build lost most of its gain), so a profiled program is compiled once per engine.
+- **Profiled programs grow, mostly in cold code.** splay's tjs: 2,501 values without inlining, 5,784 with it, 3,435 of
+  them cold; its binary 1.9×, its compile up to 3.6×. The cold code is mostly resume blocks: 1,028 of the cold values
+  are block parameters (the values live at each guard, of the caller and the callee together) and 397 jumps; the
+  copied generic regions are the smaller part. Tried and reverted: a *resume entry* per callee (`g#resume`, the
+  callee's generic region once, called from a copy's resume blocks): splay 5,784 → 5,440 values, deltablue 16,063 →
+  16,364, and its shared signature took values that do not dominate every bailout point (the first build of crypto
+  failed in instruction selection: "%5873 (call) in montReduce:resume1.i27 uses %5 before it is lowered"). Fewer
+  values per resume block, or fewer guards, is what would shrink it.
+
 **D5 (small, measured first). Own-field load sites without a holder path.** `accessPlan` (`src/whole.ts:215`) gives a
 site whose profile saw only own properties both the own-field and the holder kind, because a dictionary-mode receiver's
 own property is served by the holder path. The holder kind is given only when the profile saw a dictionary-mode
 receiver. That removes about a third of each own-field entry's code. The profile's map paths name a `dictionary` root for such receivers
 (`src/profile.ts:20`, :645), which is what D5 reads.
+
+*As built (C1):* a `dictionary` root is not the only receiver that is in dictionary mode here. Every built-in object of
+the image (Math, console, JSON, the constructors) has a dictionary map, while node's objects, which the profile records,
+do not: their paths name an ordinary root. So the holder kind is given when a receiver's map path may be a dictionary
+map here (`mayBeDictionary`, `src/whole.ts`): a `dictionary` root, a `function:` root (a built-in's or a closure's own
+properties), or a path with a property that is not a plain enumerable writable data property (the built-in objects'
+methods are not enumerable; `Object.defineProperty`'s attributes). An object outside the rule (console's enumerable
+methods would be one, but its path has non-enumerable internals) is still correct: its entry misses inline and the
+miss handler serves it from the entries. Measured (mid values after mid's optimizer, laptop, `scripts/03-hot-calls.ts`
+with the training profiles at N = 200): Task.take#direct 792 → 620, Task.ready 314 → 191, Scheduler.send 2 616 → 2 159,
+props' step 2 417 → 1 732, sumX 760 → 470.
 
 ### 3.3 Alternatives considered
 
@@ -355,6 +406,14 @@ sinking has to happen where accesses still have keys: in tjs, after D4's inlinin
 not a builtin, new.target F: today's `lowerConstruct` tests), the receiver is allocated inline from it, and F's direct
 entry is called (`call_direct`, inlinable by D4). The fallback is `Construct`.
 
+*As built (C4):* no `construct_targets` op: like D3, tjs control flow. When callee and new.target are the same
+value: per target `closure_is`, `new_receiver(F)` (F's initial map, made by the runtime's `InitialMap` when F has none
+yet; the object allocated and initialized inline, `ics.ts lowerNewReceiver`), `call_direct` with it as the receiver,
+and `construct_result(c, o)` (c if it is a JS receiver, else o). The fallback is `construct_js` followed by a new
+terminator, `deopt state`, which always enters the generic region after the op (counted as a bailout of the site, S7).
+It does not join the arms: with a join the arm's object would reach the code after the op through a block parameter,
+an escape for D7. With one target there is no join at all.
+
 **D7. Virtual objects in tjs.** After D4, a pass over each function's tjs finds the allocations that do not escape and
 replaces them by one SSA value per key:
 
@@ -385,6 +444,28 @@ Field values of a virtual object are SSA values in their tjs representations: an
 float64. So a sunk object has no Double field and no box to copy. This is where §4 meets CTK-JS-015's regression: loads
 of integer fields of a virtual object pay no Double test, while objects that escape still do (the Smi representation
 CTK-JS-015 proposed is not part of this ticket).
+
+*As built (C5):* `src/virtual.ts`, after D4, on each function; three things differ from the text above.
+
+- **Additions:** every new object of a speculative region is followed by an `addition_guard` whose bailout state is
+  *before* the allocation (whole.ts `speculativeObject`). The pass writes into it the keys the object adds by
+  assignment, or erases it. Lowered, it checks an entry of its own per key (word 0 the object's root map: `{}`'s map,
+  or F's initial map; word 3 the epoch), and on a miss calls a new builtin, `CheckAddition(map, key, vector, at)`
+  (runtime/ics.rtq: an extensible map that is not a dictionary, `MarkChain` and `ChainAllowsAddition` on its
+  prototype, then `SetICEntry`); when it says no, the function bails out before the allocation and the generic region
+  does it all. So the real allocation is not kept on the failing side of the guard: there is no such side in the
+  speculative region. For nothing to change the chain between the guard and the addition, the path from the
+  allocation to each addition must be straight (one predecessor per block) and run no JavaScript (a fixed list of
+  ops); otherwise the object stays real.
+- **Field values are the stored tagged values.** A load of a field becomes the value the code stored, and `simplify`
+  then folds the guard's untag of the store's box (`untag_int32(int32_to_tagged y)` → y). The same effect as fields in
+  their representations, without a representation per field; where paths join a field is a tagged block parameter.
+- **Materialization** is at bailouts only (the whole-function rule): a bailout state that holds the object, or whose
+  resume block leads to a use of it in a copy's generic region, takes the field values (and F) in its place; the resume
+  block makes the object (`empty_object` or `new_receiver(F)`, then `JSDefineOwn` per key in order) and the generic
+  region goes on with it. No `MaterializeObject` builtin. The shape is a forward dataflow of the ordered keys over the
+  blocks the allocation dominates; different keys where paths join, or a load of a key it does not have, keep the
+  object real.
 
 ### 4.3 Alternatives considered
 
@@ -688,9 +769,17 @@ The user allows any break that makes the design cleaner (2026-12-10). Each build
   RV32 PrepareOptions field, default on with `opt`); the machine IR of every native program changes (correctness gated,
   not bytes); compileMid's `times` gains a `branches` stage; AArch64 redoes an integer compare at a branch in another
   block or beside other uses, as x86-64 does.
-- **tjs (track C):** `check_closure` and guarded `call_direct` are replaced by `call_targets`; `construct_targets` is
-  new; `narrow.ts`'s `callTarget` becomes `callTargets`; `NumberTypes.guardedCallees` maps a call to its targets.
-  The profile format does not change.
+- **tjs (track C), as built:** `check_closure` goes; dispatch is `closure_is` (a bit) per target with `call_direct`
+  arms and a `call_js` fallback guarded by `untag_int32`/`untag_float64`/`untag_bit` (new). `call_direct` gains `hot`
+  and `resume` attributes. New ops: `new_receiver`, `construct_result`, `addition_guard`, and the terminator `deopt`.
+  `narrow.ts`'s `callTarget` becomes `callTargets` (up to four) and `hotCall` accepts constructions;
+  `NumberTypes.guardedCallees` maps a call to its targets; `WholeSpeculation` gains `inlined` and `virtual`. apps/js
+  no longer sets mid's HOT_CALL. With a profile, every function without an exception handler computes liveness and has
+  a speculative region. The profile format does not change.
+- **runtime (track C):** `CheckAddition` (ics.rtq) is new.
+- **compileWhole (track C):** `WholeOptions.tierUpOnEntry` (set for Wasm) makes a profiled compile engine-specific;
+  tools/bench-js compiles a profiled program once for native and once for Wasm, and the CLI's `run --whole` sets it
+  for `--engine wasm`. corpus coverage counts move with polycalls.js and virtual.js (498/103/152).
 - **inline caches (track C):** inlined copies of a site get their own vector entries (`icAt` per copy); `accessPlan`
   gives own-field sites the holder kind only for dictionary-mode receivers (D5).
 

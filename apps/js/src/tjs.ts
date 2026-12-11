@@ -291,6 +291,9 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('take_exception', { effect: 'write', rep: 'tagged', eval: notEvaluable });
   ir.op('throw', { args: '*', terminator: true, control: notEvaluable });
   ir.op('catch_branch', { args: '*', terminator: true, control: notEvaluable });
+  // the generic region from a bailout state on, always: a construction the profile's targets did not take, made
+  // generically, goes on there (CTK-JS-017 D6); no edge in tjs (the resume block stays outside the speculative region)
+  ir.op('deopt', { args: 1, terminator: true, control: notEvaluable, format: (v: AnyValue) => `deopt ${(v.args as AnyValue[])[0].ref}` });
   // property access with inline caches (CTK-JS-007 design-doc/01 §5): `entries` entries of the program's feedback
   // vector, of the kinds `kinds` (whole.ts IC_KINDS); `length` (a load of `length`): the inline tests of a string's and
   // an array's length before the entries ('any', 'string', 'array'; '' none). A miss calls the runtime's miss handler
@@ -364,14 +367,23 @@ const unboxed = tk.fragment('tjs-unboxed').define(ir => {
   ir.op('load_context_slot', { args: 1, attrs: { depth: 'int', slot: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });
   // a direct call of a function this program compiles: (closure, receiver, its declared parameters), each at the
   // callee's representation; its result at the callee's (`rep`)
+  // `hot`: a call a profile saw run often, which tjs inlines (CTK-JS-017 D4, inline.ts); `resume`: the resume block of
+  // the bailout state after it, where the generic region of a copy of the callee inlined here returns to
   ir.op('call_direct', {
     args: '*',
-    attrs: { target: 'str', rep: 'str' },
+    attrs: { target: 'str', rep: 'str', hot: 'int', resume: 'str?' },
     effect: 'call',
     rep: (v: AnyValue) => v.attrs.rep as Rep,
     eval: notEvaluable,
-    format: (v: AnyValue) => `call_direct ${v.attrs.target} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')} -> ${v.attrs.rep}`,
+    format: (v: AnyValue) => `call_direct ${v.attrs.target} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')} -> ${v.attrs.rep}${v.attrs.hot ? ' hot' : ''}`,
   });
+  // `new F`'s new object, F a closure of a function of the program (CTK-JS-017 D6): allocated from F's initial map
+  ir.op('new_receiver', { args: 1, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // a construction's value: the constructor's result when it is an object, else the new object (result, new object)
+  ir.op('construct_result', { args: 2, rep: 'tagged', eval: notEvaluable });
+  // whether a value is a closure of the function `target` (any closure of it: they share its code): a call's dispatch
+  // on its profiled targets (CTK-JS-017 D3)
+  ir.op('closure_is', { args: 1, attrs: { target: 'str' }, rep: 'bit', eval: notEvaluable, format: (v: AnyValue) => `closure_is ${v.attrs.target} ${(v.args as AnyValue[])[0].ref}` });
 });
 
 /** the guards of speculated code (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9): a value narrowed by a profile, converted
@@ -392,8 +404,13 @@ const guards = tk.fragment('tjs-guards').define(ir => {
   ir.op('untag_int32', { args: 2, effect: 'deopt', rep: 'int32', eval: ([x, s]: unknown[]) => (typeof x === 'number' && isInt32(x) && !Object.is(x, -0) ? x : fail(s, 'overflow')) });
   /** a tagged value to a double: a Smi or a HeapNumber, else a bailout */
   ir.op('untag_float64', { args: 2, effect: 'deopt', rep: 'float64', eval: ([x, s]: unknown[]) => (typeof x === 'number' ? x : fail(s, 'overflow')) });
-  /** a call-target guard: the callee is a closure of the function `target`, else a bailout */
-  ir.op('check_closure', { args: 2, attrs: { target: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_closure ${v.attrs.target} ${(v.args as AnyValue[])[0].ref}, state=${(v.args as AnyValue[])[1].ref}` });
+  /** a tagged value to a bit: true or false, else a bailout (a call's generic fallback, CTK-JS-017 D3) */
+  ir.op('untag_bit', { args: 2, effect: 'deopt', rep: 'bit', eval: ([x, s]: unknown[]) => (typeof x === 'boolean' ? x : fail(s, 'overflow')) });
+  /** the additions a virtual object makes by assignment (CTK-JS-017 D7): for each key of `keys`, an addition to a new
+   * object of the `{}` map (args: the state) or of a constructor's initial map (args: the constructor, the state) adds a
+   * plain own data property (no setter or read-only property on the prototype chain), else a bailout before the
+   * allocation. Made with no keys after each allocation of the speculative region; virtual.ts fills them in or erases it */
+  ir.op('addition_guard', { args: '*', attrs: { keys: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `addition_guard [${v.attrs.keys}] ${(v.args as AnyValue[]).map(x => x.ref).join(', ')}` });
   /** a double to an int32 when it is one (not -0), else a bailout */
   ir.op('checked_float64_to_int32', { args: 2, effect: 'deopt', rep: 'int32', eval: ([x, s]: unknown[]) => (isInt32(x as number) && !Object.is(x, -0) ? (x as number) : fail(s, 'overflow')) });
 });

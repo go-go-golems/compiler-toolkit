@@ -49,7 +49,7 @@ test("narrowing: only number and any narrow, never past the profile's kinds; a s
     for (const profile of [own, adversarialProfile(own, ['smi']), adversarialProfile(own, ['heapnumber'])]) {
       const T0 = numberTypes(module);
       const n = profileNarrowing(module, matchProfile(module, profile));
-      const T1 = numberTypes(module, new Set(), { base: T0, narrow: n.narrow, callTarget: n.callTarget });
+      const T1 = numberTypes(module, new Set(), { base: T0, narrow: n.narrow, callTargets: n.callTargets });
       for (const [v, t] of T1.narrowed) {
         assert.ok(t === 'number' || t === 'any', `${name}: ${v.kind} narrowed from ${t}`);
         assert.ok(ORDER.indexOf(T1.of(v)) < ORDER.indexOf(t), `${name}: ${v.kind} ${t} → ${T1.of(v)}`);
@@ -67,18 +67,18 @@ test("narrowing: only number and any narrow, never past the profile's kinds; a s
         const sites = [...T.narrowed.keys(), ...T.guardedCallees.keys()].map(v => ({ site: `${v.fn.meta.key}@${v.kind === 'param' ? 'entry' : v.loc?.where.split('@').pop()}`, guard: 'g', count: 1 }));
         fed = withBailouts(fed, sites);
         const n2 = profileNarrowing(module, matchProfile(module, fed));
-        T = numberTypes(module, new Set(), { base: T0, narrow: n2.narrow, callTarget: n2.callTarget });
+        T = numberTypes(module, new Set(), { base: T0, narrow: n2.narrow, callTargets: n2.callTargets });
       }
     }
   }
 });
 
-test("profiles.js's own profile: square's k * k, which passed 2^31 in training, stays a double; half's x / 2 too; an int32 only where it pays; callTwo, called 3 times, is below HOT; made hot, its monomorphic calls are guarded", () => {
+test("profiles.js's own profile: square's k * k, which passed 2^31 in training, stays a double; half's x / 2 too; an int32 only where it pays; callTwo, called 3 times, is below HOT; made hot, its monomorphic calls dispatch on their target", () => {
   const module = load('profiles');
   const own = train(module, 'profiles');
   const { tjs } = speculateWhole(module, { profile: own });
   const ops = (fn: string) => (tjs.fns.find(f => f.name === fn)!.values() as V[]).map(v => v.kind);
-  const guarded = (k: string) => k.startsWith('checked') || k.startsWith('untag') || k === 'check_closure';
+  const guarded = (k: string) => k.startsWith('checked') || k.startsWith('untag') || k === 'closure_is';
   assert.ok(!ops('square').some(guarded));
   assert.ok(!ops('half').some(guarded));
   assert.ok(!ops('callTwo').some(guarded));
@@ -88,7 +88,7 @@ test("profiles.js's own profile: square's k * k, which passed 2^31 in training, 
   const smiOps = (fn: string) => (smi.fns.find(f => f.name === fn)!.values() as V[]).map(v => v.kind);
   assert.ok(!smiOps('square').some(guarded));
   assert.ok(smiOps('squares').includes('checked_float64_to_int32'));
-  assert.equal(smiOps('callTwo').filter(k => k === 'check_closure').length, 2);
+  assert.equal(smiOps('callTwo').filter(k => k === 'closure_is').length, 2);
 });
 
 test('the two regions: each guard names a resume block of its function that takes its state\'s values; resume and generic blocks are cold; without a profile there are none', () => {
@@ -158,14 +158,67 @@ test("a stale profile naming a closed function as a call's target: no guarded ca
   slots[0]!.targets = [{ ...slots[0]!.targets![0]!, fn: num.meta.key as string }];
   const narrowing = profileNarrowing(module, matchProfile(module, stale));
   const T0 = numberTypes(module, new Set());
-  const T1 = numberTypes(module, new Set(), { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall });
+  const T1 = numberTypes(module, new Set(), { base: T0, narrow: narrowing.narrow, callTargets: narrowing.callTargets, hotCall: narrowing.hotCall });
   assert.ok(T1.closed.has(num.name), 'num is closed');
   const call = (caller.values('call') as V[])[0];
-  assert.equal(narrowing.callTarget(call), num.name, 'the profile names num');
-  assert.ok(![...T1.guardedCallees.values()].includes(num.name), 'no guarded call to a closed function');
+  assert.deepEqual(narrowing.callTargets(call), [num.name], 'the profile names num');
+  assert.ok(![...T1.guardedCallees.values()].some(ts => ts.includes(num.name)), 'no direct call to a closed function');
   assert.equal(T1.of(call), 'any', "the call's result");
   // and the program prints node's output
   const r = runWhole(compileWhole(module, { profile: stale }), 'native');
   assert.equal(r.stdout, c.stdout);
   assert.equal(r.code, 0);
+});
+
+test("polycalls.js: a call dispatches on its profiled targets; one the profile did not list takes the generic fallback, whose result is guarded to the targets' representation (CTK-JS-017 D3); hot calls are inlined, nested ones too, recursive ones not (D4)", () => {
+  const module = load('polycalls');
+  const own = train(module, 'polycalls');
+  const { tjs } = speculateWhole(module, { profile: own });
+  const dispatch = (fn: string) => (tjs.fns.find(f => f.name === fn)!.values() as V[]).filter(v => v.kind === 'closure_is').map(v => v.attrs.target as string);
+  assert.equal(dispatch('sumOne').length, 1);
+  assert.equal(dispatch('sumTwo').length, 2);
+  assert.equal(dispatch('sumFour').length, 4);
+  assert.equal(dispatch('countBig').length, 4);
+  // five targets (megamorphic), and a site that saw a bound function and a built-in: the generic call alone
+  assert.equal(dispatch('sumFive').length, 0);
+  assert.equal(dispatch('mixed').length, 0);
+  // the hot calls inlined (D4): no direct call is left in the speculative region of their callers, nested ones
+  // included (between into within into countWithin); the recursive one stays a call
+  const hotCalls = (fn: string) => (tjs.fns.find(f => f.name === fn)!.values() as V[]).filter(v => v.kind === 'call_direct' && v.attrs.hot).map(v => v.attrs.target as string);
+  for (const fn of ['sumOne', 'sumTwo', 'sumFour', 'countBig', 'collect', 'applyAll', 'scaleAll', 'countWithin', 'within']) assert.deepEqual(hotCalls(fn), [], fn);
+  assert.deepEqual(hotCalls('depth'), ['depth']);
+  // the profile with the last target of each site of several left out: those calls take the fallback
+  const cut: Profile = JSON.parse(JSON.stringify(own));
+  let cuts = 0;
+  for (const fp of Object.values(cut.functions))
+    for (const s of Object.values(fp.slots))
+      if (s.kind === 'call' && s.targets && s.targets.length > 1 && s.targets.every(t => t.fn)) {
+        const last = s.targets.pop()!;
+        s.count -= last.count;
+        cuts++;
+      }
+  assert.ok(cuts >= 5, `${cuts} sites cut`);
+  const f = fixture('polycalls.js');
+  for (const bailouts of [undefined, 'all' as const]) {
+    const r = runWhole(compileWhole(module, { profile: cut, bailouts }), 'native');
+    assert.equal(r.stdout, f.stdout, `bailouts ${bailouts}`);
+    assert.equal(r.code, 0);
+  }
+});
+
+test("virtual.js: new objects that do not escape are virtual (CTK-JS-017 D7): no allocation is left of them, an addition is guarded per key, and the objects that escape (a call, a return, a comparison, keys differing where paths join) stay real", () => {
+  const module = load('virtual');
+  const { tjs, virtual } = speculateWhole(module, { profile: train(module, 'virtual') });
+  const fn = (name: string) => tjs.fns.find(f => f.name === name)!.values() as V[];
+  const allocations = (name: string) => fn(name).filter(v => (v.kind === 'empty_object' || v.kind === 'new_receiver') && !COLD.get(v.block)).length;
+  // the hot ones: a constructor's object and a literal (sumVec, pair and Vec inlined), a field changed in a loop
+  // (counter), additions by assignment (addQ, recs)
+  for (const name of ['sumVec', 'counter', 'addQ', 'recs', 'live', 'guarded']) assert.equal(allocations(name), 0, name);
+  assert.deepEqual(fn('addQ').filter(v => v.kind === 'addition_guard').map(v => v.attrs.keys), ['q,r']);
+  assert.deepEqual(fn('recs').filter(v => v.kind === 'addition_guard').map(v => v.attrs.keys), ['a,q']);
+  // the escaping ones
+  assert.equal(allocations('shapes'), 1);
+  assert.equal(allocations('escapes'), 2);
+  assert.ok(virtual!.virtual >= 8, `${virtual!.virtual} virtual`);
+  assert.deepEqual([...virtual!.real.keys()].sort(), ['escapes: call_js', 'escapes: generic_compare', 'escapes: ret', 'shapes differ where paths join']);
 });

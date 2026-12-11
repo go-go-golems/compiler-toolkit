@@ -221,10 +221,10 @@ export function readCompileRecord(work: string, name: string, build: string, s: 
 /** a workload's capture compiled whole (with the profile, when there is one), as what its builds take: its functions
  * and its shell. The rest of compileWhole's result (the ign module, the TJS IR, the image: hundreds of MB for a real
  * program) is gone when this returns; `note` is what the build's log line says of it */
-function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null): { input: BuildInput; note: string } {
+function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, tierUpOnEntry: boolean): { input: BuildInput; note: string } {
   const { module, skipped } = translate(importProgram(cap.listing, cap.source));
   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
-  const p = compileWhole(module, profile ? { profile } : {});
+  const p = compileWhole(module, profile ? { profile, tierUpOnEntry } : {});
   if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
   return { input: { ir: p.ir, shell: p.shell }, note: `${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''}` };
 }
@@ -237,9 +237,9 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
  * optimizer and the previous compile's program besides, acorn-parse's profiled native build needed more than node's
  * 4 GB heap (r3628).
  */
-function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null): string {
+function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, tierUpOnEntry = false): string {
   const t0 = performance.now();
-  const { input, note } = compileWholeFor(name, cap, profile);
+  const { input, note } = compileWholeFor(name, cap, profile, tierUpOnEntry);
   const whole = performance.now() - t0;
   const t1 = performance.now();
   optimizeMid(input.ir);
@@ -330,12 +330,14 @@ export function buildWorkload(job: BuildJob, log: (s: string) => void): void {
   for (const { size, builds: bs } of sizes.values()) {
     const cap = captureWorkload(work, w, size);
     const done: string[] = [`captured in ${cap.ms} ms`];
-    for (const withProfile of [false, true]) {
-      const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign');
+    // one compile per kind: unprofiled (native and Wasm alike), profiled for native, profiled for Wasm (whose engine
+    // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4)
+    for (const [withProfile, wasm] of [[false, null], [true, false], [true, true]] as const) {
+      const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
       if (!these.length) continue;
       const t0 = performance.now();
-      const note = compileBuilds(work, name, size, cap, these, withProfile ? profile : null);
-      done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}` : ''} in ${Math.round(performance.now() - t0)} ms (${note})`);
+      const note = compileBuilds(work, name, size, cap, these, withProfile ? profile : null, !!wasm);
+      done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''} in ${Math.round(performance.now() - t0)} ms (${note})`);
     }
     log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
   }

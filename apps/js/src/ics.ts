@@ -560,6 +560,64 @@ export function lowerEmptyObject(rt: Rt, c: IcContext): V {
   return rt.tagPointer(at);
 }
 
+/** the instance types of JSReceivers (an object a constructor returns instead of its new one) */
+export const receiverRange = (): [number, number] => range('JSReceiver');
+
+/** the new object of `new F` for a closure F of a function of the program (CTK-JS-017 D6, whole.ts): allocated inline
+ * from F's initial map (the words past the map 0, then the empty properties and elements), the map made by InitialMap
+ * when F has none yet (cold). The object is new: its stores need no write barrier until it is published */
+/** F's initial map: its prototypeOrInitialMap word when that is a map, else InitialMap's (cold: it makes one) */
+function initialMap(rt: Rt, callee: V): V {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const known = rt.label('initial_map', [T]);
+  const make = rt.label('make_initial_map');
+  rt.markCold(make);
+  const word = rt.loadTaggedField(callee, fieldOffset('JSFunction', 'prototypeOrInitialMap'));
+  rt.branchOut(rt.isSmi(word), make);
+  const [m0, m1] = range('Map');
+  rt.branchOut(b['i32.eqz'](rt.inRange(rt.loadInt32Field(rt.loadMap(word), fieldOffset('Map', 'instanceType')), m0, m1)), make);
+  rt.goto(known, word);
+  rt.bind(make);
+  rt.goto(known, rt.call('InitialMap', callee));
+  // the map lives across the allocation: a root
+  return tagged(rt.bind(known)[0]);
+}
+
+/** a virtual object's additions by assignment (CTK-JS-017 D7, tjs addition_guard): per key, its entry at `at + i`
+ * holds the object's root map at the current epoch, else CheckAddition (cold) says whether the addition is plain and
+ * fills the entry; `fail` bails out when it is not */
+export function lowerAdditionGuard(rt: Rt, c: IcContext, callee: V | null, at: number, keys: number[], fail: (bad: V) => void): void {
+  const b = rt.b as unknown as B;
+  const map = callee ? initialMap(rt, callee) : rt.taggedConst(c.emptyObjectMap);
+  keys.forEach((key, i) => {
+    const ok = rt.label('addition_ok');
+    const slow = rt.label('check_addition');
+    rt.markCold(slow);
+    const hit = b['i32.and'](rt.compareTagged('eq', map, entry(rt, c, at + i, 0)), rt.compareTagged('eq', epochNow(rt, c), entry(rt, c, at + i, 3)));
+    rt.branch(hit, ok, slow);
+    rt.bind(slow);
+    const allowed = rt.call('CheckAddition', map, rt.taggedConst(key), rt.taggedConst(c.vector), rt.int32(at + i));
+    fail(b['i32.eqz'](allowed));
+    rt.goto(ok);
+    rt.bind(ok);
+  });
+}
+
+export function lowerNewReceiver(rt: Rt, callee: V): V {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const map = initialMap(rt, callee);
+  const size = rt.loadInt32Field(map, fieldOffset('Map', 'instanceSize'));
+  const at = rt.allocate(size);
+  rt.store({ addr: at, offset: 0 }, T, map);
+  rt.fillWords(b['i32.add'](at, rt.int32(rt.tagging.fieldSize)), b['i32.add'](at, size), rt.taggedConst(0));
+  const empty = rt.root('empty_fixed_array');
+  rt.store({ addr: at, offset: fieldOffset('JSObject', 'properties') }, T, empty);
+  rt.store({ addr: at, offset: fieldOffset('JSObject', 'elements') }, T, empty);
+  return rt.tagPointer(at);
+}
+
 /** `new F(...args)` when F is a non-builtin JSFunction constructor whose initial map exists and new.target is F: the
  * receiver allocated inline from the initial map (Construct's AllocateJSObjectFromMap), F's code called through
  * CallFunction with it, and the result an object F returned or the receiver; anything else `slow` (Construct). The

@@ -13,6 +13,9 @@
 //   anything else                not narrowed (block parameters join their incoming values)
 //   a site that bailed out       not narrowed: the profile's `bailouts` (S7, counted by a compiled run) name the guard's
 //                                site, the function key and the op's bytecode offset (`entry` for the parameters)
+//   a call                       its targets (CTK-JS-017 D3): up to MAX_TARGETS functions of the program, the most
+//                                frequent first, when the site is not megamorphic and every call it saw went to one of
+//                                them
 //
 // Only the functions worth it are narrowed: hot ones (invocations and back edges at least HOT), without an exception
 // handler (a guard splits a block, and the part before it would lose the handler edge; design-doc §5.9).
@@ -28,16 +31,19 @@ type V = AnyValue;
 
 /** the hotness (invocations and back edges of the training run) from which a function is speculated */
 export const HOT = 10;
+/** the most targets a call dispatches to directly (CTK-JS-017 D3): the inline caches' entries (whole.ts MAX_ENTRIES) */
+export const MAX_TARGETS = 4;
 
 export interface Narrowing {
   /** a narrower type for v than t, or t */
   narrow(v: V, t: NumType): NumType;
   /** the functions it may narrow values of */
   functions: Set<string>;
-  /** the one function of the program a call of one of them always called, by its apps/js name (S4's call-target
-   * guard: any closure of it) */
-  callTarget(call: V): string | null;
-  /** whether a call of one of them ran at least HOT times in training (S4: its direct call marked for inlining) */
+  /** the functions of the program a call (or a construction: D6) of one of them called, by their apps/js names, the
+   * most frequent first (CTK-JS-017 D3: the call compares its callee with each, any closure of it, and calls the one it
+   * is directly); null when the call went elsewhere too, or to more than MAX_TARGETS */
+  callTargets(call: V): string[] | null;
+  /** whether a call of one of them ran at least HOT times in training (CTK-JS-017 D4: its direct calls are inlined) */
   hotCall(call: V): boolean;
 }
 
@@ -134,17 +140,18 @@ export function profileNarrowing(module: ModuleOf<IgnIR>, match: ProfileMatch | 
     return fromKinds(s.results, t, v);
   };
   const byKey = new Map(module.fns.map(f => [f.meta.key as string, f.name]));
-  const callTarget = (c: V): string | null => {
+  const callTargets = (c: V): string[] | null => {
     const fp = profiles.get(c.fn?.name);
     const s = fp && feedbackOf(fp, c);
-    if (!s || failed.has(siteOf(c)) || s.kind !== 'call' || s.megamorphic || s.count === 0 || s.targets?.length !== 1) return null;
-    const t = s.targets[0]!;
-    return t.fn && t.count === s.count ? (byKey.get(t.fn) ?? null) : null;
+    if (!s || failed.has(siteOf(c)) || (s.kind !== 'call' && s.kind !== 'construct') || s.megamorphic || s.count === 0 || !s.targets?.length || s.targets.length > MAX_TARGETS) return null;
+    const names = s.targets.map(t => (t.fn ? byKey.get(t.fn) : undefined));
+    if (names.some(n => n === undefined) || s.targets.reduce((n, t) => n + t.count, 0) !== s.count) return null;
+    return names as string[];
   };
   const hotCall = (c: V): boolean => {
     const fp = profiles.get(c.fn?.name);
     const s = fp && feedbackOf(fp, c);
-    return !!s && s.kind === 'call' && s.count >= HOT;
+    return !!s && (s.kind === 'call' || s.kind === 'construct') && s.count >= HOT;
   };
-  return { narrow, functions, callTarget, hotCall };
+  return { narrow, functions, callTargets, hotCall };
 }

@@ -39,7 +39,9 @@ export const WHOLE = ['sum', 'fib', 'gcd', 'nested', 'overflow', 'bailouts', 'co
   // CTK-JS-016's: Number.prototype.toFixed, which React's server renderer of tools/bench-js's react-ssr calls
   'tofixed',
   // CTK-JS-015's double fields, elements kinds and string fast paths
-  'fieldreps', 'elementkinds', 'strfast'];
+  'fieldreps', 'elementkinds', 'strfast',
+  // CTK-JS-017's calls of several targets and calls inlined in tjs
+  'polycalls', 'virtual'];
 
 /** the number of files WHOLE is shared among, per engine (Wasm's files also run under TK_CHECKS, where a program costs
  * the most) */

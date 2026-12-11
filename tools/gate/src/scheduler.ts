@@ -406,7 +406,7 @@ export class Scheduler {
    * items make (a worker runs one batch at a time), nor than the cores the host may use now */
   private most(j: Job, h: HostState): number {
     const batches = j.batch ? Math.ceil(j.items.length / j.batch) : Infinity;
-    return Math.max(j.cores, Math.min(j.upTo ?? j.cores, batches, this.cap(h)));
+    return Math.max(j.cores, Math.min(j.upTo ?? j.cores, batches, this.cap(h), j.workersCeiling ?? Infinity));
   }
 
   /** a running job's grant changes: its charge and memory follow, and the executor is told (CTK-041 design §4.3) */
@@ -435,6 +435,9 @@ export class Scheduler {
       if (!this.policy.overcommit.enabled || h.paused || this.quiet.has(name) || this.preparing.has(name)) {
         for (const x of elastic)
           if (extras(x) > 0) {
+            // a grant under which its host came to CPU pressure is not granted again: it grows to one worker less
+            // (CTK-044: on bling a job measured while pinned grew to all 10 CPUs, paused the host, and did so again)
+            if (h.paused) x.workersCeiling = Math.max(x.cores, Math.min(x.workersCeiling ?? Infinity, (x.workers ?? x.cores) - 1));
             this.regrant(x, h, x.cores);
             this.note(now, 'job', `${x.id} back to ${x.cores} workers: ${h.paused ? 'CPU pressure' : 'a timed run'} on ${name}`);
           }

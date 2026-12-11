@@ -255,6 +255,8 @@ export interface Job {
   workers?: number;
   /** the most it was granted (the job database's `workers`: its measured use is divided by it) */
   workersMost?: number;
+  /** the most it may be granted again: one less than a grant under which its host came to CPU pressure (CTK-044) */
+  workersCeiling?: number;
   memoryHeavy?: boolean;
   state: JobState;
   /** the request it was made for */

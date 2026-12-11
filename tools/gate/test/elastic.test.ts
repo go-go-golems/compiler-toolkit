@@ -101,6 +101,26 @@ test('elastic: batches grow into what frees up and give extras back to a job tha
   assert.equal(tort.workers, 1);
 });
 
+test('elastic: a grant under which the host came to CPU pressure is not granted again; the job grows to one worker less (CTK-044)', () => {
+  // bling, 2026-12-11: test/apps/js grew to 10 workers as soon as the pause lifted, brought the gate's CPUs to 55-59 %
+  // run-queue wait, was taken back to 4, and grew to 10 again about a minute later
+  const d = new Driver([SMT]);
+  const GiB = 1024 * 1024;
+  d.sched.setSignals('uu', { cpuWait: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
+  d.submit({ demands: [demand('tests', 40, { upTo: 8, batch: 1, cores: 1 })] });
+  const j = d.running()[0]!;
+  assert.equal(j.workers, 4, "the host's 4 cores");
+  const cycle = (t: number) => {
+    d.sched.setSignals('uu', { cpuWait: 0.5, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, t);
+    d.tick();
+    assert.equal(j.workers, 1, 'pressure takes every extra back');
+    d.sched.setSignals('uu', { cpuWait: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, t + 10_000);
+    d.tick();
+    return j.workers;
+  };
+  assert.deepEqual([cycle(10_000), cycle(30_000), cycle(50_000), cycle(70_000)], [3, 2, 1, 1]);
+});
+
 test("elastic: a continuation's most workers are its own, not those of the job it replaces", () => {
   const d = new Driver([SMT]);
   const GiB = 1024 * 1024;

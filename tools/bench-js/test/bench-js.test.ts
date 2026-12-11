@@ -157,7 +157,7 @@ test("check: the kernel fib and the startup program on every build print node's 
   const work = mkdtempSync(join(tmpdir(), 'ctk-bench-js-'));
   try {
     const o = parseArgs(['check', '--workloads', 'fib', '--work', work, '--builds', Object.keys(JS_BUILDS).join(',')]);
-    const r = await runAll(o, buildJs(o.work, o.workloads, o.builds, true, () => {}));
+    const r = await runAll(o, buildJs(o.work, o.workloads, o.builds, true));
     assert.deepEqual(r.cells.filter(c => !c.ok).map(c => `${c.workload} ${c.build}: ${c.error ?? c.checksum}`), []);
     assert.equal(r.cells.length, 2 * Object.keys(JS_BUILDS).length);
     // the profiled builds: compiled with the profile of fib at its train n, which a training run wrote

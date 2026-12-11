@@ -1,0 +1,242 @@
+---
+Title: bench-js-programs out of memory on main — diary
+Ticket: CTK-JS-016
+Status: active
+Topics:
+    - javascript
+    - benchmarks
+    - gate
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "The fix of bench-js-programs running out of heap on origin/main (r3628): cause, measurements, fix, verdict."
+LastUpdated: 2026-12-11T00:00:00-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# bench-js-programs out of memory on main — diary
+
+Worktree `compiler-toolkit-wt/js-016-oom`, branch `ctk-js-016/programs-oom` from origin/main 80a7cd2. Scratch:
+`/tmp/claude-1000/s/311601399593/scratchpad` (below: `$S`). Chronological, oldest first.
+
+## Step 0 — the request
+
+The coordinator's brief, verbatim (its evidence and task sections):
+
+> Fix a failure on compiler-toolkit's main: the gate suite `bench-js-programs` runs out of memory on origin/main's own
+> tree. Small, focused fix; open a PR.
+>
+> ## Evidence
+> Gate request r3628 (origin/main's tree, after PR #60 CTK-JS-016 and #61 CTK-JS-015 were merged): `bench-js-programs`
+> on x64 (uu) and arm64 (bling), all 88 items "did not report: killed by SIGABRT: FATAL ERROR: Ineffective
+> mark-compacts near heap limit Allocation failed - JavaScript heap out of memory". The command was `node
+> --conditions=ctk-source --stack-size=4000 tools/bench-js/bench.ts check --workloads programs --work <dir>`. The check
+> builds all 11 real programs (Octane, acorn-parse, semver-many, picomatch-many, cookie-many, react-ssr, …) in one node
+> process and exhausts its default heap (~4 GB). It passed for PR #60 (r3552), so #61's bigger generated code probably
+> pushed it over. See `npm run gate -- log r3628` and `npm run gate -- ledger r3628`. CTK-JS-017's build agents hit the
+> same OOM in their timing runs and worked around it by splitting runs.
+>
+> ## What to do
+> - Find what holds memory: whether it's one program's build or memory kept across programs (modules, caches,
+>   profiles, compiled images retained after a program is done). Measure peak heap per program on the laptop
+>   (`--trace-gc`, `process.memoryUsage()`, or `/usr/bin/time -v`), with at most `-j4`.
+> - Fix it at the cause, the cleanest way: free each program's data before the next one, or build each program in a
+>   child process (which also bounds a single program's peak). Raising `--max-old-space-size` alone is a last resort;
+>   if you use it, say why. Timing runs (`bench.ts` timing paths) share the build: make sure they get the same fix.
+> - The user's rules: "we can break any backwards compatibility that would make the design more elegant / streamlined
+>   / composable / consistent"; "minimize test burden … tests really should be focused on the work at hand". So: run
+>   the check locally on the laptop for the programs (or the biggest ones), then one gate checkpoint narrowed to
+>   `--suites bench-js-programs,test/tools/bench-js` with `--base origin/main`. It runs on x86-64 and arm64; it must
+>   pass on both. Use `--detach` and `wait`.
+
+## Step 1 — the failure
+
+`npm run gate -- ledger r3628`:
+
+```
+ledger: 176 required items: 0 passed, 0 known failures (suites that allow them), 176 error; 0 recommended or diagnostic
+  bench-js-programs @x64: did not report (88 items): killed by SIGABRT: FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory  [j3629]
+  bench-js-programs @arm64: did not report (88 items): killed by SIGABRT: FATAL ERROR: …  [j3630]
+```
+
+`npm run gate -- log r3628 --job j3629`: the build got through startup, richards, deltablue, navier-stokes, splay and
+crypto, recorded acorn-parse's training run, and died in acorn-parse's build at 4 GB:
+
+```
+train: js/acorn-parse N2-INPUTreact.production: recorded in 18138 ms, 204 functions
+[1178431:0x7e14000]   550999 ms: Mark-Compact (reduce) 4060.7 (4090.2) -> 4014.4 (4058.2) MB, …
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+```
+
+## Step 2 — is it retention across programs, or one program?
+
+`npm ci` in the worktree, then a scratch probe (`tools/bench-js/mem-probe.ts`, not committed): `buildJs` for each
+program in turn in one process, every build, check sizes; after each program a forced `gc()`, then `heapUsed` and the
+max RSS so far.
+
+```
+node --conditions=ctk-source --stack-size=4000 --expose-gc tools/bench-js/mem-probe.ts $S/work
+MEM richards: retained heapUsed 62 MB rss 2613 MB maxRSS 2716 MB (64602 ms)
+MEM deltablue: retained heapUsed 61 MB rss 2678 MB maxRSS 2751 MB (87599 ms)
+MEM navier-stokes: retained heapUsed 62 MB rss 2701 MB maxRSS 2824 MB (125156 ms)
+MEM splay: retained heapUsed 64 MB rss 2701 MB maxRSS 2824 MB (82779 ms)
+MEM crypto: retained heapUsed 100 MB rss 3426 MB maxRSS 3668 MB (247765 ms)
+train: js/acorn-parse N2-INPUTreact.production: recorded in … ms, 204 functions
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+EXIT 134
+```
+
+Nothing is kept across programs (60-100 MB after each). acorn-parse alone, in a fresh process, fails the same way:
+
+```
+/usr/bin/time -v node … --expose-gc tools/bench-js/mem-probe.ts $S/work-acorn acorn-parse
+[923595:0x1849f000]   256572 ms: Mark-Compact (reduce) 4072.4 (4124.3) -> 3960.4 (4021.7) MB, …
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+	Maximum resident set size (kbytes): 4444112
+EXIT 134
+```
+
+So a child process per program would not have fixed it: one program's build needs more than the 4 GB heap.
+
+## Step 3 — which stage of acorn-parse's build
+
+`buildJs` instrumented (scratch, reverted): a forced `gc()` and `heapUsed` at each stage, default heap:
+
+```
+STAGE acorn-parse plain start: heapUsed 25 MB
+STAGE acorn-parse plain translated: heapUsed 46 MB
+STAGE acorn-parse plain compileWhole done: heapUsed 848 MB
+STAGE acorn-parse plain ours done: heapUsed 1578 MB
+STAGE acorn-parse plain ours-wasm done: heapUsed 1579 MB
+STAGE acorn-parse pgo start: heapUsed 1578 MB
+STAGE acorn-parse pgo translated: heapUsed 1600 MB
+STAGE acorn-parse pgo compileWhole done: heapUsed 1125 MB
+FATAL ERROR: Ineffective mark-compacts near heap limit …
+```
+
+Two findings. (1) At "pgo start" the unprofiled compile's program and its optimized functions (1578 MB) are still
+live, after a forced gc: the loop body's `p` stays in the function's frame (an Ignition register) until the next
+iteration overwrites it, so the profiled `compileWhole` runs on top of the previous one's 1.5 GB. (2) The profiled
+native build (`ours-pgo`) dies by itself, in `buildNative`.
+
+Its stages, one at a time (scratch `tools/bench-js/mem-stages.ts`: forced gc and `heapUsed` after each; the module
+dropped after compileWhole; 16 GB heap so it finishes):
+
+```
+node … --expose-gc --max-old-space-size=16000 tools/bench-js/mem-stages.ts $W acorn-parse-N1-INPUTacorn acorn-parse-N2-INPUTreact.production.profile.json pgo
+LIVE start: 17 MB
+LIVE translated: 42 MB
+LIVE compileWhole (module dropped): 1097 MB
+LIVE clone of p.ir: 1784 MB
+LIVE optimizeMid of the clone: 1993 MB
+LIVE backend clone: 2616 MB
+LIVE compileMid done (asm 26 MB): 2883 MB
+```
+
+What `buildNative` keeps live while the backend runs: the whole `WholeProgram` (≈ 1.1 GB: its unoptimized `ir`
+≈ 690 MB, and ≈ 400 MB of compileWhole's intermediates: the ign module, the TJS IR, the image, which no build reads),
+engines.ts's optimized copy (`optimizedOnce`, ≈ 900 MB), compileNative's own copy (≈ 620 MB) and the backend's working
+set (machine IR, …) on top: past 4 GB. CTK-JS-015 (#61) made the code bigger (inline double and string paths), which
+took acorn-parse's profiled build over.
+
+## Step 4 — the fix
+
+Keep only what the builds read, and nothing past one compile:
+
+- `apps/js/src/engines.ts`: `buildNative` and `buildWasm` take `BuildInput = Pick<WholeProgram, 'ir' | 'shell'>`
+  (all they ever read), exported as a type.
+- `tools/bench-js/js.ts`: `compileWholeFor` compiles whole and returns `{ ir, shell }` and the log note: the rest of
+  compileWhole's result dies with its frame. `compileBuilds` runs mid's optimizer once, in place on those functions
+  (no unoptimized copy beside the optimized one), then each build with `optimize: false`, and writes the compile
+  records (`optimizeMid` now measured there, once per compile, as before). Both are functions so that nothing of one
+  compile is live during the next (finding 1). `build`, `run` (and so the timing runs, `uu.sh`: `build` then `run
+  --no-build`) and `check` all build through `buildJs`, so all get it.
+
+With step 4 only, acorn-parse in one process at node's default heap (`--trace-gc`, the largest heap after a
+mark-compact; `/usr/bin/time -v`):
+
+```
+build: js/acorn-parse N1-INPUTacorn: captured in 1121 ms, compiled whole in 77312 ms (229 functions), compiled whole with the profile of N2-INPUTreact.production in 139295 ms (…)
+MEM acorn-parse: retained heapUsed 71 MB rss 3117 MB maxRSS 4044 MB (247986 ms)
+largest heap after a mark-compact: 3362.7 MB (from 3651.7)
+```
+
+It passes, but with 3.4 GB live at a 4 GB limit: no room.
+
+## Step 5 — the coordinator's input: Track C's peaks
+
+The coordinator, mid-task: CTK-JS-017 Track C (inlining in tjs, not merged) measured single-program peaks of
+profiled native builds on the laptop: crypto 4.0 GB, react-ssr 3.7 GB, deltablue 3.2 GB, splay 2.9 GB; "Design the
+fix so it holds after Track C lands, and say in the PR what limit you chose and why."
+
+So step 4's reduction is not enough by itself. Added: `buildJs` builds each workload in a node process of its own
+(`buildWorkload`, js.ts run with the job as its argument; its lines on standard error) with
+`--max-old-space-size=8192` (`BUILD_HEAP_MB`). 8 GB: twice the largest single-program peak measured (Track C's
+4.0 GB, before step 4's reduction); a ceiling, not a reservation (uu has 62 GB, bling 128 GB; one build process per
+bench.ts). The child also gives the memory back to the system after each program (RSS stayed at 2.7-3.4 GB in one
+process after forced gc's). `buildJs` lost its `log` parameter (the children write their own lines).
+
+Before and after on the same footing, acorn-parse in one process with an 8 GB heap (`--trace-gc`, the three largest
+heaps after a mark-compact; scratch probes, the old js.ts copied aside):
+
+```
+before (main's js.ts):  4124.7 MB (from 5566.9), 3121.5, 3113.7   max RSS 6137240 kB
+after  (buildWorkload): 3368.7 MB (from 4704.4), 1868.8, 1439.1   max RSS 5950696 kB
+```
+
+At node's default heap: before, dies (4006 MB live after mark-compact); after, passes (3363 MB).
+
+`cd tools/bench-js && npm test`: `pass 6`, `fail 0` (the fib check end to end on every build, through the children).
+
+## Step 6 — the whole check locally: a second failure behind the first
+
+```
+/usr/bin/time -v node --conditions=ctk-source --stack-size=4000 tools/bench-js/bench.ts check --workloads programs --work $S/work-check
+build: js/startup 0: …
+build: js/richards …  deltablue …  navier-stokes …  splay …  crypto …
+build: js/acorn-parse N1-INPUTacorn: captured in 780 ms, compiled whole in 56038 ms (229 functions), compiled whole with the profile of N2-INPUTreact.production …
+build: js/react-ssr N1-R20-SEED12345: …
+train: js/semver-many N1-K50-SEED70: recorded in 9793 ms, 58 functions
+file:///…/packages/backend/src/x64/module.ts:249
+    text.push(...(tail ? body : [...pre, ...body, ...post]));
+         ^
+RangeError: Maximum call stack size exceeded
+    at …/packages/backend/src/x64/module.ts:249:10
+    at Array.forEach (<anonymous>)
+    at emitModule (…/packages/backend/src/x64/module.ts:230:11)
+    …
+Error: js/semver-many: its build failed (exit 1; its error is above)
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:40.32
+	Maximum resident set size (kbytes): 6035376
+EXIT 1
+```
+
+acorn-parse and react-ssr build now. semver-many's native build overflows the stack in the x86-64 emitter: a function's
+body spread into `push`'s arguments, more lines than the stack holds (its profiled build's assembly is 909228 lines).
+On main too, not something the child process brought: main's js.ts (copied aside) on semver-many alone, one process,
+same flags:
+
+```
+node --conditions=ctk-source --stack-size=4000 --expose-gc tools/bench-js/mem-probe-old.ts $S/work-old-semver semver-many
+RangeError: Maximum call stack size exceeded
+    at emitModule (…/packages/backend/src/x64/module.ts:230:11)
+```
+
+r3628 never got there (it died in acorn-parse first). Fix: `packages/backend/src/{x64,a64}/module.ts` push a
+function's lines one at a time (AArch64's emitter had the same spread). The three programs after react-ssr:
+
+```
+node --conditions=ctk-source --stack-size=4000 tools/bench-js/bench.ts check --workloads semver-many,picomatch-many,cookie-many --work $S/work-check2
+build: js/semver-many N1-K50-SEED7: captured in 404 ms, compiled whole in 29673 ms (58 functions), compiled whole with the profile of N1-K50-SEED70 in 64723 ms (…)
+build: js/picomatch-many N1-K300-SEED11: …
+build: js/cookie-many N1-K300-SEED3: …
+check: 32 of 32 cells print node's output (4 workloads × 8 builds)
+	Maximum resident set size (kbytes): 6109068
+EXIT 0
+```
+
+The gate runs all of them with their outputs; packages/backend's tests join the narrowed checkpoint since its source
+changed.

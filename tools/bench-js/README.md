@@ -49,6 +49,10 @@ own geometric mean.
 
 ## Compile time
 
+`build`, `run` and `check` build each workload in a node process of its own, with an 8 GB heap (js.ts's
+`BUILD_HEAP_MB`; node's default, about 4 GB, is less than a real program's profiled native build has needed). Within
+it, a compile keeps only what its builds read: the functions, optimized once in place, and the shell.
+
 Each compiled build's compile is recorded when it is built (`<build file>.compile.json`): `compileWhole`, then
 `optimizeMid` and the backend's stages (legalize … select, allocate, emit) and `cc`, and the binary's bytes; `run`
 puts it in the cell's `detail.compile` and a table of the report. `bench.ts compile-time` measures the native compile in

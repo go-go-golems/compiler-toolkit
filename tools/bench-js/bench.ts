@@ -233,7 +233,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   switch (o.cmd) {
     case 'build':
-      buildJs(o.work, o.workloads, o.builds, false, log, { trainN: o.trainN });
+      buildJs(o.work, o.workloads, o.builds, false, { trainN: o.trainN });
       return 0;
     case 'train':
       node22(true);
@@ -244,7 +244,7 @@ async function main(argv: readonly string[]): Promise<number> {
       return 0;
     case 'run':
     case 'check': {
-      const tools = o.build ? buildJs(o.work, o.workloads, o.builds, o.cmd === 'check', log, { trainN: o.trainN }) : jsTools();
+      const tools = o.build ? buildJs(o.work, o.workloads, o.builds, o.cmd === 'check', { trainN: o.trainN }) : jsTools();
       const r = await runAll(o, tools);
       const bad = r.cells.filter(c => !c.ok);
       if (o.cmd === 'run') {

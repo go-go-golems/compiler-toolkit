@@ -34,10 +34,15 @@ interface Wasm {
 
 const utf8 = (latin1: string): string => new TextDecoder().decode(Uint8Array.from(latin1, c => c.charCodeAt(0)));
 
+/** what a build takes of a whole program: its functions and the Wasm module around them. A caller that keeps only
+ * these lets the rest of compileWhole's result go before the backend runs (tools/bench-js: the ign module, the TJS IR
+ * and the image are hundreds of MB for a real program) */
+export type BuildInput = Pick<WholeProgram, 'ir' | 'shell'>;
+
 /** each program's functions after mid's optimizer, made once for all the engines it runs on (CTK-JS-014: the
  * optimizer was the largest part of a whole-program test, and ran once per engine), and the optimizer's time (ms) */
-const OPTIMIZED = new WeakMap<WholeProgram, { ir: WholeProgram['ir']; ms: number }>();
-function optimizedOnce(p: WholeProgram): { ir: WholeProgram['ir']; ms: number } {
+const OPTIMIZED = new WeakMap<BuildInput, { ir: WholeProgram['ir']; ms: number }>();
+function optimizedOnce(p: BuildInput): { ir: WholeProgram['ir']; ms: number } {
   let o = OPTIMIZED.get(p);
   if (!o) {
     const t0 = performance.now();
@@ -49,7 +54,7 @@ function optimizedOnce(p: WholeProgram): { ir: WholeProgram['ir']; ms: number } 
   return o;
 }
 /** the program's functions an engine takes (in place: a copy), after mid's optimizer unless `optimize` is false */
-const irFor = (p: WholeProgram, optimize: boolean): WholeProgram['ir'] => (optimize ? optimizedOnce(p).ir : p.ir).clone();
+const irFor = (p: BuildInput, optimize: boolean): WholeProgram['ir'] => (optimize ? optimizedOnce(p).ir : p.ir).clone();
 
 /** what a build took, in ms per stage: `optimizeMid` (the program's one run of mid's optimizer, whichever build made
  * it), then the backend's stages (the native backend's legalize … select, allocate, emit, and `cc`; the Wasm
@@ -61,7 +66,7 @@ export type BuildTimes = Record<string, number>;
  * is false), then the native backend (this machine's target) and cc, into the shared object `so`. runWhole's native
  * engine and tools/bench-js's native builds are this one build. `dir` holds the runtime it links with.
  */
-export function buildNative(p: WholeProgram, so: string, opts: { optimize?: boolean; dir?: string } = {}): { times: BuildTimes; stats: FunctionStats[] } {
+export function buildNative(p: BuildInput, so: string, opts: { optimize?: boolean; dir?: string } = {}): { times: BuildTimes; stats: FunctionStats[] } {
   const optimize = opts.optimize !== false;
   const o = optimize ? optimizedOnce(p) : null;
   // compileNative copies the functions it is given
@@ -71,7 +76,7 @@ export function buildNative(p: WholeProgram, so: string, opts: { optimize?: bool
 
 /** A whole program as a Wasm module (its bytes), after mid's optimizer as buildNative's; runWhole's Wasm engine and
  * tools/bench-js's Wasm builds */
-export function buildWasm(p: WholeProgram, opts: { optimize?: boolean } = {}): { bytes: Uint8Array; times: BuildTimes } {
+export function buildWasm(p: BuildInput, opts: { optimize?: boolean } = {}): { bytes: Uint8Array; times: BuildTimes } {
   const optimize = opts.optimize !== false;
   const o = optimize ? optimizedOnce(p) : null;
   const t0 = performance.now();

@@ -11,6 +11,8 @@ import { WASI_LIBC } from '#gate/lib.ts';
  * tools/bench-js's (the JS benchmarks, CTK-JS-008; `tools/bench-js/uu.sh LABEL …`), whose command line has the same shape;
  * `bench-js compile-time …` times the native compile itself on the timing CPU instead (CTK-JS-016: bench.ts compile-time,
  * no build before it) */
+// the bench process's heap is 16 GB: one `build` of the real programs passes node's default (acorn-parse's profiled
+// compile, CTK-JS-017 Track C)
 // builds and program runs in the job's own work directory (removed when the job ends), not the tree's
 // tools/bench/out: two timed runs of the same tree may run at once, one on each timing CPU (CTK-042, PR #42 review)
 const TIMED = `set -euo pipefail
@@ -18,7 +20,7 @@ label=$1 commit=$2 work=$3/bench; shift 3
 runner=tools/bench/bench.ts
 if [ "\${1:-}" = bench-js ]; then runner=tools/bench-js/bench.ts; shift; fi
 res=$HOME/ctk-uu/results/$label
-n="node --conditions=ctk-source --stack-size=4000"
+n="node --conditions=ctk-source --stack-size=4000 --max-old-space-size=16384"
 if [ "$runner" = tools/bench-js/bench.ts ] && [ "\${1:-}" = compile-time ]; then shift
   CTK_COMMIT=$commit CTK_GATED_TIMING=1 exec bash tools/uu/timed.sh "$res" $n $runner compile-time --work "$work" --label "$label" --out "$res.json" "$@"
 fi

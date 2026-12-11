@@ -276,3 +276,39 @@ or memory:
 
 merge-day's checkpoints are slower: its 35 tests take lent cores back from checkpoint jobs, which then run their
 remaining items again. The simulation has no elastic jobs and no measured charges, so it shows only the lending.
+
+merge-day, by request (scripts' trace of `sched.log` and `sim.runs`): 17 starts in lent cores, 2 of them stopped by
+tests (1.1 min of work lost); checkpoints before → after: bo 3.10 → 3.10, ada 2.40 → 2.40, cy 3.26 → 2.93, bo
+3.12 → 3.05, ada 4.08 → 2.56, dax 7.05 → 12.58. dax's request is two 7-minute zstd jobs: one started at once in lent
+cores, the other waited 6.7 min "waiting for 2 cores on uu, free in about 22 s" behind work that took the cores freed
+meanwhile (its one preemption request had been spent: `preemptAsked` is asked once per job). Before, both started
+together.
+
+## Step 7 — the narrowed checkpoint, the pull request
+
+```text
+$ npm run gate -- checkpoint --base 7238e1e --suites test/tools/gate,typecheck/tools/gate --also test/apps/wasm --arch x64 --detach
+checkpoint ctk-044/gate-throughput for gate-044 on tree a5aa6479f8d5449c (HEAD 98a5797 + changes): 3 demands, 3 items before listing
+  required    test/tools/gate                     x64
+  required    typecheck/tools/gate                x64
+  required    test/apps/wasm                      x64
+  --arch x64 leaves out test/apps/wasm @arm64
+  the server runs gate code 783920a009b1; this tree's tools/gate is 2ac74053558b: its scheduler and executors are not this tree's
+uu: copied 3643 files of tree a5aa6479f8d5449c in 9.8 s
+submitted r4105: checkpoint ctk-044/gate-throughput: 94 items, expected about 10 min (measured times)
+$ npm run gate -- wait r4105
+PASS  checkpoint ctk-044/gate-throughput (r4105) on tree a5aa6479f8d5449c after 3:13: 94 items, 94 run, 0 shared, 0 already proven
+  narrowed to --suites test/tools/gate,typecheck/tools/gate on x64: part of checkpoint's plan
+pass  test/tools/gate @x64                 uu        checks-off 278 (5 skipped)
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  test/apps/wasm @x64                  uu        checks-on 288 (2 skipped), checks-off 288 (2 skipped)
+```
+
+`test/apps/wasm` (the cheapest suite on both architectures) shows `--arch`: its arm64 half was left out, and the tree was
+copied to uu only. While it ran, `hosts` listed bling with "0 charged" and none of its jobs. (That `hosts` was printed by
+this client against the old server, which still sends the host's PSI as `pressure`: the new label "CPU wait" was the
+old figure until the deploy.) The tree's tools/gate is 98a5797's; later commits change only ttmp/.
+
+PR #71: https://github.com/go-go-golems/compiler-toolkit/pull/71. CI run 48893139465 queued.
+
+The deploy waits for a quiet gate: at 17:53 `status --all` listed CTK-JS-018's checkpoints r4068 and r4089 active.

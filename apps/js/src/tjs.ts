@@ -364,14 +364,18 @@ const unboxed = tk.fragment('tjs-unboxed').define(ir => {
   ir.op('load_context_slot', { args: 1, attrs: { depth: 'int', slot: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });
   // a direct call of a function this program compiles: (closure, receiver, its declared parameters), each at the
   // callee's representation; its result at the callee's (`rep`)
+  // `hot`: a call a profile saw run often, which tjs inlines (CTK-JS-017 D4, inline.ts)
   ir.op('call_direct', {
     args: '*',
-    attrs: { target: 'str', rep: 'str' },
+    attrs: { target: 'str', rep: 'str', hot: 'int' },
     effect: 'call',
     rep: (v: AnyValue) => v.attrs.rep as Rep,
     eval: notEvaluable,
-    format: (v: AnyValue) => `call_direct ${v.attrs.target} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')} -> ${v.attrs.rep}`,
+    format: (v: AnyValue) => `call_direct ${v.attrs.target} ${(v.args as AnyValue[]).map(x => x.ref).join(', ')} -> ${v.attrs.rep}${v.attrs.hot ? ' hot' : ''}`,
   });
+  // whether a value is a closure of the function `target` (any closure of it: they share its code): a call's dispatch
+  // on its profiled targets (CTK-JS-017 D3)
+  ir.op('closure_is', { args: 1, attrs: { target: 'str' }, rep: 'bit', eval: notEvaluable, format: (v: AnyValue) => `closure_is ${v.attrs.target} ${(v.args as AnyValue[])[0].ref}` });
 });
 
 /** the guards of speculated code (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9): a value narrowed by a profile, converted
@@ -392,8 +396,8 @@ const guards = tk.fragment('tjs-guards').define(ir => {
   ir.op('untag_int32', { args: 2, effect: 'deopt', rep: 'int32', eval: ([x, s]: unknown[]) => (typeof x === 'number' && isInt32(x) && !Object.is(x, -0) ? x : fail(s, 'overflow')) });
   /** a tagged value to a double: a Smi or a HeapNumber, else a bailout */
   ir.op('untag_float64', { args: 2, effect: 'deopt', rep: 'float64', eval: ([x, s]: unknown[]) => (typeof x === 'number' ? x : fail(s, 'overflow')) });
-  /** a call-target guard: the callee is a closure of the function `target`, else a bailout */
-  ir.op('check_closure', { args: 2, attrs: { target: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_closure ${v.attrs.target} ${(v.args as AnyValue[])[0].ref}, state=${(v.args as AnyValue[])[1].ref}` });
+  /** a tagged value to a bit: true or false, else a bailout (a call's generic fallback, CTK-JS-017 D3) */
+  ir.op('untag_bit', { args: 2, effect: 'deopt', rep: 'bit', eval: ([x, s]: unknown[]) => (typeof x === 'boolean' ? x : fail(s, 'overflow')) });
   /** a double to an int32 when it is one (not -0), else a bailout */
   ir.op('checked_float64_to_int32', { args: 2, effect: 'deopt', rep: 'int32', eval: ([x, s]: unknown[]) => (isInt32(x as number) && !Object.is(x, -0) ? (x as number) : fail(s, 'overflow')) });
 });

@@ -15,7 +15,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, HOT_CALL, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
@@ -115,7 +115,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const T0 = numberTypes(module, skip);
   const dynamicKeys = keyedReads(module, T0);
   const narrowing = profile ? profileNarrowing(module, profile) : null;
-  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall }) : T0;
+  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTargets: narrowing.callTargets, hotCall: narrowing.hotCall }) : T0;
   return { ...translateAll(module, T0, profile, T1, ics), dynamicKeys };
 }
 
@@ -564,7 +564,20 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       if (from === 'float64' && rep === 'int32') return b.checked_float64_to_int32(x, state);
       if (from === 'tagged' && rep === 'int32') return b.untag_int32(x, state);
       if (from === 'tagged' && rep === 'float64') return b.untag_float64(x, state);
+      if (from === 'tagged' && rep === 'bit') return b.untag_bit(x, state);
       throw new Error(`${f.name}: no guard from ${from} to ${rep}`);
+    };
+    /** the direct call of a function of the program (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments
+     * at its parameters' representations (undefined for a missing one, an extra one dropped), or its uniform entry,
+     * called directly; a call the profile saw run often, in the speculative region, is one tjs inlines (CTK-JS-017 D4) */
+    const callDirect = (v: V, target: string): V => {
+      const [x, y] = v.args as V[];
+      const args = v.args.slice(2) as V[];
+      const hot = !generic && T.hotCalls.has(v) ? 1 : 0;
+      if (!T.direct.has(target)) return b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged', hot });
+      const ps = T.params.get(target)!.map(repOf);
+      const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
+      return b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!), hot });
     };
     const translateOp = (v: V): void => {
       const k = v.kind;
@@ -689,25 +702,35 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const values = known.work === 'f64.sqrt' ? [f64(args[0]!)] : args.map((_, i) => a(i + 2));
         set(b.known_call(a(0), a(1), ...values, { work: known.work }));
       }
-      else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v)))) {
-        // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
-        // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly.
-        // A callee a profile saw (CTK-JS-014, S4) is guarded first: a closure of that function, else a bailout before
-        // the call
-        const known = T.callees.get(v);
-        const target = known ?? T.guardedCallees.get(v)!;
-        // a call the profile saw run often, in the speculative region: a hint for mid's inliner (S4)
-        const hint = (c: V): V => {
-          if (!generic && T.hotCalls.has(v)) HOT_CALL.set(c, true);
-          return c;
-        };
-        if (!known) b.check_closure(tagged(x), bailoutState(null), { target });
-        const args = v.args.slice(2) as V[];
-        if (T.direct.has(target)) {
-          const ps = T.params.get(target)!.map(repOf);
-          const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
-          set(hint(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) })));
-        } else set(hint(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' })));
+      else if (k === 'call' && T.callees.has(v)) set(callDirect(v, T.callees.get(v)!));
+      else if (k === 'call' && !generic && T.guardedCallees.has(v)) {
+        // the functions a profile saw the call call (CTK-JS-017 D3): the callee compared with each one's closures and
+        // that one called directly; none of them, the generic call, in a cold block. The results join at the
+        // representation of their types' join; the fallback's tagged result is guarded to it (a bailout after the call,
+        // which the call does not run again)
+        const rep = repOf(ty);
+        const join = b.block('called') as Block;
+        const [r] = b.params(join, 1) as V[];
+        ARG_REP.set(r, rep);
+        const callee = tagged(x);
+        for (const target of T.guardedCallees.get(v)!) {
+          const arm = b.block('call_target') as Block;
+          const next = b.block('not_target') as Block;
+          b.br(b.closure_is(callee, { target }), arm.to(), next.to());
+          b.at(arm);
+          const c = callDirect(v, target);
+          b.jump(join.to(convert(c, rep, isNum(ty))));
+          b.at(next);
+        }
+        COLD.set(b.current as Block, true);
+        let c = b.call_js(...(v.args as V[]).map(tagged));
+        if (rep !== 'tagged') {
+          out.set(v, c);
+          c = guard(c, ty, bailoutState(v));
+        }
+        b.jump(join.to(c));
+        b.at(join);
+        out.set(v, r);
       } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
       // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
       // map)
@@ -1247,7 +1270,6 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const args = (v.args as V[]).map(of);
         if (w.fns.get(target)!.meta.direct) {
           r = rt.call(directName(target), ...args);
-          if (HOT_CALL.has(v)) HOT_CALL.set(r, true);
           guard(v.rep === 'tagged' ? threwTagged(r) : rt.hasPending());
         } else {
           const [callee, receiver, ...rest] = args;
@@ -1257,7 +1279,14 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       }
       // ---- guards (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9)
       else if (k === 'bailout_state') continue;
-      else if (k === 'check_closure') bailIf(b['i32.eqz'](rt.call('IsClosureOf', a(0), rt.taggedConst(w.sfiOf(v.attrs.target as string)))), v.args[1] as V);
+      else if (k === 'closure_is') r = rt.call('IsClosureOf', a(0), rt.taggedConst(w.sfiOf(v.attrs.target as string)));
+      else if (k === 'untag_bit') {
+        // true or false, else a bailout
+        const x = a(0);
+        const t = rt.compareTagged('eq', x, rt.oddball('true'));
+        bailIf(b['i32.eqz'](b['i32.or'](t, rt.compareTagged('eq', x, rt.oddball('false')))), v.args[1] as V);
+        r = t;
+      }
       else if (k in ARITH) {
         const [x, y] = (v.args as V[]).slice(0, ARITH[k].arity).map(of);
         const state = v.args[ARITH[k].arity] as V;

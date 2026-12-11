@@ -209,6 +209,16 @@ copy), and inlines polymorphic calls (`polymorphic_inlining`, :1187).
 A failed target compare no longer bails out: it takes the local generic call, as an IC miss is local (CTK-JS-007,
 principle 2). Monomorphic calls use the same op with one target.
 
+*As built (C2):* the dispatch is tjs control flow, not one op: per target a `closure_is(callee) {target}` (a bit,
+lowered as `IsClosureOf` with the target's SharedFunctionInfo) branches to an arm with that target's `call_direct`;
+the last compare's false edge goes to a cold block with `call_js`; the arms and the fallback jump to a join block whose
+parameter is the call's value at the join's representation. The fallback's tagged value is guarded to it by
+`untag_int32`, `untag_float64` or the new `untag_bit` (true or false), whose bailout state is after the call (its site
+is the call's: a failure counted by S7 makes `callTargets` give null there next time). Being plain tjs, the arms'
+`call_direct` ops are what D4 inlines, with nothing to undo. `check_closure` is gone. A site qualifies when it is not
+megamorphic, saw at most four targets, every one a function of the program, and every call it counted went to one of
+them (`narrow.ts` `callTargets`); a closed target is dropped from the list (a stale profile).
+
 **D4. Inlining of hot calls in tjs, measured in bytecode.** Before lowering, `speculateWhole` inlines the arms of
 `call_targets` and the direct calls whose profile count is at least `HOT` (10):
 

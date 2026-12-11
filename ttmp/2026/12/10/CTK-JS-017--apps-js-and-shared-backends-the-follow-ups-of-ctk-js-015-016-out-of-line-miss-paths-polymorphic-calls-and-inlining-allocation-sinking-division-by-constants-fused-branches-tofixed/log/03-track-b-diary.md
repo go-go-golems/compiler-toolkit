@@ -163,3 +163,163 @@ compiler (3b0b671 = 80a7cd2's code), queued for hours of uu's one timing CPU:
 Their "before" is mine (the same code), so I cancelled r3571 and r3573 rather than queue duplicates: the before
 numbers of this track are track A's C runs and track C's JS runs, read from their worktrees' `sources/` when they land.
 My "after" runs use the same options.
+
+## Step 7 — B3: the timing after, submitted; the checkpoint
+
+On 8bfb12c (B1, B2, the design and the diary; pushed to `origin/ctk-js-017/track-b`):
+
+- uu: `tools/bench-js/uu.sh ctk-js-017b-uu-js-after --rounds 5 --builds node,ours,ours-pgo` → r3579;
+  `tools/bench/uu.sh ctk-js-017b-uu-c-after --workloads kernels,programs --builds clang,ours,ctkc --rounds 3` → r3581
+  (track A's js017a-c-before options).
+- bling: `ttmp/2026/12/09/CTK-JS-008*/scripts/01-bling-bench-detached.sh start . js017b-js ctk-js-017b-bling-js-after
+  --rounds 3 --builds node,ours,ours-pgo --workloads kernels,richards,deltablue,navier-stokes,splay,crypto` (pid
+  3425084; track A's js017a-bling-before-k options) and `ttmp/2026/12/06/CTK-015*/scripts/24-bling-bench-detached.sh
+  start . js017b-c ctk-js-017b-bling-c-after --workloads kernels,programs --builds clang,ours,ctkc --rounds 3` (pid
+  3426087; track A's js017a-bling-c-before options).
+
+The checkpoint: `npm run gate -- plan checkpoint --base origin/main` selected 32 demands (the workspaces' tests and
+type-checks, ladder/js, spec/native, bench, bench-js, bench-js-programs, stress/js-gc, realworld doom/lua/sqlite/zstd
+natively, arm64 for the suites that run there). Narrowed as the brief says: real-world C to lua and sqlite, and two C
+corpora added because a branch rewrite is exactly what they catch:
+
+    npm run gate -- checkpoint --base origin/main \
+      --suites 'test/*,typecheck/*,ladder/js,spec/native,bench,bench-js,bench-js-programs,stress/js-gc,realworld/lua/native,realworld/sqlite/native' \
+      --also corpus/torture/native,corpus/c-testsuite/native --detach
+    → submitted r3585: checkpoint ctk-js-017/track-b: 3805 items, expected about 1 h 45 min
+
+`--arch x64` does not narrow a verdict event (plan.ts uses `o.arch` for timing only), so every suite that has an arm64
+host runs there too (test/apps/wasm, test/apps/js, ladder/js, spec/native, bench, bench-js, bench-js-programs,
+stress/js-gc): B2 is AArch64's, and all of these compile through the AArch64 backend.
+
+At 12 minutes the ledger had one failure, on both architectures:
+
+    bench-js-programs @x64: did not report (88 items): killed by SIGABRT: FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory  [j3614]
+
+The job's log: the build of every real program in one process reached node's 4 GB heap while building acorn-parse
+(after richards … crypto). Not this change: track A's `js017a-before` (r3563, tree 50ad3a06, origin/main's code) failed
+the same way ("FATAL ERROR: Ineffective mark-compacts near heap limit … Aborted (core dumped) $n $runner build"), as did
+track C's `ctk-js-017c-uu-before` (r3567) and both tracks' bling builds of the programs; they split their runs into
+kernels and program groups. To have the suite's own evidence on origin/main, from the base worktree:
+`npm run gate -- test --base origin/main --also bench-js-programs --detach` → r3628.
+
+My JS timing r3579 (every workload in one build) would have died the same way: cancelled, and resubmitted as two
+requests like track C's: `ctk-js-017b-uu-js-after-k` (`--workloads kernels`, r3631) and `ctk-js-017b-uu-js-after-p1`
+(`--workloads richards,deltablue,navier-stokes,splay,crypto`, r3633), both `--rounds 5 --builds node,ours,ours-pgo`;
+their before is track C's `ctk-js-017c-uu-before-k` and `-p1` (r3622 and r3626; same rounds). The larger programs
+(acorn-parse, semver, picomatch, cookie, react-ssr) are not timed by this track.
+
+r3628 (origin/main's tree b57aba05, `--also bench-js-programs`): "FAIL after 9.2 min … bench-js-programs @x64: error
+(did not report: killed by SIGABRT: FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed -
+JavaScript heap out of memory)", and the same @arm64. The suite fails on origin/main as it does on this branch: a
+known failure of main (the program builds share one node process and its 4 GB heap), not of Track B.
+
+## Step 8 — an interruption, and what survived it
+
+The session was cut off by an API connection error (ECONNREFUSED); the coordinator relayed the user's "continue". The
+gate clients I had left waiting in the background died with it (each log ends with "gate: the connection closed",
+exit 2), so the timing results were not copied back. The requests themselves ran on the server to their end
+(`npm run gate -- status`):
+
+- r3581 timing ctk-js-017b-uu-c-after: PASS after 48.2 min;
+- r3631 timing ctk-js-017b-uu-js-after-k: PASS after 49.6 min; r3633 ctk-js-017b-uu-js-after-p1: PASS after 53.5 min
+  (both on tree 5ab55ab7: 8bfb12c plus this diary, a change only under ttmp/);
+- r3585 checkpoint: FAIL after 82.7 min (step 9).
+
+The results were fetched by hand from uu: `rsync -a manuel@uu.local:ctk-uu/results/<label>.* $T/sources/timing-b/`
+for my three runs and the befores they compare with (track C's ctk-js-017c-uu-before-k and -p1, track A's
+js017a-c-before).
+
+## Step 9 — the checkpoint's verdict: r3585
+
+    FAIL  checkpoint ctk-js-017/track-b (r3585) on tree 291df19edd289f62 after 82:44: 3805 items, 3805 run, 0 shared, 0 already proven
+    ledger: 3805 required items: 3502 passed, 127 known failures (suites that allow them), 176 error
+
+Every suite passed except bench-js-programs, the known failure of origin/main (step 7, r3628: the same OOM on
+origin/main's own tree):
+
+| suite | x64 (uu) | arm64 (bling) |
+|---|---|---|
+| test/packages/backend | pass, 24 + 24 | — |
+| test/apps/c | pass, 223 + 223 | — |
+| test/apps/wasm | pass, 283 + 283 | pass, 285 + 285 |
+| test/apps/js | pass, 523 + 626 | pass, 523 + 626 |
+| test/apps/workbench, test/tools/bench, test/tools/bench-js | pass | — |
+| typecheck (7 workspaces) | pass | — |
+| ladder/js | pass, interp/mid/wasm/native 7 each | pass |
+| spec/native | pass, v1 18830, v2 52811, eh 205 | pass, the same |
+| bench | pass, 13 builds × 13 kernels | pass |
+| bench-js | pass, 8 builds × 17 | pass |
+| stress/js-gc | pass, 122 | pass, 122 |
+| realworld/lua/native, realworld/sqlite/native | pass (lua 8 + 35 ref, sqlite 4 + 5 ref) | — |
+| corpus/torture/native | pass, 1518 (126 known failures) | — |
+| corpus/c-testsuite/native | pass, 219 (1 known failure) | — |
+| bench-js-programs | FAIL: OOM building the programs (also on origin/main, r3628) | the same |
+
+The real programs that suite would have checked were partly covered by the timing runs, whose runner checks every
+cell's output: richards, deltablue, navier-stokes, splay and crypto on ours and ours-pgo, on uu (r3633) and bling.
+acorn-parse, semver-many, picomatch-many, cookie-many and react-ssr were not run natively by this track.
+
+## Step 10 — B3: the timing, before → after
+
+### uu, JS (bench-js, `--rounds 5 --builds node,ours,ours-pgo`; before: track C's ctk-js-017c-uu-before-k and -p1)
+
+Run time ÷ node's (lower is faster):
+
+| workload | ours | ours-pgo |
+|---|---|---|
+| nbody | 32.71 → 31.35 | **12.41 → 9.14** |
+| props | 26.41 → 27.27 | 27.12 → 22.97 |
+| sched | 25.94 → 25.13 | 18.35 → 17.29 |
+| closures | 6.04 → 5.72 | 4.30 → 3.41 |
+| arrays | 6.63 → 6.14 | 2.64 → 2.75 |
+| strbuild | 6.48 → 6.15 | 5.01 → 4.59 |
+| numstr | 1.61 → 1.56 | 1.38 → 1.21 |
+| fib | 0.51 → 0.59 | 0.52 → 0.52 |
+| crypto | 8.43 → 7.86 | 3.24 → 2.95 |
+| richards | 11.81 → 10.90 | 9.37 → 8.96 |
+| deltablue | 20.76 → 19.64 | 16.68 → 16.83 |
+| navier-stokes | 8.71 → 8.24 | 2.24 → 2.22 |
+| splay | 2.17 → 2.14 | 2.02 → 2.04 |
+
+Geometric mean of after ÷ before run times: kernels ours 0.983, ours-pgo 0.942 (16); Octane ours 0.952, ours-pgo
+0.979 (5). The rest (collatz, gcd, loop, mandel, primes, series, strsearch, trycatch) within ±3 %.
+
+**fib ours, +17 % (171 → 201 ms; samples 173–175 before, 200–206 after):** fib's code is the same. `npm run js -- asm
+fib.js 'fib#direct' --whole -O` on the base worktree and on this branch: no difference (also fib#call and
+run#direct). What moved is its address: assembled, `__ctkw_f280` (fib#direct) is at 0x4b650 before and 0x496b0 after
+(the module's text 314 535 → 306 439 bytes), 16 and 48 bytes into a 64-byte line. CTK-015 measured the same kind of
+effect (sieve, 1.43× from moving by one function). ours-pgo's fib, placed elsewhere, is unchanged (175 → 176).
+
+### uu, C (tools/bench, `--workloads kernels,programs --builds clang,ours,ctkc --rounds 3`; before: track A's js017a-c-before)
+
+Ratios to clang -O2, 40 workloads (`sources/timing-b/c-uu-before-after.md`): geometric mean of after ÷ before 0.996
+(ours), 1.003 (ctkc). Faster: coremark ours 1.029 → 0.964, slre 1.269 → 1.211 (ours) and 1.264 → 1.125 (ctkc),
+micropython 3.200 → 3.126 and micropython-nothrow 1.270 → 1.193 (ours), sieve 1.447 → 1.391 (ours). Slower by more
+than 2 %: chibicc ctkc 0.815 → 0.923 (noisy), matmul ctkc 1.014 → 1.077, wikisort ctkc 3.497 → 3.607 (noisy) and ours
+1.190 → 1.220, jacobi2d 1.147 → 1.171 / 1.112 → 1.139, qrduino ours 1.211 → 1.230.
+
+matmul and fib: `bench.ts build --workloads matmul,fib --builds ctkc,ours` in both worktrees gives the same assembler
+(`diff` of `ctkc/matmul.s`, `ours/matmul.s`, `ctkc/fib.s`, `ours/fib.s`: 0 lines; no setcc to split). So matmul
+ctkc's +6 % and fib's +2 % are between-run variation of identical code, which bounds what the other small changes in
+this table can be read as.
+
+### bling, JS (`--rounds 3 --builds node,ours,ours-pgo --workloads kernels,richards,deltablue,navier-stokes,splay,crypto`; before: track A's js017a-bling-before-k)
+
+Geometric mean of after ÷ before run times over 21 workloads: ours 1.010, ours-pgo 0.983. richards 10.53 → 9.54 /
+7.78 → 6.88, sched 17.88 → 16.83 / 12.38 → 11.30, deltablue 16.61 → 15.67 / 12.08 → 11.12, crypto 6.30 → 5.65 /
+2.98 → 2.75; closures, props, arrays −3 to −7 %. nbody: 25.90 → 24.72 (ours), 8.94 → 8.90 (ours-pgo; 1 222 → 1 214
+ms). series and mandel "ours" (0.39 → 0.57, 0.56 → 0.67) are runs of 3–8 ms less a startup that moved by 1.1 ms
+(3.33 → 2.23); their wall times differ by under 5 %.
+
+Why nbody gains 26 % on uu and 1 % on bling: the hot function's code changes alike on both targets (`advance#direct`,
+profiled: x86-64 18 450 → 16 915 instructions, AArch64 15 866 → 15 040; setcc/cset 698 → 52 on both; conditional
+branches 1 682 → 2 005 and 1 230 → 1 553). Not resolved here: the X925 may absorb `cset; cset; and; cbnz` better than
+uu's core absorbs `setcc; movzx; setcc; movzx; and; test; jne`, or part of uu's gain is placement, as fib's loss is.
+
+The bling C runs (`ctk-js-017b-bling-c-after`, and track A's `js017a-bling-c-before`) died building the real
+programs: two builds fetched freedoom into the same `_third_party/archives/freedoom-0.13.0.zip.part` at once ("ENOENT:
+… rename …zip.part", and track A's "sha256 b754…, the manifest says 3f9b…; the archive was deleted"). Rerun with the
+kernels only, before and after. bling.local had stopped resolving (mDNS; the gate's executor kept its connection), so
+through its address 192.168.0.93 (from uu's live ssh connection, `ss -tnp`) with an ssh wrapper on PATH that passes
+`-o HostKeyAlias=bling.local`: `ctk-js-017b-bling-ck-before` (from the origin/main worktree) and
+`ctk-js-017b-bling-ck-after`.

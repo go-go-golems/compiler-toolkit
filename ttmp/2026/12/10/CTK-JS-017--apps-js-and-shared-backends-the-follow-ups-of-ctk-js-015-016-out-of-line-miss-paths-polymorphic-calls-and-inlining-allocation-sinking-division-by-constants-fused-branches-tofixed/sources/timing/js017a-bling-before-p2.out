@@ -1,0 +1,165 @@
+build: js/startup 0: captured in 178 ms, compiled whole in 12695 ms (1 functions), compiled whole in 7466 ms (1 functions)
+train: js/acorn-parse N2-INPUTreact.production: recorded in 14489 ms, 204 functions
+build: js/acorn-parse N8-INPUTacorn: captured in 990 ms, compiled whole in 57411 ms (229 functions), compiled whole with the profile of N2-INPUTreact.production in 67360 ms (229 functions; profile: 203 of 229 functions profiled, 1 entries unused (stale or of another program))
+train: js/react-ssr N2-R50-SEED54321: recorded in 2703 ms, 73 functions
+build: js/react-ssr N200-R200-SEED12345: captured in 672 ms, compiled whole in 49483 ms (75 functions), compiled whole with the profile of N2-R50-SEED54321 in 32837 ms (75 functions; profile: 71 of 75 functions profiled, 2 entries unused (stale or of another program))
+train: js/semver-many N1-K50-SEED70: recorded in 6000 ms, 58 functions
+build: js/semver-many N5-K200-SEED7: captured in 776 ms, compiled whole in 31866 ms (58 functions), compiled whole with the profile of N1-K50-SEED70 in 54549 ms (58 functions; profile: 57 of 58 functions profiled, 1 entries unused (stale or of another program))
+train: js/picomatch-many N1-K300-SEED110: recorded in 1090 ms, 52 functions
+build: js/picomatch-many N80-K2000-SEED11: captured in 668 ms, compiled whole in 29955 ms (52 functions), compiled whole with the profile of N1-K300-SEED110 in 27384 ms (52 functions; profile: 51 of 52 functions profiled, 1 entries unused (stale or of another program))
+train: js/cookie-many N2-K300-SEED30: recorded in 276 ms, 15 functions
+build: js/cookie-many N200-K2000-SEED3: captured in 571 ms, compiled whole in 13225 ms (15 functions), compiled whole with the profile of N2-K300-SEED30 in 9918 ms (15 functions; profile: 14 of 15 functions profiled, 1 entries unused (stale or of another program))
+node22 v22.23.5, v8_enable_maglev=0; runner node v26.8.1
+before: load 1.06 1.14 2.64; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-10T20:25:19-05:00
+== round 1 of 3
+js/startup        node                25.9 ms (run 2.0 ms)  0
+js/startup        ours                 3.4 ms  0
+js/startup        ours-pgo             2.0 ms  0
+js/startup        ours-wasm           20.4 ms (run 2.6 ms)  0
+js/acorn-parse    node               230.0 ms (run 206.0 ms)  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours              4477.0 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours-pgo           912.7 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours-wasm         7303.5 ms (run 7273.9 ms)  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/react-ssr      node               182.1 ms (run 161.1 ms)  51078 891038458
+js/react-ssr      ours              5175.7 ms  51078 891038458
+js/react-ssr      ours-pgo          1351.1 ms  51078 891038458
+js/react-ssr      ours-wasm         8780.4 ms (run 8737.6 ms)  51078 891038458
+js/semver-many    node               289.2 ms (run 272.0 ms)  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours             10166.3 ms  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours-pgo          5432.4 ms  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours-wasm        13733.2 ms (run 13710.4 ms)  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/picomatch-many node               237.1 ms (run 218.0 ms)  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours             14783.4 ms  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours-pgo          4774.3 ms  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours-wasm        21432.6 ms (run 21398.3 ms)  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/cookie-many    node               156.6 ms (run 140.6 ms)  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours              1152.6 ms  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours-pgo          1053.8 ms  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours-wasm         1585.7 ms (run 1564.8 ms)  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+== round 2 of 3
+js/startup        node                18.2 ms (run 2.0 ms)  0
+js/startup        ours                 2.2 ms  0
+js/startup        ours-pgo             1.4 ms  0
+js/startup        ours-wasm           20.2 ms (run 2.7 ms)  0
+js/acorn-parse    node               227.3 ms (run 203.0 ms)  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours              4482.3 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours-pgo           901.2 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours-wasm         7316.4 ms (run 7285.6 ms)  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/react-ssr      node               180.6 ms (run 159.8 ms)  51078 891038458
+js/react-ssr      ours              5178.8 ms  51078 891038458
+js/react-ssr      ours-pgo          1346.1 ms  51078 891038458
+js/react-ssr      ours-wasm         8759.9 ms (run 8716.1 ms)  51078 891038458
+js/semver-many    node               284.2 ms (run 267.0 ms)  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours             10163.5 ms  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours-pgo          5435.9 ms  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours-wasm        13709.7 ms (run 13686.8 ms)  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/picomatch-many node               238.4 ms (run 218.1 ms)  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours             15009.2 ms  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours-pgo          4752.3 ms  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours-wasm        21771.9 ms (run 21738.2 ms)  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/cookie-many    node               157.0 ms (run 140.5 ms)  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours              1150.9 ms  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours-pgo          1055.1 ms  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours-wasm         1588.3 ms (run 1566.9 ms)  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+== round 3 of 3
+js/startup        node                16.9 ms (run 2.0 ms)  0
+js/startup        ours                 2.1 ms  0
+js/startup        ours-pgo             2.5 ms  0
+js/startup        ours-wasm           19.3 ms (run 2.7 ms)  0
+js/acorn-parse    node               230.9 ms (run 207.7 ms)  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours              4471.8 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours-pgo           900.5 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/acorn-parse    ours-wasm         7310.4 ms (run 7280.7 ms)  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/react-ssr      node               182.1 ms (run 161.1 ms)  51078 891038458
+js/react-ssr      ours              5142.3 ms  51078 891038458
+js/react-ssr      ours-pgo          1346.9 ms  51078 891038458
+js/react-ssr      ours-wasm         8762.9 ms (run 8720.4 ms)  51078 891038458
+js/semver-many    node               287.8 ms (run 270.3 ms)  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours             10158.4 ms  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours-pgo          5429.4 ms  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/semver-many    ours-wasm        13816.4 ms (run 13793.9 ms)  1282 0.0.4-beta.0 4.16.18-beta.0 281
+js/picomatch-many node               237.8 ms (run 218.8 ms)  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours             14780.4 ms  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours-pgo          4783.1 ms  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/picomatch-many ours-wasm        22908.6 ms (run 22873.8 ms)  629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6
+js/cookie-many    node               157.4 ms (run 141.9 ms)  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours              1147.7 ms  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours-pgo          1058.0 ms  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+js/cookie-many    ours-wasm         1594.4 ms (run 1572.5 ms)  2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {"sid":"abc"}
+wrote /home/manuel/ctk-arm64/results/js017a-bling-before-p2.json (and .md, .csv, .js.csv)
+# Benchmarks: js017a-bling-before-p2
+
+- **Run:** 2026-12-11 01:25 UTC, commit 3b0b671+; 3 round(s).
+- **Machine:** bling, unknown (arm64), 20 threads, 122 GiB; Ubuntu 24.04.5 LTS, kernel 7.0.0-1019-nvidia; governor performance; load 1.06 1.14 2.64 → 1.09 1.13 2.2.
+- **Timing:** not a timed run (no tools/uu/timed.sh): numbers for a look, not for a comparison.
+- **Tools:** node22 v22.23.5 (V8 12.4.254.21).
+- **Checks:** every cell's result equals its expected one.
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## JS: wall time of a process, median ms (startup included)
+
+| workload | node | ours | ours-pgo | ours-wasm |
+|---|---:|---:|---:|---:|
+| js/startup | 18.2~ | 2.18~ | 1.96~ | 20.2 |
+| js/acorn-parse | 230 | 4477 | 901 | 7310 |
+| js/react-ssr | 182 | 5176 | 1347 | 8763 |
+| js/semver-many | 288 | 10163 | 5432 | 13733 |
+| js/picomatch-many | 238 | 14783 | 4774 | 21772 |
+| js/cookie-many | 157 | 1151 | 1055 | 1588 |
+
+## JS: run time, median ms (the time inside the process, or the native build's wall time, less the same of the build's js/startup; `*` scaled from a smaller n)
+
+| workload | node | ours | ours-pgo | ours-wasm |
+|---|---:|---:|---:|---:|
+| js/acorn-parse | 204 | 4475 | 899 | 7278 |
+| js/react-ssr | 159 | 5174 | 1345 | 8718 |
+| js/semver-many | 268 | 10161 | 5430 | 13708 |
+| js/picomatch-many | 216 | 14781 | 4772 | 21736 |
+| js/cookie-many | 139 | 1149 | 1053 | 1564 |
+
+## JS: run time relative to node (lower is faster)
+
+| workload | ours | ours-pgo | ours-wasm |
+|---|---:|---:|---:|
+| js/acorn-parse | 21.94 | 4.41 | 35.68 |
+| js/react-ssr | 32.53 | 8.46 | 54.82 |
+| js/semver-many | 37.87 | 20.24 | 51.09 |
+| js/picomatch-many | 68.40 | 22.08 | 100.58 |
+| js/cookie-many | 8.29 | 7.60 | 11.29 |
+| **geometric mean (programs)** | **27.359** | **10.485** | **40.831** |
+
+## JS: compile time (ms per stage) and size of each compiled build (taken when it was built; reported, not gated)
+
+| workload | build | compileWhole | optimizeMid | legalize | hoist | vectorize | unroll | select | allocate | emit | cc | total | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| js/startup | ours | 2583 | 3885 | 152 | 37 | 143 | 141 | 1229 | 1037 | 369 | 143 | 9718 | 617400 |
+| js/startup | ours-pgo | 2487 | 2054 | 119 | 35 | 113 | 126 | 1110 | 719 | 276 | 151 | 7191 | 617400 |
+| js/startup | ours-wasm | 2583 | 3885 |  |  |  |  |  |  | 2629 |  | 9097 | 428270 |
+| js/acorn-parse | ours | 7771 | 11170 | 973 | 184 | 517 | 533 | 7627 | 10699 | 2321 | 1067 | 42859 | 4143144 |
+| js/acorn-parse | ours-pgo | 11465 | 12466 | 1409 | 239 | 662 | 667 | 12052 | 14769 | 8679 | 1903 | 64311 | 4602192 |
+| js/acorn-parse | ours-wasm | 7771 | 11170 |  |  |  |  |  |  | 11963 |  | 30904 | 3562801 |
+| js/react-ssr | ours | 11106 | 7321 | 958 | 149 | 380 | 365 | 5927 | 8203 | 1404 | 862 | 36673 | 2815344 |
+| js/react-ssr | ours-pgo | 8449 | 6513 | 1368 | 146 | 338 | 343 | 5691 | 6394 | 1227 | 849 | 31316 | 2487880 |
+| js/react-ssr | ours-wasm | 11106 | 7321 |  |  |  |  |  |  | 11047 |  | 29473 | 2516379 |
+| js/semver-many | ours | 3931 | 4358 | 476 | 102 | 222 | 223 | 3290 | 7398 | 837 | 567 | 21401 | 1764648 |
+| js/semver-many | ours-pgo | 6585 | 7612 | 1138 | 163 | 387 | 386 | 6367 | 26655 | 2223 | 1276 | 52791 | 3862088 |
+| js/semver-many | ours-wasm | 3931 | 4358 |  |  |  |  |  |  | 8010 |  | 16298 | 1356441 |
+| js/picomatch-many | ours | 4398 | 5379 | 490 | 119 | 276 | 261 | 3576 | 4152 | 891 | 578 | 20120 | 1829656 |
+| js/picomatch-many | ours-pgo | 4625 | 7002 | 573 | 121 | 288 | 305 | 4043 | 7570 | 1016 | 645 | 26188 | 1960944 |
+| js/picomatch-many | ours-wasm | 4398 | 5379 |  |  |  |  |  |  | 6861 |  | 16639 | 1520761 |
+| js/cookie-many | ours | 1666 | 2773 | 169 | 70 | 148 | 157 | 1828 | 1214 | 448 | 309 | 8782 | 1039264 |
+| js/cookie-many | ours-pgo | 1755 | 2846 | 183 | 83 | 152 | 157 | 1950 | 1233 | 429 | 330 | 9116 | 1039336 |
+| js/cookie-many | ours-wasm | 1666 | 2773 |  |  |  |  |  |  | 2942 |  | 7382 | 735509 |
+
+## JS: collections per run of a program (the Wasm build: the same program and heap as native)
+
+| workload | build | collections (median) | run time ms |
+|---|---:|---:|---:|
+| js/acorn-parse | ours-wasm | 68 | 7278 |
+| js/react-ssr | ours-wasm | 482 | 8718 |
+| js/semver-many | ours-wasm | 6068 | 13708 |
+| js/picomatch-many | ours-wasm | 3574 | 21736 |
+| js/cookie-many | ours-wasm | 989 | 1564 |
+after: load 1.09 1.13 2.20; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-10T20:30:31-05:00; exit 0
+== done 20:30:31 exit 0

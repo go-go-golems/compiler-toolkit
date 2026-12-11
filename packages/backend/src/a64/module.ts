@@ -101,9 +101,10 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
     const tail = tails.has(i);
     if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
     const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, { pinMemsize, wide }).lines;
-    // one push per line: a function's body can be more lines than a call's arguments may be (the stack's limit: a
-    // spread of semver-many's largest function overflowed it, CTK-JS-016)
-    for (const l of tail ? body : [...pre, ...body, ...post]) text.push(l);
+    // a function's lines one by one: spread, a large function's passed the engine's argument limit (a stack overflow)
+    if (!tail) text.push(...pre);
+    for (const line of body) text.push(line);
+    if (!tail) text.push(...post);
     stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
   });
 

@@ -390,6 +390,9 @@ export function makeSelect(ctx: SelectContext) {
     [I64_UN, 64],
   ] as const)
     for (const n of names) op(n, (v, b, [x]) => b.un(x, { w, o: n.slice(4) }));
+  // the high multiplies: umulh and smulh
+  op('i64.mulh_u', (v, b, [x, y]) => b.alu(x, y, { w: 64, o: 'umulh' }));
+  op('i64.mulh_s', (v, b, [x, y]) => b.alu(x, y, { w: 64, o: 'smulh' }));
   op('i32.eqz', (v, b, [x]) => b.setcci(x, { w: 32, cc: 'eq', imm: 0 }));
   op('i64.eqz', (v, b, [x]) => b.setcci(x, { w: 64, cc: 'eq', imm: 0 }));
   for (const [names, w] of [

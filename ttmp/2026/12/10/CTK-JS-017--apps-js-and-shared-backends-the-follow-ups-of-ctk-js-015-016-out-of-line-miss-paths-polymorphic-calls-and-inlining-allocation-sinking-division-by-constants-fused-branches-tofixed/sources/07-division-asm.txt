@@ -1,0 +1,490 @@
+==== x64
+  .intel_syntax noprefix
+  .text
+__ctkw_text_start:
+  .type __ctkw_f0, @function
+  .p2align 4
+__ctkw_f0:
+.L__ctkw_f0_0:
+  mov eax, 3435973837
+  imul rdi, rax
+  shr rdi, 35
+  mov eax, edi
+  ret
+  .size __ctkw_f0, . - __ctkw_f0
+  .type __ctkw_f1, @function
+  .p2align 4
+__ctkw_f1:
+.L__ctkw_f1_0:
+  movsxd rax, edi
+  mov ecx, 2454267027
+  imul rax, rcx
+  sar rax, 34
+  mov eax, eax
+  sar edi, 31
+  sub eax, edi
+  ret
+  .size __ctkw_f1, . - __ctkw_f1
+  .type __ctkw_f2, @function
+  .p2align 4
+__ctkw_f2:
+.L__ctkw_f2_0:
+  movabs rcx, 2635249153387078803
+  mov rax, rdi
+  mul rcx
+  sub rdi, rdx
+  shr rdi, 1
+  lea rax, [rdi + rdx]
+  shr rax, 2
+  ret
+  .size __ctkw_f2, . - __ctkw_f2
+  .type __ctkw_f3, @function
+  .p2align 4
+__ctkw_f3:
+.L__ctkw_f3_0:
+  movabs rcx, 7378697629483820647
+  mov rax, rdi
+  imul rcx
+  sar rdx, 2
+  mov rax, rdi
+  sar rax, 63
+  sub rdx, rax
+  imul rcx, rdx, 10
+  mov rax, rdi
+  sub rax, rcx
+  ret
+  .size __ctkw_f3, . - __ctkw_f3
+  .p2align 4
+__ctkw_a0:
+  push rbp
+  mov rbp, rsp
+  push rbx
+  push r15
+  mov rbx, rdi
+  mov r15, QWORD PTR [rip + __ctkw_ctx + 0]
+  mov rdi, QWORD PTR [rbx + 0]
+  call __ctkw_f0
+  mov QWORD PTR [rbx], rax
+  lea rsp, [rbp - 16]
+  pop r15
+  pop rbx
+  pop rbp
+  ret
+  .p2align 4
+__ctkw_a1:
+  push rbp
+  mov rbp, rsp
+  push rbx
+  push r15
+  mov rbx, rdi
+  mov r15, QWORD PTR [rip + __ctkw_ctx + 0]
+  mov rdi, QWORD PTR [rbx + 0]
+  call __ctkw_f1
+  mov QWORD PTR [rbx], rax
+  lea rsp, [rbp - 16]
+  pop r15
+  pop rbx
+  pop rbp
+  ret
+  .p2align 4
+__ctkw_a2:
+  push rbp
+  mov rbp, rsp
+  push rbx
+  push r15
+  mov rbx, rdi
+  mov r15, QWORD PTR [rip + __ctkw_ctx + 0]
+  mov rdi, QWORD PTR [rbx + 0]
+  call __ctkw_f2
+  mov QWORD PTR [rbx], rax
+  lea rsp, [rbp - 16]
+  pop r15
+  pop rbx
+  pop rbp
+  ret
+  .p2align 4
+__ctkw_a3:
+  push rbp
+  mov rbp, rsp
+  push rbx
+  push r15
+  mov rbx, rdi
+  mov r15, QWORD PTR [rip + __ctkw_ctx + 0]
+  mov rdi, QWORD PTR [rbx + 0]
+  call __ctkw_f3
+  mov QWORD PTR [rbx], rax
+  lea rsp, [rbp - 16]
+  pop r15
+  pop rbx
+  pop rbp
+  ret
+__ctkw_text_end:
+  .section .rodata
+  .section .data.rel.ro,"aw"
+  .p2align 3
+  .globl ctkw_module_desc
+  .type ctkw_module_desc, @object
+  .p2align 3
+ctkw_module_desc:
+.Ldesc:
+  .quad 4
+  .quad 272
+  .quad __ctkw_ctx
+  .quad 2
+  .quad .Ld_types0
+  .quad 0
+  .quad .Ld_imports5
+  .quad 4
+  .quad .Ld_code6
+  .quad .Ld_ftype7
+  .quad .Ld_arrays8
+  .quad 0
+  .quad .Ld_tables9
+  .quad 1
+  .quad 1
+  .quad 18446744073709551615
+  .quad 0
+  .quad .Ld_globals10
+  .quad 4
+  .quad .Ld_exports12
+  .quad 0
+  .quad .Ld_elems17
+  .quad 0
+  .quad .Ld_datas18
+  .quad 18446744073709551615
+  .quad 1
+  .quad 64
+  .quad 64
+  .quad 64
+  .quad 64
+  .quad 80
+  .quad __ctkw_text_start
+  .quad __ctkw_text_end
+  .quad 0
+  .quad 0
+  .quad 0
+  .quad 0
+  .quad .Ld_s19
+  .quad 0
+  .quad .Ld_tags11
+  .quad 0
+.Ld_types0:
+  .quad 1
+  .quad 1
+  .quad .Ld_tp1
+  .quad .Ld_tr2
+  .quad 0
+  .quad 1
+  .quad 1
+  .quad .Ld_tp3
+  .quad .Ld_tr4
+  .quad 0
+.Ld_imports5:
+.Ld_exports12:
+  .quad 10
+  .quad .Ld_s13
+  .quad 0
+  .quad 0
+  .quad 9
+  .quad .Ld_s14
+  .quad 0
+  .quad 1
+  .quad 9
+  .quad .Ld_s15
+  .quad 0
+  .quad 2
+  .quad 10
+  .quad .Ld_s16
+  .quad 0
+  .quad 3
+.Ld_elems17:
+.Ld_datas18:
+.Ld_tp1:
+  .byte 127, 0
+.Ld_tr2:
+  .byte 127, 0
+.Ld_tp3:
+  .byte 126, 0
+.Ld_tr4:
+  .byte 126, 0
+.Ld_code6:
+  .quad __ctkw_f0
+  .quad __ctkw_f1
+  .quad __ctkw_f2
+  .quad __ctkw_f3
+.Ld_ftype7:
+  .quad 0
+  .quad 0
+  .quad 1
+  .quad 1
+.Ld_arrays8:
+  .quad __ctkw_a0
+  .quad __ctkw_a1
+  .quad __ctkw_a2
+  .quad __ctkw_a3
+.Ld_tables9:
+.Ld_globals10:
+.Ld_tags11:
+.Ld_s13:
+  .byte 117, 51, 50, 95, 100, 105, 118, 95, 49, 48, 0
+.Ld_s14:
+  .byte 115, 51, 50, 95, 100, 105, 118, 95, 55, 0
+.Ld_s15:
+  .byte 117, 54, 52, 95, 100, 105, 118, 95, 55, 0
+.Ld_s16:
+  .byte 115, 54, 52, 95, 114, 101, 109, 95, 49, 48, 0
+.Ld_s19:
+  .byte 109, 111, 100, 117, 108, 101, 0
+  .bss
+  .p2align 6
+__ctkw_ctx:
+  .zero 272
+  .section .note.GNU-stack,"",@progbits
+
+==== a64
+  .text
+__ctkw_text_start:
+  .type __ctkw_f0, %function
+  .p2align 4
+  .type __ctkw_f0, %function
+__ctkw_f0:
+.L__ctkw_f0_0:
+  movz x1, #0xcccd, lsl #0
+  movk x1, #0xcccc, lsl #16
+  mul x0, x0, x1
+  lsr x0, x0, #35
+  mov w0, w0
+  ret
+  .size __ctkw_f0, .-__ctkw_f0
+  .size __ctkw_f0, . - __ctkw_f0
+  .type __ctkw_f1, %function
+  .p2align 4
+  .type __ctkw_f1, %function
+__ctkw_f1:
+.L__ctkw_f1_0:
+  sxtw x2, w0
+  movz x1, #0x2493, lsl #0
+  movk x1, #0x9249, lsl #16
+  mul x1, x2, x1
+  asr x1, x1, #34
+  mov w1, w1
+  sub w0, w1, w0, asr #31
+  ret
+  .size __ctkw_f1, .-__ctkw_f1
+  .size __ctkw_f1, . - __ctkw_f1
+  .type __ctkw_f2, %function
+  .p2align 4
+  .type __ctkw_f2, %function
+__ctkw_f2:
+.L__ctkw_f2_0:
+  movz x1, #0x2493, lsl #0
+  movk x1, #0x9249, lsl #16
+  movk x1, #0x4924, lsl #32
+  movk x1, #0x2492, lsl #48
+  umulh x1, x0, x1
+  sub x0, x0, x1
+  add x0, x1, x0, lsr #1
+  lsr x0, x0, #2
+  ret
+  .size __ctkw_f2, .-__ctkw_f2
+  .size __ctkw_f2, . - __ctkw_f2
+  .type __ctkw_f3, %function
+  .p2align 4
+  .type __ctkw_f3, %function
+__ctkw_f3:
+.L__ctkw_f3_0:
+  movz x1, #0x6667, lsl #0
+  movk x1, #0x6666, lsl #16
+  movk x1, #0x6666, lsl #32
+  movk x1, #0x6666, lsl #48
+  smulh x1, x0, x1
+  asr x1, x1, #2
+  sub x2, x1, x0, asr #63
+  movz x1, #0xa, lsl #0
+  msub x0, x2, x1, x0
+  ret
+  .size __ctkw_f3, .-__ctkw_f3
+  .size __ctkw_f3, . - __ctkw_f3
+  .p2align 4
+__ctkw_a0:
+  stp x29, x30, [sp, #-32]!
+  mov x29, sp
+  stp x19, x28, [sp, #16]
+  mov x19, x0
+  adrp x17, __ctkw_ctx
+  ldr x28, [x17, :lo12:__ctkw_ctx]
+  ldr x0, [x19, #0]
+  bl __ctkw_f0
+  str x0, [x19]
+  mov sp, x29
+  ldp x19, x28, [sp, #16]
+  ldp x29, x30, [sp], #32
+  ret
+  .p2align 4
+__ctkw_a1:
+  stp x29, x30, [sp, #-32]!
+  mov x29, sp
+  stp x19, x28, [sp, #16]
+  mov x19, x0
+  adrp x17, __ctkw_ctx
+  ldr x28, [x17, :lo12:__ctkw_ctx]
+  ldr x0, [x19, #0]
+  bl __ctkw_f1
+  str x0, [x19]
+  mov sp, x29
+  ldp x19, x28, [sp, #16]
+  ldp x29, x30, [sp], #32
+  ret
+  .p2align 4
+__ctkw_a2:
+  stp x29, x30, [sp, #-32]!
+  mov x29, sp
+  stp x19, x28, [sp, #16]
+  mov x19, x0
+  adrp x17, __ctkw_ctx
+  ldr x28, [x17, :lo12:__ctkw_ctx]
+  ldr x0, [x19, #0]
+  bl __ctkw_f2
+  str x0, [x19]
+  mov sp, x29
+  ldp x19, x28, [sp, #16]
+  ldp x29, x30, [sp], #32
+  ret
+  .p2align 4
+__ctkw_a3:
+  stp x29, x30, [sp, #-32]!
+  mov x29, sp
+  stp x19, x28, [sp, #16]
+  mov x19, x0
+  adrp x17, __ctkw_ctx
+  ldr x28, [x17, :lo12:__ctkw_ctx]
+  ldr x0, [x19, #0]
+  bl __ctkw_f3
+  str x0, [x19]
+  mov sp, x29
+  ldp x19, x28, [sp, #16]
+  ldp x29, x30, [sp], #32
+  ret
+__ctkw_text_end:
+  .section .rodata
+  .section .data.rel.ro,"aw"
+  .p2align 3
+  .globl ctkw_module_desc
+  .type ctkw_module_desc, @object
+  .p2align 3
+ctkw_module_desc:
+.Ldesc:
+  .quad 4
+  .quad 272
+  .quad __ctkw_ctx
+  .quad 2
+  .quad .Ld_types0
+  .quad 0
+  .quad .Ld_imports5
+  .quad 4
+  .quad .Ld_code6
+  .quad .Ld_ftype7
+  .quad .Ld_arrays8
+  .quad 0
+  .quad .Ld_tables9
+  .quad 1
+  .quad 1
+  .quad 18446744073709551615
+  .quad 0
+  .quad .Ld_globals10
+  .quad 4
+  .quad .Ld_exports12
+  .quad 0
+  .quad .Ld_elems17
+  .quad 0
+  .quad .Ld_datas18
+  .quad 18446744073709551615
+  .quad 1
+  .quad 64
+  .quad 64
+  .quad 64
+  .quad 64
+  .quad 80
+  .quad __ctkw_text_start
+  .quad __ctkw_text_end
+  .quad 0
+  .quad 0
+  .quad 0
+  .quad 0
+  .quad .Ld_s19
+  .quad 0
+  .quad .Ld_tags11
+  .quad 0
+.Ld_types0:
+  .quad 1
+  .quad 1
+  .quad .Ld_tp1
+  .quad .Ld_tr2
+  .quad 0
+  .quad 1
+  .quad 1
+  .quad .Ld_tp3
+  .quad .Ld_tr4
+  .quad 0
+.Ld_imports5:
+.Ld_exports12:
+  .quad 10
+  .quad .Ld_s13
+  .quad 0
+  .quad 0
+  .quad 9
+  .quad .Ld_s14
+  .quad 0
+  .quad 1
+  .quad 9
+  .quad .Ld_s15
+  .quad 0
+  .quad 2
+  .quad 10
+  .quad .Ld_s16
+  .quad 0
+  .quad 3
+.Ld_elems17:
+.Ld_datas18:
+.Ld_tp1:
+  .byte 127, 0
+.Ld_tr2:
+  .byte 127, 0
+.Ld_tp3:
+  .byte 126, 0
+.Ld_tr4:
+  .byte 126, 0
+.Ld_code6:
+  .quad __ctkw_f0
+  .quad __ctkw_f1
+  .quad __ctkw_f2
+  .quad __ctkw_f3
+.Ld_ftype7:
+  .quad 0
+  .quad 0
+  .quad 1
+  .quad 1
+.Ld_arrays8:
+  .quad __ctkw_a0
+  .quad __ctkw_a1
+  .quad __ctkw_a2
+  .quad __ctkw_a3
+.Ld_tables9:
+.Ld_globals10:
+.Ld_tags11:
+.Ld_s13:
+  .byte 117, 51, 50, 95, 100, 105, 118, 95, 49, 48, 0
+.Ld_s14:
+  .byte 115, 51, 50, 95, 100, 105, 118, 95, 55, 0
+.Ld_s15:
+  .byte 117, 54, 52, 95, 100, 105, 118, 95, 55, 0
+.Ld_s16:
+  .byte 115, 54, 52, 95, 114, 101, 109, 95, 49, 48, 0
+.Ld_s19:
+  .byte 109, 111, 100, 117, 108, 101, 0
+  .bss
+  .p2align 6
+__ctkw_ctx:
+  .zero 272
+  .section .note.GNU-stack,"",%progbits
+

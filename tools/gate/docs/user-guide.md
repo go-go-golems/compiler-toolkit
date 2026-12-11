@@ -1094,21 +1094,26 @@ ended, `wait` lists them under `before it ended:`.
 
 ### 7.5 Quiet timing
 
-A timed benchmark needs a quiet machine. The `timing` event therefore has the best rank and holds a unit of a host's
-`timing` resource: on uu one of two timing CPUs, each in an L3 group of its own (CTK-042), so two timed runs measure at
-once and a third waits. While a timed job holds it, other work on that host keeps to the host's `quietCores`,
+A timed benchmark needs a quiet machine. The `timing` event therefore has the best rank, and a timing request is
+elastic (CTK-043): its build runs once, as a job on the gate's cores, and then each of its items (one workload, all its
+builds and rounds) is a job of its own that holds one of the host's **timing slots** while it runs. A slot is a timing
+CPU, and its L3 group is kept idle while it measures. On uu the slots are CPUs 15 and 11, in **firm** groups (an item
+takes a free one whenever it is first in the queue, as a timed run always did), and CPU 7, in an **elastic** group: an
+item takes it only while no other job waits on uu and its group's 4 cores fit beside the gate's work and the 2 cores
+kept for tests, and when work arrives the slot is not refilled after its item. So one request's items spread over every
+open slot, and two requests share the slots by fair queueing. While a timed job holds a slot, other work on that host keeps to the host's `quietCores`,
 no job of a `memoryHeavy` suite starts there, and preemptible jobs above the cap are stopped. These rules hold while the
 run measures, from when `tools/uu/timed.sh` takes uu's timing lock to its end, not while the timed job builds its
 benchmarks before it: then preemptible work runs, memory-heavy included, and is stopped when the lock is taken
 (CTK-040; `hosts` says "a timed run measures"). The verdict is followed by
 what ran beside the timed job at its start and end, so a noisy result can be explained afterwards. On uu, `quietCores`
-is 16, all of the gate's cores there, and each timed run holds its CPU's L3 group, 4 cores, while it runs
-(`timing.holds`, CTK-042): the gate has 16 cores without a timed run, 12 beside one and 8 beside two. Work already on
-the group when the run starts keeps running, moved off it by `tools/uu/timed.sh`; `hosts` says
-`may use 12 of 16 cores (timed runs hold 4)`. A calibration found that gate work beside a timing CPU moved the timings
-no more than uu drifts on its own. The memory-heavy exclusion stays. A run's state file
-says which timing CPU it used (`tools/uu/README.md`). The timed family's timeout is 60 minutes: a full run (40
-workloads, 3 builds, 5 rounds) takes about 36.
+is 16, all of the gate's cores there, and each held group takes its 4 cores while one of its slots is in use
+(`timing.holds`, CTK-042): the gate has 16 cores without a timed item, 12 beside one group, 8 beside two, 4 beside the
+three. Work already on the group when the item starts keeps running, moved off it by `tools/uu/timed.sh`; `hosts` says
+`may use 12 of 16 cores (timing holds 4: slots 15)`. A calibration found that gate work beside a timing CPU moved the
+timings no more than uu drifts on its own. The memory-heavy exclusion stays. Each item's state file says which timing
+CPU it used, and so does each cell of the merged results (`cpu`; `tools/uu/README.md`). A workload's builds and rounds
+all run in its item, on one CPU, so its ratios to the baseline compare like with like.
 
 `test` and `checkpoint` are the only events an agent sends for a verdict. A `timing` request is not a verdict but a
 measurement: an agent or the coordinator sends one when the work calls for speed numbers, through the bench's wrapper,
@@ -2044,9 +2049,12 @@ failure you see is the failure anyone can reproduce.
 
 ### 10.5 Timing families: measured, not gated
 
-A timing family (`g.timing`) is the command a `timing` request runs on a reserved CPU (§7.5): its `argv` with
-`{label}`, `{commit}`, `{work}` (the job's own directory, where its builds go: two timed runs of one tree may run at
-once) and an `{args}` element replaced, and the results it copies back. It is measured, never gated: a
+A timing family (`g.timing`) is what a `timing` request runs (§7.5, CTK-043): `list`, run by the client, prints the
+items for the request's arguments; `build` runs once on the gate's cores of a host with timing slots; `argv` runs once
+per item on a timing slot, with `{item}`. In each, `{label}`, `{commit}`, `{tree}` and an `{args}` element are
+replaced; the build and the items share what the build made through a directory of the request's own (this
+repository's: `~/ctk-uu/timing/{label}-{tree}`, `tools/bench/timing.sh`), and the family names the results the client
+copies back. It is measured, never gated: a
 timed job does not run enforced, its result is numbers in files, and speed is reported in a diary, not judged. There is
 exactly one timing family; a second makes the `timing` event fail to plan:
 

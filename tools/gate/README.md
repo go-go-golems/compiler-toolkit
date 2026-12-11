@@ -7,7 +7,8 @@ The gate (`@go-go-golems/ctk-gate`) decides what a tree must pass at a given mom
 - **gated, one scheduler** for every agent's requests, on a server with executors on the test machines. Identical
   work runs once, an agent's short test is not stuck behind a long run, a job counts the cores its suite was measured
   to use rather than those it declares (CTK-040), a suite with a range of workers grows into an idle machine and gives
-  them back when work waits (CTK-041), and a timed benchmark gets a quiet machine while it measures.
+  them back when work waits (CTK-041), and a timed benchmark gets a quiet machine while it measures, its workloads
+  spread over the timing slots that are open (CTK-043).
 - **Evidence that is safe to reuse.** Every check declares what it reads, every job runs in a copy of only those files
   under `strace`, and an item proven on the same inputs is not run again.
 
@@ -136,7 +137,7 @@ emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a chan
 | host | how | budget |
 |---|---|---|
 | `laptop` | this machine (`--here`) | 4 cores, no timing |
-| `uu` | `manuel@uu.local`, `~/ctk-uu` (tools/uu/README.md); the server | 16 cores (CPUs 0-15 with 16-31); two timing CPUs, 15 and 11, each holding its L3 group's 4 cores while its run runs (CTK-042) |
+| `uu` | `manuel@uu.local`, `~/ctk-uu` (tools/uu/README.md); the server | 16 cores (CPUs 0-15 with 16-31); timing slots on CPUs 15 and 11 (firm) and 7 (elastic: only while the gate needs nothing), each holding its L3 group's 4 cores while an item measures there (CTK-042, CTK-043) |
 | `bling` | `manuel@bling.local`, `~/ctk-arm64`; its executor started by the server over ssh | 10 cores (its Cortex-A725, CPUs 0-4 and 10-14; the X925, 5-9 and 15-19, are other work's and timing's, CPU 7), shared: follows its load |
 
 ## Requirements and tests

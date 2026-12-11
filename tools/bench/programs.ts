@@ -12,7 +12,7 @@
 // <program>/, never in the repository. This was apps/c/realworld/time.ts (CTK-011).
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildCtkc, buildRef, buildRefLibc, flags, haveReference } from '../../apps/c/realworld/build.ts';
 import { fetchProject } from '../../apps/c/realworld/fetch.ts';
@@ -70,8 +70,10 @@ export function listPrograms(): string[] {
   });
 }
 
-/** fetch the projects, build every workload's builds; `only` selects workloads by `<project>/<program>` or project */
-export async function buildPrograms(work: string, builds: readonly string[], only: readonly string[], log: (s: string) => void, offline = false): Promise<Program[]> {
+/** fetch the projects, build every workload's builds; `only` selects workloads by `<project>/<program>` or project.
+ * `reuse`: a build whose output is there already is taken as it is (`run --no-build`: a timed run's measure, after its
+ * build, CTK-043) */
+export async function buildPrograms(work: string, builds: readonly string[], only: readonly string[], log: (s: string) => void, offline = false, reuse = false): Promise<Program[]> {
   work = resolve(work); // each run's working directory is its own root
   const tp = thirdParty();
   const usable = builds.filter(b => {
@@ -103,14 +105,17 @@ export async function buildPrograms(work: string, builds: readonly string[], onl
       for (const b of usable) {
         if (b === 'gcc' || b === 'clang') {
           const bin = join(ndir, b);
-          const err = buildNative(cc(b), p, prog, bin);
+          const err = reuse && existsSync(bin) ? null : buildNative(cc(b), p, prog, bin);
           if (err) P.errors.set(b, `build: ${err}`);
           else P.launch.set(b, () => [bin, [...(w.args ?? [])]]);
         } else {
           const file = join(dir, `${b}.${b === 'ctkc' ? 'mid' : 'wasm'}`);
-          const r = b === 'ctkc' ? buildCtkc(p, prog, file) : await buildRef(p, prog, file, join(dir, 'ref-obj'), libc!); // 'ours' is usable only with the reference
           const so = join(dir, `${b}.so`);
-          const err = !r.ok ? `build: ${String(r.error).split('\n')[0]}` : b === 'ctkc' ? nativeModule(file, so) : referenceModule(p, prog, file, so);
+          let err: string | null = null;
+          if (!reuse || !existsSync(so)) {
+            const r = b === 'ctkc' ? buildCtkc(p, prog, file) : await buildRef(p, prog, file, join(dir, 'ref-obj'), libc!); // 'ours' is usable only with the reference
+            err = !r.ok ? `build: ${String(r.error).split('\n')[0]}` : b === 'ctkc' ? nativeModule(file, so) : referenceModule(p, prog, file, so);
+          }
           if (err) P.errors.set(b, err);
           else P.launch.set(b, root => [host, [...hostFlags({ dir: root, env: w.env }, '--'), so, prog.name, ...(w.args ?? [])]]);
         }

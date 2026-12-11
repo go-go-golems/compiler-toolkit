@@ -283,9 +283,12 @@ The request keeps running on the server.
 ## `timing --label L [--out DIR] [--arch A] -- ARGS…`
 
 Submits a `timing` request: the configuration's timing family (`g.timing`), its `{label}` replaced by `L`, `{commit}`
-by the worktree's HEAD (with `+` when it has changes), and its `{args}` element by `ARGS…`. `L` may contain letters,
-digits, `.`, `_`, `-`. When the request ends, the family's `results.files` are copied from the server's host into
-`DIR` (default: the family's `results.to`). The verdict is followed by what ran beside the timed job:
+by the worktree's HEAD (with `+` when it has changes), `{tree}` by the tree's hash, and its `{args}` element by
+`ARGS…`. The family's `list` runs first, here, in the worktree: its lines are the request's items, and the client says
+how many (`timing L: 21 items: kernel/fib, …`). The request is the family's build, one job, and one job per item on a
+timing slot (CTK-043). `L` may contain letters, digits, `.`, `_`, `-`. When the request ends, the family's
+`results.files` are copied from the server's host into `DIR` (default: the family's `results.to`). The verdict is
+followed by what ran beside each timed job:
 
 ```
 timed job j37: at its start 0 cores of other work (none), load 8.99 5.75 3.29

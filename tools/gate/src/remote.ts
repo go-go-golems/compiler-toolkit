@@ -479,7 +479,7 @@ export class Remote {
     // with overcommit, a job floats over the host's gate CPUs and the kernel spreads its threads (CTK-040 design §3.5);
     // the cores taken stay its lanes on the dashboard. A shared host keeps jobs on their cores: its other work is beside
     const float = this.sched.policy.overcommit.enabled && !h.cfg.shared;
-    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: float ? h.cores.all : got.cpus, ...(j.upTo ? { workers: j.workers ?? j.cores, ...(j.batch ? { batch: j.batch } : {}) } : {}), timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
+    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: float ? h.cores.all : got.cpus, ...(j.upTo ? { workers: j.workers ?? j.cores, ...(j.batch ? { batch: j.batch } : {}) } : {}), timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}), ...(j.slot !== undefined ? { slot: j.slot } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
       h.link.send({ op: 'sample' });
@@ -801,7 +801,7 @@ export class Remote {
         arch: st.spec.arch,
         cores: st.spec.cores,
         capacity: this.sched.capacity(st.spec.name),
-        ...(st.limitWhy || this.sched.held(st.spec.name) ? { why: [st.limitWhy, this.sched.held(st.spec.name) ? `timed runs hold ${this.sched.held(st.spec.name)}` : ''].filter(Boolean).join('; ') } : {}),
+        ...(st.limitWhy || this.sched.held(st.spec.name) ? { why: [st.limitWhy, this.sched.held(st.spec.name) ? `timing holds ${this.sched.held(st.spec.name)}: slots ${[...this.sched.slotsInUse(st.spec.name).keys()].join(', ')}` : ''].filter(Boolean).join('; ') } : {}),
         state: st.state,
         executor: h?.link ? 'connected' : 'not connected',
         ...(h?.load ? { load: h.load.load, nproc: h.load.nproc, sampled: `${Math.round((now - h.load.at) / 1000)} s ago` } : {}),
@@ -817,7 +817,7 @@ export class Remote {
           const j = this.sched.jobs.get(id)!;
           const who = [...new Set(j.dependents.map(d => this.sched.requests.get(d.request)?.spec.requester ?? '?'))];
           const w = j.width ?? j.cores;
-          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${w} cores${j.upTo ? `, ${j.cores}–${j.upTo} workers, ${j.workers ?? j.cores} now${j.batch ? ` (batches of ${j.batch})` : ''}` : ''}${j.charge !== undefined && j.charge !== w ? ` (charged ${j.charge}${j.upTo ? '' : ', as measured'})` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
+          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${j.slot !== undefined ? `timing slot ${j.slot}, ` : ''}${w} cores${j.upTo ? `, ${j.cores}–${j.upTo} workers, ${j.workers ?? j.cores} now${j.batch ? ` (batches of ${j.batch})` : ''}` : ''}${j.charge !== undefined && j.charge !== w ? ` (charged ${j.charge}${j.upTo ? '' : ', as measured'})` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
         }),
       };
     });

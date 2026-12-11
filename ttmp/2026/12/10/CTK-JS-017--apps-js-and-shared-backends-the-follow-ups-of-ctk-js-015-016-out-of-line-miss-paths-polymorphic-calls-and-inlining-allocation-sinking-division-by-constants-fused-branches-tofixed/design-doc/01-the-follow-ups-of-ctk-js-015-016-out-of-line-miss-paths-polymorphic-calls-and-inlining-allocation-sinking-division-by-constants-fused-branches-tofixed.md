@@ -256,11 +256,14 @@ Two findings of the measurements (Track C diary steps 9–10):
   entered (no on-stack replacement for Wasm): inlining a loop's callees into a function entered once kept the loop at
   Liftoff for the whole run (uu: nbody's profiled Wasm build 2104 → 6066 ms; with `--no-liftoff` the same module ran as
   fast as before). The profile's invocation count decides, not its back edges.
-- **The copies' generic regions are most of the growth.** Each inlined copy carries its callee's generic region, so
-  profiled programs grow (splay's tjs 2,501 → 5,784 values, two thirds of the growth cold; its binary 1.9×, its compile
-  up to 3.6×). The design's next step, not built: a *resume entry* per function, which a copy's bailout calls with its
-  state (the callee's generic region once per callee, not once per call site), its result continuing in the caller's
-  generic region as a copy's generic `ret` does now.
+- **Profiled programs grow, mostly in cold code.** splay's tjs: 2,501 values without inlining, 5,784 with it, 3,435 of
+  them cold; its binary 1.9×, its compile up to 3.6×. The cold code is mostly resume blocks: 1,028 of the cold values
+  are block parameters (the values live at each guard, of the caller and the callee together) and 397 jumps; the
+  copied generic regions are the smaller part. Tried and reverted: a *resume entry* per callee (`g#resume`, the
+  callee's generic region once, called from a copy's resume blocks): splay 5,784 → 5,440 values, deltablue 16,063 →
+  16,364, and its shared signature took values that do not dominate every bailout point (the first build of crypto
+  failed in instruction selection: "%5873 (call) in montReduce:resume1.i27 uses %5 before it is lowered"). Fewer
+  values per resume block, or fewer guards, is what would shrink it.
 
 **D5 (small, measured first). Own-field load sites without a holder path.** `accessPlan` (`src/whole.ts:215`) gives a
 site whose profile saw only own properties both the own-field and the holder kind, because a dictionary-mode receiver's

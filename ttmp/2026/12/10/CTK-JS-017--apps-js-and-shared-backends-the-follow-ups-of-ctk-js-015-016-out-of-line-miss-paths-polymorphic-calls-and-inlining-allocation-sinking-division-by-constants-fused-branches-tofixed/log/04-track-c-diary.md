@@ -343,3 +343,39 @@ First start of the bling runs failed for each: "cat: /home/manuel/ctk-arm64/resu
 such file or directory": the script starts the run with `timeout 30 ssh …`, and `timeout` runs the ssh binary, not
 the shell function the copy had defined. The copy now puts an ssh wrapper first on PATH. Started: before-p2d 321670,
 final-k 322631, final-p1 323591, final-p2 324566, final-p3 325563.
+
+## Step 11 — timing cut back (the user, 2026-12-11)
+
+The coordinator relayed: the user (2026-12-11) asked to cut the timing load, "we can stop r3733. alsos kill the timing
+parts that are not needed." The coordinator cancelled r3733 (the repeated before-p2d), r3727 (final-p2) and r3731
+(final-p3) with --force, and asked to keep r3715 (the checkpoint) and r3729 (final kernels), not to resubmit the
+real-program timing parts: the real programs are timed once at integration, on the combined branch. The PR says so.
+
+r3725 (`uu-final-p1`, richards, deltablue, navier-stokes, splay, crypto) had already passed (16.5 min) and is kept as
+a measurement. bling: before-p2d, final-p1, final-p2 and final-p3 stopped (their process groups); final-k had already
+finished (exit 0) and is fetched. Its comparison with bling's before-k (bling's runs are not timed runs: "numbers for
+a look"): ours-pgo geometric mean 0.992, ours-pgo-wasm 0.956 over 16 kernels; props 2629 → 2589, sched 1833 → 1781,
+nbody 1225 → 1225, collatz's Wasm 302 → 132.
+
+## Step 12 — the resume entry, tried and reverted; the shared heap change reverted
+
+uu final p1 (r3725, 5bf8f5d; every cell of ours-pgo-wasm flagged noisy): the profiled Wasm build of the real programs
+still loses (crypto 1284 → 2412 ms, deltablue 2947 → 3940, splay 1061 → 1928), the native one does not (deltablue
+2998 → 2916, crypto 603 → 618, richards 1403 → 1380). Laptop diagnostic on crypto's profiled `.wasm` (N40): base
+2,197,060 bytes, 1506 ms (2688 with `--no-liftoff`); branch 2,953,766 bytes, 2142 ms (3499 with `--no-liftoff`): not
+tiering this time but V8 compiling a larger module inside the timed process (Liftoff, then TurboFan for the hot
+functions); natively the same growth is compiled ahead of time.
+
+Tried a resume entry per callee (inline.ts: `g#resume`, a direct tjs function holding g's resume blocks and generic
+region once; a copy's resume block calls it with g's parameters, the values its generic region takes from the
+speculative region, the point's number and its values in per-representation slots). All of sched, props, polycalls
+and virtual matched node with and without `--bail all`. But it saved little: splay 5,784 → 5,440 tjs values (cold
+3,435 → 2,937), deltablue 16,063 → 16,364 (the slots' zero constants). The cold code is mostly resume blocks (splay:
+1,028 block parameters, 397 jumps, then constants). And crypto's build failed: "TkError: select-x64: %5873 (call) in
+montReduce:resume1.i27 uses %5 before it is lowered": the resume blocks of g's own inlined copies pass values live at
+their call, which do not dominate g's other bailout points, so one signature for every point needs per-point
+analysis. Reverted (`git checkout apps/js/src/inline.ts`); the design doc's D4 says so.
+
+The coordinator: bench-js-programs runs out of memory on origin/main itself (r3628), and a separate agent fixes it on
+main. My 16 GB heap commit (5bf8f5d) touched the same shared files: reverted in 1c65722, `.gate.d` equals main again.
+r3715's test/tools/gate failure (checks-off/test/plans.test.ts) came from that change.

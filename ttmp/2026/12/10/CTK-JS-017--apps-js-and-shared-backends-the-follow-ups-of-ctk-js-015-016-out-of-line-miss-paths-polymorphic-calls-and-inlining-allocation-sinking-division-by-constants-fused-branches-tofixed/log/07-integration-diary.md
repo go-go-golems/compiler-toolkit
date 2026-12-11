@@ -376,3 +376,13 @@ Left behind: the worktrees `compiler-toolkit-wt/js-017i-base` (80a7cd2, with `.g
 `js-017i-ctb` (main's tools, 80a7cd2's compiler, uncommitted), `js-017i-fix` (PR #68), and the bisection worktrees
 `js-017i-025ff15`, `js-017i-d69e457`, `js-017i-9931fdd`; bling's copies `~/ctk-arm64/js017i-a` and `js017i-b`; the
 bling runs still queued there (c-before, c-after, before-p2b).
+
+## Step 15 — bling C (after the hand-back)
+
+The first bling driver ended ("17:47:01 all done"): `js017i-bling-c-before` (load had fallen; "== done 17:34:30 exit
+1") and `js017i-bling-c-after` ("== done 17:46:34 exit 1"). The exit 1 is the known "ours (not built)" for the C
+programs on bling, which has no clang for Wasm, as in Track A. `12-integration-compare.py clang ours,ctkc …` →
+`sources/integration/timing/bling-c.md`: after ÷ before **ours 1.000 (13 kernels), ctkc 0.979 (37 workloads)**, clang
+itself 0.978; ratio to clang unchanged (ours 1.05 → 1.05, ctkc 1.23 → 1.23). Beyond ±5 % for ctkc: embench/nbody
+0.76, st 0.86, cubic 0.90 (their before cells noisy). C on AArch64 is unchanged, as on uu. `js017i-bling-before-p2b`
+(the package programs' before) runs next from `bling-driver2.sh`.

@@ -78,7 +78,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
 | `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |
-| `--arch A` | `x64`, `arm64` | `timing`: the architecture (default `x64`) |
+| `--arch A` | `x64`, `arm64` | only the demands of this architecture: the plan narrowed to one, as `--suites` narrows it to some suites, with a note naming what it leaves out (`--arch x64 leaves out test/apps/js @arm64, …`). The request records it and its verdict says `narrowed to x64`. Refused at `pr` and `integrate` (a pull request's verdict is on every architecture the change reaches). At `timing`: the timed run's architecture (default `x64`) (CTK-044) |
 | `--toolchains FILE` | JSON | the hosts' tool versions by architecture (`{"x64": {"node": "v24…", "cc": …}}`); without it every fingerprint ends in `?` |
 | `--requester W`, `--task T` | strings | who asks, and for what, as the plan's requests name them (default: `$USER` and `worktree`, or the `--head` revision; an event command's defaults are the worktree's directory and the branch) |
 | `--json` | | print the requests as JSON (`RequestSpec[]`) instead of the table |
@@ -143,6 +143,7 @@ server, waits for them, and judges each by the suites it submitted (this worktre
 |---|---|---|
 | `--suites p,q` | patterns | as for `plan`: only these suites of the plan; a name without `*` also asks for a suite that runs only on request |
 | `--also p,q` | exact suite names | as for `plan`: these suites too, beside the event's plan; not at `pr`, `integrate` |
+| `--arch A` | `x64`, `arm64` | as for `plan`: only this architecture's demands; the tree goes only to its hosts, and the request is narrowed (`status`, `wait`: `narrowed to x64: part of checkpoint's plan`); not at `pr`, `integrate` |
 | `--here` | | run on this machine, in-process: the same planner, scheduler and executor, no server (see below) |
 | `--host NAME` | a host | with `--here`: which host without `ssh` this machine is (default: the first) |
 | `--detach` | | submit, print the request ids on stdout, return |
@@ -353,8 +354,9 @@ every minute)`.
   tree this repository does not have is not listed). They are sorted by event (test, checkpoint, pr, then the rest),
   newest first, each with its word as `status` judges it, how long it took, how long ago it ended, and for a FAIL its
   failing demands (three, then `and N more`); a running one, its progress and estimate. Notes follow on the line:
-  `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(--suites …: not the event's whole
-  plan)` for a request sent with `--suites`, which proves nothing (`--also` narrows nothing: it counts). A request
+  `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(narrowed to --suites …: not the
+  event's whole plan)` or `(narrowed to x64: …)` for a request sent with `--suites` or `--arch`, which proves nothing
+  (`--also` narrows nothing: it counts). A request
   counts only when it was planned with this checkout's configuration (the hash of every loaded `.gate.d/` file,
   `.local` ones included, which enters every fingerprint); one planned with another is listed with `(its configuration
   differs: config X, this checkout's Y)` and proves nothing. A `.local` script is git-ignored and often lives in an

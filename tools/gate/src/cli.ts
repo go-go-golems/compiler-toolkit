@@ -13,6 +13,8 @@
 //     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); one named exactly
 //                      runs even when it is on request only (a slow engine's): the planner takes it (plan.ts)
 //     --also p,q       these suites too, by exact name, required, beside what the event takes (not at pr, integrate)
+//     --arch A         only the demands of this architecture (x64, arm64): a narrowed plan, recorded in the request
+//                      and its verdict ("narrowed to x64"); not at pr, integrate (CTK-044)
 //     --here [--host NAME]  run it on this machine, in-process (the same scheduler and executor; a host without ssh)
 //     --dashboard [--dashboard-port N]  with --here: serve the dashboard of the run (src/dash.ts) on 127.0.0.1:N
 //                      (default 8731) while it runs
@@ -62,7 +64,7 @@ import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
 import { copyOver, dbCommand } from './db-cli.ts';
-import { etaText, notRun, render, sourceLine } from './render.ts';
+import { etaText, narrowed, notRun, render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
 import type { Arch, ForecastResult, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
 import { judgeRequest, renderVerdict, unreportedText } from './verdict.ts';
@@ -375,8 +377,10 @@ async function submitPlanned(
   const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };
   // where it comes from (CTK-033 B5): the server knows the tree by its hash only
   const source: RequestSource = { head: info.head, dirty: info.dirty, branch: branch(config.root), worktree: config.root };
-  // what it narrowed or added (CTK-035): `status --head` does not count a request sent with --suites as its event's plan
-  const selection = o.suites?.length || o.also?.length ? { selection: { ...(o.suites?.length ? { suites: o.suites } : {}), ...(o.also?.length ? { also: o.also } : {}) } } : {};
+  // what it narrowed or added (CTK-035, CTK-044): `status --head` does not count a request sent with --suites or --arch
+  // as its event's plan. A timed run's --arch is its architecture, not a narrowing
+  const arch = o.arch && event !== 'timing' ? o.arch : undefined;
+  const selection = o.suites?.length || o.also?.length || arch ? { selection: { ...(o.suites?.length ? { suites: o.suites } : {}), ...(o.also?.length ? { also: o.also } : {}), ...(arch ? { arch } : {}) } } : {};
   let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...selection, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
@@ -572,7 +576,7 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
   const passed = (e: HeadEntry) => e.v.state === 'done' && !!e.judged?.ok;
   // evidence rests on fingerprints, and the configuration is part of every one: another configuration proves nothing
   const proves = (e: HeadEntry) => passed(e) && whole(e) && !e.configNote && !e.submissionNote;
-  const whole = (e: HeadEntry) => !e.v.selection?.suites?.length;
+  const whole = (e: HeadEntry) => !narrowed(e.v.selection);
   const bad = (e: HeadEntry) => {
     const b = (e.judged?.demands ?? []).filter(x => !x.ok && x.d.strength !== 'diagnostic').map(x => `${x.d.suite ?? x.d.family} @${x.d.arch}`);
     return b.length ? `${b.slice(0, 3).join(', ')}${b.length > 3 ? `, and ${b.length - 3} more` : ''}` : '';
@@ -612,7 +616,7 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
       ...(lead && g.length < sizeOf(g) ? [`${sizeOf(g) - g.length} of its requests not found`] : []),
       ...(!lead && v.submission?.first ? [`sent with ${v.submission.event} ${v.submission.first}`] : []),
       ...(e.submissionNote ? [e.submissionNote] : []),
-      ...(!whole(e) ? [`--suites ${v.selection!.suites!.join(',')}: not the event's whole plan`] : []),
+      ...(!whole(e) ? [`${narrowed(v.selection)}: not the event's whole plan`] : []),
       ...(e.differs ? [`its tree differs only in ${e.differs}`] : []),
       ...(e.configNote ? [e.configNote] : []),
       ...(!e.mine ? [`sent by ${v.requester}`] : []),
@@ -728,6 +732,8 @@ export function verdictLines(v: RequestView, judged: DemandVerdict[], ledger: Le
   }
   const pass = v.state === 'done' && judged.every(x => x.ok || x.d.strength === 'diagnostic');
   out.push(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${counts}`);
+  const part = narrowed(v.selection);
+  if (part) out.push(`  ${part}: part of ${v.event}'s plan`);
   if (how) out.push(how);
   out.push(...renderVerdict(judged));
   if (v.event === 'pr' || v.event === 'integrate' || !pass) out.push(...ledgerLines(ledger, judged, pass ? 0 : 20, v.id));

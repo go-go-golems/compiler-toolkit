@@ -656,14 +656,15 @@ Two rules hold for every event of this repository:
   (`g.onRequest(['interp', 'rv32emu'])` in `.gate.d/60-inputs.ts`): with `--engines interp,rv32emu`, or by exact name
   (§4.4). `plan` says what it left out and how to ask for it.
 
-### 4.4 Asking for more or less: `--also`, `--suites`, `--engines`
+### 4.4 Asking for more or less: `--also`, `--suites`, `--arch`, `--engines`
 
-Three options change a plan. They differ in a way that matters:
+Four options change a plan. They differ in a way that matters:
 
 | option | what it does | use it for |
 |---|---|---|
 | `--also NAME,…` | adds these suites (exact names), required, beside everything the event takes; filters nothing | one suite more: a suite of your own, an on-request suite, a suite no row takes for this change |
 | `--suites PAT,…` | keeps only the suites of the plan that match; everything else is dropped, the changed workspace's own tests included. A name without `*` also asks for that suite when it runs only on request | rerunning one suite of the plan alone, quickly, when you know nothing else matters for this question |
+| `--arch A` | keeps only the demands of architecture A (`x64`, `arm64`); the tree goes only to its hosts | a checkpoint of work that cannot differ between architectures, or while the other architecture's host is busy; refused at `pr` and `integrate` |
 | `--engines E,…` | also takes the suites on these on-request engines that the event's rows take | a change to an engine itself |
 
 `--also` adds; `--suites` replaces. For the same change to the specification runner, `--also spec/interp` adds one
@@ -729,6 +730,12 @@ gate: --also spec/interpp: no such suite (an exact name: npm run gate -- config 
 Suites added with `--also` count toward the every-suite rule too: a plan that would then take every suite is refused
 (`policy: test with --also selects every suite, …`).
 
+`--arch x64` narrows a `test` or `checkpoint` to x86-64 (CTK-044): a suite with an arm64 host is planned on uu only,
+nothing goes to bling, and the plan's last line names what it left out (`--arch x64 leaves out test/apps/js @arm64,
+ladder/js @arm64, …`). Like `--suites`, it is a narrowed request: `status` and `wait` say `narrowed to x64: part of
+checkpoint's plan`, and `status --head` does not count it as the event's whole plan. `pr` and `integrate` refuse it:
+a pull request's verdict is on every architecture its change reaches.
+
 ### 4.5 `integrate`
 
 `integrate` is the coordinator's event for a branch that combines several pull requests. It plans like `pr` and takes
@@ -742,8 +749,8 @@ share, so a combined branch, which reaches nearly everything, is not served last
 - A request names its reason (the event); the repository's event table decides what that reason runs.
 - A changed file reaches the suites that read it; an event's rows take suites that are `own`, `reached` or the `rest`,
   first matching row first.
-- `plan EVENT` prints the plan and runs nothing; `--also` adds a suite, `--suites` keeps only what it names, `--engines`
-  asks for a slow engine's suites.
+- `plan EVENT` prints the plan and runs nothing; `--also` adds a suite, `--suites` keeps only what it names, `--arch`
+  keeps one architecture, `--engines` asks for a slow engine's suites.
 
 ## 5. Declared inputs and enforcement
 

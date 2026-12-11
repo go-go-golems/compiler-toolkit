@@ -16,7 +16,8 @@
 //   --parts r,s      integrate: the parts' trees (their merge commits or branch heads)
 //   --campaigned r,s integrate: the parts that ran their Csmith campaign on their final tree
 //   --seeds N        a campaign's items (Csmith's seeds; default: the table's)
-//   --arch A         timing: the architecture (default x64)
+//   --arch A         only the demands of this architecture (x64, arm64): a narrowed plan, as --suites narrows it; at
+//                    timing the timed run's architecture (default x64); refused at pr and integrate (CTK-044)
 //   --toolchains F   the hosts' toolchain versions by architecture (JSON: {"x64": {"node": "v24…", "cc": …}, …}): the
 //                    fingerprints' toolchain part; without it they end in `?` (not comparable across trees)
 //   --json           print the requests as JSON (gated's RequestSpec) instead of the table
@@ -91,6 +92,8 @@ export interface PlanOptions {
   also?: string[];
   parts?: PartPlan[];
   seeds?: number;
+  /** only the demands of this architecture (CTK-044): the suites of other architectures are left out; at `timing`, the
+   * timed run's architecture (default x64). Refused at pr and integrate */
   arch?: Arch;
   /** instead of the configuration's event table */
   table?: Partial<Record<Event, EventPolicy>>;
@@ -141,6 +144,9 @@ export function plan(o: PlanOptions): Plan {
   const also = o.also ?? [];
   if (also.length && (o.event === 'pr' || o.event === 'integrate')) throw new Error(`--also: ${o.event}'s plan is the tracked event table; a suite main should run at ${o.event} joins it (g.join('${o.event}', row) in .gate.d/), and a suite of your own runs with test --also or checkpoint --also`);
   for (const n of also) if (!cat.ofSuite(n)) throw new Error(`--also ${n}: no such suite (an exact name: npm run gate -- config --json lists them)`);
+  // --arch narrows an event's plan to one architecture (CTK-044); a pull request's verdict is on every architecture
+  if (o.arch && (o.event === 'pr' || o.event === 'integrate')) throw new Error(`--arch: ${o.event} is a verdict on every architecture the change reaches; narrow a test or a checkpoint instead`);
+  const onArch = (a: Arch) => o.event === 'timing' || !o.arch || a === o.arch;
   const engines = o.engines ?? [];
   const only = o.suites ?? [];
   // `--suites` keeps what it matches; a suite named exactly is asked for, as `--engines` asks for an engine's
@@ -201,12 +207,16 @@ export function plan(o: PlanOptions): Plan {
     if (left.length) notes.push(`--suites leaves out ${left.slice(0, 6).join(', ')}${left.length > 6 ? `, and ${left.length - 6} more` : ''}: the tests of what you changed; add them, or use --also`);
   }
   for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);
+  if (o.arch && o.event !== 'timing') {
+    const away = [...new Set(selected.flatMap(x => x.family.archs.filter(a => a !== o.arch).map(a => `${x.family.suite?.name ?? x.family.name} @${a}`)))];
+    if (away.length) notes.push(`--arch ${o.arch} leaves out ${away.slice(0, 6).join(', ')}${away.length > 6 ? `, and ${away.length - 6} more` : ''}`);
+  }
   const requester = o.requester ?? 'agent';
   const task = o.task ?? o.event;
   const demands: Demand[] = [];
   const fromParts = new Map<number, string[]>();
   for (const x of selected)
-    for (const arch of x.family.archs) {
+    for (const arch of x.family.archs.filter(onArch)) {
       const inputs = o.inputs(x.family, arch);
       // a fingerprint that misses a part (`?`) says nothing about another tree
       const same = inputs.endsWith('?') ? [] : (o.parts ?? []).filter(pt => pt.inputs && pt.inputs(x.family, arch) === inputs).map(pt => pt.name);
@@ -247,7 +257,7 @@ export function plan(o: PlanOptions): Plan {
     const want = p.campaigns === 'all' || ((p.campaigns === 'once' || (p.campaigns === 'unless-parts' && !partsRan)) && hit);
     if (p.campaigns === 'unless-parts' && partsRan && hit) notes.push(`${f.name}: none extra, every part ran its campaign on its final tree`);
     if ((p.campaigns === 'once' || p.campaigns === 'unless-parts') && !hit) notes.push(`${f.name}: not needed, the change does not reach it (${f.workspaces.join(', ')})`);
-    if (!want || !kept(f)) continue;
+    if (!want || !kept(f) || !f.archs.some(onArch)) continue;
     const decl = f.campaign!;
     const n = o.seeds ?? p.campaignItems;
     requests.push({
@@ -255,7 +265,7 @@ export function plan(o: PlanOptions): Plan {
       task: `${task}/${f.name}`,
       event: 'campaign',
       tree: o.tree,
-      demands: f.archs.map(arch => ({
+      demands: f.archs.filter(onArch).map(arch => ({
         ...cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) }),
         why: p.campaigns === 'all' ? `${o.event} runs every campaign` : `a campaign the change reaches (${f.workspaces.join(', ')}), once at ${o.event}`,
       })),

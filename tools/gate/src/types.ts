@@ -141,9 +141,9 @@ export interface RequestSpec {
   /** where the client planned it (CTK-033 B5): the tree is its hash; this is the commit, branch and worktree it came
    * from, as the client says. Absent on a request from before */
   source?: RequestSource;
-  /** what `--suites` (only these of the plan) and `--also` (these too) asked for, as the client says (CTK-035): a request
-   * sent with `--suites` ran part of its event's plan */
-  selection?: { suites?: string[]; also?: string[] };
+  /** what `--suites` (only these of the plan), `--also` (these too) and `--arch` (only this architecture, CTK-044) asked
+   * for, as the client says (CTK-035): a request sent with `--suites` or `--arch` ran part of its event's plan */
+  selection?: { suites?: string[]; also?: string[]; arch?: Arch };
   /** the command it was sent by, as the client says (CTK-035): its event (`pr` for a pr's campaign requests too), how
    * many requests it sent, and the id of its first (absent on the first itself). `status --head` counts the event only
    * when every request of the submission passed, as the command's own exit status does */

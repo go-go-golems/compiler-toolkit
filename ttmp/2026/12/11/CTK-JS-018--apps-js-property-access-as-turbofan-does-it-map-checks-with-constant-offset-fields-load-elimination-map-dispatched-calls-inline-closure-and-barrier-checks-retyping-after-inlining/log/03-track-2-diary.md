@@ -285,3 +285,29 @@ The failures were mine, not the code's:
   coordinator resolves them.
 
 Locally: `npx tsc -p tsconfig.json` clean; generic-coverage-1..3, tjs.test.ts, generic-tjs.test.ts: 9 pass, 0 fail.
+
+Checkpoint r4084 on 7f13daf was submitted, then the coordinator reported CTK-043's elastic timing merged (origin/main
+7238e1e). This track's timing requests were all done already (r3989, r3995, r4006, r4020, in the old monolithic
+format); none is planned after. origin/main was merged anyway, so that the checkpoint and the pull request are on a
+tree that contains main: merge commit 1946c7d (no conflicts; it changes tools/bench-js/bench.ts, tools/uu and three
+`.gate.d` files, which the checkpoint reaches), `npm install`, type-check clean, pushed. The checkpoint was sent again
+on that tree: r4089, which superseded r4084.
+
+r4089 on tree 4263edf0b4348649 (1946c7d), after 67:58:
+
+```
+PASS  checkpoint ctk-js-018/track-2 (r4089) on tree 4263edf0b4348649 after 67:58: 459 items, 459 run, 0 shared, 0 already proven
+pass  test/apps/js @x64                    uu        checks-on 558 (14 skipped), checks-off 665
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7
+pass  bench-js @x64                        uu        node 17, …, ours-pgo 17, ours-pgo-wasm 17
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  bench-js-programs @x64               uu        node 11, …, ours-pgo 11, ours-pgo-wasm 11
+```
+
+Narrowed as the brief asks: the suites `plan checkpoint --base origin/main` lists for this change (test/apps/js,
+test/tools/bench-js, the two type-checks, ladder/js, bench-js, stress/js-gc, bench-js-programs), x86-64 only (the
+linked `95-x64-only.ts`), native engines by default. bench-js-programs passed (#65 is on main). The script is unlinked
+(`npm run gate -- unlink`); later commits change only `ttmp/`.

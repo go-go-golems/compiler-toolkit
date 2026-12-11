@@ -1,0 +1,44 @@
+| workload | ours ÷ clang | ctkc ÷ clang |
+|---|---:|---:|
+| chibicc/chibicc | 0.908 → 0.895~ | 0.815 → 0.923~ |
+| coremark/coremark-2k-performance | 1.029 → 0.964 | 1.232 → 1.235 |
+| doom/doom | 1.237 → 1.234 | 1.146 → 1.146 |
+| embench/aha-mont64 | 1.026 → 1.026 | 0.552 → 0.556 |
+| embench/crc32 | 0.991 → 0.992 | 0.661 → 0.662 |
+| embench/cubic | 7.900 → 8.032 | 1.377 → 1.379 |
+| embench/edn | 0.854 → 0.854 | 1.469 → 1.465 |
+| embench/huffbench | 1.184 → 1.169 | 1.229 → 1.212 |
+| embench/matmult-int | 0.587 → 0.586 | 2.996 → 2.993 |
+| embench/minver | 0.980 → 0.964 | 1.332 → 1.292 |
+| embench/nbody | 1.009 → 0.984 | 1.323 → 1.291 |
+| embench/nettle-aes | 1.380 → 1.381 | 1.469 → 1.468 |
+| embench/nettle-sha256 | 1.250 → 1.244 | 1.319 → 1.307 |
+| embench/nsichneu | 1.946 → 1.947 | 1.850 → 1.852 |
+| embench/picojpeg | 1.983 → 1.997 | 2.054 → 2.054 |
+| embench/qrduino | 1.211 → 1.230 | 1.224 → 1.240 |
+| embench/sglib-combined | 1.222 → 1.220 | 1.473 → 1.479 |
+| embench/slre | 1.269 → 1.211 | 1.264 → 1.125 |
+| embench/st | 0.968 → 0.970 | 1.171 → 1.176 |
+| embench/statemate | 0.982 → 0.992 | 1.237 → 1.250 |
+| embench/ud | 1.064 → 1.052 | 1.093 → 1.099 |
+| embench/wikisort | 1.190 → 1.220 | 3.497 → 3.607~ |
+| kernel/binary_trees | 0.799 → 0.799 | 0.795 → 0.797~ |
+| kernel/chacha20 | 1.264 → 1.265 | 1.299 → 1.300 |
+| kernel/crc32 | 1.000 → 1.000 | 1.000 → 1.000 |
+| kernel/fannkuch | 0.953 → 0.957 | 1.050 → 1.052 |
+| kernel/fib | 1.072 → 1.091~ | 1.208 → 1.236 |
+| kernel/jacobi2d | 1.147 → 1.171 | 1.112 → 1.139 |
+| kernel/mandelbrot | 0.993 → 0.993 | 1.055 → 1.055 |
+| kernel/matmul | 1.038 → 1.063 | 1.014 → 1.077 |
+| kernel/nbody | 1.291 → 1.292 | 1.206 → 1.206 |
+| kernel/quicksort | 0.975 → 0.971 | 1.034 → 1.034 |
+| kernel/sha256 | 1.172 → 1.174 | 1.129 → 1.131 |
+| kernel/sieve | 1.447 → 1.391 | 0.974 → 0.951 |
+| kernel/xorshift64 | 0.963 → 0.963 | 1.000 → 1.000 |
+| micropython/micropython | 3.200 → 3.126 | 2.052 → 2.055 |
+| micropython/micropython-nothrow | 1.270 → 1.193 | 1.277 → 1.264 |
+| xz/xzbench | 1.230 → 1.236 | 2.223 → 2.263 |
+| zlib/zbench | 1.218 → 1.215 | 1.211 → 1.216 |
+| zstd/zbench | 1.387 → 1.402 | 6.250 → 6.211 |
+geomean after/before of ratio ours: 0.996 over 40
+geomean after/before of ratio ctkc: 1.003 over 40

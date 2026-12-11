@@ -1,0 +1,4 @@
+before: load 10.04 9.93 9.68; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-11T11:00:56-05:00
+after: load 8.35 9.58 10.00; 2026-12-11T11:23:24-05:00; 1348 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 1.1% cpu24 1.2% cpu25 0.7% cpu26 0.7% cpu27 0.2% cpu8 1.2% cpu9 0.7% 
+cpu 11 clock: 3796 MHz before, 3791 MHz after

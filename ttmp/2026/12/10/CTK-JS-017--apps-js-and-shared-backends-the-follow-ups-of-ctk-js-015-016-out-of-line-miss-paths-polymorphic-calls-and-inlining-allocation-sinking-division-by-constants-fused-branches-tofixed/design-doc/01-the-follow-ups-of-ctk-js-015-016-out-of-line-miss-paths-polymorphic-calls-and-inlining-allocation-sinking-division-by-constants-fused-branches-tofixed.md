@@ -108,17 +108,73 @@ collection, fills the words from the root stack's top (`root_sp`) to its end wit
 - so a new frame's reservation holds only zeros and valid values, and a frame's own stale words from earlier calls are
   valid too.
 
+**The fill's extent: the root stack's limit becomes a high-water mark (Track A's build, corrected before code).**
+The first version of this section filled `[RootStackTop, root stack end)` and took the root stack to be 64 KiB
+(`src/lower.ts:149`). That is the tier of CTK-JS-002 only: a whole program's root stack is 1 MiB (`ROOT_STACK_BYTES`,
+`src/whole.ts:62`), so the fill would write 1 MiB at every collection. The collector already zaps the 4 MiB (or larger)
+from-space each time, so this is a quarter more of the collector's fixed cost (semver-many: 6 067 collections, 6 GB),
+and under `--gc-interval 1` one more MiB per allocation. R5's fallback ("the collector tracks the highest top it has
+seen") does not work either: the words to clear were written by frames that returned before the collection, whose
+extent the collector never sees.
+
+So the words to clear are bounded where they are written, by the check every reservation already makes. The global
+`root_limit`, compared with the new top at every reservation (`reserve` in gcroots.ts, `reserveRoots` and
+`reserveRootsDynamic` in `src/rtq/lib.ts`), becomes the end of the part of the root stack in use, not its end:
+
+- **invariant:** every word at or above `root_limit` is zero; every word below it is zero or a valid tagged value;
+- a reservation past `root_limit` calls the overflow function with the new top (cold, as today); it aborts past the root
+  stack's end, as today, and otherwise raises `root_limit` to the new top plus a slack (8 KiB, capped at the end) and
+  returns, and the reservation goes on;
+- the collector, after the copy, fills `[RootStackTop, root_limit)` with zeros and sets `root_limit` to the top;
+- the starting value of `root_limit` is the root stack's base: memory there is zero when the module starts.
+
+The fill is then the extent the program used since the last collection, a few hundred bytes for most programs. The
+hot path is unchanged (the same compare against a global); the cost is one cold call per 8 KiB of growth after each
+collection.
+
 Changes:
 
 - `packages/mid/src/opt/gcroots.ts`, precise mode: the zero-store loop goes; the header's contract changes from "every
   word of the area is written before the first call that may collect" to the invariant above, which the collector
-  keeps.
-- `apps/js/runtime/gc.rtq`: after the copy, fill `[RootStackTop, root stack end)` with zeros (`MemoryFill`, which the
-  collector already uses, `gc.rtq:18`; the root stack is 64 KiB, `src/lower.ts:149`).
-- The heap verifier also checks the root stack above the top: zeros or valid tagged values.
+  keeps. `rootStack.overflow` becomes a function (i32 new top) → () that either makes room (raises `limit`) and
+  returns, or does not return; the cold block calls it and goes on to the reservation (without `overflow`: a trap).
+- `apps/js/src/rtq/lib.ts`: `reserveRoots`/`reserveRootsDynamic` call the same overflow function instead of aborting
+  (it aborts past the end). `src/rtq/gc.ts`: `RootStackOverflow(top)` raises the limit or aborts; `root_limit` starts at
+  the base. `resetHeap` (CTK-JS-002's boundary entry, which empties the heap at every call) clears the root stack the
+  same way, since the words above the top point into the heap it empties.
+- `apps/js/runtime/gc.rtq`: after the copy, fill `[RootStackTop, root_limit)` with zeros (`MemoryFill`, which the
+  collector already uses, `gc.rtq:18`), and set `root_limit` to the top.
+- The heap verifier also checks the root stack from the top to the limit: zeros or valid tagged values.
 
 What a stale word costs: it keeps an object alive until the frame overwrites the word or returns, at most until the
 next collection after that. JavaScript cannot observe this: the runtime has no WeakRef or FinalizationRegistry.
+
+**D1 as built: each reservation zeroes its words once, at the function's entry; no high-water mark (Track A, after
+measuring the version above).** The version above was built (9b1f79f) and timed. Its semantics hold, its cost does
+not: "unobservable" is true of JavaScript, not of the collector's work. The words a new frame reserves were written by
+the frames that used that stretch of the root stack since the last collection, its siblings at the same depth, and
+they keep those frames' roots alive at the next collection. acorn-parse's profiled build, counted with callgrind on
+the laptop (`log/02-track-a-build-diary.md`, step 5): the collector copied 5 176 630 objects instead of 2 560 284 over
+the same 67–68 collections, the heap grew 6 times instead of 4, and uu timed the build 2 006 → 2 304 ms (semver-many
+9 956 → 11 148). The zero stores this section removes did two jobs: they kept every word valid, and they cleared what
+an earlier frame or an earlier call left. The collector's clearing above the top does only the first.
+
+What is built instead:
+
+- **invariant:** every word below `root_sp` is zero or a valid tagged value; words at or above it are never read;
+- a function's reservation stores zero into each of its n words once, in its entry right after the reservation (n
+  volatile stores, no call between), so a frame never sees what another frame left there;
+- a collecting call stores only the roots it keeps (D2's home words); a word it does not use keeps that frame's own
+  earlier root until the frame stores another root there or returns (the retention is bounded by one frame's own
+  roots, and acorn-parse's counts with it equal the before: 2 560 282 copies, 4 grows);
+- `root_limit` is the root stack's end again, `rootStack.overflow` does not return (an abort, or a trap without one),
+  the collector does not clear the root stack, `resetHeap` does not either; rtq's argument areas store every word
+  before any call, as before.
+
+Each collecting call no longer pays n − k stores; each function invocation pays n. For a function whose largest call
+keeps n roots and that makes c collecting calls, that is n instead of Σ(n − k_i) on the paths taken; the static count
+over React's program falls from 47 591 zero stores to the sum of the reservations (§2.5 has the numbers). The version
+above stays in the history (9b1f79f) and in this section; none of its runtime machinery is in the tree.
 
 **D2. One save per root per path (phase A2, after D1 is measured).** With D1, a root that is live across several
 calls is still stored before each of them, and in a word that depends on the call (the keep list is sorted per call).
@@ -132,6 +188,19 @@ Instead:
 The script's counts give the upper bound of what this removes from the program functions: 13 308 saves whose value is a
 reload, and 3 538 reloads used only by later saves. It does not remove the repair parameters at a site's join. A2 is
 built if D1 leaves React's allocation slope above 1.3 on uu, and dropped otherwise (§9, Q1).
+
+As built (Track A, `gcroots.ts` `homeWords`, `dropRedundantSaves`): the saves and reloads are made as before, at the
+home words, and the SSA repair runs; then the must-dataflow removes the saves that store what their word holds. A
+word's state is a value: a save sets it to the stored value, a reload to the reload, a collecting call clears every
+word (the reloads after it set those it kept), and at a merge a word keeps the value every incoming edge agrees on or
+the block parameter whose argument on each edge is that edge's value (the repair's parameter at a site's join). Then
+the reloads and the repair parameters nothing reads go (a reload is volatile, so no later pass would). The third bullet
+above (a reload only where a use follows) is what that cleanup gives: a reload whose only use was a dropped save has
+none left. A save on a cold miss path whose hot path never stored the root stays: the word holds nothing known there.
+The block-parameter rule makes the meet non-monotone, and a first version's states cycled in a loop (gc.test's
+`NormalizeProperties` never finished): a block's out is now only ever narrowed (each recomputation keeps the words the
+previous out agrees on), which ends the iteration and keeps it sound. Measured on React (inline caches on, with A1):
+root saves 49 208 → 36 440, reloads 49 254 → 43 034.
 
 ### 2.3 Alternatives considered
 
@@ -449,8 +518,12 @@ it; a compile-time check on react-ssr's profiled build is in the phase.
 | mid's interpreter, `numeric.ts` | BigInt product, shifted |
 | x86-64 | one-operand `mul`/`imul` (rdx:rax; the selector constrains the operands to rax and rdx) |
 | AArch64 | `umulh` / `smulh` |
-| Wasm | expanded by the emitter into the four 32 × 32 products (`UMulHigh64`'s form; the signed one corrected by the operands' signs) |
-| RV32 | the i64 legalization's words with `mulhu`/`mulh` |
+| Wasm | expanded by `legalizeMid` into the four 32 × 32 products (`UMulHigh64`'s form; the signed one corrected by the operands' signs) |
+| RV32 | the same expansion; RV32's i64 legalization then makes each 32 × 32 product of zero-extended words one `mul` and one `mulhu` (`rv32/legal/i64.ts`), which is the word sequence a lowering of its own would emit |
+
+As built (Track A): the ops are mid-only, like the overflow predicates. `legalizeMid` expands them by default;
+`legalizeMidWith({ mulh: 'keep' })` keeps them, and the native pipeline (`compileMid`, x86-64 and AArch64) asks for
+that. So the Wasm emitter and RV32 share one expansion and no backend but the two native ones knows the ops.
 
 **D9. Division by a constant in simplify** (Granlund–Montgomery, as Hacker's Delight 10 gives it), for a divisor d
 that is not 0, ±1 or ±2^k:
@@ -469,6 +542,15 @@ are computed once per divisor at compile time with BigInt.
 rtq follows: `Div10(x)` becomes `x / 10`, `UMulHigh64` becomes an extern bound to `i64.mulh_u`, and CTK-JS-015's
 two-digit `Int32ToString` step is written with `/ 100` and `% 100`. Each is checked by `test/conversions.test.ts`'s
 seeded round trips.
+
+As built (Track A): the rule is `opt/divide.ts` (`magicUnsigned`, `magicSigned`, `inverseOdd`, `divideByConstant`),
+called from simplify's `div_u`, `div_s`, `rem_u`, `rem_s` cases after its power-of-two rules. Details the design left
+open: a divisor above half the unsigned range is `x ≥ d`; a negative signed divisor divides by −d (the quotient negated,
+the remainder unchanged), so −2^k reaches the existing power-of-two rule; 0, ±1 and a signed MIN are left alone (the
+unsigned all-ones divisor is −1 as a constant, so it is left too); the i32 unsigned magic of 33 bits is summed in 64
+bits ((x·m′ >> 32) + x) >> l, the i64 one as t + ((x − t) >> 1). The two-digit step divides a `uint32` (an `i32.div_u`
+whose rule is one 64-bit multiply, as the hand-written form was), not the `uint64` it held: an i64 division would cost
+the four-product expansion on Wasm. `UMulHigh64` is renamed `MulHigh64`, an extern.
 
 ### 5.3 Alternatives considered
 
@@ -511,23 +593,39 @@ string formatting) faster natively. Measured in the build with the C benchmarks 
 
 ### 6.2 Design
 
-**D10. Split combined conditions into branch chains before selection**, in `packages/backend/src/common/` as a pass
-on mid that every native pipeline (x86-64, AArch64, RV32) runs after legalize-mid. The rules, for a branch whose
-condition has no other use:
+**D10. Split combined conditions into branch chains before selection**, in `packages/backend/src/common/branches.ts`
+as a pass on mid (`splitBranches`) that every native pipeline runs as its last mid pass before selection: x86-64 and
+AArch64 in `compileMid` after the bounds checks, RV32 at the end of `prepareRv32` (so apps/wasm's RV32 legalization
+engine, which shares that function, interprets the split IR). Earlier, right after legalize-mid, would hand the
+vectorizer and the unroller loop headers in two blocks. The option `splitBranches` (default: `opt`) turns it off for
+comparisons. The rules, for a branch whose condition has no other use:
 
 - `br (and c1 c2) T F` → `br c1 B F`, `B: br c2 T F`;
 - `br (or c1 c2) T F` → `br c1 T B`, `B: br c2 T F`;
-- `br (select a b c) T F`, where a and b are conditions: `br c A B`, `A: br a T F`, `B: br b T F`;
-- applied again to c1 and c2, so chains and nested combinations split fully.
+- `br (select a b c) T F`, where a and b are conditions: `br c A B`, `A: br a T F`, `B: br b T F`; an arm that is a
+  constant (any) is its target directly, and a target left without predecessors is removed (Wasm's `select.0` spec
+  module branches on `select 2 3 x`);
+- `br (eqz x) T F`, where x is one of the three: `br x F T` (built): Wasm's `while (a && b)` exits on the `eqz`, and
+  apps/wasm runs no simplify that would remove it;
+- applied again to the new branches, so chains and nested combinations split fully.
 
-c2 is evaluated in B. That is safe because only the compare moves: its operands are already computed where they are,
-and a compare neither traps nor has an effect. The rule applies only when c1 and c2 are compares or such combinations
-of them, not arbitrary values, which keep the `and`. T's and F's edge arguments are copied to each new edge.
+c2 is evaluated in B. That is safe because only conditions move: c2, and the combinations and compares under it that
+nothing else reads, move from the branch's block into B; their operands are already computed where they are, and a
+compare neither traps nor has an effect. A condition defined in another block stays there (the selectors redo it). The
+rule applies only when c1 and c2 are 0 or 1 (an `and` of other values is not a logical and): compares, `i32.eqz`,
+`i64.eqz`, `ref.is_null`, the overflow predicates, the constants 0 and 1, or such combinations of them. T's and F's
+edge arguments are copied to each new edge. A branch with a hint (nothing sets one today) is left as it is.
 
-B is a new block. A branch that was hot keeps its weight: B is not cold. Layout puts B right after its predecessor.
+B is a new block. A branch that was hot keeps its weight: B is not cold; a cold branch's B is cold. Layout puts B right
+after its predecessor.
+
+*As built* (step 5 of `log/03-track-b-diary.md`, laptop counts): in nbody's profiled program the split leaves 7 518 of
+8 674 branches on a single-use compare of their own block (5 461 of 7 537 before), x86-64's setcc go from 2 485 to 671
+and its instructions from 109 925 to 105 141, AArch64's cset from 2 483 to 677.
 
 **AArch64's redo:** `a64/select.ts`'s `br` takes x86-64's rule (a compare redone at the branch when its value has
-other uses or comes from another block).
+other uses or comes from another block): setcc, setcci and settst (x86-64's REDO without `ovf`, which AArch64
+expands); float compares are redone on neither target.
 
 Wasm keeps the combined form (`br_if` on an `and` is shorter there, and the engine selects).
 
@@ -654,18 +752,23 @@ Recommendations are the decisions unless the user says otherwise. **(user)** mar
 | R2 | **Bailouts with virtual objects**: a resume block expects the real object. | materialization on the bailout edge; `--bail all` over `virtual.js` and the profiled corpus |
 | R3 | **Division magic numbers**: an off-by-one in the 65-bit case or the signed correction gives wrong results for few operands. | the property test covers each divisor's boundary operands on the interpreter and natively; the C suites |
 | R4 | **Branch splitting changes block layout** in every native program (more blocks): a regression for unpredictable `&&` conditions. | measure on the C benchmarks and kernels; if one regresses, keep the combined form for conditions in loops whose compares are on loaded data (a finding first, not a design change up front) |
-| R5 | **D1's fill per collection**: semver-many collects 6 067 times per run (PR #60), so at most 6 067 × 64 KiB written. | *estimate* tens of milliseconds on a 5–17 s run; reported with the collections per run; if visible, the collector tracks the highest top it has seen and fills only to it |
+| R5 | **D1's fill per collection**: semver-many collects 6 067 times per run (PR #60); a whole program's root stack is 1 MiB, not 64 KiB, so a fill to the end would write 6 GB. | (corrected twice in Track A's build, §2.2) first a fill to `root_limit` as a high-water mark; then, measured, no fill at all: each reservation zeroes its own words at entry |
 
 ## 10. Compatibility breaks
 
 The user allows any break that makes the design cleaner (2026-12-10). Each build records its breaks here as built.
 
-- **mid, gcroots (track A):** the precise mode no longer zeroes unused reservation words; a collector that uses it must
-  keep the root stack above its top zero or valid (the header says so). apps/js's collector is the only user.
+- **mid, gcroots (track A):** the precise mode zeroes a reservation's words once at the function's entry instead of
+  storing zeros before every collecting call, and each root has one home word for the function (D2), so word k no
+  longer holds "the call's k-th root". `rootStack` is unchanged (`overflow` still does not return). The intermediate
+  high-water-mark version (9b1f79f: `overflow(top)` returning, the collector clearing above the top) was replaced
+  before the pull request; nothing of it remains.
 - **mid ops (track A):** `i64.mulh_u`, `i64.mulh_s` added; every backend, the interpreter and `serial.ts` know them.
 - **rtq (track A):** `Div10` and `UMulHigh64` go; `/` by a constant and an extern `MulHigh64` replace them.
-- **backend (track B):** native pipelines split combined branch conditions; machine IR of every native program changes
-  (correctness gated, not bytes).
+- **backend (track B):** native pipelines split combined branch conditions (`splitBranches`, a new CompileOptions and
+  RV32 PrepareOptions field, default on with `opt`); the machine IR of every native program changes (correctness gated,
+  not bytes); compileMid's `times` gains a `branches` stage; AArch64 redoes an integer compare at a branch in another
+  block or beside other uses, as x86-64 does.
 - **tjs (track C), as built:** `check_closure` goes; dispatch is `closure_is` (a bit) per target with `call_direct`
   arms and a `call_js` fallback guarded by `untag_int32`/`untag_float64`/`untag_bit` (new). `call_direct` gains `hot`
   and `resume` attributes. New ops: `new_receiver`, `construct_result`, `addition_guard`, and the terminator `deopt`.

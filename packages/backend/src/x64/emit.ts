@@ -365,6 +365,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         );
       case 'div':
         return emitDiv(v);
+      case 'mulh':
+        if (x(0) !== 'rax' || d() !== 'rdx') throw new Error(`${v.ref}: high multiply registers`);
+        return emit(`${a.signed ? 'imul' : 'mul'} ${R(x(1), 64)}`);
       case 'setcc':
         emit(`cmp ${R(x(0), a.w)}, ${R(x(1), a.w)}`);
         return setcc(a.cc, d());

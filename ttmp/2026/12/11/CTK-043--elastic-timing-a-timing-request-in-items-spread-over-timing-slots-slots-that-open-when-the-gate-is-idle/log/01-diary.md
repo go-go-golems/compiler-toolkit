@@ -290,3 +290,14 @@ on both architectures, which `--suites` cannot narrow. Left out; test/tools/benc
 $ npm run gate -- checkpoint --base origin/main --suites 'test/tools/gate,test/tools/bench,test/tools/bench-js,typecheck/tools/gate,typecheck/tools/bench,typecheck/tools/bench-js' --detach
 submitted r3796: checkpoint ctk-043/elastic-timing: 34 items, expected about 10 min (measured times)
 ```
+
+r3796's verdict: 5 of 34 items passed, every item of test/tools/gate failed with one cause:
+
+```
+r3796 test/tools/gate @x64 (job j3799 on uu): 29 items did not pass
+  29 items (checks-off/test/toy.test.ts, checks-off/test/remote.test.ts, checks-off/test/overcommit.test.ts, …): fail: read outside its inputs: tools/bench/timing.sh
+```
+
+The enforced run caught `test/timing.test.ts` running `tools/bench/timing.sh` (with a stub node), which the suite did
+not declare. `.gate.d/10-suites-packages.ts` now declares it in tools/gate's inputs; `npm run plans:update` adds it to
+the recorded plans. Every test itself passed in the job's log.

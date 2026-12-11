@@ -8864,6 +8864,7 @@
      "package-lock.json",
      "tools/gate/**",
      ".gate.d/**",
+     "tools/bench/timing.sh",
      "apps/c/realworld/*/manifest.json",
      "apps/c/realworld/*/**/*.patch",
      "apps/c/libc/fetch.ts",

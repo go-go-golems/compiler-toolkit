@@ -1,0 +1,9 @@
+run@105 | GetNamedProperty r3, [0] | MONOMORPHIC | V8: - (0 copies) | ours: 1 × named_load %.z [1/1x1] | mid ops 74
+step@0 | GetNamedProperty a0, [0] | MONOMORPHIC | V8: 2 CheckMaps, 2 LoadField (1 copies) | ours: 2 × named_load %.x [1/1x1] | mid ops 218
+step@5 | GetNamedProperty a1, [0] | POLYMORPHIC | V8: - (0 copies) | ours: 2 × named_load %.x [2/2x1] | mid ops 248
+step@18 | SetNamedProperty a0, [0] | MONOMORPHIC | V8: 4 StoreField (2 copies) | ours: 4 × named_store %, %.x [1/1x9] | mid ops 328
+step@22 | GetNamedProperty a0, [1] | MONOMORPHIC | V8: 2 LoadField (1 copies) | ours: 4 × named_load %.y [1/1x1] | mid ops 370
+step@27 | GetNamedProperty a1, [1] | POLYMORPHIC | V8: - (0 copies) | ours: 2 × named_load %.y [2/2x1] | mid ops 248
+step@40 | SetNamedProperty a0, [1] | MONOMORPHIC | V8: 4 StoreField (2 copies) | ours: 4 × named_store %, %.y [1/1x9] | mid ops 328
+step@44 | GetNamedProperty a0, [0] | MONOMORPHIC | V8: - (0 copies) | ours: 4 × named_load %.x [1/1x1] | mid ops 334
+step@49 | GetNamedProperty a0, [1] | MONOMORPHIC | V8: - (0 copies) | ours: 4 × named_load %.y [1/1x1] | mid ops 338

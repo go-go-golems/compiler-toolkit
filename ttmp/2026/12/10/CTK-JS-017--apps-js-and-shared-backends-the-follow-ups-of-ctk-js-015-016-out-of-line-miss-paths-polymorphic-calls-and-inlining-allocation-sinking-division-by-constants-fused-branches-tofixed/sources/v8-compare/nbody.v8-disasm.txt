@@ -1,0 +1,400 @@
+kind = TURBOFAN
+stack_slots = 24
+compiler = turbofan
+address = 0x2c18a84b1b1
+
+Instructions (size = 2756)
+0x71cbb4004f00     0  488b59e8             REX.W movq rbx,[rcx-0x18]
+0x71cbb4004f04     4  f6433220             testb [rbx+0x32],0x20
+0x71cbb4004f08     8  0f8532a3e01f         jnz 0x71cbd3e0f240  (CompileLazyDeoptimizedCode)    ;; near builtin entry
+0x71cbb4004f0e     e  55                   push rbp
+0x71cbb4004f0f     f  4889e5               REX.W movq rbp,rsp
+0x71cbb4004f12    12  56                   push rsi
+0x71cbb4004f13    13  57                   push rdi
+0x71cbb4004f14    14  50                   push rax
+0x71cbb4004f15    15  4881ec98000000       REX.W subq rsp,0x98
+0x71cbb4004f1c    1c  488975e0             REX.W movq [rbp-0x20],rsi
+0x71cbb4004f20    20  493b65a0             REX.W cmpq rsp,[r13-0x60] (external value (StackGuard::address_of_jslimit()))
+0x71cbb4004f24    24  0f86b3050000         jna 0x71cbb40054dd  <+0x5dd>
+0x71cbb4004f2a    2a  488b5518             REX.W movq rdx,[rbp+0x18]
+0x71cbb4004f2e    2e  f6c201               testb rdx,0x1
+0x71cbb4004f31    31  0f84690a0000         jz 0x71cbb40059a0  <+0xaa0>
+0x71cbb4004f37    37  48b9493c4cbc05360000 REX.W movq rcx,0x3605bc4c3c49    ;; object: 0x3605bc4c3c49 <Map[32](PACKED_ELEMENTS)>
+0x71cbb4004f41    41  48394aff             REX.W cmpq [rdx-0x1],rcx
+0x71cbb4004f45    45  0f85010a0000         jnz 0x71cbb400594c  <+0xa4c>
+0x71cbb4004f4b    4b  488b4a17             REX.W movq rcx,[rdx+0x17]
+0x71cbb4004f4f    4f  488bf9               REX.W movq rdi,rcx
+0x71cbb4004f52    52  48c1ff20             REX.W sarq rdi, 32
+0x71cbb4004f56    56  48894dd8             REX.W movq [rbp-0x28],rcx
+0x71cbb4004f5a    5a  48897da8             REX.W movq [rbp-0x58],rdi
+0x71cbb4004f5e    5e  33c0                 xorl rax,rax
+0x71cbb4004f60    60  48bbc0228a0100000000 REX.W movq rbx,0x18a22c0
+0x71cbb4004f6a    6a  4c8b4d20             REX.W movq r9,[rbp+0x20]
+0x71cbb4004f6e    6e  4c8bc0               REX.W movq r8,rax
+0x71cbb4004f71    71  e90d000000           jmp 0x71cbb4004f83  <+0x83>
+0x71cbb4004f76    76  660f1f840000000000   nop
+0x71cbb4004f7f    7f  90                   nop
+0x71cbb4004f80    80  458bc7               movl r8,r15
+0x71cbb4004f83    83  443b45a8             cmpl r8,[rbp-0x58]
+0x71cbb4004f87    87  0f8381030000         jnc 0x71cbb400530e  <+0x40e>
+0x71cbb4004f8d    8d  4c8b5a0f             REX.W movq r11,[rdx+0xf]
+0x71cbb4004f91    91  4f8b64c30f           REX.W movq r12,[r11+r8*8+0xf]
+0x71cbb4004f96    96  458d7801             leal r15,[r8+0x1]
+0x71cbb4004f9a    9a  4c896588             REX.W movq [rbp-0x78],r12
+0x71cbb4004f9e    9e  4c897dd0             REX.W movq [rbp-0x30],r15
+0x71cbb4004fa2    a2  443b7da8             cmpl r15,[rbp-0x58]
+0x71cbb4004fa6    a6  0f8352030000         jnc 0x71cbb40052fe  <+0x3fe>
+0x71cbb4004fac    ac  458d7701             leal r14,[r15+0x1]
+0x71cbb4004fb0    b0  4b8b74fb0f           REX.W movq rsi,[r11+r15*8+0xf]
+0x71cbb4004fb5    b5  41f6c401             testb r12,0x1
+0x71cbb4004fb9    b9  0f84e9090000         jz 0x71cbb40059a8  <+0xaa8>
+0x71cbb4004fbf    bf  4c894598             REX.W movq [rbp-0x68],r8
+0x71cbb4004fc3    c3  48b9898f095247180000 REX.W movq rcx,0x184752098f89    ;; object: 0x184752098f89 <Map[144](HOLEY_ELEMENTS)>
+0x71cbb4004fcd    cd  49394c24ff           REX.W cmpq [r12-0x1],rcx
+0x71cbb4004fd2    d2  0f8533050000         jnz 0x71cbb400550b  <+0x60b>
+0x71cbb4004fd8    d8  4d8b442417           REX.W movq r8,[r12+0x17]
+0x71cbb4004fdd    dd  c4c17b104007         vmovsd xmm0,[r8+0x7]
+0x71cbb4004fe3    e3  40f6c601             testb rsi,0x1
+0x71cbb4004fe7    e7  0f84b7090000         jz 0x71cbb40059a4  <+0xaa4>
+0x71cbb4004fed    ed  4c8945b8             REX.W movq [rbp-0x48],r8
+0x71cbb4004ff1    f1  48394eff             REX.W cmpq [rsi-0x1],rcx
+0x71cbb4004ff5    f5  0f8590050000         jnz 0x71cbb400558b  <+0x68b>
+0x71cbb4004ffb    fb  488b5617             REX.W movq rdx,[rsi+0x17]
+0x71cbb4004fff    ff  c5fb104a07           vmovsd xmm1,[rdx+0x7]
+0x71cbb4005004   104  4c89e2               REX.W movq rdx,r12
+0x71cbb4005007   107  4c8b621f             REX.W movq r12,[rdx+0x1f]
+0x71cbb400500b   10b  c4c17b10542407       vmovsd xmm2,[r12+0x7]
+0x71cbb4005012   112  4c8b7e1f             REX.W movq r15,[rsi+0x1f]
+0x71cbb4005016   116  4c8965b0             REX.W movq [rbp-0x50],r12
+0x71cbb400501a   11a  4c8b6227             REX.W movq r12,[rdx+0x27]
+0x71cbb400501e   11e  c4c17b105c2407       vmovsd xmm3,[r12+0x7]
+0x71cbb4005025   125  4c8965a0             REX.W movq [rbp-0x60],r12
+0x71cbb4005029   129  4c8b6627             REX.W movq r12,[rsi+0x27]
+0x71cbb400502d   12d  c4c16b5c5707         vsubsd xmm2,xmm2,[r15+0x7]
+0x71cbb4005033   133  c5fb5ce1             vsubsd xmm4,xmm0,xmm1
+0x71cbb4005037   137  c4c1635c5c2407       vsubsd xmm3,xmm3,[r12+0x7]
+0x71cbb400503e   13e  c5eb59ea             vmulsd xmm5,xmm2,xmm2
+0x71cbb4005042   142  c5db59f4             vmulsd xmm6,xmm4,xmm4
+0x71cbb4005046   146  41f6c101             testb r9,0x1
+0x71cbb400504a   14a  0f842f000000         jz 0x71cbb400507f  <+0x17f>
+0x71cbb4005050   150  4d8b61ff             REX.W movq r12,[r9-0x1]
+0x71cbb4005054   154  4d39a598020000       REX.W cmpq [r13+0x298] (root (heap_number_map)),r12
+0x71cbb400505b   15b  0f8413000000         jz 0x71cbb4005074  <+0x174>
+0x71cbb4005061   161  450fb764240b         movzxwl r12,[r12+0xb]
+0x71cbb4005067   167  4181fc83000000       cmpl r12,0x83
+0x71cbb400506e   16e  0f8528090000         jnz 0x71cbb400599c  <+0xa9c>
+0x71cbb4005074   174  c4c17b104107         vmovsd xmm0,[r9+0x7]
+0x71cbb400507a   17a  e90f000000           jmp 0x71cbb400508e  <+0x18e>
+0x71cbb400507f   17f  4d8be1               REX.W movq r12,r9
+0x71cbb4005082   182  49c1fc20             REX.W sarq r12, 32
+0x71cbb4005086   186  4589e4               movl r12,r12
+0x71cbb4005089   189  c4c1032ac4           vcvtlsi2sd xmm0,xmm15,r12
+0x71cbb400508e   18e  c5e359cb             vmulsd xmm1,xmm3,xmm3
+0x71cbb4005092   192  c5d358ee             vaddsd xmm5,xmm5,xmm6
+0x71cbb4005096   196  4c8b622f             REX.W movq r12,[rdx+0x2f]
+0x71cbb400509a   19a  c5f358cd             vaddsd xmm1,xmm1,xmm5
+0x71cbb400509e   19e  c4c17b106c2407       vmovsd xmm5,[r12+0x7]
+0x71cbb40050a5   1a5  c5cb51f1             vsqrtsd xmm6,xmm6,xmm1
+0x71cbb40050a9   1a9  4c8b7e47             REX.W movq r15,[rsi+0x47]
+0x71cbb40050ad   1ad  c5cb59c9             vmulsd xmm1,xmm6,xmm1
+0x71cbb40050b1   1b1  c4c17b107707         vmovsd xmm6,[r15+0x7]
+0x71cbb40050b7   1b7  c5fb5ec9             vdivsd xmm1,xmm0,xmm1
+0x71cbb40050bb   1bb  c5f928c9             vmovapd xmm1,xmm1
+0x71cbb40050bf   1bf  c5db59fe             vmulsd xmm7,xmm4,xmm6
+0x71cbb40050c3   1c3  c5c359f9             vmulsd xmm7,xmm7,xmm1
+0x71cbb40050c7   1c7  c5d35cef             vsubsd xmm5,xmm5,xmm7
+0x71cbb40050cb   1cb  c4c17b116c2407       vmovsd [r12+0x7],xmm5
+0x71cbb40050d2   1d2  c5eb59ee             vmulsd xmm5,xmm2,xmm6
+0x71cbb40050d6   1d6  4c8b7a37             REX.W movq r15,[rdx+0x37]
+0x71cbb40050da   1da  c5d359e9             vmulsd xmm5,xmm5,xmm1
+0x71cbb40050de   1de  c4c17b107f07         vmovsd xmm7,[r15+0x7]
+0x71cbb40050e4   1e4  c5c35ced             vsubsd xmm5,xmm7,xmm5
+0x71cbb40050e8   1e8  c4c17b116f07         vmovsd [r15+0x7],xmm5
+0x71cbb40050ee   1ee  c5cb59eb             vmulsd xmm5,xmm6,xmm3
+0x71cbb40050f2   1f2  4c8b4a3f             REX.W movq r9,[rdx+0x3f]
+0x71cbb40050f6   1f6  c5d359e9             vmulsd xmm5,xmm5,xmm1
+0x71cbb40050fa   1fa  c4c17b107107         vmovsd xmm6,[r9+0x7]
+0x71cbb4005100   200  c5cb5ced             vsubsd xmm5,xmm6,xmm5
+0x71cbb4005104   204  c4c17b116907         vmovsd [r9+0x7],xmm5
+0x71cbb400510a   20a  4c898d68ffffff       REX.W movq [rbp-0x98],r9
+0x71cbb4005111   211  4c8b4e2f             REX.W movq r9,[rsi+0x2f]
+0x71cbb4005115   215  4c89bd60ffffff       REX.W movq [rbp-0xa0],r15
+0x71cbb400511c   21c  4c8b7a47             REX.W movq r15,[rdx+0x47]
+0x71cbb4005120   220  c4c17b106f07         vmovsd xmm5,[r15+0x7]
+0x71cbb4005126   226  c5db59e5             vmulsd xmm4,xmm4,xmm5
+0x71cbb400512a   22a  c5db59e1             vmulsd xmm4,xmm4,xmm1
+0x71cbb400512e   22e  c4c15b586107         vaddsd xmm4,xmm4,[r9+0x7]
+0x71cbb4005134   234  c4c17b116107         vmovsd [r9+0x7],xmm4
+0x71cbb400513a   23a  c5eb59d5             vmulsd xmm2,xmm2,xmm5
+0x71cbb400513e   23e  4c8b4e37             REX.W movq r9,[rsi+0x37]
+0x71cbb4005142   242  c5eb59d1             vmulsd xmm2,xmm2,xmm1
+0x71cbb4005146   246  c4c16b585107         vaddsd xmm2,xmm2,[r9+0x7]
+0x71cbb400514c   24c  c4c17b115107         vmovsd [r9+0x7],xmm2
+0x71cbb4005152   252  c5e359d5             vmulsd xmm2,xmm3,xmm5
+0x71cbb4005156   256  4c8b4e3f             REX.W movq r9,[rsi+0x3f]
+0x71cbb400515a   25a  c5f359ca             vmulsd xmm1,xmm1,xmm2
+0x71cbb400515e   25e  c4c173584907         vaddsd xmm1,xmm1,[r9+0x7]
+0x71cbb4005164   264  c4c17b114907         vmovsd [r9+0x7],xmm1
+0x71cbb400516a   26a  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x71cbb400516f   26f  0f8599040000         jnz 0x71cbb400560e  <+0x70e>
+0x71cbb4005175   275  4c8b7da0             REX.W movq r15,[rbp-0x60]
+0x71cbb4005179   279  488b9568ffffff       REX.W movq rdx,[rbp-0x98]
+0x71cbb4005180   280  488bb560ffffff       REX.W movq rsi,[rbp-0xa0]
+0x71cbb4005187   287  e93c000000           jmp 0x71cbb40051c8  <+0x2c8>
+0x71cbb400518c   28c  660f1f840000000000   nop
+0x71cbb4005195   295  660f1f840000000000   nop
+0x71cbb400519e   29e  660f1f840000000000   nop
+0x71cbb40051a7   2a7  660f1f840000000000   nop
+0x71cbb40051b0   2b0  660f1f840000000000   nop
+0x71cbb40051b9   2b9  0f1f8000000000       nop
+0x71cbb40051c0   2c0  448b75c8             movl r14,[rbp-0x38]
+0x71cbb40051c4   2c4  4c8b45b8             REX.W movq r8,[rbp-0x48]
+0x71cbb40051c8   2c8  4c8b4db0             REX.W movq r9,[rbp-0x50]
+0x71cbb40051cc   2cc  443b75a8             cmpl r14,[rbp-0x58]
+0x71cbb40051d0   2d0  0f831c010000         jnc 0x71cbb40052f2  <+0x3f2>
+0x71cbb40051d6   2d6  418d7e01             leal rdi,[r14+0x1]
+0x71cbb40051da   2da  48897dc8             REX.W movq [rbp-0x38],rdi
+0x71cbb40051de   2de  4b8b7cf30f           REX.W movq rdi,[r11+r14*8+0xf]
+0x71cbb40051e3   2e3  c4c17b104807         vmovsd xmm1,[r8+0x7]
+0x71cbb40051e9   2e9  40f6c701             testb rdi,0x1
+0x71cbb40051ed   2ed  0f84a5070000         jz 0x71cbb4005998  <+0xa98>
+0x71cbb40051f3   2f3  48394fff             REX.W cmpq [rdi-0x1],rcx
+0x71cbb40051f7   2f7  0f857e040000         jnz 0x71cbb400567b  <+0x77b>
+0x71cbb40051fd   2fd  4c8b7717             REX.W movq r14,[rdi+0x17]
+0x71cbb4005201   301  c4c17b105107         vmovsd xmm2,[r9+0x7]
+0x71cbb4005207   307  4c8b471f             REX.W movq r8,[rdi+0x1f]
+0x71cbb400520b   30b  c4c17b105f07         vmovsd xmm3,[r15+0x7]
+0x71cbb4005211   311  4c8b4f27             REX.W movq r9,[rdi+0x27]
+0x71cbb4005215   315  c4c16b5c5007         vsubsd xmm2,xmm2,[r8+0x7]
+0x71cbb400521b   31b  c4c1735c4e07         vsubsd xmm1,xmm1,[r14+0x7]
+0x71cbb4005221   321  c4c1635c5907         vsubsd xmm3,xmm3,[r9+0x7]
+0x71cbb4005227   327  c5eb59e2             vmulsd xmm4,xmm2,xmm2
+0x71cbb400522b   32b  c5f359f1             vmulsd xmm6,xmm1,xmm1
+0x71cbb400522f   32f  c5e359fb             vmulsd xmm7,xmm3,xmm3
+0x71cbb4005233   333  c5db58e6             vaddsd xmm4,xmm4,xmm6
+0x71cbb4005237   337  c5c358e4             vaddsd xmm4,xmm7,xmm4
+0x71cbb400523b   33b  c4c17b10742407       vmovsd xmm6,[r12+0x7]
+0x71cbb4005242   342  c5c351fc             vsqrtsd xmm7,xmm7,xmm4
+0x71cbb4005246   346  4c8b4747             REX.W movq r8,[rdi+0x47]
+0x71cbb400524a   34a  c5c359e4             vmulsd xmm4,xmm7,xmm4
+0x71cbb400524e   34e  c4c17b107807         vmovsd xmm7,[r8+0x7]
+0x71cbb4005254   354  c5fb5ee4             vdivsd xmm4,xmm0,xmm4
+0x71cbb4005258   358  c5f928e4             vmovapd xmm4,xmm4
+0x71cbb400525c   35c  c57359c7             vmulsd xmm8,xmm1,xmm7
+0x71cbb4005260   360  c53b59c4             vmulsd xmm8,xmm8,xmm4
+0x71cbb4005264   364  c4c14b5cf0           vsubsd xmm6,xmm6,xmm8
+0x71cbb4005269   369  c4c17b11742407       vmovsd [r12+0x7],xmm6
+0x71cbb4005270   370  c5eb59f7             vmulsd xmm6,xmm2,xmm7
+0x71cbb4005274   374  c5cb59f4             vmulsd xmm6,xmm6,xmm4
+0x71cbb4005278   378  c57b104607           vmovsd xmm8,[rsi+0x7]
+0x71cbb400527d   37d  c5bb5cf6             vsubsd xmm6,xmm8,xmm6
+0x71cbb4005281   381  c5fb117607           vmovsd [rsi+0x7],xmm6
+0x71cbb4005286   386  c5c359f3             vmulsd xmm6,xmm7,xmm3
+0x71cbb400528a   38a  c5cb59f4             vmulsd xmm6,xmm6,xmm4
+0x71cbb400528e   38e  c5fb107a07           vmovsd xmm7,[rdx+0x7]
+0x71cbb4005293   393  c5c35cf6             vsubsd xmm6,xmm7,xmm6
+0x71cbb4005297   397  c5fb117207           vmovsd [rdx+0x7],xmm6
+0x71cbb400529c   39c  c5f359cd             vmulsd xmm1,xmm1,xmm5
+0x71cbb40052a0   3a0  4c8b472f             REX.W movq r8,[rdi+0x2f]
+0x71cbb40052a4   3a4  c5f359cc             vmulsd xmm1,xmm1,xmm4
+0x71cbb40052a8   3a8  c4c173584807         vaddsd xmm1,xmm1,[r8+0x7]
+0x71cbb40052ae   3ae  c4c17b114807         vmovsd [r8+0x7],xmm1
+0x71cbb40052b4   3b4  c5eb59cd             vmulsd xmm1,xmm2,xmm5
+0x71cbb40052b8   3b8  4c8b4737             REX.W movq r8,[rdi+0x37]
+0x71cbb40052bc   3bc  c5f359cc             vmulsd xmm1,xmm1,xmm4
+0x71cbb40052c0   3c0  c4c173584807         vaddsd xmm1,xmm1,[r8+0x7]
+0x71cbb40052c6   3c6  c4c17b114807         vmovsd [r8+0x7],xmm1
+0x71cbb40052cc   3cc  c5d359cb             vmulsd xmm1,xmm5,xmm3
+0x71cbb40052d0   3d0  488b7f3f             REX.W movq rdi,[rdi+0x3f]
+0x71cbb40052d4   3d4  c5db59c9             vmulsd xmm1,xmm4,xmm1
+0x71cbb40052d8   3d8  c5f3584f07           vaddsd xmm1,xmm1,[rdi+0x7]
+0x71cbb40052dd   3dd  c5fb114f07           vmovsd [rdi+0x7],xmm1
+0x71cbb40052e2   3e2  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x71cbb40052e7   3e7  0f84d3feffff         jz 0x71cbb40051c0  <+0x2c0>
+0x71cbb40052ed   3ed  e943040000           jmp 0x71cbb4005735  <+0x835>
+0x71cbb40052f2   3f2  488b5518             REX.W movq rdx,[rbp+0x18]
+0x71cbb40052f6   3f6  4c8b4d20             REX.W movq r9,[rbp+0x20]
+0x71cbb40052fa   3fa  448b7dd0             movl r15,[rbp-0x30]
+0x71cbb40052fe   3fe  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x71cbb4005303   403  0f8477fcffff         jz 0x71cbb4004f80  <+0x80>
+0x71cbb4005309   409  e996040000           jmp 0x71cbb40057a4  <+0x8a4>
+0x71cbb400530e   40e  837da800             cmpl [rbp-0x58],0x0
+0x71cbb4005312   412  0f8721000000         ja 0x71cbb4005339  <+0x439>
+0x71cbb4005318   418  498b85f0010000       REX.W movq rax,[r13+0x1f0] (root (undefined_value))
+0x71cbb400531f   41f  488b4de8             REX.W movq rcx,[rbp-0x18]
+0x71cbb4005323   423  488be5               REX.W movq rsp,rbp
+0x71cbb4005326   426  5d                   pop rbp
+0x71cbb4005327   427  4883f903             REX.W cmpq rcx,0x3
+0x71cbb400532b   42b  7f03                 jg 0x71cbb4005330  <+0x430>
+0x71cbb400532d   42d  c21800               ret 0x18
+0x71cbb4005330   430  415a                 pop r10
+0x71cbb4005332   432  488d24cc             REX.W leaq rsp,[rsp+rcx*8]
+0x71cbb4005336   436  4152                 push r10
+0x71cbb4005338   438  c3                   retl
+0x71cbb4005339   439  488b4a0f             REX.W movq rcx,[rdx+0xf]
+0x71cbb400533d   43d  488b790f             REX.W movq rdi,[rcx+0xf]
+0x71cbb4005341   441  40f6c701             testb rdi,0x1
+0x71cbb4005345   445  0f8449060000         jz 0x71cbb4005994  <+0xa94>
+0x71cbb400534b   44b  49bb898f095247180000 REX.W movq r11,0x184752098f89    ;; object: 0x184752098f89 <Map[144](HOLEY_ELEMENTS)>
+0x71cbb4005355   455  4c395fff             REX.W cmpq [rdi-0x1],r11
+0x71cbb4005359   459  0f856e040000         jnz 0x71cbb40057cd  <+0x8cd>
+0x71cbb400535f   45f  4c8b4717             REX.W movq r8,[rdi+0x17]
+0x71cbb4005363   463  c4c17b104007         vmovsd xmm0,[r8+0x7]
+0x71cbb4005369   469  4c8b672f             REX.W movq r12,[rdi+0x2f]
+0x71cbb400536d   46d  c4c17b104c2407       vmovsd xmm1,[r12+0x7]
+0x71cbb4005374   474  41f6c101             testb r9,0x1
+0x71cbb4005378   478  0f842f000000         jz 0x71cbb40053ad  <+0x4ad>
+0x71cbb400537e   47e  4d8b61ff             REX.W movq r12,[r9-0x1]
+0x71cbb4005382   482  4d39a598020000       REX.W cmpq [r13+0x298] (root (heap_number_map)),r12
+0x71cbb4005389   489  0f8413000000         jz 0x71cbb40053a2  <+0x4a2>
+0x71cbb400538f   48f  450fb764240b         movzxwl r12,[r12+0xb]
+0x71cbb4005395   495  4181fc83000000       cmpl r12,0x83
+0x71cbb400539c   49c  0f85ea050000         jnz 0x71cbb400598c  <+0xa8c>
+0x71cbb40053a2   4a2  c4c17b105107         vmovsd xmm2,[r9+0x7]
+0x71cbb40053a8   4a8  e90f000000           jmp 0x71cbb40053bc  <+0x4bc>
+0x71cbb40053ad   4ad  4d8be1               REX.W movq r12,r9
+0x71cbb40053b0   4b0  49c1fc20             REX.W sarq r12, 32
+0x71cbb40053b4   4b4  4589e4               movl r12,r12
+0x71cbb40053b7   4b7  c4c1032ad4           vcvtlsi2sd xmm2,xmm15,r12
+0x71cbb40053bc   4bc  c5f359ca             vmulsd xmm1,xmm1,xmm2
+0x71cbb40053c0   4c0  c5f358c0             vaddsd xmm0,xmm1,xmm0
+0x71cbb40053c4   4c4  c4c17b114007         vmovsd [r8+0x7],xmm0
+0x71cbb40053ca   4ca  4c8b471f             REX.W movq r8,[rdi+0x1f]
+0x71cbb40053ce   4ce  4c8b6737             REX.W movq r12,[rdi+0x37]
+0x71cbb40053d2   4d2  c4c17b10442407       vmovsd xmm0,[r12+0x7]
+0x71cbb40053d9   4d9  c5fb59c2             vmulsd xmm0,xmm0,xmm2
+0x71cbb40053dd   4dd  c4c17b584007         vaddsd xmm0,xmm0,[r8+0x7]
+0x71cbb40053e3   4e3  c4c17b114007         vmovsd [r8+0x7],xmm0
+0x71cbb40053e9   4e9  4c8b4727             REX.W movq r8,[rdi+0x27]
+0x71cbb40053ed   4ed  488b7f3f             REX.W movq rdi,[rdi+0x3f]
+0x71cbb40053f1   4f1  c5fb104707           vmovsd xmm0,[rdi+0x7]
+0x71cbb40053f6   4f6  c5fb59c2             vmulsd xmm0,xmm0,xmm2
+0x71cbb40053fa   4fa  c4c17b584007         vaddsd xmm0,xmm0,[r8+0x7]
+0x71cbb4005400   500  c4c17b114007         vmovsd [r8+0x7],xmm0
+0x71cbb4005406   506  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x71cbb400540b   50b  0f852c040000         jnz 0x71cbb400583d  <+0x93d>
+0x71cbb4005411   511  bf01000000           movl rdi,0x1
+0x71cbb4005416   516  4d8bc3               REX.W movq r8,r11
+0x71cbb4005419   519  e925000000           jmp 0x71cbb4005443  <+0x543>
+0x71cbb400541e   51e  660f1f840000000000   nop
+0x71cbb4005427   527  660f1f840000000000   nop
+0x71cbb4005430   530  660f1f840000000000   nop
+0x71cbb4005439   539  0f1f8000000000       nop
+0x71cbb4005440   540  418bfb               movl rdi,r11
+0x71cbb4005443   543  3b7da8               cmpl rdi,[rbp-0x58]
+0x71cbb4005446   546  0f8385000000         jnc 0x71cbb40054d1  <+0x5d1>
+0x71cbb400544c   54c  448d5f01             leal r11,[rdi+0x1]
+0x71cbb4005450   550  4c8b64f90f           REX.W movq r12,[rcx+rdi*8+0xf]
+0x71cbb4005455   555  41f6c401             testb r12,0x1
+0x71cbb4005459   559  0f8429050000         jz 0x71cbb4005988  <+0xa88>
+0x71cbb400545f   55f  4d394424ff           REX.W cmpq [r12-0x1],r8
+0x71cbb4005464   564  0f8514040000         jnz 0x71cbb400587e  <+0x97e>
+0x71cbb400546a   56a  498b7c2417           REX.W movq rdi,[r12+0x17]
+0x71cbb400546f   56f  4d8b7c242f           REX.W movq r15,[r12+0x2f]
+0x71cbb4005474   574  c4c17b104707         vmovsd xmm0,[r15+0x7]
+0x71cbb400547a   57a  c5fb59c2             vmulsd xmm0,xmm0,xmm2
+0x71cbb400547e   57e  c5fb584707           vaddsd xmm0,xmm0,[rdi+0x7]
+0x71cbb4005483   583  c5fb114707           vmovsd [rdi+0x7],xmm0
+0x71cbb4005488   588  498b7c241f           REX.W movq rdi,[r12+0x1f]
+0x71cbb400548d   58d  4d8b7c2437           REX.W movq r15,[r12+0x37]
+0x71cbb4005492   592  c4c17b104707         vmovsd xmm0,[r15+0x7]
+0x71cbb4005498   598  c5fb59c2             vmulsd xmm0,xmm0,xmm2
+0x71cbb400549c   59c  c5fb584707           vaddsd xmm0,xmm0,[rdi+0x7]
+0x71cbb40054a1   5a1  c5fb114707           vmovsd [rdi+0x7],xmm0
+0x71cbb40054a6   5a6  498b7c2427           REX.W movq rdi,[r12+0x27]
+0x71cbb40054ab   5ab  4d8b64243f           REX.W movq r12,[r12+0x3f]
+0x71cbb40054b0   5b0  c4c16b59442407       vmulsd xmm0,xmm2,[r12+0x7]
+0x71cbb40054b7   5b7  c5fb584707           vaddsd xmm0,xmm0,[rdi+0x7]
+0x71cbb40054bc   5bc  c5fb114707           vmovsd [rdi+0x7],xmm0
+0x71cbb40054c1   5c1  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x71cbb40054c6   5c6  0f8474ffffff         jz 0x71cbb4005440  <+0x540>
+0x71cbb40054cc   5cc  e931040000           jmp 0x71cbb4005902  <+0xa02>
+0x71cbb40054d1   5d1  498b85f0010000       REX.W movq rax,[r13+0x1f0] (root (undefined_value))
+0x71cbb40054d8   5d8  e942feffff           jmp 0x71cbb400531f  <+0x41f>
+0x71cbb40054dd   5dd  48ba0000000008000000 REX.W movq rdx,0x800000000
+0x71cbb40054e7   5e7  52                   push rdx
+0x71cbb40054e8   5e8  48be31124cbc05360000 REX.W movq rsi,0x3605bc4c1231    ;; object: 0x3605bc4c1231 <NativeContext[287]>
+0x71cbb40054f2   5f2  b801000000           movl rax,0x1
+0x71cbb40054f7   5f7  48bb70248a0100000000 REX.W movq rbx,0x18a2470
+0x71cbb4005501   601  e8ba75ea1f           call 0x71cbd3eacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x71cbb4005506   606  e91ffaffff           jmp 0x71cbb4004f2a  <+0x2a>
+0x71cbb400550b   60b  498b5424ff           REX.W movq rdx,[r12-0x1]
+0x71cbb4005510   610  f7420f00000001       testl [rdx+0xf],0x1000000
+0x71cbb4005517   617  0f8467040000         jz 0x71cbb4005984  <+0xa84>
+0x71cbb400551d   61d  4154                 push r12
+0x71cbb400551f   61f  4c895d80             REX.W movq [rbp-0x80],r11
+0x71cbb4005523   623  4c8975c0             REX.W movq [rbp-0x40],r14
+0x71cbb4005527   627  48897590             REX.W movq [rbp-0x70],rsi
+0x71cbb400552b   62b  48ba90ec8a0100000000 REX.W movq rdx,0x18aec90
+0x71cbb4005535   635  33f6                 xorl rsi,rsi
+0x71cbb4005537   637  b801000000           movl rax,0x1
+0x71cbb400553c   63c  488bda               REX.W movq rbx,rdx
+0x71cbb400553f   63f  e87c75ea1f           call 0x71cbd3eacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x71cbb4005544   644  a801                 test al,0x1
+0x71cbb4005546   646  0f8434040000         jz 0x71cbb4005980  <+0xa80>
+0x71cbb400554c   64c  4c8b6588             REX.W movq r12,[rbp-0x78]
+0x71cbb4005550   650  48b9898f095247180000 REX.W movq rcx,0x184752098f89    ;; object: 0x184752098f89 <Map[144](HOLEY_ELEMENTS)>
+0x71cbb400555a   65a  49394c24ff           REX.W cmpq [r12-0x1],rcx
+0x71cbb400555f   65f  0f852b040000         jnz 0x71cbb4005990  <+0xa90>
+0x71cbb4005565   665  488b5518             REX.W movq rdx,[rbp+0x18]
+0x71cbb4005569   669  4c8b4d20             REX.W movq r9,[rbp+0x20]
+0x71cbb400556d   66d  488b1deef9ffff       REX.W movq rbx,[rip+0xfffff9ee]
+0x71cbb4005574   674  33c0                 xorl rax,rax
+0x71cbb4005576   676  448b7dd0             movl r15,[rbp-0x30]
+0x71cbb400557a   67a  4c8b5d80             REX.W movq r11,[rbp-0x80]
+0x71cbb400557e   67e  448b75c0             movl r14,[rbp-0x40]
+0x71cbb4005582   682  488b7590             REX.W movq rsi,[rbp-0x70]
+0x71cbb4005586   686  e94dfaffff           jmp 0x71cbb4004fd8  <+0xd8>
+0x71cbb400558b   68b  488b56ff             REX.W movq rdx,[rsi-0x1]
+0x71cbb400558f   68f  f7420f00000001       testl [rdx+0xf],0x1000000
+0x71cbb4005596   696  0f84e0030000         jz 0x71cbb400597c  <+0xa7c>
+0x71cbb400559c   69c  56                   push rsi
+0x71cbb400559d   69d  4c895d80             REX.W movq [rbp-0x80],r11
+0x71cbb40055a1   6a1  4c8975c0             REX.W movq [rbp-0x40],r14
+0x71cbb40055a5   6a5  48897590             REX.W movq [rbp-0x70],rsi
+0x71cbb40055a9   6a9  c5fb1145c8           vmovsd [rbp-0x38],xmm0
+0x71cbb40055ae   6ae  488b1578ffffff       REX.W movq rdx,[rip+0xffffff78]
+0x71cbb40055b5   6b5  33f6                 xorl rsi,rsi
+0x71cbb40055b7   6b7  b801000000           movl rax,0x1
+0x71cbb40055bc   6bc  488bda               REX.W movq rbx,rdx
+0x71cbb40055bf   6bf  e8fc74ea1f           call 0x71cbd3eacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x71cbb40055c4   6c4  a801                 test al,0x1
+0x71cbb40055c6   6c6  0f84ac030000         jz 0x71cbb4005978  <+0xa78>
+0x71cbb40055cc   6cc  48ba898f095247180000 REX.W movq rdx,0x184752098f89    ;; object: 0x184752098f89 <Map[144](HOLEY_ELEMENTS)>
+0x71cbb40055d6   6d6  488b7590             REX.W movq rsi,[rbp-0x70]
+0x71cbb40055da   6da  483956ff             REX.W cmpq [rsi-0x1],rdx
+0x71cbb40055de   6de  0f8590030000         jnz 0x71cbb4005974  <+0xa74>
+0x71cbb40055e4   6e4  4c8b4d20             REX.W movq r9,[rbp+0x20]
+0x71cbb40055e8   6e8  488b1d73f9ffff       REX.W movq rbx,[rip+0xfffff973]
+0x71cbb40055ef   6ef  33c0                 xorl rax,rax
+0x71cbb40055f1   6f1  4c8b6588             REX.W movq r12,[rbp-0x78]
+0x71cbb40055f5   6f5  488bca               REX.W movq rcx,rdx
+0x71cbb40055f8   6f8  4c8b45b8             REX.W movq r8,[rbp-0x48]
+0x71cbb40055fc   6fc  4c8b5d80             REX.W movq r11,[rbp-0x80]
+0x71cbb4005600   700  448b75c0             movl r14,[rbp-0x40]
+0x71cbb4005604   704  c5fb1045c8           vmovsd xmm0,[rbp-0x38]
+0x71cbb4005609   709  e9edf9ffff           jmp 0x71cbb4004ffb  <+0xfb>
+0x71cbb400560e   70e  c5fb11ad70ffffff     vmovsd [rbp-0x90],xmm5
+0x71cbb4005616   716  4c89a558ffffff       REX.W movq [rbp-0xa8],r12
+0x71cbb400561d   71d  c5fb118550ffffff     vmovsd [rbp-0xb0],xmm0
+0x71cbb4005625   725  4c895d80             REX.W movq [rbp-0x80],r11
+0x71cbb4005629   729  4c8975c0             REX.W movq [rbp-0x40],r14
+0x71cbb400562d   72d  48be31124cbc05360000 REX.W movq rsi,0x3605bc4c1231    ;; object: 0x3605bc4c1231 <NativeContext[287]>
+0x71cbb4005637   737  e88474ea1f           call 0x71cbd3eacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x71cbb400563c   73c  488b1d1ff9ffff       REX.W movq rbx,[rip+0xfffff91f]
+0x71cbb4005643   743  33c0                 xorl rax,rax
+0x71cbb4005645   745  488b5588             REX.W movq rdx,[rbp-0x78]
+0x71cbb4005649   749  c5fb10ad70ffffff     vmovsd xmm5,[rbp-0x90]
+0x71cbb4005651   751  4c8ba558ffffff       REX.W movq r12,[rbp-0xa8]
+0x71cbb4005658   758  c5fb108550ffffff     vmovsd xmm0,[rbp-0xb0]
+0x71cbb4005660   760  48b9898f095247180000 REX.W movq rcx,0x184752098f89    ;; object: 0x184752098f89 <Map[144](HOLEY_ELEMENTS)>
+0x71cbb400566a   76a  4c8b45b8             REX.W movq r8,[rbp-0x48]
+0x71cbb400566e   76e  4c8b5d80             REX.W movq r11,[rbp-0x80]
+0x71cbb4005672   772  448b75c0             movl r14,[rbp-0x40]
+0x71cbb4005676   776  e9fafaffff           jmp 0x71cbb4005175  <+0x275>
+0x71cbb400567b   77b  488b57ff             REX.W movq rdx,[rdi-0x1]
+0x71cbb400567f   77f  f7420f00000001       testl [rdx+0xf],0x1000000
+0x71cbb4005686   786  0f84e4020000         jz 0x71cbb4005970  <+0xa70>
+0x71cbb400568c   78c  57                   push rdi
+0x71cbb400568d   78d  48897d90             REX.W movq [rbp-0x70],rdi
+0x71cbb4005691   791  c5fb11ad70ffffff     vmovsd [rbp-0x90],xmm5

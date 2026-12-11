@@ -1,0 +1,12 @@
+== sched N 1000000: 1777681854 instructions
+  1,661,332,078 (93.45%) ???:Scheduler.schedule#direct [/tmp/claude-1000/s/311601399593/scratchpad/v8c/count/sched-1000000.so]
+  102,000,170 ( 5.74%) ???:IsClosureOf [/tmp/claude-1000/s/311601399593/scratchpad/v8c/count/sched-1000000.so]
+  13,333,292 ( 0.75%) ???:WriteBarrier [/tmp/claude-1000/s/311601399593/scratchpad/v8c/count/sched-1000000.so]
+  calls into: IsClosureOf 6000010 (6.00 per unit); WriteBarrier 3333323 (3.33 per unit)
+== props N 1000000: 928709415 instructions
+  911,000,125 (98.09%) ???:run#direct [/tmp/claude-1000/s/311601399593/scratchpad/v8c/count/props-1000000.so]
+  17,000,017 ( 1.83%) ???:IsClosureOf [/tmp/claude-1000/s/311601399593/scratchpad/v8c/count/props-1000000.so]
+  calls into: IsClosureOf 1000001 (1.00 per unit)
+== nbody N 20000: 308069912 instructions
+  307,300,355 (99.75%) ???:run#direct [/tmp/claude-1000/s/311601399593/scratchpad/v8c/count/nbody-20000.so]
+  calls into: 

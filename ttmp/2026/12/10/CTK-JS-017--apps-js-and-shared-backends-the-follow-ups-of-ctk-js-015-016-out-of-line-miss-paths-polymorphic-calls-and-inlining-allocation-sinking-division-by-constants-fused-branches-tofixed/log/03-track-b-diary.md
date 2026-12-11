@@ -323,3 +323,16 @@ kernels only, before and after. bling.local had stopped resolving (mDNS; the gat
 through its address 192.168.0.93 (from uu's live ssh connection, `ss -tnp`) with an ssh wrapper on PATH that passes
 `-o HostKeyAlias=bling.local`: `ctk-js-017b-bling-ck-before` (from the origin/main worktree) and
 `ctk-js-017b-bling-ck-after`.
+
+## Step 11 — bling, C kernels; the PR
+
+`24-bling-bench-detached.sh start . js017b-cbase ctk-js-017b-bling-ck-before --workloads kernels --builds
+clang,ours,ctkc --rounds 3` from the origin/main worktree, and `… js017b-c ctk-js-017b-bling-ck-after …` from this
+one (BLING=manuel@192.168.0.93, the ssh wrapper of step 10). Both "exit 0". The before run's state file ends with
+"load 25.19" (another project's work arrived during it; the run is pinned to CPU 7, an X925 the gate does not use, and
+started at load 0.50); the after run started at 1.06 and ended at 1.08. Ratios to clang
+(`sources/timing-b/c-bling-kernels-before-after.md`): geometric mean of after ÷ before 1.000 (ours), 0.993 (ctkc) over
+13 kernels; jacobi2d ctkc 1.204 → 1.097, sieve ctkc 0.984 → 1.008, fannkuch +1 %, the rest within 1 %.
+
+PR: https://github.com/go-go-golems/compiler-toolkit/pull/62 (`gh pr create --base main --head
+ctk-js-017/track-b`), its body with the timing tables and r3585's verdict and narrowing.

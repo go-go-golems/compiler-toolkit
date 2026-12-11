@@ -179,3 +179,32 @@ and the function gets no speculation, is unchanged.
 - `--test-name-pattern="stale entry goes unused"`: pass, checks off and with `TK_CHECKS=1`.
 - `node --conditions=ctk-source --test test/profile.test.ts`: "pass 14, fail 0".
 - `npx tsc --noEmit -p .` in apps/js: exit 0.
+
+## Step 5 — re-run narrowed to test/apps/js; push; the pull request
+
+- Committed 14d79a7 (the test fix, this diary, script 11, the final3-k records).
+- `npm run gate -- checkpoint --base origin/main --suites test/apps/js --detach`: "submitted r3821: checkpoint
+  ctk-js-017/track-c: 170 items, expected about 35 min", tree 2bb9af04b3a2e096 (HEAD 14d79a7). The planner noted
+  "--suites leaves out test/tools/bench-js: the tests of what you changed"; it passed in r3785 and the change since is
+  one test file of apps/js.
+- `git push origin HEAD:ctk-js-017/track-c`: "03c19a9..14d79a7".
+- GitHub Actions' `test` job took 53 min on PR #62, so the PR was opened while r3821 ran, its gate line marked
+  pending: `gh pr create --base main --head ctk-js-017/track-c --title "CTK-JS-017 Track C: polymorphic direct calls,
+  inlining in tjs, direct construct, virtual objects" --body-file …` → https://github.com/go-go-golems/compiler-toolkit/pull/66.
+- The PR's size table: binaries of 03c19a9 (step 3), compile-time ratios of 94263fe, and ace79d3's figures in their
+  own column.
+
+## Step 6 — r3821 passes; unlink
+
+`npm run gate -- wait r3821`:
+
+```text
+PASS  checkpoint ctk-js-017/track-c (r3821) on tree 2bb9af04b3a2e096 after 22:16: 170 items, 170 run, 0 shared, 0 already proven
+pass  test/apps/js @x64                    uu        checks-on 541 (14 skipped), checks-off 648
+```
+
+The final verdict is r3785 (03c19a9) for every reached suite but test/apps/js, and r3821 (14d79a7) for test/apps/js;
+between the two trees only `apps/js/test/profile.test.ts` and `ttmp/` changed. bench-js-programs fails as on main.
+
+`npm run gate -- unlink`: "removed .gate.d/95-x64-only.local.ts". The PR body's gate line updated (`gh api -X PATCH
+repos/go-go-golems/compiler-toolkit/pulls/66 -F body=@…`).

@@ -301,3 +301,36 @@ r3796 test/tools/gate @x64 (job j3799 on uu): 29 items did not pass
 The enforced run caught `test/timing.test.ts` running `tools/bench/timing.sh` (with a stub node), which the suite did
 not declare. `.gate.d/10-suites-packages.ts` now declares it in tools/gate's inputs; `npm run plans:update` adds it to
 the recorded plans. Every test itself passed in the job's log.
+
+Resubmitted on 7717393:
+
+```
+$ npm run gate -- checkpoint --base origin/main --suites 'test/tools/gate,test/tools/bench,test/tools/bench-js,typecheck/tools/gate,typecheck/tools/bench,typecheck/tools/bench-js' --detach
+submitted r3803: checkpoint ctk-043/elastic-timing: 34 items, expected about 15 min (measured times)
+$ npm run gate -- status r3803
+PASS after 12.6 min  checkpoint ctk-043/elastic-timing on cfe6a4a9c3702c30 (r3803)
+  30 items run, 4 already proven; about 60 s of job time not spent
+$ npm run gate -- ledger r3803
+ledger: 34 required items: 34 passed, 0 known failures (suites that allow them); 0 recommended or diagnostic
+```
+
+Most of the 12.6 minutes was queueing (`waiting for 2 cores on uu (and 2 kept for test work)`) behind track A's and
+track C's checkpoints and track C's timed run.
+
+## Step 6: today's wall times, the baseline for the demonstration
+
+Timing requests of 2026-12-11 from the job database (`requests` table; minutes):
+
+```
+$ npm run gate -- db "SELECT id, task, round((first_start_at-submitted_at)/60000.0,1) wait_min, round((finished_at-first_start_at)/60000.0,1) run_min, round((finished_at-submitted_at)/60000.0,1) wall_min, verdict FROM requests WHERE event='timing' AND submitted_at > strftime('%s','2026-12-11')*1000 AND finished_at IS NOT NULL ORDER BY submitted_at"
+r3620  timing/ctk-js-017c-uu-before-p3     27.6      4.7      32.3      pass
+r3622  timing/ctk-js-017c-uu-before-k      32.3      18.6     50.9      pass
+r3624  timing/ctk-js-017c-uu-before-p2     32.5      3        35.5      fail
+r3626  timing/ctk-js-017c-uu-before-p1     35.5      9.4      44.9      pass
+r3700  timing/js017a-c-after               36.6      30.2     66.9      pass
+…
+```
+
+r3700 (`--workloads kernels,programs --builds clang,ours,ctkc --rounds 3`, one job j3701 on CPU 11) is the
+demonstration's baseline: 30.2 minutes from its start to its end, of which the build took 7.8 (job start 10:53:10 local, timed.sh's
+`before:` line 11:00:56), and 36.6 minutes of queueing before it.

@@ -170,6 +170,10 @@ the block parameter whose argument on each edge is that edge's value (the repair
 the reloads and the repair parameters nothing reads go (a reload is volatile, so no later pass would). The third bullet
 above (a reload only where a use follows) is what that cleanup gives: a reload whose only use was a dropped save has
 none left. A save on a cold miss path whose hot path never stored the root stays: the word holds nothing known there.
+The block-parameter rule makes the meet non-monotone, and a first version's states cycled in a loop (gc.test's
+`NormalizeProperties` never finished): a block's out is now only ever narrowed (each recomputation keeps the words the
+previous out agrees on), which ends the iteration and keeps it sound. Measured on React (inline caches on, with A1):
+root saves 49 208 → 36 440, reloads 49 254 → 43 034.
 
 ### 2.3 Alternatives considered
 

@@ -12,8 +12,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Design (design-doc/01) and build of six follow-ups of CTK-JS-015/016: the IC miss paths' root-stack traffic, polymorphic call targets and inlining in tjs, virtual objects, division by constants in mid, branch chains for combined conditions, and toFixed (already done by CTK-JS-016)."
-LastUpdated: 2026-12-10T18:26:47.913470227-05:00
+Summary: "Six follow-ups of CTK-JS-015/016, built in three tracks and merged together as PR #67 (main 874cfa6): the precise root stack without per-call zeros and division by constants (A, #64), branch chains for combined conditions (B, #62), polymorphic direct calls, tjs inlining and virtual objects (C, #66). Full integrate verdict r3883 PASS; JS kernels ours-pgo 0.90 on uu; acorn-parse's profiled build 2.4x slower, unexplained."
+LastUpdated: 2026-12-11T18:00:00-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -23,8 +23,18 @@ WhenToUse: ""
 ## Overview
 
 The design is `design-doc/01-…md`; the design agent's diary `log/01-diary.md`; scripts in `scripts/`, their output in
-`sources/`. Status: designed; the build runs as three tracks (design §8): A (packages/mid and backend: root stack,
-division), B (packages/backend: branch chains), C (apps/js: call targets, tjs inlining, virtual objects).
+`sources/`. The build ran as three tracks (design §8): A (packages/mid and backend: root stack, division; PR #64,
+diary log/02), B (packages/backend: branch chains; PR #62, log/03), C (apps/js: call targets, tjs inlining, virtual
+objects; PR #66, log/04 and log/05). The V8 comparison (analysis/01, log/06) is on branch `ctk-js-017/v8-compare`.
+
+The parts and CTK-JS-016's bench-js-programs fix (#65) were merged together as PR #67 (main 874cfa6) and tested once,
+in full: `integrate` r3883 PASS on x86-64 and AArch64, the real-world C programs included (log/07, the integration
+diary). Timing before 80a7cd2 → after 874cfa6 (`sources/integration/`): JS kernels, geometric mean after ÷ before,
+ours-pgo 0.901 on uu and 0.958 on bling (props 0.65, closures 0.71, numstr 0.81, nbody 0.85, sched 0.85 on uu); the
+real programs ours 0.979, ours-pgo 1.031, ours-pgo-wasm 1.332, with acorn-parse's profiled builds 2.4–2.5× slower
+(unexplained, arriving with Track C's merge); C unchanged (0.988, 0.991); React's compile 15 % fewer values and a 23 %
+smaller `.so`. Open: the acorn-parse regression, the division rule on Wasm, PR #68 (Q4), and the property-access work
+the V8 comparison points to (CTK-JS-018).
 
 ## Key Links
 
@@ -33,7 +43,7 @@ division), B (packages/backend: branch chains), C (apps/js: call targets, tjs in
 
 ## Status
 
-Current status: **active**
+Current status: **active**: built, merged (PR #67) and verified (r3883); follow-ups in tasks.md
 
 ## Topics
 

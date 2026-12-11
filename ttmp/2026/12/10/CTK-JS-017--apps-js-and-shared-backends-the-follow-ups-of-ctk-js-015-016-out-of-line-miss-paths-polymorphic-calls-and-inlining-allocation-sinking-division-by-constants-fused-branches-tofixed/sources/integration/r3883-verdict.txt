@@ -1,0 +1,85 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+PASS  integrate ctk-js-017/integrate (r3883) on tree e95d07dac8c47fcd after 107:25: 7186 items, 7120 run, 0 shared, 66 already proven
+  (judged by the expectations it was submitted with, config 1b9f001cabda; this checkout is tree abf7b90bf46a1f10)
+pass  test/packages/toolkit @x64           uu        checks-on 61, checks-off 61 [recommended]
+pass  test/packages/mid @x64               uu        checks-on 84, checks-off 84
+pass  test/packages/rv32 @x64              uu        checks-off 43 [recommended]
+pass  test/packages/backend @x64           uu        checks-off 24, checks-on 24
+pass  test/apps/c @x64                     uu        checks-on 223 (1 skipped), checks-off 223 (1 skipped)
+pass  test/apps/query @x64                 uu        checks-off 36, checks-on 4 [recommended]
+pass  test/apps/tensor @x64                uu        checks-on 31 [recommended]
+pass  test/apps/typed @x64                 uu        checks-off 35 [recommended]
+pass  test/apps/gb @x64                    uu        checks-on 13, checks-off 13 [recommended]
+pass  test/apps/wasm @x64                  uu        checks-on 288 (2 skipped), checks-off 288 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 290, checks-off 290
+pass  test/apps/js @x64                    uu        checks-on 541 (14 skipped), checks-off 648
+pass  test/apps/js @arm64                  bling     checks-on 541 (14 skipped), checks-off 648
+pass  test/packages/workbench @x64         uu        checks-on 14, checks-off 14 [recommended]
+pass  test/apps/workbench @x64             uu        checks-on 16, checks-off 16
+pass  test/tools/bench @x64                uu        checks-off 4
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 266 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1 [recommended]
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/rv32 @x64         uu        ok 1 [recommended]
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1 [recommended]
+pass  typecheck/apps/tensor @x64           uu        ok 1 [recommended]
+pass  typecheck/apps/typed @x64            uu        ok 1 [recommended]
+pass  typecheck/apps/gb @x64               uu        ok 1 [recommended]
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1 [recommended]
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7
+pass  check/ticket-references @x64         uu        ok 1
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @x64             uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @arm64           bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/rt-native @x64                  uu        v1 18830 (430 skipped), v2 52811 (1112 skipped)
+pass  spec/rt-native @arm64                bling     v1 18830 (430 skipped), v2 52811 (1112 skipped)
+pass  corpus/c-testsuite/native @x64       uu        native 219 (1 known failures)
+pass  corpus/torture/native @x64           uu        native 1518 (126 known failures)
+pass  libc-test/native @x64                uu        native 120
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17
+pass  realworld/chibicc/native @x64        uu        chibicc/native 52, chibicc/ref 52
+pass  realworld/cjson/native @x64          uu        cjson/native 22, cjson/ref 22
+pass  realworld/coremark/native @x64       uu        coremark/native 5, coremark/ref 5
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/embench/native @x64        uu        embench/native 19, embench/ref 19
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/micropython/native @x64    uu        micropython/native 387 (4 known failures), micropython/ref 386 (5 known failures)
+pass  realworld/quickjs/native @x64        uu        quickjs/native 8, quickjs/ref 8
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/xz/native @x64             uu        xz/native 20, xz/ref 20
+pass  realworld/zlib/native @x64           uu        zlib/native 7, zlib/ref 7
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  realworld-rt/chibicc/native @x64     uu        chibicc/native 52, chibicc/ref 52
+pass  realworld-rt/cjson/native @x64       uu        cjson/native 22, cjson/ref 22
+pass  realworld-rt/coremark/native @x64    uu        coremark/native 5, coremark/ref 5
+pass  realworld-rt/doom/native @x64        uu        doom/native 8, doom/ref 9
+pass  realworld-rt/embench/native @x64     uu        embench/native 19, embench/ref 19
+pass  realworld-rt/lua/native @x64         uu        lua/native 8, lua/ref 35
+pass  realworld-rt/micropython/native @x64 uu        micropython/native 387 (4 known failures), micropython/ref 386 (5 known failures)
+pass  realworld-rt/quickjs/native @x64     uu        quickjs/native 8, quickjs/ref 8
+pass  realworld-rt/sqlite/native @x64      uu        sqlite/native 4, sqlite/ref 5
+pass  realworld-rt/xz/native @x64          uu        xz/native 20, xz/ref 20
+pass  realworld-rt/zlib/native @x64        uu        zlib/native 7, zlib/ref 7
+pass  realworld-rt/zstd/native @x64        uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  gb/cpu-test @x64                     uu        ok 1 [recommended]
+pass  gb/pie-test @x64                     uu        ok 1 [recommended]
+pass  gb/image-check @x64                  uu        ok 1 [recommended]
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11
+ledger: 7117 required items: 6972 passed, 145 known failures (suites that allow them); 69 recommended or diagnostic

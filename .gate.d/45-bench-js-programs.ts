@@ -4,8 +4,6 @@
 // programs`, every JS build of every program at its check size against node 22.23.5's output. A suite of its own
 // because its compiles are the longest of the JS suites (React's, acorn's, crypto's); from `checkpoint` on, as
 // bench-js. Its timeout was cut from 120 to 60 minutes once the native compile became linear in function size.
-// Its one process builds every program, and acorn-parse's profiled compile alone passes node's default heap (about 4 GB)
-// since CTK-JS-015 (main's tree failed it: CTK-JS-017 Track C, r3713): HEAP gives it 16 GB.
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,14 +15,11 @@ import { ALL, at, NATIVE_TOOLS, NODE } from '#gate/lib.ts';
 const PROGRAMS = 11;
 const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm'];
 
-/** the build process's heap (V8's old space, MB) */
-const HEAP = '--max-old-space-size=16384';
-
 const suite: Suite = {
   name: 'bench-js-programs',
   what: "tools/bench-js check --workloads programs: every JS build of every real program against node 22.23.5's output",
   cwd: '.',
-  argv: [...NODE, HEAP, 'tools/bench-js/bench.ts', 'check', '--workloads', 'programs', '--work', '{work}'],
+  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'programs', '--work', '{work}'],
   list: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'programs', '--list-items'],
   report: 'records',
   arch: ['x64', 'arm64'],

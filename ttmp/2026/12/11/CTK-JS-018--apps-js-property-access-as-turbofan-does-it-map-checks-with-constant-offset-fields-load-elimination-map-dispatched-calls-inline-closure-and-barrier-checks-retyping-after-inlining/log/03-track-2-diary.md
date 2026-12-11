@@ -221,3 +221,39 @@ else heavy but not on a quiet machine:
 Size: +2.7% mid values, +1.0% machine values, +1.2% assembly, +1.1% shared object. Native compile time: +5.3% in the
 first pair, −4.2% in the second (the two base runs differ by 16%), +0.9% on the means. Neither grows by more than 10%:
 `WriteBarrier` stays always-inline everywhere (Q5), and late constants are not needed.
+
+## Step 7 — the uu timings explained (as far as counts can)
+
+A second uu pair: r4006 `t2-before-2` (874cfa6) and r4020 `t2-after-2` (8c2a878, the same code as 423c0a6). Run time,
+median ms (ours-pgo), with the first pair:
+
+| kernel | before r3989 | before r4006 | after r3995 | after r4020 | node |
+|---|---:|---:|---:|---:|---:|
+| closures | 127 | 128 | 136 | 138 | 43 |
+| props | 5038 | 4995 | 6016 | 6010 | 285 |
+| sched | 4132 | 4140 | 4295 | 3701 | 263 |
+| nbody | 3125 | 3124 | 2761 | 2745 | 300 |
+
+sched's two after runs of the same code differ by 14% (4295 and 3701 ms; each run's own spread is under 1%), so a
+single uu run of these builds is not a measure of a change of a few percent.
+
+props: `--count-bailouts` at the timed size (N = 40,000,000) on both trees prints `bailout run#b0ef7b0d4edd@67
+checked_int32_add x1`, and none at 1,000,000 or 3,000,000. `t + step(acc, a)` leaves int32 at iteration 4,660,587
+(`scripts/t2-03-props-overflow.js`, node), so 88% of the timed run is `run`'s generic region, on both trees. Its cost,
+counted past the bailout (callgrind, N 6,000,000 and 7,000,000, the same profile):
+
+```
+p40-main 6000000 6916402557
+p40-main 7000000 9073247029      -> 2,156.8 per iteration in the generic region
+p40-t2   6000000 6221682410
+p40-t2   7000000 8378526882      -> 2,156.8 per iteration in the generic region
+```
+
+The generic region executes the same instructions per iteration on both trees, and the speculative part is cheaper on
+Track 2 (6,916,402,557 − 6,221,682,410 = 694.7 M at N 6,000,000: the 4,660,587 speculative iterations × 149). The
++20% on uu is therefore not executed work: the same 2,156.8 instructions per iteration run 20% slower in Track 2's
+build on uu's Zen 2, and as fast or faster on the laptop. The hot speculative loop is also smaller and denser after
+(callgrind per instruction, objdump): 716 instructions per iteration against 865, stack accesses 107 → 26, hot code
+spread over 64 cache lines against 96. The cause on uu is not found; code placement is the remaining suspect (the
+generic region's code is laid out after a speculative region that changed size). The bailout itself is a property of
+the kernel at N = 40,000,000 with a training run of 20,000 (S7 would stop narrowing that add after one recompile).

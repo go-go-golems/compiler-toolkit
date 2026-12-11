@@ -1330,7 +1330,25 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         r = (TYPEOF_CODES[v.attrs.literal] ?? []).reduce((acc: V, code) => b['i32.or'](acc, b['i32.eq'](kind, rt.int32(code))), rt.int32(0));
       } else if (k === 'bit_to_tagged') r = rt.booleanFrom(a(0));
       else if (k === 'bit_not') r = b['i32.eqz'](a(0));
-      else if (k === 'runtime_call') {
+      else if (k === 'runtime_call' && v.attrs.builtin === 'ConvertReceiver') {
+        // a sloppy function's `this`: a JS receiver is its own, tested inline; the builtin (cold) for undefined, null
+        // and primitives. Every inlined sloppy method starts with one (CTK-JS-017: sched's loop ran 14 of these calls)
+        const x = a(0);
+        const done = rt.label('receiver', [m.tagged]);
+        const object = rt.label('receiver_object');
+        const convert = rt.label('convert_receiver');
+        rt.markCold(convert);
+        rt.branch(rt.isSmi(x), convert, object);
+        rt.bind(object);
+        const [r0, r1] = receiverRange();
+        const same = rt.label('receiver_same');
+        rt.branch(rt.inRange(rt.loadInt32Field(rt.loadMap(x), fieldOffset('Map', 'instanceType')), r0, r1), same, convert);
+        rt.bind(same);
+        rt.goto(done, x);
+        rt.bind(convert);
+        rt.goto(done, builtin('ConvertReceiver', x));
+        r = rt.bind(done)[0];
+      } else if (k === 'runtime_call') {
         const name = v.attrs.builtin as string;
         if (m.sig(name).results[0] !== m.tagged) throw new Error(`${f.name}: runtime_call ${name} does not give a tagged value`);
         r = builtin(name, ...(v.args as V[]).map(of));

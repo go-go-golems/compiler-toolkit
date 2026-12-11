@@ -396,3 +396,27 @@ CLI sets it for `--engine wasm`; tools/bench-js compiles a profiled program twic
 Correction to earlier steps: `npm run js -- run … --whole` runs on the Wasm engine by default (cli.ts: `--engine`
 defaults to wasm). The runs recorded above as "natively" (sched, props, polycalls, virtual.js with and without
 `--bail`) ran on Wasm; the guarded tests are the native runs.
+
+## Step 14 — why sched did not move; ConvertReceiver inline
+
+sched's profile (`sched.prof.json`, invocations / back edges): `Scheduler.schedule` 1 / 200 (the loop), `Task.ready`,
+`Task.take`, `Scheduler.send` 200 each, `Packet.append` 200 / 264, `Worker.run` 67, `Handler.run` 67, `Sink.run` 66;
+the constructors once each (Packet 6, Task 4 through `Task.call`). Its six objects (the scheduler, the three task
+kinds' four tasks, the packets) are made once in `run` and live for the whole program: nothing is allocated in the
+loop, so D7 has nothing to make virtual (0 of 6; they escape into `s.add`, `Task.call`, the task list). D3 and D4 did
+their part: `t.run(this)` dispatches on its three targets and all eleven hot calls are inlined into `schedule`
+(869 bytes of bytecode; no call left in its speculative region). What remains in the loop, read from its tjs
+(`npm run js -- tjs sched.js Scheduler.schedule --whole --engine native --profile …`): 116 named loads and stores
+(`t.queue` with three maps at its sites, the rest monomorphic) and 14 `runtime_call ConvertReceiver`, one at the entry
+of each inlined sloppy method (Worker.run, Task.take, Scheduler.send, Packet.append, … in each of the three arms), all
+in the speculative region: three to four runtime calls per scheduling step for a receiver that is always an object.
+
+ConvertReceiver is now lowered inline (whole.ts): a JS receiver (not a Smi, its instance type in `receiverRange()`)
+is its own `this`; the builtin, cold, for undefined, null and primitives. Check program (scratchpad `recv.js`: a
+method on an object, on a string and a number (wrapped), a plain function's `this` = the global object, in a hot
+loop): node's output on native and Wasm, with and without `--bail all`; sched and props with `--bail all` on both.
+
+The finding for the design's hope of 8–12× on sched: the loop is property accesses on long-lived objects through
+inline caches, not allocation and not calls once D3/D4 run. The next step it points to is the accesses themselves:
+polymorphic `t.queue` sites tested in sequence, and loads whose map is known from an earlier access in the same
+inlined body (a map check per access today; one per object per body would do).

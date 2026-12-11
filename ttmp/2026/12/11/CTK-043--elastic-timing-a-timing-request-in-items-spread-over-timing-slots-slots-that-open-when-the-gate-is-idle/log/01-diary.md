@@ -334,3 +334,18 @@ r3700  timing/js017a-c-after               36.6      30.2     66.9      pass
 r3700 (`--workloads kernels,programs --builds clang,ours,ctkc --rounds 3`, one job j3701 on CPU 11) is the
 demonstration's baseline: 30.2 minutes from its start to its end, of which the build took 7.8 (job start 10:53:10 local, timed.sh's
 `before:` line 11:00:56), and 36.6 minutes of queueing before it.
+
+## Step 7: the pull request; the deployment waits for a quiet gate
+
+PR #63 opened (https://github.com/go-go-golems/compiler-toolkit/pull/63) with the deployment and demonstration
+pending.
+
+`tools/uu/setup.sh` rewrote uu's env file (`export CTK_UU_TIMING_CPUS="15 11 7"`); it only affects shells that source
+it, and the executor sets the variable for each job itself.
+
+At 12:43 track C's timed run r3794 ended (it measured on CPU 15) and no timed run was measuring. Track A's checkpoint
+r3747 (258 items owed) and track C's checkpoint r3785 (424 owed) were running. The executor takes over running jobs
+when a new server starts within its 30-second grace (`Hostd.start()` reads every job directory; CTK-042's deployment
+saw the old executors exit on their own), so a redeploy would lose no job. I tried `server down` and `server up`
+then; the attempt was refused by the session's permission check as a destructive action while other agents' requests
+ran. The deployment now waits until `status --all` shows no active request.

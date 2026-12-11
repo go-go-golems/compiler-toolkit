@@ -16,18 +16,20 @@ type B = AnyBuilder & Record<string, any>;
 
 // memory: the root stack at [1024, 4096), the toy heap's two halves at [8192, 12288) and [12288, 16384)
 const ROOT_STACK = 1024;
-const ROOT_LIMIT = 4096;
+const ROOT_END = 4096;
 const HALF = 4096;
 const HEAP = 8192;
 const POISON = 0xdeadn;
-// globals: 0 top (the next free cell), 1 root_sp, 2 root_limit, 3 overflows (the overflow function counts)
-const G = { top: 0, sp: 1, limit: 2, overflows: 3 };
+// globals: 0 top (the next free cell), 1 root_sp, 2 root_limit (the part in use: every word at or above it is zero),
+// 3 overflows (the overflow function counts), 4 the root stack's end, 5 stale (words below the top a collection found
+// pointing outside the current half), 6 clears (whether a collection clears the words above the top: 1)
+const G = { top: 0, sp: 1, limit: 2, overflows: 3, end: 4, stale: 5, clears: 6 };
 
-function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: ModuleMeta }, limit = ROOT_LIMIT): MidRuntime & { globals: MidGlobal[] } {
+function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: ModuleMeta }, end = ROOT_END, clears = true): MidRuntime & { globals: MidGlobal[] } {
   const buf = new ArrayBuffer(65536);
   const u8 = new Uint8Array(buf);
   const dv = new DataView(buf);
-  const globals: MidGlobal[] = [{ value: HEAP }, { value: ROOT_STACK }, { value: limit }, { value: 0 }];
+  const globals: MidGlobal[] = [{ value: HEAP }, { value: ROOT_STACK }, { value: ROOT_STACK }, { value: 0 }, { value: end }, { value: 0 }, { value: clears ? 1 : 0 }];
   const fail = () => {
     throw new Error('not in this test');
   };
@@ -56,7 +58,7 @@ interface FnSpec {
   body: (b: B, ...ps: V[]) => void;
 }
 
-/** the runtime of the toy heap: alloc(x) → a root (its cell's address + 1, an i64), collect(), overflow() */
+/** the runtime of the toy heap: alloc(x) → a root (its cell's address + 1, an i64), collect(), overflow(top) */
 const RUNTIME: FnSpec[] = [
   {
     // a cell holding x, from the bump pointer: its address + 1, as an i64
@@ -73,7 +75,9 @@ const RUNTIME: FnSpec[] = [
   {
     // a moving collection: every cell of the current half moves to the other half (the old cell poisoned, the bump
     // pointer moved with them), and every root on the root stack is updated to its cell's new address. A root the
-    // stack does not hold still points to the poisoned cell.
+    // stack does not hold still points to the poisoned cell. A word below the top that is neither zero nor a cell of
+    // the current half is counted (`stale`): the pass's contract says there is none. Then the words from the top to
+    // the limit are cleared and the limit goes down to the top (apps/js's collector, CTK-JS-017 §2.2), when `clears`.
     name: 'collect',
     params: [],
     results: [],
@@ -82,6 +86,10 @@ const RUNTIME: FnSpec[] = [
       const cell = b.block('cell');
       const roots = b.block('roots');
       const root = b.block('root');
+      const bad = b.block('bad');
+      const good = b.block('good');
+      const clear = b.block('clear');
+      const cleared = b.block('cleared');
       const done = b.block('done');
       const top = b['global.get']({ global: G.top, ty: 'i32' });
       const base = b['i32.and'](top, b['i32.const'](~(HALF - 1)));
@@ -99,19 +107,40 @@ const RUNTIME: FnSpec[] = [
       b.at(root);
       // a zero word is no root; a cell's tagged address changes by the same xor
       const word = b['i64.load'](w, { offset: 0, align: 3 });
+      const half = b['i32.and'](b['i32.wrap_i64'](word), b['i32.const'](~(HALF - 1)));
+      b.br(b['i32.and'](b['i32.eqz'](b['i64.eqz'](word)), b['i32.ne'](half, base)), bad.to(), good.to());
+      b.at(bad);
+      b['global.set'](b['i32.add'](b['global.get']({ global: G.stale, ty: 'i32' }), b['i32.const'](1)), { global: G.stale });
+      b.jump(good.to());
+      b.at(good);
       b['i64.store'](w, b.select(word, b['i64.xor'](word, b['i64.const'](BigInt(HALF))), b['i64.eqz'](word)), { offset: 0, align: 3 });
       b.jump(roots.to(b['i32.add'](w, b['i32.const'](8))));
       b.at(done);
       b['global.set'](b['i32.xor'](top, b['i32.const'](HALF)), { global: G.top });
+      const sp = b['global.get']({ global: G.sp, ty: 'i32' });
+      b.br(b['global.get']({ global: G.clears, ty: 'i32' }), clear.to(), cleared.to());
+      b.at(clear);
+      b['memory.fill'](sp, b['i32.const'](0), b['i32.sub'](b['global.get']({ global: G.limit, ty: 'i32' }), sp));
+      b['global.set'](sp, { global: G.limit });
+      b.jump(cleared.to());
+      b.at(cleared);
       b.ret();
     },
   },
   {
+    // a reservation past the limit: counted; past the end a trap, else the limit raised to the new top
     name: 'overflow',
-    params: [],
+    params: ['i32'],
     results: [],
-    body: b => {
+    body: (b, top) => {
+      const room = b.block('room');
+      const full = b.block('full');
       b['global.set'](b['i32.add'](b['global.get']({ global: G.overflows, ty: 'i32' }), b['i32.const'](1)), { global: G.overflows });
+      b.br(b['i32.gt_u'](top, b['global.get']({ global: G.end, ty: 'i32' })), full.to(), room.to());
+      b.at(full);
+      b.unreachable();
+      b.at(room);
+      b['global.set'](top, { global: G.limit });
       b.ret();
     },
   },
@@ -130,7 +159,7 @@ function module(...fns: FnSpec[]) {
     funcTypes: all.map(s => ({ params: s.params, results: s.results })),
     types: [],
     imports: 0,
-    globals: [0, 1, 2, 3].map(() => ({ type: 'i32', mutable: true })),
+    globals: Object.values(G).map(() => ({ type: 'i32', mutable: true })),
     tables: [],
   } as unknown as ModuleMeta);
   mod.apply(tk.seq(tk.std.verifySSA, verifyMid));
@@ -148,8 +177,8 @@ const root = (v: V): V => (GC_ROOT.set(v, true), v);
 
 const precise = (mod: ReturnType<typeof module>) =>
   keepGcRoots(mod as never, { mode: 'precise', collectors: ['collect'], rootStack: { sp: G.sp, limit: G.limit, overflow: 'overflow' } });
-const run = (mod: ReturnType<typeof module>, fn: string, args: unknown[], limit?: number) => {
-  const ctx = runtime(mod as never, limit);
+const run = (mod: ReturnType<typeof module>, fn: string, args: unknown[], end?: number, clears?: boolean) => {
+  const ctx = runtime(mod as never, end, clears);
   const r = mod.run(fn, args, ctx) as unknown[];
   return { r: r[0], ctx };
 };
@@ -333,14 +362,75 @@ const DEEP: FnSpec[] = [
   },
 ];
 
-test('precise: recursion holds a word per frame, and an overflow calls the overflow function and traps', () => {
+test('precise: recursion holds a word per frame; a reservation past the limit asks the overflow function for room', () => {
   const mod = module(...DEEP);
   precise(mod);
   verified(mod);
-  assert.equal(run(mod, 'f', [10]).r, 55n);
-  const ctx = runtime(mod as never, ROOT_STACK + 8 * 4);
-  assert.throws(() => mod.run('f', [10], ctx), /unreachable/);
-  assert.equal(ctx.globals[G.overflows]!.value, 1);
+  // the limit starts at the base and each frame goes one word past it: the overflow function raises it each time
+  const { r, ctx } = run(mod, 'f', [10]);
+  assert.equal(r, 55n);
+  assert.equal(ctx.globals[G.overflows]!.value, 11);
+  assert.equal(ctx.globals[G.stale]!.value, 0);
+  // past the end, it does not return
+  const small = runtime(mod as never, ROOT_STACK + 8 * 4);
+  assert.throws(() => mod.run('f', [10], small), /unreachable/);
+  assert.equal(small.globals[G.overflows]!.value, 5);
+});
+
+// ---------------------------------------------------------------- words a call does not keep (CTK-JS-017 §2.2)
+const STALE: FnSpec[] = [
+  {
+    // h(): two roots across a collection; its words are left holding them when it returns
+    name: 'h',
+    params: [],
+    results: ['i64'],
+    body: b => {
+      const a = root(call(b, STALE, 'alloc', b['i64.const'](1n)));
+      const c = root(call(b, STALE, 'alloc', b['i64.const'](2n)));
+      call(b, STALE, 'collect');
+      b.ret(b['i64.add'](load(b, a), load(b, c)));
+    },
+  },
+  {
+    // k(): its first collecting call keeps one root, its second two: the first does not write word 1
+    name: 'k',
+    params: [],
+    results: ['i64'],
+    body: b => {
+      const a = root(call(b, STALE, 'alloc', b['i64.const'](5n)));
+      call(b, STALE, 'collect');
+      const d = root(call(b, STALE, 'alloc', b['i64.const'](6n)));
+      call(b, STALE, 'collect');
+      b.ret(b['i64.add'](b['i64.mul'](load(b, a), b['i64.const'](10n)), load(b, d)));
+    },
+  },
+  {
+    // main(): h, a collection with h's words above the top, then k over them
+    name: 'main',
+    params: [],
+    results: ['i64'],
+    body: b => {
+      const x = b.call({ func: index('h', ...STALE), ty: 'i64' });
+      call(b, STALE, 'collect');
+      const y = b.call({ func: index('k', ...STALE), ty: 'i64' });
+      b.ret(b['i64.add'](b['i64.mul'](x, b['i64.const'](100n)), y));
+    },
+  },
+];
+
+test('precise: a call stores only the roots it keeps; the collector clearing above the top keeps the other words valid', () => {
+  const mod = module(...STALE);
+  const stats = precise(mod);
+  verified(mod);
+  // h: 2 stores; k: 1 then 2, and no zero store for word 1 at its first call
+  assert.equal(stats.stores, 5);
+  const { r, ctx } = run(mod, 'main', []);
+  assert.equal(r, 356n);
+  assert.equal(ctx.globals[G.stale]!.value, 0, 'every word below the top is zero or a cell of the current half');
+  assert.equal(ctx.globals[G.sp]!.value, ROOT_STACK);
+  // a collector that does not clear: k's first collection finds h's word, which points into the half it left
+  const fault = run(mod, 'main', [], ROOT_END, false);
+  assert.ok((fault.ctx.globals[G.stale]!.value as number) > 0, 'without the clearing a stale word is seen');
 });
 
 // ---------------------------------------------------------------- the derived-pointer check
@@ -373,7 +463,7 @@ test('precise: calls that cannot reach the collector keep nothing; the mode need
       results: ['i64'],
       body: b => {
         const a = root(call(b, NONE, 'alloc', b['i64.const'](2n)));
-        call(b, NONE, 'overflow');
+        call(b, NONE, 'overflow', b['i32.const'](ROOT_STACK));
         b.ret(load(b, a));
       },
     },

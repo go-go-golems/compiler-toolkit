@@ -50,12 +50,19 @@
 //   which values    those live after a collecting call that the front end marked as roots (`isRoot`, by default the
 //                   side table GC_ROOT), closed under block parameters (a parameter one of whose incoming arguments is
 //                   a root is one) and `select`; never constants. Every word the collector reads is a root or zero.
-//   where           the root stack, a region of linear memory between globals `sp` and `limit`: a function whose
-//                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n,
-//                   calling `overflow` and trapping past `limit`) and gives them back before every way out (ret, a
-//                   tail call, exn.propagate). Each collecting call stores its k values into words 0…k-1 (volatile,
-//                   i64.store for an i64, i32.store for an i32 or ptr) and zeros into words k…n-1, so every word of the
-//                   area is written before the first call that may collect; the entry needs no fill.
+//   where           the root stack, a region of linear memory from global `sp` (its top) up: a function whose
+//                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n)
+//                   and gives them back before every way out (ret, a tail call, exn.propagate). A reservation past
+//                   global `limit` first calls `overflow` with the new top, which makes room (raises `limit`) and
+//                   returns, or does not return; without `overflow` it traps. Each collecting call stores its k values
+//                   into words 0…k-1 (volatile, i64.store for an i64, i32.store for an i32 or ptr) and nothing else.
+//   the contract    the words k…n-1 keep what they hold: an older call's value, or what a returned frame left there.
+//                   The collector scans every word below `sp`, so each word of the root stack must always be zero or a
+//                   valid tagged value. A collector keeps that by clearing, after each collection, the words from `sp`
+//                   up to the highest top reached since the last one; `limit` can be that mark (every word at or above
+//                   it zero, `overflow` raising it, the collection lowering it to `sp`: apps/js, CTK-JS-017 §2.2). No
+//                   store is spent on unused words on the hot path. A stale word keeps its object alive until it is
+//                   overwritten or cleared (unobservable without weak references).
 //   after the call  each value is reloaded (a volatile load of its word), and every use the call dominates on some path
 //                   uses the reload: an SSA repair with mid's SsaBuilder as an updater, each saved value a variable
 //                   defined at its definition and at each reload (block parameters where paths with and without a
@@ -89,8 +96,10 @@ export interface GcRootsOptions {
   mode?: 'conservative' | 'precise';
   /** precise: the values that hold roots (closed under block parameters and select by the pass); default GC_ROOT */
   isRoot?: (v: V) => boolean;
-  /** precise: the root stack, by its globals (i32 addresses): `sp` its top, `limit` its end; `overflow` names a
-   * function () → () called before the trap when a reservation would pass `limit` (none: only the trap) */
+  /** precise: the root stack, by its globals (i32 addresses): `sp` its top, `limit` the end of the part a reservation
+   * may take without asking; `overflow` names a function (i32 new top) → () called when a reservation would pass
+   * `limit`: it raises `limit` to at least the new top and returns, or does not return (none: the reservation traps).
+   * Words a call does not keep are not written: the collector keeps every word zero or valid (the header) */
   rootStack?: { sp: number; limit: number; overflow?: string };
 }
 
@@ -327,8 +336,8 @@ function derivedFrom(fn: AnyFn, roots: Set<V>): Set<V> {
 
 /**
  * Reserve `words` root-stack words in the entry: the entry's values move to a block of their own, and the entry
- * computes base and the new top, goes to a cold overflow block past `limit`, else sets `sp` and goes on. Before every
- * exit, `sp` goes back to base. Returns base.
+ * computes base and the new top, goes to a cold overflow block past `limit` (which calls `overflow` with the new top and
+ * goes on, or traps without it), else sets `sp` and goes on. Before every exit, `sp` goes back to base. Returns base.
  */
 function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; overflow?: string }, overflowFn: number | null): V {
   const entry = fn.entry as AnyBlock;
@@ -341,8 +350,11 @@ function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; over
   const top = b['i32.add'](base, b['i32.const'](8 * words));
   b.br(b['i32.gt_u'](top, b['global.get']({ global: rs.limit, ty: 'i32' })), over.to(), body.to());
   b.at(over);
-  if (overflowFn !== null) b.call({ func: overflowFn, ty: '' });
-  b.unreachable();
+  if (overflowFn === null) b.unreachable();
+  else {
+    b.call(top, { func: overflowFn, ty: '' });
+    b.jump(body.to());
+  }
   (fn.builder(body.values()[0] as V) as unknown as Record<string, any>)['global.set'](top, { global: rs.sp });
   for (const blk of fn.blocks as AnyBlock[])
     for (const v of [...(blk.values() as V[])]) if (EXITS.has(v.kind)) (fn.builder(v) as unknown as Record<string, any>)['global.set'](base, { global: rs.sp });
@@ -391,10 +403,6 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
         else b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
         stats.stores++;
       });
-      if (keep.length < words) {
-        const zero = b['i64.const'](0n) as V;
-        for (let i = keep.length; i < words; i++, stats.stores++) b['i64.store'](base, zero, { offset: 8 * i, align: 3, volatile: true });
-      }
       // after the call: the reloads, in the call's block right after it
       const blk = c.block as AnyBlock;
       const next = (blk.values() as V[])[(blk.values() as V[]).indexOf(c) + 1];

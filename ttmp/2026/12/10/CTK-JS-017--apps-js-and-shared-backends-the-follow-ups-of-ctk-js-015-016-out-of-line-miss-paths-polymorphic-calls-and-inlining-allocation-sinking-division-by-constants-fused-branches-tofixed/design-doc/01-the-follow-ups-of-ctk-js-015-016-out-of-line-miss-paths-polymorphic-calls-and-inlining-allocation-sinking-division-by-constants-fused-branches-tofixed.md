@@ -108,14 +108,43 @@ collection, fills the words from the root stack's top (`root_sp`) to its end wit
 - so a new frame's reservation holds only zeros and valid values, and a frame's own stale words from earlier calls are
   valid too.
 
+**The fill's extent: the root stack's limit becomes a high-water mark (Track A's build, corrected before code).**
+The first version of this section filled `[RootStackTop, root stack end)` and took the root stack to be 64 KiB
+(`src/lower.ts:149`). That is the tier of CTK-JS-002 only: a whole program's root stack is 1 MiB (`ROOT_STACK_BYTES`,
+`src/whole.ts:62`), so the fill would write 1 MiB at every collection. The collector already zaps the 4 MiB (or larger)
+from-space each time, so this is a quarter more of the collector's fixed cost (semver-many: 6 067 collections, 6 GB),
+and under `--gc-interval 1` one more MiB per allocation. R5's fallback ("the collector tracks the highest top it has
+seen") does not work either: the words to clear were written by frames that returned before the collection, whose
+extent the collector never sees.
+
+So the words to clear are bounded where they are written, by the check every reservation already makes. The global
+`root_limit`, compared with the new top at every reservation (`reserve` in gcroots.ts, `reserveRoots` and
+`reserveRootsDynamic` in `src/rtq/lib.ts`), becomes the end of the part of the root stack in use, not its end:
+
+- **invariant:** every word at or above `root_limit` is zero; every word below it is zero or a valid tagged value;
+- a reservation past `root_limit` calls the overflow function with the new top (cold, as today); it aborts past the root
+  stack's end, as today, and otherwise raises `root_limit` to the new top plus a slack (8 KiB, capped at the end) and
+  returns, and the reservation goes on;
+- the collector, after the copy, fills `[RootStackTop, root_limit)` with zeros and sets `root_limit` to the top;
+- the starting value of `root_limit` is the root stack's base: memory there is zero when the module starts.
+
+The fill is then the extent the program used since the last collection, a few hundred bytes for most programs. The
+hot path is unchanged (the same compare against a global); the cost is one cold call per 8 KiB of growth after each
+collection.
+
 Changes:
 
 - `packages/mid/src/opt/gcroots.ts`, precise mode: the zero-store loop goes; the header's contract changes from "every
   word of the area is written before the first call that may collect" to the invariant above, which the collector
-  keeps.
-- `apps/js/runtime/gc.rtq`: after the copy, fill `[RootStackTop, root stack end)` with zeros (`MemoryFill`, which the
-  collector already uses, `gc.rtq:18`; the root stack is 64 KiB, `src/lower.ts:149`).
-- The heap verifier also checks the root stack above the top: zeros or valid tagged values.
+  keeps. `rootStack.overflow` becomes a function (i32 new top) → () that either makes room (raises `limit`) and
+  returns, or does not return; the cold block calls it and goes on to the reservation (without `overflow`: a trap).
+- `apps/js/src/rtq/lib.ts`: `reserveRoots`/`reserveRootsDynamic` call the same overflow function instead of aborting
+  (it aborts past the end). `src/rtq/gc.ts`: `RootStackOverflow(top)` raises the limit or aborts; `root_limit` starts at
+  the base. `resetHeap` (CTK-JS-002's boundary entry, which empties the heap at every call) clears the root stack the
+  same way, since the words above the top point into the heap it empties.
+- `apps/js/runtime/gc.rtq`: after the copy, fill `[RootStackTop, root_limit)` with zeros (`MemoryFill`, which the
+  collector already uses, `gc.rtq:18`), and set `root_limit` to the top.
+- The heap verifier also checks the root stack from the top to the limit: zeros or valid tagged values.
 
 What a stale word costs: it keeps an object alive until the frame overwrites the word or returns, at most until the
 next collection after that. JavaScript cannot observe this: the runtime has no WeakRef or FinalizationRegistry.
@@ -573,7 +602,7 @@ Recommendations are the decisions unless the user says otherwise. **(user)** mar
 | R2 | **Bailouts with virtual objects**: a resume block expects the real object. | materialization on the bailout edge; `--bail all` over `virtual.js` and the profiled corpus |
 | R3 | **Division magic numbers**: an off-by-one in the 65-bit case or the signed correction gives wrong results for few operands. | the property test covers each divisor's boundary operands on the interpreter and natively; the C suites |
 | R4 | **Branch splitting changes block layout** in every native program (more blocks): a regression for unpredictable `&&` conditions. | measure on the C benchmarks and kernels; if one regresses, keep the combined form for conditions in loops whose compares are on loaded data (a finding first, not a design change up front) |
-| R5 | **D1's fill per collection**: semver-many collects 6 067 times per run (PR #60), so at most 6 067 × 64 KiB written. | *estimate* tens of milliseconds on a 5–17 s run; reported with the collections per run; if visible, the collector tracks the highest top it has seen and fills only to it |
+| R5 | **D1's fill per collection**: semver-many collects 6 067 times per run (PR #60); a whole program's root stack is 1 MiB, not 64 KiB, so a fill to the end would write 6 GB. | (corrected in Track A's build, §2.2) the fill runs to `root_limit`, a high-water mark raised by the reservations' own overflow check and lowered to the top at each collection: the extent used since the last collection |
 
 ## 10. Compatibility breaks
 
@@ -581,6 +610,10 @@ The user allows any break that makes the design cleaner (2026-12-10). Each build
 
 - **mid, gcroots (track A):** the precise mode no longer zeroes unused reservation words; a collector that uses it must
   keep the root stack above its top zero or valid (the header says so). apps/js's collector is the only user.
+  `rootStack.overflow` is now `(i32 new top) → ()` and may return after raising `limit` (the reservation goes on);
+  `limit` is the end of the part in use, not the root stack's end.
+- **apps/js runtime (track A):** `root_limit` is a high-water mark (§2.2); `RootStackOverflow` takes the new top;
+  rtq's argument-area reservations call it instead of aborting.
 - **mid ops (track A):** `i64.mulh_u`, `i64.mulh_s` added; every backend, the interpreter and `serial.ts` know them.
 - **rtq (track A):** `Div10` and `UMulHigh64` go; `/` by a constant and an extern `MulHigh64` replace them.
 - **backend (track B):** native pipelines split combined branch conditions; machine IR of every native program changes

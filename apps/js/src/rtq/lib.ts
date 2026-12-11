@@ -17,7 +17,7 @@ import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects, root } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
-import { ALLOCATE_RAW_SLOW, finishGc, gcGlobals } from './gc.ts';
+import { ALLOCATE_RAW_SLOW, ROOT_STACK_OVERFLOW, finishGc, gcGlobals } from './gc.ts';
 import type { GcLayout, GcOptions } from './gc.ts';
 
 type V = AnyValue;
@@ -31,7 +31,10 @@ type B = AnyBuilder & Record<string, any>;
  *   2 pending_exception  the value being thrown (tagged), the_hole when none (design-doc/01 §5.7)
  *   3 gc_interval        CTK-JS-005's stress interval (i32), declared now so that the numbering stays
  *   4 root_sp            the root stack's pointer (i32): the arguments of calls in progress (CTK-JS-002 design-doc/02 §4.9)
- *   5 root_limit         the root stack's end (i32)
+ *   5 root_limit         the end of the root stack's part in use (i32): every word at or above it is zero; a
+ *                        reservation past it calls RootStackOverflow, which raises it (to the root stack's end at
+ *                        most), and a collection clears the words from root_sp to it and lowers it to root_sp
+ *                        (CTK-JS-017 design-doc/01 §2.2)
  *   6 abort              the reason of the last abort (i32, 0: none), exported as `abort` so that every engine can read
  *                        it after a trap (CTK-JS-002 design-doc/02 §4.6; it was global 2 there)
  *   7…11                 the collector's (CTK-JS-005, rtq/gc.ts GC_GLOBALS): the current semispace and its end, the
@@ -217,7 +220,7 @@ function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): { type: { t
     m.tagging.type === 'i64' ? { type: { type: 'i64', mutable: true }, init: [{ op: 'i64.const', value: BigInt(hole) }] } : i32(hole),
     i32(gc.interval),
     i32(rs.base),
-    i32(rs.base + rs.size),
+    i32(rs.base),
     i32(0),
     ...gc.values.map(i32),
     // gc_count: the collections so far, exported for the benchmarks (CTK-JS-016 Q8)
@@ -594,35 +597,29 @@ export class Rt {
     const t = this.module.tagged;
     return this.module.typeIndex([t, t, t, 'i32', 'i32'], [t]);
   }
-  /** reserve n words of the root stack: their address (the caller restores root_sp to it after the call); an
-   * overflow aborts */
+  /** reserve n words of the root stack: their address (the caller restores root_sp to it after the call). Past
+   * root_limit, the end of the part in use, RootStackOverflow makes room or aborts (gc.ts) */
   reserveRoots(n: number): V {
-    const b = this.b;
-    const base = b['global.get']({ global: GLOBAL.root_sp, ty: 'i32' });
-    if (n === 0) return base;
-    const next = b['i32.add'](base, this.int32(8 * n));
-    const over = this.label('root_stack_overflow');
-    this.markCold(over);
-    this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.root_limit, ty: 'i32' })), over);
-    const here = b.current;
-    this.bind(over);
-    this.abort(ABORT.rootStackOverflow);
-    b.at(here);
-    b['global.set'](next, { global: GLOBAL.root_sp });
-    return base;
+    if (n === 0) return this.b['global.get']({ global: GLOBAL.root_sp, ty: 'i32' });
+    return this.reserveRootBytes(this.int32(8 * n));
   }
   /** reserve n words of the root stack, n an i32 computed at run time */
   reserveRootsDynamic(n: V): V {
+    return this.reserveRootBytes(this.b['i32.shl'](n, this.int32(3)));
+  }
+  private reserveRootBytes(bytes: V): V {
     const b = this.b;
     const base = b['global.get']({ global: GLOBAL.root_sp, ty: 'i32' });
-    const next = b['i32.add'](base, b['i32.shl'](n, this.int32(3)));
+    const next = b['i32.add'](base, bytes);
     const over = this.label('root_stack_overflow');
+    const reserved = this.label('root_stack_reserved');
     this.markCold(over);
-    this.branchOut(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.root_limit, ty: 'i32' })), over);
-    const here = b.current;
+    this.branch(b['i32.gt_u'](next, b['global.get']({ global: GLOBAL.root_limit, ty: 'i32' })), over, reserved);
     this.bind(over);
-    this.abort(ABORT.rootStackOverflow);
-    b.at(here);
+    this.module.declare(ROOT_STACK_OVERFLOW, ['i32'], []);
+    this.call(ROOT_STACK_OVERFLOW, next);
+    this.goto(reserved);
+    this.bind(reserved);
     b['global.set'](next, { global: GLOBAL.root_sp });
     return base;
   }

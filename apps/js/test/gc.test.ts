@@ -211,6 +211,12 @@ function randomGraph(mk: Maker, g: Rng, n: number): bigint[] {
   return Array.from({ length: 4 }, () => objs[g.int(objs.length)]);
 }
 
+/** the root stack's top set to `top`, as a reservation does: the limit (the end of the part in use) at least as high */
+function reserveTo(r: Running, top: number): void {
+  r.setGlobal(GLOBAL.root_sp, top);
+  if (r.global(GLOBAL.root_limit) < top) r.setGlobal(GLOBAL.root_limit, top);
+}
+
 const ENGINES: [string, (x: GcModule) => Running][] = [
   ['interpreter', onInterpreter],
   ['WebAssembly', onWasm],
@@ -227,7 +233,7 @@ for (const [name, run] of ENGINES)
       // roots: the root stack's words, an image array's slot through the write barrier, the pending exception
       const base = module.m.memory.rootStack!.base;
       roots.slice(0, 2).forEach((t, i) => setWord(r.dv(), base + 8 * i, t));
-      r.setGlobal(GLOBAL.root_sp, base + 16);
+      reserveTo(r, base + 16);
       const slot = Number(module.holder) - 1 + OBJECTS + 8 * 3;
       setWord(r.dv(), slot, roots[2]);
       r.call('WriteBarrier', [slot]);
@@ -235,7 +241,7 @@ for (const [name, run] of ENGINES)
       const before = [canon(r, word(r.dv(), base)), canon(r, word(r.dv(), base + 8)), canon(r, word(r.dv(), slot))];
       // the pending exception is a global: canon it through a root-stack word the collector updates too
       setWord(r.dv(), base + 16, pending);
-      r.setGlobal(GLOBAL.root_sp, base + 24);
+      reserveTo(r, base + 24);
       before.push(canon(r, pending));
       const oldSpace = r.global(GLOBAL.gc_space);
       const count = r.global(GLOBAL.gc_count);
@@ -267,7 +273,7 @@ for (const [name, run] of ENGINES)
     const a = mk.array(n);
     for (let i = 0; i < n; i++) setWord(r.dv(), Number(a) - 1 + OBJECTS + 8 * i, mk.array(126));
     setWord(r.dv(), base, a);
-    r.setGlobal(GLOBAL.root_sp, base + 8);
+    reserveTo(r, base + 8);
     const before = canon(r, a);
     r.call('CollectGarbage', [0]);
     assert.ok(r.global(GLOBAL.gc_other_end) - r.global(GLOBAL.gc_other) >= 2 * SEMISPACE, 'the next to-space is twice as large');
@@ -281,6 +287,38 @@ let unverifiedModule: GcModule | undefined;
 const unverified = () => (unverifiedModule ??= gcModule(false));
 
 for (const [name, run] of ENGINES)
+  test(`${name}: the root stack above the top: cleared by a collection up to the limit, which goes down to the top; RootStackOverflow raises it (CTK-JS-017 §2.2)`, () => {
+    // without the verifier: its own frames (VerifyObject's) reserve words above the top after the clearing
+    const x = unverified();
+    const r = run(x);
+    const mk = new Maker(r);
+    const base = x.m.memory.rootStack!.base;
+    const end = base + ROOT_STACK;
+    assert.equal(r.global(GLOBAL.root_limit), base, 'the limit starts at the base');
+    // three words written by a frame that then returned to one word
+    const objs = [mk.array(1), mk.string('kept'), mk.array(2)];
+    objs.forEach((o, i) => setWord(r.dv(), base + 8 * i, o));
+    reserveTo(r, base + 24);
+    r.setGlobal(GLOBAL.root_sp, base + 8);
+    const kept = canon(r, objs[0]);
+    r.call('CollectGarbage', [0]);
+    assert.equal(canon(r, word(r.dv(), base)), kept, 'the word below the top is updated');
+    assert.ok(allInSpace(r, word(r.dv(), base)));
+    assert.deepEqual([word(r.dv(), base + 8), word(r.dv(), base + 16)], [0n, 0n], 'the words above the top are zero');
+    assert.equal(r.global(GLOBAL.root_limit), base + 8, 'the limit is the top');
+    // a reservation past the limit: room up to the end (the slack is larger than this root stack)
+    r.call('RootStackOverflow', [base + 64]);
+    assert.equal(r.global(GLOBAL.root_limit), end);
+    let outcome = 'returned';
+    try {
+      r.call('RootStackOverflow', [end + 8]);
+    } catch {
+      outcome = `abort ${r.global(GLOBAL.abort)}`;
+    }
+    assert.equal(outcome, `abort ${ABORT.rootStackOverflow}`);
+  });
+
+for (const [name, run] of ENGINES)
   test(`${name}: survivors that do not fit the next space abort as heap exhausted; nothing is copied past its end (PR #49 review)`, () => {
     const x = unverified();
     const r = run(x);
@@ -291,7 +329,7 @@ for (const [name, run] of ENGINES)
     const a = mk.array(n);
     for (let i = 0; i < n; i++) setWord(r.dv(), Number(a) - 1 + OBJECTS + 8 * i, mk.array(126));
     setWord(r.dv(), base, a);
-    r.setGlobal(GLOBAL.root_sp, base + 8);
+    reserveTo(r, base + 8);
     // the state a failed MemoryGrow leaves PrepareNextSpace in: the next to-space is an older, smaller one
     r.setGlobal(GLOBAL.gc_other_end, r.global(GLOBAL.gc_other) + SEMISPACE / 4);
     let outcome = 'collected';
@@ -325,7 +363,7 @@ for (const [name, run] of ENGINES)
       setWord(r.dv(), Number(a) - 1 + OBJECTS, s);
       const base = module.m.memory.rootStack!.base;
       setWord(r.dv(), base, a);
-      r.setGlobal(GLOBAL.root_sp, base + 8);
+      reserveTo(r, base + 8);
       return { r, a, s, base };
     };
     assert.equal(verify(fresh().r), 'ok', 'a sound heap');
@@ -351,6 +389,14 @@ for (const [name, run] of ENGINES)
     h = fresh();
     setWord(h.r.dv(), h.base, 12345n);
     assert.equal(verify(h.r), BROKEN, 'a root-stack word that is neither a Smi nor a pointer');
+    // a word above the top and below the limit (a returned frame's, which a later frame may leave unwritten) that is
+    // not a valid pointer (CTK-JS-017 design-doc/01 §2.2)
+    h = fresh();
+    h.r.setGlobal(GLOBAL.root_limit, h.base + 16);
+    setWord(h.r.dv(), h.base + 8, h.s);
+    assert.equal(verify(h.r), 'ok', 'a valid pointer above the top');
+    setWord(h.r.dv(), h.base + 8, BigInt(h.r.global(GLOBAL.gc_other) + 1));
+    assert.equal(verify(h.r), BROKEN, 'a pointer into the other space above the top');
     // a map word that is not a map
     h = fresh();
     setWord(h.r.dv(), Number(h.s) - 1, h.a);
@@ -385,7 +431,7 @@ test('a class whose visitor misses a field: the field is left pointing into the 
   const c = mk.cons(mk.string('first half'), mk.string('second half'), 21);
   const base = broken.m.memory.rootStack!.base;
   setWord(r.dv(), base, c);
-  r.setGlobal(GLOBAL.root_sp, base + 8);
+  reserveTo(r, base + 8);
   r.call('CollectGarbage', [0]);
   const moved = Number(word(r.dv(), base)) - 1;
   const second = Number(word(r.dv(), moved + fieldOffset('ConsOneByteString', 'second'))) - 1;
@@ -396,7 +442,7 @@ test('a class whose visitor misses a field: the field is left pointing into the 
   const sound = onInterpreter(module);
   const mk2 = new Maker(sound);
   setWord(sound.dv(), base, mk2.cons(mk2.string('first half'), mk2.string('second half'), 21));
-  sound.setGlobal(GLOBAL.root_sp, base + 8);
+  reserveTo(sound, base + 8);
   sound.call('CollectGarbage', [0]);
   assert.equal(canon(sound, word(sound.dv(), base)), 'cons(SeqOneByteString "first half", SeqOneByteString "second half")');
 });

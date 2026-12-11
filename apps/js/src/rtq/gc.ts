@@ -118,8 +118,8 @@ export function finishGc(m: RuntimeModule): void {
   const defined = (n: string) => m.ir.fns.some(f => f.name === n);
   if (collects(m)) {
     layOut(m);
-    if (!defined(ROOT_STACK_OVERFLOW)) m.define(ROOT_STACK_OVERFLOW, [], [], rt => rt.abort(ABORT.rootStackOverflow));
-  }
+    if (!defined(ROOT_STACK_OVERFLOW)) defineRootStackOverflow(m);
+  } else if (m.has(ROOT_STACK_OVERFLOW) && !defined(ROOT_STACK_OVERFLOW)) m.define(ROOT_STACK_OVERFLOW, ['i32'], [], rt => rt.abort(ABORT.rootStackOverflow));
   if (m.has(WRITE_BARRIER) && !defined(WRITE_BARRIER)) defineWriteBarrier(m);
   if (m.has(ALLOCATE_RAW_SLOW) && !defined(ALLOCATE_RAW_SLOW)) defineGrowingAllocator(m);
 }
@@ -165,6 +165,28 @@ function layOut(m: RuntimeModule): void {
     }
     m.datas.push({ at: firstObjects, bytes: new Uint8Array(table.buffer) });
   }
+}
+
+/** the room RootStackOverflow gives beyond the top it was asked for: one call per this many bytes of growth after each
+ * collection */
+export const ROOT_STACK_SLACK = 8 << 10;
+
+/** RootStackOverflow(top): a reservation would end at `top`, past root_limit. Past the root stack's end it aborts;
+ * otherwise root_limit goes up to top + ROOT_STACK_SLACK (the end at most), which keeps every word at or above it zero:
+ * the words between are zero already (CTK-JS-017 design-doc/01 §2.2) */
+function defineRootStackOverflow(m: RuntimeModule): void {
+  const rs = m.memory.rootStack!;
+  const end = rs.base + rs.size;
+  m.define(ROOT_STACK_OVERFLOW, ['i32'], [], (rt, top) => {
+    const b = rt.b as unknown as B;
+    const full = rt.label('root_stack_full');
+    rt.branchOut(b['i32.gt_u'](top, rt.int32(end)), full);
+    const raised = b['i32.add'](top, rt.int32(ROOT_STACK_SLACK));
+    b['global.set'](b.select(raised, rt.int32(end), b['i32.lt_u'](raised, rt.int32(end))), { global: GLOBAL.root_limit });
+    rt.ret();
+    rt.bind(full);
+    rt.abort(ABORT.rootStackOverflow);
+  });
 }
 
 /** WriteBarrier(slot): the card of the field at address `slot` is dirty when the field is in the image (one unsigned
@@ -231,12 +253,20 @@ export function keepRoots(ir: ModuleOf<MidIR>, m: RuntimeModule): GcRootsStats |
   return keepGcRoots(ir, { mode: 'precise', collectors: [COLLECTOR], rootStack: { sp: GLOBAL.root_sp, limit: GLOBAL.root_limit, overflow: ROOT_STACK_OVERFLOW } });
 }
 
-/** set the heap back to empty: a boundary entry of CTK-JS-002's mixed mode (no heap value outlives its call) */
+/** set the heap back to empty: a boundary entry of CTK-JS-002's mixed mode (no heap value outlives its call). The root
+ * stack's words point into the heap emptied, so they are cleared from the base (the entry's own words included, which
+ * it has not written yet) to root_limit, which goes down to root_sp (CTK-JS-017 design-doc/01 §2.2) */
 export function resetHeap(rt: Rt): void {
   const b = rt.b as unknown as B;
   const space = b['global.get']({ global: GLOBAL.gc_space, ty: 'i32' });
   b['global.set'](space, { global: GLOBAL.top });
   b['global.set'](rt.module.gc.interval ? space : b['global.get']({ global: GLOBAL.gc_space_end, ty: 'i32' }), { global: GLOBAL.limit });
+  const rs = rt.module.memory.rootStack;
+  if (rs) {
+    const limit = b['global.get']({ global: GLOBAL.root_limit, ty: 'i32' });
+    b['memory.fill'](rt.int32(rs.base), rt.int32(0), b['i32.sub'](limit, rt.int32(rs.base)));
+    b['global.set'](b['global.get']({ global: GLOBAL.root_sp, ty: 'i32' }), { global: GLOBAL.root_limit });
+  }
 }
 
 // ---------------------------------------------------------------- generated from the class declarations
@@ -429,6 +459,8 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   GcInterval: g32('gc_interval'),
   RootStackBase: descriptor('rootStackBase'),
   RootStackTop: g32('root_sp'),
+  RootStackLimit: g32('root_limit'),
+  SetRootStackLimit: s32('root_limit'),
   // the pending exception as a word (the i32 tagging, which has no collector, still lowers the runtime)
   PendingWord: rt => {
     const b = rt.b as unknown as B;

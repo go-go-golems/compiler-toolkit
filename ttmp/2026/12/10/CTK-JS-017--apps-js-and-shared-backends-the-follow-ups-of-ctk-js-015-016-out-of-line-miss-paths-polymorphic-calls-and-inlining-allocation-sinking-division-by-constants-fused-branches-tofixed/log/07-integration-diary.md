@@ -361,3 +361,18 @@ compileMid 10 656 → 9 912 ms. The programs' compileMid ms move 0.53–1.64 at 
 Left running on bling: `js017i-bling-c-before`, waiting since 15:54 for bling's 1-minute load to fall below 1.5 (8.2–8.8
 from other work at 17:22), then c-after and before-p2b (`bling-driver.sh`, `bling-driver2.sh` in the scratchpad).
 Their results are not in this report.
+
+## Step 14 — the vault report; the docs PR
+
+Vault: `Projects/2026/12/11/PROJECT REPORT - CTK-JS-017 Integrated - Six Follow-ups Merged, Verified and Measured
+Together - A Technical Deep Dive.md`. go-go-parc: `git pull --rebase`, only that file staged, commit 0195625;
+`git log origin/main..HEAD` listed only it; pushed. It links the three track reports, the V8 comparison and
+CTK-JS-018's two track reports (all in `Projects/2026/12/11/`).
+
+This branch (`ctk-js-017/integration-report`, origin/main merged in at 1d5f069) changes only `ttmp/` against main.
+The docs PR is opened and merged without waiting for CI, as the brief allows.
+
+Left behind: the worktrees `compiler-toolkit-wt/js-017i-base` (80a7cd2, with `.gate.d/94-timing-heap.local.ts`),
+`js-017i-ctb` (main's tools, 80a7cd2's compiler, uncommitted), `js-017i-fix` (PR #68), and the bisection worktrees
+`js-017i-025ff15`, `js-017i-d69e457`, `js-017i-9931fdd`; bling's copies `~/ctk-arm64/js017i-a` and `js017i-b`; the
+bling runs still queued there (c-before, c-after, before-p2b).

@@ -54,3 +54,105 @@ with its own `npm install`, holds the baseline builds so that edits here do not 
 
 `scripts/t2-01-counts.sh OUT [kernel…]`: ours-pgo per unit (sched, props: N 1,000,000 / 3,000,000; closures: 200,000 /
 600,000), as v8c-08 counts, plus IsClosureOf and WriteBarrier calls per unit. node is not rerun.
+
+The first baseline run (on 9762d61) was stopped when the coordinator reported CTK-JS-017 merged: origin/main is
+874cfa6 (PR #67: #65, #62, #64, #66). Track A's root pass and Track B's branch splitting change the counts, so the
+baseline is retaken on origin/main. That needed a fix: origin/main does not have CTK-JS-017's `scripts/v8c-*` (they
+are on the V8-comparison branch this one descends from), and the baseline tree's first run failed with
+
+```
+Error: Cannot find module '…/base/ttmp/2026/12/10/CTK-JS-017--…/scripts/v8c-07-build-native.ts'
+```
+
+so the build script is carried into this ticket as `scripts/t2-02-build-native.ts` (importing `readProfile` from
+`@go-go-golems/ctk-js` instead of a relative path), and `t2-01-counts.sh` calls it.
+
+## Step 2 — R4
+
+- `whole.ts`, the `closure_is` branch of lowerWholeBody: a Smi test, the map's instance type compared with
+  JSFunction's (`runtimeClass('JSFunction').types`, one type: an `i32.eq`), then the `shared` word compared with the
+  target's SharedFunctionInfo; the result an i32 joined in a block parameter. The `runtimeClass` import is the only
+  other line touched.
+- `rtq/gc.ts`: `defineWriteBarrier` sets `meta.alwaysInline` on the function it defines, so the barrier is inlined into
+  every caller of every module (the program's functions and the runtime's builtins), which is Q5's "everywhere". The
+  design put the attribute in compileWhole beside the miss handlers' `noinline`; at the definition it needs no line in
+  compileWhole and holds for every module that has a barrier.
+- `runtime/values.rtq`: `IsClosureOf` removed (no other caller; break 9 of the design).
+
+`npx tsc -p tsconfig.json` clean; props (N 2000) with its profile on wasm and native: "same output as node";
+`test/gc.test.ts`: 9 of 9 pass (80 s). Commit e6f1a3c.
+
+## Step 3 — merge of origin/main
+
+`git merge origin/main` (874cfa6) into the branch after e6f1a3c: no conflicts, merge commit 179e167; `npm install`,
+type-check clean; pushed to `origin/ctk-js-018/track-2`.
+
+## Step 4 — R5: `retype.ts`
+
+Before writing it, props's `run` (N 2000, its profile) in tjs (`cli.ts tjs … run --whole --profile`) showed the
+pattern of analysis/01 §5.3: `sumX` inlined as `int32_to_float64` ×2, `float64_add`, `float64_to_tagged`, then the
+caller's `untag_int32` with a bailout state that passes the box. `step`'s result is `untag_float64` of two `named_load`s:
+no rule applies there until R2 forwards the stored int32s.
+
+`src/retype.ts`: rules 1–4 as the design lists them (replaceWith with a builder before the value), until none fires,
+then `simplify`; then rule 5. Rule 5 as first written stopped after one value: the sunk `float64_add` stayed in the
+function unused, so its `int32_to_float64` operands still had a use that was not a state and could not move. The fix:
+`sinkInto` erases the value when no use is left. Rule 5 moves a value only out of a state whose resume block that state
+alone reaches (no edge into it: an inlined copy's generic `ret` jumps into its caller's resume block with arguments of
+its own). It makes a new resume block with the new parameters (block names keep one `.sN` suffix), recomputes the value
+first, moves the old block's values into it, and replaces the state.
+
+speculateWhole: `if (T1 !== T0) retypeAll(spec.tjs);` after virtualizeAll (and the import).
+
+Corpus programs (captured with `PATH=~/.cache/ctk-js/node-v22.23.5-linux-x64/bin:$PATH npm run corpus`):
+
+- `corpus/retype.js`: add, sub, sumX (a literal, virtual), mul, neg, div inlined into hot loops; runs at the int32
+  boundary (`lo`/`hi` near ±2^31 by `|`); `| 0` truncations; −0 (`1 / neg(0)`), NaN (`div(0, 0)`, `div(k, k)` at k = 0);
+  a product past 2^53 under `| 0`. The first draft computed `x = (i & 1023) + lo`, which numbers.ts types as a double in
+  `run` itself, so no operand was an `int32_to_float64` and rule 2 never applied; `x = (i & 1023) | lo` keeps it int32.
+  With its own profile the boundary runs make the call sites see HeapNumbers (no narrowing); with a profile of Smis
+  only every call result is untagged as an int32 and the boundary calls overflow.
+- `corpus/closureis.js` (R4): at `apply`'s call site, closures of one function from two contexts, `inc`, a bound `inc`,
+  and from a cold caller the number 5 (TypeError, caught). With an object too, the site had five kinds of target and
+  the profile made it megamorphic (no dispatch); the object is left out. Its own profile lists a bound function and a
+  number, which are not functions of the program, so narrow.ts's `callTargets` makes no dispatch; the test drops those
+  targets from the profile (and the slot's count with them: `callTargets` requires the targets' counts to sum to the
+  slot's).
+
+Before (smi profile, `run` of retype.js):
+
+```
+    %47 = bailout_state run#293f62375a6a@46 to resume3 (%8, %5, %28, %25, %7, %6, %267)
+    %48 = checked_float64_to_int32 %267, %47
+```
+
+after:
+
+```
+    %337 = bailout_state run#293f62375a6a@46 to resume3.s1.s2.s3 (%8, %5, %28, %25, %7, %6)
+    %305 = checked_int32_add %25, %28, checks=overflow, state=%337
+  resume3.s1.s2.s3:
+    …
+    %336 = int32_to_float64 %332
+    %328 = int32_to_float64 %333
+    %319 = float64_add %328, %336
+```
+
+(the block-name suffixes were shortened to one afterwards). Runs: retype.js with its own profile and with Smis only,
+on native and wasm, plain, `--bail all` and `--bail 7`: "same output as node" in all twelve; closureis.js with its own
+profile, native and wasm, plain, `--bail all`, `--bail 3`: "same output as node". `--count-bailouts` with Smis only:
+`run#…@46 checked_int32_add x1`, `run#…@58 checked_int32_sub x2`.
+
+Tests:
+- `test/retype.test.ts`: the speculative region of `run` (own profile: no truncated double sum of int32s, a wrapping
+  `int32_sub`; Smis only: no double sum of int32s, no untag of a box, at least five checked int32 adds/subs whose states
+  pass no sum and no box, a resume block computing the sum) and `signs`' product left a double; runs with its own
+  profile, Smis only (a checked_int32_add, a checked_int32_sub and a checked_float64_to_int32 failed), and Smis only with
+  every guard failing, native and wasm (wasm alone under TK_CHECKS).
+- `test/closure-is.test.ts`: the profile without non-program targets; `apply`'s two `closure_is` (inc and maker's
+  function); no `IsClosureOf` in the module; node's output on native and wasm.
+- `test/guarded.ts`: `closureis` and `retype` join GUARDED (guarded-right, -wrong, -bailouts).
+
+`CTK_JS_GUARDED_PROGRAMS=closureis,retype,polycalls,virtual,closures,profiles,overflow node --test
+test/guarded-{right,wrong,bailouts}.test.ts`: 21 pass, 0 fail (8 min 34 s). retype.test.ts 2/2, closure-is.test.ts
+1/1.

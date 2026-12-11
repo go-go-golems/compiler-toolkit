@@ -3,20 +3,20 @@
 # laptop under callgrind (sched and props: one step / iteration, N 1000000 and 3000000; closures: N 200000 and 600000),
 # the difference over the difference of sizes, as CTK-JS-017's v8c-08 counts them, and the calls per unit into
 # IsClosureOf and WriteBarrier at the first size. node is not run (its counts are analysis/01's). Training profile:
-# the kernel at N = 20000 on the ign interpreter. Builds with CTK-JS-017's v8c-07-build-native.ts. A count, not a timing.
+# the kernel at N = 20000 on the ign interpreter. Builds with t2-02-build-native.ts (CTK-JS-017's v8c-07). A count, not a timing.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); js=$root/apps/js
-v8c=$(cd "$root"/ttmp/2026/12/10/CTK-JS-017--*/scripts && pwd)
+
 out=${1:?OUT_DIR}; shift; mkdir -p "$out"; out=$(cd "$out" && pwd); cd "$out"
 kernels=${*:-sched props closures}
 ir() { valgrind --tool=callgrind --callgrind-out-file=/dev/null "$@" 2>&1 >/dev/null | sed -n 's/.*Collected : //p'; }
 for k in $kernels; do
   case $k in closures) n1=200000; n2=600000;; *) n1=1000000; n2=3000000;; esac
   (echo "const N = 20000;"; cat "$js/bench/$k.js") > "$k-train.js"
-  [ -f "$k.prof.json" ] || (cd "$js" && node --conditions=ctk-source --stack-size=4000 src/cli.ts profile "$out/$k-train.js" -o "$out/$k.prof.json" > /dev/null)
+  [ -f "$k.prof.json" ] || (cd "$js" && node --conditions=ctk-source --stack-size=4000 src/cli.ts profile "$out/$k-train.js" -o "$out/$k.prof.json" > /dev/null 2>&1)
   for n in $n1 $n2; do
     (echo "const N = $n;"; cat "$js/bench/$k.js") > "$k-$n.js"
-    [ -f "$k-$n.so" ] || (cd "$js" && node --conditions=ctk-source --stack-size=4000 "$v8c/v8c-07-build-native.ts" "$out" "$out/$k-$n.js" "$out/$k.prof.json" > /dev/null)
+    [ -f "$k-$n.so" ] || (cd "$js" && node --conditions=ctk-source --stack-size=4000 "$here/t2-02-build-native.ts" "$out" "$out/$k-$n.js" "$out/$k.prof.json" > /dev/null 2>&1)
   done
   b1=$(ir ./native/ctkc-wasi "./$k-$n1.so" program); b2=$(ir ./native/ctkc-wasi "./$k-$n2.so" program)
   valgrind --tool=callgrind --callgrind-out-file="$k-$n1.callgrind" ./native/ctkc-wasi "./$k-$n1.so" program > /dev/null 2>&1

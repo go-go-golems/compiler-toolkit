@@ -43,6 +43,7 @@ import { inlineHotCalls } from './inline.ts';
 import type { InlineStats } from './inline.ts';
 import { virtualizeAll } from './virtual.ts';
 import type { VirtualStats } from './virtual.ts';
+import { retypeAll } from './retype.ts';
 import { KNOWN_BY_WORK, knownBuiltinOf } from './known.ts';
 import type { KnownBuiltin } from './known.ts';
 import { lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore, lowerNewReceiver, lowerAdditionGuard, receiverRange } from './ics.ts';
@@ -132,6 +133,8 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs, { entered }) : null;
   // the new objects that do not escape made virtual (CTK-JS-017 D7)
   const virtual = T1 !== T0 ? virtualizeAll(spec.tjs) : null;
+  // retyping after inlining (CTK-JS-018 R5); after R2's load elimination once it is in the order
+  if (T1 !== T0) retypeAll(spec.tjs);
   return { ...spec, dynamicKeys, inlined, virtual };
 }
 

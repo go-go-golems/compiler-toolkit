@@ -386,3 +386,17 @@ programs on bling, which has no clang for Wasm, as in Track A. `12-integration-c
 itself 0.978; ratio to clang unchanged (ours 1.05 → 1.05, ctkc 1.23 → 1.23). Beyond ±5 % for ctkc: embench/nbody
 0.76, st 0.86, cubic 0.90 (their before cells noisy). C on AArch64 is unchanged, as on uu. `js017i-bling-before-p2b`
 (the package programs' before) runs next from `bling-driver2.sh`.
+
+## Step 16 — bling real programs complete
+
+`js017i-bling-before-p2b` (80a7cd2: acorn-parse, react-ssr, picomatch-many, cookie-many): "== done 17:56:21 exit 0".
+`12-integration-compare.py … before-p1.json,before-p2b.json after-p.json` → `sources/integration/timing/bling-programs.md`
+(nine programs; node itself 0.997). After ÷ before, geometric mean: ours 0.963, ours-pgo 1.073, ours-wasm 0.921,
+ours-pgo-wasm 1.127.
+
+- **acorn-parse's profiled builds are 2.3–2.5× slower on AArch64 too**: ours-pgo 903 → 2094 ms (2.32), ours-pgo-wasm
+  2408 → 5931 (2.46); its unprofiled builds 1.00 and 0.98. The regression is in what both backends are given, not
+  in one backend.
+- splay's unprofiled builds do not slow down on bling (ours 0.98, ours-wasm 0.99; uu 1.20, 1.19). Its uu move is
+  specific to uu's runs; its profiled Wasm build is 1.45 here.
+- picomatch-many's profiled builds 1.11 and 1.10; react-ssr's profiled Wasm 0.87.

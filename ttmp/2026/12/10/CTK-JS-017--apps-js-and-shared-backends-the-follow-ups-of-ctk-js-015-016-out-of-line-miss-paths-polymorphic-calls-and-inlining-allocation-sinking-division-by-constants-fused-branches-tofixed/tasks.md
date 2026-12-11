@@ -46,7 +46,7 @@
 - [x] #65 (bench-js-programs: one build process per program), #62, #64, #66 merged in that order as #67
 - [x] the full `integrate` verdict on 874cfa6: r3883 PASS (7186 items, x86-64 and AArch64, real-world C included)
 - [x] timing deferred to integration, before 80a7cd2 → after 874cfa6: JS kernels and real programs (uu, bling), C
-  benchmarks (uu), React's compile time (uu, CTK-043's format); bling's C pair and package programs before left running
+  benchmarks (uu), React's compile time (uu, CTK-043's format); bling's C pair and package programs completed after (log/07 steps 15-16)
 - [x] the verdict and the tables on PR #67 (comment 7637432737); the vault report
 
 ## Follow-ups
@@ -55,8 +55,8 @@
   PASS, PR #68 (open)
 - [x] Track A's open movements, checked against the integration timing: fib 1.02, strbuild 0.95, props 1.02 (ours,
   uu); numstr's Wasm 1.01; acorn-parse's profiled build: see the next item
-- [ ] **acorn-parse's profiled builds 2.4–2.5× slower** (2142 → 5093 ms natively on uu), splay's unprofiled builds
-  1.2×, profiled Wasm of splay/crypto/deltablue 1.3–1.8×: arrive with #66's merge (three bisection points), cause
+- [ ] **acorn-parse's profiled builds 2.4–2.5× slower** (2142 → 5093 ms natively on uu; 903 → 2094 on bling), splay's
+  unprofiled builds 1.2× on uu only, profiled Wasm of splay/crypto/deltablue 1.3–1.8×: arrive with #66's merge (three bisection points), cause
   not established (log/07 steps 9, 12)
 - [ ] the division rule on Wasm: strsearch's Wasm builds 1.12–1.13 on bling, numstr's Wasm flat on both hosts while
   native gains; the modules now multiply where they divided by constants (scripts/13). Measure with the rule off for Wasm

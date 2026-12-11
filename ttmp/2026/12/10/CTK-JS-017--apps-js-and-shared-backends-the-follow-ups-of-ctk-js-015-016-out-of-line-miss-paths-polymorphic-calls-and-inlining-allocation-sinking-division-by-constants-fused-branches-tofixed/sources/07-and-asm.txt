@@ -1,0 +1,77 @@
+--- x64 split=false
+__ctkw_f0:
+.L__ctkw_f0_0:
+  cmp edi, 5
+  setl al
+  movzx eax, al
+  cmp esi, 7
+  setg cl
+  movzx ecx, cl
+  and eax, ecx
+  test eax, eax
+  jne .L__ctkw_f0_3
+.L__ctkw_f0_1:
+  mov eax, 2
+.L__ctkw_f0_2:
+  ret
+.L__ctkw_f0_3:
+  mov eax, 1
+.L__ctkw_f0_4:
+  ret
+  .size __ctkw_f0, . - __ctkw_f0
+  .p2align 4
+--- x64 split=true
+__ctkw_f0:
+.L__ctkw_f0_0:
+  cmp edi, 5
+  jge .L__ctkw_f0_2
+.L__ctkw_f0_1:
+  cmp esi, 7
+  jg .L__ctkw_f0_4
+.L__ctkw_f0_2:
+  mov eax, 2
+.L__ctkw_f0_3:
+  ret
+.L__ctkw_f0_4:
+  mov eax, 1
+.L__ctkw_f0_5:
+  ret
+  .size __ctkw_f0, . - __ctkw_f0
+  .p2align 4
+--- a64 split=false
+__ctkw_f0:
+.L__ctkw_f0_0:
+  cmp w0, #5
+  cset w2, lt
+  cmp w1, #7
+  cset w0, gt
+  and w0, w2, w0
+  cbnz w0, .L__ctkw_f0_2
+.L__ctkw_f0_1:
+  movz w0, #0x2, lsl #0
+  b .L__ctkw_f0_3
+.L__ctkw_f0_2:
+  movz w0, #0x1, lsl #0
+.L__ctkw_f0_3:
+  ret
+  .size __ctkw_f0, .-__ctkw_f0
+  .size __ctkw_f0, . - __ctkw_f0
+  .p2align 4
+--- a64 split=true
+__ctkw_f0:
+.L__ctkw_f0_0:
+  cmp w0, #5
+  b.ge .L__ctkw_f0_2
+.L__ctkw_f0_1:
+  cmp w1, #7
+  b.gt .L__ctkw_f0_3
+.L__ctkw_f0_2:
+  movz w0, #0x2, lsl #0
+  b .L__ctkw_f0_4
+.L__ctkw_f0_3:
+  movz w0, #0x1, lsl #0
+.L__ctkw_f0_4:
+  ret
+  .size __ctkw_f0, .-__ctkw_f0
+  .size __ctkw_f0, . - __ctkw_f0
+  .p2align 4

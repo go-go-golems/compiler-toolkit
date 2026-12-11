@@ -1,0 +1,26 @@
+mid branches before the split (legalized): 7537 branches
+  compare, same block, one use	5461
+  i32.and	836
+  arg	381
+  i32.or	326
+  select	306
+  i32.load	115
+  call	36
+  param	28
+  compare, other block or uses	21
+  i32.wrap_i64	13
+mid branches after the split: 8674 branches
+  compare, same block, one use	7518
+  i32.and	507
+  arg	388
+  i32.load	122
+  call	36
+  param	33
+  compare, other block or uses	30
+  i32.wrap_i64	13
+  select	12
+  i32.add	4
+x64 split=false: 2485 setcc, 8624 conditional branches, 109925 instructions (compileMid 4892 ms, laptop)
+x64 split=true: 671 setcc, 9771 conditional branches, 105141 instructions (compileMid 3476 ms, laptop)
+a64 split=false: 2483 cset, 7770 conditional branches, 110441 instructions (compileMid 3182 ms, laptop)
+a64 split=true: 677 cset, 8907 conditional branches, 107976 instructions (compileMid 3038 ms, laptop)

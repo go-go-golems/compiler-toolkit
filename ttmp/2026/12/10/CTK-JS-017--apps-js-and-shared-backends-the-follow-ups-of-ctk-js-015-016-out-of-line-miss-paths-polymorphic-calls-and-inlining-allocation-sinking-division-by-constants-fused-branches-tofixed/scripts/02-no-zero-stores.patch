@@ -1,0 +1,13 @@
+diff --git a/packages/mid/src/opt/gcroots.ts b/packages/mid/src/opt/gcroots.ts
+index 94bb602..1bd3560 100644
+--- a/packages/mid/src/opt/gcroots.ts
++++ b/packages/mid/src/opt/gcroots.ts
+@@ -391,7 +391,7 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
+         else b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
+         stats.stores++;
+       });
+-      if (keep.length < words) {
++      if (keep.length < words && !process.env.CTK_JS017_NO_ZEROS) {
+         const zero = b['i64.const'](0n) as V;
+         for (let i = keep.length; i < words; i++, stats.stores++) b['i64.store'](base, zero, { offset: 8 * i, align: 3, volatile: true });
+       }

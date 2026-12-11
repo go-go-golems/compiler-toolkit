@@ -1,0 +1,33 @@
+/tmp/claude-1000/s/311601399593/scratchpad/js017/nbody.js (profile): branches by condition (all, hot)
+  compare (fused)	5454	4725
+  other (arg)	381	371
+  i32.and of i32.wrap_i64, i32.const	380	380
+  i32.and of cmp, cmp	344	344
+  other (select)	306	302
+  i32.or of cmp, cmp	283	283
+  other (i32.load)	115	109
+  i32.and of i32.load, i32.const	78	78
+  i32.or of i32.or, cmp	42	42
+  other (call)	36	36
+  other (param)	28	28
+  compare (not fused: other uses or block)	21	21
+  other (i32.wrap_i64)	13	13
+  i32.and of arg, i32.const	12	12
+divisions and remainders by a constant not a power of two:
+  i32.div_s by 10	65
+  i32.rem_s by 10	62
+  i64.div_u by 10	4
+  i32.rem_s by 60	2
+  i64.rem_u by 5	1
+  i32.div_s by 1460	1
+  i32.div_s by 36524	1
+  i32.div_s by 146096	1
+  i32.div_s by 365	1
+  i32.div_s by 100	1
+  i32.div_s by 153	1
+  i32.div_s by 5	1
+  i32.div_s by 3600000	1
+  i32.div_s by 60000	1
+  i32.div_s by 1000	1
+  i32.rem_s by 1000	1
+  i32.rem_s by 3	1

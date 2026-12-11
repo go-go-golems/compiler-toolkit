@@ -6,6 +6,7 @@
 //   unroll     counted loops of one block unrolled (mid's opt/unroll.ts), as the x86-64 pipeline does
 //   bounds     a mem.check before every load and store (mid's legalize.ts): RV32 has no guard region
 //   checks     the bounds-check optimization (mid's opt/checks.ts): merging, dominated checks, loop versioning
+//   branches   branches on an and, or or select of compares split into chains (../../common/branches.ts)
 //
 // and, after legalization (`afterLegalize`), on the legalized IR:
 //
@@ -20,6 +21,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks, checkOpt, unrollLoops, inlineCalls, duplicateReturns } from '@go-go-golems/ctk-mid';
 import { hoistConstants } from './hoist.ts';
+import { splitBranches } from '../../common/branches.ts';
 
 export interface PrepareOptions {
   /** the IR optimizations (default true); false: bounds checks only, as R2/R3 compiled */
@@ -34,6 +36,8 @@ export interface PrepareOptions {
   unroll?: boolean;
   /** the bounds-check optimization (default: opt) */
   checkOpt?: boolean;
+  /** branches on combined conditions split into chains of branches (default: opt) */
+  splitBranches?: boolean;
   /** constants out of loops, after legalization (default: opt) */
   hoist?: boolean;
   /** tk.std.verifySSA after each pass (default false) */
@@ -67,6 +71,10 @@ export function prepareRv32(ir: Module<any>, opts: PrepareOptions = {}): Prepare
   verify();
   if (checks) {
     ir.apply(checkOpt);
+    verify();
+  }
+  if (opts.splitBranches ?? opt) {
+    ir.apply(splitBranches);
     verify();
   }
   return { checkOpt: checks };

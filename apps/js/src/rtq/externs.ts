@@ -164,6 +164,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ChangeInt64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_s'](x),
   CountLeadingZeros64: (rt, [x]) => rt.b['i32.wrap_i64'](rt.b['i64.clz'](x)),
   TruncateUint64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  MulHigh64: (rt, [a, b]) => rt.b['i64.mulh_u'](a, b),
   Float64Sqrt: (rt, [x]) => rt.b['f64.sqrt'](x),
   // Math (runtime/math.rtq): ByteArrays as arrays of doubles, int32s and uint64s (element i at byte 8i, 4i, 8i), and the
   // float ops mid has as single ops

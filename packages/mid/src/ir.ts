@@ -74,6 +74,8 @@ export const HOT_CALL = tk.attr<true>('mid.hot-call', { follows: 'replace' });
 
 /** the overflow predicates (`i32.add_overflow`, …), and the plain op each one tests */
 export const OVERFLOW_OPS: ReadonlySet<string> = new Set(['i32.add_overflow', 'i32.sub_overflow', 'i32.mul_overflow']);
+/** the high multiplies: the high 64 bits of the 128-bit product of two i64s, unsigned and signed */
+export const MULH_OPS: ReadonlySet<string> = new Set(['i64.mulh_u', 'i64.mulh_s']);
 
 /** the types of block parameters (`arg` values), which the toolkit's `arg` op has no attribute for */
 export const ARG_TYPE = tk.attr('mid.arg-type', { follows: 'replace' });
@@ -537,11 +539,13 @@ const pointers = tk
 
 /**
  * the ops only mid has: the translator never makes them, and `legalizeMid` (legalize.ts) removes them (the overflow
- * predicates: unless a backend asks to keep those used only as branch conditions)
+ * predicates: unless a backend asks to keep those used only as branch conditions; the high multiplies: unless a
+ * backend selects them)
  */
 export const MID_ONLY_OPS: ReadonlySet<string> = new Set([
   'ptr.add', 'ptr.fromint', 'ptr.toint', 'global.addr', 'func.addr', 'frame.enter', 'stack.slot', 'frame.leave',
   ...OVERFLOW_OPS,
+  ...MULH_OPS,
 ]);
 
 /** a call's results: one value, or an array that `proj` takes apart */
@@ -585,6 +589,12 @@ export const Mid = tk
   .op('i32.sub_overflow', { args: 2, type: 'i32', eval: ([x, y]) => +(x - y !== ((x - y) | 0)) })
   // the exact product is below 2^62 in magnitude: a double holds it exactly up to 2^53, and anything larger overflows
   .op('i32.mul_overflow', { args: 2, type: 'i32', eval: ([x, y]) => (Number.isSafeInteger(x * y) && x * y === (x * y | 0) ? 0 : 1) })
+  // i64.mulh_u(x, y), i64.mulh_s: the high 64 bits of the 128-bit product of x and y, read as unsigned or as signed
+  // (CTK-JS-017 design-doc/01 §5.2): what a division by a constant multiplies by (opt/simplify.ts). The Wasm subset has
+  // no high multiply: `legalizeMid` expands them into four 32 × 32 products, and a backend with one keeps them
+  // (`legalizeMidWith({ mulh: 'keep' })`: x86-64's one-operand mul and imul, AArch64's umulh and smulh).
+  .op('i64.mulh_u', { args: 2, type: 'i64', eval: ([x, y]) => BigInt.asIntN(64, (BigInt.asUintN(64, x) * BigInt.asUintN(64, y)) >> 64n) })
+  .op('i64.mulh_s', { args: 2, type: 'i64', eval: ([x, y]) => BigInt.asIntN(64, (BigInt(x) * BigInt(y)) >> 64n) })
   .op('global.get', {
     attrs: { global: 'int', ty: 'str' },
     effect: 'read',

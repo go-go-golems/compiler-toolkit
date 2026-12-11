@@ -106,7 +106,7 @@ export const OPS: Record<string, OpDesc> = {
   imm: { args: 0, attrs: { w: 'int', value: 'any' }, cls: 'g' }, // value: a number (w 32) or a BigInt (w 64)
   fimm: { args: 0, attrs: { w: 'int', bits: 'any' }, cls: 'v' }, // bits: a u32 number or a u64 BigInt
   // integer arithmetic, three operands; `sh`/`amt`: the second operand shifted (lsl lsr asr), or extended (sxtw uxtw)
-  alu: { args: 2, attrs: { w: 'int', o: 'str', sh: 'str?', amt: 'int?' }, cls: 'g' }, // add sub and orr eor bic orn eon mul
+  alu: { args: 2, attrs: { w: 'int', o: 'str', sh: 'str?', amt: 'int?' }, cls: 'g' }, // add sub and orr eor bic orn eon mul umulh smulh (w 64)
   alui: { args: 1, attrs: { w: 'int', o: 'str', imm: 'any' }, cls: 'g' }, // add sub (12-bit, shifted) and orr eor (bitmask)
   madd: { args: 3, attrs: { w: 'int', o: 'str' }, cls: 'g' }, // [a, b, c]: c + a*b (madd) or c - a*b (msub)
   neg: { args: 1, attrs: { w: 'int' }, cls: 'g' }, // 0 - a

@@ -1,0 +1,13 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/startup,node,host,ns,0,30004485,28832771,30273874,0.048,false,true,1
+js/startup,node-sparkplug,host,ns,0,33739140,33013662,36032240,0.0895,false,true,1.1245
+js/startup,ours,host,ns,0,2985672,2893024,3651644,0.2541,true,true,0.0995
+js/startup,ours-pgo,host,ns,0,2521963,2480965,3141426,0.2619,true,true,0.0841
+js/startup,ours-wasm,host,ns,0,36041817,34267928,36508915,0.0622,false,true,1.2012
+js/startup,ours-pgo-wasm,host,ns,0,34885940,34571820,38601923,0.1155,true,true,1.1627
+js/react-ssr,node,host,ns,200,353678791,348623408,366478952,0.0505,false,true,1
+js/react-ssr,node-sparkplug,host,ns,200,1355816593,1333052907,1381631896,0.0358,false,true,3.8335
+js/react-ssr,ours,host,ns,200,8606545593,8596616520,8612577015,0.0019,false,true,24.3344
+js/react-ssr,ours-pgo,host,ns,200,2966983286,2959159778,2991184713,0.0108,false,true,8.3889
+js/react-ssr,ours-wasm,host,ns,200,14895598784,13274907817,15291557355,0.1354,true,true,42.1162
+js/react-ssr,ours-pgo-wasm,host,ns,200,4606920954,4544644853,4713254309,0.0366,false,true,13.0257

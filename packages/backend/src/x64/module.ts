@@ -246,7 +246,10 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     const tail = tails.has(i);
     if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
     const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines;
-    text.push(...(tail ? body : [...pre, ...body, ...post]));
+    // a function's lines one by one: spread, a large function's passed the engine's argument limit (a stack overflow)
+    if (!tail) text.push(...pre);
+    for (const line of body) text.push(line);
+    if (!tail) text.push(...post);
     stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
   });
 

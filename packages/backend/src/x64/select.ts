@@ -426,6 +426,13 @@ export function makeSelect(ctx: SelectContext) {
     [I64_UN, 64],
   ] as const)
     for (const n of names) op(n, (v, b, [x]) => b.un(x, { w, o: { clz: 'lzcnt', ctz: 'tzcnt', popcnt: 'popcnt' }[n.slice(4)]! }));
+  // the high multiplies: rdx of mul or imul's 128-bit product
+  for (const signed of [false, true])
+    op(`i64.mulh_${signed ? 's' : 'u'}`, (v, b, [x, y]) => {
+      const d = b.mulh(fixed(b, x, 'rax'), y, { signed });
+      tk.regs.set(d, 'rdx');
+      return b.copy(d);
+    });
   // the overflow predicates: a branch on one fuses it (bro, above); as a value, the operation and seto
   for (const o of ['add', 'sub', 'mul'])
     op(`i32.${o}_overflow`, (v, b, [x, y]) => {

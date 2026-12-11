@@ -28,4 +28,8 @@
   8 GB heap, `--jobs N`; bench-js and bench-js-programs elastic. Fixes main's bench-js-programs out of memory.
 - **V8 comparison** (branch `ctk-js-017/v8-compare`, analysis/01, log/06): TurboFan against ours on sched, props and
   nbody; the remaining gap is the property access (inline-cache probes), not allocation or calls.
-- **Integration (PR #67, main 874cfa6):** the four parts merged in the order #65, #62, #64, #66. log/07.
+- **Integration (PR #67, main 874cfa6):** the four parts merged in the order #65, #62, #64, #66. Full `integrate`
+  r3883 PASS (7186 items, x86-64 and AArch64, the twelve real-world C programs; 145 known failures). Timing before
+  80a7cd2 → after 874cfa6: JS kernels ours-pgo 0.901 on uu, 0.958 on bling; real programs ours 0.979, ours-pgo 1.031,
+  ours-pgo-wasm 1.332 (acorn-parse's profiled builds 2.4×, unexplained); C 0.988/0.991; React's compile values 0.85,
+  `.so` 0.77. Q4 (HOT_CALL removed) as PR #68. log/07, the comment on PR #67.

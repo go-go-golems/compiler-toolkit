@@ -294,3 +294,70 @@ stress/js-gc 126 on both, libc-test 120, and the twelve real-world C programs na
 torture 126, c-testsuite 1 (00219), micropython 9 in each of its two suites (`extmod_vfs_posix_*`; they fail in the
 reference clang build too). No new failure, so no fix PR for regressions. The csmith campaign was not submitted ("no
 runner in the configuration").
+
+## Step 11 — uu C benchmarks
+
+"PASS timing timing/js017i-c-before (r4010) … after 100:54" (CPU 15) and "PASS … js017i-c-after (r4012) … after
+100:14" (CPU 11), both "other reserved CPUs at most 0.2 % busy"; kernels and programs, clang, ours, ctkc, 3 rounds.
+`12-integration-compare.py clang ours,ctkc …` → `sources/integration/timing/uu-c.md`. Over 40 workloads, after ÷
+before: **ours 0.988, ctkc 0.991**, clang itself 0.994; ratio to clang ours 1.21 → 1.20, ctkc 1.31 → 1.31. Beyond
+±4 %: ctkc embench/st 41.2 → 35.0 ms (0.85), slre 561 → 514 (0.92), nbody 0.94; ours coremark 4580 → 4270 (0.93),
+embench/nbody 0.92, micropython-nothrow 0.95; ctkc coremark 5452 → 5785 (1.06) and kernel/matmul 489 → 518 (1.06).
+Track B found matmul's assembly identical across its runs while the time moved; coremark ctkc moved 1.057 in Track
+A's runs. C is unchanged within the runs' variation, with small gains.
+
+## Step 12 — the bisection dropped; compile time again in the new timing format
+
+The bisection's first three points passed: r4059 (025ff15, +#65, "after 18:16"), r4061 (d69e457, +#62),
+r4063 (9931fdd, +#64). `sources/integration/bisect/bisect.md`, median wall ms:
+
+| commit | acorn-parse ours | acorn-parse ours-pgo | acorn-parse ours-pgo-wasm | splay ours | splay ours-wasm | splay ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|---:|
+| 80a7cd2, main before (r4001/r4008) | 7867 | 2142 | 4611~ | 1048 | 1220~ | 1226~ |
+| 025ff15, + #65 | 7776 | 2036 | 3985 | 1013 | 1194 | 1302 |
+| d69e457, + #62 (B) | 8342 | 2071 | 4291 | 956 | 1203 | 1250 |
+| 9931fdd, + #64 (A) | 8430 | 2032 | 3797 | 1061 | 1203~ | 1259 |
+| 874cfa6, + #66 (C) (r4003) | 8774 | 5093 | 11453~ | 1255 | 1446 | 2171~ |
+
+(The first and last rows come from the program runs of step 9, not from bisection requests.)
+
+The coordinator relayed the user (2026-12-11): "cancel and repace and use the new gate. drop bisect entirely." The
+coordinator cancelled r4057 and r4065 (the bisection's 80a7cd2 and 874cfa6 points) and r4014 (ct-before, queued
+105 minutes as one job from an old tree). r4016 (ct-after, old format) was left to finish. CTK-043's elastic
+timing is on main (7238e1e) and deployed: a timing request is one build job plus one item per workload, spread over
+the timing slots (CPUs 15, 11 firm; 7 elastic). No more bisection requests. With the three points above, acorn-parse's and splay's
+regressions are not seen after Track A's merge (9931fdd) and are seen on 874cfa6, which differs from it by Track C's
+merge. They are reported as unexplained, with these numbers.
+
+Compile time again, both sides in the new format:
+
+- before: a worktree `compiler-toolkit-wt/js-017i-ctb` at origin/main 7238e1e, with `git checkout 80a7cd2 -- apps
+  packages` and the 14 files added after 80a7cd2 under apps/ and packages/ removed, so that `git diff --name-status
+  80a7cd2 -- apps packages` is empty: main's tools/gate, tools/bench, tools/bench-js and `.gate.d`, 80a7cd2's
+  compiler. `tools/bench-js/compile-time.ts` is the same file at both commits. Smoke test on the laptop:
+  `bench.ts compile-time --ics off --workloads cookie-many` → "js/cookie-many ics off: … 150948 mid values".
+- after: this worktree, origin/main merged into `ctk-js-017/integration-report` (1d5f069; apps/, packages/, tools/
+  and `.gate.d` equal origin/main's, whose compiler is 874cfa6's).
+- `tools/bench-js/uu.sh js017i-ct2-{before,after} compile-time --rungs react --ics both --workloads programs`.
+
+## Step 13 — compile time; the PR #67 comment
+
+r4016 (ct-after, old format) "PASS … after 107:10". The new pair: "PASS timing timing/js017i-ct2-before (r4098) on
+tree 0ee5987c8e689b53 after 9:36: 2 items" and "PASS … js017i-ct2-after (r4101) on tree a45705e83e70023c after
+19:02: 2 items", both on CPU 15 at load 10–11 ("other CPUs of CPU 15's group during the run" at most 0.6 %).
+`scripts/14-compile-time-counts.py` (each report's own header: the after report has a `compileMid.branches`
+column) → `sources/integration/compile-time/ct2-compare.md`. The counts equal those of Track A's `js017a-ct-before`
+(80a7cd2's code) against r4016: they are deterministic.
+
+rung/react, caches on: optimized mid values 487 173 → 415 433 (0.85), machine values 463 406 → 392 884 (0.85),
+`.so` 3 886 168 → 2 985 048 (0.77); compileMid 31 211 → 31 497 ms (1.01), allocate 21 051 → 22 119 (1.05); allocate's
+slope over functions of at least 1000 values 1.45 (48 functions) → 1.65 (37). Caches off: values 0.72, `.so` 0.65,
+compileMid 10 656 → 9 912 ms. The programs' compileMid ms move 0.53–1.64 at this load; their counts all fall
+(values 0.70–0.94, `.so` 0.45–0.92).
+
+`gh pr comment 67 --body-file …` → https://github.com/go-go-golems/compiler-toolkit/pull/67#issuecomment-7637432737
+(copy: `sources/integration/pr67-comment.md`).
+
+Left running on bling: `js017i-bling-c-before`, waiting since 15:54 for bling's 1-minute load to fall below 1.5 (8.2–8.8
+from other work at 17:22), then c-after and before-p2b (`bling-driver.sh`, `bling-driver2.sh` in the scratchpad).
+Their results are not in this report.

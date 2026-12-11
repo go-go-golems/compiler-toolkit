@@ -1,0 +1,29 @@
+## tjs over the program
+inlined: 1 calls, 378 bytes of bytecode; refused: none
+virtual objects: 0 of 5; real: escapes: call_direct 5
+
+## tjs advance: 897 values in 79 blocks; speculative region 170 values in 11 blocks, cold 727 in 68
+speculative region by kind: bailout_state 30, named_load 26, untag_float64 26, float64_mul 19, float64_to_tagged 9, named_store 9, float64_add 8, jump 7, int32_constant 6, float64_sub 6, checked_int32_add 4, arg 3, int32_to_float64 3, float64_lt 3, br 3, keyed_load 3, oddball_constant 1, ret 1, global_load 1, known_call 1, float64_div 1
+cold by kind: arg 445, jump 64, float64_to_tagged 53, int32_to_float64 52, named_load 25, to_float64 22, float64_mul 19, named_store 9, generic_binary 6, float64_add 6, float64_sub 6, int32_constant 3, float64_constant 3, float64_lt 3, br 3, keyed_load 3, global_load 1, known_call 1, float64_div 1, oddball_constant 1, ret 1
+named and keyed accesses of the speculative region (38):
+  3x keyed_load
+  1x named_load .length [1/1x7]
+  6x named_load .mass [1/1x17]
+  1x named_load .sqrt [1/1x3]
+  3x named_load .vx [1/1x17]
+  3x named_load .vy [1/1x17]
+  3x named_load .vz [1/1x17]
+  3x named_load .x [1/1x17]
+  3x named_load .y [1/1x17]
+  3x named_load .z [1/1x17]
+  2x named_store .vx [1/1x25]
+  2x named_store .vy [1/1x25]
+  2x named_store .vz [1/1x25]
+  1x named_store .x [1/1x25]
+  1x named_store .y [1/1x25]
+  1x named_store .z [1/1x25]
+
+## mid advance#direct after mid's optimizer: 14073 values, 3943 in cold blocks, 1830 blocks
+hot values by kind: arg 1179, i32.const 1049, i64.const 1030, br 851, jump 619, i64.load 578, i32.add 514, i32.wrap_i64 484, i32.and 397, i64.store 301, global.get 220, i64.and 210, i64.eqz 210, i64.shr_s 176, f64.convert_i32_s 172, i32.eqz 141, f64.store 131, i32.gt_u 122, i64.extend_i32_s 114, i64.shl 114, global.set 113, i64.reinterpret_f64 113, i64.lt_s 113, i32.lt_u 107, i32.or 107, i64.extend_i32_u 107, i64.add 107, i32.shr_u 100, i64.ne 97, f64.load 82, call 74, i32.trunc_sat_f64_s 67, f64.ne 67, i64.eq 60, select 58, f64.mul 38, i32.ne 31, i32.load 20, i32.ge_u 12, f64.sub 12, f64.add 10, f64.lt 6, i32.shl 6, i32.add_overflow 4, f64.sqrt 2, f64.div 2, i32.le_u 1, i32.eq 1, ret 1
+calls in hot blocks: WriteBarrier 54, StoreICMiss 12, GenericAdd 6, CallFunction 2
+calls in cold blocks: AllocateRawSlow 107, LoadICMiss 51, CopyDoubleBox 28, ToNumber 22, JSGetKeyed 6, StoreICMiss 6, LoadGlobalICMiss 2, ReportAbort 2, RootStackOverflow 1

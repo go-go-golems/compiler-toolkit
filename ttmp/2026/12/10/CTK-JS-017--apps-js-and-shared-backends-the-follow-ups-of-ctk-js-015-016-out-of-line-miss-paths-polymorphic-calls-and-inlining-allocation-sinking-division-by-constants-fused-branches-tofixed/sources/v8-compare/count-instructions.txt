@@ -1,0 +1,3 @@
+sched: N 1000000 / 3000000; node Ir 327292639 / 627822175 -> 150.3 per unit; ours-pgo Ir 1777681854 / 5331015316 -> 1776.7 per unit; ours / node 11.82
+props: N 1000000 / 3000000; node Ir 271957282 / 440185959 -> 84.1 per unit; ours-pgo Ir 928709415 / 2784709415 -> 928.0 per unit; ours / node 11.03
+nbody: N 20000 / 60000; node Ir 198525619 / 241067528 -> 1063.5 per unit; ours-pgo Ir 308069912 / 922669912 -> 15365.0 per unit; ours / node 14.45

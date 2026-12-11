@@ -1,0 +1,5 @@
+[marking 0x38deb7d1fcf9 <JSFunction advance (sfi = 0x38deb7d1c251)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x38deb7d1fcf9 <JSFunction advance (sfi = 0x38deb7d1c251)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x38deb7d1fcf9 <JSFunction advance (sfi = 0x38deb7d1c251)> (target TURBOFAN) - took 0.014, 3.042, 0.024 ms]
+[completed optimizing 0x38deb7d1fcf9 <JSFunction advance (sfi = 0x38deb7d1c251)> (target TURBOFAN)]
+-166411

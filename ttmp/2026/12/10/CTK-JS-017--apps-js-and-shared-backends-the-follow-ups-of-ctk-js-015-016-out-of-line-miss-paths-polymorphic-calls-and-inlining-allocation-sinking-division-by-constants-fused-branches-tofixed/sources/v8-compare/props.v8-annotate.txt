@@ -1,0 +1,89 @@
+
+## compile
+[{"fn":"run","compile":4,"osr":true,"codeSize":1280,"invocations":1,"deopts":0,"inlined":["sumX","sumX","Point","step","step","make"]}]
+tiers: (top) (62 B): interpreted 62; Point (14 B): interpreted 14 > turbofan 344; make (44 B): interpreted 44 > turbofan 292; step (57 B): interpreted 57 > baseline 320 > turbofan 356; sumX (13 B): interpreted 13 > turbofan 288; run (128 B): interpreted 128 > turbofan 1280
+deopts: []
+
+## per phase (turbofan)
+BytecodeGraphBuilder     93 nodes; JSCall 5, JSConstruct 1
+Inlining                333 nodes; CheckMaps 26, CompareMaps 8, MapGuard 8, LoadField 25, StoreField 11, JSCreate 1, JSCreateLiteralObject 1, FinishRegion 2, CheckSmi 9, CheckIf 6
+EarlyGraphTrimming      333 nodes; CheckMaps 26, CompareMaps 8, MapGuard 8, LoadField 25, StoreField 11, JSCreate 1, JSCreateLiteralObject 1, FinishRegion 2, CheckSmi 9, CheckIf 6
+Typer                   333 nodes; CheckMaps 26, CompareMaps 8, MapGuard 8, LoadField 25, StoreField 11, JSCreate 1, JSCreateLiteralObject 1, FinishRegion 2, CheckSmi 9, CheckIf 6
+TypedLowering           344 nodes; CheckMaps 26, CompareMaps 8, MapGuard 8, LoadField 31, StoreField 22, Allocate 2, FinishRegion 4, CheckSmi 9, CheckIf 6
+LoopPeeling             635 nodes; CheckMaps 52, CompareMaps 16, MapGuard 16, LoadField 62, StoreField 44, Allocate 4, FinishRegion 8, CheckSmi 18, CheckIf 12
+LoadElimination         448 nodes; CheckMaps 8, CompareMaps 8, MapGuard 8, LoadField 25, StoreField 44, Allocate 4, FinishRegion 8, CheckSmi 18, CheckIf 5
+EscapeAnalysis          386 nodes; CheckMaps 2, LoadField 9, StoreField 8, CheckSmi 18, ObjectState 14, CheckIf 5
+SimplifiedLowering      473 nodes; CheckMaps 2, LoadField 9, StoreField 8, TypedObjectState 14, CheckIf 5
+GenericLowering         501 nodes; CheckMaps 2, LoadField 9, StoreField 8, Call 3, TypedObjectState 14, CheckIf 5
+EarlyOptimization       397 nodes; CheckMaps 2, LoadField 9, StoreField 8, Call 3, TypedObjectState 14, CheckIf 5
+
+## per phase (turboshaft)
+TurboshaftBuildGraph                      244 ops; Load 12, Call 3, DeoptimizeIf 8, ConvertJSPrimitiveToUntaggedOrDeopt 3, ConvertUntaggedToJSPrimitive 19, CheckMaps 2, ConvertJSPrimitiveToUntagged 4, Store 8, WordBinopDeoptOnOverflow 10
+TurboshaftMachineLowering                 361 ops; Load 14, Call 3, DeoptimizeIf 23, Change 26, AssumeMap 2, Store 8, OverflowCheckedBinop 10
+TurboshaftStoreStoreElim                  305 ops; Load 14, Call 3, DeoptimizeIf 21, Change 26, Store 8, OverflowCheckedBinop 10
+TurboshaftOptimize                        298 ops; Load 14, Call 3, DeoptimizeIf 21, Change 26, Store 8, OverflowCheckedBinop 10
+TurboshaftCodeEliminationAndSimplification  296 ops; Load 14, Call 3, DeoptimizeIf 21, Change 26, Store 8, OverflowCheckedBinop 10
+TurboshaftDecompressionOpt                296 ops; Load 14, Call 3, DeoptimizeIf 21, Change 26, Store 8, OverflowCheckedBinop 10
+before instruction selection              296 ops; Load 14, Call 3, DeoptimizeIf 21, Change 26, Store 8, OverflowCheckedBinop 10
+
+## last graph: map checks by source line
+2x CheckMaps [1 maps] @ step | L11:12 p.x = (p.x + q.x) & 1023;
+
+## last graph: field loads and stores by source line
+2x LoadField [+24] @ step | L11:12 p.x = (p.x + q.x) & 1023;
+2x LoadField [+32] @ run | L23:15 const b = new Point(i & 15, i & 31);
+2x LoadField [+32] @ step | L12:12 p.y = (p.y + q.y) & 1023;
+1x LoadField [+40] @ run | L22:15 const a = make(i);
+1x LoadField [+48] @ run | L24:5 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+1x LoadField [+56] @ run | L24:27 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+4x StoreField [+24] @ step | L11:7 p.x = (p.x + q.x) & 1023;
+4x StoreField [+32] @ step | L12:7 p.y = (p.y + q.y) & 1023;
+
+## last graph: element access, allocations, calls, number conversions
+1x Call  @ run | L18:13 function run(n) {
+2x Call  @ run | L21:3 for (let i = 0; i < n; i++) {
+
+## load elimination: what it removed (ids present after loop peeling, gone after load elimination)
+CheckMaps: 52 → 8 (44 removed)
+  removed 2x @ Point | L4:10 this.x = x;
+  removed 2x @ Point | L5:10 this.y = y;
+  removed 2x @ make | L8:17 return { x: i & 255, y: (i >> 8) & 255, z: i & 7 };
+  removed 2x @ make | L8:36 return { x: i & 255, y: (i >> 8) & 255, z: i & 7 };
+  removed 2x @ make | L8:48 return { x: i & 255, y: (i >> 8) & 255, z: i & 7 };
+  removed 2x @ run | L24:66 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+  removed 2x @ step | L11:12 p.x = (p.x + q.x) & 1023;
+  removed 4x @ step | L11:18 p.x = (p.x + q.x) & 1023;
+  removed 4x @ step | L11:7 p.x = (p.x + q.x) & 1023;
+  removed 4x @ step | L12:12 p.y = (p.y + q.y) & 1023;
+  removed 2x @ step | L12:18 p.y = (p.y + q.y) & 1023;
+  removed 4x @ step | L12:7 p.y = (p.y + q.y) & 1023;
+  removed 4x @ step | L13:12 return p.x + p.y;
+  removed 4x @ step | L13:18 return p.x + p.y;
+  removed 2x @ sumX | L16:12 return o.x + o.y;
+  removed 2x @ sumX | L16:18 return o.x + o.y;
+LoadField: 62 → 25 (37 removed)
+  removed 2x LoadField[+24] @ step | L11:12 p.x = (p.x + q.x) & 1023;
+  removed 4x LoadField[+24] @ step | L11:18 p.x = (p.x + q.x) & 1023;
+  removed 4x LoadField[+24] @ step | L13:12 return p.x + p.y;
+  removed 4x LoadField[+24] @ sumX | L16:12 return o.x + o.y;
+  removed 2x LoadField[+32] @ step | L12:12 p.y = (p.y + q.y) & 1023;
+  removed 4x LoadField[+32] @ step | L12:18 p.y = (p.y + q.y) & 1023;
+  removed 4x LoadField[+32] @ step | L13:18 return p.x + p.y;
+  removed 4x LoadField[+32] @ sumX | L16:18 return o.x + o.y;
+  removed 1x LoadField[+40] @ run | L22:15 const a = make(i);
+  removed 2x LoadField[+40] @ run | L24:66 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+  removed 2x LoadField[+48] @ run | L24:12 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+  removed 1x LoadField[+48] @ run | L24:5 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+  removed 1x LoadField[+56] @ run | L24:27 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+  removed 2x LoadField[+56] @ run | L24:42 t = (t + step(acc, a) + step(acc, b) + sumX(a) + sumX(b) + a.z) | 0;
+StoreField: 44 → 44 (0 removed)
+
+## inlining phase: allocations and their fate
+457 JSCreateLiteralObject[0x0a0de0c586e1 <ObjectBoilerplateDescription[6]>, 3, 9] @ make | L8:3 return { x: i & 255, y: (i >> 8) & 255, z: i & 7 };: gone after escape analysis
+240 JSCreate @ run | L23:15 const b = new Point(i & 15, i & 31);: gone after escape analysis
+escape analysis: Allocate 4 → 0, AllocateRaw 0 → 0, FinishRegion 8 → 0, ObjectState 0 → 14, TypedObjectState 0 → 0
+
+## disassembly
+instructions 286, size 1280; calls 28; jumps to deopt exits 1
+cmpl with an immediate (compressed map compares) 0
+call targets: [r13+0x53a0] 1; CEntry_Return1_ArgvOnStack_NoBuiltinExit 3; [r13-0x30]    ;; debug: deopt position, script offset '25e' 2; [r13-0x30]    ;; debug: deopt position, script offset '264' 2; [r13-0x30]    ;; debug: deopt position, script offset '2dd' 2; [r13-0x30]    ;; debug: deopt position, script offset '2d3' 2; [r13-0x30]    ;; debug: deopt position, script offset '2c4' 2; [r13-0x30]    ;; debug: deopt position, script offset '2b5' 3; [r13-0x30]    ;; debug: deopt position, script offset '1a0' 3; [r13-0x30]    ;; debug: deopt position, script offset '28f' 2; [r13-0x30]    ;; debug: deopt position, script offset '2d5' 1; [r13-0x30]    ;; debug: deopt position, script offset '2b7' 1; [r13-0x30]    ;; debug: deopt position, script offset '278' 1; [r13-0x28]    ;; debug: deopt position, script offset '218' 1; [r13-0x28]    ;; debug: deopt position, script offset '24c' 2

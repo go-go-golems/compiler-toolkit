@@ -510,3 +510,28 @@ busy, even with its L3 group idle and its clock unchanged (3775-3797 MHz in both
 it: memory bandwidth, the shared I/O die and the SMT siblings outside the group are candidates. This holds for every
 timed run since CTK-029, not something elastic timing introduces, and it deserves a calibration of its own (one JS
 probe set alone, then beside a loaded gate, both on CPU 15).
+
+## Step 11: the final checkpoint, the PR, the report
+
+```
+$ npm run gate -- checkpoint --base origin/main --suites 'test/tools/gate,test/tools/bench,test/tools/bench-js,typecheck/tools/gate,typecheck/tools/bench,typecheck/tools/bench-js' --detach
+checkpoint ctk-043/elastic-timing for gate-043 on tree 37e184cb79c735c9 (HEAD 84b5b2b): 6 demands, 6 items before listing
+  the server runs gate code 783920a009b1; this tree's tools/gate is bb623ba9ad5f: its scheduler and executors are not this tree's
+submitted r3880: checkpoint ctk-043/elastic-timing: 34 items, expected about 2 min (measured times)
+$ npm run gate -- status r3880
+PASS after 58 s  checkpoint ctk-043/elastic-timing on 37e184cb79c735c9 (r3880)
+ledger: 34 required items: 34 passed, 0 known failures (suites that allow them); 0 recommended or diagnostic
+```
+
+The deployed gate code (783920a009b1) differs from the final tree's (bb623ba9ad5f) only by 40870a6's planner fix and
+its test; the planner runs in the client, so the server's behaviour is the final tree's. The next `server up` (when
+bling resolves again, and the gate is quiet) brings the copies in line, bling's included.
+
+PR #63's description now has the deployment, the demonstration, C2 and r3880 (`gh api -X PATCH
+repos/go-go-golems/compiler-toolkit/pulls/63 -F body=@…`). The vault report:
+`go-go-parc/Projects/2026/12/11/PROJECT REPORT - CTK-043 Elastic Timing - A Timing Request as a Build and One Item per
+Workload, Spread over Timing Slots - A Technical Deep Dive.md`, vault commit 5fcbdea, pushed (the only commit ahead of
+origin/main).
+
+Cleanup: `~/ctk-uu/timing/` holds the demo's and C2's builds (362 MB); the next build prunes directories older than two
+days.

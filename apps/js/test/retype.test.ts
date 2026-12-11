@@ -22,7 +22,7 @@ const smis = adversarialProfile(own, ['smi']);
 /** a function's speculative region (blocks the entry reaches by edges, not cold) and its resume blocks' values */
 function regions(profile: typeof own, name: string): { hot: V[]; resume: V[] } {
   const { tjs } = speculateWhole(module, { profile });
-  const run = tjs.fns.find(g => g.name === name)!;
+  const run = tjs.fns.find(g => g.name === name) as V;
   const reached = new Set(tk.std.depthFirst(run).rpo as any[]);
   const states = run.values('bailout_state') as V[];
   const resumes = new Set(states.map(s => run.block(s.attrs.to as string)));

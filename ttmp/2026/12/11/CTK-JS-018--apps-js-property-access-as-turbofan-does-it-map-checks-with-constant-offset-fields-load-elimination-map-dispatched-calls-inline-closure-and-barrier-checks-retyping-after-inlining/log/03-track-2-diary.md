@@ -257,3 +257,31 @@ build on uu's Zen 2, and as fast or faster on the laptop. The hot speculative lo
 spread over 64 cache lines against 96. The cause on uu is not found; code placement is the remaining suspect (the
 generic region's code is laid out after a speculative region that changed size). The bailout itself is a property of
 the kernel at N = 40,000,000 with a training run of 20,000 (S7 would stop narrowing that add after one recompile).
+
+## Step 8 — the checkpoint, and what it found
+
+Gate script `gate/95-x64-only.ts` (CTK-JS-017 Track C's, renamed: the reached suites keep their x64 column; the
+checkpoint CLI has no architecture filter), linked with `npm run gate -- link $T/gate`. `npm run gate -- checkpoint
+--base origin/main --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,typecheck/tools/bench-js,ladder/js,
+bench-js,stress/js-gc,bench-js-programs --detach` → r4022 on tree 106dddb5ca7a (459 items):
+
+```
+ledger: 459 required items: 448 passed, 0 known failures (suites that allow them), 11 fail; 0 recommended or diagnostic
+  fail     test/apps/js @x64  checks-{on,off}/test/generic-coverage-{1,2,3}.test.ts, …/tjs.test.ts, …/generic-tjs.test.ts
+  fail     typecheck/apps/js @x64  typecheck/apps/js
+```
+
+ladder/js, bench-js, stress/js-gc, bench-js-programs (11 programs × 8 builds) and test/tools/bench-js passed.
+The failures were mine, not the code's:
+
+- typecheck: `test/closure-is.test.ts(33,65): error TS2345: Argument of type '"closure_is"' is not assignable to
+  parameter of type 'OpNames<…>'` and the same for `'"bailout_state"'` in retype.test.ts: `fn.values(kind)` is typed
+  by the toolkit's op names, and these ops come from fragments the type does not list. The tests cast the function, as
+  guards.test.ts does. (My `npx tsc` ran before the tests existed.)
+- the corpus counts: two programs more change the coverage totals (`498/103/152 → 514/109/158`), the shares
+  (programs are dealt to the three shares in turn, so every share moves: `145/34/43, 148/28/45, 221/47/70`), and
+  tjs.test.ts's count of integer functions (103 → 109). Taken with `CTK_JS_COVERAGE=1` per share; updated in
+  `test/generic.ts` and `test/tjs.test.ts`. Track 1 adds corpus programs too: these counts will conflict, and the
+  coordinator resolves them.
+
+Locally: `npx tsc -p tsconfig.json` clean; generic-coverage-1..3, tjs.test.ts, generic-tjs.test.ts: 9 pass, 0 fail.

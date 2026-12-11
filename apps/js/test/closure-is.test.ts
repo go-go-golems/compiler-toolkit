@@ -30,7 +30,7 @@ test("closureis.js: a dispatch's closure checks, inline, take closures of one fu
   const { module } = translate(importProgram(f.listing, f.source));
   const profile = functionsOnly(recordProfile(module, { write: () => {}, label: 'closureis' }));
   const { tjs } = speculateWhole(module, { profile });
-  const checks = (tjs.fns.find(g => g.name === 'apply')!.values('closure_is') as V[]).map(v => v.attrs.target as string);
+  const checks = ((tjs.fns.find(g => g.name === 'apply') as V).values('closure_is') as V[]).map(v => v.attrs.target as string);
   assert.equal(checks.length, 2, `apply's checks: ${checks}`);
   assert.ok(checks.includes('inc'), `apply's checks: ${checks}`);
   const p = compileWhole(module, { profile });

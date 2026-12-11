@@ -51,7 +51,7 @@ const range = (cls: string): [number, number] => {
   return [t.first, t.last];
 };
 
-/** a narrowed load's result (CTK-JS-015 design-doc/01 §3.4): the f64 of a Double field's entry, and the tagged value
+/** a narrowed keyed load's result (CTK-JS-015 design-doc/01 §3.4): the f64 of a double element, and the tagged value
  * of every other path, which the caller untags (with its bailout) in the block it is given, then joins `f64` */
 export interface Float64Load {
   tagged: V;
@@ -70,20 +70,14 @@ const doubleWord = (rt: Rt, w: V): V => {
 };
 
 /** receiver.key: the length tests, then the entries; `miss` builds the call of the miss handler (and its throw test).
- * A Double field's box is never handed out (CTK-JS-015 design-doc/01 §3.2): a tagged load takes a Smi inline and leaves a
- * box to the miss handler, which copies it; a narrowed one (`float64`) reads the double, and gives the other paths' tagged
- * value to its caller. */
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V): V;
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V, float64: true): Float64Load;
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V, float64 = false): V | Float64Load {
+ * A Double field's box is never handed out (CTK-JS-015 design-doc/01 §3.2): a load takes a Smi inline and leaves a box to
+ * the miss handler, which copies it. (A Double field read as a double is R1's load_field, CTK-JS-018: the fused narrowed
+ * form of this load is gone.) */
+export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V): V {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('loaded', [T]);
-  const doneF64 = float64 ? rt.label('loaded_f64', ['f64']) : null;
-  const finish = (): V | Float64Load => {
-    const [x] = rt.bind(done);
-    return doneF64 ? { tagged: x, f64: doneF64 } : x;
-  };
+  const finish = (): V => rt.bind(done)[0];
   const missed = rt.label('load_miss');
   rt.markCold(missed);
   rt.branchOut(rt.isSmi(o), missed);
@@ -122,23 +116,7 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
      * as a double */
     const field = (base: V): void => {
       const at = (x: V) => fieldAddress(rt, x, b['i32.shr_u'](h, rt.int32(8)));
-      if (doneF64) {
-        const viaProperties = rt.label('via_properties');
-        // narrowed: a Double field's double, every other field's value to the guard
-        const word = rt.label('field_word', [T]);
-        rt.branchOut(bit(H.properties), viaProperties);
-        rt.goto(word, rt.load(at(base), T));
-        rt.bind(viaProperties);
-        rt.goto(word, rt.load(at(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties'))), T));
-        const [w] = rt.bind(word);
-        const double = rt.label('double_field');
-        rt.branchOut(bit(H.double), double);
-        rt.goto(done, w);
-        rt.bind(double);
-        rt.goto(doneF64, doubleWord(rt, w));
-        return;
-      }
-      // tagged: the word, in the object or in its properties store (one path: a select of the base); a Double field's
+      // the word, in the object or in its properties store (one path: a select of the base); a Double field's
       // Smi is its value, its box is copied in a cold block (CopyDoubleBox, a call), never handed out. Every field of
       // integers is Double, so its loads stay on this path
       const w = rt.load(at(b.select(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties')), base, bit(H.properties))), T);

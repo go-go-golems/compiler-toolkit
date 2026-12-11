@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
-import { NO_NATIVE, compileWhole, importProgram, recordProfile, runWhole, translate, wrongMaps } from '../src/index.ts';
+import { NO_NATIVE, compileWhole, importProgram, recordProfile, runWhole, speculateWhole, translate, wrongMaps } from '../src/index.ts';
 import type { Profile, WholeEngine, WholeOptions } from '../src/index.ts';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'maps');
@@ -24,6 +24,25 @@ export const PROGRAMS = readdirSync(DIR).filter(f => f.endsWith('.js') && !f.end
 const read = (name: string) => {
   const at = join(DIR, name);
   return { module: translate(importProgram(readFileSync(`${at}.listing`, 'utf8'), readFileSync(`${at}.js`, 'utf8'))).module, stdout: readFileSync(`${at}.stdout`, 'utf8') };
+};
+
+const trainedOf = (name: string): Profile => recordProfile(read(`${name}.train`).module, { write: () => {}, label: `${name}.train` }) as Profile;
+
+/** what the passes did to two programs' trained compiles (a regression here is speed, not output, so the run tests miss
+ * it): sum's loop-invariant check and loads hoisted (R2c) and the loop's copies removed; step's method call dispatched
+ * on three maps (R3), each arm calling its method */
+export const passTests = (): void => {
+  test('zero-trip.js: sum\'s invariant check and loads leave its loop (R2c); dispatch.js: step\'s call is a map dispatch (R3)', () => {
+    const z = speculateWhole(read('zero-trip').module, { profile: trainedOf('zero-trip') });
+    assert.ok(z.maps && z.maps.checksHoisted >= 1 && z.maps.loadsHoisted >= 2, JSON.stringify(z.maps));
+    const sum = (z.tjs.fns as { name: string; values(): { kind: string; block: { name: string } }[] }[]).find(f => f.name === 'sum')!;
+    const header = sum.values().find(v => v.kind === 'check_maps')!.block.name;
+    assert.equal(sum.values().filter(v => v.kind === 'check_maps').length, 1, `one check in sum, in ${header}`);
+    const d = speculateWhole(read('dispatch').module, { profile: trainedOf('dispatch') });
+    const step = (d.tjs.fns as { name: string; values(): { kind: string; attrs: Record<string, unknown> }[] }[]).find(f => f.name === 'step')!;
+    const dispatch = step.values().find(v => v.kind === 'map_dispatch' && (v.attrs.paths as string).split(';').length === 3);
+    assert.ok(dispatch, 'a three-way map dispatch in step');
+  });
 };
 
 export const mapsTests = (programs: string[]): void => {

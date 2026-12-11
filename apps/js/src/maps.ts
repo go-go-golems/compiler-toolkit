@@ -34,6 +34,8 @@ type B = AnyBuilder & Record<string, any>;
 const DEBUG = typeof process !== 'undefined' && !!process.env?.['CTK_JS_MAPS_DEBUG'];
 
 export interface MapsStats {
+  checksHoisted: number;
+  loadsHoisted: number;
   checks: number;
   checksRemoved: number;
   dispatchesFolded: number;
@@ -112,11 +114,11 @@ function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special'
   if (NEUTRAL.has(k)) return 'neutral';
   if (k === 'runtime_call' && (NEUTRAL_CALLS.has(v.attrs.builtin as string) || v.attrs.builtin === 'ConvertReceiver')) return 'neutral';
   // the slow paths that bail out in the speculative region (§4.6)
-  if ((k === 'keyed_load' || k === 'keyed_store' || k === 'global_load' || k === 'char_code_at' || k === 'string_add') && v.attrs.bail) return 'neutral';
+  if ((k === 'named_load' || k === 'keyed_load' || k === 'keyed_store' || k === 'global_load' || k === 'char_code_at' || k === 'string_add') && v.attrs.bail) return 'neutral';
   if (k === 'known_call' && v.attrs.bail && v.attrs.work === 'f64.sqrt') return 'neutral';
   // a virtual object's addition guard may mark a prototype (CheckAddition): maps of other objects are not relied on
   if (k === 'addition_guard') return 'transition';
-  if (k === 'arg' || k === 'jump' || k === 'br' || k === 'switch' || k === 'deopt' || k === 'ret' || k === 'throw' || k === 'raise') return 'neutral';
+  if (k === 'arg' || k === 'loop_entry' || k === 'jump' || k === 'br' || k === 'switch' || k === 'deopt' || k === 'ret' || k === 'throw' || k === 'raise') return 'neutral';
   return 'kill';
 }
 
@@ -310,9 +312,89 @@ function storedDouble(f: AnyFn, v: V): V {
   return b.number_to_float64(x);
 }
 
+/** R2c (CTK-JS-018 §5.2): in a loop whose body kills nothing and transitions no map, a check of an object defined
+ * outside the loop moves to the loop's entry, with the loop-entry state: the header's state (its `loop_entry`) with the
+ * entering edge's values for the header's parameters; then the loads of that object's fields the body never stores
+ * follow it. Load elimination, run again, removes the copies left in the loop. A loop with several entering edges, or
+ * whose entering block has other successors, is left alone. Every `loop_entry` is erased. */
+export function hoistInvariants(f: AnyFn, stats: MapsStats): void {
+  const entries = f.values('loop_entry') as V[];
+  if (!entries.length) return;
+  const rpo = tk.std.depthFirst(f).rpo as Block[];
+  const index = new Map(rpo.map((b, i) => [b, i]));
+  const dom = tk.std.dominators(f);
+  for (const le of entries) {
+    const h = le.block as Block;
+    const state = le.args[0] as V;
+    le.erase();
+    if (!index.has(h)) continue;
+    const preds = (h.preds as Block[]).filter(p => index.has(p));
+    const enter = preds.filter(p => index.get(p)! < index.get(h)!);
+    const back = preds.filter(p => index.get(p)! >= index.get(h)!);
+    if (enter.length !== 1 || !back.length || !back.every(p => dom.dominates(h, p))) continue;
+    const pre = enter[0]!;
+    const t = pre.terminator as V;
+    if (t.kind !== 'jump') continue;
+    // the loop's body
+    const body = new Set<Block>([h]);
+    const stack = [...back];
+    while (stack.length) {
+      const x = stack.pop()!;
+      if (body.has(x)) continue;
+      body.add(x);
+      for (const p of x.preds as Block[]) if (index.has(p)) stack.push(p);
+    }
+    const stored = new Set<string>();
+    let clean = true;
+    for (const blk of body)
+      for (const v of blk.values() as V[]) {
+        const e = effectOf(v);
+        if (e === 'kill' || e === 'transition') clean = false;
+        if (e === 'store') stored.add(placeOf(v));
+      }
+    if (!clean) {
+      if (DEBUG) console.error(`maps.ts ${f.name}: loop ${h.name} kills or transitions: nothing hoisted`);
+      continue;
+    }
+    // a function's parameter has no block: it is defined before every block
+    const outside = (x: V): boolean => !x.block || (!body.has(x.block as Block) && dom.dominates(x.block as Block, pre));
+    // the state at the loop's entry: the header's parameters replaced by the entering edge's values
+    const edgeArgs = edgesOf(t)[0]!.args;
+    const params = h.params as V[];
+    const mapped = (state.args as V[]).map(x => (params.includes(x) ? edgeArgs[params.indexOf(x)]! : x));
+    if (!mapped.every(x => outside(x) || edgeArgs.includes(x))) {
+      if (DEBUG) console.error(`maps.ts ${f.name}: loop ${h.name}: its state has values of the loop: nothing hoisted`);
+      continue;
+    }
+    let entryState: V | null = null;
+    const b = f.builder(t) as B;
+    const checked = new Map<V, V>();
+    for (const blk of [...body].sort((x, y) => index.get(x)! - index.get(y)!))
+      for (const v of (blk.values() as V[]).filter(v => v.kind === 'check_maps')) {
+        const o = v.args[0] as V;
+        if (!outside(o) || checked.has(o)) continue;
+        entryState ??= b.bailout_state(...mapped, { ...state.attrs });
+        checked.set(o, b.check_maps(o, entryState, { paths: v.attrs.paths }));
+        stats.checksHoisted++;
+      }
+    for (const blk of body)
+      for (const v of (blk.values() as V[]).filter(v => v.kind === 'load_field')) {
+        const o = v.args[0] as V;
+        if (!checked.has(o) || stored.has(placeOf(v))) continue;
+        b.load_field(o, { ...v.attrs });
+        stats.loadsHoisted++;
+      }
+  }
+}
+
 /** Load elimination over every function. */
 export function eliminateAllLoads(tjs: ModuleOf<TjsIR>): MapsStats {
-  const stats: MapsStats = { checks: 0, checksRemoved: 0, dispatchesFolded: 0, loads: 0, loadsRemoved: 0, receiversFolded: 0, closuresFolded: 0 };
-  for (const f of tjs.fns as AnyFn[]) eliminateLoads(f, stats);
+  const stats: MapsStats = { checksHoisted: 0, loadsHoisted: 0, checks: 0, checksRemoved: 0, dispatchesFolded: 0, loads: 0, loadsRemoved: 0, receiversFolded: 0, closuresFolded: 0 };
+  for (const f of tjs.fns as AnyFn[]) {
+    eliminateLoads(f, stats);
+    const before = stats.checksHoisted;
+    hoistInvariants(f, stats);
+    if (stats.checksHoisted > before) eliminateLoads(f, stats);
+  }
   return stats;
 }

@@ -174,3 +174,46 @@ Tests on this tree (R1–R3), native: `test/maps-1.test.ts test/maps-2.test.ts` 
 guarded-wrong, guarded-bailouts, ics, ics-setters, ics-profiles: `ℹ pass 49 ℹ fail 0` (a 40-minute run with the laptop
 at load 12: Track 2 builds beside it). Committed as one commit: phases 1.2–1.5 and 1.7 share `whole.ts`, `ics.ts` and
 `tjs.ts`, and were built and tested together.
+
+## Step 7 — phase 1.6 (R2c), a data-only miss for named loads, phase 1.8 (dead paths, docs)
+
+nbody's inner loop after step 6 kept every check and load of `a`, the loop-invariant body: `Math.sqrt` is a named load
+the layout cannot place (Math's map: 45 non-enumerable properties, made by the image), so it stayed on its inline cache,
+and an IC load is kill-all for maps.ts (its miss may run a getter). The loop forgot everything at it each iteration.
+
+- **Data-only miss.** A named load left to its inline cache, in the speculative region, whose every profiled receiver
+  had the key as an own data property (attrs without the accessor bit) carries `bail`: its miss calls the new
+  `LoadICDataMiss` (updates the entry as `LoadICMiss`, then the value through a getter-free walk: an accessor, an element
+  key or a primitive without a prototype gives the hole), and the hole bails out. maps.ts treats it as neutral.
+- **R2c.** The translation puts a `loop_entry state` at each loop header of the speculative region (the state at the
+  header's first instruction). `maps.ts` `hoistInvariants`, after load elimination: for a loop with one entering edge
+  from a block ending in a jump, whose body has no kill-all op and no transition, every check of an object defined
+  outside the loop gets a copy in the entering block with the loop-entry state (the header's parameters replaced by the
+  edge's values), then the loads of that object's fields the body never stores; load elimination runs again and removes
+  the copies in the loop. Every `loop_entry` is erased.
+  First version hoisted nothing in the zero-trip fixture: `outside(x)` asked for `x.block`, and a function's parameter
+  has none (`CTK_JS_MAPS_DEBUG=1` showed `hoist check %a0 block undefined outside false`). Fixed: a value without a
+  block is outside every loop.
+- **New fixtures:** `zero-trip` (a hoisted check that fails when the loop runs zero times on another map), `dispatch`
+  (R3: a fourth task kind the dispatch never saw, and `B.prototype.run` replaced inside the hot loop, a site training
+  never reached). Captured under node v22.23.5 with scripts/07.
+- **Dead paths (§10).** The fused narrowed named load is gone: `lowerNamedLoad`'s `float64` overload and the
+  `named_load` case of `fusedLoads` (keyed loads and Math.sqrt keep theirs). The unreached sites' `GetProperty` and D3's
+  generic rejoin went in step 4. `IsClosureOf` is Track 2's (R4).
+- **Docs:** apps/js README's "property access" row; docs/trace-repl.md's stages paragraph names the new ops.
+
+Counts (08 on the dev copy, which had these changes):
+
+```
+sched: N 1000000 / 3000000; ours-pgo Ir 429072182 / 1285299991 -> 428.1 per unit
+props: N 1000000 / 3000000; ours-pgo Ir 381770865 / 1143903737 -> 381.1 per unit
+nbody: N 20000 / 60000; ours-pgo Ir 169091237 / 514280596 -> 8629.7 per unit
+```
+
+The work on a copy: while the 40-minute guarded run read the worktree's sources, the next changes were made and tested
+in an rsync copy (`scratchpad/dev`) and replayed onto the worktree as the same edit scripts after it ended.
+
+Tests on the worktree after replaying: maps-1, maps-2 (12 programs), ics, profile, rtq-builtins, objects-builtins,
+native: `ℹ pass 40 ℹ fail 0`. A new `passTests` in test/maps.ts (run by maps-2) asserts what the passes did, since a
+lost optimization changes no output: zero-trip's `sum` has one check, hoisted (≥1 check and ≥2 loads hoisted); dispatch's
+`step` has a three-way `map_dispatch`. Alone: `✔ … (1444ms)`.

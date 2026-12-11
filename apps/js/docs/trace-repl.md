@@ -82,7 +82,10 @@ the choices). It holds the program's text digest and the listing's, and three li
   compiler compiled it, and its instructions (offset and text). For `point`:
   `{"key": "point#55160ecf8fad", "id": "point", "name": "point", "top": false, "compiled": true, "instructions": [{"offset": 13, "text": "Ldar r0"}, {"offset": 15, "text": "Mul r0, [2]"}, …]}`.
 - **stages**: one per function per step, in order, with every op. Track `ign` has `translate`; `tjs` has
-  `speculate-whole`; `mid` has `lower` (the function lowered from tjs, with its root stack) and then each of mid's
+  `speculate-whole` (with a profile, after property access is split: a named access the layout model placed is
+  `check_maps` and `load_field` / `store_field` / `store_transition` / `cell_constant`, or a `map_dispatch` with an arm
+  per map, and `named_load` / `named_store` remain only where it could not; CTK-JS-018, README's "property access");
+  `mid` has `lower` (the function lowered from tjs, with its root stack) and then each of mid's
   passes that changed it (`point` has `inline`, `simplify` and `gvn`).
 - **events**: one `refused` event per function the whole-program compiler does not compile, at the instruction it
   stopped at.

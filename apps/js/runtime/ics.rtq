@@ -861,6 +861,50 @@ transitioning macro GlobalDataValue(key: String, insideTypeof: bool): Object {
   }
 }
 
+// a named load's miss in the speculative region (CTK-JS-018 §4.6): the entry updated as LoadICMiss does, then the
+// property's value when it is data (own, a prototype's, or absent: undefined), the hole when reading it would run
+// JavaScript (an accessor, an element key, a primitive without a prototype), which the caller turns into a bailout
+transitioning builtin LoadICDataMiss(receiver: Object, key: Name, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  const hit: Object = LoadICHit(receiver, vector, at, count);
+  if (hit != TheHoleConstant()) {
+    return hit;
+  }
+  if (IndexOfKey(key) >= 0) {
+    return TheHoleConstant();
+  }
+  let holder: Object = receiver;
+  typeswitch (receiver) {
+    case (s: String): {
+      if (key == "length") {
+        return SmiTag(s.length);
+      }
+      holder = StringPrototype();
+    }
+    case (JSReceiver): {}
+    case (Object): {
+      holder = PrototypeForPrimitive(receiver);
+      if (holder == NullConstant()) {
+        return TheHoleConstant();
+      }
+    }
+  }
+  UpdateLoadIC(receiver, key, vector, at, count, kinds);
+  while (true) {
+    const o: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const e: int32 = LookupOwn(o, key);
+    if (e >= 0) {
+      if (DetailsIsAccessor(OwnDetails(o, e))) {
+        return TheHoleConstant();
+      }
+      return OwnRawValue(o, e);
+    }
+    holder = PrototypeOf(o);
+    if (holder == NullConstant()) {
+      return UndefinedConstant();
+    }
+  }
+}
+
 transitioning builtin LoadGlobalDataICMiss(key: String, vector: FixedArray, at: int32): Object {
   UpdateGlobalIC(key, vector, at);
   return GlobalDataValue(key, false);

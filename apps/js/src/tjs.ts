@@ -302,7 +302,7 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // path that could run JavaScript bails out there instead (a miss of a keyed access or a global load, a callee that is
   // not the built-in), so that maps.ts keeps its facts across them. A named access R1 splits (`plan`, access.ts) takes
   // one too, for its map check
-  ir.op('named_load', { args: '*', attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', length: 'str', plan: 'str?' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `named_load ${show(v)}.${v.attrs.key} [${ic(v)}]${v.attrs.plan ? ' plan' : ''}` });
+  ir.op('named_load', { args: '*', attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', length: 'str', plan: 'str?', bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `named_load ${show(v)}.${v.attrs.key} [${ic(v)}]${v.attrs.plan ? ' plan' : ''}${v.attrs.bail ? ' bail' : ''}` });
   // a store (`define`: an object literal's definition, which consults no prototype)
   ir.op('named_store', { args: '*', attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', define: 'int', plan: 'str?' }, effect: 'call', result: false, eval: notEvaluable, format: (v: AnyValue) => `named_store${v.attrs.define ? ' define' : ''} ${show(v)}.${v.attrs.key} [${ic(v)}]${v.attrs.plan ? ' plan' : ''}` });
   // a global variable's value (`inside_typeof`: undefined for a missing one), through one entry
@@ -323,6 +323,8 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // (compileWhole) whose claim (fn.meta.claims, access.ts) the receiver's map satisfies
   // o is not a Smi and its map is one of the cells' (and the epoch theirs, when the claim needs it), or the cold fill
   // validates it into one; else a bailout to the state
+  // R2c (CTK-JS-018 §5.2): a loop header's state at its entry, for checks hoisted out of the loop (maps.ts erases it)
+  ir.op('loop_entry', { args: 1, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `loop_entry ${show(v)}` });
   ir.op('check_maps', { args: 2, attrs: { paths: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_maps ${show(v)} {${v.attrs.paths}}` });
   // as check_maps, the edge of the group of paths that matched: groups separated by ';', one edge each, then `else`
   ir.op('map_dispatch', { args: 1, attrs: { paths: 'str' }, terminator: true, control: notEvaluable, format: (v: AnyValue) => `map_dispatch ${(v.own as AnyValue[]).map(x => x.ref).join(', ')} {${v.attrs.paths}}` });

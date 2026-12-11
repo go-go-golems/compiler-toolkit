@@ -186,7 +186,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
 /** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box, in a
  * cold block), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'CopyDoubleBox', 'FillMapCell']);
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'LoadICDataMiss', 'CopyDoubleBox', 'FillMapCell']);
 /** `double` (CTK-JS-015 design-doc/01 §3.4, §4.4): the site's compiled code handles numbers in Double fields' boxes
  * and double elements inline (a profile saw HeapNumbers there); otherwise a box or a double element is the miss
  * handler's, and only Smis are inline (unprofiled code stays small: React's rung, diary) */
@@ -704,6 +704,17 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       const plan = planOf(access, v, siteOf(v));
       return plan && plan.every(p => p.kind === 'const') ? plan : null;
     };
+    /** whether every receiver a load's profile saw had its key as an own data property of a known map */
+    const ownData = (v: V): boolean => {
+      const s = feedbackOf(access.fp, v);
+      const rs = s?.receivers ?? [];
+      if (!s || !rs.length || s.megamorphic) return false;
+      return rs.every(r => {
+        if (r.map === undefined || (r.holder ?? (s.holders?.length === 1 ? s.holders[0] : undefined)) !== 'own') return false;
+        const t = access.maps[r.map]?.transitions.find(([k]) => k === v.attrs.key);
+        return !!t && !((t[1] as number) & 8);
+      });
+    };
     const translateOp = (v: V): void => {
       const k = v.kind;
       b.origin(v);
@@ -810,8 +821,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // R1's plan (CTK-JS-018 §4.5): access.ts splits the op into a map check (with this state) and field accesses
         const plan = speculative() && k !== 'define_own' ? planOf(access, v, siteOf(v)) : null;
         const attrs = { key: v.attrs.key, entries: p.entries, inline: p.inline, kinds: p.kinds, ...(plan ? { plan: JSON.stringify(plan) } : {}) };
-        const state = plan ? [bailoutState(null)] : [];
-        if (k === 'get_named') set(b.named_load(a(0), ...state, { ...attrs, length: p.length }));
+        // an access left to its inline cache whose every receiver had key as an own data property: a miss bails out
+        // instead of running a getter, so that nothing it does is unknown to maps.ts (CTK-JS-018 §4.6)
+        const dataOnly = !plan && k === 'get_named' && speculative() && ownData(v);
+        const state = plan || dataOnly ? [bailoutState(null)] : [];
+        if (k === 'get_named') set(b.named_load(a(0), ...state, { ...attrs, length: p.length, ...(dataOnly ? bailAttr() : {}) }));
         else b.named_store(a(0), a(1), ...state, { ...attrs, define: k === 'define_own' ? 1 : 0 });
       } else if ((k === 'get_keyed' || k === 'set_keyed') && accessPlan(access, v)) {
         // an int32 index stays one (the fast path takes it as it is)
@@ -987,6 +1001,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         translateOp(ops[i]);
       }
     };
+    const rpoIndex = new Map((rpo as Block[]).map((x, i) => [x, i]));
     for (const blk of rpo as Block[]) {
       b.at(start.get(blk)!);
       // the narrowed parameters: guarded at the entry, which bails out to the generic region's entry
@@ -994,6 +1009,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         at = { blk, i: 0 };
         const state = bailoutState(null, true);
         for (const p of declared) if (narrowed.has(p)) out.set(p, guard(fnOut.get(p)!, T.of(p), state));
+      }
+      // R2c: a loop header's state at its entry, which resumes the generic region at the header (CTK-JS-018 §5.2)
+      if (speculative() && opsOf(blk).length && (blk.preds as Block[]).some(p => rpoIndex.get(p)! >= rpoIndex.get(blk)!)) {
+        at = { blk, i: 0 };
+        b.loop_entry(bailoutState(null));
       }
       translate(blk, 0);
     }
@@ -1482,8 +1502,9 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       return b['i32.or'](b['i32.eq'](kind, rt.int32(4)), b['i32.eq'](kind, rt.int32(5)));
     },
   };
-  // ---- double fields (CTK-JS-015 design-doc/01 §3.4): a narrowed load (named_load, then its untag_float64 guard with
-  // nothing but its bailout state between them) is lowered as one, so that a Double field's double needs no box; a
+  // ---- doubles (CTK-JS-015 design-doc/01 §3.4): a narrowed load (keyed_load or Math.sqrt's known_call, then its
+  // untag_float64 guard with nothing but its bailout state between them) is lowered as one, so that a double element's
+  // double needs no box (a Double field's is R1's load_field, CTK-JS-018); a
   // double boxed only to be stored (float64_to_tagged whose every use is a store's value) is boxed by the store, on the
   // paths that need a tagged value
   const fusedLoads = new Map<V, V>();
@@ -1491,7 +1512,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   for (const blk of f.blocks as Block[]) {
     const vs = blk.values() as V[];
     vs.forEach((v, i) => {
-      if ((v.kind === 'named_load' || v.kind === 'keyed_load' || (v.kind === 'known_call' && v.attrs.work === 'f64.sqrt')) && w.ics) {
+      if ((v.kind === 'keyed_load' || (v.kind === 'known_call' && v.attrs.work === 'f64.sqrt')) && w.ics) {
         const u = (v.uses as V[]).find(x => x.kind === 'untag_float64');
         if (!u || !(v.uses as V[]).every(x => x === u || (x.kind === 'bailout_state' && x === u.args[1]))) return;
         const j = vs.indexOf(u);
@@ -1699,6 +1720,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const cell = w.cellsOf.get(f)!.get(v.attrs.path as string)!;
         const j = cell.entries.findIndex(x => x.kind === 'add' && x.key === v.attrs.key);
         lowerStoreTransition(rt, a(0), stored(v.args[1] as V), () => cellWord(rt, w.ic, cell.index + 3 + j), v.attrs.offset as number, !!v.attrs.double, bad => bailIf(bad, state, false));
+      } else if (k === 'loop_entry') {
+        // R2c's loop-entry state (maps.ts erases it; with load elimination off it stays, and is nothing)
       } else if (k === 'cell_constant') {
         const cell = w.cellsOf.get(f)!.get(v.attrs.path as string)!;
         const j = cell.entries.findIndex(x => x.kind === 'const' && x.key === v.attrs.key);
@@ -1712,10 +1735,13 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         // a site of no entries (a `length` a profile saw on strings alone) owns no words of the vector: its miss is the
         // generic lookup, never a miss handler, which would fill the next site's entry (CTK-JS-007, PR #59)
         const loadMiss = (): V => (v.attrs.entries ? builtin('LoadICMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS)) : builtin('GetProperty', a(0), key));
-        if (k === 'named_load' && fusedLoads.has(v)) {
-          const l = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, loadMiss, true);
-          fusedUntags.set(fusedLoads.get(v)!, l.f64);
-          r = l.tagged;
+        if (k === 'named_load' && v.attrs.bail) {
+          // in the speculative region, a miss runs no JavaScript (CTK-JS-018 §4.6): a data miss handler, the hole a bailout
+          r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, () => {
+            const x = builtin('LoadICDataMiss', a(0), key, ...site, rt.int32(v.attrs.entries), rt.int32(ALL_LOAD_KINDS));
+            bailIf(rt.compareTagged('eq', x, rt.root('the_hole')), v.args[1] as V);
+            return x;
+          });
         } else if (k === 'named_load') r = lowerNamedLoad(rt, w.ic, a(0), at, v.attrs as never, loadMiss);
         else if (k === 'named_store') {
           if (!v.attrs.entries) throw new Error(`${f.name}: a store site without entries`);

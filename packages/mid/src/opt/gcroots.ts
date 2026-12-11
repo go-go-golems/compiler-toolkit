@@ -54,9 +54,12 @@
 //                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n)
 //                   and gives them back before every way out (ret, a tail call, exn.propagate). A reservation past
 //                   global `limit` first calls `overflow` with the new top, which makes room (raises `limit`) and
-//                   returns, or does not return; without `overflow` it traps. Each collecting call stores its k values
-//                   into words 0…k-1 (volatile, i64.store for an i64, i32.store for an i32 or ptr) and nothing else.
-//   the contract    the words k…n-1 keep what they hold: an older call's value, or what a returned frame left there.
+//                   returns, or does not return; without `overflow` it traps. Each root has a home word, the same at
+//                   every call that keeps it (a greedy colouring: roots kept by one call get different words). Before
+//                   a collecting call each value it keeps is stored into its home word (volatile, i64.store for an
+//                   i64, i32.store for an i32 or ptr), unless the word holds that value already on every path to the
+//                   call (see "redundant saves" below), and nothing else is stored.
+//   the contract    the other words keep what they hold: an older call's value, or what a returned frame left there.
 //                   The collector scans every word below `sp`, so each word of the root stack must always be zero or a
 //                   valid tagged value. A collector keeps that by clearing, after each collection, the words from `sp`
 //                   up to the highest top reached since the last one; `limit` can be that mark (every word at or above
@@ -67,6 +70,12 @@
 //                   uses the reload: an SSA repair with mid's SsaBuilder as an updater, each saved value a variable
 //                   defined at its definition and at each reload (block parameters where paths with and without a
 //                   reload meet). The stores before a later call are uses too, so they store the latest reload.
+//   redundant saves after the repair, a forward must-dataflow over the blocks says what each word holds: a save
+//                   sets its word to the stored value, a reload to the reload, a collecting call forgets every word
+//                   (the collector rewrites them), and where paths meet a word keeps a value they agree on or the
+//                   block parameter whose arguments are what each path's word holds. A save whose word holds its
+//                   value goes, and then the reloads and repair parameters nothing reads. A block's state only ever
+//                   narrows (the parameter rule is not monotone; without that a loop's states can cycle).
 //   derived values  under TK_CHECKS, a value live across a collecting call that is computed from a root by
 //                   i32.wrap_i64, i32.add or i32.sub (an untagged address into an object) and is not a root itself is
 //                   an error naming the function and the value: after a move it would point into the old copy.

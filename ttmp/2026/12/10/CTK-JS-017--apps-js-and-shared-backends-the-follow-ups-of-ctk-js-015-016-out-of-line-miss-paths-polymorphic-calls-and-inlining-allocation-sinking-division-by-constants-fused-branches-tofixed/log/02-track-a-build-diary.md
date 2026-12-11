@@ -304,3 +304,35 @@ Here my session was cut off by an API connection error (ECONNREFUSED) and resume
 A2 uncommitted. Detached requests: `npm run gate -- explain r3636` (uu's `js017a-before-p` from the base worktree):
 "r3636 ended (done) … items: 1 passed"; its client had lost the connection ("gate: the connection closed") before
 copying the results, so they were copied by hand, `rsync manuel@uu.local:ctk-uu/results/js017a-before-p.* sources/timing/`.
+
+## Step 5 — A5: the timing after, and the checkpoint
+
+The before results, all in `sources/timing/` and `sources/compile-time/`: uu `js017a-before-k` (r3575), `js017a-before-p`
+(r3636), `js017a-c-before` (r3561), `js017a-ct-before` (r3565); bling `js017a-bling-before-k`, `js017a-bling-before-p2`,
+`js017a-bling-c-before2` (all three ended overnight, "exit 0", "exit 0", "exit 1"; the C run's exit 1 is its "24
+cell(s) failed: … ours host (not built)": bling has no clang for Wasm, so `ours` is missing for the C programs there,
+"programs: no ours build (its compiler is not there)"; the kernels have all three builds; the after run has the same set).
+
+bling.local stopped resolving today ("ssh: Could not resolve hostname bling.local: Name or service not known", from
+the laptop and from uu; /etc/hosts's `bling-local` 192.168.0.65: "No route to host"). uu's gate executor still held an
+ssh connection to 192.168.0.93; `ssh -o HostKeyAlias=bling.local manuel@192.168.0.93` reaches bling. A wrapper `ssh` in
+the session's scratch PATH maps bling.local to that address for the scripts and the gate client (the gate client's own
+upload to bling failed the same way: "gate: bling unreachable: ssh: Could not resolve hostname bling.local").
+
+The after runs, from caa030a (the final code: A1, A2, A3, A4, the emitter fix), the track's gate scripts linked
+(`npm run gate -- link $T/gate-track-a`: the 12 GB build heap):
+
+- a first submission of the four uu runs from a zsh loop passed each run's options as one word (zsh does not split
+  an unquoted variable): r3638, r3644, r3648 "FAIL … unknown option --rounds 3 --builds …"; r3646 (compile-time)
+  cancelled. A `pkill -f "uu.sh js017a-ct-after"` in the same command matched and killed its own shell (exit 144).
+  Resubmitted from bash: uu r3694 `js017a-after-k`, r3696 `js017a-after-p`, r3698 `js017a-ct-after`, r3700
+  `js017a-c-after`.
+- bling: `05-bling-bench-detached.sh start . js017a-js js017a-bling-after-k …`, `… js017a-jsp js017a-bling-after-p …`,
+  `24-bling-bench-detached.sh start . js017a-c js017a-bling-c-after --workloads kernels,coremark,embench,zlib,chibicc,xz,zstd …`.
+
+The checkpoint: `npm run gate -- plan checkpoint --base origin/main` (changed: apps/js, apps/wasm, packages/backend,
+packages/mid; 28 items), narrowed as the brief says (the reached suites, x86-64 except two cheap AArch64 items that run
+this track's own AArch64 code, `test/apps/wasm` (divide.test natively) and `bench`; real-world C: lua and sqlite
+natively, not doom and zstd): `gate-track-a/95-x64-mostly.ts` linked, then
+`npm run gate -- checkpoint --base origin/main --suites test/packages/mid,…,realworld/lua engine=native,realworld/sqlite engine=native,stress/js-gc,bench-js-programs --detach`
+→ "submitted r3669: checkpoint ctk-js-017/track-a: 1225 items, expected about 1 h".

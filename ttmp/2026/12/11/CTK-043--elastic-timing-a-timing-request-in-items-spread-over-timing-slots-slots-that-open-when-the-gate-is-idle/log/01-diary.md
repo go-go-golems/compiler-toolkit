@@ -394,3 +394,119 @@ other request), so no one else waited. I cancelled r3823 (`CANCELLED after 1.5 m
 runs in the client, so the deployed server needs no new code for it; the planner test now asserts that both demands
 carry the family's run (it fails without the fix: 15 pass, 1 fail). The scheduler tests drive `Scheduler` directly and
 never went through the server's start, which is how this got past them.
+
+## Step 9: an elastic request against today's wall time
+
+Resubmitted on 40870a6 at 13:44:50, with no other request on the gate:
+
+```
+$ npm run gate -- timing --label ctk043-demo --out tools/bench/out/results --detach -- --workloads kernels,programs --builds clang,ours,ctkc --rounds 3
+timing ctk043-demo: 21 items: kernel/fib, kernel/sieve, kernel/matmul, kernel/nbody, kernel/mandelbrot, kernel/fannkuch, kernel/sha256, kernel/chacha20, and 13 more
+submitted r3849: timing timing/ctk043-demo: 22 items, expected about 1 h 45 min (measured, and configured for 1 of 2 demands not measured yet)
+```
+
+(The estimate takes the job database's measured time of `bench/timed`, one job per request until now, for each of
+the 21 items: compatibility break 3. It corrects itself as items are measured.)
+
+The build ran as j3850 on one gate core from 13:44:5x for 365 s. Then, at 13:51:
+
+```
+uu (x64): up, executor connected; may use 4 of 16 cores (timing holds 12: slots 15, 11, 7), 0 charged; …; a timed run measures (timing lock held)
+  j3851 bench/timed @x64, 1 items, timing slot 15, 0 cores, 7 s, for gate-043
+  j3852 bench/timed @x64, 1 items, timing slot 11, 0 cores, 7 s, for gate-043
+  j3853 bench/timed @x64, 1 items, timing slot 7, 0 cores, 7 s, for gate-043
+```
+
+and each item's state file names its slot:
+
+```
+before: load 1.15 1.79 7.23; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,16,17,18,19); 2026-12-11T13:51:05-05:00
+before: load 1.15 1.79 7.23; cpu 11 at 3797 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,16,17,18,19); 2026-12-11T13:51:05-05:00
+before: load 1.15 1.79 7.23; cpu 7 at 3796 MHz (its group 4 5 6 7 20 21 22 23; other work on CPUs 0,1,2,3,16,17,18,19); 2026-12-11T13:51:05-05:00
+```
+
+`PASS after 11.8 min  timing timing/ctk043-demo on 61cdfea938b4c21c (r3849)`, 22 items run. The 21 measure jobs ran
+76, 33, 49, 92, 65, 49, 53, 65, 58, 56, 38, 55, 62, 48, 81, 22, 10, 50, 16, 20 and 14 s (16.9 minutes in all, on three
+slots in about 5.7 minutes of wall time).
+
+| | r3700 (today, one job on CPU 11) | r3849 (elastic) |
+|---|---:|---:|
+| selection | kernels, programs; clang, ours, ctkc; 3 rounds | the same |
+| queued before the first job | 36.6 min | 0 (idle gate) |
+| build | 7.8 min, on the timing CPU | 6.1 min, on a gate core |
+| measuring | 22.4 min on one CPU (program rebuilds inside) | 16.9 min of item time on 3 slots, 5.7 min wall |
+| start to end | 30.2 min | 11.8 min |
+| cells | 120, all ok | 120, all ok |
+
+The results merged into `~/ctk-uu/results/ctk043-demo.json` (`timing: {"timed":true,"cpu":null,"cpus":[11,7,15]}`,
+63 rounds with their CPU). The clang kernel cells against r3700's (CPU 11), by the CPU each ran on:
+
+```
+cpu 7 mandelbrot 0.999, matmul 1.001, quicksort 0.999, sha256 1.000
+cpu 11 binary_trees 1.008, crc32 0.999, nbody 1.000, sieve 1.022, xorshift64 0.999
+cpu 15 chacha20 0.999, fannkuch 1.006, fib 1.005, jacobi2d 0.987
+```
+
+Program cells moved more (embench/nbody 0.628, embench/st 0.808, chibicc 0.883), with spreads of 7-20 % in r3700 and
+under 2.5 % in r3849. r3700 is another tree (track A's `caa030a+`) measured beside a busy gate; I did not
+investigate the programs' difference further. C2 (next) compares the slots on one tree.
+
+## Step 10: calibration C2 — the three slots against each other
+
+`gate/56-calib-across-slots.ts` linked (the C1 link `55-…local.ts`, still present from the morning, removed by hand
+first), then at 13:57:46 with no other request on the gate:
+
+```
+$ npm run gate -- timing --label ctk043-c2 --detach -- 6
+submitted r3872: timing timing/ctk043-c2: 7 items, expected about 7 min (measured times)
+$ npm run gate -- status r3872
+PASS after 6.8 min  timing timing/ctk043-c2 on 61cdfea938b4c21c (r3872)
+```
+
+Six repetitions of C1's probe set, two on each slot (rep-1 and rep-4 on CPU 15, rep-2 and rep-5 on 11, rep-3 and rep-6
+on 7), all three slots measuring at once. The groups' other CPUs stayed at most 0.4 % busy. `scripts/05-…-report.js`
+on uu:
+
+```
+| cell | all (ms) | CPU 15 | CPU 11 | CPU 7 | C1 alone/all |
+| kernel/fib clang | 688.8 | 1.001 | 0.994 | 1.016 | 1.000 |
+| kernel/sieve clang | 270.5 | 1.000 | 1.005 | 0.993 | 0.984 |
+| kernel/matmul clang | 470.9 | 0.996 | 1.001 | 1.000 | 0.997 |
+| kernel/nbody clang | 824.3 | 1.000 | 1.000 | 1.000 | 1.001 |
+| kernel/sha256 clang | 487.9 | 1.000 | 1.000 | 1.001 | 1.001 |
+| kernel/quicksort clang | 557.3 | 0.999 | 1.000 | 1.000 | 0.999 |
+| kernel/jacobi2d clang | 501.5 | 1.001 | 1.000 | 1.001 | 1.024 |
+| kernel/binary_trees clang | 743.0 | 0.998 | 1.000 | 1.002 | 0.998 |
+| js/fib node | 366.3 | 1.000 | 1.000 | 1.000 | 1.019 |
+| js/fib ours | 175.1 | 0.999 | 1.004 | 0.999 | 1.007 |
+| js/strbuild node | 117.9 | 1.005 | 1.000 | 0.993 | 1.074 |
+| js/strbuild ours | 581.2 | 1.005 | 0.998 | 1.000 | 1.006 |
+| js/closures node | 70.7 | 0.994 | 0.998 | 1.000 | 1.092 |
+| js/closures ours | 247.6 | 0.996 | 0.989 | 1.005 | 1.017 |
+| js/arrays node | 358.1 | 1.000 | 0.996 | 1.000 | 1.026 |
+| js/arrays ours | 2202.3 | 1.000 | 1.000 | 1.000 | 1.135 |
+| js/startup node | 29.4 | 0.980 | 1.001 | 1.000 | 1.210 |
+| js/startup ours | 3.0 | 1.017 | 1.000 | 0.992 | 1.270 |
+| js/richards node | 179.1 | 1.002 | 0.995 | 1.000 | 1.048 |
+| js/richards ours | 1767.4 | 0.999 | 1.000 | 1.000 | 1.004 |
+| js/splay node | 473.0 | 1.012 | 0.992 | 1.031 | 1.392 |
+| js/splay ours | 916.6 | 1.004 | 1.004 | 0.953 | 1.349 |
+largest |CPU / all - 1|: 4.7 %
+```
+
+Per repetition, js/splay node ran 466.3 and 509.2 ms on CPU 7 (rep-3, rep-6), 474.6 and 482.3 on CPU 15; js/splay
+ours 863.1 and 884.2 on CPU 7, 913.0 and 927.9 on CPU 15. Each repetition's own spread for splay is 2-10 %.
+
+**Reading.** Every C cell is within 1.6 % across the slots, and every JS cell whose spread is under 2.7 % within
+1.1 %. The cells outside 2.7 % are js/splay (3.1 % and 4.7 % on CPU 7), whose two repetitions on one CPU differ by up
+to 9 %; with two repetitions per slot, that is the cell's noise, not the slot's. The rule C1 used (a cell that drifts
+beyond 2.7 % on its own decides nothing) applies the same way. **The three slots stay**, CPU 7 included.
+
+**A finding outside this ticket.** The last column compares C1's "alone" (CPU 15 alone in its group, at 12:08, while
+the gate ran about 10 charged cores of other agents' tests in the other groups) with C2 (all three slots measuring, the
+gate otherwise idle). The C kernels agree within 2.4 %; the JS cells were 2 to 39 % slower in C1 (js/splay 1.39 and
+1.35, js/startup 1.21 and 1.27, js/arrays ours 1.135). The same JS work is measurably slower when the rest of uu is
+busy, even with its L3 group idle and its clock unchanged (3775-3797 MHz in both). The L3 group rule does not isolate
+it: memory bandwidth, the shared I/O die and the SMT siblings outside the group are candidates. This holds for every
+timed run since CTK-029, not something elastic timing introduces, and it deserves a calibration of its own (one JS
+probe set alone, then beside a loaded gate, both on CPU 15).

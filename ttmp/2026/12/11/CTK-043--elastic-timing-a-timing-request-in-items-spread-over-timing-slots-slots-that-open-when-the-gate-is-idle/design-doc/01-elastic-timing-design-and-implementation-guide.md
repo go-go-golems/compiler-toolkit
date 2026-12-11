@@ -13,7 +13,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "A timing request becomes a build job on the gate's cores and one measure item per workload; the items spread over timing slots. Slots are uu's timing CPUs 15 and 11 (firm, as today) and 7 (elastic: open only when the gate needs nothing). Calibration C1 rejected a second slot in a group (sieve 12-17 % slower beside a loop in its L3 group)."
-LastUpdated: 2026-12-11T12:45:00-05:00
+LastUpdated: 2026-12-11T14:10:00-05:00
 WhatFor: "Why and how timed benchmark runs became elastic in gated"
 WhenToUse: "Changing the timing family, gated's timing slots, tools/uu/timed.sh, or reading a split timing result"
 ---
@@ -226,6 +226,18 @@ median alone; four if the same holds beside three loops. Otherwise one slot per 
 It measures what a split request changes: the CPU-to-CPU difference and the effect of three measuring groups at once.
 **Acceptance:** for each cell, the median on each slot within 2.7 % of its median over all slots, and the ratio to the
 baseline build within 2.7 % between slots. If a slot fails, it is left out of the configuration.
+
+**C2's result (r3872, 2026-12-11 13:57-14:04 local, all three slots at once, two repetitions per slot): the three
+slots stay.** Every C cell's median on each slot is within 1.6 % of its median over all slots, and every JS cell whose
+own spread is under 2.7 % within 1.1 %. js/splay is 3.1 % (node) and 4.7 % (ours) off on CPU 7, but its two
+repetitions on one CPU differ by up to 9 %: the cell's noise, which decides nothing under the rule C1 used. The
+demonstration (r3849) agrees: its clang kernels on CPUs 7, 11 and 15 are within 2.2 % of the same kernels in r3700, a
+single-job run on CPU 11 earlier the same day.
+
+C2 also showed something this design does not address: the JS cells of C1's "alone" condition (CPU 15, its group idle,
+the gate running about 10 cores of other work elsewhere) are 2 to 39 % slower than the same cells in C2 (the gate
+otherwise idle), while the C kernels agree within 2.4 %. JS timings depend on load outside the L3 group; that needs a
+calibration of its own (the diary, step 10).
 
 The C1 run is placed between other agents' timed runs (it is a timing request like theirs, in its own group), and the
 diary names the runs beside it.

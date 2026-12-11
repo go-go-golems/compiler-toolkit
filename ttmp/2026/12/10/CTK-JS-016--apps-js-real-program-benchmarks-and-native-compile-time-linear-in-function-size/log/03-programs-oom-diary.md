@@ -301,3 +301,31 @@ capture and compiles. So:
   measured RSS, covers the rest.
 
 `cd tools/bench-js && npm test` (its fib check now with `jobs: 2`): `pass 6`, `fail 0`.
+
+## Step 9 — r3815, the elastic build; the pull request
+
+Commit b07ddcf, pushed. `PATH=$S/sshwrap:$PATH npm run gate -- checkpoint --base origin/main --suites
+bench-js-programs,bench-js,test/tools/bench-js --detach`: `submitted r3815: … 449 items, expected about 15 min`.
+`hosts` while it ran: each job granted its least, `2 cores, 2–4 workers, 2 now` (a suite without `batch` gets extras
+only once its family is measured).
+
+```
+PASS  checkpoint ctk-js-016/programs-oom (r3815) on tree bdad42dd7c891efb after 12:51: 449 items, 449 run, 0 shared, 0 already proven
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17
+pass  bench-js @arm64                      bling     node 17, … ours-pgo-wasm 17
+pass  bench-js-programs @x64               uu        node 11, … ours-pgo-wasm 11
+pass  bench-js-programs @arm64             bling     node 11, … ours-pgo-wasm 11
+```
+
+Wall times (start from `#gate in`, end the log's mtime):
+
+| job | suite | host | one build at a time (r3806) | two at once (r3815) |
+|---|---|---|---|---|
+| j3810 → j3820 | bench-js-programs | bling | 12.5 min | 8.7 min |
+| j3809 → j3819 | bench-js-programs | uu | 18.1 min | 12.7 min |
+| j3817, j3818 | bench-js | uu, bling | — | 6.3 min, 2.1 min |
+
+r3628's bench-js-programs jobs died after 9.2 min (uu) and 7.1 min (bling).
+
+PR #65 opened: https://github.com/go-go-golems/compiler-toolkit/pull/65

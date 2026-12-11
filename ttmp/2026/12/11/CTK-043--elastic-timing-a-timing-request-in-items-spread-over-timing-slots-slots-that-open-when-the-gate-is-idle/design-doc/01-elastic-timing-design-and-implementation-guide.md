@@ -12,8 +12,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "A timing request becomes a build job on the gate's cores and one measure item per workload; the items spread over timing slots. Slots are uu's timing CPUs in all four L3 groups: two groups firm (as today), two elastic (they open only when the gate needs nothing). Calibration C1 decides whether a group may hold more than one slot."
-LastUpdated: 2026-12-11T12:30:00-05:00
+Summary: "A timing request becomes a build job on the gate's cores and one measure item per workload; the items spread over timing slots. Slots are uu's timing CPUs 15 and 11 (firm, as today) and 7 (elastic: open only when the gate needs nothing). Calibration C1 rejected a second slot in a group (sieve 12-17 % slower beside a loop in its L3 group)."
+LastUpdated: 2026-12-11T12:45:00-05:00
 WhatFor: "Why and how timed benchmark runs became elastic in gated"
 WhenToUse: "Changing the timing family, gated's timing slots, tools/uu/timed.sh, or reading a split timing result"
 ---
@@ -86,10 +86,10 @@ What follows from the evidence:
 A timing request is no longer one job. It is a **build** demand (one gate job on the gate's cores, charged like any
 other job, building the selection once into a directory of the request on the host) and a **measure** demand whose
 items are the selection's workloads, one job per item, each `after` the build. A measure job holds one **timing
-slot** while it runs: one timing CPU whose L3 group gated keeps idle. uu has a timing CPU in each of its four L3 groups;
-the groups of CPUs 15 and 11 are **firm** (a measure job takes a free slot there whenever it is first in the queue, and
-the gate gives way, as today), the groups of CPUs 7 and 3 are **elastic** (a measure job takes one only while no gate
-job waits on uu and the group's cores are spare beside the gate's work). An elastic slot closes by not being refilled:
+slot** while it runs: one timing CPU whose L3 group gated keeps idle. uu has a timing CPU in three of its four L3
+groups; the groups of CPUs 15 and 11 are **firm** (a measure job takes a free slot there whenever it is first in the
+queue, and the gate gives way, as today), the group of CPU 7 is **elastic** (a measure job takes it only while no gate
+job waits on uu and the group's cores are spare beside the gate's work and the share kept for tests). An elastic slot closes by not being refilled:
 its item ends within minutes, and the next item goes to a firm slot or waits. A request with many items spreads over
 every open slot; two requests share the slots by gated's fair queueing. Each item's results are written beside the
 others' and merged into the request's one results file after each item.
@@ -142,7 +142,7 @@ The items:
 The host configuration names the timing CPUs by L3 group, which groups are firm, and the cores a group holds:
 
 ```ts
-timing: { groups: [[15], [11], [7], [3]], firm: 2, holds: 4 },
+timing: { groups: [[15], [11], [7]], firm: 2, holds: 4 },
 ```
 
 - **A slot** is a timing CPU. A running measure job holds exactly one (`Job.slot`, the CPU), chosen by the scheduler:
@@ -151,18 +151,23 @@ timing: { groups: [[15], [11], [7], [3]], firm: 2, holds: 4 },
   (`cap = min(cores, limit) − holds × groups held`). A slot in a group already held costs no cores.
 - **A firm group** (the first `firm` groups) is taken whenever a measure job is first in the queue, as a timed job takes
   its group today: the host quiets for it (preemptible work above the cap is stopped, memory-heavy work waits).
-- **An elastic group** (the others) is taken only when both hold:
-  1. no queued, ready job of the host's architecture that is not a measure job could run on the host (the rule CTK-041
-     uses before it grows a job, `extrasAllowed`);
-  2. its hold fits beside the gate's work: `busy + holds ≤ cap`, nothing stopped, nobody quieted.
+- **An elastic group** (the others) is taken only when all hold:
+  1. no queued, ready job of the host's architecture that is not a timed job (the rule CTK-041 uses before it grows a
+     job);
+  2. the host is not paused and no memory-heavy job runs on it (a firm slot would quiet it; an elastic one never does);
+  3. its hold fits beside the gate's work and the share kept for tests (`headroom.share`, `floor(cores × 0.17)`, 2 of
+     uu's 16): `max(charged, given) + holds × (groups held + 1) + keep ≤ min(cap, quietCores)`.
   It is never taken by quieting or preempting gate work, and nothing is stopped to give it back: when gate work arrives,
   the elastic slots are not refilled.
 - **Fairness among timing requests** is gated's: each measure job is a job of rank 0; among equal ranks start-time fair
-  queueing over requests, the request with less work left first. Two requests of 30 items each alternate on the slots.
+  queueing over requests, the request with less work left first. A measure job's `cores` is 0 (its slot is not a gate
+  core), so its work is counted as one slot's (`max(1, cores)`): otherwise every timed request has no work and the tie
+  is broken by request id, and the older request takes every slot. Two requests of 30 items each alternate on the slots.
 
-So uu has 2 slots that behave as today and up to 2 more while the gate is idle. If C1 passes for two slots per group,
-the configuration becomes `groups: [[15, 13], [11, 9], [7, 5], [3, 1]]`: 4 firm slots for the same 8 held cores, up to
-8 slots in all.
+So uu has 2 slots that behave as today and a third while the gate is idle. **Why not a fourth group (CPU 3).** With the
+three groups held the gate keeps 4 cores; a fourth hold (4) and the share kept for tests (2) never fit in them, so the
+group could never open. It is left out rather than configured and always closed. C1 rejected two slots per group
+(§4), so each group has one slot.
 
 `timing` stays an exclusive need (`needs: ['timing']`): a host has it when it has `timing` groups. The scheduler's
 `exclusive.timing` units and `timingHolds` (CTK-042) are replaced by `HostSpec.timing: { groups, firm, holds }`.
@@ -200,9 +205,9 @@ the configuration becomes `groups: [[15, 13], [11, 9], [7, 5], [3, 1]]`: 4 firm 
 
 - `npm run gate -- timing --label L -- ARGS` prints the items it found and submits one request; `status` shows
   `bench/timed:build` and `bench/timed` with N items; the results come back as before.
-- `hosts`: `may use 8 of 16 cores (timing holds 2 groups: CPUs 15, 11)`, and each measure job with its slot.
-- `explain`: a measure item waits for `timing on uu: every open slot is in use (15: j1, 11: j2); 7, 3 are elastic and
-  closed: j9 test/apps/c waits for cores`.
+- `hosts`: `may use 8 of 16 cores (timing holds 8: slots 15, 11)`, and each measure job with `timing slot 15`.
+- `explain`: a measure item waits for `timing on uu: every open slot is in use (15: j1, 11: j2); 7 is elastic and
+  closed: j9 test/apps/c waits`.
 
 ## 4. The calibration
 
@@ -217,13 +222,34 @@ sibling stays idle. **Acceptance:** two slots per group if every cell's median b
 median alone; four if the same holds beside three loops. Otherwise one slot per group, as today.
 
 **C2, slots in different groups (options 1 and 3).** After the deployment: one request of repeated identical items
-(the same probe set, `rep-1 … rep-8`) spread over the four slots at once, against the same request with one slot open.
-It measures what a split request changes: the CPU-to-CPU difference and the effect of four measuring groups at once.
+(the same probe set, `rep-1 … rep-6`, `scripts/04-calib-across-slots.sh`) spread over the three slots at once.
+It measures what a split request changes: the CPU-to-CPU difference and the effect of three measuring groups at once.
 **Acceptance:** for each cell, the median on each slot within 2.7 % of its median over all slots, and the ratio to the
 baseline build within 2.7 % between slots. If a slot fails, it is left out of the configuration.
 
 The C1 run is placed between other agents' timed runs (it is a timing request like theirs, in its own group), and the
 diary names the runs beside it.
+
+**C1's result (r3772, 2026-12-11 12:08-12:22 local, CPU 15, loops on cores 12, 13, 14): rejected.** Medians against
+alone (5 rounds; the drift column is alone again at the end):
+
+| cell | alone ms (spread) | pair | quad | alone again |
+|---|---:|---:|---:|---:|
+| kernel/sieve clang | 266.2 (5.1 %) | 1.118 | 1.165 | 0.973 |
+| kernel/fib clang | 688.8 (1.2 %) | 1.018 | 0.999 | 0.998 |
+| kernel/matmul clang | 469.3 (5.0 %) | 1.005 | 1.007 | 1.003 |
+| kernel/nbody, sha256, quicksort clang | 825, 489, 557 | ≤ 1.003 | ≤ 1.003 | ≤ 1.002 |
+| js/closures ours | 251.8 (3.1 %) | 0.996 | 1.038 | 0.997 |
+| js/arrays ours | 2499.8 (23.6 %) | 0.999 | 1.045 | 1.002 |
+| js/richards node | 187.7 (3.1 %) | 0.996 | 1.035 | 0.986 |
+| js/splay node | 658.4 (15.1 %) | 0.877 | 1.000 | 0.912 |
+
+The largest deviations: pair 12.3 %, quad 16.5 %, alone again 8.8 %. The alone-again column is the drift; cells whose
+drift alone exceeds 2.7 % (splay, startup, strbuild node, binary_trees, whose spread is 13-26 %) say nothing either
+way. Among the cells that are stable alone, sieve, the kernel that streams through a large array, is 11.8 % slower
+beside one loop in its group and 16.5 % beside three, and three JS cells are 3.5-4.5 % slower beside three: the shared
+L3 is not the timed process's. The clock stayed 3775-3795 MHz throughout, so it is the cache, not the boost. One slot
+per group.
 
 ## 5. Alternatives
 
@@ -253,8 +279,8 @@ diary names the runs beside it.
 5. `~/ctk-uu/results/LABEL/` holds the items' files; `LABEL.json` is their merge, with `cpu` on each cell and every
    part's rounds.
 6. `bench.ts run --no-build` reuses program builds.
-7. Trees from before this change keep the old timing family and timed.sh. Their requests still run (one job, one item
-   `timed`, the build inside it); their timed.sh ignores `CTK_UU_TIMING_CPU` and takes the first free lock of the four,
+7. Trees from before this change keep the old timing family and timed.sh. Their requests still run (one job, one item,
+   the build inside it); their timed.sh ignores `CTK_UU_TIMING_CPU` and takes the first free lock of the three,
    which may not be the slot gated gave it. The locks still keep two runs off one CPU and the re-pin still keeps gate
    work off the group it measures on; only gated's count of held cores may name the wrong group until the run ends.
 
@@ -278,8 +304,9 @@ diary names the runs beside it.
    (2026-12-09). Recommendation: no change here. Elastic slots on the X925 cores would take cores the user kept out of
    the gate, which is the user's decision; the item split and the build off the slot carry over the day bling gets
    gated timing.
-2. **Elastic groups 7 and 3.** Recommendation: yes, as designed: they never take cores the gate is waiting for.
-3. **Two slots per group.** Recommendation: adopt only what C1 accepts.
+2. **Elastic groups.** Recommendation: yes, CPU 7's group: it never takes cores the gate is waiting for. CPU 3's group
+   could never open (§3.3) and is left out.
+3. **Two slots per group.** Recommendation: adopt only what C1 accepts. C1 rejected it (§4).
 4. **Items per program project, not per program.** Recommendation: yes (§3.2); embench's twenty programs then are one
    item of about two minutes.
 

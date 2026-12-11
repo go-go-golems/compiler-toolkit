@@ -162,3 +162,131 @@ $ npm run gate -- explain r3772
 ```
 
 It waits behind track A's timed runs (j3740 measuring, j3744 next, two more of track A queued).
+
+C1 started as j3773 at 12:08 local on CPU 15 (its group's other cores 12, 13, 14). Beside it on uu: gate jobs j3716
+test/apps/js (js-017c), j3770 stress/js-gc and j3753 test/apps/js (js-017a), 10 charged cores, all off CPU 15's group
+(timed.sh's re-pin). No other timed run measured meanwhile: track A's j3740 and j3744 had ended; track C's timing
+r3794 (`ctk-js-017c-uu-final3-k`) was submitted while C1 ran and measured on CPU 11.
+
+## Step 2: the slot model, the planner and the client (no commit until step 3)
+
+Built in the order of design §10, items 2-4.
+
+- `tools/gate/types.ts`, `config.ts`: `Host.timing` is `{ groups: number[][]; firm?; holds? }`; `Timing` gains `list`
+  and `build`. `checkTiming()` refuses the old form with `timing is { groups: [[cpu, …], …], firm?, holds? }…`.
+- `src/scheduler.ts`: `slotFor(job, host)` picks a free slot of a held group (cost 0), else a firm group's, else an
+  elastic group's when `elasticClosed()` is empty; the quiet rule applies only to firm slots; `width(job)` counts a
+  timed job's fair-queueing work as one slot.
+- `src/plan.ts`: the build demand (`bench/timed:build`, needs `timing-host`) and the measure demand (`maxItems: 1`,
+  `after: ['build']`); `src/cli.ts`: `{tree}`, and the items from `list` (`timingItems`).
+- `src/hostd.ts`: `CTK_UU_TIMING_CPU`; `src/remote.ts`: `hosts` shows the slot.
+- `tools/bench/timing.sh` replaces the inline `TIMED` script; `bench.ts items`, `report --parts --out`,
+  `combine(…, { parts: true })`; bench-js the same.
+
+Failures on the way:
+- After unlinking the C1 override the client failed to load the configuration: `timing is { groups: [[cpu, …], …],
+  firm?, holds? }` — `.gate.d/01-hosts.ts` still had `{ cpus: [15, 11], holds: 4 }`. Fixed in the host file.
+- The fairness test expected `abab…` and got `aabaaaab`: a timed job's `cores` is 0, so fair queueing counted no work
+  for either request and broke the tie by id. Fixed by `width()`, which counts `max(1, cores)`; the test also needed the
+  clock to advance between starts: it now expects `aabbaaaa` (two slots free at the start, then alternating).
+- `timing.sh`'s merge wrote to /dev/null, so the test's stub node could not be checked: the stub now appends its
+  arguments to `$HOME/node.log`.
+- `pick()` in timing.sh was `[ … ] && { … }` under `set -e`, which exits when the test is false: rewritten with `if`.
+
+**Why three groups, not four.** The elastic rule keeps `floor(16 × 0.17) = 2` cores for tests. With groups 15, 11 and 7
+held, the gate has 4 cores; a fourth group needs 4 + 2 of them, so CPU 3's group could never open. The host file says
+so; the design doc §3.3 too.
+
+`node --test test/timing.test.ts`: 16 of 16 pass. The full suite (`CTK_TEST_JOBS=4 npm test` in tools/gate):
+
+```
+✖ timing: a timed run holding the reserved CPUs, nothing else (3.76506ms)
+✖ the planner's plans are the recorded ones (fixtures/plans.json) (1313.947711ms)
+ℹ pass 277
+ℹ fail 2
+```
+
+Both are the planner's new shape: `test/plan.test.ts`'s case now expects the build and the measure demand, and
+`npm run plans:update` rewrote the fixture (every timing case: `bench/timed:build @x64 required cores 1 1 item needs
+timing-host label build` added, `bench/timed` gains `at most 1 items a job needs timing after build`). Again:
+
+```
+ℹ tests 279
+ℹ pass 279
+ℹ fail 0
+```
+
+tools/bench: two tests added (`results: the parts of one run measured apart…`, `a timed run's items…`), both pass.
+
+## Step 3: timed.sh, the docs, the commit
+
+- `tools/uu/timed.sh` takes the lock of `CTK_UU_TIMING_CPU` (blocking if a run outside gated holds it); without it, the
+  first free lock as before. The idle check leaves every timing CPU out (another slot of the group may measure).
+- `tools/uu/setup.sh`: `CTK_UU_TIMING_CPUS="15 11 7"`.
+- Docs: tools/uu/README.md (the timed run as items, the three groups, the old trees), tools/bench/README.md (items,
+  `--parts`, the `cpu` fields), tools/gate's README, scheduler.md (which slot, sharing, the hold), config-api.md (the
+  `timing` host field, `list`, `build`, `{item}`, `{tree}`), cli.md (`timing`), user-guide.md §7.5 and §10.5.
+  The field tables of config-api.md are maintained by hand: CTK-029's generator
+  (`scripts/08-config-api-fields.ts --write`) also rewrote unrelated rows (`jobs`, `upTo`, `cores`, the server's
+  `dashboard`) from older doc comments, so its output was reverted and the timing rows edited directly.
+
+Commit **d4a85f2** "CTK-043: elastic timing: a timing request is a build and one item per workload, spread over timing
+slots", pushed to `ctk-043/elastic-timing`.
+
+## Step 4: C1's result — one slot per group
+
+r3772 ended `PASS after 21.3 min`. `~/ctk-uu/results/ctk043-c1-group.md`:
+
+```
+| cell | alone ms (spread) | pair/alone | quad/alone | alone2/alone |
+| kernel/fib clang | 688.8 (1.2 %) | 1.018 | 0.999 | 0.998 |
+| kernel/sieve clang | 266.2 (5.1 %) | 1.118 | 1.165 | 0.973 |
+| kernel/matmul clang | 469.3 (5.0 %) | 1.005 | 1.007 | 1.003 |
+| kernel/nbody clang | 824.9 (0.0 %) | 1.000 | 1.000 | 1.000 |
+| kernel/sha256 clang | 488.6 (0.2 %) | 1.000 | 0.999 | 0.999 |
+| kernel/quicksort clang | 556.6 (0.3 %) | 1.003 | 1.003 | 1.002 |
+| kernel/jacobi2d clang | 513.3 (3.5 %) | 0.991 | 1.002 | 0.987 |
+| kernel/binary_trees clang | 741.9 (26.4 %) | 1.006 | 1.009 | 0.982 |
+| js/fib node | 373.1 (1.5 %) | 1.001 | 1.003 | 0.999 |
+| js/fib ours | 176.2 (2.8 %) | 0.990 | 0.991 | 0.991 |
+| js/strbuild node | 126.7 (9.2 %) | 0.974 | 1.022 | 0.969 |
+| js/strbuild ours | 584.7 (1.4 %) | 0.995 | 1.012 | 1.000 |
+| js/closures node | 77.2 (2.4 %) | 1.003 | 1.015 | 0.976 |
+| js/closures ours | 251.8 (3.1 %) | 0.996 | 1.038 | 0.997 |
+| js/arrays node | 367.5 (2.8 %) | 0.993 | 1.008 | 0.991 |
+| js/arrays ours | 2499.8 (23.6 %) | 0.999 | 1.045 | 1.002 |
+| js/startup node | 35.5 (13.6 %) | 0.983 | 1.099 | 0.953 |
+| js/startup ours | 3.8 (20.8 %) | 1.020 | 0.989 | 0.949 |
+| js/richards node | 187.7 (3.1 %) | 0.996 | 1.035 | 0.986 |
+| js/richards ours | 1774.4 (1.4 %) | 1.001 | 1.000 | 1.003 |
+| js/splay node | 658.4 (15.1 %) | 0.877 | 1.000 | 0.912 |
+| js/splay ours | 1236.3 (20.1 %) | 0.959 | 0.959 | 0.937 |
+largest |ratio - 1|: pair 12.3 %, quad 16.5 %, alone2 (drift) 8.8 %
+other CPUs of CPU 15's group during the run: cpu12 47.0% cpu13 24.3% cpu14 24.2% cpu28 0.4% cpu29 0.4% cpu30 0.4% cpu31 0.3%
+```
+
+Clocks 3775-3795 MHz in every condition. Reading: the cells noisy alone (spread 13-26 %: splay, startup, binary_trees,
+strbuild node) drift by more than 2.7 % between the two alone runs and decide nothing. Among the stable ones, sieve is
+11.8 % slower beside one loop and 16.5 % beside three, while its two alone runs agree within 2.7 %; js/closures ours,
+js/arrays ours and js/richards node are 3.5-4.5 % slower beside three. **Rejected: one slot per group** (design §4, §8
+question 3). The configuration stays `groups: [[15], [11], [7]]`.
+
+## Step 5: the narrowed checkpoint
+
+```
+$ npm run gate -- plan checkpoint --base origin/main
+  changed: tools/bench, tools/bench-js, tools/gate; documents of tools/bench, tools/gate; outside the workspaces .gate.d/01-hosts.ts, .gate.d/50-campaigns.ts, tools/uu/README.md, …
+  request 1: checkpoint worktree: 12 demands, 12 items, about 94 core-minutes; expected about 20 min on idle hosts (configured times)
+    required    test/tools/bench, test/tools/bench-js, test/tools/gate, typecheck/tools/{bench,bench-js,gate}   x64
+    required    bench, bench-js, bench-js-programs                                                              x64, arm64
+```
+
+The brief asks for x86-64 only and the tools' own suites. `bench`, `bench-js` and `bench-js-programs` check the
+benchmarks' checksums against clang's and node's: the change does not touch how a workload is built or what it
+computes (`buildPrograms` keeps its behaviour unless `reuse` is passed, which only `run --no-build` does), and they run
+on both architectures, which `--suites` cannot narrow. Left out; test/tools/bench runs its own small end-to-end check.
+
+```
+$ npm run gate -- checkpoint --base origin/main --suites 'test/tools/gate,test/tools/bench,test/tools/bench-js,typecheck/tools/gate,typecheck/tools/bench,typecheck/tools/bench-js' --detach
+submitted r3796: checkpoint ctk-043/elastic-timing: 34 items, expected about 10 min (measured times)
+```

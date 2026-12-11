@@ -291,7 +291,7 @@ the declaration is *complete* is not checked at load time: an enforced run check
 | `env` | `Record<string, string>` | yes | every job's environment on top of the host's (`~/` expanded there) |
 | `cores` | `string[]` | yes | the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The scheduler's budget is their number, against which it counts each job's charge (CTK-040). On a host that is not `shared`, a job may run on all of them and the kernel spreads it; on a shared host it runs pinned to as many as it is wide, its own while it runs. Either way the cores it was given are its lanes on the dashboard. |
 | `thirdParty` | `string` |  | the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks |
-| `timing` | `{ cpus: number[]; holds?: number }` |  | gated (CTK-029, CTK-042): the CPUs reserved for timed runs (tools/uu/timed.sh), one timed run on each at once: the `timing` resource has as many units. Jobs see them as `CTK_UU_TIMING_CPUS`; timed.sh takes the first whose lock is free (the first CPU's `~/ctk-uu/.timing.lock`, another's `~/ctk-uu/.timing.CPU.lock`), and the executor reads the locks to know a run measures. `holds`: the cores each timed run takes from the host's capacity while it runs (its CPU's L3 group), so `cores` may include the groups; the executor starts jobs outside the groups whose lock is held. Absent: the groups are outside `cores`, held always. Checked: at least one CPU, each once; `holds` a whole number from 1, all the CPUs' together within `cores` |
+| `timing` | `{ groups: number[][]; firm?: number; holds?: number }` |  | gated (CTK-029, CTK-042, CTK-043): the timing CPUs by L3 group, each CPU a **slot**: one timed item measures on it at once. The scheduler gives each timed item a slot; the job sees every timing CPU as `CTK_UU_TIMING_CPUS` and its own as `CTK_UU_TIMING_CPU`, and timed.sh takes that CPU's lock (the first CPU's `~/ctk-uu/.timing.lock`, another's `~/ctk-uu/.timing.CPU.lock`); the executor reads the locks to know a run measures. A group is held while any of its slots is: `holds` cores come off the host's capacity then (so `cores` may include the groups; the executor starts jobs outside the groups whose lock is held). The first `firm` groups (default: all) are taken whenever a timed item is first in the queue, and the host quiets for it; the others are **elastic**: taken only while no other job of the host's architecture waits, nothing memory-heavy runs, the host is not paused, and the hold fits beside its work and the share kept for tests, and not refilled once work waits. Checked: at least one CPU, each once; `firm` from 0 to the groups; `holds` a whole number from 1, every group's together within `cores` |
 | `quietCores` | `number` |  | gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) |
 | `shared` | `boolean` |  | gated: other projects share it, so the cores it may use follow its load (design §6.5) |
 | `node` | `string` |  | gated: the node to run its executor and agents with (default `node` on its PATH) |
@@ -309,7 +309,7 @@ g.host({
   name: 'uu', arch: 'x64', ssh: 'manuel@uu.local', root: '~/ctk-uu', envFile: '~/ctk-uu/env',
   env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
   cores: Array.from({ length: 16 }, (_, c) => `${c},${c + 16}`),
-  thirdParty: '~/ctk-uu/_third_party', timing: { cpus: [15, 11], holds: 4 }, quietCores: 16,
+  thirdParty: '~/ctk-uu/_third_party', timing: { groups: [[15], [11], [7]], firm: 2, holds: 4 }, quietCores: 16,
 });
 g.host({ name: 'bling', arch: 'arm64', ssh: 'manuel@bling.local', root: '~/ctk-arm64',
          env: { CTK_THIRD_PARTY: '~/ctk-arm64/_third_party' }, cores: ['0', '1', '2', '3'],
@@ -463,7 +463,7 @@ inputs, needs, engine) and add their own.
 | `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
 | `workspaces` | `string[]` | yes | the workspaces it reads, and what beyond them (inputs.ts) |
 | `inputs` | `InputDecl` |  |  |
-| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
+| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory), exclusive resources (`board:p4`) and a timing slot (`timing`) it needs |
 | `engine` | `string` |  |  |
 | `argv` | `string[]` |  | its runner, run in the tree's root with GATED_ITEMS; absent: it has none yet, and is planned but not submitted |
 | `maxItems` | `number` |  | at most this many items in one job |
@@ -500,18 +500,24 @@ g.campaign({
 | `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
 | `workspaces` | `string[]` | yes | the workspaces it reads, and what beyond them (inputs.ts) |
 | `inputs` | `InputDecl` |  |  |
-| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
+| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory), exclusive resources (`board:p4`) and a timing slot (`timing`) it needs |
 | `engine` | `string` |  |  |
-| `argv` | `string[]` | yes | the command; `{label}`, `{commit}` and `{work}` (a fresh directory of the job's own, removed when it ends) are replaced, and an element `{args}` becomes the arguments after `--` |
+| `argv` | `string[]` | yes | the measure command, run once per item on a timing slot; `{label}`, `{commit}`, `{tree}` (the request's tree), `{item}` and `{work}` (a fresh directory of the job's own) are replaced, and an element `{args}` becomes the arguments after `--` |
+| `list` | `string[]` |  | run by the client in the worktree before it submits, with the same replacements: its output's lines are the items (absent: `items`) |
+| `build` | `{ argv: string[]; jobs: number; minutes: number; timeout: number }` |  | run once per request before any item, as a job of `jobs` cores on the gate's cores of a host with timing slots, no slot of its own (absent: no build) |
 | `results` | `{ dir: string; files: string[]; to: string }` |  | where its results are on the server's host, and where the client copies them |
 <!-- /fields:timing -->
 
-The `timing` event plans the first timing family. `gate timing --label L -- ARGS…` replaces `{label}` with `L`,
-`{commit}` with the worktree's HEAD (with `+` when it has changes), and the element `{args}` with `ARGS…`. With
-`needs: ['timing']` the job holds the host's `timing` resource, and the scheduler keeps the host quiet beside it. A
-timed run's command is not a suite: it runs in its tree, not enforced. Two timed runs of the same tree may run at once
-(one per timing CPU, CTK-042), so what they build and run goes into `{work}`, never the tree: uu's family passes it to
-`tools/bench/bench.ts` as `--work`. `results.files` may contain `{label}`.
+The `timing` event plans the first timing family as two demands (CTK-043): `FAMILY:build` (one item, `build`, a job of
+`build.jobs` cores that needs `timing-host`: a host with timing slots, no slot) and `FAMILY` itself, whose items are
+what `list` printed, one job per item (`maxItems: 1`), each `after` the build. `gate timing --label L -- ARGS…`
+replaces `{label}` with `L`, `{commit}` with the worktree's HEAD (with `+` when it has changes), `{tree}` with the
+tree's hash (16 digits), and the element `{args}` with `ARGS…`, in `list`, `build.argv` and `argv`; the job replaces
+`{item}` with its item. With `needs: ['timing']` an item holds one of the host's timing slots while it runs (`timing`
+in `g.host`), and the scheduler keeps the host quiet beside it. A timed command is not a suite: it runs in its tree,
+not enforced. The build and the items of one request share what the build made through a directory of the request's
+own (uu's family: `~/ctk-uu/timing/{label}-{tree}`), and several items of one tree may run at once, so nothing goes
+into the tree. `results.files` may contain `{label}`.
 
 ### `g.proposal(def)`: a family nothing runs yet
 
@@ -528,7 +534,7 @@ timed run's command is not a suite: it runs in its tree, not enforced. Two timed
 | `items` | `string[] \| { prefix: string; count: number }` | yes | its items: a list, or `prefix` 1 … `count` (a campaign's seeds) |
 | `workspaces` | `string[]` | yes | the workspaces it reads, and what beyond them (inputs.ts) |
 | `inputs` | `InputDecl` |  |  |
-| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs |
+| `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory), exclusive resources (`board:p4`) and a timing slot (`timing`) it needs |
 | `engine` | `string` |  |  |
 | `why` | `string` | yes |  |
 <!-- /fields:proposal -->

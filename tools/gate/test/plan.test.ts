@@ -121,9 +121,9 @@ test('Csmith once, at pr, on the final tree; none extra at integrate when every 
   assert.equal(campaigns(planFor('campaign', c, { seeds: 2000 }))[0]!.demands[0]!.items.length, 2000);
 });
 
-test('timing: a timed run holding the reserved CPUs, nothing else', () => {
+test('timing: a timed run, its build on a host with timing slots and its items each on a slot, nothing else (CTK-043)', () => {
   const p = planFor('timing', changeFor(['tools/bench/bench.ts']), { arch: 'arm64' });
-  assert.deepEqual(p.requests.map(r => [r.event, r.demands.map(d => `${d.family}@${d.arch}:${d.needs}`)]), [['timing', ['bench/timed@arm64:timing']]]);
+  assert.deepEqual(p.requests.map(r => [r.event, r.demands.map(d => `${d.family}@${d.arch}:${d.needs}`)]), [['timing', ['bench/timed:build@arm64:timing-host', 'bench/timed@arm64:timing']]]);
 });
 
 test('a pr verdict lists every required item: one a runner skipped is error, never a pass (PR #24\'s Doom smoke)', () => {

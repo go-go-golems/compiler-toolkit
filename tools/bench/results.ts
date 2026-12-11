@@ -34,6 +34,9 @@ export interface Cell {
   error?: string;
   /** engine-specific numbers: init_ns, instret, code_bytes, calls_ns of the last round … */
   detail?: Record<string, unknown>;
+  /** a run merged from parts measured apart (combine with `parts`, a timed run in gated's items, CTK-043): the timed CPU
+   * the cell ran on, or null when its samples come from parts on different CPUs (js/startup comes with every part) */
+  cpu?: number | null;
 }
 
 export interface Round {
@@ -44,6 +47,9 @@ export interface Round {
   clock_mhz: number | null;
   /** busy % of the other reserved CPUs during the round, when the run is a timed one */
   interference: Record<string, number> | null;
+  /** a round of one part of a merged run (combine with `parts`): its CPU and its workloads */
+  cpu?: number | null;
+  workloads?: string[];
 }
 
 export interface Machine {
@@ -80,8 +86,9 @@ export interface Results {
     builds: string[];
     engines: string[];
   };
-  /** under tools/uu/timed.sh: the reserved CPU this ran on */
-  timing: { timed: boolean; cpu: number | null };
+  /** under tools/uu/timed.sh: the reserved CPU this ran on; a run merged from parts: every part's CPU (`cpus`), and
+   * `cpu` only when they are one */
+  timing: { timed: boolean; cpu: number | null; cpus?: number[] };
   rounds: Round[];
   cells: Cell[];
 }
@@ -119,12 +126,17 @@ export function withSummary(c: Omit<Cell, 'median' | 'min' | 'max' | 'spread' | 
 
 /** several results files as one: each cell's samples (and rounds) put together, the statistics recomputed; the detail
  * keys named in `perRound` (arrays of one value per round, as tools/bench-js's `run_ns`) are put together too, every
- * other detail is the first file's */
-export function combine(all: Results[], opts: { perRound?: readonly string[] } = {}): Results {
-  if (all.length === 1) return all[0]!;
+ * other detail is the first file's. Without `parts` the files are runs of the same selection, and their rounds add up.
+ * With `parts` (CTK-043) they are parts of one run, the same rounds of different workloads measured apart (a timed run
+ * in gated's items, each on a timing slot): the run has the parts' rounds, each round and each cell says its CPU, and a
+ * cell in several parts (js/startup) has their samples together */
+export function combine(all: Results[], opts: { perRound?: readonly string[]; parts?: boolean } = {}): Results {
+  if (all.length === 1 && !opts.parts) return all[0]!;
+  if (!all.length) throw new Error('combine: no results');
   const cells = new Map<string, Cell>();
   for (const r of all)
-    for (const c of r.cells) {
+    for (const c0 of r.cells) {
+      const c = opts.parts ? { ...c0, cpu: r.timing.cpu } : c0;
       const key = `${c.workload}\t${c.build}\t${c.engine}`;
       const prev = cells.get(key);
       if (!prev) cells.set(key, { ...c, samples: [...c.samples] });
@@ -146,10 +158,25 @@ export function combine(all: Results[], opts: { perRound?: readonly string[] } =
           samples: [...prev.samples, ...c.samples],
           ok: prev.ok && c.ok,
           ...(prev.error || c.error ? { error: prev.error ?? c.error } : {}),
+          ...(opts.parts ? { cpu: prev.cpu === c.cpu ? c.cpu : null } : {}),
         });
       }
     }
   const first = all[0]!;
+  if (opts.parts) {
+    const cpus = uniq(all.map(r => r.timing.cpu).filter((x): x is number => x !== null));
+    const byTime = [...all].sort((a, b) => a.started.localeCompare(b.started));
+    return {
+      ...first,
+      started: byTime[0]!.started,
+      finished: byTime.map(r => r.finished).filter((x): x is string => !!x).sort().pop(),
+      machine: { ...first.machine, ...(byTime.at(-1)!.machine.loadavg_end ? { loadavg_end: byTime.at(-1)!.machine.loadavg_end } : {}) },
+      config: { ...first.config, rounds: Math.max(...all.map(r => r.config.rounds)), workloads: uniq(all.flatMap(r => r.config.workloads)), builds: uniq(all.flatMap(r => r.config.builds)) },
+      timing: { timed: all.every(r => r.timing.timed), cpu: cpus.length === 1 ? cpus[0]! : null, cpus },
+      rounds: byTime.flatMap(r => r.rounds.map(x => ({ ...x, cpu: r.timing.cpu, workloads: r.config.workloads }))),
+      cells: [...cells.values()].map(c => withSummary(c)),
+    };
+  }
   return {
     ...first,
     label: all.map(r => r.label).join(' + '),
@@ -196,8 +223,9 @@ export function renderHeader(r: Results): string[] {
     `governor ${m.scaling_governor ?? '?'}; load ${m.loadavg_start.join(' ')}${m.loadavg_end ? ` → ${m.loadavg_end.join(' ')}` : ''}.`);
   const clocks = r.rounds.map(x => x.clock_mhz).filter((x): x is number => x !== null);
   const busy = r.rounds.flatMap(x => Object.values(x.interference ?? {}));
+  const cpus = r.timing.cpus && r.timing.cpus.length > 1 ? `CPUs ${r.timing.cpus.join(', ')} (each workload on one; its cells' \`cpu\` in the JSON)` : `CPU ${r.timing.cpu}`;
   L.push(r.timing.timed
-    ? `- **Timing:** tools/uu/timed.sh, CPU ${r.timing.cpu}; clock ${clocks.length ? `${Math.min(...clocks)}–${Math.max(...clocks)} MHz` : '?'} over the rounds; ` +
+    ? `- **Timing:** tools/uu/timed.sh, ${cpus}; clock ${clocks.length ? `${Math.min(...clocks)}–${Math.max(...clocks)} MHz` : '?'} over the rounds; ` +
       `other reserved CPUs at most ${busy.length ? Math.max(...busy).toFixed(1) : '?'} % busy.`
     : '- **Timing:** not a timed run (no tools/uu/timed.sh): numbers for a look, not for a comparison.');
   L.push(`- **Tools:** ${Object.entries(r.tools).map(([k, v]) => `${k} ${v}`).join('; ')}.`);

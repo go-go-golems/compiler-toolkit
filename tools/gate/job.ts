@@ -232,7 +232,8 @@ export async function runJob(dirArg: string): Promise<number> {
   // a batched job's runner is one worker; parallelism is its batches at once (CTK-041 design §3)
   const batched = !!(j.batch && suite && !j.coarse && j.items.length > 1);
   const jobs = batched ? 1 : (j.workers ?? suite?.jobs ?? 1);
-  const subIn = (w: string) => (a: string) => a.replaceAll('{work}', w).replaceAll('{thirdParty}', thirdParty).replaceAll('{jobs}', String(jobs));
+  // `{item}`: a command's items (a timed run's measure job has one, CTK-043)
+  const subIn = (w: string) => (a: string) => a.replaceAll('{work}', w).replaceAll('{thirdParty}', thirdParty).replaceAll('{jobs}', String(jobs)).replaceAll('{item}', j.items.join(','));
   const sub = subIn(work);
   const argv = suite ? suite.argv.map(sub) : (j.argv ?? []).map(sub);
   if (!argv.length) return infra('the job names neither a suite nor a command');

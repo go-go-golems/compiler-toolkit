@@ -430,23 +430,39 @@ string formatting) faster natively. Measured in the build with the C benchmarks 
 
 ### 6.2 Design
 
-**D10. Split combined conditions into branch chains before selection**, in `packages/backend/src/common/` as a pass
-on mid that every native pipeline (x86-64, AArch64, RV32) runs after legalize-mid. The rules, for a branch whose
-condition has no other use:
+**D10. Split combined conditions into branch chains before selection**, in `packages/backend/src/common/branches.ts`
+as a pass on mid (`splitBranches`) that every native pipeline runs as its last mid pass before selection: x86-64 and
+AArch64 in `compileMid` after the bounds checks, RV32 at the end of `prepareRv32` (so apps/wasm's RV32 legalization
+engine, which shares that function, interprets the split IR). Earlier, right after legalize-mid, would hand the
+vectorizer and the unroller loop headers in two blocks. The option `splitBranches` (default: `opt`) turns it off for
+comparisons. The rules, for a branch whose condition has no other use:
 
 - `br (and c1 c2) T F` → `br c1 B F`, `B: br c2 T F`;
 - `br (or c1 c2) T F` → `br c1 T B`, `B: br c2 T F`;
-- `br (select a b c) T F`, where a and b are conditions: `br c A B`, `A: br a T F`, `B: br b T F`;
-- applied again to c1 and c2, so chains and nested combinations split fully.
+- `br (select a b c) T F`, where a and b are conditions: `br c A B`, `A: br a T F`, `B: br b T F`; an arm that is a
+  constant (any) is its target directly, and a target left without predecessors is removed (Wasm's `select.0` spec
+  module branches on `select 2 3 x`);
+- `br (eqz x) T F`, where x is one of the three: `br x F T` (built): Wasm's `while (a && b)` exits on the `eqz`, and
+  apps/wasm runs no simplify that would remove it;
+- applied again to the new branches, so chains and nested combinations split fully.
 
-c2 is evaluated in B. That is safe because only the compare moves: its operands are already computed where they are,
-and a compare neither traps nor has an effect. The rule applies only when c1 and c2 are compares or such combinations
-of them, not arbitrary values, which keep the `and`. T's and F's edge arguments are copied to each new edge.
+c2 is evaluated in B. That is safe because only conditions move: c2, and the combinations and compares under it that
+nothing else reads, move from the branch's block into B; their operands are already computed where they are, and a
+compare neither traps nor has an effect. A condition defined in another block stays there (the selectors redo it). The
+rule applies only when c1 and c2 are 0 or 1 (an `and` of other values is not a logical and): compares, `i32.eqz`,
+`i64.eqz`, `ref.is_null`, the overflow predicates, the constants 0 and 1, or such combinations of them. T's and F's
+edge arguments are copied to each new edge. A branch with a hint (nothing sets one today) is left as it is.
 
-B is a new block. A branch that was hot keeps its weight: B is not cold. Layout puts B right after its predecessor.
+B is a new block. A branch that was hot keeps its weight: B is not cold; a cold branch's B is cold. Layout puts B right
+after its predecessor.
+
+*As built* (step 5 of `log/03-track-b-diary.md`, laptop counts): in nbody's profiled program the split leaves 7 518 of
+8 674 branches on a single-use compare of their own block (5 461 of 7 537 before), x86-64's setcc go from 2 485 to 671
+and its instructions from 109 925 to 105 141, AArch64's cset from 2 483 to 677.
 
 **AArch64's redo:** `a64/select.ts`'s `br` takes x86-64's rule (a compare redone at the branch when its value has
-other uses or comes from another block).
+other uses or comes from another block): setcc, setcci and settst (x86-64's REDO without `ovf`, which AArch64
+expands); float compares are redone on neither target.
 
 Wasm keeps the combined form (`br_if` on an `and` is shorter there, and the engine selects).
 
@@ -583,8 +599,10 @@ The user allows any break that makes the design cleaner (2026-12-10). Each build
   keep the root stack above its top zero or valid (the header says so). apps/js's collector is the only user.
 - **mid ops (track A):** `i64.mulh_u`, `i64.mulh_s` added; every backend, the interpreter and `serial.ts` know them.
 - **rtq (track A):** `Div10` and `UMulHigh64` go; `/` by a constant and an extern `MulHigh64` replace them.
-- **backend (track B):** native pipelines split combined branch conditions; machine IR of every native program changes
-  (correctness gated, not bytes).
+- **backend (track B):** native pipelines split combined branch conditions (`splitBranches`, a new CompileOptions and
+  RV32 PrepareOptions field, default on with `opt`); the machine IR of every native program changes (correctness gated,
+  not bytes); compileMid's `times` gains a `branches` stage; AArch64 redoes an integer compare at a branch in another
+  block or beside other uses, as x86-64 does.
 - **tjs (track C):** `check_closure` and guarded `call_direct` are replaced by `call_targets`; `construct_targets` is
   new; `narrow.ts`'s `callTarget` becomes `callTargets`; `NumberTypes.guardedCallees` maps a call to its targets.
   The profile format does not change.

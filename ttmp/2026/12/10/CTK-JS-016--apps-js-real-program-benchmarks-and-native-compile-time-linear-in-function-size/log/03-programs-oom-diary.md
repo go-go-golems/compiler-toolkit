@@ -329,3 +329,20 @@ Wall times (start from `#gate in`, end the log's mtime):
 r3628's bench-js-programs jobs died after 9.2 min (uu) and 7.1 min (bling).
 
 PR #65 opened: https://github.com/go-go-golems/compiler-toolkit/pull/65
+
+## Step 10 — GitHub Actions: the gate's recorded plans
+
+The Actions run on b07ddcf (48844076677) failed in tools/gate's tests:
+
+```
+not ok 125 - the planner's plans are the recorded ones (fixtures/plans.json)
+    the plans differ from fixtures/plans.json in 62 places:
+    #21 checkpoint:
+      - request 1: checkpoint | bench-js @arm64 required cores 2 listed
+      + request 1: checkpoint | bench-js @arm64 required cores 2-4 listed
+      …
+```
+
+The suites' new `upTo` is meant: `npm run -w tools/gate plans:update` (`19 cases, 132 families`). The diff is the
+bench-js and bench-js-programs lines, their two families' definition hashes, and `"upTo": 4`.
+`cd tools/gate && node --test test/plans.test.ts`: `pass 2`, `fail 0`. Committed with the fixture.

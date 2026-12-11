@@ -219,6 +219,8 @@ function calleesFirst(fns: AnyFn[], byName: Map<string, AnyFn>): { order: AnyFn[
 }
 
 /** Inline the hot calls of a program's tjs (see the file's header). */
+/** Inline the hot calls of every function (see the file's header). `entered`: how often training entered a function,
+ * when calls into functions entered fewer than HOT times are to stay calls (an engine that tiers up on entry alone) */
 export function inlineHotCalls(tjs: ModuleOf<TjsIR>, opts: { maxCallee?: number; maxCumulative?: number; entered?: (fn: string) => number } = {}): InlineStats {
   copies = 0;
   const maxCallee = opts.maxCallee ?? MAX_CALLEE;

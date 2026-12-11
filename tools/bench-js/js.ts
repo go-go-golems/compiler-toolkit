@@ -240,13 +240,15 @@ export function buildJs(work: string, names: readonly string[], builds: readonly
     for (const { size, builds: bs } of sizes.values()) {
       const cap = captureWorkload(work, w, size);
       const done: string[] = [`captured in ${cap.ms} ms`];
-      for (const withProfile of [false, true]) {
-        const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign');
+      // one compile per kind: unprofiled (native and Wasm alike), profiled for native, profiled for Wasm (whose engine
+      // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4)
+      for (const [withProfile, wasm] of [[false, null], [true, false], [true, true]] as const) {
+        const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
         if (!these.length) continue;
         const t1 = performance.now();
         const { module, skipped } = translate(importProgram(cap.listing, cap.source));
         if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
-        const p = compileWhole(module, withProfile && profile ? { profile } : {});
+        const p = compileWhole(module, withProfile && profile ? { profile, tierUpOnEntry: !!wasm } : {});
         const whole = performance.now() - t1;
         if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
         for (const b of these) {
@@ -264,7 +266,7 @@ export function buildJs(work: string, names: readonly string[], builds: readonly
           const rec: CompileRecord = { ms: rounded({ compileWhole: whole, ...times }), bytes };
           writeFileSync(compileRecord(work, name, b, size), JSON.stringify(rec));
         }
-        done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}` : ''} in ${Math.round(performance.now() - t1)} ms (${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''})`);
+        done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''} in ${Math.round(performance.now() - t1)} ms (${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''})`);
       }
       log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
     }

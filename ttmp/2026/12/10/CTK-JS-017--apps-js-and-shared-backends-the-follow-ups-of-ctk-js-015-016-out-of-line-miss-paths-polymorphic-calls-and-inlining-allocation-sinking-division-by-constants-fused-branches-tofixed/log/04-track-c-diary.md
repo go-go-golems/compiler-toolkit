@@ -379,3 +379,20 @@ analysis. Reverted (`git checkout apps/js/src/inline.ts`); the design doc's D4 s
 The coordinator: bench-js-programs runs out of memory on origin/main itself (r3628), and a separate agent fixes it on
 main. My 16 GB heap commit (5bf8f5d) touched the same shared files: reverted in 1c65722, `.gate.d` equals main again.
 r3715's test/tools/gate failure (checks-off/test/plans.test.ts) came from that change.
+
+## Step 13 — the caller rule for Wasm only (`tierUpOnEntry`)
+
+The caller rule of step 9 applied to every build cost the native one most of D4 and D7: with it, props inlined nothing
+("caller entered rarely" 6: its loop is in `run`, entered once) and made no object virtual (0 of 3); polycalls
+inlined 2 calls (18 refused), virtual.js 0 (10 refused, 5 of 13 objects virtual). uu's final kernels (r3729, on
+5bf8f5d, the rule everywhere) show it: props's native profiled build 7671 → 7214 ms (0.94; 0.82 before the rule).
+guards.test.ts's D4 and D7 assertions (no hot call left in sumOne…, no allocation left in sumVec…) do not hold with
+the rule everywhere; r3715 runs on that tree, so its verdict is superseded by one on the final tree.
+
+The rule is a property of the engine: `WholeOptions.tierUpOnEntry` (and speculateWhole's option), set for Wasm. The
+CLI sets it for `--engine wasm`; tools/bench-js compiles a profiled program twice, once for native and once for Wasm
+(`compiled whole with the profile of … for Wasm`), instead of one compile for both. Native keeps every inlining.
+
+Correction to earlier steps: `npm run js -- run … --whole` runs on the Wasm engine by default (cli.ts: `--engine`
+defaults to wasm). The runs recorded above as "natively" (sched, props, polycalls, virtual.js with and without
+`--bail`) ran on Wasm; the guarded tests are the native runs.

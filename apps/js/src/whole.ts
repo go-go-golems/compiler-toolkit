@@ -114,7 +114,7 @@ const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new 
  * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean } = {}): WholeSpeculation {
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean } = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const ics = opts.ics ?? true;
   const first = translateAll(module, UNTYPED, profile, UNTYPED, ics);
@@ -126,7 +126,10 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTargets: narrowing.callTargets, hotCall: narrowing.hotCall }) : T0;
   const spec = translateAll(module, T0, profile, T1, ics);
   // the hot calls inlined (CTK-JS-017 D4)
-  const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs, { entered: fn => spec.profile?.of.get(fn)?.invocations ?? 0 }) : null;
+  // an engine that tiers a function up only on entry (V8's Wasm: no on-stack replacement) gets no inlining into a
+  // function entered rarely: its loop would stay at the first tier with the callees' code in it (CTK-JS-017 D4)
+  const entered = opts.tierUpOnEntry ? (fn: string) => spec.profile?.of.get(fn)?.invocations ?? 0 : undefined;
+  const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs, { entered }) : null;
   // the new objects that do not escape made virtual (CTK-JS-017 D7)
   const virtual = T1 !== T0 ? virtualizeAll(spec.tjs) : null;
   return { ...spec, dynamicKeys, inlined, virtual };
@@ -909,6 +912,9 @@ export interface WholeOptions {
   keepBuiltins?: boolean;
   /** property access through inline caches (CTK-JS-007; default true): false gives the generic builtins alone */
   ics?: boolean;
+  /** the engine tiers a function up only when it is entered (V8's Wasm, which has no on-stack replacement): no hot call
+   * is inlined into a function training entered fewer than HOT times (CTK-JS-017 D4; default false, the native build) */
+  tierUpOnEntry?: boolean;
 }
 
 /** a guard of a compiled program (WholeProgram.guards): its site and its op */
@@ -951,7 +957,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics });
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;

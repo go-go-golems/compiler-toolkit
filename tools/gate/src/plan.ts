@@ -226,7 +226,9 @@ export function plan(o: PlanOptions): Plan {
     if (kept(f) && b) {
       const total = b.minutes * MIN;
       const fixedMs = Math.min(total * 0.15, 8_000);
-      demands.push({ family: `${f.name}:build`, variant: f.variant, arch, items: ['build'], inputs, strength: 'required', cores: b.jobs, fixedMs, perItemMs: total - fixedMs, timeoutMs: b.timeout * MIN, needs: [TIMING_HOST], label: 'build', why: `${why}: its build` });
+      // the family's run (where the gate is in the tree): the executor runs no job without one
+      const run = cat.run(f);
+      demands.push({ family: `${f.name}:build`, variant: f.variant, arch, items: ['build'], inputs, strength: 'required', cores: b.jobs, fixedMs, perItemMs: total - fixedMs, timeoutMs: b.timeout * MIN, needs: [TIMING_HOST], label: 'build', ...(run ? { run } : {}), why: `${why}: its build` });
     }
     if (kept(f)) demands.push({ ...cat.demand(f, arch, { inputs, maxItems: 1, ...(b ? { after: ['build'] } : {}) }), why });
   }

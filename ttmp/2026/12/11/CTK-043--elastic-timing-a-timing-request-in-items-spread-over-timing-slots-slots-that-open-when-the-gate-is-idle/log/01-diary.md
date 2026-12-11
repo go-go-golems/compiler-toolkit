@@ -349,3 +349,48 @@ when a new server starts within its 30-second grace (`Hostd.start()` reads every
 saw the old executors exit on their own), so a redeploy would lose no job. I tried `server down` and `server up`
 then; the attempt was refused by the session's permission check as a destructive action while other agents' requests
 ran. The deployment now waits until `status --all` shows no active request.
+
+## Step 8: the deployment (13:40 local) and the build demand without a run
+
+At 13:40 `status --all` showed no active request and `hosts` 0 charged cores on uu. Then:
+
+```
+$ npm run gate -- server down
+stopped the server (pid 3411944); its state is in ~/ctk-uu/gated/state
+$ npm run gate -- server up
+uu: the code and deploy.json (config 6ee220098474adb9) are in ~/ctk-uu/gated/app
+gate: copying the server's code to bling failed: ssh: Could not resolve hostname bling.local: Name or service not known
+rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+```
+
+bling.local did not resolve, from the laptop (`avahi-resolve -n bling.local`: `Timeout reached`) nor from uu. `server up`
+copies to every host before it starts the server, so it stopped there, with the server down. A second `server up`
+failed the same way. To bring the gate back I started the server on uu with the command `server up` runs (deploy.ts),
+from the code it had copied to uu:
+
+```
+$ ssh manuel@uu.local '. ~/ctk-uu/env && cd ~/ctk-uu/gated/app && (setsid nohup node tools/gate/src/server.ts --socket /home/manuel/ctk-uu/gated/gated.sock --state ~/ctk-uu/gated/state --deploy deploy.json --lock ~/ctk-uu/gated/server.lock --pidfile ~/ctk-uu/gated/server.pid --http 127.0.0.1:8731 >> ~/ctk-uu/gated/server.log 2>&1 < /dev/null &) && sleep 4 && tail -n 8 ~/ctk-uu/gated/server.log'
+2026-12-11T18:42:12.450Z restored 137 requests and 2959 jobs from /home/manuel/ctk-uu/gated/state/scheduler.json
+2026-12-11T18:42:13.463Z gated: listening on /home/manuel/ctk-uu/gated/gated.sock (pid 2395355, gate code 783920a009b1)
+2026-12-11T18:42:13.660Z uu: executor ready (0 job directories, 0 still ours)
+```
+
+The server retries bling's executor over ssh every 10-40 s (`bling executor exited 255; starting it again in 40 s`).
+bling's `gated/app` still holds the previous code; when bling is back, its executor starts from that copy until the
+code is copied there (bling has no timing slots, and the executor's protocol did not change, so it runs jobs as
+before).
+
+**The first elastic request failed at once.** `tools/bench/uu.sh ctk043-demo --workloads kernels,programs --builds
+clang,ours,ctkc --rounds 3` listed 21 items and submitted r3823; the build job never ran:
+
+```
+retry  j3824 bench/timed:build @x64 did not run on uu (the job carries no run (the gate in the tree, its suite as configured): a client from before .gate.d/); queued again as j3846
+drain  uu takes no jobs for 2.0 min: 3 infrastructure failures in a row (…)
+```
+
+The planner gave the build demand no `run` (`cat.run(f)`, where the gate is in the tree); the server refuses a job
+without one, as an infrastructure failure, and three of them drained uu for 2 minutes. The gate was otherwise idle (no
+other request), so no one else waited. I cancelled r3823 (`CANCELLED after 1.5 min`). The fix is in the planner, which
+runs in the client, so the deployed server needs no new code for it; the planner test now asserts that both demands
+carry the family's run (it fails without the fix: 15 pass, 1 fail). The scheduler tests drive `Scheduler` directly and
+never went through the server's start, which is how this got past them.

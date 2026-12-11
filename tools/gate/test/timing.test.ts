@@ -256,6 +256,8 @@ test("timing: the planner makes a timing request its family's build and its item
     [`${f.name}:build`, 'build', undefined, undefined, [TIMING_HOST]],
     [f.name, undefined, ['build'], 1, [TIMING]],
   ]);
+  // each carries the family's run: the server starts no job without one (the first deployment's build failed so)
+  assert.ok(cat.tool && p.requests[0]!.demands.every(dm => dm.run?.tool === cat.tool), 'every demand says where the gate is in the tree');
 });
 
 test("timing: the client lists a request's items with its family's lister, in the worktree", () => {

@@ -240,3 +240,64 @@ EXIT 0
 
 The gate runs all of them with their outputs; packages/backend's tests join the narrowed checkpoint since its source
 changed.
+
+## Step 7 — commits and the checkpoint
+
+Commits 41ccdd3 (backend: push a function's assembly lines one at a time) and ef168a1 (bench-js: a process per
+workload, keeping only what the builds read), pushed to `ctk-js-016/programs-oom`.
+
+```
+npm run gate -- checkpoint --base origin/main --suites bench-js-programs,test/tools/bench-js,test/packages/backend --detach
+uu: copied 3346 files of tree 16fea36948798078 in 10.1 s
+gate: bling unreachable: ssh: Could not resolve hostname bling.local: Name or service not known
+```
+
+The laptop resolves no `.local` name for bling today (`resolvectl query bling.local`: "No appropriate name servers or
+networks for name found"); bling answers by its tailscale name (`ssh manuel@bling hostname`: `bling`). A scratch `ssh`
+on PATH for this command only (`$S/sshwrap/ssh`: `manuel@bling.local` → `manuel@bling`, and rsync's bare
+`bling.local` → `bling`), no configuration changed. The first try matched only `user@host` and rsync died
+(`Error: write EPIPE`); with both forms:
+
+```
+PATH=$S/sshwrap:$PATH npm run gate -- checkpoint --base origin/main --suites bench-js-programs,test/tools/bench-js,test/packages/backend --detach
+bling: copied 3346 files of tree 16fea36948798078 in 52.2 s
+submitted r3806: checkpoint ctk-js-016/programs-oom: 187 items, expected about 15 min (measured times)
+```
+
+test/packages/backend joins the two suites of the brief, its source having changed; test/apps/js is left out (the
+plan says so): its change is a parameter type (`BuildInput`), and `npm run check` in apps/js passed (tsc).
+
+## Step 8 — r3806, and the coordinator's second input: elastic builds
+
+```
+PASS  checkpoint ctk-js-016/programs-oom (r3806) on tree 16fea36948798078 after 22:19: 187 items, 187 run, 0 shared, 0 already proven
+pass  test/packages/backend @x64           uu        checks-on 15, checks-off 15
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11
+```
+
+The jobs' wall times (the `#gate in` line's start, the log's mtime): j3809 (x64, uu) 17:49:02 → 18:07:09, 18.1 min
+(uu busy with other agents' jobs); j3810 (arm64, bling) 17:44:52 → 17:57:24, 12.5 min. r3628's died at 9.2 min (x64)
+and 7.1 min (arm64), out of memory.
+
+The coordinator, mid-task (the user asked why j3810 used one core on bling): make the suite elastic like the workspace
+tests — `bench.ts check --jobs N` running up to N children at once, the suite passing `--jobs {jobs}` with `upTo` and a
+least `jobs` that keeps today's behaviour; a child's heap limit times N must fit the host's free memory (uu about 42 GB,
+bling about 80 GB); the same for bench-js (the kernels) if it is the same code path; one more narrowed checkpoint
+`--suites bench-js-programs,bench-js,test/tools/bench-js` after r3806's verdict, its wall time against j3810's.
+
+tools/gate/docs/scheduler.md: memory is planned from the family's measured peak RSS per worker (1.1 × the largest of
+its last five jobs), and a suite without `batch` is sized at its start (`{jobs}`), with extras only once measured.
+`batch` does not fit: a batch is a set of items (`<build>/<workload>`) and the eight builds of a workload share its
+capture and compiles. So:
+
+- `buildJs` is async: a pool of `jobs` workers takes the workloads in order, each a child process (spawn); failures
+  are collected and reported together after the others finish.
+- `bench.ts`: `--jobs N` (default 1) for `build`, `run` and `check`; the runs stay one at a time.
+- `.gate.d/45-bench-js-programs.ts` and `35-suites-bench.ts` (bench-js: the same `buildJs`): `--jobs {jobs}`,
+  `jobs: 2` (two builds at once: today's two cores, used), `upTo: 4`: 4 × 8 GB = 32 GB, inside uu's 42 GB and bling's
+  80 GB free. Not `memoryHeavy` (it would wait behind every timed run on uu); the scheduler's memory plan, from the
+  measured RSS, covers the rest.
+
+`cd tools/bench-js && npm test` (its fib check now with `jobs: 2`): `pass 6`, `fail 0`.

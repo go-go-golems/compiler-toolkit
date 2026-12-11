@@ -24,7 +24,7 @@
 // js/<name>-<tag>.pgo.{wasm,so} (the profiled builds), <build file>.compile.json (what each compile took, CTK-JS-016),
 // js/<name>-<train tag>.profile.json and .profile.txt (a training run's profile), js/native/ (the WASI host).
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -276,18 +276,29 @@ export const BUILD_HEAP_MB = 8192;
  * for ours and ours-wasm the program compiled whole (a shared object, a Wasm module), with what each compile took.
  * Always built anew: the compiler may have changed since. Each workload is built in a process of its own
  * (buildWorkload, with a BUILD_HEAP_MB heap), so that one program's build starts from nothing and gives everything
- * back; its lines go to standard error.
+ * back; its lines go to standard error. `jobs` (default 1) of them run at once, the workloads in their order: at most
+ * `jobs` × BUILD_HEAP_MB of heap.
  */
-export function buildJs(work: string, names: readonly string[], builds: readonly string[], check: boolean, opts: { trainN?: number } = {}): Record<string, string> {
+export async function buildJs(work: string, names: readonly string[], builds: readonly string[], check: boolean, opts: { trainN?: number; jobs?: number } = {}): Promise<Record<string, string>> {
   node22(true);
   mkdirSync(join(work, 'js'), { recursive: true });
   const host = builds.some(b => JS_BUILDS[b]?.runner === 'native') ? buildWasiHost(nativeDir(work)) : null;
-  for (const name of names) {
-    const job: BuildJob = { work, name, builds: [...builds], check, ...(opts.trainN !== undefined ? { trainN: opts.trainN } : {}) };
-    const r = spawnSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', `--max-old-space-size=${BUILD_HEAP_MB}`, fileURLToPath(import.meta.url), JSON.stringify(job)], { stdio: ['ignore', 'inherit', 'inherit'] });
-    if (r.error) throw r.error;
-    if (r.status !== 0) throw new Error(`js/${name}: its build failed (${r.signal ?? `exit ${r.status}`}; its error is above)`);
-  }
+  const queue = [...names];
+  const failed: string[] = [];
+  const worker = async (): Promise<void> => {
+    for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      const job: BuildJob = { work, name, builds: [...builds], check, ...(opts.trainN !== undefined ? { trainN: opts.trainN } : {}) };
+      const argv = ['--conditions=ctk-source', '--stack-size=4000', `--max-old-space-size=${BUILD_HEAP_MB}`, fileURLToPath(import.meta.url), JSON.stringify(job)];
+      const end = await new Promise<string | null>(res => {
+        const c = spawn(process.execPath, argv, { stdio: ['ignore', 'inherit', 'inherit'] });
+        c.on('error', e => res(e.message));
+        c.on('close', (code, signal) => res(code === 0 ? null : (signal ?? `exit ${code}`)));
+      });
+      if (end !== null) failed.push(`js/${name} (${end})`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(opts.jobs ?? 1, names.length)) }, worker));
+  if (failed.length) throw new Error(`the builds of ${failed.join(', ')} failed (their errors are above)`);
   return { ...jsTools(), ...(host ? { 'ctkc-wasi': host } : {}) };
 }
 

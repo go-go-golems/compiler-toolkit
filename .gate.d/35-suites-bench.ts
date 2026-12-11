@@ -30,15 +30,18 @@ const benchSuite: Suite = {
  * node's (17 workloads per build). The real programs (CTK-JS-016) are bench-js-programs'. Not `bench/js`: a `bench`
  * pattern would take it at `test` too; it runs from `checkpoint` on (90-events.ts) */
 const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm'];
+// elastic as bench-js-programs (45-bench-js-programs.ts): `{jobs}` kernels built at once, each in a process with an
+// 8 GB heap; `upTo` 4 keeps 32 GB inside uu's and bling's free memory
 const benchJsSuite: Suite = {
   name: 'bench-js',
   what: "tools/bench-js check: every JS kernel build's output against node 22.23.5's",
   cwd: '.',
-  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'kernels', '--work', '{work}'],
+  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'kernels', '--jobs', '{jobs}', '--work', '{work}'],
   list: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'kernels', '--list-items'],
   report: 'records',
   arch: ['x64', 'arm64'],
   jobs: 2,
+  upTo: 4,
   minutes: 1,
   timeout: 20,
   workspaces: ['tools/bench-js'],

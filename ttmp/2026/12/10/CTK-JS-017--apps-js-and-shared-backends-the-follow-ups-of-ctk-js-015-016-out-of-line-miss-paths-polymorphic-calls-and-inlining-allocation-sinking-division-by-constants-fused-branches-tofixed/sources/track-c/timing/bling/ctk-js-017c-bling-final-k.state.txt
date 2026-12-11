@@ -1,0 +1,3 @@
+node22 v22.23.5, v8_enable_maglev=0; runner node v26.8.1
+before: load 1.17 2.73 2.29; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-11T11:38:51-05:00
+after: load 1.23 1.68 1.93; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-11T11:45:03-05:00; exit 0

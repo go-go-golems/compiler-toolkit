@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, HostRuntime, ProfileError, adversarialProfile, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
 import type { Kind, Profile, SlotFeedback } from '../src/index.ts';
+import { simplify } from '../src/inline.ts';
 import { NO_CAPTURE, fixture } from './corpus.ts';
 import { rng } from './rng.ts';
 import type { Rng } from './rng.ts';
@@ -229,7 +230,11 @@ test('speculateWhole finds each function\'s entry by key; a stale entry goes unu
   const s = speculateWhole(module, { profile: stale });
   assert.deepEqual([s.profile!.unprofiled, s.profile!.unused], [['square'], ['square#000000000000']]);
   const fn = (w: ReturnType<typeof speculateWhole>, name: string) => String(w.tjs.fns.find(f => f.name === name));
-  assert.equal(fn(s, 'square'), fn(speculateWhole(module), 'square'));
+  // as without a profile, up to the dead code a profiled compile's simplify drops in every function (an unused
+  // FunctionContext: CTK-JS-017 D4, inline.ts)
+  const plain = speculateWhole(module);
+  simplify(plain.tjs.fns.find(f => f.name === 'square')!);
+  assert.equal(fn(s, 'square'), fn(plain, 'square'));
   // the rest of the profile is used: main's guards (square's product and squares' remainder of it stay doubles with
   // or without a profile: an int32 pays only where a bitwise op, a remainder or a keyed access uses it, narrow.ts)
   assert.notEqual(fn(s, 'main'), fn(speculateWhole(module), 'main'));

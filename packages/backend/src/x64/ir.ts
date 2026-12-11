@@ -119,6 +119,9 @@ export const OPS: Record<string, OpDesc> = {
     early: true,
     effect: true,
   },
+  // the high 64 bits of a 128-bit product (mid's i64.mulh_u, i64.mulh_s): one operand in rax (arg 0, precolored), the
+  // result in rdx (precolored); mul or imul with one operand, rdx:rax = rax · b
+  mulh: { args: 2, attrs: { signed: 'bool' }, cls: 'g', clobbers: ['rax'], early: true },
   // compares as values
   setcc: { args: 2, attrs: { w: 'int', cc: 'str' }, cls: 'g' },
   setcci: { args: 1, attrs: { w: 'int', cc: 'str', imm: 'int' }, cls: 'g' },

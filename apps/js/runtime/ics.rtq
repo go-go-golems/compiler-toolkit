@@ -542,3 +542,20 @@ transitioning builtin LoadGlobalInsideTypeofICMiss(key: String, vector: FixedArr
   UpdateGlobalIC(key, vector, at);
   return JSLoadGlobalInsideTypeof(key);
 }
+
+// ---------------------------------------------------------------- virtual objects (CTK-JS-017 D7)
+// whether an assignment of key to a new object of map m adds a plain own data property (no setter or read-only property
+// of key on m's prototype chain, ChainAllowsAddition; an extensible map); if so, the guard's entry at `at` says so for m
+// until the epoch changes (word 0 the map, word 3 the epoch). Compiled code calls it when the entry does not hold for m:
+// an object made virtual (its fields SSA values) relies on it for every key it adds by assignment (whole.ts
+// addition_guard)
+builtin CheckAddition(m: Map, key: Name, vector: FixedArray, at: int32): bool {
+  if (!MapIsExtensible(m) || MapIsDictionary(m)) {
+    return false;
+  }
+  if (MarkChain(m.prototype) && ChainAllowsAddition(m.prototype, key)) {
+    SetICEntry(vector, at, 1, m, SmiTag(0), UndefinedConstant(), PrototypeEpoch());
+    return true;
+  }
+  return false;
+}

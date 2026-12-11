@@ -1,0 +1,13 @@
+host,arch,workload,kind,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok
+uu,x64,js/startup,kernel,node,0,30.004,28.833,30.274,3.655,,false,30.004,,,false,true
+uu,x64,js/startup,kernel,node-sparkplug,0,33.739,33.014,36.032,8.871,,false,33.739,,,false,true
+uu,x64,js/startup,kernel,ours,0,2.986,2.893,3.652,,,false,2.986,,,true,true
+uu,x64,js/startup,kernel,ours-pgo,0,2.522,2.481,3.141,,,false,2.522,,,true,true
+uu,x64,js/startup,kernel,ours-wasm,0,36.042,34.268,36.509,4.66,,false,36.042,,,false,true
+uu,x64,js/startup,kernel,ours-pgo-wasm,0,34.886,34.572,38.602,4.463,,false,34.886,,,true,true
+uu,x64,js/react-ssr,program,node,200,353.679,348.623,366.479,322.966,319.311,false,30.004,0.2429,1,false,true
+uu,x64,js/react-ssr,program,node-sparkplug,200,1355.817,1333.053,1381.632,1323.32,1314.449,false,33.739,1,4.1165,false,true
+uu,x64,js/react-ssr,program,ours,200,8606.546,8596.617,8612.577,,8603.56,false,2.986,6.5454,26.9442,false,true
+uu,x64,js/react-ssr,program,ours-pgo,200,2966.983,2959.16,2991.185,,2964.461,false,2.522,2.2553,9.2839,false,true
+uu,x64,js/react-ssr,program,ours-wasm,200,14895.599,13274.908,15291.557,14842.082,14837.422,false,36.042,11.2879,46.467,true,true
+uu,x64,js/react-ssr,program,ours-pgo-wasm,200,4606.921,4544.645,4713.254,4552.122,4547.659,false,34.886,3.4597,14.2421,false,true

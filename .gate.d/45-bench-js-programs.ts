@@ -4,6 +4,10 @@
 // programs`, every JS build of every program at its check size against node 22.23.5's output. A suite of its own
 // because its compiles are the longest of the JS suites (React's, acorn's, crypto's); from `checkpoint` on, as
 // bench-js. Its timeout was cut from 120 to 60 minutes once the native compile became linear in function size.
+// Elastic (`jobs` to `upTo`, `{jobs}`): bench.ts builds `{jobs}` programs at once, each in a process with an 8 GB heap
+// (tools/bench-js/js.ts's BUILD_HEAP_MB); `upTo` 4 keeps that ceiling, 32 GB, inside the free memory of uu (about
+// 42 GB) and bling (about 80 GB). One program's build has reached 4 GB of heap (CTK-JS-017's inlining, before the
+// build kept only what it reads), about 6 GB of RSS
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,11 +23,12 @@ const suite: Suite = {
   name: 'bench-js-programs',
   what: "tools/bench-js check --workloads programs: every JS build of every real program against node 22.23.5's output",
   cwd: '.',
-  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'programs', '--work', '{work}'],
+  argv: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'programs', '--jobs', '{jobs}', '--work', '{work}'],
   list: [...NODE, 'tools/bench-js/bench.ts', 'check', '--workloads', 'programs', '--list-items'],
   report: 'records',
   arch: ['x64', 'arm64'],
   jobs: 2,
+  upTo: 4,
   minutes: 20,
   timeout: 60,
   workspaces: ['tools/bench-js'],

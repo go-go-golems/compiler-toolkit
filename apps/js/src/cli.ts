@@ -152,14 +152,15 @@ if (cmd === 'bytecode') {
     console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
   } else if (cmd === 'run' && flag('--whole')) {
     const counting = flag('--count-bailouts');
-    const p = compileWhole(module, { gc: gcOptions(), ...profileOpt(), countBailouts: counting });
+    const engine = (value('--engine') ?? 'wasm') as WholeEngine;
+    const p = compileWhole(module, { gc: gcOptions(), ...profileOpt(), countBailouts: counting, tierUpOnEntry: engine === 'wasm' });
     if (flag('--stats')) {
       if (p.profile) console.error(describeMatch(p.profile));
       console.error(`compiled whole: ${p.compiled.length} functions; refused ${p.rejected.size}; closures of functions without IR ${p.withoutIR.length}`);
       for (const [f, why] of p.rejected) console.error(`  refused ${f}: ${why}`);
       for (const f of p.withoutIR) console.error(`  without IR: ${f}`);
     }
-    const r = runWhole(p, (value('--engine') ?? 'wasm') as WholeEngine);
+    const r = runWhole(p, engine);
     process.stdout.write(r.stdout);
     if (counting) {
       // S7: the failed guards, as a profile's bailouts; with -o, the profile compiled with and them, merged

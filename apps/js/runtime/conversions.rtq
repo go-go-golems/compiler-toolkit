@@ -28,27 +28,9 @@ extern macro DecimalLeftCheats(): ByteArray;
 extern macro DecimalScratch(): ByteArray;
 
 // ---------------------------------------------------------------- 64-bit helpers
-// the high 64 bits of the 128-bit product a × b, from four 32 × 32 → 64-bit products
-macro UMulHigh64(a: uint64, b: uint64): uint64 {
-  const aLo: uint64 = a & 4294967295;
-  const aHi: uint64 = a >> 32;
-  const bLo: uint64 = b & 4294967295;
-  const bHi: uint64 = b >> 32;
-  const b00: uint64 = aLo * bLo;
-  const b01: uint64 = aLo * bHi;
-  const b10: uint64 = aHi * bLo;
-  const b11: uint64 = aHi * bHi;
-  const mid1: uint64 = b10 + (b00 >> 32);
-  const mid2: uint64 = b01 + (mid1 & 4294967295);
-  return b11 + (mid1 >> 32) + (mid2 >> 32);
-}
-
-// x / 10 for every uint64, without a division (CTK-JS-015 design-doc/01 §6.3): the high half of x × 0xCCCCCCCCCCCCCCCD,
-// shifted right by 3 (Ryu's reference form where division is slow)
-macro Div10(x: uint64): uint64 {
-  const m: uint64 = 3435973836;
-  return UMulHigh64(x, (m << 32) | 3435973837) >> 3;
-}
+// the high 64 bits of the 128-bit product a × b: mid's i64.mulh_u (a high multiply natively, four 32 × 32 products on
+// Wasm; CTK-JS-017 design-doc/01 §5.2). A division by a constant is written as one (x / 10): mid's simplify multiplies.
+extern macro MulHigh64(uint64, uint64): uint64;
 
 // the low 32 bits of a uint64, as an int32 (its own binding rather than TruncateInt64ToInt32(Signed(x)): the lowering's
 // check of an extern's result type reads the type of the value an identity binding such as Signed returns, which
@@ -101,8 +83,8 @@ macro RyuMultipleOfPowerOf2(value: uint64, p: int32): bool {
 // (m × mul) >> j for the 128-bit mul = mulHi:mulLo, 64 < j < 128 (m has at most 55 bits)
 macro RyuMulShift64(m: uint64, mulLo: uint64, mulHi: uint64, j: int32): uint64 {
   const low1: uint64 = m * mulHi;
-  let high1: uint64 = UMulHigh64(m, mulHi);
-  const high0: uint64 = UMulHigh64(m, mulLo);
+  let high1: uint64 = MulHigh64(m, mulHi);
+  const high0: uint64 = MulHigh64(m, mulLo);
   const sum: uint64 = high0 + low1;
   if (sum < high0) {
     high1 = high1 + 1;
@@ -210,10 +192,10 @@ macro RyuShortest(ieeeMantissa: uint64, ieeeExponent: int32): never labels Done(
   let lastRemovedDigit: uint64 = 0;
   let output: uint64 = 0;
   if (vmIsTrailingZeros || vrIsTrailingZeros) {
-    let vpDiv: uint64 = Div10(vp);
-    let vmDiv: uint64 = Div10(vm);
+    let vpDiv: uint64 = vp / 10;
+    let vmDiv: uint64 = vm / 10;
     while (vpDiv > vmDiv) {
-      const vrDiv: uint64 = Div10(vr);
+      const vrDiv: uint64 = vr / 10;
       vmIsTrailingZeros = vmIsTrailingZeros && vm - 10 * vmDiv == 0;
       vrIsTrailingZeros = vrIsTrailingZeros && lastRemovedDigit == 0;
       lastRemovedDigit = vr - 10 * vrDiv;
@@ -221,19 +203,19 @@ macro RyuShortest(ieeeMantissa: uint64, ieeeExponent: int32): never labels Done(
       vp = vpDiv;
       vm = vmDiv;
       removed = removed + 1;
-      vpDiv = Div10(vp);
-      vmDiv = Div10(vm);
+      vpDiv = vp / 10;
+      vmDiv = vm / 10;
     }
     if (vmIsTrailingZeros) {
       while (vm - 10 * vmDiv == 0) {
-        const vrDiv: uint64 = Div10(vr);
+        const vrDiv: uint64 = vr / 10;
         vrIsTrailingZeros = vrIsTrailingZeros && lastRemovedDigit == 0;
         lastRemovedDigit = vr - 10 * vrDiv;
         vr = vrDiv;
-        vp = Div10(vp);
+        vp = vp / 10;
         vm = vmDiv;
         removed = removed + 1;
-        vmDiv = Div10(vm);
+        vmDiv = vm / 10;
       }
     }
     if (vrIsTrailingZeros && lastRemovedDigit == 5 && vr % 2 == 0) {
@@ -246,17 +228,17 @@ macro RyuShortest(ieeeMantissa: uint64, ieeeExponent: int32): never labels Done(
     }
   } else {
     let roundUp: bool = false;
-    let vpDiv: uint64 = Div10(vp);
-    let vmDiv: uint64 = Div10(vm);
+    let vpDiv: uint64 = vp / 10;
+    let vmDiv: uint64 = vm / 10;
     while (vpDiv > vmDiv) {
-      const vrDiv: uint64 = Div10(vr);
+      const vrDiv: uint64 = vr / 10;
       roundUp = vr - 10 * vrDiv >= 5;
       vr = vrDiv;
       vp = vpDiv;
       vm = vmDiv;
       removed = removed + 1;
-      vpDiv = Div10(vp);
-      vmDiv = Div10(vm);
+      vpDiv = vp / 10;
+      vmDiv = vm / 10;
     }
     output = vr;
     if (vr == vm || roundUp) {
@@ -272,29 +254,27 @@ macro WriteDecimalDigits(s: SeqOneByteString, end: int32, v: uint64, count: int3
   let x: uint64 = v;
   let i: int32 = end - 1;
   while (i >= end - count) {
-    const q: uint64 = Div10(x);
+    const q: uint64 = x / 10;
     s.chars[i] = 48 + Low32(x - 10 * q);
     x = q;
     i = i - 1;
   }
 }
 
-// the same for v below 2^32, two digits per step (CTK-JS-015 design-doc/01 §6.3): the quotient by 100 is
-// (x × 0x51EB851F) >> 37, exact for every uint32; the remainder r's tens digit (r × 205) >> 11, exact for r < 1029
+// the same for v below 2^32, two digits per step (CTK-JS-015 design-doc/01 §6.3), by uint32 divisions by 100 and 10,
+// which mid's simplify multiplies (CTK-JS-017 design-doc/01 §5.2)
 macro WriteUint32Digits(s: SeqOneByteString, end: int32, v: uint64, count: int32): void {
-  let x: uint64 = v;
+  let x: uint32 = Uint32(Low32(v));
   let i: int32 = end - 1;
   while (i > end - count) {
-    const q: uint64 = (x * 1374389535) >> 37;
-    const r: int32 = Low32(x - 100 * q);
-    const t: int32 = (r * 205) >> 11;
-    s.chars[i] = 48 + r - 10 * t;
-    s.chars[i - 1] = 48 + t;
-    x = q;
+    const r: uint32 = x % 100;
+    s.chars[i] = 48 + Int32(r % 10);
+    s.chars[i - 1] = 48 + Int32(r / 10);
+    x = x / 100;
     i = i - 2;
   }
   if (i == end - count) {
-    s.chars[i] = 48 + Low32(x);
+    s.chars[i] = 48 + Int32(x);
   }
 }
 
@@ -339,8 +319,8 @@ builtin Float64ToString(x: float64): String {
     digits = d;
     exponent = e;
   }
-  while (digits - 10 * Div10(digits) == 0) {
-    digits = Div10(digits);
+  while (digits - 10 * (digits / 10) == 0) {
+    digits = digits / 10;
     exponent = exponent + 1;
   }
   // x = digits × 10^exponent = 0.d₁d₂…d_k × 10^n
@@ -904,11 +884,11 @@ macro EiselLemire64(man0: uint64, exp10: int32, negative: bool): float64 labels 
   const index: int32 = exp10 + 348;
   const powLo: uint64 = ByteArrayUint64(table, 2 * index);
   const powHi: uint64 = ByteArrayUint64(table, 2 * index + 1);
-  let xHi: uint64 = UMulHigh64(man, powHi);
+  let xHi: uint64 = MulHigh64(man, powHi);
   let xLo: uint64 = man * powHi;
   // wider approximation
   if ((xHi & 511) == 511 && xLo + man < man) {
-    const yHi: uint64 = UMulHigh64(man, powLo);
+    const yHi: uint64 = MulHigh64(man, powLo);
     const yLo: uint64 = man * powLo;
     let mergedHi: uint64 = xHi;
     const mergedLo: uint64 = xLo + yHi;

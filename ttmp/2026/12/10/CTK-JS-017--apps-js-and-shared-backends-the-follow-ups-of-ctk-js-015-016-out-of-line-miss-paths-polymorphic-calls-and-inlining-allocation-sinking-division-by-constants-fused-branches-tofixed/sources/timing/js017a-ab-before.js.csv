@@ -1,0 +1,7 @@
+host,arch,workload,kind,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok
+uu,x64,js/startup,kernel,node,0,30.557,28.646,31.923,3.679,,false,30.557,,,true,true
+uu,x64,js/startup,kernel,ours-pgo,0,3.266,3.053,3.658,,,false,3.266,,,true,true
+uu,x64,js/acorn-parse,program,node,8,441.054,425.991,465.288,403.924,400.245,false,30.557,,1,false,true
+uu,x64,js/acorn-parse,program,ours-pgo,8,2008.959,1968.624,2046.104,,2005.693,false,3.266,,5.0112,false,true
+uu,x64,js/semver-many,program,node,5,674.707,668.416,693.545,644.542,640.863,false,30.557,,1,false,true
+uu,x64,js/semver-many,program,ours-pgo,5,9958.876,9880.11,10097.086,,9955.61,false,3.266,,15.5347,false,true

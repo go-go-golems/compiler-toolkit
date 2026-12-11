@@ -1,0 +1,13 @@
+host,arch,workload,kind,build,n,wall_ms,wall_min_ms,wall_max_ms,inside_ms,run_ms,run_scaled,startup_wall_ms,run_ratio_to_node_sparkplug,run_ratio_to_node,noisy,ok
+bling,arm64,js/startup,kernel,node,0,16.604,16.094,18.966,2.015,,false,16.604,,,true,true
+bling,arm64,js/startup,kernel,node-sparkplug,0,19.761,19.332,20.131,4.591,,false,19.761,,,false,true
+bling,arm64,js/startup,kernel,ours,0,2.223,2.182,4.511,,,false,2.223,,,true,true
+bling,arm64,js/startup,kernel,ours-pgo,0,1.508,1.445,2.531,,,false,1.508,,,true,true
+bling,arm64,js/startup,kernel,ours-wasm,0,19.864,18.431,22.819,2.66,,false,19.864,,,true,true
+bling,arm64,js/startup,kernel,ours-pgo-wasm,0,21.945,20.516,22.36,2.623,,false,21.945,,,false,true
+bling,arm64,js/react-ssr,program,node,200,181.885,177.924,186.939,159.406,157.391,false,16.604,0.3231,1,false,true
+bling,arm64,js/react-ssr,program,node-sparkplug,200,512.386,510.975,514.77,491.674,487.082,false,19.761,1,3.0947,false,true
+bling,arm64,js/react-ssr,program,ours,200,5156.461,5143.886,5180.577,,5154.238,false,2.223,10.5819,32.748,false,true
+bling,arm64,js/react-ssr,program,ours-pgo,200,1339.934,1337.055,1340.549,,1338.426,false,1.508,2.7478,8.5038,false,true
+bling,arm64,js/react-ssr,program,ours-wasm,200,8733.114,8557.33,8808.344,8688.367,8685.707,false,19.864,17.8321,55.1856,false,true
+bling,arm64,js/react-ssr,program,ours-pgo-wasm,200,3004.148,2998.089,3007.17,2965.023,2962.4,false,21.945,6.0819,18.8219,false,true

@@ -1,0 +1,22 @@
+function	values	cold	params	repairParams	calls	missCalls	saves	zeros	reloads
+(all)	534750	131083	41291	29904	15098	3722	49208	47591	49254
+(program #direct)	366686	114391	29077	26580	9534	3582	43967	42215	44013
+pushStartInstance#direct	69128	23142	5202	4701	1542	610	8409	14191	8409
+renderElement#direct	53312	18464	4154	3871	1125	494	6313	7867	6317
+retryNode#direct	30346	12084	3276	3085	539	250	4219	4685	4243
+flushCompletedQueues#direct	30272	9897	2496	2124	692	394	3097	2483	3097
+…/react-dom/cjs/react-dom-server-legacy.node.production.js#direct	28155	6592	1577	1487	1222	196	4992	3248	4992
+createRenderState#direct	23114	8172	2790	2689	482	164	3528	1572	3528
+performWork#direct	20772	7633	1988	1835	410	218	3055	1857	3063
+…/react/cjs/react.production.js#direct	13434	3460	869	822	463	135	1375	990	1375
+function	values	cold	params	repairParams	calls	missCalls	saves	zeros	reloads
+(all)	315587	24043	17554	8295	11463	1528	37764	36360	37782
+(program #direct)	152321	8114	5890	5258	5983	1398	32664	31065	32682
+pushStartInstance#direct	33987	1584	1165	1058	1094	290	6312	10488	6312
+renderElement#direct	20348	594	663	617	605	197	4404	5816	4406
+…/react-dom/cjs/react-dom-server-legacy.node.production.js#direct	15368	120	9	9	959	37	4470	2550	4470
+flushCompletedQueues#direct	12241	1440	845	703	450	196	1996	1624	1996
+retryNode#direct	12030	694	520	485	314	108	2789	2953	2799
+performWork#direct	8893	725	635	584	251	98	2043	1301	2046
+createRenderState#direct	8820	253	383	367	228	39	2686	1274	2686
+VerifyHeap	8360	0	383	0	368	0	0	0	0

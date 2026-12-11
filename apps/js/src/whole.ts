@@ -15,7 +15,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, HOT_CALL, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
@@ -33,15 +33,19 @@ import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
 import { feedbackOf, matchProfile } from './profile.ts';
-import type { BailoutCount, FunctionProfile, Profile, ProfileMatch } from './profile.ts';
+import type { BailoutCount, FunctionProfile, MapPath, Profile, ProfileMatch } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
+import { inlineHotCalls } from './inline.ts';
+import type { InlineStats } from './inline.ts';
+import { virtualizeAll } from './virtual.ts';
+import type { VirtualStats } from './virtual.ts';
 import { KNOWN_BY_WORK, knownBuiltinOf } from './known.ts';
 import type { KnownBuiltin } from './known.ts';
-import { lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore } from './ics.ts';
+import { lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore, lowerNewReceiver, lowerAdditionGuard, receiverRange } from './ics.ts';
 import type { IcContext, StoredValue } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
@@ -96,6 +100,10 @@ export interface WholeSpeculation {
   /** why the program may read a property by a key it computes (a keyed load whose key may be a string), or null:
    * prune.ts then keeps every built-in function */
   dynamicKeys: string | null;
+  /** the hot calls tjs inlined (inline.ts; null without a profile) */
+  inlined: InlineStats | null;
+  /** the new objects made virtual, and those left real (virtual.ts; null without a profile) */
+  virtual: VirtualStats | null;
 }
 
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
@@ -106,7 +114,7 @@ const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new 
  * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean } = {}): WholeSpeculation {
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean } = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const ics = opts.ics ?? true;
   const first = translateAll(module, UNTYPED, profile, UNTYPED, ics);
@@ -115,8 +123,16 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const T0 = numberTypes(module, skip);
   const dynamicKeys = keyedReads(module, T0);
   const narrowing = profile ? profileNarrowing(module, profile) : null;
-  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTarget: narrowing.callTarget, hotCall: narrowing.hotCall }) : T0;
-  return { ...translateAll(module, T0, profile, T1, ics), dynamicKeys };
+  const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTargets: narrowing.callTargets, hotCall: narrowing.hotCall }) : T0;
+  const spec = translateAll(module, T0, profile, T1, ics);
+  // the hot calls inlined (CTK-JS-017 D4)
+  // an engine that tiers a function up only on entry (V8's Wasm: no on-stack replacement) gets no inlining into a
+  // function entered rarely: its loop would stay at the first tier with the callees' code in it (CTK-JS-017 D4)
+  const entered = opts.tierUpOnEntry ? (fn: string) => spec.profile?.of.get(fn)?.invocations ?? 0 : undefined;
+  const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs, { entered }) : null;
+  // the new objects that do not escape made virtual (CTK-JS-017 D7)
+  const virtual = T1 !== T0 ? virtualizeAll(spec.tjs) : null;
+  return { ...spec, dynamicKeys, inlined, virtual };
 }
 
 /** the first keyed load of the program whose key may be a string (its static type is not a number), or null */
@@ -137,7 +153,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   const strict = !!module.meta.strict;
   for (const f of module.fns) {
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name) });
+      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name), maps: profile?.profile.maps ?? {} });
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
@@ -145,7 +161,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
       rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types' };
+  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null };
 }
 
 // ---------------------------------------------------------------- property access (CTK-JS-007 design-doc/01 §5)
@@ -169,7 +185,15 @@ export interface Access {
   ics: boolean;
   profiled: boolean;
   fp: FunctionProfile | undefined;
+  /** the profile's map paths, by id (a site's receivers name them) */
+  maps: Record<string, MapPath>;
 }
+
+/** whether an object of this map path may be in dictionary mode here, so that its own properties are served by the
+ * holder path (CTK-JS-017 D5): a `dictionary` root (more than 128 own keys), a function (a built-in's properties, or a
+ * closure's own ones, live in a dictionary), or an object with a property that is not a plain enumerable writable data
+ * property (the built-in objects' methods are not enumerable: Math, JSON, Object; defineProperty's attributes) */
+const mayBeDictionary = (m: MapPath | undefined): boolean => !m || m.root === 'dictionary' || m.root.startsWith('function:') || m.transitions.some(([, a]) => a !== 0);
 
 /** a named access's plan: its entries and kinds, and for a load of `length` the inline length tests; null: the generic
  * builtin alone (no caches, a megamorphic site, or a site a profiled run never reached: unexecuted code stays small) */
@@ -211,8 +235,10 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   if (k === 'get_named') {
     const hs = s.holders ?? [];
     let kinds = 0;
-    // an own property: a field, or a dictionary-mode receiver's (the built-in objects: Math, console)
-    if (hs.includes('own')) kinds |= IC_KINDS.ownField | IC_KINDS.holder;
+    // an own property: a field; and the holder path when a receiver may be in dictionary mode, whose own properties
+    // its entries serve as a holder's (D5: an own field of fast-mode objects alone needs no holder path; another
+    // receiver's entry misses inline and is the miss handler's, which tests every entry: a call, no lookup)
+    if (hs.includes('own')) kinds |= IC_KINDS.ownField | (rs.some(r => r.map !== undefined && mayBeDictionary(access.maps[r.map])) ? IC_KINDS.holder : 0);
     if (hs.some(h => h !== 'own' && h !== 'absent')) kinds |= IC_KINDS.holder;
     if (hs.includes('absent')) kinds |= IC_KINDS.constant;
     if (kinds && s.results?.includes('heapnumber')) kinds |= IC_KINDS.double;
@@ -356,8 +382,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
   // the values of this function a profile narrowed: each the type it has without the narrowing
   const narrowed = new Map<V, NumType>();
   if (T1 !== T0) for (const [v, t] of T1.narrowed) if (v.fn === f) narrowed.set(v, t);
-  const guardsCalls = T1 !== T0 && [...T1.guardedCallees.keys()].some(c => c.fn === f);
-  const live = narrowed.size || guardsCalls ? ignLiveness(f) : null;
+  const guardsCalls = T1 !== T0 && ([...T1.guardedCallees.keys()].some(c => c.fn === f) || [...T1.hotCalls].some(c => c.fn === f));
+  // with a profile, every function without an exception handler (a guard splits a block: narrow.ts) has a speculative
+  // region: its constructions call their targets directly (D6) and its new objects' additions are guarded (D7)
+  const speculated = T1 !== T0 && !(f.values() as V[]).some(v => v.kind === 'catch_branch');
+  const live = narrowed.size || guardsCalls || speculated ? ignLiveness(f) : null;
   const names = isDirect ? ['closure', 'receiver', ...declared.map((_, i) => `a${i}`)] : ['closure', 'receiver', 'new_target', 'argc', 'argv'];
   const fn = tjs.fn(f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
     const b = b0 as B;
@@ -432,13 +461,19 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     const str = (s: string): V => b.string_constant({ value: s });
     const i32 = (n: number): V => b.int32_constant({ value: n });
     const call = (builtin: string, ...args: V[]): V => b.runtime_call(...args, { builtin });
+    /** a new object of the speculative region, which virtual.ts may make virtual (CTK-JS-017 D7): followed by its
+     * addition guard, with no keys yet, whose bailout goes on before the op that allocates it */
+    const speculativeObject = (o: V, callee: V | null = null): V => {
+      if (!generic && live) b.addition_guard(...(callee ? [callee] : []), bailoutState(null), { keys: '' });
+      return o;
+    };
     /** a literal's value (CTK-JS-004 design-doc/01 §5.3): the object allocated with the root map of literals of its
      * size, then each property defined in order; an array of its length, then each element stored; nested literals
      * first; a computed value (stored by the code after the literal) undefined until then */
     const literal = (lv: LiteralValue, v: V): V => {
       if (lv.kind === 'computed' || lv.kind === 'hole') return undef();
       if (lv.kind === 'object') {
-        const o = lv.nullProto ? call('JSNewObject', i32(1)) : access.ics && lv.properties.length <= 4 ? b.empty_object() : call('JSAllocateObjectLiteral', i32(lv.properties.length));
+        const o = lv.nullProto ? call('JSNewObject', i32(1)) : access.ics && lv.properties.length <= 4 ? speculativeObject(b.empty_object()) : call('JSAllocateObjectLiteral', i32(lv.properties.length));
         // each property a definition site of its own (an addition from the literal's root map, cached when compiled
         // code may: CTK-JS-007)
         for (const [k, x] of lv.properties) {
@@ -554,7 +589,31 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       if (from === 'float64' && rep === 'int32') return b.checked_float64_to_int32(x, state);
       if (from === 'tagged' && rep === 'int32') return b.untag_int32(x, state);
       if (from === 'tagged' && rep === 'float64') return b.untag_float64(x, state);
+      if (from === 'tagged' && rep === 'bit') return b.untag_bit(x, state);
       throw new Error(`${f.name}: no guard from ${from} to ${rep}`);
+    };
+    /** the direct call of a function of the program (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments
+     * at its parameters' representations (undefined for a missing one, an extra one dropped), or its uniform entry,
+     * called directly; a call the profile saw run often, in the speculative region, is one tjs inlines (CTK-JS-017 D4) */
+    // `receiver`: a construction's new object (CTK-JS-017 D6) instead of the call's receiver; `valueOf`: the op's value
+    // made of the call's (a construction's object)
+    const callDirect = (v: V, target: string, receiver: V | null = null, valueOf: (c: V) => V = c => c): V => {
+      const [x, y] = v.args as V[];
+      const args = v.args.slice(2) as V[];
+      const r = receiver ?? tagged(y);
+      if (!T.direct.has(target)) return valueOf(b.call_direct(tagged(x), r, ...args.map(tagged), { target, rep: 'tagged', hot: 0 }));
+      const ps = T.params.get(target)!.map(repOf);
+      const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
+      const hot = !generic && T.hotCalls.has(v);
+      const c = b.call_direct(tagged(x), r, ...passed, { target, rep: repOf(T.results.get(target)!), hot: hot ? 1 : 0 });
+      const value = valueOf(c);
+      if (hot) {
+        // where a copy of the callee inlined here goes on after a bailout in it (inline.ts): this function's generic
+        // region after the call, with the op's value; a bailout state after the call, named by the call
+        out.set(v, value);
+        c.setAttr('resume', bailoutState(v).attrs.to);
+      }
+      return value;
     };
     const translateOp = (v: V): void => {
       const k = v.kind;
@@ -624,7 +683,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
       else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
       // ---- objects (CTK-JS-004 design-doc/01 §5)
-      else if (k === 'new_object') set(access.ics && !v.attrs.null_proto ? b.empty_object() : call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
+      else if (k === 'new_object') set(access.ics && !v.attrs.null_proto ? speculativeObject(b.empty_object()) : call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
       else if (k === 'new_array') set(call('JSNewArray'));
       else if (k === 'object_literal') set(literal({ kind: 'object', properties: v.attrs.properties, nullProto: !!v.attrs.null_proto }, v));
       else if (k === 'array_literal') set(literal({ kind: 'array', elements: v.attrs.elements }, v));
@@ -679,26 +738,70 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const values = known.work === 'f64.sqrt' ? [f64(args[0]!)] : args.map((_, i) => a(i + 2));
         set(b.known_call(a(0), a(1), ...values, { work: known.work }));
       }
-      else if (k === 'call' && (T.callees.has(v) || (!generic && T.guardedCallees.has(v)))) {
-        // a known callee (CTK-JS-013 design-doc/01 §3.4): its direct entry, the arguments at its parameters'
-        // representations (undefined for a missing one, an extra one dropped), or its uniform entry, called directly.
-        // A callee a profile saw (CTK-JS-014, S4) is guarded first: a closure of that function, else a bailout before
-        // the call
-        const known = T.callees.get(v);
-        const target = known ?? T.guardedCallees.get(v)!;
-        // a call the profile saw run often, in the speculative region: a hint for mid's inliner (S4)
-        const hint = (c: V): V => {
-          if (!generic && T.hotCalls.has(v)) HOT_CALL.set(c, true);
-          return c;
-        };
-        if (!known) b.check_closure(tagged(x), bailoutState(null), { target });
-        const args = v.args.slice(2) as V[];
-        if (T.direct.has(target)) {
-          const ps = T.params.get(target)!.map(repOf);
-          const passed = ps.map((r, i) => (i < args.length ? conv(args[i], r) : r === 'tagged' ? undef() : (() => { throw new Error(`${f.name}: a missing argument of ${target} at ${r}`); })()));
-          set(hint(b.call_direct(tagged(x), tagged(y), ...passed, { target, rep: repOf(T.results.get(target)!) })));
-        } else set(hint(b.call_direct(tagged(x), tagged(y), ...args.map(tagged), { target, rep: 'tagged' })));
+      else if (k === 'call' && T.callees.has(v)) set(callDirect(v, T.callees.get(v)!));
+      else if (k === 'call' && !generic && T.guardedCallees.has(v)) {
+        // the functions a profile saw the call call (CTK-JS-017 D3): the callee compared with each one's closures and
+        // that one called directly; none of them, the generic call, in a cold block. The results join at the
+        // representation of their types' join; the fallback's tagged result is guarded to it (a bailout after the call,
+        // which the call does not run again)
+        const rep = repOf(ty);
+        const join = b.block('called') as Block;
+        const [r] = b.params(join, 1) as V[];
+        ARG_REP.set(r, rep);
+        const callee = tagged(x);
+        for (const target of T.guardedCallees.get(v)!) {
+          const arm = b.block('call_target') as Block;
+          const next = b.block('not_target') as Block;
+          b.br(b.closure_is(callee, { target }), arm.to(), next.to());
+          b.at(arm);
+          const c = callDirect(v, target);
+          b.jump(join.to(convert(c, rep, isNum(ty))));
+          b.at(next);
+        }
+        COLD.set(b.current as Block, true);
+        let c = b.call_js(...(v.args as V[]).map(tagged));
+        if (rep !== 'tagged') {
+          out.set(v, c);
+          c = guard(c, ty, bailoutState(v));
+        }
+        b.jump(join.to(c));
+        b.at(join);
+        out.set(v, r);
       } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
+      // `new F(…)` of a known F, or of the functions a profile saw constructed (CTK-JS-017 D6): per target, the callee
+      // compared with its closures, the new object allocated inline from its initial map, F's direct entry called with
+      // it, and the result an object F returned, or the new object; anything else Construct, in a cold block
+      else if (k === 'construct' && !generic && live && access.ics && v.args[0] === v.args[1] && [...(T.callees.has(v) ? [T.callees.get(v)!] : (T.guardedCallees.get(v) ?? []))].some(t => T.direct.has(t))) {
+        const targets = (T.callees.has(v) ? [T.callees.get(v)!] : T.guardedCallees.get(v)!).filter(t => T.direct.has(t));
+        const callee = tagged(x);
+        const arms: [Block, string][] = [];
+        for (const target of targets) {
+          const arm = b.block('construct_target') as Block;
+          const next = b.block('not_construct_target') as Block;
+          b.br(b.closure_is(callee, { target }), arm.to(), next.to());
+          arms.push([arm, target]);
+          b.at(next);
+        }
+        // none of them: Construct, and the function goes on in its generic region after the op (a bailout that S7
+        // counts), so that one target's new object reaches the code after the op through no join (D7)
+        COLD.set(b.current as Block, true);
+        out.set(v, b.construct_js(...(v.args as V[]).map(tagged)));
+        b.branch('deopt', [bailoutState(v)], []);
+        const join = arms.length > 1 ? (b.block('constructed') as Block) : null;
+        const [r] = join ? (b.params(join, 1) as V[]) : [];
+        if (r) ARG_REP.set(r, 'tagged');
+        for (const [arm, target] of arms) {
+          b.at(arm);
+          const o = speculativeObject(b.new_receiver(callee), callee);
+          const value = callDirect(v, target, o, c => (c.rep === 'tagged' ? b.construct_result(c, o) : o));
+          if (join) b.jump(join.to(value));
+          else set(value);
+        }
+        if (join) {
+          b.at(join);
+          set(r!);
+        }
+      }
       // new: Construct (a built-in constructor makes its object; a function written in JavaScript gets one of its initial
       // map)
       else if (k === 'construct') set(b.construct_js(...(v.args as V[]).map(tagged)));
@@ -758,6 +861,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
   fn.meta.direct = isDirect;
   fn.meta.name = f.name;
   fn.meta.key = f.meta.key;
+  fn.meta.bytecodeSize = f.meta.bytecodeSize;
 }
 
 // ---------------------------------------------------------------- the module
@@ -808,6 +912,9 @@ export interface WholeOptions {
   keepBuiltins?: boolean;
   /** property access through inline caches (CTK-JS-007; default true): false gives the generic builtins alone */
   ics?: boolean;
+  /** the engine tiers a function up only when it is entered (V8's Wasm, which has no on-stack replacement): no hot call
+   * is inlined into a function training entered fewer than HOT times (CTK-JS-017 D4; default false, the native build) */
+  tierUpOnEntry?: boolean;
 }
 
 /** a guard of a compiled program (WholeProgram.guards): its site and its op */
@@ -850,7 +957,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics });
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -898,6 +1005,10 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
       if (v.kind === 'named_load' || v.kind === 'named_store' || v.kind === 'global_load') {
         icAt.set(v, icEntries);
         icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
+      } else if (v.kind === 'addition_guard' && v.attrs.keys) {
+        // a virtual object's addition guard: an entry per key (CTK-JS-017 D7)
+        icAt.set(v, icEntries);
+        icEntries += (v.attrs.keys as string).split(',').length;
       }
   const functions = new Map<string, number>();
   for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
@@ -1219,7 +1330,25 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         r = (TYPEOF_CODES[v.attrs.literal] ?? []).reduce((acc: V, code) => b['i32.or'](acc, b['i32.eq'](kind, rt.int32(code))), rt.int32(0));
       } else if (k === 'bit_to_tagged') r = rt.booleanFrom(a(0));
       else if (k === 'bit_not') r = b['i32.eqz'](a(0));
-      else if (k === 'runtime_call') {
+      else if (k === 'runtime_call' && v.attrs.builtin === 'ConvertReceiver') {
+        // a sloppy function's `this`: a JS receiver is its own, tested inline; the builtin (cold) for undefined, null
+        // and primitives. Every inlined sloppy method starts with one (CTK-JS-017: sched's loop ran 14 of these calls)
+        const x = a(0);
+        const done = rt.label('receiver', [m.tagged]);
+        const object = rt.label('receiver_object');
+        const convert = rt.label('convert_receiver');
+        rt.markCold(convert);
+        rt.branch(rt.isSmi(x), convert, object);
+        rt.bind(object);
+        const [r0, r1] = receiverRange();
+        const same = rt.label('receiver_same');
+        rt.branch(rt.inRange(rt.loadInt32Field(rt.loadMap(x), fieldOffset('Map', 'instanceType')), r0, r1), same, convert);
+        rt.bind(same);
+        rt.goto(done, x);
+        rt.bind(convert);
+        rt.goto(done, builtin('ConvertReceiver', x));
+        r = rt.bind(done)[0];
+      } else if (k === 'runtime_call') {
         const name = v.attrs.builtin as string;
         if (m.sig(name).results[0] !== m.tagged) throw new Error(`${f.name}: runtime_call ${name} does not give a tagged value`);
         r = builtin(name, ...(v.args as V[]).map(of));
@@ -1237,7 +1366,6 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const args = (v.args as V[]).map(of);
         if (w.fns.get(target)!.meta.direct) {
           r = rt.call(directName(target), ...args);
-          if (HOT_CALL.has(v)) HOT_CALL.set(r, true);
           guard(v.rep === 'tagged' ? threwTagged(r) : rt.hasPending());
         } else {
           const [callee, receiver, ...rest] = args;
@@ -1247,7 +1375,37 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       }
       // ---- guards (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9)
       else if (k === 'bailout_state') continue;
-      else if (k === 'check_closure') bailIf(b['i32.eqz'](rt.call('IsClosureOf', a(0), rt.taggedConst(w.sfiOf(v.attrs.target as string)))), v.args[1] as V);
+      else if (k === 'closure_is') r = rt.call('IsClosureOf', a(0), rt.taggedConst(w.sfiOf(v.attrs.target as string)));
+      else if (k === 'new_receiver') r = lowerNewReceiver(rt, a(0));
+      else if (k === 'addition_guard') {
+        const keys = v.attrs.keys ? (v.attrs.keys as string).split(',') : [];
+        const state = (v.args as V[])[v.args.length - 1]!;
+        if (keys.length) lowerAdditionGuard(rt, w.ic, v.args.length === 2 ? a(0) : null, w.icAt.get(v)!, keys.map(key => w.image.string(key)), bad => bailIf(bad, state));
+      }
+      else if (k === 'construct_result') {
+        // the call's result when it is an object (a JSReceiver), else the new object
+        const x = a(0);
+        const done = rt.label('construct_value', [m.tagged]);
+        const object = rt.label('construct_object');
+        const other = rt.label('construct_other');
+        rt.branch(rt.isSmi(x), other, object);
+        rt.bind(object);
+        const [r0, r1] = receiverRange();
+        const yes = rt.label('construct_is_object');
+        rt.branch(rt.inRange(rt.loadInt32Field(rt.loadMap(x), fieldOffset('Map', 'instanceType')), r0, r1), yes, other);
+        rt.bind(yes);
+        rt.goto(done, x);
+        rt.bind(other);
+        rt.goto(done, a(1));
+        r = rt.bind(done)[0];
+      }
+      else if (k === 'untag_bit') {
+        // true or false, else a bailout
+        const x = a(0);
+        const t = rt.compareTagged('eq', x, rt.oddball('true'));
+        bailIf(b['i32.eqz'](b['i32.or'](t, rt.compareTagged('eq', x, rt.oddball('false')))), v.args[1] as V);
+        r = t;
+      }
       else if (k in ARITH) {
         const [x, y] = (v.args as V[]).slice(0, ARITH[k].arity).map(of);
         const state = v.args[ARITH[k].arity] as V;
@@ -1404,6 +1562,15 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         rt.setPending(a(0));
         b.ret(thrown());
       } else if (k === 'catch_branch') b.jump(edge(v.edges[1]));
+      else if (k === 'deopt') {
+        // the generic region from the state on, always (a construction no target took: CTK-JS-017 D6)
+        const state = v.args[0] as V;
+        if (w.counters !== null) {
+          const at = rt.element(rt.taggedConst(w.counters), fieldOffset('ByteArray', 'bytes'), rt.int32(4 * w.stateIndex.get(state)!), 1);
+          rt.store(at, 'i32', b['i32.add'](rt.load(at, 'i32'), rt.int32(1)));
+        }
+        b.jump(start.get(f.block(state.attrs.to as string))!.to(...(state.args as V[]).map(of)));
+      }
       else if (k === 'jump') b.jump(edge(v.edges[0]));
       else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
       else if (k === 'switch') {

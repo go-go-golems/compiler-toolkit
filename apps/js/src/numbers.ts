@@ -58,7 +58,8 @@ const BOOL_RESULT = new Set(['lt', 'gt', 'le', 'ge', 'eq', 'strict_eq', 'ref_eq'
 export interface NumberTypes {
   /** the type of an ign value */
   of(v: V): NumType;
-  /** the function a call's callee is known to be (directly a closure op, or knownCallee), when it is compiled */
+  /** the function a call's (or a construction's: CTK-JS-017 D6) callee is known to be (directly a closure op, or
+   * knownCallee), when it is compiled */
   callees: Map<V, string>;
   /** the functions with a direct entry */
   direct: Set<string>;
@@ -71,10 +72,11 @@ export interface NumberTypes {
   /** the values a profile narrowed (CTK-JS-014, narrow.ts): the type each has without the narrowing. Each is guarded
    * where it is defined (whole.ts) */
   narrowed: Map<V, NumType>;
-  /** the calls a profile saw go to one function of the program (CTK-JS-014, narrow.ts): its name. Each is guarded on its
-   * callee (a closure of that function) and becomes a direct call; its result has the function's result type */
-  guardedCallees: Map<V, string>;
-  /** the calls a profile saw run often (CTK-JS-014, narrow.ts): their direct calls are marked for mid's inliner */
+  /** the calls a profile saw go to functions of the program (CTK-JS-017 D3, narrow.ts): their names, the most frequent
+   * first. Each compares its callee with each function's closures and calls the one it is directly, else calls it
+   * generically; its result has the join of the functions' result types */
+  guardedCallees: Map<V, string[]>;
+  /** the calls a profile saw run often (narrow.ts): their direct calls are inlined (CTK-JS-017 D4) */
   hotCalls: Set<V>;
 }
 
@@ -84,15 +86,15 @@ export interface NumberTypeOptions {
   base?: NumberTypes;
   /** a narrower type than t for v, from a profile (narrow.ts) */
   narrow?: (v: V, t: NumType) => NumType;
-  /** the one function a call's profile saw it call, when its callee is not known (narrow.ts) */
-  callTarget?: (call: V) => string | null;
+  /** the functions a call's profile saw it call, when its callee is not known (narrow.ts) */
+  callTargets?: (call: V) => string[] | null;
   /** whether a profile saw a call run often (narrow.ts) */
   hotCall?: (call: V) => boolean;
 }
 
 /** The types of every value of a program's functions; `skip`: functions that are not compiled (refused). */
 export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> = new Set(), opts: NumberTypeOptions = {}): NumberTypes {
-  const { base, narrow, callTarget, hotCall } = opts;
+  const { base, narrow, callTargets, hotCall } = opts;
   const fns = module.fns.filter(f => !skip.has(f.name));
   const byName = new Map(fns.map(f => [f.name, f]));
   const sites = creationSites(module);
@@ -127,7 +129,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
   };
   // ---- known callees
   const callees = new Map<V, string>();
-  const guardedCallees = new Map<V, string>();
+  const guardedCallees = new Map<V, string[]>();
   const hotCalls = new Set<V>();
   for (const f of fns)
     for (const c of f.values('call') as V[]) {
@@ -136,9 +138,21 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
       const target = callee.kind === 'closure' ? (callee.attrs.target as string) : callee === f.params[0] ? f.name : (slotCallee(callee) ?? knownCallee(c, sites));
       if (hotCall?.(c)) hotCalls.add(c);
       if (target && byName.has(target)) callees.set(c, target);
-      else if (callTarget) {
-        const guessed = callTarget(c);
-        if (guessed && byName.has(guessed)) guardedCallees.set(c, guessed);
+      else if (callTargets) {
+        const guessed = callTargets(c);
+        if (guessed && guessed.every(t => byName.has(t))) guardedCallees.set(c, guessed);
+      }
+    }
+  // `new F` (CTK-JS-017 D6): F a closure op's or an immutable slot's, or the functions a profile saw constructed
+  for (const f of fns)
+    for (const c of (f.values() as V[]).filter(x => x.kind === 'construct')) {
+      const callee = c.args[0] as V;
+      const target = callee.kind === 'closure' ? (callee.attrs.target as string) : slotCallee(callee);
+      if (hotCall?.(c)) hotCalls.add(c);
+      if (target && byName.has(target)) callees.set(c, target);
+      else if (callTargets) {
+        const guessed = callTargets(c);
+        if (guessed && guessed.every(t => byName.has(t))) guardedCallees.set(c, guessed);
       }
     }
   // ---- closed functions
@@ -174,9 +188,13 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     if (ok) closed.add(name);
   }
   // a profile's target that is closed cannot be what a call through an unknown callee calls (a stale profile: its
-  // closure now reaches only its own direct calls): no guarded call to it, and the call's result is not its result.
-  // whole.ts guards exactly the calls left here, and the rule below types exactly those
-  for (const [c, target] of guardedCallees) if (closed.has(target)) guardedCallees.delete(c);
+  // closure now reaches only its own direct calls): no direct call to it, and the call's result is not its result.
+  // whole.ts dispatches exactly the calls left here, to exactly these targets, and the rule below types exactly those
+  for (const [c, targets] of guardedCallees) {
+    const open = targets.filter(t => !closed.has(t));
+    if (open.length) guardedCallees.set(c, open);
+    else guardedCallees.delete(c);
+  }
   // ---- the fixed point
   const types = new Map<V, NumType>();
   const params = new Map<string, NumType[]>();
@@ -250,8 +268,11 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     if (INT32_RESULT.has(k)) return 'int32';
     if (BOOL_RESULT.has(k)) return 'bool';
     if (k === 'call') {
-      const target = callees.get(v) ?? guardedCallees.get(v);
-      return target && direct.has(target) ? results.get(target)! : 'any';
+      const known = callees.get(v);
+      if (known) return direct.has(known) ? results.get(known)! : 'any';
+      // the targets' results joined (the generic fallback's value is guarded to it: whole.ts)
+      const targets = guardedCallees.get(v);
+      return targets ? targets.reduce<NumType>((t, x) => join(t, direct.has(x) ? results.get(x)! : 'any'), 'none') : 'any';
     }
     return 'any';
   };

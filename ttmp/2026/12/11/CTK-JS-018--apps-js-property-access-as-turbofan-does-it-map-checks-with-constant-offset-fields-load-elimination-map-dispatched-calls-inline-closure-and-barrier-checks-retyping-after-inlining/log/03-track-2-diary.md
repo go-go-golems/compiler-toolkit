@@ -156,3 +156,68 @@ Tests:
 `CTK_JS_GUARDED_PROGRAMS=closureis,retype,polycalls,virtual,closures,profiles,overflow node --test
 test/guarded-{right,wrong,bailouts}.test.ts`: 21 pass, 0 fail (8 min 34 s). retype.test.ts 2/2, closure-is.test.ts
 1/1.
+
+## Step 5 — measurements: instruction counts, uu timing
+
+**Instruction counts** (laptop, callgrind, `scripts/t2-01-counts.sh`; per unit, the difference over the difference of
+sizes). origin/main 874cfa6 in the baseline worktree; R4 alone at 179e167 (e6f1a3c merged with origin/main); R4+R5 at
+423c0a6:
+
+```
+origin/main  sched: … 1620012036 / 4858012148 -> 1619.0 per unit; calls per unit: IsClosureOf 6.00, WriteBarrier 3.33
+             props: … 865771375 / 2595896435 -> 865.1 per unit; calls per unit: IsClosureOf 1.00, WriteBarrier 0.00
+             closures: … 141109091 / 426150429 -> 712.6 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4 alone     sched: … 1537011007 / 4609011118 -> 1536.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+             props: … 814770256 / 2442895316 -> 814.1 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4 + R5      sched: … 1537011272 / 4609011383 -> 1536.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+             props: … 716707878 / 2148707878 -> 716.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+             closures: … 140908235 / 425549573 -> 711.6 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+```
+
+(origin/main's sched and props are lower than analysis/01's 1,776.7 and 928.0: Tracks A and B.) R4: sched −83.0 (the
+design: −25 for the barrier, the 6 `IsClosureOf` calls being R3's; without R3, R4 removes them), props −51.0 (the
+design: −19). R5: props −98.1 (the design: −50 to −60), sched 0, closures −1.0. props by function: `run#direct`
+848,062,659 → 716,000,018 and `IsClosureOf` 17,000,017 → 0 at N = 1,000,000. callgrind's cache and branch simulation
+of props at N = 1,000,000 (`--branch-sim=yes --cache-sim=yes`), before → after: data refs 182,513,334 → 99,512,849
+(writes 49,207,545 → 13,207,426: the spills of the boxes and the values around them), branches 99,325,658 → 87,294,079,
+mispredicts 42,019 → 10,717, D1 misses 9,314 → 9,311.
+
+**uu timing** (`tools/bench-js/uu.sh LABEL --workloads sched,props,closures,nbody --builds node,ours-pgo --rounds 5`):
+r3989 `t2-before` (baseline worktree, 874cfa6), r3995 `t2-after` (423c0a6). Run time, median ms (ours-pgo):
+
+| kernel | before | after | node |
+|---|---:|---:|---:|
+| closures | 127 | 136 | 43 |
+| props | 5038 (spread 16.7%) | 6016 | 285 |
+| sched | 4132 | 4295 | 263 |
+| nbody | 3125 | 2761 | 300 |
+
+props and sched are slower on uu while their instruction counts fell by 17% and 5%, and nbody is 12% faster though
+neither item changes its hot loop's work much. A laptop diagnostic (Intel i7-1165G7, wall time of the same `.so`
+files the counts used, three runs each, not a timing for the record): props N 3,000,000 0.82/0.74/0.66 s →
+0.49/0.57/0.50 s, sched 1.61/1.61/1.62 s → 1.53/1.56/1.40 s. A finding to explain, not yet explained: uu is a Zen 2
+(Ryzen 9 3950X); the simulated memory traffic and branches fall, so the next suspects are code layout (the loop's
+alignment and the op cache) and stalls the simulation does not model. A second uu pair is queued to check that the
+difference repeats.
+
+nbody (added to `t2-01-counts.sh`: N 20,000 / 60,000): origin/main 15,120.0 → R4+R5 15,255.0 per advance (+135, +0.9%),
+while uu's time fell 12%: another sign that on uu these builds' times do not follow their instruction counts.
+
+## Step 6 — Q5: React's code size and native compile time (laptop)
+
+`CTK_THIRD_PARTY=…/compiler-toolkit-wt/_third_party node --conditions=ctk-source --stack-size=4000
+tools/bench-js/bench.ts compile-time --rungs react --ics on`, in the baseline worktree (874cfa6) and in this one
+(423c0a6), alternating, twice each (`sources/track-2/q5-react-compile-time-*.md`). Laptop numbers, beside nothing
+else heavy but not on a quiet machine:
+
+| | base 1 | after 1 | base 2 | after 2 |
+|---|---:|---:|---:|---:|
+| mid values after mid's optimizer | 415,433 | 426,647 | 415,433 | 426,647 |
+| machine values | 392,884 | 396,697 | 392,884 | 396,697 |
+| asm bytes | 15,379,860 | 15,567,189 | 15,379,860 | 15,567,189 |
+| .so bytes | 2,985,024 | 3,017,792 | 2,985,024 | 3,017,792 |
+| compileWhole + optimizeMid + compileMid + cc, ms | 103,855 | 109,312 | 87,351 | 83,639 |
+
+Size: +2.7% mid values, +1.0% machine values, +1.2% assembly, +1.1% shared object. Native compile time: +5.3% in the
+first pair, −4.2% in the second (the two base runs differ by 16%), +0.9% on the means. Neither grows by more than 10%:
+`WriteBarrier` stays always-inline everywhere (Q5), and late constants are not needed.

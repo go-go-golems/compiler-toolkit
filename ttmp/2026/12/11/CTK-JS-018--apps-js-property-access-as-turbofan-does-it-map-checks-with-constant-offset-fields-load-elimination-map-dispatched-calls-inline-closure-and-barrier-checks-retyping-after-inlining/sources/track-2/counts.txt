@@ -1,0 +1,11 @@
+# scripts/t2-01-counts.sh, laptop callgrind, ours-pgo instructions per unit (2026-12-11)
+origin/main 874cfa6  sched: N 1000000 / 3000000; ours-pgo Ir 1620012036 / 4858012148 -> 1619.0 per unit; calls per unit: IsClosureOf 6.00, WriteBarrier 3.33
+origin/main 874cfa6  props: N 1000000 / 3000000; ours-pgo Ir 865771375 / 2595896435 -> 865.1 per unit; calls per unit: IsClosureOf 1.00, WriteBarrier 0.00
+origin/main 874cfa6  closures: N 200000 / 600000; ours-pgo Ir 141109091 / 426150429 -> 712.6 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+origin/main 874cfa6  nbody: N 20000 / 60000; ours-pgo Ir 303168715 / 907967985 -> 15120.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4 alone 179e167     sched: N 1000000 / 3000000; ours-pgo Ir 1537011007 / 4609011118 -> 1536.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4 alone 179e167     props: N 1000000 / 3000000; ours-pgo Ir 814770256 / 2442895316 -> 814.1 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4+R5 423c0a6        sched: N 1000000 / 3000000; ours-pgo Ir 1537011272 / 4609011383 -> 1536.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4+R5 423c0a6        props: N 1000000 / 3000000; ours-pgo Ir 716707878 / 2148707878 -> 716.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4+R5 423c0a6        closures: N 200000 / 600000; ours-pgo Ir 140908235 / 425549573 -> 711.6 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+R4+R5 423c0a6        nbody: N 20000 / 60000; ours-pgo Ir 305867597 / 916066867 -> 15255.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00

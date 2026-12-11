@@ -1,6 +1,7 @@
 #!/bin/bash
 # t2-01-counts.sh OUT_DIR [kernel…] — Track 2's progress measure: ours-pgo's instructions retired per unit of work on the
-# laptop under callgrind (sched and props: one step / iteration, N 1000000 and 3000000; closures: N 200000 and 600000),
+# laptop under callgrind (sched and props: one step / iteration, N 1000000 and 3000000; closures: N 200000 and 600000;
+# nbody: one advance, N 20000 and 60000),
 # the difference over the difference of sizes, as CTK-JS-017's v8c-08 counts them, and the calls per unit into
 # IsClosureOf and WriteBarrier at the first size. node is not run (its counts are analysis/01's). Training profile:
 # the kernel at N = 20000 on the ign interpreter. Builds with t2-02-build-native.ts (CTK-JS-017's v8c-07). A count, not a timing.
@@ -11,7 +12,7 @@ out=${1:?OUT_DIR}; shift; mkdir -p "$out"; out=$(cd "$out" && pwd); cd "$out"
 kernels=${*:-sched props closures}
 ir() { valgrind --tool=callgrind --callgrind-out-file=/dev/null "$@" 2>&1 >/dev/null | sed -n 's/.*Collected : //p'; }
 for k in $kernels; do
-  case $k in closures) n1=200000; n2=600000;; *) n1=1000000; n2=3000000;; esac
+  case $k in closures) n1=200000; n2=600000;; nbody) n1=20000; n2=60000;; *) n1=1000000; n2=3000000;; esac
   (echo "const N = 20000;"; cat "$js/bench/$k.js") > "$k-train.js"
   [ -f "$k.prof.json" ] || (cd "$js" && node --conditions=ctk-source --stack-size=4000 src/cli.ts profile "$out/$k-train.js" -o "$out/$k.prof.json" > /dev/null 2>&1)
   for n in $n1 $n2; do

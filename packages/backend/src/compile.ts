@@ -1,7 +1,7 @@
 // compile.ts — a module of mid with its module description to x86-64 (or, with `target: 'a64'`, AArch64) assembler text
 // (`compileMid`; apps/wasm's `compileWasm` decodes, validates and translates a Wasm binary to mid first): mid's
-// legalization to the Wasm subset, bounds checks for the checked build and their optimization (opt/),
-// select, allocate, emit. With `verify`, tk.std.verifySSA checks mid after translation and after each IR pass, and the
+// legalization to the Wasm subset, bounds checks for the checked build and their optimization (opt/), branches on
+// combined conditions split into chains (common/branches.ts), select, allocate, emit. With `verify`, tk.std.verifySSA checks mid after translation and after each IR pass, and the
 // machine IR after selection. The result is a string; assembling and linking it with the runtime is apps/wasm's
 // native/build.ts's job (the compiler core uses no node APIs, so it can run elsewhere).
 
@@ -10,6 +10,7 @@ import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
 import { stopwatch } from './common/stopwatch.ts';
+import { splitBranches } from './common/branches.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { makeSelect } from './x64/select.ts';
 import { hoistConstants } from './x64/hoist.ts';
@@ -51,13 +52,18 @@ export interface CompileOptions {
    * (default on); false expands the predicates into sign tests, as for the other targets (for comparisons)
    */
   overflowBranches?: boolean;
+  /**
+   * branches on an and, or or select of compares split into chains of branches on the compares (common/branches.ts;
+   * default: opt); false keeps the combined conditions, for comparisons
+   */
+  splitBranches?: boolean;
 }
 
 export interface Compiled {
   asm: string;
   module: WasmModule;
   stats: FunctionStats[];
-  /** milliseconds per stage: legalize, hoist, vectorize, unroll, retdup, checks, select, allocate, emit (those that ran) */
+  /** milliseconds per stage: legalize, hoist, vectorize, unroll, retdup, checks, branches, select, allocate, emit (those that ran) */
   times: Record<string, number>;
 }
 
@@ -104,6 +110,11 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
       verify();
     }
     lap('checks');
+  }
+  if (opts.splitBranches ?? opts.opt !== false) {
+    ir.apply(splitBranches);
+    verify();
+    lap('branches');
   }
   const lay = layout(m);
   const a64 = opts.target === 'a64';

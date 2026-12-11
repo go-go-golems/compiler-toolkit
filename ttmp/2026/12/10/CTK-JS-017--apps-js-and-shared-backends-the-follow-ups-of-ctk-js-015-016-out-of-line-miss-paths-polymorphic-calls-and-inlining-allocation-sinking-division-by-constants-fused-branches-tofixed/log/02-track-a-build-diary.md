@@ -202,3 +202,105 @@ expansion on Wasm). `test/conversions.test.ts`: pass 19, both modes. Corpus, `np
 --whole --engine E --check` for numbers, tofixed, format × native, wasm: "same output as node" each.
 `scripts/04-branch-and-division-counts.ts corpus/numbers.js`: no division or remainder by a non-power-of-two constant
 left after mid's optimizer (nbody's count was 127+ in hot blocks before, `sources/04-nbody-profile.txt`).
+
+## Step 4 — Q1: React's allocation slope after A1, and A2 (home words, redundant saves)
+
+**Q1's measurement.** `OUT=… tools/bench-js/uu.sh js017a-ct-a1 compile-time --rungs react --ics both --workloads
+programs` on 9b1f79f (A1 alone): "PASS timing timing/js017a-ct-a1 (r3583) on tree 6f254f6645954b0d after 37:00".
+`sources/compile-time/js017a-ct-a1.md`, rung/react with inline caches on, against `js017a-ct-before.md`:
+
+| | before (3b0b671) | A1 (9b1f79f) |
+|---|---:|---:|
+| mid values whole → optimized | 534 750 → 487 173 | 477 732 → 436 270 |
+| machine values | 463 406 | 417 658 |
+| compileMid ms | 26 072 | 31 736 |
+| compileMid.allocate ms | 18 674 | 21 800 |
+| allocate slope (functions ≥ 1000 values) | 1.47 (48 functions) | 1.53 (43 functions) |
+
+The value counts fall by a tenth (the zero stores and their constants). The milliseconds rise, but every stage rises
+with them, the ones A1 cannot touch included (select 4 130 → 5 805, hoist 157 → 248, retdup 23 → 42): uu ran three
+tracks' timing requests that hour, and this one's CPU was not the before's; the ms are not comparable across the two
+runs, the counts are. The slope is the rule's measure and it is 1.53 > 1.3: **A2 is built** (Q1).
+
+**A2 (D2), as built** in `packages/mid/src/opt/gcroots.ts`:
+
+- `homeWords(plans)`: each root gets one word for every call that keeps it, a greedy colouring in the order of first
+  call, roots kept by the same call taking different words. A root saved before two calls is stored twice into the
+  same word, which is what lets the second store go.
+- the stores and reloads are recorded by word (`saves`, `loaded`); after the SSA repair `dropRedundantSaves` runs a
+  forward must-dataflow over the blocks to a fixpoint: a save sets its word to the stored value (through `ptr.toint`),
+  a reload sets its word to the reload, a collecting call forgets every word; where paths meet, a word keeps a value
+  every path agrees on, or the block parameter whose arguments are, edge by edge, what each path's word holds (the
+  repair's parameters, merging x and its reloads). A save whose word already holds its value is erased; then
+  `removeDeadParams` and the reloads nobody reads (volatile, so no later pass would remove them).
+- the stats count what is left (`stores`, `reloads` after the drop).
+
+Tests, `packages/mid/test/gcroots-precise.test.ts`: the STALE test's stores fall 5 → 4 (its second call's save of a
+root kept since the first is gone); a new CHAIN test, one root kept across a chain of 5 calls in straight line and a
+branch: calls/stores/reloads `[5, 1, 1]`, results 8 for both branch directions. Both modes: pass 9. packages/mid
+`npm test`: pass 84, fail 0, both modes.
+
+### A2's dataflow did not terminate
+
+The first validation run, `node --test --test-concurrency=4 test/gc.test.ts test/stress/gc-mixed-wasm.test.ts
+test/stress/gc-native-1.test.ts test/stress/gc-wasm-3.test.ts test/stress/gc-native-5.test.ts` under `timeout 1700`,
+ended with every file "✖ … (1699943.535391ms)", "ℹ pass 0", and the React anatomy run (`scripts/01-miss-path-anatomy.ts
+react`) had written nothing after 25 minutes. packages/mid's tests had passed (small functions). A counter in the
+fixpoint loop (thrown past 50 × blocks + 1000 iterations) and gc.test alone:
+
+    Error: DBG no fixpoint in NormalizeProperties: 33 blocks, block InObjectOffset_return27: in  old out 0=i64.load 1=i64.load 2=i64.load
+
+A block's out went from three words to none and back: the meet's block-parameter rule (a word holds parameter k when
+every edge passes, as argument k, what its predecessor's word holds) is not monotone, and with predecessors not reached
+yet counted as no constraint, a loop's states can cycle. The fix: a block's out only ever loses words (each recomputed
+out keeps only the words the previous one agrees on). Each out shrinks or stays, so the loop ends; it is still sound,
+because when it ends every block's out is a subset of what its transfer gives from its predecessors' final outs (a
+change to a predecessor's out requeues it). Then gc.test: pass 11 in 61 s; packages/mid `npm test`: pass 84, fail 0,
+both modes. The counter is gone.
+
+### A pre-existing failure in the module emitters: `text.push(...body)` overflows the stack
+
+uu's `js017a-before-p` (r3618, from the base worktree at 3b0b671): after acorn-parse and react-ssr were built,
+
+    train: js/semver-many N1-K50-SEED70: recorded in 6835 ms, 58 functions
+    file:///home/manuel/ctk-uu/gated/trees/50ad3a06f31cd49d/packages/backend/src/x64/module.ts:249
+        text.push(...(tail ? body : [...pre, ...body, ...post]));
+    RangeError: Maximum call stack size exceeded
+
+bling's `js017a-bling-before-p` failed the same way in `a64/module.ts:104`. A spread passes every line as an argument,
+and semver-many's largest function has more lines than the engine takes. Not this track's change, but it blocks the
+programs' timing: both module emitters now push a function's lines one by one (`packages/backend/src/{x64,a64}/module.ts`).
+The "before" of the programs is therefore 3b0b671 plus this fix (applied uncommitted in the base worktree):
+uu `js017a-before-p` resubmitted as r3636; bling `05-bling-bench-detached.sh start . js017a-jsp js017a-bling-before-p2 …`.
+bling's C before (`js017a-bling-c-before`) stopped at doom: "freedoom-0.13.0.zip: sha256 b754441b…, the manifest says
+3f9b264f…; the archive was deleted" (the download changed upstream); rerun as `js017a-bling-c-before2` with
+`--workloads kernels,coremark,embench,zlib,chibicc,xz,zstd` (no micropython, no doom; the after run uses the same set).
+
+### What A1 and A2 removed, counted
+
+`scripts/01-miss-path-anatomy.ts react` (React's whole program through mid's pipeline, inline caches on) on this tree,
+`sources/01-miss-path-anatomy-react-a2.txt`, against `sources/01-miss-path-anatomy-react.txt` (3b0b671):
+
+| (all functions) | before | A1 + A2 |
+|---|---:|---:|
+| values | 534 750 | 456 932 |
+| cold values | 131 083 | 90 074 |
+| root saves | 49 208 | 36 440 |
+| root zero stores | 47 591 | 46 |
+| root reloads | 49 254 | 43 034 |
+
+The 46 "zeros" left are what the script counts as one (a root-stack store whose value is an `i64.const`): roots
+whose value is a constant, saved like any other, not a reservation's clearing. The calls kept across are unchanged (15 098, 3 722 of them miss
+handlers).
+
+A2 validation after the fix: `node --test --test-concurrency=4 test/stress/gc-mixed-wasm.test.ts
+test/stress/gc-native-1.test.ts test/stress/gc-wasm-3.test.ts test/stress/gc-native-5.test.ts`: "ℹ tests 20, ℹ pass 20,
+ℹ fail 0" in 428 s.
+
+### An interruption
+
+Here my session was cut off by an API connection error (ECONNREFUSED) and resumed on the coordinator's "continue"
+(the next day, 2026-12-11). State on resuming: 9b1f79f, b4861ff pushed, 1528cad (the emitter fix) committed locally,
+A2 uncommitted. Detached requests: `npm run gate -- explain r3636` (uu's `js017a-before-p` from the base worktree):
+"r3636 ended (done) … items: 1 passed"; its client had lost the connection ("gate: the connection closed") before
+copying the results, so they were copied by hand, `rsync manuel@uu.local:ctk-uu/results/js017a-before-p.* sources/timing/`.

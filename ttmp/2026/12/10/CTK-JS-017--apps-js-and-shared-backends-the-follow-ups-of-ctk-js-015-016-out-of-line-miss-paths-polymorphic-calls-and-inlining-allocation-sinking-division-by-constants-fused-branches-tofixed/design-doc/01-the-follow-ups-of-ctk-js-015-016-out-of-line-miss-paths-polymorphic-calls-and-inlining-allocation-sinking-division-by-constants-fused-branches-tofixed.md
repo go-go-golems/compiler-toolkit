@@ -162,6 +162,15 @@ The script's counts give the upper bound of what this removes from the program f
 reload, and 3 538 reloads used only by later saves. It does not remove the repair parameters at a site's join. A2 is
 built if D1 leaves React's allocation slope above 1.3 on uu, and dropped otherwise (§9, Q1).
 
+As built (Track A, `gcroots.ts` `homeWords`, `dropRedundantSaves`): the saves and reloads are made as before, at the
+home words, and the SSA repair runs; then the must-dataflow removes the saves that store what their word holds. A
+word's state is a value: a save sets it to the stored value, a reload to the reload, a collecting call clears every
+word (the reloads after it set those it kept), and at a merge a word keeps the value every incoming edge agrees on or
+the block parameter whose argument on each edge is that edge's value (the repair's parameter at a site's join). Then
+the reloads and the repair parameters nothing reads go (a reload is volatile, so no later pass would). The third bullet
+above (a reload only where a use follows) is what that cleanup gives: a reload whose only use was a dropped save has
+none left. A save on a cold miss path whose hot path never stored the root stays: the word holds nothing known there.
+
 ### 2.3 Alternatives considered
 
 | alternative | why not |

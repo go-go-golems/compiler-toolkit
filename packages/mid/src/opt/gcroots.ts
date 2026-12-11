@@ -83,6 +83,7 @@ import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import { COLD } from '../ir.ts';
 import type { MidIR, ModuleMeta } from '../ir.ts';
 import { SsaBuilder } from '../ssa.ts';
+import { removeDeadParams } from './util.ts';
 import type { AnyBlock, AnyFn, V } from './util.ts';
 
 /** the values a front end marks as holding a tagged value (a GC root), for the precise mode */
@@ -391,23 +392,32 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
       words = Math.max(words, keep.length);
     }
     if (!words) continue;
+    // each root's home word, the same at every call that keeps it (D2)
+    const home = homeWords(plans);
+    words = Math.max(...home.values()) + 1;
     const base = reserve(fn, words, rs, overflowFn);
     // the definitions of each saved value: the value itself, then a reload after each call that keeps it
     const reloads = new Map<V, V[]>();
+    // the stores and reloads made, by their word: the stored value is the store's second operand (through ptr.toint)
+    const saves = new Map<V, number>();
+    const loaded = new Map<V, number>();
     for (const [c, keep] of plans) {
       // the stores are made for the call (their origin, which a trace follows: a profile or trace-repl charges them to
       // the call's source position)
       const b = (fn.builder(c) as unknown as AnyBuilder).origin(c) as unknown as Record<string, any>;
-      keep.forEach((x, i) => {
-        if (wide(x)) b['i64.store'](base, x, { offset: 8 * i, align: 3, volatile: true });
-        else b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
-        stats.stores++;
-      });
+      for (const x of keep) {
+        const i = home.get(x)!;
+        const st = wide(x)
+          ? b['i64.store'](base, x, { offset: 8 * i, align: 3, volatile: true })
+          : b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
+        saves.set(st as V, i);
+      }
       // after the call: the reloads, in the call's block right after it
       const blk = c.block as AnyBlock;
       const next = (blk.values() as V[])[(blk.values() as V[]).indexOf(c) + 1];
       const a = fn.builder(next) as unknown as AnyBuilder & Record<string, any>;
-      keep.forEach((x, i) => {
+      for (const x of keep) {
+        const i = home.get(x)!;
         // a reload stands for x, and is made for the call: both are its origin, the call first
         a.origin(c, x);
         let r: V;
@@ -416,18 +426,136 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
           r = a['i32.load'](base, { offset: 8 * i, align: 2, volatile: true });
           if (x.type === 'ptr') r = a['ptr.fromint'](r);
         }
+        loaded.set(r, i);
         const list = reloads.get(x) ?? [];
         list.push(r);
         reloads.set(x, list);
-        stats.reloads++;
-      });
+      }
       stats.calls++;
     }
     repairUses(fn, reloads);
+    dropRedundantSaves(fn, calls, saves, loaded);
+    stats.stores += saves.size;
+    stats.reloads += loaded.size;
     stats.functions++;
     stats.maxBytes = Math.max(stats.maxBytes, 8 * words);
   }
   return stats;
+}
+
+/**
+ * D2: each root's home word, the same at every call that keeps it, so that a root saved, reloaded and saved again is
+ * stored into the word that holds it already. Roots kept by one call take different words: a greedy colouring of the
+ * roots, in the order of their first call, by the calls they are kept across.
+ */
+function homeWords(plans: [V, V[]][]): Map<V, number> {
+  const callsOf = new Map<V, V[][]>();
+  for (const [, keep] of plans) for (const x of keep) (callsOf.get(x) ?? (callsOf.set(x, []), callsOf.get(x)!)).push(keep);
+  const home = new Map<V, number>();
+  for (const [x, keeps] of callsOf) {
+    const taken = new Set<number>();
+    for (const keep of keeps) for (const y of keep) if (home.has(y)) taken.add(home.get(y)!);
+    let w = 0;
+    while (taken.has(w)) w++;
+    home.set(x, w);
+  }
+  return home;
+}
+
+/** the value a save stores: its operand, or the pointer its ptr.toint converts */
+const savedValue = (st: V): V => {
+  const x = st.args[1] as V;
+  return x.kind === 'ptr.toint' ? (x.args[0] as V) : x;
+};
+
+/**
+ * D2: the saves that store into a word the value it holds on every path to them go, and then the reloads and the
+ * repair's block parameters nothing reads. What a word holds is a forward must-dataflow over the blocks: a save sets it,
+ * a reload sets it to the reload (the word holds what was loaded), a collecting call forgets every word (the collector
+ * rewrites them; the reloads after it set those the call kept), and where paths meet a word keeps a value all of them
+ * agree on, or the block parameter whose arguments are the values each of them holds. `saves` and `loaded` lose what
+ * goes.
+ */
+function dropRedundantSaves(fn: AnyFn, calls: Set<V>, saves: Map<V, number>, loaded: Map<V, number>): void {
+  type State = Map<number, V>;
+  const blocks = fn.blocks as AnyBlock[];
+  const outs = new Map<AnyBlock, State>();
+  const step = (st: State, v: V): void => {
+    if (calls.has(v)) st.clear();
+    const w = saves.get(v);
+    if (w !== undefined) st.set(w, savedValue(v));
+    const r = loaded.get(v);
+    if (r !== undefined) st.set(r, v);
+  };
+  const entryState = (b: AnyBlock): State => {
+    if (b === fn.entry) return new Map();
+    const incoming: { args: V[]; st: State }[] = [];
+    for (const p of b.preds as AnyBlock[]) {
+      const st = outs.get(p);
+      if (!st) continue; // not reached yet: no constraint (the fixpoint below revisits it)
+      for (const e of ((p.terminator as V | null)?.edges ?? []) as { block: AnyBlock; args: V[] }[]) if (e.block === b) incoming.push({ args: e.args, st });
+    }
+    const out: State = new Map();
+    if (!incoming.length) return out;
+    const params = b.params as V[];
+    for (const [w, v0] of incoming[0].st) {
+      if (incoming.every(e => e.st.get(w) === v0)) {
+        out.set(w, v0);
+        continue;
+      }
+      const j = incoming[0].args.indexOf(v0);
+      for (let k = j; k >= 0 && k < params.length; k = incoming[0].args.indexOf(v0, k + 1))
+        if (incoming.every(e => e.st.has(w) && e.args[k] === e.st.get(w))) {
+          out.set(w, params[k]);
+          break;
+        }
+    }
+    return out;
+  };
+  const same = (a: State, b: State) => a.size === b.size && [...a].every(([w, v]) => b.get(w) === v);
+  // to a fixpoint, blocks in order, a changed one queueing its successors
+  const work = [...blocks];
+  const queued = new Set(work);
+  while (work.length) {
+    const b = work.shift()!;
+    queued.delete(b);
+    const st = entryState(b);
+    for (const v of b.values() as V[]) step(st, v);
+    // a block's out only loses words (it keeps what its last one and this one agree on): the meet of the block
+    // parameters' rule is not monotone, and without this a loop's states can cycle
+    const old = outs.get(b);
+    if (old) for (const [w, v] of st) if (old.get(w) !== v) st.delete(w);
+    if (old && same(old, st)) continue;
+    outs.set(b, st);
+    for (const s of b.succs as AnyBlock[]) if (!queued.has(s)) (queued.add(s), work.push(s));
+  }
+  // the saves to drop, by the state before each
+  const drop: V[] = [];
+  for (const b of blocks) {
+    const st = entryState(b);
+    for (const v of b.values() as V[]) {
+      const w = saves.get(v);
+      if (w !== undefined && st.get(w) === savedValue(v)) drop.push(v);
+      step(st, v);
+    }
+  }
+  for (const v of drop) {
+    const x = v.args[1] as V;
+    v.erase();
+    saves.delete(v);
+    if (x.kind === 'ptr.toint' && !x.uses.length) x.erase();
+  }
+  if (!drop.length) return;
+  // the repair's parameters nothing reads any more, and the reloads nothing reads (a reload is volatile: no later pass
+  // removes it)
+  removeDeadParams(fn);
+  for (const [r] of [...loaded]) {
+    if (r.erased || r.uses.length) continue;
+    const ld = r.kind === 'ptr.fromint' ? (r.args[0] as V) : null;
+    r.erase();
+    if (ld && !ld.uses.length) ld.erase();
+    loaded.delete(r);
+  }
 }
 
 /**

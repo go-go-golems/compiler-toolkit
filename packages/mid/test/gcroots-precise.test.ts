@@ -422,8 +422,8 @@ test('precise: a call stores only the roots it keeps; the collector clearing abo
   const mod = module(...STALE);
   const stats = precise(mod);
   verified(mod);
-  // h: 2 stores; k: 1 then 2, and no zero store for word 1 at its first call
-  assert.equal(stats.stores, 5);
+  // h: 2 stores; k: 1, then only d (a's word holds its reload: D2), and no zero store for word 1 at its first call
+  assert.equal(stats.stores, 4);
   const { r, ctx } = run(mod, 'main', []);
   assert.equal(r, 356n);
   assert.equal(ctx.globals[G.stale]!.value, 0, 'every word below the top is zero or a cell of the current half');
@@ -431,6 +431,45 @@ test('precise: a call stores only the roots it keeps; the collector clearing abo
   // a collector that does not clear: k's first collection finds h's word, which points into the half it left
   const fault = run(mod, 'main', [], ROOT_END, false);
   assert.ok((fault.ctx.globals[G.stale]!.value as number) > 0, 'without the clearing a stale word is seen');
+});
+
+// ---------------------------------------------------------------- one save per root per path (CTK-JS-017 D2)
+const CHAIN: FnSpec[] = [
+  {
+    // f(c): a root across three collections in a row, then across a diamond whose one arm collects, then used
+    name: 'f',
+    params: ['i32'],
+    results: ['i64'],
+    body: (b, c) => {
+      const a = root(call(b, CHAIN, 'alloc', b['i64.const'](8n)));
+      call(b, CHAIN, 'collect');
+      call(b, CHAIN, 'collect');
+      call(b, CHAIN, 'collect');
+      const yes = b.block('yes');
+      const join = b.block('join');
+      b.br(c, yes.to(), join.to());
+      b.at(yes);
+      call(b, CHAIN, 'collect');
+      b.jump(join.to());
+      b.at(join);
+      call(b, CHAIN, 'collect');
+      b.ret(load(b, a));
+    },
+  },
+];
+
+test('precise: a root kept across calls in a row is stored once; a word that holds the value on every path is not stored again', () => {
+  const mod = module(...CHAIN);
+  const stats = precise(mod);
+  verified(mod);
+  // stored before the first call only: after it, each word holds the reload the next call would store, on the arm
+  // too, and at the join the word holds the repair's parameter on both edges; reloaded only after the last call
+  assert.deepEqual([stats.calls, stats.stores, stats.reloads], [5, 1, 1]);
+  for (const c of [0, 1]) {
+    const { r, ctx } = run(mod, 'f', [c]);
+    assert.equal(r, 8n);
+    assert.equal(ctx.globals[G.stale]!.value, 0);
+  }
 });
 
 // ---------------------------------------------------------------- the derived-pointer check

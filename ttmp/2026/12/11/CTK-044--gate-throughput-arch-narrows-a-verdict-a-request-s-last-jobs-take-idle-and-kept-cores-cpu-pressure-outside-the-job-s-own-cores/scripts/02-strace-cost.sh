@@ -29,7 +29,7 @@ for r in $(seq 1 "$ROUNDS"); do
     /usr/bin/time -f "%e %U %S %M" -o "$W/time.txt" env "${env[@]}" "${pre[@]}" node --conditions=ctk-source --test --test-concurrency=1 "$FILE" >"$W/out-$how-$r.txt" 2>&1 || echo "  (exit $?)"
     read -r wall user sys rss < "$W/time.txt"
     files=$(ls "$T" | wc -l); bytes=$(du -sb "$T" | cut -f1)
-    pass=$(grep -Ec '^# pass ' "$W/out-$how-$r.txt" || true); res=$(grep -E '^# (pass|fail) ' "$W/out-$how-$r.txt" | tr '\n' ' ')
+    res=$({ grep -E '^ℹ (pass|fail) ' "$W/out-$how-$r.txt" || true; } | tr '\n' ' ')
     echo "round $r $how: wall ${wall}s user ${user}s sys ${sys}s maxrss ${rss}KB; trace files $files, $bytes bytes; $res; load $(cut -d' ' -f1 /proc/loadavg)"
   done
 done

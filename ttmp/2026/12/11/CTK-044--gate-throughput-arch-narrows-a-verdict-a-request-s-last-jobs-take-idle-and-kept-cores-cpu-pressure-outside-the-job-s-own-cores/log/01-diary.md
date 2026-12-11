@@ -143,3 +143,136 @@ bling's last samples: busy_gate 4.0 of 10, cpu_some 0.55-0.57, one job running, 
 `scripts/02-strace-cost.sh` on uu (copy of gated's tree a45705e83e70023c to ~/ctk-uu/ctk044-strace, apps/js
 `test/interp.test.ts` checks-on, 3 rounds plain and traced interleaved, pinned by the env file to CPUs 0-7,16-23),
 running in the background.
+
+## Step 2 — `--arch` narrows test and checkpoint (commit 6f68e4b)
+
+`plan.ts`: `--arch A` keeps only architecture A's demands at every event but `timing` (where it stays the timed run's
+architecture), campaigns included; a note names what it leaves out; `pr` and `integrate` refuse it. `cli.ts` records it
+in the request (`selection.arch`); `render.ts narrowed()` gives "narrowed to x64" / "narrowed to --suites a on x64",
+used by `status`, the verdict (`wait`) and `status --head` (where it is "not the event's whole plan").
+
+```text
+$ npm run -s gate -- plan checkpoint --base origin/main --changed apps/js/src/x.ts --arch x64
+  …
+  --arch x64 leaves out test/apps/js @arm64, ladder/js @arm64, bench-js @arm64, stress/js-gc @arm64, bench-js-programs @arm64
+$ npm run -s gate -- plan pr --changed apps/js/src/x.ts --arch x64
+gate: --arch: pr is a verdict on every architecture the change reaches; narrow a test or a checkpoint instead
+```
+
+Tests: plan.test.ts (narrowing at test and checkpoint, the note, refusal at pr and integrate), cli.test.ts (status,
+verdict, status --head). One existing expectation changed: status --head's note for a `--suites` request now reads
+"narrowed to --suites …". `node --test test/plan.test.ts test/cli.test.ts`: pass 42, fail 0. (The worktree had no
+node_modules: `npm install` at the root first; `npx tsc` without it printed "This is not the tsc command you are
+looking for".)
+
+## Step 3 — the kept cores and elastic growth
+
+### First attempt: lend to the head of the queue, whatever its rank
+
+`headroom()` returns 0 for a job of the request at the head of its architecture's queue while no job of rank ≤ 1
+(using gate cores) is queued. Seven tests failed, among them four scenarios:
+
+```text
+✖ scenario waiting-on-an-answer   'none of them waits for a core'
+✖ scenario sweep-yields           'with spare cores and no preemption bo does not wait, but the sweep …'
+✖ scenario sick-host              '9 jobs died on uu in all …' (expected ≤ 8)
+✖ scenario one-at-a-time          'the first of each starts at once, though the pull request has uu busy'
+✖ spare cores: long work leaves a sixth of a large host free for urgent work   6 !== 5
+```
+
+Each had a `pr`, `integrate` or `sweep` borrowing the kept cores. In one-at-a-time, the pr's sixth job
+(realworld-rt/zstd) started in them at 0:00; when ivy's timed run quieted uu to 4 cores, it was one of the two jobs
+left, so gus's checkpoint (the board job) waited 7:10 instead of 0:03 (traced with a small script over `sched.log` and
+`sim.runs`, against 7238e1e's scheduler).
+
+### Second: a test takes them back
+
+A job that starts in lent cores is marked `borrowed`, and `preempt()` lets a job of rank ≤ `headroom.forRankAtMost`
+stop it as it stops preemptible work. Without that, a borrower that cannot be stopped makes a test wait for its end.
+
+### Third: lent only to work urgent work does not stop
+
+Restricting to `!j.preemptible` still lent to the pr in the sim: a suite of one unlisted item is never preemptible
+(catalogue.ts: `preemptible` only when `f.items.length > 1`). The rule became the policy's rank:
+`baseRank(j) < preempt.victimsRankAtLeast` (3), so checkpoints are lent the cores and pr, integrate, sweep and campaign
+are not; and only with preemption on. All scenarios then held; the C9 message test was rewritten so that a waiting test
+keeps the cores kept, and two tests were added (lending and take-back; give-back only for a job that then starts, and
+growth into what no waiting job can start on).
+
+### resize()
+
+Before: any queued ready job on the host stopped growth, and a job blocked for cores or memory took every extra back
+"until it fits" even when it never fit. Now (scheduler.ts `resize`, `atLeast`): of the jobs blocked for this host's cores
+or memory, the first that would fit with every extra at its least gets workers back; if one would fit already (held by a
+reservation), nothing changes; if none would fit even then, the elastic jobs grow, a request's last job first.
+Growth leaves "fits with every extra back" unchanged, so the two rules do not oscillate.
+
+`node --test test/scheduler.test.ts …elastic …overcommit …capacity …timing …scenarios`: pass 108 before the last
+fixes, then all.
+
+## Step 4 — placement and pressure (commit 98a5797, with step 3)
+
+- remote.ts `start`: `float = overcommit.enabled` (was `&& !shared`).
+- usage.ts `parseSchedstat`, `RunWait`, `readSchedstat`: per-CPU run_delay (the eighth number of each `cpuN` line;
+  bling version 17 and uu version 15 both), the mean over the gate's CPUs of min(1, Δwait/Δt).
+- hostd.ts `sample()`: `cpuWait` over the host's `cores` less the CPUs of held timing groups; `cpuSome` (PSI) beside.
+- scheduler.ts `HostSignals.cpuWait` pauses; `cpuSome` is shown. db.ts schema 4 `host_samples.cpu_wait`; db-cli's hourly
+  report `cpu_wait_pct`, `psi_pct`; `hosts`: "CPU wait N % on the gate's CPUs (host PSI M %)".
+
+A failure on the full run: `npm test` in tools/gate → "pass 282, fail 1": the remote test "waited 60 s for the sample
+written". My added PSI-only sample and the next one had the same `Date.now()`, and `host_samples` keeps one row per
+(server, host, at): the second was ignored. The test now gives the first `Date.now() - 1`; three runs of
+overcommit.test.ts pass.
+
+## Step 5 — the strace cost (scripts/02-strace-cost.sh, on uu)
+
+The first run stopped after one round: `grep -E '^# (pass|fail) '` matched nothing (node's spec reporter prints
+`ℹ pass`), and under `set -o pipefail` the pipeline's status ended the script. Fixed to `ℹ` and `|| true`.
+
+`test/interp.test.ts`, checks on, 5 rounds interleaved, load 12-16 on uu, pinned to CPUs 0-7,16-23:
+
+```text
+round 1 plain: wall 41.66s user 53.71s sys 1.75s   traced: wall 45.84s user 58.63s sys 3.21s; trace files 21, 99026 bytes
+round 2 plain: wall 45.55s user 59.33s sys 2.17s   traced: wall 44.99s user 58.80s sys 2.86s
+round 3 plain: wall 42.00s user 54.13s sys 2.06s   traced: wall 41.02s user 53.20s sys 1.97s
+round 4 plain: wall 42.97s user 54.55s sys 2.23s   traced: wall 42.69s user 56.51s sys 2.62s
+round 5 plain: wall 44.15s user 56.62s sys 2.45s   traced: wall 37.91s user 49.50s sys 2.08s
+```
+
+Means: wall 43.27 s plain, 42.49 s traced; user+sys 57.8 s and 57.9 s.
+
+`test/generic-programs-native.test.ts` (compiles and runs native programs: many processes), checks off:
+
+```text
+round 1 plain: wall 34.63s user 54.51s sys 3.26s   traced: wall 36.04s user 55.58s sys 3.60s; trace files 81, 632353 bytes
+round 2 plain: wall 32.12s user 49.44s sys 3.14s   traced: wall 32.04s user 49.10s sys 3.99s
+round 3 plain: wall 29.42s user 47.02s sys 2.53s   traced: wall 29.61s user 46.36s sys 3.13s
+round 4 plain: wall 53.47s user 79.34s sys 5.25s   traced: wall 58.35s user 85.11s sys 6.50s   (load 17-19)
+```
+
+(round 5 still running when written.) The tracer costs within the noise of a loaded uu in wall time and user time, and
+adds about 0.4-1.2 s of system time per run (more file system calls stop in the kernel's seccomp filter). Decision:
+keep tracing every suite's job. The cost is not measurable against uu's own variation, and it is what makes a job's
+passes evidence other trees reuse (an unenforced job's passes prove nothing for anyone else: docs/scheduler.md,
+"Evidence across trees").
+
+A side finding: the gate's own items of these files took far longer than these runs (interp.test.ts checks-on: 147 s
+mean in the gate's items over 3 days, 42 s here; generic-programs-native checks-off: 49 s against 29-35 s). The tracer
+does not explain it. Candidates: four batches of one file each and other jobs on the same 32 CPUs (SMT siblings),
+whereas these runs had CPUs 0-7,16-23 with uu at load 12-16. Not pursued in this ticket.
+
+## Step 6 — the simulation, before and after (scripts/03-sim-idle-while-waiting.ts)
+
+The scenarios with the working tree's scheduler (98a5797) and with 7238e1e's (copied over src/scheduler.ts, then
+restored); idle = host cores less the cores of the runs on it, summed while a job of its architecture waited for cores
+or memory:
+
+| scenario | uu idle while waiting, before → after | requests' mean time, before → after |
+|---|---|---|
+| phase-4c (a recorded day) | 57.9 → 24.4 core-min | 6.96 → 6.76 min (tests 5.50 → 5.23, checkpoints 8.68 → 8.39) |
+| merge-day | 124.4 → 112.6 core-min | 4.59 → 4.66 min (pr 13.21 → 11.82, checkpoints 3.84 → 4.44, campaign 20.0 → 25.1) |
+| waiting-on-an-answer, combined-pr, arm64-bottleneck | unchanged | unchanged |
+| wide-job | 17.7 → 17.6 | 6.34 → 6.33 |
+
+merge-day's checkpoints are slower: its 35 tests take lent cores back from checkpoint jobs, which then run their
+remaining items again. The simulation has no elastic jobs and no measured charges, so it shows only the lending.

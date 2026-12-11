@@ -1,0 +1,2238 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "js017i-after-p",
+ "started": "2026-12-11T20:55:10.743Z",
+ "finished": "2026-12-11T21:09:04.967Z",
+ "commit": "d302197+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   10.65,
+   11.2,
+   12.43
+  ],
+  "loadavg_end": [
+   12.08,
+   12.54,
+   12.61
+  ]
+ },
+ "tools": {
+  "node22": "v22.23.5 (V8 12.4.254.21)"
+ },
+ "config": {
+  "rounds": 3,
+  "calls": 0,
+  "warmup": 0,
+  "baseline": "node",
+  "workloads": [
+   "js/startup",
+   "js/richards",
+   "js/deltablue",
+   "js/navier-stokes",
+   "js/splay",
+   "js/crypto",
+   "js/acorn-parse",
+   "js/react-ssr",
+   "js/semver-many",
+   "js/picomatch-many",
+   "js/cookie-many"
+  ],
+  "builds": [
+   "node",
+   "ours",
+   "ours-pgo",
+   "ours-wasm",
+   "ours-pgo-wasm"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 11
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-11T20:55:10.778Z",
+   "seconds": 281.1,
+   "clock_mhz": 3793,
+   "interference": {
+    "cpu8": 4.6,
+    "cpu9": 3.5,
+    "cpu10": 3.8,
+    "cpu24": 3,
+    "cpu25": 5.1,
+    "cpu26": 4.5,
+    "cpu27": 2.3
+   }
+  },
+  {
+   "round": 2,
+   "started": "2026-12-11T20:59:51.853Z",
+   "seconds": 282.8,
+   "clock_mhz": 3792,
+   "interference": {
+    "cpu8": 6.6,
+    "cpu9": 8.3,
+    "cpu10": 6.3,
+    "cpu24": 6.7,
+    "cpu25": 6.1,
+    "cpu26": 4.9,
+    "cpu27": 4.6
+   }
+  },
+  {
+   "round": 3,
+   "started": "2026-12-11T21:04:34.644Z",
+   "seconds": 270.3,
+   "clock_mhz": 3792,
+   "interference": {
+    "cpu8": 0.3,
+    "cpu9": 0.1,
+    "cpu10": 0.1,
+    "cpu24": 0.2,
+    "cpu25": 0.1,
+    "cpu26": 0.1,
+    "cpu27": 0.2
+   }
+  }
+ ],
+ "cells": [
+  {
+   "workload": "js/startup",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    28359491,
+    33362137,
+    31119775
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     3768798,
+     3699504,
+     3810542
+    ]
+   },
+   "median": 31119775,
+   "min": 28359491,
+   "max": 33362137,
+   "spread": 0.16075456843759314,
+   "noisy": true
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    3410599,
+    3400314,
+    3725711
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 4293.1,
+      "optimizeMid": 3280.4,
+      "legalize": 173.1,
+      "hoist": 93.1,
+      "vectorize": 257.7,
+      "unroll": 198.3,
+      "retdup": 42.4,
+      "branches": 72.5,
+      "select": 2413.4,
+      "emit": 520.3,
+      "allocate": 1889.5,
+      "cc": 217
+     },
+     "bytes": 501632
+    }
+   },
+   "median": 3410599,
+   "min": 3400314,
+   "max": 3725711,
+   "spread": 0.09540758089707996,
+   "noisy": false
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    3071078,
+    2610885,
+    2589884
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 3806,
+      "optimizeMid": 2891.9,
+      "legalize": 214.5,
+      "hoist": 507.6,
+      "vectorize": 315.3,
+      "unroll": 212.4,
+      "retdup": 138.5,
+      "branches": 78.6,
+      "select": 2096.5,
+      "emit": 404.1,
+      "allocate": 1407.5,
+      "cc": 269.4
+     },
+     "bytes": 501632
+    }
+   },
+   "median": 2610885,
+   "min": 2589884,
+   "max": 3071078,
+   "spread": 0.18430302368737037,
+   "noisy": true
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    37639547,
+    35933812,
+    40191223
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     4637680,
+     4481013,
+     4656838
+    ],
+    "gc": [
+     0,
+     0,
+     0
+    ],
+    "compile": {
+     "ms": {
+      "compileWhole": 4293.1,
+      "optimizeMid": 3280.4,
+      "emit": 3450.7
+     },
+     "bytes": 405553
+    }
+   },
+   "median": 37639547,
+   "min": 35933812,
+   "max": 40191223,
+   "spread": 0.11311004885366978,
+   "noisy": true
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    36858388,
+    36677509,
+    38087939
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     4716779,
+     4817733,
+     4557669
+    ],
+    "gc": [
+     0,
+     0,
+     0
+    ],
+    "compile": {
+     "ms": {
+      "compileWhole": 3091.1,
+      "optimizeMid": 2296.1,
+      "emit": 2148.8
+     },
+     "bytes": 405553
+    }
+   },
+   "median": 36858388,
+   "min": 36677509,
+   "max": 38087939,
+   "spread": 0.0382661878756065,
+   "noisy": false
+  },
+  {
+   "workload": "js/richards",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    182914879,
+    185912515,
+    186450463
+   ],
+   "checksum": "Richards 1000 2322 928",
+   "expected": "Richards 1000 2322 928",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     154021298,
+     154232828,
+     155151808
+    ],
+    "size": "N1000-SEED49734321"
+   },
+   "median": 185912515,
+   "min": 182914879,
+   "max": 186450463,
+   "spread": 0.019017460981580504,
+   "noisy": false
+  },
+  {
+   "workload": "js/richards",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    1598703057,
+    1589610106,
+    1590054812
+   ],
+   "checksum": "Richards 1000 2322 928",
+   "expected": "Richards 1000 2322 928",
+   "ok": true,
+   "detail": {
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 3743.2,
+      "optimizeMid": 4333,
+      "legalize": 253.3,
+      "hoist": 166.3,
+      "vectorize": 400.6,
+      "unroll": 357.3,
+      "retdup": 65.3,
+      "branches": 135.1,
+      "select": 3391.5,
+      "emit": 753.9,
+      "allocate": 2689.8,
+      "cc": 381.3
+     },
+     "bytes": 974696
+    }
+   },
+   "median": 1590054812,
+   "min": 1589610106,
+   "max": 1598703057,
+   "spread": 0.005718639968494369,
+   "noisy": false
+  },
+  {
+   "workload": "js/richards",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    1160834026,
+    1161020775,
+    1163876682
+   ],
+   "checksum": "Richards 1000 2322 928",
+   "expected": "Richards 1000 2322 928",
+   "ok": true,
+   "detail": {
+    "train_n": 5,
+    "train": "N5-SEED49734321",
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 4826.2,
+      "optimizeMid": 5676.1,
+      "legalize": 338.1,
+      "hoist": 185.2,
+      "vectorize": 394,
+      "unroll": 409.4,
+      "retdup": 55.1,
+      "branches": 170.6,
+      "select": 4340.8,
+      "emit": 1078.8,
+      "allocate": 4855.6,
+      "cc": 787.2
+     },
+     "bytes": 1265728
+    }
+   },
+   "median": 1161020775,
+   "min": 1160834026,
+   "max": 1163876682,
+   "spread": 0.0026206731744313535,
+   "noisy": false
+  },
+  {
+   "workload": "js/richards",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    1700881723,
+    1843398471,
+    1781424603
+   ],
+   "checksum": "Richards 1000 2322 928",
+   "expected": "Richards 1000 2322 928",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1662569098,
+     1807000861,
+     1745032830
+    ],
+    "gc": [
+     0,
+     0,
+     0
+    ],
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 3743.2,
+      "optimizeMid": 4333,
+      "emit": 5168.6
+     },
+     "bytes": 747760
+    }
+   },
+   "median": 1781424603,
+   "min": 1700881723,
+   "max": 1843398471,
+   "spread": 0.08000156041406149,
+   "noisy": false
+  },
+  {
+   "workload": "js/richards",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    1267245748,
+    1278261078,
+    1261343361
+   ],
+   "checksum": "Richards 1000 2322 928",
+   "expected": "Richards 1000 2322 928",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1224525405,
+     1236085058,
+     1220008920
+    ],
+    "gc": [
+     0,
+     0,
+     0
+    ],
+    "train_n": 5,
+    "train": "N5-SEED49734321",
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 4380.3,
+      "optimizeMid": 5035.1,
+      "emit": 6836.8
+     },
+     "bytes": 911629
+    }
+   },
+   "median": 1267245748,
+   "min": 1261343361,
+   "max": 1278261078,
+   "spread": 0.013349989160902673,
+   "noisy": false
+  },
+  {
+   "workload": "js/deltablue",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    222628699,
+    214926763,
+    218909201
+   ],
+   "checksum": "DeltaBlue 1000 307000",
+   "expected": "DeltaBlue 1000 307000",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     191878549,
+     185600170,
+     187809678
+    ],
+    "size": "N1000-SEED49734321"
+   },
+   "median": 218909201,
+   "min": 214926763,
+   "max": 222628699,
+   "spread": 0.035183244764572505,
+   "noisy": false
+  },
+  {
+   "workload": "js/deltablue",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    3224433834,
+    3434486049,
+    3241386622
+   ],
+   "checksum": "DeltaBlue 1000 307000",
+   "expected": "DeltaBlue 1000 307000",
+   "ok": true,
+   "detail": {
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 4079.1,
+      "optimizeMid": 4062.8,
+      "legalize": 294.6,
+      "hoist": 167.4,
+      "vectorize": 408.3,
+      "unroll": 332,
+      "retdup": 64.3,
+      "branches": 142.7,
+      "select": 3097.1,
+      "emit": 757.3,
+      "allocate": 3106.7,
+      "cc": 514.3
+     },
+     "bytes": 1122264
+    }
+   },
+   "median": 3241386622,
+   "min": 3224433834,
+   "max": 3434486049,
+   "spread": 0.06480319674744434,
+   "noisy": false
+  },
+  {
+   "workload": "js/deltablue",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    2300431678,
+    2409167175,
+    2301063650
+   ],
+   "checksum": "DeltaBlue 1000 307000",
+   "expected": "DeltaBlue 1000 307000",
+   "ok": true,
+   "detail": {
+    "train_n": 5,
+    "train": "N5-SEED49734321",
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 9351.1,
+      "optimizeMid": 9693.6,
+      "legalize": 914.5,
+      "hoist": 267.1,
+      "vectorize": 938.8,
+      "unroll": 857.4,
+      "retdup": 71.9,
+      "branches": 342.5,
+      "select": 8021.9,
+      "emit": 2024.5,
+      "allocate": 15240.3,
+      "cc": 1517.4
+     },
+     "bytes": 2220208
+    }
+   },
+   "median": 2301063650,
+   "min": 2300431678,
+   "max": 2409167175,
+   "spread": 0.0472544499149339,
+   "noisy": false
+  },
+  {
+   "workload": "js/deltablue",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    4052817359,
+    4016867753,
+    4012029455
+   ],
+   "checksum": "DeltaBlue 1000 307000",
+   "expected": "DeltaBlue 1000 307000",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     4015034054,
+     3979939505,
+     3972652131
+    ],
+    "gc": [
+     72,
+     72,
+     72
+    ],
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 4079.1,
+      "optimizeMid": 4062.8,
+      "emit": 5455.5
+     },
+     "bytes": 857323
+    }
+   },
+   "median": 4016867753,
+   "min": 4012029455,
+   "max": 4052817359,
+   "spread": 0.010154156548852655,
+   "noisy": false
+  },
+  {
+   "workload": "js/deltablue",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 1000,
+   "samples": [
+    3500501018,
+    3863062552,
+    3799171224
+   ],
+   "checksum": "DeltaBlue 1000 307000",
+   "expected": "DeltaBlue 1000 307000",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     3455881078,
+     3815780672,
+     3752939775
+    ],
+    "gc": [
+     72,
+     72,
+     72
+    ],
+    "train_n": 5,
+    "train": "N5-SEED49734321",
+    "size": "N1000-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 8662.1,
+      "optimizeMid": 9577.8,
+      "emit": 14522.2
+     },
+     "bytes": 1669910
+    }
+   },
+   "median": 3799171224,
+   "min": 3500501018,
+   "max": 3863062552,
+   "spread": 0.09543174356281658,
+   "noisy": false
+  },
+  {
+   "workload": "js/navier-stokes",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30,
+   "samples": [
+    204932228,
+    223113289,
+    204502172
+   ],
+   "checksum": "NavierStokes 30 8898",
+   "expected": "NavierStokes 30 8898",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     175012732,
+     185800491,
+     175001304
+    ],
+    "size": "N30-SEED49734321"
+   },
+   "median": 204932228,
+   "min": 204502172,
+   "max": 223113289,
+   "spread": 0.09081595989870368,
+   "noisy": false
+  },
+  {
+   "workload": "js/navier-stokes",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30,
+   "samples": [
+    1391056891,
+    1654158186,
+    1412545755
+   ],
+   "checksum": "NavierStokes 30 8898",
+   "expected": "NavierStokes 30 8898",
+   "ok": true,
+   "detail": {
+    "size": "N30-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 3541.6,
+      "optimizeMid": 3748.2,
+      "legalize": 262.4,
+      "hoist": 141.8,
+      "vectorize": 305.9,
+      "unroll": 250.4,
+      "retdup": 42,
+      "branches": 113.6,
+      "select": 2839.9,
+      "emit": 688.4,
+      "allocate": 3011.8,
+      "cc": 368.2
+     },
+     "bytes": 953408
+    }
+   },
+   "median": 1412545755,
+   "min": 1391056891,
+   "max": 1654158186,
+   "spread": 0.18626037002249177,
+   "noisy": true
+  },
+  {
+   "workload": "js/navier-stokes",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30,
+   "samples": [
+    379555445,
+    387668734,
+    378273856
+   ],
+   "checksum": "NavierStokes 30 8898",
+   "expected": "NavierStokes 30 8898",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-SEED49734321",
+    "size": "N30-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 3564.4,
+      "optimizeMid": 3442.7,
+      "legalize": 285.1,
+      "hoist": 167.1,
+      "vectorize": 376.6,
+      "unroll": 355.2,
+      "retdup": 46.3,
+      "branches": 145.4,
+      "select": 3228.7,
+      "emit": 768.4,
+      "allocate": 3298.8,
+      "cc": 490.4
+     },
+     "bytes": 1076504
+    }
+   },
+   "median": 379555445,
+   "min": 378273856,
+   "max": 387668734,
+   "spread": 0.024752320441615586,
+   "noisy": false
+  },
+  {
+   "workload": "js/navier-stokes",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30,
+   "samples": [
+    1831128111,
+    1782516564,
+    1779729771
+   ],
+   "checksum": "NavierStokes 30 8898",
+   "expected": "NavierStokes 30 8898",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1787396311,
+     1738245410,
+     1743941729
+    ],
+    "gc": [
+     1142,
+     1142,
+     1142
+    ],
+    "size": "N30-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 3541.6,
+      "optimizeMid": 3748.2,
+      "emit": 3763.6
+     },
+     "bytes": 730369
+    }
+   },
+   "median": 1782516564,
+   "min": 1779729771,
+   "max": 1831128111,
+   "spread": 0.028834705403612732,
+   "noisy": false
+  },
+  {
+   "workload": "js/navier-stokes",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 30,
+   "samples": [
+    820201854,
+    831309957,
+    791128754
+   ],
+   "checksum": "NavierStokes 30 8898",
+   "expected": "NavierStokes 30 8898",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     778208463,
+     786368813,
+     748977308
+    ],
+    "gc": [
+     1,
+     1,
+     1
+    ],
+    "train_n": 2,
+    "train": "N2-SEED49734321",
+    "size": "N30-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 2934.2,
+      "optimizeMid": 3254.9,
+      "emit": 6001.3
+     },
+     "bytes": 941647
+    }
+   },
+   "median": 820201854,
+   "min": 791128754,
+   "max": 831309957,
+   "spread": 0.048989407673296965,
+   "noisy": false
+  },
+  {
+   "workload": "js/splay",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 150,
+   "samples": [
+    665399683,
+    694518661,
+    603123244
+   ],
+   "checksum": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "expected": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     584927631,
+     605952403,
+     521490824
+    ],
+    "size": "N150-SEED49734321"
+   },
+   "median": 665399683,
+   "min": 603123244,
+   "max": 694518661,
+   "spread": 0.1373541637229785,
+   "noisy": true
+  },
+  {
+   "workload": "js/splay",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 150,
+   "samples": [
+    1255080905,
+    1252670292,
+    1283283458
+   ],
+   "checksum": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "expected": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "ok": true,
+   "detail": {
+    "size": "N150-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 2175.6,
+      "optimizeMid": 1706.8,
+      "legalize": 122,
+      "hoist": 68.1,
+      "vectorize": 145,
+      "unroll": 132.9,
+      "retdup": 19.6,
+      "branches": 46.9,
+      "select": 1437.3,
+      "emit": 302,
+      "allocate": 1300.2,
+      "cc": 210.2
+     },
+     "bytes": 654288
+    }
+   },
+   "median": 1255080905,
+   "min": 1252670292,
+   "max": 1283283458,
+   "spread": 0.02439138853761782,
+   "noisy": false
+  },
+  {
+   "workload": "js/splay",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 150,
+   "samples": [
+    1163569872,
+    1146365622,
+    1322121668
+   ],
+   "checksum": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "expected": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-SEED1234567",
+    "size": "N150-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 5204.7,
+      "optimizeMid": 4490.2,
+      "legalize": 449,
+      "hoist": 138.6,
+      "vectorize": 340.5,
+      "unroll": 368.5,
+      "retdup": 24.8,
+      "branches": 166.5,
+      "select": 3570.9,
+      "emit": 1095,
+      "allocate": 15303.6,
+      "cc": 860.8
+     },
+     "bytes": 1911968
+    }
+   },
+   "median": 1163569872,
+   "min": 1146365622,
+   "max": 1322121668,
+   "spread": 0.15104898315895893,
+   "noisy": true
+  },
+  {
+   "workload": "js/splay",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 150,
+   "samples": [
+    1399689976,
+    1512983741,
+    1446015372
+   ],
+   "checksum": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "expected": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1277091967,
+     1390354583,
+     1330877855
+    ],
+    "gc": [
+     12,
+     12,
+     12
+    ],
+    "size": "N150-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 2175.6,
+      "optimizeMid": 1706.8,
+      "emit": 1735.1
+     },
+     "bytes": 516403
+    }
+   },
+   "median": 1446015372,
+   "min": 1399689976,
+   "max": 1512983741,
+   "spread": 0.07834893542196729,
+   "noisy": false
+  },
+  {
+   "workload": "js/splay",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 150,
+   "samples": [
+    2442036182,
+    2171428841,
+    2047992715
+   ],
+   "checksum": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "expected": "Splay 150 8000 0.0009346529841423035 0.9999959245324135",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     2294979858,
+     2059907227,
+     1930831303
+    ],
+    "gc": [
+     12,
+     12,
+     12
+    ],
+    "train_n": 2,
+    "train": "N2-SEED1234567",
+    "size": "N150-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 4487,
+      "optimizeMid": 3762.7,
+      "emit": 5375.5
+     },
+     "bytes": 1129727
+    }
+   },
+   "median": 2171428841,
+   "min": 2047992715,
+   "max": 2442036182,
+   "spread": 0.18146736359020296,
+   "noisy": true
+  },
+  {
+   "workload": "js/crypto",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 40,
+   "samples": [
+    240761666,
+    220395705,
+    225377417
+   ],
+   "checksum": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "expected": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     208513613,
+     191760165,
+     192238598
+    ],
+    "size": "N40-SEED49734321"
+   },
+   "median": 225377417,
+   "min": 220395705,
+   "max": 240761666,
+   "spread": 0.09036380517219256,
+   "noisy": false
+  },
+  {
+   "workload": "js/crypto",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 40,
+   "samples": [
+    1468591477,
+    1429525077,
+    1429955050
+   ],
+   "checksum": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "expected": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "ok": true,
+   "detail": {
+    "size": "N40-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 5923.4,
+      "optimizeMid": 4254.7,
+      "legalize": 813.4,
+      "hoist": 141.4,
+      "vectorize": 331.7,
+      "unroll": 285,
+      "retdup": 30.1,
+      "branches": 122.9,
+      "select": 3287.8,
+      "emit": 846.2,
+      "allocate": 11409.9,
+      "cc": 927.6
+     },
+     "bytes": 2420104
+    }
+   },
+   "median": 1429955050,
+   "min": 1429525077,
+   "max": 1468591477,
+   "spread": 0.027320019604812052,
+   "noisy": false
+  },
+  {
+   "workload": "js/crypto",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 40,
+   "samples": [
+    560625436,
+    559173189,
+    559504242
+   ],
+   "checksum": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "expected": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-SEED49734321",
+    "size": "N40-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 6797.9,
+      "optimizeMid": 5922.2,
+      "legalize": 773.4,
+      "hoist": 195.4,
+      "vectorize": 450.8,
+      "unroll": 488.6,
+      "retdup": 42.6,
+      "branches": 195.4,
+      "select": 4324.2,
+      "emit": 1223.1,
+      "allocate": 16856.8,
+      "cc": 1223.9
+     },
+     "bytes": 2694752
+    }
+   },
+   "median": 559504242,
+   "min": 559173189,
+   "max": 560625436,
+   "spread": 0.002595596049118069,
+   "noisy": false
+  },
+  {
+   "workload": "js/crypto",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 40,
+   "samples": [
+    1837299202,
+    1840907393,
+    1994337224
+   ],
+   "checksum": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "expected": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     1796070564,
+     1800300025,
+     1950728341
+    ],
+    "gc": [
+     0,
+     0,
+     0
+    ],
+    "size": "N40-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 5923.4,
+      "optimizeMid": 4254.7,
+      "emit": 7186.6
+     },
+     "bytes": 1423137
+    }
+   },
+   "median": 1840907393,
+   "min": 1837299202,
+   "max": 1994337224,
+   "spread": 0.08530468322150955,
+   "noisy": false
+  },
+  {
+   "workload": "js/crypto",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 40,
+   "samples": [
+    2250538316,
+    2435880909,
+    2454698877
+   ],
+   "checksum": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "expected": "Encrypt 40 256 78fc2f4477733ae8\nDecrypt 40 ok",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     2192594188,
+     2385860637,
+     2403290404
+    ],
+    "gc": [
+     0,
+     0,
+     0
+    ],
+    "train_n": 2,
+    "train": "N2-SEED49734321",
+    "size": "N40-SEED49734321",
+    "compile": {
+     "ms": {
+      "compileWhole": 6851,
+      "optimizeMid": 7250.4,
+      "emit": 14257.4
+     },
+     "bytes": 1927178
+    }
+   },
+   "median": 2435880909,
+   "min": 2250538316,
+   "max": 2454698877,
+   "spread": 0.08381385159088663,
+   "noisy": false
+  },
+  {
+   "workload": "js/acorn-parse",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 8,
+   "samples": [
+    467761102,
+    541849580,
+    469082201
+   ],
+   "checksum": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "expected": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     420544468,
+     496228752,
+     428083721
+    ],
+    "size": "N8-INPUTacorn"
+   },
+   "median": 469082201,
+   "min": 467761102,
+   "max": 541849580,
+   "spread": 0.15794348590088583,
+   "noisy": true
+  },
+  {
+   "workload": "js/acorn-parse",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 8,
+   "samples": [
+    8931424601,
+    8773814908,
+    8535052739
+   ],
+   "checksum": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "expected": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "ok": true,
+   "detail": {
+    "size": "N8-INPUTacorn",
+    "compile": {
+     "ms": {
+      "compileWhole": 7783.2,
+      "optimizeMid": 6749.2,
+      "legalize": 891.4,
+      "hoist": 255.7,
+      "vectorize": 697.7,
+      "unroll": 547.4,
+      "retdup": 50.9,
+      "branches": 239.6,
+      "select": 5780.3,
+      "emit": 1647.3,
+      "allocate": 12612.8,
+      "cc": 1463.5
+     },
+     "bytes": 3920776
+    }
+   },
+   "median": 8773814908,
+   "min": 8535052739,
+   "max": 8931424601,
+   "spread": 0.045176683820693155,
+   "noisy": false
+  },
+  {
+   "workload": "js/acorn-parse",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 8,
+   "samples": [
+    5177240626,
+    5093422436,
+    4765702591
+   ],
+   "checksum": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "expected": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-INPUTreact.production",
+    "size": "N8-INPUTacorn",
+    "compile": {
+     "ms": {
+      "compileWhole": 20374.6,
+      "optimizeMid": 20200.3,
+      "legalize": 2313.9,
+      "hoist": 693.5,
+      "vectorize": 1488,
+      "unroll": 1739.7,
+      "retdup": 90,
+      "branches": 576.9,
+      "select": 19545.4,
+      "emit": 13346.7,
+      "allocate": 101931.1,
+      "cc": 4725.2
+     },
+     "bytes": 8451168
+    }
+   },
+   "median": 5093422436,
+   "min": 4765702591,
+   "max": 5177240626,
+   "spread": 0.08079793894401419,
+   "noisy": false
+  },
+  {
+   "workload": "js/acorn-parse",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 8,
+   "samples": [
+    13026359941,
+    11809673494,
+    12295518641
+   ],
+   "checksum": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "expected": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     12971892217,
+     11757213421,
+     12239053373
+    ],
+    "gc": [
+     68,
+     68,
+     68
+    ],
+    "size": "N8-INPUTacorn",
+    "compile": {
+     "ms": {
+      "compileWhole": 7783.2,
+      "optimizeMid": 6749.2,
+      "emit": 10215.1
+     },
+     "bytes": 3209364
+    }
+   },
+   "median": 12295518641,
+   "min": 11809673494,
+   "max": 13026359941,
+   "spread": 0.09895364990484422,
+   "noisy": false
+  },
+  {
+   "workload": "js/acorn-parse",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 8,
+   "samples": [
+    12240207362,
+    10534199511,
+    11453246833
+   ],
+   "checksum": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "expected": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     12165953636,
+     10466254377,
+     11383959057
+    ],
+    "gc": [
+     68,
+     68,
+     68
+    ],
+    "train_n": 2,
+    "train": "N2-INPUTreact.production",
+    "size": "N8-INPUTacorn",
+    "compile": {
+     "ms": {
+      "compileWhole": 32791.8,
+      "optimizeMid": 26759.8,
+      "emit": 48344.3
+     },
+     "bytes": 6684553
+    }
+   },
+   "median": 11453246833,
+   "min": 10534199511,
+   "max": 12240207362,
+   "spread": 0.14895408052191064,
+   "noisy": true
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    398493825,
+    400839974,
+    391945543
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     360062024,
+     363322486,
+     354039590
+    ],
+    "size": "N200-R200-SEED12345"
+   },
+   "median": 398493825,
+   "min": 391945543,
+   "max": 400839974,
+   "spread": 0.02232012252636537,
+   "noisy": false
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    8180062387,
+    8243398536,
+    7720020372
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 8253.2,
+      "optimizeMid": 5755.4,
+      "legalize": 987.8,
+      "hoist": 207.1,
+      "vectorize": 559.8,
+      "unroll": 493.8,
+      "retdup": 46,
+      "branches": 196.8,
+      "select": 5164.4,
+      "emit": 1723.6,
+      "allocate": 20287.3,
+      "cc": 1367.8
+     },
+     "bytes": 3060024
+    }
+   },
+   "median": 8180062387,
+   "min": 7720020372,
+   "max": 8243398536,
+   "spread": 0.06398217265821447,
+   "noisy": false
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    2832550945,
+    2843953936,
+    2846547066
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 7794,
+      "optimizeMid": 6023.4,
+      "legalize": 814.1,
+      "hoist": 198.3,
+      "vectorize": 445.2,
+      "unroll": 467.2,
+      "retdup": 54.4,
+      "branches": 212.6,
+      "select": 6301,
+      "emit": 1192.4,
+      "allocate": 13098.6,
+      "cc": 1191.4
+     },
+     "bytes": 2458128
+    }
+   },
+   "median": 2843953936,
+   "min": 2832550945,
+   "max": 2846547066,
+   "spread": 0.004921359949903211,
+   "noisy": false
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    13672871649,
+    14998184390,
+    12727874485
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     13620372653,
+     14949372974,
+     12675196340
+    ],
+    "gc": [
+     482,
+     482,
+     482
+    ],
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 8253.2,
+      "optimizeMid": 5755.4,
+      "emit": 11058.9
+     },
+     "bytes": 2042357
+    }
+   },
+   "median": 13672871649,
+   "min": 12727874485,
+   "max": 14998184390,
+   "spread": 0.1660448487546539,
+   "noisy": true
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    5375816998,
+    5576979614,
+    4959509107
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     5321423419,
+     5507997000,
+     4903132764
+    ],
+    "gc": [
+     482,
+     482,
+     482
+    ],
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 7249.9,
+      "optimizeMid": 5100.8,
+      "emit": 9170
+     },
+     "bytes": 1861305
+    }
+   },
+   "median": 5375816998,
+   "min": 4959509107,
+   "max": 5576979614,
+   "spread": 0.11486077506539406,
+   "noisy": true
+  },
+  {
+   "workload": "js/semver-many",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5,
+   "samples": [
+    682545561,
+    680527463,
+    679315953
+   ],
+   "checksum": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "expected": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     650733021,
+     647649809,
+     648029524
+    ],
+    "size": "N5-K200-SEED7"
+   },
+   "median": 680527463,
+   "min": 679315953,
+   "max": 682545561,
+   "spread": 0.004745742347800003,
+   "noisy": false
+  },
+  {
+   "workload": "js/semver-many",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5,
+   "samples": [
+    17393544439,
+    18689474918,
+    17372572303
+   ],
+   "checksum": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "expected": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "ok": true,
+   "detail": {
+    "size": "N5-K200-SEED7",
+    "compile": {
+     "ms": {
+      "compileWhole": 5254.6,
+      "optimizeMid": 3483.7,
+      "legalize": 515.1,
+      "hoist": 188.2,
+      "vectorize": 405.8,
+      "unroll": 289.8,
+      "retdup": 45.2,
+      "branches": 98.6,
+      "select": 2695.1,
+      "emit": 1047.6,
+      "allocate": 9279.7,
+      "cc": 794.7
+     },
+     "bytes": 1968336
+    }
+   },
+   "median": 17393544439,
+   "min": 17372572303,
+   "max": 18689474918,
+   "spread": 0.07571214824088564,
+   "noisy": false
+  },
+  {
+   "workload": "js/semver-many",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5,
+   "samples": [
+    13294010838,
+    13440602210,
+    12989636220
+   ],
+   "checksum": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "expected": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "ok": true,
+   "detail": {
+    "train_n": 1,
+    "train": "N1-K50-SEED70",
+    "size": "N5-K200-SEED7",
+    "compile": {
+     "ms": {
+      "compileWhole": 9140.5,
+      "optimizeMid": 7705.3,
+      "legalize": 2869,
+      "hoist": 235.7,
+      "vectorize": 521.8,
+      "unroll": 584.4,
+      "retdup": 49.6,
+      "branches": 381.3,
+      "select": 5235.8,
+      "emit": 1931.7,
+      "allocate": 27324.7,
+      "cc": 1993.3
+     },
+     "bytes": 4676008
+    }
+   },
+   "median": 13294010838,
+   "min": 12989636220,
+   "max": 13440602210,
+   "spread": 0.03392249303054164,
+   "noisy": false
+  },
+  {
+   "workload": "js/semver-many",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5,
+   "samples": [
+    22215907379,
+    23250844126,
+    21660676288
+   ],
+   "checksum": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "expected": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     22175248003,
+     23211969766,
+     21617756290
+    ],
+    "gc": [
+     6068,
+     6068,
+     6068
+    ],
+    "size": "N5-K200-SEED7",
+    "compile": {
+     "ms": {
+      "compileWhole": 5254.6,
+      "optimizeMid": 3483.7,
+      "emit": 5446.1
+     },
+     "bytes": 1153658
+    }
+   },
+   "median": 22215907379,
+   "min": 21660676288,
+   "max": 23250844126,
+   "spread": 0.07157789285271939,
+   "noisy": false
+  },
+  {
+   "workload": "js/semver-many",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 5,
+   "samples": [
+    19096002657,
+    18193467156,
+    17180271668
+   ],
+   "checksum": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "expected": "1282 0.0.4-beta.0 4.16.18-beta.0 281",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     19048813325,
+     18148514862,
+     17137057285
+    ],
+    "gc": [
+     6068,
+     6068,
+     6068
+    ],
+    "train_n": 1,
+    "train": "N1-K50-SEED70",
+    "size": "N5-K200-SEED7",
+    "compile": {
+     "ms": {
+      "compileWhole": 7474.7,
+      "optimizeMid": 6702.7,
+      "emit": 13908.1
+     },
+     "bytes": 2253378
+    }
+   },
+   "median": 18193467156,
+   "min": 17180271668,
+   "max": 19096002657,
+   "spread": 0.10529774080847551,
+   "noisy": true
+  },
+  {
+   "workload": "js/picomatch-many",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 80,
+   "samples": [
+    505069329,
+    495981842,
+    493513540
+   ],
+   "checksum": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "expected": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     466912725,
+     461160067,
+     458244556
+    ],
+    "size": "N80-K2000-SEED11"
+   },
+   "median": 495981842,
+   "min": 493513540,
+   "max": 505069329,
+   "spread": 0.023298814636847128,
+   "noisy": false
+  },
+  {
+   "workload": "js/picomatch-many",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 80,
+   "samples": [
+    25308245825,
+    26867560613,
+    24195302555
+   ],
+   "checksum": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "expected": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "ok": true,
+   "detail": {
+    "size": "N80-K2000-SEED11",
+    "compile": {
+     "ms": {
+      "compileWhole": 3929.7,
+      "optimizeMid": 4032.3,
+      "legalize": 403,
+      "hoist": 127.8,
+      "vectorize": 306.2,
+      "unroll": 295.1,
+      "retdup": 35.2,
+      "branches": 110.7,
+      "select": 2732.8,
+      "emit": 822.5,
+      "allocate": 8544.1,
+      "cc": 819.3
+     },
+     "bytes": 2037464
+    }
+   },
+   "median": 25308245825,
+   "min": 24195302555,
+   "max": 26867560613,
+   "spread": 0.10558843455520292,
+   "noisy": true
+  },
+  {
+   "workload": "js/picomatch-many",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 80,
+   "samples": [
+    10425732719,
+    10457059603,
+    10375087162
+   ],
+   "checksum": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "expected": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "ok": true,
+   "detail": {
+    "train_n": 1,
+    "train": "N1-K300-SEED110",
+    "size": "N80-K2000-SEED11",
+    "compile": {
+     "ms": {
+      "compileWhole": 4825.7,
+      "optimizeMid": 4182.2,
+      "legalize": 468.5,
+      "hoist": 129.4,
+      "vectorize": 309.3,
+      "unroll": 337.8,
+      "retdup": 53.8,
+      "branches": 161.5,
+      "select": 3486.2,
+      "emit": 1814.9,
+      "allocate": 9549.1,
+      "cc": 1037
+     },
+     "bytes": 2181040
+    }
+   },
+   "median": 10425732719,
+   "min": 10375087162,
+   "max": 10457059603,
+   "spread": 0.007862511269890153,
+   "noisy": false
+  },
+  {
+   "workload": "js/picomatch-many",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 80,
+   "samples": [
+    38041262278,
+    39251698513,
+    35680367795
+   ],
+   "checksum": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "expected": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     37983092204,
+     39197306378,
+     35621720267
+    ],
+    "gc": [
+     3574,
+     3574,
+     3574
+    ],
+    "size": "N80-K2000-SEED11",
+    "compile": {
+     "ms": {
+      "compileWhole": 3929.7,
+      "optimizeMid": 4032.3,
+      "emit": 5313.8
+     },
+     "bytes": 1315139
+    }
+   },
+   "median": 38041262278,
+   "min": 35680367795,
+   "max": 39251698513,
+   "spread": 0.09388044728645531,
+   "noisy": false
+  },
+  {
+   "workload": "js/picomatch-many",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 80,
+   "samples": [
+    15029762521,
+    12978988330,
+    14460606779
+   ],
+   "checksum": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "expected": "629 626 2000 0 0 153 0 0 0 659 0 629 1986 2000 0 578 0 3 164 0 0 1 152 6",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     14984375940,
+     12928089191,
+     14412400525
+    ],
+    "gc": [
+     3574,
+     3574,
+     3574
+    ],
+    "train_n": 1,
+    "train": "N1-K300-SEED110",
+    "size": "N80-K2000-SEED11",
+    "compile": {
+     "ms": {
+      "compileWhole": 5730.1,
+      "optimizeMid": 5598.4,
+      "emit": 7038.9
+     },
+     "bytes": 1410316
+    }
+   },
+   "median": 14460606779,
+   "min": 12978988330,
+   "max": 15029762521,
+   "spread": 0.14181799023663225,
+   "noisy": true
+  },
+  {
+   "workload": "js/cookie-many",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    438974818,
+    433857709,
+    440040854
+   ],
+   "checksum": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "expected": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     407219099,
+     399336690,
+     410266238
+    ],
+    "size": "N200-K2000-SEED3"
+   },
+   "median": 438974818,
+   "min": 433857709,
+   "max": 440040854,
+   "spread": 0.014085420726798957,
+   "noisy": false
+  },
+  {
+   "workload": "js/cookie-many",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    2477140672,
+    2475378531,
+    2469734683
+   ],
+   "checksum": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "expected": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "ok": true,
+   "detail": {
+    "size": "N200-K2000-SEED3",
+    "compile": {
+     "ms": {
+      "compileWhole": 2354.6,
+      "optimizeMid": 2419.8,
+      "legalize": 165,
+      "hoist": 82.8,
+      "vectorize": 210.2,
+      "unroll": 200.1,
+      "retdup": 45.5,
+      "branches": 87.3,
+      "select": 1979,
+      "emit": 487.8,
+      "allocate": 2291.8,
+      "cc": 300.8
+     },
+     "bytes": 882504
+    }
+   },
+   "median": 2475378531,
+   "min": 2469734683,
+   "max": 2477140672,
+   "spread": 0.0029918612071860133,
+   "noisy": false
+  },
+  {
+   "workload": "js/cookie-many",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    2261053961,
+    2282156298,
+    2274512243
+   ],
+   "checksum": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "expected": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-K300-SEED30",
+    "size": "N200-K2000-SEED3",
+    "compile": {
+     "ms": {
+      "compileWhole": 2048.5,
+      "optimizeMid": 2798.2,
+      "legalize": 192.6,
+      "hoist": 87.7,
+      "vectorize": 180.4,
+      "unroll": 188.3,
+      "retdup": 33.7,
+      "branches": 85.6,
+      "select": 2144,
+      "emit": 495.5,
+      "allocate": 2264,
+      "cc": 344.2
+     },
+     "bytes": 939920
+    }
+   },
+   "median": 2274512243,
+   "min": 2261053961,
+   "max": 2282156298,
+   "spread": 0.0092777416630507,
+   "noisy": false
+  },
+  {
+   "workload": "js/cookie-many",
+   "build": "ours-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    3166904276,
+    3054151573,
+    3094907508
+   ],
+   "checksum": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "expected": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     3131410554,
+     3014244658,
+     3038579836
+    ],
+    "gc": [
+     989,
+     989,
+     989
+    ],
+    "size": "N200-K2000-SEED3",
+    "compile": {
+     "ms": {
+      "compileWhole": 2354.6,
+      "optimizeMid": 2419.8,
+      "emit": 2687.8
+     },
+     "bytes": 672782
+    }
+   },
+   "median": 3094907508,
+   "min": 3054151573,
+   "max": 3166904276,
+   "spread": 0.036431687444147036,
+   "noisy": false
+  },
+  {
+   "workload": "js/cookie-many",
+   "build": "ours-pgo-wasm",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    2913586648,
+    2891028264,
+    2905765690
+   ],
+   "checksum": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "expected": "2024 108141 x-y=%25E2%259C%2593; Max-Age=1999; Path=/; SameSite=Lax {\"sid\":\"abc\"}",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     2871613836,
+     2848734286,
+     2865336165
+    ],
+    "gc": [
+     989,
+     989,
+     989
+    ],
+    "train_n": 2,
+    "train": "N2-K300-SEED30",
+    "size": "N200-K2000-SEED3",
+    "compile": {
+     "ms": {
+      "compileWhole": 2390.4,
+      "optimizeMid": 2583.6,
+      "emit": 3148.2
+     },
+     "bytes": 719603
+    }
+   },
+   "median": 2905765690,
+   "min": 2891028264,
+   "max": 2913586648,
+   "spread": 0.00776331831490515,
+   "noisy": false
+  }
+ ]
+}

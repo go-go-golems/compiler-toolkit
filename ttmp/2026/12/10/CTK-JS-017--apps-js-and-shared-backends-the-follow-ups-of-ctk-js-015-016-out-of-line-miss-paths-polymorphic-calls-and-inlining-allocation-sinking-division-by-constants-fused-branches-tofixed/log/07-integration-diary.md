@@ -209,3 +209,88 @@ multiply sequences where V8 used to see divisions by constants, which its optimi
 compiles as a division. Whether the multiply sequences are what makes strsearch's Wasm 12 % slower on bling is not
 shown: that needs the same module with and without the rule under V8 on bling. A follow-up: keep divisions by
 constants for the Wasm target (a `simplify` option, like `legalizeMidWith({ mulh })`), and measure both.
+
+## Step 7 — semver-many cannot be built at 80a7cd2; the uu timing resubmitted
+
+bling's before-p2 (acorn-parse, react-ssr, semver-many, picomatch-many, cookie-many at 80a7cd2) stopped in its build
+step: after "train: js/semver-many N1-K50-SEED70: recorded in 5283 ms, 58 functions", "RangeError: Maximum call
+stack size exceeded at …/packages/backend/src/a64/module.ts:104:10" (`text.push(...(tail ? body : [...pre, ...body,
+...post]))`). This is the emitter bug that #64 (1528cad) and #65 (41ccdd3) both fixed. #65's body says main's
+x86-64 emitter fails the same way on semver-many alone. So semver-many has no "before" at 80a7cd2 on either host.
+The before runs of the package programs leave it out. bling: `scratchpad/js017i/bling-driver2.sh` runs
+`js017i-bling-before-p2b` (acorn-parse, react-ssr, picomatch-many, cookie-many) after the first driver's last run.
+before-p1 (the Octane five) passed on bling: build and three rounds in 6.5 minutes.
+
+`explain r3883` no longer lists a memory-heavy x86-64 suite as queued (torture, xz and micropython have started), so the
+uu timing went in again (`scratchpad/js017i/queue2.sh`, 40 s apart): before-p1 (the Octane five), after-p (all ten
+programs), before-p2 (acorn-parse, react-ssr, picomatch-many, cookie-many), c-before, c-after, ct-before, ct-after.
+
+## Step 8 — bling back; Q4's test passes; PR #68; bling programs (Octane)
+
+Around 15:50 `npm run gate -- hosts` showed "bling (arm64): up, executor connected; may use 10 of 10 cores": uu
+resolves bling.local again (not by anything I changed; I had told the coordinator that the arm64 half waited on it).
+r3883's and r3971's arm64 items then ran.
+
+"PASS test ctk-js-017/integration-fixes (r3971) on tree 5237a0e0854cd8ca after 51:49: 878 items": test/packages/mid
+checks-on 83, checks-off 83; the eight type-checks; ladder/js (interp, mid, wasm, native 7 each), spec/native (v1
+18830, v2 52811, eh 205) and bench (13 per build) on x64 and arm64. Branch pushed; PR
+https://github.com/go-go-golems/compiler-toolkit/pull/68 ("mid: remove HOT_CALL and InlineOptions.maxHotCallee
+(CTK-JS-017 Q4)"). Not merged (the coordinator's).
+
+bling after-p (874cfa6, all ten programs): every program built, each in its own process with #65's 8 GB heap
+("build: js/acorn-parse …, compiled whole with the profile of N2-INPUTreact.production in 108757 ms", semver-many
+included), "== done 15:51:58 exit 0". That answers Track A's open item on the build heap for bling (uu: below).
+Octane five against before-p1 (`12-integration-compare.py`), after ÷ before: ours 0.940, ours-pgo 0.939, ours-wasm
+0.882, **ours-pgo-wasm 1.049** (node 1.000). crypto: ours 0.88, pgo 0.92, Wasm 1599 → 911 ms (0.57; Track A's bling run had
+the same 0.578, from its changes), pgo-wasm 0.82. Profiled Wasm rises: **splay 637 → 923 ms (1.45)**,
+deltablue 1646 → 1851 (1.12), richards 1.01: Track C's finding (uu: crypto 1284 → 2412, splay 1061 → 1928), smaller
+here.
+
+## Step 9 — uu real programs: acorn-parse's profiled build 2.4× slower
+
+"PASS timing timing/js017i-before-p1 (r4001) … after 10:49", "PASS … js017i-before-p2 (r4008) … after 27:30" (both
+CPU 15, at most 0.4 % and 3.3 % on the other reserved CPUs), "PASS … js017i-after-p (r4003) on tree 71fad469acbb3b32
+after 36:35" (CPU 11, at most 8.3 %; the tree is 874cfa6 plus this ticket's committed documents). #65's builds: all
+ten programs built on uu, each in its own process with the 8 GB heap, semver-many included (Track A's open item on
+the build heap: covered on both hosts).
+
+`12-integration-compare.py … before-p1.json,before-p2.json after-p.json` → `sources/integration/timing/uu-programs.md`
+(nine programs; semver-many has no before). After ÷ before, geometric mean: ours 0.979, ours-pgo 1.031, ours-wasm
+1.020, ours-pgo-wasm 1.332; node 1.013. Per program, the moves that matter:
+
+| program | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|
+| acorn-parse | 7867 → 8774 (1.12) | **2142 → 5093 (2.38)** | 12949 → 12296 (0.95) | **4611 → 11453 (2.48)** |
+| splay | 1048 → 1255 (1.20) | 1067 → 1164 (1.09) | 1220 → 1446 (1.19) | 1226 → 2171 (1.77) |
+| crypto | 0.91 | 0.92 | 0.97 | 1395 → 2436 (1.75) |
+| deltablue | 0.87 | 0.77 | 0.96 | 2915 → 3799 (1.30) |
+| richards | 0.89 | 0.83 | 1.01 | 1.03 |
+
+The compile records in the same JSON (`sources/integration/timing/programs-compile.md`): unprofiled builds shrank
+everywhere (acorn-parse 0.88, crypto 0.69, react-ssr 0.77), and the profiled builds grew where tjs inlining applies:
+acorn-parse native 5 137 504 → 8 451 168 bytes (1.64) with its compile 76 → 187 s (allocate alone 102 s), Wasm 1.65;
+splay 2.18 and 1.69, deltablue 1.60 and 1.56, richards 1.14 and 1.09. No track had timed acorn-parse's profiled build
+after its change: Track C's acorn runs had no profile (its profiled build ran out of memory before #65), and Track A's
+A/B measured 2009 → 2199 ms.
+
+splay's unprofiled builds, native and Wasm, are slower too (1.20, 1.19), and they have no profile, so tjs inlining is
+not their cause. To place each movement, a bisection along the integration branch's merges, acorn-parse and splay,
+the five builds, 3 rounds: 80a7cd2 → 025ff15 (+#65) → d69e457 (+#62, B) → 9931fdd (+#64, A) → 874cfa6 (+#66, C),
+`scratchpad/js017i/bisect.sh`, one worktree per commit (`compiler-toolkit-wt/js-017i-<commit>`), results in
+`sources/integration/bisect/`.
+
+## Step 10 — the verdict: r3883 PASS
+
+`npm run gate -- wait r3883` (`sources/integration/r3883-verdict.txt`):
+
+    PASS  integrate ctk-js-017/integrate (r3883) on tree e95d07dac8c47fcd after 107:25: 7186 items, 7120 run, 0 shared, 66 already proven
+    ledger: 7117 required items: 6972 passed, 145 known failures (suites that allow them); 69 recommended or diagnostic
+
+Every demand passed, on x86-64 and AArch64: the package tests (apps/js 541 + 648 on both, apps/wasm 288/290, mid 84,
+backend 24, apps/c 223, the gate 266), all type-checks, ladder/js (7 per tier), spec/native, native-checked and
+rt-native (v1 18 830, v2 52 811, eh 205), bench and bench-js on both, bench-js-programs 11 per build on both,
+stress/js-gc 126 on both, libc-test 120, and the twelve real-world C programs natively, plain and with the runtime
+(chibicc, cjson, coremark, doom, embench, lua, micropython, quickjs, sqlite, xz, zlib, zstd). The 145 known failures:
+torture 126, c-testsuite 1 (00219), micropython 9 in each of its two suites (`extmod_vfs_posix_*`; they fail in the
+reference clang build too). No new failure, so no fix PR for regressions. The csmith campaign was not submitted ("no
+runner in the configuration").

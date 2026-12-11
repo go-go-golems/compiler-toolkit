@@ -1,0 +1,16 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/startup,node,host,ns,0,28485097,28181646,33929880,0.2018,true,true,1
+js/startup,ours,host,ns,0,3114018,3088079,3988027,0.289,true,true,0.1093
+js/startup,ours-pgo,host,ns,0,2873608,2572989,2996159,0.1473,true,true,0.1009
+js/startup,ours-wasm,host,ns,0,37510987,36930083,39847249,0.0778,false,true,1.3169
+js/startup,ours-pgo-wasm,host,ns,0,37413890,37210513,37532808,0.0086,false,true,1.3135
+js/splay,node,host,ns,150,535577683,526401352,558386748,0.0597,false,true,1
+js/splay,ours,host,ns,150,955669568,945629981,1037804906,0.0965,false,true,1.7844
+js/splay,ours-pgo,host,ns,150,955454094,876536941,982811572,0.1112,true,true,1.784
+js/splay,ours-wasm,host,ns,150,1203110770,1181461721,1207411785,0.0216,false,true,2.2464
+js/splay,ours-pgo-wasm,host,ns,150,1250347283,1211386673,1287553226,0.0609,false,true,2.3346
+js/acorn-parse,node,host,ns,8,438103998,436615601,441541254,0.0112,false,true,1
+js/acorn-parse,ours,host,ns,8,8342472787,8340008451,8348792635,0.0011,false,true,19.0422
+js/acorn-parse,ours-pgo,host,ns,8,2071218589,2069702453,2079660690,0.0048,false,true,4.7277
+js/acorn-parse,ours-wasm,host,ns,8,12700099360,12655159267,13221346918,0.0446,false,true,28.9888
+js/acorn-parse,ours-pgo-wasm,host,ns,8,4291484017,4082809539,4423617884,0.0794,false,true,9.7956

@@ -216,6 +216,12 @@ validates the receiver's map against each cell's claim in turn and fills the fir
 holds; it returns the cell's index, or −1, and the check bails out. A valid cell is never overwritten: a second map that
 satisfies the same claim (two maps of one path, possible when `made` is unknown) bails out, and S7 counts it (Q8).
 
+*As built (Track 1, 2026-12-11):* the cells are not in the feedback vector but in an image FixedArray of their own,
+RuntimeState slot 4 (`STATE.mapCells`): the vector's indices stay the profile's slot numbers, and a cell is one index
+into one array. `FillMapCell(o, set)` takes the set of a check's cells (a FixedArray of cell indices), returns the index
+of the one holding o's map, else fills the first empty or stale one whose claim o's map satisfies, else -1. The claims
+are collected per function by `access.ts` (in `fn.meta.claims`) and laid out by compileWhole.
+
 Validation reuses the miss handlers' pieces (`FieldHandler`, the holder lookup, `CheckAddition`): own fields by
 descriptor (a data field, its place, representation and attributes); prototype constants by walking the chain
 (fast-mode objects only, no accessor on the way, the holder's field not mutable, its value a JSFunction whose `shared`
@@ -326,6 +332,12 @@ the key (own field), or the receiver's holder is a prototype with a constant, or
 in-object. `named_store define` (literals' definitions) and sites with dictionary-mode or function receivers
 (`mayBeDictionary`) stay as they are. The translation records on each named op the profile's receiver map ids (a
 `paths` attribute) and per path the holder and constant, so `access.ts` needs no profile.
+
+*As built:* the translation computes the whole plan (`whole.ts` `planOf`, with `layout.ts`): a JSON `plan` attribute per
+named op, one entry per receiver map (kind own/store/const/absent/add, place, representation, function), and the
+op carries its bailout state. A named load the layout cannot place but whose every receiver had the key as an own data
+property stays on its inline cache with `bail`: its miss calls `LoadICDataMiss`, which never runs a getter (the hole,
+then a bailout), so `maps.ts` need not forget everything at it (Math.sqrt in nbody's inner loop).
 
 - **Monomorphic**: `check_maps o {P}`, then the access.
 - **Polymorphic, places agree** (the same offset, space and representation for every map; as `PropertyAccessInfo::Merge`,
@@ -446,6 +458,9 @@ generic region at the header, with the entering edge's values and the header's l
 `loop_entry state` that `maps.ts` uses or erases. A hoisted check runs even when the loop runs zero times; a failure
 then is a correct, unnecessary bailout. TurboFan peels inner loops instead (§5.5). The simulation's upper bound: nbody
 11 checks and 41 loads per advance, props 1 check, sched none (its remaining checks are of objects the loop loads).
+*As built:* the translation puts `loop_entry` with the state at the header's first instruction (its values the header's
+parameters); `maps.ts` makes the entry's state by replacing those parameters with the entering edge's values, in the
+entering block, which must end in a jump to the header.
 
 ### 5.3 Why cold code never rejoins the speculative region (I5)
 
@@ -634,7 +649,7 @@ Breaks (the user's rule: nothing is kept for compatibility):
 6. **The tjs op set**: `check_maps`, `map_dispatch`, `load_field`, `store_field`, `store_transition`, `cell_constant`,
    `loop_entry`; `stages` output (ctk-stages/1) shows them; scripts that count `named_load` in hot code (CTK-JS-017's
    v8c-05 and v8c-06) count differently.
-7. **The feedback vector** has map cells after the entries.
+7. **The feedback vector** has map cells after the entries (as built: the cells are an array of their own, RuntimeState slot 4, `STATE.length` 5).
 8. **Object layout**: constructors that delegate with `G.call(this, …)` get more in-object slots (R1d).
 9. **`IsClosureOf`** is no longer called by compiled code (the builtin goes if nothing else calls it).
 

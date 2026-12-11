@@ -60,3 +60,117 @@ The coordinator: CTK-JS-017 merged, origin/main 874cfa6 (PR #67: #65, #62, #64, 
 code change of this track: no conflict (the branch had only ticket files). Merge commit b546bbc. In apps/js/src only
 `engines.ts`, `index.ts`, `rtq/externs.ts` changed; Tracks A (mid's root pass, division) and B (fused branches) change
 the backend, so the "before" counts are taken again on the merged tree.
+
+The counts on the merged tree (b546bbc), the "before" of this track from here on:
+
+```
+sched 1619.0   props 865.1   nbody 15120.0   (ours-pgo Ir per unit)
+```
+
+## Step 3 — phase 1.1, the profile (commit e2e20ac)
+
+`ctk-js-profile/1` gains additive fields (Q1): a map path's `made` (`new:<function key>`, `literal:<n>`, `create`), and
+per load receiver its `holder` and, for a prototype holder, the `constant` it read (`{fn}` or `{builtin}`). The recorder
+learns allocations through a new optional `FeedbackRecorder.allocated` hook (`ir.ts` for literals, `runtime.ts` for
+`new`). `profile wrong P maps:N` (and the exported `wrongMaps`) shuffles receivers, holders and constants for the wrong
+profile tests. profile.test: 16/16.
+
+## Step 4 — phases 1.2–1.4: cells, the layout model, the split (R1)
+
+What was built (the design's §3–§4):
+
+- **Runtime.** `STATE.mapCells` (RuntimeState slot 4) holds the module's map cells in one FixedArray. **Deviation from
+  the design**, which put the cells after the feedback vector's entries: a separate array keeps the vector's indices
+  (profile slot = vector index) unchanged and lets `FillMapCell` find a cell by one index. Each cell: map (Smi 0 =
+  empty), epoch, its claim (a FixedArray: flags, then triples key/kind/expected), one constant word per claim entry.
+  `FillMapCell(o, set)` returns the index of the set's cell holding o's map; else it fills the first empty or stale cell
+  whose claim o's map satisfies; else -1. A valid cell is never overwritten (Q8). StoreField into a prototype map sets
+  the new mutable bit (descriptor details bit 6) and bumps the epoch; GeneralizeField clears the cells with a Double
+  claim. I3: InitialMap marks the prototype eagerly; SetPrototypeOf keeps the prototype bit and marks the new prototype,
+  so FillMapCell never changes a map. New Data-only global miss handlers (`LoadGlobalDataICMiss`, `…InsideTypeofDataICMiss`)
+  return the hole for an accessor: the speculative region bails out there.
+- **The layout model (`layout.ts`).** Where a field lives without running anything: in-object slot count from how the
+  object was made (`new:F` → F's expected properties, clamped 4..32; `literal:m`; `create` 4; unknown: only fields < 4),
+  representation Double iff every profiled value of that (root, key prefix) was a number. R1d follows `G.call(this, …)`.
+  **Deviation:** the plans are computed in the translation (`whole.ts`'s `planOf`, per named access, attached as a JSON
+  `plan` attribute) instead of in a later pass reading the profile again: the translation already has each site's
+  profile slot. The claims each function relies on are collected in `fn.meta.claims` by `access.ts`.
+- **The split (`access.ts`).** After virtual.ts, a named op with a plan becomes `check_maps` + `load_field` /
+  `store_field` / `store_transition` / `cell_constant` (one way), or a `map_dispatch` terminator with an arm per way and
+  a cold `deopt` else (several). A Double load is boxed for the existing uses and the uses that unbox it are rewritten
+  to the double.
+- **Bailouts (Q3, §4.6).** Speculative slow paths now bail out instead of calling generic code: unreached named sites
+  (deopt), keyed accesses with in-bounds feedback, `known_call`, `char_code_at` and `string_add`'s generic paths, global
+  loads hitting an accessor, D3's fallback. S7: a site whose bailout counter is non-zero in the profile is not
+  speculated again.
+- **Adversarial fixtures** `test/fixtures/maps/` (10 programs: accessor-shadow, dict-holder, field-generalize,
+  freeze-mid-loop, global-getter, map-change, proto-swap, rep-mismatch, store-forward-alias, two-constructors), each with
+  a `.train.js` whose hot functions are the same bytecode but which never makes the change. Captured under node
+  v22.23.5 with `scripts/07-capture-map-fixtures.ts`. `test/maps.ts` runs each with the training profile, and with
+  `wrongMaps(trained, 18)` + bailouts seed 5 + collection every 7th allocation.
+
+First version of the test ran five variants per program and both took ~30 s per compile+run: killed after 15 min
+(exit 144). Cut to two variants and split into `maps-1.test.ts` / `maps-2.test.ts` (the gate runs files side by side).
+Result, native: `ℹ pass 10 ℹ fail 0` (each program 25–43 s).
+
+Instruction counts after R1 (`06-track1-counts.sh`):
+
+```
+sched: N 1000000 / 3000000; ours-pgo Ir 1061746416 / 3183307590 -> 1060.8 per unit
+props: N 1000000 / 3000000; ours-pgo Ir 626774688 / 1878914908 -> 626.1 per unit
+nbody: N 20000 / 60000; ours-pgo Ir 240579577 / 728733541 -> 12203.8 per unit
+```
+
+## Step 5 — phase 1.5, load elimination (R2, `maps.ts`)
+
+`maps.ts`: a forward pass over each function's blocks in reverse postorder, states per edge. State: an object's maps
+(the paths whose claims it satisfies), field values by (object, place, representation), cell constants by (path, key).
+Removes covered check_maps, folds map_dispatch to a jump when one arm covers the known maps, replaces repeated
+load_field, forwards stores, folds ConvertReceiver of a known-map object and closure_is of a cell constant (also through a
+block parameter whose every incoming value is one function's constant). Aliasing: disjoint known map sets, or two
+distinct allocations. Loop headers start from the entering state minus the loop body's stores/transitions (no fixpoint,
+TurboFan's ComputeLoopState); an irreducible retreating edge starts from nothing. `speculateWhole({eliminateLoads:false})`
+switches it off.
+
+`scripts/08-counts-snapshot.sh DIR`: 06 on an rsync copy of the worktree, so the sources can change during the six
+builds. After R2 (first version):
+
+```
+sched: N 1000000 / 3000000; ours-pgo Ir 567409355 / 1700303861 -> 566.4 per unit
+props: N 1000000 / 3000000; ours-pgo Ir 381770832 / 1143903704 -> 381.1 per unit
+nbody: N 20000 / 60000; ours-pgo Ir 177741519 / 540213134 -> 9061.8 per unit
+```
+
+Bug found with `CTK_JS_MAPS_DEBUG=1` (prints each block's entering maps and each op that forgets everything): a loop
+body's block parameters (`arg`) were classed as kill-all, so every loop forgot everything (`loop b7: arg in b7 forgets
+everything`). Fixed: `arg` is neutral. Scheduler.schedule then: check_maps 14 → 10, map_dispatch 5 → 2.
+
+R1d also missed sched's `Task.call(this, …)`: `Task` is read from a context slot (`ctx_get`), not a global. Fixed:
+a context slot every store to which is a closure of one function names that function; expected properties of
+Worker/Handler/Sink 1 → 7.
+
+## Step 6 — phase 1.7, map-dispatched calls (R3)
+
+In the translation (`whole.ts`), a method load `o.k` whose only use is the call right after it, with `o` as the
+receiver, and whose plan is a prototype constant for every map (`const` ways), is made by the call: a `map_dispatch` on
+the receiver with an edge per profiled map, each reading its cell's constant (`cell_constant`) and jumping to the arm of
+its function, which calls it directly (inline.ts inlines it as a hot call); the else edge is a cold `deopt` with the
+state before the load (an unseen map bails out, Q3). `access.ts` adds the cell constants' `const` claims; `inline.ts`
+copies `map_dispatch` terminators. maps.ts folds a dispatch whose receiver's maps one arm covers, and `closure_is` of a
+block parameter joining one function's cell constants. First version also dispatched in the generic region (the
+`!generic` test was missing); fixed before measuring.
+
+Counts after R2's loop fix, R1d through context slots, and R3 (`08-counts-snapshot.sh`):
+
+```
+sched: N 1000000 / 3000000; ours-pgo Ir 429072149 / 1285299958 -> 428.1 per unit
+props: N 1000000 / 3000000; ours-pgo Ir 381770832 / 1143903704 -> 381.1 per unit
+nbody: N 20000 / 60000; ours-pgo Ir 177741519 / 540213134 -> 9061.8 per unit
+```
+
+Design's estimates after R1–R3: sched ~550–700, props ~590, nbody ~10,600. All three are below them.
+
+Tests on this tree (R1–R3), native: `test/maps-1.test.ts test/maps-2.test.ts` `ℹ pass 10 ℹ fail 0`; guarded-right,
+guarded-wrong, guarded-bailouts, ics, ics-setters, ics-profiles: `ℹ pass 49 ℹ fail 0` (a 40-minute run with the laptop
+at load 12: Track 2 builds beside it). Committed as one commit: phases 1.2–1.5 and 1.7 share `whole.ts`, `ics.ts` and
+`tjs.ts`, and were built and tested together.

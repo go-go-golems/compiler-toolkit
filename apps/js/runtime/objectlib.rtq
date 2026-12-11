@@ -116,11 +116,16 @@ transitioning builtin SetPrototypeOfObject(o: JSObject, proto: Object): void {
     }
     p = PrototypeOf(UnsafeCast<JSReceiver>(p));
   }
-  const r: Map = CopyMap(m);
-  r.prototype = proto;
-  r.prototypeInfo = UndefinedConstant();
-  r.bitField = r.bitField & -17;
   ShapeChanged(o);
+  // a prototype stays one (CTK-JS-018 I3), and the new prototype is one from now on
+  if (Is<JSReceiver>(proto)) {
+    MarkPrototype(UnsafeCast<JSReceiver>(proto));
+  }
+  const r: Map = CopyMap(o.map);
+  r.prototype = proto;
+  if (!MapIsPrototypeMap(r)) {
+    r.prototypeInfo = UndefinedConstant();
+  }
   o.map = r;
 }
 

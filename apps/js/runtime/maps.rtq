@@ -272,11 +272,26 @@ macro StoreDoubleField(o: JSObject, f: int32, v: Object): void {
   }
 }
 
+// a field of a prototype map written since the object became a prototype (CTK-JS-018 §3.5): a map cell's claim of a
+// prototype constant requires it clear. Bit 6 of the details; a prototype map's descriptors are its own
+macro MutableField(): int32 {
+  return 64;
+}
+macro DetailsIsMutable(details: int32): bool {
+  return (details & 64) != 0;
+}
+
 // store v into the field of o's descriptor e: a Double field's box written in place; a value that is not a number
-// generalizes the field to Tagged first (CTK-JS-015 design-doc/01 §3.3)
+// generalizes the field to Tagged first (CTK-JS-015 design-doc/01 §3.3). The first write of a field of a prototype map
+// sets its mutable bit and increments the epoch (CTK-JS-018 §3.5: compiled code never writes such fields, I2)
 builtin StoreField(o: JSObject, e: int32, v: Object): void {
   const m: Map = o.map;
-  const details: int32 = DescriptorDetails(m.descriptors, e);
+  let details: int32 = DescriptorDetails(m.descriptors, e);
+  if (MapIsPrototypeMap(m) && !DetailsIsMutable(details)) {
+    details = details | MutableField();
+    m.descriptors.objects[2 + 3 * e] = SmiTag(details);
+    BumpEpoch();
+  }
   const f: int32 = DetailsFieldIndex(details);
   if (DetailsIsDouble(details)) {
     if (IsNumber(v)) {
@@ -321,6 +336,7 @@ builtin GeneralizeField(m: Map, e: int32): void {
   ClearDoubleInTree(owner, e);
   ClearDouble(m, e);
   ClearDoubleICEntries();
+  ClearDoubleMapCells();
 }
 
 // the out-of-object field slots of a properties store: a PropertyArray's after its hash slot, none in the empty array

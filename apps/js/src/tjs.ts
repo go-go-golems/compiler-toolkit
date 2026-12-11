@@ -298,23 +298,51 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // vector, of the kinds `kinds` (whole.ts IC_KINDS); `length` (a load of `length`): the inline tests of a string's and
   // an array's length before the entries ('any', 'string', 'array'; '' none). A miss calls the runtime's miss handler
   const ic = (v: AnyValue) => `${v.attrs.inline}/${v.attrs.entries}x${v.attrs.kinds}${v.attrs.length ? ` ${v.attrs.length}` : ''}`;
-  ir.op('named_load', { args: 1, attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', length: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `named_load ${show(v)}.${v.attrs.key} [${ic(v)}]` });
+  // In the speculative region (CTK-JS-018 §4.6) these ops take a bailout state as their last argument (`bail` 1): a slow
+  // path that could run JavaScript bails out there instead (a miss of a keyed access or a global load, a callee that is
+  // not the built-in), so that maps.ts keeps its facts across them. A named access R1 splits (`plan`, access.ts) takes
+  // one too, for its map check
+  ir.op('named_load', { args: '*', attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', length: 'str', plan: 'str?' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `named_load ${show(v)}.${v.attrs.key} [${ic(v)}]${v.attrs.plan ? ' plan' : ''}` });
   // a store (`define`: an object literal's definition, which consults no prototype)
-  ir.op('named_store', { args: 2, attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', define: 'int' }, effect: 'call', result: false, eval: notEvaluable, format: (v: AnyValue) => `named_store${v.attrs.define ? ' define' : ''} ${show(v)}.${v.attrs.key} [${ic(v)}]` });
+  ir.op('named_store', { args: '*', attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', define: 'int', plan: 'str?' }, effect: 'call', result: false, eval: notEvaluable, format: (v: AnyValue) => `named_store${v.attrs.define ? ' define' : ''} ${show(v)}.${v.attrs.key} [${ic(v)}]${v.attrs.plan ? ' plan' : ''}` });
   // a global variable's value (`inside_typeof`: undefined for a missing one), through one entry
-  ir.op('global_load', { attrs: { key: 'str', inside_typeof: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `global_load ${v.attrs.key}${v.attrs.inside_typeof ? ' inside_typeof' : ''}` });
+  ir.op('global_load', { args: '*', attrs: { key: 'str', inside_typeof: 'int', bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `global_load ${v.attrs.key}${v.attrs.inside_typeof ? ' inside_typeof' : ''}${v.attrs.bail ? ` bail ${show(v)}` : ''}` });
   // an element of an object with fast elements by an index (a tagged key, or an int32): inline, no entries
   // `doubles`: double elements inline (a profile saw HeapNumbers at the site: CTK-JS-015 design-doc/01 §4.4)
-  ir.op('keyed_load', { args: 2, attrs: { doubles: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
-  ir.op('keyed_store', { args: 3, attrs: { doubles: 'int' }, effect: 'call', result: false, eval: notEvaluable });
+  ir.op('keyed_load', { args: '*', attrs: { doubles: 'int', bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('keyed_store', { args: '*', attrs: { doubles: 'int', bail: 'int?' }, effect: 'call', result: false, eval: notEvaluable });
   // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
-  ir.op('char_code_at', { args: 3, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('char_code_at', { args: '*', attrs: { bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // a known built-in's call (callee, receiver, its arguments: tagged, or Math.sqrt's float64): the built-in's work,
   // `work`, directly when the callee is it, else the call (CTK-JS-015 design-doc/01 §5, known.ts)
-  ir.op('known_call', { args: '*', attrs: { work: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `known_call ${v.attrs.work} ${show(v)}` });
+  ir.op('known_call', { args: '*', attrs: { work: 'str', bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `known_call ${v.attrs.work} ${show(v)}` });
   // a + b at a site whose profile saw strings alone added: an inline cons string for two one-byte strings, else
   // StringAdd or GenericAdd (CTK-JS-015 design-doc/01 §6.2)
-  ir.op('string_add', { args: 2, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('string_add', { args: '*', attrs: { bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // ---- R1 (CTK-JS-018 §4.4): split property accesses. `paths` are profile map ids, each a map cell of the function
+  // (compileWhole) whose claim (fn.meta.claims, access.ts) the receiver's map satisfies
+  // o is not a Smi and its map is one of the cells' (and the epoch theirs, when the claim needs it), or the cold fill
+  // validates it into one; else a bailout to the state
+  ir.op('check_maps', { args: 2, attrs: { paths: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_maps ${show(v)} {${v.attrs.paths}}` });
+  // as check_maps, the edge of the group of paths that matched: groups separated by ';', one edge each, then `else`
+  ir.op('map_dispatch', { args: 1, attrs: { paths: 'str' }, terminator: true, control: notEvaluable, format: (v: AnyValue) => `map_dispatch ${(v.own as AnyValue[]).map(x => x.ref).join(', ')} {${v.attrs.paths}}` });
+  // the word at a constant offset of o (`space` object) or of its properties store (`properties`); a Double field's
+  // value as a double (a Smi converted, else its box's)
+  ir.op('load_field', {
+    args: 1,
+    attrs: { key: 'str', space: 'str', offset: 'int', double: 'int' },
+    effect: 'read',
+    rep: (v: AnyValue) => (v.attrs.double ? 'float64' : 'tagged'),
+    eval: notEvaluable,
+    format: (v: AnyValue) => `load_field ${show(v)}.${v.attrs.key} @${v.attrs.space === 'properties' ? 'p' : ''}${v.attrs.offset}${v.attrs.double ? ' double' : ''}`,
+  });
+  // o.key = v at a constant place (o, v, state): a Tagged field's word and the barrier; a Double field takes a number
+  // (into its box, a Smi over a Smi, a new box), anything else bails out
+  ir.op('store_field', { args: 3, attrs: { key: 'str', space: 'str', offset: 'int', double: 'int' }, effect: 'write', result: false, eval: notEvaluable, format: (v: AnyValue) => `store_field ${show(v)} .${v.attrs.key} @${v.attrs.space === 'properties' ? 'p' : ''}${v.attrs.offset}${v.attrs.double ? ' double' : ''}` });
+  // the addition of an in-object field (o, v, state): the cell's target map, then the field (a Double field's box first)
+  ir.op('store_transition', { args: 3, attrs: { key: 'str', path: 'str', offset: 'int', double: 'int' }, effect: 'write', result: false, eval: notEvaluable, format: (v: AnyValue) => `store_transition ${show(v)} .${v.attrs.key} {${v.attrs.path}} @${v.attrs.offset}${v.attrs.double ? ' double' : ''}` });
+  // the prototype constant a cell holds for key (a closure of the function `function`)
+  ir.op('cell_constant', { attrs: { path: 'str', key: 'str', function: 'str' }, effect: 'read', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `cell_constant {${v.attrs.path}}.${v.attrs.key} = ${v.attrs.function}` });
   // `{}` of the `{}` map (a literal of at most four properties), allocated inline (CTK-JS-007)
   ir.op('empty_object', { args: 0, effect: 'call', rep: 'tagged', eval: notEvaluable });
 });

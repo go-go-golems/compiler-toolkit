@@ -36,6 +36,8 @@ import { feedbackOf, matchProfile } from './profile.ts';
 import type { BailoutCount, FunctionProfile, MapPath, Profile, ProfileMatch } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
+import { Layout, expectedProperties } from './layout.ts';
+import type { Place } from './layout.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
@@ -43,10 +45,14 @@ import { inlineHotCalls } from './inline.ts';
 import type { InlineStats } from './inline.ts';
 import { virtualizeAll } from './virtual.ts';
 import type { VirtualStats } from './virtual.ts';
+import { splitAccesses } from './access.ts';
+import { eliminateAllLoads } from './maps.ts';
+import type { MapsStats } from './maps.ts';
+import type { SplitStats } from './access.ts';
 import { KNOWN_BY_WORK, knownBuiltinOf } from './known.ts';
 import type { KnownBuiltin } from './known.ts';
-import { lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore, lowerNewReceiver, lowerAdditionGuard, receiverRange } from './ics.ts';
-import type { IcContext, StoredValue } from './ics.ts';
+import { cellHit, cellWord, lowerCheckMaps, lowerLoadField, lowerStoreField, lowerStoreTransition, lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore, lowerNewReceiver, lowerAdditionGuard, receiverRange } from './ics.ts';
+import type { CellRef, IcContext, StoredValue } from './ics.ts';
 import type { PruneResult } from './prune.ts';
 import { ARG_REP, ARITH, GENERIC_BINARY, GENERIC_UNARY, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
@@ -104,6 +110,10 @@ export interface WholeSpeculation {
   inlined: InlineStats | null;
   /** the new objects made virtual, and those left real (virtual.ts; null without a profile) */
   virtual: VirtualStats | null;
+  /** the named accesses split (access.ts; null without a profile) */
+  split: SplitStats | null;
+  /** what load elimination removed (maps.ts; null without a profile, or with it off) */
+  maps: MapsStats | null;
 }
 
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
@@ -114,7 +124,7 @@ const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new 
  * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean } = {}): WholeSpeculation {
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean; eliminateLoads?: boolean } = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const ics = opts.ics ?? true;
   const first = translateAll(module, UNTYPED, profile, UNTYPED, ics);
@@ -132,7 +142,11 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const inlined = T1 !== T0 ? inlineHotCalls(spec.tjs, { entered }) : null;
   // the new objects that do not escape made virtual (CTK-JS-017 D7)
   const virtual = T1 !== T0 ? virtualizeAll(spec.tjs) : null;
-  return { ...spec, dynamicKeys, inlined, virtual };
+  // R1: the planned named accesses split into map checks and constant-offset fields (CTK-JS-018 §4, access.ts)
+  const split = T1 !== T0 ? splitAccesses(spec.tjs) : null;
+  // R2: load elimination over the speculative regions (CTK-JS-018 §5, maps.ts)
+  const maps = T1 !== T0 && opts.eliminateLoads !== false ? eliminateAllLoads(spec.tjs) : null;
+  return { ...spec, dynamicKeys, inlined, virtual, split, maps };
 }
 
 /** the first keyed load of the program whose key may be a string (its static type is not a number), or null */
@@ -151,9 +165,11 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   let maxSlot = 2;
   for (const f of module.fns) for (const v of f.values() as V[]) if (v.kind === 'ctx_get' || v.kind === 'ctx_set') maxSlot = Math.max(maxSlot, v.attrs.slot as number);
   const strict = !!module.meta.strict;
+  const layout = profile && speculated !== types ? new Layout(module, profile.profile) : null;
+  const failed = new Set((profile?.profile.bailouts ?? []).filter(b => b.count > 0).map(b => b.site));
   for (const f of module.fns) {
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name), maps: profile?.profile.maps ?? {} });
+      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name), maps: profile?.profile.maps ?? {}, layout, failed });
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
@@ -161,7 +177,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
       rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null };
+  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null, split: null, maps: null };
 }
 
 // ---------------------------------------------------------------- property access (CTK-JS-007 design-doc/01 §5)
@@ -170,7 +186,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
 /** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box, in a
  * cold block), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'CopyDoubleBox']);
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'CopyDoubleBox', 'FillMapCell']);
 /** `double` (CTK-JS-015 design-doc/01 §3.4, §4.4): the site's compiled code handles numbers in Double fields' boxes
  * and double elements inline (a profile saw HeapNumbers there); otherwise a box or a double element is the miss
  * handler's, and only Smis are inline (unprofiled code stays small: React's rung, diary) */
@@ -187,6 +203,55 @@ export interface Access {
   fp: FunctionProfile | undefined;
   /** the profile's map paths, by id (a site's receivers name them) */
   maps: Record<string, MapPath>;
+  /** the layout model (layout.ts) of the program's profile: where R1 finds fields (null without a profile) */
+  layout: Layout | null;
+  /** the sites whose guards failed in a compiled run (S7: no speculation there) */
+  failed: ReadonlySet<string>;
+}
+
+/** how one receiver map of a split access is accessed (CTK-JS-018 §4.5, access.ts): an own field to load (`own`) or to
+ * store (`store`), at a place; a prototype's constant, a closure of the function `fn`; a key found nowhere (`absent`);
+ * an addition (`add`) of an in-object field */
+export interface PathAccess {
+  map: string;
+  kind: 'own' | 'store' | 'const' | 'absent' | 'add';
+  place?: Place;
+  fn?: string;
+}
+
+/** R1's plan for a named access of the speculative region (CTK-JS-018 §4.5), or null (the inline caches): its profiled
+ * receivers all maps of plain fast-mode objects, at most four, each of whose accesses the layout model places (an own
+ * field), or a prototype holds as a function of the program, or nothing holds; for a store, an own writable field or an
+ * in-object addition. Definitions (object literals) and `length` stay as they are */
+export function planOf(access: Access, v: V, site: string): PathAccess[] | null {
+  if (!access.profiled || !access.layout || access.failed.has(site)) return null;
+  const k = v.kind;
+  if ((k !== 'get_named' && k !== 'set_named') || v.attrs.key === 'length' || /^(0|[1-9]\d*)$/.test(v.attrs.key as string) || v.attrs.key === '__proto__') return null;
+  const s = feedbackOf(access.fp, v);
+  if (!s || !s.count || s.megamorphic || !s.receivers?.length || s.receivers.length > MAX_ENTRIES) return null;
+  const key = v.attrs.key as string;
+  const out: PathAccess[] = [];
+  for (const r of s.receivers) {
+    if (r.map === undefined || !access.layout.placeable(r.map)) return null;
+    if (k === 'set_named') {
+      const own = access.layout.place(r.map, key);
+      const add = own ? null : access.layout.addition(r.map, key);
+      if (own) out.push({ map: r.map, kind: 'store', place: own });
+      else if (add) out.push({ map: r.map, kind: 'add', place: add });
+      else return null;
+      continue;
+    }
+    const holder = r.holder ?? (s.holders?.length === 1 ? s.holders[0] : undefined);
+    if (holder === 'own') {
+      const own = access.layout.place(r.map, key);
+      if (!own) return null;
+      out.push({ map: r.map, kind: 'own', place: own });
+    } else if (holder === 'absent') out.push({ map: r.map, kind: 'absent' });
+    else if (holder !== undefined && holder !== 'unknown' && holder !== 'proxy' && r.constant?.fn !== undefined && access.layout.functionOf(r.constant.fn)) {
+      out.push({ map: r.map, kind: 'const', fn: access.layout.functionOf(r.constant.fn)! });
+    } else return null;
+  }
+  return out;
 }
 
 /** whether an object of this map path may be in dictionary mode here, so that its own properties are served by the
@@ -615,6 +680,30 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       }
       return value;
     };
+    /** whether the op being translated is in a speculative region whose slow paths bail out (CTK-JS-018 §4.6): a
+     * function with a profile and no exception handler, outside its generic region */
+    const speculative = (): boolean => !generic && speculated && live !== null;
+    /** a slow path's bailout (§4.6): a state before the op, as the op's last argument, and its `bail` attribute */
+    const bail = (): V[] => (speculative() && !access.failed.has(siteOf(opsOf(at.blk)[at.i]!)) ? [bailoutState(null)] : []);
+    const bailAttr = (): { bail?: number } => (speculative() && !access.failed.has(siteOf(opsOf(at.blk)[at.i]!)) ? { bail: 1 } : {});
+    /** a named access a profiled run never reached (its function ran, the site did not; not a failed site) */
+    const unreached = (v: V): boolean => {
+      if (!access.profiled || access.failed.has(siteOf(v)) || v.attrs.key === 'length') return false;
+      const s = feedbackOf(access.fp, v);
+      return !s || s.count === 0;
+    };
+    /** R3's method loads (CTK-JS-018 §6.2): the plan of a load the call after it dispatches, and the state before the load */
+    const methods = new Map<V, { plan: PathAccess[]; state: V }>();
+    /** a method call o.k(…) R3 dispatches: the load's only use is the call right after it, with o as the receiver; its
+     * profile gives each receiver map a function of the program as a prototype's constant */
+    const methodCall = (v: V): PathAccess[] | null => {
+      if (!speculative() || !access.ics) return null;
+      const [call] = v.uses as V[];
+      if (v.uses.length !== 1 || call!.kind !== 'call' || call!.args[0] !== v || call!.args[1] !== v.args[0] || (call!.args as V[]).indexOf(v, 1) >= 0) return null;
+      if (opsOf(at.blk)[at.i + 1] !== call || access.failed.has(siteOf(call!))) return null;
+      const plan = planOf(access, v, siteOf(v));
+      return plan && plan.every(p => p.kind === 'const') ? plan : null;
+    };
     const translateOp = (v: V): void => {
       const k = v.kind;
       b.origin(v);
@@ -656,7 +745,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if ((k === 'eq' || k === 'strict_eq') && tx === 'int32' && ty2 === 'int32') condition(v, b.int32_eq(i32v(x), i32v(y)));
       else if ((k === 'eq' || k === 'strict_eq') && isNum(tx) && isNum(ty2)) condition(v, b.float64_eq(f64(x), f64(y)));
       // ---- generic
-      else if (k === 'add' && access.ics && stringAddSite(access, v)) set(b.string_add(a(0), a(1)));
+      else if (k === 'add' && access.ics && stringAddSite(access, v)) set(b.string_add(a(0), a(1), ...bail(), bailAttr()));
       else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
       else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
       else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
@@ -674,7 +763,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'to_name') set(call('ToName', a(0)));
       else if (k === 'throw_if_hole') call('JSThrowIfHole', a(0), str(v.attrs.key));
       // ---- globals, contexts, closures
-      else if (k === 'global_get' && accessPlan(access, v)) set(b.global_load({ key: v.attrs.key, inside_typeof: v.attrs.inside_typeof ? 1 : 0 }));
+      else if (k === 'global_get' && accessPlan(access, v)) set(b.global_load(...bail(), { key: v.attrs.key, inside_typeof: v.attrs.inside_typeof ? 1 : 0, ...bailAttr() }));
       else if (k === 'global_get') set(v.attrs.inside_typeof ? call('JSLoadGlobalInsideTypeof', str(v.attrs.key)) : call('LoadGlobal', str(v.attrs.key)));
       else if (k === 'global_set') call('JSStoreGlobal', str(v.attrs.key), a(0));
       else if (k === 'context') set(call('FunctionContext', a(0)));
@@ -708,17 +797,33 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         for (let i = 1; i < v.args.length; i++) call('JSArrayPush', keys, a(i));
         set(call('JSCopyDataPropertiesExcluding', a(0), keys));
       }
-      else if ((k === 'get_named' || k === 'set_named' || k === 'define_own') && accessPlan(access, v)) {
+      // R3 (CTK-JS-018 §6): a method load whose only use is the call that follows it is made by that call's dispatch
+      else if (k === 'get_named' && methodCall(v)) methods.set(v, { plan: methodCall(v)!, state: bailoutState(null) });
+      // a named access the training run never reached, in the speculative region: a bailout (CTK-JS-018 §4.6, V8's
+      // soft deoptimization); the rest of the ign block is unreachable code, which simplify removes
+      else if ((k === 'get_named' || k === 'set_named') && speculative() && access.ics && unreached(v)) {
+        b.branch('deopt', [bailoutState(null)], []);
+        b.at(b.block('unreached') as Block);
+        if (k === 'get_named') set(undef());
+      } else if ((k === 'get_named' || k === 'set_named' || k === 'define_own') && accessPlan(access, v)) {
         const p = accessPlan(access, v)!;
-        const attrs = { key: v.attrs.key, entries: p.entries, inline: p.inline, kinds: p.kinds };
-        if (k === 'get_named') set(b.named_load(a(0), { ...attrs, length: p.length }));
-        else b.named_store(a(0), a(1), { ...attrs, define: k === 'define_own' ? 1 : 0 });
+        // R1's plan (CTK-JS-018 §4.5): access.ts splits the op into a map check (with this state) and field accesses
+        const plan = speculative() && k !== 'define_own' ? planOf(access, v, siteOf(v)) : null;
+        const attrs = { key: v.attrs.key, entries: p.entries, inline: p.inline, kinds: p.kinds, ...(plan ? { plan: JSON.stringify(plan) } : {}) };
+        const state = plan ? [bailoutState(null)] : [];
+        if (k === 'get_named') set(b.named_load(a(0), ...state, { ...attrs, length: p.length }));
+        else b.named_store(a(0), a(1), ...state, { ...attrs, define: k === 'define_own' ? 1 : 0 });
       } else if ((k === 'get_keyed' || k === 'set_keyed') && accessPlan(access, v)) {
         // an int32 index stays one (the fast path takes it as it is)
         const key = T.of(y) === 'int32' ? i32v(y) : a(1);
         const doubles = keyedDoubles(access, v) ? 1 : 0;
-        if (k === 'get_keyed') set(b.keyed_load(a(0), key, { doubles }));
-        else b.keyed_store(a(0), key, a(2), { doubles });
+        // R1e: an access whose profile saw no index out of bounds and no hole bails out on a miss (CTK-JS-018 §4.6)
+        const s = speculative() ? feedbackOf(access.fp, v) : undefined;
+        const inBounds = !!s?.count && !s.outOfBounds && !s.hole;
+        const extra = inBounds ? bail() : [];
+        const attrs = { doubles, ...(inBounds ? bailAttr() : {}) };
+        if (k === 'get_keyed') set(b.keyed_load(a(0), key, ...extra, attrs));
+        else b.keyed_store(a(0), key, a(2), ...extra, attrs);
       }
       else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
       else if (k === 'set_named') call('JSSetNamed', a(0), str(v.attrs.key), a(1));
@@ -730,16 +835,53 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'has') set(call('JSHas', a(0), a(1)));
       // ---- calls
       // `s.charCodeAt(i)`: the built-in's work inline when the callee is it (CTK-JS-007 design-doc/01 §5.7)
-      else if (k === 'call' && access.ics && isCharCodeAt(v)) set(b.char_code_at(a(0), a(1), T.of(v.args[2] as V) === 'int32' ? i32v(v.args[2] as V) : a(2)));
+      else if (k === 'call' && !generic && methods.has(x)) {
+        // R3: a map dispatch on the receiver, an edge per map; each edge's block reads the cell's constant (the method)
+        // and goes to its function's arm, which calls it directly (inline.ts inlines it, knowing the receiver's maps);
+        // no map of the profile: a bailout before the method's load, which the generic region makes again
+        const { plan, state } = methods.get(x)!;
+        const rep = repOf(ty);
+        const join = b.block('dispatched') as Block;
+        const [r] = b.params(join, 1) as V[];
+        ARG_REP.set(r, rep);
+        const o = tagged(y);
+        const byFn = new Map<string, Block>();
+        const edges: Block[] = [];
+        for (const p of plan) {
+          if (!byFn.has(p.fn!)) {
+            const arm = b.block('method') as Block;
+            ARG_REP.set((b.params(arm, 1) as V[])[0]!, 'tagged');
+            byFn.set(p.fn!, arm);
+          }
+          edges.push(b.block('method_map') as Block);
+        }
+        const els = b.block('no_method') as Block;
+        COLD.set(els, true);
+        b.branch('map_dispatch', [o], [...edges.map(e => e.to()), els.to()], { paths: plan.map(p => p.map).join(';') });
+        plan.forEach((p, i) => {
+          b.at(edges[i]!);
+          b.jump(byFn.get(p.fn!)!.to(b.cell_constant({ path: p.map, key: x.attrs.key, function: p.fn })));
+        });
+        b.at(els);
+        b.branch('deopt', [state], []);
+        for (const [fn, arm] of byFn) {
+          b.at(arm);
+          out.set(x, (arm.params as V[])[0]!);
+          b.jump(join.to(convert(callDirect(v, fn), rep, isNum(ty))));
+        }
+        b.at(join);
+        out.set(v, r);
+      }
+      else if (k === 'call' && access.ics && isCharCodeAt(v)) set(b.char_code_at(a(0), a(1), T.of(v.args[2] as V) === 'int32' ? i32v(v.args[2] as V) : a(2), ...bail(), bailAttr()));
       // a known built-in's call (CTK-JS-015 design-doc/01 §5): its work directly when the callee is it
       else if (k === 'call' && access.ics && knownCallOf(access, T, v)) {
         const known = knownCallOf(access, T, v)!;
         const args = (v.args as V[]).slice(2);
         const values = known.work === 'f64.sqrt' ? [f64(args[0]!)] : args.map((_, i) => a(i + 2));
-        set(b.known_call(a(0), a(1), ...values, { work: known.work }));
+        set(b.known_call(a(0), a(1), ...values, ...bail(), { work: known.work, ...bailAttr() }));
       }
       else if (k === 'call' && T.callees.has(v)) set(callDirect(v, T.callees.get(v)!));
-      else if (k === 'call' && !generic && T.guardedCallees.has(v)) {
+      else if (k === 'call' && !generic && T.guardedCallees.has(v) && !access.failed.has(siteOf(v))) {
         // the functions a profile saw the call call (CTK-JS-017 D3): the callee compared with each one's closures and
         // that one called directly; none of them, the generic call, in a cold block. The results join at the
         // representation of their types' join; the fallback's tagged result is guarded to it (a bailout after the call,
@@ -758,13 +900,18 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
           b.jump(join.to(convert(c, rep, isNum(ty))));
           b.at(next);
         }
+        // none of them: a bailout before the call, which the generic region makes (CTK-JS-018 §5.3, Q3: the speculative
+        // region is never rejoined after a generic call); outside a speculative region, the generic call
         COLD.set(b.current as Block, true);
-        let c = b.call_js(...(v.args as V[]).map(tagged));
-        if (rep !== 'tagged') {
-          out.set(v, c);
-          c = guard(c, ty, bailoutState(v));
+        if (speculative()) b.branch('deopt', [bailoutState(null)], []);
+        else {
+          let c = b.call_js(...(v.args as V[]).map(tagged));
+          if (rep !== 'tagged') {
+            out.set(v, c);
+            c = guard(c, ty, bailoutState(v));
+          }
+          b.jump(join.to(c));
         }
-        b.jump(join.to(c));
         b.at(join);
         out.set(v, r);
       } else if (k === 'call') set(b.call_js(...(v.args as V[]).map(tagged)));
@@ -915,6 +1062,8 @@ export interface WholeOptions {
   /** the engine tiers a function up only when it is entered (V8's Wasm, which has no on-stack replacement): no hot call
    * is inlined into a function training entered fewer than HOT times (CTK-JS-017 D4; default false, the native build) */
   tierUpOnEntry?: boolean;
+  /** load elimination over the speculative regions (CTK-JS-018 R2, maps.ts; default true): false for differential runs */
+  eliminateLoads?: boolean;
 }
 
 /** a guard of a compiled program (WholeProgram.guards): its site and its op */
@@ -957,7 +1106,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry });
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -978,7 +1127,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (!f) withoutIR.push(target);
     const code = compiled ? m.tableIndex(callName(target)) : m.tableIndex(f ? 'NotCompiledStub' : 'NoIRStub');
     const flags = (m.strict ? 1 : 0) | (f?.meta.argv ? 2 : 0) | (f ? 0 : 4);
-    s = image.sharedFunctionInfo(jsName(module, target), f ? declaredParams(f).length : 0, flags, code, f ? expectedProperties(f) : 0);
+    s = image.sharedFunctionInfo(jsName(module, target), f ? declaredParams(f).length : 0, flags, code, f ? expectedProperties(f, module) : 0);
     sfis.set(target, s);
     return s;
   };
@@ -1012,8 +1161,10 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
       }
   const functions = new Map<string, number>();
   for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
-  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap') };
+  const { cells, cellsOf, sets } = mapCells(tjs, image, sfiOf);
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap'), cells };
   image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
+  if (cells) image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.mapCells, cells);
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -1021,7 +1172,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
   for (const f of tjs.fns) {
-    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false };
+    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
     if (!f.meta.direct) {
       m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
       continue;
@@ -1068,14 +1219,6 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
 }
 
 
-/** the distinct `this.x = …` stores of a function: the in-object slots of the objects `new` makes with it (V8's
- * parser estimates the same, CTK-JS-004 design-doc/01 §5.3) */
-function expectedProperties(f: AnyFn): number {
-  const receiver = (f.params as V[])[1];
-  const keys = new Set<string>();
-  for (const v of f.values() as V[]) if (v.kind === 'set_named' && v.args[0] === receiver) keys.add(v.attrs.key as string);
-  return keys.size;
-}
 
 interface WholeLowering {
   sfiOf: (target: string) => number;
@@ -1094,6 +1237,55 @@ interface WholeLowering {
   icAt: Map<V, number>;
   /** inline caches and the fast paths that go with them (CTK-JS-007), off with --no-ics */
   ics: boolean;
+  /** each function's map cells by profile map id (CTK-JS-018 §3.3), and each check's or dispatch's set of cells (an image
+   * FixedArray of their indices, for FillMapCell) */
+  cellsOf: Map<AnyFn, Map<string, Cell>>;
+  sets: Map<V, number>;
+}
+
+/** what a function's compiled code assumes of one map path's maps, per key (CTK-JS-018 §3.2; access.ts makes them) */
+export interface ClaimEntry {
+  key: string;
+  kind: 'own' | 'store' | 'const' | 'absent' | 'add';
+  /** own, store, add: the field's handler (FieldHandler's word: offset, properties and Double bits) */
+  handler?: number;
+  /** const: the function of the program whose closure the prototype holds */
+  fn?: string;
+}
+const CLAIM_KIND = { own: 0, store: 1, const: 2, absent: 3, add: 4 } as const;
+const CLAIM_FLAGS = { epoch: 1, writes: 2, double: 4 } as const;
+/** a map cell of a function (runtime/ics.rtq): its first word, whether it depends on the epoch, its claim's entries */
+interface Cell extends CellRef {
+  entries: ClaimEntry[];
+}
+
+/** The program's map cells (CTK-JS-018 §3.3): one per (function, map path) its split accesses use, each with its claim
+ * (an image FixedArray), in one image FixedArray (0: none); and each check's and dispatch's set of cells. */
+function mapCells(tjs: ModuleOf<TjsIR>, image: Image, sfiOf: (target: string) => number): { cells: number; cellsOf: Map<AnyFn, Map<string, Cell>>; sets: Map<V, number> } {
+  const smi = (n: number): number => n * 2 ** 32;
+  const words: number[] = [];
+  const cellsOf = new Map<AnyFn, Map<string, Cell>>();
+  for (const f of tjs.fns as AnyFn[]) {
+    const claims = f.meta.claims as Record<string, ClaimEntry[]> | undefined;
+    if (!claims) continue;
+    const mine = new Map<string, Cell>();
+    for (const [path, entries] of Object.entries(claims)) {
+      const epoch = entries.some(x => x.kind === 'const' || x.kind === 'absent' || x.kind === 'add');
+      const flags = (epoch ? CLAIM_FLAGS.epoch : 0) | (entries.some(x => x.kind === 'store' || x.kind === 'add') ? CLAIM_FLAGS.writes : 0) | (entries.some(x => x.handler !== undefined && x.handler & 32) ? CLAIM_FLAGS.double : 0);
+      const claim = image.fixedArray([smi(flags), ...entries.flatMap(x => [image.string(x.key), smi(CLAIM_KIND[x.kind]), x.kind === 'const' ? sfiOf(x.fn!) : smi(x.handler ?? 0)])]);
+      mine.set(path, { index: words.length, epoch, entries });
+      words.push(0, 0, claim, ...entries.map(() => 0));
+    }
+    cellsOf.set(f, mine);
+  }
+  const sets = new Map<V, number>();
+  for (const f of tjs.fns as AnyFn[])
+    for (const v of f.values() as V[])
+      if (v.kind === 'check_maps' || v.kind === 'map_dispatch') {
+        const paths = (v.attrs.paths as string).split(/[;,]/);
+        sets.set(v, image.fixedArray(paths.map(p => smi(cellsOf.get(f)!.get(p)!.index))));
+      }
+  return { cells: words.length ? image.fixedArray(words) : 0, cellsOf, sets };
 }
 
 const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tagged' ? m.tagged : rep === 'float64' ? 'f64' : 'i32');
@@ -1232,9 +1424,15 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     b.at(cont);
   };
   const threwTagged = (r: V): V => rt.compareTagged('eq', r, rt.root('exception'));
+  /** the map cells of a check's or dispatch's paths (CTK-JS-018 §3.3) */
+  const cellsFor = (fn: AnyFn, v: V): Map<string, CellRef> => {
+    const mine = w.cellsOf.get(fn)!;
+    return new Map((v.attrs.paths as string).split(/[;,]/).map(p => [p, mine.get(p)!]));
+  };
+  const cellRefs = (v: V): CellRef[] => [...cellsFor(f, v).values()];
   /** a guard (CTK-JS-014): to the resume block its bailout_state names, with the state's values, when c is not zero */
-  const bailIf = (c0: V, state: V): void => {
-    const c = w.forced?.(w.guards.n++) ? rt.int32(1) : c0;
+  const bailIf = (c0: V, state: V, counted = true): void => {
+    const c = counted && w.forced?.(w.guards.n++) ? rt.int32(1) : c0;
     const cont = b.block(`ok${++conts}`) as Block;
     if (COLD.has(b.current as Block)) COLD.set(cont, true);
     const resume = start.get(f.block(state.attrs.to as string))!.to(...(state.args as V[]).map(of));
@@ -1251,6 +1449,14 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     }
     b.at(cont);
   };
+  /** a slow path's bailout (CTK-JS-018 §4.6): always to the state's resume block; `x` the value the code that follows
+   * (unreached) takes */
+  const bailOut = (state: V, x: V): V => {
+    bailIf(rt.int32(1), state, false);
+    return x;
+  };
+  /** whether forced bailouts make the next guard fail (a check whose every path must then bail out) */
+  const forcedNext = (): boolean => !!w.forced?.(w.guards.n++);
   /** 1 when the double d is not the int32 i (NaN, a fraction, out of range, or -0) */
   const notInt32 = (d: V, i: V): V =>
     b['i32.or'](b['f64.ne'](b['f64.convert_i32_s'](i), d), b['i32.and'](b['i32.eqz'](i), b['i64.lt_s'](b['i64.reinterpret_f64'](d), b['i64.const'](0n))));
@@ -1447,6 +1653,57 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
           r = rt.bind(joined)[0];
         }
       }
+      // ---- split property accesses (CTK-JS-018 §4.7; ics.ts)
+      else if (k === 'check_maps') {
+        const state = v.args[1] as V;
+        if (forcedNext()) bailIf(rt.int32(1), state, false);
+        else lowerCheckMaps(rt, w.ic, a(0), cellRefs(v), w.sets.get(v)!, bad => bailIf(bad, state, false));
+      } else if (k === 'map_dispatch') {
+        // one edge per group of paths, then `else`; the cold fill's index (into the flattened paths) picks the group
+        const o = a(0);
+        const groups = (v.attrs.paths as string).split(';').map(g => g.split(','));
+        const els = v.edges[groups.length];
+        if (forcedNext()) b.jump(edge(els));
+        else {
+          const fill = b.block(`fill${++conts}`) as Block;
+          COLD.set(fill, true);
+          const notSmi = b.block(`dispatch${++conts}`) as Block;
+          b.br(rt.isSmi(o), fill.to(), notSmi.to());
+          b.at(notSmi);
+          const map = rt.loadMap(o);
+          const cells = cellsFor(f, v);
+          groups.forEach((g, gi) =>
+            g.forEach(p => {
+              const next = b.block(`dispatch${++conts}`) as Block;
+              b.br(cellHit(rt, w.ic, map, cells.get(p)!), edge(v.edges[gi]), next.to());
+              b.at(next);
+            }),
+          );
+          b.jump(fill.to());
+          b.at(fill);
+          const ri = rt.call('FillMapCell', o, rt.taggedConst(w.sets.get(v)!));
+          groups.flat().forEach((p, j) => {
+            const next = b.block(`dispatch${++conts}`) as Block;
+            COLD.set(next, true);
+            b.br(b['i32.eq'](ri, rt.int32(j)), edge(v.edges[groups.findIndex(g => g.includes(p))]), next.to());
+            b.at(next);
+          });
+          b.jump(edge(els));
+        }
+      } else if (k === 'load_field') r = lowerLoadField(rt, a(0), v.attrs.space as string, v.attrs.offset as number, !!v.attrs.double);
+      else if (k === 'store_field') {
+        const state = v.args[2] as V;
+        lowerStoreField(rt, a(0), stored(v.args[1] as V), v.attrs.space as string, v.attrs.offset as number, !!v.attrs.double, bad => bailIf(bad, state, false));
+      } else if (k === 'store_transition') {
+        const state = v.args[2] as V;
+        const cell = w.cellsOf.get(f)!.get(v.attrs.path as string)!;
+        const j = cell.entries.findIndex(x => x.kind === 'add' && x.key === v.attrs.key);
+        lowerStoreTransition(rt, a(0), stored(v.args[1] as V), () => cellWord(rt, w.ic, cell.index + 3 + j), v.attrs.offset as number, !!v.attrs.double, bad => bailIf(bad, state, false));
+      } else if (k === 'cell_constant') {
+        const cell = w.cellsOf.get(f)!.get(v.attrs.path as string)!;
+        const j = cell.entries.findIndex(x => x.kind === 'const' && x.key === v.attrs.key);
+        r = cellWord(rt, w.ic, cell.index + 3 + j);
+      }
       // ---- property access through inline caches (CTK-JS-007 design-doc/01 §5; ics.ts)
       else if (k === 'named_load' || k === 'named_store' || k === 'global_load') {
         const at = w.icAt.get(v)!;
@@ -1464,15 +1721,23 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
           if (!v.attrs.entries) throw new Error(`${f.name}: a store site without entries`);
           lowerNamedStore(rt, w.ic, a(0), stored(v.args[1] as V), at, v.attrs as never, value => void builtin(v.attrs.define ? 'DefineICMiss' : 'StoreICMiss', a(0), key, value, ...site, rt.int32(v.attrs.entries), rt.int32(v.attrs.kinds)));
         }
-        else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
+        else if (v.attrs.bail) {
+          // a getter of the global object is never run here (CTK-JS-018 §4.6): the miss handler gives the hole, a bailout
+          r = lowerGlobalLoad(rt, w.ic, at, () => {
+            const x = builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofDataICMiss' : 'LoadGlobalDataICMiss', key, ...site);
+            bailIf(rt.compareTagged('eq', x, rt.root('the_hole')), v.args[0] as V);
+            return x;
+          });
+        } else r = lowerGlobalLoad(rt, w.ic, at, () => builtin(v.attrs.inside_typeof ? 'LoadGlobalInsideTypeofICMiss' : 'LoadGlobalICMiss', key, ...site));
       } else if (k === 'empty_object') {
         r = lowerEmptyObject(rt, w.ic);
       } else if (k === 'string_add') {
-        r = lowerStringAdd(rt, a(0), a(1), () => builtin('StringAdd', a(0), a(1)), () => builtin('GenericAdd', a(0), a(1)));
+        // in the speculative region, operands that are not two strings bail out (CTK-JS-018 §4.6)
+        r = lowerStringAdd(rt, a(0), a(1), () => builtin('StringAdd', a(0), a(1)), () => (v.attrs.bail ? bailOut(v.args[2] as V, rt.oddball('undefined')) : builtin('GenericAdd', a(0), a(1))));
       } else if (k === 'known_call') {
         // a known built-in (known.ts): the callee compared with its JSFunction; equal, the work directly (Math.sqrt's
         // f64.sqrt: to the fused untag_float64 guard when there is one, else boxed); otherwise the call
-        const [callee, receiver, ...args] = (v.args as V[]).map(of);
+        const [callee, receiver, ...args] = (v.attrs.bail ? (v.args as V[]).slice(0, -1) : (v.args as V[])).map(of);
         const work = v.attrs.work as string;
         const known = KNOWN_BY_WORK.get(work)!;
         const done = rt.label('known', [m.tagged]);
@@ -1491,14 +1756,19 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
           rt.goto(done, builtin(work, ...(known.receiver ? [receiver] : []), ...values));
         }
         rt.bind(slow);
-        const c = rt.callJS(callee, receiver, sqrt ? [rt.float64ToNumber(args[0]!)] : args);
-        guard(threwTagged(c));
-        rt.goto(done, c);
+        // a callee that is not the built-in: in the speculative region a bailout (CTK-JS-018 §4.6), else the call
+        if (v.attrs.bail) rt.goto(done, bailOut(v.args[v.args.length - 1] as V, rt.oddball('undefined')));
+        else {
+          const c = rt.callJS(callee, receiver, sqrt ? [rt.float64ToNumber(args[0]!)] : args);
+          guard(threwTagged(c));
+          rt.goto(done, c);
+        }
         r = rt.bind(done)[0];
         if (fused) fusedUntags.set(fusedLoads.get(v)!, fused);
       } else if (k === 'char_code_at') {
         const int32 = (v.args[2] as V).rep === 'int32';
         r = lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => {
+          if (v.attrs.bail) return bailOut(v.args[3] as V, rt.oddball('undefined'));
           const c = rt.callJS(a(0), a(1), [int32 ? rt.numberFromInt32(a(2)) : a(2)]);
           guard(threwTagged(c));
           return c;
@@ -1506,13 +1776,15 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));
-        const loadMiss = (): V => builtin('JSGetKeyed', a(0), tagKey());
+        // R1e: a miss bails out (CTK-JS-018 §4.6)
+        const state = v.attrs.bail ? (v.args[v.args.length - 1] as V) : null;
+        const loadMiss = (): V => (state ? bailOut(state, rt.oddball('undefined')) : builtin('JSGetKeyed', a(0), tagKey()));
         if (k === 'keyed_load' && fusedLoads.has(v)) {
           const l = lowerKeyedLoad(rt, a(0), a(1), int32, !!v.attrs.doubles, loadMiss, true);
           fusedUntags.set(fusedLoads.get(v)!, l.f64);
           r = l.tagged;
         } else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, !!v.attrs.doubles, loadMiss);
-        else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, !!v.attrs.doubles, value => void builtin('JSSetKeyed', a(0), tagKey(), value));
+        else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, !!v.attrs.doubles, value => void (state ? bailOut(state, value) : builtin('JSSetKeyed', a(0), tagKey(), value)));
       }
       else if (k === 'load_context_slot') {
         // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)

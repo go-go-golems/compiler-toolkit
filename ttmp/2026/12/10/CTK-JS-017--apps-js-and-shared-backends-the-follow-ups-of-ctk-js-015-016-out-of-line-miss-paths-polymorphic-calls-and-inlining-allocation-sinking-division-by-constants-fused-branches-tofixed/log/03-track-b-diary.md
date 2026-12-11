@@ -336,3 +336,15 @@ started at load 0.50); the after run started at 1.06 and ended at 1.08. Ratios t
 
 PR: https://github.com/go-go-golems/compiler-toolkit/pull/62 (`gh pr create --base main --head
 ctk-js-017/track-b`), its body with the timing tables and r3585's verdict and narrowing.
+
+## Step 12 — GitHub Actions, the vault report
+
+- `gh pr edit 62 --body-file …` failed ("GraphQL: Projects (classic) is being deprecated …"); the body was updated
+  with `gh api -X PATCH repos/go-go-golems/compiler-toolkit/pulls/62 --input <{"body": …}>`.
+- Actions: run 48811552376 (dce6ddb) `test` success, run 48815175165 (1ad7b76, the head then) `test` success;
+  `gb-firmware` pass on both. Every commit after 8bfb12c (the checkpoint's tree) changes only `ttmp/`.
+- Vault: `Projects/2026/12/11/PROJECT REPORT - CTK-JS-017 Track B Branches on Combined Conditions - A Technical Deep
+  Dive.md`, commit f72a6df in go-go-parc (`git pull --rebase` first; `git log origin/main..HEAD` showed only that
+  commit), pushed.
+- Left in place: the worktree `compiler-toolkit-wt/js-017b-base` (detached at 80a7cd2, used for r3628 and the bling C
+  before run).

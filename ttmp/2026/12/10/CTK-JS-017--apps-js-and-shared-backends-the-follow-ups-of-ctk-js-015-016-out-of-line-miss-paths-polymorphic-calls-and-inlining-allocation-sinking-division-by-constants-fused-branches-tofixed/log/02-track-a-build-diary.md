@@ -336,3 +336,146 @@ this track's own AArch64 code, `test/apps/wasm` (divide.test natively) and `benc
 natively, not doom and zstd): `gate-track-a/95-x64-mostly.ts` linked, then
 `npm run gate -- checkpoint --base origin/main --suites test/packages/mid,…,realworld/lua engine=native,realworld/sqlite engine=native,stress/js-gc,bench-js-programs --detach`
 → "submitted r3669: checkpoint ctk-js-017/track-a: 1225 items, expected about 1 h".
+
+### uu after, the JS kernels (r3694)
+
+"PASS timing timing/js017a-after-k (r3694) on tree 4dde8f70d3200a4d after 34:25" (uu.sh's own fetch missed the
+`.js.csv`; copied with rsync like before-k's). `scripts/06-compare-timing.ts js017a-before-k.js.csv js017a-after-k.js.csv`
+(run time per workload, after/before): geomean ours 1.009, ours-pgo 0.985, ours-wasm 0.982 (node 1.004). numstr
+0.914 / 0.876 (ours / ours-pgo: the runtime's number formatting divides by 10 and 100 with a multiply now); closures
+pgo 0.804, wasm 0.845; props pgo 0.927, wasm 0.819. Two cells move against the rest: strsearch ours 518 → 619 ms
+(1.196) while its ours-pgo goes 608 → 505 (0.831), and props ours 7 316 → 8 160 (1.115) while its pgo and wasm builds
+gain. Neither row is marked noisy. Static instruction counts of strsearch's ours build (laptop, the `.s` of
+`bench.ts build --workloads strsearch,props --builds ours,ours-pgo` in both worktrees): 84 140 → 78 927 (−6.2 %);
+props 83 060 → 77 839. Opposite directions for the two native builds of the same change, with fewer instructions in
+both, point at code placement rather than at more work; not settled: the laptop has no perf counters
+("perf_event_paranoid setting is 4"), and uu is for gated timing only. Recorded as a finding to explain.
+
+### uu after, the real programs (r3696)
+
+"PASS timing timing/js017a-after-p (r3696) … after 37:16". `06-compare-timing.ts` before-p → after-p: geomean
+after/before node 1.045, ours 1.021, ours-pgo 1.050, ours-wasm 0.953; of the ratio to node (same run's node), ours
+22.223 → 21.713, ours-pgo 9.983 → 10.032, ours-wasm 32.213 → 29.358. The two runs are not on the same CPU: before-p
+ran on CPU 15 at load 1.8 → 1.2, after-p on CPU 11 at load 10 ("other reserved CPUs at most 7.5 % busy"); node, which
+this track does not change, moved +9 % on acorn-parse and +10.5 % on react-ssr. Per program, against node:
+ours-pgo acorn-parse 5.07 → 5.67, semver-many 15.46 → 16.86, react-ssr 9.44 → 8.33, picomatch-many 23.11 → 21.46.
+To tell a regression of the profiled builds from the CPU, an A/B pair of small requests, acorn-parse and semver-many,
+node and ours-pgo, 5 rounds: r3707 `js017a-ab-before` (base worktree), r3709 `js017a-ab-after` (this one).
+
+### uu after, compile time (r3698)
+
+"PASS timing timing/js017a-ct-after (r3698) … after 41:42", `sources/compile-time/js017a-ct-after.md`. rung/react,
+inline caches on, before (3b0b671) → A1 (9b1f79f) → after (caa030a):
+
+| | before | A1 | after |
+|---|---:|---:|---:|
+| mid values whole → optimized | 534 750 → 487 173 | 477 732 → 436 270 | 456 932 → 417 194 |
+| machine values | 463 406 | 417 658 | 397 947 |
+| compileMid ms | 26 072 | 31 736 | 28 704 |
+| compileMid.allocate ms | 18 674 | 21 800 | 20 408 |
+| compileMid.select ms | 4 130 | 5 805 | 5 027 |
+| allocate slope | 1.47 | 1.53 | 1.60 |
+| `.so` bytes | 3 886 168 | 3 263 576 | 3 050 584 |
+
+The state files say why the milliseconds do not line up with the counts: the before ran on CPU 11 at load 4.5 → 3.1,
+A1 and after on CPU 15 at load 10–14 (gate jobs on the other cores). Stages this track does not touch are slower in
+the later two by the same factor (retdup 23 → 42 → 40 ms, hoist 157 → 248 → 200). A1 → after, same CPU and similar
+load: compileMid −9.6 %, allocate −6.4 %. A same-conditions before is resubmitted: r3711 `js017a-ct-before2`.
+With caches off React's values fall 315 587 → 220 565 (−30 %) and its `.so` 2.02 → 1.30 MB.
+
+### uu after, the C benchmarks (r3700)
+
+"PASS timing timing/js017a-c-after (r3700) … after 66:51". `06-compare-timing.ts js017a-c-before.csv js017a-c-after.csv`:
+geomean after/before clang 1.002, ours 1.003, ctkc 1.008; ratio to clang ours 1.205 → 1.206, ctkc 1.309 → 1.317.
+before on CPU 15, after on CPU 11. ctkc's largest moves: kernel/matmul 480 → 538 ms (1.119), coremark 5 455 → 5 768
+(1.057), chibicc 472 → 499 (1.059), embench/st 39.8 → 37.8 (0.950), sglib 872 → 842 (0.965); clang's own chibicc moved
+579 → 542 (0.936) and embench/nbody 14.1 → 15.6 between the two runs. No C workload shows a gain from the division rule
+beyond the noise between the two runs; where ctk-c's programs divide by constants in hot code was not investigated.
+
+### The A/B pair: a regression of the profiled builds
+
+r3707 `js017a-ab-before` (CPU 15) and r3709 `js017a-ab-after` (CPU 11), acorn-parse and semver-many, node and ours-pgo,
+5 rounds: node 400 → 414 and 641 → 639 ms; ours-pgo acorn-parse 2 006 → 2 304 (1.149), semver-many 9 956 → 11 148
+(1.120). The profiled builds of these two programs are slower after this track; it is not the CPU.
+
+Which change: two more requests, acorn-parse only, node and ours-pgo, from worktrees at A1 alone (9b1f79f, r3735
+`js017a-ab-9b1f79f`) and A1 + A3/A4 (b4861ff, r3737 `js017a-ab-b4861ff`), the 12 GB build heap copied into each
+`.gate.d` as a `.local.ts`. Meanwhile, the candidate mechanism I am checking: A1's reservation no longer ends its cold
+block in `unreachable` but calls RootStackOverflow and rejoins, so the function's body block is a merge, and an inlined
+callee's reservation puts that merge (and a call on one of its paths) into the caller's hot code; mid's GVN starts a
+block "entered from elsewhere too" with an unknown memory state (gvn.ts header).
+
+### The second compile-time before (r3711)
+
+"PASS timing timing/js017a-ct-before2 (r3711) … after 34:32", from the base worktree, CPU 15, load 8.1 → 13.6 (the
+after's: 11.4 → 8.7, CPU 15). rung/react caches on: compileMid 49 527 ms, allocate 34 279 ms, select 8 660, slope 1.49;
+the first before (CPU 11, load 4.5 → 3.1) had 26 072, 18 674, 4 130, slope 1.47, for the identical tree and the identical
+counts. On a loaded uu the compile's milliseconds vary by nearly 2× between runs of the same compiler, so the
+compile-time comparison rests on the counts (values, machine values, `.so` bytes) and on the slope, not on the ms.
+Against the closer-loaded before2: compileMid 49 527 → 28 704, allocate 34 279 → 20 408; against the quiet before:
+26 072 → 28 704. Both are reported.
+
+### The cause: stale root-stack words keep garbage alive
+
+No perf counters on the laptop, but valgrind is there: instruction counts, not times. Both trees' acorn-parse ours-pgo
+built on the laptop (`bench.ts build --workloads acorn-parse --builds ours-pgo --work …`), then
+`valgrind --tool=callgrind ctkc-wasi acorn-parse-N8-INPUTacorn.pgo.so program`:
+
+| acorn-parse ours-pgo | base (3b0b671) | after (caa030a) |
+|---|---:|---:|
+| instructions executed | 19 417 000 917 | 20 273 185 999 (+4.4 %) |
+| f160 (the collector's forward/copy of one reference): instructions | 616 525 494 | 1 162 055 198 |
+| f160 calls | 20 347 430 | 37 143 444 |
+| `memory.copy` calls (objects copied) | 2 560 284 | 5 176 630 |
+| f159 (the collection): instructions, calls | 1 384 694 628, 68 | 1 687 745 352, 67 |
+| memset instructions | 1 503 615 521 | 1 655 160 036 |
+| `memory.grow` calls | 4 | 6 |
+
+The statically smaller code executes a little less of the program's own work (f161 5.24 G → 5.16 G), but the collector
+copies twice as many objects over the same 67–68 collections, and the heap grows twice more. D1's claim "a stale word
+keeps its object alive until the frame overwrites the word or returns … unobservable" is right about semantics and
+wrong about cost. The words a new frame reserves were written by the frames that used that stretch of the root stack
+since the last collection (siblings at the same depth); before A1 every collecting call zeroed the words it did not
+keep, so a new frame's words were all written before its first collecting call. Now they keep the siblings' roots
+(tokens, nodes, temporary arrays of a recursive-descent parser) alive at the next collection.
+
+Experiment (uncommitted): the reservation zeroes its n words once, in the function's entry, after the reservation;
+acorn-parse ours-pgo built and counted the same way.
+
+Entry-zeroing experiment, counted the same way (`cg-entry`): instructions 19 372 534 068 (base 19 417 000 917), f160
+calls 20 347 466 (base 20 347 430), objects copied 2 560 282 (base 2 560 284), `memory.grow` 4, f159 68 calls; the
+program's output identical to the base's. The retention is gone, and the program still executes fewer instructions
+than before this track. The static code: 808 851 instructions (base 893 366, A1+A2 807 169).
+
+## Step 6 — D1 redesigned: zero at entry, no high-water mark
+
+Design first (`design-doc/01` §2.2, a new paragraph "D1 as built" after the version that was measured; R5's row;
+§10's breaks), then the code:
+
+- `git checkout 3b0b671 -- apps/js/src/rtq/lib.ts apps/js/src/rtq/gc.ts apps/js/runtime/gc.rtq apps/js/test/gc.test.ts`:
+  `root_limit` is the root stack's end again, `RootStackOverflow` aborts, the collector and `resetHeap` do not clear
+  the root stack, the verifier's rule 6 reads to the top. Nothing of A1's runtime machinery stays.
+- `packages/mid/src/opt/gcroots.ts`: `reserve()` back to the non-returning overflow (call, then `unreachable`); after
+  `sp = top`, n volatile `i64.store`s of zero; `GcRootsStats.zeros` counts them; the header's contract and the
+  `rootStack` doc say so. D2 (home words, redundant saves) unchanged.
+- `packages/mid/test/gcroots-precise.test.ts`: back to 3b0b671's runtime mock plus a `stale` counter in the mock
+  collector (a word below the top that is neither zero nor in the current half), the STALE test (main calls h, collects,
+  calls k: k's word 1 was h's; `stores` 4, `zeros` 4, stale 0) and the CHAIN test. Planted fault: the zeroing loop
+  disabled → "AssertionError: every word below the top is zero or a cell of the current half" (1 fail); restored:
+  pass 9. packages/mid `npm test`: pass 84, fail 0, both modes.
+
+The cancelled checkpoint (r3669, on the A1+A2 tree; cancelled at 1 125 of 1 225 items because the tree changes) had
+one failure: `test/apps/js` checks-off `test/stages.test.ts` "an inlined builtin's copy is charged to the call's
+instruction: the call is inlined" — with A1's rejoining overflow call, LoadGlobal was no longer inlined at the top
+level's @21. On this tree: `node --test --test-name-pattern="inlined builtin" test/stages.test.ts`: pass 1.
+
+Cancelled too, now moot: r3735 and r3737 (the bisect), and the bling after runs of the old tree (killed by their
+process groups); the uu after timings of caa030a stay as the measurement of the version that was replaced.
+
+Validation of the redesign: apps/js `tsc --noEmit` clean; `node --test --test-concurrency=4 test/gc.test.ts
+test/stress/gc-mixed-wasm.test.ts test/stress/gc-native-1.test.ts test/stress/gc-wasm-3.test.ts
+test/stress/gc-native-5.test.ts`: "ℹ tests 29, ℹ pass 29, ℹ fail 0" (416 s). acorn-parse ours-pgo under callgrind on
+this tree: 19 360 288 420 instructions (base 19 417 000 917), 2 560 282 objects copied, 4 grows, 68 collections, the
+same output; static code 796 166 instructions (base 893 366, −10.9 %). React's anatomy
+(`sources/01-miss-path-anatomy-react-final.txt`), all functions: values 460 001 (before 534 750), saves 36 440,
+constant stores to the root stack 1 144 (before 47 591: the entries' zeros now), reloads 43 034.

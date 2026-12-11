@@ -149,6 +149,33 @@ Changes:
 What a stale word costs: it keeps an object alive until the frame overwrites the word or returns, at most until the
 next collection after that. JavaScript cannot observe this: the runtime has no WeakRef or FinalizationRegistry.
 
+**D1 as built: each reservation zeroes its words once, at the function's entry; no high-water mark (Track A, after
+measuring the version above).** The version above was built (9b1f79f) and timed. Its semantics hold, its cost does
+not: "unobservable" is true of JavaScript, not of the collector's work. The words a new frame reserves were written by
+the frames that used that stretch of the root stack since the last collection, its siblings at the same depth, and
+they keep those frames' roots alive at the next collection. acorn-parse's profiled build, counted with callgrind on
+the laptop (`log/02-track-a-build-diary.md`, step 5): the collector copied 5 176 630 objects instead of 2 560 284 over
+the same 67–68 collections, the heap grew 6 times instead of 4, and uu timed the build 2 006 → 2 304 ms (semver-many
+9 956 → 11 148). The zero stores this section removes did two jobs: they kept every word valid, and they cleared what
+an earlier frame or an earlier call left. The collector's clearing above the top does only the first.
+
+What is built instead:
+
+- **invariant:** every word below `root_sp` is zero or a valid tagged value; words at or above it are never read;
+- a function's reservation stores zero into each of its n words once, in its entry right after the reservation (n
+  volatile stores, no call between), so a frame never sees what another frame left there;
+- a collecting call stores only the roots it keeps (D2's home words); a word it does not use keeps that frame's own
+  earlier root until the frame stores another root there or returns (the retention is bounded by one frame's own
+  roots, and acorn-parse's counts with it equal the before: 2 560 282 copies, 4 grows);
+- `root_limit` is the root stack's end again, `rootStack.overflow` does not return (an abort, or a trap without one),
+  the collector does not clear the root stack, `resetHeap` does not either; rtq's argument areas store every word
+  before any call, as before.
+
+Each collecting call no longer pays n − k stores; each function invocation pays n. For a function whose largest call
+keeps n roots and that makes c collecting calls, that is n instead of Σ(n − k_i) on the paths taken; the static count
+over React's program falls from 47 591 zero stores to the sum of the reservations (§2.5 has the numbers). The version
+above stays in the history (9b1f79f) and in this section; none of its runtime machinery is in the tree.
+
 **D2. One save per root per path (phase A2, after D1 is measured).** With D1, a root that is live across several
 calls is still stored before each of them, and in a word that depends on the call (the keep list is sorted per call).
 Instead:
@@ -628,18 +655,17 @@ Recommendations are the decisions unless the user says otherwise. **(user)** mar
 | R2 | **Bailouts with virtual objects**: a resume block expects the real object. | materialization on the bailout edge; `--bail all` over `virtual.js` and the profiled corpus |
 | R3 | **Division magic numbers**: an off-by-one in the 65-bit case or the signed correction gives wrong results for few operands. | the property test covers each divisor's boundary operands on the interpreter and natively; the C suites |
 | R4 | **Branch splitting changes block layout** in every native program (more blocks): a regression for unpredictable `&&` conditions. | measure on the C benchmarks and kernels; if one regresses, keep the combined form for conditions in loops whose compares are on loaded data (a finding first, not a design change up front) |
-| R5 | **D1's fill per collection**: semver-many collects 6 067 times per run (PR #60); a whole program's root stack is 1 MiB, not 64 KiB, so a fill to the end would write 6 GB. | (corrected in Track A's build, §2.2) the fill runs to `root_limit`, a high-water mark raised by the reservations' own overflow check and lowered to the top at each collection: the extent used since the last collection |
+| R5 | **D1's fill per collection**: semver-many collects 6 067 times per run (PR #60); a whole program's root stack is 1 MiB, not 64 KiB, so a fill to the end would write 6 GB. | (corrected twice in Track A's build, §2.2) first a fill to `root_limit` as a high-water mark; then, measured, no fill at all: each reservation zeroes its own words at entry |
 
 ## 10. Compatibility breaks
 
 The user allows any break that makes the design cleaner (2026-12-10). Each build records its breaks here as built.
 
-- **mid, gcroots (track A):** the precise mode no longer zeroes unused reservation words; a collector that uses it must
-  keep the root stack above its top zero or valid (the header says so). apps/js's collector is the only user.
-  `rootStack.overflow` is now `(i32 new top) → ()` and may return after raising `limit` (the reservation goes on);
-  `limit` is the end of the part in use, not the root stack's end.
-- **apps/js runtime (track A):** `root_limit` is a high-water mark (§2.2); `RootStackOverflow` takes the new top;
-  rtq's argument-area reservations call it instead of aborting.
+- **mid, gcroots (track A):** the precise mode zeroes a reservation's words once at the function's entry instead of
+  storing zeros before every collecting call, and each root has one home word for the function (D2), so word k no
+  longer holds "the call's k-th root". `rootStack` is unchanged (`overflow` still does not return). The intermediate
+  high-water-mark version (9b1f79f: `overflow(top)` returning, the collector clearing above the top) was replaced
+  before the pull request; nothing of it remains.
 - **mid ops (track A):** `i64.mulh_u`, `i64.mulh_s` added; every backend, the interpreter and `serial.ts` know them.
 - **rtq (track A):** `Div10` and `UMulHigh64` go; `/` by a constant and an extern `MulHigh64` replace them.
 - **backend (track B):** native pipelines split combined branch conditions; machine IR of every native program changes

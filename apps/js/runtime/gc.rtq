@@ -38,8 +38,6 @@ extern macro GcCountdown(): int32;
 extern macro SetGcCountdown(int32): void;
 extern macro RootStackBase(): int32;
 extern macro RootStackTop(): int32;
-extern macro RootStackLimit(): int32;
-extern macro SetRootStackLimit(int32): void;
 extern macro PendingWord(): uint64;
 extern macro SetPendingWord(uint64): void;
 extern macro CollectorEnabled(): bool;
@@ -137,9 +135,6 @@ macro HeapExhausted(): never {
 // Cheney: evacuate the roots (the root stack, the pending exception, the image's dirty cards) into the other space, then
 // scan what was copied, evacuating its fields, until the scan reaches the end of the copies; then the spaces swap, the
 // old one is zapped, and the next to-space is made large enough. `request`: the bytes an allocation is waiting for.
-// The root stack above its top holds what returned frames and unused words of live frames left (the root pass stores
-// only the roots a call keeps): it is cleared up to the limit, the highest top since the last collection, and the
-// limit goes down to the top, so every word of the root stack stays zero or valid (CTK-JS-017 design-doc/01 §2.2).
 builtin CollectGarbage(request: int32): void {
   SetGcCount(GcCount() + 1);
   if (VerifyHeapEnabled()) {
@@ -168,8 +163,6 @@ builtin CollectGarbage(request: int32): void {
   SetGcSpaceEnd(toEnd);
   SetGcOther(from);
   SetGcOtherEnd(fromEnd);
-  MemoryFill(rootsEnd, 0, RootStackLimit() - rootsEnd);
-  SetRootStackLimit(rootsEnd);
   if (VerifyHeapEnabled()) {
     VerifyHeap(1);
   }
@@ -279,9 +272,8 @@ macro PrepareNextSpace(live: int32, size: int32, request: int32): void {
 // an object of the roots, the image or the current space; (3) no word is a forwarding word, none points into the other
 // space; (4) each object keeps its class's invariants (CTK-JS-003's VerifyString on a string, VerifyDictionary on a
 // receiver's properties), checked once rules 1 to 3 hold for every object, since the invariants follow fields; (5) an
-// image field that points into the heap is on a dirty card; (6) every word of the root stack up to its limit (the
-// ones above the top too, which a later frame may leave unwritten) is a Smi or a valid pointer, and so is the pending
-// exception. Object starts are recorded first in two bitmaps (one bit per 8 bytes:
+// image field that points into the heap is on a dirty card; (6) every word of the root stack is a Smi or a valid
+// pointer, and so is the pending exception. Object starts are recorded first in two bitmaps (one bit per 8 bytes:
 // one for addresses below the image's end, one for the current space), written into the other space, which is free
 // before a collection and holds only garbage after one. `phase`: 0 before a collection, 1 after.
 builtin VerifyHeap(phase: int32): void {
@@ -319,7 +311,7 @@ builtin VerifyHeap(phase: int32): void {
     o = o + HeapObjectSize(o);
   }
   let r: int32 = RootStackBase();
-  while (r < RootStackLimit()) {
+  while (r < RootStackTop()) {
     VerifySlot(r);
     r = r + 8;
   }

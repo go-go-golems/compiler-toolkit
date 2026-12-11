@@ -50,22 +50,20 @@
 //   which values    those live after a collecting call that the front end marked as roots (`isRoot`, by default the
 //                   side table GC_ROOT), closed under block parameters (a parameter one of whose incoming arguments is
 //                   a root is one) and `select`; never constants. Every word the collector reads is a root or zero.
-//   where           the root stack, a region of linear memory from global `sp` (its top) up: a function whose
-//                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n)
-//                   and gives them back before every way out (ret, a tail call, exn.propagate). A reservation past
-//                   global `limit` first calls `overflow` with the new top, which makes room (raises `limit`) and
-//                   returns, or does not return; without `overflow` it traps. Each root has a home word, the same at
-//                   every call that keeps it (a greedy colouring: roots kept by one call get different words). Before
-//                   a collecting call each value it keeps is stored into its home word (volatile, i64.store for an
-//                   i64, i32.store for an i32 or ptr), unless the word holds that value already on every path to the
-//                   call (see "redundant saves" below), and nothing else is stored.
-//   the contract    the other words keep what they hold: an older call's value, or what a returned frame left there.
-//                   The collector scans every word below `sp`, so each word of the root stack must always be zero or a
-//                   valid tagged value. A collector keeps that by clearing, after each collection, the words from `sp`
-//                   up to the highest top reached since the last one; `limit` can be that mark (every word at or above
-//                   it zero, `overflow` raising it, the collection lowering it to `sp`: apps/js, CTK-JS-017 §2.2). No
-//                   store is spent on unused words on the hot path. A stale word keeps its object alive until it is
-//                   overwritten or cleared (unobservable without weak references).
+//   where           the root stack, a region of linear memory between globals `sp` and `limit`: a function whose
+//                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n,
+//                   calling `overflow` and trapping past `limit`), zeroes them there, and gives them back before every
+//                   way out (ret, a tail call, exn.propagate). Each root has a home word, the same at every call that
+//                   keeps it (a greedy colouring: roots kept by one call get different words). Before a collecting
+//                   call each value it keeps is stored into its home word (volatile, i64.store for an i64, i32.store
+//                   for an i32 or ptr), unless the word holds that value already on every path to the call (see
+//                   "redundant saves" below), and nothing else is stored.
+//   the contract    every word below `sp` is zero or a valid tagged value: the entry's zeros, then only roots. A word
+//                   a call does not use keeps an earlier root of the same frame until the frame stores another root
+//                   there or returns. The entry's zeros matter for the collector's work, not only for validity: words
+//                   left by an earlier frame at the same depth would keep that frame's objects alive at the next
+//                   collection (CTK-JS-017 §2.2: acorn-parse copied twice the objects without them). n stores per
+//                   invocation, where storing zeros before each collecting call cost n - k per call.
 //   after the call  each value is reloaded (a volatile load of its word), and every use the call dominates on some path
 //                   uses the reload: an SSA repair with mid's SsaBuilder as an updater, each saved value a variable
 //                   defined at its definition and at each reload (block parameters where paths with and without a
@@ -106,10 +104,8 @@ export interface GcRootsOptions {
   mode?: 'conservative' | 'precise';
   /** precise: the values that hold roots (closed under block parameters and select by the pass); default GC_ROOT */
   isRoot?: (v: V) => boolean;
-  /** precise: the root stack, by its globals (i32 addresses): `sp` its top, `limit` the end of the part a reservation
-   * may take without asking; `overflow` names a function (i32 new top) → () called when a reservation would pass
-   * `limit`: it raises `limit` to at least the new top and returns, or does not return (none: the reservation traps).
-   * Words a call does not keep are not written: the collector keeps every word zero or valid (the header) */
+  /** precise: the root stack, by its globals (i32 addresses): `sp` its top, `limit` its end; `overflow` names a
+   * function () → () called before the trap when a reservation would pass `limit` (none: only the trap) */
   rootStack?: { sp: number; limit: number; overflow?: string };
 }
 
@@ -120,8 +116,9 @@ export interface GcRootsStats {
   /** functions that got a slot area, and the largest one, in bytes */
   functions: number;
   maxBytes: number;
-  /** precise: the reloads made after the calls */
+  /** precise: the reloads made after the calls, and the words zeroed in the functions' entries */
   reloads: number;
+  zeros: number;
 }
 
 /** the types of the values that may hold a pointer, and their size in the slot area */
@@ -253,7 +250,7 @@ export function keepCollectorsCalled(ir: ModuleOf<MidIR>, collectors: string[]):
  */
 export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcRootsStats {
   if (opts.mode === 'precise') return keepPreciseRoots(ir, opts);
-  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0, reloads: 0 };
+  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0, reloads: 0, zeros: 0 };
   const mayCollect = collecting(ir, opts.collectors ?? []);
   for (const fn of ir.fns as AnyFn[]) {
     const calls = new Set((fn.values() as V[]).filter(v => CALLS.has(v.kind) && mayCollect(v)));
@@ -346,8 +343,8 @@ function derivedFrom(fn: AnyFn, roots: Set<V>): Set<V> {
 
 /**
  * Reserve `words` root-stack words in the entry: the entry's values move to a block of their own, and the entry
- * computes base and the new top, goes to a cold overflow block past `limit` (which calls `overflow` with the new top and
- * goes on, or traps without it), else sets `sp` and goes on. Before every exit, `sp` goes back to base. Returns base.
+ * computes base and the new top, goes to a cold overflow block past `limit`, else sets `sp`, zeroes the words and goes
+ * on. Before every exit, `sp` goes back to base. Returns base.
  */
 function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; overflow?: string }, overflowFn: number | null): V {
   const entry = fn.entry as AnyBlock;
@@ -360,12 +357,13 @@ function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; over
   const top = b['i32.add'](base, b['i32.const'](8 * words));
   b.br(b['i32.gt_u'](top, b['global.get']({ global: rs.limit, ty: 'i32' })), over.to(), body.to());
   b.at(over);
-  if (overflowFn === null) b.unreachable();
-  else {
-    b.call(top, { func: overflowFn, ty: '' });
-    b.jump(body.to());
-  }
-  (fn.builder(body.values()[0] as V) as unknown as Record<string, any>)['global.set'](top, { global: rs.sp });
+  if (overflowFn !== null) b.call({ func: overflowFn, ty: '' });
+  b.unreachable();
+  const z = fn.builder(body.values()[0] as V) as unknown as Record<string, any>;
+  z['global.set'](top, { global: rs.sp });
+  // the words once, before any call: no frame sees what an earlier one left (the header's contract)
+  const zero = z['i64.const'](0n);
+  for (let i = 0; i < words; i++) z['i64.store'](base, zero, { offset: 8 * i, align: 3, volatile: true });
   for (const blk of fn.blocks as AnyBlock[])
     for (const v of [...(blk.values() as V[])]) if (EXITS.has(v.kind)) (fn.builder(v) as unknown as Record<string, any>)['global.set'](base, { global: rs.sp });
   return base;
@@ -375,7 +373,7 @@ function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; over
 const wide = (x: V): boolean => x.type === 'i64';
 
 function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsStats {
-  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0, reloads: 0 };
+  const stats: GcRootsStats = { calls: 0, stores: 0, functions: 0, maxBytes: 0, reloads: 0, zeros: 0 };
   const rs = opts.rootStack;
   if (!rs) throw new Error("keepGcRoots: the precise mode needs a root stack ({ rootStack: { sp, limit } })");
   const isRoot = opts.isRoot ?? ((v: V) => GC_ROOT.has(v));
@@ -405,6 +403,7 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
     const home = homeWords(plans);
     words = Math.max(...home.values()) + 1;
     const base = reserve(fn, words, rs, overflowFn);
+    stats.zeros += words;
     // the definitions of each saved value: the value itself, then a reload after each call that keeps it
     const reloads = new Map<V, V[]>();
     // the stores and reloads made, by their word: the stored value is the store's second operand (through ptr.toint)

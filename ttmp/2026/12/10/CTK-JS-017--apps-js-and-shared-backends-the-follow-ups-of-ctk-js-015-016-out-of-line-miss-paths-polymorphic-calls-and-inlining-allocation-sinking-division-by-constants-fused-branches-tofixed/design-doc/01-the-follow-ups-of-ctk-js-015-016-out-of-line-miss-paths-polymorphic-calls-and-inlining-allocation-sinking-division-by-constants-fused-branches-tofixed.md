@@ -233,6 +233,17 @@ own property is served by the holder path. The holder kind is given only when th
 receiver. That removes about a third of each own-field entry's code. The profile's map paths name a `dictionary` root for such receivers
 (`src/profile.ts:20`, :645), which is what D5 reads.
 
+*As built (C1):* a `dictionary` root is not the only receiver that is in dictionary mode here. Every built-in object of
+the image (Math, console, JSON, the constructors) has a dictionary map, while node's objects, which the profile records,
+do not: their paths name an ordinary root. So the holder kind is given when a receiver's map path may be a dictionary
+map here (`mayBeDictionary`, `src/whole.ts`): a `dictionary` root, a `function:` root (a built-in's or a closure's own
+properties), or a path with a property that is not a plain enumerable writable data property (the built-in objects'
+methods are not enumerable; `Object.defineProperty`'s attributes). An object outside the rule (console's enumerable
+methods would be one, but its path has non-enumerable internals) is still correct: its entry misses inline and the
+miss handler serves it from the entries. Measured (mid values after mid's optimizer, laptop, `scripts/03-hot-calls.ts`
+with the training profiles at N = 200): Task.take#direct 792 → 620, Task.ready 314 → 191, Scheduler.send 2 616 → 2 159,
+props' step 2 417 → 1 732, sumX 760 → 470.
+
 ### 3.3 Alternatives considered
 
 | alternative | why not |

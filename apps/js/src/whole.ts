@@ -33,7 +33,7 @@ import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
 import { feedbackOf, matchProfile } from './profile.ts';
-import type { BailoutCount, FunctionProfile, Profile, ProfileMatch } from './profile.ts';
+import type { BailoutCount, FunctionProfile, MapPath, Profile, ProfileMatch } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
@@ -137,7 +137,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   const strict = !!module.meta.strict;
   for (const f of module.fns) {
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name) });
+      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name), maps: profile?.profile.maps ?? {} });
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
@@ -169,7 +169,15 @@ export interface Access {
   ics: boolean;
   profiled: boolean;
   fp: FunctionProfile | undefined;
+  /** the profile's map paths, by id (a site's receivers name them) */
+  maps: Record<string, MapPath>;
 }
+
+/** whether an object of this map path may be in dictionary mode here, so that its own properties are served by the
+ * holder path (CTK-JS-017 D5): a `dictionary` root (more than 128 own keys), a function (a built-in's properties, or a
+ * closure's own ones, live in a dictionary), or an object with a property that is not a plain enumerable writable data
+ * property (the built-in objects' methods are not enumerable: Math, JSON, Object; defineProperty's attributes) */
+const mayBeDictionary = (m: MapPath | undefined): boolean => !m || m.root === 'dictionary' || m.root.startsWith('function:') || m.transitions.some(([, a]) => a !== 0);
 
 /** a named access's plan: its entries and kinds, and for a load of `length` the inline length tests; null: the generic
  * builtin alone (no caches, a megamorphic site, or a site a profiled run never reached: unexecuted code stays small) */
@@ -211,8 +219,10 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   if (k === 'get_named') {
     const hs = s.holders ?? [];
     let kinds = 0;
-    // an own property: a field, or a dictionary-mode receiver's (the built-in objects: Math, console)
-    if (hs.includes('own')) kinds |= IC_KINDS.ownField | IC_KINDS.holder;
+    // an own property: a field; and the holder path when a receiver may be in dictionary mode, whose own properties
+    // its entries serve as a holder's (D5: an own field of fast-mode objects alone needs no holder path; another
+    // receiver's entry misses inline and is the miss handler's, which tests every entry: a call, no lookup)
+    if (hs.includes('own')) kinds |= IC_KINDS.ownField | (rs.some(r => r.map !== undefined && mayBeDictionary(access.maps[r.map])) ? IC_KINDS.holder : 0);
     if (hs.some(h => h !== 'own' && h !== 'absent')) kinds |= IC_KINDS.holder;
     if (hs.includes('absent')) kinds |= IC_KINDS.constant;
     if (kinds && s.results?.includes('heapnumber')) kinds |= IC_KINDS.double;

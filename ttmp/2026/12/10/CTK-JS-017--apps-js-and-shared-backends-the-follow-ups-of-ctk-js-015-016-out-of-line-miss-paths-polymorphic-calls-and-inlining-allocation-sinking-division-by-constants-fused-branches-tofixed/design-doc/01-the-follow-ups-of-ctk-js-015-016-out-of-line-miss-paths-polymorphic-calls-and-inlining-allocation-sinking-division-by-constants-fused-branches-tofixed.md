@@ -252,10 +252,12 @@ keeps the attribute for Track A to remove).
 
 Two findings of the measurements (Track C diary steps 9–10):
 
-- **No inlining into a caller entered fewer than HOT times.** V8 tiers a Wasm function up from Liftoff only when it is
-  entered (no on-stack replacement for Wasm): inlining a loop's callees into a function entered once kept the loop at
-  Liftoff for the whole run (uu: nbody's profiled Wasm build 2104 → 6066 ms; with `--no-liftoff` the same module ran as
-  fast as before). The profile's invocation count decides, not its back edges.
+- **For Wasm, no inlining into a caller entered fewer than HOT times** (`WholeOptions.tierUpOnEntry`). V8 tiers a Wasm
+  function up from Liftoff only when it is entered (no on-stack replacement for Wasm): inlining a loop's callees into a
+  function entered once kept the loop at Liftoff for the whole run (uu: nbody's profiled Wasm build 2104 → 6066 ms;
+  with `--no-liftoff` the same module ran as fast as before). The profile's invocation count decides, not its back
+  edges. The native build keeps every inlining (with the rule everywhere, props inlined nothing and its native
+  profiled build lost most of its gain), so a profiled program is compiled once per engine.
 - **Profiled programs grow, mostly in cold code.** splay's tjs: 2,501 values without inlining, 5,784 with it, 3,435 of
   them cold; its binary 1.9×, its compile up to 3.6×. The cold code is mostly resume blocks: 1,028 of the cold values
   are block parameters (the values live at each guard, of the caller and the callee together) and 397 jumps; the
@@ -672,6 +674,9 @@ The user allows any break that makes the design cleaner (2026-12-10). Each build
   no longer sets mid's HOT_CALL. With a profile, every function without an exception handler computes liveness and has
   a speculative region. The profile format does not change.
 - **runtime (track C):** `CheckAddition` (ics.rtq) is new.
+- **compileWhole (track C):** `WholeOptions.tierUpOnEntry` (set for Wasm) makes a profiled compile engine-specific;
+  tools/bench-js compiles a profiled program once for native and once for Wasm, and the CLI's `run --whole` sets it
+  for `--engine wasm`. corpus coverage counts move with polycalls.js and virtual.js (498/103/152).
 - **inline caches (track C):** inlined copies of a site get their own vector entries (`icAt` per copy); `accessPlan`
   gives own-field sites the holder kind only for dictionary-mode receivers (D5).
 

@@ -237,6 +237,19 @@ them (`narrow.ts` `callTargets`); a closed target is dropped from the list (a st
 Inlining in tjs, before the IC sites are lowered, is what makes §4 possible: there the allocation and its accesses are
 still named operations with keys.
 
+*As built (C3):* `src/inline.ts`. The hot calls are D3's arms and the known-callee calls narrow.ts's `hotCall` marks
+(`call_direct … hot`). Refused: the caller's own SCC (recursion), a callee with an exception handler or that raises or
+takes an exception (`copyable`), a call whose block ends in a `catch_branch`, more than 460 bytes, more than 920 per
+caller; callees are inlined first, so nested hot calls come along. One change to the design, found while building D7:
+**a copy's generic region does not rejoin the caller's continuation.** Its `ret`s continue in the caller's generic
+region, at the resume block of the call's own bailout state (named by `call_direct`'s `resume` attribute; the state is
+erased with the call), its value as the call's result there. So the continuation after an inlined call is reached from
+the speculative region only through the copy's speculative `ret`s, and a value of the caller that is virtual (D7) is
+never live in a block that a bailout also reaches. `simplify` then folds the boxes the copy's parameters and `ret`
+make (`untag_int32(int32_to_tagged y)` and the float64 and bit pairs, `construct_result` of a non-object,
+`ConvertReceiver` of a new object) and drops unused pure values. mid's HOT_CALL is no longer set by apps/js (Q4: mid
+keeps the attribute for Track A to remove).
+
 **D5 (small, measured first). Own-field load sites without a holder path.** `accessPlan` (`src/whole.ts:215`) gives a
 site whose profile saw only own properties both the own-field and the holder kind, because a dictionary-mode receiver's
 own property is served by the holder path. The holder kind is given only when the profile saw a dictionary-mode
@@ -307,6 +320,14 @@ sinking has to happen where accesses still have keys: in tjs, after D4's inlinin
 not a builtin, new.target F: today's `lowerConstruct` tests), the receiver is allocated inline from it, and F's direct
 entry is called (`call_direct`, inlinable by D4). The fallback is `Construct`.
 
+*As built (C4):* no `construct_targets` op: like D3, tjs control flow. When callee and new.target are the same
+value: per target `closure_is`, `new_receiver(F)` (F's initial map, made by the runtime's `InitialMap` when F has none
+yet; the object allocated and initialized inline, `ics.ts lowerNewReceiver`), `call_direct` with it as the receiver,
+and `construct_result(c, o)` (c if it is a JS receiver, else o). The fallback is `construct_js` followed by a new
+terminator, `deopt state`, which always enters the generic region after the op (counted as a bailout of the site, S7).
+It does not join the arms: with a join the arm's object would reach the code after the op through a block parameter,
+an escape for D7. With one target there is no join at all.
+
 **D7. Virtual objects in tjs.** After D4, a pass over each function's tjs finds the allocations that do not escape and
 replaces them by one SSA value per key:
 
@@ -337,6 +358,28 @@ Field values of a virtual object are SSA values in their tjs representations: an
 float64. So a sunk object has no Double field and no box to copy. This is where §4 meets CTK-JS-015's regression: loads
 of integer fields of a virtual object pay no Double test, while objects that escape still do (the Smi representation
 CTK-JS-015 proposed is not part of this ticket).
+
+*As built (C5):* `src/virtual.ts`, after D4, on each function; three things differ from the text above.
+
+- **Additions:** every new object of a speculative region is followed by an `addition_guard` whose bailout state is
+  *before* the allocation (whole.ts `speculativeObject`). The pass writes into it the keys the object adds by
+  assignment, or erases it. Lowered, it checks an entry of its own per key (word 0 the object's root map: `{}`'s map,
+  or F's initial map; word 3 the epoch), and on a miss calls a new builtin, `CheckAddition(map, key, vector, at)`
+  (runtime/ics.rtq: an extensible map that is not a dictionary, `MarkChain` and `ChainAllowsAddition` on its
+  prototype, then `SetICEntry`); when it says no, the function bails out before the allocation and the generic region
+  does it all. So the real allocation is not kept on the failing side of the guard: there is no such side in the
+  speculative region. For nothing to change the chain between the guard and the addition, the path from the
+  allocation to each addition must be straight (one predecessor per block) and run no JavaScript (a fixed list of
+  ops); otherwise the object stays real.
+- **Field values are the stored tagged values.** A load of a field becomes the value the code stored, and `simplify`
+  then folds the guard's untag of the store's box (`untag_int32(int32_to_tagged y)` → y). The same effect as fields in
+  their representations, without a representation per field; where paths join a field is a tagged block parameter.
+- **Materialization** is at bailouts only (the whole-function rule): a bailout state that holds the object, or whose
+  resume block leads to a use of it in a copy's generic region, takes the field values (and F) in its place; the resume
+  block makes the object (`empty_object` or `new_receiver(F)`, then `JSDefineOwn` per key in order) and the generic
+  region goes on with it. No `MaterializeObject` builtin. The shape is a forward dataflow of the ordered keys over the
+  blocks the allocation dominates; different keys where paths join, or a load of a key it does not have, keep the
+  object real.
 
 ### 4.3 Alternatives considered
 
@@ -606,9 +649,14 @@ The user allows any break that makes the design cleaner (2026-12-10). Each build
 - **rtq (track A):** `Div10` and `UMulHigh64` go; `/` by a constant and an extern `MulHigh64` replace them.
 - **backend (track B):** native pipelines split combined branch conditions; machine IR of every native program changes
   (correctness gated, not bytes).
-- **tjs (track C):** `check_closure` and guarded `call_direct` are replaced by `call_targets`; `construct_targets` is
-  new; `narrow.ts`'s `callTarget` becomes `callTargets`; `NumberTypes.guardedCallees` maps a call to its targets.
-  The profile format does not change.
+- **tjs (track C), as built:** `check_closure` goes; dispatch is `closure_is` (a bit) per target with `call_direct`
+  arms and a `call_js` fallback guarded by `untag_int32`/`untag_float64`/`untag_bit` (new). `call_direct` gains `hot`
+  and `resume` attributes. New ops: `new_receiver`, `construct_result`, `addition_guard`, and the terminator `deopt`.
+  `narrow.ts`'s `callTarget` becomes `callTargets` (up to four) and `hotCall` accepts constructions;
+  `NumberTypes.guardedCallees` maps a call to its targets; `WholeSpeculation` gains `inlined` and `virtual`. apps/js
+  no longer sets mid's HOT_CALL. With a profile, every function without an exception handler computes liveness and has
+  a speculative region. The profile format does not change.
+- **runtime (track C):** `CheckAddition` (ics.rtq) is new.
 - **inline caches (track C):** inlined copies of a site get their own vector entries (`icAt` per copy); `accessPlan`
   gives own-field sites the holder kind only for dictionary-mode receivers (D5).
 

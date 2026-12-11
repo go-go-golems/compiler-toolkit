@@ -65,3 +65,165 @@ C0, on 3b0b671 before any code change, the same builds as CTK-JS-015:
   items, expected about 1 h 15 min (measured times)".
 - bling: `ttmp/2026/12/09/CTK-JS-008*/scripts/01-bling-bench-detached.sh start . js017c ctk-js-017c-bling-before
   --rounds 5 --builds node,node-sparkplug,ours,ours-pgo,ours-wasm,ours-pgo-wasm`: pid 3412297.
+
+## Step 2 — C1 (D5): own-field sites without the holder path
+
+The design's rule ("the holder kind only when the profile saw a `dictionary` receiver") would have been wrong here:
+every built-in object of the image (Math, console, JSON, the constructors) has a dictionary map (`src/builtins.ts:527`,
+`image.ts:276`), while the profile's map paths are node's objects, ordinary ones (polycalls' profile: Math is
+`object:Object.prototype [abs:2, acos:2, …]`). So the rule became `mayBeDictionary` (`src/whole.ts`): a `dictionary`
+root, a `function:` root, or a path with a property whose attributes are not 0 (the built-ins' methods are not
+enumerable). The design doc's D5 has an "as built" paragraph.
+
+Measured with the design's `scripts/03-hot-calls.ts` (mid values after mid's optimizer, laptop, training profiles at
+N = 200; `git stash` for the before):
+
+| function | before | after |
+|---|---:|---:|
+| sched Task.take#direct | 792 | 620 |
+| sched Task.ready#direct | 314 | 191 |
+| sched Scheduler.send#direct | 2 616 | 2 159 |
+| sched Worker.run#direct | 3 042 | 2 558 |
+| props step#direct | 2 417 | 1 732 |
+| props sumX#direct | 760 | 470 |
+
+Tests: `test/ics-profiles.test.ts` (1 pass), `test/guarded-right.test.ts` (13 pass), sched and props natively with
+their profiles (`npm run js -- run $SP/sched.js --whole --profile … --engine native --check`: same output as node).
+Commit 5354d58.
+
+## Step 3 — C2 (D3): dispatch on profiled targets
+
+Built as tjs control flow rather than one `call_targets` op (design doc D3 "as built"): `closure_is` per target, an arm
+with `call_direct`, a cold `call_js` fallback, a join block. The fallback's guard needed a third untag, `untag_bit`:
+`Task.ready` returns a bit, and `guard()` had no tagged → bit case. The guard's bailout state is after the call, built
+in the fallback block with `out(v)` set to the fallback's tagged value for `bailoutState(v)`.
+
+`hotCall` stays in narrow.ts, but it no longer sets mid's HOT_CALL: `call_direct` has a `hot` attribute for D4.
+`translate.ts` records `fn.meta.bytecodeSize` (the sum of the instructions' sizes), D4's measure.
+
+polycalls.js, first version: one `sumAll` site was called with arrays of 2, 4 and 5 shapes, so its profile united them
+into five targets, megamorphic. Split into `sumTwo`, `sumFour`, `sumFive` (and `countBig`, `countBigFive`); the profile
+then lists 1, 2, 4 targets and megamorphic at the four sites. (`npm run js -- profile` also prints the profile's text
+to standard output; sent to /dev/null after that.)
+
+Tests, all on native:
+
+- `node --test --test-name-pattern=polycalls test/guards.test.ts`: the new test (dispatch counts per site; the profile
+  with each multi-target site's last target cut, run with and without `--bail all`): pass.
+- `test/guards.test.ts`: 7 pass.
+- `CTK_JS_GUARDED_PROGRAMS=polycalls,closures,profiles,shapes` guarded-right, guarded-wrong, guarded-bailouts: 4 + 4 + 4
+  pass.
+
+Commit 65f1bfa.
+
+## Step 4 — C0 again: the baseline timing ran out of memory
+
+The first baseline, `tools/bench-js/uu.sh ctk-js-017c-uu-before …` with every workload in one request (r3567), failed:
+"bench/timed @x64 on uu: 0 of 1 items passed; timed fail: exited 134", and its results could not be fetched.
+`npm run gate -- log r3567 bench/timed@x64` shows the build step dying while it trained acorn-parse, after crypto:
+"FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory" (the build
+process at about 4 GB, node's default heap). The bling baseline, started the same way, died the same way
+("bling.sh: line 9: 3412327 Aborted (core dumped) taskset -c 0-3 $n tools/bench-js/bench.ts build …").
+
+One `bench.ts build` process for all 27 workloads keeps every build in one heap. Split into four requests per host: the
+kernels; richards, deltablue, navier-stokes, splay, crypto; acorn-parse, semver-many, picomatch-many, cookie-many;
+react-ssr. They run from a separate worktree at the base commit (`git worktree add --detach ../js-017c-base 3b0b671`),
+since the branch had moved on:
+
+- uu: r3622 (`ctk-js-017c-uu-before-k`), r3626 (`-p1`), r3624 (`-p2`), r3620 (`-p3`), each `--rounds 5 --builds
+  node,node-sparkplug,ours,ours-pgo,ours-wasm,ours-pgo-wasm`.
+- bling: `01-bling-bench-detached.sh start . js017c-b{k,p1,p2,p3} ctk-js-017c-bling-before-{k,p1,p2,p3} …` (pids
+  3440320, 3441370, 3442451, 3444385).
+
+## Step 5 — C3 (D4): inlining in tjs
+
+`src/inline.ts`, run by `speculateWhole` after translation. A hot `call_direct` of the speculative region (D3's arms and
+the known-callee calls; `hot` set from narrow.ts's hotCall) whose callee is direct, not in the caller's SCC, at most 460
+bytes of bytecode, and within 920 bytes per caller, is replaced by a copy of the callee's blocks. Callees are inlined
+first (SCC order), so nested hot calls come along.
+
+The design said the copy's bailouts "rejoin" the caller after the call. As built they do not: a copy's generic `ret`
+continues in the caller's *generic* region at the call's resume block (the call's own bailout state, `resume` attribute
+on `call_direct`). The speculative region's only way into the continuation after the call is then the copy's
+speculative `ret`s, which D7 needs: an object virtual in the caller is never live in a block that the generic region
+also reaches. Recorded in the design doc (D4 "as built").
+
+Failures:
+
+- `TkError: block mkB:entry.i13 already ends with jump: b.at(another block) first` in simplify: `f.builder(block)`
+  appends after the terminator. Fixed with `f.builder(v)` (inserts before v).
+- tsc: `f.values('construct')` is not a typed op name of every IR: `(f.values() as V[]).filter(…)`.
+
+simplify after inlining folds the boxes a copy's parameters and `ret` make: `untag_int32(int32_to_tagged y)` → y, the
+float64 and bit pairs, `construct_result` of a non-object, `ConvertReceiver` of a new object; unused pure values go.
+
+Laptop (not timing): sched inlines 11 calls (869 bytes of bytecode), props 5 (184).
+
+## Step 6 — C4 (D6): direct construct
+
+A `construct` whose callee and new.target are the same value, with profiled direct targets, dispatches like D3: per
+target `closure_is`, `new_receiver` (the target's initial map, made by the runtime's `InitialMap` when the function has
+none yet; allocation and initialization inline, ics.ts `lowerNewReceiver`), `call_direct` with the receiver, then
+`construct_result(c, o)` (the call's result if it is a JS receiver, else o). The fallback is `construct_js`.
+
+Laptop: props's `new Point` and `make()` inline; sched and props natively the same output as node (19489, 418912);
+polycalls with and without `--bail all` too. Guarded (C3 code): right 14/14, wrong 14/14; with C4: right 14/14.
+
+## Step 7 — C5 (D7): virtual objects
+
+`src/virtual.ts`, run after inlining on each function (design §4.2, D7). What it does is in its header. Pieces it needed:
+
+- A tjs `addition_guard` after every new object of a speculative region (`whole.ts speculativeObject`), with the
+  bailout state *before* the allocation and no keys yet. virtual.ts fills in the keys an object adds by assignment, or
+  erases the guard. Lowering (`ics.ts lowerAdditionGuard`): per key an IC entry (word 0 the map, word 3 the epoch);
+  on a miss a cold call of a new rtq builtin, `CheckAddition(map, key, vector, at)` (runtime/ics.rtq: extensible,
+  not dictionary, `MarkChain` + `ChainAllowsAddition` on its prototype, then `SetICEntry`), and a bailout when it
+  says no.
+- D6's fallback changed: a construction that none of the targets takes no longer joins the arms' result; it is
+  `construct_js` and then a new terminator, `deopt state`, into the generic region after the op. With a join, the
+  arm's new object reaches the continuation through a block parameter (an escape); without one, each arm continues
+  alone (one target: no join at all).
+- Every function without an exception handler of a profiled program now computes liveness (bailout states are
+  needed for the guards and the `deopt`); the construct arms require it.
+
+Failures along the way:
+
+- All four candidates in props "no addition guard": the guard's bailout state stands between the allocation and the
+  guard; then the placeholder constant materialization inserts. `guardOf` skips both.
+- `run %52 … a bailout before the allocation reaches a use`: the state map (resume block → state) still held a state
+  that the previous object's materialization had replaced. Updated on replacement.
+- `TypeError: Cannot read properties of null (reading 'before')` (`whole.ts:566`) on sched: a construct arm in a
+  function with no liveness (only guards had needed it). Fixed as above.
+- virtual.js, first version: node runs a corpus `.js` as a module (strict), so assigning past a read-only prototype
+  property throws ("TypeError: Cannot assign to read only property 'q' of object '#<Rec>'"); the case uses an
+  accessor on `Rec.prototype` instead. `Object.keys(o)` in the hot loop made `live`'s object escape (whole-function
+  rule, Q5); dropped.
+
+Results (laptop, the pass's statistics): props 2 of 4 new objects virtual (the hot loop's `make()` literal and
+`new Point`; the others escape by `ret` and a non-inlined `call_direct`); sched 0 of 6 (all six are passed to calls
+that are not inlined: the whole-function rule leaves them real, Q5); polycalls 0 of 27; virtual.js 8 of 14 (the
+escapes as designed: call_js 3, ret 1, generic_compare 1, keys differing where paths join 1).
+
+virtual.js natively with its own profile, `--bail all`, `--bail 7`, `--bail 123`: node's output each time.
+`test/guards.test.ts`: 8 pass (the new virtual.js test included).
+
+Known limitation (not handled): an object of `new F` materialized at a bailout is made again from F's initial map *at
+the bailout*. Had JavaScript assigned `F.prototype` between the allocation and the bailout (a call while the object is
+virtual), the object made would have the new prototype, where node's has the old one. Handling it would mean loading
+the prototype at the allocation and passing it in the state; left for later, with no corpus program that does it.
+
+Tests after D7 (laptop, native): `CTK_JS_GUARDED_PROGRAMS=polycalls,virtual,shapes,closures,profiles` guarded-right,
+guarded-wrong, guarded-bailouts: 5 + 5 + 5 pass.
+
+Real programs, `bench.ts check --workloads programs --builds ours-pgo` in one process, on the branch and (for sizes) on
+the base worktree: both ran out of memory ("FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed -
+JavaScript heap out of memory"), the base tree too: the same one-process limit as the uu baseline, not this change. To
+be run a program at a time.
+
+## Interruption (2026-12-11)
+
+The session was cut off by an API connection error (ECONNREFUSED) with C3–C5 uncommitted; the coordinator relayed the
+user's "continue". State on resuming: the uu baseline requests r3620 (`-p3`, react-ssr) PASS after 32.3 min, r3622
+(`-k`, kernels) PASS after 50.9 min, r3626 (`-p1`) PASS after 44.9 min, r3624 (`-p2`, acorn-parse, semver-many,
+picomatch-many, cookie-many) FAIL after 35.5 min. The guarded runs above had finished. C3, C4 and C5 are committed
+together below: whole.ts carries all three, and splitting its hunks after the fact would cost more than it shows.

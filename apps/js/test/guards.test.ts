@@ -170,7 +170,7 @@ test("a stale profile naming a closed function as a call's target: no guarded ca
   assert.equal(r.code, 0);
 });
 
-test("polycalls.js: a call dispatches on its profiled targets; one the profile did not list takes the generic fallback, whose result is guarded to the targets' representation (CTK-JS-017 D3)", () => {
+test("polycalls.js: a call dispatches on its profiled targets; one the profile did not list takes the generic fallback, whose result is guarded to the targets' representation (CTK-JS-017 D3); hot calls are inlined, nested ones too, recursive ones not (D4)", () => {
   const module = load('polycalls');
   const own = train(module, 'polycalls');
   const { tjs } = speculateWhole(module, { profile: own });
@@ -182,6 +182,11 @@ test("polycalls.js: a call dispatches on its profiled targets; one the profile d
   // five targets (megamorphic), and a site that saw a bound function and a built-in: the generic call alone
   assert.equal(dispatch('sumFive').length, 0);
   assert.equal(dispatch('mixed').length, 0);
+  // the hot calls inlined (D4): no direct call is left in the speculative region of their callers, nested ones
+  // included (between into within into countWithin); the recursive one stays a call
+  const hotCalls = (fn: string) => (tjs.fns.find(f => f.name === fn)!.values() as V[]).filter(v => v.kind === 'call_direct' && v.attrs.hot).map(v => v.attrs.target as string);
+  for (const fn of ['sumOne', 'sumTwo', 'sumFour', 'countBig', 'collect', 'applyAll', 'scaleAll', 'countWithin', 'within']) assert.deepEqual(hotCalls(fn), [], fn);
+  assert.deepEqual(hotCalls('depth'), ['depth']);
   // the profile with the last target of each site of several left out: those calls take the fallback
   const cut: Profile = JSON.parse(JSON.stringify(own));
   let cuts = 0;
@@ -199,4 +204,21 @@ test("polycalls.js: a call dispatches on its profiled targets; one the profile d
     assert.equal(r.stdout, f.stdout, `bailouts ${bailouts}`);
     assert.equal(r.code, 0);
   }
+});
+
+test("virtual.js: new objects that do not escape are virtual (CTK-JS-017 D7): no allocation is left of them, an addition is guarded per key, and the objects that escape (a call, a return, a comparison, keys differing where paths join) stay real", () => {
+  const module = load('virtual');
+  const { tjs, virtual } = speculateWhole(module, { profile: train(module, 'virtual') });
+  const fn = (name: string) => tjs.fns.find(f => f.name === name)!.values() as V[];
+  const allocations = (name: string) => fn(name).filter(v => (v.kind === 'empty_object' || v.kind === 'new_receiver') && !COLD.get(v.block)).length;
+  // the hot ones: a constructor's object and a literal (sumVec, pair and Vec inlined), a field changed in a loop
+  // (counter), additions by assignment (addQ, recs)
+  for (const name of ['sumVec', 'counter', 'addQ', 'recs', 'live', 'guarded']) assert.equal(allocations(name), 0, name);
+  assert.deepEqual(fn('addQ').filter(v => v.kind === 'addition_guard').map(v => v.attrs.keys), ['q,r']);
+  assert.deepEqual(fn('recs').filter(v => v.kind === 'addition_guard').map(v => v.attrs.keys), ['a,q']);
+  // the escaping ones
+  assert.equal(allocations('shapes'), 1);
+  assert.equal(allocations('escapes'), 2);
+  assert.ok(virtual!.virtual >= 8, `${virtual!.virtual} virtual`);
+  assert.deepEqual([...virtual!.real.keys()].sort(), ['escapes: call_js', 'escapes: generic_compare', 'escapes: ret', 'shapes differ where paths join']);
 });

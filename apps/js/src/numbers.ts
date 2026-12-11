@@ -58,7 +58,8 @@ const BOOL_RESULT = new Set(['lt', 'gt', 'le', 'ge', 'eq', 'strict_eq', 'ref_eq'
 export interface NumberTypes {
   /** the type of an ign value */
   of(v: V): NumType;
-  /** the function a call's callee is known to be (directly a closure op, or knownCallee), when it is compiled */
+  /** the function a call's (or a construction's: CTK-JS-017 D6) callee is known to be (directly a closure op, or
+   * knownCallee), when it is compiled */
   callees: Map<V, string>;
   /** the functions with a direct entry */
   direct: Set<string>;
@@ -135,6 +136,18 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
       const callee = c.args[0] as V;
       // a closure op's value, the function's own closure (a named function expression calling itself), or knownCallee's
       const target = callee.kind === 'closure' ? (callee.attrs.target as string) : callee === f.params[0] ? f.name : (slotCallee(callee) ?? knownCallee(c, sites));
+      if (hotCall?.(c)) hotCalls.add(c);
+      if (target && byName.has(target)) callees.set(c, target);
+      else if (callTargets) {
+        const guessed = callTargets(c);
+        if (guessed && guessed.every(t => byName.has(t))) guardedCallees.set(c, guessed);
+      }
+    }
+  // `new F` (CTK-JS-017 D6): F a closure op's or an immutable slot's, or the functions a profile saw constructed
+  for (const f of fns)
+    for (const c of (f.values() as V[]).filter(x => x.kind === 'construct')) {
+      const callee = c.args[0] as V;
+      const target = callee.kind === 'closure' ? (callee.attrs.target as string) : slotCallee(callee);
       if (hotCall?.(c)) hotCalls.add(c);
       if (target && byName.has(target)) callees.set(c, target);
       else if (callTargets) {

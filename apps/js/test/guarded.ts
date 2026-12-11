@@ -23,7 +23,7 @@ const engines: WholeEngine[] = ENGINES ?? (CHECKS || NO_NATIVE ? ['wasm'] : ['na
 /** the corpus programs whose numbers a profile narrows, and shapes.js, whose property sites a profile shapes (CTK-JS-007) */
 export const GUARDED = ['sum', 'fib', 'gcd', 'overflow', 'bailouts', 'doubles', 'mixed', 'numbers', 'profiles', 'closures', 'bits', 'arrays', 'shapes',
   // CTK-JS-017's calls of several targets and calls inlined in tjs
-  'polycalls'];
+  'polycalls', 'virtual'];
 // `all`: every corpus program; one with a function that does not compile whole is skipped
 const selected = process.env['CTK_JS_GUARDED_PROGRAMS'];
 const ALL = selected === 'all';

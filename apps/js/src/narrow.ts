@@ -39,9 +39,9 @@ export interface Narrowing {
   narrow(v: V, t: NumType): NumType;
   /** the functions it may narrow values of */
   functions: Set<string>;
-  /** the functions of the program a call of one of them called, by their apps/js names, the most frequent first
-   * (CTK-JS-017 D3: the call compares its callee with each, any closure of it, and calls the one it is directly); null
-   * when the call went elsewhere too, or to more than MAX_TARGETS */
+  /** the functions of the program a call (or a construction: D6) of one of them called, by their apps/js names, the
+   * most frequent first (CTK-JS-017 D3: the call compares its callee with each, any closure of it, and calls the one it
+   * is directly); null when the call went elsewhere too, or to more than MAX_TARGETS */
   callTargets(call: V): string[] | null;
   /** whether a call of one of them ran at least HOT times in training (CTK-JS-017 D4: its direct calls are inlined) */
   hotCall(call: V): boolean;
@@ -143,7 +143,7 @@ export function profileNarrowing(module: ModuleOf<IgnIR>, match: ProfileMatch | 
   const callTargets = (c: V): string[] | null => {
     const fp = profiles.get(c.fn?.name);
     const s = fp && feedbackOf(fp, c);
-    if (!s || failed.has(siteOf(c)) || s.kind !== 'call' || s.megamorphic || s.count === 0 || !s.targets?.length || s.targets.length > MAX_TARGETS) return null;
+    if (!s || failed.has(siteOf(c)) || (s.kind !== 'call' && s.kind !== 'construct') || s.megamorphic || s.count === 0 || !s.targets?.length || s.targets.length > MAX_TARGETS) return null;
     const names = s.targets.map(t => (t.fn ? byKey.get(t.fn) : undefined));
     if (names.some(n => n === undefined) || s.targets.reduce((n, t) => n + t.count, 0) !== s.count) return null;
     return names as string[];
@@ -151,7 +151,7 @@ export function profileNarrowing(module: ModuleOf<IgnIR>, match: ProfileMatch | 
   const hotCall = (c: V): boolean => {
     const fp = profiles.get(c.fn?.name);
     const s = fp && feedbackOf(fp, c);
-    return !!s && s.kind === 'call' && s.count >= HOT;
+    return !!s && (s.kind === 'call' || s.kind === 'construct') && s.count >= HOT;
   };
   return { narrow, functions, callTargets, hotCall };
 }

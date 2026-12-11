@@ -221,7 +221,8 @@ export interface Policy {
   budgetFill: number;
   /** admission by measured use (CTK-040): a job is charged `margin` × its family's measured threads at its bursts,
    * between `minCharge` and its width; memory is planned against `memShare` of the host's and `memReserveKb` stays
-   * free; CPU pressure (PSI some avg10) above `pressureHigh` pauses the overcommit on a host until below `pressureLow` */
+   * free; CPU pressure (the run-queue wait on the gate's CPUs, CTK-044) above `pressureHigh` pauses the overcommit on a
+   * host until below `pressureLow` */
   overcommit: { enabled: boolean; margin: number; minCharge: number; memShare: number; memReserveKb: number; pressureHigh: number; pressureLow: number };
 }
 
@@ -289,6 +290,9 @@ export interface Job {
   preemptAsked?: boolean;
   /** how often it, and the jobs it continues, were stopped for more urgent work */
   preemptions?: number;
+  /** it started in the cores kept for test work, lent to its request (CTK-044 design §4.1): a waiting test may stop it
+   * as it stops preemptible work, to take them back */
+  borrowed?: boolean;
   replacedBy?: string;
   /** the cores it was given when it started (fewer than `cores` on a host whose capacity fell below them) */
   width?: number;

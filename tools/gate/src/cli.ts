@@ -935,7 +935,9 @@ interface HostView {
   sampled?: string;
   quietCores?: number;
   charged?: number;
+  /** the run-queue wait on the gate's CPUs (CTK-044), and the host's PSI */
   pressure?: number;
+  psi?: number;
   memAvailKb?: number;
   memTotalKb?: number;
   paused?: boolean;
@@ -947,7 +949,7 @@ function hostLines(hs: HostView[]): string[] {
   const out: string[] = [];
   for (const h of hs) {
     const gib = (kb: number) => (kb / 1024 / 1024).toFixed(1);
-    out.push(`${h.name} (${h.arch}): ${h.state}, executor ${h.executor ?? '?'}; may use ${h.capacity ?? h.cores} of ${h.cores} cores${h.why ? ` (${h.why})` : ''}${h.charged !== undefined ? `, ${h.charged} charged` : ''}${h.load ? `; load ${h.load.join(' ')} of ${h.nproc} CPUs, sampled ${h.sampled}` : ''}${h.pressure !== undefined ? `; CPU pressure ${Math.round(h.pressure * 100)} %` : ''}${h.memAvailKb !== undefined && h.memTotalKb !== undefined ? `; ${gib(h.memAvailKb)} of ${gib(h.memTotalKb)} GiB free` : ''}${h.paused ? '; overcommit paused by CPU pressure' : ''}${h.measuring ? '; a timed run measures (timing lock held)' : ''}${h.quietCores !== undefined ? `; ${h.quietCores} cores beside a timed run` : ''}`);
+    out.push(`${h.name} (${h.arch}): ${h.state}, executor ${h.executor ?? '?'}; may use ${h.capacity ?? h.cores} of ${h.cores} cores${h.why ? ` (${h.why})` : ''}${h.charged !== undefined ? `, ${h.charged} charged` : ''}${h.load ? `; load ${h.load.join(' ')} of ${h.nproc} CPUs, sampled ${h.sampled}` : ''}${h.pressure !== undefined ? `; CPU wait ${Math.round(h.pressure * 100)} % on the gate's CPUs${h.psi !== undefined ? ` (host PSI ${Math.round(h.psi * 100)} %)` : ''}` : ''}${h.memAvailKb !== undefined && h.memTotalKb !== undefined ? `; ${gib(h.memAvailKb)} of ${gib(h.memTotalKb)} GiB free` : ''}${h.paused ? '; overcommit paused by CPU pressure' : ''}${h.measuring ? '; a timed run measures (timing lock held)' : ''}${h.quietCores !== undefined ? `; ${h.quietCores} cores beside a timed run` : ''}`);
     for (const r of Array.isArray(h.running) ? h.running : []) out.push(`  ${r}`);
   }
   return out;

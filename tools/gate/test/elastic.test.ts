@@ -59,7 +59,7 @@ test("elastic: a grant is at most the host's cores it may use now and the job's 
   // it is granted the host's 4
   const many = new Driver([SMT]);
   many.sched.use = () => ({ threads: 0.4, memKb: GiB / 4, n: 5, workers: 1 });
-  many.sched.setSignals('uu', { cpuSome: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
+  many.sched.setSignals('uu', { cpuWait: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
   many.submit({ demands: [demand('tests', 40, { upTo: 16, batch: 1, cores: 1 })] });
   many.tick();
   assert.equal(many.running()[0]!.workers, 4);
@@ -80,12 +80,12 @@ test('elastic: batches grow into what frees up and give extras back to a job tha
   const d = new Driver([SMT]);
   d.sched.use = () => ({ threads: 1, memKb: GiB, n: 5, workers: 1 });
   // under CPU pressure it starts with its least
-  d.sched.setSignals('uu', { cpuSome: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
+  d.sched.setSignals('uu', { cpuWait: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
   d.submit({ demands: [demand('torture', 40, { upTo: 6, batch: 5, cores: 1 })] });
   const tort = d.running()[0]!;
   assert.equal(tort.workers, 1);
   // the pressure passes: nobody waits, so it grows one worker at a time to its most: the host's 4 cores, not its upTo
-  d.sched.setSignals('uu', { cpuSome: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
+  d.sched.setSignals('uu', { cpuWait: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
   d.tick();
   assert.equal(tort.workers, 4);
   assert.equal(tort.charge, 2.2);
@@ -96,7 +96,7 @@ test('elastic: batches grow into what frees up and give extras back to a job tha
   assert.ok(d.running().some(x => x.family === 'late'), 'the late job runs');
   assert.deepEqual(d.killed, [], 'nothing was stopped');
   // CPU pressure takes every extra back
-  d.sched.setSignals('uu', { cpuSome: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 1_000);
+  d.sched.setSignals('uu', { cpuWait: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 1_000);
   d.tick();
   assert.equal(tort.workers, 1);
 });
@@ -105,13 +105,13 @@ test("elastic: a continuation's most workers are its own, not those of the job i
   const d = new Driver([SMT]);
   const GiB = 1024 * 1024;
   d.sched.use = () => ({ threads: 1, memKb: GiB, n: 5, workers: 1 });
-  d.sched.setSignals('uu', { cpuSome: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
+  d.sched.setSignals('uu', { cpuWait: 0.05, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 0);
   d.submit({ demands: [demand('torture', 40, { upTo: 6, batch: 5, cores: 1 })] });
   d.tick();
   const first = d.running()[0]!;
   assert.equal(first.workersMost, 4);
   // under pressure it is preempted with one item reported: the rest continue, and start with the least
-  d.sched.setSignals('uu', { cpuSome: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
+  d.sched.setSignals('uu', { cpuWait: 0.3, memAvailKb: 50 * GiB, memTotalKb: 64 * GiB }, 500);
   first.state = 'stopping'; // as the scheduler leaves a job it preempts
   first.stopReason = 'preempted';
   d.end(first, { [first.items[0]!]: 'pass' }, 'stopped');

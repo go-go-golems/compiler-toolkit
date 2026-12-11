@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { Scheduler } from './scheduler.ts';
 import type { Job, LogLine } from './types.ts';
 
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /** columns added after version 1 (CTK-040): a version-1 file gains them when it opens */
 const ADDED: [table: string, column: string, type: string][] = [
@@ -41,6 +41,8 @@ const ADDED: [table: string, column: string, type: string][] = [
   ['host_samples', 'charged', 'REAL'],
   // version 3 (CTK-041): the most workers an elastic job was granted (its measured use is per these)
   ['jobs', 'workers', 'INTEGER'],
+  // version 4 (CTK-044): the run-queue wait on the gate's CPUs, what pauses the overcommit (cpu_some is the host's PSI)
+  ['host_samples', 'cpu_wait', 'REAL'],
 ];
 
 const TABLES = `
@@ -81,7 +83,7 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS host_samples (
   server TEXT NOT NULL, host TEXT NOT NULL, at INTEGER NOT NULL, load1 REAL, load5 REAL, load15 REAL, nproc INTEGER,
   allotted INTEGER, running INTEGER, busy REAL, busy_gate REAL, gate_cpus INTEGER, slots INTEGER,
-  cpu_some REAL, mem_avail_kb INTEGER, mem_total_kb INTEGER, charged REAL,
+  cpu_some REAL, mem_avail_kb INTEGER, mem_total_kb INTEGER, charged REAL, cpu_wait REAL,
   PRIMARY KEY (server, host, at));
 CREATE TABLE IF NOT EXISTS events (
   server TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
@@ -485,8 +487,8 @@ export class Recorder {
 
   /** a host's load sample, with the cores its running jobs were given and how many ran, and its busy CPUs since the
    * last sample (/proc/stat: all of them, and the gate's) */
-  load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number, cpu?: { busy?: number; busyGate?: number; gateCpus?: number; slots?: number; cpuSome?: number | null; memAvailKb?: number; memTotalKb?: number; charged?: number }): void {
-    this.enqueue(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots, cpu_some: cpu?.cpuSome ?? undefined, mem_avail_kb: cpu?.memAvailKb, mem_total_kb: cpu?.memTotalKb, charged: cpu?.charged }), 'ignore'));
+  load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number, cpu?: { busy?: number; busyGate?: number; gateCpus?: number; slots?: number; cpuSome?: number | null; cpuWait?: number | null; memAvailKb?: number; memTotalKb?: number; charged?: number }): void {
+    this.enqueue(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots, cpu_some: cpu?.cpuSome ?? undefined, cpu_wait: cpu?.cpuWait ?? undefined, mem_avail_kb: cpu?.memAvailKb, mem_total_kb: cpu?.memTotalKb, charged: cpu?.charged }), 'ignore'));
   }
 
   close(): void {

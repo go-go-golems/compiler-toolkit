@@ -1,0 +1,138 @@
+
+## compile
+[{"fn":"Scheduler.schedule","compile":4,"osr":true,"codeSize":3724,"invocations":1,"deopts":1,"inlined":["Task.ready","Worker.run","Handler.run","Sink.run","Task.take","Task.take","Task.take","Scheduler.send","Packet.append","Scheduler.send","Packet.append","Scheduler.send","Packet.append"]}]
+tiers: (top) (316 B): interpreted 316; Packet (25 B): interpreted 25; Packet.append (41 B): interpreted 41 > baseline 380 > turbofan 612; Task (36 B): interpreted 36; Task.ready (7 B): interpreted 7 > baseline 108 > turbofan 236; Task.take (16 B): interpreted 16 > baseline 116 > turbofan 420; Worker (36 B): interpreted 36; Worker.run (90 B): interpreted 90; Handler (35 B): interpreted 35; Handler.run (56 B): interpreted 56; Sink (35 B): interpreted 35; Sink.run (63 B): interpreted 63; Scheduler (18 B): interpreted 18; Scheduler.add (23 B): interpreted 23; Scheduler.send (45 B): interpreted 45 > turbofan 1056; Scheduler.schedule (85 B): interpreted 85 > turbofan 3724; run (247 B): interpreted 247
+deopts: [{"function":"Scheduler.schedule","compile":4,"type":"deopt-eager","site.function":"Scheduler.schedule","site.offset":79,"site.text":"SetNamedProperty <this>, [0], [19]","reason":"Insufficient type feedback for generic named access","feedbackAtCompile":"SetNamedSloppy UNINITIALIZED"}]
+
+## per phase (turbofan)
+BytecodeGraphBuilder     99 nodes; JSCall 2
+Inlining                503 nodes; CheckMaps 80, CompareMaps 5, MapGuard 5, LoadField 43, StoreField 28, LoadElement 3, CheckHeapObject 11, CheckSmi 13
+EarlyGraphTrimming      503 nodes; CheckMaps 80, CompareMaps 5, MapGuard 5, LoadField 43, StoreField 28, LoadElement 3, CheckHeapObject 11, CheckSmi 13
+Typer                   503 nodes; CheckMaps 80, CompareMaps 5, MapGuard 5, LoadField 43, StoreField 28, LoadElement 3, CheckHeapObject 11, CheckSmi 13
+TypedLowering           483 nodes; CheckMaps 80, CompareMaps 5, MapGuard 5, LoadField 43, StoreField 28, LoadElement 3, CheckHeapObject 7, CheckSmi 11
+LoopPeeling             522 nodes; CheckMaps 86, CompareMaps 5, MapGuard 5, LoadField 49, StoreField 28, LoadElement 3, CheckHeapObject 7, CheckSmi 11
+LoadElimination         430 nodes; CheckMaps 24, CompareMaps 5, MapGuard 5, LoadField 35, StoreField 28, LoadElement 3, CheckHeapObject 7, CheckSmi 11, TypeGuard 1
+EscapeAnalysis          430 nodes; CheckMaps 24, CompareMaps 5, MapGuard 5, LoadField 35, StoreField 28, LoadElement 3, CheckHeapObject 7, CheckSmi 11, TypeGuard 1
+SimplifiedLowering      482 nodes; CheckMaps 24, CompareMaps 5, LoadField 35, StoreField 28, LoadElement 3, TypeGuard 1
+GenericLowering         544 nodes; CheckMaps 24, CompareMaps 5, LoadField 35, StoreField 28, LoadElement 3, Call 8, TypeGuard 1
+EarlyOptimization       524 nodes; CheckMaps 24, CompareMaps 5, LoadField 35, StoreField 28, LoadElement 3, Call 8, TypeGuard 1
+
+## per phase (turboshaft)
+TurboshaftBuildGraph                      400 ops; Load 46, Call 8, DeoptimizeIf 18, CheckMaps 24, CompareMaps 5, Store 28, ConvertJSPrimitiveToUntagged 16, WordBinopDeoptOnOverflow 7, ConvertUntaggedToJSPrimitive 11, Change 3, ConvertJSPrimitiveToUntaggedOrDeopt 1, Deoptimize 2
+TurboshaftMachineLowering                 684 ops; Load 75, Call 8, DeoptimizeIf 50, AssumeMap 24, Store 28, Change 29, OverflowCheckedBinop 7, Deoptimize 2
+TurboshaftStoreStoreElim                  569 ops; Load 75, Call 8, DeoptimizeIf 49, Store 28, Change 29, OverflowCheckedBinop 7, Deoptimize 2
+TurboshaftOptimize                        569 ops; Load 75, Call 8, DeoptimizeIf 49, Store 28, Change 29, OverflowCheckedBinop 7, Deoptimize 2
+TurboshaftCodeEliminationAndSimplification  569 ops; Load 75, Call 8, DeoptimizeIf 49, Store 28, Change 29, OverflowCheckedBinop 7, Deoptimize 2
+TurboshaftDecompressionOpt                569 ops; Load 75, Call 8, DeoptimizeIf 49, Store 28, Change 29, OverflowCheckedBinop 7, Deoptimize 2
+before instruction selection              569 ops; Load 75, Call 8, DeoptimizeIf 49, Store 28, Change 29, OverflowCheckedBinop 7, Deoptimize 2
+
+## last graph: map checks by source line
+1x CheckMaps [1 maps] @ Handler.run | L60:12 return s.send(p);
+6x CheckMaps [1 maps] @ Packet.append | L17:12 while (p.link !== null) p = p.link;
+1x CheckMaps [1 maps] @ Scheduler.schedule | L98:11 t = t.run(this);
+3x CheckMaps [1 maps] @ Scheduler.send | L84:23 const t = this.tasks[p.id];
+1x CheckMaps [1 maps] @ Sink.run | L72:12 return s.send(p);
+1x CheckMaps [1 maps] @ Task.take | L34:14 this.queue = p.link;
+3x CheckMaps [1 maps] @ Task.take | L34:18 this.queue = p.link;
+1x CheckMaps [1 maps] @ Worker.run | L48:12 return s.send(p);
+3x CheckMaps [2 maps] @ Scheduler.send | L86:11 t.queue = p.append(t.queue);
+1x CheckMaps [3 maps] @ Scheduler.schedule | L93:15 while (!t.ready() && tries < 4) {
+3x CheckMaps [3 maps] @ Scheduler.send | L86:24 t.queue = p.append(t.queue);
+2x CompareMaps [1 maps] @ Scheduler.schedule | L98:11 t = t.run(this);
+3x CompareMaps [1 maps] @ Scheduler.send | L86:11 t.queue = p.append(t.queue);
+
+## last graph: field loads and stores by source line
+3x LoadField [+16] @ Scheduler.send | L84:23 const t = this.tasks[p.id];
+6x LoadField [+24] @ Packet.append | L17:12 while (p.link !== null) p = p.link;
+3x LoadField [+24] @ Scheduler.send | L84:18 const t = this.tasks[p.id];
+3x LoadField [+24] @ Scheduler.send | L84:23 const t = this.tasks[p.id];
+3x LoadField [+24] @ Task.take | L34:18 this.queue = p.link;
+3x LoadField [+40] @ Scheduler.send | L85:3 this.sent++;
+3x LoadField [+40] @ Scheduler.send | L86:24 t.queue = p.append(t.queue);
+1x LoadField [+40] @ Sink.run | L70:40 this.seen = (this.seen + p.value + p.kind) | 0;
+1x LoadField [+40] @ Task.ready | L30:15 return this.queue !== null;
+1x LoadField [+48] @ Handler.run | L58:32 this.total = (this.total + p.value) | 0;
+1x LoadField [+48] @ Sink.run | L70:30 this.seen = (this.seen + p.value + p.kind) | 0;
+1x LoadField [+48] @ Worker.run | L46:16 p.value = (p.value + this.count) & 0xffff;
+1x LoadField [+56] @ Handler.run | L57:3 this.count++;
+1x LoadField [+56] @ Sink.run | L69:3 this.count++;
+1x LoadField [+56] @ Worker.run | L44:3 this.count++;
+1x LoadField [+72] @ Handler.run | L58:22 this.total = (this.total + p.value) | 0;
+1x LoadField [+72] @ Sink.run | L70:21 this.seen = (this.seen + p.value + p.kind) | 0;
+1x LoadField [+72] @ Worker.run | L45:20 this.dest = this.dest === 1 ? 2 : 1;
+3x StoreField [+24] @ Packet.append | L14:13 this.link = null;
+3x StoreField [+24] @ Packet.append | L18:10 p.link = this;
+1x StoreField [+32] @ Handler.run | L59:8 p.id = 3;
+1x StoreField [+32] @ Sink.run | L71:8 p.id = 0;
+1x StoreField [+32] @ Worker.run | L47:8 p.id = this.dest;
+3x StoreField [+40] @ Scheduler.send | L85:12 this.sent++;
+6x StoreField [+40] @ Scheduler.send | L86:11 t.queue = p.append(t.queue);
+3x StoreField [+40] @ Task.take | L34:14 this.queue = p.link;
+1x StoreField [+48] @ Worker.run | L46:11 p.value = (p.value + this.count) & 0xffff;
+1x StoreField [+56] @ Handler.run | L57:13 this.count++;
+1x StoreField [+56] @ Sink.run | L69:13 this.count++;
+1x StoreField [+56] @ Worker.run | L44:13 this.count++;
+1x StoreField [+72] @ Handler.run | L58:14 this.total = (this.total + p.value) | 0;
+1x StoreField [+72] @ Sink.run | L70:13 this.seen = (this.seen + p.value + p.kind) | 0;
+1x StoreField [+72] @ Worker.run | L45:13 this.dest = this.dest === 1 ? 2 : 1;
+
+## last graph: element access, allocations, calls, number conversions
+6x Call  @ Packet.append | L17:3 while (p.link !== null) p = p.link;
+1x Call  @ Scheduler.schedule | L89:41 Scheduler.prototype.schedule = function (steps) {
+1x Call  @ Scheduler.schedule | L91:3 for (let i = 0; i < steps; i++) {
+3x LoadElement  @ Scheduler.send | L84:23 const t = this.tasks[p.id];
+
+## load elimination: what it removed (ids present after loop peeling, gone after load elimination)
+CheckMaps: 86 → 24 (62 removed)
+  removed 1x @ Handler.run | L56:18 const p = this.take();
+  removed 1x @ Handler.run | L57:13 this.count++;
+  removed 1x @ Handler.run | L57:3 this.count++;
+  removed 1x @ Handler.run | L58:14 this.total = (this.total + p.value) | 0;
+  removed 1x @ Handler.run | L58:22 this.total = (this.total + p.value) | 0;
+  removed 1x @ Handler.run | L58:32 this.total = (this.total + p.value) | 0;
+  removed 1x @ Handler.run | L59:8 p.id = 3;
+  removed 3x @ Packet.append | L14:13 this.link = null;
+  removed 6x @ Packet.append | L17:33 while (p.link !== null) p = p.link;
+  removed 3x @ Packet.append | L18:10 p.link = this;
+  removed 3x @ Scheduler.send | L84:18 const t = this.tasks[p.id];
+  removed 3x @ Scheduler.send | L84:26 const t = this.tasks[p.id];
+  removed 3x @ Scheduler.send | L85:12 this.sent++;
+  removed 3x @ Scheduler.send | L85:3 this.sent++;
+  removed 3x @ Scheduler.send | L86:11 t.queue = p.append(t.queue);
+  removed 3x @ Scheduler.send | L86:15 t.queue = p.append(t.queue);
+  removed 1x @ Sink.run | L68:18 const p = this.take();
+  removed 1x @ Sink.run | L69:13 this.count++;
+  removed 1x @ Sink.run | L69:3 this.count++;
+  removed 1x @ Sink.run | L70:13 this.seen = (this.seen + p.value + p.kind) | 0;
+  removed 1x @ Sink.run | L70:21 this.seen = (this.seen + p.value + p.kind) | 0;
+  removed 1x @ Sink.run | L70:30 this.seen = (this.seen + p.value + p.kind) | 0;
+  removed 1x @ Sink.run | L70:40 this.seen = (this.seen + p.value + p.kind) | 0;
+  removed 1x @ Sink.run | L71:8 p.id = 0;
+  removed 1x @ Task.ready | L30:15 return this.queue !== null;
+  removed 3x @ Task.take | L33:18 const p = this.queue;
+  removed 3x @ Task.take | L34:14 this.queue = p.link;
+  removed 1x @ Worker.run | L43:18 const p = this.take();
+  removed 1x @ Worker.run | L44:13 this.count++;
+  removed 1x @ Worker.run | L44:3 this.count++;
+  removed 1x @ Worker.run | L45:13 this.dest = this.dest === 1 ? 2 : 1;
+  removed 1x @ Worker.run | L45:20 this.dest = this.dest === 1 ? 2 : 1;
+  removed 1x @ Worker.run | L46:11 p.value = (p.value + this.count) & 0xffff;
+  removed 1x @ Worker.run | L46:16 p.value = (p.value + this.count) & 0xffff;
+  removed 1x @ Worker.run | L46:29 p.value = (p.value + this.count) & 0xffff;
+  removed 1x @ Worker.run | L47:15 p.id = this.dest;
+  removed 1x @ Worker.run | L47:8 p.id = this.dest;
+LoadField: 49 → 35 (14 removed)
+  removed 6x LoadField[+24] @ Packet.append | L17:33 while (p.link !== null) p = p.link;
+  removed 3x LoadField[+32] @ Scheduler.send | L84:26 const t = this.tasks[p.id];
+  removed 3x LoadField[+40] @ Task.take | L33:18 const p = this.queue;
+  removed 1x LoadField[+56] @ Worker.run | L46:29 p.value = (p.value + this.count) & 0xffff;
+  removed 1x LoadField[+72] @ Worker.run | L47:15 p.id = this.dest;
+StoreField: 28 → 28 (0 removed)
+
+## inlining phase: allocations and their fate
+escape analysis: Allocate 0 → 0, AllocateRaw 0 → 0, FinishRegion 0 → 0, ObjectState 0 → 0, TypedObjectState 0 → 0
+
+## disassembly
+instructions 394, size 3724; calls 1; jumps to deopt exits 1
+cmpl with an immediate (compressed map compares) 0
+call targets: [r13+0x53a0] 1

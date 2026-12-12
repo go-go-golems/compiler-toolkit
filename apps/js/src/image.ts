@@ -25,7 +25,7 @@ export const DICT = { count: 0, deleted: 1, capacity: 2, nextIndex: 3, hash: 4, 
 /** the slots of the runtime's state object (a FixedArray): the string table, the hash counter, the prototype epoch (CTK-JS-007: runtime/ics.rtq) */
 /** RuntimeState's slots: the string table, the hash counter, the prototype epoch (CTK-JS-007), the program's feedback
  * vector (CTK-JS-015: a Double field's generalization clears its entries; undefined without one) */
-export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, feedbackVector: 3, length: 4 } as const;
+export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, feedbackVector: 3, mapCells: 4, length: 5 } as const;
 /** a string table: a FixedArray whose slot 0 is the number of strings (a Smi), slots 1… the entries (undefined: empty) */
 export const STRING_TABLE = { count: 0, first: 1 } as const;
 

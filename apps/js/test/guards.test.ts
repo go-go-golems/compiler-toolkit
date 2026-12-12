@@ -174,7 +174,9 @@ test("polycalls.js: a call dispatches on its profiled targets; one the profile d
   const module = load('polycalls');
   const own = train(module, 'polycalls');
   const { tjs } = speculateWhole(module, { profile: own });
-  const dispatch = (fn: string) => (tjs.fns.find(f => f.name === fn)!.values() as V[]).filter(v => v.kind === 'closure_is').map(v => v.attrs.target as string);
+  // the targets a call dispatches on: closure tests (D3), or a method call's map dispatch, each map's method a cell's
+  // constant (CTK-JS-018 R3, which leaves no closure test where the constant names the function)
+  const dispatch = (fn: string) => [...new Set((tjs.fns.find(f => f.name === fn)!.values() as V[]).flatMap(v => (v.kind === 'closure_is' ? [v.attrs.target as string] : v.kind === 'cell_constant' && v.attrs.function ? [v.attrs.function as string] : [])))];
   assert.equal(dispatch('sumOne').length, 1);
   assert.equal(dispatch('sumTwo').length, 2);
   assert.equal(dispatch('sumFour').length, 4);

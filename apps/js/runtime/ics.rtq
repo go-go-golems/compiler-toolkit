@@ -71,9 +71,12 @@ macro PrototypeEpoch(): Smi {
 // that depends on the epoch becomes invalid
 macro ShapeChanged(o: JSReceiver): void {
   if (MapIsPrototypeMap(o.map) || o == GlobalObject()) {
-    const s: FixedArray = RuntimeState();
-    s.objects[2] = SmiTag(SmiUntag(UnsafeCast<Smi>(s.objects[2])) + 1);
+    BumpEpoch();
   }
+}
+macro BumpEpoch(): void {
+  const s: FixedArray = RuntimeState();
+  s.objects[2] = SmiTag(SmiUntag(UnsafeCast<Smi>(s.objects[2])) + 1);
 }
 
 // make o's shape changes count (ShapeChanged): false when they cannot (a root map, which never changes and is shared)
@@ -558,4 +561,356 @@ builtin CheckAddition(m: Map, key: Name, vector: FixedArray, at: int32): bool {
     return true;
   }
   return false;
+}
+
+// ---------------------------------------------------------------- map cells (CTK-JS-018 §3)
+// Compiled code that splits a property access checks the receiver's map against a *map cell* and then reads or writes a
+// field at an offset known when compiling (whole.ts check_maps, load_field, store_field, store_transition,
+// cell_constant). The program's cells are one image FixedArray (RuntimeState slot 4); a cell is words c..c+2+n: the map
+// (Smi 0: empty), the epoch it was filled at, its *claim* (an image FixedArray), then one word per claim entry (a
+// prototype constant's value, an addition's target map). A claim is what the compiled code of one function assumes of
+// the maps of one profiled map path: word 0 its flags (ClaimEpoch: valid only while the epoch is the cell's; ClaimWrites:
+// it stores or adds, so a prototype map never satisfies it (I2); ClaimDouble: it has a Double field), then per key a
+// triple (key, kind, expected): an own field to load (ClaimOwn) or to store (ClaimStore), expected its handler as
+// FieldHandler makes it (offset, properties bit, Double bit); a prototype constant (ClaimConstant), expected the
+// SharedFunctionInfo whose closure the holder's field holds; found nowhere (ClaimAbsent); an addition (ClaimAddition),
+// expected the new field's handler (in-object). FillMapCell validates a map against a claim and fills a cell; a valid
+// cell is never overwritten (Q8: a second map that satisfies the claim fails the check).
+macro ClaimEpoch(): int32 {
+  return 1;
+}
+macro ClaimWrites(): int32 {
+  return 2;
+}
+macro ClaimDouble(): int32 {
+  return 4;
+}
+macro ClaimOwn(): int32 {
+  return 0;
+}
+macro ClaimStore(): int32 {
+  return 1;
+}
+macro ClaimConstant(): int32 {
+  return 2;
+}
+macro ClaimAbsent(): int32 {
+  return 3;
+}
+macro ClaimAddition(): int32 {
+  return 4;
+}
+
+macro MapCells(): FixedArray {
+  return UnsafeCast<FixedArray>(RuntimeState().objects[4]);
+}
+
+// whether o's shape changes already count (ShapeChanged) without changing its map: a prototype map, the global object,
+// a dictionary-mode object (its map is its own: the bit is set in place). Prototypes have prototype maps from the moment
+// they become prototypes (I3); a cell's fill never changes a map, so filling it changes no fact compiled code relies on
+// (§3.4)
+macro MarkedInPlace(h: JSReceiver): bool {
+  if (h == GlobalObject()) {
+    return true;
+  }
+  const m: Map = h.map;
+  if (MapIsPrototypeMap(m)) {
+    return true;
+  }
+  if (MapIsDictionary(m) && !IsRootMap(m)) {
+    m.bitField = m.bitField | 16;
+    return true;
+  }
+  return false;
+}
+
+// the descriptor details of key in a marked object of the chain (h), or -1; -2 when h is in dictionary mode and has it
+macro ChainDetails(h: JSReceiver, key: Name): int32 {
+  const hm: Map = h.map;
+  if (MapIsDictionary(hm)) {
+    if (DictionaryFind(h.properties, key) >= 0) {
+      return -2;
+    }
+    return -1;
+  }
+  const e: int32 = DescriptorLookup(hm, key);
+  if (e < 0) {
+    return -1;
+  }
+  return DescriptorDetails(hm.descriptors, e);
+}
+
+// a prototype constant: the closure of `sfi` a data field of a fast-mode prototype holds, never written since it was
+// added (its mutable bit clear), the objects up to it marked; else the hole
+macro PrototypeConstant(m: Map, key: Name, sfi: Object): Object {
+  let p: Object = m.prototype;
+  while (p != NullConstant()) {
+    const h: JSReceiver = UnsafeCast<JSReceiver>(p);
+    if (!MarkedInPlace(h)) {
+      return TheHoleConstant();
+    }
+    const hm: Map = h.map;
+    if (MapIsDictionary(hm)) {
+      if (DictionaryFind(h.properties, key) >= 0) {
+        return TheHoleConstant();
+      }
+    } else {
+      const e: int32 = DescriptorLookup(hm, key);
+      if (e >= 0) {
+        const details: int32 = DescriptorDetails(hm.descriptors, e);
+        if (!DetailsIsField(details) || DetailsIsAccessor(details) || DetailsIsMutable(details)) {
+          return TheHoleConstant();
+        }
+        const v: Object = LoadField(UnsafeCast<JSObject>(h), details);
+        if (!Is<JSFunction>(v)) {
+          return TheHoleConstant();
+        }
+        if (UnsafeCast<JSFunction>(v).shared != sfi) {
+          return TheHoleConstant();
+        }
+        return v;
+      }
+    }
+    p = hm.prototype;
+  }
+  return TheHoleConstant();
+}
+
+// whether key is found nowhere on the chain from p, every object of it marked
+macro ChainAbsent(p0: Object, key: Name): bool {
+  let p: Object = p0;
+  while (p != NullConstant()) {
+    const h: JSReceiver = UnsafeCast<JSReceiver>(p);
+    if (!MarkedInPlace(h) || ChainDetails(h, key) != -1) {
+      return false;
+    }
+    p = h.map.prototype;
+  }
+  return true;
+}
+
+// whether every object of the chain from p is marked (MarkChain without changing a map)
+macro ChainMarkedInPlace(p0: Object): bool {
+  let p: Object = p0;
+  while (p != NullConstant()) {
+    const h: JSReceiver = UnsafeCast<JSReceiver>(p);
+    if (!MarkedInPlace(h)) {
+      return false;
+    }
+    p = h.map.prototype;
+  }
+  return true;
+}
+
+// the map an addition of key to an object of map m makes (the transition, made when missing, as AddDataProperty would
+// make it), when the claim's expected handler is its field's (in-object, the representation); else the hole
+macro AdditionTarget(m: Map, key: Name, expected: int32): Object {
+  let rep: int32 = 0;
+  if ((expected & HandlerDouble()) != 0) {
+    rep = DoubleRepresentation();
+  }
+  let t: Object = FindTransition(m, key, 0);
+  if (t == UndefinedConstant()) {
+    t = CopyAddField(m, key, 0, rep);
+  }
+  const target: Map = UnsafeCast<Map>(t);
+  const h: int32 = TransitionHandler(m, target, key);
+  if (h < 0 || h != (expected | HandlerTransition())) {
+    return TheHoleConstant();
+  }
+  return target;
+}
+
+// whether map m satisfies the claim of cell c; the cell's constants written as they are found
+macro ValidateClaim(m: Map, cells: FixedArray, c: int32): bool {
+  const claim: FixedArray = UnsafeCast<FixedArray>(cells.objects[c + 2]);
+  const flags: int32 = SmiUntag(UnsafeCast<Smi>(claim.objects[0]));
+  if (MapIsDictionary(m)) {
+    return false;
+  }
+  if ((flags & ClaimWrites()) != 0 && MapIsPrototypeMap(m)) {
+    return false;
+  }
+  const n: int32 = (claim.length - 1) / 3;
+  let i: int32 = 0;
+  while (i < n) {
+    const key: Name = UnsafeCast<Name>(claim.objects[1 + 3 * i]);
+    const kind: int32 = SmiUntag(UnsafeCast<Smi>(claim.objects[2 + 3 * i]));
+    const expected: Object = claim.objects[3 + 3 * i];
+    const e: int32 = DescriptorLookup(m, key);
+    if (kind == ClaimOwn() || kind == ClaimStore()) {
+      if (e < 0) {
+        return false;
+      }
+      const details: int32 = DescriptorDetails(m.descriptors, e);
+      if (!DetailsIsField(details) || DetailsIsAccessor(details)) {
+        return false;
+      }
+      if (kind == ClaimStore() && (details & ReadOnly()) != 0) {
+        return false;
+      }
+      if (FieldHandler(m, details, 0) != expected) {
+        return false;
+      }
+    } else {
+      if (e >= 0) {
+        return false;
+      }
+      if (kind == ClaimConstant()) {
+        const v: Object = PrototypeConstant(m, key, expected);
+        if (v == TheHoleConstant()) {
+          return false;
+        }
+        cells.objects[c + 3 + i] = v;
+      } else if (kind == ClaimAbsent()) {
+        if (!ChainAbsent(m.prototype, key)) {
+          return false;
+        }
+      } else {
+        if (!MapIsExtensible(m) || !ChainMarkedInPlace(m.prototype) || !ChainAllowsAddition(m.prototype, key)) {
+          return false;
+        }
+        const t: Object = AdditionTarget(m, key, SmiUntag(UnsafeCast<Smi>(expected)));
+        if (t == TheHoleConstant()) {
+          return false;
+        }
+        cells.objects[c + 3 + i] = t;
+      }
+    }
+    i = i + 1;
+  }
+  return true;
+}
+
+// the cell of `set` (a FixedArray of cell indices, Smis) that holds o's map, filling the first empty or stale one whose
+// claim o's map satisfies: its position in the set, or -1 (the check bails out). A valid cell is never overwritten
+builtin FillMapCell(o: Object, set: FixedArray): int32 {
+  if (!Is<JSObject>(o)) {
+    return -1;
+  }
+  const m: Map = UnsafeCast<JSObject>(o).map;
+  const cells: FixedArray = MapCells();
+  const epoch: Smi = PrototypeEpoch();
+  let i: int32 = 0;
+  while (i < set.length) {
+    const c: int32 = SmiUntag(UnsafeCast<Smi>(set.objects[i]));
+    const claim: FixedArray = UnsafeCast<FixedArray>(cells.objects[c + 2]);
+    const timely: bool = (SmiUntag(UnsafeCast<Smi>(claim.objects[0])) & ClaimEpoch()) == 0 || cells.objects[c + 1] == epoch;
+    if (cells.objects[c] == m && timely) {
+      return i;
+    }
+    i = i + 1;
+  }
+  i = 0;
+  while (i < set.length) {
+    const c: int32 = SmiUntag(UnsafeCast<Smi>(set.objects[i]));
+    const claim: FixedArray = UnsafeCast<FixedArray>(cells.objects[c + 2]);
+    const timely: bool = (SmiUntag(UnsafeCast<Smi>(claim.objects[0])) & ClaimEpoch()) == 0 || cells.objects[c + 1] == epoch;
+    if (cells.objects[c] == SmiTag(0) || !timely) {
+      cells.objects[c] = SmiTag(0);
+      if (ValidateClaim(m, cells, c)) {
+        cells.objects[c + 1] = epoch;
+        cells.objects[c] = m;
+        return i;
+      }
+    }
+    i = i + 1;
+  }
+  return -1;
+}
+
+// every cell whose claim has a Double field emptied (a field became Tagged in place: GeneralizeField)
+builtin ClearDoubleMapCells(): void {
+  const v: Object = RuntimeState().objects[4];
+  if (!Is<FixedArray>(v)) {
+    return;
+  }
+  const cells: FixedArray = UnsafeCast<FixedArray>(v);
+  let c: int32 = 0;
+  while (c < cells.length) {
+    const claim: FixedArray = UnsafeCast<FixedArray>(cells.objects[c + 2]);
+    if ((SmiUntag(UnsafeCast<Smi>(claim.objects[0])) & ClaimDouble()) != 0) {
+      cells.objects[c] = SmiTag(0);
+    }
+    c = c + 3 + (claim.length - 1) / 3;
+  }
+}
+
+// ---------------------------------------------------------------- global loads of the speculative region (CTK-JS-018 §4.6)
+// a global's value when it is a data property; the hole when it is an accessor (compiled code bails out and the generic
+// region runs the getter: no JavaScript runs inside the speculative region's ops); found nowhere: the ReferenceError
+transitioning macro GlobalDataValue(key: String, insideTypeof: bool): Object {
+  const g: JSObject = GlobalObject();
+  let holder: Object = g;
+  while (true) {
+    const r: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const e: int32 = LookupOwn(r, key);
+    if (e >= 0) {
+      if (DetailsIsAccessor(OwnDetails(r, e))) {
+        return TheHoleConstant();
+      }
+      return OwnRawValue(r, e);
+    }
+    holder = PrototypeOf(r);
+    if (holder == NullConstant()) {
+      if (insideTypeof) {
+        return UndefinedConstant();
+      }
+      ThrowReferenceError(StringAdd(key, " is not defined"));
+    }
+  }
+}
+
+// a named load's miss in the speculative region (CTK-JS-018 §4.6): the entry updated as LoadICMiss does, then the
+// property's value when it is data (own, a prototype's, or absent: undefined), the hole when reading it would run
+// JavaScript (an accessor, an element key, a primitive without a prototype), which the caller turns into a bailout
+transitioning builtin LoadICDataMiss(receiver: Object, key: Name, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
+  const hit: Object = LoadICHit(receiver, vector, at, count);
+  if (hit != TheHoleConstant()) {
+    return hit;
+  }
+  if (IndexOfKey(key) >= 0) {
+    return TheHoleConstant();
+  }
+  let holder: Object = receiver;
+  typeswitch (receiver) {
+    case (s: String): {
+      if (key == "length") {
+        return SmiTag(s.length);
+      }
+      holder = StringPrototype();
+    }
+    case (JSReceiver): {}
+    case (Object): {
+      holder = PrototypeForPrimitive(receiver);
+      if (holder == NullConstant()) {
+        return TheHoleConstant();
+      }
+    }
+  }
+  UpdateLoadIC(receiver, key, vector, at, count, kinds);
+  while (true) {
+    const o: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const e: int32 = LookupOwn(o, key);
+    if (e >= 0) {
+      if (DetailsIsAccessor(OwnDetails(o, e))) {
+        return TheHoleConstant();
+      }
+      return OwnRawValue(o, e);
+    }
+    holder = PrototypeOf(o);
+    if (holder == NullConstant()) {
+      return UndefinedConstant();
+    }
+  }
+}
+
+transitioning builtin LoadGlobalDataICMiss(key: String, vector: FixedArray, at: int32): Object {
+  UpdateGlobalIC(key, vector, at);
+  return GlobalDataValue(key, false);
+}
+
+transitioning builtin LoadGlobalInsideTypeofDataICMiss(key: String, vector: FixedArray, at: int32): Object {
+  UpdateGlobalIC(key, vector, at);
+  return GlobalDataValue(key, true);
 }

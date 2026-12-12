@@ -1,0 +1,145 @@
+[marking 0x003e087dd001 <JSFunction Packet.append (sfi = 0x3e087dc639)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x003e087dd001 <JSFunction Packet.append (sfi = 0x3e087dc639)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x003e087dd089 <JSFunction Task.ready (sfi = 0x3e087dc6c9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x003e087dd0c9 <JSFunction Task.take (sfi = 0x3e087dc759)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x003e087dd3a9 <JSFunction Scheduler.send (sfi = 0x3e087dca21)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x003e087dd089 <JSFunction Task.ready (sfi = 0x3e087dc6c9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x003e087dd0c9 <JSFunction Task.take (sfi = 0x3e087dc759)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x003e087dd3a9 <JSFunction Scheduler.send (sfi = 0x3e087dca21)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+Considering 0x1bc35c08 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec1000d630 {0x003e087de9c1 <FeedbackVector[[marking 0x003e087dd3e9 7<JSFunction Scheduler.schedule (sfi = 0x3e087dcab1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #50 with frequency 0.996309, 1 target(s):
+  - target: 0x1bc35c08 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x1bc35c08 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bc356a0 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}
+[compiling method 0x003e087dd3e9 <JSFunction Scheduler.schedule (sfi = 0x3e087dcab1)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x003e087dd089 <JSFunction Task.ready (sfi = 0x3e087dc6c9)> (target TURBOFAN) - took 0.004, 0.637, 0.014 ms]
+[completed optimizing 0x003e087dd089 <JSFunction Task.ready (sfi = 0x3e087dc6c9)> (target TURBOFAN)]
+[completed compiling 0x003e087dd0c9 <JSFunction Task.take (sfi = 0x3e087dc759)> (target TURBOFAN) - took 0.003, 0.628, 0.005 ms]
+[completed optimizing 0x003e087dd0c9 <JSFunction Task.take (sfi = 0x3e087dc759)> (target TURBOFAN)]
+[completed compiling 0x003e087dd001 <JSFunction Packet.append (sfi = 0x3e087dc639)> (target TURBOFAN) - took 0.017, 0.745, 0.004 ms]
+[completed optimizing 0x003e087dd001 <JSFunction Packet.append (sfi = 0x3e087dc639)> (target TURBOFAN)]
+Considering 0x1bc453b0 {0x003e087dc6c9 <SharedFunctionInfo Task.ready>} for inlining with 0x1bc463a8 {0x003e087de911 <FeedbackVector[2]>}
+Inlining small function(s) at call site #56:JSCall
+Inlining 0x1bc453b0 {0x003e087dc6c9 <SharedFunctionInfo Task.ready>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x7cec2401b670 {0x003e087dc909 <SharedFunctionInfo Sink.run>} for inlining with 0x7cec2401c0e0 {0x003e087deed9 <FeedbackVector[26]>}
+Considering 0x7cec2401bf58 {0x003e087dc7e9 <SharedFunctionInfo Worker.run>} for inlining with 0x7cec2401c130 {0x003e087decc1 <FeedbackVector[30]>}
+Considering 0x7cec2401c040 {0x003e087dc879 <SharedFunctionInfo Handler.run>} for inlining with 0x7cec2401c180 {0x003e087dede9 <FeedbackVector[23]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #93 with frequency 5290, 3 target(s):
+  - target: 0x7cec2401b670 {0x003e087dc909 <SharedFunctionInfo Sink.run>}, bytecode size: 63
+  - target: 0x7cec2401bf58 {0x003e087dc7e9 <SharedFunctionInfo Worker.run>}, bytecode size: 90
+  - target: 0x7cec2401c040 {0x003e087dc879 <SharedFunctionInfo Handler.run>}, bytecode size: 56
+Inlining 0x7cec2401b670 {0x003e087dc909 <SharedFunctionInfo Sink.run>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Inlining 0x7cec2401bf58 {0x003e087dc7e9 <SharedFunctionInfo Worker.run>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Inlining 0x7cec2401c040 {0x003e087dc879 <SharedFunctionInfo Handler.run>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x7cec2401c240 {0x003e087dc759 <SharedFunctionInfo Task.take>} for inlining with 0x7cec2401ccc8 {0x003e087de959 <FeedbackVector[6]>}
+Inlining small function(s) at call site #180:JSCall
+Inlining 0x7cec2401c240 {0x003e087dc759 <SharedFunctionInfo Task.take>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} for inlining with 0x7cec2401eb30 {0x003e087dea31 <FeedbackVector[19]>}
+Considering 0x7cec2401c240 {0x003e087dc759 <SharedFunctionInfo Task.take>} for inlining with 0x7cec2401ccc8 {0x003e087de959 <FeedbackVector[6]>}
+Inlining small function(s) at call site #246:JSCall
+Inlining 0x7cec2401c240 {0x003e087dc759 <SharedFunctionInfo Task.take>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} for inlining with 0x7cec2401eb30 {0x003e087dea31 <FeedbackVector[19]>}
+Considering 0x7cec2401c240 {0x003e087dc759 <SharedFunctionInfo Task.take>} for inlining with 0x7cec2401ccc8 {0x003e087de959 <FeedbackVector[6]>}
+Inlining small function(s) at call site #331:JSCall
+Inlining 0x7cec2401c240 {0x003e087dc759 <SharedFunctionInfo Task.take>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+[completed compiling 0x003e087dd3a9 <JSFunction Scheduler.send (sfi = 0x3e087dca21)> (target TURBOFAN) - took 0.007, 1.241, 0.009 ms]
+[completed optimizing 0x003e087dd3a9 <JSFunction Scheduler.send (sfi = 0x3e087dca21)> (target TURBOFAN)]
+Considering 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} for inlining with 0x7cec2401eb30 {0x003e087dea31 <FeedbackVector[19]>}
+3 candidate(s) for inlining:
+- candidate: JSCall node #370 with frequency 5287.65, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45
+- candidate: JSCall node #309 with frequency 5285.27, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45
+- candidate: JSCall node #224 with frequency 5285.07, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45
+Inlining 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+[marking 0x003e087dd1d1 <JSFunction Worker.run (sfi = 0x3e087dc7e9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x003e087dd259 <JSFunction Handler.run (sfi = 0x3e087dc879)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x003e087dd2e1 <JSFunction Sink.run (sfi = 0x3e087dc909)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x003e087dd1d1 <JSFunction Worker.run (sfi = 0x3e087dc7e9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x003e087dd259 <JSFunction Handler.run (sfi = 0x3e087dc879)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x003e087dd2e1 <JSFunction Sink.run (sfi = 0x3e087dc909)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+Considering 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec240540b8 {0x003e087de9c1 <FeedbackVector[7]>}
+3 candidate(s) for inlining:
+- candidate: JSCall node #576 with frequency 5287.02, 1 target(s):
+  - target: 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+- candidate: JSCall node #309 with frequency 5285.27, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+- candidate: JSCall node #224 with frequency 5285.07, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+Considering 0x1bc260d8 {0x003e087dc759 <SharedFunctionInfo Task.take>} for inlining with 0x1bc26cd0 {0x003e087de959 <FeedbackVector[6]>}
+Inlining small function(s) at call site #21:JSCall
+Inlining 0x1bc260d8 {0x003e087dc759 <SharedFunctionInfo Task.take>} into 0x1bc25d80 {0x003e087dc909 <SharedFunctionInfo Sink.run>}
+Considering 0x1bc167b8 {0x003e087dc759 <SharedFunctionInfo Task.take>} for inlining with 0x1bc17370 {0x003e087de959 <FeedbackVector[6]>}
+Inlining small function(s) at call site #21:JSCall
+Inlining 0x1bc167b8 {0x003e087dc759 <SharedFunctionInfo Task.take>} into 0x1bc16460 {0x003e087dc879 <SharedFunctionInfo Handler.run>}
+Considering 0x1bbcaf48 {0x003e087dc759 <SharedFunctionInfo Task.take>} for inlining with 0x1bbcbb00 {0x003e087de959 <FeedbackVector[6]>}
+Inlining small function(s) at call site #21:JSCall
+Inlining 0x1bbcaf48 {0x003e087dc759 <SharedFunctionInfo Task.take>} into 0x1bbcabf0 {0x003e087dc7e9 <SharedFunctionInfo Worker.run>}
+Inlining 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x1bc26328 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} for inlining with 0x7cec1001ac40 {0x003e087dea31 <FeedbackVector[19]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #67 with frequency 0.999064, 1 target(s):
+  - target: 0x1bc26328 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+Inlining 0x1bc26328 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} into 0x1bc25d80 {0x003e087dc909 <SharedFunctionInfo Sink.run>}
+Considering 0x1bc169c8 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} for inlining with 0x7cec200187d8 {0x003e087dea31 <FeedbackVector[19]>}
+Considering 0x1bbcb158 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} for inlining with 0x7cec1801ad60 {0x003e087dea31 <FeedbackVector[19]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #87 with frequency 0.999049, 1 target(s):
+  - target: 0x1bbcb158 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+Inlining 0x1bbcb158 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} into 0x1bbcabf0 {0x003e087dc7e9 <SharedFunctionInfo Worker.run>}
+2 candidate(s) for inlining:
+- candidate: JSCall node #309 with frequency 5285.27, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+- candidate: JSCall node #224 with frequency 5285.07, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+Inlining 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x7cec1801af88 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec1801c600 {0x003e087de9c1 <FeedbackVector[7]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #62 with frequency 0.998724, 1 target(s):
+  - target: 0x1bc169c8 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+Considering 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec240540b8 {0x003e087de9c1 <FeedbackVector[7]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #197 with frequency 0.99893, 1 target(s):
+  - target: 0x7cec1801af88 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x7cec1801af88 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bbcabf0 {0x003e087dc7e9 <SharedFunctionInfo Worker.run>}
+Considering 0x7cec1001ae68 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec1001c4e0 {0x003e087de9c1 <FeedbackVector[7]>}
+2 candidate(s) for inlining:
+- candidate: JSCall node #224 with frequency 5285.07, 1 target(s):
+  - target: 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>}, bytecode size: 45, existing opt code's inlined bytecode size: 41
+- candidate: JSCall node #724 with frequency 5284.63, 1 target(s):
+  - target: 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x7cec2401c428 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #171 with frequency 0.998944, 1 target(s):
+  - target: 0x7cec1001ae68 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x7cec1001ae68 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bc25d80 {0x003e087dc909 <SharedFunctionInfo Sink.run>}
+Inlining 0x1bc169c8 {0x003e087dca21 <SharedFunctionInfo Scheduler.send>} into 0x1bc16460 {0x003e087dc879 <SharedFunctionInfo Handler.run>}
+Considering 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec240540b8 {0x003e087de9c1 <FeedbackVector[7]>}
+2 candidate(s) for inlining:
+- candidate: JSCall node #724 with frequency 5284.63, 1 target(s):
+  - target: 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+- candidate: JSCall node #808 with frequency 5284.44, 1 target(s):
+  - target: 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+Considering 0x7cec20018a00 {0x003e087dc639 <SharedFunctionInfo Packet.append>} for inlining with 0x7cec2001a078 {0x003e087de9c1 <FeedbackVector[7]>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #808 with frequency 5284.44, 1 target(s):
+  - target: 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x7cec240227f0 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bc44fc0 {0x003e087dcab1 <SharedFunctionInfo Scheduler.schedule>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #164 with frequency 0.998604, 1 target(s):
+  - target: 0x7cec20018a00 {0x003e087dc639 <SharedFunctionInfo Packet.append>}, bytecode size: 41
+Inlining 0x7cec20018a00 {0x003e087dc639 <SharedFunctionInfo Packet.append>} into 0x1bc16460 {0x003e087dc879 <SharedFunctionInfo Handler.run>}
+[completed compiling 0x003e087dd2e1 <JSFunction Sink.run (sfi = 0x3e087dc909)> (target TURBOFAN) - took 0.002, 1.652, 0.012 ms]
+[completed optimizing 0x003e087dd2e1 <JSFunction Sink.run (sfi = 0x3e087dc909)> (target TURBOFAN)]
+[completed compiling 0x003e087dd1d1 <JSFunction Worker.run (sfi = 0x3e087dc7e9)> (target TURBOFAN) - took 0.002, 1.752, 0.015 ms]
+[completed optimizing 0x003e087dd1d1 <JSFunction Worker.run (sfi = 0x3e087dc7e9)> (target TURBOFAN)]
+[completed compiling 0x003e087dd259 <JSFunction Handler.run (sfi = 0x3e087dc879)> (target TURBOFAN) - took 0.001, 1.893, 0.011 ms]
+[completed optimizing 0x003e087dd259 <JSFunction Handler.run (sfi = 0x3e087dc879)> (target TURBOFAN)]
+[completed compiling 0x003e087dd3e9 <JSFunction Scheduler.schedule (sfi = 0x3e087dcab1)> (target TURBOFAN) OSR - took 0.011, 4.064, 0.027 ms]
+[completed optimizing 0x003e087dd3e9 <JSFunction Scheduler.schedule (sfi = 0x3e087dcab1)> (target TURBOFAN) OSR]
+[bailout (kind: deopt-eager, reason: Insufficient type feedback for generic named access): begin. deoptimizing 0x003e087dd3e9 <JSFunction Scheduler.schedule (sfi = 0x3e087dcab1)>, 0x17af86a449e9 <Code TURBOFAN>, opt id 4, bytecode offset 79, deopt exit 24, FP to SP delta 152, caller SP 0x7fff9cff5548, pc 0x7cec280097be]
+42993493

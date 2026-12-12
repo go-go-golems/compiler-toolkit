@@ -33,6 +33,8 @@ export interface IcContext {
   functionOf: (builtin: string) => number;
   /** the `{}` map (an image object: it never moves): four in-object slots, prototype Object.prototype */
   emptyObjectMap: number;
+  /** the program's map cells (CTK-JS-018 §3.3; runtime/ics.rtq): an image FixedArray, or 0 when it has none */
+  cells: number;
 }
 
 const objects = () => fieldOffset('FixedArray', 'objects');
@@ -49,7 +51,7 @@ const range = (cls: string): [number, number] => {
   return [t.first, t.last];
 };
 
-/** a narrowed load's result (CTK-JS-015 design-doc/01 §3.4): the f64 of a Double field's entry, and the tagged value
+/** a narrowed keyed load's result (CTK-JS-015 design-doc/01 §3.4): the f64 of a double element, and the tagged value
  * of every other path, which the caller untags (with its bailout) in the block it is given, then joins `f64` */
 export interface Float64Load {
   tagged: V;
@@ -68,20 +70,14 @@ const doubleWord = (rt: Rt, w: V): V => {
 };
 
 /** receiver.key: the length tests, then the entries; `miss` builds the call of the miss handler (and its throw test).
- * A Double field's box is never handed out (CTK-JS-015 design-doc/01 §3.2): a tagged load takes a Smi inline and leaves a
- * box to the miss handler, which copies it; a narrowed one (`float64`) reads the double, and gives the other paths' tagged
- * value to its caller. */
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V): V;
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V, float64: true): Float64Load;
-export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V, float64 = false): V | Float64Load {
+ * A Double field's box is never handed out (CTK-JS-015 design-doc/01 §3.2): a load takes a Smi inline and leaves a box to
+ * the miss handler, which copies it. (A Double field read as a double is R1's load_field, CTK-JS-018: the fused narrowed
+ * form of this load is gone.) */
+export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { entries: number; inline: number; kinds: number; length: string }, miss: () => V): V {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('loaded', [T]);
-  const doneF64 = float64 ? rt.label('loaded_f64', ['f64']) : null;
-  const finish = (): V | Float64Load => {
-    const [x] = rt.bind(done);
-    return doneF64 ? { tagged: x, f64: doneF64 } : x;
-  };
+  const finish = (): V => rt.bind(done)[0];
   const missed = rt.label('load_miss');
   rt.markCold(missed);
   rt.branchOut(rt.isSmi(o), missed);
@@ -120,23 +116,7 @@ export function lowerNamedLoad(rt: Rt, c: IcContext, o: V, at: number, attrs: { 
      * as a double */
     const field = (base: V): void => {
       const at = (x: V) => fieldAddress(rt, x, b['i32.shr_u'](h, rt.int32(8)));
-      if (doneF64) {
-        const viaProperties = rt.label('via_properties');
-        // narrowed: a Double field's double, every other field's value to the guard
-        const word = rt.label('field_word', [T]);
-        rt.branchOut(bit(H.properties), viaProperties);
-        rt.goto(word, rt.load(at(base), T));
-        rt.bind(viaProperties);
-        rt.goto(word, rt.load(at(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties'))), T));
-        const [w] = rt.bind(word);
-        const double = rt.label('double_field');
-        rt.branchOut(bit(H.double), double);
-        rt.goto(done, w);
-        rt.bind(double);
-        rt.goto(doneF64, doubleWord(rt, w));
-        return;
-      }
-      // tagged: the word, in the object or in its properties store (one path: a select of the base); a Double field's
+      // the word, in the object or in its properties store (one path: a select of the base); a Double field's
       // Smi is its value, its box is copied in a cold block (CopyDoubleBox, a call), never handed out. Every field of
       // integers is Double, so its loads stay on this path
       const w = rt.load(at(b.select(rt.loadTaggedField(base, fieldOffset('JSReceiver', 'properties')), base, bit(H.properties))), T);
@@ -500,12 +480,17 @@ export function lowerKeyedStore(rt: Rt, o: V, key: V, value0: StoredValue, int32
 
 /** s.charCodeAt(i) when the callee is the built-in, s a flat string (sequential, or a cons string already flattened:
  * its second part empty) and i an index in it: the code unit as a Smi; anything else `slow`, the call */
-export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V, int32: boolean, slow: () => V): V {
+// `builtin`: when given, the path of the built-in on a string and an integer index that the inline code does not read
+// (an index out of bounds, a cons string to flatten), which runs no JavaScript; `slow` the rest (another callee or
+// receiver, an index that is not an integer)
+export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V, int32: boolean, slow: () => V, builtin?: () => V): V {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('char_code', [T]);
   const missed = rt.label('char_code_call');
   rt.markCold(missed);
+  const unread = builtin ? rt.label('char_code_builtin') : missed;
+  if (builtin) rt.markCold(unread);
   rt.branchOut(rt.compareTagged('ne', callee, rt.taggedConst(c.functionOf('StringPrototypeCharCodeAt'))), missed);
   let i = index;
   if (!int32) {
@@ -517,7 +502,7 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   const [s0, s1] = range('String');
   const type = typeOf(s);
   rt.branchOut(b['i32.eqz'](rt.inRange(type, s0, s1)), missed);
-  rt.branchOut(b['i32.ge_u'](i, rt.loadInt32Field(s, fieldOffset('String', 'length'))), missed);
+  rt.branchOut(b['i32.ge_u'](i, rt.loadInt32Field(s, fieldOffset('String', 'length'))), unread);
   // a flattened cons string: its first part
   const flat = rt.label('flat', [T]);
   const cons = rt.label('cons');
@@ -526,7 +511,7 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   rt.branchOut(b['i32.or'](b['i32.eq'](type, rt.int32(one)), b['i32.eq'](type, rt.int32(two))), cons);
   rt.goto(flat, s);
   rt.bind(cons);
-  rt.branchOut(b['i32.ne'](rt.loadInt32Field(rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'second')), fieldOffset('String', 'length')), rt.int32(0)), missed);
+  rt.branchOut(b['i32.ne'](rt.loadInt32Field(rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'second')), fieldOffset('String', 'length')), rt.int32(0)), unread);
   rt.goto(flat, rt.loadTaggedField(s, fieldOffset('ConsOneByteString', 'first')));
   const [f] = rt.bind(flat);
   const t = typeOf(f);
@@ -534,10 +519,14 @@ export function lowerCharCodeAt(rt: Rt, c: IcContext, callee: V, s: V, index: V,
   const [o0, o1] = range('SeqOneByteString');
   const [t0, t1] = range('SeqTwoByteString');
   rt.branchOut(rt.inRange(t, t0, t1), twoByte);
-  rt.branchOut(b['i32.eqz'](rt.inRange(t, o0, o1)), missed);
+  rt.branchOut(b['i32.eqz'](rt.inRange(t, o0, o1)), unread);
   rt.goto(done, rt.smiTag(rt.load(rt.element(f, fieldOffset('SeqOneByteString', 'chars'), i, 1), 'u8')));
   rt.bind(twoByte);
   rt.goto(done, rt.smiTag(rt.load(rt.element(f, fieldOffset('SeqTwoByteString', 'chars'), i, 2), 'u16')));
+  if (builtin) {
+    rt.bind(unread);
+    rt.goto(done, builtin());
+  }
   rt.bind(missed);
   rt.goto(done, slow());
   return rt.bind(done)[0];
@@ -704,4 +693,158 @@ export function lowerStringAdd(rt: Rt, x: V, y: V, add: () => V, generic: () => 
   rt.bind(slow);
   rt.goto(done, generic());
   return rt.bind(done)[0];
+}
+
+// ---------------------------------------------------------------- split accesses (CTK-JS-018 §4.7)
+/** a map cell: its first word's index in the cells array, and whether its claim depends on the epoch */
+export interface CellRef {
+  index: number;
+  epoch: boolean;
+}
+/** word w of the cells array */
+export const cellWord = (rt: Rt, c: IcContext, w: number): V => rt.loadTaggedField(rt.taggedConst(c.cells), objects() + 8 * w);
+
+/** 1 when o's map is cell's map (and the epoch the cell's, when its claim needs it); `map` is o's map */
+export function cellHit(rt: Rt, c: IcContext, map: V, cell: CellRef): V {
+  const b = rt.b as unknown as B;
+  const same = rt.compareTagged('eq', map, cellWord(rt, c, cell.index));
+  return cell.epoch ? b['i32.and'](same, rt.compareTagged('eq', epochNow(rt, c), cellWord(rt, c, cell.index + 1))) : same;
+}
+
+/** check_maps: o's map one of the cells' (a Smi or a map none holds: the cold fill, FillMapCell with `set`, the cells'
+ * indices; -1 from it is `fail`, a bailout) */
+export function lowerCheckMaps(rt: Rt, c: IcContext, o: V, cells: CellRef[], set: number, fail: (bad: V) => void): void {
+  const b = rt.b as unknown as B;
+  const ok = rt.label('maps_ok');
+  const fill = rt.label('fill_map_cell');
+  rt.markCold(fill);
+  rt.branchOut(rt.isSmi(o), fill);
+  const map = rt.loadMap(o);
+  for (const cell of cells) rt.branchOut(cellHit(rt, c, map, cell), ok);
+  rt.goto(fill);
+  rt.bind(fill);
+  const r = rt.call('FillMapCell', o, rt.taggedConst(set));
+  fail(b['i32.lt_s'](r, rt.int32(0)));
+  rt.goto(ok);
+  rt.bind(ok);
+}
+
+/** load_field: the word at `offset` of o or of its properties store; a Double field's value as an f64 (a Smi's, or its
+ * box's) */
+export function lowerLoadField(rt: Rt, o: V, space: string, offset: number, double: boolean): V {
+  const base = space === 'properties' ? rt.loadTaggedField(o, fieldOffset('JSReceiver', 'properties')) : o;
+  const w = rt.loadTaggedField(base, offset);
+  return double ? doubleWord(rt, w) : w;
+}
+
+/** store_field: value into the field at `offset` of o or of its properties store. A Tagged field: the word, and the
+ * barrier unless the value is a Smi. A Double field takes a number: into its box when it has one, a Smi over a Smi, a
+ * new box for a HeapNumber over a Smi; anything else `fail` (a bailout: the runtime generalizes the field) */
+export function lowerStoreField(rt: Rt, o: V, value: StoredValue, space: string, offset: number, double: boolean, fail: (bad: V) => void): void {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const where = (): { addr: V; offset: number } => rt.at(space === 'properties' ? rt.loadTaggedField(o, fieldOffset('JSReceiver', 'properties')) : o, offset);
+  const f64 = 'f64' in value ? value.f64 : null;
+  const smi = 'smi' in value ? value.smi : null;
+  const other = 'other' in value ? value.other : null;
+  const tagged = 'tagged' in value ? value.tagged : (smi ?? other);
+  if (!double) {
+    // a double boxed first: the field's address after the allocation
+    const x = f64 !== null ? rt.float64ToNumber(f64) : tagged!;
+    const at = where();
+    rt.store(at, T, x);
+    if (smi === null) writeBarrier(rt, at);
+    return;
+  }
+  if (other !== null) {
+    fail(rt.int32(1));
+    return;
+  }
+  const done = rt.label('field_stored');
+  const at = where();
+  const w = rt.load(at, T);
+  const box = rt.label('into_box');
+  rt.branchOut(b['i32.eqz'](rt.isSmi(w)), box);
+  // the field holds a Smi: a Smi value over it, else a new box
+  const fresh = rt.label('new_box', ['f64']);
+  if (f64 !== null) {
+    const notSmi = rt.label('not_smi');
+    rt.store(at, T, smiOf(rt, f64, notSmi));
+    rt.goto(done);
+    rt.bind(notSmi);
+    rt.goto(fresh, f64);
+  } else if (smi !== null) {
+    rt.store(at, T, smi);
+    rt.goto(done);
+  } else {
+    const heap = rt.label('heap_value');
+    rt.branchOut(b['i32.eqz'](rt.isSmi(tagged!)), heap);
+    rt.store(at, T, tagged!);
+    rt.goto(done);
+    rt.bind(heap);
+    fail(b['i32.eqz'](rt.hasMap(tagged!, HEAP_NUMBER_MAP)));
+    rt.goto(fresh, rt.heapNumberValue(tagged!));
+  }
+  // the box this field owns, allocated, then stored (o is a root across the allocation)
+  const [d] = rt.bind(fresh);
+  const nb = rt.allocateHeapNumber(d!);
+  const after = where();
+  rt.store(after, T, nb);
+  writeBarrier(rt, after);
+  rt.goto(done);
+  // the field's box: the number written into it
+  rt.bind(box);
+  const into = { addr: rt.address(w), offset: fieldOffset('HeapNumber', 'value') - 1 };
+  if (f64 !== null) rt.store(into, 'f64', f64);
+  else if (smi !== null) rt.store(into, 'f64', rt.smiToFloat64(smi));
+  else {
+    const heap = rt.label('heap_number_value');
+    rt.branchOut(b['i32.eqz'](rt.isSmi(tagged!)), heap);
+    rt.store(into, 'f64', rt.smiToFloat64(tagged!));
+    rt.goto(done);
+    rt.bind(heap);
+    fail(b['i32.eqz'](rt.hasMap(tagged!, HEAP_NUMBER_MAP)));
+    rt.store(into, 'f64', rt.heapNumberValue(tagged!));
+  }
+  rt.goto(done);
+  rt.bind(done);
+}
+
+/** store_transition: the addition of an in-object field at `offset` whose target map is `target` (the cell's word): a
+ * Double field's word first (a Smi, or a new box; anything but a number `fail`s), then the map and the field */
+export function lowerStoreTransition(rt: Rt, o: V, value: StoredValue, target: () => V, offset: number, double: boolean, fail: (bad: V) => void): void {
+  const b = rt.b as unknown as B;
+  const T = rt.module.tagged;
+  const f64 = 'f64' in value ? value.f64 : null;
+  const smi = 'smi' in value ? value.smi : null;
+  const other = 'other' in value ? value.other : null;
+  const tagged = 'tagged' in value ? value.tagged : (smi ?? other);
+  let w: V;
+  if (!double) w = f64 !== null ? rt.float64ToNumber(f64) : tagged!;
+  else if (other !== null) {
+    fail(rt.int32(1));
+    w = tagged!;
+  } else if (smi !== null) w = smi;
+  else {
+    const word = rt.label('new_field_word', [T]);
+    const box = rt.label('new_box');
+    if (f64 !== null) {
+      rt.goto(word, smiOf(rt, f64, box));
+      rt.bind(box);
+      rt.goto(word, rt.allocateHeapNumber(f64));
+    } else {
+      rt.branchOut(b['i32.eqz'](rt.isSmi(tagged!)), box);
+      rt.goto(word, tagged!);
+      rt.bind(box);
+      fail(b['i32.eqz'](rt.hasMap(tagged!, HEAP_NUMBER_MAP)));
+      rt.goto(word, rt.allocateHeapNumber(rt.heapNumberValue(tagged!)));
+    }
+    w = rt.bind(word)[0]!;
+  }
+  const mapAt = rt.at(o, 0);
+  rt.store(mapAt, T, target());
+  writeBarrier(rt, mapAt);
+  const at = rt.at(o, offset);
+  rt.store(at, T, w);
+  if (smi === null) writeBarrier(rt, at);
 }

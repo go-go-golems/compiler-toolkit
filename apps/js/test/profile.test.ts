@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, HostRuntime, ProfileError, adversarialProfile, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
+import { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, HostRuntime, ProfileError, adversarialProfile, wrongMaps, capture, describeProfile, feedbackOf, functionKey, importProgram, kindOf, matchProfile, mergeProfiles, parseListing, readProfile, recordProfile, speculateWhole, translate, writeProfile } from '../src/index.ts';
 import type { Kind, Profile, SlotFeedback } from '../src/index.ts';
 import { simplify } from '../src/inline.ts';
 import { NO_CAPTURE, fixture } from './corpus.ts';
@@ -123,13 +123,42 @@ test('profiles.js: property loads and stores: receivers as map paths, holders, c
   assert.deepEqual(slot('code', op('get_named', 'length')).holders, ['own']);
   const sum = slot('Point.sum', op('get_named', 'x'));
   const map = profile.maps[sum.receivers![0]!.map!]!;
-  assert.deepEqual(map, { root: `object:${keyOf('Point')}.prototype`, transitions: [['x', 0], ['y', 0]], elements: 'HOLEY_ELEMENTS' });
+  // how the objects were made (CTK-JS-018 §4.2): `new Point`
+  assert.deepEqual(map, { root: `object:${keyOf('Point')}.prototype`, transitions: [['x', 0], ['y', 0]], elements: 'HOLEY_ELEMENTS', made: `new:${keyOf('Point')}` });
   // a store records the map before its transition
   const x = slot('Point', op('set_named', 'x'));
   const y = slot('Point', op('set_named', 'y'));
   assert.deepEqual([profile.maps[x.receivers![0]!.map!]!.transitions, profile.maps[y.receivers![0]!.map!]!.transitions], [[], [['x', 0]]]);
   const method = slot('main', op('get_named', 'sum'));
   assert.deepEqual([method.holders, method.constant], [[`${keyOf('Point')}.prototype`], { fn: keyOf('Point.sum') }]);
+  // per receiver: where the key was found and the function it gave (CTK-JS-018 §4.2); an own field has no constant
+  assert.deepEqual([method.receivers![0]!.holder, method.receivers![0]!.constant], [`${keyOf('Point')}.prototype`, { fn: keyOf('Point.sum') }]);
+  assert.deepEqual([sum.receivers![0]!.holder, sum.receivers![0]!.constant], ['own', undefined]);
+});
+
+test('profiles.js: made: literals by their number of properties, Object.create; merged profiles keep holders that agree', () => {
+  const made = (src: string): (string | undefined)[] => {
+    const prog = `${src}\nfunction get(o) { return o.k; }\nconsole.log(get(a), get(b), get(c));`;
+    const dir = mkdtempSync(join(tmpdir(), 'ctk-js-made-'));
+    writeFileSync(join(dir, 'made.js'), prog);
+    const m = translate(importProgram(capture(join(dir, 'made.js')).listing, prog)).module;
+    rmSync(dir, { recursive: true });
+    const p = recordProfile(m, { global: quiet() });
+    const s = Object.values(p.functions).flatMap(f => Object.values(f.slots)).find(x => x.kind === 'load' && x.key === 'k')!;
+    return s.receivers!.map(r => p.maps[r.map!]!.made);
+  };
+  if (NO_CAPTURE) return;
+  assert.deepEqual(made(`const a = { k: 1 }; const b = {}; b.k = 2; const c = Object.create({ k: 3 });`), ['literal:1', 'literal:0', 'create']);
+  const merged = mergeProfiles(profile, profile);
+  const method = Object.values(merged.functions[keyOf('main')]!.slots).find(x => x.kind === 'load' && x.key === 'sum')!;
+  assert.deepEqual(method.receivers![0]!.constant, { fn: keyOf('Point.sum') });
+});
+
+test('wrong maps: receivers\' maps, holders, constants and made changed by a seed; the profile still reads', () => {
+  const w = wrongMaps(profile, 7);
+  assert.notDeepEqual(w, profile);
+  assert.deepEqual(readProfile(writeProfile(w)), w);
+  assert.deepEqual(Object.keys(w.maps), Object.keys(profile.maps));
 });
 
 test('profiles.js: keyed loads: elements kinds, holes, indices past the end', () => {

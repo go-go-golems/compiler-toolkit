@@ -48,7 +48,7 @@ import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
-import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readHostSignals, readLockHolder, readProcs, treeUsage } from './usage.ts';
+import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readHostSignals, readLockHolder, readProcs, readSchedstat, RunWait, treeUsage } from './usage.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
@@ -148,6 +148,7 @@ export class Hostd {
   private mach = machine();
   /** the host's CPUs between load samples: all, and the gate's (its `cores`), design §5.4b */
   private hostCpu: HostCpu | null = null;
+  private runWait: RunWait | null = null;
 
   /** the timing locks of a host with `timing`, one per reserved CPU (tools/uu/timed.sh holds one while it measures), and
    * whether any was held at the last look: the scheduler keeps the host quiet only then (CTK-040 design §3.6, CTK-042) */
@@ -453,9 +454,13 @@ export class Hostd {
     }
     this.hostCpu ??= new HostCpu(this.host.cores.flatMap(cpuList));
     const c = this.hostCpu.sample(readCpuTimes());
-    // CPU pressure and memory (CTK-040 design §3.4): what pauses the overcommit and plans memory
+    // CPU pressure and memory (CTK-040 design §3.4): what pauses the overcommit and plans memory. The pressure is the
+    // run-queue wait on the gate's CPUs less the timing groups held now (CTK-044 design §5.2); the host's PSI goes beside
     const sig = readHostSignals();
-    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}), ...(sig.cpuSome !== null ? { cpuSome: sig.cpuSome } : {}), ...(sig.memTotalKb !== undefined ? { memTotalKb: sig.memTotalKb } : {}), ...(sig.memAvailKb !== undefined ? { memAvailKb: sig.memAvailKb } : {}), ...(this.lockHeld !== null ? { timingLock: this.lockHeld } : {}) });
+    const held = this.groups.length ? this.heldGroups() : [];
+    this.runWait ??= new RunWait();
+    const cpuWait = this.runWait.sample(readSchedstat(), this.host.cores.flatMap(cpuList).filter(c => !held.includes(c)));
+    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}), ...(cpuWait !== null ? { cpuWait } : {}), ...(sig.cpuSome !== null ? { cpuSome: sig.cpuSome } : {}), ...(sig.memTotalKb !== undefined ? { memTotalKb: sig.memTotalKb } : {}), ...(sig.memAvailKb !== undefined ? { memAvailKb: sig.memAvailKb } : {}), ...(this.lockHeld !== null ? { timingLock: this.lockHeld } : {}) });
   }
 
   private list(re: number, tree: string, tool: string, suites: Suite[]): void {

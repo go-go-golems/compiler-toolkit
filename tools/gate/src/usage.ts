@@ -212,10 +212,56 @@ export function p90Threads(samples: readonly (readonly number[])[], windowMs = 1
   return Math.round(w[Math.floor(0.9 * (w.length - 1))]! * 100) / 100;
 }
 
-/** /proc/pressure/cpu: the share of the last 10 s in which some runnable task waited for a CPU (0–1); null without PSI */
+/** /proc/pressure/cpu: the share of the last 10 s in which some runnable task waited for a CPU anywhere on the host (0–1);
+ * null without PSI. Recorded beside the gate's own reading (RunWait), which is what pauses the overcommit (CTK-044) */
 export function parsePressure(text: string): number | null {
   const m = /^some\s.*\bavg10=([\d.]+)/m.exec(text);
   return m ? Number(m[1]) / 100 : null;
+}
+
+/** /proc/schedstat's run-queue wait per CPU: the cumulative nanoseconds tasks spent runnable but waiting on that CPU (the
+ * eighth field of each `cpuN` line, sched_info's run_delay; versions 15 to 17 put it there) */
+export function parseSchedstat(text: string): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const line of text.split('\n')) {
+    const m = /^cpu(\d+)((?:\s+\d+){8,})/.exec(line);
+    if (m) out.set(Number(m[1]), Number(m[2]!.trim().split(/\s+/)[7]));
+  }
+  return out;
+}
+
+/** CPU pressure on the gate's CPUs (CTK-044 design §5.2): between two readings of /proc/schedstat, the mean over the
+ * CPUs asked for of min(1, the time tasks waited on that CPU's run queue / the time between the readings). A job's
+ * processes queued on CPUs the gate does not use, or the user's work there, do not count, as they do in the host's PSI */
+export class RunWait {
+  private prev: { at: number; wait: Map<number, number> } | null = null;
+
+  /** the share (0-1) since the last call over `cpus`; null the first time, without schedstat, or for no CPU */
+  sample(now: { at: number; wait: Map<number, number> }, cpus: number[]): number | null {
+    const prev = this.prev;
+    this.prev = now;
+    const dtNs = prev ? (now.at - prev.at) * 1e6 : 0;
+    if (!prev || dtNs <= 0 || !now.wait.size) return null;
+    let sum = 0;
+    let n = 0;
+    for (const c of cpus) {
+      const a = prev.wait.get(c);
+      const b = now.wait.get(c);
+      if (a === undefined || b === undefined) continue;
+      sum += Math.min(1, Math.max(0, b - a) / dtNs);
+      n++;
+    }
+    return n ? Math.round((sum / n) * 1000) / 1000 : null;
+  }
+}
+
+/** this host's run-queue waits now (an empty map without /proc/schedstat) */
+export function readSchedstat(proc = '/proc'): { at: number; wait: Map<number, number> } {
+  try {
+    return { at: Date.now(), wait: parseSchedstat(readFileSync(`${proc}/schedstat`, 'utf8')) };
+  } catch {
+    return { at: Date.now(), wait: new Map() };
+  }
 }
 
 /** /proc/meminfo's MemTotal and MemAvailable, KiB */

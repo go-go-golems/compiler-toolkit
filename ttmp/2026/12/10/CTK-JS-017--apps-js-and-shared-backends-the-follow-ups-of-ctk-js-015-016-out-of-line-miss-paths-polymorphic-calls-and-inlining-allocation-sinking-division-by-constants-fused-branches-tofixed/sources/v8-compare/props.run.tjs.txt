@@ -1,0 +1,775 @@
+fn run(%closure, %receiver, %a0) {
+  entry:
+    %5 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %6 = load_context_slot %5, depth=0, slot=2
+    %7 = int32_constant 1
+    %8 = int32_constant 2
+    %9 = closure_is Point %6
+    br %9, construct_target(), not_construct_target()
+  not_construct_target:
+    %10 = int32_to_tagged %7
+    %11 = int32_to_tagged %8
+    %12 = construct_js %6, %6, %10, %11
+    %15 = bailout_state run#b0ef7b0d4edd@11 to resume1 (%5, %12)
+    deopt %15
+  resume1:
+    %13 = arg tagged
+    %14 = arg tagged
+    jump generic_b0_4(%13, %14)
+  generic_b0_4:
+    %176 = arg tagged
+    %177 = arg tagged
+    %239 = int32_constant 0
+    %240 = int32_constant 0
+    jump generic_b21(%240, %239, %176, %177)
+  construct_target:
+    %16 = new_receiver %6
+    %20 = int32_to_tagged %7
+    %21 = int32_to_tagged %8
+    %22 = call_direct Point %6, %16, %20, %21 -> tagged
+    %23 = construct_result %22, %16
+    %24 = int32_constant 0
+    %25 = int32_constant 0
+    jump b21(%25, %24)
+  b21:
+    %3 = arg int32
+    %4 = arg int32
+    %26 = int32_lt %3, %a0
+    br %26, b28(), b125()
+  b125:
+    ret %4
+  b28:
+    jump make:entry.i1()
+  make:entry.i1:
+    jump make:b0.i1()
+  make:b0.i1:
+    %297 = int32_constant 255
+    %298 = int32_and %3, %297
+    %299 = int32_to_tagged %298
+    %300 = int32_constant 8
+    %301 = int32_sar %3, %300
+    %302 = int32_constant 255
+    %303 = int32_and %301, %302
+    %304 = int32_to_tagged %303
+    %305 = int32_constant 7
+    %306 = int32_and %3, %305
+    %307 = int32_to_tagged %306
+    jump b28.r1()
+  b28.r1:
+    %36 = load_context_slot %5, depth=0, slot=2
+    %37 = int32_constant 15
+    %38 = int32_and %3, %37
+    %39 = int32_constant 31
+    %40 = int32_and %3, %39
+    %41 = closure_is Point %36
+    br %41, construct_target'(), not_construct_target'()
+  not_construct_target':
+    %42 = int32_to_tagged %38
+    %43 = int32_to_tagged %40
+    %44 = construct_js %36, %36, %42, %43
+    %493 = oddball_constant "undefined"
+    %494 = bailout_state run#b0ef7b0d4edd@53 to resume4 (%5, %23, %3, %493, %4, %44, %299, %304, %307)
+    deopt %494
+  resume4:
+    %45 = arg tagged
+    %46 = arg tagged
+    %47 = arg int32
+    %48 = arg tagged
+    %49 = arg int32
+    %50 = arg tagged
+    %495 = arg tagged
+    %496 = arg tagged
+    %497 = arg tagged
+    %498 = empty_object
+    %499 = string_constant "x"
+    %500 = runtime_call JSDefineOwn %498, %499, %495
+    %501 = string_constant "y"
+    %502 = runtime_call JSDefineOwn %498, %501, %496
+    %503 = string_constant "z"
+    %504 = runtime_call JSDefineOwn %498, %503, %497
+    jump generic_b28_9(%45, %46, %47, %498, %50, %49)
+  construct_target':
+    %505 = oddball_constant "undefined"
+    %506 = bailout_state run#b0ef7b0d4edd@53 to resume5 (%5, %23, %3, %505, %4, %36, %38, %40, %299, %304, %307)
+    addition_guard [x,y] %36, %506
+    %62 = int32_to_tagged %38
+    %63 = int32_to_tagged %40
+    jump Point:entry.i2()
+  resume5:
+    %53 = arg tagged
+    %54 = arg tagged
+    %55 = arg int32
+    %56 = arg tagged
+    %57 = arg int32
+    %58 = arg tagged
+    %59 = arg int32
+    %60 = arg int32
+    %507 = arg tagged
+    %508 = arg tagged
+    %509 = arg tagged
+    %510 = empty_object
+    %511 = string_constant "x"
+    %512 = runtime_call JSDefineOwn %510, %511, %507
+    %513 = string_constant "y"
+    %514 = runtime_call JSDefineOwn %510, %513, %508
+    %515 = string_constant "z"
+    %516 = runtime_call JSDefineOwn %510, %515, %509
+    jump generic_b28_8(%53, %54, %55, %510, %57, %58, %59, %60)
+  Point:entry.i2:
+    jump Point:b0.i2()
+  Point:b0.i2:
+    jump construct_target'.r2()
+  construct_target'.r2:
+    jump step:entry.i3()
+  step:entry.i3:
+    jump step:b0.i3()
+  step:b0.i3:
+    %343 = named_load %23.x [1/1x1]
+    %902 = bailout_state step#47e12cd10836@0 to step:resume1.i3 (%343, %299, %304, %307, %62, %63, %36)
+    %345 = untag_int32 %343, %902
+    %349 = int32_add %345, %298
+    %350 = int32_constant 1023
+    %351 = int32_and %349, %350
+    %352 = int32_to_tagged %351
+    named_store %23, %352.x [1/1x9]
+    %353 = named_load %23.y [1/1x1]
+    %922 = bailout_state step#47e12cd10836@22 to step:resume3.i3 (%353, %299, %304, %307, %62, %63, %36)
+    %355 = untag_int32 %353, %922
+    %359 = int32_add %355, %303
+    %360 = int32_constant 1023
+    %361 = int32_and %359, %360
+    %362 = int32_to_tagged %361
+    named_store %23, %362.y [1/1x9]
+    %363 = named_load %23.x [1/1x1]
+    %942 = bailout_state step#47e12cd10836@44 to step:resume5.i3 (%363, %299, %304, %307, %62, %63, %36)
+    %365 = untag_float64 %363, %942
+    %366 = named_load %23.y [1/1x1]
+    %952 = bailout_state step#47e12cd10836@49 to step:resume6.i3 (%365, %366, %299, %304, %307, %62, %63, %36)
+    %368 = untag_float64 %366, %952
+    %369 = float64_add %365, %368
+    %370 = float64_to_tagged %369
+    jump construct_target'.r2.r3()
+  step:resume6.i3:
+    %325 = arg float64
+    %326 = arg tagged
+    %759 = arg tagged
+    %760 = arg tagged
+    %761 = arg tagged
+    %953 = arg tagged
+    %954 = arg tagged
+    %955 = arg tagged
+    %956 = new_receiver %955
+    %957 = string_constant "x"
+    %958 = runtime_call JSDefineOwn %956, %957, %953
+    %959 = string_constant "y"
+    %960 = runtime_call JSDefineOwn %956, %959, %954
+    %762 = empty_object
+    %763 = string_constant "x"
+    %764 = runtime_call JSDefineOwn %762, %763, %759
+    %765 = string_constant "y"
+    %766 = runtime_call JSDefineOwn %762, %765, %760
+    %767 = string_constant "z"
+    %768 = runtime_call JSDefineOwn %762, %767, %761
+    %371 = float64_to_tagged %325
+    jump step:generic_b0_14.i3(%371, %326, %762, %956)
+  step:resume5.i3:
+    %327 = arg tagged
+    %747 = arg tagged
+    %748 = arg tagged
+    %749 = arg tagged
+    %943 = arg tagged
+    %944 = arg tagged
+    %945 = arg tagged
+    %946 = new_receiver %945
+    %947 = string_constant "x"
+    %948 = runtime_call JSDefineOwn %946, %947, %943
+    %949 = string_constant "y"
+    %950 = runtime_call JSDefineOwn %946, %949, %944
+    %750 = empty_object
+    %751 = string_constant "x"
+    %752 = runtime_call JSDefineOwn %750, %751, %747
+    %753 = string_constant "y"
+    %754 = runtime_call JSDefineOwn %750, %753, %748
+    %755 = string_constant "z"
+    %756 = runtime_call JSDefineOwn %750, %755, %749
+    jump step:generic_b0_13.i3(%327, %750, %946)
+  step:resume3.i3:
+    %330 = arg tagged
+    %723 = arg tagged
+    %724 = arg tagged
+    %725 = arg tagged
+    %923 = arg tagged
+    %924 = arg tagged
+    %925 = arg tagged
+    %926 = new_receiver %925
+    %927 = string_constant "x"
+    %928 = runtime_call JSDefineOwn %926, %927, %923
+    %929 = string_constant "y"
+    %930 = runtime_call JSDefineOwn %926, %929, %924
+    %726 = empty_object
+    %727 = string_constant "x"
+    %728 = runtime_call JSDefineOwn %726, %727, %723
+    %729 = string_constant "y"
+    %730 = runtime_call JSDefineOwn %726, %729, %724
+    %731 = string_constant "z"
+    %732 = runtime_call JSDefineOwn %726, %731, %725
+    jump step:generic_b0_7.i3(%330, %726, %926)
+  step:resume1.i3:
+    %333 = arg tagged
+    %579 = arg tagged
+    %580 = arg tagged
+    %581 = arg tagged
+    %903 = arg tagged
+    %904 = arg tagged
+    %905 = arg tagged
+    %906 = new_receiver %905
+    %907 = string_constant "x"
+    %908 = runtime_call JSDefineOwn %906, %907, %903
+    %909 = string_constant "y"
+    %910 = runtime_call JSDefineOwn %906, %909, %904
+    %582 = empty_object
+    %583 = string_constant "x"
+    %584 = runtime_call JSDefineOwn %582, %583, %579
+    %585 = string_constant "y"
+    %586 = runtime_call JSDefineOwn %582, %585, %580
+    %587 = string_constant "z"
+    %588 = runtime_call JSDefineOwn %582, %587, %581
+    jump step:generic_b0_1.i3(%333)
+  step:generic_b0_1.i3:
+    %334 = arg tagged
+    %374 = named_load %582.x [2/2x1]
+    jump step:generic_b0_2.i3(%334, %374, %582, %906)
+  step:generic_b0_2.i3:
+    %335 = arg tagged
+    %336 = arg tagged
+    %770 = arg tagged
+    %975 = arg tagged
+    %375 = generic_binary add %335, %336
+    %376 = int32_constant 1023
+    %377 = to_float64 %375
+    %378 = float64_to_int32 %377
+    %379 = int32_and %378, %376
+    %380 = int32_to_tagged %379
+    named_store %23, %380.x [1/1x9]
+    %381 = named_load %23.y [1/1x1]
+    jump step:generic_b0_7.i3(%381, %770, %975)
+  step:generic_b0_7.i3:
+    %337 = arg tagged
+    %769 = arg tagged
+    %974 = arg tagged
+    %382 = named_load %769.y [2/2x1]
+    jump step:generic_b0_8.i3(%337, %382, %769, %974)
+  step:generic_b0_8.i3:
+    %338 = arg tagged
+    %339 = arg tagged
+    %773 = arg tagged
+    %973 = arg tagged
+    %383 = generic_binary add %338, %339
+    %384 = int32_constant 1023
+    %385 = to_float64 %383
+    %386 = float64_to_int32 %385
+    %387 = int32_and %386, %384
+    %388 = int32_to_tagged %387
+    named_store %23, %388.y [1/1x9]
+    %389 = named_load %23.x [1/1x1]
+    jump step:generic_b0_13.i3(%389, %773, %973)
+  step:generic_b0_13.i3:
+    %340 = arg tagged
+    %772 = arg tagged
+    %972 = arg tagged
+    %390 = named_load %23.y [1/1x1]
+    jump step:generic_b0_14.i3(%340, %390, %772, %972)
+  step:generic_b0_14.i3:
+    %341 = arg tagged
+    %342 = arg tagged
+    %771 = arg tagged
+    %971 = arg tagged
+    %391 = generic_binary add %341, %342
+    jump resume7(%5, %23, %3, %771, %971, %4, %391)
+  resume7:
+    %76 = arg tagged
+    %77 = arg tagged
+    %78 = arg int32
+    %79 = arg tagged
+    %80 = arg tagged
+    %81 = arg int32
+    %82 = arg tagged
+    jump generic_b28_12(%76, %77, %78, %79, %80, %81, %82)
+  construct_target'.r2.r3:
+    %529 = oddball_constant "undefined"
+    %781 = oddball_constant "undefined"
+    %782 = bailout_state run#b0ef7b0d4edd@62 to resume8 (%5, %23, %3, %529, %781, %4, %370, %299, %304, %307, %62, %63, %36)
+    %92 = untag_int32 %370, %782
+    %541 = oddball_constant "undefined"
+    %791 = oddball_constant "undefined"
+    %792 = bailout_state run#b0ef7b0d4edd@67 to resume9 (%5, %23, %3, %541, %791, %4, %92, %299, %304, %307, %62, %63, %36)
+    %101 = checked_int32_add %4, %92, checks=overflow, state=%792
+    jump step:entry.i4()
+  resume9:
+    %93 = arg tagged
+    %94 = arg tagged
+    %95 = arg int32
+    %96 = arg tagged
+    %97 = arg tagged
+    %98 = arg int32
+    %99 = arg int32
+    %543 = arg tagged
+    %544 = arg tagged
+    %545 = arg tagged
+    %793 = arg tagged
+    %794 = arg tagged
+    %795 = arg tagged
+    %796 = new_receiver %795
+    %797 = string_constant "x"
+    %798 = runtime_call JSDefineOwn %796, %797, %793
+    %799 = string_constant "y"
+    %800 = runtime_call JSDefineOwn %796, %799, %794
+    %546 = empty_object
+    %547 = string_constant "x"
+    %548 = runtime_call JSDefineOwn %546, %547, %543
+    %549 = string_constant "y"
+    %550 = runtime_call JSDefineOwn %546, %549, %544
+    %551 = string_constant "z"
+    %552 = runtime_call JSDefineOwn %546, %551, %545
+    %206 = int32_to_tagged %99
+    jump generic_b28_12(%93, %94, %95, %546, %796, %98, %206)
+  resume8:
+    %84 = arg tagged
+    %85 = arg tagged
+    %86 = arg int32
+    %87 = arg tagged
+    %88 = arg tagged
+    %89 = arg int32
+    %90 = arg tagged
+    %531 = arg tagged
+    %532 = arg tagged
+    %533 = arg tagged
+    %783 = arg tagged
+    %784 = arg tagged
+    %785 = arg tagged
+    %786 = new_receiver %785
+    %787 = string_constant "x"
+    %788 = runtime_call JSDefineOwn %786, %787, %783
+    %789 = string_constant "y"
+    %790 = runtime_call JSDefineOwn %786, %789, %784
+    %534 = empty_object
+    %535 = string_constant "x"
+    %536 = runtime_call JSDefineOwn %534, %535, %531
+    %537 = string_constant "y"
+    %538 = runtime_call JSDefineOwn %534, %537, %532
+    %539 = string_constant "z"
+    %540 = runtime_call JSDefineOwn %534, %539, %533
+    jump generic_b28_12(%84, %85, %86, %534, %786, %89, %90)
+  step:entry.i4:
+    jump step:b0.i4()
+  step:b0.i4:
+    %410 = named_load %23.x [1/1x1]
+    %822 = bailout_state step#47e12cd10836@0 to step:resume1.i4 (%410, %299, %304, %307, %62, %63, %36)
+    %412 = untag_int32 %410, %822
+    %416 = int32_add %412, %38
+    %417 = int32_constant 1023
+    %418 = int32_and %416, %417
+    %419 = int32_to_tagged %418
+    named_store %23, %419.x [1/1x9]
+    %420 = named_load %23.y [1/1x1]
+    %862 = bailout_state step#47e12cd10836@22 to step:resume3.i4 (%420, %299, %304, %307, %62, %63, %36)
+    %422 = untag_int32 %420, %862
+    %426 = int32_add %422, %40
+    %427 = int32_constant 1023
+    %428 = int32_and %426, %427
+    %429 = int32_to_tagged %428
+    named_store %23, %429.y [1/1x9]
+    %430 = named_load %23.x [1/1x1]
+    %882 = bailout_state step#47e12cd10836@44 to step:resume5.i4 (%430, %299, %304, %307, %62, %63, %36)
+    %432 = untag_float64 %430, %882
+    %433 = named_load %23.y [1/1x1]
+    %892 = bailout_state step#47e12cd10836@49 to step:resume6.i4 (%432, %433, %299, %304, %307, %62, %63, %36)
+    %435 = untag_float64 %433, %892
+    %436 = float64_add %432, %435
+    %437 = float64_to_tagged %436
+    jump construct_target'.r2.r3.r4()
+  step:resume6.i4:
+    %392 = arg float64
+    %393 = arg tagged
+    %699 = arg tagged
+    %700 = arg tagged
+    %701 = arg tagged
+    %893 = arg tagged
+    %894 = arg tagged
+    %895 = arg tagged
+    %896 = new_receiver %895
+    %897 = string_constant "x"
+    %898 = runtime_call JSDefineOwn %896, %897, %893
+    %899 = string_constant "y"
+    %900 = runtime_call JSDefineOwn %896, %899, %894
+    %702 = empty_object
+    %703 = string_constant "x"
+    %704 = runtime_call JSDefineOwn %702, %703, %699
+    %705 = string_constant "y"
+    %706 = runtime_call JSDefineOwn %702, %705, %700
+    %707 = string_constant "z"
+    %708 = runtime_call JSDefineOwn %702, %707, %701
+    %438 = float64_to_tagged %392
+    jump step:generic_b0_14.i4(%438, %393, %702, %896)
+  step:resume5.i4:
+    %394 = arg tagged
+    %687 = arg tagged
+    %688 = arg tagged
+    %689 = arg tagged
+    %883 = arg tagged
+    %884 = arg tagged
+    %885 = arg tagged
+    %886 = new_receiver %885
+    %887 = string_constant "x"
+    %888 = runtime_call JSDefineOwn %886, %887, %883
+    %889 = string_constant "y"
+    %890 = runtime_call JSDefineOwn %886, %889, %884
+    %690 = empty_object
+    %691 = string_constant "x"
+    %692 = runtime_call JSDefineOwn %690, %691, %687
+    %693 = string_constant "y"
+    %694 = runtime_call JSDefineOwn %690, %693, %688
+    %695 = string_constant "z"
+    %696 = runtime_call JSDefineOwn %690, %695, %689
+    jump step:generic_b0_13.i4(%394, %690, %886)
+  step:resume3.i4:
+    %397 = arg tagged
+    %663 = arg tagged
+    %664 = arg tagged
+    %665 = arg tagged
+    %863 = arg tagged
+    %864 = arg tagged
+    %865 = arg tagged
+    %866 = new_receiver %865
+    %867 = string_constant "x"
+    %868 = runtime_call JSDefineOwn %866, %867, %863
+    %869 = string_constant "y"
+    %870 = runtime_call JSDefineOwn %866, %869, %864
+    %666 = empty_object
+    %667 = string_constant "x"
+    %668 = runtime_call JSDefineOwn %666, %667, %663
+    %669 = string_constant "y"
+    %670 = runtime_call JSDefineOwn %666, %669, %664
+    %671 = string_constant "z"
+    %672 = runtime_call JSDefineOwn %666, %671, %665
+    jump step:generic_b0_7.i4(%397, %666, %866)
+  step:resume1.i4:
+    %400 = arg tagged
+    %639 = arg tagged
+    %640 = arg tagged
+    %641 = arg tagged
+    %823 = arg tagged
+    %824 = arg tagged
+    %825 = arg tagged
+    %826 = new_receiver %825
+    %827 = string_constant "x"
+    %828 = runtime_call JSDefineOwn %826, %827, %823
+    %829 = string_constant "y"
+    %830 = runtime_call JSDefineOwn %826, %829, %824
+    %642 = empty_object
+    %643 = string_constant "x"
+    %644 = runtime_call JSDefineOwn %642, %643, %639
+    %645 = string_constant "y"
+    %646 = runtime_call JSDefineOwn %642, %645, %640
+    %647 = string_constant "z"
+    %648 = runtime_call JSDefineOwn %642, %647, %641
+    jump step:generic_b0_1.i4(%400)
+  step:generic_b0_1.i4:
+    %401 = arg tagged
+    %441 = named_load %826.x [2/2x1]
+    jump step:generic_b0_2.i4(%401, %441, %642, %826)
+  step:generic_b0_2.i4:
+    %402 = arg tagged
+    %403 = arg tagged
+    %778 = arg tagged
+    %977 = arg tagged
+    %442 = generic_binary add %402, %403
+    %443 = int32_constant 1023
+    %444 = to_float64 %442
+    %445 = float64_to_int32 %444
+    %446 = int32_and %445, %443
+    %447 = int32_to_tagged %446
+    named_store %23, %447.x [1/1x9]
+    %448 = named_load %23.y [1/1x1]
+    jump step:generic_b0_7.i4(%448, %778, %977)
+  step:generic_b0_7.i4:
+    %404 = arg tagged
+    %777 = arg tagged
+    %976 = arg tagged
+    %449 = named_load %976.y [2/2x1]
+    jump step:generic_b0_8.i4(%404, %449, %777, %976)
+  step:generic_b0_8.i4:
+    %405 = arg tagged
+    %406 = arg tagged
+    %776 = arg tagged
+    %980 = arg tagged
+    %450 = generic_binary add %405, %406
+    %451 = int32_constant 1023
+    %452 = to_float64 %450
+    %453 = float64_to_int32 %452
+    %454 = int32_and %453, %451
+    %455 = int32_to_tagged %454
+    named_store %23, %455.y [1/1x9]
+    %456 = named_load %23.x [1/1x1]
+    jump step:generic_b0_13.i4(%456, %776, %980)
+  step:generic_b0_13.i4:
+    %407 = arg tagged
+    %775 = arg tagged
+    %979 = arg tagged
+    %457 = named_load %23.y [1/1x1]
+    jump step:generic_b0_14.i4(%407, %457, %775, %979)
+  step:generic_b0_14.i4:
+    %408 = arg tagged
+    %409 = arg tagged
+    %774 = arg tagged
+    %978 = arg tagged
+    %458 = generic_binary add %408, %409
+    jump resume10(%5, %23, %3, %774, %978, %101, %458)
+  resume10:
+    %105 = arg tagged
+    %106 = arg tagged
+    %107 = arg int32
+    %108 = arg tagged
+    %109 = arg tagged
+    %110 = arg int32
+    %111 = arg tagged
+    %214 = int32_to_tagged %110
+    jump generic_b28_16(%105, %106, %107, %108, %109, %214, %111)
+  construct_target'.r2.r3.r4:
+    %553 = oddball_constant "undefined"
+    %801 = oddball_constant "undefined"
+    %802 = bailout_state run#b0ef7b0d4edd@74 to resume11 (%5, %23, %3, %553, %801, %101, %437, %299, %304, %307, %62, %63, %36)
+    %121 = untag_int32 %437, %802
+    %122 = int32_add %101, %121
+    jump sumX:entry.i5()
+  resume11:
+    %113 = arg tagged
+    %114 = arg tagged
+    %115 = arg int32
+    %116 = arg tagged
+    %117 = arg tagged
+    %118 = arg int32
+    %119 = arg tagged
+    %555 = arg tagged
+    %556 = arg tagged
+    %557 = arg tagged
+    %803 = arg tagged
+    %804 = arg tagged
+    %805 = arg tagged
+    %806 = new_receiver %805
+    %807 = string_constant "x"
+    %808 = runtime_call JSDefineOwn %806, %807, %803
+    %809 = string_constant "y"
+    %810 = runtime_call JSDefineOwn %806, %809, %804
+    %558 = empty_object
+    %559 = string_constant "x"
+    %560 = runtime_call JSDefineOwn %558, %559, %555
+    %561 = string_constant "y"
+    %562 = runtime_call JSDefineOwn %558, %561, %556
+    %563 = string_constant "z"
+    %564 = runtime_call JSDefineOwn %558, %563, %557
+    %215 = int32_to_tagged %118
+    jump generic_b28_16(%113, %114, %115, %558, %806, %215, %119)
+  sumX:entry.i5:
+    jump sumX:b0.i5()
+  sumX:b0.i5:
+    %982 = int32_to_float64 %298
+    %983 = int32_to_float64 %303
+    %471 = float64_add %982, %983
+    %472 = float64_to_tagged %471
+    jump construct_target'.r2.r3.r4.r5()
+  construct_target'.r2.r3.r4.r5:
+    %565 = oddball_constant "undefined"
+    %811 = oddball_constant "undefined"
+    %812 = bailout_state run#b0ef7b0d4edd@86 to resume13 (%5, %23, %3, %565, %811, %122, %472, %299, %304, %307, %62, %63, %36)
+    %142 = untag_int32 %472, %812
+    %143 = int32_add %122, %142
+    jump sumX:entry.i6()
+  resume13:
+    %134 = arg tagged
+    %135 = arg tagged
+    %136 = arg int32
+    %137 = arg tagged
+    %138 = arg tagged
+    %139 = arg int32
+    %140 = arg tagged
+    %567 = arg tagged
+    %568 = arg tagged
+    %569 = arg tagged
+    %813 = arg tagged
+    %814 = arg tagged
+    %815 = arg tagged
+    %816 = new_receiver %815
+    %817 = string_constant "x"
+    %818 = runtime_call JSDefineOwn %816, %817, %813
+    %819 = string_constant "y"
+    %820 = runtime_call JSDefineOwn %816, %819, %814
+    %570 = empty_object
+    %571 = string_constant "x"
+    %572 = runtime_call JSDefineOwn %570, %571, %567
+    %573 = string_constant "y"
+    %574 = runtime_call JSDefineOwn %570, %573, %568
+    %575 = string_constant "z"
+    %576 = runtime_call JSDefineOwn %570, %575, %569
+    %224 = int32_to_tagged %139
+    jump generic_b28_20(%134, %135, %136, %570, %816, %224, %140)
+  sumX:entry.i6:
+    jump sumX:b0.i6()
+  sumX:b0.i6:
+    %984 = int32_to_float64 %38
+    %985 = int32_to_float64 %40
+    %488 = float64_add %984, %985
+    %489 = float64_to_tagged %488
+    jump construct_target'.r2.r3.r4.r5.r6()
+  construct_target'.r2.r3.r4.r5.r6:
+    %517 = oddball_constant "undefined"
+    %518 = bailout_state run#b0ef7b0d4edd@97 to resume15 (%5, %23, %3, %517, %143, %489, %299, %304, %307)
+    %161 = untag_int32 %489, %518
+    %162 = int32_add %143, %161
+    %171 = int32_add %162, %306
+    %172 = int32_constant 0
+    %173 = int32_or %171, %172
+    %174 = int32_constant 1
+    %175 = int32_add %3, %174
+    jump b21(%175, %173)
+  resume15:
+    %154 = arg tagged
+    %155 = arg tagged
+    %156 = arg int32
+    %157 = arg tagged
+    %158 = arg int32
+    %159 = arg tagged
+    %519 = arg tagged
+    %520 = arg tagged
+    %521 = arg tagged
+    %522 = empty_object
+    %523 = string_constant "x"
+    %524 = runtime_call JSDefineOwn %522, %523, %519
+    %525 = string_constant "y"
+    %526 = runtime_call JSDefineOwn %522, %525, %520
+    %527 = string_constant "z"
+    %528 = runtime_call JSDefineOwn %522, %527, %521
+    %232 = int32_to_tagged %158
+    jump generic_b28_24(%154, %155, %156, %522, %232, %159)
+  generic_b28_24:
+    %225 = arg tagged
+    %226 = arg tagged
+    %227 = arg int32
+    %228 = arg tagged
+    %229 = arg tagged
+    %230 = arg tagged
+    %274 = generic_binary add %229, %230
+    %275 = named_load %228.z [1/1x1]
+    jump generic_b28_26(%225, %226, %227, %274, %275)
+  generic_b28_26:
+    %233 = arg tagged
+    %234 = arg tagged
+    %235 = arg int32
+    %236 = arg tagged
+    %237 = arg tagged
+    %276 = generic_binary add %236, %237
+    %277 = int32_constant 0
+    %278 = to_float64 %276
+    %279 = float64_to_int32 %278
+    %280 = int32_or %279, %277
+    %281 = int32_constant 1
+    %282 = int32_add %235, %281
+    jump generic_b21(%282, %280, %233, %234)
+  generic_b21:
+    %241 = arg int32
+    %242 = arg int32
+    %243 = arg tagged
+    %244 = arg tagged
+    %283 = int32_lt %241, %a0
+    br %283, generic_b28(%241, %243, %244, %242), generic_b125(%242)
+  generic_b125:
+    %288 = arg int32
+    ret %288
+  generic_b28:
+    %284 = arg int32
+    %285 = arg tagged
+    %286 = arg tagged
+    %287 = arg int32
+    %289 = load_context_slot %285, depth=0, slot=3
+    %290 = oddball_constant "undefined"
+    %291 = call_direct make %289, %290, %284 -> tagged
+    jump generic_b28_3(%285, %286, %284, %291, %287)
+  generic_b28_3:
+    %180 = arg tagged
+    %181 = arg tagged
+    %182 = arg int32
+    %183 = arg tagged
+    %184 = arg int32
+    %250 = load_context_slot %180, depth=0, slot=2
+    %251 = int32_constant 15
+    %252 = int32_and %182, %251
+    %253 = int32_constant 31
+    %254 = int32_and %182, %253
+    jump generic_b28_8(%180, %181, %182, %183, %184, %250, %252, %254)
+  generic_b28_8:
+    %191 = arg tagged
+    %192 = arg tagged
+    %193 = arg int32
+    %194 = arg tagged
+    %195 = arg int32
+    %196 = arg tagged
+    %197 = arg int32
+    %198 = arg int32
+    %258 = int32_to_tagged %197
+    %259 = int32_to_tagged %198
+    %260 = construct_js %196, %196, %258, %259
+    jump generic_b28_9(%191, %192, %193, %194, %260, %195)
+  generic_b28_9:
+    %185 = arg tagged
+    %186 = arg tagged
+    %187 = arg int32
+    %188 = arg tagged
+    %189 = arg tagged
+    %190 = arg int32
+    %255 = load_context_slot %185, depth=0, slot=4
+    %256 = oddball_constant "undefined"
+    %257 = call_direct step %255, %256, %186, %188 -> tagged
+    jump generic_b28_12(%185, %186, %187, %188, %189, %190, %257)
+  generic_b28_12:
+    %199 = arg tagged
+    %200 = arg tagged
+    %201 = arg int32
+    %202 = arg tagged
+    %203 = arg tagged
+    %204 = arg int32
+    %205 = arg tagged
+    %261 = int32_to_tagged %204
+    %262 = generic_binary add %261, %205
+    %263 = load_context_slot %199, depth=0, slot=4
+    %264 = oddball_constant "undefined"
+    %265 = call_direct step %263, %264, %200, %203 -> tagged
+    jump generic_b28_16(%199, %200, %201, %202, %203, %262, %265)
+  generic_b28_16:
+    %207 = arg tagged
+    %208 = arg tagged
+    %209 = arg int32
+    %210 = arg tagged
+    %211 = arg tagged
+    %212 = arg tagged
+    %213 = arg tagged
+    %266 = generic_binary add %212, %213
+    %267 = load_context_slot %207, depth=0, slot=5
+    %268 = oddball_constant "undefined"
+    %269 = call_direct sumX %267, %268, %210 -> tagged
+    jump generic_b28_20(%207, %208, %209, %210, %211, %266, %269)
+  generic_b28_20:
+    %216 = arg tagged
+    %217 = arg tagged
+    %218 = arg int32
+    %219 = arg tagged
+    %220 = arg tagged
+    %221 = arg tagged
+    %222 = arg tagged
+    %270 = generic_binary add %221, %222
+    %271 = load_context_slot %216, depth=0, slot=5
+    %272 = oddball_constant "undefined"
+    %273 = call_direct sumX %271, %272, %220 -> tagged
+    jump generic_b28_24(%216, %217, %218, %219, %270, %273)
+}

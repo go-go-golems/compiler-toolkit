@@ -67,7 +67,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `job_blocks` | change of a queued job's waiting reason: `at`, `kind` (`cores`, `resource`, `host`, `budget`, `slot`, `quiet`, `none`), `why` (the scheduler's text). A change of a number in the text ("free in about 79 s" → "61 s") is not a change | at every save while it is queued; `at` is NULL for an imported job (only its last reason is known) |
 | `job_samples` | sample of a running job's process tree: `cpu_ms` (cumulative), `rss_kb`, `procs` | from the host's `usage` events (every 10 s) and its end |
 | `items` | item outcome: `outcome`, `ms`, `passed`, `failed`, `skipped`, `at` (when it arrived; NULL when imported) | as each line arrives |
-| `host_samples` | sample of a host (every 10 s): `load1/5/15`, `nproc`, `allotted` (the slots gated's running jobs were given then), `running` (how many), and from `/proc/stat` since the last sample: `busy` (the host's busy hardware threads, averaged over the 10 s), `busy_gate` (the same over the gate's CPUs), `gate_cpus` and `slots` (the sizes of the gate's CPU set and slot list); `cpu_some` (CPU pressure, the share of the last 10 s some runnable task waited), `mem_avail_kb`, `mem_total_kb`, and `charged` (the cores the running jobs were charged) (schema 2) | as it arrives |
+| `host_samples` | sample of a host (every 10 s): `load1/5/15`, `nproc`, `allotted` (the slots gated's running jobs were given then), `running` (how many), and from `/proc/stat` since the last sample: `busy` (the host's busy hardware threads, averaged over the 10 s), `busy_gate` (the same over the gate's CPUs), `gate_cpus` and `slots` (the sizes of the gate's CPU set and slot list); `cpu_some` (the host's PSI: the share of the last 10 s some runnable task waited, on any CPU), `mem_avail_kb`, `mem_total_kb`, and `charged` (the cores the running jobs were charged) (schema 2); `cpu_wait` (CTK-044, schema 4: the run-queue wait on the gate's CPUs, from `/proc/schedstat`, the mean over them of each one's share of the interval: what pauses the overcommit) | as it arrives |
 | `events` | line of the scheduler's log: `kind` (submit, done, retry, timeout, preempt, supersede, attach, audit, drain, host, …), `text` | at every save |
 | `imports` | import: its source, when, how many rows it wrote | at an import |
 
@@ -81,7 +81,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `cores` | the cores its demand declared (a suite's `jobs`) |
 | `width` | the cores it was given when it started (fewer than `cores` on a host whose capacity fell below them) |
 | `held` | the host's core slots it held (JSON), as the driver assigned them |
-| `cpus` | the CPU list it was pinned to (`taskset`), from its job directory (imported jobs) |
+| `cpus` | the CPU list it ran on (`taskset`): the gate's CPUs of its host when it floats (every host since CTK-044), from its job directory (imported jobs) |
 | `needs`, `memory_heavy`, `preemptible` | as declared |
 | `est_ms` | the scheduler's estimate: `fixedMs + perItemMs × items` |
 | `timeout_ms`, `attempt`, `confirm_of`, `after`, `replaced_by`, `preemptions`, `bad`, `stop_reason` | the scheduler's |
@@ -170,7 +170,7 @@ server restarts; the gate itself goes on.
 
 A file of a newer schema (`PRAGMA user_version`) is not written. Start the server with `--no-db` to record nothing, or
 `--db FILE` for another file. An older one is migrated when it opens: schema 2 (CTK-040) adds the columns marked so
-above and computes `cpu_p90` for every job that has samples; schema 3 (CTK-041) adds `jobs.workers`.
+above and computes `cpu_p90` for every job that has samples; schema 3 (CTK-041) adds `jobs.workers`, schema 4 (CTK-044) `host_samples.cpu_wait`.
 
 The server also reads the file once at its start: each family's last five measured jobs per host are what the scheduler
 charges (`docs/scheduler.md`, "How much of a host does a job count?"). Without a database every job is charged its

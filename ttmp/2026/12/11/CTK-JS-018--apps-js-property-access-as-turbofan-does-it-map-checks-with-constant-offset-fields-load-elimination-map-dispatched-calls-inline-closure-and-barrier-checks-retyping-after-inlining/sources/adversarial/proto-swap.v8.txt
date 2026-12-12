@@ -1,0 +1,14 @@
+# proto-swap: node 22.23.5 (V8 12.4.254.21), N = 200000
+## output
+3299997
+## compiles (trace-repl): function | compile | osr | reason
+work | - | false | hot and stable
+work | - | false | hot and stable
+A.get#6cceb65028c4 | - | false | hot and stable
+work | - | false | hot and stable
+A.get#690882eea465 | - | false | hot and stable
+## deopts (trace-repl): function | compile | type | site function | offset | bytecode | reason
+work | 3 | deopt-eager | work | 57 | Add r0, [5] | Insufficient type feedback for generic named access
+## node --trace-deopt: code marked for deoptimization by a dependency, and the deopts with their reasons
+[marking dependent code 0x… <Code TURBOFAN> (0x… <SharedFunctionInfo work>) (opt id 0) for deoptimization, reason: code dependencies]
+[bailout (kind: deopt-eager, reason: Insufficient type feedback for generic named access): begin. deoptimizing 0x… <JSFunction work (sfi = 0x…)>, 0x… <Code TURBOFAN>, opt id 2, bytecode offset 57, deopt exit 10, FP to SP delta 152, caller SP 0x…, pc 0x…]

@@ -67,7 +67,7 @@ test('overcommit: a job is charged its measured threads at its bursts, as cores 
 
 test('overcommit: CPU pressure pauses it (new jobs are charged their width) until it falls below the low mark', () => {
   const d = measured(1.7);
-  d.sched.setSignals('uu', { cpuSome: 0.25 }, d.now);
+  d.sched.setSignals('uu', { cpuWait: 0.25 }, d.now);
   assert.equal(d.sched.hosts.get('uu')!.paused, true);
   d.submit({ demands: families(3) });
   assert.deepEqual(
@@ -75,9 +75,9 @@ test('overcommit: CPU pressure pauses it (new jobs are charged their width) unti
     [2, 2],
   );
   // 15 % is between the marks: still paused
-  d.sched.setSignals('uu', { cpuSome: 0.15 }, d.now);
+  d.sched.setSignals('uu', { cpuWait: 0.15 }, d.now);
   assert.equal(d.sched.hosts.get('uu')!.paused, true);
-  d.sched.setSignals('uu', { cpuSome: 0.05 }, d.now);
+  d.sched.setSignals('uu', { cpuWait: 0.05 }, d.now);
   assert.equal(d.sched.hosts.get('uu')!.paused, false);
   // running jobs keep their charges; a job ending lets the next start at its measured charge
   d.end(d.running()[0]!);
@@ -85,10 +85,10 @@ test('overcommit: CPU pressure pauses it (new jobs are charged their width) unti
     d.running().map(j => j.charge).sort(),
     [0.94, 2],
   );
-  assert.ok(d.sched.log.some(l => /CPU pressure 25 %/.test(l.text)));
+  assert.ok(d.sched.log.some(l => /CPU wait 25 % on the gate's CPUs/.test(l.text)));
   // paused, a job measured above its width is charged what it uses, not less
   const w = measured(5.2);
-  w.sched.setSignals('uu', { cpuSome: 0.5 }, w.now);
+  w.sched.setSignals('uu', { cpuWait: 0.5 }, w.now);
   w.submit({ demands: families(1) });
   assert.equal(w.running()[0]!.charge, 2.86);
 });
@@ -108,7 +108,7 @@ test('overcommit: nothing is overcommitted on a host while a timed run is there'
 test('overcommit: memory is planned against the budget, and the free memory measured overrides the plan', () => {
   // 10 GiB, so a budget of 8; each job predicted 1.1 × 3 GiB = 3.3 GiB: two fit, the third waits for memory with cores free
   const d = measured(1.7, 3 * GiB);
-  d.sched.setSignals('uu', { cpuSome: 0, memTotalKb: 10 * GiB, memAvailKb: 9 * GiB }, d.now);
+  d.sched.setSignals('uu', { cpuWait: 0, memTotalKb: 10 * GiB, memAvailKb: 9 * GiB }, d.now);
   d.submit({ demands: families(3) });
   assert.equal(d.running().length, 2);
   const q = d.queued()[0]!;
@@ -121,14 +121,14 @@ test('overcommit: memory is planned against the budget, and the free memory meas
 
   // the plan fits, but the host has only 6 GiB free: 6 − 3.3 is under the 4 GiB kept free
   const e = measured(1.7, 3 * GiB);
-  e.sched.setSignals('uu', { cpuSome: 0, memTotalKb: 64 * GiB, memAvailKb: 6 * GiB }, e.now);
+  e.sched.setSignals('uu', { cpuWait: 0, memTotalKb: 64 * GiB, memAvailKb: 6 * GiB }, e.now);
   e.submit({ demands: families(2) });
   assert.equal(e.running().length, 1, 'the first starts: nothing else runs there');
   assert.match(e.queued()[0]!.blocked!, /6\.0 GiB free, 3\.3 GiB predicted, 4\.0 GiB kept free/);
 
   // an unmeasured job is predicted the memory a core of the budget implies, times its width (today's density)
   const u = new Driver([SMT]);
-  u.sched.setSignals('uu', { cpuSome: 0, memTotalKb: 10 * GiB }, u.now);
+  u.sched.setSignals('uu', { cpuWait: 0, memTotalKb: 10 * GiB }, u.now);
   u.submit({ demands: families(1) });
   assert.equal(u.running()[0]!.memKb, Math.round(((0.8 * 10 * GiB) / 4) * 2));
 });
@@ -203,7 +203,7 @@ const SUITE = { name: 'known', report: 'records', arch: ['x64'], expect: { k: { 
 const run = (family: string): Demand => ({ family, variant: '', arch: 'x64', items: [`${family}-1`], inputs: family, strength: 'required', cores: 2, fixedMs: 1_000, perItemMs: 1_000, timeoutMs: 60_000, run: { tool: 'tools/gate', suite: SUITE }, suite: 'known' });
 const req = (demands: Demand[]): RequestSpec => ({ requester: 'ada', task: 't', event: 'checkpoint', tree: 'T', demands, source: { head: 'abc1234', dirty: false, branch: 'b', worktree: '/w/ada' } });
 
-test('remote: the model comes from the database at the start and from ends; jobs float over the gate CPUs; load samples carry pressure and memory', async () => {
+test('remote: the model comes from the database at the start and from ends; jobs float over the gate CPUs, a shared host\'s too; load samples carry pressure and memory', async () => {
   const dbFile = join(tmp, 'remote.db');
   const seed = openDb(dbFile);
   // jobs of two cores (the model keeps figures per worker: 0.5 thread and 500,000 KiB each)
@@ -212,11 +212,12 @@ test('remote: the model comes from the database at the start and from ends; jobs
   seed.close();
   const log: string[] = [];
   // two cores of two hardware threads: three jobs measured at 1 thread are charged 0.55 core each
-  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 2, threadsPerCore: 2 }, cpus: ['0,2', '1,3'] }], state: join(tmp, 'remote'), enforce: false, lostAfterMs: 60_000, db: dbFile, log: l => log.push(l) });
+  // a shared host (bling's kind): its jobs float as uu's do (CTK-044 design §5.1)
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 2, threadsPerCore: 2 }, cpus: ['0,2', '1,3'], shared: true }], state: join(tmp, 'remote'), enforce: false, lostAfterMs: 60_000, db: dbFile, log: l => log.push(l) });
   const started: { id: string; cpus: string }[] = [];
   remote.attach('here', { send: o => void ((o as { op: string }).op === 'start' && started.push((o as { job: { id: string; cpus: string } }).job)), close: () => {} });
   remote.event('here', { ev: 'hello', jobs: [], nproc: 4 });
-  remote.event('here', { ev: 'load', load: [0, 0, 0], nproc: 4, at: Date.now(), cpuSome: 0, memTotalKb: 64 * GiB, memAvailKb: 60 * GiB });
+  remote.event('here', { ev: 'load', load: [0, 0, 0], nproc: 4, at: Date.now(), cpuWait: 0, cpuSome: 0, memTotalKb: 64 * GiB, memAvailKb: 60 * GiB });
   try {
     assert.match(log.join('\n'), /db: measured use of 3 families/);
     await remote.submit(req([run('w1'), run('w2'), run('w3')]));
@@ -237,12 +238,16 @@ test('remote: the model comes from the database at the start and from ends; jobs
     const samples = Array.from({ length: 61 }, (_, k) => [Date.now() - 60_000 + k * 1000, k * 2000, 500_000, 2]);
     remote.event('here', { ev: 'end', id: started.find(s => s.id.endsWith(j1.id) || s.id === j1.id)!.id, end: { exit: 0, signal: null, timedOut: false, ms: 60_000, usage: { cpuMs: 120_000, peakRssKb: 500_000, peakProcs: 2, samples } } });
     assert.deepEqual(remote.sched.use!('w1', '', 'here'), { threads: 1, memKb: 500_000, n: 2, workers: 1 });
-    // pressure above the high mark pauses the host's overcommit, and the sample is recorded
-    remote.event('here', { ev: 'load', load: [3, 2, 1], nproc: 4, at: Date.now(), cpuSome: 0.3, memTotalKb: 64 * GiB, memAvailKb: 59 * GiB });
+    // the host's PSI alone pauses nothing (CTK-044): it counts tasks waiting anywhere, on CPUs the gate does not use too
+    // (each sample a millisecond of its own: the database keeps one per host and time)
+    remote.event('here', { ev: 'load', load: [1, 1, 1], nproc: 4, at: Date.now() - 1, cpuWait: 0.05, cpuSome: 0.6, memTotalKb: 64 * GiB, memAvailKb: 59 * GiB });
+    assert.equal(remote.sched.hosts.get('here')!.paused, false);
+    // the run-queue wait on the gate's CPUs above the high mark pauses the host's overcommit, and the sample is recorded
+    remote.event('here', { ev: 'load', load: [3, 2, 1], nproc: 4, at: Date.now(), cpuWait: 0.3, cpuSome: 0.4, memTotalKb: 64 * GiB, memAvailKb: 59 * GiB });
     assert.equal(remote.sched.hosts.get('here')!.paused, true);
     remote.save();
-    await until('the sample written', () => query(dbFile, 'SELECT count(*) FROM host_samples WHERE cpu_some = 0.3').rows[0]![0] === 1);
-    assert.deepEqual(query(dbFile, 'SELECT mem_total_kb, charged FROM host_samples WHERE cpu_some = 0.3').rows[0], [64 * GiB, 1.1]);
+    await until('the sample written', () => query(dbFile, 'SELECT count(*) FROM host_samples WHERE cpu_wait = 0.3').rows[0]![0] === 1);
+    assert.deepEqual(query(dbFile, 'SELECT mem_total_kb, charged, cpu_some FROM host_samples WHERE cpu_wait = 0.3').rows[0], [64 * GiB, 1.1, 0.4]);
   } finally {
     await remote.close();
   }
@@ -310,4 +315,17 @@ test('the timing lock: its holder from /proc/locks, waiters left out; a real flo
   }
   await until('its release seen', () => readLockHolder(lock) === null);
   assert.equal(readLockHolder(join(tmp, 'no-such-lock')), null);
+});
+
+test("CPU wait on the gate's CPUs: /proc/schedstat's run-queue wait per CPU, the mean of each CPU's share of the interval, capped at 1 (CTK-044)", async () => {
+  const { parseSchedstat, RunWait } = await import('../src/usage.ts');
+  // bling's format (version 17): cpuN then nine numbers; the eighth is the run-queue wait in ns
+  const text = (w: number[]) => `version 17\ntimestamp 1\n${w.map((x, c) => `cpu${c} 0 0 0 0 0 0 1000 ${x} 7\ndomain0 MC 003ff 0 0 0`).join('\n')}\n`;
+  assert.deepEqual([...parseSchedstat(text([5, 6]))], [[0, 5], [1, 6]]);
+  const r = new RunWait();
+  assert.equal(r.sample({ at: 0, wait: parseSchedstat(text([0, 0, 0, 0])) }, [0, 1, 2]), null, 'the first reading has nothing to compare');
+  // over 10 s: CPU 0 waited 5 s (0.5), CPU 1 30 s of several tasks (capped at 1), CPU 2 nothing; CPU 3 is not the gate's
+  const s = r.sample({ at: 10_000, wait: parseSchedstat(text([5e9, 30e9, 0, 40e9])) }, [0, 1, 2]);
+  assert.equal(s, 0.5);
+  assert.equal(r.sample({ at: 20_000, wait: new Map() }, [0]), null, 'no schedstat');
 });

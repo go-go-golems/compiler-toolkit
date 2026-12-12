@@ -1,0 +1,6 @@
+# the adversarial programs on apps/js at 38498d7: trained at N = 2000, run at N = 20000 (native, --check)
+accessor-shadow: 129998 same output as node 
+field-generalize: 156417500 same output as node 
+map-change: 41064133 same output as node 
+proto-swap: 329997 same output as node 
+store-forward-alias: 361708000 same output as node 

@@ -12,9 +12,10 @@
 //   qjs-quickjs (fetch)  QuickJS 2026-06-04 extracted with apps/qjs's patch, into $CTK_THIRD_PARTY (apps/qjs/tools/fetch.ts)
 //   qjs-test262 (fetch)  test262 at apps/qjs/tools/test262-pin.ts's commit (the same commit and digest as CTK-JS-019's)
 //
-// Joins: qjs/corpus to `test`, `reached`: a change to apps/qjs or to what it compiles with (apps/c, packages/mid,
-// packages/backend, apps/wasm, the toolkit) selects it; qjs/corpus and test262/qjs to `checkpoint`, `own`: a change to
-// apps/qjs. `pr` takes every suite a change reaches.
+// Joins, for a change to apps/qjs itself (`own`): qjs/corpus to `test`, qjs/corpus and test262/qjs to `checkpoint`. A
+// change to the compiler it builds with (apps/c, packages/mid, packages/backend, apps/wasm, the toolkit) gets both at
+// `pr`, which takes every suite a change reaches: a spec item is a build of QuickJS, and the specializer's own tests
+// are apps/c's.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,10 +27,10 @@ import { ALL, at, NATIVE_TOOLS, NODE, WASI_LIBC } from '#gate/lib.ts';
 const WS = 'apps/qjs';
 
 /** the counts that must pass, per record key. CTK-JS-020's build diary: the corpus 37 of 56 on interp (the other 19
- * are QuickJS's own output, the same from a gcc build: tools/corpus.ts's KNOWN_GAPS), SPEC_COUNT on spec; test262
- * 17,994 of 18,229 on interp (the 235 others fail on a gcc build too) */
+ * are QuickJS's own output, the same from a gcc build: tools/corpus.ts's KNOWN_GAPS), 55 on spec (all that QuickJS
+ * compiles: maps.js is V8 natives syntax); test262 17,994 of 18,229 on interp (the 235 others fail on a gcc build too) */
 const EXPECT = {
-  corpus: { interp: at(37) },
+  corpus: { interp: at(37), spec: at(55) },
   test262: { interp: at(17994) },
 };
 
@@ -61,9 +62,10 @@ const corpus: Suite = {
   report: 'records',
   arch: ['x64', 'arm64'],
   jobs: 2,
-  upTo: 8,
-  minutes: 2,
-  timeout: 20,
+  // a spec item builds QuickJS with the program: about 35 s and 4 GB each (laptop, CTK-JS-020)
+  upTo: 6,
+  minutes: 15,
+  timeout: 90,
   workspaces: [WS],
   inputs: { own: OWN, paths: ['apps/js/corpus/*.js', 'apps/js/corpus/*.stdout'], tools: NATIVE_TOOLS },
   data: [WASI_LIBC],
@@ -107,8 +109,6 @@ export default async (g: GateConfig) => {
   g.suite(corpus);
   g.suite(test262);
 
-  g.join('test', { suites: ['qjs/corpus'], when: 'reached', strength: 'required', why: "apps/js's corpus through QuickJS on ctk-c, interpreted and specialized (CTK-JS-020)" });
-  // at checkpoint only for a change to apps/qjs itself: a change to the compiler it builds with gets the corpus at `test`
-  // and both at `pr` (plan.test.ts bounds a checkpoint to half of what pr requires for such a change)
+  g.join('test', { suites: ['qjs/corpus'], when: 'own', strength: 'required', why: "apps/js's corpus through QuickJS on ctk-c, interpreted and specialized (CTK-JS-020)" });
   g.join('checkpoint', { suites: ['qjs/corpus', 'test262/qjs'], when: 'own', strength: 'required', why: "the corpus and test262's baseline through QuickJS on ctk-c (CTK-JS-020)" });
 };

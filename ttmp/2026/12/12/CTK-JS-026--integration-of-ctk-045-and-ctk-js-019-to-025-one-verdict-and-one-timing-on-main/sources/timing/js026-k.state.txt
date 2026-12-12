@@ -1,0 +1,80 @@
+== js-arrays
+before: load 13.32 15.74 12.94; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T01:34:59-05:00
+after: load 13.38 15.71 12.95; 2026-12-12T01:35:07-05:00; 8 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.1% cpu13 0.4% cpu14 0.1% cpu28 0.0% cpu29 0.3% cpu30 0.1% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3792 MHz after
+== js-closures
+before: load 14.21 16.29 12.97; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:15-05:00
+after: load 14.11 16.23 12.97; 2026-12-12T01:34:18-05:00; 3 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% cpu25 0.0% cpu26 0.3% cpu27 0.0% cpu8 1.0% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3792 MHz after
+== js-collatz
+before: load 16.61 16.91 13.04; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:33:42-05:00
+after: load 16.08 16.80 13.02; 2026-12-12T01:33:46-05:00; 4 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% cpu25 0.0% cpu26 0.0% cpu27 0.7% cpu8 0.7% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3793 MHz after
+== js-fib
+before: load 17.08 17.01 13.03; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:33:32-05:00
+after: load 16.75 16.95 13.03; 2026-12-12T01:33:37-05:00; 5 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.2% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.2% cpu31 0.7% 
+cpu 15 clock: 3796 MHz before, 3791 MHz after
+== js-gcd
+before: load 16.61 16.91 13.04; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:33:42-05:00
+after: load 16.08 16.80 13.02; 2026-12-12T01:33:48-05:00; 6 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.2% 
+cpu 15 clock: 3796 MHz before, 3790 MHz after
+== js-loop
+before: load 17.08 17.01 13.03; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:33:32-05:00
+after: load 16.75 16.95 13.03; 2026-12-12T01:33:37-05:00; 5 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% cpu25 0.4% cpu26 0.0% cpu27 0.0% cpu8 0.6% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3793 MHz after
+== js-mandel
+before: load 15.54 16.66 13.01; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:33:53-05:00
+after: load 15.54 16.66 13.01; 2026-12-12T01:33:56-05:00; 3 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3793 MHz after
+== js-nbody
+before: load 13.29 15.82 12.93; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:49-05:00
+after: load 13.35 15.79 12.94; 2026-12-12T01:34:57-05:00; 8 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.5% cpu24 0.0% cpu25 3.4% cpu26 17.2% cpu27 0.1% cpu8 4.8% cpu9 0.5% 
+cpu 11 clock: 3796 MHz before, 3792 MHz after
+== js-numstr
+before: load 15.08 16.52 13.01; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:06-05:00
+after: load 14.21 16.29 12.97; 2026-12-12T01:34:17-05:00; 11 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3792 MHz after
+== js-primes
+before: load 15.59 16.69 13.00; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,12,13,14,15,16,17,18,19,20,21,22,23,28,29,30,31); 2026-12-12T01:33:50-05:00
+after: load 15.26 16.58 13.01; 2026-12-12T01:34:01-05:00; 11 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.3% cpu25 0.2% cpu26 0.2% cpu27 0.0% cpu8 1.0% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3790 MHz after
+== js-props
+before: load 13.65 16.06 12.95; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:32-05:00
+after: load 13.35 15.79 12.94; 2026-12-12T01:34:55-05:00; 23 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.2% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3786 MHz after
+== js-sched
+before: load 13.20 15.93 12.92; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:35-05:00
+after: load 13.32 15.86 12.93; 2026-12-12T01:34:45-05:00; 10 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% cpu25 0.1% cpu26 0.1% cpu27 0.3% cpu8 0.0% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3793 MHz after
+== js-series
+before: load 15.26 16.58 13.01; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:33:59-05:00
+after: load 15.26 16.58 13.01; 2026-12-12T01:34:02-05:00; 3 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3794 MHz after
+== js-strbuild
+before: load 15.08 16.52 13.01; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:06-05:00
+after: load 14.75 16.43 13.00; 2026-12-12T01:34:10-05:00; 5 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% cpu25 0.0% cpu26 0.0% cpu27 0.2% cpu8 0.8% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3790 MHz after
+== js-strsearch
+before: load 13.70 16.11 12.95; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-12T01:34:24-05:00
+after: load 13.65 16.06 12.95; 2026-12-12T01:34:29-05:00; 5 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 0.0% cpu24 0.0% cpu25 0.0% cpu26 0.0% cpu27 0.0% cpu8 1.3% cpu9 0.0% 
+cpu 11 clock: 3796 MHz before, 3792 MHz after
+== js-trycatch
+before: load 14.11 16.23 12.97; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T01:34:21-05:00
+after: load 13.65 16.06 12.95; 2026-12-12T01:34:28-05:00; 7 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.5% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3793 MHz after

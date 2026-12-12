@@ -37,3 +37,20 @@ The user: "if we're going to merge it all together, we can test al the way once 
 - The GC stress tests' per-program limit went from 10 to 20 minutes (strfast.js timed out once in r4450).
 - Verdict request: r4567, `gate -- integrate --base 08bafb2 --parts …`, tree b532dc3079c1, the same tree as main after #83.
 - Timing: `js026-k` (kernels) and `js026-p` (programs), builds node, ours-pgo, ours-pgo-wasm, 3 rounds. Baseline: CTK-JS-018's js018i-after-k/-p, separate runs on main before these tickets.
+
+## Step 2: the combined timing
+
+r4659 (kernels) and r4681 (programs) passed, all checksums correct. Data in `sources/timing/`. Compared with CTK-JS-018's js018i-after-k/-p, separate runs on main before these tickets. js/startup is left out of the means.
+
+| Geomean | time against the earlier main | ratio to node before | after |
+|---|---:|---:|---:|
+| 10 programs, ours-pgo | 0.721 | 4.81 | 3.63 |
+| 16 kernels, ours-pgo | 0.851 | 1.03 | 0.87 |
+| 10 programs, ours-pgo-wasm | 0.703 | 9.32 | 6.86 |
+| 16 kernels, ours-pgo-wasm | 0.972 | 1.52 | 1.46 |
+
+Node's own program times were 4.6% lower in this run (acorn-parse 14.6%), so part of the programs' change in milliseconds may be the machine.
+
+- **crypto** is back at 440 ms (447 before #81, 518 with it), and its Wasm build at 2,000 ms (2,157 and 2,862).
+- **Slower:** sched on Wasm +23.1% (1,302 to 1,603 ms), closures native +8.8% (125 to 137 ms), mandel on Wasm +8.7%, arrays +3.0% native and +5.1% Wasm. Causes not looked at.
+- **props on Wasm** did not gain from CTK-JS-022 (6,309 to 6,056 ms, 19 times node), while native went from 3,739 to 549 ms. Not looked at.

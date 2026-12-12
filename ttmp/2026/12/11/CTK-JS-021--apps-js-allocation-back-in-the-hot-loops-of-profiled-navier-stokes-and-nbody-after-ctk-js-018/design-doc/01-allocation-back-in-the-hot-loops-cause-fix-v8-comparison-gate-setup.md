@@ -314,7 +314,11 @@ What happened: the first request, r4370, was cancelled after 47 minutes with 668
 none from the fix. `typecheck/apps/js` caught a type error in the new test (node's type stripping does not check
 types), and `generic-coverage-{1,2,3}` (checks off and on) caught the per-share function counts that a new corpus
 program changes (`test/generic.ts` `COVERAGE`, `COVERAGE_SHARES`: 514 → 520 functions, int32 and generic unchanged).
-Both fixed in one commit; the same narrowed request was resubmitted as r4505. The lesson for the testing budget: after
+Both fixed in one commit; the same narrowed request was resubmitted as r4505. r4505 was then cancelled unfinished on
+the coordinator's instruction, with 804 of its 927 items passed, none failed, and 123 not run, all of them
+`test/apps/js` on x86-64. **So this branch has no passing gate verdict of its own:** the user wants all open tickets
+merged together and tested once, and the final verdict is that integration run's. GitHub Actions passed on 2f9c6a3
+(`test`, `gb-firmware`); the commits after it change only `ttmp/`. The lesson for the testing budget: after
 adding a corpus program, one gate `test` is cheaper than guessing locally which pinned counts it moves.
 
 ### 5.3 Timing

@@ -331,3 +331,25 @@ crypto that the design doc had argued would not matter; the doc is corrected.
 - Measure sending double arrays at untrained *load* sites to a cold runtime call (not a bailout), stores staying inline,
   on crypto, acorn-parse and navier-stokes together (design doc §8).
 
+## Step 11: r4505 cancelled unfinished; the verdict moves to the integration run
+
+The user wants all open tickets merged together and tested once on the combined result, so the coordinator asked for this
+branch's checkpoint to be cancelled. It was still active when I checked (the gate accepts a cancel only from the
+worktree that sent the request), so I cancelled it from here. No new checkpoint is sent.
+
+### What I did
+- `npm run gate -- cancel r4505`, then `status r4505`:
+
+```
+CANCELLED after 97.2 min  checkpoint ctk-js-021/alloc-regression on 68b7ae620eab7f06 (r4505)
+  386 items run, 418 already proven, 123 not run (cancelled); about 33.5 min of job time not spent
+```
+
+- The ledger just before: "927 required items: 804 passed, 0 known failures (suites that allow them), 123 pending", all
+  123 of them `test/apps/js @x64`. Everything else asked for had passed on both architectures, `test/apps/js @arm64`
+  (which failed in r4370) and the type-checks included.
+- GitHub Actions on 2f9c6a3: `test` pass (1h20m36s), `gb-firmware` pass.
+
+### What warrants a second pair of eyes
+- This branch has no passing verdict of its own. The integration run should include `test/apps/js` on x86-64.
+

@@ -538,6 +538,7 @@ const pointers = tk
  */
 export const MID_ONLY_OPS: ReadonlySet<string> = new Set([
   'ptr.add', 'ptr.fromint', 'ptr.toint', 'global.addr', 'func.addr', 'frame.enter', 'stack.slot', 'frame.leave',
+  'spec.key', 'spec.const', 'spec.private', 'refine',
   ...OVERFLOW_OPS,
   ...MULH_OPS,
 ]);
@@ -733,6 +734,18 @@ export const Mid = tk
     eval: ([p], { end }, ctx: MidRuntime) => ((p >>> 0) + end <= ctx.mem0().size ? 1 : 0),
     format: (v: AnyValue) => `mem.inbounds ${v.args[0].ref}, end=${v.attrs.end}`,
   })
+  // The specializer's markers (spec/specialize.ts; design CTK-045 §0.1): what an annotated interpreter declares to
+  // `specializeMid`. spec.key(x): one specialized copy of the code that follows per value of x; spec.const(p, n): the
+  // n bytes at p do not change from here on; spec.private(p, n): the n bytes at p are reached only through p. They
+  // evaluate to nothing, and `specializeMid` removes them from every function; until then their effect keeps every
+  // pass from removing or moving them.
+  .op('spec.key', { args: 1, effect: 'write', result: false, eval: () => undefined })
+  .op('spec.const', { args: 2, effect: 'write', result: false, eval: () => undefined })
+  .op('spec.private', { args: 2, effect: 'write', result: false, eval: () => undefined })
+  // refine(x): x, under a name of its own, so that facts true only where it stands can attach to it (values.ts,
+  // VALUE_FACTS). The effect `trap` keeps it in place (licm moves no op with an effect) and lets gvn merge two refines
+  // of one value (which only drops facts); simplify erases one nothing uses, legalizeMid replaces it by x.
+  .op('refine', { args: 1, effect: 'trap', type: (v: AnyValue) => v.args[0].type, eval: ([x]) => x })
   .op('unreachable', {
     terminator: true,
     control: () => {

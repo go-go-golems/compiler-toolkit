@@ -6,6 +6,7 @@
 //                `func.addr`, frames), facts, `mem.check`/`mem.checks`/`mem.inbounds`, block parameter types,
 //                `ModuleMeta`
 //   facts.ts     what facts mean: POISON, `UBError`, the checks, `ParamFacts`
+//   values.ts    facts keyed to SSA values: VALUE_FACTS, `rangeOf`, the folds they decide, `assertFacts` (CTK-045)
 //   verify.ts    `verifyMid`: types, frames and facts (beside tk.std.verifySSA)
 //   numeric.ts   the scalar semantics (the eval tables), `Trap`
 //   simd.ts      the v128 semantics
@@ -20,6 +21,7 @@
 //   opt/         ranges (unsigned, signed), unroll, checks (the bounds-check optimization), clone (loop versioning),
 //                vectorize, inline, retdup (tail duplication of return blocks), divide (division by a constant: the
 //                magic numbers simplify multiplies by)
+//   spec/        specializeMid: an annotated interpreter specialized on constant bytecode at its calls (CTK-045)
 //   instrument/  profile: `profileMid`, counters of calls, blocks and time in the program's own memory (-fprofile),
 //                `readProfile` of them (CTK-028)
 //
@@ -32,6 +34,7 @@ export * from './opcodes.ts';
 export * from './module.ts';
 export * from './runtime.ts';
 export * from './facts.ts';
+export * from './values.ts';
 export * from './verify.ts';
 export * from './ssa.ts';
 export * from './serial.ts';
@@ -57,3 +60,5 @@ export * from './opt/idiom.ts';
 export * from './opt/dead.ts';
 export * from './opt/gcroots.ts';
 export * from './instrument/profile.ts';
+export * from './spec/specialize.ts';
+export * from './spec/check.ts';

@@ -24,6 +24,9 @@
 //   the CFG     blocks nothing reaches go, a jump to a block only it reaches merges the two, edges skip blocks that
 //               only forward a jump, block parameters every edge gives the same value go, and so do dead ones;
 //   dce         pure values nothing uses; frame slots only written (their stores go too).
+//   value facts comparisons and overflow tests that the ranges of values with facts (values.ts) decide, and
+//               `extend_s(wrap(r))` as r where r's range fits an i32; only where a fact was read, each fold reported to
+//               OptOptions.onFact; a `refine` of a constant is the constant, one nothing reads goes (CTK-045).
 //
 // Facts. A value a rule makes carries a fact only where the rule shows that it holds (x - c as x + (-c) keeps `nsw`
 // for c ≠ MIN; a power-of-two multiplication keeps its facts as a shift); otherwise the new value has none, which is
@@ -35,6 +38,7 @@ import { BINARY, UNARY } from '../numeric.ts';
 import { POISON } from '../facts.ts';
 import { LOADS, STORES } from '../opcodes.ts';
 import { V128_ACCESS_KINDS } from '../ir.ts';
+import { VALUE_FACTS, decideByFacts, extendOfWrapByFacts } from '../values.ts';
 import { divideByConstant } from './divide.ts';
 import { attrsOf, constValue, dce, deadSlots, edgesOf, i32Of, intConst, intOf, isConst, jumpAlong, makeConst, removeRedundantParams, simplifyCfg } from './util.ts';
 import type { AnyBlock, AnyFn, OptOptions, V } from './util.ts';
@@ -85,6 +89,27 @@ function fold(v: V): V | null {
   }
   if (r === POISON) return null;
   return makeConst(v.fn.builder(v) as unknown as AnyBuilder, v.type as string, r);
+}
+
+// ------------------------------------------------------------------ value facts (values.ts)
+
+/**
+ * a comparison or overflow test the value facts decide, as a constant; `extend_s(wrap(r))` as r when r's range fits
+ * an i32 — only where a fact was read (a range from constants and ops alone is left to the other rules), each use
+ * reported to OptOptions.onFact
+ */
+function byFacts(v: V): V | null {
+  const used = new Set<V>();
+  const r = extendOfWrapByFacts(v, used);
+  if (r && used.size) {
+    onFact?.(v, [...used]);
+    return r;
+  }
+  used.clear();
+  const d = decideByFacts(v, used);
+  if (d === null || !used.size) return null;
+  onFact?.(v, [...used]);
+  return (v.fn.builder(v) as unknown as AnyBuilder)['i32.const'](d);
 }
 
 // ------------------------------------------------------------------ rotates
@@ -205,9 +230,19 @@ function rewrite(v: V): V | null | true {
   if (NUMERIC.has(k)) {
     const f = fold(v);
     if (f) return f;
+    if (valueFacts) {
+      const r = byFacts(v);
+      if (r) return r;
+    }
     return arith(v);
   }
   switch (k) {
+    case 'refine':
+      // a fact about a constant says nothing the constant does not
+      return isConst(v.args[0] as V) ? (v.args[0] as V) : null;
+    case 'i32.add_overflow':
+    case 'i32.sub_overflow':
+      return valueFacts ? byFacts(v) : null;
     case 'select': {
       const [a, b, c] = v.args as V[];
       if (a === b) return a;
@@ -610,14 +645,18 @@ function sweep(fn: AnyFn): boolean {
   return changed;
 }
 
-/** OptOptions.lowestObject and .memoryUB of the function being simplified */
+/** OptOptions.lowestObject, .memoryUB and .onFact of the function being simplified, and whether it has value facts */
 let lowestObject = 0;
 let memoryUB = false;
+let onFact: OptOptions['onFact'];
+let valueFacts = false;
 
 /** simplify one function until nothing changes; whether anything did */
 export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
   lowestObject = opts.lowestObject ?? 0;
   memoryUB = !!opts.memoryUB;
+  onFact = opts.onFact;
+  valueFacts = (fn.values() as V[]).some(v => VALUE_FACTS.has(v));
   let any = false;
   for (let round = 0; round < 20; round++) {
     let changed = false;

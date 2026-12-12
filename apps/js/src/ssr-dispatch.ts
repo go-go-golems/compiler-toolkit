@@ -13,15 +13,32 @@ const Dispatch = tk.ir('literal-dispatch').use(tk.frag.cfg)
 type Edge = { block: Block<any>; args: AnyValue[] };
 type Arm = { test: AnyValue; literal: string; hit: Edge };
 
+// A protected comparison's boolean is tested only after the exception check.
+// This continuation must carry no work or incoming state of its own.
+function normalTest(end: AnyValue, test: AnyValue): AnyValue | undefined {
+  if (end.kind === 'br') return end.own[0] === test ? end : undefined;
+  if (end.kind !== 'catch_branch') return;
+  const normal = end.edges[1] as Edge;
+  const term = normal.block.terminator as AnyValue;
+  if (normal.args.length || normal.block.preds.length !== 1 || normal.block.values().length !== 1 ||
+      term?.kind !== 'br' || term.own[0] !== test) return;
+  return term;
+}
+
 // No side entries or external uses may survive when we bypass a block.
-// The first block still executes, including the original internalization guard.
 function chain(head: AnyValue, generic = false): { arms: Arm[]; miss: Edge; subject: AnyValue } | undefined {
   const first = head.own[0];
   const kind = generic ? 'generic_compare' : 'string_identity';
   if (first.kind !== kind || (!generic && first.arg(0).kind !== 'check_internalized_string')) return;
-  // Split immediately before the comparison. Nothing between it and its branch may be skipped.
-  if (generic && (first.block !== head.block || first.uses.length !== 1 ||
-      head.block!.values().slice(-2)[0] !== first)) return;
+  if (generic) {
+    const block = first.block!;
+    const values = block.values() as AnyValue[];
+    const end = block.terminator as AnyValue;
+    if (first.uses.length !== 1 || values[values.length - 2] !== first || normalTest(end, first) !== head) return;
+    // Moving a catch_branch away from a prior throwing effect would lose its
+    // handler. The translator already terminates each such effect separately.
+    if (end.kind === 'catch_branch' && values.slice(0, -2).some(v => v.spec.effect)) return;
+  }
   const subject = first.arg(0);
   const arms: Arm[] = [];
   const seen = new Set<string>();
@@ -37,22 +54,21 @@ function chain(head: AnyValue, generic = false): { arms: Arm[]; miss: Edge; subj
     arms.push({ test, literal, hit });
     const next = miss.block;
     const values = next.values() as AnyValue[];
-    if (next.preds.length !== 1 || next === head.block || values.length !== 3 ||
+    const branch = values.length === 3 && (generic || values[2].kind === 'br') ? normalTest(values[2], values[1]) : undefined;
+    if (!branch || next.preds.length !== 1 || next === first.block ||
         values[0].kind !== 'string_constant' || values[0].uses.length !== 1 ||
         values[1].kind !== kind || values[1].arg(1) !== values[0] ||
-        values[1].arg(0) !== subject || values[1].uses.length !== 1 ||
-        values[2].kind !== 'br' || values[2].own[0] !== values[1]) {
+        values[1].arg(0) !== subject || values[1].uses.length !== 1) {
       // A local guard must be shared by at least two comparisons.
       if (generic) return arms.length > 1 ? { arms, miss, subject } : undefined;
       // Balanced partitions need ceil(log2(n)) decisions plus leaf equality.
       return Math.ceil(Math.log2(arms.length)) + 1 < arms.length ? { arms, miss, subject } : undefined;
     }
-    term = values[2];
+    term = branch;
   }
 }
 
-// Functions excluded from speculative typing still have pure chains outside their
-// protected blocks. Preserve the old chain as the returning, content-based fallback.
+// Strict equality of already evaluated operands cannot invoke JavaScript. Preserve the old chain as the returning, content-based fallback.
 export function guardLiteralChains(tjs: ModuleOf<TjsIR>): number {
   let selected = 0;
   for (const f of tjs.fns) {
@@ -64,10 +80,13 @@ export function guardLiteralChains(tjs: ModuleOf<TjsIR>): number {
       if (!group) continue;
       const { arms, miss, subject } = group;
       const first = arms[0].test;
-      const home = head.block!;
+      const home = first.block!;
+      const end = home.terminator!;
       const slow = f.addBlock(home.name + '.content', { after: home });
       first.moveTo(slow);
-      head.moveTo(slow);
+      // Preserve both successor argument lists. If protected, the normal
+      // continuation still owns the original boolean branch.
+      end.moveTo(slow);
       const b = f.builder(home) as AnyBuilder;
       const fast = arms.map(({ test }) => f.addBlock('literal' + test.id, { before: slow }));
       b.origin(first);

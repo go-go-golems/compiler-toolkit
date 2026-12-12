@@ -145,3 +145,51 @@ Start at design-doc/01 and its evidence from CTK-046.
 **Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
 
 **Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
+
+## Step 3 — Keep exception transfer with the original comparison
+
+JS-040 commit `95fa49b` introduced a local branch. I used the same mechanism for a protected test with a separate boolean continuation, after checking the exact graph emitted by the translator.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+`batch node --conditions=ctk-source "$H/scripts/01-protected.ts" > "$H/sources/protected.txt"` showed the comparison, its catch terminator and the one-operation normal successor. I added normalTest and moved the actual terminator with its test.
+
+### Why
+
+A preceding protected getter already has a terminator. Splitting a second time inside that getter would risk losing the handler. The accepted shape proves it is safe to start after the normal edge instead.
+
+### What worked
+
+`batch bash "$J/scripts/02-test.sh" apps/js/test/guarded-strings.test.ts` passed both native Node differentials with toolkit checks. The two programs took 44.1 and 41.6 seconds on this run, so I combined their source into one program for subsequent checks.
+
+### What didn't work
+
+No failed protected checks. A scratch directory lookup `ls -l "$J"/scripts/work/ctk-costs*/` reported `no matches found` after the collector removed its working files as designed.
+
+### What I learned
+
+Normal edges have no arguments in this shape. Exceptional edges and their arguments can remain untouched. Strict equality on evaluated values permits the fast path to omit a throwing call.
+
+### What was tricky to build
+
+The branch consuming the predicate can be in a different block. Require that continuation to be private and empty apart from its branch. Reject prior effects sharing a protected terminator.
+
+### What warrants a second pair of eyes
+
+Review state at the two getter exits, the noncanonical subject and a finally that supersedes either result.
+
+### What should be done in the future
+
+Recheck the consolidated fixture at integration. No broader change to inlining or numeric narrowing.
+
+### Code review instructions
+
+Read sources/protected.txt with normalTest and guardLiteralChains. Both are application functions.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

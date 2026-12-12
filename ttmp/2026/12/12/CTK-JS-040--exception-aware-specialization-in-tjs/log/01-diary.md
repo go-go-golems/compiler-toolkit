@@ -145,3 +145,51 @@ Start at design-doc/01 and its evidence from CTK-046.
 **Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
 
 **Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
+
+## Step 3 — Implement the returning guard and attribute the baseline
+
+At `6127b1f` I had the shape and the first evidence. I implemented a local switch guard as a TJS terminator. The selected fast path still performs equality in source order. The old test and its branch move to the miss path.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+Added the opt-in strings experiment beside dispatch, shared the canonical map test with ordinary bailout lowering and reused the native-costs collector with the total and file size from that same build. Wrote a native differential and the site comparison driver.
+
+### Why
+
+A single local guard can avoid repeated generic calls without new frame reconstruction. A separate experiment keeps the previous combined policy available for measurement.
+
+### What worked
+
+`batch bash "$J/scripts/02-test.sh" apps/js/test/guarded-strings.test.ts` passed one checked native test including the getter and effectful case. `batch bash "$J/scripts/03-count.sh" combined` recorded 377,308,463 instructions and 208,764 calls at 21 sites, verified against Node.
+
+### What didn't work
+
+`batch node_modules/.bin/tsc -p apps/js/tsconfig.json` reported TS2345 for `"catch_branch"` and TS2339 for `string_identity` and `string_constant`. Dynamically registered TJS members are missing in the static builder type. Switched to AnyBuilder and filtered AnyValue lists. `rg -n 'compileToSo\(' apps/wasm/src/native.ts` found no such file. Used the package entry. The first diary generation call had a quoting error, `SyntaxError: missing ) after argument list`, before any shell command ran.
+
+### What I learned
+
+The collector can report process Ir and labelled binary bytes without running Callgrind twice. The saved CTK-JS-035 instructions came from an unlabelled build.
+
+### What was tricky to build
+
+Preserve the branch and all effects before the head. Checking both canonical layouts is only safe after excluding immediate values.
+
+### What warrants a second pair of eyes
+
+Confirm all 21 original calls are still present for fallback in the final build. Check TJS types at integration.
+
+### What should be done in the future
+
+Exercise protected comparisons in CTK-048 and count the finished policy once.
+
+### Code review instructions
+
+Start with guardLiteralChains and the guarded-strings differential. See scripts/03-count.ts for the per-site join.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

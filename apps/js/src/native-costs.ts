@@ -43,7 +43,7 @@ export function callCosts(profile: string, so: string): Map<number, Cost> {
   return costs;
 }
 
-export function nativeCalls(p: WholeProgram, expected: string, siteOf: (v: AnyValue) => string | null): Map<string, StageOp[]> {
+export function nativeCalls(p: WholeProgram, expected: string, siteOf: (v: AnyValue) => string | null): { calls: Map<string, StageOp[]>; bytes: number; instructions: number } {
   if (process.platform !== 'linux' || process.arch !== 'x64') throw new Error('native costs require Linux x86-64');
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'ctk-costs-'));
   try {
@@ -51,11 +51,15 @@ export function nativeCalls(p: WholeProgram, expected: string, siteOf: (v: AnyVa
     const so = join(dir, 'program.so'), cg = join(dir, 'calls.cg');
     const sites = new Map<string, AnyValue>();
     compileToSo({ module: p.shell, ir: p.ir.clone() }, so, dir, { x64CallSites: sites });
-    const binary = createHash('sha256').update(readFileSync(so)).digest('hex');
+    const code = readFileSync(so);
+    const binary = createHash('sha256').update(code).digest('hex');
     const stdout = execFileSync('valgrind', ['--tool=callgrind', '--dump-instr=yes', '--dump-line=no', '--compress-pos=no',
       '--compress-strings=no', '--callgrind-out-file=' + cg, host, so, 'program'], { encoding: 'utf8' });
     if (stdout !== expected) throw new Error('native output differs from Node');
-    const costs = callCosts(readFileSync(cg, 'utf8'), so);
+    const profile = readFileSync(cg, 'utf8');
+    const costs = callCosts(profile, so);
+    const summary = /^summary: (\d+)$/m.exec(profile);
+    if (!summary) throw new Error('missing Callgrind instruction total');
     const symbols = execFileSync('nm', ['--defined-only', so], { encoding: 'utf8', maxBuffer: 16 << 20 });
     const addresses = new Map<string, number>();
     for (const m of symbols.matchAll(/^([\da-f]+) t (__ctkw_pc\d+)$/gm)) addresses.set(m[2], parseInt(m[1], 16));
@@ -76,7 +80,7 @@ export function nativeCalls(p: WholeProgram, expected: string, siteOf: (v: AnyVa
         label: `${pc} ${caller} call ${target} (${calls} calls, ${inclusiveIr} inclusive Ir)` });
       groups.set(fn, ops);
     }
-    return groups;
+    return { calls: groups, bytes: code.length, instructions: Number(summary[1]) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

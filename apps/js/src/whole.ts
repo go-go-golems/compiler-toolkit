@@ -42,7 +42,7 @@ import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing, widenInt32 } from './narrow.ts';
 import { selectIndexed } from './ssr-indexed.ts';
 import { selectOutput } from './ssr-output.ts';
-import { emitDispatch } from './ssr-dispatch.ts';
+import { emitDispatch, guardLiteralChains } from './ssr-dispatch.ts';
 import { selectProps } from './ssr-props.ts';
 import { selectScan } from './ssr-scan.ts';
 import { selectTjsEnumeration } from './ssr-tjs.ts';
@@ -1240,7 +1240,7 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
 export type ForcedBailouts = 'all' | { seed: number };
 
-export type SsrExperiment = 'indexed' | 'props' | 'dispatch' | 'output' | 'scan';
+export type SsrExperiment = 'indexed' | 'props' | 'strings' | 'dispatch' | 'output' | 'scan';
 
 export interface WholeOptions {
   /** CTK-JS-030 experiments. Absent by default. */
@@ -1314,6 +1314,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
   const selections: Partial<Record<SsrExperiment, number>> = {};
+  if (opts.ssrExperiments?.includes('strings')) selections.strings = guardLiteralChains(tjs);
   if (opts.ssrExperiments?.includes('dispatch')) selections.dispatch = 0;
   if (opts.ssrExperiments?.includes('props')) selections.props = selectProps(tjs);
   if (opts.ssrExperiments?.includes('indexed')) selections.indexed = selectIndexed(tjs);
@@ -1689,6 +1690,11 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     return rt.taggedConst(w.image.number(x));
   };
   const eq = (x: V, t: V): V => rt.compareTagged('eq', x, t);
+  // Only use after ruling out a Smi. Both string encodings have canonical maps.
+  const canonical = (x: V): V => {
+    const map = rt.loadMap(x);
+    return b['i32.or'](eq(map, rt.root('InternalizedOneByteString')), eq(map, rt.root('InternalizedTwoByteString')));
+  };
   const IS: Record<string, (x: V) => V> = {
     null: x => eq(x, rt.oddball('null')),
     undefined: x => eq(x, rt.oddball('undefined')),
@@ -1754,11 +1760,14 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const x = a(0);
         const state = v.args[1] as V;
         bailIf(rt.isSmi(x), state);
-        const map = rt.loadMap(x);
-        const one = rt.compareTagged('eq', map, rt.root('InternalizedOneByteString'));
-        const two = rt.compareTagged('eq', map, rt.root('InternalizedTwoByteString'));
-        bailIf(b['i32.eqz'](b['i32.or'](one, two)), state, false);
+        bailIf(b['i32.eqz'](canonical(x)), state, false);
         r = x;
+      }
+      else if (k === 'branch_internalized') {
+        const heap = b.block(`string${++conts}`);
+        b.br(rt.isSmi(a(0)), edge(v.edges[1]), heap.to());
+        b.at(heap);
+        b.br(canonical(a(0)), edge(v.edges[0]), edge(v.edges[1]));
       }
       else if (k === 'string_identity') r = rt.compareTagged('eq', a(0), a(1));
       else if (k === 'generic_compare') r = builtin(COMPARE_BUILTIN[v.attrs.operator], a(0), a(1));

@@ -1,7 +1,8 @@
 // CTK-JS-037. Extract a chain of guarded, pure equality tests. The local
 // graph names literal identities and original exits. It never owns a frame.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyValue, Block } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { TjsIR } from './tjs.ts';
 import type { Rt } from './rtq/lib.ts';
 import type { Image } from './image.ts';
 
@@ -14,16 +15,20 @@ type Arm = { test: AnyValue; literal: string; hit: Edge };
 
 // No side entries or external uses may survive when we bypass a block.
 // The first block still executes, including the original internalization guard.
-function chain(head: AnyValue): { arms: Arm[]; miss: Edge; subject: AnyValue } | undefined {
+function chain(head: AnyValue, generic = false): { arms: Arm[]; miss: Edge; subject: AnyValue } | undefined {
   const first = head.own[0];
-  if (first.kind !== 'string_identity' || first.arg(0).kind !== 'check_internalized_string') return;
+  const kind = generic ? 'generic_compare' : 'string_identity';
+  if (first.kind !== kind || (!generic && first.arg(0).kind !== 'check_internalized_string')) return;
+  // Split immediately before the comparison. Nothing between it and its branch may be skipped.
+  if (generic && (first.block !== head.block || first.uses.length !== 1 ||
+      head.block!.values().slice(-2)[0] !== first)) return;
   const subject = first.arg(0);
   const arms: Arm[] = [];
   const seen = new Set<string>();
   let term = head;
   for (;;) {
     const test = term.own[0];
-    if (test.kind !== 'string_identity' || test.arg(0) !== subject || test.arg(1).kind !== 'string_constant') return;
+    if (test.kind !== kind || (generic && test.attrs.operator !== 'strict_eq') || test.arg(0) !== subject || test.arg(1).kind !== 'string_constant') return;
     const literal = test.arg(1).attrs.value as string;
     if (seen.has(literal)) return;
     seen.add(literal);
@@ -34,14 +39,52 @@ function chain(head: AnyValue): { arms: Arm[]; miss: Edge; subject: AnyValue } |
     const values = next.values() as AnyValue[];
     if (next.preds.length !== 1 || next === head.block || values.length !== 3 ||
         values[0].kind !== 'string_constant' || values[0].uses.length !== 1 ||
-        values[1].kind !== 'string_identity' || values[1].arg(1) !== values[0] ||
+        values[1].kind !== kind || values[1].arg(1) !== values[0] ||
         values[1].arg(0) !== subject || values[1].uses.length !== 1 ||
         values[2].kind !== 'br' || values[2].own[0] !== values[1]) {
+      // A local guard must be shared by at least two comparisons.
+      if (generic) return arms.length > 1 ? { arms, miss, subject } : undefined;
       // Balanced partitions need ceil(log2(n)) decisions plus leaf equality.
       return Math.ceil(Math.log2(arms.length)) + 1 < arms.length ? { arms, miss, subject } : undefined;
     }
     term = values[2];
   }
+}
+
+// Functions excluded from speculative typing still have pure chains outside their
+// protected blocks. Preserve the old chain as the returning, content-based fallback.
+export function guardLiteralChains(tjs: ModuleOf<TjsIR>): number {
+  let selected = 0;
+  for (const f of tjs.fns) {
+    if (!(f.values() as AnyValue[]).some(v => v.kind === 'catch_branch')) continue;
+    const covered = new Set<AnyValue>();
+    for (const head of f.values('br') as AnyValue[]) {
+      if (covered.has(head.own[0])) continue;
+      const group = chain(head, true);
+      if (!group) continue;
+      const { arms, miss, subject } = group;
+      const first = arms[0].test;
+      const home = head.block!;
+      const slow = f.addBlock(home.name + '.content', { after: home });
+      first.moveTo(slow);
+      head.moveTo(slow);
+      const b = f.builder(home) as AnyBuilder;
+      const fast = arms.map(({ test }) => f.addBlock('literal' + test.id, { before: slow }));
+      b.origin(first);
+      if (first.loc) b.loc(first.loc.where, first.loc.text);
+      b.branch('branch_internalized', [subject], [fast[0].to(), slow.to()]);
+      for (const [i, { test, literal, hit }] of arms.entries()) {
+        covered.add(test);
+        b.at(fast[i]);
+        b.origin(test);
+        b.loc(test.loc?.where ?? null, test.loc?.text);
+        const eq = b.string_identity(subject, b.string_constant({ value: literal }));
+        b.br(eq, hit.block.to(), (fast[i + 1] ?? miss.block).to());
+      }
+      selected++;
+    }
+  }
+  return selected;
 }
 
 export function emitDispatch(head: AnyValue, rt: Rt, image: Image, of: (v: AnyValue) => AnyValue,

@@ -168,7 +168,7 @@ export function recordStages(input: StagesInput): StagesFile {
   const compiled = new Set(whole.compiled);
   if (input.nativeExpected !== undefined) {
     const memo = new Map<Value<any>, string | null>();
-    const calls = nativeCalls(whole, input.nativeExpected, v => siteOfValue(v, siteOf, memo));
+    const { calls } = nativeCalls(whole, input.nativeExpected, v => siteOfValue(v, siteOf, memo));
     for (const f of program.functions.values()) {
       if (wanted(f.id) && compiled.has(f.id)) add('native', 'callgrind', f.id, calls.get(f.key) ?? []);
     }
@@ -227,7 +227,7 @@ function opsOf(fn: Fn<any>, siteOf: (where: string) => string | null): StageOp[]
 }
 
 /** the first loc from the value back through its origins, breadth first */
-function siteOfValue(v: Value<any>, siteOf: (where: string) => string | null, memo: Map<Value<any>, string | null>): string | null {
+export function siteOfValue(v: Value<any>, siteOf: (where: string) => string | null, memo: Map<Value<any>, string | null>): string | null {
   if (memo.has(v)) return memo.get(v)!;
   const seen = new Set<Value<any>>([v]);
   let frontier: Value<any>[] = [v];

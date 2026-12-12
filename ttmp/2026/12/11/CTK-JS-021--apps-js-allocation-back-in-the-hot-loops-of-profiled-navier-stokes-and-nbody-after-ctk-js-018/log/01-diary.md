@@ -287,8 +287,10 @@ scripts, and the dumps they produced are under `sources/`.
   and the three one-line experiments, applied to a scratch worktree and reverted), `10-callgrind.sh` (named native
   builds and callgrind, step 3), `11-local-tests.sh` (every test run by hand: steps 4 and 8), `12-v8-trace-repl.sh` with
   `12-v8-query.js` (step 5), `13-gate.sh` (the plan, the checkpoint, the timing request). `bash -n` on each: clean.
-- `sources/ir/`: navier-stokes' whole tjs before and after, nbody's (native and Wasm-build `run`/`advance`), `project`'s
-  tjs before and after with `project.tjs.diff`, `addFields.tjs.diff`, `addFields`' optimized mid before and after,
+- `sources/ir/`: nbody's Wasm-build `run`/`advance` tjs, `project`'s tjs before and after with `project.tjs.diff`, `addFields.tjs.diff`, `addFields`' optimized mid before and after,
   the calls of nbody's `advance#direct` before and after. `sources/plan-checkpoint.txt`: the plan of step 6.
-- Not kept: the `.so`/`.wasm` builds and callgrind's raw outputs (tens of MB, reproducible with 05, 09 and 10).
+- Not kept (the user: "big files that don't relaly have to be committed, no real need"): the whole-program tjs dumps
+  (320–410 KB each; `07-dump-ir.sh TREE OUT SIDE` writes them as `OUT/SIDE-ns.tjs`, `OUT/SIDE-nb.tjs`), the `.so`/`.wasm`
+  builds and callgrind's raw outputs (tens of MB; `05-build-both.sh`, `09-experiments.sh`, `10-callgrind.sh`). The
+  function excerpts and counts the design doc cites are kept.
 

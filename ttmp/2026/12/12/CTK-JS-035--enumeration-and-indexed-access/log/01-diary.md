@@ -194,3 +194,68 @@ git apply -R "$A/scripts/15-timing.patch"
 npm run -s gate -- db "SELECT id,family,state,host,started_at,ended_at,peak_rss_kb,samples,peak_procs FROM jobs WHERE created_for='r4705' AND tree LIKE '5a993740%' ORDER BY started_at" --json
 ```
 `git diff --cached --check` flagged trailing whitespace at js035-039-ssr.state.txt:4. I stripped the trailing space and repeated the check.
+
+## Step 4 — Connect an executed comparison to two TurboFan compilations
+
+I revisited the remaining gap after r4705. The earlier ticket's renderElement site file has zero TurboFan graphs. A filtered capture gave two successful compilations. Examining their value edges identified a specific optimization common to both, together with a separate property access that changed after deoptimization.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> do you think we can get there, or do we need to really rethink things bottom up? is there some fundamental compiler approach or passes that v8 does that explain this discrepancy?
+
+> you can look at `/Downloads/Inside V8.zip as well, which should contain a textbook about V8, which might give you some insight.
+
+> write a detailed analysis  report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation** Compare compiler architectures using the measured renderer and the supplied textbook. Publish the complete article.
+
+**Inferred user intent** Choose between targeted improvement and structural change based on evidence about generated code.
+
+### What I did
+
+I read book.json directly from Inside V8.zip and checked its Node version. I inspected the combined Callgrind profile, the 029 stage capture, the 023 optimization trace, the 027 site joins and the 035 timing records. I used the existing cost parser and the phase query from 027 as starting points. Node's `--v8-options` reported the filter and trace flags. From the worktree root, with A naming the CTK-JS-035 ticket, I ran the following.
+
+```sh
+python3 "$A/scripts/16-residual.py" > "$A/sources/residual.txt"
+batch bash "$A/scripts/17-v8-switch.sh"
+python3 "$A/scripts/18-phases.py" > "$A/sources/v8-switch.txt"
+```
+
+### Why
+
+A phase name in the book does not prove the phase affects this function. The last graph alone cannot tell us where multiple checked values became one. Direct capture also preserved both compiled versions.
+
+### What worked
+
+The filtered Node run printed `51078 891038458`. Both JSON graphs decoded. The extractor joins all 21 bytecodes by origin to Word64Equal and checks for one shared CheckInternalizedString. The same value reaches inlined endChunkForTag. At 1386 an explicit early exit became a named load, then a map check and a field load. The combined caller total agrees exactly with 029, which separately attributes 208,764 equality calls to the switch.
+
+### What didn't work
+
+`ls -d ttmp/2026/12/{11,12}/CTK-JS-0{2,3}*` produced `zsh:1: no matches found: ttmp/2026/12/11/CTK-JS-03*`. I used find. `ls tools/trace-repl` returned `ls: cannot access 'tools/trace-repl': No such file or directory`. The stored archives are in the tickets. Web lookup of the raw Node tag and Chromium code returned “is not accessible via this tool”. I used the V8 team's published articles and the exact-version executable. An exploratory `python3 -` expression `next(iter(v))` on the empty events collection raised `StopIteration`. A subsequent `o.get('site','').endswith('@1231')` raised `AttributeError: 'NoneType' object has no attribute 'endswith'`. I used exact site keys and nullable lookups. A first address filter removed a numeric mask from the assembly excerpt. I kept eight-digit values and regenerated the extract.
+
+### What I learned
+
+V8 TFLoadElimination reduces the count of internalized string checks from 21 to one. CTK already performs comparable reuse for eligible switches but wholeFunction excludes this one from speculation.
+
+### What was tricky to build
+
+The V8 comparison slot is shared. Match each bytecode offset and follow its value inputs. CTK's 029 address map belongs only to its own executable. For the combined binary I read aggregate edges independently.
+
+### What warrants a second pair of eyes
+
+Phase records show static transformations. The trace run uses synchronous compilation and does not measure speed. The 200-render timing, six-render CTK counts and separate V8 capture remain distinct.
+
+### What should be done in the future
+
+Try a pure guarded comparison region with the original slow path and measure it separately before broad changes to exception lowering.
+
+### Code review instructions
+
+Inspect scripts/16 through 18 with sources/residual.txt and sources/v8-switch.txt. Raw archives stay under ignored scripts/work directories. Code paths in apps/js/src/whole.ts, narrow.ts and inline.ts explain independent restrictions.
+
+### Technical details
+
+The Node 22.23.5 binary embeds V8 12.4.254.21. The second graph records an origin from node 408 to CheckMaps 544 and LoadField 545. The first graph's node 408 instead exits. Verify those origins independently within each compilation.

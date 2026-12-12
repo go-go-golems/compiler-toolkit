@@ -96,14 +96,14 @@ $ node apps/c/bin/ctk-c.mjs toy-main.c --run --engine native
 499500
 ```
 
-## 2026-12-11 21:40 — The design, first, with the contract on top
+## 2026-12-11 21:12 — The design, first, with the contract on top
 
 design-doc/01 written and pushed (9ebb5ab) before any code, with §0 "The contract" (the three intrinsics, the
 `specializeMid` entry point and its options, `ValueFacts`/`VALUE_FACTS`/`refine`) on top for CTK-JS-020. The
 constant-object fact the user asked for is §4.5 (design only: proven facts are constants to the specializer; guarded
 facts are a `refine` on the identity check's success edge).
 
-## 2026-12-11 22:00–23:30 — Step 1: the pass on the toy
+## 2026-12-11 21:12–21:26 — Step 1: the pass on the toy
 
 Code (commit after the first green toy: see "Commits" below):
 
@@ -173,7 +173,7 @@ callgrind (laptop; counts, not times), `toy N` runs `sum(60000)` N times (6 000 
 | specialized | 599 284 | 24 601 153 | 4.0 |
 | `-fno-specialize` | 14 510 083 | 1 292 539 440 | 213.0 |
 
-## 2026-12-12 00:00 — Step 2: the tagged toy and the facts
+## 2026-12-11 21:26–21:37 — Step 2: the tagged toy and the facts
 
 `apps/c/test/specialize/tagged.c`: values are (tag, payload) in parallel arrays; ADD and LT take the integer path
 when both tags are INT, ADD checks overflow as QuickJS's `OP_add` does (`(int)r != r` on the 64-bit sum), the runtime
@@ -217,7 +217,7 @@ per-copy and fact checks (2–6 s each), plus the native script. The mistake: th
 i.e. the toy interpreter interpreted by mid's interpreter, and did not finish in 2 minutes. The test now uses n ≤ 100;
 large n are the native script's (ticket `scripts/`). No gate request yet; one narrowed native checkpoint at the end.
 
-## 2026-12-12 01:00 — Tests, docs, and the first checkpoint (cancelled)
+## 2026-12-11 21:42 — Tests, docs, and the first checkpoint (cancelled)
 
 `apps/c/test/specialize.test.ts` (3 tests: the toy's shape, outputs and copies; a mutated copy is named; the tagged
 toy's facts) and `packages/mid/test/values.test.ts` (5 tests) pass with `TK_CHECKS` off and on. Two failures on the
@@ -234,7 +234,7 @@ expected about 2 h (measured times)`), then cancelled (`npm run gate -- cancel r
 CTK-JS-020's requirements, since R0/R5/R11 change packages/mid again and the one checkpoint should be on the final
 tree.
 
-## 2026-12-12 01:20 — CTK-JS-020's R0, R5, R11 in the toy
+## 2026-12-11 21:48 — CTK-JS-020's R0, R5, R11 in the toy
 
 The coordinator: CTK-JS-020's guide §5.7 lists R0–R11; R0 (helpers inlined before specialization), R5
 (materialization at calls) and R11 (prologue loops with constant trip counts) block its phase B; build them into the
@@ -261,3 +261,56 @@ R0–R11 are in design-doc/01 §9.6: R0, R5, R11 met; R6, R7, R8 will be met (R6
 Testing assessment at the end: the local targeted runs (one test file, 20 s; the two check drivers, 2–6 s each) found
 every problem, including two the check itself raised (non-zero inputs, region addresses at calls). One gate request
 was submitted and cancelled; the one checkpoint goes on the final tree.
+
+## 2026-12-11 22:40 — A full design report, a narrower checkpoint, and the scripts
+
+Three instructions from the user, through the coordinator:
+
+- A full design report in the ticket. Added to design-doc/01: the pseudocode (§3.2), abstract memory against scalar
+  replacement (§3.8), tests and gate (§10); key files related with `docmgr doc relate`. The leftover Python the
+  coordinator saw in the document was in the worktree only, from a heredoc edit of mine that went wrong (it pasted its own
+  source and cut off §9); no commit has it.
+- "minimize testing to what is exactly necessary". r4412, the whole checkpoint on 8d9c67d, was cancelled after 52 min
+  (1 092 of 3 999 items run, none failed) and replaced by r4512, narrowed (`scripts/07-gate-checkpoint.sh`).
+- "save scripts and other important intermediary files in the ticket's scripts/", then "it's more about the scripts and
+  \"real\" documents". Scripts 05 to 11 are new here: the mains the debug drivers read (05), the recorder of the IR and
+  the checks (06), the gate request (07), two edits of the design document (08, 09; the failed heredoc is not kept), and the
+  two first drivers (10, 11), superseded by 01 and 02. 02 was extended to print the IR before, right after and at the end
+  of specialization. `sources/02-*` to `04-*` are what 06 and 04 wrote; the callgrind files and binaries are not
+  committed, and 04 makes them again. One-line shell commands were not scripts and are only in this diary where they
+  mattered.
+
+PR #80 opened at about 21:50, before any verdict.
+
+The laptop rebooted at 22:53 and stopped the session, with the files above uncommitted. Nothing was lost.
+
+## 2026-12-12 00:10 — Wrap-up: the verdict, and corrections
+
+```
+PASS after 30.7 min  checkpoint ctk-045/specialize on 8cb8e185df9ed3b7 (r4512)
+  1909 items run, 1030 already proven; about 13.1 min of job time not spent
+  corpus/c-testsuite engine=native @x64: 1 known failures (allowed; 219 passed, at least 219 required)
+  corpus/torture engine=native @x64: 126 known failures (allowed; 1518 passed, at least 1518 required)
+ledger: 2939 required items: 2812 passed, 127 known failures (suites that allow them)
+```
+
+Rereading the design report against the code, the recorded outputs and CTK-JS-020's branch, I found statements of mine that
+were wrong, and corrected them (`scripts/12-design-doc-and-diary-corrections.py`):
+
+- **Times in this diary.** Five headings carried times I had estimated, up to four hours late. They now follow the commit
+  and file times.
+- **R0 and R4.** The entry above says R0 is met and R4 "met but untested". On QuickJS neither held: CTK-JS-020 had to lift
+  the inliner's caller limit (R0) and make `alloca` regions stable (R4), in its commit 0253e0c. Neither fix is in this PR.
+- **R10** is met in part: a copy that calls an import or makes a `call_indirect` is not compared past that call.
+- `assertFacts` is used by one unit test; the report said the toys run with it, on the interpreter and natively.
+- Order facts come from signed comparisons only; the report said unsigned ones too. The check has no boundary values of its
+  own for tags; the report said it has.
+- The tagged `sum` stays in integers up to n = 65 536, not 92 681; the `i + 1` that remains is an `i64.add` and a wrap, not
+  one 32-bit add.
+- The toy's IR, node count (85, not 62) and checked states were from before the toy changed for R0, R5 and R11.
+
+Commits: 9ebb5ab (ticket, design), ec274c3 (the pass, facts, intrinsics), 07f4b57 (check, branch facts), 5273eb7 (tests, docs),
+8d9c67d (R0, R5, R11), fcc0ed4 (design report), 57a972b (scripts and sources), and the commit of this entry.
+
+Assessment: go for QuickJS's integer subset, which CTK-JS-020 is doing. Open: its fixes to the pass must reach main with its
+branch; R6, R7, R8, constant-object facts and the resume key are not built; the suites r4512 left out (design-doc/01 §10).

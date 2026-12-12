@@ -1,11 +1,16 @@
 // cli.ts — `npm run qjs -- …` (CTK-JS-020 design-doc/01 §9.3):
 //
 //   fetch                                  the pinned QuickJS downloaded, checked and patched ($CTK_THIRD_PARTY)
-//   build                                  QuickJS on ctk-c as a native shared object (cached; build.ts)
-//   run FILE.js [--engine interp] [--bytecode] [--check FILE.stdout]
-//                                          run a script natively; --bytecode: compiled by QuickJS first, then run
-//                                          from its bytecode (the pipeline of a built program); --check: stdout
-//                                          must equal the file's bytes (exit 1 otherwise)
+//   build [FILE.js] [--engine interp|spec] [--only F,G]
+//                                          QuickJS on ctk-c as a native shared object (cached; build.ts); with a
+//                                          file, the program built: an image and a stub per function in the subset
+//                                          (--only: those functions), specialized with --engine spec; prints its
+//                                          report (per function: stub or why not, specialized or why not, nodes)
+//   run FILE.js [--engine interp|spec] [--bytecode] [--only F,G] [--stats] [--check FILE.stdout]
+//                                          run a script natively: interp runs the source (--bytecode: compiled by
+//                                          QuickJS first, then run from its bytecode), spec builds the program
+//                                          specialized and runs it (--stats: how many functions were bound to
+//                                          compiled code, on stderr); --check: stdout must equal the file's bytes
 //   bytecode FILE.js [FUNCTION]            QuickJS's bytecode of the script, read back in a fresh runtime: per
 //                                          function the instructions with their stack depth, catch position, leaders
 //   walk-check FILE.js…                    the depth walk (bytecode.ts) against QuickJS's stack_size, every function
@@ -13,11 +18,12 @@
 
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { APP, buildQuickJS, checkWalks, compileJS, disassemble, dumpBytecode, fetchQuickJS, opcodeTable, quickjsProject, runQjs } from './index.ts';
+import { APP, buildProgram, buildQuickJS, checkWalks, compileJS, disassemble, dumpBytecode, fetchQuickJS, opcodeTable, quickjsProject, runQjs } from './index.ts';
+import type { ProgramBuild } from './index.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const valued = new Set(['--engine', '--check', '--work']);
+const valued = new Set(['--engine', '--check', '--work', '--only']);
 const positional = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
 const work = resolve(opt('--work') ?? join(APP, 'out', 'cli'));
 const log = (s: string) => process.stderr.write(s + '\n');
@@ -29,18 +35,26 @@ function main(): number {
       console.log(fetchQuickJS({ log }));
       return 0;
     case 'build': {
-      const b = buildQuickJS({ log });
-      console.log(b.so);
+      if (!positional[0]) {
+        console.log(buildQuickJS({ log }).so);
+        return 0;
+      }
+      const pb = program(positional[0]);
+      console.log(pb.so);
+      printReport(pb);
       return 0;
     }
     case 'run': {
       const file = positional[0];
       if (!file) throw new Error('run FILE.js');
       const engine = opt('--engine') ?? 'interp';
-      if (engine !== 'interp') throw new Error(`engine ${engine}: only interp exists (spec is phase B: design-doc/01 §11.2)`);
+      if (engine !== 'interp' && engine !== 'spec') throw new Error(`engine ${engine}: interp or spec`);
       const b = buildQuickJS({ log });
       let r;
-      if (args.includes('--bytecode')) {
+      if (engine === 'spec') {
+        const pb = program(file);
+        r = runQjs(pb, [], { dir: work, env: args.includes('--stats') ? ['CTK_QJS_STATS=1'] : [] });
+      } else if (args.includes('--bytecode')) {
         const c = compileJS(b, readFileSync(file, 'utf8'), work, basename(file, '.js'));
         if ('error' in c) {
           log(`uncaught ${c.error}`);
@@ -84,6 +98,21 @@ function main(): number {
     default:
       log('usage: qjs fetch | build | run FILE.js [--bytecode] [--check F] | bytecode FILE.js [FN] | walk-check FILE.js… [--work DIR]');
       return 2;
+  }
+}
+
+/** the program in FILE built for --engine (spec by default when building a file) */
+function program(file: string): ProgramBuild {
+  const name = basename(file, '.js').replace(/[^\w]/g, '_');
+  return buildProgram(readFileSync(file, 'utf8'), name, { work, specialize: (opt('--engine') ?? 'spec') === 'spec', only: opt('--only')?.split(','), log });
+}
+
+function printReport(pb: ProgramBuild): void {
+  const t = pb.times;
+  log(`ctk-c ${t.ctkcMs} ms (to the end of the specializer ${t.toSpecializedMs ?? '?'} ms), native ${t.nativeMs} ms, ${pb.values} mid values`);
+  for (const f of pb.functions) {
+    const what = f.why !== null ? `interpreted: ${f.why}` : f.specialized ? `specialized: ${f.nodes} nodes, ${f.keys} key values, ${f.materialized} calls with the stack materialized` : f.refused ? `stub not specialized: ${f.refused}` : 'stub (not specialized: --engine interp)';
+    log(`  #${f.id} ${f.name || '<anonymous>'}: ${what}`);
   }
 }
 

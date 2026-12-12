@@ -4,8 +4,220 @@
  #include "libregexp.h"
  #include "libunicode.h"
  #include "dtoa.h"
-+/* ctk-qjs (apps/qjs): the specialization annotations; empty unless CTK_QJS_SPECIALIZE */
++/* ctk-qjs (apps/qjs): the specialization annotations and the image of a function (CTK-JS-020) */
 +#include "ctk-qjs.h"
  
  #define OPTIMIZE         1
  #define SHORT_OPCODES    1
+@@ -710,6 +712,7 @@
+     uint16_t stack_size; /* maximum stack size */
+     uint16_t var_ref_count; /* number of local variable references */
+     JSContext *realm; /* function realm */
++    CtkCallFn ctk_code; /* ctk-qjs: the stub compiled for this bytecode, or NULL (ctk_bind) */
+     JSValue *cpool; /* constant pool (self pointer) */
+     int cpool_count;
+     int closure_var_count;
+@@ -17768,12 +17771,32 @@
+ #pragma GCC diagnostic ignored "-Wunused-label"
+ #endif
+ 
++static JSValue js_call_bytecode(JSContext *caller_ctx, JSValueConst func_obj,
++                                JSValueConst this_obj, JSValueConst new_target,
++                                int argc, JSValue *argv, int flags,
++                                const CtkImage *img);
++
++/* NULL, read through a volatile pointer: the interpreter's own calls are never a constant image to the specializer */
++static const CtkImage *volatile ctk_no_image;
++
+ /* argv[] is modified if (flags & JS_CALL_FLAG_COPY_ARGV) = 0. */
+ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
+                                JSValueConst this_obj, JSValueConst new_target,
+                                int argc, JSValue *argv, int flags)
+ {
++    return js_call_bytecode(caller_ctx, func_obj, this_obj, new_target, argc, argv, flags, ctk_no_image);
++}
++
++/* ctk-qjs (CTK-JS-020 design-doc/01 §6.2): the interpreter with one more parameter. img == NULL is the interpreter as it
++   was; a function's stub passes its image, a constant, so that the specializer folds everything read from it: the
++   frame's sizes, the bytecode (pc is the specialization key), the dispatch. */
++static JSValue js_call_bytecode(JSContext *caller_ctx, JSValueConst func_obj,
++                                JSValueConst this_obj, JSValueConst new_target,
++                                int argc, JSValue *argv, int flags,
++                                const CtkImage *img)
++{
+     JSRuntime *rt = caller_ctx->rt;
++    int b_arg_count, b_var_count, b_stack_size, b_var_ref_count;
+     JSContext *ctx;
+     JSObject *p;
+     JSFunctionBytecode *b;
+@@ -17813,7 +17836,7 @@
+     if (js_poll_interrupts(caller_ctx))
+         return JS_EXCEPTION;
+     if (unlikely(JS_VALUE_GET_TAG(func_obj) != JS_TAG_OBJECT)) {
+-        if (flags & JS_CALL_FLAG_GENERATOR) {
++        if (!img && (flags & JS_CALL_FLAG_GENERATOR)) {
+             JSAsyncFunctionState *s = JS_VALUE_GET_PTR(func_obj);
+             /* func_obj get contains a pointer to JSFuncAsyncState */
+             /* the stack frame is already allocated */
+@@ -17850,48 +17873,75 @@
+                          (JSValueConst *)argv, flags);
+     }
+     b = p->u.func.function_bytecode;
+-
+-    if (unlikely(argc < b->arg_count || (flags & JS_CALL_FLAG_COPY_ARGV))) {
+-        arg_allocated_size = b->arg_count;
+-    } else {
+-        arg_allocated_size = 0;
++    /* compiled code bound to this bytecode (design-doc/01 §7.2) */
++    if (!img && b->ctk_code && !(flags & JS_CALL_FLAG_GENERATOR))
++        return b->ctk_code(caller_ctx, func_obj, this_obj, new_target, argc, argv, flags);
++
++    if (img) {
++        ctk_assume_constant(img, sizeof(*img));
++        ctk_assume_constant(img->code, img->byte_code_len);
++        b_arg_count = img->arg_count;
++        b_var_count = img->var_count;
++        b_stack_size = img->stack_size;
++        b_var_ref_count = img->var_ref_count;
++        arg_allocated_size = b_arg_count;
++    } else {
++        b_arg_count = b->arg_count;
++        b_var_count = b->var_count;
++        b_stack_size = b->stack_size;
++        b_var_ref_count = b->var_ref_count;
++        if (unlikely(argc < b_arg_count || (flags & JS_CALL_FLAG_COPY_ARGV))) {
++            arg_allocated_size = b_arg_count;
++        } else {
++            arg_allocated_size = 0;
++        }
+     }
+ 
+-    alloca_size = sizeof(JSValue) * (arg_allocated_size + b->var_count +
+-                                     b->stack_size) +
+-        sizeof(JSVarRef *) * b->var_ref_count;
++    alloca_size = sizeof(JSValue) * (arg_allocated_size + b_var_count +
++                                     b_stack_size) +
++        sizeof(JSVarRef *) * b_var_ref_count;
+     if (js_check_stack_overflow(rt, alloca_size))
+         return JS_ThrowStackOverflow(caller_ctx);
+ 
+-    sf->js_mode = b->js_mode;
++    sf->js_mode = img ? img->js_mode : b->js_mode;
+     arg_buf = argv;
+     sf->arg_count = argc;
+     sf->cur_func = (JSValue)func_obj;
+     var_refs = p->u.func.var_refs;
+ 
+     local_buf = alloca(alloca_size);
++    if (img)
++        ctk_assume_private(local_buf, alloca_size);
+     if (unlikely(arg_allocated_size)) {
+-        int n = min_int(argc, b->arg_count);
+         arg_buf = local_buf;
+-        for(i = 0; i < n; i++)
+-            arg_buf[i] = JS_DupValue(caller_ctx, argv[i]);
+-        for(; i < b->arg_count; i++)
+-            arg_buf[i] = JS_UNDEFINED;
+-        sf->arg_count = b->arg_count;
++        if (img) {
++            /* a constant trip count: the specializer unrolls it */
++            for(i = 0; i < b_arg_count; i++)
++                arg_buf[i] = i < argc ? JS_DupValue(caller_ctx, argv[i]) : JS_UNDEFINED;
++        } else {
++            int n = min_int(argc, b_arg_count);
++            for(i = 0; i < n; i++)
++                arg_buf[i] = JS_DupValue(caller_ctx, argv[i]);
++            for(; i < b_arg_count; i++)
++                arg_buf[i] = JS_UNDEFINED;
++        }
++        sf->arg_count = b_arg_count;
+     }
+     var_buf = local_buf + arg_allocated_size;
+-    sf->var_buf = var_buf;
+-    sf->arg_buf = arg_buf;
++    /* on the image path the frame record gets no pointer into the private block: nothing a stubbed function does reads
++       them (no closure captures its locals, no arguments object, no direct eval: images.ts's subset) */
++    sf->var_buf = img ? NULL : var_buf;
++    sf->arg_buf = img ? NULL : arg_buf;
+ 
+-    for(i = 0; i < b->var_count; i++)
++    for(i = 0; i < b_var_count; i++)
+         var_buf[i] = JS_UNDEFINED;
+ 
+-    stack_buf = var_buf + b->var_count;
+-    sf->var_refs = (JSVarRef **)(stack_buf + b->stack_size);
+-    for(i = 0; i < b->var_ref_count; i++)
++    stack_buf = var_buf + b_var_count;
++    sf->var_refs = img ? NULL : (JSVarRef **)(stack_buf + b_stack_size);
++    for(i = 0; i < b_var_ref_count; i++)
+         sf->var_refs[i] = NULL;
+     sp = stack_buf;
+-    pc = b->byte_code_buf;
++    pc = img ? img->code : b->byte_code_buf;
+     sf->prev_frame = rt->current_stack_frame;
+     rt->current_stack_frame = sf;
+     ctx = b->realm; /* set the current realm */
+@@ -17901,6 +17951,8 @@
+         int call_argc;
+         JSValue *call_argv;
+ 
++        if (img)
++            ctk_specialize_on(pc);
+         SWITCH(pc) {
+         CASE(OP_push_i32):
+             *sp++ = JS_NewInt32(ctx, get_u32(pc));
+@@ -20550,7 +20602,12 @@
+         sf->cur_pc = pc;
+         build_backtrace(ctx, rt->current_exception, NULL, 0, 0, 0);
+     }
+-    if (!rt->current_exception_is_uncatchable) {
++    if (img) {
++        while (sp > stack_buf) {
++            sp--;
++            JS_FreeValue(ctx, *sp);
++        }
++    } else if (!rt->current_exception_is_uncatchable) {
+         while (sp > stack_buf) {
+             JSValue val = *--sp;
+             JS_FreeValue(ctx, val);
+@@ -20574,13 +20631,13 @@
+     /* the local variables are freed by the caller in the generator
+        case. Hence the label 'done' should never be reached in a
+        generator function. */
+-    if (b->func_kind != JS_FUNC_NORMAL) {
++    if (!img && b->func_kind != JS_FUNC_NORMAL) {
+     done_generator:
+         sf->cur_pc = pc;
+         sf->cur_sp = sp;
+     } else {
+     done:
+-        if (unlikely(b->var_ref_count != 0)) {
++        if (unlikely(b_var_ref_count != 0)) {
+             /* variable references reference the stack: must close them */
+             close_var_refs(rt, b, sf);
+         }
+@@ -35904,6 +35961,8 @@
+ /* create a function object from a function definition. The function
+    definition is freed. All the child functions are also created. It
+    must be done this way to resolve all the variables. */
++static void ctk_bind(JSFunctionBytecode *b);
++
+ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
+ {
+     JSValue func_obj;
+@@ -36082,6 +36141,7 @@
+     fd->cpool = NULL;
+ 
+     b->stack_size = stack_size;
++    ctk_bind(b);
+ 
+     if (fd->strip_debug) {
+         JS_FreeAtom(ctx, fd->filename);
+@@ -38779,6 +38839,7 @@
+             goto fail;
+         bc_read_trace(s, "}\n");
+     }
++    ctk_bind(b);
+     if (b->has_debug) {
+         /* read optional debug information */
+         bc_read_trace(s, "debug {\n");

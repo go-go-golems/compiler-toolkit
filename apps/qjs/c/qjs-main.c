@@ -8,6 +8,8 @@
      qjs --run-bytecode IN.bin       read the bytecode (JS_ReadObject) and run it
      qjs --dump IN.bin               read the bytecode and print its functions, one JSON object per line
                                      (c/ctk-qjs-dump.c)
+     qjs [ARG …]                     a built program (qjs_program not empty): run its embedded bytecode, the
+                                     arguments its scriptArgs
 
    An uncaught exception ends the process with status 1 and the line `uncaught <constructor name>: <String(e)>` on
    stderr, then the exception's stack when it has one; the runners (tools/corpus.ts, tools/test262.ts) read that line. */
@@ -19,6 +21,11 @@
 
 /* c/ctk-qjs-dump.c, in quickjs.c's translation unit */
 int ctk_qjs_dump(JSContext *ctx, JSValueConst obj, FILE *out);
+/* a built program's bytecode (src/images.ts's program.c; empty in the interpreter-only build, c/ctk-qjs-noimages.c) */
+extern const uint8_t qjs_program[];
+extern const uint32_t qjs_program_size;
+/* c/ctk-qjs-bind.c: functions bound to compiled code, and looked up */
+extern uint32_t ctk_bound, ctk_looked_up;
 
 static uint8_t *read_input(const char *path, size_t *len)
 {
@@ -118,6 +125,25 @@ int main(int argc, char **argv)
     size_t len;
     uint8_t *buf;
 
+    if (rt && qjs_program_size) {           /* a built program: its own bytecode, read and run */
+        JSValue fn;
+        js_std_init_handlers(rt);
+        ctx = JS_NewContext(rt);
+        js_init_module_std(ctx, "std");
+        js_init_module_os(ctx, "os");
+        JS_SetModuleLoaderFunc2(rt, NULL, js_module_loader, js_module_check_attributes, NULL);
+        js_std_add_helpers(ctx, argc - 1, argv + 1);
+        fn = JS_ReadObject(ctx, qjs_program, qjs_program_size, JS_READ_OBJ_BYTECODE);
+        if (JS_IsException(fn)) {
+            report_exception(ctx);
+            return 1;
+        }
+        status = run_function(ctx, fn);
+        fflush(stdout);
+        if (getenv("CTK_QJS_STATS"))
+            fprintf(stderr, "ctk-qjs: %u of %u functions bound to compiled code\n", ctk_bound, ctk_looked_up);
+        return status;
+    }
     if (!rt || argi >= argc) {
         fprintf(stderr, "usage: qjs FILE.js | --compile IN.js OUT.bin | --run-bytecode IN.bin | --dump IN.bin\n");
         return 2;

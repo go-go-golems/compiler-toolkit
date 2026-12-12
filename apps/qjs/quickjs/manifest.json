@@ -38,7 +38,8 @@
     "dtoa.c",
     "ctk-c:realworld/quickjs/quickjs-libc-wasi.c",
     "ctk-c:realworld/wasi/missing.c",
-    "ours:../c/qjs-main.c"
+    "ours:../c/qjs-main.c",
+    "ours:../c/ctk-qjs-noimages.c"
    ],
    "stackSize": 2097152,
    "runs": [

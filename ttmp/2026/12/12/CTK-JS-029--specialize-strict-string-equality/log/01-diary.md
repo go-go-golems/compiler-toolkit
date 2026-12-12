@@ -190,3 +190,55 @@ Check design-doc/01 against the JSON and timing CSV. Query script 03 displays bo
 ### Technical details
 
 The operation counts came from the CTK specific stages capture, separate from the 200-render timing job. Source and profile are from the CTK-JS-023 pinned directory. No additional workload or full suite was run.
+
+## Step 4 — Publish the measured result
+
+The evidence in 2782f04 connects the comparison sites to the benchmark. The second article follows a single string value from the source through the guard to the machine calls and explains how to reproduce the comparisons.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Publish both reports and stop after CTK-JS-029.
+
+**Inferred user intent** Make the compiler reasoning and measured effect independently reviewable in the vault.
+
+### What I did
+
+Published the trace-repl report in go-go-parc at 3d82f0f before implementation and the string equality report at 0150cdd after measurement. Ran git diff --cached --check for the new note and git push origin HEAD:main in the vault.
+
+### Why
+
+The two articles separate the measurement method from the compiler change it motivated.
+
+### What worked
+
+The second push advanced main from ed6750b to 0150cdd. Vault status showed main aligned with origin/main. Unrelated untracked research files remained untouched.
+
+### What didn't work
+
+No publication failure.
+
+### What I learned
+
+The reduction in native time is 13.05%. The change in the ratio includes variation in Node's elapsed time.
+
+### What was tricky to build
+
+The two native builds have different addresses. The article compares calls at matching bytecode offsets and distinguishes retained calls from executed calls.
+
+### What warrants a second pair of eyes
+
+Review the distinction between six renders under Callgrind and 200 renders per timing process.
+
+### What should be done in the future
+
+Stop here as requested. Performance on predominantly noncanonical inputs remains unknown.
+
+### Code review instructions
+
+Read the CTK-JS-028 and CTK-JS-029 project reports under Projects/2026/12/12 in go-go-parc. Compare section 8 of the second report with r4699 and r4702.
+
+### Technical details
+
+The compiler commits remain local. Only the vault was pushed.

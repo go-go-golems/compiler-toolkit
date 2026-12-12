@@ -341,3 +341,71 @@ in 10 min, the node column in 13 min) are the phase's deliverables, not verifica
 the background while phase B was being built. What does cost time is the build itself: every specialized program is a
 build of all of QuickJS (about 20 s in ctk-c, 10 s native, plus the specializer), so a corpus run on `spec` is 56
 builds; that cost is the product's, and the runner builds them in parallel child processes.
+
+## Step 5: The specialized corpus made correct, one refusal at a time
+
+The first whole corpus run on `spec` failed 8 of 56 programs, and in the programs that passed the pass refused 27 stubs,
+for four reasons. This step takes the refusals one at a time, each first reproduced on a toy interpreter that runs in
+five seconds instead of a 40-second QuickJS build, then widens the subset of opcodes. Along the way the laptop ran out
+of memory and rebooted (22:53, 2026-12-11): my re-run with `--jobs 7` was one of the main loads.
+
+### Prompt Context
+
+**User prompt (verbatim, from the coordinator, 2026-12-12):** "Resume CTK-JS-020: commit your uncommitted work first,
+then continue phase B. The laptop ran out of memory and rebooted at 22:53, which stopped you. Your corpus run with
+`--jobs 7` (each QuickJS build allowed a 12 GB heap) was one of the main loads, so please run it with one job from now
+on. […] 1. Review and commit the uncommitted files in sensible commits, the packages/mid/src/spec/specialize.ts change
+included (say in the message what it fixes, with its test). […] 2. Fix the failing specialized corpus programs, one
+program at a time. Reach a correct specialized corpus before any optimization. Report coverage honestly, including what
+stays interpreted. 3. One narrowed native checkpoint at the end, one timing request if the numbers are worth having. No
+repeated test262 or whole-corpus runs while developing. 4. The implementation report in design-doc/ […] Don't
+overengineer: the smallest thing that answers whether the specialized QuickJS works and how fast it is. […] Start EVERY
+heavy local command with `batch` […]" Then: "don't send a checkpoint, the user wants one test run at the end. All open
+tickets get merged together and tested once on the combined result. […] Make sure the suites your branch adds are
+registered in `.gate.d/`, so the integration run picks them up."
+**Assistant interpretation:** Correct first, measured once, no gate request from this branch.
+**Inferred user intent:** Know whether a specialized QuickJS works and how fast it is, without loading the machines.
+
+### What I did
+
+- The first spec run (before the reboot): 48 of 56. `coercions` did not build (`legalize-mid: qjs_stub_9: br (br) uses
+  the frame %4501`); `maps` is V8 natives syntax, which QuickJS does not compile; the other six (`polycalls`,
+  `profiles`, `regexps`, `regexpstrings`, `retype`, `shapes`) ended with `the build process ended with status 0 and no
+  result`: I had stashed the working tree for a few seconds while they started, so they ran the committed runner.
+- `buildProgram` builds a program again without a stub that a later stage refuses, so a program always builds.
+- `scripts/10-spec-reports.py`: functions, specialized functions and refusals per program, from the builds' reports.
+- `apps/c/test/specialize/boxed.c`: a toy built as `JS_CallInternal` is (NaN-boxed values, an alloca stack reached by
+  pointer, helpers with a union, a runtime function that writes above the stack's top, arguments freed by index),
+  checked copy by copy against the interpreter (`checkCopies`). Each fix below first failed on it, except the first.
+- The fixes in `packages/mid/src/spec/specialize.ts`:
+
+  | refusal on QuickJS | cause | fix |
+  |---|---|---|
+  | `br uses the frame` (16 stubs) | each copy of an inlined helper entered a frame of its own; copies that join passed the handle as a block argument | one frame around the specialization for the slots that stay memory; regions end at `frame.leave` |
+  | `addresses into a private region differ where paths join` (18) | the exit frees locals and stack in a loop over an address; after 8 copies its turns joined | states with different addresses are never candidates for a join |
+  | `reads memory the pass does not know` (1) | `js_post_inc_slow` writes `sp[0]`, a slot never written before | the word at an address passed to a call is read back |
+  | `an address … at an offset that is not constant` (3) | `for (i = -2; i < call_argc; i++) JS_FreeValue(ctx, call_argv[i])` joined after 8 turns | a refused call is tried again with 64 copies per block |
+
+- The subset widened by 47 opcodes that are runtime calls, after a first correct run of the programs above.
+
+### What didn't work
+
+- The toy does not reproduce the first refusal: with the old pass it builds and passes. The corpus covers it
+  (`spec/coercions`).
+- The toy's first version held its values as a `union`, which ctk-c passes by address: `memory.copy into a private region
+  from a source the pass does not know`. QuickJS's `JSValue` is a `uint64_t`; the toy's is now too.
+- The per-copy check failed on the toy where the output was right: `key 6 (node 988): at loop1 (key 7), region 3 offset
+  0: interpreter 0n, copy 1n`. The state still carried a helper's dead locals after the helper had returned. That is why
+  `frame.leave` now ends a frame's regions; it also makes the states smaller.
+
+### What I learned
+
+- A toy that copies the interpreter's idioms finds the pass's gaps in seconds; the QuickJS build then only confirms.
+- None of the refusals was a wrong output. The pass refuses what it does not understand, and no program that built
+  printed anything else than the interpreter.
+
+### Code review instructions
+
+- Start at `specialize.ts`: `enter` (the node key with `addressesOf`), `value` (`frame.leave`, `stack.slot`),
+  `callWithRegions`, and `emitInto`'s `slotOf`.
+- `cd apps/c && node --conditions=ctk-source --stack-size=4000 --test test/specialize.test.ts`: 4 pass.

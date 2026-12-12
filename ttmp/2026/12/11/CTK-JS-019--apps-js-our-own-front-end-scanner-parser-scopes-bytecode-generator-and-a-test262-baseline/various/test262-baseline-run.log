@@ -1,0 +1,139 @@
+node:internal/async_hooks:549
+  execution_async_resources[offset] = resource;
+                                    ^
+
+TypeError: Cannot assign to read only property '1' of object '[object Array]'
+    at pushAsyncContext (node:internal/async_hooks:549:37)
+    at emitBeforeScript (node:internal/async_hooks:518:3)
+    at process.processImmediate (node:internal/timers:499:7)
+
+Node.js v24.18.0
+ign: 18229 tests in 170 s
+native: 2279 tests in 435 s
+
+ign: 9688 of 18229 pass
+  language/arguments-object        59 / 203    29.1%
+  language/asi                    102 / 102    100.0%
+  language/block-scope            144 / 145    99.3%
+  language/comments                45 / 51     88.2%
+  language/computed-property-names     14 / 48     29.2%
+  language/destructuring           16 / 19     84.2%
+  language/directive-prologue      35 / 62     56.5%
+  language/eval-code               40 / 295    13.6%
+  language/expressions           4812 / 8911   54.0%
+  language/function-code          130 / 217    59.9%
+  language/future-reserved-words     55 / 55     100.0%
+  language/global-code             23 / 42     54.8%
+  language/identifier-resolution      8 / 14     57.1%
+  language/identifiers            208 / 268    77.6%
+  language/import                   6 / 6      100.0%
+  language/keywords                25 / 25     100.0%
+  language/line-terminators        32 / 41     78.0%
+  language/literals               489 / 536    91.2%
+  language/module-code              0 / 1      0.0%
+  language/punctuators             11 / 11     100.0%
+  language/reserved-words          26 / 26     100.0%
+  language/rest-parameters         10 / 11     90.9%
+  language/source-text              1 / 1      100.0%
+  language/statementList           30 / 80     37.5%
+  language/statements            3212 / 6879   46.7%
+  language/types                  104 / 113    92.0%
+  language/white-space             51 / 67     76.1%
+  the reasons of the failures, counted:
+      5517  refused: a class
+      1400  refused: a generator function
+       553  refused: a direct eval
+       258  refused: a with statement
+       171  uncaught Test262Error
+       167  refused: a BigInt literal
+        84  a SyntaxError from the parser: The only valid meta property for import is 'impor
+        50  refused: import()
+        42  uncaught TypeError
+        42  refused: a tagged template
+        37  refused: a using declaration
+        34  uncaught String
+        32  uncaught ReferenceError
+        31  refused: mapped arguments (a sloppy function that assigns a parameter and reads arguments
+        30  the interpreter stopped: RangeError: Maximum call stack size exceeded
+        25  refused: super
+        20  a SyntaxError from the parser: Unexpected character '@' (N:N)
+        11  refused: new.target
+        11  refused: delete of an unqualified global name
+         9  refused: __proto__ in an object literal
+         6  refused: an async function
+         3  refused: import(
+         3  expected a ReferenceError at runtime time, it ran to its end
+         2  a SyntaxError from the parser: Unexpected token (N:N)
+         1  expected a SyntaxError at runtime time, it ran to its end
+         1  a SyntaxError from the parser: Cannot use 'arguments' in class field initializer
+         1  a SyntaxError from the parser: Cannot use arguments in class static initializati
+
+native: 1163 of 2279 pass
+  language/arguments-object         5 / 26     19.2%
+  language/asi                     13 / 13     100.0%
+  language/block-scope             18 / 18     100.0%
+  language/comments                 6 / 6      100.0%
+  language/computed-property-names      2 / 6      33.3%
+  language/destructuring            0 / 2      0.0%
+  language/directive-prologue       6 / 8      75.0%
+  language/eval-code                1 / 37     2.7%
+  language/expressions            586 / 1114   52.6%
+  language/function-code           14 / 27     51.9%
+  language/future-reserved-words      7 / 7      100.0%
+  language/global-code              3 / 5      60.0%
+  language/identifier-resolution      2 / 2      100.0%
+  language/identifiers             19 / 33     57.6%
+  language/import                   1 / 1      100.0%
+  language/keywords                 3 / 3      100.0%
+  language/line-terminators         4 / 5      80.0%
+  language/literals                61 / 67     91.0%
+  language/module-code              0 / 1      0.0%
+  language/punctuators              1 / 1      100.0%
+  language/reserved-words           3 / 3      100.0%
+  language/rest-parameters          1 / 2      50.0%
+  language/statementList            4 / 10     40.0%
+  language/statements             384 / 860    44.7%
+  language/types                   13 / 14     92.9%
+  language/white-space              6 / 8      75.0%
+  the reasons of the failures, counted:
+       694  refused: a class
+       181  refused: a generator function
+        68  refused: a direct eval
+        37  refused: a with statement
+        20  refused: a BigInt literal
+        11  fails on ign: a SyntaxError from the parser: The only valid meta property for im
+         9  fails on ign: uncaught TestNError: TestNError: Expected a ReferenceError to be t
+         8  uncaught ReferenceError
+         7  the program stopped (exit N): ctk-js: abort: a feature this build does not suppo
+         6  fails on ign: uncaught ReferenceError: ReferenceError: $N is not defined
+         6  fails on ign: the interpreter stopped: RangeError: Maximum call stack size excee
+         6  fails on ign: uncaught String: 'this' had incorrect value!
+         5  refused: mapped arguments (a sloppy function that assigns a parameter and reads arguments
+         5  refused: import()
+         4  refused: a tagged template
+         4  refused: a using declaration
+         4  uncaught Test262Error
+         3  fails on ign: uncaught TypeError: TypeError: object is not iterable (cannot read
+         3  fails on ign: uncaught TestNError: TestNError: Expected SameValue(«"inside"», «"
+         3  refused: __proto__ in an object literal
+         3  refused: super
+         2  fails on ign: uncaught TestNError: TestNError: Expected true but got false
+         2  fails on ign: uncaught TestNError: TestNError: Expected SameValue(«"object"», «"
+         2  refused: new.target
+         2  fails on ign: a SyntaxError from the parser: Unexpected character '@' (N:N)
+         2  fails on ign: uncaught TestNError: TestNError: Expected SameValue(«"undefined"»,
+         2  fails on ign: uncaught TestNError: TestNError: length descriptor value should be
+         2  does not compile: Error: fN: bit_constant has no mid value
+         2  uncaught SyntaxError
+         1  fails on ign: uncaught TestNError: TestNError: foo(N,"sss",N) !== true
+         1  fails on ign: uncaught TestNError: TestNError: Expected SameValue(«N», «N») to b
+         1  fails on ign: uncaught ReferenceError: ReferenceError: __N_N_N_N_N is not define
+         1  refused: delete of an unqualified global name
+         1  fails on ign: uncaught TestNError: TestNError: Expected SameValue(«[object Objec
+         1  fails on ign: uncaught TypeError: TypeError: properties is not iterable
+         1  fails on ign: uncaught TestNError: TestNError: name descriptor value should be g
+         1  fails on ign: uncaught TestNError: TestNError: my_eval("this") Expected SameValu
+         1  fails on ign: uncaught TestNError: TestNError: fN() !== true
+         1  fails on ign: uncaught TestNError: TestNError: f() Expected SameValue(«"object"»
+         1  fails on ign: uncaught ReferenceError: ReferenceError: f is not defined
+node --conditions=ctk-source tools/test262.ts --jobs 7 --records  --summary   3137.79s user 100.21s system 533% cpu 10:07.11 total

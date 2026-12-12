@@ -235,7 +235,10 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   CreateClosure: (t, o) => {
     const c = t.constant(o[0]);
     if (c.kind !== 'function') t.unsupported('its constant is not a function');
-    else t.setAcc(t.b.closure(t.ctx(), { target: t.program.functions.get(c.address)?.id ?? `${c.name || 'anonymous'} (never compiled)`, cell: o[1], flags: o[2] }));
+    else {
+      const refused = t.program.refused?.get(c.address);
+      t.setAcc(t.b.closure(t.ctx(), { target: t.program.functions.get(c.address)?.id ?? `${c.name || 'anonymous'} (${refused ? `not compiled: ${refused}` : 'never compiled'})`, cell: o[1], flags: o[2] }));
+    }
   },
   // ---- objects
   CreateEmptyObjectLiteral: t => t.setAcc(t.b.new_object()),

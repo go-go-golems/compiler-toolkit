@@ -1,0 +1,5 @@
+== compile-time
+before: load 17.34 8.24 3.72; cpu 11 at 3796 MHz (its group 8 9 10 11 24 25 26 27; other work on CPUs 0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23); 2026-12-11T19:44:51-05:00
+after: load 10.16 10.40 6.92; 2026-12-11T19:53:40-05:00; 529 s; exit 0
+other CPUs of CPU 11's group during the run: cpu10 1.2% cpu24 0.6% cpu25 1.1% cpu26 0.9% cpu27 0.6% cpu8 1.7% cpu9 1.4% 
+cpu 11 clock: 3796 MHz before, 3795 MHz after

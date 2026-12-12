@@ -1,0 +1,4 @@
+props: N 1000000 / 3000000; ours-pgo Ir 222705258 / 666709164 -> 222.0 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+sched: N 1000000 / 3000000; ours-pgo Ir 363846253 / 1089626869 -> 362.9 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+nbody: N 20000 / 60000; ours-pgo Ir 168493268 / 512479424 -> 8599.7 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00
+closures: N 200000 / 600000; ours-pgo Ir 138710751 / 418952089 -> 700.6 per unit; calls per unit: IsClosureOf 0.00, WriteBarrier 0.00

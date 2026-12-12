@@ -1,0 +1,16 @@
+[8:00] r4494: 0 of 20537 items have an outcome; about 6 h more (measured times)
+[9:00] r4494: 0 of 20537 items have an outcome; about 6 h more (measured times)
+[10:03] r4494: 0 of 20537 items have an outcome; about 6 h more (measured times; some of its jobs have run past their estimates)
+[11:02] r4494: 29 of 20537 items have an outcome; about 6 h more (measured times)
+[12:03] r4494: 29 of 20537 items have an outcome; about 6 h more (measured times)
+[13:00] r4494: 29 of 20537 items have an outcome; about 6 h more (measured times)
+[14:01] r4494: 29 of 20537 items have an outcome; about 6 h more (measured times)
+[15:02] r4494: 29 of 20537 items have an outcome; about 6 h more (measured times)
+[16:01] r4494: 29 of 20537 items have an outcome; about 5 h 45 min more (measured times)
+[17:01] r4494: 29 of 20537 items have an outcome; about 5 h 45 min more (measured times)
+PASS  checkpoint ctk-js-019/front-end (r4494) on tree 8aca46648a0fcaa1 after 18:58: 20537 items, 20508 run, 29 shared, 0 already proven
+  narrowed to --suites test/tools/gate on x64: part of checkpoint's plan
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+pass  test262/js @x64                      uu        ign 9688 (8541 known failures), native 1163 (1116 known failures)
+
+[exited with code 0]

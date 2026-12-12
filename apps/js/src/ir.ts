@@ -92,8 +92,11 @@ function computedSlot(where: string): PropertyDescriptor {
   const fail = (): never => {
     throw new InternalError(`${where}: read before the bytecode stored it (the literal recovered from the source does not match V8's)`);
   };
+  PLACEHOLDERS.add(fail);
   return { get: fail, set: fail, enumerable: true, configurable: true };
 }
+/** the accessors of computedSlot: a property that holds one is a boilerplate's place for a value, not yet a property */
+const PLACEHOLDERS = new WeakSet<object>();
 
 /** a boilerplate value made a host value; nested boilerplates are copied anew (V8's deep copy) */
 export function materialize(v: LiteralValue, where: string): unknown {
@@ -167,7 +170,12 @@ export const RUNTIME_FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
   // an accessor of an object literal (getter, setter, or null for none), with V8's PropertyAttributes (READ_ONLY 1,
   // DONT_ENUM 2, DONT_DELETE 4)
   DefineAccessorPropertyUnchecked: ([o, key, get, set, attrs]) => {
-    Object.defineProperty(o as object, toName(key) as PropertyKey, { get: get === null ? undefined : (get as () => unknown), set: set === null ? undefined : (set as (v: unknown) => void), enumerable: !((attrs as number) & 2), configurable: !((attrs as number) & 4) });
+    // a getter or setter null is not given: an accessor defined after the other half of its pair keeps it (but not a
+    // boilerplate's placeholder: the pair replaces it)
+    const k = toName(key) as PropertyKey;
+    const old = Object.getOwnPropertyDescriptor(o as object, k);
+    const fresh = !!old?.get && PLACEHOLDERS.has(old.get);
+    Object.defineProperty(o as object, k, { ...(get === null && !fresh ? {} : { get: get === null ? undefined : (get as () => unknown) }), ...(set === null && !fresh ? {} : { set: set === null ? undefined : (set as (v: unknown) => void) }), enumerable: !((attrs as number) & 2), configurable: !((attrs as number) & 4) });
     return undefined;
   },
   // InvokeIntrinsic's: `{...source}` into a literal (CopyDataProperties), and an object rest `{a, ...rest} = source`

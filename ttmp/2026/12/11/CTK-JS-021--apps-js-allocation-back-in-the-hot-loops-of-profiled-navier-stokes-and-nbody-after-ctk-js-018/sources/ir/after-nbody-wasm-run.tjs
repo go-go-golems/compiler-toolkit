@@ -1,0 +1,101 @@
+fn run(%closure, %receiver, %a0) {
+  entry:
+    %4 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %5 = load_context_slot %4, depth=0, slot=3
+    %6 = oddball_constant "undefined"
+    %7 = call_direct bodies %5, %6 -> tagged
+    %8 = int32_constant 0
+    jump b9(%8)
+  b9:
+    %3 = arg int32
+    %13 = int32_lt %3, %a0
+    br %13, b16(), b36()
+  resume1:
+    %9 = arg int32
+    %10 = arg tagged
+    %11 = arg tagged
+    jump generic_b9(%9, %10, %11)
+  generic_b9:
+    %46 = arg int32
+    %47 = arg tagged
+    %48 = arg tagged
+    %58 = int32_lt %46, %a0
+    br %58, generic_b16(%46, %47, %48), generic_b36(%47, %48)
+  generic_b16:
+    %59 = arg int32
+    %60 = arg tagged
+    %61 = arg tagged
+    %74 = load_context_slot %61, depth=0, slot=4
+    %75 = float64_constant 0.01
+    %76 = oddball_constant "undefined"
+    %77 = call_direct advance %74, %76, %60, %75 -> tagged
+    jump generic_b16_4(%60, %61, %59)
+  generic_b16_4:
+    %55 = arg tagged
+    %56 = arg tagged
+    %57 = arg int32
+    %72 = int32_constant 1
+    %73 = int32_add %57, %72
+    jump generic_b9(%73, %55, %56)
+  b36:
+    %16 = bailout_state run#06b9b0b867d2@36 to resume2 (%7, %4)
+    %17 = global_load Math bail %16
+    %21 = bailout_state run#06b9b0b867d2@40 to resume3 (%17, %7, %4)
+    %22 = named_load %17, %21.round [1/1x3] bail
+    %23 = load_context_slot %4, depth=0, slot=5
+    %24 = oddball_constant "undefined"
+    %25 = call_direct energy %23, %24, %7 -> float64
+    %26 = int32_constant 1000000
+    %27 = int32_to_float64 %26
+    %28 = float64_mul %25, %27
+    %29 = float64_to_tagged %28
+    %30 = call_js %22, %17, %29
+    %32 = bailout_state run#06b9b0b867d2@63 to resume4 (%30)
+    %33 = untag_float64 %30, %32
+    %34 = float64_to_tagged %33
+    ret %34
+  resume4:
+    %31 = arg tagged
+    jump generic_b36_8(%31)
+  resume3:
+    %18 = arg tagged
+    %19 = arg tagged
+    %20 = arg tagged
+    jump generic_b36_1(%18, %19, %20)
+  resume2:
+    %14 = arg tagged
+    %15 = arg tagged
+    jump generic_b36(%14, %15)
+  generic_b36:
+    %49 = arg tagged
+    %50 = arg tagged
+    %62 = global_load Math
+    jump generic_b36_1(%62, %49, %50)
+  generic_b36_1:
+    %51 = arg tagged
+    %52 = arg tagged
+    %53 = arg tagged
+    %63 = named_load %51.round [1/1x3]
+    %64 = load_context_slot %53, depth=0, slot=5
+    %65 = oddball_constant "undefined"
+    %66 = call_direct energy %64, %65, %52 -> float64
+    %67 = int32_constant 1000000
+    %68 = int32_to_float64 %67
+    %69 = float64_mul %66, %68
+    %70 = float64_to_tagged %69
+    %71 = call_js %63, %51, %70
+    jump generic_b36_8(%71)
+  generic_b36_8:
+    %54 = arg tagged
+    ret %54
+  b16:
+    %35 = load_context_slot %4, depth=0, slot=4
+    %36 = float64_constant 0.01
+    %37 = oddball_constant "undefined"
+    %38 = call_direct advance %35, %37, %7, %36 -> tagged hot
+    %44 = int32_constant 1
+    %45 = int32_add %3, %44
+    jump b9(%45)
+}

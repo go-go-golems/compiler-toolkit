@@ -104,14 +104,15 @@ export function coverage(part = 1, parts = 1): { int32: number; generic: number;
  * before iterators.js read @@iterator accessors, 384/91/126 before symbols.js's borrowed @@hasInstance, 385/91/127
  * before shapes.js's inherited setter, CTK-JS-007; 386/91/127 before tofixed.js, CTK-JS-016; 390/91/127 before CTK-JS-015's
  * fieldreps.js, elementkinds.js and strfast.js; 438/97/142 before CTK-JS-017's polycalls.js and virtual.js; 498/103/152
- * before CTK-JS-018's closureis.js and retype.js; each also moves the shares) */
-export const COVERAGE = { functions: 514, int32: 109, generic: 158 };
+ * before CTK-JS-018's closureis.js and retype.js; 514/109/158 before CTK-JS-021's inplace.js; 520/109/158
+ * before CTK-JS-022's respeculate.js; each also moves the shares) */
+export const COVERAGE = { functions: 527, int32: 110, generic: 159 };
 /** the same, by share of the corpus (every third program from the first, second, third: generic-coverage-1…3.test.ts);
  * they add up to COVERAGE */
 export const COVERAGE_SHARES = [
-  { functions: 145, int32: 34, generic: 43 },
-  { functions: 148, int32: 28, generic: 45 },
-  { functions: 221, int32: 47, generic: 70 },
+  { functions: 230, int32: 56, generic: 87 },
+  { functions: 173, int32: 25, generic: 38 },
+  { functions: 124, int32: 29, generic: 34 },
 ];
 
 /** the test that generic versions (after mid's optimizer, or before it) give on these engines what tjs gives, for share

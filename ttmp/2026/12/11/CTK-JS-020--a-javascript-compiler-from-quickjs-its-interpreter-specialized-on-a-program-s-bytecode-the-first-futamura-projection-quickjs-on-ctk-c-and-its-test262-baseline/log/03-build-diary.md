@@ -449,3 +449,11 @@ $ scripts/09-apps-js-pgo-callgrind.sh apps/qjs/out/measure                      
 - 50 opcodes joined the subset and were tested by the corpus only. test262 has not run on specialized code.
 - The integration run is the first gate run of the `spec` items (56 builds of QuickJS, about 35 s and 4 GB each) and the
   first run of any of this on AArch64.
+
+## Step 7: Merged with the 2026-12-12 integration branch
+
+`origin/integrate/2026-12-12` (42c4be7: main with 019, 021, 022, 023, 024, 025 and 045) is merged into this branch. Two
+conflicts: `.gate.d/lib.ts`'s `GATE_READS` keeps both sides' files, and `tools/gate/test/fixtures/plans.json` was
+regenerated with `npm run -w tools/gate plans:update` (19 cases, 138 families). After it: `test/plans.test.ts` and
+`test/plan.test.ts` 32 pass, 0 fail; apps/qjs's type-check passes. Nothing was built or run on the merged compiler: the
+corpus, the counts and the toys are from before the merge, and the integration run is what checks the combination.

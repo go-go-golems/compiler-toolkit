@@ -1,0 +1,11 @@
+   5,835,951,778 PROGRAM
+   4,038,577,094 lin_solve#direct
+     640,720,564 advect#direct
+     561,356,362 project#direct
+     233,710,774 addFields#direct
+     100,054,020 set_bnd#direct
+      81,110,323 lin_solve2#direct
+      52,277,652 queryUI#direct
+      29,071,179 SetElement
+      26,785,629 SetInheritedElement
+      14,197,812 AddElement

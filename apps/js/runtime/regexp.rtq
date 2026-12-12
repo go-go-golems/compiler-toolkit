@@ -1433,7 +1433,8 @@ builtin RegExpExecRaw(data: RegExpData, subject: String, start: int32): Object {
     return NullConstant();
   }
   const r: int32 = data.registerCount;
-  let size: int32 = r + 64 * (r + 2);
+  // room for 4 saved frames: every match allocates and fills this, and few need more (the loop below doubles it)
+  let size: int32 = r + 4 * (r + 2);
   let st: FixedArray = AllocateWords(size, 0);
   const sticky: bool = (data.flags & FlagSticky()) != 0;
   // a program that starts with ^ (without m) can only match at 0

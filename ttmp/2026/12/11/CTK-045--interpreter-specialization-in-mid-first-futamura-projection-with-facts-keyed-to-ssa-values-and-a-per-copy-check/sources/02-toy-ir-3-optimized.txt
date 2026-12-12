@@ -1,0 +1,61 @@
+refused []
+nodes 85 keys 19 leaders [4] refines 2 materialized 0
+nodes 88 keys 20 leaders [4] refines 2 materialized 1
+fn sum(%0) {
+  entry:
+    %14 = i32.const 0
+    jump run.loop4.k4.n34(%14, %14)
+  run.loop4.k4.n34:
+    %7 = arg
+    %10 = arg
+    %19 = i32.lt_s %7, %0
+    br %19, run.case13.k7.n144.e1(), entry.spec()
+  entry.spec:
+    ret %10
+  run.case13.k7.n144.e1:
+    %20 = refine %7
+    %22 = i32.add %10, %20, nsw=true
+    %23 = i32.const 1
+    %24 = i32.add %20, %23, nsw=true
+    jump run.loop4.k4.n34(%24, %22)
+}
+fn negsum(%0) {
+  entry:
+    %14 = i32.const 0
+    jump run.loop4.k4.n34(%14, %14)
+  run.loop4.k4.n34:
+    %7 = arg
+    %10 = arg
+    %19 = i32.lt_s %7, %0
+    br %19, run.case13.k7.n150.e1(), run.case16.k18.n166()
+  run.case16.k18.n166:
+    %22 = frame.enter
+    %23 = stack.slot %22, size=64, align=8
+    i32.store %23, %10 align=1
+    i32.store %23, %0 offset=4 align=1
+    %24 = i32.const 0
+    i32.store %23, %24 offset=8 align=1
+    i32.store %23, %24 offset=12 align=1
+    i32.store %23, %24 offset=16 align=1
+    i32.store %23, %24 offset=20 align=1
+    i32.store %23, %24 offset=24 align=1
+    i32.store %23, %24 offset=28 align=1
+    i32.store %23, %24 offset=32 align=1
+    i32.store %23, %24 offset=36 align=1
+    i32.store %23, %24 offset=40 align=1
+    i32.store %23, %24 offset=44 align=1
+    i32.store %23, %24 offset=48 align=1
+    i32.store %23, %24 offset=52 align=1
+    i32.store %23, %24 offset=56 align=1
+    i32.store %23, %24 offset=60 align=1
+    call neg_at(%23)
+    %40 = i32.load %23 align=1
+    frame.leave %22
+    ret %40
+  run.case13.k7.n150.e1:
+    %20 = refine %7
+    %56 = i32.add %10, %20, nsw=true
+    %57 = i32.const 1
+    %58 = i32.add %20, %57, nsw=true
+    jump run.loop4.k4.n34(%58, %56)
+}

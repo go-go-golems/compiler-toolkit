@@ -1,0 +1,126 @@
+Statistical profiling result from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.v8, (992 ticks, 212 unaccounted, 0 excluded).
+
+ [Shared libraries]:
+   ticks  total  nonlib   name
+     70    7.1%          /usr/lib/x86_64-linux-gnu/libc.so.6
+      3    0.3%          /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+      1    0.1%          /home/manuel/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node
+
+ [JavaScript]:
+   ticks  total  nonlib   name
+     51    5.1%    5.6%  JS: *pushStartInstance file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:1375:33
+     40    4.0%    4.4%  JS: *retryNode file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:4264:25
+     40    4.0%    4.4%  JS: *renderElement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:3810:29
+     37    3.7%    4.0%  JS: *renderNode file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:4640:26
+     31    3.1%    3.4%  Builtin: FindOrderedHashMapEntry
+     29    2.9%    3.2%  JS: *flushSubtree file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5110:28
+     24    2.4%    2.6%  Builtin: RegExpPrototypeExec
+     24    2.4%    2.6%  Builtin: LoadIC_Megamorphic
+     24    2.4%    2.6%  Builtin: KeyedStoreIC_Megamorphic
+     22    2.2%    2.4%  JS: *exports.createElement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:338:39
+     22    2.2%    2.4%  Builtin: StringAdd_CheckNone
+     20    2.0%    2.2%  RegExp: ["'&<>]
+     19    1.9%    2.1%  JS: *pushAttribute file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:1054:29
+     16    1.6%    1.7%  JS: *renderChildrenArray file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:4470:35
+     14    1.4%    1.5%  JS: *Row file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5591:15
+     11    1.1%    1.2%  Builtin: GrowFastSmiOrObjectElements
+     10    1.0%    1.1%  Builtin: RecordWriteSaveFP
+     10    1.0%    1.1%  Builtin: LoadIC
+      9    0.9%    1.0%  Builtin: StringIndexOf
+      9    0.9%    1.0%  Builtin: StrictEqual_Baseline
+      9    0.9%    1.0%  Builtin: StoreIC_Megamorphic
+      9    0.9%    1.0%  Builtin: LoadICTrampoline_Megamorphic
+      7    0.7%    0.8%  JS: *getChildFormatContext file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:902:37
+      7    0.7%    0.8%  Builtin: ForInEnumerate
+      7    0.7%    0.8%  Builtin: ArrayPrototypePush
+      6    0.6%    0.7%  JS: *pushStyleAttribute file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:979:34
+      6    0.6%    0.7%  JS: *escapeTextForBrowser file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:806:36
+      6    0.6%    0.7%  JS: *Price file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5585:17
+      5    0.5%    0.5%  RegExp: ^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:
+      5    0.5%    0.5%  JS: *<anonymous> file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5612:42
+      5    0.5%    0.5%  Builtin: StringSubstring
+      4    0.4%    0.4%  JS: *pushTextInstance file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:2809:32
+      4    0.4%    0.4%  Builtin: StringAddConvertRight
+      4    0.4%    0.4%  Builtin: StoreIC
+      4    0.4%    0.4%  Builtin: ObjectPrototypeHasOwnProperty
+      4    0.4%    0.4%  Builtin: ArrayMap
+      3    0.3%    0.3%  Builtin: RegExpPrototypeTestFast
+      3    0.3%    0.3%  Builtin: InterpreterEntryTrampoline
+      3    0.3%    0.3%  Builtin: DefineNamedOwnIC
+      3    0.3%    0.3%  Builtin: CreateShallowObjectLiteral
+      3    0.3%    0.3%  Builtin: Call_ReceiverIsNullOrUndefined
+      3    0.3%    0.3%  Builtin: CallFunction_ReceiverIsNullOrUndefined
+      2    0.2%    0.2%  JS: ^pushStartInstance file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:1375:33
+      2    0.2%    0.2%  JS: ^<anonymous> file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5:2
+      2    0.2%    0.2%  Builtin: StoreICTrampoline_Megamorphic
+      2    0.2%    0.2%  Builtin: LessThan_Baseline
+      2    0.2%    0.2%  Builtin: KeyedLoadIC_Megamorphic
+      2    0.2%    0.2%  Builtin: CompileLazy
+      2    0.2%    0.2%  Builtin: Call_ReceiverIsNullOrUndefined_Baseline_Compact
+      2    0.2%    0.2%  Builtin: Call_ReceiverIsNotNullOrUndefined
+      2    0.2%    0.2%  Builtin: CallFunction_ReceiverIsNotNullOrUndefined
+      2    0.2%    0.2%  Builtin: BaselineOutOfLinePrologue
+      1    0.1%    0.1%  JS: ~renderElement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:3810:29
+      1    0.1%    0.1%  JS: ~pushStartGenericElement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:1342:39
+      1    0.1%    0.1%  JS: ~preparePreambleFromSegment file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5063:42
+      1    0.1%    0.1%  JS: ~<anonymous> node:internal/streams/legacy:1:1
+      1    0.1%    0.1%  JS: ^getChildFormatContext file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:902:37
+      1    0.1%    0.1%  JS: ^flushCompletedQueues file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5262:36
+      1    0.1%    0.1%  JS: ^exports.createElement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:338:39
+      1    0.1%    0.1%  JS: ^escapeTextForBrowser file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:806:36
+      1    0.1%    0.1%  JS: *renderNodeDestructive file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:4261:37
+      1    0.1%    0.1%  JS: *Tags file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/pinned/react-ssr200.js:5588:16
+      1    0.1%    0.1%  Builtin: Typeof
+      1    0.1%    0.1%  Builtin: ToBooleanForBaselineJump
+      1    0.1%    0.1%  Builtin: SubString
+      1    0.1%    0.1%  Builtin: StringPrototypeIndexOf
+      1    0.1%    0.1%  Builtin: StringPrototypeCharCodeAt
+      1    0.1%    0.1%  Builtin: ShiftRightLogicalSmi_Baseline
+      1    0.1%    0.1%  Builtin: NumberToString
+      1    0.1%    0.1%  Builtin: MapPrototypeForEach
+      1    0.1%    0.1%  Builtin: LoadIC_NoFeedback
+      1    0.1%    0.1%  Builtin: LoadICBaseline
+      1    0.1%    0.1%  Builtin: KeyedStoreICTrampoline_Megamorphic
+      1    0.1%    0.1%  Builtin: FindOrderedHashSetEntry
+      1    0.1%    0.1%  Builtin: FastNewStrictArguments
+      1    0.1%    0.1%  Builtin: CreateShallowArrayLiteral
+      1    0.1%    0.1%  Builtin: Call_ReceiverIsNotNullOrUndefined_Baseline_Compact
+      1    0.1%    0.1%  Builtin: CEntry_Return1_ArgvOnStack_BuiltinExit
+      1    0.1%    0.1%  Builtin: BaselineLeaveFrame
+
+ [C++]:
+   ticks  total  nonlib   name
+     35    3.5%    3.8%  fwrite@@GLIBC_2.2.5
+     12    1.2%    1.3%  pthread_cond_signal@@GLIBC_2.3.2
+     12    1.2%    1.3%  __write@@GLIBC_2.2.5
+     11    1.1%    1.2%  std::basic_ostream<char, std::char_traits<char> >& std::__ostream_insert<char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, char const*, long)@@GLIBCXX_3.4.9
+      5    0.5%    0.5%  __libc_malloc@@GLIBC_2.2.5
+      3    0.3%    0.3%  _IO_file_xsputn@@GLIBC_2.2.5
+      2    0.2%    0.2%  cfree@GLIBC_2.2.5
+      2    0.2%    0.2%  __munmap@@GLIBC_PRIVATE
+      1    0.1%    0.1%  std::ostream& std::ostream::_M_insert<long>(long)@@GLIBCXX_3.4.9
+      1    0.1%    0.1%  pthread_cond_broadcast@@GLIBC_2.3.2
+      1    0.1%    0.1%  isprint@@GLIBC_2.2.5
+      1    0.1%    0.1%  __pthread_rwlock_wrlock@GLIBC_2.2.5
+      1    0.1%    0.1%  __mmap@@GLIBC_PRIVATE
+
+ [Summary]:
+   ticks  total  nonlib   name
+    619   62.4%   67.4%  JavaScript
+     87    8.8%    9.5%  C++
+     83    8.4%    9.0%  GC
+     74    7.5%          Shared libraries
+    212   21.4%          Unaccounted
+
+ [C++ entry points]:
+   ticks    cpp   total   name
+     32   50.8%    3.2%  fwrite@@GLIBC_2.2.5
+     10   15.9%    1.0%  std::basic_ostream<char, std::char_traits<char> >& std::__ostream_insert<char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, char const*, long)@@GLIBCXX_3.4.9
+      6    9.5%    0.6%  __write@@GLIBC_2.2.5
+      5    7.9%    0.5%  pthread_cond_signal@@GLIBC_2.3.2
+      4    6.3%    0.4%  __libc_malloc@@GLIBC_2.2.5
+      2    3.2%    0.2%  cfree@GLIBC_2.2.5
+      2    3.2%    0.2%  _IO_file_xsputn@@GLIBC_2.2.5
+      1    1.6%    0.1%  std::ostream& std::ostream::_M_insert<long>(long)@@GLIBCXX_3.4.9
+      1    1.6%    0.1%  isprint@@GLIBC_2.2.5
+

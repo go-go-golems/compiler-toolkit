@@ -9,12 +9,28 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/c/include/ctk/specialize.h
+      Note: the intrinsics for C
+    - Path: repo://apps/c/test/specialize.test.ts
+      Note: the toy and tagged toy tests
+    - Path: repo://apps/c/test/specialize/tagged.c
+      Note: the tagged toy
+    - Path: repo://apps/c/test/specialize/toy.c
+      Note: the toy interpreter
+    - Path: repo://packages/mid/src/opt/simplify.ts
+      Note: folds by facts, onFact
+    - Path: repo://packages/mid/src/spec/check.ts
+      Note: per-copy check and fact validation
+    - Path: repo://packages/mid/src/spec/specialize.ts
+      Note: 'the pass: specializeMid, phases, materialization'
+    - Path: repo://packages/mid/src/values.ts
+      Note: value facts, VALUE_FACTS, rangeOf, decideByFacts
 ExternalSources: []
-Summary: "A mid pass that specializes an annotated interpreter on constant bytecode at a call site: the API (intrinsics, specializeMid, value facts, refine), the algorithm, its termination, scalar replacement of the private memory, facts keyed to SSA values, and the per-copy check."
-LastUpdated: 2026-12-11T21:40:00-05:00
-WhatFor: "The design of CTK-045's pass, and the contract CTK-JS-020 builds QuickJS on."
-WhenToUse: "Before changing packages/mid/src/spec/, the value facts, or the ctk_* intrinsics; before annotating another interpreter."
+Summary: 'A mid pass that specializes an annotated interpreter on constant bytecode at a call site: the API (intrinsics, specializeMid, value facts, refine), the algorithm, its termination, scalar replacement of the private memory, facts keyed to SSA values, and the per-copy check.'
+LastUpdated: 2026-12-12T00:20:00-05:00
+WhatFor: The design of CTK-045's pass, and the contract CTK-JS-020 builds QuickJS on.
+WhenToUse: Before changing packages/mid/src/spec/, the value facts, or the ctk_* intrinsics; before annotating another interpreter.
 ---
 
 # Specializing an interpreter in mid
@@ -49,7 +65,7 @@ still builds with clang or gcc.
 |---|---|---|---|
 | `ctk_specialize_on(x)` | `__builtin_ctk_specialize_on(x)` | `spec.key x` | The specialization key: one specialized copy of the code that follows per value of `x`. `x` must be a constant whenever the marker is reached during specialization. |
 | `ctk_assume_constant(p, n)` | `__builtin_ctk_assume_constant(p, n)` | `spec.const p, n` | From here on the `n` bytes at `p` do not change. Loads from them at constant addresses fold to the bytes the module's data holds there. |
-| `ctk_assume_private(p, n)` | `__builtin_ctk_assume_private(p, n)` | `spec.private p, n` | The `n` bytes at `p` are reached only through `p` in this function, even if the address escapes (into a frame record, say). The pass keeps them as SSA values. |
+| `ctk_assume_private(p, n)` | `__builtin_ctk_assume_private(p, n)` | `spec.private p, n` | The `n` bytes at `p` are reached only through `p` in this function, even if the address escapes. The pass keeps them as SSA values. Storing that address itself to memory is still refused (R6, section 9.6). |
 
 The three mid ops take integer or pointer operands, have no result, carry `effect: 'write'` (so no pass removes or
 moves them), and evaluate to nothing. They exist only between ctk-c's lowering and the specializer:
@@ -81,7 +97,7 @@ address; that function then *is* the compiled function. For QuickJS this is a ge
 
 | Option | Meaning |
 |---|---|
-| `data` | The module's data segments (`WasmModule['data']`): where constant loads read their bytes. |
+| `data` | The module's data segments (`WasmModule['datas']`): where constant loads read their bytes. |
 | `enabled` | `false`: only remove the markers (ctk-c's `-fno-specialize`). Default `true`. |
 | `maxCopies` | The most nodes the pass may create for one call (default 20 000); beyond it the call is left alone. |
 | `split` | The most copies of one interpreter block per context that differ in their constants (default 8; section 3.4). |
@@ -93,9 +109,9 @@ address; that function then *is* the compiled function. For QuickJS this is a ge
 section 6; ctk-c's `CompileOptions.onSpecialized(report, ir, wasm)` hands them what they need, right after the pass,
 and `CompileOptions.onFact` reports each fold that read a fact.
 
-`SpecializeReport` lists, per specialized call, the contexts (key values) reached, the nodes created, the emitted
-blocks of each context, the abstract state at each context's entry, and the facts the pass attached. The per-copy
-check (section 6) reads it.
+`SpecializeReport` has two lists. `refused` names each call left alone (caller, callee, reason). `specialized` has, per
+call, the key values reached (`keys`), the leaders, the nodes (each with its key, entry state and emitted block), the
+`refine` values made, the regions, and the number of materializations. The per-copy check (section 6) reads it.
 
 ctk-c runs `specializeMid` after lowering and before `optimizeMid`, on every program; `-fno-specialize` turns it off.
 
@@ -104,6 +120,7 @@ ctk-c runs `specializeMid` after lowering and before `optimizeMid`, on every pro
 ```ts
 interface ValueFacts {
   range?: { lo: bigint; hi: bigint };        // signed bounds of an i32 or i64 value
+  from?: { cond: Value; edge: number };      // the branch condition and edge it came from, for section 6.3
   bits?: { zero: bigint; one: bigint };      // bits known to be 0, bits known to be 1   (design only in the spike)
   object?: { sym: string; how: 'proven' | 'guarded' };  // the value is the address of static object `sym` (design only)
   noescape?: true;                           // a pointer value: nothing else holds this address   (design only)
@@ -144,7 +161,9 @@ path.
 
 ## 2. The toy, and what the pass must produce
 
-The toy interpreter has eight opcodes, an operand stack `stack[16]` with index `sp`, and three locals:
+The toy interpreter has an operand stack `stack[16]` with index `sp`, and three locals. This is the explainer's version,
+with eight opcodes; the file in the repository (`apps/c/test/specialize/toy.c`) later gained a ninth opcode (`NEG`), a
+helper function and a loop that clears the stack, for sections 3.4 and 3.7:
 
 ```c
 int run(const Ins *code, int n) {
@@ -230,6 +249,37 @@ turning slots into `dyn`, a finite number of times.
 region and offset). Evaluating the block again on the final state emits the dynamic operations; each edge passes, for
 each `dyn` slot of the target, the value this path holds there, materializing a constant where this path knows one.
 
+In pseudocode, for one call `interp(c₁, …, d₁, …)` whose constant arguments are `c` and dynamic ones `d`
+(`spec/specialize.ts`: `specializeCall`, `Spec.explore`, `Spec.emit`):
+
+```text
+specializeCall(call):
+  inline small and always_inline callees into interp          # R0, once per interpreter
+  leaders ← keyGraph(explore(call, split = off at markers))   # probe: key values reached from ≥ 2 key values
+  nodes   ← explore(call, split, leaders)                      # phase 1
+  if a key was not constant, or |nodes| > maxCopies: refuse(call, reason); return
+  emit(nodes) into the caller; the call's result ← the value its `ret` copies pass   # phase 2
+
+explore(call, split, leaders):
+  entry ← node(interp.entry, ctx = none, state = arguments ∪ empty regions)
+  work ← [entry]
+  while work not empty:
+    n ← pop(work)
+    for each edge (B', state') of evaluate(n.block, n.state):     # folds const ops, loads from
+      ctx' ← key value if B' holds spec.key, else n.ctx            # constant data, region accesses;
+      t ← find(B', ctx', shape(state'))                            # refines state' on branch edges
+          ?? (copies(B', ctx') < limit(ctx', B', leaders) ? new node : the general node of (B', ctx'))
+      if join(t.state, state') changed t.state: push(work, t)
+  return the nodes
+
+emit(nodes):
+  for n in reverse postorder:
+    block(n) ← params for n's dyn values (none if one edge enters n)
+    evaluate(n.block, n.state) again, emitting each dyn op; each edge passes the target's dyn values
+```
+
+`limit` is `split` inside a key value, 1 at a leader, and unbounded before the first marker (section 3.4).
+
 Splitting the computation this way means phase 2 never has to revise a block it already emitted, which is what makes
 a one-pass specializer complicated: when a loop's back edge reaches its header, the header's state becomes more
 general, and every block after it would have to be emitted again. Phase 1 settles all of that on states without code.
@@ -276,11 +326,11 @@ At the marker, splitting is allowed only for key values that are not *leaders*. 
 two or more key values, or the first one: a loop header or a jump target of the bytecode. Joining there is what keeps
 the bytecode's loop a loop. Splitting at a leader would make one copy of the header with `i = 0`, then one with
 `i = 1`, up to `split` copies of the loop: an accidental unrolling. The leaders are found by a first run of phase 1
-with splitting off, which gives the graph of key values.
+that joins at every marker (and still splits inside a key value), which gives the graph of key values.
 
 ### 3.5 Branch conditions refine the state
 
-When the pass emits a branch on a `dyn` condition, each successor edge knows one more thing. Two kinds are used:
+When the pass emits a branch on a `dyn` condition, each successor edge knows one more thing. Three kinds are used:
 
 - *Equalities.* If the condition is `eqz x`, `eq x, c` or `ne x, c` with `c` a constant, then on the edge where
   `x = c` every slot holding `x`'s token (or, in phase 2, the emitted value) becomes `const(c)`. This happens in both
@@ -290,10 +340,10 @@ When the pass emits a branch on a `dyn` condition, each successor edge knows one
   `const(0)`; on the other, the value is marked *non-zero*. A later test of the same value against zero then folds
   during specialization. In the tagged toy this removes an infeasible path: `slow_lt` ran because `i`'s tag was not
   INT, and a second test of that tag in the next handler can no longer take the integer path.
-- *Orders.* If the condition is a signed or unsigned comparison of two `i32` values `x`, `y`, the edge on which it
+- *Orders.* If the condition is a signed comparison of two `i32` values `x`, `y`, the edge on which it
   holds bounds both: `x < y` gives `x ≤ MAX−1` and `y ≥ MIN+1`, and a constant `y` gives `x ≤ y−1` directly. Phase 2
   puts a block on that edge with `x' = refine x`, attaches the range to `x'` (section 4), and replaces `x` by `x'` in
-  the state the edge carries. Shapes do not change, so phase 1 ignores orders.
+  the state the edge carries. Shapes do not change, so phase 1 ignores orders. Unsigned comparisons attach no fact yet.
 
 ### 3.6 Which slots hold the same value
 
@@ -313,7 +363,9 @@ written any of them), and `frame.leave`. The region stays abstract before and af
 (`neg_at(&stack[sp-1])`) exercises it; QuickJS's slow paths (`js_add_slow(ctx, sp)`) are the same shape. The frame
 slot lives only for the call, which is right for a callee that does not keep the address. A region that holds an
 address is refused at such a call, and so is a *store* of a region's address into memory (`sf->cur_sp = sp`): that
-needs a home slot for the region for the whole function (section 9.6, R6). Every materialization is counted in the
+needs a home slot for the region for the whole function (section 9.6, R6). Only the entries the state knows are written
+and read back: bytes of the region the callee writes for the first time stay unknown, and a later load of them refuses
+the specialization rather than reading a wrong value. Every materialization is counted in the
 report (`materialized`).
 
 Calls a region's address reaches therefore do not make a slot escape: the privacy analysis accepts call arguments,
@@ -325,6 +377,23 @@ inliner, limited to the interpreters as callers: `InlineOptions.callers`), so an
 
 `frame.enter`, and `frame.leave` of it, are emitted only if some slot of the frame is not a region. A `ret` becomes a
 jump to the block after the call, with the returned values.
+
+### 3.8 Abstract private memory, compared with scalar replacement afterwards
+
+Two designs turn the interpreter's operand stack into SSA values. The one built keeps private memory *abstract during
+specialization*: a region is a list of entries, a store at `ptr(r, off)` replaces an entry, a load reads it, and the
+entries that are dynamic become block parameters in phase 2. The other would emit the stack as a real frame slot with
+real loads and stores, and leave the promotion to a scalar-replacement pass (SROA, mem2reg) in `optimizeMid`.
+
+The second needs every address into the stack to be a constant offset *after* specialization, which it is, but mid has
+no such pass for frame slots yet, and a general one must prove what the specializer already knows: the specializer
+computes every address as `ptr(r, off)` with a constant `off`, so it knows which accesses touch which entry without any
+alias analysis. Keeping the entries abstract also lets the specializer *fold* through the stack: a tag pushed as
+`const(INT)` by one handler is read as `const(INT)` by the next, and its test folds during specialization, which
+scalar replacement after the fact would leave to a later `simplify` across block parameters. The cost is
+materialization (section 3.7): where the region's address leaves the abstract world (a call that takes it), the pass
+must write the region out and read it back, which SROA would get by leaving the slot in memory. A general slot
+promotion remains a useful pass for every front end; this one does not depend on it.
 
 ## 4. Facts keyed to SSA values
 
@@ -396,7 +465,9 @@ B8:  ...                                              ; ADD s + i: s's tag is un
      br ovf, Bslow, Bdone                             ; becomes a jump to Bdone
 ```
 
-What remains of `i = i + 1` is one 32-bit add after gvn and simplify. The tag tests of `i` disappear during
+The block listing is a sketch of the path, not compiler output (that is in `sources/02-tagged-ir-3-optimized.txt`). What
+remains of `i = i + 1` is an `i64.add` and an `i32.wrap_i64`; mid does not narrow the pair to one 32-bit add. The tag
+tests of `i` disappear during
 specialization, from an equality; the overflow test disappears in `simplify`, from the range fact on `ip'`.
 
 ### 4.5 Constant objects (design only)
@@ -423,8 +494,8 @@ by an identity check on the `JSFunctionBytecode` pointer.
 Values are pairs `(tag, payload)` of `int`s in two parallel arrays of the stack and locals. Integers have tag 0,
 floats tag 1 with the payload a `float`'s bits. The runtime calls `slow_add(at, av, bt, bv)` and `slow_lt(...)`
 return the payload and leave the result's tag in a global, so no region's address reaches a call (section 3.7).
-`sum(n)` for `n` up to 92 681 stays in integers; above, `s` overflows into floats, so the slow path is exercised and
-checked too.
+`sum(n)` for `n` up to 65 536 stays in integers (65 535 · 65 536 / 2 = 2 147 450 880); above, `s` overflows into floats,
+so the slow path is exercised by the native runs (`n` = 65 537 and 100 000).
 
 ## 6. Checking each copy
 
@@ -457,9 +528,13 @@ existing differential tests and the end-to-end run.
 
 The toolkit has no runtime dependencies, and an SMT solver (z3 through a WebAssembly build, or a process) would be
 the first. The spike therefore does not prove copies equal; it tests them. For each copy, the generated inputs are
-the product of a boundary set per `dyn` slot (`0, 1, -1, 2, MIN, MIN+1, MAX, MAX-1` for `i32`, the tags `0, 1, 7` for
-a tag slot) when the product has at most 4 096 states, then 256 random states. For handlers of integer arithmetic
+the product of a boundary set per `dyn` slot (values around 0, MIN and MAX of its type; tags get no set of their own)
+when the product has at most 4 096 states, then 256 random states. For handlers of integer arithmetic
 and control flow this exercises every branch of the toy's handlers; it is not a proof.
+
+*What the check does not cover.* A direct call of a function in the module is run on both sides and compared. A call of an
+import, or a `call_indirect`, cannot run inside the check: both sides stop there with the same error, which counts as
+agreement, so whatever follows such a call in that copy is not compared. The toys have neither; QuickJS has both.
 
 An SMT check is a later, optional tool: the copy and the handler are both mid, so a translation of mid's integer ops to
 SMT-LIB bit-vector terms (one function per op, as `numeric.ts` has one eval per op) lets a script outside the
@@ -467,15 +542,15 @@ toolkit's runtime (in `tools/`) ask z3 whether they differ. It belongs in a tick
 
 ### 6.3 Validating the facts that removed checks
 
-Each fact the optimizer used to delete a check (section 4.3's `onFact` reports) is validated twice:
+Each range fact on a `refine` can be validated in two ways. The spike's tests use the first on both toys:
 
 - *Its derivation.* A `refine` the specializer made records the condition and edge it came from. The validator
   samples values of the condition's operands (the boundary set and random values), keeps those for which the
   condition takes that edge, evaluating the condition with mid's own evals, and checks that the claimed range holds
   for each. This shares no code with the derivation.
 - *Its use at run time.* `assertFacts(fn)` makes a copy of a function in which each value with a fact is followed by
-  a test of the fact that branches to `unreachable` when it fails. The test programs run that copy on mid's
-  interpreter and natively; a fact that fails at run time traps.
+  a test of the fact that branches to `unreachable` when it fails, so a false fact traps. So far only a unit test
+  (`packages/mid/test/values.test.ts`) uses it; the toys have not been run with it.
 
 ## 7. Compatibility
 
@@ -485,7 +560,9 @@ design more elegant", the user), with no shims. This design needs few:
 - mid gains the ops `spec.key`, `spec.const`, `spec.private` and `refine`. Every consumer of mid that switches on op
   names sees new names: `legalizeMid` replaces `refine` by its operand, and markers never survive `specializeMid`.
   `serial.ts` writes any op by name, so mid text carries them.
-- `OptOptions` gains `onFact`. `simplify` folds more; no existing fold changes.
+- `OptOptions` gains `onFact`, `InlineOptions` gains `callers`. `simplify`'s new folds fire only where a fact exists.
+- `removeRedundantParams` now also merges two block parameters that every edge gives the same value. This applies to every
+  program, not only specialized ones, and is the reason the gate ran the C corpora and real-world programs (section 10).
 - ctk-c runs `specializeMid` on every program (a scan for markers when there are none) and gains `-fno-specialize`.
 
 ## 8. Alternatives considered
@@ -507,41 +584,43 @@ design more elegant", the user), with no shims. This design needs few:
 
 ### 9.1 Step 1: the toy
 
-ctk-c compiles `apps/c/test/specialize/toy.c`; `specializeMid` replaces the call in `sum` (62 nodes, 19 key values,
-one leader: pc 4); mid's optimizer leaves the explainer's SSA, with the two refines of the `i < n` edge (of which
-`n`'s went unused and was erased):
+ctk-c compiles `apps/c/test/specialize/toy.c`; `specializeMid` replaces the call in `sum` (85 nodes, 19 key values,
+one leader: pc 4; 62 nodes before the toy gained its stack-clearing loop). mid's optimizer leaves the explainer's SSA.
+The pass made two refines on the `i < n` edge; the one of `n` was unused and is gone:
 
 ```text
 fn sum(%0) {
   entry:
-    %13 = i32.const 0
-    jump run.loop1.k4.n13(%13, %13)
-  run.loop1.k4.n13:                  ; pc 4, the loop header: i, s
+    %14 = i32.const 0
+    jump run.loop4.k4.n34(%14, %14)
+  run.loop4.k4.n34:                  ; pc 4, the loop header: i, s
     %7 = arg
-    %9 = arg
-    %17 = i32.lt_s %7, %0
-    br %17, run.case10.k7.n119.e1(), entry.spec()
+    %10 = arg
+    %19 = i32.lt_s %7, %0
+    br %19, run.case13.k7.n144.e1(), entry.spec()
   entry.spec:
-    ret %9
-  run.case10.k7.n119.e1:             ; the edge of JZ at pc 7 where i < n
-    %18 = refine %7                  ; facts: range [MIN, MAX-1]
-    %20 = i32.add %9, %18, nsw=true
-    %21 = i32.const 1
-    %22 = i32.add %18, %21, nsw=true
-    jump run.loop1.k4.n13(%22, %20)
+    ret %10
+  run.case13.k7.n144.e1:             ; the edge of JZ at pc 7 where i < n
+    %20 = refine %7                  ; fact: range [MIN, MAX-1]
+    %22 = i32.add %10, %20, nsw=true
+    %23 = i32.const 1
+    %24 = i32.add %20, %23, nsw=true
+    jump run.loop4.k4.n34(%24, %22)
 }
 ```
 
-`legalizeMid` replaces the refine by `%7`. The program runs with the interpreter's outputs on mid's interpreter (the
-test) and natively, hosted on wasi-libc (the ticket's `scripts/04-native-and-callgrind.sh`). All 19 copies pass the
-per-copy check (26 400 states). The check is not vacuous: the test turns one add of the specialized code into a
-subtraction, and the check names the copy.
+`legalizeMid` replaces the refine by `%7`. `negsum`, the same loop followed by `NEG`, takes 88 nodes and 20 key values,
+with one materialization: 16 stores, the call of `neg_at`, one load. Both run with the interpreter's outputs on mid's
+interpreter (the test) and natively, hosted on wasi-libc (`scripts/04-native-and-callgrind.sh`). All copies pass the
+per-copy check: 19 for `sum` (29 984 states) and 20 for `negsum` (30 240 states). The check can fail: the test turns one
+add of the specialized code into a subtraction, and the check names the copy. The IR before, right after and at the end
+is in `sources/02-*`, the check's output in `sources/03-*`; `scripts/06-record-ir-and-checks.sh` regenerates them.
 
 ### 9.2 Step 2: the tagged toy and the facts
 
 `apps/c/test/specialize/tagged.c` specializes in 170 nodes into 42 copies, all of which pass (53 792 states). The integer path of
 the optimized loop is: the tag test of `i` (the loop header joins the integer and float paths, so it stays), `i < n`,
-two refines on the edge, the tag test of `s`, `s + i` with its overflow test, and `i + 1` as `i64.add (extend_s i'), 1`
+a refine of `i` on the edge, the tag test of `s`, `s + i` with its overflow test, and `i + 1` as `i64.add (extend_s i'), 1`
 with no tag test and no overflow test. The tag tests of `i` in `ADD i + 1` fold during specialization (equalities);
 the overflow test folds in `simplify` from the range fact `[MIN, MAX−1]` on `i'`, and `simplify`
 reports the fold with the refine it read. `checkFacts` validates both refines on 4 154 samples that take their edge.
@@ -558,9 +637,9 @@ per iteration = (count at N = 100 − count at N = 0) / 6 000 050:
 | toy | 213.0 | 4.0 | 53× |
 | tagged toy | 337.0 | 19.0 | 17.7× |
 
-The toy's 4 instructions are the compare, the branch and two adds with the back jump folded in. The tagged toy's 19
-are the remaining tests (two tag tests, the overflow test of `s + i`), the 64-bit arithmetic of the overflow test,
-and the moves of five loop values. These are counts for toys whose handlers are a few instructions; an interpreter
+The optimized IR of the toy's loop has a compare, a branch and two adds, which matches 4 instructions. The tagged toy's
+loop has two tag tests, the compare, the overflow test of `s + i` with its 64-bit arithmetic, and four loop values; the
+19 were counted, not attributed instruction by instruction. These are counts, not times, and they are counts for toys whose handlers are a few instructions; an interpreter
 whose handlers call the runtime gains less (section 8 of the explainer).
 
 ### 9.4 What the spike changed in the design
@@ -576,8 +655,9 @@ whose handlers call the runtime gains less (section 8 of the explainer).
 
 ### 9.5 Assessment: going on to QuickJS's `JS_CallInternal`
 
-**Go, for the integer subset, with three pieces of work first.** The mechanism works end to end on an interpreter
-compiled by ctk-c, terminates by construction, checks every copy, and the facts channel removes the checks it was
+**Go, for the integer subset.** Three things come first: bytecode as static data (item 1), no private address stored to
+memory (item 2), and tags the pass can follow (item 3). The mechanism works end to end on an interpreter
+compiled by ctk-c, terminates by construction, passed the per-copy check on every copy, and the facts channel removes the checks it was
 built to remove. The toys say little about speed on QuickJS, whose handlers mostly call its runtime; the first
 QuickJS measurement (callgrind per bytecode instruction, interpreted against specialized) is the number that decides
 how far to go. The obstacles, in the order CTK-JS-020 will meet them:
@@ -620,30 +700,73 @@ how far to go. The obstacles, in the order CTK-JS-020 will meet them:
 
 **What CTK-JS-020 needs from this pass, to line the tickets up** (section 9.6 maps its R0–R11): (1) materialization
 of regions at calls (item 2: built, §3.7) and at stores of a region's address (R6: not yet); (2) a pointer-valued key (`pc` is a `const uint8_t *`:
-supported, a constant pointer is a key value) and `ctk_assume_private` on an `alloca`d buffer (supported: a dynamic
-address becomes a region); (3) known-bits facts if NaN boxing stays (item 3); (4) constant-object facts, proven and
-guarded (section 4.5), for calls; (5) a resume-point key for generators (item 7). Item (2) and the call half of (1) work
-today; the store half of (1), (3), (4) and (5) do not.
+supported, a constant pointer is a key value) and `ctk_assume_private` on an `alloca`d buffer (a dynamic
+address is meant to become a region); (3) known-bits facts if NaN boxing stays (item 3); (4) constant-object facts, proven and
+guarded (section 4.5), for calls; (5) a resume-point key for generators (item 7). The pointer-valued key and the call half
+of (1) work here; `alloca` buffers need CTK-JS-020's fix (section 9.6); the rest is not built.
 
 ### 9.6 CTK-JS-020's requirements R0–R11
 
-CTK-JS-020's guide (§5.7, on its branch) lists what it needs from this pass. Where each stands after this ticket:
+CTK-JS-020's guide (§5.7, on its branch) lists what it needs from this pass. "Meets" below means: built here and exercised
+by the toys. Running the pass on QuickJS itself, on its own branch, CTK-JS-020 then found four gaps the toys had not
+shown, and fixed them there (commit 0253e0c). Those fixes are **not** in this ticket's pull request:
+
+- R0: the inliner kept its limit of 4 000 values per caller, and QuickJS's interpreter is larger, so no helper was inlined.
+- R4: `spec.private` on `alloca` memory made a new region at every evaluation of its node, so phase 2 looked for a region
+  phase 1 had not recorded, and specialization failed with an internal error.
+- Two addresses into one region could not be compared or subtracted (`while (sp > stack_buf)`).
+- A value stored as `f64` and loaded as `i64` (the NaN-boxing union) was refused.
+
+With them, its commit 3c075bd reports `sum(1000000)` in QuickJS at 497.7 M instructions interpreted and 198.9 M
+specialized, a factor of 2.5. That is CTK-JS-020's measurement, not one made here.
+
+Where each requirement stands in this ticket's code:
 
 | # | need | status | how, or why not |
 |---|---|---|---|
-| R0 | helpers inlined before specialization | **meets** | `specializeMid` runs the inliner on the interpreters first (`opts.inline`, `InlineOptions.callers`); the toy's `arg_of(&in)` is inlined, then folded |
+| R0 | helpers inlined before specialization | meets on the toy; **not for QuickJS's size** (fixed in CTK-JS-020) | `specializeMid` runs the inliner on the interpreters first (`opts.inline`, `InlineOptions.callers`); the toy's `arg_of(&in)` is inlined, then folded |
 | R1 | the intrinsics and `<ctk/specialize.h>` | meets | §0.1 |
 | R2 | a call site with the `global.addr` of a constant image | meets | §0.2; the toys |
 | R3 | `spec.const` over a static struct, loads through constant pointers read from it | meets | a load from a declared range is a constant, a constant pointer's loads fold too; exercised by the toys' `code` only |
-| R4 | `spec.private` over `alloca` memory | meets, untested | a dynamic address named by `spec.private` becomes a region (`Spec.value`); no toy uses `alloca` |
+| R4 | `spec.private` over `alloca` memory | **does not meet** (fixed in CTK-JS-020) | written, but no toy uses `alloca`, and QuickJS showed it broken (above) |
 | R5 | materialization at a call that takes a region's address | **meets** | §3.7: a frame slot for the call, entries written before and read back after; the toy's `NEG` |
-| R6 | a store of a region's address into memory | will meet | needs a home slot for the region for the whole function, entries written back before every call and read back after; the spike refuses the store with the region named |
+| R6 | a store of a region's address into memory | will meet | needs a home slot for the region for the whole function, entries written back before every call and read back after; the spike refuses the store. CTK-JS-020 avoids the need for now: its patch keeps the pointers out of the frame record |
 | R7 | tag facts on NaN-boxed `i64`s | will meet, or avoid | `bits` facts (§0.3), plus an equality refinement through `wrap(shr_u(v, 32))`; or build the specialized QuickJS with the two-word `JSValue`, which works today |
 | R8 | `call_indirect` with a constant index becomes a direct call | will meet | the specializer reads the table's element segments (as it reads data) and emits `call`; small, not built |
 | R9 | budgets and a report | meets in part | `maxCopies`, `split`; the report has nodes, key values, leaders, refusals with reasons, refines and `materialized` per call; per-call emitted block counts come from `nodes` |
-| R10 | a differential per-copy check on handlers that call the runtime | meets | `checkCopies` runs the runtime's functions on both sides and compares the calls; an argument that is a region's address matches the copy's frame slot when the region's bytes at the call are the same |
+| R10 | a differential per-copy check on handlers that call the runtime | meets in part | `checkCopies` runs the module's own functions on both sides and compares the calls, but nothing after an import or a `call_indirect` (§6.2); an argument that is a region's address matches the copy's frame slot when the region's bytes at the call are the same |
 | R11 | constant-trip loops in the prologue unrolled | **meets** | §3.4: no split limit before the first marker; the toy's prologue clears its 16-word stack |
 
 The constant-object facts (§4.5) and a resume-point key for generators (§9.5 item 7) are the two pieces CTK-JS-020's
 later phases need that no row above covers.
 
+## 10. Tests and the gate
+
+The tests that cover the pass are ordinary workspace tests, so the repository's gate configuration selects them
+without a ticket script (no `gate/` folder in this ticket, nothing linked):
+
+| test | what it checks | time |
+|---|---|---|
+| `packages/mid/test/values.test.ts` | facts fold the overflow test and are reported; no fact, no fold; facts do not follow `replaceWith`; `rangeOf` through refine and extends; `assertFacts` traps; `legalizeMid` drops refine; duplicate parameters merge | under 1 s |
+| `apps/c/test/specialize.test.ts` | the toy: outputs equal to `-fno-specialize`, the shape of `sum`, `negsum`'s one materialization, every copy checked; a mutated copy is named by the check; the tagged toy: outputs, refines, facts validated, `onFact` folds, one 64-bit equality left | about 20 s |
+
+Both run with `TK_CHECKS` off and on inside `npm test` of their workspace. Native outputs and instruction counts come
+from the ticket's `scripts/04-native-and-callgrind.sh` (laptop, reported, not gated).
+
+The user asked for minimal testing ("minimize testing to what is exactly necessary"), so there is one verdict, on the final
+code, native only. `scripts/07-gate-checkpoint.sh` sends it:
+
+| request | commit | result |
+|---|---|---|
+| r4332 | 5273eb7 | cancelled after 32 s: CTK-JS-020's requirements were about to change the pass |
+| r4412 | 8d9c67d | the whole checkpoint, cancelled after 52 min to narrow it; 1 092 of 3 999 items had run, none failed |
+| **r4512** | fcc0ed4 | **PASS** after 30.7 min, narrowed: 2 939 required items, 2 812 passed, 127 known failures the suites allow |
+
+r4512 covers the tests and type-checks of `packages/mid` and `apps/c`, the spec suite and the benchmarks' checksums on
+x86-64 and AArch64, and on x86-64 c-testsuite (219 passed, 1 known failure), torture (1 518 passed, 126 known failures),
+libc-test, Doom, Lua, SQLite and zstd. Commits after fcc0ed4 change only this ticket's folder.
+
+It leaves out suites the change does reach and the full plan would run: the tests of `packages/backend`, `apps/wasm`,
+`apps/js` and `apps/workbench`, the JS package ladder, the JS benchmarks and the collector's stress tests. The part of the
+change that can affect them is the merging of duplicate block parameters (section 7). They run in the `pr` or `integrate`
+verdict, or not before the merge if neither is sent.

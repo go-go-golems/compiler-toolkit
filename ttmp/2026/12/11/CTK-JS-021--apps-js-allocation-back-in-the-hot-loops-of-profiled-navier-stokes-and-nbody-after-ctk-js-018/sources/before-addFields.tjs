@@ -1,0 +1,119 @@
+fn addFields(%closure, %receiver, %a0, %a1, %a2) {
+  entry:
+    %6 = bailout_state addFields#afe394b78b01@entry to resume1 ()
+    %7 = untag_float64 %a2, %6
+    %8 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %9 = int32_constant 0
+    jump b2(%9)
+  b2:
+    %5 = arg int32
+    %10 = load_context_slot %8, depth=0, slot=26
+    %14 = bailout_state addFields#afe394b78b01@2 to resume2 (%8, %5, %10)
+    %15 = untag_float64 %10, %14
+    %16 = int32_to_float64 %5
+    %17 = float64_lt %16, %15
+    br %17, b9(), b39()
+  b39:
+    %18 = oddball_constant "undefined"
+    ret %18
+  b9:
+    %19 = keyed_load %a0, %5, 1
+    %23 = bailout_state addFields#afe394b78b01@11 to resume3 (%8, %5, %19)
+    %24 = untag_float64 %19, %23
+    %25 = keyed_load %a1, %5, 0
+    %30 = bailout_state addFields#afe394b78b01@17 to resume4 (%8, %5, %24, %25)
+    %31 = untag_int32 %25, %30
+    %32 = int32_to_float64 %31
+    %33 = float64_mul %7, %32
+    %34 = float64_add %24, %33
+    %35 = float64_to_tagged %34
+    keyed_store %a0, %5, %35, 1
+    %36 = int32_constant 1
+    %39 = bailout_state addFields#afe394b78b01@32 to resume5 (%8, %5)
+    %40 = checked_int32_add %5, %36, checks=overflow, state=%39
+    jump b2(%40)
+  resume1:
+    jump generic_entry()
+  resume2:
+    %11 = arg tagged
+    %12 = arg int32
+    %13 = arg tagged
+    %44 = int32_to_float64 %12
+    jump generic_b2_1(%11, %44, %13)
+  resume3:
+    %20 = arg tagged
+    %21 = arg int32
+    %22 = arg tagged
+    %48 = int32_to_float64 %21
+    jump generic_b9_1(%20, %48, %22)
+  resume4:
+    %26 = arg tagged
+    %27 = arg int32
+    %28 = arg float64
+    %29 = arg tagged
+    %53 = int32_to_float64 %27
+    %54 = float64_to_tagged %28
+    jump generic_b9_2(%26, %53, %54, %29)
+  resume5:
+    %37 = arg tagged
+    %38 = arg int32
+    %57 = int32_to_float64 %38
+    jump generic_b9_5(%37, %57)
+  generic_entry:
+    %58 = runtime_call FunctionContext %closure
+    jump generic_b0(%58)
+  generic_b2_1:
+    %41 = arg tagged
+    %42 = arg float64
+    %43 = arg tagged
+    %60 = to_float64 %43
+    %61 = float64_lt %42, %60
+    br %61, generic_b9(%41, %42), generic_b39()
+  generic_b9_1:
+    %45 = arg tagged
+    %46 = arg float64
+    %47 = arg tagged
+    %64 = float64_to_tagged %46
+    %65 = keyed_load %a1, %64, 0
+    jump generic_b9_2(%45, %46, %47, %65)
+  generic_b9_2:
+    %49 = arg tagged
+    %50 = arg float64
+    %51 = arg tagged
+    %52 = arg tagged
+    %66 = to_float64 %a2
+    %67 = to_float64 %52
+    %68 = float64_mul %66, %67
+    %69 = float64_to_tagged %68
+    %70 = generic_binary add %51, %69
+    %71 = float64_to_tagged %50
+    keyed_store %a0, %71, %70, 1
+    jump generic_b9_5(%49, %50)
+  generic_b9_5:
+    %55 = arg tagged
+    %56 = arg float64
+    %72 = float64_constant 1
+    %73 = float64_add %56, %72
+    jump generic_b2(%73, %55)
+  generic_b0:
+    %59 = arg tagged
+    %76 = int32_constant 0
+    %77 = int32_to_float64 %76
+    jump generic_b2(%77, %59)
+  generic_b9:
+    %62 = arg tagged
+    %63 = arg float64
+    %78 = float64_to_tagged %63
+    %79 = keyed_load %a0, %78, 1
+    jump generic_b9_1(%62, %63, %79)
+  generic_b39:
+    %80 = oddball_constant "undefined"
+    ret %80
+  generic_b2:
+    %74 = arg float64
+    %75 = arg tagged
+    %81 = load_context_slot %75, depth=0, slot=26
+    jump generic_b2_1(%75, %74, %81)
+}

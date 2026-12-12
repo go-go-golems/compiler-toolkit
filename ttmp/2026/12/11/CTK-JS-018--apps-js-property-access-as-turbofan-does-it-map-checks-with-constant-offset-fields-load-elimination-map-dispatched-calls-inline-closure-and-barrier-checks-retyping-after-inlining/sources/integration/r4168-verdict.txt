@@ -1,0 +1,261 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+[1:00] r4168: 2562 of 7188 items have an outcome; about 10 min more (measured times; some of its jobs have run past their estimates)
+[2:00] r4168: 2602 of 7188 items have an outcome; about 10 min more (measured times; some of its jobs have run past their estimates)
+[3:00] r4168: 2627 of 7188 items have an outcome; about 10 min more (measured times; some of its jobs have run past their estimates)
+[4:00] r4168: 2627 of 7188 items have an outcome; about 15 min more (measured times; some of its jobs have run past their estimates)
+[5:00] r4168: 2634 of 7188 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[6:00] r4168: 2642 of 7188 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[7:00] r4168: 6771 of 7188 items have an outcome; about 25 min more (measured times)
+[8:00] r4168: 6771 of 7188 items have an outcome; about 25 min more (measured times)
+[9:00] r4168: 6771 of 7188 items have an outcome; about 25 min more (measured times)
+[10:00] r4168: 6786 of 7188 items have an outcome; about 20 min more (measured times)
+[11:00] r4168: 6786 of 7188 items have an outcome; about 20 min more (measured times)
+[12:00] r4168: 6787 of 7188 items have an outcome; about 25 min more (measured times)
+[13:00] r4168: 6787 of 7188 items have an outcome; about 25 min more (measured times)
+[14:00] r4168: 6787 of 7188 items have an outcome; about 25 min more (measured times)
+[15:00] r4168: 6787 of 7188 items have an outcome; about 25 min more (measured times)
+[16:00] r4168: 6923 of 7188 items have an outcome; about 20 min more (measured times)
+[17:00] r4168: 6923 of 7188 items have an outcome; about 20 min more (measured times)
+[18:00] r4168: 6926 of 7188 items have an outcome; about 20 min more (measured times)
+[19:00] r4168: 6929 of 7188 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[20:01] r4168: 6929 of 7188 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[21:01] r4168: 6929 of 7188 items have an outcome; about 15 min more (measured times; some of its jobs have run past their estimates)
+[22:01] r4168: 6937 of 7188 items have an outcome; about 15 min more (measured times)
+[23:01] r4168: 6937 of 7188 items have an outcome; about 15 min more (measured times)
+[24:01] r4168: 6937 of 7188 items have an outcome; about 15 min more (measured times)
+[25:01] r4168: 6937 of 7188 items have an outcome; about 15 min more (measured times)
+[26:01] r4168: 7025 of 7188 items have an outcome; about 10 min more (measured times)
+[27:01] r4168: 7025 of 7188 items have an outcome; about 10 min more (measured times)
+[28:01] r4168: 7025 of 7188 items have an outcome; about 10 min more (measured times)
+[29:01] r4168: 7025 of 7188 items have an outcome; about 9 min more (measured times)
+[30:01] r4168: 7025 of 7188 items have an outcome; about 8 min more (measured times)
+[31:01] r4168: 7025 of 7188 items have an outcome; about 7 min more (measured times)
+[32:01] r4168: 7025 of 7188 items have an outcome; about 6 min more (measured times)
+[33:01] r4168: 7025 of 7188 items have an outcome; about 5 min more (measured times)
+[34:01] r4168: 7025 of 7188 items have an outcome; about 4 min more (measured times)
+[35:01] r4168: 7025 of 7188 items have an outcome; about 3 min more (measured times)
+[36:02] r4168: 7025 of 7188 items have an outcome; about 2 min more (measured times)
+[37:02] r4168: 7187 of 7188 items have an outcome; about 15 min more (measured times)
+[38:02] r4168: 7187 of 7188 items have an outcome; about 15 min more (measured times)
+[39:02] r4168: 7187 of 7188 items have an outcome; about 10 min more (measured times)
+[40:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[41:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[42:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[43:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[44:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[45:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[46:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[47:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[48:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[49:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[50:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[51:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[52:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[53:02] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[54:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[55:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[56:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[57:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[58:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[59:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[60:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[61:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[62:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[63:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[64:03] r4168: 7187 of 7188 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+FAIL  integrate ctk-js-018/integration-report (r4168) on tree a572bb685d05ae78 after 88:48: 7188 items, 2168 run, 0 shared, 30 already proven, 4990 deferred (budget)
+  (judged by the expectations it was submitted with, config 701d623eac9c; this checkout is tree fd286465a3e2a57f)
+FAIL  test/packages/toolkit @x64                     0 of 12 items; 12 deferred [recommended]
+      test/packages/toolkit on ?: not run: no item has an outcome; expected test/packages/toolkit/checks-off, test/packages/toolkit/checks-on; log 
+FAIL  test/packages/mid @x64                         0 of 18 items; 18 deferred [recommended]
+      test/packages/mid on ?: not run: no item has an outcome; expected test/packages/mid/checks-off, test/packages/mid/checks-on; log 
+FAIL  test/packages/rv32 @x64                        0 of 9 items; 9 deferred [recommended]
+      test/packages/rv32 on ?: not run: no item has an outcome; expected test/packages/rv32/checks-off; log 
+FAIL  test/packages/backend @x64                     0 of 12 items; 12 deferred [recommended]
+      test/packages/backend on ?: not run: no item has an outcome; expected test/packages/backend/checks-off, test/packages/backend/checks-on; log 
+pass  test/apps/c @x64                     uu        checks-on 223 (1 skipped), checks-off 223 (1 skipped) [recommended]
+FAIL  test/apps/query @x64                           0 of 7 items; 7 deferred [recommended]
+      test/apps/query on ?: not run: no item has an outcome; expected test/apps/query/checks-off, test/apps/query/checks-on; log 
+FAIL  test/apps/tensor @x64                          0 of 4 items; 4 deferred [recommended]
+      test/apps/tensor on ?: not run: no item has an outcome; expected test/apps/tensor/checks-on; log 
+FAIL  test/apps/typed @x64                           0 of 5 items; 5 deferred [recommended]
+      test/apps/typed on ?: not run: no item has an outcome; expected test/apps/typed/checks-off; log 
+FAIL  test/apps/gb @x64                              0 of 10 items; 10 deferred [recommended]
+      test/apps/gb on ?: not run: no item has an outcome; expected test/apps/gb/checks-off, test/apps/gb/checks-on; log 
+FAIL  test/apps/wasm @x64                            0 of 64 items; 64 deferred [recommended]
+      test/apps/wasm on ?: not run: no item has an outcome; expected test/apps/wasm/checks-off, test/apps/wasm/checks-on; log 
+pass  test/apps/wasm @arm64                bling     checks-on 290, checks-off 290 [recommended]
+pass  test/apps/js @x64                    uu        checks-on 551 (14 skipped), checks-off 680
+pass  test/apps/js @arm64                  bling     checks-off 680, checks-on 551 (14 skipped)
+FAIL  test/packages/workbench @x64                   0 of 12 items; 12 deferred [recommended]
+      test/packages/workbench on ?: not run: no item has an outcome; expected test/packages/workbench/checks-off, test/packages/workbench/checks-on; log 
+FAIL  test/apps/workbench @x64                       0 of 6 items; 6 deferred [recommended]
+      test/apps/workbench on ?: not run: no item has an outcome; expected test/apps/workbench/checks-off, test/apps/workbench/checks-on; log 
+FAIL  test/tools/bench @x64                          0 of 1 items; 1 deferred [recommended]
+      test/tools/bench on ?: not run: no item has an outcome; expected test/tools/bench/checks-off; log 
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+FAIL  typecheck/packages/toolkit @x64                0 of 1 items; 1 deferred [recommended]
+      typecheck/packages/toolkit on ?: not run: no item has an outcome; expected typecheck/packages/toolkit/ok; log 
+FAIL  typecheck/packages/mid @x64                    0 of 1 items; 1 deferred [recommended]
+      typecheck/packages/mid on ?: not run: no item has an outcome; expected typecheck/packages/mid/ok; log 
+FAIL  typecheck/packages/rv32 @x64                   0 of 1 items; 1 deferred [recommended]
+      typecheck/packages/rv32 on ?: not run: no item has an outcome; expected typecheck/packages/rv32/ok; log 
+FAIL  typecheck/packages/backend @x64                0 of 1 items; 1 deferred [recommended]
+      typecheck/packages/backend on ?: not run: no item has an outcome; expected typecheck/packages/backend/ok; log 
+FAIL  typecheck/apps/c @x64                          0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/c on ?: not run: no item has an outcome; expected typecheck/apps/c/ok; log 
+FAIL  typecheck/apps/query @x64                      0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/query on ?: not run: no item has an outcome; expected typecheck/apps/query/ok; log 
+FAIL  typecheck/apps/tensor @x64                     0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/tensor on ?: not run: no item has an outcome; expected typecheck/apps/tensor/ok; log 
+FAIL  typecheck/apps/typed @x64                      0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/typed on ?: not run: no item has an outcome; expected typecheck/apps/typed/ok; log 
+FAIL  typecheck/apps/gb @x64                         0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/gb on ?: not run: no item has an outcome; expected typecheck/apps/gb/ok; log 
+FAIL  typecheck/apps/wasm @x64                       0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/wasm on ?: not run: no item has an outcome; expected typecheck/apps/wasm/ok; log 
+pass  typecheck/apps/js @x64               uu        ok 1
+FAIL  typecheck/packages/workbench @x64              0 of 1 items; 1 deferred [recommended]
+      typecheck/packages/workbench on ?: not run: no item has an outcome; expected typecheck/packages/workbench/ok; log 
+FAIL  typecheck/apps/workbench @x64                  0 of 1 items; 1 deferred [recommended]
+      typecheck/apps/workbench on ?: not run: no item has an outcome; expected typecheck/apps/workbench/ok; log 
+FAIL  typecheck/tools/bench @x64                     0 of 1 items; 1 deferred [recommended]
+      typecheck/tools/bench on ?: not run: no item has an outcome; expected typecheck/tools/bench/ok; log 
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7
+pass  check/ticket-references @x64         uu        ok 1
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 13767 (153 skipped); 130 deferred [recommended]
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped) [recommended]
+FAIL  spec/native-checked @x64                       0 of 229 items; 229 deferred [recommended]
+      spec/native-checked on ?: not run: no item has an outcome; expected spec/native-checked/v1, spec/native-checked/v2, spec/native-checked/eh; log 
+pass  spec/native-checked @arm64           bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped) [recommended]
+FAIL  spec/rt-native @x64                            0 of 221 items; 221 deferred [recommended]
+      spec/rt-native on ?: not run: no item has an outcome; expected spec/rt-native/v1, spec/rt-native/v2; log 
+pass  spec/rt-native @arm64                bling     v1 18830 (430 skipped), v2 52811 (1112 skipped) [recommended]
+FAIL  corpus/c-testsuite/native @x64                 0 of 220 items; 220 deferred [recommended]
+      corpus/c-testsuite/native on ?: not run: no item has an outcome; expected corpus/c-testsuite/native; log 
+FAIL  corpus/torture/native @x64                     0 of 1644 items; 1644 deferred [recommended]
+      corpus/torture/native on ?: not run: no item has an outcome; expected corpus/torture/native; log 
+FAIL  libc-test/native @x64                          0 of 120 items; 120 deferred [recommended]
+      libc-test/native on ?: not run: no item has an outcome; expected libc-test/native; log 
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 [recommended]
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 [recommended]
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17
+FAIL  realworld/chibicc/native @x64                  0 of 104 items; 104 deferred [recommended]
+      realworld/chibicc/native on ?: not run: no item has an outcome; expected realworld/chibicc/native, realworld/chibicc/ref; log 
+FAIL  realworld/cjson/native @x64                    0 of 44 items; 44 deferred [recommended]
+      realworld/cjson/native on ?: not run: no item has an outcome; expected realworld/cjson/native, realworld/cjson/ref; log 
+FAIL  realworld/coremark/native @x64                 0 of 10 items; 10 deferred [recommended]
+      realworld/coremark/native on ?: not run: no item has an outcome; expected realworld/coremark/native, realworld/coremark/ref; log 
+FAIL  realworld/doom/native @x64                     0 of 17 items; 17 deferred [recommended]
+      realworld/doom/native on ?: not run: no item has an outcome; expected realworld/doom/native, realworld/doom/ref; log 
+FAIL  realworld/embench/native @x64                  0 of 38 items; 38 deferred [recommended]
+      realworld/embench/native on ?: not run: no item has an outcome; expected realworld/embench/native, realworld/embench/ref; log 
+FAIL  realworld/lua/native @x64                      0 of 43 items; 43 deferred [recommended]
+      realworld/lua/native on ?: not run: no item has an outcome; expected realworld/lua/native, realworld/lua/ref; log 
+FAIL  realworld/micropython/native @x64              0 of 782 items; 782 deferred [recommended]
+      realworld/micropython/native on ?: not run: no item has an outcome; expected realworld/micropython/native, realworld/micropython/ref; log 
+FAIL  realworld/quickjs/native @x64                  0 of 16 items; 16 deferred [recommended]
+      realworld/quickjs/native on ?: not run: no item has an outcome; expected realworld/quickjs/native, realworld/quickjs/ref; log 
+FAIL  realworld/sqlite/native @x64                   0 of 9 items; 9 deferred [recommended]
+      realworld/sqlite/native on ?: not run: no item has an outcome; expected realworld/sqlite/native, realworld/sqlite/ref; log 
+pass  realworld/xz/native @x64             uu        xz/native 20, xz/ref 20 [recommended]
+FAIL  realworld/zlib/native @x64                     0 of 14 items; 14 deferred [recommended]
+      realworld/zlib/native on ?: not run: no item has an outcome; expected realworld/zlib/native, realworld/zlib/ref; log 
+FAIL  realworld/zstd/native @x64                     0 of 28 items; 28 deferred [recommended]
+      realworld/zstd/native on ?: not run: no item has an outcome; expected realworld/zstd/native, realworld/zstd/ref; log 
+FAIL  realworld-rt/chibicc/native @x64               0 of 104 items; 104 deferred [recommended]
+      realworld-rt/chibicc/native on ?: not run: no item has an outcome; expected realworld-rt/chibicc/native, realworld-rt/chibicc/ref; log 
+FAIL  realworld-rt/cjson/native @x64                 0 of 44 items; 44 deferred [recommended]
+      realworld-rt/cjson/native on ?: not run: no item has an outcome; expected realworld-rt/cjson/native, realworld-rt/cjson/ref; log 
+FAIL  realworld-rt/coremark/native @x64              0 of 10 items; 10 deferred [recommended]
+      realworld-rt/coremark/native on ?: not run: no item has an outcome; expected realworld-rt/coremark/native, realworld-rt/coremark/ref; log 
+FAIL  realworld-rt/doom/native @x64                  0 of 17 items; 17 deferred [recommended]
+      realworld-rt/doom/native on ?: not run: no item has an outcome; expected realworld-rt/doom/native, realworld-rt/doom/ref; log 
+FAIL  realworld-rt/embench/native @x64               0 of 38 items; 38 deferred [recommended]
+      realworld-rt/embench/native on ?: not run: no item has an outcome; expected realworld-rt/embench/native, realworld-rt/embench/ref; log 
+FAIL  realworld-rt/lua/native @x64                   0 of 43 items; 43 deferred [recommended]
+      realworld-rt/lua/native on ?: not run: no item has an outcome; expected realworld-rt/lua/native, realworld-rt/lua/ref; log 
+FAIL  realworld-rt/micropython/native @x64           0 of 782 items; 782 deferred [recommended]
+      realworld-rt/micropython/native on ?: not run: no item has an outcome; expected realworld-rt/micropython/native, realworld-rt/micropython/ref; log 
+FAIL  realworld-rt/quickjs/native @x64               0 of 16 items; 16 deferred [recommended]
+      realworld-rt/quickjs/native on ?: not run: no item has an outcome; expected realworld-rt/quickjs/native, realworld-rt/quickjs/ref; log 
+FAIL  realworld-rt/sqlite/native @x64                0 of 9 items; 9 deferred [recommended]
+      realworld-rt/sqlite/native on ?: not run: no item has an outcome; expected realworld-rt/sqlite/native, realworld-rt/sqlite/ref; log 
+FAIL  realworld-rt/xz/native @x64                    0 of 40 items; 40 deferred [recommended]
+      realworld-rt/xz/native on ?: not run: no item has an outcome; expected realworld-rt/xz/native, realworld-rt/xz/ref; log 
+FAIL  realworld-rt/zlib/native @x64                  0 of 14 items; 14 deferred [recommended]
+      realworld-rt/zlib/native on ?: not run: no item has an outcome; expected realworld-rt/zlib/native, realworld-rt/zlib/ref; log 
+FAIL  realworld-rt/zstd/native @x64                  0 of 28 items; 28 deferred [recommended]
+      realworld-rt/zstd/native on ?: not run: no item has an outcome; expected realworld-rt/zstd/native, realworld-rt/zstd/ref; log 
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+FAIL  gb/cpu-test @x64                               0 of 1 items; 1 deferred [recommended]
+      gb/cpu-test on ?: not run: no item has an outcome; expected gb/cpu-test/ok; log 
+FAIL  gb/pie-test @x64                               0 of 1 items; 1 deferred [recommended]
+      gb/pie-test on ?: not run: no item has an outcome; expected gb/pie-test/ok; log 
+FAIL  gb/image-check @x64                            0 of 1 items; 1 deferred [recommended]
+      gb/image-check on ?: not run: no item has an outcome; expected gb/image-check/ok; log 
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11
+ledger: 940 required items: 940 passed, 0 known failures (suites that allow them); 6248 recommended or diagnostic
+  log: npm run gate -- log r4168 test/packages/toolkit@x64
+  log: npm run gate -- log r4168 test/packages/mid@x64
+  log: npm run gate -- log r4168 test/packages/rv32@x64
+  log: npm run gate -- log r4168 test/packages/backend@x64
+  log: npm run gate -- log r4168 test/apps/query@x64
+  log: npm run gate -- log r4168 test/apps/tensor@x64
+  log: npm run gate -- log r4168 test/apps/typed@x64
+  log: npm run gate -- log r4168 test/apps/gb@x64
+  log: npm run gate -- log r4168 test/apps/wasm@x64
+  log: npm run gate -- log r4168 test/packages/workbench@x64
+  log: npm run gate -- log r4168 test/apps/workbench@x64
+  log: npm run gate -- log r4168 test/tools/bench@x64
+  log: npm run gate -- log r4168 typecheck/packages/toolkit@x64
+  log: npm run gate -- log r4168 typecheck/packages/mid@x64
+  log: npm run gate -- log r4168 typecheck/packages/rv32@x64
+  log: npm run gate -- log r4168 typecheck/packages/backend@x64
+  log: npm run gate -- log r4168 typecheck/apps/c@x64
+  log: npm run gate -- log r4168 typecheck/apps/query@x64
+  log: npm run gate -- log r4168 typecheck/apps/tensor@x64
+  log: npm run gate -- log r4168 typecheck/apps/typed@x64
+  log: npm run gate -- log r4168 typecheck/apps/gb@x64
+  log: npm run gate -- log r4168 typecheck/apps/wasm@x64
+  log: npm run gate -- log r4168 typecheck/packages/workbench@x64
+  log: npm run gate -- log r4168 typecheck/apps/workbench@x64
+  log: npm run gate -- log r4168 typecheck/tools/bench@x64
+  log: npm run gate -- log r4168 spec/native-checked@x64
+  log: npm run gate -- log r4168 spec/rt-native@x64
+  log: npm run gate -- log r4168 corpus/c-testsuite/native@x64
+  log: npm run gate -- log r4168 corpus/torture/native@x64
+  log: npm run gate -- log r4168 libc-test/native@x64
+  log: npm run gate -- log r4168 realworld/chibicc/native@x64
+  log: npm run gate -- log r4168 realworld/cjson/native@x64
+  log: npm run gate -- log r4168 realworld/coremark/native@x64
+  log: npm run gate -- log r4168 realworld/doom/native@x64
+  log: npm run gate -- log r4168 realworld/embench/native@x64
+  log: npm run gate -- log r4168 realworld/lua/native@x64
+  log: npm run gate -- log r4168 realworld/micropython/native@x64
+  log: npm run gate -- log r4168 realworld/quickjs/native@x64
+  log: npm run gate -- log r4168 realworld/sqlite/native@x64
+  log: npm run gate -- log r4168 realworld/zlib/native@x64
+  log: npm run gate -- log r4168 realworld/zstd/native@x64
+  log: npm run gate -- log r4168 realworld-rt/chibicc/native@x64
+  log: npm run gate -- log r4168 realworld-rt/cjson/native@x64
+  log: npm run gate -- log r4168 realworld-rt/coremark/native@x64
+  log: npm run gate -- log r4168 realworld-rt/doom/native@x64
+  log: npm run gate -- log r4168 realworld-rt/embench/native@x64
+  log: npm run gate -- log r4168 realworld-rt/lua/native@x64
+  log: npm run gate -- log r4168 realworld-rt/micropython/native@x64
+  log: npm run gate -- log r4168 realworld-rt/quickjs/native@x64
+  log: npm run gate -- log r4168 realworld-rt/sqlite/native@x64
+  log: npm run gate -- log r4168 realworld-rt/xz/native@x64
+  log: npm run gate -- log r4168 realworld-rt/zlib/native@x64
+  log: npm run gate -- log r4168 realworld-rt/zstd/native@x64
+  log: npm run gate -- log r4168 gb/cpu-test@x64
+  log: npm run gate -- log r4168 gb/pie-test@x64
+  log: npm run gate -- log r4168 gb/image-check@x64

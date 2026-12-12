@@ -1,0 +1,13 @@
+fn advance(%closure, %receiver, %a0, %a1) {
+  entry:
+    jump b0()
+  b0:
+    %8 = bailout_state advance#36c74b3fd3bf@0 to resume1 ()
+    %9 = named_load %a0, %8.length [1/1x7 any] bail
+    %11 = bailout_state advance#36c74b3fd3bf@0 to resume2 (%9)
+    %12 = untag_float64 %9, %11
+    %13 = int32_constant 0
+    jump b7(%13)
+  resume2:
+    %10 = arg tagged
+    jump generic_b0_1(%10)

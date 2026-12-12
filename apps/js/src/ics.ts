@@ -356,12 +356,20 @@ function elementsOf(rt: Rt, o: V, key: V, int32: boolean, missed: ReturnType<Rt[
 }
 const doubleElement = (rt: Rt, el: V, i: V) => rt.element(el, fieldOffset('FixedDoubleArray', 'values'), i, 8);
 
-/** o[key]: an element of fast elements that is not a hole, as a value (a double element as a Number) or, for a
- * narrowed load fused with its guard (`float64`), a double element's f64 and every other path's tagged value (as
- * lowerNamedLoad's Float64Load); anything else `miss` */
-export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: boolean, miss: () => V): V;
-export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: boolean, miss: () => V, float64: true): Float64Load;
-export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: boolean, miss: () => V, float64 = false): V | Float64Load {
+/** o[key]: an element of fast elements that is not a hole, as a value (a double element as a Number: a Smi when it is
+ * one, else a new HeapNumber) or, for a narrowed load fused with its guard (`float64`), a double element's f64 and every
+ * other path's tagged value (as lowerNamedLoad's Float64Load); anything else `miss`. A double element is never a miss
+ * (CTK-JS-021: in the speculative region a miss is a bailout, and a training run's values do not say which kind an
+ * array's elements have when it is timed): `double` says how it is read.
+ *   inline   its value, boxed unless it is a Smi or the load is fused (a site that saw doubles, or whose miss returns)
+ *   smi      a Smi when it is one, else `miss`: a load read only as an int32, whose guard would bail out on the others
+ *   (a call) a cold runtime call, at the other sites that bail out on a miss and whose profile saw no double
+ * A path that calls or allocates and returns into the loop costs the loops over integer arrays too, where it never runs
+ * (crypto: 20 % more instructions, CTK-JS-021 design-doc/01 §7.3); `smi` does neither. */
+export type DoubleElement = 'inline' | 'smi' | (() => V);
+export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, miss: () => V, double: DoubleElement): V;
+export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, miss: () => V, double: 'inline', float64: true): Float64Load;
+export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, miss: () => V, double: DoubleElement, float64 = false): V | Float64Load {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('element', [T]);
@@ -369,15 +377,15 @@ export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: bo
   const missed = rt.label('element_miss');
   rt.markCold(missed);
   const { el, i, kind } = elementsOf(rt, o, key, int32, missed);
-  // a double element: read inline by a narrowed load or a `double` site (a profile saw HeapNumbers), else the miss
-  // handler's (unprofiled code keeps the FixedArray path alone: CTK-JS-015 design-doc/01 §10.3)
-  const inline = doubles || float64;
-  const doubleKinds = inline ? rt.label('double_elements') : missed;
+  const doubleKinds = rt.label('double_elements');
   rt.branchOut(b['i32.ge_u'](kind, rt.int32(4)), doubleKinds);
   const v = rt.load(rt.element(el, objects(), i, 8), T);
   rt.branchOut(rt.compareTagged('eq', v, rt.root('the_hole')), missed);
   rt.goto(done, v);
-  if (!inline) {
+  if (double !== 'inline') {
+    rt.markCold(doubleKinds);
+    rt.bind(doubleKinds);
+    rt.goto(done, double === 'smi' ? smiOf(rt, rt.load(doubleElement(rt, el, i), 'f64'), missed) : double());
     rt.bind(missed);
     rt.goto(done, miss());
     return rt.bind(done)[0];
@@ -397,10 +405,9 @@ export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, doubles: bo
 /** o[key] = value: an element of fast elements that is there (a hole is an addition, which consults the prototypes:
  * elements.rtq SetElement), when the value fits the kind (CTK-JS-015 design-doc/01 §4.4): a Smi kind takes a Smi (with
  * no barrier), a double kind a number (a NaN canonical), a tagged kind anything; anything else `miss`, with the value
- * tagged (the runtime makes the kind more general) */
-export function lowerKeyedStore(rt: Rt, o: V, key: V, value0: StoredValue, int32: boolean, doubles0: boolean, miss: (value: V) => void): void {
-  // a double at a site that saw no HeapNumber stored: boxed once, here (as named stores)
-  const value: StoredValue = 'f64' in value0 && !doubles0 ? { tagged: rt.float64ToNumber(value0.f64) } : value0;
+ * tagged (the runtime makes the kind more general). Every fast kind inline, whatever the profile saw (CTK-JS-021): a
+ * number stored into a double array allocates nothing */
+export function lowerKeyedStore(rt: Rt, o: V, key: V, value: StoredValue, int32: boolean, miss: (value: V) => void): void {
   const b = rt.b as unknown as B;
   const T = rt.module.tagged;
   const done = rt.label('element_stored');
@@ -412,8 +419,8 @@ export function lowerKeyedStore(rt: Rt, o: V, key: V, value0: StoredValue, int32
   const tagged = 'tagged' in value ? value.tagged : (smi ?? other);
   const taggedValue = (): V => (f64 === null ? tagged! : rt.float64ToNumber(f64));
   const { el, i, kind } = elementsOf(rt, o, key, int32, missed);
-  // the double kinds inline for a narrowed double or a `double` site, else the miss handler's
-  const inline = doubles0 && other === null;
+  // the double kinds take numbers: anything else misses
+  const inline = other === null;
   const doubles = inline ? rt.label('double_elements') : missed;
   const taggedKinds = other === null ? rt.label('tagged_elements') : missed;
   rt.branchOut(b['i32.ge_u'](kind, rt.int32(4)), doubles);

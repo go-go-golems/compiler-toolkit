@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+CANCELLED  checkpoint ctk-js-021/alloc-regression (r4370) on tree 21d70dd2f8568db4 after 47:35: 927 items, 675 run, 0 shared, 0 already proven, 252 not run
+  before it ended:
+ledger: 675 required items: 668 passed, 0 known failures (suites that allow them), 7 fail; 0 recommended or diagnostic
+  fail     test/apps/js @arm64  checks-on/test/generic-coverage-1.test.ts  [j4372]
+  fail     test/apps/js @arm64  checks-on/test/generic-coverage-3.test.ts  [j4372]
+  fail     test/apps/js @arm64  checks-on/test/generic-coverage-2.test.ts  [j4372]
+  fail     test/apps/js @arm64  checks-off/test/generic-coverage-3.test.ts  [j4372]
+  fail     test/apps/js @arm64  checks-off/test/generic-coverage-1.test.ts  [j4372]
+  fail     test/apps/js @arm64  checks-off/test/generic-coverage-2.test.ts  [j4372]
+  fail     typecheck/apps/js @x64  typecheck/apps/js  [j4374]
+  why they failed: npm run gate -- log r4370 (a job's log: --job J)

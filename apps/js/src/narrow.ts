@@ -155,3 +155,12 @@ export function profileNarrowing(module: ModuleOf<IgnIR>, match: ProfileMatch | 
   };
   return { narrow, functions, callTargets, hotCall };
 }
+
+/** The narrowing of a second version (CTK-JS-022 design-doc/01 §4.3): every int32 speculation widened to a number, as
+ * V8's feedback goes from SignedSmall to Number after an overflow, at every site at once. A value narrowed from
+ * `number` to `int32` (arithmetic) is not narrowed (its double needs no guard); one narrowed from `any` (a field, a
+ * call's result) is narrowed to `number`. */
+export const widenInt32 = (narrow: Narrowing['narrow']): Narrowing['narrow'] => (v, t) => {
+  const n = narrow(v, t);
+  return n === 'int32' ? (t === 'any' ? 'number' : t) : n;
+};

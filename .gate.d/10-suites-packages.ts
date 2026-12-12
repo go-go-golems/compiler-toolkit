@@ -183,7 +183,7 @@ export default (g: GateConfig) => {
     // the compiled columns (mid, wasm, native): every rung compiles whole since CTK-JS-004, and every rung prints node's
     // output on each engine since CTK-JS-011's library (JSON for cookie, the string methods with regular expressions for
     // semver and acorn, Symbol, Map and Set for React)
-    expect: { interp: at(7), mid: at(7), wasm: at(7), native: at(7) },
+    expect: { interp: at(7), mid: at(7), wasm: at(7), native: at(7), front: at(7), 'front-native': at(7) },
     tiers: ALL,
   });
   // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It

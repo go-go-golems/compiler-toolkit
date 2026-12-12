@@ -1,0 +1,2 @@
+props no-osr: Ir N 6000000 3205766383, N 7000000 4829924274 -> 1624.1 per iteration after the bailout
+props osr: Ir N 6000000 1390635776, N 7000000 1610637831 -> 220.0 per iteration after the bailout

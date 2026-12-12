@@ -21,7 +21,7 @@ const PROGRAMS = JS_WORKLOADS.filter(k => k.kind === 'program');
 test('options: the workloads with their startup program, the builds, check items, sizes', () => {
   const o = parseArgs(['run', '--workloads', 'js/mandel,fib']);
   assert.deepEqual(o.workloads, ['fib', 'mandel', 'startup']);
-  assert.deepEqual(o.builds, ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm']);
+  assert.deepEqual(o.builds, ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm', 'ours-front']);
   assert.equal(parseArgs(['run']).workloads.length, JS_WORKLOADS.length);
   assert.equal(parseArgs(['run', '--workloads', 'js']).workloads.length, JS_WORKLOADS.length);
   // the kinds by name (CTK-JS-016): the startup program comes with the programs too
@@ -161,7 +161,7 @@ test("check: the kernel fib and the startup program on every build print node's 
     assert.deepEqual(r.cells.filter(c => !c.ok).map(c => `${c.workload} ${c.build}: ${c.error ?? c.checksum}`), []);
     assert.equal(r.cells.length, 2 * Object.keys(JS_BUILDS).length);
     // the profiled builds: compiled with the profile of fib at its train n, which a training run wrote
-    assert.deepEqual(r.cells.filter(c => c.workload === 'js/fib' && JS_BUILDS[c.build]!.profiled).map(c => c.detail?.['train_n']), [4, 4]);
+    assert.deepEqual(r.cells.filter(c => c.workload === 'js/fib' && JS_BUILDS[c.build]!.profiled).map(c => c.detail?.['train_n']), [4, 4, 4]);
     const p = readProfile(readFileSync(profileFile(work, 'fib', trainSize(jsWorkload('fib'))!), 'utf8'));
     assert.equal(Object.values(p.functions).find((_, i) => Object.keys(p.functions)[i]!.startsWith('fib#'))!.invocations, 207360);
     assert.ok(r.cells.every(c => c.checksum === c.expected && c.expected !== null));

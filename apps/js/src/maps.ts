@@ -105,6 +105,22 @@ function meet(states: State[]): State {
 
 const edgesOf = (t: V | null | undefined): { block: Block; args: V[] }[] => (t?.edges ?? []) as { block: Block; args: V[] }[];
 
+// A terminal miss cannot bring new heap effects back to the optimized
+// successor. Keep lowering and load elimination on the same continuation.
+export function keyedBailout(v: V): V | undefined {
+  if (!v.attrs.bail) return;
+  const state = v.args[v.args.length - 1] as V;
+  if (state?.kind !== 'bailout_state') throw new Error(`${v.kind}: missing bailout state`);
+  return state;
+}
+
+// A late replacement may run arbitrary JavaScript and return only where
+// analysis already discarded the incoming heap facts. The caller still
+// owns evaluation order, result representation and exception behavior.
+export function allowsReturningCall(v: V): boolean {
+  return effectOf(v) === 'kill';
+}
+
 /** the kind of change an op makes to the state */
 function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special' {
   const k = v.kind;
@@ -114,7 +130,8 @@ function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special'
   if (NEUTRAL.has(k)) return 'neutral';
   if (k === 'runtime_call' && (NEUTRAL_CALLS.has(v.attrs.builtin as string) || v.attrs.builtin === 'ConvertReceiver')) return 'neutral';
   // the slow paths that bail out in the speculative region (§4.6)
-  if ((k === 'named_load' || k === 'keyed_load' || k === 'keyed_store' || k === 'global_load' || k === 'char_code_at' || k === 'string_add') && v.attrs.bail) return 'neutral';
+  if (k === 'keyed_load' || k === 'keyed_store') return keyedBailout(v) ? 'neutral' : 'kill';
+  if ((k === 'named_load' || k === 'global_load' || k === 'char_code_at' || k === 'string_add') && v.attrs.bail) return 'neutral';
   if (k === 'known_call' && v.attrs.bail && v.attrs.work === 'f64.sqrt') return 'neutral';
   // a virtual object's addition guard may mark a prototype (CheckAddition): maps of other objects are not relied on
   if (k === 'addition_guard') return 'transition';

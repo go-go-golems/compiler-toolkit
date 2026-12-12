@@ -2,6 +2,7 @@
 // includes the chain walk on a miss. Both observe mutable state and allocate.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { allowsReturningCall } from './maps.ts';
 import type { TjsIR } from './tjs.ts';
 
 const Ssr = tk.ir('ssr').use(tk.frag.cfg)
@@ -20,6 +21,7 @@ export function selectSsrEnumeration(tjs: ModuleOf<TjsIR>): number {
   let selected = 0;
   for (const f of tjs.fns) for (const site of f.values() as AnyValue[]) {
     if (site.kind !== 'runtime_call' || site.attrs.builtin !== 'ForInEnumerate' || site.args.length !== 1) continue;
+    if (!allowsReturningCall(site)) continue;
     const region = Ssr.module().fn('keys', ['receiver'], (b, receiver) => {
       b.origin(site);
       b.ret(b.chain_keys(receiver));

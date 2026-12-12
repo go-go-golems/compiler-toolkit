@@ -55,7 +55,7 @@ import type { InlineStats } from './inline.ts';
 import { virtualizeAll } from './virtual.ts';
 import type { VirtualStats } from './virtual.ts';
 import { splitAccesses } from './access.ts';
-import { eliminateAllLoads } from './maps.ts';
+import { eliminateAllLoads, keyedBailout } from './maps.ts';
 import type { MapsStats } from './maps.ts';
 import type { SplitStats } from './access.ts';
 import { retypeAll } from './retype.ts';
@@ -2046,7 +2046,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));
         // R1e: a miss bails out (CTK-JS-018 §4.6)
-        const state = v.attrs.bail ? (v.args[v.args.length - 1] as V) : null;
+        const state = keyedBailout(v);
         const loadMiss = (): V => (state ? bailOut(state, rt.oddball('undefined')) : builtin('JSGetKeyed', a(0), tagKey()));
         if (k === 'keyed_load' && fusedLoads.has(v)) {
           const l = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, 'inline', true);

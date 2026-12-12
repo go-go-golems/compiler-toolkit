@@ -145,3 +145,51 @@ Start at design-doc/01 and its evidence from CTK-046.
 **Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
 
 **Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
+
+## Step 3 — Tie returning replacements to the heap analysis
+
+After the protected split at `b59c9c7`, I made the TJS heap analysis and the lowering query the same keyed bailout operand. Two local selectors now check the heap effect before they introduce a returning helper.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+I implemented keyedBailout and allowsReturningCall in maps.ts, used them in whole.ts and both local projections, then exercised four join graphs and a native fixture with a getter, an unrelated object, a plain field, a packed append and a setter.
+
+### Why
+
+Keep a terminal miss terminal where the original graph used it. Replacing that miss with arbitrary JS after a load was removed is unsound. The existing kill classification is the relevant precondition for a returning helper.
+
+### What worked
+
+`batch bash "$J/scripts/02-test.sh" apps/js/test/map-effects.test.ts` passed all four cases. One of two loads was removed on the direct and bailout paths, neither on getter and append. `batch env TMPDIR="$(realpath "$J/scripts/work")" TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 "$E/scripts/01-miss.ts" > "$E/sources/miss.txt"` matched Node with one indexed and one output selection. The consolidated switch program passed in the preceding run.
+
+### What didn't work
+
+`batch bash "$J/scripts/02-test.sh" apps/js/test/map-effects.test.ts apps/js/test/guarded-strings.test.ts` initially passed four of five and reported `TypeError: function join has no block 'resume'` at inline.ts:61. I had given the synthetic state a name without its target. Added a block with tagged arguments and a generic keyed call, then reran only the new graph file.
+
+### What I learned
+
+An unrelated receiver also loses the field fact when a getter returns. It can mutate any captured object. The shared helper predicate checks only that heap facts were already discarded.
+
+### What was tricky to build
+
+The continuation for a bailout is named by an attribute. Ordinary edge traversal cannot see it. The simplifier follows these edges separately.
+
+### What warrants a second pair of eyes
+
+Check ordering and exceptions separately. The output helper changes a table entry after TJS and still goes through a call. The dataflow predicate does not imply purity or non-allocation.
+
+### What should be done in the future
+
+Keep conservative invalidation until a measured consumer supplies stronger guarantees.
+
+### Code review instructions
+
+Compare map-effects.test.ts with sources/miss.txt and the code in ssr-indexed.ts.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

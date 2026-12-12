@@ -2,6 +2,7 @@
 // mutations between next and read stay exactly where they were.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { allowsReturningCall } from './maps.ts';
 import type { TjsIR } from './tjs.ts';
 
 const Indexed = tk.ir('indexed').use(tk.frag.cfg)
@@ -22,7 +23,8 @@ export function selectIndexed(tjs: ModuleOf<TjsIR>): number {
   tjs.apply(tk.pass('ssr-indexed').each(site => {
     // A bailing keyed_load was neutral for load elimination. A getter on
     // its miss would invalidate facts already used by maps.ts.
-    if (site.args.length !== 2 || !(call(site, 'JSGetKeyed') || (site.kind === 'keyed_load' && !site.attrs.bail))) return;
+    if (!call(site, 'JSGetKeyed') && site.kind !== 'keyed_load') return;
+    if (!allowsReturningCall(site) || site.args.length !== 2) return;
     const receiver = site.arg(0), key = site.arg(1);
     if (!call(key, 'ForInNext')) return;
     const holder = key.arg(0), position = key.arg(1);

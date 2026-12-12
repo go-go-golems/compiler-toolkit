@@ -410,3 +410,18 @@ used 7.93 cores on average (`cpu_ms / run_ms`), p90 9.54 threads, 18.3 min; the 
 Live measure since the deployment (`db pull …/after.db`; scripts/01 `--since 0.51`): 0 h with a job waiting on either
 host. The four requests since 23:44 UTC were all this ticket's (`requests.requester = gate-044`). The live "after" needs
 a day of other agents' traffic.
+
+## Step 10: redeploy for CTK-JS-018's integrate
+
+The coordinator: "Deploy now, if `npm run gate -- status --all` shows nothing active. I'm about to start CTK-JS-018's full `integrate` verdict (2 h), and it should run on the new gate." #71's code reached main through PR #75 (main 16787a1); `git diff --quiet origin/main HEAD -- tools/gate .gate.d` printed SAME-AS-MAIN, so this branch deploys main's gate.
+
+`npm run gate -- hosts` before: uu and bling up, executors connected, 0 charged, CPU wait 0 %. `status --all` listed no running or queued request. Then `server down` / `server up`:
+
+```
+stopped the server (pid 3313058); its state is in ~/ctk-uu/gated/state
+uu: the code and deploy.json (config 701d623eac9c096c) are in ~/ctk-uu/gated/app
+bling: the code and deploy.json (config 701d623eac9c096c) are in ~/ctk-arm64/gated/app
+2026-12-12T00:32:27.911Z gated: listening on /home/manuel/ctk-uu/gated/gated.sock (pid 3324090, gate code 45541a11bc1f)
+2026-12-12T00:32:28.104Z uu: executor ready (0 job directories, 0 still ours)
+2026-12-12T00:32:28.326Z bling: executor ready (0 job directories, 0 still ours)
+```

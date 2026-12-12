@@ -9,9 +9,23 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/corpus/respeculate.js
+      Note: props's and gcd's overflows after a shorter training run
+    - Path: repo://apps/js/src/narrow.ts
+      Note: widenInt32, the second version's narrowing
+    - Path: repo://apps/js/src/profile.ts
+      Note: BailoutCount.version
+    - Path: repo://apps/js/src/whole.ts
+      Note: osrLoops, OSR_TRIPS, wholeFunction's OSR versions, osrCall, resumeState, Access.widened
+    - Path: repo://apps/js/test/respeculate.test.ts
+      Note: the focused test
+    - Path: repo://tools/bench-js/js.ts
+      Note: ours-pgo-no-osr, the A/B build
+    - Path: repo://ttmp/2026/12/11/CTK-JS-022--apps-js-re-speculation-after-a-bailout-a-second-widened-speculative-version-so-one-surprise-does-not-leave-the-rest-of-the-run-in-generic-code/scripts/01-bailout-census.ts
+      Note: the bailout census
 ExternalSources: []
-Summary: "A bailout in a long loop resumes, at the next loop header, in a second speculative version of the function compiled ahead of time with its int32 speculations widened to numbers and its slow paths given generic arms: V8's deoptimize-and-OSR-reoptimize, ahead of time, bounded at two versions."
+Summary: 'A bailout in a long loop resumes, at the next loop header, in a second speculative version of the function compiled ahead of time with its int32 speculations widened to numbers and its slow paths given generic arms: V8''s deoptimize-and-OSR-reoptimize, ahead of time, bounded at two versions.'
 LastUpdated: 2026-12-11T21:23:08.608680092-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -257,6 +271,69 @@ took over" from "v2 failed as well".
 - **Per invocation:** nothing in v1. The call to the OSR version happens once per invocation that bailed out.
 - **Not done:** re-speculation at the next invocation, kind 2 of §1.2 (§5.5).
 
+### 4.7 Deoptimization semantics
+
+A bailout must leave the program in exactly the state the unoptimized semantics would have reached, and the OSR
+versions add two new transitions to check: generic region → OSR version, and OSR version → its own generic region.
+Each transition carries the same set of values, the ones live at an ign program point, and the argument for each is
+about representations.
+
+- **Into the generic region (unchanged).** A bailout state (`bailout_state`) lists the ign values live before the
+  failing op (`ignLiveness(f).before(blk, i)`), plus the op's own value when the guard follows the op. Its resume block
+  converts each from the speculative region's representation to the static types' (`conv(x, repOf(T0.of(x)))`):
+  int32 → float64 and anything → tagged are exact, so nothing is lost. A guard that fails never ran the op that would
+  have produced a wrong value: `checked_int32_add` bails out *before* the add, with its operands; the generic region then
+  computes the add as a double, which is the JavaScript result.
+- **Generic region → OSR version.** At an edge to a qualifying header the generic region holds exactly what its block
+  for the header would take, `genericVals(H, 0) = [...H.params, ...liveIn(H)]`, at T0's representations. `osrCall`
+  passes them unchanged, after `(closure, receiver, f's declared parameters)` at f's signature. The receiver passed is
+  the converted one (`ConvertReceiver` already ran in f), so the version does not convert again.
+- **The OSR version's entry.** For each value, if T2's representation equals T0's, the value is used as it is; if it is
+  wider (int32 → float64, anything → tagged), the conversion is exact; if it is narrower, the conversion is a guard:
+  `checked_float64_to_int32` (fails for a non-integer, for −0, for NaN, and outside [−2^31, 2^31)), `untag_int32` (fails
+  for anything but a Smi), `untag_float64` (fails for anything but a Smi or a HeapNumber), `untag_bit` (fails for
+  anything but a boolean). A failed entry guard resumes in the version's generic region at H with the values exactly
+  as passed, so the version's generic region starts where f's would have continued.
+- **Inside the OSR version.** The version is a translation of the same ign from H, so every guard in it has the same
+  semantics as in v1, and its bailout states resume in its own generic region. With T2, no arithmetic value is an int32
+  that could overflow unless its static type is already int32 (a `| 0`, a `&`): an add of two int32s whose result is
+  a `number` is a `float64_add`, exact for every pair of int32s.
+- **Returns and exceptions.** The version returns f's result at f's result representation, which f's `osrCall` block
+  returns. An exception thrown in the version propagates through the `call_direct` (its lowering tests the exception
+  root or the pending exception) to f's caller, as it would from f's own code: f has no handler (§4.4).
+- **Inlined copies.** A hot callee inlined into the version brings its own speculative and generic regions; a bailout
+  inside the copy continues in the version's generic region after the call (inline.ts, unchanged).
+
+What is *not* claimed: the OSR version's guards have the same S7 sites as v1's, so a recompile with counts treats a
+version-2 failure like a v1 failure of the same op. That is intended (§4.5).
+
+### 4.8 The design as built: where each part lives
+
+| part | file, symbol |
+|---|---|
+| which loops get a version (OSR_TRIPS, the header rule) | `apps/js/src/whole.ts` `OSR_TRIPS`, `osrLoops` |
+| T2, the widened types | `apps/js/src/narrow.ts` `widenInt32`; `speculateWhole` computes T2 only when some loop qualifies |
+| versions translated before their function, the routing map | `whole.ts` `translateAll` (`osrOf`, `versions`) |
+| the version's signature, blocks and entry | `whole.ts` `wholeFunction(…, version)`: `entering`, `sigReps`, `reachedFrom`, the `if (header)` block before the translation loop |
+| bailout states factored for the entry's guards | `whole.ts` `bailoutState` → `resumeState` |
+| the generic region's call | `whole.ts` `osrCall`, used by `edge` |
+| generic arms in the version | `whole.ts` `Access.widened`, `slowBails`, `unreached`, `methodCall`, R1e's `inBounds`, D3's fallback |
+| option, report, S7 | `WholeOptions.osr`, `WholeProgram.osr`, `GuardSite.version`; `profile.ts` `BailoutCount.version`, `sumBailouts`; `cli.ts` prints `v2` |
+| the test | `apps/js/corpus/respeculate.js`, `apps/js/test/respeculate.test.ts`; `test/guarded.ts` GUARDED |
+| the A/B build | `tools/bench-js/js.ts` `ours-pgo-no-osr`, `JsBuild.osr`, `buildWorkload`'s compile groups |
+
+One invocation of props's `run` with the bench profile, as built:
+
+```
+run (v1)            iterations 0 … 4,660,586 in the speculative loop (220 instructions each)
+  checked_int32_add @67 fails at iteration 4,660,587   → resume block → generic_<body>_k (rest of the iteration)
+generic region      edge to the loop header           → osr_<header>: call_direct run#osr1(closure, receiver, n,
+                                                         the header's parameters and live values, at T0's representations)
+run#osr1 (v2)       entry: each value converted to T2's representation (a narrower one by a guard)
+                    iterations 4,660,588 … 39,999,999 in v2's loop: the chain in float64, `| 0` a truncation
+                    returns t                          → run returns it
+```
+
 ## 5. Interfaces and compatibility
 
 ### 5.1 whole.ts
@@ -347,7 +424,7 @@ npm run gate -- checkpoint --base origin/main --suites test/apps/js,test/tools/b
 `bench-js` and `bench-js-programs` check every default build's output against node at the check sizes, so v2's code is
 exercised on every kernel and program whose loops qualify; the census at the timed sizes (§7) checks the outputs there.
 
-## 7. Measurement
+## 7. Measurement (the plan)
 
 - **Timing:** one `tools/bench-js/uu.sh` request, `--workloads kernels,programs --builds node,ours-pgo,ours-pgo-no-osr`:
   before (`ours-pgo-no-osr`) and after (`ours-pgo`) in one session on the same CPUs. Reported: props, gcd, the kernel
@@ -356,3 +433,56 @@ exercised on every kernel and program whose loops qualify; the census at the tim
 - **Instructions:** props's `run` per iteration (callgrind, laptop), before → after.
 - **Code size:** React's `.so` (react-ssr's profiled native build), with and without OSR versions; the number of OSR
   versions per workload.
+
+## 8. Results
+
+All on the final compiler (80f1fe4 and dc38b2d); the laptop's numbers are counts and sizes, not timings.
+
+### 8.1 Bailouts per workload
+
+The census with OSR versions (sources/03-bailout-census-osr.txt) prints node's output for every workload. The bailout
+counts are the census before (sources/01-bailout-census-main.txt) site for site, plus one version-2 failure,
+`react-ssr #89897747d70c@643 check_maps v2 x1` (a map check, which keeps bailing in a version by §4.3). What changed is
+where the invocation goes after a failure. In props (`run@67 x1`) and gcd (`run@36 x1`), and in navier-stokes's
+`addFields@17 x87` and `project@159 x60`, v1's failure is followed by no version-2 failure: each of those invocations
+finishes its loop in its OSR version.
+
+OSR versions made: one in most kernels' `run` (loop, gcd, collatz, primes, mandel, series, numstr, closures, props,
+nbody; strsearch `text` and `run`; sched `Scheduler.schedule`; arrays 7), richards 1, navier-stokes 11, splay 2,
+react-ssr 5; none in fib, strbuild, trycatch, deltablue, crypto, acorn-parse, semver-many, picomatch-many, cookie-many.
+
+### 8.2 props, instructions
+
+callgrind, N = 6,000,000 and 7,000,000 (both past the bailout), the difference over one million iterations
+(sources/05-props-counts.txt):
+
+| build | instructions per iteration after the bailout |
+|---|---:|
+| without OSR versions (generic region) | 1,624.1 |
+| with OSR versions (run#osr1) | **220.0** |
+
+v1 runs 222 per iteration (CTK-JS-018's integration count), so the second version is as fast as the first. Over the
+timed run that is about 58.4 G instructions before and 8.8 G after.
+
+### 8.3 Code size and compile time
+
+React (react-ssr's profiled native build; sources/03-react-build.txt): `.so` 2,720,576 → 2,851,824 bytes (+4.8 %),
+compileWhole 6.1 → 9.6 s (one sample each, loaded laptop: the second number typing and five versions).
+
+### 8.4 Time on uu
+
+TIMING_PLACEHOLDER
+
+## 9. Open questions
+
+- **Re-speculation at the next invocation** (§5.5). The census's second kind is the larger cost in the real programs:
+  acorn-parse 6.2 M bailouts, cookie-many 800 k, react-ssr 572 k, semver-many 234 k, deltablue 203 k. A whole-function
+  version entered after a per-function flag, or a version whose map checks fall back to the inline cache, or the S7
+  recompile in the bench pipeline: which, measured against each other.
+- **OSR_TRIPS.** 1,000 back edges per invocation selects props, gcd and navier-stokes's loops, and also most kernels'
+  `run`, which carry a version they do not use. A lower bound on code size would come from selecting only loops with an
+  int32 speculation (a guard T2 removes); the cost is that a transient non-numeric surprise would then not be absorbed.
+- **Nested loops.** Inner headers whose values an enclosing loop defines are not selected (§4.4); building the join
+  would lift that.
+- **Wasm.** No versions for engines that tier up only on entry (V8's Wasm has no OSR); a Wasm build could still use a
+  version if it were entered often enough to tier up, which one call per invocation is not.

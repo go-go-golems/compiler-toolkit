@@ -1,0 +1,463 @@
+refused []
+nodes 85 keys 19 leaders [4] refines 2 materialized 0
+nodes 88 keys 20 leaders [4] refines 2 materialized 1
+fn sum(%0) {
+  entry:
+    %4 = global.addr SUM.29 @1024, size=128
+    jump run.entry.k_.n0(%0)
+  run.entry.k_.n0:
+    %6 = arg
+    jump run.loop1.k_.n1()
+  run.loop1.k_.n1:
+    jump run.loop1.k_.n2()
+  run.loop1.k_.n2:
+    jump run.loop1.k_.n3()
+  run.loop1.k_.n3:
+    jump run.loop1.k_.n4()
+  run.loop1.k_.n4:
+    jump run.loop1.k_.n5()
+  run.loop1.k_.n5:
+    jump run.loop1.k_.n6()
+  run.loop1.k_.n6:
+    jump run.loop1.k_.n7()
+  run.loop1.k_.n7:
+    jump run.loop1.k_.n8()
+  run.loop1.k_.n8:
+    jump run.loop1.k_.n9()
+  run.loop1.k_.n9:
+    jump run.loop1.k_.n10()
+  run.loop1.k_.n10:
+    jump run.loop1.k_.n11()
+  run.loop1.k_.n11:
+    jump run.loop1.k_.n12()
+  run.loop1.k_.n12:
+    jump run.loop1.k_.n13()
+  run.loop1.k_.n13:
+    jump run.loop1.k_.n14()
+  run.loop1.k_.n14:
+    jump run.loop1.k_.n15()
+  run.loop1.k_.n15:
+    jump run.loop1.k_.n16()
+  run.loop1.k_.n16:
+    jump run.exit3.k_.n17()
+  run.exit3.k_.n17:
+    jump run.loop4.k0.n18()
+  run.loop4.k0.n18:
+    jump run.case8.k0.n19()
+  run.case8.k0.n19:
+    jump run.arg_of.entry.i1.k0.n20()
+  run.arg_of.entry.i1.k0.n20:
+    jump run.case8.r1.k0.n21()
+  run.case8.r1.k0.n21:
+    jump run.swexit7.k0.n22()
+  run.swexit7.k0.n22:
+    jump run.loop4.k1.n23()
+  run.loop4.k1.n23:
+    jump run.case10.k1.n24()
+  run.case10.k1.n24:
+    jump run.swexit7.k1.n25()
+  run.swexit7.k1.n25:
+    jump run.loop4.k2.n26()
+  run.loop4.k2.n26:
+    jump run.case8.k2.n27()
+  run.case8.k2.n27:
+    jump run.arg_of.entry.i1.k2.n28()
+  run.arg_of.entry.i1.k2.n28:
+    jump run.case8.r1.k2.n29()
+  run.case8.r1.k2.n29:
+    jump run.swexit7.k2.n30()
+  run.swexit7.k2.n30:
+    jump run.loop4.k3.n31()
+  run.loop4.k3.n31:
+    jump run.case10.k3.n32()
+  run.case10.k3.n32:
+    jump run.swexit7.k3.n33()
+  run.swexit7.k3.n33:
+    %14 = i32.const 0
+    %15 = i32.const 0
+    %16 = i32.const 0
+    %17 = i32.const 2
+    %18 = i32.const 2
+    jump run.loop4.k4.n34(%14, %15, %6, %16, %17, %18)
+  run.loop4.k4.n34:
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %10 = arg
+    %11 = arg
+    %12 = arg
+    jump run.case9.k4.n135()
+  run.loop4.k12.n118:
+    jump run.case9.k12.n119()
+  run.case9.k12.n119:
+    jump run.swexit7.k12.n120()
+  run.swexit7.k12.n120:
+    jump run.loop4.k13.n121()
+  run.loop4.k13.n121:
+    jump run.case8.k13.n122()
+  run.case8.k13.n122:
+    jump run.arg_of.entry.i1.k13.n123()
+  run.arg_of.entry.i1.k13.n123:
+    jump run.case8.r1.k13.n124()
+  run.case8.r1.k13.n124:
+    jump run.swexit7.k13.n125()
+  run.swexit7.k13.n125:
+    jump run.loop4.k14.n126()
+  run.loop4.k14.n126:
+    jump run.case11.k14.n127()
+  run.case11.k14.n127:
+    %23 = i32.const 1
+    %24 = i32.add %20, %23, nsw=true
+    jump run.swexit7.k14.n128()
+  run.swexit7.k14.n128:
+    jump run.loop4.k15.n129()
+  run.loop4.k15.n129:
+    jump run.case10.k15.n130()
+  run.case10.k15.n130:
+    jump run.swexit7.k15.n131()
+  run.swexit7.k15.n131:
+    jump run.loop4.k16.n132()
+  run.loop4.k16.n132:
+    jump run.case14.k16.n133()
+  run.case14.k16.n133:
+    jump run.swexit7.k16.n134()
+  run.swexit7.k16.n134:
+    %25 = i32.const 1
+    %26 = i32.const 6
+    %27 = i32.const 4
+    jump run.loop4.k4.n34(%24, %25, %21, %22, %26, %27)
+  run.case9.k4.n135:
+    jump run.swexit7.k4.n136()
+  run.swexit7.k4.n136:
+    jump run.loop4.k5.n137()
+  run.loop4.k5.n137:
+    jump run.case9.k5.n138()
+  run.case9.k5.n138:
+    jump run.swexit7.k5.n139()
+  run.swexit7.k5.n139:
+    jump run.loop4.k6.n140()
+  run.loop4.k6.n140:
+    jump run.case12.k6.n141()
+  run.case12.k6.n141:
+    %19 = i32.lt_s %7, %9
+    jump run.swexit7.k6.n142()
+  run.swexit7.k6.n142:
+    jump run.loop4.k7.n143()
+  run.loop4.k7.n143:
+    jump run.case13.k7.n144()
+  run.case13.k7.n144:
+    br %19, run.case13.k7.n144.e1(), run.else19.k7.n146()
+  run.case13.k7.n144.e1:
+    %20 = refine %7
+    %21 = refine %9
+    jump run.then18.k7.n145()
+  run.then18.k7.n145:
+    jump run.cond17.k7.n147()
+  run.else19.k7.n146:
+    jump run.cond17.k7.n148()
+  run.cond17.k7.n147:
+    jump run.swexit7.k7.n149()
+  run.cond17.k7.n148:
+    jump run.swexit7.k7.n150()
+  run.swexit7.k7.n149:
+    jump run.loop4.k8.n151()
+  run.swexit7.k7.n150:
+    jump run.loop4.k17.n152()
+  run.loop4.k8.n151:
+    jump run.case9.k8.n153()
+  run.loop4.k17.n152:
+    jump run.case9.k17.n154()
+  run.case9.k8.n153:
+    jump run.swexit7.k8.n155()
+  run.case9.k17.n154:
+    jump run.swexit7.k17.n156()
+  run.swexit7.k8.n155:
+    jump run.loop4.k9.n157()
+  run.swexit7.k17.n156:
+    jump run.loop4.k18.n158()
+  run.loop4.k9.n157:
+    jump run.case9.k9.n159()
+  run.loop4.k18.n158:
+    jump run.case15.k18.n160()
+  run.case9.k9.n159:
+    jump run.swexit7.k9.n161()
+  run.case15.k18.n160:
+    jump entry.spec(%10)
+  run.swexit7.k9.n161:
+    jump run.loop4.k10.n162()
+  run.loop4.k10.n162:
+    jump run.case11.k10.n163()
+  run.case11.k10.n163:
+    %22 = i32.add %10, %20, nsw=true
+    jump run.swexit7.k10.n164()
+  run.swexit7.k10.n164:
+    jump run.loop4.k11.n165()
+  run.loop4.k11.n165:
+    jump run.case10.k11.n166()
+  run.case10.k11.n166:
+    jump run.swexit7.k11.n167()
+  run.swexit7.k11.n167:
+    jump run.loop4.k12.n118()
+  entry.spec:
+    %13 = arg
+    ret %13
+}
+fn negsum(%0) {
+  entry:
+    %4 = global.addr NEGSUM.33 @1153, size=128
+    jump run.entry.k_.n0(%0)
+  run.entry.k_.n0:
+    %6 = arg
+    jump run.loop1.k_.n1()
+  run.loop1.k_.n1:
+    jump run.loop1.k_.n2()
+  run.loop1.k_.n2:
+    jump run.loop1.k_.n3()
+  run.loop1.k_.n3:
+    jump run.loop1.k_.n4()
+  run.loop1.k_.n4:
+    jump run.loop1.k_.n5()
+  run.loop1.k_.n5:
+    jump run.loop1.k_.n6()
+  run.loop1.k_.n6:
+    jump run.loop1.k_.n7()
+  run.loop1.k_.n7:
+    jump run.loop1.k_.n8()
+  run.loop1.k_.n8:
+    jump run.loop1.k_.n9()
+  run.loop1.k_.n9:
+    jump run.loop1.k_.n10()
+  run.loop1.k_.n10:
+    jump run.loop1.k_.n11()
+  run.loop1.k_.n11:
+    jump run.loop1.k_.n12()
+  run.loop1.k_.n12:
+    jump run.loop1.k_.n13()
+  run.loop1.k_.n13:
+    jump run.loop1.k_.n14()
+  run.loop1.k_.n14:
+    jump run.loop1.k_.n15()
+  run.loop1.k_.n15:
+    jump run.loop1.k_.n16()
+  run.loop1.k_.n16:
+    jump run.exit3.k_.n17()
+  run.exit3.k_.n17:
+    jump run.loop4.k0.n18()
+  run.loop4.k0.n18:
+    jump run.case8.k0.n19()
+  run.case8.k0.n19:
+    jump run.arg_of.entry.i1.k0.n20()
+  run.arg_of.entry.i1.k0.n20:
+    jump run.case8.r1.k0.n21()
+  run.case8.r1.k0.n21:
+    jump run.swexit7.k0.n22()
+  run.swexit7.k0.n22:
+    jump run.loop4.k1.n23()
+  run.loop4.k1.n23:
+    jump run.case10.k1.n24()
+  run.case10.k1.n24:
+    jump run.swexit7.k1.n25()
+  run.swexit7.k1.n25:
+    jump run.loop4.k2.n26()
+  run.loop4.k2.n26:
+    jump run.case8.k2.n27()
+  run.case8.k2.n27:
+    jump run.arg_of.entry.i1.k2.n28()
+  run.arg_of.entry.i1.k2.n28:
+    jump run.case8.r1.k2.n29()
+  run.case8.r1.k2.n29:
+    jump run.swexit7.k2.n30()
+  run.swexit7.k2.n30:
+    jump run.loop4.k3.n31()
+  run.loop4.k3.n31:
+    jump run.case10.k3.n32()
+  run.case10.k3.n32:
+    jump run.swexit7.k3.n33()
+  run.swexit7.k3.n33:
+    %14 = i32.const 0
+    %15 = i32.const 0
+    %16 = i32.const 0
+    %17 = i32.const 2
+    %18 = i32.const 2
+    jump run.loop4.k4.n34(%14, %15, %6, %16, %17, %18)
+  run.loop4.k4.n34:
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %10 = arg
+    %11 = arg
+    %12 = arg
+    jump run.case9.k4.n141()
+  run.loop4.k12.n124:
+    jump run.case9.k12.n125()
+  run.case9.k12.n125:
+    jump run.swexit7.k12.n126()
+  run.swexit7.k12.n126:
+    jump run.loop4.k13.n127()
+  run.loop4.k13.n127:
+    jump run.case8.k13.n128()
+  run.case8.k13.n128:
+    jump run.arg_of.entry.i1.k13.n129()
+  run.arg_of.entry.i1.k13.n129:
+    jump run.case8.r1.k13.n130()
+  run.case8.r1.k13.n130:
+    jump run.swexit7.k13.n131()
+  run.swexit7.k13.n131:
+    jump run.loop4.k14.n132()
+  run.loop4.k14.n132:
+    jump run.case11.k14.n133()
+  run.case11.k14.n133:
+    %57 = i32.const 1
+    %58 = i32.add %20, %57, nsw=true
+    jump run.swexit7.k14.n134()
+  run.swexit7.k14.n134:
+    jump run.loop4.k15.n135()
+  run.loop4.k15.n135:
+    jump run.case10.k15.n136()
+  run.case10.k15.n136:
+    jump run.swexit7.k15.n137()
+  run.swexit7.k15.n137:
+    jump run.loop4.k16.n138()
+  run.loop4.k16.n138:
+    jump run.case14.k16.n139()
+  run.case14.k16.n139:
+    jump run.swexit7.k16.n140()
+  run.swexit7.k16.n140:
+    %59 = i32.const 1
+    %60 = i32.const 6
+    %61 = i32.const 4
+    jump run.loop4.k4.n34(%58, %59, %21, %56, %60, %61)
+  run.case9.k4.n141:
+    jump run.swexit7.k4.n142()
+  run.swexit7.k4.n142:
+    jump run.loop4.k5.n143()
+  run.loop4.k5.n143:
+    jump run.case9.k5.n144()
+  run.case9.k5.n144:
+    jump run.swexit7.k5.n145()
+  run.swexit7.k5.n145:
+    jump run.loop4.k6.n146()
+  run.loop4.k6.n146:
+    jump run.case12.k6.n147()
+  run.case12.k6.n147:
+    %19 = i32.lt_s %7, %9
+    jump run.swexit7.k6.n148()
+  run.swexit7.k6.n148:
+    jump run.loop4.k7.n149()
+  run.loop4.k7.n149:
+    jump run.case13.k7.n150()
+  run.case13.k7.n150:
+    br %19, run.case13.k7.n150.e1(), run.else19.k7.n152()
+  run.case13.k7.n150.e1:
+    %20 = refine %7
+    %21 = refine %9
+    jump run.then18.k7.n151()
+  run.then18.k7.n151:
+    jump run.cond17.k7.n153()
+  run.else19.k7.n152:
+    jump run.cond17.k7.n154()
+  run.cond17.k7.n153:
+    jump run.swexit7.k7.n155()
+  run.cond17.k7.n154:
+    jump run.swexit7.k7.n156()
+  run.swexit7.k7.n155:
+    jump run.loop4.k8.n157()
+  run.swexit7.k7.n156:
+    jump run.loop4.k17.n158()
+  run.loop4.k8.n157:
+    jump run.case9.k8.n159()
+  run.loop4.k17.n158:
+    jump run.case9.k17.n160()
+  run.case9.k8.n159:
+    jump run.swexit7.k8.n161()
+  run.case9.k17.n160:
+    jump run.swexit7.k17.n162()
+  run.swexit7.k8.n161:
+    jump run.loop4.k9.n163()
+  run.swexit7.k17.n162:
+    jump run.loop4.k18.n164()
+  run.loop4.k9.n163:
+    jump run.case9.k9.n165()
+  run.loop4.k18.n164:
+    jump run.case16.k18.n166()
+  run.case9.k9.n165:
+    jump run.swexit7.k9.n167()
+  run.case16.k18.n166:
+    %22 = frame.enter
+    %23 = stack.slot %22, size=64, align=8
+    i32.store %23, %10 align=1
+    i32.store %23, %9 offset=4 align=1
+    %24 = i32.const 0
+    i32.store %23, %24 offset=8 align=1
+    %25 = i32.const 0
+    i32.store %23, %25 offset=12 align=1
+    %26 = i32.const 0
+    i32.store %23, %26 offset=16 align=1
+    %27 = i32.const 0
+    i32.store %23, %27 offset=20 align=1
+    %28 = i32.const 0
+    i32.store %23, %28 offset=24 align=1
+    %29 = i32.const 0
+    i32.store %23, %29 offset=28 align=1
+    %30 = i32.const 0
+    i32.store %23, %30 offset=32 align=1
+    %31 = i32.const 0
+    i32.store %23, %31 offset=36 align=1
+    %32 = i32.const 0
+    i32.store %23, %32 offset=40 align=1
+    %33 = i32.const 0
+    i32.store %23, %33 offset=44 align=1
+    %34 = i32.const 0
+    i32.store %23, %34 offset=48 align=1
+    %35 = i32.const 0
+    i32.store %23, %35 offset=52 align=1
+    %36 = i32.const 0
+    i32.store %23, %36 offset=56 align=1
+    %37 = i32.const 0
+    i32.store %23, %37 offset=60 align=1
+    %38 = i32.const 0
+    %39 = ptr.add %23, %38
+    call neg_at(%39)
+    %40 = i32.load %23 align=1
+    %41 = i32.load %23 offset=4 align=1
+    %42 = i32.load %23 offset=8 align=1
+    %43 = i32.load %23 offset=12 align=1
+    %44 = i32.load %23 offset=16 align=1
+    %45 = i32.load %23 offset=20 align=1
+    %46 = i32.load %23 offset=24 align=1
+    %47 = i32.load %23 offset=28 align=1
+    %48 = i32.load %23 offset=32 align=1
+    %49 = i32.load %23 offset=36 align=1
+    %50 = i32.load %23 offset=40 align=1
+    %51 = i32.load %23 offset=44 align=1
+    %52 = i32.load %23 offset=48 align=1
+    %53 = i32.load %23 offset=52 align=1
+    %54 = i32.load %23 offset=56 align=1
+    %55 = i32.load %23 offset=60 align=1
+    frame.leave %22
+    jump run.swexit7.k18.n168()
+  run.swexit7.k9.n167:
+    jump run.loop4.k10.n169()
+  run.swexit7.k18.n168:
+    jump run.loop4.k19.n170()
+  run.loop4.k10.n169:
+    jump run.case11.k10.n171()
+  run.loop4.k19.n170:
+    jump run.case15.k19.n172()
+  run.case11.k10.n171:
+    %56 = i32.add %10, %20, nsw=true
+    jump run.swexit7.k10.n173()
+  run.case15.k19.n172:
+    jump entry.spec(%40)
+  run.swexit7.k10.n173:
+    jump run.loop4.k11.n174()
+  run.loop4.k11.n174:
+    jump run.case10.k11.n175()
+  run.case10.k11.n175:
+    jump run.swexit7.k11.n176()
+  run.swexit7.k11.n176:
+    jump run.loop4.k12.n124()
+  entry.spec:
+    %13 = arg
+    ret %13
+}

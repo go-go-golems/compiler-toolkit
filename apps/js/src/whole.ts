@@ -25,6 +25,7 @@ import { declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
+import { literalRuntime } from './regexp-literals.ts';
 import { checkedRuntime, fieldOffset, runtimeClass } from './rtq/classes.ts';
 import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
@@ -1138,7 +1139,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   const image = new Image();
   m.image = image;
   image.tableIndex = n => m.tableIndex(n);
-  const builtins = new Set(lower(checkedRuntime(), m));
+  const builtins = new Set(lower(literalRuntime(module), m));
   // the shared function infos: one per function a closure names, with its code (a stub when it has none)
   const sfis = new Map<string, number>();
   const withoutIR: string[] = [];

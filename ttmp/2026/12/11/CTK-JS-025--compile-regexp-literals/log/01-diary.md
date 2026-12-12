@@ -67,3 +67,19 @@ The gate reported uu connected. `ls ~/.cache/ctk-js/v8-*/src/regexp` gave `zsh:1
 ### What I learned and review instructions
 
 Trace split through RegExpPrototypeSplit and RegExpConstructor. The tricky part is the sticky copy, which explains the high count for a flag absent from the literal. Review the feature table and fallback boundary before evaluating speed. Next measure actual time independently of invocation counts.
+
+## Step 2. Compile deterministic matches
+
+Following Step 1, I generated a private rtq program only for modules with eligible literals. The general runtime remains the input for other modules. Design commit e659c5e records the initial plan. The first git add and commit failed with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/js-025-regexp/index.lock': Read-only file system`. Repeating with permission for linked metadata worked.
+
+### What I did and why
+
+scripts/03-rtq.ts printed Probe and true under node --conditions=ctk-source. I used the existing parser, checker, lowering, IsStrWhiteSpace and ReIsDecimalDigit. Renaming only the two original builtin declarations leaves callers targeting the generated dispatchers. This also covers sticky clones without bypassing observable property reads. See src/regexp-literals.ts and compileWhole.
+
+### What worked and what failed
+
+`node --conditions=ctk-source --test apps/js/test/regexp-literals.test.ts` passed one test, zero skipped (sources/local.txt). The table compares the Wasm output with a fresh Node capture, including an astral prefix, sticky misses, full and optional captures and backtracking. An exploratory `rg '~\\(' apps/js/runtime` reported `error: unclosed group`. I used a positive mask equality for allowed bits.
+
+### Review and next work
+
+Inspect the skip after a failed end assertion. For an unprefixed greedy run, every shorter suffix from inside it ends at the same nonmatching code unit. Check the generated calls use negative IDs only within one module. The next question is how much of the baseline is spent below the object methods.

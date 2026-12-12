@@ -294,3 +294,40 @@ scripts, and the dumps they produced are under `sources/`.
   builds and callgrind's raw outputs (tens of MB; `05-build-both.sh`, `09-experiments.sh`, `10-callgrind.sh`). The
   function excerpts and counts the design doc cites are kept.
 
+## Step 10: After the laptop's reboot: the timing recovered, and a cost found
+
+The laptop rebooted at 22:53 on 2026-12-11 and killed the clients of both requests. The requests themselves went on at
+uu. This step used no local build or test. The timing confirms the fix on its two targets and shows a regression in
+crypto that the design doc had argued would not matter; the doc is corrected.
+
+### What I did
+- r4384 (`PASS after 71.6 min`, 27 items, tree 21d70dd2, HEAD cc492ba): merged results were on uu,
+  `~/ctk-uu/results/js021-after.{json,md,state.txt}`; copied with scp into `sources/timing/`.
+- `scripts/04-compare.py` on js018i-before-{k,p}, js018i-after-{k,p} and js021-after → `sources/timing/uu-compare.md`;
+  `scripts/14-timing-summary.py` (means without splay, binary sizes) → `sources/timing/summary.txt`.
+
+### What worked
+- Profiled, ms, c028429 → main → this branch: navier-stokes native 378 → 518 → 342, Wasm 790 → 1637 → 863; nbody native
+  3123 → 1748 → 996, Wasm 2057 → 1879 → 896. Collections 1 → 74 → 1 and 0 → 858 → 0; no other count changed.
+
+### What didn't work
+- crypto, profiled: native 447, 447, 447 → 518, 521, 518 ms; Wasm 2157, 2167, 2111 → 2835, 2862, 2946 ms, both runs on
+  CPU 15, unprofiled builds and node within 4 %. Binaries +2.3 % and +5.2 %. Probably the double path now inline at every
+  keyed site; not profiled, so a hypothesis. acorn-parse (1.13, 1.21) and deltablue's Wasm (1.17) rose too, less clearly.
+- splay's rise (1.42 to 1.65) is in every build, node included: the machine.
+
+### What I learned
+- navier-stokes' instruction count (12 % below c028429's) did not stand for the other programs. I had measured only the
+  two targets locally and wrote in the design doc that nothing said the inline path's code size mattered.
+
+### Corrections to earlier entries
+- Step 2 says every call of `project` bails out. navier-stokes' bailouts were not counted; that is read from the IR and
+  from the experiments (74 → 13 with the stores fixed, → 1 with the loads too). That `set_bnd` and `addFields` are the
+  loads concerned was not traced either.
+- Step 9's scripts 05 to 13 were written afterwards from the commands of steps 1 to 8, which ran inline. They passed
+  `bash -n` but were not run in that form.
+
+### What should be done in the future
+- Measure sending double arrays at untrained *load* sites to a cold runtime call (not a bailout), stores staying inline,
+  on crypto, acorn-parse and navier-stokes together (design doc §8).
+

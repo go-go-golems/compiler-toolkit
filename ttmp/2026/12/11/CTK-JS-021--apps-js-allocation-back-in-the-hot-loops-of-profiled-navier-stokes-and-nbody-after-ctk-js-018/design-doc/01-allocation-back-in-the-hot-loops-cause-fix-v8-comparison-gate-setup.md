@@ -36,7 +36,11 @@ had allocated nothing before. navier-stokes' profiled Wasm build collected garba
 and ran 2.07× slower on uu; nbody's collected 858 times where it had collected never. This document explains why, with
 the evidence, what the fix is and why it has this shape, what V8 does in the same loops, and how the change is gated.
 
-The short answer: there are two causes, both in the last step of apps/js's pipeline, where the typed IR (tjs) is
+The fix brings both programs back to their old collection counts. navier-stokes' profiled builds take 0.66× (native) and
+0.53× (Wasm) of main's time, nbody's 0.57× and 0.48×. It has a cost, described in §7.3: crypto's profiled builds are
+slower, 1.16× native and 1.33× Wasm.
+
+The short answer on the cause: there are two, both in the last step of apps/js's pipeline, where the typed IR (tjs) is
 lowered to mid. Neither is in the optimizations themselves.
 
 1. **nbody:** the lowering never boxes a double that is only stored, because the store can write the double directly.
@@ -142,10 +146,14 @@ The `doubles` attribute (shown as the bare `0` before) came from `keyedDoubles` 
 a HeapNumber loaded or stored at this site? At `p[i] = 0` it never did, because the stored value is always the Smi 0.
 With `doubles=0`, `lowerKeyedStore` sends double-kind arrays to the access's miss. The miss used to call `JSSetKeyed`,
 which stored the 0 and returned. R1e (CTK-JS-018 §4.6) added `bail=1` to every keyed access whose profile saw no
-out-of-bounds index and no hole, and made its miss a bailout. So every call of `project` now leaves the speculative
-region at the first `p[i] = 0` and runs the rest of the function in the generic region: both loops, including
-`u[++currentPos] -= wScale * (…)`, whose generic store boxes every double. The same holds for loads at sites trained
-on Smis, such as `set_bnd`'s copies of boundary elements and `addFields`' `s[i]`.
+out-of-bounds index and no hole, and made its miss a bailout. So a call of `project` that is given a
+double `p` leaves the speculative region at the first `p[i] = 0` and runs the rest of the function in the generic
+region: both loops, including `u[++currentPos] -= wScale * (…)`, whose generic store boxes every double.
+
+Loads have the same gap: a site trained on Smis that meets a double array also misses, and now bails out. The
+experiments of §3 show that both matter. With only the stores fixed, navier-stokes still collected 13 times; with the
+loads fixed too, once. Two things here are inferred rather than measured: navier-stokes' bailouts were not counted (only
+nbody's were), and which load sites made the remaining 12 collections was not traced.
 
 ### 2.5 The instruction counts agree
 
@@ -159,9 +167,9 @@ Native profiled build of navier-stokes, `valgrind --tool=callgrind` (laptop; `so
 | `addFields#direct` | 215,439,151 | 425,919,383 | 233,710,774 |
 | `SetElement` + `FastElementStore` + `GetElement` + `JSSetKeyed` | 621,335,673 | | `SetElement` 29,071,179 |
 
-The fix does more than undo the regression. The runtime calls that c028429 made for double elements at Smi-trained
-sites (the 621 M instructions of element builtins) are gone too, so the program runs 12 % fewer instructions than
-before CTK-JS-018.
+For this program the runtime calls c028429 made for double elements at Smi-trained sites are mostly gone as well
+(`SetElement` falls from 203 M to 29 M instructions; the others are below the ten largest functions), so it executes
+12 % fewer instructions than before CTK-JS-018. Fewer instructions is not the whole story for time: see §7.
 
 ## 3. The fix
 
@@ -184,7 +192,7 @@ Whether `p`'s elements are doubles is a property of the array in our runtime whe
 interpreter, which records the profile, has no elements kinds at all, and the values a site stores (always the Smi 0)
 say nothing about the array they are stored into. V8 does have this fact: its feedback records the receiver's map,
 and the map carries the elements kind (§4). We dispatch on the kind at run time instead, which costs a compare and a
-branch per access, and the inline double path is a few instructions:
+branch per access, and the inline double path is a few instructions per site (which is not free: §7.3):
 
 | access | Smi or tagged kinds | double kinds |
 |---|---|---|
@@ -195,12 +203,18 @@ branch per access, and the inline double path is a few instructions:
 | load, tagged result | the word | `float64ToNumber`: a Smi when integral, else a new HeapNumber |
 
 The last row is the one place this can allocate. It replaces a call of `JSGetKeyed`, which allocated the same box, or
-a bailout, which allocated many. Code size grows slightly at sites that used to omit the double path (measured in the
-timing run's compile records).
+a bailout, after which the generic region allocated many.
 
-The alternative of keeping `doubles` and restoring the old runtime call on a miss for `doubles=0` sites was rejected:
-it would undo the regression but keep c028429's 621 M instructions of element builtins, and keep an attribute derived
-from the wrong fact.
+Three alternatives:
+
+- **Keep `doubles`; on a double array at a `doubles=0` site, call the runtime instead of bailing out.** This is what
+  c028429 did. It removes the regression and adds no inline code, but leaves the element builtins in navier-stokes'
+  loops (621 M instructions there). It was not chosen before timing. After timing it is worth measuring **for loads
+  only** (§7.3, §8).
+- **Record elements kinds in the profile**, as V8 does. This is the complete answer: a site would get only the kinds it
+  saw. It needs the profiling interpreter to model elements kinds, a larger change than this ticket.
+- **Every fast kind inline at every site** (chosen): the simplest rule, and it removes an attribute based on the wrong
+  fact. Its cost is code at sites that never see a double array.
 
 ### 3.3 What did not change
 
@@ -282,7 +296,7 @@ plan checkpoint on tree 6f21fe22bfce against 08bafb2: everything in test, the te
     required    bench-js-programs                       arm64      1 item   20.0 min on 2  53f5cbbc9b5735b9?
 ```
 
-The plan already excludes the real-world programs and other apps' suites (the change reaches apps/js and, through
+The plan excludes the real-world programs and other apps' suites (the change reaches apps/js and, through
 the package, tools/bench-js). The verdict request is the same set of suites, named, so that it stays this size if the
 configuration changes underneath:
 
@@ -348,18 +362,77 @@ prints a function's tjs), `02-native-named.ts` (a profiled native build with its
 
 ## 7. Results
 
-RESULTS_PENDING
+uu, CPU 15 at 3.8 GHz, request **r4384** (PASS, 27 items, 3 rounds). "Main" is CTK-JS-018's after-run of the same
+compiler as 08bafb2 (r4150, r4260); "before" is c028429 (r4132, r4248). These are separate runs, hours apart on a
+shared machine, so the node and unprofiled columns serve as controls: this change cannot affect node, and cannot affect
+the unprofiled builds' keyed accesses, which already handled doubles inline. All tables:
+`sources/timing/uu-compare.md`; means and sizes: `sources/timing/summary.txt`.
+
+### 7.1 The two target programs
+
+| program, build | before CTK-JS-018 | main | this branch | ÷ main | ÷ before | collections |
+|---|---:|---:|---:|---:|---:|---|
+| navier-stokes, native | 378 ms | 518 ms | **342 ms** | 0.66 | 0.91 | (not reported natively) |
+| navier-stokes, Wasm | 790 ms | 1,637 ms | **863 ms** | 0.53 | **1.09** | 1 → 74 → 1 |
+| nbody, native | 3,123 ms | 1,748 ms | **996 ms** | 0.57 | 0.32 | (not reported natively) |
+| nbody, Wasm | 2,057 ms | 1,879 ms | **896 ms** | 0.48 | 0.44 | 0 → 858 → 0 |
+
+Collections are back to their earlier counts, and no other workload's count changed. nbody gains both ways. In
+navier-stokes the native build is now faster than before CTK-JS-018. Its Wasm build recovers most of the loss but stays
+9 % slower than before CTK-JS-018, with its unprofiled Wasm build 3 % slower in the same comparison; the rest is
+unexplained.
+
+### 7.2 The sets
+
+Geometric means, this branch ÷ main:
+
+| set | node | ours | ours-pgo | ours-wasm | ours-pgo-wasm |
+|---|---:|---:|---:|---:|---:|
+| 16 kernels | 1.050 | 1.018 | 0.992 | 1.053 | 0.997 |
+| 10 programs | 1.059 | 1.055 | 1.032 | 1.035 | 1.042 |
+| 9 programs, without splay | 1.024 | 1.016 | 0.983 | 0.983 | 1.007 |
+
+Outside the two target programs there is no general gain: the sets are flat or slightly slower, and the controls drifted
+by 2 to 5 % as well. splay is given separately because every one of its builds slowed, node's included (1.43 for node,
+1.42 to 1.65 for ours), most were marked noisy, and its native profiled binary has the same size. That is the machine,
+not this change.
+
+### 7.3 A cost: crypto's profiled builds are slower
+
+| program | build | main, rounds (ms) | this branch, rounds (ms) | ratio | binary size |
+|---|---|---|---|---:|---:|
+| crypto | native profiled | 447, 447, 447 | 518, 521, 518 | **1.16** | +2.3 % |
+| crypto | Wasm profiled | 2157, 2167, 2111 | 2835, 2862, 2946 | **1.33** | +5.2 % |
+| crypto | native, unprofiled | 1433, 1437, 1435 | 1439, 1440, 1444 | 1.00 | |
+| crypto | Wasm, unprofiled | 1835, 1839, 1827 | 1855, 1881, 1862 | 1.01 | |
+| acorn-parse | native profiled | 3089, 3127, 3103 | 3618, 3433, 3491 | 1.13 | −1.3 % |
+| acorn-parse | Wasm profiled | 8647, 8501, 8420 | 10775, 9963, 10319 | 1.21 | −3.4 % |
+| deltablue | Wasm profiled | 2103, 2109, 2112 | 2463, 2659, 2400 | 1.17 | +0.3 % |
+
+**crypto is a real regression.** The rounds agree to within 1 % natively, both runs used CPU 15, and the controls did not
+move. It is native 7 % faster and Wasm 26 % slower than before CTK-JS-018. acorn-parse is probably affected too, with
+less certainty: its controls drifted 4 to 10 % and the two runs used different CPUs. deltablue slowed only in Wasm (its
+native profiled build is 6 % faster), with one noisy cell.
+
+The likely cause in crypto is the code this change adds. Its big-number loops read and write arrays of small integers;
+each such site now also carries the double path, and a load's double path can allocate, which may force live values out
+of registers around it. This is a **hypothesis**: it fits the size growth and the profiled-only slowdown, but no
+profile of crypto was taken. It does not explain acorn-parse, whose binaries shrank.
 
 ## 8. Open questions
 
-- **Loads that keep failing their guard.** In navier-stokes, `addFields`' `s[i]` was trained on Smis (`untag_int32`),
-  and `s` later holds non-integral doubles. The load now reads the double inline and boxes it, and the guard fails and
-  bails out, every call, as before CTK-JS-018. That is a speculation that never gets revised, the subject of
-  CTK-JS-022 (re-speculation after bailouts), not an allocation bug; it is why `addFields#direct` is 8 % above
-  c028429's count while `project#direct` is below.
-- **A profile of elements kinds.** Recording each keyed site's receivers' elements kinds, as V8's map feedback does,
-  would let a site omit the kinds it never saw. It needs the profiling interpreter to model elements kinds. Nothing
-  measured here says the inline double path's code size matters; revisit only if a compile-size budget does.
+- **crypto (§7.3), the first follow-up.** The candidate is to keep stores inline for every kind, since storing a Smi into
+  a double array never allocates, and to send a double array at a *load* site that was never trained on doubles to a
+  cold runtime call, not a bailout. Measure crypto, acorn-parse and navier-stokes together: the loads were needed to go
+  from 13 collections to 1, and a runtime call brings back part of what c028429 paid.
+- **navier-stokes' Wasm build** is still 9 % slower than before CTK-JS-018.
+- **Loads that keep failing their guard.** `addFields`' `s[i]` was trained on Smis (`untag_int32`). If `s` holds
+  non-integral doubles when timed, the guard fails on every call. That may be why `addFields#direct` is 8 % above its
+  c028429 count; it was not checked. Revising such a speculation is CTK-JS-022's subject.
+- **A profile of elements kinds**, as V8's map feedback gives, would let a site omit the kinds it never saw. crypto is
+  now a measured reason to want it.
+- **Related, not this ticket:** CTK-JS-024 found a separate collector cost (the image's feedback vector rescanned once
+  per dirty card), fixed on its own branch.
 - **The general hazard.** Two rules keyed on op kinds missed CTK-JS-018's new ops. Any pass that matches "the stores"
   or "the loads" by kind is exposed the same way when an op is added. A cheap guard is what found this one: the Wasm
   builds' collection counts per workload, already in the timing results, compared across runs.

@@ -1,0 +1,158 @@
+{
+  "ok": true,
+  "value": {
+    "arms": [
+      {
+        "site": "getChildFormatContext#0f67a7df40d2@10",
+        "feedback": "CompareOp CompareOp:InternalizedString",
+        "turbo": [
+          "CheckInternalizedString",
+          "CheckedTaggedToTaggedPointer",
+          "Word64Equal"
+        ],
+        "tjs": [
+          "%20 = bailout_state getChildFormatContext#0f67a7df40d2@10 to resume3 (%16, %7)",
+          "%21 = check_internalized_string %a1, %20",
+          "%22 = string_identity %21, %17",
+          "%288 = string_constant \"noscript\"",
+          "%289 = generic_compare strict_eq %a1, %288"
+        ],
+        "mid": [
+          "i64.const",
+          "i64.and",
+          "i64.eqz",
+          "br",
+          "i32.wrap_i64",
+          "i32.const",
+          "i32.add",
+          "i64.load",
+          "i64.const",
+          "i64.eq",
+          "i64.const",
+          "i64.eq",
+          "i32.or",
+          "i64.eq",
+          "i64.const",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "call",
+          "i64.load",
+          "i64.load"
+        ],
+        "before": [
+          {
+            "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+            "caller": "getChildFormatContext#direct",
+            "calls": 9942,
+            "inclusiveIr": 904722,
+            "pc": "0x13117d",
+            "target": "GenericStrictEqual"
+          },
+          {
+            "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+            "caller": "getChildFormatContext#direct",
+            "calls": 0,
+            "inclusiveIr": 0,
+            "pc": "0x132a25",
+            "target": "GenericStrictEqual"
+          }
+        ],
+        "after": [
+          {
+            "binary": "61c79414d17fa4a19890f67af1cfbedacbf6f58c646fa86f835ec52f2c71b56e",
+            "caller": "getChildFormatContext#direct",
+            "calls": 0,
+            "inclusiveIr": 0,
+            "pc": "0x1335fe",
+            "target": "GenericStrictEqual"
+          }
+        ]
+      },
+      {
+        "site": "getChildFormatContext#0f67a7df40d2@20",
+        "feedback": "CompareOp CompareOp:InternalizedString",
+        "turbo": [
+          "Word64Equal"
+        ],
+        "tjs": [
+          "%357 = generic_compare strict_eq %a1, %356",
+          "%24 = string_identity %21, %23"
+        ],
+        "mid": [
+          "i64.eq",
+          "i64.store",
+          "call",
+          "i64.load",
+          "i64.load",
+          "i64.load"
+        ],
+        "before": [
+          {
+            "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+            "caller": "getChildFormatContext#direct",
+            "calls": 9942,
+            "inclusiveIr": 904722,
+            "pc": "0x131199",
+            "target": "GenericStrictEqual"
+          },
+          {
+            "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+            "caller": "getChildFormatContext#direct",
+            "calls": 0,
+            "inclusiveIr": 0,
+            "pc": "0x1336dc",
+            "target": "GenericStrictEqual"
+          }
+        ],
+        "after": [
+          {
+            "binary": "61c79414d17fa4a19890f67af1cfbedacbf6f58c646fa86f835ec52f2c71b56e",
+            "caller": "getChildFormatContext#direct",
+            "calls": 0,
+            "inclusiveIr": 0,
+            "pc": "0x13361f",
+            "target": "GenericStrictEqual"
+          }
+        ]
+      }
+    ],
+    "callers": [
+      {
+        "fn": "getChildFormatContext",
+        "handlers": 0,
+        "guards": 1,
+        "comparisons": 14,
+        "remainingCalls": 0,
+        "remainingIr": 0
+      },
+      {
+        "fn": "pushStartInstance",
+        "handlers": 0,
+        "guards": 3,
+        "comparisons": 50,
+        "remainingCalls": 9600,
+        "remainingIr": 859200
+      },
+      {
+        "fn": "renderElement",
+        "handlers": 55,
+        "guards": 0,
+        "comparisons": 0,
+        "remainingCalls": 225924,
+        "remainingIr": 19636536
+      },
+      {
+        "fn": "pushAttribute",
+        "handlers": 0,
+        "guards": 5,
+        "comparisons": 76,
+        "remainingCalls": 13200,
+        "remainingIr": 1302000
+      }
+    ],
+    "cIr": 544268878,
+    "afterIr": 475004274
+  }
+}

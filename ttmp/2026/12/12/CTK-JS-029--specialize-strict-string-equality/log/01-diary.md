@@ -136,3 +136,57 @@ Start with stringSite and checkedString in apps/js/src/whole.ts and follow their
 ### Technical details
 
 The compiler can compare against a canonical literal on either side because both operands have already been evaluated and strict equality performs no coercion.
+
+## Step 3 — Check four callers and measure process time
+
+The implementation at 7a4b46f reduced the median for 200 renders by 213.99 ms. The native profile also reproduced the expected sharing in the two original switch arms.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Give actual measurements against Node and stop at this optimization.
+
+**Inferred user intent** Distinguish eliminating helper calls from merely moving their work to the caller.
+
+### What I did
+
+- Used the previous timing request r4699 as baseline. Submitted one timing for React only, with three rounds each for native PGO and Node.
+- Ran `batch bash "$K/scripts/01-capture.sh" "$R"` using trace-repl 25bde37 and the previous six-render archive copied to this ticket. Only the new compiler variant needed execution.
+- Ran `bash "$K/scripts/04-query.sh"` and added a count of catch_branch to the query after renderElement remained unchanged. Queried the same archive again. The two whole-process Ir fields in sources/comparison.json come from the CTK variants' gzipped stderr. Stopped the server with Ctrl-C (130).
+
+### Why
+
+A whole-process measurement includes all costs of the guards, including bailout work and changes outside the selected functions. The trace explains what changed at each comparison. Both are needed to interpret the result.
+
+### What worked
+
+Request r4702 on uu passed both the build and timing job j4704. All checksums matched. Native PGO took 1,425.69 ms, down 13.05%, versus Node at 354.64 ms. The independent instruction count fell 12.73%. The query matched both offset keys with 9,942 executions each before and zero generic executions afterward. The second comparison reads the same %21 as the first. The four selected callers together dropped from 932,502 to 248,724 helper executions.
+
+### What didn't work
+
+With TMPDIR set to the absolute ticket scripts/work path, `batch env OUT="$(realpath "$K")/sources/timing" tools/bench-js/uu.sh js029-string-equality --workloads react-ssr --builds node,ours-pgo --rounds 3` exited 2 before submission. SSH reported “Bad local forwarding specification '/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/12/CTK-JS-029--specialize-strict-string-equality/scripts/work/ctk-gated-773902-ed9541.sock:/home/manuel/ctk-uu/gated/gated.sock'”. Retrying the same command with the scheduler's default socket directory succeeded. Results stayed in the worktree.
+
+### What I learned
+
+renderElement has 55 catch_branch operations, and its 225,924 equality calls were unchanged. The existing speculation policy excludes handlers. The other three functions show a substantial reduction. The file size increased 2.02%.
+
+### What was tricky to build
+
+The new profile records only direct calls with bytecode origins. I filtered by target and caller. The original comparison came from the full caller graph in CTK-JS-027, except for the two independently joined sites in CTK-JS-028. The static guard count does not measure dynamic execution frequency.
+
+### What warrants a second pair of eyes
+
+Compare the raw time columns rather than estimating the gain from the ratios. The Node control increased between runs. A three-round measurement on this workload is not a general performance guarantee.
+
+### What should be done in the future
+
+Only the requested vault report remains for this ticket. No follow-on optimization.
+
+### Code review instructions
+
+Check design-doc/01 against the JSON and timing CSV. Query script 03 displays both machine copies from the previous run and the retained generic calls in the new run.
+
+### Technical details
+
+The operation counts came from the CTK specific stages capture, separate from the 200-render timing job. Source and profile are from the CTK-JS-023 pinned directory. No additional workload or full suite was run.

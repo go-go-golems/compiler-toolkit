@@ -203,3 +203,78 @@ sched nbody closures`, ours-pgo, per unit: the difference over the difference of
 R5 after R2 is worth more than R5 alone, as Track 2 expected: props 381 (Track 1) → 222 (−159; R5 alone gave −98 and R4
 −51), sched 428 → 363 (−65, R4's inline barrier). props is now 2.6 times node's count, sched 2.4, nbody 8.1.
 
+## Step 6 — uu real programs, before → after
+
+"PASS timing timing/js018i-after-p (r4260) on tree 21e38485847358ce after 33:29: 11 items" and r4248 (before, from
+the base worktree); every program built on both trees. `i-02-integration-compare.py … js018i-before-p.json
+js018i-after-p.json` → `sources/integration/timing/uu-programs.md`. After ÷ before, geometric mean over 10 programs:
+**ours 0.979, ours-pgo 0.780, ours-wasm 0.994, ours-pgo-wasm 0.880**; node itself 1.019. Ratio to node, ours-pgo 6.29
+→ 4.81.
+
+| program | ours-pgo | ours-pgo-wasm | unprofiled ours / ours-wasm |
+|---|---:|---:|---:|
+| richards | 1162 → 365 (0.31) | 1283 → 670 (0.52) | 0.95 / 0.99 |
+| deltablue | 2339 → 1172 (0.50) | 3469 → 2109 (0.61) | 1.01 / 1.00 |
+| acorn-parse | 4683 → 3103 (0.66) | 11324 → 8501 (0.75) | 1.00 / 0.93 |
+| semver-many | 12843 → 9393 (0.73) | 18298 → 10489 (0.57) | 0.96 / 1.13 (noisy) |
+| crypto | 559 → 447 (0.80) | 2270 → 2157 (0.95) | 1.01 / 1.00 |
+| splay | 1068 → 1032 (0.97) | 1838 → 1791 (0.97) | 0.95 / 0.94 |
+| react-ssr | 0.98 | 1.01 | 0.96 / 0.92 |
+| picomatch-many | 1.03 | 1.03 | 0.97 / 1.00 |
+| cookie-many | 1.02 | 1.02 | 0.99 / 1.00 |
+| **navier-stokes** | **378 → 518 (1.37)** | **790 → 1637 (2.07)** | 1.00 / 1.04 |
+
+Both navier-stokes items ran on CPU 15. The same after-run against CTK-JS-017's after-p (r4003, tree 874cfa6, whose
+compiler is c028429's): navier-stokes 380 → 518 (1.36) and 820 → 1637 (2.00), so the regression repeats against an
+independent before.
+
+acorn-parse's profiled regression from CTK-JS-017 (Track C, #66: 2142 → 5093 ms native, 4611 → 11453 ms Wasm on uu):
+this ticket takes the profiled native build 4683 → 3103 ms (0.66) and the profiled Wasm 11324 → 8501 (0.75). Against
+CTK-JS-017's numbers before Track C (80a7cd2, r4008: 2142 and 4611 ms), acorn-parse's profiled builds are still 1.45×
+and 1.84× slower (across runs, so approximate). splay's profiled Wasm (CTK-JS-017: 1226 → 2171) is 1838 → 1791 (0.97):
+unchanged. crypto's profiled Wasm (CTK-JS-017: 1395 → 2436) is 2270 → 2157 (0.95), native 0.80.
+
+## Step 7 — bling kernels
+
+bling's before-k (19:40–19:42, load 1.32 → 2.01) and after-k (waited for the load my verdict's arm64 jobs caused; timed
+20:15–20:17, load 1.24 → 1.10), CPU 7 at 3.9 GHz, governor performance. → `sources/integration/timing/bling-kernels.md`.
+After ÷ before over 16 kernels: **ours 1.000, ours-pgo 0.844, ours-wasm 1.004, ours-pgo-wasm 0.913**; node 0.999.
+sched ours-pgo 1577 → 329 (0.21), pgo-wasm 0.37; nbody 0.57 and 0.81; props 0.73 and 0.92; arrays 0.91/0.84; strbuild
+0.90/0.94; closures 0.97/0.99. The uu rises do not appear on bling: fib 1.00, collatz ours-pgo 0.95, strsearch 1.01;
+numstr ours-pgo 1.03 and pgo-wasm 1.04 is the only one left. That fits placement on uu's Zen 2 rather than code that
+does more.
+
+## Step 8 — navier-stokes: the profiled builds allocate again
+
+What is known, without a bisection:
+
+1. **Executed work grows 22 %.** Laptop, `bench.ts build --workloads navier-stokes --builds ours-pgo --work
+   $SCRATCH/ns-<worktree>` in both worktrees (the `.so` files are 1,076,480 and 1,101,296 bytes, the same as uu's
+   builds), then `valgrind --tool=callgrind …/native/ctkc-wasi X.pgo.so program`: **6,651,487,733 → 8,109,836,874**
+   instructions (`sources/integration/timing/laptop-navier-stokes-ir.txt`).
+2. **Where.** Function names from Track 2's `t2-02-build-native.ts` (copied into each worktree's apps/js for the run, then
+   removed; same `.so` sizes), callgrind by function:
+
+   | function | c028429 | 16787a1 |
+   |---|---:|---:|
+   | `lin_solve#direct` | 4,195,679,631 | 4,038,577,094 |
+   | `project#direct` | 587,914,040 | **1,437,598,968** |
+   | `advect#direct` | 643,704,244 | 640,720,564 |
+   | `addFields#direct` | 215,439,151 | **425,919,383** |
+   | libc `memset` | (not in the top) | **317,395,510** (452 calls, from the runtime) |
+
+   `project` and `addFields` are loops over plain arrays of doubles: `x[i] += dt*s[i]`,
+   `u[++currentPos] -= wScale * (p[++nextPos] - p[++prevPos])`.
+3. **Allocation.** The Wasm builds report the module's collection count (`detail.gc` in the JSON;
+   `sources/integration/timing/gc-counts.md`): navier-stokes ours-pgo-wasm **1 → 74 collections**, and **nbody
+   ours-pgo-wasm 0 → 858**. Every other workload's count is unchanged. The new `memset` calls in the native build fit
+   the same picture (the collector clearing space). So the profiled code of these two allocates per element or per
+   field store where c028429's did not (CTK-JS-015's in-place boxes had made nbody allocation-free, and CTK-JS-017's
+   V8 comparison counted 0 bytes per `advance`). nbody still gains (0.56 native, 0.91 Wasm) because R1–R5 remove more
+   than the allocation costs; navier-stokes, with no named-property work to remove, only loses.
+
+Which item does it (R1's `store_field`/element paths, R2's forwarding of loaded doubles, or R5's retyping) is not
+established; the design's `store_field` makes "a new box when the field holds a Smi and v is another number", which
+is one candidate for nbody. A follow-up: count the allocations per `advance` with CTK-JS-017's `v8c-09-alloc-count.ts`
+on both trees and find the allocating op in `project`'s tjs.
+

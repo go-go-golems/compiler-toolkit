@@ -47,7 +47,7 @@ import { selectProps } from './ssr-props.ts';
 import { selectScan } from './ssr-scan.ts';
 import { selectTjsEnumeration } from './ssr-tjs.ts';
 import { selectSsrEnumeration } from './ssr-ir.ts';
-import { createEnumerationModule, selectExtendedEnumeration } from './ssr-mid.ts';
+import { createEnumerationModule } from './ssr-mid.ts';
 import { selectIntrinsicEnumeration } from './ssr-intrinsic.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
@@ -1321,7 +1321,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   if (opts.ssrEnumeration === 'tjs') selectTjsEnumeration(tjs);
   if (opts.ssrEnumeration === 'separate') selectSsrEnumeration(tjs);
   const extended = opts.ssrEnumeration === 'extended' ? createEnumerationModule() : undefined;
-  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 }, extended);
+  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 }, extended?.ir);
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
@@ -1424,7 +1424,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     fn.orderBlocks(rpo);
   }
   if (opts.ssrExperiments?.includes('scan')) selections.scan = selectScan(tjs, ir);
-  if (extended) selectExtendedEnumeration(ir, program);
+  extended?.project(program);
   if (opts.ssrEnumeration === 'intrinsic') selectIntrinsicEnumeration(ir, program);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
   if (opts.ssrExperiments?.includes('output')) selections.output = selectOutput(ir, shell);

@@ -145,3 +145,51 @@ Start at design-doc/01 and its evidence from CTK-046.
 **Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
 
 **Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
+
+## Step 3 — Validate the two standard consumers and keep the projector bound to its module
+
+The precedents are private enumeration in JS-032 and the local graph in JS-033. I found a second consumer of the standard instruction set besides target legalization. Serialization writes the operation's name but its reader reconstructs only ordinary Mid.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+Added requireStandardMid to the existing Mid verifier module. Legalization and serialization use it before translating a function. Refactored createEnumerationModule to keep the projector bound to the typed module, then checked the result before later passes. Added a failing-before-projection/working-after-projection test and an application root and origin check.
+
+### Why
+
+Do not infer equivalence from a TypeScript cast. A project can own a definition that supports additional operations while sending a standard instruction subset to shared clients.
+
+### What worked
+
+`batch bash "$J/scripts/02-test.sh" packages/mid/test/create-mid.test.ts packages/mid/test/serial.test.ts packages/backend/test/local-mid.test.ts` passed five tests including x64 and AArch64 selection. The same driver on apps/js/test/private-mid.test.ts passed. Both `batch node_modules/.bin/tsc -p packages/mid/tsconfig.json` and `batch node_modules/.bin/tsc -p apps/js/tsconfig.json` exited 0. This resolves the JS-040 type errors.
+
+### What didn't work
+
+`rg -n 'private|createMid' packages/mid/README.md` reported `No such file or directory`. I used packages/mid/src/ir.ts and the tests. No failed boundary tests.
+
+### What I learned
+
+A valid private definition can have unused extra names. Check instructions actually present. Standard programs return immediately. A private instruction left in the function fails both boundaries, and a projected one round-trips and returns 42.
+
+### What was tricky to build
+
+The private builder is wider than RuntimeModule expects. One type assertion remains at construction. The projector captures the actual definition so that callers cannot pair a newly built program with another definition.
+
+### What warrants a second pair of eyes
+
+This check supports append-only definitions. It cannot detect changing the semantics of an existing operation with the same name.
+
+### What should be done in the future
+
+Publish the result and avoid a general plugin layer. Test further targets only when their own consumer changes.
+
+### Code review instructions
+
+Read create-mid.test.ts, then private-mid.test.ts. Inspect the two call sites in legalize.ts and serial.ts. The existing selector retains source identity.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

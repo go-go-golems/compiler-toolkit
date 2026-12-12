@@ -22,6 +22,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { ARG_TYPE, MULH_OPS, OVERFLOW_OPS, accessWidth } from './ir.ts';
+import { requireStandardMid } from './verify.ts';
 import type { MidIR, MidType } from './ir.ts';
 import { NUMERIC_FACTS } from './facts.ts';
 import { LOADS, STORES } from './opcodes.ts';
@@ -214,6 +215,7 @@ export const legalizeMid = legalizeMidWith();
 
 function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
   const f = fn as any;
+  requireStandardMid(f);
   const enters = (f.values() as AnyValue[]).filter(v => v.is('frame.enter'));
   if (enters.length) {
     const sp = f.module?.meta.stackPointer;

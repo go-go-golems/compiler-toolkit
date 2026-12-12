@@ -7,8 +7,8 @@
 // passes an i32 parameter and the other way round (a ptr is an i32 in wasm32's data layout).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyValue, Block } from '@go-go-golems/compiler-toolkit';
-import { ARG_TYPE, V128_ACCESS_KINDS } from './ir.ts';
+import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
+import { ARG_TYPE, Mid, V128_ACCESS_KINDS } from './ir.ts';
 import type { IrType, ModuleMeta } from './ir.ts';
 import { LOADS, SIGS, STORES } from './opcodes.ts';
 import { BINARY, UNARY } from './numeric.ts';
@@ -45,6 +45,16 @@ const fits = (t: IrType, want: string): boolean => (want === ADDR ? t === 'i32' 
 /** at a call boundary: equal, or ptr and i32 */
 const passes = (t: IrType, want: string): boolean => t === want || (t === 'ptr' && want === 'i32') || (t === 'i32' && want === 'ptr');
 const isPow2 = (n: number): boolean => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
+
+/** Consumers of the standard instruction set can take an append-only private
+ * definition after projection. Check live instructions, not registered names.
+ * This does not authorize changing the semantics of a standard operation. */
+export function requireStandardMid(fn: Fn<any>): void {
+  if (fn.ir === Mid) return;
+  for (const v of fn.values()) {
+    if (!Mid.ops.has(v.kind)) throw new Error(`${fn.name}: lower private operation ${v.kind} before consuming standard Mid`);
+  }
+}
 
 /** the problems of one function, as lines */
 export function midProblems(fn: any): string[] {

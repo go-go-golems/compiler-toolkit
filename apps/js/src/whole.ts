@@ -14,7 +14,7 @@
 // `exception` root to the caller.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block as TkBlock, Dominators, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
@@ -794,6 +794,26 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     /** whether the op's slow path bails out (§4.6): in a speculative region, not at a failed site, not in an OSR
      * version (CTK-JS-022 §4.3: there the slow paths are generic arms) */
     const slowBails = (v: V): boolean => speculative() && !access.widened && !access.failed.has(siteOf(v));
+    // A switch tests the same SSA value against successive literals. Keep the proof at its
+    // first use (earlier effects must run), and never carry it across an unchecked join.
+    const checkedStrings = new Map<V, { block: Block; checked: V }[]>();
+    let stringDom: Dominators<Block> | undefined;
+    const checkedString = (x: V): V => {
+      const checks = checkedStrings.get(x) ?? [];
+      for (const c of checks) {
+        stringDom ??= tk.std.dominators(f);
+        if (stringDom.dominates(c.block, at.blk)) return c.checked;
+      }
+      const checked = b.check_internalized_string(x, bailoutState(null));
+      checks.push({ block: at.blk, checked });
+      checkedStrings.set(x, checks);
+      return checked;
+    };
+    const stringSite = (v: V): boolean => {
+      if (!slowBails(v)) return false;
+      const s = feedbackOf(access.fp, v);
+      return s?.op === 'strict_eq' && s.operands?.length === 1 && s.operands[0] === 'string';
+    };
     /** a slow path's bailout (§4.6): a state before the op, as the op's last argument, and its `bail` attribute */
     const bail = (): V[] => (slowBails(opsOf(at.blk)[at.i]!) ? [bailoutState(null)] : []);
     const bailAttr = (): { bail?: number } => (slowBails(opsOf(at.blk)[at.i]!) ? { bail: 1 } : {});
@@ -870,6 +890,10 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'add' && access.ics && stringAddSite(access, v)) set(b.string_add(a(0), a(1), ...bail(), bailAttr()));
       else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
       else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
+      else if (k === 'strict_eq' && (x.kind === 'str' || y.kind === 'str') && stringSite(v)) {
+        const literal = x.kind === 'str' ? 0 : 1;
+        condition(v, b.string_identity(checkedString(a(1 - literal)), a(literal)));
+      }
       else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
       else if (k === 'ref_eq') {
         const t = fusedTypeof(v);
@@ -1694,6 +1718,19 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       else if (k === 'argument') r = rt.argument(a(0), a(1), rt.int32(v.attrs.index));
       else if (k === 'generic_binary') r = builtin(BINARY_BUILTIN[v.attrs.operator], a(0), a(1));
       else if (k === 'generic_unary') r = builtin(UNARY_BUILTIN[v.attrs.operator], a(0));
+      else if (k === 'check_internalized_string') {
+        // Training sees JavaScript strings, including noncanonical strings. On a miss
+        // resume before the comparison so that GenericStrictEqual can compare content.
+        const x = a(0);
+        const state = v.args[1] as V;
+        bailIf(rt.isSmi(x), state);
+        const map = rt.loadMap(x);
+        const one = rt.compareTagged('eq', map, rt.root('InternalizedOneByteString'));
+        const two = rt.compareTagged('eq', map, rt.root('InternalizedTwoByteString'));
+        bailIf(b['i32.eqz'](b['i32.or'](one, two)), state, false);
+        r = x;
+      }
+      else if (k === 'string_identity') r = rt.compareTagged('eq', a(0), a(1));
       else if (k === 'generic_compare') r = builtin(COMPARE_BUILTIN[v.attrs.operator], a(0), a(1));
       else if (k === 'generic_to_boolean') r = builtin('ToBoolean', a(0));
       else if (k === 'generic_is') r = IS[v.attrs.which](a(0));

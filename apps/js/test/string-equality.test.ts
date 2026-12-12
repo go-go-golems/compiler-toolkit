@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { NO_NATIVE, compileSource, compileWhole, recordProfile, runWhole, translate } from '../src/index.ts';
 import { HOT } from '../src/narrow.ts';
 
@@ -31,9 +32,12 @@ test('literal equality shares a dominating string check and resumes with content
     console.log(bypass('sp' + 'an', false), bypass(42, false));
   `), { profile });
   assert.deepEqual([...p.rejected], []);
-  const ops = p.tjs.fn('tag').values();
-  assert.equal(ops.filter(v => v.kind === 'check_internalized_string').length, 1);
-  assert.equal(ops.filter(v => v.kind === 'string_identity').length, 3);
+  const ops = p.tjs.fn('tag').values() as AnyValue[];
+  const guards = ops.filter(v => v.kind === 'check_internalized_string');
+  const comparisons = ops.filter(v => v.kind === 'string_identity');
+  assert.equal(guards.length, 1);
+  assert.equal(comparisons.length, 3);
+  assert.ok(comparisons.every(v => v.args[0] === guards[0]));
   const result = runWhole(p, NO_NATIVE ? 'wasm' : 'native');
   assert.equal(result.code, 0);
   assert.equal(result.stdout, '1 2 3 1 4 4 6\n2 3\n');

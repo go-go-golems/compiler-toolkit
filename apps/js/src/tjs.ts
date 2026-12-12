@@ -325,6 +325,9 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // validates it into one; else a bailout to the state
   // R2c (CTK-JS-018 §5.2): a loop header's state at its entry, for checks hoisted out of the loop (maps.ts erases it)
   ir.op('loop_entry', { args: 1, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `loop_entry ${show(v)}` });
+  // The checked value and a literal are both canonical, so tagged identity decides equality.
+  ir.op('check_internalized_string', { args: 2, effect: 'deopt', rep: 'tagged', eval: notEvaluable });
+  ir.op('string_identity', { args: 2, rep: 'bit', eval: notEvaluable });
   ir.op('check_maps', { args: 2, attrs: { paths: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_maps ${show(v)} {${v.attrs.paths}}` });
   // as check_maps, the edge of the group of paths that matched: groups separated by ';', one edge each, then `else`
   ir.op('map_dispatch', { args: 1, attrs: { paths: 'str' }, terminator: true, control: notEvaluable, format: (v: AnyValue) => `map_dispatch ${(v.own as AnyValue[]).map(x => x.ref).join(', ')} {${v.attrs.paths}}` });

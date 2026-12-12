@@ -1,0 +1,19 @@
+Row 35 selected sites, 35 with CTK ops, 1 graphs
+V8 Counter({'LoadProperty MONOMORPHIC': 12, 'Call MONOMORPHIC': 10, 'DefineNamedOwn MONOMORPHIC': 7, 'Literal ': 4, 'BinaryOp BinaryOp:Any': 2})
+tjs Counter({'oddball_constant': 40, 'jump': 36, 'bailout_state': 30, 'named_store': 28, 'named_load': 12, 'check_maps': 11, 'load_field': 11, 'string_constant': 11, 'closure_is': 10, 'br': 10, 'deopt': 10, 'call_js': 10, 'call_direct': 10, 'empty_object': 8, 'untag_float64': 6, 'float64_to_tagged': 5, 'string_add': 4, 'untag_int32': 1})
+turbo Counter({'TypedStateValues': 40, 'FrameState': 29, 'StoreField': 26, 'Checkpoint': 18, 'LoadField': 15, 'HeapConstant': 9, 'Call': 9, 'CheckMaps': 5, 'FinishRegion': 4, 'Allocate': 4, 'BeginRegion': 4, 'Int32Constant': 4, 'Parameter': 3, 'ExternalConstant': 2, 'Int64Constant': 2, 'NumberToString': 2, 'CheckedUint32Bounds': 2, 'StringConcat': 2, 'StringLength': 2, 'Int32Add': 2, 'ChangeInt31ToTaggedSigned': 2, 'Start': 1, 'Merge': 1, 'Branch': 1, 'Load': 1, 'LoadStackCheckOffset': 1, 'StackPointerGreaterThan': 1, 'IfFalse': 1, 'EffectPhi': 1, 'IfTrue': 1, 'CheckedTaggedToTaggedPointer': 1, 'Phi': 1})
+pushStartGenericElement 20 selected sites, 19 with CTK ops, 0 graphs
+V8 Counter({None: 20})
+tjs Counter({'call_js': 8, 'jump': 8, 'named_load': 7, 'runtime_call': 6, 'generic_compare': 6, 'bailout_state': 4, 'oddball_constant': 4, 'call_direct': 4, 'untag_float64': 3, 'keyed_load': 2, 'generic_unary': 2})
+pushAttribute 139 selected sites, 138 with CTK ops, 0 graphs
+V8 Counter({None: 139})
+tjs Counter({'generic_compare': 87, 'oddball_constant': 25, 'call_direct': 22, 'call_js': 18, 'jump': 15, 'named_load': 14, 'string_constant': 10, 'bailout_state': 8, 'runtime_call': 7, 'int32_to_tagged': 6, 'keyed_load': 4, 'int32_constant': 4, 'untag_float64': 3, 'string_add': 2, 'deopt': 2, 'generic_binary': 1, 'known_call': 1})
+renderElement 481 selected sites, 481 with CTK ops, 0 graphs
+V8 Counter({None: 481})
+tjs Counter({'runtime_call': 235, 'string_constant': 189, 'oddball_constant': 79, 'generic_compare': 61, 'named_load': 59, 'catch_branch': 54, 'call_js': 47, 'named_store': 47, 'int32_to_tagged': 47, 'call_direct': 35, 'jump': 33, 'int32_constant': 22, 'bit_to_tagged': 10, 'int32_to_float64': 10, 'empty_object': 6, 'float64_to_tagged': 4, 'generic_unary': 3, 'generic_binary': 3, 'construct_js': 2, 'float64_eq': 2})
+retryNode 227 selected sites, 227 with CTK ops, 0 graphs
+V8 Counter({None: 227})
+tjs Counter({'runtime_call': 124, 'string_constant': 93, 'oddball_constant': 44, 'catch_branch': 41, 'int32_to_tagged': 33, 'call_js': 32, 'named_load': 30, 'generic_compare': 17, 'call_direct': 13, 'named_store': 11, 'jump': 11, 'int32_constant': 10, 'generic_binary': 10, 'float64_to_tagged': 7, 'empty_object': 3, 'tagged_constant': 3, 'construct_js': 1, 'bit_to_tagged': 1, 'int32_to_float64': 1, 'string_add': 1})
+flushSubtree 43 selected sites, 43 with CTK ops, 0 graphs
+V8 Counter({None: 43})
+tjs Counter({'jump': 25, 'bailout_state': 17, 'named_load': 16, 'runtime_call': 13, 'string_constant': 10, 'call_js': 10, 'float64_to_tagged': 9, 'int32_to_tagged': 7, 'bit_to_tagged': 5, 'load_field': 5, 'deopt': 5, 'int32_to_float64': 4, 'float64_eq': 4, 'generic_compare': 4, 'keyed_load': 4, 'check_maps': 3, 'bit_constant': 3, 'untag_float64': 3, 'oddball_constant': 3, 'store_field': 2, 'named_store': 2, 'call_direct': 2, 'closure_is': 2, 'br': 2, 'int32_constant': 1})

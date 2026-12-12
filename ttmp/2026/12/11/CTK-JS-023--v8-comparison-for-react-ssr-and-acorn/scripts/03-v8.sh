@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 s=$(realpath "$(dirname "$0")")
-w=$s/work
+w=$s/pinned
 export TMPDIR=$w
 node22=/home/manuel/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node
 for k in "$@"; do

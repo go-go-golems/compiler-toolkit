@@ -71,3 +71,41 @@ React training recorded 76 functions. An immediate log read with head -10 $t/scr
 ### What I learned and what warrants review
 
 Both drivers do significant work once on their final result. Compare slopes with whole-process samples carefully. Review 01 against sizeOf and 02 against v8c-07. Next collect call edges and the site joins.
+
+## Step 2: Control package resolution and graph size
+
+I committed the first recipes and preliminary samples as b009d97. The first native React result looked expensive in GC and key enumeration. Inspection of the actual bundles changed the experiment.
+
+### Prompt Context
+
+See step 1. The comparison requires the same packages as the timing CSV.
+
+### What I did and why
+
+The repo's programSource normally copies drivers outside the repository. Here it ran inside the ticket. Looking for version assignments in the resulting JS revealed Acorn 8.19.0 and both React 19.1.0 and 19.2.7. I stopped the old measurements, linked the verified ladder node_modules directly under scripts/pinned, regenerated training and run bundles and replaced the outputs. The new bundles report 8.17.0 and only 19.2.7. React training now covers 73 functions. The initial 1,047,523,868 Ir at six renders belongs to the discarded setup.
+
+### What worked
+
+Pinned Node's --prof-process produced 992 and 993 ticks. The initial trace-repl eval probe on Row returned a check_maps node keyed to bytecode offset 0. Python Counter worked and the direct callgrind reader reconciled self costs to the file total. Filtering the stages request by function via --ctk-node limits serialization while retaining whole-program compilation.
+
+### What didn't work
+
+Commands below use t for the ticket and w for its scripts/work directory.
+
+- bash $t/scripts/05-join.sh react-ssr200 flushSubtree react-ssr 39231 reported “decode turbo-flushSubtree-14.json: invalid character '>' after array element”. I used Row. The filter readWord1 captured zero graphs. The actual name pp.readWord1 captured one.
+- tmux new-session -d -s js023$4 "bash $t/scripts/05-join.sh $spec >$w/$4.join 2>&1" in the zsh loop gave “duplicate session: js023” because set -- $spec did not split. I named sessions explicitly.
+- trace-repl open --addr 127.0.0.1:39233 initially gave “connect: connection refused” and eval “required field(s) missing: session”. I waited for the readiness line. python3 $t/scripts/07-cost.py react-ssr before the second build gave “FileNotFoundError: [Errno 2] No such file or directory” for scripts/work/react-ssr1.so.names.json. Waiting for both measurements resolved it.
+- rg -n 'ForIn|EnumCache|StrictEqual|StringAdd' /home/manuel/.cache/ctk-js/v8*/compiler/js-typed-lowering.cc found “no matches found” for the path. I used interpreter-generator.cc and simplified-lowering.cc from the available snapshot.
+- git add $t reported “fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/js-023-v8-compare/index.lock': Read-only file system”. The authorized elevated Git operation succeeded.
+
+### What I learned and what was tricky
+
+In Acorn, visit alone contributes 13,986 of 14,018 megamorphic keyed loads during training. It walks only the last tree. Using that total to prioritize parser changes would be misleading.
+
+### What warrants a second pair of eyes
+
+Review the profile's receiver groups separately from V8 feedback. Inclusive recursive edges can exceed the whole process. Use self costs to budget savings.
+
+### Code review instructions and next work
+
+Check the corrected package versions in 01's generated bundles, inspect the named roots in 04 and compare the two totals against 07. Next isolate the repeat costs and preserve the full function tables.

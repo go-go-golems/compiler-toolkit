@@ -1,12 +1,12 @@
 #!/bin/bash
 set -eu
 s=$(realpath "$(dirname "$0")")
-w=$s/work
+w=$s/pinned
 mkdir -p "$w"
 export CTK_THIRD_PARTY=$w TMPDIR=$w CTK_JS_NODE=/home/manuel/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node
 run() { node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8192 "$@"; }
-for k in react-ssr acorn-parse; do
-  run "$s/01-input.ts" "$w" "$k"
+for k in "$@"; do
+  if ! test -f "$w/$k.json"; then run "$s/01-input.ts" "$w" "$k"; fi
   n=6
   if [[ $k == acorn-parse ]]; then n=2; fi
   for i in "$n" 1; do

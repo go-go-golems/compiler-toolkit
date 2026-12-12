@@ -1,0 +1,43 @@
+pushStartGenericElement
+pushStartGenericElement#32006b0b1007@30 ForInPrepare r4-r6, [6] ForIn ForIn:EnumCacheKeysAndIndices
+pushStartGenericElement#32006b0b1007@40 ForInNext r3, r7, r4-r5, [6] ForIn ForIn:EnumCacheKeysAndIndices
+pushStartGenericElement#32006b0b1007@51 GetNamedProperty r9, [1], [7] LoadProperty MONOMORPHIC
+pushStartGenericElement#32006b0b1007@56 CallProperty2 r8, r9, a1, r1, [9] Call MONOMORPHIC
+pushStartGenericElement#32006b0b1007@66 GetKeyedProperty a1, [11] LoadKeyed MEGAMORPHIC
+V8.TFBytecodeGraphBuilder
+82 JSForInNext[FeedbackSource(#6), UseEnumCacheKeysAndIndices] inputs [42, 53, 52, 81, 7] from bytecode 40
+94 JSLoadNamed[<addr> <String[4]: #call>, sloppy] inputs [89, 7] from bytecode 51
+100 JSCall[5, 1.54965, NOT_NULL_OR_UNDEFINED, SpeculationMode::kAllowSpeculation, CallFeedbackRelation::kTarget] inputs [94, 89, 3, 82, 7] from bytecode 56
+103 ToBoolean inputs [100] from bytecode 62
+V8.TFInlining
+3 Parameter[2] inputs [0] from bytecode 0
+80 HeapConstant[<addr> <true>] inputs [] from bytecode 38
+82 JSForInNext[FeedbackSource(#6), UseEnumCacheKeysAndIndices] inputs [42, 53, 52, 81, 7] from bytecode 40
+103 ToBoolean inputs [80] from bytecode 62
+214 HeapConstant[<addr> <JSFunction hasOwnProperty (sfi = <addr>)>] inputs [] from node 89 JSContextSpecialization
+215 CheckMaps[None, <addr>, FeedbackSource(INVALID)] inputs [214] from node 94 JSNativeContextSpecialization
+216 HeapConstant[<addr> <JSFunction call (sfi = <addr>)>] inputs [] from node 94 JSNativeContextSpecialization
+225 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier] inputs [220, 81] from node 110 JSNativeContextSpecialization
+226 LoadFieldByIndex inputs [3, 225] from node 110 JSNativeContextSpecialization
+
+exports.createElement
+exports.createElement#2cf627f96817@38 ForInPrepare r8-r10, [0] ForIn ForIn:EnumCacheKeysAndIndices
+exports.createElement#2cf627f96817@48 ForInNext r7, r11, r8-r9, [0] ForIn ForIn:EnumCacheKeysAndIndices
+exports.createElement#2cf627f96817@59 GetNamedProperty r13, [2], [4] LoadProperty MONOMORPHIC
+exports.createElement#2cf627f96817@64 CallProperty2 r12, r13, a1, r0, [6] Call MONOMORPHIC
+exports.createElement#2cf627f96817@107 GetKeyedProperty a1, [11] LoadKeyed MEGAMORPHIC
+V8.TFBytecodeGraphBuilder
+91 JSForInNext[FeedbackSource(#0), UseEnumCacheKeysAndIndices] inputs [61, 71, 70, 90, 7] from bytecode 48
+103 JSLoadNamed[<addr> <String[4]: #call>, sloppy] inputs [98, 7] from bytecode 59
+108 JSCall[5, 1.03471, NOT_NULL_OR_UNDEFINED, SpeculationMode::kAllowSpeculation, CallFeedbackRelation::kTarget] inputs [103, 98, 3, 91, 7] from bytecode 64
+111 ToBoolean inputs [108] from bytecode 70
+V8.TFInlining
+3 Parameter[2] inputs [0] from bytecode 0
+23 HeapConstant[<addr> <true>] inputs [] from bytecode 9
+91 JSForInNext[FeedbackSource(#0), UseEnumCacheKeysAndIndices] inputs [61, 71, 70, 90, 7] from bytecode 48
+111 ToBoolean inputs [23] from bytecode 70
+267 HeapConstant[<addr> <JSFunction hasOwnProperty (sfi = <addr>)>] inputs [] from node 98 JSContextSpecialization
+268 CheckMaps[None, <addr>, FeedbackSource(INVALID)] inputs [267] from node 103 JSNativeContextSpecialization
+269 HeapConstant[<addr> <JSFunction call (sfi = <addr>)>] inputs [] from node 103 JSNativeContextSpecialization
+277 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier] inputs [272, 90] from node 137 JSNativeContextSpecialization
+278 LoadFieldByIndex inputs [3, 277] from node 137 JSNativeContextSpecialization

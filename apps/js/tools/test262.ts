@@ -35,11 +35,10 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HostRuntime, NO_NATIVE, compileWhole, isInternal, runWhole, thirdParty, translate } from '../src/index.ts';
 import { FrontEndError, compileSource } from '../src/front/generate.ts';
+import { TEST262_COMMIT, TEST262_DIR, TEST262_SHA256 } from './test262-pin.ts';
 
-export const TEST262_COMMIT = '380d42b73e4b386bdd4364655ca130b03c3ba735';
-/** the SHA-256 of the files fetched: of the lines `<path> <SHA-256 of its bytes>`, sorted by path (contentDigest) */
-export const TEST262_SHA256 = '77e4030cff215fd3970b01cf838f756b5d3e55b0fe0352d28e52900c83489d7e';
-export const test262Dir = (): string => join(thirdParty(), `test262-${TEST262_COMMIT.slice(0, 12)}`);
+export const test262Dir = (): string => join(thirdParty(), TEST262_DIR);
+export { TEST262_COMMIT, TEST262_SHA256 };
 const REPO = 'https://github.com/tc39/test262.git';
 /** what is fetched of the repository */
 const PARTS = ['harness', 'test/language', 'LICENSE'];
@@ -196,7 +195,7 @@ export function runIgn(dir: string, path: string): Result {
   const early = negative && (negative.phase === 'parse' || negative.phase === 'early');
   let program;
   try {
-    const r = compileSource(programOf(dir, path, text, meta));
+    const r = compileSource(programOf(dir, path, text, meta), { script: true });
     program = r.program;
     // a function the test needs that the front end refused: the test fails with why, when it is called
     if (r.refused.length && early) return done('fail', `expected a ${negative!.type} at parse time; the front end refused: ${r.refused[0].error.what}`);

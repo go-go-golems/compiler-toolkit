@@ -43,8 +43,8 @@ export interface SourceProgram {
 export const PARSE_OPTIONS = { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, allowHashBang: true } as const;
 
 /** Compile a program's text: every function it contains. A syntax error is acorn's SyntaxError. */
-export function compileSource(text: string): SourceProgram {
-  const ast = parseProgram(text);
+export function compileSource(text: string, opts: { script?: boolean } = {}): SourceProgram {
+  const ast = parseProgram(text, opts.script);
   const a = analyze(ast);
   const functions = new Map<string, BytecodeFunction>();
   const refused: SourceProgram['refused'] = [];
@@ -79,13 +79,15 @@ export function compileSource(text: string): SourceProgram {
  * the text does not parse, each `%Name(` becomes a call of `ᐅName`, one character for one, which the generator makes a
  * CallRuntime of the runtime function Name (assembler.ts, RUNTIME_IDS) */
 export const NATIVE_PREFIX = 'ᐅ';
-export function parseProgram(text: string): Node {
+export function parseProgram(text: string, script = false): Node {
+  // `script`: the text is a script, where `return` outside a function is a syntax error (test262)
+  const options = script ? { ...PARSE_OPTIONS, allowReturnOutsideFunction: false } : PARSE_OPTIONS;
   try {
-    return parse(text, PARSE_OPTIONS) as unknown as Node;
+    return parse(text, options) as unknown as Node;
   } catch (e) {
     const natives = text.replace(/(^|[^\w$])%([A-Z_]\w*)\(/g, `$1${NATIVE_PREFIX}$2(`);
     if (natives === text) throw e;
-    return parse(natives, PARSE_OPTIONS) as unknown as Node;
+    return parse(natives, options) as unknown as Node;
   }
 }
 
@@ -506,6 +508,7 @@ class FunctionGenerator {
     this.bind(c.breakL);
   }
   declaration(n: Node): void {
+    if (n.kind !== 'var' && n.kind !== 'let' && n.kind !== 'const') return this.refuse(`a ${n.kind} declaration`, n);
     for (const d of n.declarations) {
       const m = this.mark();
       if (d.init) {
@@ -1493,12 +1496,28 @@ class FunctionGenerator {
 
   // ---- assignment
   /** a reference to a member expression: its object (and key) in registers */
-  memberRef(t: Node): { obj: number; key: number | null; name: string | null } {
+  /** `toName`: the key converted once (a compound assignment or update reads and writes with it) */
+  memberRef(t: Node, toName = false): { obj: number; key: number | null; name: string | null } {
     if (t.object.type === 'Super') this.refuse('super', t);
     const obj = this.toRegister(t.object);
     const name = this.namedKey(t);
     if (name !== null) return { obj, key: null, name };
-    return { obj, key: this.toRegister(t.property), name: null };
+    const key = this.temp();
+    this.expr(t.property);
+    if (toName) {
+      // the base is checked first (a TypeError for undefined or null, before the key is converted), then the key is
+      // converted once for the read and the write
+      const m = this.mark();
+      const check = this.temp();
+      this.emit('Star', key);
+      this.emit('Ldar', obj);
+      this.emit('ToObject', check);
+      this.emit('Ldar', key);
+      this.emit('ToName');
+      this.reset(m);
+    }
+    this.emit('Star', key);
+    return { obj, key, name: null };
   }
   loadRef(r: { obj: number; key: number | null; name: string | null }): void {
     if (r.name !== null) return this.emit('GetNamedProperty', r.obj, this.str(r.name), this.slot());
@@ -1538,7 +1557,7 @@ class FunctionGenerator {
       this.reset(m);
       return;
     }
-    const r = t.type === 'MemberExpression' ? this.memberRef(t) : null;
+    const r = t.type === 'MemberExpression' ? this.memberRef(t, true) : null;
     const load = (): void => (r ? this.loadRef(r) : this.loadIdentifier(t));
     const store = (): void => (r ? this.storeRef(r, keep) : this.storeIdentifier(t, false));
     if (op === '&&=' || op === '||=' || op === '??=') {
@@ -1573,7 +1592,7 @@ class FunctionGenerator {
   update(n: Node, keep: boolean): void {
     const t = n.argument;
     const m = this.mark();
-    const r = t.type === 'MemberExpression' ? this.memberRef(t) : null;
+    const r = t.type === 'MemberExpression' ? this.memberRef(t, true) : null;
     if (r) this.loadRef(r);
     else this.loadIdentifier(t);
     const post = !n.prefix && keep;
@@ -1589,6 +1608,25 @@ class FunctionGenerator {
     this.reset(m);
   }
 
+  /** A target's reference evaluated now, before the value it gets (ECMAScript evaluates a destructuring assignment's
+   * target, `[o.p] = …`, before it steps the iterator or reads the property): what stores the accumulator into it */
+  prepare(t: Node, mode: 'init' | 'var' | 'assign'): () => void {
+    if (t.type === 'MemberExpression') {
+      const r = this.memberRef(t);
+      return () => this.storeRef(r, true);
+    }
+    if (t.type === 'AssignmentPattern' && t.left.type === 'MemberExpression') {
+      const r = this.memberRef(t.left);
+      return () => {
+        const have = new Label();
+        this.emit('JumpIfNotUndefined', have);
+        this.expr(t.right);
+        this.bind(have);
+        this.storeRef(r, true);
+      };
+    }
+    return () => this.assign(t, mode);
+  }
   /** the accumulator into a target: an identifier, a member (assignments), a pattern. `init` initializes a lexical
    * binding (no hole check), `var` a var declaration's, `assign` assigns; the value stays in the accumulator */
   assign(t: Node, mode: 'init' | 'var' | 'assign'): void {
@@ -1645,7 +1683,9 @@ class FunctionGenerator {
         continue;
       }
       const name = staticKey(p);
+      let store: (() => void) | null = null;
       if (name !== null && !isArrayIndex(name)) {
+        store = this.prepare(p.value, mode);
         if (rest) {
           const k = this.temp();
           keys.push(k);
@@ -1662,9 +1702,11 @@ class FunctionGenerator {
         }
         this.emit('Star', k);
         if (rest) keys.push(k);
+        store = this.prepare(p.value, mode);
+        this.emit('Ldar', k);
         this.emit('GetKeyedProperty', value, this.slot());
       }
-      this.assign(p.value, mode);
+      store();
       // the excluded keys stay allocated for the rest
       if (!rest) this.reset(mm);
     }
@@ -1684,6 +1726,7 @@ class FunctionGenerator {
         for (const e of t.elements as (Node | null)[]) {
           if (e?.type === 'RestElement') {
             const mm = this.mark();
+            const store = this.prepare(e.argument, mode);
             const [arr, index] = this.temps(2);
             this.emit('CreateEmptyArrayLiteral', this.slot());
             this.emit('Star', arr);
@@ -1712,12 +1755,14 @@ class FunctionGenerator {
             this.emit('LdaTrue');
             this.emit('Star', done);
             this.emit('Ldar', arr);
-            this.assign(e.argument, mode);
+            store();
             this.reset(mm);
             continue;
           }
           const undef = new Label();
           const have = new Label();
+          const mm = this.mark();
+          const store = e === null ? null : this.prepare(e, mode);
           this.emit('Ldar', done);
           this.emit('JumpIfToBooleanTrue', undef);
           this.emit('LdaTrue');
@@ -1739,7 +1784,8 @@ class FunctionGenerator {
           this.bind(undef);
           this.emit('LdaUndefined');
           this.bind(have);
-          this.assign(e, mode);
+          store!();
+          this.reset(mm);
         }
       },
       token => this.closeIterator(iter, done, token),

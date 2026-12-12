@@ -7,3 +7,7 @@
 ## 2026-12-12
 
 6441dfd matched the native load sites to two TurboFan graphs. The private-map experiment then removed 19,840,603 instructions in six renders.
+
+## 2026-12-12
+
+1335f57 retained the isolated pilot and Node example. The guide now covers the cache, unified iteration region, five passes, API references and evaluation plan.

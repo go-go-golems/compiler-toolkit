@@ -4,7 +4,8 @@ const owns = Object.prototype.hasOwnProperty;
 function attributes(props) {
   let text = '';
   for (const key in props) {
-    if (owns.call(props, key)) text += key + '=' + props[key] + ' ';
+    if (owns.call(props, key))
+      text += key + '=' + props[key] + ' ';
   }
   return text.trim();
 }

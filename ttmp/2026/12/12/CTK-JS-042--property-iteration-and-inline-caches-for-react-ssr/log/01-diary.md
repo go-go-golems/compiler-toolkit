@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Investigation, commands, failures and review notes for CTK-JS-042."
 LastUpdated: 2026-12-12T18:06:21.197463231-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: "Reproduce the pilot and resume the implementation."
+WhenToUse: "Before resuming work on this ticket."
 ---
 
 # Diary
@@ -127,3 +127,59 @@ Read scripts/03-private-map.sh and sources/comparison.txt. Check the two diction
 ### Technical details
 
 Same six renders, pinned input and profile as Step 1. The output was `51078 891038458` on both runs. The one-shot instruction delta was 6.144%. No timing or gate request.
+
+## Step 3 — Draft the implementation guide and review the proof obligations
+
+Checkpoint `1335f57` saved both versions of the measurement, the observable example and the comparison. I drafted the guide as a walk through one expression, followed by the evidence and the work packages.
+
+I reread sections 1 through 10 together. The opening needs to explain the two kinds of information that a cache and a local graph contribute. An intern encounters image, receiver, snapshot and descriptor before the text explains their role. The implementation also needs a concrete example of a slow call returning true without establishing the fast path's proof.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. This step continues the same investigation and design.
+
+### What I did
+
+I compared the graph diagrams with sources/graphs.txt, inspected the two training slots and checked the proposed selector against the existing projection and effect code. I checked the length consumer, moving collector, field generalization and branch conventions.
+
+### Why
+
+The design needs an implementable example of what the compiler can preserve across a call. Merely showing a true value in TurboFan is insufficient to specify that transformation.
+
+### What worked
+
+The training JSON confirms that slot 7 has 1,142 observations and slot 4 has 1,116, all with m108 and holder Function.prototype. The two source expressions at lines 342 and 1346 use different names for the same underlying relationship. `isAttributeNameSafe` at lines 711–714 contains no loop.
+
+### What didn't work
+
+`rg -n 'm108|hasOwnProperty' "$Q"/sources/*txt` reported `zsh:1: no matches found: ttmp/2026/12/12/CTK-JS-041--profile-and-optimize-the-guarded-react-ssr-renderer/sources/*txt`. I queried the pinned CTK-JS-023 JSON directly. My first draft overstated what instructions establish about elapsed time and included end lines beyond the two small selectors.
+
+### What I learned
+
+The receiver map can remain identical when a field generalizes from Double to Tagged. The map cell validator explicitly declines dictionaries. The builtin IC and a stable props field require different proofs.
+
+### What was tricky to build
+
+The snapshot plan must preserve a tagged length and the original key sequence through both registers and all generic continuations. Merely retaining the current receiver cannot do this.
+
+### What warrants a second pair of eyes
+
+Check the relationship between guard sharing and the slow call's return, the unmeasured mutation cases, and the validity of dense map snapshots. These are separate obligations.
+
+### What should be done in the future
+
+Revise the introduction, pin the file ranges, distinguish the two feedback sources, specify the tagged length and add the concrete control-flow example before delivery.
+
+### Code review instructions
+
+Compare `runtime/keys.rtq:278–290`, `runtime/maps.rtq:286–340`, `runtime/ics.rtq:728–758` and `src/whole.ts:1314–1324` under apps/js.
+
+### Technical details
+
+The first draft has ten sections. Both six-render binaries used the same pinned training profile. The earlier elapsed-time measurement remains the only timed comparison in this ticket.
+
+### Revision and validation
+
+I revised the introduction and the definitions at first use, added the two bundle paths and training counts, and distinguished the tagged call operands from the compiler-only position. The example of a slow method deleting title and returning true now explains why the branch does not by itself prove ownership. The length and index examples show the tagged conversions, and the stable-layout section explains why the dictionary receiver cannot use a map cell.
+
+`docmgr doctor --ticket CTK-JS-042 --stale-after 30` passed. A local check of the guide and ticket index resolved 18 links and checked 17 fenced examples and diagrams. The first `python3 - "$G" "$T"` excerpt check returned `AssertionError` on `assert js in (t/'scripts/04-observable.js').read_text()`. A line wrap was different. I verified that the token text matched after whitespace normalization, aligned the standalone program to the printed example and reran it. `node "$T/scripts/04-observable.js" | diff - "$T/sources/observable.txt"` and `python3 "$T/scripts/05-compare.py" | diff - "$T/sources/comparison.txt"` produced no differences. I checked the file ranges against the source tree. The installed `remarquee upload bundle --help` confirms the Markdown and table-of-contents workflow.

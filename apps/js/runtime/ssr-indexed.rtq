@@ -1,0 +1,18 @@
+// CTK-JS-035. The position is a hint. Read the current descriptor and
+// field at the original access, after any intervening JavaScript.
+transitioning builtin SSRGetEnumerated(receiver: Object, key: Object, position: Object): Object {
+  if (Is<JSObject>(receiver) && Is<Smi>(position)) {
+    const o: JSObject = UnsafeCast<JSObject>(receiver);
+    const m: Map = o.map;
+    const i: int32 = SmiUntag(UnsafeCast<Smi>(position));
+    if (!MapIsDictionary(m) && i >= 0 && i < m.ownDescriptors) {
+      if (DescriptorKey(m.descriptors, i) == key) {
+        const details: int32 = DescriptorDetails(m.descriptors, i);
+        if (DetailsIsField(details) && !DetailsIsAccessor(details)) {
+          return LoadField(o, details);
+        }
+      }
+    }
+  }
+  return JSGetKeyed(receiver, key);
+}

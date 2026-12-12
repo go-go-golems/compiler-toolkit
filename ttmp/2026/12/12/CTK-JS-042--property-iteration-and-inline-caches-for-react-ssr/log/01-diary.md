@@ -435,3 +435,51 @@ Review iteration_load in tjs.ts and whole.ts, the RTQ helper and map-effects.tes
 ### Technical details
 
 The one-shot comparison uses the same six-render source, profile and Node oracle. The instruction delta includes all indirect control flow effects.
+
+## Step 9 — Use the original map as a dense snapshot
+
+After `a5c4646` I migrated private enumeration lists and all their consumers together. A saved map serves as an ordered list only when every descriptor contributes one enumerable string.
+
+### Prompt Context
+
+See Step 5 for the implementation request. This step continues CTK-JS-042.
+
+### What I did
+
+Added a traversal of SSA uses including forwarded arguments, loops and implicit bailout edges. Escaping lists keep their original array. IterationNext reads a key from the saved map and checks live presence on a changed receiver. Filtered or inherited cases keep an array. Audited descriptor writers in maps.rtq and prototype changes in objectlib.rtq.
+
+### Why
+
+Keeping the original names prevents mutation from adding new visits. Map transitions copy or replace the descriptor sequence. In-place changes to field representation or mutability do not affect the saved names.
+
+### What worked
+
+`batch bash "$T/scripts/07-iteration.sh" snapshot` produced 277,719,188 instructions. AllocateJSArray calls dropped from 34,807 to 16,411 and the 32,814 next calls cost 1,771,956 inclusive instructions. The native test filtered by `profiled iterations` matched Node, including a deletion, insertion, field generalization and getter. The escape case in map-effects.test.ts and the scoped type check passed.
+
+### What didn't work
+
+The first scoped tsc run reported `iteration.ts(56,56): error TS7006: Parameter 'v' implicitly has an 'any' type` and the same at column 59 for i. I annotated the edge argument traversal. Training printed `first=tagged last=9  1` to the test output. I gave that recorder the quiet console used in profile.test.ts.
+
+### What I learned
+
+All 18,396 dynamic enumerations avoided a fresh array on this run. No extra GC metadata was necessary since a tagged map already has a collector layout.
+
+### What was tricky to build
+
+An optimized read can resume in a generic loop with its old snapshot still live. A bailout_state transports values outside ordinary control edges. The proof follows its named block and matching argument slots. An opaque OSR call causes a conservative rejection.
+
+### What warrants a second pair of eyes
+
+Review the traversal and check that no future map edit changes descriptor order or enumerable bits in place.
+
+### What should be done in the future
+
+Share the ownership guard with downstream reads only across proven safe intervals.
+
+### Code review instructions
+
+Inspect snapshotUsers in iteration.ts, IterationNext and OwnEnumerationKeys in keys.rtq, and the escaping-list and mutation tests.
+
+### Technical details
+
+A normal key array uses the original ForInNext. A dense map uses the same PresentKey on a changed receiver. Both lengths are tagged small integers.

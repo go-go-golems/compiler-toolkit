@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { compileSource, compileWhole, runWhole, translate } from '../src/index.ts';
+import { compileSource, compileWhole, recordProfile, runWhole, translate } from '../src/index.ts';
 
 test('SSR enumeration preserves order, shadowing, mutation and getter effects', () => {
   const source = `
@@ -155,6 +155,47 @@ test('iteration calls the evaluated method once and reads the current field afte
   const p = compileWhole(translate(input.program).module, { ssrExperiments: ['iteration'] });
   assert.deepEqual([...p.rejected], []);
   assert.ok(p.tjs.fns.some(f => f.values().some(v => String(v.kind) === 'guarded_own_call')));
+  const result = runWhole(p, 'native');
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));
+});
+
+test('profiled iterations resume with the original keys and the current field contents', () => {
+  const source = `
+    var owns = Object.prototype.hasOwnProperty, reads = 0;
+    function mutate(o, key) {
+      if (key === 'first') {
+        o.first = 'tagged';
+        delete o.second;
+        o.added = 4;
+        Object.defineProperty(o, 'last', {
+          enumerable: true, configurable: true,
+          get: function () { reads++; return 9; }
+        });
+      }
+    }
+    function visit(o) {
+      var result = '';
+      for (var key in o) {
+        if (owns.call(o, key)) {
+          mutate(o, key);
+          result += key + '=' + o[key] + ' ';
+        }
+      }
+      return result;
+    }
+    var a = { first: 1.5, second: 2, last: 3 };
+    console.log(visit(a), reads);
+  `;
+  const input = compileSource(source);
+  assert.deepEqual(input.refused, []);
+  const profile = recordProfile(translate(input.program).module, {
+    global: Object.create(globalThis, { console: { value: { log() {} } } }),
+  });
+  const p = compileWhole(translate(input.program).module, { profile, ssrExperiments: ['iteration'] });
+  assert.deepEqual([...p.rejected], []);
+  assert.ok(p.names.includes('IterationNext'));
+  assert.ok(p.names.includes('IterationLoadData'));
   const result = runWhole(p, 'native');
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));

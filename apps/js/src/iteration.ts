@@ -39,8 +39,31 @@ const invokes = (v: V, key: V) => v.kind === 'call_js' && v.args.length === 4 &&
 // receiver still takes the generic path, even if ToObject boxed it.
 const unbox = (v: V) => call(v, 'ToObject') ? v.arg(0) : v;
 
-function selectSnapshot(list: V): number {
-  const own = call(list, 'ForInEnumerate') && allowsReturningCall(list);
+// A snapshot can travel through ordinary block arguments and through a
+// bailout's implicit edge. Refuse an escape (including an OSR call) unless
+// every reachable consumer can take either the old array or a saved map.
+function snapshotUsers(list: V): Set<V> | undefined {
+  const users = new Set<V>();
+  const pending = new Set([list]);
+  for (const value of pending) for (const use of new Set(value.uses as V[])) {
+    if (call(use, 'ForInLength') || (call(use, 'ForInNext') && use.arg(2) === value &&
+        use.arg(0) !== value && use.arg(1) !== value)) {
+      users.add(use);
+    } else if (use.kind === 'bailout_state') {
+      const resume = use.fn.block(use.attrs.to);
+      use.args.forEach((v, i) => { if (v === value) pending.add(resume.params[i]); });
+    } else if (use.edges?.length && !use.own?.includes(value)) {
+      for (const edge of use.edges) edge.args.forEach((v: V, i: number) => {
+        if (v === value) pending.add(edge.block.params[i]);
+      });
+    } else return;
+  }
+  return users;
+}
+
+function selectSnapshot(list: V, migrate: Set<V>): number {
+  const users = call(list, 'ForInEnumerate') && allowsReturningCall(list) ? snapshotUsers(list) : undefined;
+  const own = !!users;
   // A resume block can receive a list as an argument. It can still use a
   // checked read without knowing which enumeration originally supplied it.
   const lengths = (list.uses as V[]).filter(v => call(v, 'ForInLength'));
@@ -49,7 +72,7 @@ function selectSnapshot(list: V): number {
   const consumers = new Map<V, V[]>();
   for (const key of keys) {
     inputs.add(unbox(key.arg(0))).add(key.arg(1));
-    const sites = (key.uses as V[]).filter(v => (read(v) && v.args[1] === key) || invokes(v, key));
+    const sites = [...new Set(key.uses as V[])].filter(v => (read(v) && v.args[1] === key) || invokes(v, key));
     for (const site of sites) {
       if (read(site)) inputs.add(site.arg(0));
       else inputs.add(site.arg(1)).add(site.arg(2));
@@ -130,6 +153,7 @@ function selectSnapshot(list: V): number {
     } else throw new Error('invalid iteration projection at ' + site.ref);
   }
   if (original.get(ret.arg(0)) !== list) throw new Error('invalid iteration snapshot');
+  if (users) for (const user of users) migrate.add(user);
   for (const edit of edits) edit();
   return edits.length;
 }
@@ -142,7 +166,10 @@ export function selectIteration(tjs: ModuleOf<TjsIR>): number {
       if (call(v, 'ForInEnumerate')) lists.add(v);
       if (call(v, 'ForInNext')) lists.add(v.arg(2));
     }
-    for (const list of lists) if (selectSnapshot(list)) selected++;
+    const migrate = new Set<V>();
+    for (const list of lists) if (selectSnapshot(list, migrate)) selected++;
+    // Multiple producers can reach the same consumer through a join.
+    for (const v of migrate) v.setAttr('builtin', call(v, 'ForInLength') ? 'IterationLength' : 'IterationNext');
   }
   return selected;
 }

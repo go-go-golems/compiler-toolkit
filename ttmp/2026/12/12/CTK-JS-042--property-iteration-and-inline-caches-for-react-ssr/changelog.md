@@ -31,3 +31,7 @@ dede324 unified iteration selection. Guarded ownership removed 4,866,694 instruc
 ## 2026-12-12
 
 3f63208 guarded ownership. Passing positions to data-only reads kept the hot loop optimized and matched Node.
+
+## 2026-12-12
+
+a5c4646 delivered terminal position forwarding. The new saved-map snapshot avoided 18,396 receiver arrays in the six-render run.

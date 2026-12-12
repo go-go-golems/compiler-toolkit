@@ -68,11 +68,27 @@ test('iteration keeps a single snapshot and projects only same-receiver reads at
   tjs.apply(tk.std.verifySSA);
   const ops = (f.values() as AnyValue[]).filter(v => v.kind === 'runtime_call');
   assert.deepEqual(ops.map(v => v.attrs.builtin), [
-    'SSREnumerate', 'ForInLength', 'ForInNext', 'SSRGetEnumerated', 'JSGetKeyed', 'SSRGetEnumerated',
+    'SSREnumerate', 'IterationLength', 'IterationNext', 'SSRGetEnumerated', 'JSGetKeyed', 'SSRGetEnumerated',
   ]);
   for (const index of [3, 5]) {
     assert.equal(ops[index].arg(1), ops[2]);
     assert.equal(ops[index].arg(2), f.params[2]);
     assert.equal(ops[index].loc?.where, 'attributes@' + (index - 2));
   }
+});
+
+test('an escaping snapshot stays an array even through a block argument', () => {
+  const tjs = Tjs.module();
+  const f = tjs.fn('escape', ['o'], (b0, o) => {
+    const b = b0 as AnyBuilder;
+    const list = b.runtime_call(o, { builtin: 'ForInEnumerate' });
+    const exit = b.block('exit');
+    const [keys] = b.params(exit, 1);
+    ARG_REP.set(keys, 'tagged');
+    b.jump(exit.to(list));
+    b.at(exit).ret(keys);
+  });
+  assert.equal(selectIteration(tjs), 0);
+  assert.ok((f.values() as AnyValue[]).some(v => v.attrs.builtin === 'ForInEnumerate'));
+  tjs.apply(tk.std.verifySSA);
 });

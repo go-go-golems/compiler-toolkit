@@ -30,7 +30,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
 | `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j2`) | yes |
 | `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
-| `hosts` | each host's cores, capacity, charges, load, CPU pressure, free memory and jobs | yes |
+| `hosts` | each host's cores, capacity, charges, load, CPU wait on the gate's CPUs, free memory and jobs | yes |
 | `db "SELECT …"`, `db report`, `db pull [FILE]`, `db schema` | the job database: every request, job, wait, item, end and CPU sample the server recorded ([db.md](db.md)); `--file FILE` reads a local copy | yes, or `--file` |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
 | `dashboard [--port N]` | forwards the server's read-only dashboard to `http://127.0.0.1:N/` until Ctrl-C ([dashboard.md](dashboard.md)) | yes |
@@ -78,7 +78,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
 | `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |
-| `--arch A` | `x64`, `arm64` | `timing`: the architecture (default `x64`) |
+| `--arch A` | `x64`, `arm64` | only the demands of this architecture: the plan narrowed to one, as `--suites` narrows it to some suites, with a note naming what it leaves out (`--arch x64 leaves out test/apps/js @arm64, …`). The request records it and its verdict says `narrowed to x64`. Refused at `pr` and `integrate` (a pull request's verdict is on every architecture the change reaches). At `timing`: the timed run's architecture (default `x64`) (CTK-044) |
 | `--toolchains FILE` | JSON | the hosts' tool versions by architecture (`{"x64": {"node": "v24…", "cc": …}}`); without it every fingerprint ends in `?` |
 | `--requester W`, `--task T` | strings | who asks, and for what, as the plan's requests name them (default: `$USER` and `worktree`, or the `--head` revision; an event command's defaults are the worktree's directory and the branch) |
 | `--json` | | print the requests as JSON (`RequestSpec[]`) instead of the table |
@@ -143,6 +143,7 @@ server, waits for them, and judges each by the suites it submitted (this worktre
 |---|---|---|
 | `--suites p,q` | patterns | as for `plan`: only these suites of the plan; a name without `*` also asks for a suite that runs only on request |
 | `--also p,q` | exact suite names | as for `plan`: these suites too, beside the event's plan; not at `pr`, `integrate` |
+| `--arch A` | `x64`, `arm64` | as for `plan`: only this architecture's demands; the tree goes only to its hosts, and the request is narrowed (`status`, `wait`: `narrowed to x64: part of checkpoint's plan`); not at `pr`, `integrate` |
 | `--here` | | run on this machine, in-process: the same planner, scheduler and executor, no server (see below) |
 | `--host NAME` | a host | with `--here`: which host without `ssh` this machine is (default: the first) |
 | `--detach` | | submit, print the request ids on stdout, return |
@@ -353,8 +354,9 @@ every minute)`.
   tree this repository does not have is not listed). They are sorted by event (test, checkpoint, pr, then the rest),
   newest first, each with its word as `status` judges it, how long it took, how long ago it ended, and for a FAIL its
   failing demands (three, then `and N more`); a running one, its progress and estimate. Notes follow on the line:
-  `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(--suites …: not the event's whole
-  plan)` for a request sent with `--suites`, which proves nothing (`--also` narrows nothing: it counts). A request
+  `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(narrowed to --suites …: not the
+  event's whole plan)` or `(narrowed to x64: …)` for a request sent with `--suites` or `--arch`, which proves nothing
+  (`--also` narrows nothing: it counts). A request
   counts only when it was planned with this checkout's configuration (the hash of every loaded `.gate.d/` file,
   `.local` ones included, which enters every fingerprint); one planned with another is listed with `(its configuration
   differs: config X, this checkout's Y)` and proves nothing. A `.local` script is git-ignored and often lives in an
@@ -505,18 +507,19 @@ every minute)`.
   who asked and whether `--force` was given: `cancel r7 by bo (worktree /w/bo) with --force: the request was ada's,
   from worktree /w/ada`.
 - **`hosts`** prints each host's state, how many cores gated may use there and why, how many its running jobs are
-  charged (CTK-040: what their suites were measured to use), its load, its CPU pressure and free memory (from the
-  executor's 10-s sample), whether the overcommit is paused by CPU pressure or a timed run measures, and its jobs, each
+  charged (CTK-040: what their suites were measured to use), its load, its CPU pressure (CTK-044: the run-queue wait on
+  the gate's CPUs, with the host's PSI beside it) and free memory (from the executor's 10-s sample), whether the
+  overcommit is paused by CPU pressure or a timed run measures, and its jobs, each
   with its charge when it differs from the cores it was given, and an elastic job's range of workers and its grant now
   (CTK-041: `2–12 workers, 7 now (batches of 100)`):
 
   ```
-  uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run
+  uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU wait 8 % on the gate's CPUs (host PSI 9 %); 56.9 of 62.7 GiB free; 12 cores beside a timed run
     j1535 realworld-rt/micropython engine=native @x64, 393 items, 2 cores (charged 1.01, as measured), 9 s, for overcommit
     j1530 corpus/torture engine=native @x64, 1644 items, 4 cores (charged 1.24, as measured), 9 s, for overcommit
     j1527 test/tools/gate @x64, 1 items, 2 cores (charged 1.54, as measured), 9 s, for overcommit
     …
-  bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU pressure 0 %; 84.2 of 121.7 GiB free
+  bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 84.2 of 121.7 GiB free
   ```
 
   Under each host it lists the jobs running there, everyone's. It is for seeing capacity and why work waits; your own

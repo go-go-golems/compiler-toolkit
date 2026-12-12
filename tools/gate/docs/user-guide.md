@@ -656,14 +656,15 @@ Two rules hold for every event of this repository:
   (`g.onRequest(['interp', 'rv32emu'])` in `.gate.d/60-inputs.ts`): with `--engines interp,rv32emu`, or by exact name
   (§4.4). `plan` says what it left out and how to ask for it.
 
-### 4.4 Asking for more or less: `--also`, `--suites`, `--engines`
+### 4.4 Asking for more or less: `--also`, `--suites`, `--arch`, `--engines`
 
-Three options change a plan. They differ in a way that matters:
+Four options change a plan. They differ in a way that matters:
 
 | option | what it does | use it for |
 |---|---|---|
 | `--also NAME,…` | adds these suites (exact names), required, beside everything the event takes; filters nothing | one suite more: a suite of your own, an on-request suite, a suite no row takes for this change |
 | `--suites PAT,…` | keeps only the suites of the plan that match; everything else is dropped, the changed workspace's own tests included. A name without `*` also asks for that suite when it runs only on request | rerunning one suite of the plan alone, quickly, when you know nothing else matters for this question |
+| `--arch A` | keeps only the demands of architecture A (`x64`, `arm64`); the tree goes only to its hosts | a checkpoint of work that cannot differ between architectures, or while the other architecture's host is busy; refused at `pr` and `integrate` |
 | `--engines E,…` | also takes the suites on these on-request engines that the event's rows take | a change to an engine itself |
 
 `--also` adds; `--suites` replaces. For the same change to the specification runner, `--also spec/interp` adds one
@@ -729,6 +730,12 @@ gate: --also spec/interpp: no such suite (an exact name: npm run gate -- config 
 Suites added with `--also` count toward the every-suite rule too: a plan that would then take every suite is refused
 (`policy: test with --also selects every suite, …`).
 
+`--arch x64` narrows a `test` or `checkpoint` to x86-64 (CTK-044): a suite with an arm64 host is planned on uu only,
+nothing goes to bling, and the plan's last line names what it left out (`--arch x64 leaves out test/apps/js @arm64,
+ladder/js @arm64, …`). Like `--suites`, it is a narrowed request: `status` and `wait` say `narrowed to x64: part of
+checkpoint's plan`, and `status --head` does not count it as the event's whole plan. `pr` and `integrate` refuse it:
+a pull request's verdict is on every architecture its change reaches.
+
 ### 4.5 `integrate`
 
 `integrate` is the coordinator's event for a branch that combines several pull requests. It plans like `pr` and takes
@@ -742,8 +749,8 @@ share, so a combined branch, which reaches nearly everything, is not served last
 - A request names its reason (the event); the repository's event table decides what that reason runs.
 - A changed file reaches the suites that read it; an event's rows take suites that are `own`, `reached` or the `rest`,
   first matching row first.
-- `plan EVENT` prints the plan and runs nothing; `--also` adds a suite, `--suites` keeps only what it names, `--engines`
-  asks for a slow engine's suites.
+- `plan EVENT` prints the plan and runs nothing; `--also` adds a suite, `--suites` keeps only what it names, `--arch`
+  keeps one architecture, `--engines` asks for a slow engine's suites.
 
 ## 5. Declared inputs and enforcement
 
@@ -1022,9 +1029,9 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
 | **aging**: each five minutes a job waits raises it one rank | nothing starves |
 | **fair share** among equal ranks | another requester's long queue does not hold up yours |
 | **backfilling**: the first job that cannot start reserves its start; smaller jobs fill gaps only if they do not delay it | a wide job is not starved by a stream of narrow ones |
-| **headroom**: about a sixth of a large host's cores (two of uu's sixteen) is kept for `test` work | a short `test` rarely waits behind long runs |
-| **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU pressure and the free memory, `explain` a wait for `memory` |
-| **elastic jobs** (CTK-041): a suite with `upTo` is granted more workers from capacity no ready job could use; with `batch` its runner processes grow and shrink while it runs, and give workers back before anything is preempted | a corpus uses an idle uu, and makes room for your `test` within a batch's time; `hosts` shows `2–12 workers, 7 now` |
+| **headroom**: about a sixth of a large host's cores (two of uu's sixteen) is kept for `test` work; while no test waits they are lent to the first checkpoint in the queue, and a test that comes stops the job that borrowed them (CTK-044) | a short `test` rarely waits behind long runs, and a checkpoint does not wait while those cores idle |
+| **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure on the gate's CPUs (the run-queue wait there, CTK-044) pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU wait and the free memory, `explain` a wait for `memory` |
+| **elastic jobs** (CTK-041, CTK-044): a suite with `upTo` is granted more workers from capacity no ready job could use; with `batch` its runner processes grow and shrink while it runs: they give workers back to a waiting job that then starts, before anything is preempted, and grow into what no waiting job can start on | a corpus uses an idle uu, makes room for your `test` within a batch's time, and your checkpoint's slowest suite runs wider while others wait for more than is free; `hosts` shows `2–12 workers, 7 now` |
 | **preemption**: a `test`, `checkpoint`, `pr` or `integrate` job that has waited two seconds for cores stops preemptible jobs of a worse rank | stopped jobs keep their finished items; a new job continues them |
 
 `npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for (with
@@ -1303,12 +1310,12 @@ r1310:
   expected to end in under a minute (measured times), if nothing more urgent arrives
   nothing blocked: its jobs are running; npm run gate -- wait r1310
 $ npm run -s gate -- hosts
-uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run
+uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU wait 8 % on the gate's CPUs (host PSI 9 %); 56.9 of 62.7 GiB free; 12 cores beside a timed run
   j1535 realworld-rt/micropython engine=native @x64, 393 items, 2 cores (charged 1.01, as measured), 9 s, for overcommit
   j1530 corpus/torture engine=native @x64, 1644 items, 4 cores (charged 1.24, as measured), 9 s, for overcommit
   j1527 test/tools/gate @x64, 1 items, 2 cores (charged 1.54, as measured), 9 s, for overcommit
   …
-bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU pressure 0 %; 84.2 of 121.7 GiB free
+bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 84.2 of 121.7 GiB free
 ```
 
 (Nine jobs of one `pr` on uu, during CTK-040's first live minutes; three are shown.) A job's cores are what it was
@@ -1656,8 +1663,8 @@ A runner of your own keeps the contract of §3.1. In practice:
 - **Put the failure's first lines in `error`.** They appear in the ledger and in `log`.
 - **Take your parallelism from `{jobs}`, not from the CPU count.** On uu a job may run on every gate CPU (CTK-040), so a
   runner that sizes itself from what it sees runs as wide as the machine: `node --test` runs
-  `os.availableParallelism() - 1` test files at once unless given `--test-concurrency`. On bling a job is pinned to its
-  cores, and the same runner runs one file at a time. Pass `--jobs {jobs}` (or `--test-concurrency={jobs}`) so the
+  `os.availableParallelism() - 1` test files at once unless given `--test-concurrency`; so does a job on bling, over
+  its 10 gate CPUs (CTK-044; it was pinned to its own cores before). Pass `--jobs {jobs}` (or `--test-concurrency={jobs}`) so the
   suite's `jobs:` says what it uses everywhere. The scheduler charges what a suite was measured to use either way, so a
   runner that goes wider than its `jobs:` is not a fault, only a suite whose `jobs:` says less than it does. This
   repository's `npm test` scripts pass `CTK_TEST_JOBS` to `node --test` as `--test-concurrency` (its own option, which

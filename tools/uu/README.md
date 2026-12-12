@@ -56,7 +56,9 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
   slot measures then. After a change of the timing CPUs, run `tools/uu/setup.sh` to rewrite the env file.
 - **Budgets.** Work started by hand keeps to about 6-8 parallel jobs per agent: other agents share those 16 CPUs. The
   gate has all 16 cores, less 4 for each group a timed item measures in, counted by what each job was measured to use
-  (CTK-040).
+  (CTK-040). Two of them are kept for agents' `test` work; while no test waits they are lent to the first checkpoint in
+  the queue (CTK-044). Work started by hand on the gate's CPUs lengthens their run queues, which the gate reads as CPU
+  pressure (the run-queue wait on its CPUs, CTK-044): above 20 % it stops counting jobs by their measured use.
 - **No broad kills.** Never `pkill -f` a broad pattern on uu: it hits other agents' runs. Stop your own processes by
   PID, and never wait with a `pgrep -f` loop whose pattern matches its own command line.
 - **The laptop** runs no timing at all, and at most `-j4`.

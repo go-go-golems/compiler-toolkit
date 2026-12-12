@@ -11,3 +11,7 @@
 ## 2026-12-12
 
 1335f57 retained the isolated pilot and Node example. The guide now covers the cache, unified iteration region, five passes, API references and evaluation plan.
+
+## 2026-12-12
+
+9ba495f completed the guide. reMarkable confirmed cloud delivery to /ai/2026/12/12/CTK-JS-042. Production changes remain open.

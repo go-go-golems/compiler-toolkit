@@ -183,3 +183,53 @@ The first draft has ten sections. Both six-render binaries used the same pinned 
 I revised the introduction and the definitions at first use, added the two bundle paths and training counts, and distinguished the tagged call operands from the compiler-only position. The example of a slow method deleting title and returning true now explains why the branch does not by itself prove ownership. The length and index examples show the tagged conversions, and the stable-layout section explains why the dictionary receiver cannot use a map cell.
 
 `docmgr doctor --ticket CTK-JS-042 --stale-after 30` passed. A local check of the guide and ticket index resolved 18 links and checked 17 fenced examples and diagrams. The first `python3 - "$G" "$T"` excerpt check returned `AssertionError` on `assert js in (t/'scripts/04-observable.js').read_text()`. A line wrap was different. I verified that the token text matched after whitespace normalization, aligned the standalone program to the printed example and reran it. `node "$T/scripts/04-observable.js" | diff - "$T/sources/observable.txt"` and `python3 "$T/scripts/05-compare.py" | diff - "$T/sources/comparison.txt"` produced no differences. I checked the file ranges against the source tree. The installed `remarquee upload bundle --help` confirms the Markdown and table-of-contents workflow.
+
+## Step 4 — Deliver the intern guide and leave the production backlog active
+
+Commit `9ba495f` contains the reviewed guide. I sent that version to the requested destination and recorded the result.
+
+The guide and investigation are complete. The compiler and runtime in the worktree are unchanged. The first open engineering task is a tested production version of the inherited-load change.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. This step continues the same investigation and design.
+
+### What I did
+
+I uploaded only the design document as a PDF with a table of contents. I checked task `cw8w` in addition to the completed attribution task `uf2b`. I retained one active ticket for the production changes.
+
+### Why
+
+The tablet copy includes the numerical evidence and diagrams. The raw sources and scripts stay in the local ticket for reproducibility.
+
+### What worked
+
+`OK: uploaded CTK-JS-042 - Property iteration and inline caches.pdf -> /ai/2026/12/12/CTK-JS-042`
+
+### What didn't work
+
+No upload error. The receipt confirms cloud delivery. Device synchronization was not observed.
+
+### What I learned
+
+The measured result justifies testing the runtime change before folding ownership. Elapsed time with that change remains unknown.
+
+### What was tricky to build
+
+Keeping the same program sites across CTK and V8 required distinguishing training observations from dynamic counts and the six-render run from the earlier scheduled measurements.
+
+### What warrants a second pair of eyes
+
+Review the cache invalidation cases in section 6 and the dense snapshot assumptions in section 8 before changing production code.
+
+### What should be done in the future
+
+Start with task `onbb`. Keep the production IC change independent of the region migration. Continue the diary and commit the changes in coherent steps.
+
+### Code review instructions
+
+Read the guide at `9ba495f`, compare the native records with `scripts/05-compare.py`, then consult the remaining tasks in order. Use `git log --oneline -- "$T"` to locate the ticket commits.
+
+### Technical details
+
+`G` names the guide. The upload command was `remarquee upload bundle "$G" --name "CTK-JS-042 - Property iteration and inline caches" --remote-dir "/ai/2026/12/12/CTK-JS-042" --toc-depth 2 --non-interactive 2>&1` with temporary files in the ticket's ignored work directory.

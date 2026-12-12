@@ -1,5 +1,30 @@
 # CTK-JS-020 gate setup: real output, 2026-12-11, worktree js-020 (HEAD 8be63b2 + the ticket's files)
 
+# The placeholder apps/qjs/package.json used for the runs marked "with a placeholder" (phase A step 1 creates the
+# real one; this one was removed right after):
+#
+# {
+#   "name": "@go-go-golems/ctk-qjs",
+#   "version": "0.1.0",
+#   "private": true,
+#   "description": "ctk-qjs: a JavaScript compiler made of QuickJS's interpreter, compiled by ctk-c and specialized on each function's bytecode (the first Futamura projection), linked natively or as Wasm",
+#   "license": "MIT",
+#   "type": "module",
+#   "engines": { "node": ">=22.18" },
+#   "scripts": {
+#     "check": "tsc -p tsconfig.json",
+#     "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+#     "qjs": "node --conditions=ctk-source --stack-size=4000 src/cli.ts"
+#   },
+#   "dependencies": {
+#     "@go-go-golems/compiler-toolkit": "0.3.0",
+#     "@go-go-golems/ctk-c": "0.1.0",
+#     "@go-go-golems/ctk-mid": "0.1.0",
+#     "@go-go-golems/ctk-backend": "0.1.0",
+#     "@go-go-golems/ctk-wasm": "0.1.0"
+#   }
+# }
+
 ## npm run gate -- config, linked, apps/qjs/package.json absent (the script declares nothing)
 .gate.d/ of /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-020 (config 2a334fb9d9fe, .local 4c6d26daa3bd):
   01-hosts.ts: 3 hosts

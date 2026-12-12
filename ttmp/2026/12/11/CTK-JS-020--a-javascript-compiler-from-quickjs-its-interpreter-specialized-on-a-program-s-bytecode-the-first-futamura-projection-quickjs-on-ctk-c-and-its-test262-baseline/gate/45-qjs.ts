@@ -1,5 +1,6 @@
 // 45-qjs.ts — CTK-JS-020's gate setup: apps/qjs, a JavaScript compiler made of QuickJS's interpreter specialized on a
-// program's bytecode (design-doc/01, chapter 9). Linked for a worktree as .gate.d/45-qjs.local.ts:
+// program's bytecode (design-doc/01-intern-guide-quickjs-futamura.md, chapter 10). Linked for a worktree as
+// .gate.d/45-qjs.local.ts:
 //
 //   npm run gate -- link ttmp/2026/12/11/CTK-JS-020--…/gate        (npm run gate -- unlink before the pull request)
 //
@@ -26,11 +27,11 @@
 // packages/mid, packages/backend, apps/wasm, the toolkit) selects them. test/apps/qjs and typecheck/apps/qjs need no
 // join: the event table's own rows take test/* (own, and reached at checkpoint) and typecheck/* (reached).
 //
-// Expectations start at 1 and are raised to the measured counts as each phase lands (the guide's phase table says
+// Expectations start at 1 and are raised to the measured counts as each phase lands (the guide's §11 says
 // when); a key is added when its engine first reports (`spec` in phase B for the corpus, phase D for test262): a key
 // with no record fails the suite.
 //
-// Before the pull request (design-doc/01 §9.6): move what main needs into .gate.d/ as a regular numbered file (apps/qjs
+// Before the pull request (the guide's §10.7): move what main needs into .gate.d/ as a regular numbered file (apps/qjs
 // into 10-suites-packages.ts's TESTS, the rest as .gate.d/47-qjs.ts), then `npm run gate -- unlink`.
 
 import { createHash } from 'node:crypto';
@@ -42,7 +43,7 @@ import { ALL, at, NATIVE_TOOLS, NODE, TEST_RUNNER, WASI_LIBC } from '#gate/lib.t
 
 const WS = 'apps/qjs';
 
-/** the counts that must pass, per record key; raised as the phases land (the guide's §10 phase table) */
+/** the counts that must pass, per record key; raised as the phases land (the guide's §11) */
 const EXPECT = {
   tests: { 'checks-off': at(1) },
   corpus: { interp: at(1) },

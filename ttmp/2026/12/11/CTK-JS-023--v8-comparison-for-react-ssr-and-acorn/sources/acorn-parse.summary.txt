@@ -1,0 +1,34 @@
+pp.readWord1 45 selected sites, 45 with CTK ops, 1 graphs
+V8 Counter({'LoadProperty UNINITIALIZED': 13, 'LoadProperty MONOMORPHIC': 11, 'Call UNINITIALIZED': 7, 'Call MONOMORPHIC': 3, 'SetNamedStrict UNINITIALIZED': 3, 'SetNamedStrict MONOMORPHIC': 2, 'BinaryOp BinaryOp:None': 2, 'BinaryOp BinaryOp:SignedSmall': 1, 'CompareOp CompareOp:SignedSmall': 1, 'CompareOp CompareOp:None': 1, 'BinaryOp BinaryOp:String': 1})
+tjs Counter({'jump': 28, 'string_constant': 16, 'runtime_call': 16, 'bailout_state': 13, 'named_load': 13, 'load_field': 8, 'bit_to_tagged': 6, 'check_maps': 6, 'float64_to_tagged': 6, 'call_js': 5, 'oddball_constant': 3, 'int32_to_tagged': 3, 'generic_binary': 3, 'known_call': 3, 'store_field': 2, 'bit_constant': 2, 'named_store': 2, 'untag_float64': 2, 'deopt': 2, 'call_direct': 2, 'int32_to_float64': 2, 'generic_compare': 2, 'string_add': 2, 'map_dispatch': 1, 'cell_constant': 1, 'float64_add': 1, 'float64_eq': 1, 'char_code_at': 1})
+turbo Counter({'FrameState': 10, 'TypedStateValues': 10, 'Checkpoint': 7, 'LoadField': 4, 'Select': 4, 'HeapConstant': 3, 'Int32Constant': 3, 'Phi': 3, 'IfTrue': 3, 'IfFalse': 3, 'Int32LessThan': 3, 'Branch': 3, 'CheckMaps': 2, 'StoreField': 2, 'TypeGuard': 2, 'Merge': 2, 'ChangeTaggedSignedToInt64': 2, 'TruncateInt64ToInt32': 2, 'Int64Add': 2, 'Int64LessThan': 2, 'CheckedTaggedToTaggedPointer': 1, 'Call': 1, 'TaggedIndexConstant': 1, 'Terminate': 1, 'EffectPhi': 1, 'Loop': 1, 'CheckString': 1, 'StringLength': 1, 'Int32Add': 1, 'ChangeInt31ToTaggedSigned': 1, 'Word32Equal': 1, 'Deoptimize': 1, 'StringSubstring': 1, 'Uint32LessThan': 1, 'ChangeTaggedSignedToInt32': 1, 'ChangeUint32ToUint64': 1})
+pp.readWord 9 selected sites, 9 with CTK ops, 0 graphs
+V8 Counter({None: 9})
+tjs Counter({'jump': 9, 'named_load': 6, 'bailout_state': 5, 'call_js': 4, 'map_dispatch': 2, 'deopt': 2, 'cell_constant': 2, 'check_maps': 2, 'load_field': 2, 'keyed_load': 2})
+pp.next 25 selected sites, 25 with CTK ops, 0 graphs
+V8 Counter({None: 25})
+tjs Counter({'jump': 18, 'bailout_state': 13, 'named_load': 10, 'load_field': 9, 'string_constant': 7, 'check_maps': 6, 'runtime_call': 6, 'store_field': 4, 'named_store': 4, 'call_js': 3, 'deopt': 2, 'float64_to_tagged': 2, 'generic_binary': 1, 'construct_js': 1, 'cell_constant': 1})
+pp.nextToken 25 selected sites, 25 with CTK ops, 0 graphs
+V8 Counter({None: 25})
+tjs Counter({'jump': 23, 'bailout_state': 18, 'named_load': 16, 'check_maps': 9, 'load_field': 9, 'call_js': 8, 'deopt': 5, 'cell_constant': 5, 'map_dispatch': 2, 'float64_to_tagged': 2, 'string_constant': 2, 'runtime_call': 2, 'untag_float64': 2, 'br': 2, 'call_direct': 2, 'store_field': 1, 'named_store': 1, 'oddball_constant': 1})
+pp.skipSpace 49 selected sites, 49 with CTK ops, 0 graphs
+V8 Counter({None: 49})
+tjs Counter({'jump': 23, 'bailout_state': 18, 'named_load': 17, 'string_constant': 14, 'runtime_call': 14, 'int32_to_tagged': 13, 'int32_to_float64': 10, 'generic_compare': 10, 'float64_to_tagged': 9, 'float64_eq': 9, 'load_field': 8, 'check_maps': 5, 'char_code_at': 5, 'deopt': 5, 'untag_float64': 3, 'int32_constant': 3, 'call_js': 3, 'store_field': 2, 'named_store': 2, 'generic_binary': 2, 'float64_add': 1, 'cell_constant': 1, 'call_direct': 1, 'known_call': 1})
+pp.finishToken 12 selected sites, 12 with CTK ops, 0 graphs
+V8 Counter({None: 12})
+tjs Counter({'jump': 11, 'bailout_state': 8, 'named_load': 5, 'load_field': 4, 'check_maps': 3, 'store_field': 3, 'named_store': 3, 'string_constant': 2, 'runtime_call': 2, 'call_js': 2, 'float64_to_tagged': 1, 'deopt': 1, 'cell_constant': 1})
+visit 24 selected sites, 24 with CTK ops, 0 graphs
+V8 Counter({None: 24})
+tjs Counter({'runtime_call': 12, 'catch_branch': 8, 'string_constant': 4, 'named_load': 4, 'call_js': 3, 'jump': 2, 'oddball_constant': 2, 'call_direct': 2, 'int32_constant': 1, 'int32_to_tagged': 1, 'generic_binary': 1, 'generic_compare': 1, 'generic_unary': 1})
+Total Ir 27521961476.0
+EvacuateImageSlot CollectGarbage EvacuateSlot 11579302931.0
+ForInEnumerate OwnPropertyKeys SortedDictionaryEntries ForInNext 213169013.0
+StringAdd Flatten SubString StringCharCodeAt 227570528.0
+GenericStrictEqual StringEqual 420809404.0
+CallFunction Construct 361281101.0
+AllocateWords AllocateJSArray AllocateJSObjectFromMap 719380896.0
+AddElement FastElementStore GrowFastElements 181706554.0
+GetProperty UpdateLoadIC LoadICMiss JSGetKeyed JSSetKeyed 709996779.0
+RegExpMatchAt 1344169113.0
+JS by entry suffix [('#direct', 3877020655.0), ('#call', 93055513.0)]
+Most frequent callees [('EvacuateImageSlot', 403137763.0), ('EvacuateSlot', 20363647.0), ('StringHashField', 13958975.0), ('CallFunction', 11653880.0), ('ToBoolean', 10884197.0), ('GenericStrictEqual', 8863938.0), ('DictionaryFind', 7799772.0), ('FillMapCell', 6151900.0), ('IndexOfKey', 6137356.0), ('GetProperty', 4041969.0), ('OwnRawValue', 3762051.0), ('PropertyValue', 3706944.0), ('FunctionContext', 2853815.0), ('StringEqual', 2718289.0), ('__memcpy_avx_unaligned_erms', 2560402.0), ('ctkw_memory_copy', 2560397.0), ('0x0000000004843400', 2560397.0), ('LoadField', 2526148.0), ('GenericLessThan', 2187712.0), ('pp.fullCharCodeAtPos#call', 1324832.0), ('pp.fullCharCodeAtPos#direct', 1324832.0), ('pp.fullCharCodeAt#call', 1324832.0), ('pp.fullCharCodeAt#direct', 1324832.0), ('StoreFieldWord', 1140314.0), ('GenericAdd', 1120157.0), ('FastElementStore', 1052406.0), ('AddElement', 1052337.0), ('SetProperty', 1010895.0), ('Flatten', 972696.0), ('isIdentifierChar#direct', 970480.0)]

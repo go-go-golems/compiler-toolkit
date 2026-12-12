@@ -7,7 +7,7 @@
 typedef unsigned char uint8_t;
 typedef signed char int8_t;
 typedef unsigned long long uint64_t;
-enum { CONST, LOADL, STOREL, ADD, LT, JZ, JMP, RET, POSTINC };
+enum { CONST, LOADL, STOREL, ADD, LT, JZ, JMP, RET, POSTINC, POPN };
 typedef struct { uint8_t op; int8_t arg; } Ins;
 typedef uint64_t Val;
 #define CODE_MAX 64
@@ -59,6 +59,7 @@ static int run(const Ins *code, int n, int stack_size) {
       } else sp[-1] = of_double(to_double(sp[-1]) + to_double(sp[0]));
       break;
     case POSTINC: post_inc(sp); sp++; break;
+    case POPN:   for (int i = -in.arg; i < 0; i++) free_value(sp[i]); sp -= in.arg; break;
     case LT:     sp--; sp[-1] = of_int(to_double(sp[-1]) < to_double(sp[0])); break;
     case JZ:     sp--; if (!truthy(sp[0])) pc = in.arg; break;
     case JMP:    pc = in.arg; break;
@@ -70,10 +71,11 @@ static int run(const Ins *code, int n, int stack_size) {
   }
 }
 
-/* int sum(int n) { int s = 0, i = 0; while (i < n) s = s + i++; return s; }, eleven values left on the stack (more
- * than the copies a block gets per key: each turn of the pop loop has another address) */
+/* int sum(int n) { int s = 0, i = 0; while (i < n) s = s + i++; return s; }, then ten values popped by POPN (as
+ * a call frees its arguments: more turns than the copies a block gets per key), eleven left on the stack for RET */
 static const Ins SUM[CODE_MAX] = {{CONST,0},{STOREL,1},{CONST,0},{STOREL,2},{LOADL,2},{LOADL,0},{LT,0},{JZ,15},
   {LOADL,1},{LOADL,2},{POSTINC,0},{STOREL,2},{ADD,0},{STOREL,1},{JMP,4},
+  {CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{POPN,10},
   {CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{CONST,9},{LOADL,1},{RET,0}};
 
 __attribute__((noinline)) int sum(int n) { return run(SUM, n, 12); }

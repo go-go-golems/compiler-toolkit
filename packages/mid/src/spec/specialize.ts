@@ -43,7 +43,8 @@ export interface SpecializeOptions {
   enabled?: boolean;
   /** the most nodes for one call (default 20 000) */
   maxCopies?: number;
-  /** the most copies of one block per context that differ in their constants (default 4) */
+  /** the most copies of one block per context that differ in their constants (default 8, and 64 when
+   * that refuses the call) */
   split?: number;
   /** why a call was left alone */
   log?: (message: string) => void;
@@ -128,6 +129,8 @@ export interface SpecializeReport {
 const REINTERPRET: Record<string, string> = { 'ptr>i32': 'ptr.toint', 'i32>ptr': 'ptr.fromint', 'f64>i64': 'i64.reinterpret_f64', 'i64>f64': 'f64.reinterpret_i64', 'f32>i32': 'i32.reinterpret_f32', 'i32>f32': 'f32.reinterpret_i32' };
 
 class Refuse extends Error {}
+/** too many nodes: more copies per block would not help */
+class TooLarge extends Refuse {}
 const refuse = (m: string): never => {
   throw new Refuse(m);
 };
@@ -474,7 +477,7 @@ class Spec {
   declare queue: SpecNode[];
 
   make(block: B, key: unknown, ctx: SpecNode | null, state: State): SpecNode {
-    if (this.nodes.length >= this.maxCopies) refuse(`more than ${this.maxCopies} nodes`);
+    if (this.nodes.length >= this.maxCopies) throw new TooLarge(`more than ${this.maxCopies} nodes`);
     const n: SpecNode = { id: this.nodes.length, block, key, ctx, state, version: 0 };
     if (!ctx && isMarkerBlock(block)) n.ctx = n;
     this.nodes.push(n);
@@ -1264,7 +1267,16 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
         const args = (call.args as V[]).map((a, i) => (on && !on.includes(i) ? ({ k: 'dyn', t: a.type as string, x: a } as Abs) : argAbs(a)));
         if (!args.some(a => a.k === 'const')) continue;
         try {
-          report.specialized.push(specializeCall(call, callee, args, image, opts));
+          let done: Specialization;
+          try {
+            done = specializeCall(call, callee, args, image, opts.split ?? 8, opts);
+          } catch (e) {
+            if (!(e instanceof Refuse) || e instanceof TooLarge || opts.split) throw e;
+            // a loop inside one key's code whose counter must stay constant (QuickJS frees a call's arguments by index)
+            // may turn more often than the copies a block gets: once more, with more of them
+            done = specializeCall(call, callee, args, image, 64, opts);
+          }
+          report.specialized.push(done);
         } catch (e) {
           if (!(e instanceof Refuse)) throw e;
           report.refused.push({ caller: caller.name, callee: callee.name, reason: e.message });
@@ -1277,15 +1289,15 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
   return report;
 }
 
-function specializeCall(call: V, callee: F, args: Abs[], image: Image, opts: SpecializeOptions): Specialization {
+function specializeCall(call: V, callee: F, args: Abs[], image: Image, split: number, opts: SpecializeOptions): Specialization {
   const entryState = (): State => ({ env: new Map((callee.params as V[]).map((p, i) => [p, args[i]!])), mem: new Map(), consts: [] });
   const maxCopies = opts.maxCopies ?? 20000;
   // a first run without splitting finds the key values two or more others reach: the leaders (§3.4)
-  const probe = new Spec(callee, image, opts.split ?? 8, maxCopies, null);
+  const probe = new Spec(callee, image, split, maxCopies, null);
   probe.explore(entryState());
   const leaders = new Set<unknown>();
   for (const [k, preds] of probe.keyPreds) if (preds.size >= 2) leaders.add(k);
-  const sp = new Spec(callee, image, opts.split ?? 8, maxCopies, leaders);
+  const sp = new Spec(callee, image, split, maxCopies, leaders);
   const entry = sp.explore(entryState());
   // phase 2 on the caller: the dynamic arguments are the caller's own values
   const before = (call.fn as F).blocks.length;

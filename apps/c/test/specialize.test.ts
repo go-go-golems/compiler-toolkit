@@ -127,8 +127,8 @@ test('the boxed toy: punned loads, an alloca stack popped by address, helpers wi
   const plain = build('boxed.c', NS, false, { specialize: false });
   const spec = build('boxed.c', NS, false);
   assert.equal(spec.out, plain.out);
-  // sum(n), and the values free_value saw: eleven ints a call
-  assert.equal(spec.out, NS.map((n, k) => `${n > 0 ? (n * (n - 1)) / 2 : 0} ${11 * (k + 1)}\n`).join(''));
+  // sum(n), and the values free_value saw: 21 ints a call
+  assert.equal(spec.out, NS.map((n, k) => `${n > 0 ? (n * (n - 1)) / 2 : 0} ${21 * (k + 1)}\n`).join(''));
   assert.deepEqual(spec.report!.refused, []);
   assert.equal(spec.report!.specialized.length, 1);
   assert.deepEqual(spec.copies![0]!.failures, []);

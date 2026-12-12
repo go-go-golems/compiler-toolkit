@@ -114,3 +114,83 @@ I compared `apps/js/src/ssr-indexed.ts` with `whole.ts` and the `indexed.counts`
 Design a4ccc73, implementation 79f702d, integration 80ca679. Vault commit 113b865 under `Projects/2026/12/12`. I verified the remote tree and fast-forwarded the local vault. The compiler commits remain local.
 
 `batch bash "$A/scripts/11-cases.sh" 5 8` exercised the focused cases. A is the CTK-JS-035 ticket path. The two measurement commands were `batch bash ttmp/2026/12/12/CTK-JS-035--enumeration-and-indexed-access/scripts/13-compare.sh base indexed props dispatch output scan` and the same command with `indexed+dispatch+output+scan` alone. The latter used 377,307,951 instructions. See CTK-JS-035 design-doc/02 for the accounting and scope.
+
+## Step 3 — Time React SSR and inspect compiler cost
+
+The combined policy reduced median process time by 10.50% across 200 renders. The six-render instruction result had indicated a larger percentage. The runs differ in workload size and metric.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> did you run proper execution timing? or just instruction count?
+>
+> do oit
+>
+> just react-ssr, right
+>
+> how long is it going to take do you think?
+>
+> what are the compile durations, that would also be interesting to look at, and memory usage, if you are abl eto measure that?
+
+**Assistant interpretation** Time just React SSR against Node and record compiler duration and available memory evidence.
+
+**Inferred user intent** Determine whether the instruction saving affects elapsed time and how much compilation costs.
+
+### What I did
+
+I applied the benchmark-only configuration recorded in scripts/15-timing.patch to 7c3c283. Each policy has a distinct compile kind and file name. The full series shares one training run of two renders with 50 rows. The measured workload has 200 renders with 200 rows. The scheduler preview listed only js/react-ssr. The harness adds its own empty startup calibration.
+
+### Why
+
+Timing every build in one request keeps the machine and workload fixed. One compile per configuration supplies a stage breakdown without repeated builds.
+
+### What worked
+
+Request r4705 on tree 5a99374046be49c7 passed in 5m16s. On uu CPU 15 each configuration returned 51078 891038458. Read sources/timing/js035-039-ssr.md for the stage breakdown and .json for all three rounds. The combined configuration includes indexed, dispatch, output and scan.
+
+| Build | Median process ms | Compile s |
+|---|---:|---:|
+| Node 22.23.5 | 352.66 | included in execution |
+| Separate enumeration | 1300.99 | 32.42 |
+| Indexed | 1296.75 | 33.09 |
+| Props | 1396.28 | 33.06 |
+| Dispatch | 1299.86 | 33.23 |
+| Output | 1238.36 | 31.77 |
+| Scan | 1236.02 | 31.99 |
+| Combined | 1164.37 | 34.32 |
+
+### What didn't work
+
+The first invocation of the command below failed with `OSError: [Errno 30] Read-only file system: '/run/user/1000/batch.start'`. The same command outside the sandbox used the shared lock and submitted successfully.
+
+### What I learned
+
+The combined process took 3.30 times Node's wall time. The harness's startup-adjusted ratio was 3.67. It uses Node's internal compile-and-run timer and native wall time, subtracting the matching empty measurement from each. The indexed and dispatch differences are small compared with the ranges of the rounds. Props regressed 7.32%.
+
+### What was tricky to build
+
+The harness normally shares compilation across native profiled builds. Both sameKind and the compiled path must distinguish the new configurations. I reversed the temporary patch after upload and verified it still applies.
+
+### What warrants a second pair of eyes
+
+The build job's sampled peak RSS was 6,352,100 KiB over 281 samples. Timing peaked at 308,412 KiB over 32 samples. Each sums the job's process tree including harnesses. Sampling can miss peaks and shared pages can count multiple times. Individual builds cannot be ranked by memory here.
+
+### What should be done in the future
+
+Investigate register allocation first for compile cost. It consumed 13.559 s of 34.316 s combined. Each compile was measured once, excluding training and capture. Build order and garbage collection can affect differences.
+
+### Code review instructions
+
+Review tools/bench-js/js.ts compileBuilds and tools/bench-js/render.ts jsRunTime. The JSON includes branches in the total even though the generated Markdown omits its column. The scheduler resource query below produced sources/timing/usage.json.
+
+### Technical details
+
+```sh
+A=$(echo ttmp/2026/12/12/CTK-JS-035--*)
+git apply "$A/scripts/15-timing.patch"
+batch env OUT="$(realpath "$A")/sources/timing" tools/bench-js/uu.sh js035-039-ssr --workloads react-ssr --builds node,ssr-base,ssr-indexed,ssr-props,ssr-dispatch,ssr-output,ssr-scan,ssr-combined --rounds 3
+git apply -R "$A/scripts/15-timing.patch"
+npm run -s gate -- db "SELECT id,family,state,host,started_at,ended_at,peak_rss_kb,samples,peak_procs FROM jobs WHERE created_for='r4705' AND tree LIKE '5a993740%' ORDER BY started_at" --json
+```
+`git diff --cached --check` flagged trailing whitespace at js035-039-ssr.state.txt:4. I stripped the trailing space and repeated the check.

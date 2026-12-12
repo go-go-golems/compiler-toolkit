@@ -1,0 +1,763 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "js035-039-ssr",
+ "started": "2026-12-12T19:59:04.517Z",
+ "finished": "2026-12-12T19:59:33.366Z",
+ "commit": "7c3c283+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   0.97,
+   0.75,
+   0.47
+  ],
+  "loadavg_end": [
+   0.98,
+   0.78,
+   0.49
+  ]
+ },
+ "tools": {
+  "node22": "v22.23.5 (V8 12.4.254.21)"
+ },
+ "config": {
+  "rounds": 3,
+  "calls": 0,
+  "warmup": 0,
+  "baseline": "node",
+  "workloads": [
+   "js/startup",
+   "js/react-ssr"
+  ],
+  "builds": [
+   "node",
+   "ssr-base",
+   "ssr-indexed",
+   "ssr-props",
+   "ssr-dispatch",
+   "ssr-output",
+   "ssr-scan",
+   "ssr-combined"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15,
+  "cpus": [
+   15
+  ]
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-12T19:59:04.550Z",
+   "seconds": 9.6,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  },
+  {
+   "round": 2,
+   "started": "2026-12-12T19:59:14.164Z",
+   "seconds": 9.6,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  },
+  {
+   "round": 3,
+   "started": "2026-12-12T19:59:23.769Z",
+   "seconds": 9.6,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0.2,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "workload": "js/startup",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    29355936,
+    29562884,
+    32214438
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     3694217,
+     3622048,
+     3708917
+    ]
+   },
+   "median": 29562884,
+   "min": 29355936,
+   "max": 32214438,
+   "spread": 0.09669225776483782,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-base",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2920492,
+    2934014,
+    2951884
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1097.3,
+      "optimizeMid": 874.7,
+      "legalize": 63.8,
+      "hoist": 34,
+      "vectorize": 66.2,
+      "unroll": 62.7,
+      "retdup": 8.1,
+      "branches": 21.9,
+      "select": 551.3,
+      "emit": 142.8,
+      "allocate": 502.7,
+      "cc": 151.3
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2934014,
+   "min": 2920492,
+   "max": 2951884,
+   "spread": 0.010699335449660431,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-indexed",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2879753,
+    2512584,
+    2485445
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1139.9,
+      "optimizeMid": 899.2,
+      "legalize": 42.5,
+      "hoist": 35.9,
+      "vectorize": 68,
+      "unroll": 64.6,
+      "retdup": 11.7,
+      "branches": 20.6,
+      "select": 556.5,
+      "emit": 146,
+      "allocate": 500.4,
+      "cc": 152.7
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2512584,
+   "min": 2485445,
+   "max": 2879753,
+   "spread": 0.15693326073874544,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-props",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2796193,
+    2550205,
+    2487245
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1129.5,
+      "optimizeMid": 836.7,
+      "legalize": 46.1,
+      "hoist": 32.1,
+      "vectorize": 68.7,
+      "unroll": 64.5,
+      "retdup": 9.3,
+      "branches": 21.2,
+      "select": 699.7,
+      "emit": 159.1,
+      "allocate": 540.3,
+      "cc": 151.2
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2550205,
+   "min": 2487245,
+   "max": 2796193,
+   "spread": 0.12114633921586695,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-dispatch",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2491476,
+    2486425,
+    2483645
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1295.4,
+      "optimizeMid": 852.5,
+      "legalize": 58.2,
+      "hoist": 23.3,
+      "vectorize": 68.8,
+      "unroll": 64.4,
+      "retdup": 11.7,
+      "branches": 20.6,
+      "select": 563.3,
+      "emit": 181.6,
+      "allocate": 545.2,
+      "cc": 151.7
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2486425,
+   "min": 2483645,
+   "max": 2491476,
+   "spread": 0.003149501794745468,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-output",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2692844,
+    2490476,
+    2538556
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1206.5,
+      "optimizeMid": 920.5,
+      "legalize": 46.7,
+      "hoist": 34,
+      "vectorize": 67.9,
+      "unroll": 63.9,
+      "retdup": 11.8,
+      "branches": 21.4,
+      "select": 571,
+      "emit": 149.9,
+      "allocate": 552.2,
+      "cc": 152.2
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2538556,
+   "min": 2490476,
+   "max": 2692844,
+   "spread": 0.07971776080574941,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-scan",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2495505,
+    2513556,
+    2477555
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1208.6,
+      "optimizeMid": 909.9,
+      "legalize": 52.6,
+      "hoist": 37.6,
+      "vectorize": 75.6,
+      "unroll": 74.2,
+      "retdup": 11.2,
+      "branches": 23.6,
+      "select": 583.5,
+      "emit": 159,
+      "allocate": 544.4,
+      "cc": 150.1
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2495505,
+   "min": 2477555,
+   "max": 2513556,
+   "spread": 0.014426338556724991,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-combined",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2477385,
+    2470955,
+    2461685
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1542.4,
+      "optimizeMid": 994.8,
+      "legalize": 120,
+      "hoist": 105.6,
+      "vectorize": 86.5,
+      "unroll": 69.3,
+      "retdup": 12.4,
+      "branches": 25.2,
+      "select": 624.8,
+      "emit": 179.2,
+      "allocate": 593.5,
+      "cc": 155
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 2470955,
+   "min": 2461685,
+   "max": 2477385,
+   "spread": 0.006353818665252908,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    354608193,
+    347424197,
+    352663667
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     321234160,
+     316587421,
+     320044131
+    ],
+    "size": "N200-R200-SEED12345"
+   },
+   "median": 352663667,
+   "min": 347424197,
+   "max": 354608193,
+   "spread": 0.020370672321058807,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-base",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1297049423,
+    1300993765,
+    1303168775
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 5797.1,
+      "optimizeMid": 5816.6,
+      "legalize": 598.6,
+      "hoist": 164,
+      "vectorize": 368.8,
+      "unroll": 377.5,
+      "retdup": 25.6,
+      "branches": 146,
+      "select": 3911.4,
+      "emit": 1024.2,
+      "allocate": 12996.6,
+      "cc": 1195
+     },
+     "bytes": 2896976
+    }
+   },
+   "median": 1300993765,
+   "min": 1297049423,
+   "max": 1303168775,
+   "spread": 0.004703598252832519,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-indexed",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1296749137,
+    1302389346,
+    1293646403
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 6036.4,
+      "optimizeMid": 5144.1,
+      "legalize": 1709.3,
+      "hoist": 176.9,
+      "vectorize": 372.1,
+      "unroll": 366.4,
+      "retdup": 29.5,
+      "branches": 155.8,
+      "select": 3903.5,
+      "emit": 1021.8,
+      "allocate": 12950.2,
+      "cc": 1228.1
+     },
+     "bytes": 2897056
+    }
+   },
+   "median": 1296749137,
+   "min": 1293646403,
+   "max": 1302389346,
+   "spread": 0.006742200746882009,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-props",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1396284745,
+    1395109126,
+    1397767917
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 5774.2,
+      "optimizeMid": 5134.5,
+      "legalize": 613.7,
+      "hoist": 162.5,
+      "vectorize": 374.4,
+      "unroll": 380.4,
+      "retdup": 25.8,
+      "branches": 148.6,
+      "select": 5131.8,
+      "emit": 1037.2,
+      "allocate": 13095,
+      "cc": 1182
+     },
+     "bytes": 2892880
+    }
+   },
+   "median": 1396284745,
+   "min": 1395109126,
+   "max": 1397767917,
+   "spread": 0.0019041896787320412,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-dispatch",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1302014255,
+    1298610571,
+    1299857837
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 6284.4,
+      "optimizeMid": 5077.8,
+      "legalize": 592.8,
+      "hoist": 164.7,
+      "vectorize": 378.4,
+      "unroll": 382.3,
+      "retdup": 33.9,
+      "branches": 141.8,
+      "select": 3850.4,
+      "emit": 1045,
+      "allocate": 14078.7,
+      "cc": 1196.4
+     },
+     "bytes": 2896976
+    }
+   },
+   "median": 1299857837,
+   "min": 1298610571,
+   "max": 1302014255,
+   "spread": 0.0026185048111534368,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-output",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1240572282,
+    1235915694,
+    1238357522
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 5812.3,
+      "optimizeMid": 5237.6,
+      "legalize": 593.6,
+      "hoist": 157.4,
+      "vectorize": 369.7,
+      "unroll": 373.7,
+      "retdup": 34.1,
+      "branches": 152.1,
+      "select": 3898,
+      "emit": 976.5,
+      "allocate": 12973.2,
+      "cc": 1190.2
+     },
+     "bytes": 2897056
+    }
+   },
+   "median": 1238357522,
+   "min": 1235915694,
+   "max": 1240572282,
+   "spread": 0.0037602937094284475,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-scan",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1236018489,
+    1243814738,
+    1232795976
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 6133.1,
+      "optimizeMid": 5273.2,
+      "legalize": 610.2,
+      "hoist": 153.6,
+      "vectorize": 362.5,
+      "unroll": 395.6,
+      "retdup": 35.4,
+      "branches": 160.3,
+      "select": 3820.7,
+      "emit": 1013.8,
+      "allocate": 12830,
+      "cc": 1196.3
+     },
+     "bytes": 2897048
+    }
+   },
+   "median": 1236018489,
+   "min": 1232795976,
+   "max": 1243814738,
+   "spread": 0.008914722634056002,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-combined",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1164367214,
+    1165434132,
+    1160060648
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 6433.9,
+      "optimizeMid": 5321.5,
+      "legalize": 639.2,
+      "hoist": 173,
+      "vectorize": 408.8,
+      "unroll": 383.4,
+      "retdup": 37.3,
+      "branches": 163.5,
+      "select": 4945.7,
+      "emit": 1061.8,
+      "allocate": 13559,
+      "cc": 1188.6
+     },
+     "bytes": 2897200
+    }
+   },
+   "median": 1164367214,
+   "min": 1160060648,
+   "max": 1165434132,
+   "spread": 0.004614939286670777,
+   "noisy": false,
+   "cpu": 15
+  }
+ ]
+}

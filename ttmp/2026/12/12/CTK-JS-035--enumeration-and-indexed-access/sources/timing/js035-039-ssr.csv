@@ -1,0 +1,17 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/startup,node,host,ns,0,29562884,29355936,32214438,0.0967,false,true,1
+js/startup,ssr-base,host,ns,0,2934014,2920492,2951884,0.0107,false,true,0.0992
+js/startup,ssr-indexed,host,ns,0,2512584,2485445,2879753,0.1569,true,true,0.085
+js/startup,ssr-props,host,ns,0,2550205,2487245,2796193,0.1211,true,true,0.0863
+js/startup,ssr-dispatch,host,ns,0,2486425,2483645,2491476,0.0031,false,true,0.0841
+js/startup,ssr-output,host,ns,0,2538556,2490476,2692844,0.0797,false,true,0.0859
+js/startup,ssr-scan,host,ns,0,2495505,2477555,2513556,0.0144,false,true,0.0844
+js/startup,ssr-combined,host,ns,0,2470955,2461685,2477385,0.0064,false,true,0.0836
+js/react-ssr,node,host,ns,200,352663667,347424197,354608193,0.0204,false,true,1
+js/react-ssr,ssr-base,host,ns,200,1300993765,1297049423,1303168775,0.0047,false,true,3.689
+js/react-ssr,ssr-indexed,host,ns,200,1296749137,1293646403,1302389346,0.0067,false,true,3.677
+js/react-ssr,ssr-props,host,ns,200,1396284745,1395109126,1397767917,0.0019,false,true,3.9593
+js/react-ssr,ssr-dispatch,host,ns,200,1299857837,1298610571,1302014255,0.0026,false,true,3.6858
+js/react-ssr,ssr-output,host,ns,200,1238357522,1235915694,1240572282,0.0038,false,true,3.5114
+js/react-ssr,ssr-scan,host,ns,200,1236018489,1232795976,1243814738,0.0089,false,true,3.5048
+js/react-ssr,ssr-combined,host,ns,200,1164367214,1160060648,1165434132,0.0046,false,true,3.3016

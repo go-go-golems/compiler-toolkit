@@ -18,8 +18,10 @@ WhenToUse: ""
 
 # Control flow transformations with exceptional successors
 
-Investigate a split around a guarded operation with normal and exceptional exits. Design only. Implementation awaits CTK-046.
+Investigate a split around a guarded operation with normal and exceptional exits. Design only. Start with the original protected terminator when a valuable operation actually requires a protected split.
 
 - [Design and analysis](design-doc/01-preserving-handler-edges-during-a-block-split.md)
 - [Diary](log/01-diary.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)
+
+See the [CTK-046 audit](../CTK-046--mid-responsibility-and-dependency-audit/design-doc/02-how-much-of-compiler-toolkit-depends-on-mid.md) for the supporting evidence.

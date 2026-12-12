@@ -133,3 +133,53 @@ Read `sources/branch-mid-edits.tsv`, inspect `git show d66fac1 -- packages` and 
 ### Technical details
 
 Commands above assume `A` is the path to this ticket from the repository root. Node v24.18.0 with `--conditions=ctk-source` was used for the load probe. No whole-program builds, timing runs, or correctness suites were needed.
+
+## Step 3 — Follow the ownership of arithmetic, exceptional edges and module metadata
+
+The measurement checkpoint is `c79c941`. The full technical review is in design-doc/02. I updated all four open designs with what the source review established and kept their implementation tasks pending.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+- Read every definition diff and checked representative changes that left Mid alone. Reconciled the 37 joint application edits with 12 edits to the definition file.
+- Traced `i32.add_overflow`, the module shell and function renumbering, both garbage collection policies and the private enumeration definition. Compared each with the smallest local alternative.
+- Followed `catch_branch` through translation and lowering, and checked the saved TurboFan and native comparisons for the renderer. Reviewed the indexed getter exclusion and the difference between returning and terminal misses.
+
+### Why
+
+The strongest shared obligations are semantic. A total number of operations or packages cannot show whether a client has to know a JavaScript handler convention.
+
+### What worked
+
+All fifteen definition hashes occur in the report. The five earlier instruction counts match CTK-JS-030. A path and fence check found no missing code references or broken CTK-046 index links. `docmgr doctor --ticket TICKET --stale-after 30` passed for all five IDs. The explicit `Mid.ops.size` probe returned 241.
+
+### What didn't work
+
+No audit or validation commands failed in this step. A first draft referred to `Lower.run`. Checking `packages/toolkit/src/lower.ts:23` gave the actual class name `Lowering` and I corrected the reference.
+
+### What I learned
+
+The renderer's generic comparisons follow from a TJS eligibility decision. One common arithmetic predicate has a portable expansion and an x64 optimization. `opt/dead.ts` rewrites function numbers in both the program and its external description.
+
+### What was tricky to build
+
+The two saved V8 compilations both kept the shared string check. The eager exit at 1386 was a separate named access. A file count, operation count, dynamic call count and elapsed time each answer different questions.
+
+### What warrants a second pair of eyes
+
+The proposed consistency check is limited to completed C and JS modules with their existing conventions. It should compare normalized signatures. An in-range but wrongly retargeted export needs a behavior check. No defect or speedup is claimed.
+
+### What should be done in the future
+
+Publish the complete article in go-go-parc, then close only CTK-046. The proposed first implementation is CTK-JS-040.
+
+### Code review instructions
+
+Read design-doc/02 sections 3–4 against `sources/*history.tsv` and `branch-mid-edits.tsv`, then sections 6–9 alongside `opt/dead.ts`, `ssr-mid.ts`, `translate.ts`, `whole.ts` and `maps.ts`.
+
+### Technical details
+
+The source and control-flow diagrams describe different things. The latter is proposed behavior. I reused existing processed trace evidence. There was no new whole-program compilation, timing run, gate or suite.

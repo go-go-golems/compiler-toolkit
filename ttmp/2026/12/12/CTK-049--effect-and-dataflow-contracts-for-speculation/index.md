@@ -18,8 +18,10 @@ WhenToUse: ""
 
 # Effect and dataflow contracts for speculation
 
-Compare a returning slow path and a terminal bailout in two concrete transformations. Design only. Implementation awaits CTK-046.
+Compare a returning slow path and a terminal bailout in two concrete transformations. Design only. Use the existing excluded keyed load as the negative case before changing any effect contract.
 
 - [Design and analysis](design-doc/01-which-facts-survive-the-slow-path.md)
 - [Diary](log/01-diary.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)
+
+See the [CTK-046 audit](../CTK-046--mid-responsibility-and-dependency-audit/design-doc/02-how-much-of-compiler-toolkit-depends-on-mid.md) for the supporting evidence.

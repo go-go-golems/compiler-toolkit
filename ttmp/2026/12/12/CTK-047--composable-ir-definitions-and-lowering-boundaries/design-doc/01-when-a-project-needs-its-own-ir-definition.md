@@ -46,3 +46,7 @@ TypeScript compatibility cannot establish object identity. A selector built agai
 ## Validation and stop condition
 
 Compare observable behavior and explain failure when an operation survives projection. Construct an ordinary and a private module in one process and confirm isolation. Compare the code paths and changes required in shared consumers. Reuse the existing lowering if it suffices. No plugin registry, CLI mode or production target migration is implied.
+
+## Evidence from CTK-046
+
+Section 7 of CTK-046 traces the existing private definition from creation to selection. Reuse the check in `packages/toolkit/src/lower.ts:50`. The x64 and AArch64 selectors already receive `ir.ir` at `packages/backend/src/compile.ts:124`. A repeat of that fix would add no evidence. Start at the first real consumer still binding the wrong definition and record which behavior would differ with an ordinary call or a local graph.

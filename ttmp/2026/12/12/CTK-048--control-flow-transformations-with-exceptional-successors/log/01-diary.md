@@ -83,3 +83,7 @@ Read design-doc/01 and `packages/toolkit/src/frag.ts`.
 ### Technical details
 
 No gate, timing or production edits.
+
+### Audit follow-up
+
+The original design is in `9f6f1d5`. After recording the two-revision measurements in `c79c941`, I updated the index and design with CTK-046's findings. Start with the original protected terminator when a valuable operation actually requires a protected split. The implementation task is still open. The initial docmgr doctor check passed.

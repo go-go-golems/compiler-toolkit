@@ -42,3 +42,7 @@ First check how translation already partitions throwing instructions. Preserve e
 ## Review and validation
 
 Write one example where a getter increments a counter and another where cleanup throws. Vary each throw and force a miss between the calls. Verify the receiving handler, cleanup count, live values, edge arguments and ordinary return against Node. Follow structural verification with behavioral evidence. A valid SSA graph can lose an exceptional edge. Do not relax the global exclusion until the supported transformations have this evidence.
+
+## Evidence from CTK-046
+
+Section 8 of CTK-046 shows that `apps/js/src/translate.ts:418–425` already closes a protected block at a throwing operation. The two calls in the example should begin in successive blocks. Inspect a transformation inserting a guard after the first call and before its terminator. The pending-exception test must still happen before the guard can miss. Use `packages/toolkit/src/frag.ts:237–261` for edge replacement. Compare the active handler at `whole.ts:1735` with the inlining exclusions at `inline.ts:204,244`.

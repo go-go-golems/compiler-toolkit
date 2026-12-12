@@ -44,4 +44,8 @@ Inspect `apps/js/src/whole.ts` around `stringSite`, `checkedString` and generic 
 
 ## Acceptance
 
-Compare literal hits, default, equal text with distinct storage, non-strings, a getter that throws, cleanup that increments a counter and a case expression with an effect. Check that the selector leaves unsupported shapes alone. Attribute dynamic calls by bytecode site and compare with the combined baseline in CTK-JS-035. Count code growth and use a separately authorized timing measurement for speed claims. This is a proposal pending the audit.
+Compare literal hits, default, equal text with distinct storage, non-strings, a getter that throws, cleanup that increments a counter and a case expression with an effect. Check that the selector leaves unsupported shapes alone. Attribute dynamic calls by bytecode site and compare with the combined baseline in CTK-JS-035. Count code growth and use a separately authorized timing measurement for speed claims.
+
+## Evidence from CTK-046
+
+Section 8 of CTK-046 traces `%a3` through the captured comparisons. The precondition to check first is the protected range at the head and each intermediate block. A count of 55 exceptional terminators in the function does not establish the local answer. Preserve the immediate-value check and both canonical layouts in `apps/js/src/whole.ts:1751–1764`. The earlier eager V8 exit at 1386 concerned a named access. It provides no evidence of a string check failing. Use the original TJS comparison chain as the fallback and stop if the exits cannot be reused.

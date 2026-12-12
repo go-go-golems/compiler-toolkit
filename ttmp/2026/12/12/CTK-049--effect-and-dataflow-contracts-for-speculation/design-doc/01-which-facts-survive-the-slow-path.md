@@ -44,3 +44,7 @@ A getter for `key` can change `other.x` through an alias. After a miss that term
 ## Evidence required
 
 Exercise an aliasing getter, an unrelated receiver and the existing bailout path. Inspect the generated load after the join and the observable effect count. Quantify the cost of conservative invalidation before recommending a new analysis or lattice. Keep JavaScript heap vocabulary out of generic Mid.
+
+## Evidence from CTK-046
+
+Section 9 of CTK-046 identifies `apps/js/src/ssr-indexed.ts:22–27` as a real exclusion. A load whose miss bails out is deliberately skipped. Record the two relevant predecessors at the join, the field facts on each and whether the second load still exists. Start with a getter writing a different value through an alias. If the current optimization has already removed that load, changing a later operation's effect annotation is insufficient.

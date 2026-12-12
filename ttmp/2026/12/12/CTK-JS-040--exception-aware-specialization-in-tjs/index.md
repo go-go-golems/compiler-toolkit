@@ -18,8 +18,10 @@ WhenToUse: ""
 
 # Exception-aware specialization in TJS
 
-Validate local specialization of renderElement without replaying earlier effects. Design only. Implementation awaits CTK-046.
+Validate local specialization of renderElement without replaying earlier effects. Design only. Recommended first experiment after CTK-046. No special treatment of renderer names in the compiler.
 
 - [Design and analysis](design-doc/01-a-guarded-literal-switch-inside-a-function-with-handlers.md)
 - [Diary](log/01-diary.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)
+
+See the [CTK-046 audit](../CTK-046--mid-responsibility-and-dependency-audit/design-doc/02-how-much-of-compiler-toolkit-depends-on-mid.md) for the supporting evidence.

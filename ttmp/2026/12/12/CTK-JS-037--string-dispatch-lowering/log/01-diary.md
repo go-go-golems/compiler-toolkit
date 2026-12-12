@@ -64,3 +64,51 @@ Begin with design-doc/01 and inspect the cited code. Runtime and compiler integr
 
 ### Technical details
 The baseline policy is `ssrEnumeration: 'separate'`. Heavy jobs are serialized through batch.
+
+## Step 2 — Preserve the guard and partition literal identities
+
+I extracted the guarded TJS chain into a local arm graph and emitted branches to the original exits.
+
+### Prompt Context
+
+The verbatim request is in Step 1. I interpreted the request for an intern explanation as a requirement to trace a concrete source operation through selection, verification and emission.
+
+### What I did
+
+I linked arm origins to source tests in `apps/js/src/ssr-dispatch.ts` and checked the exit permutation before emission.
+
+### Why
+
+The original guard has already paid the cost of establishing a unique identity. Only the sequence of tests is left to shorten.
+
+### What worked
+
+`TK_CHECKS=1 node --conditions=ctk-source "$E/scripts/01-tree.mjs"` checked five unsorted hits and three misses. `batch bash "$A/scripts/11-cases.sh" 6 7` selected one chain and matched Node on both output lines.
+
+### What didn't work
+
+No failure in these probes.
+
+### What I learned
+
+The unchanged miss edge can lead to a further test. Reordering the pure prefix still preserves it.
+
+### What was tricky to build
+
+Each skipped block needs a single predecessor and private values. An otherwise identical comparison with another consumer cannot disappear.
+
+### What warrants a second pair of eyes
+
+Check signed ordering against tagged image addresses and ensure every leaf tests equality.
+
+### What should be done in the future
+
+Use the full renderer to decide whether branch reduction matters.
+
+### Code review instructions
+
+I linked arm origins to source tests in `apps/js/src/ssr-dispatch.ts` and checked the exit permutation before emission. Compare the graph in design-doc/01 with the supported and rejected cases in scripts/.
+
+### Technical details
+
+The bound is ceil(log2(n)) partitions plus one equality. The fixture printed `1 2 3 4 5 6` and `7 1 7 7`. Integration is recorded under CTK-JS-035.

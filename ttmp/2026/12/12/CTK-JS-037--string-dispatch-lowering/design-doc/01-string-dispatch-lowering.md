@@ -60,3 +60,24 @@ A compile-time failure to establish eligibility leaves the original operation in
 Start with apps/js/src/whole.ts checkedString and lowerWholeBody, src/image.ts Image.string, CTK-JS-029 sources/comparison.json. Use the existing application layer for domain semantics and the existing toolkit for graph construction. Do not add shared instructions solely for this experiment. Document any missing facility and the simplest way to address it locally.
 
 The experimental API is `compileWhole(module, {profile, ssrExperiments: ["dispatch"]})`. Enable explicitly and measure separately from the sibling policies. The comparison input is the CTK-JS-023 pinned six-render program, the same profile and native host, with CTK-JS-033 enumeration enabled on both sides. Compare Node output, static selection, dynamic work where observable, and executable size. A benchmark checksum cannot establish safety on the counterexamples above. Use a focused test as well. Record a miss or a regression without silently expanding the domain.
+
+## Implemented graph and decision rule
+
+`apps/js/src/ssr-dispatch.ts` builds an arm for each case. The arm consumes the same checked value, contains an integer image address and names the original exit by ordinal. A variadic choose node groups those arms. The enclosing compiler owns the actual control-flow edges. This avoids copying branch bodies into a local graph and preserves ordinary fallback behavior.
+
+```text
+checked subject -> arm(address=51, exit=0) ---+
+                -> arm(address=11, exit=1) ---+-> choose -> return
+                -> arm(address=91, exit=2) ---+
+                -> arm(address=31, exit=3) ---+
+```
+
+An ordinal identifies a destination even after sorting by numeric address. These integers are tagged string identities assigned by `Image.string`, not character codes. A partition tests whether the subject is below the midpoint. The right partition includes the pivot. At a leaf compare equality and branch to the corresponding original case or the group's original miss edge. A string between two addresses misses. The addresses do not need to be contiguous.
+
+For n distinct literals the maximum number of comparisons is `ceil(log2(n)) + 1`. Only select this when the bound is less than n. Two cases in the introductory example show the shape but remain linear. The six-case fixture crosses the derived threshold. Configurations heavily favoring the first case may lose.
+
+Extraction refuses a repeated literal and any edge with arguments. Each bypassed block must have one predecessor and exactly a constant, one identity comparison and its branch. Single-use checks prevent those definitions from becoming unavailable to other blocks. The original checked subject still dominates the replacement. The first block retains all effects. The existing reachability pass removes the bypassed blocks.
+
+Run `TK_CHECKS=1 node --conditions=ctk-source "$E/scripts/01-tree.mjs"` for the unsorted-address example. The ticket's `case.js` separates training from observation. The harness uses the hot-entry threshold in `apps/js/src/narrow.ts` and includes both noncanonical and nonstring cases after training.
+
+The graph improves auditability of the case-to-destination relation. A plain list would implement this one algorithm more directly. A second lowering policy, such as ordering cases by observed frequency, could reuse the same region. The current emitter intentionally leaves application-specific logic out of Mid.

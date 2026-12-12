@@ -1,0 +1,8 @@
+js-018i-base fib-2000.so Ir 1970634476 size 510168
+js-018i-base fib-2000.pgo.so Ir 1970625694 size 501304
+js-018i-base collatz-1000000.pgo.so Ir 1306297684 size 505616
+js-018i-base collatz-1000000.so Ir 2581471249 size 514472
+js-018i fib-2000.so Ir 1970634035 size 510248
+js-018i fib-2000.pgo.so Ir 1970627836 size 505712
+js-018i collatz-1000000.pgo.so Ir 1297301145 size 514112
+js-018i collatz-1000000.so Ir 2581470711 size 514552

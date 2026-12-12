@@ -60,3 +60,64 @@ The rank-order description should distinguish the temporary FixedArray of sorted
 I addressed the review points above. The shell scripts passed bash -n, all four JSON joins had ok=true, ticket links and related files resolved, and I checked the diagrams against the code. docmgr validate frontmatter and doctor passed. The terminal-filter and fallback experiments remain isolated. No production change or timing request.
 
 `remarquee upload bundle "$D" --name "CTK-JS-027 React SSR against Node" --remote-dir /ai/2026/12/12/CTK-JS-027 --toc-depth 2 --non-interactive` returned “OK: uploaded CTK-JS-027 React SSR against Node.pdf -> /ai/2026/12/12/CTK-JS-027”. This confirms cloud upload. Physical sync is unverified.
+
+## Step 5 — Pin down the shadowing boundary
+
+I extended the existing forin corpus program before editing the runtime. It uses the same last object both as a prototype and as a receiver so that losing its keys and leaking a shadowed key have distinct symptoms.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, now implement it.
+>
+> commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+> don't overtest
+
+**Assistant interpretation** Implement experiment A from the guide and keep validation narrow.
+
+**Inferred user intent** Ship the measured local change while preserving JavaScript enumeration behavior.
+
+### What I did
+
+- Reused entries in apps/js/corpus/forin.js with a three-object chain drawn from scripts/10-shadow.js. Added no function or suite.
+- Captured just forin.listing and forin.stdout with the repository capture script.
+
+### Why
+
+A single top-level case fits the existing compile. This is a semantic guard for a speed change. The old implementation should pass too.
+
+### What worked
+
+`batch /home/manuel/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node --conditions=ctk-source apps/js/tools/capture-corpus.ts forin` produced 87 bytes. The listing header confirms Node 22.23.5. Git diff --check passed after recapture.
+
+### What didn't work
+
+- `head -65 apps/js/scripts/corpus.ts` reported “No such file or directory”. The package script points to tools/capture-corpus.ts.
+- `batch npm run corpus -w apps/js -- forin` hit `OSError: [Errno 30] Read-only file system: '/run/user/1000/batch.start'`. Retried outside the sandbox. It ran, but the listing header said v24.18.0. Used the pinned executable directly for the final capture.
+- `git diff --check` reported “apps/js/corpus/forin.stdout:2: trailing whitespace.” and the same on line 3. Added separators after both entry lists in the source before recapture.
+
+### What I learned
+
+The capture header uses the Node process running the script. Checking that header caught the version mismatch.
+
+### What was tricky to build
+
+The hidden middle x must block tail.x without suppressing tail.visible. Reading tail separately shows that x is enumerable there. The numeric key must precede the named keys.
+
+### What warrants a second pair of eyes
+
+Check that the generated listing and stdout came from the same final source. V8 addresses change throughout the listing.
+
+### What should be done in the future
+
+Run the fixture once against the changed native runtime at the next checkpoint.
+
+### Code review instructions
+
+Read the last lines of forin.js alongside the new stdout line. The production code is unchanged at this step.
+
+### Technical details
+
+Node printed `own=6 3=2 visible=4 | 3=2 x=1 visible=4 |`. No native verdict yet.

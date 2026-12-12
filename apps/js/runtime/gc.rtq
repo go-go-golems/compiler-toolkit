@@ -221,21 +221,28 @@ builtin EvacuateImageSlot(slot: int32): void {
   }
 }
 
-// every dirty card of the image: cleared, then every object that intersects it has its fields evacuated (which marks the
-// cards that still point into the heap again)
+// Visit each object intersecting dirty cards once. A large object (the feedback vector) can span many cards.
+// Its evacuation may already have marked a later card again. Keep that mark conservatively and scan only
+// the remaining objects on that card.
 macro ScanDirtyCards(): void {
   const n: int32 = CardCount();
   let i: int32 = 0;
+  let scannedEnd: int32 = 0;
   while (i < n) {
     if (LoadByte(CardTable() + i) != 0) {
-      StoreByte(CardTable() + i, 0);
       const end: int32 = ImageStart() + ((i + 1) << 9);
       let o: int32 = LoadInt32(FirstObjectTable() + (i << 2));
+      if (o < scannedEnd) {
+        o = scannedEnd;
+      } else {
+        StoreByte(CardTable() + i, 0);
+      }
       while (o < end && o < ImageEnd()) {
         const size: int32 = HeapObjectSize(o);
         EvacuateImageObjectFields(o);
         o = o + size;
       }
+      scannedEnd = o;
     }
     i = i + 1;
   }

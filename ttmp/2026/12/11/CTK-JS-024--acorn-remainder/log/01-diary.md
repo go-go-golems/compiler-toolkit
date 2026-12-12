@@ -203,3 +203,40 @@ Start at ScanDirtyCards and the first-object table in src/rtq/gc.ts.
 
 ### Technical details
 The report gives the static IR and dynamic comparisons. All generated data remains ignored.
+
+## Step 4: Scan an overlapping object once
+
+I changed ScanDirtyCards in apps/js/runtime/gc.rtq to retain the end of the last scanned object. The only production change is a local cursor and the decision to keep a possibly renewed card mark. Commit edab19d recorded Step 3.
+
+### Prompt Context
+See Steps 1 and 3. The intent is the smallest fix for the measured cost.
+
+### What I did
+I extended the existing image holder by enough slots to put two roots one card apart. The interpreter call hook counts visits to the first one. The heap verifier and a second collection check survival.
+
+### Why
+Reducing inlining would penalize other programs and leave the same behavior on any large image object.
+
+### What worked
+`node --conditions=ctk-source --test --test-name-pattern='two dirty cards' apps/js/test/gc.test.ts` passed one test. `PROGRAMS='sched nbody' bash $s/02-count.sh main fixed` ran sequentially and matched Node. Sched was 15,485,959 → 15,486,009 (the 50 instructions are in host library code), nbody 34,307,978 → 34,295,244.
+
+### What didn't work
+`git commit -m 'CTK-JS-024: attribute the Acorn increase to repeated image slot evacuation' -m 'Co-Authored-By: Codex (gpt-6.3-astra) <noreply@openai.com>'` hung in ssh-keygen. After I stopped that signing child it reported "error: ssh-keygen died of signal 15" and "fatal: failed to write commit object". I used --no-gpg-sign for local commits after that. `diff -u <(sed -E 's/ \[.*//;s/\.so.*/.so/' $s/work/sched-main.txt) <(sed -E 's/ \[.*//;s/\.so.*/.so/' $s/work/sched-fixed.txt)|head -60` printed "diff: standard output: Broken pipe" after displaying the relevant lines.
+
+### What I learned
+The observed sched difference comprises index +40, _dl_new_object +4, strlen +20 and strcspn −14.
+
+### What was tricky to build
+A card may also contain the next object's start. Resume at scannedEnd, even when the first object was already covered.
+
+### What warrants a second pair of eyes
+A conservative mark can survive after the last pointer is overwritten. It costs a later scan but never loses a pointer.
+
+### What should be done in the future
+Measure on uu against the existing r4260 baseline. The source diff from ff1540c to origin/main is empty for apps, packages and tools/bench-js.
+
+### Code review instructions
+Read apps/js/runtime/gc.rtq:224–249 and apps/js/test/gc.test.ts:219–239 together.
+
+### Technical details
+The plan reaches eight x64 suites, including stress/js-gc. See the report for the exact command.

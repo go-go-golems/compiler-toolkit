@@ -34,6 +34,8 @@ Growth is rare: picomatch allocates 52,134 stacks for 48,132 matches (48,132 wit
 
 The literal compiler would still save 2.23 billion instructions (21.5%) on semver on top of this. 1.40 billion of that is RegExpCompile no longer compiling the same literal at each evaluation. Compiling each literal's word program once would reach that part for every pattern, where the slice only accepts a single character class with optional + and anchors, adds about 105 ms to each build that has such a literal, and tests each raw match against every compiled literal in turn. That is the suggested next step.
 
+**Timing of the shipped change on uu (r4562, `sources/timing/js025-stack.*`, ours-pgo, 3 rounds; main from CTK-JS-018's separate run):** semver-many 9.393 s to 4.820 s (−48.7%, rounds 4.80 to 5.44 s, 12.8 to 7.0 times Node), picomatch-many 10.591 s to 5.460 s (−48.4%, 21.2 to 11.0 times Node). CTK-JS-024's collector fix is not in this branch, and part of the two savings overlaps.
+
 Timing of the removed slice on uu (r4548, `sources/timing/`, ours-pgo, 3 rounds; main from CTK-JS-018's separate run): semver-many 9.393 s to 6.695 s, picomatch-many 10.591 s to 10.511 s.
 
 The sections below describe the slice as it was evaluated.

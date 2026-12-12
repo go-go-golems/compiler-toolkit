@@ -6,12 +6,14 @@
 #   stores    lowerKeyedStore's doubles argument `true` at every site                  (ns 13)
 #   keyed     lowerKeyedLoad's too                                                     (ns 1; nbody 858)
 #   fused     + storedAt with store_field and store_transition                         (nbody 0)
+# (the .ts script is copied into the tree's apps/js for the run: it imports the compiler from where it lies)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$1 out=$2
 ns=$out/after/js/navier-stokes-N30-SEED49734321 nsp=$out/after/js/navier-stokes-N2-SEED49734321.profile.json
 nb=$out/after/js/nbody-3000000 nbp=$out/after/js/nbody-2000.profile.json
-build() { (cd "$tree/apps/js" && node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8000 "$here/01-gcwasm.ts" "$@"); }
+cp "$here/01-gcwasm.ts" "$tree/apps/js/gcwasm.tmp.ts"; trap 'rm -f "$tree/apps/js/gcwasm.tmp.ts"' EXIT
+build() { (cd "$tree/apps/js" && node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8000 gcwasm.tmp.ts "$@"); }
 build "$ns.listing" "$ns.js" "$nsp" "$out/ns-noelim.wasm" '{"eliminateLoads":false}'
 build "$nb.listing" "$nb.js" "$nbp" "$out/nb-noelim.wasm" '{"eliminateLoads":false}'
 w=$tree/apps/js/src/whole.ts

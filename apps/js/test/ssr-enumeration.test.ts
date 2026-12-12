@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
+import { HOT } from '../src/narrow.ts';
 import { compileSource, compileWhole, recordProfile, runWhole, translate } from '../src/index.ts';
 
 test('SSR enumeration preserves order, shadowing, mutation and getter effects', () => {
@@ -184,8 +185,12 @@ test('profiled iterations resume with the original keys and the current field co
       }
       return result;
     }
-    var a = { first: 1.5, second: 2, last: 3 };
-    console.log(visit(a), reads);
+    var text;
+    for (var n = 0; n < ${HOT}; n++) {
+      var a = { first: 1.5, second: 2, last: 3 };
+      text = visit(a);
+    }
+    console.log(text, reads);
   `;
   const input = compileSource(source);
   assert.deepEqual(input.refused, []);
@@ -195,7 +200,7 @@ test('profiled iterations resume with the original keys and the current field co
   const p = compileWhole(translate(input.program).module, { profile, ssrExperiments: ['iteration'] });
   assert.deepEqual([...p.rejected], []);
   assert.ok(p.names.includes('IterationNext'));
-  assert.ok(p.names.includes('IterationLoadData'));
+  assert.ok(p.tjs.fns.some(f => f.values().some(v => String(v.kind) === 'iteration_load' && v.attrs.bail)));
   const result = runWhole(p, 'native');
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));

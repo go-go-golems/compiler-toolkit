@@ -483,3 +483,51 @@ Inspect snapshotUsers in iteration.ts, IterationNext and OwnEnumerationKeys in k
 ### Technical details
 
 A normal key array uses the original ForInNext. A dense map uses the same PresentKey on a changed receiver. Both lengths are tagged small integers.
+
+## Step 10 — Share a descriptor proof across safe control flow
+
+After `a5966c4` I separated the ownership proof from the JavaScript boolean. A successful checked descriptor can feed LoadField directly. The slow arm carries a hole even when the actual call returns true.
+
+### Prompt Context
+
+See Step 5 for the implementation request. This step continues CTK-JS-042.
+
+### What I did
+
+Added explicit proof operands and made the miss continuation part of iteration_load. Removed the two redundant RTQ read wrappers. The frontend uses maps.ts to check intervening effects and walks only single-predecessor paths, stopping at joins, implicit resumes and calls. Added sharing and clobber tests.
+
+### Why
+
+The ownership check already established the descriptor. A successful JavaScript call might have modified it. Separating the proof from the result is what makes reuse safe.
+
+### What worked
+
+`batch bash "$T/scripts/07-iteration.sh" shared` matched Node and counted 275,305,212 instructions. At @66 and @107, 13,542 and 10,824 calls respectively now go straight to LoadField. The updated map-effects tests and scoped tsc passed. The strengthened profile test passed on the hot fixture.
+
+### What didn't work
+
+The first `--test-name-pattern 'profiled iterations|evaluated method'` run failed at `ssr-enumeration.test.ts:198` on `assert.ok(p.tjs.fns.some(f => f.values().some(v => String(v.kind) === 'iteration_load' && v.attrs.bail)))`. A probe `batch env … node --conditions=ctk-source "$T/scripts/work/probe.ts"` found a keyed_load with no bail attribute. Training had only two key reads. I used HOT from narrow.ts to make training reach the existing speculation threshold. An optional sed edit of that scratch probe failed with `sed: -e expression #1, char 57: unterminated `s' command` when the shell interpreted a backtick. The source test had already been edited correctly and I reran it directly.
+
+### What I learned
+
+The previous check for a helper symbol could pass on a returning read alone. The new test inspects the actual TJS operation. The 2,413,976 instruction decrease includes both guard reuse and the change from wrappers to direct lowering.
+
+### What was tricky to build
+
+An unmodified snapshot cannot certify that a Double field has kept its representation over a store. The proof only crosses neutral operations and boolean or strict tests. The control-flow walker also stops at implicit resume targets, a conservative refinement after the measurement.
+
+### What warrants a second pair of eyes
+
+Inspect the miss case when a replacement method mutates the object and returns true. Confirm that the original arguments are still used.
+
+### What should be done in the future
+
+Specialize the layout check using the original dense snapshot and compare it against this build. Isolate the effect of sharing on the final lowering.
+
+### Code review instructions
+
+Read availableField, preservesFieldLayout and the proof and load arms in whole.ts. Inspect the false-positive test from Step 9 using the new TJS assertion.
+
+### Technical details
+
+The training profile at slot 11 of pushStartGenericElement records m190, m191, m192 and m193 with counts 538, 300, 300 and 4. createElement slot 11 is megamorphic. No single profiled map is representative at both sites.

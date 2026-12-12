@@ -121,6 +121,14 @@ export function allowsReturningCall(v: V): boolean {
   return effectOf(v) === 'kill';
 }
 
+/** A cached field descriptor (including representation) cannot survive a
+ * store, transition or arbitrary JS. Truth testing and strict equality are
+ * effectful in the interpreter but cannot change a JavaScript property. */
+export function preservesFieldLayout(v: V): boolean {
+  return effectOf(v) === 'neutral' || v.kind === 'generic_to_boolean' ||
+    (v.kind === 'generic_compare' && v.attrs.operator === 'strict_eq');
+}
+
 /** the kind of change an op makes to the state */
 function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special' {
   const k = v.kind;

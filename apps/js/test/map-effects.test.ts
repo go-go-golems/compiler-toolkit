@@ -43,9 +43,9 @@ for (const path of ['direct', 'bail', 'getter', 'append'] as const) {
     const ops = f.values() as AnyValue[];
     assert.equal(ops.filter(v => v.kind === 'load_field').length, reuse ? 1 : 2);
     const loads = ops.filter(v => v.kind === 'iteration_load');
-    assert.equal(loads.length, +(path === 'bail'));
+    assert.equal(loads.length, +(path === 'bail' || path === 'getter'));
     if (path === 'bail') assert.equal(loads[0].arg(3), ops.find(v => v.kind === 'bailout_state'));
-    assert.equal(ops.filter(v => v.attrs.builtin === 'SSRGetEnumerated').length, +(path === 'getter'));
+    if (path === 'getter') assert.equal(loads[0].attrs.bail, 0);
     tjs.apply(tk.std.verifySSA);
   });
 }
@@ -66,13 +66,13 @@ test('iteration keeps a single snapshot and projects only same-receiver reads at
   });
   assert.equal(selectIteration(tjs), 1);
   tjs.apply(tk.std.verifySSA);
-  const ops = (f.values() as AnyValue[]).filter(v => v.kind === 'runtime_call');
-  assert.deepEqual(ops.map(v => v.attrs.builtin), [
-    'SSREnumerate', 'IterationLength', 'IterationNext', 'SSRGetEnumerated', 'JSGetKeyed', 'SSRGetEnumerated',
+  const ops = (f.values() as AnyValue[]).filter(v => v.kind === 'iteration_load' || (v.kind === 'runtime_call' && v.attrs.builtin !== 'IterationField'));
+  assert.deepEqual(ops.map(v => v.attrs.builtin ?? v.kind), [
+    'SSREnumerate', 'IterationLength', 'IterationNext', 'iteration_load', 'JSGetKeyed', 'iteration_load',
   ]);
   for (const index of [3, 5]) {
     assert.equal(ops[index].arg(1), ops[2]);
-    assert.equal(ops[index].arg(2), f.params[2]);
+    assert.equal(ops[index].arg(2).arg(2), f.params[2]);
     assert.equal(ops[index].loc?.where, 'attributes@' + (index - 2));
   }
 });
@@ -92,3 +92,30 @@ test('an escaping snapshot stays an array even through a block argument', () => 
   assert.ok((f.values() as AnyValue[]).some(v => v.attrs.builtin === 'ForInEnumerate'));
   tjs.apply(tk.std.verifySSA);
 });
+
+for (const mutates of [false, true]) {
+  test('descriptor proof across an ownership branch, intervening call = ' + mutates, () => {
+    const tjs = Tjs.module();
+    const f = tjs.fn('branch', ['o', 'i', 'fn'], (b0, o, i, fn) => {
+      const b = b0 as AnyBuilder;
+      const list = b.runtime_call(o, { builtin: 'ForInEnumerate' });
+      const key = b.runtime_call(o, i, list, { builtin: 'ForInNext' });
+      const method = b.named_load(fn, { key: 'call', entries: 1, inline: 1, kinds: 2, length: '' });
+      const ok = b.call_js(method, fn, o, key);
+      const read = b.block('read'), end = b.block('end');
+      b.br(b.generic_to_boolean(ok), read.to(), end.to());
+      b.at(read);
+      if (mutates) b.call_js(fn, o);
+      b.ret(b.runtime_call(o, key, { builtin: 'JSGetKeyed' }));
+      b.at(end).ret(o);
+    });
+    selectIteration(tjs);
+    tjs.apply(tk.std.verifySSA);
+    const ops = f.values() as AnyValue[];
+    const proof = ops.find(v => v.kind === 'iteration_guard')!;
+    const load = ops.find(v => v.kind === 'iteration_load')!;
+    assert.equal(ops.find(v => v.kind === 'guarded_own_call')!.arg(4), proof);
+    if (mutates) assert.equal(load.arg(2).attrs.builtin, 'IterationField');
+    else assert.equal(load.arg(2), proof);
+  });
+}

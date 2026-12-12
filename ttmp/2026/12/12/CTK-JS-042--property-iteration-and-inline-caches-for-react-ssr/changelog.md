@@ -35,3 +35,7 @@ dede324 unified iteration selection. Guarded ownership removed 4,866,694 instruc
 ## 2026-12-12
 
 a5c4646 delivered terminal position forwarding. The new saved-map snapshot avoided 18,396 receiver arrays in the six-render run.
+
+## 2026-12-12
+
+a5966c4 introduced dense map snapshots. Sharing validated descriptor details across safe paths enabled direct LoadField calls.

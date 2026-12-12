@@ -1789,15 +1789,23 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const name = v.attrs.builtin as string;
         if (m.sig(name).results[0] !== m.tagged) throw new Error(`${f.name}: runtime_call ${name} does not give a tagged value`);
         r = builtin(name, ...(v.args as V[]).map(of));
-      } else if (k === 'guarded_own_call') {
-        // Preserve the evaluated method (it can come from a getter) and
-        // branch at the invocation, after all arguments have been computed.
-        const slow = rt.label('ordinary_call');
-        const done = rt.label('own', [m.tagged]);
+      } else if (k === 'iteration_guard') {
+        // A slow call can return true and mutate the receiver. Keep the
+        // descriptor proof separate from the observed JavaScript result.
+        const slow = rt.label('no_field');
+        const done = rt.label('descriptor', [m.tagged]);
         rt.markCold(slow);
         rt.branchOut(rt.compareTagged('ne', a(0), rt.taggedConst(w.ic.functionOf('FunctionPrototypeCall'))), slow);
         rt.branchOut(rt.compareTagged('ne', a(1), rt.taggedConst(w.ic.functionOf('ObjectPrototypeHasOwnProperty'))), slow);
-        rt.branchOut(eq(builtin('IterationField', a(2), a(3), a(4)), rt.root('the_hole')), slow);
+        rt.goto(done, builtin('IterationField', a(2), a(3), a(4)));
+        rt.bind(slow);
+        rt.goto(done, rt.root('the_hole'));
+        r = rt.bind(done)[0];
+      } else if (k === 'guarded_own_call') {
+        const slow = rt.label('ordinary_call');
+        const done = rt.label('own', [m.tagged]);
+        rt.markCold(slow);
+        rt.branchOut(eq(a(4), rt.root('the_hole')), slow);
         rt.goto(done, rt.oddball('true'));
         rt.bind(slow);
         const c = rt.callJS(a(0), a(1), [a(2), a(3)]);
@@ -2045,8 +2053,22 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         // string and an integer index (a cons string to flatten, an index out of bounds) runs no JavaScript: called
         r = v.attrs.bail ? lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => bailOut(v.args[3] as V, rt.oddball('undefined')), callBuiltin) : lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, callBuiltin);
       } else if (k === 'iteration_load') {
-        r = builtin('IterationLoadData', a(0), a(1), a(2));
-        bailIf(eq(r, rt.root('the_hole')), v.arg(3));
+        const state = keyedBailout(v);
+        const miss = eq(a(2), rt.root('the_hole'));
+        const load = () => builtin('LoadField', a(0), rt.smiUntag(a(2)));
+        if (state) {
+          bailIf(miss, state);
+          r = load();
+        } else {
+          const slow = rt.label('keyed');
+          const done = rt.label('property', [m.tagged]);
+          rt.markCold(slow);
+          rt.branchOut(miss, slow);
+          rt.goto(done, load());
+          rt.bind(slow);
+          rt.goto(done, builtin('JSGetKeyed', a(0), a(1)));
+          r = rt.bind(done)[0];
+        }
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));

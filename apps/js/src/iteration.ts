@@ -1,8 +1,8 @@
 // A dependency graph per for-in snapshot. TJS retains the control flow, effects,
 // exceptions and resume points. Project edits only at their original operations.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyValue, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
-import { allowsReturningCall, keyedBailout } from './maps.ts';
+import type { AnyValue, Block, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
+import { allowsReturningCall, keyedBailout, preservesFieldLayout } from './maps.ts';
 import type { TjsIR } from './tjs.ts';
 
 type V = AnyValue;
@@ -61,7 +61,29 @@ function snapshotUsers(list: V): Set<V> | undefined {
   return users;
 }
 
-function selectSnapshot(list: V, migrate: Set<V>): number {
+// Find a dominating check on a straight-line path, including single-entry
+// successors of branches. Never reuse a successful boolean as evidence. The
+// field operand itself is the hole whenever the slow call may have executed.
+function availableField(site: V, resumes: Set<string>): V | undefined {
+  let block = site.block as Block<any>;
+  const seen = new Set<Block<any>>();
+  while (!seen.has(block)) {
+    seen.add(block);
+    const ops = block.values() as V[];
+    const end = block === site.block ? ops.indexOf(site) : ops.length;
+    for (let i = end - 1; i >= 0; i--) {
+      const v = ops[i];
+      if (v.kind === 'guarded_own_call' && v.arg(2) === site.arg(0) && v.arg(3) === site.arg(1)) return v.arg(4);
+      if (!preservesFieldLayout(v)) return;
+    }
+    // Resume edges are implicit, so a single explicit predecessor alone
+    // cannot establish dominance at a generic entry.
+    if (block.preds.length !== 1 || resumes.has(block.name)) return;
+    block = block.preds[0];
+  }
+}
+
+function selectSnapshot(list: V, migrate: Set<V>, resumes: Set<string>): number {
   const users = call(list, 'ForInEnumerate') && allowsReturningCall(list) ? snapshotUsers(list) : undefined;
   const own = !!users;
   // A resume block can receive a list as an argument. It can still use a
@@ -119,6 +141,7 @@ function selectSnapshot(list: V, migrate: Set<V>): number {
   const ops = graph.values();
   const original = new Map<V, V>(graph.params.map((p, i) => [p, params[i]]));
   const edits: (() => void)[] = [];
+  const reads: { site: V; position: V; state?: V }[] = [];
   const ret = ops[anchors.length];
   if (ops.length !== anchors.length + 1 || ret.kind !== 'ret') throw new Error('invalid iteration region');
   for (const [i, site] of anchors.entries()) {
@@ -137,7 +160,8 @@ function selectSnapshot(list: V, migrate: Set<V>): number {
         throw new Error('invalid iteration ownership proof');
       edits.push(() => site.replaceWith(b => {
         if (site.loc) b.loc(site.loc.where, site.loc.text);
-        return b.guarded_own_call(...site.args, position);
+        const field = b.iteration_guard(...site.args, position);
+        return b.guarded_own_call(...site.args, field);
       }));
     } else if (read(site) && r === site.arg(0) && k === site.arg(1)) {
       if (op.kind === 'read') continue;
@@ -145,29 +169,36 @@ function selectSnapshot(list: V, migrate: Set<V>): number {
         throw new Error('invalid iteration index');
       const state = keyedBailout(site);
       if (!state && !allowsReturningCall(site)) continue;
-      edits.push(() => site.replaceWith(b => {
-        if (site.loc) b.loc(site.loc.where, site.loc.text);
-        if (state) return b.iteration_load(site.arg(0), k, p, state);
-        return b.runtime_call(site.arg(0), k, p, { builtin: 'SSRGetEnumerated' });
-      }));
+      reads.push({ site, position: p, state });
     } else throw new Error('invalid iteration projection at ' + site.ref);
   }
   if (original.get(ret.arg(0)) !== list) throw new Error('invalid iteration snapshot');
   if (users) for (const user of users) migrate.add(user);
   for (const edit of edits) edit();
-  return edits.length;
+  // Calls have been projected. Now inspect the actual TJS paths to reads.
+  for (const { site, position, state } of reads) {
+    const shared = availableField(site, resumes);
+    site.replaceWith(b => {
+      if (site.loc) b.loc(site.loc.where, site.loc.text);
+      const field = shared ?? b.runtime_call(site.arg(0), site.arg(1), position, { builtin: 'IterationField' });
+      return b.iteration_load(site.arg(0), site.arg(1), field, ...(state ? [state] : []), { bail: state ? 1 : 0 });
+    });
+  }
+  return edits.length + reads.length;
 }
 
 export function selectIteration(tjs: ModuleOf<TjsIR>): number {
   let selected = 0;
   for (const f of tjs.fns) {
     const lists = new Set<V>();
+    const resumes = new Set<string>();
     for (const v of f.values() as V[]) {
+      if (v.kind === 'bailout_state') resumes.add(v.attrs.to);
       if (call(v, 'ForInEnumerate')) lists.add(v);
       if (call(v, 'ForInNext')) lists.add(v.arg(2));
     }
     const migrate = new Set<V>();
-    for (const list of lists) if (selectSnapshot(list, migrate)) selected++;
+    for (const list of lists) if (selectSnapshot(list, migrate, resumes)) selected++;
     // Multiple producers can reach the same consumer through a join.
     for (const v of migrate) v.setAttr('builtin', call(v, 'ForInLength') ? 'IterationLength' : 'IterationNext');
   }

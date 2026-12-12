@@ -16,19 +16,3 @@ builtin IterationField(receiver: Object, key: Object, position: Object): Object 
   }
   return TheHoleConstant();
 }
-
-builtin IterationLoadData(receiver: Object, key: Object, position: Object): Object {
-  const field: Object = IterationField(receiver, key, position);
-  if (Is<Smi>(field)) {
-    return LoadField(UnsafeCast<JSObject>(receiver), SmiUntag(UnsafeCast<Smi>(field)));
-  }
-  return TheHoleConstant();
-}
-
-transitioning builtin SSRGetEnumerated(receiver: Object, key: Object, position: Object): Object {
-  const value: Object = IterationLoadData(receiver, key, position);
-  if (value != TheHoleConstant()) {
-    return value;
-  }
-  return JSGetKeyed(receiver, key);
-}

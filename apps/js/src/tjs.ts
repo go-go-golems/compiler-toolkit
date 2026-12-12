@@ -281,10 +281,12 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('runtime_call', { args: '*', attrs: { builtin: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `runtime_call ${v.attrs.builtin} ${show(v)}` });
   // a call of any value: (callee, receiver, arguments…), through CallFunction and the function table
   ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
-  // (method, function, object, key, position). Only object and key are JS arguments.
+  // A field proof is tagged descriptor details on a guarded hit, the hole on a miss.
+  ir.op('iteration_guard', { args: 5, effect: 'read', rep: 'tagged', eval: notEvaluable });
+  // (method, function, object, key, proof). Only object and key are JS arguments.
   ir.op('guarded_own_call', { args: 5, effect: 'call', rep: 'tagged', eval: notEvaluable });
-  // (object, key, position, bailout state). No getter may return to this path.
-  ir.op('iteration_load', { args: 4, effect: 'deopt', rep: 'tagged', eval: notEvaluable });
+  // (object, key, proof, optional bailout state). A terminal miss cannot return.
+  ir.op('iteration_load', { args: '*', attrs: { bail: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // new: (constructor, new.target, arguments…)
   ir.op('construct_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   ir.op('create_closure', { args: 1, attrs: { target: 'str' }, effect: 'write', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `create_closure ${v.attrs.target} ${show(v)}` });

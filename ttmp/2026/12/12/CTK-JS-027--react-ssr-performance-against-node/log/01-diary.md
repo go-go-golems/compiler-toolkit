@@ -177,3 +177,65 @@ Read ForInEnumerate at apps/js/runtime/keys.rtq:187 beside the fixture in 66d16e
 ### Technical details
 
 OwnPropertyKeys already passes the enumerable flag to SortedDictionaryEntries before sorting and checks DontEnum in the fast descriptor loop. This saves temporary entries upstream while leaving the final attribute test in place.
+
+## Step 7 — Measure the production runtime on uu
+
+I timed only React SSR against Node for three rounds. The shared enumeration change at d7af2a9 reduced median elapsed time by 18.51% relative to r4695.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> measure benchmark
+
+> what's the SSR runtime though, is this an optmization in the compiler itself? what is react SSR specific?
+
+**Assistant interpretation** Measure the wall time and distinguish the benchmark from the compiler runtime.
+
+**Inferred user intent** Understand how much of the instruction saving reaches an application and which programs can benefit.
+
+**Commit (code)** `d7af2a9` — CTK-JS-027: filter non-enumerable for-in keys on the last prototype holder
+
+### What I did
+
+With N set to the ticket directory, ran the following once.
+
+~~~sh
+batch env OUT="$(realpath "$N")/sources/timing" tools/bench-js/uu.sh js027-forin --workloads react-ssr --builds node,ours-pgo --rounds 3
+~~~
+
+### Why
+
+This matches the React portion of r4695. Node in the new run supplies a contemporaneous reference.
+
+### What worked
+
+Request r4699 passed both items. Every checksum matched. Node took 343.81 ms versus 343.79 ms previously. Native PGO fell from 2,012.15 to 1,639.68 ms.
+
+### What didn't work
+
+No failed runs. The harness flagged the separate native startup row for spread. Neither React row was flagged.
+
+### What I learned
+
+The measured ratio fell from 5.85 to 4.77. The compiler supplies ForInEnumerate to compiled JavaScript generally. React supplies the repeated property loops in this benchmark.
+
+### What was tricky to build
+
+The benchmark times a process containing 200 renders. Dividing by 200 gives an amortized cost including startup, not an individual request latency.
+
+### What warrants a second pair of eyes
+
+The baseline comes from a separate request on the same host. The earlier 20.94% figure counts instructions for six renders.
+
+### What should be done in the future
+
+No additional measurement needed for this change.
+
+### Code review instructions
+
+Compare sources/timing/js027-forin.csv rows 4–5 with CTK-JS-023 sources/timing/js023-map-checks.csv rows 6–7.
+
+### Technical details
+
+Job j4701 ran on uu with Node 22.23.5. Native process times ranged from 1,637.50 to 1,641.91 ms. Compilation was outside the timed process.

@@ -32,7 +32,7 @@ WhenToUse: ""
 
 ## The first change to make
 
-The JavaScript compiler in this repository builds a native program ahead of time. On the same product page that program takes **5.85 times as long as Node**. The strongest measured opportunity is in the runtime routine that lists property names for JavaScript's `for…in` loop.
+The JavaScript compiler in this repository builds a native program ahead of time. On the same product page that program originally took **5.85 times as long as Node**. After the filter change it takes **4.77 times as long**. The strongest measured opportunity is in the runtime routine that lists property names for JavaScript's `for…in` loop.
 
 JavaScript can look up a missing property on another object, its **prototype**. Following those links until null gives the prototype chain. An **enumerable** property is eligible to appear in the loop. A hidden property can still prevent a deeper property with the same name from appearing. This is called shadowing.
 
@@ -60,6 +60,8 @@ The baseline is timing request r4695 on uu, an AMD Ryzen 9 3950X, at compiler co
 PGO means profile-guided optimization. Our native compiler uses observations from a separate training run. Its build took 32.93 seconds outside the timed process. Node's V8 engine observes and optimizes while running. The ratio of process medians is **5.8528**. The benchmark's separate startup-adjusted calculation gives **6.48**. Startup is cheaper for our native program, so it cannot explain the gap.
 
 Read `tools/bench-js/js.ts:106,197,347,416` for sizes, training, build and execution. In the sibling ticket `ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn`, hereafter **023**, see `sources/timing/js023-map-checks.csv:6–7` and the matching Markdown report. Other `sources/` paths in this guide are relative to CTK-JS-027.
+
+Timing request r4699 measured the production change at `d7af2a9` on uu using the same three-round protocol. Native PGO fell to **1,639.68 ms** (1,637.50–1,641.91 ms), an **18.51%** reduction in elapsed time. Node measured **343.81 ms** (341.96–349.51 ms). All outputs matched. The change applies to JavaScript for-in enumeration in the shared runtime. Only the workload uses React. See the [timing report](../sources/timing/js027-forin.md) and [CSV](../sources/timing/js027-forin.csv).
 
 ### Three kinds of evidence
 

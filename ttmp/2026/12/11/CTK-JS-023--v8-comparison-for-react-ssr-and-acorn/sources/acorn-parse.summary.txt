@@ -20,3 +20,15 @@ tjs Counter({'jump': 11, 'bailout_state': 8, 'named_load': 5, 'load_field': 4, '
 visit 24 selected sites, 24 with CTK ops, 0 graphs
 V8 Counter({None: 24})
 tjs Counter({'runtime_call': 12, 'catch_branch': 8, 'string_constant': 4, 'named_load': 4, 'call_js': 3, 'jump': 2, 'oddball_constant': 2, 'call_direct': 2, 'int32_constant': 1, 'int32_to_tagged': 1, 'generic_binary': 1, 'generic_compare': 1, 'generic_unary': 1})
+Total Ir 27521961476.0
+EvacuateImageSlot CollectGarbage EvacuateSlot 11579302931.0
+ForInEnumerate OwnPropertyKeys SortedDictionaryEntries ForInNext 213169013.0
+StringAdd Flatten SubString StringCharCodeAt 227570528.0
+GenericStrictEqual StringEqual 420809404.0
+CallFunction Construct 361281101.0
+AllocateWords AllocateJSArray AllocateJSObjectFromMap 719380896.0
+AddElement FastElementStore GrowFastElements 181706554.0
+GetProperty UpdateLoadIC LoadICMiss JSGetKeyed JSSetKeyed 709996779.0
+RegExpMatchAt 1344169113.0
+JS by entry suffix [('#direct', 3877020655.0), ('#call', 93055513.0)]
+Most frequent callees [('EvacuateImageSlot', 403137763.0), ('EvacuateSlot', 20363647.0), ('StringHashField', 13958975.0), ('CallFunction', 11653880.0), ('ToBoolean', 10884197.0), ('GenericStrictEqual', 8863938.0), ('DictionaryFind', 7799772.0), ('FillMapCell', 6151900.0), ('IndexOfKey', 6137356.0), ('GetProperty', 4041969.0), ('OwnRawValue', 3762051.0), ('PropertyValue', 3706944.0), ('FunctionContext', 2853815.0), ('StringEqual', 2718289.0), ('__memcpy_avx_unaligned_erms', 2560402.0), ('ctkw_memory_copy', 2560397.0), ('0x0000000004843400', 2560397.0), ('LoadField', 2526148.0), ('GenericLessThan', 2187712.0), ('pp.fullCharCodeAtPos#call', 1324832.0), ('pp.fullCharCodeAtPos#direct', 1324832.0), ('pp.fullCharCodeAt#call', 1324832.0), ('pp.fullCharCodeAt#direct', 1324832.0), ('StoreFieldWord', 1140314.0), ('GenericAdd', 1120157.0), ('FastElementStore', 1052406.0), ('AddElement', 1052337.0), ('SetProperty', 1010895.0), ('Flatten', 972696.0), ('isIdentifierChar#direct', 970480.0)]

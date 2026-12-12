@@ -1,0 +1,11 @@
+--- a/quickjs.c
++++ b/quickjs.c
+@@ -46,6 +46,8 @@
+ #include "libregexp.h"
+ #include "libunicode.h"
+ #include "dtoa.h"
++/* ctk-qjs (apps/qjs): the specialization annotations; empty unless CTK_QJS_SPECIALIZE */
++#include "ctk-qjs.h"
+ 
+ #define OPTIMIZE         1
+ #define SHORT_OPCODES    1

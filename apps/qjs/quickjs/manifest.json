@@ -1,0 +1,61 @@
+{
+ "name": "quickjs",
+ "rung": 8,
+ "title": "QuickJS, as apps/qjs builds it",
+ "version": "2026-06-04",
+ "licence": "MIT",
+ "homepage": "https://bellard.org/quickjs/",
+ "archives": [
+  {
+   "url": "https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz",
+   "sha256": "b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a"
+  }
+ ],
+ "root": "quickjs-2026-06-04",
+ "patches": [
+  "ours:ctk-qjs.patch"
+ ],
+ "include": [
+  ".",
+  "ours:../c",
+  "ctk-c:realworld/quickjs/wasi"
+ ],
+ "defines": {
+  "_GNU_SOURCE": "1",
+  "CONFIG_VERSION": "\"2026-06-04\""
+ },
+ "flags": [
+  "-fwrapv"
+ ],
+ "programs": [
+  {
+   "name": "qjs",
+   "sources": [
+    "ours:quickjs-qjs.c",
+    "libregexp.c",
+    "libunicode.c",
+    "cutils.c",
+    "dtoa.c",
+    "ctk-c:realworld/quickjs/quickjs-libc-wasi.c",
+    "ctk-c:realworld/wasi/missing.c",
+    "ours:../c/qjs-main.c"
+   ],
+   "stackSize": 2097152,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "hello.js"
+     ],
+     "check": {
+      "exit": 0
+     }
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "apps/qjs reads this manifest with apps/c's loadProject and fetchProject (the archive, its sha256, the patch) and builds the program itself (src/build.ts): a source or include path `ctk-c:P` is P in apps/c's package (its QuickJS port to WASI: quickjs-libc-wasi.c and wasi/, shared with apps/c/realworld/quickjs), resolved through the package. The run is there because loadProject requires one; the harness of apps/c never runs this manifest.",
+  "The configuration is apps/c/realworld/quickjs's: quickjs-qjs.c defines __EMSCRIPTEN__ and CONFIG_STACK_CHECK before including quickjs.c (the interpreter loop is a switch; no Atomics), quickjs-libc.c through apps/c's quickjs-libc-wasi.c, -fwrapv, 2 MiB of shadow stack. qjs.c is replaced by c/qjs-main.c (the modes: run, --compile, --run-bytecode, --dump)."
+ ]
+}

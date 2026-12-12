@@ -81,12 +81,26 @@ export function fetchTest262(opts: { offline?: boolean; log?: (s: string) => voi
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
   const git = (...a: string[]): void => void execFileSync('git', ['-C', tmp, '-c', 'advice.detachedHead=false', ...a], { stdio: ['ignore', 'ignore', 'inherit'] });
+  // the network steps again on a failure (GitHub ends a transfer now and then: `curl 92 … early EOF`, gate r4306);
+  // git keeps what it has, so a retry continues
+  const retried = (...a: string[]): void => {
+    for (let i = 1; ; i++) {
+      try {
+        return git(...a);
+      } catch (e) {
+        if (i === 5) throw e;
+        opts.log?.(`git ${a[0]} failed (try ${i} of 5), again in ${5 * i} s`);
+        execFileSync('sleep', [String(5 * i)]);
+      }
+    }
+  };
   try {
     git('init', '-q');
     git('remote', 'add', 'origin', REPO);
-    git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', TEST262_COMMIT);
+    retried('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', TEST262_COMMIT);
     git('sparse-checkout', 'set', '--no-cone', ...PARTS.map(p => (p.includes('.') || p === 'LICENSE' ? `/${p}` : `/${p}/`)));
-    git('checkout', '-q', 'FETCH_HEAD');
+    // the checkout fetches the blobs of the sparse paths
+    retried('checkout', '-q', 'FETCH_HEAD');
     rmSync(join(tmp, '.git'), { recursive: true, force: true });
     const got = contentDigest(tmp);
     if (got !== TEST262_SHA256) throw new Error(`test262 ${TEST262_COMMIT}: its files' digest is ${got}, ${TEST262_SHA256} is pinned`);

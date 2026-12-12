@@ -1,0 +1,2 @@
+copies 42 states 53792 failures [] 45187 ms
+facts { facts: 2, samples: 4154, failures: [] }

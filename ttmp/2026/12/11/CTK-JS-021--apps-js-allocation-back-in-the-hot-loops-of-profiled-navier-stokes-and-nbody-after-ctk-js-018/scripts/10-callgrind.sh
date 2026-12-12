@@ -2,6 +2,7 @@
 # 10-callgrind.sh OUT SIDE=TREE… — diary step 3: navier-stokes' profiled native build with function names
 # (02-native-named.ts) in each tree, then callgrind over the whole run and the top functions by name (03-cg-names.py).
 #   10-callgrind.sh $S before=../js-018i-base fix=.
+# (the .ts script is copied into the tree's apps/js for the run: it imports the compiler from where it lies)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 out=$1; shift
@@ -9,7 +10,9 @@ ns=$out/after/js/navier-stokes-N30-SEED49734321 nsp=$out/after/js/navier-stokes-
 for pair in "$@"; do
   side=${pair%%=*} tree=${pair#*=}
   mkdir -p "$out/n-$side"
-  (cd "$tree/apps/js" && node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8000 "$here/02-native-named.ts" "$ns.listing" "$ns.js" "$nsp" "$out/n-$side/ns.so")
+  cp "$here/02-native-named.ts" "$tree/apps/js/native-named.tmp.ts"
+  (cd "$tree/apps/js" && node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8000 native-named.tmp.ts "$ns.listing" "$ns.js" "$nsp" "$out/n-$side/ns.so")
+  rm "$tree/apps/js/native-named.tmp.ts"
   (cd "$out/n-$side" && valgrind --tool=callgrind --callgrind-out-file=cg.out ./native/ctkc-wasi ./ns.so program > cg.stdout 2> cg.stderr) &
 done
 wait

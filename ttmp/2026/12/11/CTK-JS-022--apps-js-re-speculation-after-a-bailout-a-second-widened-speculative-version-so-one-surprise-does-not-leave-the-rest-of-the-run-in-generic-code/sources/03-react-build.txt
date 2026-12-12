@@ -1,0 +1,5 @@
+build: js/startup 0: captured in 256 ms, compiled whole in 7037 ms (1 functions), compiled whole in 6046 ms (1 functions)
+train: js/react-ssr N2-R50-SEED54321: recorded in 3475 ms, 73 functions
+build: js/react-ssr N200-R200-SEED12345: captured in 968 ms, compiled whole with the profile of N2-R50-SEED54321 in 47502 ms (75 functions; profile: 71 of 75 functions profiled, 2 entries unused (stale or of another program)), compiled whole with the profile of N2-R50-SEED54321 without OSR versions in 43758 ms (75 functions; profile: 71 of 75 functions profiled, 2 entries unused (stale or of another program))
+react-ssr-N200-R200-SEED12345.pgo.native.compile.json {"ms":{"compileWhole":9626.7,"optimizeMid":8004.3,"legalize":909.9,"hoist":326.6,"vectorize":666.5,"unroll":597.5,"retdup":50.3,"branches":300,"select":6338.6,"emit":1373.9,"allocate":15700.5,"cc":1028.2},"bytes":2851824}
+react-ssr-N200-R200-SEED12345.pgo-no-osr.native.compile.json {"ms":{"compileWhole":6102.6,"optimizeMid":5743.9,"legalize":2226.1,"hoist":220,"vectorize":598.3,"unroll":508,"retdup":41.7,"branches":186.2,"select":4890.2,"emit":1418.9,"allocate":18540.1,"cc":1267.6},"bytes":2720576}

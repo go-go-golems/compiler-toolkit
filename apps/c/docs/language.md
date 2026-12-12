@@ -67,6 +67,10 @@ definition receives its arguments as the promoted types and uses them as the dec
   `clrsb`, `signbit`, `isinf`, `isnan`, `alloca`, `{add,sub,mul}_overflow` and their `_p` forms (through the
   library helper in `libc/overlay/src/overflow.c`), and `frame_address(0)` (the shadow stack pointer).
 - The library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`, …) call the library's function.
+- The specializer's annotations, which `<ctk/specialize.h>` names `ctk_specialize_on(x)`, `ctk_assume_constant(p, n)`
+  and `ctk_assume_private(p, n)` (empty under other compilers): `__builtin_ctk_specialize_on`,
+  `__builtin_ctk_assume_constant`, `__builtin_ctk_assume_private`. See "After the lowering" in
+  [internals.md](internals.md).
 
 ## The preprocessor
 

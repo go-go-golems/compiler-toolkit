@@ -116,6 +116,8 @@ export interface JsBuild {
   flags?: string[];
   /** compiled with the profile of a training run (CTK-JS-014) */
   profiled?: boolean;
+  /** false: compiled without OSR versions (apps/js's `osr: false`, CTK-JS-022: the A/B's before) */
+  osr?: false;
   /** compiled from the program's source by apps/js's own front end (CTK-JS-019), not from node's listing */
   front?: boolean;
   what: string;
@@ -130,10 +132,12 @@ export const JS_BUILDS: Record<string, JsBuild> = {
   ign: { runner: 'ign', what: 'the ign interpreter in node 22.23.5, at a smaller n' },
   'ours-pgo': { runner: 'native', profiled: true, what: 'ours, compiled with the profile of a training run at the workload\'s train size' },
   'ours-pgo-wasm': { runner: 'wasm', profiled: true, what: 'ours-wasm, compiled with the profile of a training run at the workload\'s train size' },
+  'ours-pgo-no-osr': { runner: 'native', profiled: true, osr: false, what: 'ours-pgo without OSR versions (CTK-JS-022): a bailout goes on generically to the end of its invocation' },
   'ours-front': { runner: 'native', front: true, what: 'ours, compiled from the source by apps/js\'s own front end (every function, no capture)' },
 };
-/** the builds a run makes when none are named: every one (the profiled builds since CTK-JS-014's guarded code) */
-export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS);
+/** the builds a run makes when none are named: every one (the profiled builds since CTK-JS-014's guarded code) but
+ * ours-pgo-no-osr, an A/B's build, named when wanted */
+export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS).filter(b => b !== 'ours-pgo-no-osr');
 
 export const jsWorkload = (name: string): JsWorkload => {
   const k = JS_WORKLOADS.find(x => x.name === name);
@@ -154,7 +158,7 @@ export const trainSize = (w: JsWorkload, trainN?: number): Size | null => (w.tra
 
 const base = (work: string, name: string, s: Size) => join(work, 'js', `${name}-${s.tag}`);
 /** a build's compiled program (`.so`, `.wasm`): the profiled builds' have their own */
-const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${JS_BUILDS[build]?.profiled ? '.pgo' : JS_BUILDS[build]?.front ? '.front' : ''}`;
+const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${JS_BUILDS[build]?.profiled ? '.pgo' : JS_BUILDS[build]?.front ? '.front' : ''}${JS_BUILDS[build]?.osr === false ? '-no-osr' : ''}`;
 /** what a build's compile took (CTK-JS-016): beside its `.so` or `.wasm` */
 const compileRecord = (work: string, name: string, build: string, s: Size) => `${compiled(work, name, build, s)}.${JS_BUILDS[build]!.runner}.compile.json`;
 /** a training run's profile */
@@ -221,10 +225,28 @@ export function readCompileRecord(work: string, name: string, build: string, s: 
   return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as CompileRecord) : null;
 }
 
+/** what one whole compile is made for: the builds of a kind share it. `wasm`: for Wasm's engine (true), for native
+ * (false), or for both alike (null, the unprofiled compiles) */
+interface CompileKind {
+  profiled: boolean;
+  wasm: boolean | null;
+  osr: boolean;
+  front: boolean;
+}
+const COMPILE_KINDS: readonly CompileKind[] = [
+  { profiled: false, wasm: null, osr: true, front: false },
+  { profiled: true, wasm: false, osr: true, front: false },
+  { profiled: true, wasm: true, osr: true, front: false },
+  { profiled: true, wasm: false, osr: false, front: false },
+  { profiled: false, wasm: null, osr: true, front: true },
+];
+const sameKind = (b: JsBuild, k: CompileKind): boolean =>
+  (b.runner === 'native' || b.runner === 'wasm') && !!b.profiled === k.profiled && !!b.front === k.front && (b.osr !== false) === k.osr && (k.wasm === null || (b.runner === 'wasm') === k.wasm);
+
 /** a workload's capture compiled whole (with the profile, when there is one), as what its builds take: its functions
  * and its shell. The rest of compileWhole's result (the ign module, the TJS IR, the image: hundreds of MB for a real
  * program) is gone when this returns; `note` is what the build's log line says of it */
-function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, tierUpOnEntry: boolean, front = false): { input: BuildInput; note: string } {
+function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, { wasm, osr, front }: CompileKind): { input: BuildInput; note: string } {
   let program;
   if (front) {
     const r = compileSource(cap.source);
@@ -233,7 +255,7 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
   } else program = importProgram(cap.listing, cap.source);
   const { module, skipped } = translate(program);
   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
-  const p = compileWhole(module, profile ? { profile, tierUpOnEntry } : {});
+  const p = compileWhole(module, profile ? { profile, tierUpOnEntry: !!wasm, osr } : {});
   if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
   return { input: { ir: p.ir, shell: p.shell }, note: `${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''}` };
 }
@@ -246,9 +268,9 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
  * optimizer and the previous compile's program besides, acorn-parse's profiled native build needed more than node's
  * 4 GB heap (r3628).
  */
-function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, tierUpOnEntry = false, front = false): string {
+function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, kind: CompileKind): string {
   const t0 = performance.now();
-  const { input, note } = compileWholeFor(name, cap, profile, tierUpOnEntry, front);
+  const { input, note } = compileWholeFor(name, cap, profile, kind);
   const whole = performance.now() - t0;
   const t1 = performance.now();
   optimizeMid(input.ir);
@@ -340,14 +362,15 @@ export function buildWorkload(job: BuildJob, log: (s: string) => void): void {
     const cap = captureWorkload(work, w, size);
     const done: string[] = [`captured in ${cap.ms} ms`];
     // one compile per kind: unprofiled (native and Wasm alike), profiled for native, profiled for Wasm (whose engine
-    // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4)
-    // and one from the source by our own front end (CTK-JS-019)
-    for (const [withProfile, wasm, front] of [[false, null, false], [true, false, false], [true, true, false], [false, null, true]] as const) {
-      const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && !!JS_BUILDS[b]!.front === front && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
+    // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4), profiled for native without OSR versions
+    // (CTK-JS-022), and one from the source by our own front end (CTK-JS-019)
+    for (const kind of COMPILE_KINDS) {
+      const these = [...bs].filter(b => sameKind(JS_BUILDS[b]!, kind));
       if (!these.length) continue;
       const t0 = performance.now();
-      const note = compileBuilds(work, name, size, cap, these, withProfile ? profile : null, !!wasm, front);
-      done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''}${front ? ' from the source by our front end' : ''} in ${Math.round(performance.now() - t0)} ms (${note})`);
+      const note = compileBuilds(work, name, size, cap, these, kind.profiled ? profile : null, kind);
+      const how = `${kind.profiled && train ? ` with the profile of ${train.tag}${kind.wasm ? ' for Wasm' : ''}` : ''}${kind.osr ? '' : ' without OSR versions'}${kind.front ? ' from the source by our front end' : ''}`;
+      done.push(`compiled whole${how} in ${Math.round(performance.now() - t0)} ms (${note})`);
     }
     log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
   }

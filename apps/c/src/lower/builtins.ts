@@ -182,6 +182,16 @@ export const builtinMethods = {
       case 'trap':
         b.unreachable();
         return null;
+      // markers for mid's specializer (CTK-045), which removes them
+      case 'ctk_specialize_on':
+        b['spec.key'](a[0]);
+        return null;
+      case 'ctk_assume_constant':
+        b['spec.const'](a[0], a[1]);
+        return null;
+      case 'ctk_assume_private':
+        b['spec.private'](a[0], a[1]);
+        return null;
       case 'memory.size':
         return b['memory.size']();
       case 'memory.grow':

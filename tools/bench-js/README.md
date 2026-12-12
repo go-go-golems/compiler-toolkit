@@ -75,6 +75,7 @@ All of them by default; every node is v22.23.5, the one apps/js captures with, n
 | `ign` | apps/js's ign interpreter in node, at the kernel's smaller n |
 | `ours-pgo` | `ours`, compiled with the profile of a training run (below) |
 | `ours-pgo-wasm` | `ours-wasm`, compiled with the same profile |
+| `ours-pgo-no-osr` | `ours-pgo` without OSR versions (CTK-JS-022: a bailout goes on generically to the end of its invocation); named explicitly, not among the default builds, for an A/B in one timing request |
 
 **Training** (CTK-JS-014, CTK-JS-012 design-doc/01 §7.2): the profiled builds are compiled with the profile of a
 training run: the kernel at its **train n**, a size of its own (never the timed n: a self-trained build is at best an

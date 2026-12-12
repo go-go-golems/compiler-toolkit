@@ -33,3 +33,6 @@ apps/c/out/
 *.gbc
 *.sav
 roms
+
+# apps/qjs: QuickJS builds (mid, shared objects) and the runners' work directories
+apps/qjs/out/

@@ -1,0 +1,90 @@
+refused []
+nodes 170 keys 19 leaders [4] refines 2 materialized 0
+fn sum(%0) {
+  entry:
+    %29 = i32.const 0
+    jump run.loop1.k4.n13(%29, %29, %29, %29)
+  run.loop1.k4.n13:
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %11 = arg
+    br %7, run.else20.k6.n191(), run.then18.k6.n193()
+  run.then18.k6.n193:
+    %56 = i32.lt_s %8, %0
+    br %56, run.cond25.k7.n212.e1(), run.case12.k18.n259()
+  run.case12.k18.n259:
+    %61 = global.addr ret_tag.15 @1024, size=4
+    i32.store %61, %9 align=4
+    jump entry.spec()
+  run.cond25.k7.n212.e1:
+    %59 = refine %8
+    br %9, run.join14.k10.n273(), run.then13.k10.n278()
+  run.then13.k10.n278:
+    %68 = i64.extend_i32_s %11
+    %69 = i64.extend_i32_s %59
+    %70 = i64.add %68, %69, nsw=true
+    %71 = i32.wrap_i64 %70
+    %72 = i64.extend_i32_s %71
+    %73 = i64.eq %72, %70
+    br %73, run.then16.k10.n284(), run.join14.k10.n292()
+  run.join14.k10.n292:
+    %74 = i32.const 0
+    %76 = call slow_add(%74, %11, %74, %59)
+    %77 = global.addr slow_tag.16 @1032, size=4
+    %78 = i32.load %77 align=4
+    jump run.loop1.k12.n122(%78, %76)
+  run.then16.k10.n284:
+    %99 = i64.const 1
+    %100 = i64.add %69, %99, nsw=true
+    %113 = i32.wrap_i64 %100
+    %114 = i32.const 0
+    jump run.loop1.k4.n13(%114, %113, %114, %71)
+  run.join14.k10.n273:
+    %64 = i32.const 0
+    %65 = call slow_add(%9, %11, %64, %59)
+    %66 = global.addr slow_tag.16 @1032, size=4
+    %67 = i32.load %66 align=4
+    jump run.loop1.k12.n122(%67, %65)
+  run.loop1.k12.n122:
+    %14 = arg
+    %15 = arg
+    %79 = i64.extend_i32_s %59
+    %80 = i64.const 1
+    %81 = i64.add %79, %80, nsw=true
+    %93 = i32.wrap_i64 %81
+    %94 = i32.const 0
+    jump run.loop1.k4.n13(%94, %93, %14, %15)
+  run.else20.k6.n191:
+    %37 = i32.const 0
+    %38 = call slow_lt(%7, %8, %37, %0)
+    br %38, run.case8.k10.n266(), run.case12.k18.n256()
+  run.case12.k18.n256:
+    %41 = global.addr ret_tag.15 @1024, size=4
+    i32.store %41, %9 align=4
+    jump entry.spec()
+  entry.spec:
+    ret %11
+  run.case8.k10.n266:
+    br %9, run.join14.k10.n270(), run.join14.k10.n274()
+  run.join14.k10.n274:
+    %47 = i32.const 0
+    %48 = call slow_add(%47, %11, %7, %8)
+    %49 = global.addr slow_tag.16 @1032, size=4
+    %50 = i32.load %49 align=4
+    jump run.loop1.k12.n301(%50, %48)
+  run.join14.k10.n270:
+    %44 = call slow_add(%9, %11, %7, %8)
+    %45 = global.addr slow_tag.16 @1032, size=4
+    %46 = i32.load %45 align=4
+    jump run.loop1.k12.n301(%46, %44)
+  run.loop1.k12.n301:
+    %23 = arg
+    %25 = arg
+    %51 = i32.const 0
+    %52 = i32.const 1
+    %53 = call slow_add(%7, %8, %51, %52)
+    %54 = global.addr slow_tag.16 @1032, size=4
+    %55 = i32.load %54 align=4
+    jump run.loop1.k4.n13(%55, %53, %23, %25)
+}

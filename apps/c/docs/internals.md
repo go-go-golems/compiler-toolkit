@@ -181,7 +181,11 @@ Design: CTK-028's design doc.
 ## After the lowering
 
 ctk-c has no optimization passes of its own; optimization is mid's, shared with every front end. `compileProgram`
-runs mid's optimizer (`optimizeMid`) on the lowered program unless `-O0` is given, then removes the functions that are
+first runs mid's interpreter specializer (`specializeMid`, CTK-045): a call of a function annotated with
+`<ctk/specialize.h>` (an interpreter: `ctk_specialize_on(pc)` at its dispatch, `ctk_assume_constant` on its bytecode)
+made with a constant argument is replaced by the interpreter's work for that argument, so a bytecode program in the
+C program's static data is compiled where it is called; the annotations then become nothing (`-fno-specialize`: only
+that). `test/specialize/` has the toy interpreters it is tested on. Then `compileProgram` runs mid's optimizer (`optimizeMid`) on the lowered program unless `-O0` is given, then removes the functions that are
 no longer reached. Every pass of it is a toolkit pass, and the front end's stages, the lowering and the
 removal of dead functions are toolkit stages and passes (`tk.stage`, `tk.pass`), so the toolkit's instruments see the
 whole compile: `--time-passes` times each step, `--verify-each` checks the IR after each pass that changed it, and

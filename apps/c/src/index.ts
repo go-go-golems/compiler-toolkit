@@ -17,8 +17,9 @@ import type { Token } from './front/lex.ts';
 import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { AnyValue, Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, specializeMid, verifyMid } from '@go-go-golems/ctk-mid';
+import type { SpecializeReport, WasmModule } from '@go-go-golems/ctk-mid';
 import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from '@go-go-golems/ctk-wasm';
@@ -57,6 +58,16 @@ export interface CompileOptions {
    * miscompile, compile under the toolkit's instruments (optimizerBisection below, tk.instruments.skip/only/fuel).
    */
   optimize?: boolean;
+  /**
+   * mid's interpreter specializer (@go-go-golems/ctk-mid's specializeMid, CTK-045): a call of an interpreter annotated
+   * with <ctk/specialize.h> made with constant bytecode is replaced by the interpreter's work for that bytecode. Default
+   * on; false (-fno-specialize) only removes the annotations. `onSpecialized` sees its report and the module right
+   * after it, before the optimizer (the per-copy check reads them there).
+   */
+  specialize?: boolean;
+  onSpecialized?: (report: SpecializeReport, ir: ModuleOf<MidIR>, wasm: WasmModule) => void;
+  /** each value mid's simplify folded because value facts decided it, with the values whose facts it read (OptOptions.onFact) */
+  onFact?: (folded: AnyValue, factsFrom: AnyValue[]) => void;
   /**
    * -fprofile[=calls|blocks|time]: counters of calls (and blocks, and time) in the program's memory, added after the
    * optimizer (@go-go-golems/ctk-mid's profileMid; `program.profile` says where they are). Off by default; without it
@@ -179,6 +190,15 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   tk.stage('lower', () => (program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted })).ir);
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   const warnings = users.flatMap(u => u.unit.warnings);
+  // an annotated interpreter called with constant bytecode, specialized at the call (CTK-045); the markers go either way
+  let specialized: SpecializeReport | undefined;
+  program.ir.apply(
+    tk.pass('specialize').module(m => {
+      specialized = specializeMid(m as ModuleOf<MidIR>, { data: program.module.datas, enabled: opts.specialize !== false, log: w => warnings.push(`warning: ${w}`) });
+    }),
+  );
+  opts.onSpecialized?.(specialized!, program.ir, program.module);
+  if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   // the named collectors stay calls through the optimizer, so the gc-roots pass finds them
   if (Array.isArray(opts.gcRoots)) keepCollectorsCalled(program.ir, opts.gcRoots);
   if (opts.optimize !== false) {
@@ -188,6 +208,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     optimizeMid(program.ir, {
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
       log: m => warnings.push(`warning: ${m}`),
+      onFact: opts.onFact,
     });
     // the functions every call of which was inlined, and the others nothing reaches
     program.ir.apply(tk.pass('dead').module(m => removeDeadFunctions(program.module, m as ModuleOf<MidIR>)));

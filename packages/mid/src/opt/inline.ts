@@ -171,6 +171,8 @@ export interface InlineOptions {
   log?: (message: string) => void;
   /** run on each function after its calls are inlined (and on those with none), before its callers measure it */
   after?: (f: Fn<any>) => void;
+  /** only these callers get calls inlined (default: every function); the others are still measured as callees */
+  callers?: (f: Fn<any>) => boolean;
 }
 
 /** the functions in callee-first order: each strongly connected component of the call graph after those it calls */
@@ -214,7 +216,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
   const hotSizes = new Map<Fn<any>, number>();
   const stats: InlineStats = { calls: 0, self: 0, always: 0, alwaysRefused: 0 };
   for (const f of order) {
-    const sites = (f.values() as V[]).filter(v => v.kind === 'call' && !v.attrs.eh && byIndex.has(v.attrs.func));
+    const sites = opts.callers && !opts.callers(f) ? [] : (f.values() as V[]).filter(v => v.kind === 'call' && !v.attrs.eh && byIndex.has(v.attrs.func));
     const body = snapshot(f);
     const copies: Copy[] = [];
     const n0 = size(f);

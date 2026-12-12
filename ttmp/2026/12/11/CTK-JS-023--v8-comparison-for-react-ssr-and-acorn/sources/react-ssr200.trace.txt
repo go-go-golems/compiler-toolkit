@@ -1,0 +1,7 @@
+1 [2679226:0x33053000]      211 ms: Scavenge 5.2 (5.6) -> 4.5 (6.6) MB, pooled: 0 MB, 4.33 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure;
+37 [completed optimizing 0x21d075045c39 <JSFunction pushStartGenericElement (sfi = 0x354d5bcd5899)> (target TURBOFAN)]
+70 [bailout (kind: deopt-eager, reason: not a Smi): begin. deoptimizing 0x21d075045c39 <JSFunction pushStartGenericElement (sfi = 0x354d5bcd5899)>, 0x34b34be21eb9 <Code TURBOFAN>, opt id 6, bytecode offset 13, deopt exit 25, FP to SP delta 104, caller SP 0x7ffec81d4f48, pc 0x7758d002cd9d]
+99 [completed optimizing 0x21d075045c39 <JSFunction pushStartGenericElement (sfi = 0x354d5bcd5899)> (target TURBOFAN)]
+101 [completed optimizing 0x354d5bcf5781 <JSFunction pushStartInstance (sfi = 0x354d5bcd5949)> (target TURBOFAN)]
+149 [completed optimizing 0x354d5bcf5d91 <JSFunction Row (sfi = 0x354d5bcc5b91)> (target TURBOFAN)]
+Scavenge lines 41 bailout lines 14

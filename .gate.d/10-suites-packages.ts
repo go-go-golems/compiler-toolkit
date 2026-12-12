@@ -90,6 +90,10 @@ const TESTS: TestSpec[] = [
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache
+  // CTK-JS-020: apps/qjs, QuickJS on ctk-c (the bytecode decoder against QuickJS's own stack sizes, the CLI's three
+  // pipelines); its tests build QuickJS (about a minute, cached in the job's work) from 47-qjs.ts's qjs-quickjs; checks
+  // off only (its npm test runs them once: they compile QuickJS, and the toolkit's own suites cover TK_CHECKS)
+  { ws: 'apps/qjs', expect: { 'checks-off': at(7) }, minutes: 3, data: [WASI_LIBC], fetch: ['qjs-quickjs'], inputs: { tools: NATIVE_TOOLS }, typecheck: { tools: NATIVE_TOOLS } },
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiling by specializing an interpreter</title>
+<meta name="claude:search" content="A textbook-style explainer of compiling a bytecode language by specializing its interpreter (the first Futamura projection), with a step-through that specializes a small C interpreter on a bytecode program and shows the SSA it produces. Worked examples cover the operand stack becoming SSA values, loops, QuickJS's add handler, facts keyed to SSA values that remove an overflow check, a per-copy validation check, and a self-hosting compiler loop. Also called partial evaluation of interpreters, interpreter specialization, weval-style AOT compilation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--slate:light-dark(#56616d,#a3adb8);--line:light-dark(#dfe3e8,#2a323b);--panel:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--yink:#101418;--hl:light-dark(#fff1b0,#3b3416)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.prose{max-width:760px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 14px;font-weight:800}
+h3{font-size:19px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px}
+.lede{font-size:18px;color:var(--slate);max-width:760px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+p code,li code,td code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0 0 16px;overflow-x:auto;line-height:1.5;position:relative}
+.cp{position:absolute;top:8px;right:8px;font:600 13px Manrope,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;min-height:30px}
+.scroll{overflow-x:auto}
+nav.toc{display:flex;gap:18px;white-space:nowrap;border-bottom:1px solid var(--line);padding:12px max(5vw,16px)}
+nav.toc a{color:var(--slate);text-decoration:none;font-weight:600;font-size:14px;flex:none}
+nav.toc a:hover{color:var(--ink)}
+table{border-collapse:collapse;width:100%;margin:0 0 18px;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+ul{padding-left:20px;margin:0 0 16px}li{margin:0 0 8px}
+.key{display:inline-block;background:var(--y);color:var(--yink);font-weight:800;padding:2px 10px;border-radius:4px}
+.note{font-size:14px;color:var(--slate)}
+/* the stepper */
+.lab{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.1fr);gap:14px;margin-top:22px}
+@media(max-width:980px){.lab{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lab .out{grid-column:1/-1}}
+@media(max-width:640px){.lab{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 12px 10px;overflow:hidden}
+.card h4{margin:0 0 8px;font-size:14px;font-weight:700;color:var(--slate)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;line-height:1.55;white-space:pre;overflow-x:auto}
+.mono div{padding:0 6px;border-radius:4px}
+.mono .on{background:var(--hl);font-weight:600}
+.mono .dim{color:var(--slate)}
+.mono .new{background:var(--y);color:var(--yink)}
+.state td,.state th{padding:5px 6px;font-size:13.5px;border-bottom:1px solid var(--line)}
+.state td{font-family:"JetBrains Mono",monospace}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+button.b{font:700 15px Manrope,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.b.alt{background:transparent;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.say{margin-top:12px;font-size:15.5px;min-height:3.2em;max-width:900px}
+.say b{background:var(--y);color:var(--yink);padding:0 5px;border-radius:3px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 18px}
+@media(max-width:820px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+.st{border-top:4px solid var(--ink);padding-top:10px}
+.st b{display:block;font-size:17px;margin-bottom:4px}
+.st.now{border-top-color:var(--y)}
+.st small{display:block;font-weight:700;color:var(--slate);margin-bottom:2px;font-size:13px}
+.bars div{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:center;margin:0 0 8px;font-size:14.5px}
+.bars i{display:block;height:20px;background:var(--ink);border-radius:3px}
+.bars i.y{background:var(--y)}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band" id="top">
+<div class="wrap">
+<h1>An interpreter, specialized on a program, is a compiled program</h1>
+<p class="lede">A pass in mid can turn QuickJS's interpreter, which ctk-c already compiles to mid, into a compiler for JavaScript. The pass needs no opcode-by-opcode translator, and the same pass works for Lua and MicroPython. Step through the mechanism below on a small interpreter, then read how each piece carries over to QuickJS.</p>
+
+<div class="lab" aria-label="Specializing the toy interpreter">
+  <div class="card"><h4>The interpreter (C), current handler marked</h4><div class="mono" id="csrc"></div></div>
+  <div class="card"><h4>The program (bytecode) and the pass's state</h4><div class="mono" id="prog"></div>
+    <table class="state" style="margin:10px 0 0"><tbody id="state"></tbody></table></div>
+  <div class="card out"><h4>What the pass has emitted (SSA)</h4><div class="mono" id="ir"></div></div>
+</div>
+<div class="ctrl">
+  <button class="b alt" id="back" type="button">Back</button>
+  <button class="b" id="next" type="button">Next step</button>
+  <button class="b alt" id="all" type="button">Run to the end</button>
+  <button class="b alt" id="reset" type="button">Reset</button>
+  <span class="note" id="count"></span>
+</div>
+<p class="say" id="say"></p>
+<p class="note">The toy interpreter and its bytecode are written for this page. The IR notation is mid-like and simplified. Arrow keys also step.</p>
+</div>
+</section>
+
+<nav class="toc scroll" aria-label="Sections">
+<a href="#s1">1. Where we stand</a><a href="#s2">2. Two ways to compile</a><a href="#s3">3. The specialization rules</a><a href="#s4">4. The stack becomes SSA</a><a href="#s5">5. Loops and the specialization key</a><a href="#s6">6. QuickJS's add, specialized</a><a href="#s7">7. What the interpreter must declare</a><a href="#s8">8. What specialization does not remove</a><a href="#s9">9. The meta loop</a><a href="#s10">10. Facts and checks</a><a href="#s11">11. A spike, and its measures</a><a href="#s12">12. Related work</a>
+</nav>
+
+<section class="band" id="s1"><div class="wrap prose">
+<h2>1. Where we stand: QuickJS already runs on our compiler</h2>
+<p>QuickJS is a complete JavaScript engine written in C. Its parser compiles a script to a stack-based bytecode, and a single large C function, <code>JS_CallInternal</code>, interprets that bytecode: it reads an opcode at the program counter, jumps to that opcode's handler, updates the operand stack, and repeats. The runtime around it implements the language: objects and shapes, strings, closures, generators, Promise and async functions, Proxy, BigInt, modules and regular expressions.</p>
+<p>ctk-c, the C compiler in <code>apps/c</code>, already compiles QuickJS. QuickJS is one of the real-world C suites in the gate (<code>.gate.d/36-suites-realworld.ts</code>), and it passes 8 of 8 programs on native code, mid's interpreter and the RV32 emulator. So <code>JS_CallInternal</code> already exists as a mid function. The question of this page is what a compiler pass can do with that function.</p>
+<p>One more fact closes a loop that section 9 returns to: the toolkit itself is written to run under QuickJS (AGENTS.md: no API QuickJS lacks, because the toolkit runs on an ESP32-P4 under QuickJS).</p>
+</div></section>
+<hr>
+
+<section class="band" id="s2"><div class="wrap prose">
+<h2>2. Two ways to turn QuickJS bytecode into our IR</h2>
+<p>The direct way is a translator: a front end that reads QuickJS bytecode and emits mid, one rule per opcode. QuickJS has about 250 opcodes. Each rule restates, in our code, what that opcode's C handler already says: pop two values, test their tags, add, check for overflow, call the slow path. The translator works, but it is a second copy of QuickJS's semantics, and it must be kept in step with QuickJS by hand.</p>
+<p>The other way uses the copy we already have. The handlers are in mid, inside <code>JS_CallInternal</code>. If the bytecode of one JavaScript function is a constant, then much of what the interpreter does is computable before the program runs: which opcode is at each program counter, what its operands are, how deep the stack is, and which handler runs. A pass that performs that computation and keeps only the rest produces the compiled function. This is the <span class="key">first Futamura projection</span> (Yoshihiko Futamura, 1971): specializing an interpreter on a program yields a compiled version of that program.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th></th><th>Hand-written translator</th><th>Specializing the interpreter</th></tr></thead>
+<tbody>
+<tr><td>Where the semantics come from</td><td>Our ~250 rules, one per opcode</td><td>QuickJS's own C handlers</td></tr>
+<tr><td>A new QuickJS release</td><td>Update the rules by hand</td><td>Recompile <code>quickjs.c</code></td></tr>
+<tr><td>Lua, MicroPython</td><td>A new translator each</td><td>The same pass, new annotations</td></tr>
+<tr><td>Where it lives</td><td>A front end for one language</td><td>A mid pass in the toolkit</td></tr>
+<tr><td>The hard part</td><td>Volume and drift</td><td>Specialization control, memory traffic</td></tr>
+</tbody></table></div>
+<p>Precedent exists on a production engine: weval (Chris Fallin) partially evaluates a WebAssembly build of SpiderMonkey's portable interpreter against JavaScript bytecode, ahead of time, with a few annotations in the interpreter that name what to specialize on. Section 7 describes what those annotations would look like here.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s3"><div class="wrap prose">
+<h2>3. The specialization rules, on the toy interpreter</h2>
+<p>The interpreter at the top of the page has eight opcodes, an operand stack <code>stack[]</code> with pointer <code>sp</code>, and three locals; local 0 holds the argument <code>n</code>. The program is the bytecode of this loop:</p>
+<pre><code>int sum(int n) { int s = 0, i = 0; while (i &lt; n) { s = s + i; i = i + 1; } return s; }</code></pre>
+<p>The pass walks the bytecode, not the C. At each step it holds an abstract state: the program counter <code>pc</code>, which is always a known constant; the operand stack, whose depth is known and whose slots hold symbolic values; and the locals, also symbolic. A symbolic value is either a constant (<code>0</code>, <code>1</code>) or the name of an SSA value that the emitted code computes. With that state, each piece of the interpreter falls into one of two groups.</p>
+<ul>
+<li><b>Static work is done by the pass and disappears.</b> The fetch <code>code[pc]</code> reads constant memory at a constant address, so it folds to a known instruction. The <code>switch</code> on a known opcode folds to one handler. <code>pc++</code>, <code>sp++</code> and <code>sp--</code> are arithmetic on known constants. Pushing a constant or a local moves a name in the abstract state and emits nothing.</li>
+<li><b>Dynamic work is emitted as code.</b> <code>ADD</code> of two values that are not both constants emits an add. <code>LT</code> emits a compare. <code>JZ</code> tests a value that is only known at run time, so it emits a conditional branch to the two successor program counters.</li>
+</ul>
+<p>Step through the example at the top and watch the emitted column: of the 19 instructions, only five produce code (one compare, one branch, two adds, one return), plus the branches that join blocks. The table counts what the pass removed.</p>
+<div class="bars" role="img" aria-label="Interpreter work per loop iteration, before and after specialization">
+<div><span>Interpreted</span><i style="width:100%"></i></div>
+<div><span>Specialized</span><i class="y" style="width:31%"></i></div>
+</div>
+<p class="note">Per loop iteration: the interpreter executes 13 instructions (pc 4 to 16), each with a fetch, a dispatch, stack traffic and a <code>pc</code> update. The specialized loop executes 4 operations (compare, branch, two adds) and a back branch. These are operation counts for this toy, not measured times.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s4"><div class="wrap prose">
+<h2>4. Worked example: the operand stack becomes SSA values</h2>
+<p>An interpreter keeps its operand stack in memory. A naive specializer would keep that memory too: every push would stay a store, and every pop a load. The emitted code would then be the interpreter's handlers laid end to end, without dispatch but with all their memory traffic. The step that turns this into good code is that <b>the stack depth at each program counter is a constant</b>.</p>
+<p>Here is the body of the loop, pc 8 to 16, as the specializer first sees it with <code>sp</code> folded but the stack still in memory. The stack depth enters as 0:</p>
+<pre><code>store stack[0], s      ; LOADL 1   (pc 8)
+store stack[1], i      ; LOADL 2   (pc 9)
+t0 = load stack[0]     ; ADD       (pc 10)
+t1 = load stack[1]
+t2 = add t0, t1
+store stack[0], t2
+t3 = load stack[0]     ; STOREL 1  (pc 11)
+s' = t3
+...</code></pre>
+<p>Every address is now a constant offset into <code>stack</code>, and <code>stack</code> does not escape the function. Those two facts are what scalar replacement needs. It turns each stack slot into a variable, mem-to-reg turns the variables into SSA values, and the loads read back what the stores wrote:</p>
+<pre><code>t0 = s ; t1 = i ; t2 = add s, i ; s' = t2     →     s' = add s, i</code></pre>
+<p>The step-through performs both steps at once by keeping the stack abstract from the start. That shortcut is valid only because the depth is known at every pc. A bytecode whose stack depth at a given pc could differ between paths would defeat it. QuickJS's compiler computes the stack depth for each instruction of a function, and the specializer would rely on that.</p>
+<p>The locals follow the same rule. QuickJS keeps locals and arguments in arrays in the frame (<code>var_buf</code>, <code>arg_buf</code>). Indexed by constants, and not escaping, they become SSA values too. Where a closure captures a variable, QuickJS stores it in a heap cell, and those accesses stay memory operations, as they must.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s5"><div class="wrap prose">
+<h2>5. Loops, and why the specialization key is <code>pc</code></h2>
+<p>A specializer that only follows control flow would never stop on a loop. At pc 16, <code>JMP 4</code> returns to the loop head, and a naive pass would specialize pc 4 again, then 16 again, forever. The rule that prevents this names what a block of emitted code stands for: <b>one emitted block per program counter</b> (more precisely, per leader of a basic block of the bytecode). The program counter is the specialization key. When the walk reaches a pc that already has a block, it emits a branch to that block instead of specializing it again.</p>
+<p>A block reached from two places needs to merge what each place knows. pc 4 is reached from pc 3, where <code>s</code> and <code>i</code> are the constant 0, and from pc 16, where they are the adds of the loop body. The pass gives the block a φ (phi) for every local whose incoming values can differ. It made one for <code>n</code> too, before it knew the loop never changes <code>n</code>, and removes it at the end: a phi whose operands are all itself or one other value is that value (Braun et al., 2013).</p>
+<pre><code>B4:
+  s4 = phi [B0: 0], [B8: s1]
+  i4 = phi [B0: 0], [B8: i1]
+  v1 = lt_s i4, n
+  br_if v1, B8, B17</code></pre>
+<p>Knowing <code>s</code> and <code>i</code> are 0 at entry is still useful: those constants become the phis' first operands, and mid's normal passes can use them later. What the key prevents is unrolling the JavaScript program's loop by accident. The interpreter's own loop is removed completely, because every iteration of it is one bytecode instruction, and the walk visits each instruction once.</p>
+<p>A key of <code>pc</code> alone is enough when the depth of the stack is a function of the pc. A specializer that met the same pc with two different depths would have to key on <code>(pc, depth)</code> or refuse. For QuickJS, the stack-depth computation above makes <code>pc</code> sufficient.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s6"><div class="wrap prose">
+<h2>6. Worked example: QuickJS's <code>OP_add</code>, specialized</h2>
+<p>The toy has only int32 values. JavaScript has tagged values, and that changes what the specializer can remove. This is the shape of QuickJS's handler for <code>+</code>, abridged:</p>
+<pre><code>CASE(OP_add): {
+    JSValue op1 = sp[-2], op2 = sp[-1];
+    if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+        int64_t r = (int64_t)JS_VALUE_GET_INT(op1) + JS_VALUE_GET_INT(op2);
+        if (unlikely((int)r != r)) goto add_slow;
+        sp[-2] = JS_NewInt32(ctx, r);
+        sp--;
+    } else {
+    add_slow:
+        if (js_add_slow(ctx, sp)) goto exception;   /* strings, doubles, objects */
+        sp--;
+    }
+}
+BREAK;</code></pre>
+<p>Specialized at a known pc, with <code>sp</code> known and the stack replaced by SSA values <code>a</code> and <code>b</code>:</p>
+<pre><code>  ok = both_int a, b              ; the tag tests stay: they are dynamic
+  br_if ok, Bint, Bslow
+Bint:
+  r  = add_i64 int(a), int(b)
+  br_if overflows_i32(r), Bslow, Bdone
+Bslow:
+  slot0 = a ; slot1 = b           ; js_add_slow reads its operands from memory
+  e  = call js_add_slow(ctx, &amp;slot0)
+  br_if e, Bexc_pc, Bdone2        ; the exception edge, resolved for this pc
+Bdone:  x = make_int(r)
+Bdone2: x = load slot0</code></pre>
+<p>Three things to notice. The dispatch, the stack pointer arithmetic and the fetch are gone, as in the toy. The value tests remain, because the pass does not know the operands' types; that is the difference between this compiler and apps/js with a profile, which speculates on types and removes such tests. And the slow path is still a call into QuickJS's runtime, which takes a pointer into the stack: at that one call the two values must be written back to memory, so the stack slots are materialized on the slow path only.</p>
+<p>The exception edge shows the last piece. When a handler fails, QuickJS jumps to <code>exception</code>, which unwinds to the nearest <code>try</code> by searching the operand stack for a catch marker that <code>OP_catch</code> pushed. In a specialized function the stack layout at each pc is known statically, so where that search ends is known too: the edge can go directly to the catch handler's block, or to the function's exit. Whether the search folds this cleanly, or needs help from an annotation, is one of the things the spike must establish.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s7"><div class="wrap prose">
+<h2>7. What the interpreter must declare</h2>
+<p>A general partial evaluator cannot guess which variable is the program counter, which memory is constant, or which loop is the interpreter's dispatch loop. Getting any of those wrong either specializes on the wrong value (and does not terminate), or folds a load that was not constant (and miscompiles). So the interpreter states them, with a few intrinsic calls that compile to nothing in a normal build:</p>
+<pre><code>for (;;) {
+    ctk_specialize_on(pc);                    /* the key: one block per value of pc   */
+    ctk_assume_constant(b->byte_code_buf, b->byte_code_len);  /* the bytecode is read-only */
+    ctk_assume_private(stack_buf, stack_size);  /* the operand stack does not escape    */
+    switch (*pc++) { ... }
+}</code></pre>
+<p>Under ctk-c these intrinsics become markers in mid; the specialization pass reads them, and every other pass ignores them. weval uses the same idea, under different names. The entry point needs one more piece: something that, given a function's bytecode, calls the pass with <code>JS_CallInternal</code>'s mid and that bytecode, and installs the result where QuickJS would otherwise interpret. Ahead of time, the result is linked into the program's module beside the rest of QuickJS's runtime.</p>
+<p>QuickJS can dispatch with computed gotos (<code>goto *dispatch_table[*pc++]</code>) or with a plain <code>switch</code>. The switch form is the simpler one to specialize, and it is a configuration of the same source, so the spike would start there.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s8"><div class="wrap prose">
+<h2>8. What specialization does not remove</h2>
+<p>The specializer removes the interpreter's overhead: fetch, decode, dispatch, the operand stack and the frame arrays. It does not change QuickJS's runtime, and the runtime decides most of the cost of a dynamic language.</p>
+<ul>
+<li><b>Value tests stay.</b> Every operation still tests tags, as in section 6, because nothing tells the pass what types the values have. apps/js removes them with profiles and guards; a later step here could do the same by specializing on observed types, but that is a different pass.</li>
+<li><b>Property access stays a runtime call.</b> <code>OP_get_field</code> calls into QuickJS's shape lookup on every execution. There is no inline cache to specialize. The V8 comparison behind CTK-JS-018 found that inline-cache code was 45 to 69 % of the instructions in apps/js kernels before that work; QuickJS's code pays the property-lookup cost on every access.</li>
+<li><b>Reference counting stays.</b> QuickJS frees values by counting references. <code>JS_FreeValue</code> on a value whose tag has no count folds away only when the tag is known, which it usually is not.</li>
+</ul>
+<p>So the expectation is a clear speedup over QuickJS's own interpreter, from removing dispatch and stack traffic, and code that stays well behind apps/js with a profile. The two engines then have different jobs. The QuickJS route runs all of JavaScript at once, including what apps/js has not built yet. apps/js stays the fast, V8-shaped engine. Run side by side with node, the two are also each other's differential oracle.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s9"><div class="wrap">
+<div class="prose">
+<h2>9. The meta loop</h2>
+<p>With the specializer in place, the toolkit can build a JavaScript toolchain that does not need node, and can then rebuild itself with it. Each stage uses only the previous one's output.</p>
+</div>
+<div class="steps">
+<div class="st"><small>Stage 0, exists</small><b>ctk-c compiles QuickJS</b>A JavaScript interpreter running on mid, Wasm, native and RV32.</div>
+<div class="st now"><small>Stage 1, new</small><b>Specialize on JS bytecode</b>The mid pass turns each JS function's bytecode into compiled code that calls QuickJS's runtime.</div>
+<div class="st now"><small>Stage 2, new</small><b>The toolkit, compiled</b>The toolkit is JavaScript that QuickJS can run. Compiled through stage 1, it becomes a native toolchain with no node.</div>
+<div class="st now"><small>Stage 3, new</small><b>It rebuilds itself</b>That toolchain compiles QuickJS and the toolkit again. The two generations must behave the same.</div>
+</div>
+<div class="prose">
+<p>The fixed point in stage 3 is checked by behaviour, not bytes: the project's rule is correct output, never identical output, and a compiler built by a different compiler may emit different code. Stage 2 and stage 3 must give the same results on the toolkit's tests and on the real-world suites. This is the roadmap's step 14 ("the engine compiles itself"), reached through QuickJS instead of through apps/js.</p>
+<p>The same pass applies to any interpreter ctk-c compiles. Lua's <code>luaV_execute</code> and MicroPython's <code>mp_execute_bytecode</code> are both in the real-world suites already. Each needs its annotations and its own check of the stack-depth assumption (Lua's VM uses registers, not an operand stack, which is easier: register indices are already constants in the bytecode). That generality is the main reason to build this as a toolkit pass rather than as a QuickJS front end.</p>
+</div>
+</div></section>
+<hr>
+
+<section class="band" id="s10"><div class="wrap prose">
+<h2>10. Facts keyed to SSA values, and a check for every copy</h2>
+<p>Section 8 named the limit of plain specialization: QuickJS's type tests stay because nothing tells the pass what the values are. Some of that knowledge exists, though. The bytecode states it (<code>push_i32 1</code> pushes an integer), the specializer derives it (the stack depth at each pc), and a taken branch proves it (the int-int path of <code>OP_lt</code> only runs when both operands are integers). A <span class="key">fact</span> is such a property, recorded beside the IR and attached to one SSA value: its tag, its range, whether a closure captures it.</p>
+<p>Keying facts to SSA values rather than to instruction positions is a correctness choice. Passes move, merge and delete instructions; a fact recorded as "the value at instruction 37 is an int" silently describes something else after a pass reorders the block. A fact attached to value <code>i5</code> travels with <code>i5</code>. When a pass deletes <code>i5</code>, its facts are dropped, never moved to a neighbouring value, so a stale fact cannot justify removing a check.</p>
+<h3>Worked example: the loop counter's overflow check</h3>
+<p>Take <code>i = i + 1</code> in the loop <code>while (i &lt; n)</code>, specialized from QuickJS. Two facts come from the code itself. The constant <code>1</code> was pushed by <code>push_i32</code>, so it is an int. The loop condition ran on QuickJS's int-int path, so on the edge into the body both <code>i</code> and <code>n</code> are ints and <code>i &lt; n</code>. A fact that holds only on one edge needs a value of its own on that edge: the pass defines a refined copy of <code>i</code> there (<code>refine</code> emits no code; it names the value on that path).</p>
+<pre><code>B4:  c  = both_int i4, n             ; OP_lt, specialized
+     br_if c, B4int, B4slow
+B4int:
+     lt = lt_s int(i4), int(n)
+     br_if lt, B8, B17
+B8:  i5 = refine i4                  ; facts on i5: tag int, range [INT32_MIN, INT32_MAX - 1]
+     one = make_int 1                ; facts on one: tag int, range [1, 1]
+     ok = both_int i5, one           ; OP_add, specialized
+     ...
+     r  = add_i64 int(i5), int(one)
+     br_if overflows_i32(r), Bslow, Bdone</code></pre>
+<p>Facts on <code>i5</code> and <code>one</code> make <code>both_int</code> constant true, so the slow branch goes. The range of <code>i5</code> follows from <code>i5 &lt; n</code> with <code>n</code> at most <code>INT32_MAX</code>, so <code>r</code> is at most <code>INT32_MAX</code> and the overflow branch goes too. What remains is one 32-bit add. This is the reasoning apps/js performs with profiles and guards; here it comes from facts the program and the specializer already have, with no speculation and no bailouts. It also says where the speedup beyond dispatch removal comes from: from facts that prove checks unnecessary, not from removing the interpreter alone.</p>
+<h3>A check for every specialized copy</h3>
+<p>The project's gate checks output, and a wrong specialization shows up as a wrong result somewhere in a suite. That locates the bug in a program, not in a pass. A specializer offers a sharper check, because every piece of emitted code has an exact reference: the copy made for pc <i>p</i> must do what the interpreter's handler does when <code>pc = p</code>, the bytecode is the one given, and the stack depth is the known one. For each copy, the check runs both on the same states (stack slots, locals, the memory the handler touches) and compares the results and the successor pc.</p>
+<ul>
+<li>For integer and control-flow handlers the comparison can be exhaustive over bit-vectors, with an SMT solver: the specialized copy and the original handler with <code>pc</code> fixed are proved equal for every input state.</li>
+<li>For handlers that call into the runtime, the check is differential: run both on generated states, including the slow-path tags, and compare. It is weaker than a proof and still names the failing pc.</li>
+<li>Facts get the same treatment. A fact a pass uses to delete a check is checked where it is produced, so the overflow branch in the example above is removed only if the range fact on <code>i5</code> holds.</li>
+</ul>
+<p>Both checks run on the spike's toy interpreter first, where every handler is small enough to prove.</p>
+</div></section>
+<hr>
+
+<section class="band" id="s11"><div class="wrap prose">
+<h2>11. A spike, and what it should measure</h2>
+<p>The design rests on three claims that are cheap to test and expensive to assume: that the pass terminates with <code>pc</code> as the key on real interpreters, that the stack and frame memory really scalar-replace, and that the result is fast enough to matter. A spike tests them in this order.</p>
+<ol>
+<li><b>The pass on the toy.</b> The specializer in mid, the three intrinsics, and the interpreter on this page compiled by ctk-c. Check: the result equals the hand-written SSA above after mid's optimizer, runs the same outputs, and every copy passes the per-pc check of section 10.</li>
+<li><b>The facts channel.</b> Facts attached to SSA values (tag, range, captured), produced by the specializer and by branches, dropped with their value, and used by mid's folding. Check: the loop counter's checks in section 10 disappear, and each fact used is validated.</li>
+<li><b>QuickJS, integer subset.</b> <code>JS_CallInternal</code> annotated and specialized on the bytecode of the apps/js integer corpus. Check: outputs equal QuickJS's interpreter and node; count instructions per unit with callgrind against QuickJS interpreted and against apps/js.</li>
+<li><b>QuickJS, the rest.</b> Objects, closures, exceptions and generators (QuickJS suspends a generator by saving its frame, which the specializer must keep as memory). Check: the ladder and the real programs, through the specialized path.</li>
+<li><b>Stage 2 in miniature.</b> One toolkit package's tests under the specialized QuickJS, with its run time against node.</li>
+</ol>
+<p>The risks to watch are specific. Code size can grow, because each bytecode instruction becomes a copy of its handler's specialized body; QuickJS's slow paths are calls, which limits it. Compile time can grow with the size of <code>JS_CallInternal</code> times the bytecode length, which is why CTK-JS-016's work on linear compile time matters here. And any pointer into the operand stack that the pass cannot see through, such as a runtime call that keeps a stack address, forces that slot back into memory; the spike should report how many slots stay in memory and why.</p>
+<h3>Key points</h3>
+<ul>
+<li>ctk-c already compiles QuickJS to mid, so its interpreter's handlers are already in our IR; a pass can compile JavaScript by specializing that interpreter on a function's bytecode.</li>
+<li>The pass does static work itself (fetch, dispatch, <code>pc</code> and <code>sp</code> arithmetic, stack moves) and emits only dynamic work (arithmetic on unknown values, tests, branches, runtime calls).</li>
+<li>One emitted block per program counter keeps the program's loops as loops and removes the interpreter's loop entirely.</li>
+<li>A known stack depth at every pc lets scalar replacement turn the operand stack and the frame arrays into SSA values.</li>
+<li>Type tests, property lookups and reference counting stay, because they belong to QuickJS's runtime; that bounds the speedup and is why apps/js remains the fast engine.</li>
+<li>Facts keyed to SSA values let the pass remove type and overflow checks without speculation, and a per-pc check against the original handler localizes a wrong specialization to one copy.</li>
+<li>Built as a mid pass with interpreter annotations, it serves QuickJS, Lua and MicroPython alike, and closes a self-hosting loop for the toolkit.</li>
+</ul>
+</div></section>
+<hr>
+
+<section class="band" id="s12"><div class="wrap prose">
+<h2>12. Related work</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Work</th><th>What it removes, and how</th><th>What this plan takes from it</th></tr></thead>
+<tbody>
+<tr><td>Futamura (1971)</td><td>Defines the projections: an interpreter specialized on a program is a compiled program; a specializer specialized on an interpreter is a compiler.</td><td>The first projection is the whole plan.</td></tr>
+<tr><td>weval (Chris Fallin)</td><td>SpiderMonkey's portable interpreter, built to Wasm, partially evaluated ahead of time on JavaScript bytecode, guided by annotations in the interpreter.</td><td>The annotation model and the <code>pc</code> key; evidence that it works on a production JS interpreter.</td></tr>
+<tr><td>Truffle and Graal</td><td>Partial evaluation of AST interpreters at run time, with speculation and deoptimization.</td><td>Not the run-time setting; the same separation of interpreter author and compiler.</td></tr>
+<tr><td>PyPy</td><td>Traces the interpreter's execution of hot loops (meta-tracing) instead of evaluating it partially.</td><td>A contrast: tracing needs a run-time JIT, this plan is ahead of time.</td></tr>
+<tr><td>"Change the Tires, Not the Car", Wasm Research Day 2026 (R. A. Beier, pulseengine.eu)</td><td>An embedded OS written as Wasm components, fused at build time into one module with one memory, optimized, and lowered to Cortex-M and RISC-V code with no Wasm engine on the device. Each rewrite and each translation is re-proved (SMT); value-range facts travel between tools in a small custom section keyed to SSA value ids and are dropped when their value disappears.</td><td>Facts keyed to SSA values, and a check for every translated piece (section 10). Their numbers make the same point as section 8: the fused code ran 1.84× slower than native on ESP32-C3, and a proven range fact made a clamp 2.2× faster than LLVM's native code.</td></tr>
+</tbody></table></div>
+<p class="note">The Wasm Research Day entry is summarized from its abstract page, not from the recording.</p>
+</div></section>
+
+<script>
+{
+const C = [
+ 'typedef struct { uint8_t op; int8_t arg; } Ins;',
+ '',
+ 'int run(const Ins *code, int n) {',
+ '  int stack[16], locals[3] = { n, 0, 0 };',
+ '  int sp = 0, pc = 0;',
+ '  for (;;) {',
+ '    Ins in = code[pc];',
+ '    switch (in.op) {',
+ '    case CONST:  stack[sp++] = in.arg;          pc++; break;',
+ '    case LOADL:  stack[sp++] = locals[in.arg];  pc++; break;',
+ '    case STOREL: locals[in.arg] = stack[--sp];  pc++; break;',
+ '    case ADD:    sp--; stack[sp-1] += stack[sp]; pc++; break;',
+ '    case LT:     sp--; stack[sp-1] = stack[sp-1] < stack[sp]; pc++; break;',
+ '    case JZ:     pc = stack[--sp] ? pc + 1 : in.arg; break;',
+ '    case JMP:    pc = in.arg; break;',
+ '    case RET:    return stack[sp-1];',
+ '    }',
+ '  }',
+ '}'];
+const CL = {CONST:8, LOADL:9, STOREL:10, ADD:11, LT:12, JZ:13, JMP:14, RET:15};
+const P = [['CONST',0],['STOREL',1],['CONST',0],['STOREL',2],['LOADL',2],['LOADL',0],['LT'],['JZ',17],
+  ['LOADL',1],['LOADL',2],['ADD'],['STOREL',1],['LOADL',2],['CONST',1],['ADD'],['STOREL',2],['JMP',4],['LOADL',1],['RET']];
+const LN = ['n','s','i'];
+const lead = new Set([0]);
+P.forEach((p,k)=>{ if(p[0]==='JZ'||p[0]==='JMP'){ lead.add(p[1]); if(k+1<P.length) lead.add(k+1); } });
+const preds = {}; const addPred=(t,f)=>{(preds[t]=preds[t]||[]).push(f)};
+const blockOf = pc => { let b=0; for(const l of [...lead].sort((a,b)=>a-b)) if(l<=pc) b=l; return b; };
+P.forEach((p,k)=>{ const b=blockOf(k);
+  if(p[0]==='JZ'){ addPred(k+1,b); addPred(p[1],b); }
+  else if(p[0]==='JMP') addPred(p[1],b);
+  else if(p[0]!=='RET' && lead.has(k+1)) addPred(k+1,b); });
+// build the steps by running the specializer
+const steps=[]; const ir=[]; const exitLocals={}; const phis={}; let vn=0, sn={s:0,i:0};
+const snap=(o)=>steps.push(Object.assign({ir:ir.map(x=>x.slice())},o));
+const order=[]; const seen=new Set(); const work=[0];
+while(work.length){ const b=work.shift(); if(seen.has(b)) continue; seen.add(b); order.push(b);
+  let k=b; while(true){ const p=P[k]; if(p[0]==='JZ'){work.push(k+1,p[1]);break;} if(p[0]==='JMP'){work.push(p[1]);break;} if(p[0]==='RET')break; k++; if(lead.has(k)){work.push(k);break;} } }
+for(const b of order){
+  let L;
+  const ps = preds[b]||[];
+  if(b===0){ L=['n','0','0']; ir.push([`B0:`,'lbl']); snap({pc:null,block:b,stack:[],locals:L.slice(),note:`The pass starts at <b>pc 0</b> with what is known: local 0 is the argument <b>n</b>, locals 1 and 2 start at <b>0</b>. Block B0 opens.`}); }
+  else if(ps.length>1){ L=LN.map((nm,j)=>`${nm}${b}`); phis[b]=L.slice(); ir.push([`B${b}:`,'lbl']);
+    LN.forEach((nm,j)=>ir.push([`  ${nm}${b} = phi [B${ps[0]}: ${exitLocals[ps[0]]?exitLocals[ps[0]][j]:'?'}], [B${ps[1]}: ?]`,'phi']));
+    snap({pc:null,block:b,stack:[],locals:L.slice(),note:`<b>pc ${b}</b> has two predecessors (B${ps[0]} and B${ps[1]}), so block B${b} gets a <b>phi</b> per local. The second operands are unknown until B${ps[1]} has been specialized; they show as ?.`}); }
+  else { L=exitLocals[ps[0]].slice(); ir.push([`B${b}:`,'lbl']); snap({pc:null,block:b,stack:[],locals:L.slice(),note:`<b>pc ${b}</b> has one predecessor, B${ps[0]}, so block B${b} starts with the locals B${ps[0]} ended with. No phis.`}); }
+  const S=[]; let k=b;
+  while(true){ const [op,a]=P[k]; let note='', emitted=false;
+    if(op==='CONST'){ S.push(String(a)); note=`<b>CONST ${a}</b>: the operand is a constant in the bytecode, so the pass pushes <b>${a}</b> onto its abstract stack. The fetch, the switch, <code>sp++</code> and <code>pc++</code> fold. Nothing is emitted.`; }
+    else if(op==='LOADL'){ S.push(L[a]); note=`<b>LOADL ${a}</b>: pushes local ${a}, whose value is <b>${L[a]}</b>. A name moves in the abstract state; nothing is emitted.`; }
+    else if(op==='STOREL'){ const v=S.pop(); L[a]=v; note=`<b>STOREL ${a}</b>: local ${a} (${LN[a]}) is now <b>${v}</b>. The store goes into the abstract state, not into memory. Nothing is emitted.`; }
+    else if(op==='ADD'){ const y=S.pop(), x=S.pop(); const nm = (x.startsWith('s')?'s':'i'); sn[nm]++; const r=`${nm}${sn[nm]}`; S.push(r); ir.push([`  ${r} = add ${x}, ${y}`,'new']); emitted=true; note=`<b>ADD</b>: ${x} and ${y} are not both constants, so the add is <b>dynamic</b>: the pass emits <b>${r} = add ${x}, ${y}</b> and pushes ${r}.`; }
+    else if(op==='LT'){ const y=S.pop(), x=S.pop(); vn++; const r=`v${vn}`; S.push(r); ir.push([`  ${r} = lt_s ${x}, ${y}`,'new']); emitted=true; note=`<b>LT</b>: a dynamic compare. Emitted: <b>${r} = lt_s ${x}, ${y}</b>.`; }
+    else if(op==='JZ'){ const c=S.pop(); ir.push([`  br_if ${c}, B${k+1}, B${a}`,'new']); emitted=true; note=`<b>JZ ${a}</b>: the condition <b>${c}</b> is only known at run time, so the pass emits a conditional branch to the two successor pcs, <b>${k+1}</b> and <b>${a}</b>. Both go on the worklist.`; }
+    else if(op==='JMP'){ ir.push([`  br B${a}`,'new']); emitted=true; note=`<b>JMP ${a}</b>: pc ${a} already has a block, so the pass emits <b>br B${a}</b> instead of specializing pc ${a} again. This rule is what keeps the program's loop a loop.`; }
+    else if(op==='RET'){ const v=S[S.length-1]; ir.push([`  ret ${v}`,'new']); emitted=true; note=`<b>RET</b>: returns <b>${v}</b>. Every block has been specialized.`; }
+    snap({pc:k,block:b,stack:S.slice(),locals:L.slice(),note,emitted});
+    if(op==='JZ'||op==='JMP'||op==='RET') break;
+    k++;
+    if(lead.has(k)){ ir.push([`  br B${k}`,'new']); exitLocals[b]=L.slice(); snap({pc:null,block:b,stack:S.slice(),locals:L.slice(),note:`pc ${k} starts another block, so B${b} ends with <b>br B${k}</b>, carrying its locals (${L.join(', ')}).`}); break; }
+  }
+  exitLocals[b]=L.slice();
+  if(P[k][0]==='JMP'){ const t=P[k][1]; const ph=phis[t];
+    ir.forEach((x,j)=>{ if(x[1]==='phi'){ const nm=x[0].trim().split(' ')[0]; const idx=ph.indexOf(nm); if(idx>=0) x[0]=x[0].replace(`[B${b}: ?]`,`[B${b}: ${L[idx]}]`); } });
+    snap({pc:null,block:b,stack:[],locals:L.slice(),note:`The back edge from B${b} supplies the phis' second operands: <b>${ph.map((p,j)=>p+' ← '+L[j]).join(', ')}</b>.`}); }
+}
+// trivial phi removal
+const triv=[];
+ir.forEach(x=>{ if(x[1]==='phi'){ const m=x[0].match(/^\s*(\S+) = phi \[B\d+: (\S+)\], \[B\d+: (\S+)\]$/); if(m){ const ops=[m[2],m[3]].filter(o=>o!==m[1]); if(new Set(ops).size===1) triv.push([m[1],ops[0]]); } } });
+for(const [p,v] of triv){ for(let j=ir.length-1;j>=0;j--){ if(ir[j][0].trim().startsWith(p+' = phi')) ir.splice(j,1); else ir[j][0]=ir[j][0].replace(new RegExp('\\b'+p+'\\b','g'),v); } }
+ir.forEach(x=>{ if(x[1]==='new'||x[1]==='phi') x[1]='done'; });
+snap({pc:null,block:null,stack:[],locals:[],note:`Clean-up: <b>${triv.map(t=>t[0]).join(', ')}</b> merges the same value from every edge (${triv.map(t=>t[0]+' = '+t[1]).join(', ')}), so it is removed and its uses renamed. What remains is the compiled function: the interpreter's loop, dispatch and stack are gone.`});
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let at=0;
+function draw(){
+  const s=steps[at];
+  const op = s.pc!==null ? P[s.pc][0] : null;
+  $('csrc').innerHTML = C.map((l,j)=>`<div class="${op&&CL[op]===j?'on':''}">${esc(l)||' '}</div>`).join('');
+  $('prog').innerHTML = P.map((p,k)=>{ const lbl=lead.has(k)?`B${k}`:''; return `<div class="${s.pc===k?'on':(s.pc!==null&&k<s.pc?'':'dim')}">${String(lbl).padEnd(4)}${String(k).padStart(2)}  ${esc(p.join(' '))}</div>`; }).join('');
+  $('state').innerHTML = [['pc', s.pc===null?'—':s.pc],['block', s.block===null?'—':'B'+s.block],['stack', '['+s.stack.join(', ')+']'],['locals', s.locals.length? s.locals.map((v,j)=>LN[j]+'='+v).join(', '):'—']]
+    .map(([k,v])=>`<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('');
+  const prev = at>0 ? steps[at-1].ir.length : 0;
+  $('ir').innerHTML = s.ir.map((x,j)=>`<div class="${(j>=prev && at>0 && x[1]!=='done')?'new':''}">${esc(x[0])}</div>`).join('') || '<div class="dim">nothing yet</div>';
+  $('say').innerHTML = s.note;
+  $('count').textContent = `Step ${at+1} of ${steps.length}`;
+  $('back').disabled = at===0; $('next').disabled = at===steps.length-1;
+}
+const go=d=>{ at=Math.max(0,Math.min(steps.length-1,at+d)); draw(); };
+$('next').addEventListener('click',()=>go(1));
+$('back').addEventListener('click',()=>go(-1));
+$('all').addEventListener('click',()=>{ at=steps.length-1; draw(); });
+$('reset').addEventListener('click',()=>{ at=0; draw(); });
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea')) return; if(e.key==='ArrowRight') go(1); if(e.key==='ArrowLeft') go(-1); });
+for(const pre of document.querySelectorAll('pre')){ const b=document.createElement('button'); b.className='cp'; b.type='button'; b.textContent='Copy';
+  b.addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(pre.innerText.replace(/^Copy\n?/,'')); b.textContent='Copied'; }catch(e){ b.textContent='Select to copy'; } setTimeout(()=>b.textContent='Copy',1500); }); pre.prepend(b); }
+draw();
+}
+</script>
+</body>
+</html>

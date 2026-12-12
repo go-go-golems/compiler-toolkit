@@ -7,7 +7,7 @@
 
 import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, legalizeMidWith, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from '@go-go-golems/ctk-mid';
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
 import { stopwatch } from './common/stopwatch.ts';
 import { splitBranches } from './common/branches.ts';
@@ -47,6 +47,8 @@ export interface CompileOptions {
   verify?: boolean;
   /** the target (default x64) */
   target?: NativeTarget;
+  /** x64 profiling: receive the allocated direct call at each emitted local ELF label. */
+  x64CallSites?: Map<string, AnyValue>;
   /**
    * x86-64: a branch on one of mid's overflow predicates (i32.add_overflow, …) as add, sub (cmp) or imul and jo
    * (default on); false expands the predicates into sign tests, as for the other targets (for comparisons)
@@ -124,6 +126,6 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
   // the emitter laps `allocate` and `emit` into times itself
-  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
+  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, x64CallSites: opts.x64CallSites, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
   return { asm, module: m, stats, times };
 }

@@ -330,6 +330,31 @@ returns node 77, a `Float64Mul`, made by typed lowering from node 38, which the 
 covers V8's inline caches, maps and deoptimizations, which apps/js's object and speculation work can be compared
 against the same way.
 
+## 11. Measure native direct calls at an instruction
+
+On Linux x86-64, use a trace-repl build with CTK-JS-028 support. Add `--ctk-native-costs` to a
+`capture --domain ctk` command. It passes `--native-costs` to `stages`. The extra step needs a C compiler,
+GNU nm and Valgrind with Callgrind. It runs the compiled program and compares stdout against the
+reference from Node. Use a trusted, deterministic program. For just the producer, run from apps/js:
+
+~~~sh
+npm run js -- stages corpus/forin.js --native-costs -o forin-stages.json
+~~~
+
+In a measured CTK variant named c, query one site of the React SSR example:
+
+~~~js
+const f = a.variant("c").function("getChildFormatContext")
+q.run(f.native({site: 10}).select("site.key", "attrs.pc", "attrs.target", "attrs.calls", "attrs.inclusiveIr")).rows
+~~~
+
+`native(spec)` selects the nodes of the native track's callgrind stage. One row corresponds to one direct
+call PC with a bytecode origin. A second copy of the same source operation can be cold. The PC is an ELF
+address within the binary identified by `attrs.binary` (SHA-256). Use the site key to join different builds.
+`attrs.caller` identifies the containing machine function. `attrs.calls` counts executions. `attrs.inclusiveIr`
+counts instructions inside the callee and its descendants. Nested costs overlap. A missing row can mean
+the call was inlined, indirect or lacked a source origin. A zero count means an emitted call never ran.
+
 ## Limits
 
 - Only the whole-program compiler is recorded: not the tiered compiler's versions of a function, and not what the

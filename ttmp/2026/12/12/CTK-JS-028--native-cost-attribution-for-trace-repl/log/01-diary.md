@@ -71,3 +71,58 @@ Read design-doc/01 and compare the original manual evidence in CTK-JS-027 source
 ### Technical details
 
 The Go worktree is isolated from main. The compiler worktree holds the common ticket and evidence. No new server or profiler is required.
+
+## Step 2 — Record native calls at bytecode sites
+
+I implemented the compiler side of the design from ab5ca33. The first end-to-end run found two machine copies per switch arm, and only one of each executed. All 30 equality calls in the function together reproduced the earlier caller count.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Produce measured rows that the existing stage machinery can join to V8.
+
+**Inferred user intent** Attribute costs even when one site has both speculative and fallback code.
+
+### What I did
+
+- Added opt-in x64CallSites to compileMid. The emitter adds local symbols before direct calls and retains their allocated values.
+- Added native-costs.ts to compile the optimized IR clone, run the existing WASI host under Callgrind, check stdout and resolve the symbols with nm. The temporary directory is removed in finally.
+- Used siteOfValue in stages.ts. Added --native-costs to the stages command and documented the fields.
+- Added a parser test for repeated calls, separate caller PCs, a colliding address in another object and an absent image.
+
+### Why
+
+Using the same build for symbols and measurements avoids address drift. Recording the caller PC rather than the target distinguishes adjacent calls to the same builtin.
+
+### What worked
+
+`node --conditions=ctk-source --test apps/js/test/native-costs.test.ts` passed its one case. `node_modules/.bin/tsc -p apps/js --pretty false` produced no diagnostics. The joined run recorded 81 direct calls in getChildFormatContext. Its comparison records total 136,668 executions and 12,568,764 inclusive instructions, exactly the prior independent edge total.
+
+### What didn't work
+
+No failed builds or numerical mismatches. The parsed native stdout matched Node. The Go checkout has a lefthook template, but inspecting its installed pre-commit file with ls reported “No such file or directory”. No hook was bypassed.
+
+### What I learned
+
+Origins survived selection and allocation without a second propagation pipeline. Inline stages and native rows can name the same source even if the containing code has another name.
+
+### What was tricky to build
+
+On an outgoing call the profile switches callee metadata with cob=. The owning object remains ob=. The row below calls= is the only cost this importer charges. Counting every row at the call PC would double count the instruction itself.
+
+### What warrants a second pair of eyes
+
+The backend and application changes share the same scope boundary. No labels are requested by ordinary builds. A missing source origin is omitted. The first location found by the compiler is still the attribution rule for multiple origins.
+
+### What should be done in the future
+
+Use a separate metric to attribute instructions outside calls. Avoid summing nested inclusive costs.
+
+### Code review instructions
+
+Start in native-costs.ts, follow the x64CallSites map to x64/emit.ts and then check the native stage in stages.ts. Review the frontend command in apps/js/docs/trace-repl.md §11.
+
+### Technical details
+
+The Callgrind run measured 544,268,878 Ir for the process. The whole program runs even when the stage selection contains one function. The ticket scripts set TMPDIR to scripts/work.

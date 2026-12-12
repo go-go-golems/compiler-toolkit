@@ -30,6 +30,7 @@
 //   profile <program.js> [-o P.json]   a training run (CTK-JS-014): the program on the ign interpreter with a recorder;
 //                                      prints the profile as text, writes it as ctk-js-profile/1 with -o
 //   profile show P.json …              profiles as text; `profile merge A.json B.json … -o C.json` merges runs
+//   --native-costs                  stages: profile native x64 direct calls under Callgrind and check stdout
 //   --profile P.json                   (run --whole, tjs/mid/asm --whole, stages) compile with a profile: the values it
 //                                      narrows are speculated, with guards and a generic region (CTK-JS-012 §5.9;
 //                                      $CTK_JS_PROFILE when --profile is not given);
@@ -163,13 +164,13 @@ if (cmd === 'bytecode') {
     if (value('-o')) writeFileSync(value('-o')!, writeProfile(p));
   } else if (cmd === 'stages') {
     const source = existsSync(sourceFile) ? { file: basename(sourceFile), text: readFileSync(sourceFile, 'utf8') } : undefined;
-    const doc = recordStages({ program, module, skipped, listing: cap?.listing ?? '', source, fns: positional.length ? positional : undefined, ...profileOpt() });
+    const doc = recordStages({ program, module, skipped, listing: cap?.listing ?? '', source, nativeExpected: flag('--native-costs') ? expected() : undefined, fns: positional.length ? positional : undefined, ...profileOpt() });
     const text = JSON.stringify(doc) + '\n';
     const out = value('-o');
     if (out) writeFileSync(out, text);
     else process.stdout.write(text);
     const by = (t: string) => doc.stages.filter(s => s.track === t).length;
-    console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
+    console.error(`${doc.functions.length} functions (${doc.functions.filter(f => f.compiled).length} compiled), stages: ign ${by('ign')}, tjs ${by('tjs')}, mid ${by('mid')}${flag('--native-costs') ? `, native ${by('native')}` : ''}; ${doc.events.length} refused${out ? `; written to ${out}` : ''}`);
   } else if (cmd === 'run' && flag('--whole')) {
     const counting = flag('--count-bailouts');
     const engine = (value('--engine') ?? 'wasm') as WholeEngine;

@@ -57,6 +57,7 @@ export function nameSymbols(m: WasmModule, cExports: boolean, type: string, rese
 
 export interface EmitOptions {
   features: Features;
+  x64CallSites?: ModuleEmitContext['callSites'];
   /** SysV symbols for exported functions whose names are C identifiers (register arguments, at most one result) */
   cExports?: boolean;
   /** false: the module was translated for imports that cannot throw (ModuleMeta.importsThrow); the descriptor says so,
@@ -177,6 +178,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const vpool = new Map<string, string>();
   const ctx: ModuleEmitContext = {
     ctx: CTX_SYMBOL,
+    callSites: opts.x64CallSites,
     layout,
     fconst(bits, w) {
       const key = `${w}:${BigInt(bits)}`;

@@ -72,3 +72,51 @@ Read scripts/01-build.ts for the options and scripts/02-costs.py for symbol mapp
 ### Technical details
 
 The native binary runs under the WASI host. The script checks the fresh Node capture against the pinned output and checks the output after each profiler. Sampling uses the previous JS-027 frequency of 997 Hz.
+
+## Step 2 — Trace the repeated work behind enumeration
+
+Checkpoint `799cca3` established the inputs. The cycle profile spread across several functions, but the call graph exposed a single expensive pair of own-key queries in every specialized enumeration.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. This step continues the guarded React SSR investigation.
+
+### What I did
+
+Reviewed `sources/before.self.tsv` and `sources/before.edges.tsv`, the generated body of `__ctkw_f264`, and the implementations of `SSREnumerate`, `OwnPropertyKeys`, `ShapeChanged` and `ObjectCreateMap`. Submitted `batch bash "$Q/scripts/03-timing.sh" js041-before` as r4714 before changing runtime sources.
+
+### Why
+
+A single 4.30% sampled function understates the whole operation. The walk also builds multiple arrays and appends one name at a time.
+
+### What worked
+
+`batch bash "$Q/scripts/01-profile.sh" before` passed. Perf recorded 3,186 samples. Valgrind 3.22.0 counted 11,331,583,623 instructions, with output `51078 891038458` on both runs. The selector reported strings 1, dispatch 3, indexed 14, scan 1, output 1.
+
+### What didn't work
+
+Early `head -30 "$Q"/sources/before.self.tsv` and `head -58 "$Q"/sources/before.edges.tsv` reported `No such file or directory` while Callgrind was still running. Waited for its completed profile. `cat "$D"/CTK-JS-038*/design-doc/02*` and `head -45 "$D"/CTK-JS-035*/scripts/*timing*.sh` hit `no matches found`. Used JS-038's 01 and JS-040's timing patch.
+
+### What I learned
+
+The 613,200 enumeration entries caused twice as many own-key calls. SortedDictionaryEntries ran 613,200 times. Matching counts alone do not identify the sorted object.
+
+### What was tricky to build
+
+The general list builder serves both the terminal parent and the receiver. Separate those paths in the change so their remaining work can be identified.
+
+### What warrants a second pair of eyes
+
+Indexed element transitions can occur independently of ShapeChanged. A cached statement about named keys must never hide an element. A second concern is reconfiguration of an existing hidden property without a new dictionary entry.
+
+### What should be done in the future
+
+Implement the guarded enumeration shortcut, check prototype mutation and verify whether the dictionary sorts actually disappear.
+
+### Code review instructions
+
+Start at apps/js/runtime/keys.rtq and compare the two new guards against OwnPropertyKeys. Check the lifetime of info on a prototype map in maps.rtq.
+
+### Technical details
+
+`batch bash "$Q/scripts/03-timing.sh" js041-before` uses the existing temporary JS-040 patch with only Node and the guarded configuration selected. No permanent benchmark switches. The gate uploaded the baseline tree before implementation.

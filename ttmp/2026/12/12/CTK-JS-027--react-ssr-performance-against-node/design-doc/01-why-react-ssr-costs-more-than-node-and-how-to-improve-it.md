@@ -42,7 +42,7 @@ When React serializes a table row, it loops over the row's properties. Our runti
 
 There is a larger design question after that small change. At two hot sites V8 uses the loop's knowledge of *which field the current key names*. Our compiler passes a string from the loop to a separate lookup. It also performs general JavaScript equality checks and dispatches calls where V8 can compare interned names directly and append to arrays inline. We will follow one row, read both compilers' graphs, account for the measured work and design the first patch.
 
-This investigation uses repository revision `375dd14`. Both experiments ran in private compiler copies under this ticket. The production compiler is unchanged.
+This investigation uses repository revision `375dd14`. Both experiments ran in private compiler copies under this ticket. The production runtime now includes experiment A in ForInEnumerate. The extended forin corpus case matched Node on the native backend. The figures above describe the original experiments.
 
 ### What the timing includes
 
@@ -465,7 +465,7 @@ A narrowly guarded identity comparison could handle two known internalized strin
 
 ## Reproduce the evidence
 
-Use a checkout with the npm workspaces installed, the pinned Node 22.23.5 available to the importer, trace-repl, Callgrind, and the repository batch scheduler. Start from the repository root. The ticket scripts keep archives, compiler copies and native artifacts under the ignored `scripts/work/` directory. They expect the neighboring 023 workspace. Use fresh archive paths for a repeat capture.
+Use revision `d636987` for the original comparison. It includes the ticket scripts and precedes the runtime change. Running script 04 on the patched tree would compare the filter against itself. Use a checkout with the npm workspaces installed, the pinned Node 22.23.5 available to the importer, trace-repl, Callgrind, and the repository batch scheduler. Start from the repository root. The ticket scripts keep archives, compiler copies and native artifacts under the ignored `scripts/work/` directory. They expect the neighboring 023 workspace. Use fresh archive paths for a repeat capture.
 
 ~~~sh
 old=$(realpath ttmp/2026/12/11/CTK-JS-023--*/scripts)

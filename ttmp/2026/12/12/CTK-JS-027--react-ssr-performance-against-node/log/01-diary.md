@@ -121,3 +121,59 @@ Read the last lines of forin.js alongside the new stdout line. The production co
 ### Technical details
 
 Node printed `own=6 3=2 visible=4 | 3=2 x=1 visible=4 |`. No native verdict yet.
+
+## Step 6 — Filter the last holder before collecting keys
+
+I applied experiment A in the production runtime. The extended native fixture matched the pinned Node output. A source comparison also confirmed that the earlier React measurement exercised the same implementation, so I stopped there.
+
+### Prompt Context
+
+**User prompt** See Step 5.
+
+**Assistant interpretation** Keep the measured optimization local to ForInEnumerate.
+
+**Inferred user intent** Avoid unnecessary work in React's property loops without weakening shadowing rules.
+
+**Commit (fixture)** `66d16eb` — CTK-JS-027: cover for-in shadowing through a null-prototype tail
+
+### What I did
+
+- In apps/js/runtime/keys.rtq, start each holder with KeysStrings and add KeysEnumerableOnly when its prototype is null.
+- Updated the guide to identify the original comparison revision. On the new tree script 04 would apply no change.
+
+### Why
+
+Filtering every object would allow a hidden middle key to expose a deeper enumerable name. Skipping the last object would lose valid indices and names. The existing bit mask avoids both errors and needs no cache.
+
+### What worked
+
+- With TMPDIR set to this ticket's scripts/work, `batch node --conditions=ctk-source --stack-size=4000 apps/js/src/cli.ts run apps/js/corpus/forin.listing --whole --engine native --check` exited 0 with “same output as node”.
+- From the repository root, with W pointing to that work directory, `diff -qr apps/js/src "$W/copy/src"` showed no differences. `diff -ru "$W/copy/runtime" apps/js/runtime` showed only the two comment lines by the new filter.
+
+### What didn't work
+
+No failures in the production edit or native check.
+
+### What I learned
+
+The earlier six-render React result applies to this source change. Its saved output is `51078 891038458`. The 20.94% instruction reduction remains an experimental measurement. There is no new wall-time result.
+
+### What was tricky to build
+
+The filter depends on the current holder. Testing the receiver once would miss the common Object.prototype case. The traversal still reads the prototype after collecting keys, so it keeps no extra pointer live across allocation.
+
+### What warrants a second pair of eyes
+
+Check that the visited list still sees hidden names on every nonterminal holder and that ForInNext still handles deletion. No changes to other callers of OwnPropertyKeys.
+
+### What should be done in the future
+
+Leave wall-time measurement and wider validation to the coordinator. No second optimization in this change.
+
+### Code review instructions
+
+Read ForInEnumerate at apps/js/runtime/keys.rtq:187 beside the fixture in 66d16eb. The native command above is the only new execution check.
+
+### Technical details
+
+OwnPropertyKeys already passes the enumerable flag to SortedDictionaryEntries before sorting and checks DontEnum in the fast descriptor loop. This saves temporary entries upstream while leaving the final attribute test in place.

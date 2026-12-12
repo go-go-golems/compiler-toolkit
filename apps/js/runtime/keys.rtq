@@ -186,7 +186,13 @@ transitioning builtin ForInEnumerate(x: Object): JSArray {
   let first: bool = true;
   while (holder != NullConstant()) {
     const h: JSObject = UnsafeCast<JSObject>(holder);
-    const own: JSArray = OwnPropertyKeys(h, KeysStrings());
+    // Non-enumerable keys must enter visited to shadow inherited names.
+    // Only the last holder has no further names to shadow.
+    let filter: int32 = KeysStrings();
+    if (PrototypeOf(h) == NullConstant()) {
+      filter = filter | KeysEnumerableOnly();
+    }
+    const own: JSArray = OwnPropertyKeys(h, filter);
     const n: int32 = ArrayLengthInt(own);
     let i: int32 = 0;
     while (i < n) {

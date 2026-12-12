@@ -87,3 +87,61 @@ No gate, timing or production edits.
 ### Audit follow-up
 
 The original design is in `9f6f1d5`. After recording the two-revision measurements in `c79c941`, I updated the index and design with CTK-046's findings. Use the existing excluded keyed load as the negative case before changing any effect contract. The implementation task is still open. The initial docmgr doctor check passed.
+
+## Step 2 — Locate the last safe choice of miss behavior
+
+I compared the ordering in speculateWhole with maps.ts, ssr-indexed.ts and the output append helper.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+I compared the ordering in speculateWhole with maps.ts, ssr-indexed.ts and the output append helper.
+
+### Why
+
+The earlier audit supplied a candidate. I checked the actual code at d1ac52e before implementing it.
+
+### What worked
+
+The existing interfaces expose the needed values without a compatibility layer.
+
+### What didn't work
+
+No implementation commands failed in this step.
+
+### What I learned
+
+A returning getter cannot replace a terminal miss after load elimination. The append helper is selected at an indirect call table and has to preserve a returning effect.
+
+### What was tricky to build
+
+Separate the compiler's structural guarantees from the language and runtime obligations.
+
+### What warrants a second pair of eyes
+
+Give projection and load elimination one effect decision. Test aliasing, a terminal exit and array append.
+
+### What should be done in the future
+
+Give projection and load elimination one effect decision. Test aliasing, a terminal exit and array append.
+
+### Code review instructions
+
+Start at design-doc/01 and its evidence from CTK-046.
+
+### Technical details
+
+**User prompt (verbatim)**
+
+> Ok, implement all tickets, make sure to write a vault report when each is done, and commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> And then run benchmarks and give me benchmark results (compared to node)
+
+> remember, no backwards compatibility needed, you can refactor and do all the things you want for a high quality result.
+
+**Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
+
+**Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.

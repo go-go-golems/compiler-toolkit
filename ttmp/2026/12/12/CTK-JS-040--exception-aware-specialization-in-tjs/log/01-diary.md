@@ -87,3 +87,61 @@ No gate, timing or production edits.
 ### Audit follow-up
 
 The original design is in `9f6f1d5`. After recording the two-revision measurements in `c79c941`, I updated the index and design with CTK-046's findings. Recommended first experiment after CTK-046. No special treatment of renderer names in the compiler. The implementation task is still open. The initial docmgr doctor check passed.
+
+## Step 2 — Locate the first eligible test
+
+I captured the renderer, translated its listing and inspected the TJS predecessor, operands, uses and edges at the first, next and last literal.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+I captured the renderer, translated its listing and inspected the TJS predecessor, operands, uses and edges at the first, next and last literal.
+
+### Why
+
+The earlier audit supplied a candidate. I checked the actual code at d1ac52e before implementing it.
+
+### What worked
+
+`batch bash "$J/scripts/01-shape.sh"` produced `sources/shape.txt`. The Node v24.18.0 source loader and the pinned 22.23.5 capture executable are available.
+
+### What didn't work
+
+`batch true` failed in the sandbox with `OSError: [Errno 30] Read-only file system: '/run/user/1000/batch.start'`. The approved external invocation succeeded. `ls -a .gate.d/*local*` and `ls ttmp/2026/12/11/CTK-JS-023*/scripts/pinned/*listing` reported `no matches found`. `ls "$B"/scripts/work/*combined*` also found no match. The existing build is named indexed+dispatch+output+scan.
+
+### What I learned
+
+The head is in b1205 after two stores and two reads. Its branch carries no arguments. The next block has one predecessor and the same subject %a3. The last miss reaches b1379.
+
+### What was tricky to build
+
+Separate the compiler's structural guarantees from the language and runtime obligations.
+
+### What warrants a second pair of eyes
+
+Insert a canonical-string guard at the first comparison and retain the original tests on the miss. Check effects, native output and per-site counts.
+
+### What should be done in the future
+
+Insert a canonical-string guard at the first comparison and retain the original tests on the miss. Check effects, native output and per-site counts.
+
+### Code review instructions
+
+Start at design-doc/01 and its evidence from CTK-046.
+
+### Technical details
+
+**User prompt (verbatim)**
+
+> Ok, implement all tickets, make sure to write a vault report when each is done, and commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> And then run benchmarks and give me benchmark results (compared to node)
+
+> remember, no backwards compatibility needed, you can refactor and do all the things you want for a high quality result.
+
+**Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
+
+**Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.

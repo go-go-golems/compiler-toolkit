@@ -350,3 +350,16 @@ skip to §5.7; §0 says how the chapters depend on each other.
 - `docmgr doctor --ticket CTK-JS-020 --stale-after 30`: one warning, unknown topics `compiler`, `js`, `quickjs`
   (the vocabulary lists only chat, backend, websocket, tooling, testing, ci); left as is, as other tickets do.
 - `index.md` overview filled.
+
+## Step 5: Delivery
+
+The guide went to the reMarkable as one PDF and the branch was pushed. No gate request was submitted (the coordinator's
+instruction); no PR was opened.
+
+- Commits on `ctk-js-020/quickjs-futamura`: c8a18c7 (ticket, stopped run's diary, gate setup, baseline scripts),
+  45f9356 (guide first draft), 9cc0dfc (second pass, docmgr bookkeeping, diary steps 3–4), and this step's commit.
+- `git push -u origin ctk-js-020/quickjs-futamura`: `* [new branch] ctk-js-020/quickjs-futamura -> ctk-js-020/quickjs-futamura`.
+- `remarquee upload bundle <guide> --name "CTK-JS-020 QuickJS Futamura intern guide" --remote-dir
+  "/ai/2026/12/11/CTK-JS-020" --toc-depth 2 --non-interactive`:
+  `OK: uploaded CTK-JS-020 QuickJS Futamura intern guide.pdf -> /ai/2026/12/11/CTK-JS-020` (no `--force`; new folder).
+  The mermaid diagrams render as code blocks in the PDF.

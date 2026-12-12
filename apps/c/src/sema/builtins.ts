@@ -216,6 +216,20 @@ export const builtinMethods = {
         if (!isFloat(re.type) || unqual(re.type) !== unqual(im.type)) fail(pos, '__builtin_complex needs two arguments of the same floating type');
         return { k: 'cplx', op: 'make', args: [re, im], type: complexOf(unqual(re.type)), pos };
       }
+      // the specializer's annotations (include/ctk/specialize.h; mid's spec.key, spec.const, spec.private, CTK-045)
+      case '__builtin_ctk_specialize_on': {
+        n(1);
+        const x = this.value(args[0]);
+        if (!isInteger(x.type) && x.type.k !== 'ptr') fail(pos, `the key of ctk_specialize_on must be an integer or a pointer, not '${typeStr(x.type)}'`);
+        return mk('ctk_specialize_on', [x], T.void);
+      }
+      case '__builtin_ctk_assume_constant':
+      case '__builtin_ctk_assume_private': {
+        n(2);
+        const p = this.value(args[0]);
+        if (p.type.k !== 'ptr') fail(pos, `the first argument of ${name.slice(10)} must be a pointer, not '${typeStr(p.type)}'`);
+        return mk(name.slice(10), [this.convert(p, VOIDP), val(1, SIZE_T)], T.void);
+      }
       case '__builtin_flt_rounds':
         // FLT_ROUNDS: WebAssembly rounds to nearest, and has no other mode
         n(0);

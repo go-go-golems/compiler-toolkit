@@ -277,7 +277,8 @@ function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
     const k = v.kind,
       a = v.attrs;
     if (k === 'ptr.add') v.replaceWith((b: AnyBuilder) => b['i32.add'](v.args[0], v.args[1]));
-    else if (k === 'ptr.fromint' || k === 'ptr.toint') v.replaceWith(v.args[0]);
+    else if (k === 'ptr.fromint' || k === 'ptr.toint' || k === 'refine') v.replaceWith(v.args[0]);
+    else if (k === 'spec.key' || k === 'spec.const' || k === 'spec.private') v.erase();
     else if (k === 'global.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.addr | 0));
     else if (k === 'func.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.index));
     else if (NUMERIC_FACTS.has(k) && (a.nsw || a.nuw || a.exact)) v.replaceWith((b: AnyBuilder) => b[k](...v.args));

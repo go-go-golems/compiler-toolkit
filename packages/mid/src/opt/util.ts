@@ -142,7 +142,8 @@ export function removeParam(B: AnyBlock, j: number, by: V, inc: [V, number][]): 
 /**
  * Block parameters that do not need to be: a parameter every incoming edge gives the same value (or itself), and the
  * redundant groups of parameters (Braun et al. §3.2: parameters that only pass each other around and one value from
- * outside); parameters nothing reads but other dead parameters. Returns the number removed.
+ * outside); two parameters that every edge gives the same value (or each itself); parameters nothing reads but other
+ * dead parameters. Returns the number removed.
  */
 export function removeRedundantParams(fn: AnyFn): number {
   let removed = 0;
@@ -170,6 +171,27 @@ export function removeRedundantParams(fn: AnyFn): number {
         removeParam(B, j, same, edges);
         removed++;
         again = true;
+      }
+      // two parameters every edge gives the same value (or each itself) are one value: by induction over the edges
+      // taken, they are equal on every entry (CTK-045: the specializer's copy of a local in a stack slot)
+      if (ps.length < 2 || ps.length > 256 || !edges.length) continue;
+      const seen = new Map<string, number>();
+      for (let j = 0; j < ps.length; j++) {
+        const p = ps[j]!;
+        if (p.erased) continue;
+        const key = edges.map(([t, k]) => {
+          const a = edgesOf(t)[k]!.args[j]!;
+          return a === p ? 'self' : String(a.id);
+        }).join(',');
+        const i = seen.get(key);
+        if (i === undefined) {
+          seen.set(key, j);
+          continue;
+        }
+        removeParam(B, j, ps[i]!, edges);
+        removed++;
+        again = true;
+        break;
       }
     }
   }
@@ -324,6 +346,11 @@ export interface OptOptions {
   wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
   /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
   globals?: GlobalEscapes;
+  /**
+   * simplify: called for each value it replaced because value facts (values.ts) decided it, with the values whose facts
+   * it read (CTK-045 §6.3: the facts that removed checks, to be validated)
+   */
+  onFact?: (folded: V, factsFrom: V[]) => void;
   /** optimizeMid: where what the optimizer could not do as asked is reported (an always_inline call left as a call) */
   log?: (message: string) => void;
 }
@@ -334,6 +361,8 @@ export function removable(v: V, opts: OptOptions): boolean {
   if (v.uses.length || !v.hasResult || v.kind === 'arg' || v.kind === 'param') return false;
   if (v.pure) return true;
   const k = v.kind;
+  // a refine nothing reads: its facts describe nothing any more
+  if (k === 'refine') return true;
   if (k === 'global.get' || k === 'memory.size' || k === 'table.size') return true;
   return LOAD_SET.has(k) && !v.attrs.volatile && (!!opts.memoryUB || !!v.attrs.nontrap);
 }

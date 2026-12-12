@@ -54,3 +54,9 @@ Node's own program times were 4.6% lower in this run (acorn-parse 14.6%), so par
 - **crypto** is back at 440 ms (447 before #81, 518 with it), and its Wasm build at 2,000 ms (2,157 and 2,862).
 - **Slower:** sched on Wasm +23.1% (1,302 to 1,603 ms), closures native +8.8% (125 to 137 ms), mandel on Wasm +8.7%, arrays +3.0% native and +5.1% Wasm. Causes not looked at.
 - **props on Wasm** did not gain from CTK-JS-022 (6,309 to 6,056 ms, 19 times node), while native went from 3,739 to 549 ms. Not looked at.
+
+## Step 3: the verdict, and GitHub's failure
+
+**r4567 PASS** after 72.3 min on tree b532dc3079c1, the tree of main after #83: 85,243 required items, 65,272 passed and 19,971 known failures that their suites allow (9,657 in each test262/js run, 235 in each test262/qjs run, the rest in the C corpora, micropython, qjs/corpus and front/js). Nothing was deferred. The verdict is in `sources/r4567-verdict.txt`. csmith was not submitted: the configuration has no runner for it.
+
+**GitHub's `test` job failed on the same commit (658566c).** Only `apps/qjs`'s two test files failed, with `quickjs: …/quickjs-2026-06-04.tar.xz is not downloaded (offline)`. The gate fetches that archive with its own job; the workflow had no step for it, as it has for the spec suite and libc. Added `npm run qjs -w apps/qjs -- fetch` to `.github/workflows/test.yml`. Checked with an empty CTK_THIRD_PARTY: the fetch verified and patched the source, and apps/qjs's 7 tests passed. The compiled QuickJS was already cached here, so GitHub will be the first to build it from nothing.

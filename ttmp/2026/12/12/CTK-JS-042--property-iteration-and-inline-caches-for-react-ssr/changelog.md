@@ -27,3 +27,7 @@ c50428d installed the cache change. Unified region selection preserved measured 
 ## 2026-12-12
 
 dede324 unified iteration selection. Guarded ownership removed 4,866,694 instructions while preserving observable method lookup.
+
+## 2026-12-12
+
+3f63208 guarded ownership. Passing positions to data-only reads kept the hot loop optimized and matched Node.

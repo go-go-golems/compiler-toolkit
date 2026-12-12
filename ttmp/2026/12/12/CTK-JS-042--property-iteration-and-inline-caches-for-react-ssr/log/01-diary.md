@@ -387,3 +387,51 @@ Read the invocation projection in iteration.ts, guarded_own_call in whole.ts and
 ### Technical details
 
 The helper returns details as a tagged small integer or the hole. No accessor executes during validation. The profile driver calls compileWhole, optimizeMid and nativeCalls once per build.
+
+## Step 8 — Use the position on terminal keyed reads
+
+The ownership commit was `3f63208`. I added a data-only read to the position rule and preserved the original bailout state on failure.
+
+### Prompt Context
+
+See Step 5 for the implementation request. This step continues CTK-JS-042.
+
+### What I did
+
+IterationLoadData checks the current descriptor and calls LoadField only for a matching data field. Its hole result resumes the generic operation at the same state. A returning read uses the same data helper and its usual JSGetKeyed fallback.
+
+### Why
+
+The earlier selector could optimize returning reads alone. At @66 a getter returning to optimized code would invalidate facts already reused by load elimination.
+
+### What worked
+
+`node --conditions=ctk-source --test apps/js/test/map-effects.test.ts` and the scoped apps/js type check passed. `batch bash "$T/scripts/07-iteration.sh" positions` matched Node at 289,469,858 instructions, down 8,770,742. All 13,542 dynamic @66 reads entered IterationLoadData. No @56 CallFunction edge remains in this run.
+
+### What didn't work
+
+No new compilation or execution failure. The extra layer on returning reads increased inclusive instructions at createElement@107 from 1,233,936 to 1,374,648. Its total remains below the cost of a generic read.
+
+### What I learned
+
+Avoiding the @66 exit lets @56 stay specialized on the next iteration. Costs of the two passes interact.
+
+### What was tricky to build
+
+The same graph read has different continuations. Projection consults keyedBailout and allowsReturningCall, and lowering passes the original state to bailIf. The test checks that exact value.
+
+### What warrants a second pair of eyes
+
+Inspect live storage at LoadField, especially a generalized number, and exception propagation after the generic resume.
+
+### What should be done in the future
+
+Change snapshot consumers together, then see which redundant checks can share a guard.
+
+### Code review instructions
+
+Review iteration_load in tjs.ts and whole.ts, the RTQ helper and map-effects.test.ts.
+
+### Technical details
+
+The one-shot comparison uses the same six-render source, profile and Node oracle. The instruction delta includes all indirect control flow effects.

@@ -2044,6 +2044,9 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         // in the speculative region another callee or receiver bails out (CTK-JS-018 §4.6); the built-in itself on a
         // string and an integer index (a cons string to flatten, an index out of bounds) runs no JavaScript: called
         r = v.attrs.bail ? lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => bailOut(v.args[3] as V, rt.oddball('undefined')), callBuiltin) : lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, callBuiltin);
+      } else if (k === 'iteration_load') {
+        r = builtin('IterationLoadData', a(0), a(1), a(2));
+        bailIf(eq(r, rt.root('the_hole')), v.arg(3));
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));

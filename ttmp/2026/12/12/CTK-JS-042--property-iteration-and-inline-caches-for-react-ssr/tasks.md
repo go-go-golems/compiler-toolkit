@@ -6,7 +6,7 @@
 - [x] 042 – Validate a production inherited-load cache for unique builtin receivers against mutation and identity cases <!-- t:onbb -->
 - [x] 043 – Replace the separate enumeration and indexed graphs with a verified property iteration region <!-- t:fgfc -->
 - [x] 044 – Prove or retain ownership checks at the original call <!-- t:p93g -->
-- [ ] 045 – Forward proven descriptor positions into current field reads <!-- t:d6p7 -->
+- [x] 045 – Forward proven descriptor positions into current field reads <!-- t:d6p7 -->
 - [ ] 046 – Avoid per-loop key arrays when the snapshot can be reconstructed <!-- t:0ifd -->
 - [ ] 047 – Share layout guards within a proven effect interval <!-- t:tyl6 -->
 - [ ] 048 – Specialize stable layouts while retaining a local continuation <!-- t:ntuo -->

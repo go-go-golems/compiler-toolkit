@@ -2,7 +2,7 @@
 // exceptions and resume points. Project edits only at their original operations.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
-import { allowsReturningCall } from './maps.ts';
+import { allowsReturningCall, keyedBailout } from './maps.ts';
 import type { TjsIR } from './tjs.ts';
 
 type V = AnyValue;
@@ -49,7 +49,7 @@ function selectSnapshot(list: V): number {
   const consumers = new Map<V, V[]>();
   for (const key of keys) {
     inputs.add(unbox(key.arg(0))).add(key.arg(1));
-    const sites = (key.uses as V[]).filter(v => (read(v) && v.args[1] === key && allowsReturningCall(v)) || invokes(v, key));
+    const sites = (key.uses as V[]).filter(v => (read(v) && v.args[1] === key) || invokes(v, key));
     for (const site of sites) {
       if (read(site)) inputs.add(site.arg(0));
       else inputs.add(site.arg(1)).add(site.arg(2));
@@ -120,8 +120,11 @@ function selectSnapshot(list: V): number {
       if (op.kind === 'read') continue;
       if (op.kind !== 'indexed' || !k || !p || r !== unbox(k.arg(0)) || p !== k.arg(1))
         throw new Error('invalid iteration index');
+      const state = keyedBailout(site);
+      if (!state && !allowsReturningCall(site)) continue;
       edits.push(() => site.replaceWith(b => {
         if (site.loc) b.loc(site.loc.where, site.loc.text);
+        if (state) return b.iteration_load(site.arg(0), k, p, state);
         return b.runtime_call(site.arg(0), k, p, { builtin: 'SSRGetEnumerated' });
       }));
     } else throw new Error('invalid iteration projection at ' + site.ref);

@@ -283,6 +283,8 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   // (method, function, object, key, position). Only object and key are JS arguments.
   ir.op('guarded_own_call', { args: 5, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // (object, key, position, bailout state). No getter may return to this path.
+  ir.op('iteration_load', { args: 4, effect: 'deopt', rep: 'tagged', eval: notEvaluable });
   // new: (constructor, new.target, arguments…)
   ir.op('construct_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   ir.op('create_closure', { args: 1, attrs: { target: 'str' }, effect: 'write', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `create_closure ${v.attrs.target} ${show(v)}` });

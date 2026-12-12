@@ -39,10 +39,13 @@ for (const path of ['direct', 'bail', 'getter', 'append'] as const) {
     const stats = eliminateAllLoads(tjs);
     const reuse = path === 'direct' || path === 'bail';
     assert.equal(stats.loadsRemoved, +reuse);
-    assert.equal(selectIteration(tjs), +(path === 'getter'));
+    assert.equal(selectIteration(tjs), +(path === 'getter' || path === 'bail'));
     const ops = f.values() as AnyValue[];
     assert.equal(ops.filter(v => v.kind === 'load_field').length, reuse ? 1 : 2);
-    assert.equal(ops.filter(v => v.kind === 'keyed_load' && v.attrs.bail).length, +(path === 'bail'));
+    const loads = ops.filter(v => v.kind === 'iteration_load');
+    assert.equal(loads.length, +(path === 'bail'));
+    if (path === 'bail') assert.equal(loads[0].arg(3), ops.find(v => v.kind === 'bailout_state'));
+    assert.equal(ops.filter(v => v.attrs.builtin === 'SSRGetEnumerated').length, +(path === 'getter'));
     tjs.apply(tk.std.verifySSA);
   });
 }

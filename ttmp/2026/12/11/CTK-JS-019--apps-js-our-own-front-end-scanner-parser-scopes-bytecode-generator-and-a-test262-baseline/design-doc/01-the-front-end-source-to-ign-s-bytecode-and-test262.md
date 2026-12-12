@@ -413,9 +413,9 @@ or strict when `onlyStrict`; `raw` as is), not two: a baseline, not a certificat
 | uncaught Test262Error / TypeError / String / ReferenceError | ~280 | real gaps: per-function strictness (34, D7), indirect eval's global declarations, `arguments` details, the rest individually |
 | RangeError: stack overflow | 30 | `tco-*` tests: proper tail calls (ign recurses on the host stack; V8 does not do them either) |
 
-**Native** (the sample): 1,163 of 2,279. Of the sampled tests that pass on ign, all but about 27 pass natively:
+**Native** (the sample): 1,163 of 2,279. Of the 1,186 sampled tests that pass on ign, all but 23 pass natively:
 `eval is not defined` (no eval in the compiled runtime), 7 runtime aborts ("a feature this build does not support
-yet"), 2 compile failures (`bit_constant has no mid value`, a lowering bug), 4 Test262Errors.
+yet"), 2 compile failures (`bit_constant has no mid value`, a lowering bug), 4 Test262Errors: 23 failures in all, 1,163 of 1,186 (`scripts/04-test262-failures.mjs … native`).
 
 **What test262 found** (all fixed before the baseline): accessor pairs erased by ign's
 `DefineAccessorPropertyUnchecked`; destructuring targets evaluated after their values; a compound assignment's base

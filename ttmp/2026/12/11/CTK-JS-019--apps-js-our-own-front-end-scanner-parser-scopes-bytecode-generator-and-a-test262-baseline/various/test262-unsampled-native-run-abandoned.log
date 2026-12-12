@@ -1,0 +1,12 @@
+node:internal/async_hooks:549
+  execution_async_resources[offset] = resource;
+                                    ^
+
+TypeError: Cannot assign to read only property '1' of object '[object Array]'
+    at pushAsyncContext (node:internal/async_hooks:549:37)
+    at emitBeforeScript (node:internal/async_hooks:518:3)
+    at process.processImmediate (node:internal/timers:499:7)
+
+Node.js v24.18.0
+ign: 18229 tests in 196 s
+node --conditions=ctk-source tools/test262.ts --jobs 7 --records  --summary   856.11s user 56.58s system 106% cpu 14:14.53 total

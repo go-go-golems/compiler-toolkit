@@ -1,0 +1,17 @@
+cookie           front-native  pass  8760 ms  
+cookie: 8793 ms
+semver           front         pass  110 ms  
+semver           front-native  pass  21201 ms  
+semver: 21312 ms
+picomatch        front         pass  180 ms  
+picomatch        front-native  pass  23080 ms  
+picomatch: 23260 ms
+acorn            front         pass  327 ms  
+acorn            front-native  pass  56233 ms  
+acorn: 56561 ms
+react            front         pass  1056 ms  
+react            front-native  pass  60552 ms  
+react: 61616 ms
+node --conditions=ctk-source --stack-size=4000 $T/scripts/01-front-ladder.ts   349.09s user 8.92s system 187% cpu 3:10.74 total
+
+[exited with code 0]

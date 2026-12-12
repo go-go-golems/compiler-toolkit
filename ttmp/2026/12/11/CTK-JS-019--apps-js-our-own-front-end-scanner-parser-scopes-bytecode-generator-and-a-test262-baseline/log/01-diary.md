@@ -274,3 +274,32 @@ test262/js` adds it by name:
 
 test262 on uu gives the laptop's counts exactly (9,688 and 1,163), in 19 minutes with 4 workers under the gate's
 read tracing.
+
+## Step 9 — the design report, and the steps made traceable
+
+The coordinator relayed two requests from the user: a full design report in the ticket, and every script and
+important intermediate file saved in the ticket. The design doc (`design-doc/01-…`) now has §10–§16 beside the
+original design (what was built with file references, D10–D12, results, the test262 baseline per area and by failure
+category, the gate, the testing cost, open questions); key files related with `docmgr doc relate`.
+
+What I had run as inline commands is now in `scripts/`:
+- `01-front-ladder.ts`: the ladder's front columns alone (steps 2, 5).
+- `02-front-corpus.sh`: the corpus through the front end, ign or native or items (steps 2, 4).
+- `03-test262-baseline.sh`: fetch and run test262 with records and summary (steps 3–5).
+- `04-test262-failures.mjs`: the failure queries I ran by hand (reasons, real failures by directory, native-only).
+  Run on the saved baseline records it gives 10,851 of 20,508 (9,688 + 1,163) and, natively, **1,163 of the 1,186
+  sampled tests that pass on ign** (23 failures: 8 `eval`/ReferenceError, 7 aborts, 4 Test262Error, 2
+  `bit_constant`, 2 SyntaxError); step 5's "about 27" was an estimate from the summary.
+- `05-front-programs.sh`: the real programs with `ours-front` (step 5).
+- `06-front-example.sh`: the report's worked example (`sources/example-sum.js`).
+- `07-gate-checkpoint.sh`: the two narrowed checkpoint forms (steps 6–8).
+
+Intermediate files, copied from the session's scratch directory:
+- `sources/`: `test262-baseline-records.jsonl.gz` (every record of the baseline run), `test262-baseline-380d42b73e4b.json`
+  (its summary), `gate-r4306.txt`, `gate-r4321.txt`, `gate-r4494.txt` (the verdicts as `gate wait` printed them),
+  `front-programs-ours-front.log` (11 of 11), `example-sum.js`.
+- `various/`: `test262-baseline-run.log`, the first full ign run (`test262-first-ign-run*.{log,json,jsonl.gz}`, 9,629
+  before step 4's fixes), `test262-unsampled-native-run-abandoned.log`, `ladder-front-native-large-rungs.log` (the
+  last lines of the native ladder run: the small rungs' lines are in this diary, step 5), `semantics-probe-native.out`.
+Not kept: the one-off Python edits of the sources (their result is the commits), and the scratch files of other
+agents in the same scratch directory.

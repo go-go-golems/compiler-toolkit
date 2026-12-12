@@ -6,8 +6,7 @@
 // cannot see through it (chacha20's `rotl`, called 32 times per double round, is one instruction once inlined). This
 // pass:
 //
-//   - replaces a call to a small function (at most `maxCallee` values, not counting its cold blocks: ir.ts, COLD; at
-//     most `maxHotCallee` for a call marked HOT_CALL, a front end's profile) that
+//   - replaces a call to a small function (at most `maxCallee` values, not counting its cold blocks: ir.ts, COLD) that
 //     is not recursive by a copy of the callee; never a call to a function marked `meta.noinline` (C's noinline and
 //     noipa attributes). The limits on a caller's growth count every value, cold or not: copied code is code;
 //   - replaces a call to a function marked `meta.alwaysInline` (C's always_inline) whatever the callee's size, as clang
@@ -34,7 +33,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { typedParams, ARG_TYPE, COLD, HOT_CALL } from '../ir.ts';
+import { typedParams, ARG_TYPE, COLD } from '../ir.ts';
 import type { ValType } from '../module.ts';
 import { copyTerminator, copyValue } from './util.ts';
 
@@ -164,8 +163,6 @@ export interface InlineOptions {
   selfLevels?: number;
   /** the largest callee inlined (values; default MAX_CALLEE) */
   maxCallee?: number;
-  /** the largest callee inlined into a call marked HOT_CALL (values; default 4 × maxCallee) */
-  maxHotCallee?: number;
   /** no function grows past this many values by inlining (default MAX_CALLER) */
   maxCaller?: number;
   /** no function grows past this many values by inlining always_inline callees (default MAX_ALWAYS_CALLER) */
@@ -199,7 +196,6 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
   copied = 0;
   const selfLevels = opts.selfLevels ?? 1;
   const maxCallee = opts.maxCallee ?? MAX_CALLEE;
-  const maxHotCallee = opts.maxHotCallee ?? 4 * maxCallee;
   const maxCaller = opts.maxCaller ?? MAX_CALLER;
   const maxAlways = opts.maxAlwaysCaller ?? MAX_ALWAYS_CALLER;
   const log = opts.log ?? (() => {});
@@ -240,7 +236,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
           continue;
         }
       } else {
-        if (self ? n > MAX_SELF : hot > (HOT_CALL.has(c) ? maxHotCallee : maxCallee)) continue;
+        if (self ? n > MAX_SELF : hot > maxCallee) continue;
         if (grown + n > maxCaller) continue;
       }
       copies.push(copyCallee(f, c, g, self ? body : snapshot(g)));

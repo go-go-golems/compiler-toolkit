@@ -233,3 +233,61 @@ Read the guide at `9ba495f`, compare the native records with `scripts/05-compare
 ### Technical details
 
 `G` names the guide. The upload command was `remarquee upload bundle "$G" --name "CTK-JS-042 - Property iteration and inline caches" --remote-dir "/ai/2026/12/12/CTK-JS-042" --toc-depth 2 --non-interactive 2>&1` with temporary files in the ticket's ignored work directory.
+
+## Step 5 — Install the private builtin map and check live mutation
+
+I started from `cbb76e9`. I inspected TJS after speculation, exercised the first production change against mutations and started a direct six-render measurement using the existing native cost importer.
+
+The map belongs to the interned builtin. The handler format and the generated IC hit path remain unchanged.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, implement the whole ticket, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+**Assistant interpretation** Complete all remaining work in this ticket, make local commits as the implementation progresses and report evidence and limitations.
+
+**Inferred user intent** Replace the previous experiments with a maintainable, measured implementation and retain only justified optimizations.
+
+### What I did
+
+Added the unique marked map in installBuiltins, bound it through IMAGE_OBJECTS and let UpdateLoadIC follow the prototype on a proven dictionary miss. Audited DictionaryAdd, SetDictionaryDetails, property deletion and SetPrototypeOfObject. Added the cache case to the existing SSR test file.
+
+### Why
+
+The repeated .call lookup also occurs outside loops. A mark only on the holder would allow a stale hit after adding an own name on the receiver.
+
+### What worked
+
+`batch env TMPDIR="$(realpath "$T/scripts/work")" CTK_THIRD_PARTY="$(realpath "$O/scripts/pinned")" CTK_JS_NODE=/home/manuel/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 --test-name-pattern 'inherited method cache' apps/js/test/ssr-enumeration.test.ts` passed after the change. The program matched Node through shadowing, getter replacement, deletion, inherited value replacement, sibling access and receiver prototype replacement.
+
+### What didn't work
+
+Before the change the same test failed at `ssr-enumeration.test.ts:117` with `AssertionError [ERR_ASSERTION]: requires a unique tracked receiver map`. This is a structural failure. The profile checks that actual misses disappear. A source listing piped to `cut` and `head` also printed `cut: write error: Broken pipe` when head closed its input.
+
+### What I learned
+
+`batch env … node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8192 "$T/scripts/06-shapes.ts" "$O/scripts/pinned"` showed a terminal keyed load at pushStartGenericElement@66 and a returning JSGetKeyed at createElement@107. Both ownership sites retain call_js. The generic copies forward keys through block arguments.
+
+### What was tricky to build
+
+MarkPrototype refuses shared root maps. I retained that rule and the ordinary dictionary restriction everywhere except the unique tracked receiver. Method values are loaded from their current slot.
+
+### What warrants a second pair of eyes
+
+Review the map uniqueness invariant and the difference between replacing a value in place and changing the dictionary layout.
+
+### What should be done in the future
+
+Migrate the two selectors and all consumers of the loop snapshot together. The cost driver writes a separate artifact per revision.
+
+### Code review instructions
+
+Read apps/js/src/builtins.ts, runtime/ics.rtq and the last test in test/ssr-enumeration.test.ts. Compare sources/tjs.txt to the original captures.
+
+### Technical details
+
+`O` denotes JS-023. Heavy runs are serialized under batch. The Node probe `node -e "console.log(process.resourceUsage().maxRSS > 0)"` returned true. Peak RSS is for the Node compilation driver, excluding child processes.
+
+The production run `batch bash "$T/scripts/07-iteration.sh" cache` matched Node and counted 303,107,294 instructions. The .call miss count was 11. Calls to CallFunction at @56 and @64 still cost 7,864,374 inclusive instructions. The keyed read at @66 paid 4,507,566 inclusive instructions in JSGetKeyed.

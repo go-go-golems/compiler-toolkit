@@ -15,3 +15,7 @@
 ## 2026-12-12
 
 9ba495f completed the guide. reMarkable confirmed cloud delivery to /ai/2026/12/12/CTK-JS-042. Production changes remain open.
+
+## 2026-12-12
+
+Implemented the private builtin map and tested live changes. The production run matched Node with 11 .call miss entries.

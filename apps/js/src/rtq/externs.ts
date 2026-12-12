@@ -27,7 +27,7 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   // the object model's maps that may change at run time (CTK-JS-004 design-doc/01 §13.1), the root maps of object
   // literals by in-object count, the array prototype
   'ObjectFunctionMap', 'FunctionMap', 'ArrayMaps', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
-  'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap',
+  'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap', 'HasOwnPropertyMap',
   // CTK-JS-011's: symbols, iteration, Map and Set, JSON
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
   'RegExpStringIteratorMap', 'JSMapMap', 'JSSetMap', 'MapIteratorMap', 'SetIteratorMap', 'RegExpConstructorFunction',

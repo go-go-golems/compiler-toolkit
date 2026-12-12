@@ -63,6 +63,7 @@ extern macro FixedArrayObjectsOffset(): int32;
 extern macro RuntimeChecks(): bool;
 
 // ---------------------------------------------------------------- the epoch
+extern macro HasOwnPropertyMap(): Map;
 macro PrototypeEpoch(): Smi {
   return UnsafeCast<Smi>(RuntimeState().objects[2]);
 }
@@ -198,7 +199,11 @@ builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32,
       holder = StringPrototype();
     }
     case (o: JSReceiver): {
-      if (MapIsDictionary(map)) {
+      // This marked map identifies a single function. A shadowing own
+      // property invalidates the holder's epoch even if the map stays put.
+      if (map == HasOwnPropertyMap() && DictionaryFind(o.properties, key) < 0) {
+        holder = map.prototype;
+      } else if (MapIsDictionary(map)) {
         // its own dictionary, as a holder: only for this very object
         holder = o;
         flags = HandlerHolder() | HandlerReceiverIsHolder();

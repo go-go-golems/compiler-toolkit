@@ -74,3 +74,48 @@ test('SSR enumeration rechecks named and indexed inheritance after an empty pare
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));
 });
+
+test('an inherited method cache follows shadows, sibling functions and prototype changes', () => {
+  const source = `
+    var owns = Object.prototype.hasOwnProperty;
+    var other = Object.prototype.toString;
+    var original = Function.prototype.call;
+    var count = 0;
+    function read(f) { return f.call; }
+    var log = '';
+    function check(f, expected) {
+      log += read(f) === expected ? '+' : '-';
+    }
+    check(owns, original);
+    check(owns, original);
+    other.call = 10;
+    check(other, 10);
+    check(owns, original);
+    owns.call = 11;
+    check(owns, 11);
+    Object.defineProperty(owns, 'call', {
+      configurable: true, get: function () { count++; return 12; }
+    });
+    check(owns, 12);
+    check(owns, 12);
+    delete owns.call;
+    check(owns, original);
+    Function.prototype.call = 13;
+    check(owns, 13);
+    Function.prototype.call = original;
+    check(owns, original);
+    Object.setPrototypeOf(owns, { call: 14 });
+    check(owns, 14);
+    Object.setPrototypeOf(owns, Function.prototype);
+    check(owns, original);
+    console.log(log, count);
+  `;
+  const input = compileSource(source);
+  assert.deepEqual(input.refused, []);
+  const p = compileWhole(translate(input.program).module);
+  assert.deepEqual([...p.rejected], []);
+  assert.ok(p.image.has('HasOwnPropertyMap'), 'requires a unique tracked receiver map');
+  const result = runWhole(p, 'native');
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));
+});

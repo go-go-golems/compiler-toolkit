@@ -1,0 +1,27 @@
+%437 runtime_call ToObject %6 exports.createElement@34
+%438 runtime_call ForInEnumerate %437 exports.createElement@36
+%439 runtime_call ForInLength %438 exports.createElement@38
+%36 runtime_call ToObject %6 exports.createElement@34
+%37 runtime_call ForInEnumerate %36 exports.createElement@36
+%38 runtime_call ForInLength %37 exports.createElement@38
+%51 runtime_call ForInNext %36,%10,%37 exports.createElement@48
+%54 named_load call %53 exports.createElement@59
+%55 call_js  %54,%53,%6,%51 exports.createElement@64
+%484 runtime_call JSGetKeyed %6,%466 exports.createElement@107
+%377 runtime_call ForInNext %284,%289,%285 exports.createElement@48
+%443 named_load call %442 exports.createElement@59
+%444 call_js  %443,%442,%6,%387 exports.createElement@64
+%77 runtime_call JSGetKeyed %6,%51 exports.createElement@107
+%226 runtime_call ForInEnumerate %225 pushStartGenericElement@28
+%227 runtime_call ForInLength %226 pushStartGenericElement@30
+%30 runtime_call ForInEnumerate %29 pushStartGenericElement@28
+%31 runtime_call ForInLength %30 pushStartGenericElement@30
+%43 runtime_call ForInNext %29,%5,%30 pushStartGenericElement@40
+%46 named_load call %45 pushStartGenericElement@51
+%47 call_js  %46,%45,%a1,%43 pushStartGenericElement@56
+%57 bailout_state  %13,%29,%30,%31,%5,%6,%7,%43 pushStartGenericElement@66
+%58 keyed_load  %a1,%43,%57 pushStartGenericElement@66
+%231 runtime_call ForInNext %169,%172,%170 pushStartGenericElement@40
+%266 named_load call %265 pushStartGenericElement@51
+%267 call_js  %266,%265,%a1,%240 pushStartGenericElement@56
+%175 keyed_load  %a1,%136 pushStartGenericElement@66

@@ -578,6 +578,12 @@ export function installBuiltins(image: Image): void {
     if (!props.length) continue;
     image.setProperties(t, o.kind === 'function' ? 'JSFunction' : o.kind === 'global' ? 'JSGlobalObject' : 'JSObject', props);
   }
+  // Inherited named loads on this function can use a normal holder IC. Its map is
+  // unique (never assign it to a second function) and tracks own dictionary changes.
+  const owns = fn('ObjectPrototypeHasOwnProperty', 1, 'hasOwnProperty');
+  const ownMap = image.map('JSFunction', image.object('FunctionPrototype'),
+    MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible | MAP_BITS.prototypeMap);
+  image.setMap(owns, image.name('HasOwnPropertyMap', ownMap));
   // the built-in functions the runtime compares with (an unchanged @@hasInstance, array iteration nobody changed)
   image.name('FunctionPrototypeHasInstanceFunction', fn('FunctionPrototypeHasInstance', 1, '[Symbol.hasInstance]'));
   image.name('ArrayPrototypeValuesFunction', fn('ArrayPrototypeValues', 0, 'values'));

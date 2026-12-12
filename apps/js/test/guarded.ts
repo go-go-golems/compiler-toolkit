@@ -25,7 +25,9 @@ export const GUARDED = ['sum', 'fib', 'gcd', 'overflow', 'bailouts', 'doubles', 
   // CTK-JS-017's calls of several targets and calls inlined in tjs
   'polycalls', 'virtual',
   // CTK-JS-018's closure checks inline (R4) and retyping after inlining (R5)
-  'closureis', 'retype'];
+  'closureis', 'retype',
+  // CTK-JS-022's OSR versions: a bailout in a long loop goes on in its OSR version (every guard of it forced to fail too)
+  'respeculate'];
 // `all`: every corpus program; one with a function that does not compile whole is skipped
 const selected = process.env['CTK_JS_GUARDED_PROGRAMS'];
 const ALL = selected === 'all';

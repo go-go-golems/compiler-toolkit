@@ -155,6 +155,8 @@ export interface BailoutCount {
   site: string;
   guard: string;
   count: number;
+  /** 2: a guard of an OSR version (CTK-JS-022 §4.5); absent: the function's own */
+  version?: number;
 }
 
 export interface Profile {
@@ -352,7 +354,7 @@ export function wrongMaps(p: Profile, seed: number): Profile {
 function sumBailouts(bs: BailoutCount[]): BailoutCount[] {
   const out = new Map<string, BailoutCount>();
   for (const b of bs) {
-    const id = `${b.site} ${b.guard}`;
+    const id = `${b.site} ${b.guard} ${b.version ?? 1}`;
     const old = out.get(id);
     if (old) old.count += b.count;
     else out.set(id, { ...b });

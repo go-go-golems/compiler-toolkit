@@ -39,7 +39,7 @@ import { isNum, numberTypes, repOf } from './numbers.ts';
 import { Layout, expectedProperties } from './layout.ts';
 import type { Place } from './layout.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
-import { profileNarrowing } from './narrow.ts';
+import { profileNarrowing, widenInt32 } from './narrow.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
 import type { InlineStats } from './inline.ts';
@@ -115,6 +115,8 @@ export interface WholeSpeculation {
   split: SplitStats | null;
   /** what load elimination removed (maps.ts; null without a profile, or with it off) */
   maps: MapsStats | null;
+  /** the OSR versions made (CTK-JS-022): per function, its versions' names (null without a profile, or with them off) */
+  osr: Map<string, string[]> | null;
 }
 
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
@@ -125,17 +127,20 @@ const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new 
  * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean; eliminateLoads?: boolean } = {}): WholeSpeculation {
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean; eliminateLoads?: boolean; osr?: boolean } = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const ics = opts.ics ?? true;
-  const first = translateAll(module, UNTYPED, profile, UNTYPED, ics);
+  const first = translateAll(module, UNTYPED, profile, UNTYPED, ics, null);
   if (opts.types === false) return first;
   const skip = new Set(first.rejected.keys());
   const T0 = numberTypes(module, skip);
   const dynamicKeys = keyedReads(module, T0);
   const narrowing = profile ? profileNarrowing(module, profile) : null;
   const T1 = narrowing?.functions.size ? numberTypes(module, skip, { base: T0, narrow: narrowing.narrow, callTargets: narrowing.callTargets, hotCall: narrowing.hotCall }) : T0;
-  const spec = translateAll(module, T0, profile, T1, ics);
+  // the OSR versions' loops (CTK-JS-022 §4.4), and their types: the narrowing with every int32 widened to a number
+  const osr = T1 !== T0 && opts.osr !== false && !opts.tierUpOnEntry ? osrLoops(module, profile!) : null;
+  const T2 = osr?.size ? numberTypes(module, skip, { base: T0, narrow: widenInt32(narrowing!.narrow), callTargets: narrowing!.callTargets, hotCall: narrowing!.hotCall }) : T1;
+  const spec = translateAll(module, T0, profile, T1, ics, osr?.size ? { loops: osr, T2 } : null);
   // the hot calls inlined (CTK-JS-017 D4)
   // an engine that tiers a function up only on entry (V8's Wasm: no on-stack replacement) gets no inlining into a
   // function entered rarely: its loop would stay at the first tier with the callees' code in it (CTK-JS-017 D4)
@@ -152,6 +157,35 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   return { ...spec, dynamicKeys, inlined, virtual, split, maps };
 }
 
+/** the fewest back edges per invocation a function's training run took for its loops to get OSR versions (CTK-JS-022
+ * §4.4): loops in which one invocation runs long, V8's OSR trigger read from the profile */
+export const OSR_TRIPS = 1000;
+
+/** The loops that get an OSR version (CTK-JS-022 §4.4): every loop header of a function whose training run took at
+ * least OSR_TRIPS back edges per invocation, which has no exception handler (it is not speculated) and no arguments
+ * object or rest parameters (they read the caller's arguments). By function name, the headers in reverse postorder. */
+function osrLoops(module: ModuleOf<IgnIR>, profile: ProfileMatch): Map<string, Block[]> {
+  const loops = new Map<string, Block[]>();
+  for (const f of module.fns) {
+    const fp = profile.of.get(f.name);
+    if (!fp || fp.backedges < OSR_TRIPS * Math.max(1, fp.invocations) || f.meta.argv) continue;
+    if ((f.values() as V[]).some(v => v.kind === 'catch_branch')) continue;
+    const rpo = tk.std.depthFirst(f).rpo as Block[];
+    const index = new Map(rpo.map((x, i) => [x, i]));
+    const loops0 = rpo.filter(blk => blk !== f.entry && opsOf(blk).length && (blk.preds as Block[]).some(p => (index.get(p) ?? -1) >= index.get(blk)!));
+    if (!loops0.length) continue;
+    // a header whose live values are all defined before it (not by a block it reaches: an enclosing loop's), so that the
+    // version, which contains the enclosing loop too, defines each of its values once (§4.4)
+    const live = ignLiveness(f);
+    const headers = loops0.filter(h => {
+      const reached = new Set(reachedFrom(h));
+      return live.liveIn(h).every(x => !reached.has(x.block as Block));
+    });
+    if (headers.length) loops.set(f.name, headers);
+  }
+  return loops;
+}
+
 /** the first keyed load of the program whose key may be a string (its static type is not a number), or null */
 function keyedReads(module: ModuleOf<IgnIR>, T: NumberTypes): string | null {
   for (const f of module.fns)
@@ -160,7 +194,7 @@ function keyedReads(module: ModuleOf<IgnIR>, T: NumberTypes): string | null {
   return null;
 }
 
-function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: ProfileMatch | null, speculated: NumberTypes, ics: boolean): WholeSpeculation {
+function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: ProfileMatch | null, speculated: NumberTypes, ics: boolean, osr: { loops: Map<string, Block[]>; T2: NumberTypes } | null): WholeSpeculation {
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   const rejectedAt = new Map<string, Loc | null>();
@@ -170,17 +204,32 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   const strict = !!module.meta.strict;
   const layout = profile && speculated !== types ? new Layout(module, profile.profile) : null;
   const failed = new Set((profile?.profile.bailouts ?? []).filter(b => b.count > 0).map(b => b.site));
+  const versions = new Map<string, string[]>();
   for (const f of module.fns) {
+    const access = (widened: boolean): Access => ({ ics, profiled: profile !== null, fp: profile?.of.get(f.name), maps: profile?.profile.maps ?? {}, layout, failed, widened });
+    // the OSR versions first (CTK-JS-022 §4.1): the generic region of f's own calls those that compiled
+    const osrOf = new Map<Block, string>();
+    for (const header of osr?.loops.get(f.name) ?? []) {
+      const name = `${f.name}#osr${osrOf.size + 1}`;
+      try {
+        wholeFunction(tjs, f, strict, maxSlot + 1, types, osr!.T2, access(true), { header, name });
+        osrOf.set(header, name);
+      } catch (e) {
+        if (!(e instanceof Refusal)) throw e;
+        if (tjs.fns.some(g => g.name === name)) tjs.remove(name);
+      }
+    }
     try {
-      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, { ics, profiled: profile !== null, fp: profile?.of.get(f.name), maps: profile?.profile.maps ?? {}, layout, failed });
+      wholeFunction(tjs, f, strict, maxSlot + 1, types, speculated, access(false), { osrOf });
+      if (osrOf.size) versions.set(f.name, [...osrOf.values()]);
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
-      if (tjs.fns.some(g => g.name === f.name)) tjs.remove(f.name);
+      for (const g of [f.name, ...osrOf.values()]) if (tjs.fns.some(x => x.name === g)) tjs.remove(g);
       rejected.set(f.name, e.message);
       rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null, split: null, maps: null };
+  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null, split: null, maps: null, osr: osr ? versions : null };
 }
 
 // ---------------------------------------------------------------- property access (CTK-JS-007 design-doc/01 §5)
@@ -210,6 +259,8 @@ export interface Access {
   layout: Layout | null;
   /** the sites whose guards failed in a compiled run (S7: no speculation there) */
   failed: ReadonlySet<string>;
+  /** an OSR version's (CTK-JS-022 §4.3): no slow path bails out, as if each such site had failed once */
+  widened: boolean;
 }
 
 /** how one receiver map of a split access is accessed (CTK-JS-018 §4.5, access.ts): an own field to load (`own`) or to
@@ -425,12 +476,35 @@ export function ignLiveness(f: AnyFn): IgnLiveness {
 }
 /** a block's ops: its values but its parameters */
 const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');
+/** the blocks a block reaches by edges, itself first, in reverse postorder (an OSR version's blocks, CTK-JS-022) */
+function reachedFrom(head: Block): Block[] {
+  const post: Block[] = [];
+  const seen = new Set<Block>([head]);
+  const succs = (blk: Block): Block[] => ((blk.terminator as V | undefined)?.edges ?? []).map((e: { block: Block }) => e.block);
+  const stack: [Block, Block[], number][] = [[head, succs(head), 0]];
+  while (stack.length) {
+    const top = stack[stack.length - 1]!;
+    if (top[2] < top[1].length) {
+      const s = top[1][top[2]++]!;
+      if (!seen.has(s)) {
+        seen.add(s);
+        stack.push([s, succs(s), 0]);
+      }
+    } else post.push(stack.pop()![0]);
+  }
+  return post.reverse();
+}
 
 /** One function to tjs. T0: the static types; T1: the same with a profile's narrowing (numbers.ts `narrowed`), which
  * makes the speculative region: each narrowed value guarded where it is defined, its bailout a jump to a resume block
  * that goes on in the generic region, translated with T0 (CTK-JS-012 design-doc/01 §5.1, §5.9). Without narrowed
- * values (T1 = T0, or none in this function) the function is its one region. */
-function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access): void {
+ * values (T1 = T0, or none in this function) the function is its one region.
+ *
+ * `version.header`: the function's OSR version entered at that loop header (CTK-JS-022 design-doc/01 §4.2), named
+ * `version.name`, T1 its widened types; `version.osrOf`: the OSR versions of f's loops, which f's generic region calls
+ * at their headers (§4.1). */
+function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access, version: { header?: Block; name?: string; osrOf?: ReadonlyMap<Block, string> } = {}): void {
+  const header = version.header ?? null;
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
   // a function with a direct entry takes its declared parameters as values, at their types' representations; the
   // others the uniform (closure, receiver, newTarget, argc, argv) (CTK-JS-013 design-doc/01 §3.4). The signature is
@@ -446,18 +520,25 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
   // with a profile, every function without an exception handler (a guard splits a block: narrow.ts) has a speculative
   // region: its constructions call their targets directly (D6) and its new objects' additions are guarded (D7)
   const speculated = T1 !== T0 && !(f.values() as V[]).some(v => v.kind === 'catch_branch');
-  const live = narrowed.size || guardsCalls || speculated ? ignLiveness(f) : null;
-  const names = isDirect ? ['closure', 'receiver', ...declared.map((_, i) => `a${i}`)] : ['closure', 'receiver', 'new_target', 'argc', 'argv'];
-  const fn = tjs.fn(f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
+  const live = narrowed.size || guardsCalls || speculated || header ? ignLiveness(f) : null;
+  // an OSR version's parameters (§4.2): closure, receiver (converted), f's declared parameters at f's representations,
+  // then the values the generic region's block for the header takes, at the static types' representations
+  const entering = header ? [...(header.params as V[]), ...live!.liveIn(header)] : [];
+  const sigReps: Rep[] = header ? ['tagged', 'tagged', ...(isDirect ? paramReps : declared.map((): Rep => 'tagged')), ...entering.map(x => repOf(T0.of(x)))]
+    : isDirect ? ['tagged', 'tagged', ...paramReps] : ['tagged', 'tagged', 'tagged', 'int32', 'int32'];
+  const names = header ? ['closure', 'receiver', ...declared.map((_, i) => `a${i}`), ...entering.map((_, i) => `v${i}`)]
+    : isDirect ? ['closure', 'receiver', ...declared.map((_, i) => `a${i}`)] : ['closure', 'receiver', 'new_target', 'argc', 'argv'];
+  const fn = tjs.fn(header ? version.name! : f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
     const b = b0 as B;
-    const [, argc, argv] = isDirect ? [] : rest;
+    const [, argc, argv] = isDirect || header ? [] : rest;
     // the function's parameters, which every block of both regions sees
     const fnOut = new Map<V, V>();
     const [igClosure, igReceiver] = f.params as V[];
     fnOut.set(igClosure, closure);
-    // a sloppy function that uses `this` sees the global object for undefined and null
-    fnOut.set(igReceiver, !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
-    if (isDirect) declared.forEach((p, i) => fnOut.set(p, rest[i]));
+    // a sloppy function that uses `this` sees the global object for undefined and null (an OSR version's caller passes
+    // it converted)
+    fnOut.set(igReceiver, !header && !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
+    if (isDirect || header) declared.forEach((p, i) => fnOut.set(p, rest[i]));
     else declared.forEach((p, i) => fnOut.set(p, b.argument(argc, argv, { index: i })));
     // ign's argv parameter: only rest_args and arguments_object read it, from the call's argc and argv
     if (f.meta.argv) fnOut.set((f.params as V[])[f.params.length - 1], b.oddball_constant({ which: 'undefined' }));
@@ -466,10 +547,12 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     let T = T1;
     let generic = false;
     let out = new Map<V, V>();
-    const { rpo } = tk.std.depthFirst(f);
+    // an OSR version's blocks: those its header reaches; its entry block converts the values it is given (§4.2)
+    const rpo = header ? reachedFrom(header) : (tk.std.depthFirst(f).rpo as Block[]);
+    const entry = b.current as Block;
     const start = new Map<Block, Block>();
     for (const blk of rpo as Block[]) {
-      const t = blk === f.entry ? (b.current as Block) : (b.block(blk.name) as Block);
+      const t = blk === f.entry && !header ? entry : (b.block(blk.name) as Block);
       start.set(blk, t);
       const ps = b.params(t, blk.params.length) as V[];
       (blk.params as V[]).forEach((p, i) => {
@@ -486,7 +569,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     /** x (a tjs value) at representation `to`; `num`: the types prove it a Number (a tagged one then converts without
      * ToNumber). Conversions to a double from a tagged value that may be anything run ToNumber (valueOf: effects) */
     // the function's parameters: their representations (fn.meta.reps is set when the body is built)
-    const paramRep = new Map<V, Rep>([closure, receiver0, ...rest].map((p, i) => [p, (isDirect ? ['tagged', 'tagged', ...paramReps] : ['tagged', 'tagged', 'tagged', 'int32', 'int32'])[i] as Rep]));
+    const paramRep = new Map<V, Rep>([closure, receiver0, ...rest].map((p, i) => [p, sigReps[i]!]));
     const repIn = (x: V): Rep => paramRep.get(x) ?? (x.rep as Rep);
     const convert = (x: V, to: Rep, num: boolean): V => {
       const from = repIn(x);
@@ -609,9 +692,31 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       });
       return t;
     };
+    /** the generic region's block for an edge to a loop header that has an OSR version (CTK-JS-022 §4.1): it takes what
+     * the header's generic block would, calls the version with them (and the function's parameters) and returns its
+     * result; null for any other block. The invocation never comes back to this function's loop */
+    const osrBlocks = new Map<Block, Block>();
+    const osrCall = (blk: Block): Block | null => {
+      const target = version.osrOf?.get(blk);
+      if (!target) return null;
+      const known = osrBlocks.get(blk);
+      if (known) return known;
+      const t = b.block(`osr_${blk.name}`) as Block;
+      COLD.set(t, true);
+      osrBlocks.set(blk, t);
+      const vals = genericVals(blk, 0);
+      const ps = b.params(t, vals.length) as V[];
+      vals.forEach((x, i) => ARG_REP.set(ps[i], repOf(T0.of(x))));
+      pending.push(() => {
+        b.at(t);
+        const r = b.call_direct(closure, fnOut.get(igReceiver)!, ...declared.map(p => fnOut.get(p)!), ...ps, { target, rep: resultRep, hot: 0 });
+        b.ret(r);
+      });
+      return t;
+    };
     const edge = (e: { block: Block; args: V[] }) =>
       generic
-        ? genericBlock(e.block).to(...e.args.map((x, j) => conv(x, repOf(T0.of((e.block.params as V[])[j])))), ...live!.liveIn(e.block).map(x => conv(x, repOf(T0.of(x)))))
+        ? (osrCall(e.block) ?? genericBlock(e.block)).to(...e.args.map((x, j) => conv(x, repOf(T0.of((e.block.params as V[])[j])))), ...live!.liveIn(e.block).map(x => conv(x, repOf(T0.of(x)))))
         : start.get(e.block)!.to(...e.args.map((x, j) => conv(x, repOf(T.of((e.block.params as V[])[j])))));
     // ---- bailouts: a resume block takes the values live at the guard (and, after an op, the op's own value before its
     // guard), at the speculative region's representations, converts them to T0's, and jumps to the generic region's
@@ -629,6 +734,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       const vals = live!.before(blk, from).filter(x => x !== after);
       const args = vals.map(value);
       if (after) args.push(out.get(after)!);
+      return resumeState(blk, from, vals, args, site, after);
+    };
+    /** a bailout state with these arguments (the tjs values of vals, then after's), whose resume block goes on in the
+     * generic region at blk's from-th op */
+    const resumeState = (blk: Block, from: number, vals: V[], args: V[], site: string, after: V | null): V => {
       const r = b.block(`resume${++resumes}`) as Block;
       COLD.set(r, true);
       const ps = b.params(r, args.length) as V[];
@@ -678,12 +788,15 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     /** whether the op being translated is in a speculative region whose slow paths bail out (CTK-JS-018 §4.6): a
      * function with a profile and no exception handler, outside its generic region */
     const speculative = (): boolean => !generic && speculated && live !== null;
+    /** whether the op's slow path bails out (§4.6): in a speculative region, not at a failed site, not in an OSR
+     * version (CTK-JS-022 §4.3: there the slow paths are generic arms) */
+    const slowBails = (v: V): boolean => speculative() && !access.widened && !access.failed.has(siteOf(v));
     /** a slow path's bailout (§4.6): a state before the op, as the op's last argument, and its `bail` attribute */
-    const bail = (): V[] => (speculative() && !access.failed.has(siteOf(opsOf(at.blk)[at.i]!)) ? [bailoutState(null)] : []);
-    const bailAttr = (): { bail?: number } => (speculative() && !access.failed.has(siteOf(opsOf(at.blk)[at.i]!)) ? { bail: 1 } : {});
+    const bail = (): V[] => (slowBails(opsOf(at.blk)[at.i]!) ? [bailoutState(null)] : []);
+    const bailAttr = (): { bail?: number } => (slowBails(opsOf(at.blk)[at.i]!) ? { bail: 1 } : {});
     /** a named access a profiled run never reached (its function ran, the site did not; not a failed site) */
     const unreached = (v: V): boolean => {
-      if (!access.profiled || access.failed.has(siteOf(v)) || v.attrs.key === 'length') return false;
+      if (!access.profiled || access.widened || access.failed.has(siteOf(v)) || v.attrs.key === 'length') return false;
       const s = feedbackOf(access.fp, v);
       return !s || s.count === 0;
     };
@@ -692,7 +805,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     /** a method call o.k(…) R3 dispatches: the load's only use is the call right after it, with o as the receiver; its
      * profile gives each receiver map a function of the program as a prototype's constant */
     const methodCall = (v: V): PathAccess[] | null => {
-      if (!speculative() || !access.ics) return null;
+      if (!speculative() || !access.ics || access.widened) return null;
       const [call] = v.uses as V[];
       if (v.uses.length !== 1 || call!.kind !== 'call' || call!.args[0] !== v || call!.args[1] !== v.args[0] || (call!.args as V[]).indexOf(v, 1) >= 0) return null;
       if (opsOf(at.blk)[at.i + 1] !== call || access.failed.has(siteOf(call!))) return null;
@@ -818,7 +931,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const attrs = { key: v.attrs.key, entries: p.entries, inline: p.inline, kinds: p.kinds, ...(plan ? { plan: JSON.stringify(plan) } : {}) };
         // an access left to its inline cache whose every receiver had key as an own data property: a miss bails out
         // instead of running a getter, so that nothing it does is unknown to maps.ts (CTK-JS-018 §4.6)
-        const dataOnly = !plan && k === 'get_named' && speculative() && ownData(v);
+        const dataOnly = !plan && k === 'get_named' && speculative() && !access.widened && ownData(v);
         const state = plan || dataOnly ? [bailoutState(null)] : [];
         if (k === 'get_named') set(b.named_load(a(0), ...state, { ...attrs, length: p.length, ...(dataOnly ? bailAttr() : {}) }));
         else b.named_store(a(0), a(1), ...state, { ...attrs, define: k === 'define_own' ? 1 : 0 });
@@ -826,7 +939,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // an int32 index stays one (the fast path takes it as it is)
         const key = T.of(y) === 'int32' ? i32v(y) : a(1);
         // R1e: an access whose profile saw no index out of bounds and no hole bails out on a miss (CTK-JS-018 §4.6)
-        const s = speculative() ? feedbackOf(access.fp, v) : undefined;
+        const s = speculative() && !access.widened ? feedbackOf(access.fp, v) : undefined;
         const inBounds = !!s?.count && !s.outOfBounds && !s.hole;
         const extra = inBounds ? bail() : [];
         const attrs = inBounds ? bailAttr() : {};
@@ -911,7 +1024,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         // none of them: a bailout before the call, which the generic region makes (CTK-JS-018 §5.3, Q3: the speculative
         // region is never rejoined after a generic call); outside a speculative region, the generic call
         COLD.set(b.current as Block, true);
-        if (speculative()) b.branch('deopt', [bailoutState(null)], []);
+        if (speculative() && !access.widened) b.branch('deopt', [bailoutState(null)], []);
         else {
           let c = b.call_js(...(v.args as V[]).map(tagged));
           if (rep !== 'tagged') {
@@ -996,6 +1109,31 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       }
     };
     const rpoIndex = new Map((rpo as Block[]).map((x, i) => [x, i]));
+    // an OSR version's entry (CTK-JS-022 §4.2): the constants its blocks use from before the header made again; each
+    // value it is given converted to the widened types' representation, a narrower one by a guard whose bailout goes on
+    // in this version's generic region at the header with the values as given; then the header
+    if (header) {
+      b.at(entry);
+      at = { blk: header, i: 0 };
+      const reached = new Set(rpo);
+      for (const blk of rpo)
+        for (const v of opsOf(blk))
+          for (const x of [...(v.args as V[]), ...((v.own ?? []) as V[]), ...((v.edges ?? []) as { args: V[] }[]).flatMap(e => e.args)])
+            if (CONSTANT_KINDS.has(x.kind) && !reached.has(x.block as Block) && !out.has(x)) remake(x);
+      const given = rest.slice(declared.length);
+      const enter = (x: V, p: V, site: V | null): V => {
+        const to = repOf(T.of(x));
+        const from = repIn(p);
+        if (from === to) return p;
+        const narrows = to === 'int32' ? from !== 'int32' : (to === 'float64' || to === 'bit') && from === 'tagged';
+        return narrows ? guard(p, T.of(x), resumeState(header, 0, entering, given, siteOf(site), null)) : convert(p, to, isNum(T.of(x)));
+      };
+      for (const p of declared) if (narrowed.has(p)) out.set(p, enter(p, fnOut.get(p)!, null));
+      const entered = entering.map((x, j) => enter(x, given[j]!, x));
+      const n = header.params.length;
+      live!.liveIn(header).forEach((x, j) => out.set(x, entered[n + j]!));
+      b.jump(start.get(header)!.to(...entered.slice(0, n)));
+    }
     for (const blk of rpo as Block[]) {
       b.at(start.get(blk)!);
       // the narrowed parameters: guarded at the entry, which bails out to the generic region's entry
@@ -1017,10 +1155,12 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     b.origin();
     b.loc(null);
   });
-  fn.meta.reps = isDirect ? ['tagged', 'tagged', ...paramReps] : ['tagged', 'tagged', 'tagged', 'int32', 'int32'];
+  fn.meta.reps = sigReps;
   fn.meta.result = resultRep;
-  fn.meta.direct = isDirect;
+  fn.meta.direct = isDirect || !!header;
   fn.meta.name = f.name;
+  // an OSR version: the header it is entered at (CTK-JS-022)
+  if (header) fn.meta.osr = header.name;
   fn.meta.key = f.meta.key;
   fn.meta.bytecodeSize = f.meta.bytecodeSize;
 }
@@ -1042,6 +1182,8 @@ export interface WholeProgram {
   profile: ProfileMatch | null;
   /** the guards of speculated code, by their number in countBailouts's output */
   guards: GuardSite[];
+  /** the OSR versions made, per function (CTK-JS-022; null without a profile, or with them off) */
+  osr: Map<string, string[]> | null;
   /** the built-in functions kept and left out (prune.ts) */
   pruned: PruneResult;
 }
@@ -1078,12 +1220,17 @@ export interface WholeOptions {
   tierUpOnEntry?: boolean;
   /** load elimination over the speculative regions (CTK-JS-018 R2, maps.ts; default true): false for differential runs */
   eliminateLoads?: boolean;
+  /** OSR versions of long-running loops, which a bailout goes on in at the next loop header (CTK-JS-022; default true):
+   * false for the A/B (tools/bench-js's ours-pgo-no-osr) */
+  osr?: boolean;
 }
 
-/** a guard of a compiled program (WholeProgram.guards): its site and its op */
+/** a guard of a compiled program (WholeProgram.guards): its site and its op; `version` 2 for an OSR version's guard
+ * (CTK-JS-022 §4.5) */
 export interface GuardSite {
   site: string;
   guard: string;
+  version?: number;
 }
 
 /** The failed guards a program compiled with countBailouts printed to standard error, as a profile's bailouts; and its
@@ -1099,7 +1246,7 @@ export function bailoutCounts(p: WholeProgram, stderr: string): { bailouts: Bail
     }
     const g = p.guards[Number(m[1])];
     if (!g) throw new Error(`bailout of guard ${m[1]}: the program has ${p.guards.length}`);
-    const id = `${g.site} ${g.guard}`;
+    const id = `${g.site} ${g.guard} ${g.version ?? 1}`;
     const c = counts.get(id) ?? { ...g, count: 0 };
     c.count += Number(m[2]);
     counts.set(id, c);
@@ -1120,7 +1267,7 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile, dynamicKeys } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads });
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -1157,7 +1304,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
       if (v.kind === 'bailout_state') {
         stateIndex.set(v, sites.length);
         const user = (v.uses as V[])[0];
-        sites.push({ site: v.attrs.site as string, guard: user ? user.kind : 'none' });
+        sites.push({ site: v.attrs.site as string, guard: user ? user.kind : 'none', ...(f.meta.osr ? { version: 2 } : {}) });
       }
   const counters = opts.countBailouts ? image.byteArray(new Uint8Array(4 * Math.max(1, sites.length))) : null;
   // the feedback vector (CTK-JS-007): each inline cache's entries, four words each, every word Smi 0 (no entry)
@@ -1229,7 +1376,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   // handler (and the generic access it makes) into every site, which made React's mid six times larger (CTK-JS-007)
   for (const fn of ir.fns as AnyFn[]) if (IC_MISS_HANDLERS.has(fn.name)) (fn.meta as { noinline?: boolean }).noinline = true;
   removeDeadFunctions(shell, ir);
-  return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites };
+  return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
 }
 
 

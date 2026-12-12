@@ -186,7 +186,7 @@ if (cmd === 'bytecode') {
       // S7: the failed guards, as a profile's bailouts; with -o, the profile compiled with and them, merged
       const { bailouts, rest } = bailoutCounts(p, r.stderr);
       process.stderr.write(rest);
-      for (const x of bailouts) console.error(`bailout ${x.site} ${x.guard} x${x.count}`);
+      for (const x of bailouts) console.error(`bailout ${x.site} ${x.guard}${x.version ? ` v${x.version}` : ''} x${x.count}`);
       const out = value('-o');
       if (out && p.profile) writeFileSync(out, writeProfile(withBailouts(p.profile.profile, bailouts)));
     } else process.stderr.write(r.stderr);

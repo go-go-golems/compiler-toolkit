@@ -90,7 +90,7 @@ failed fall into three kinds:
 
 | kind | workloads (site, guard, failures) | cost |
 |---|---|---|
-| **A long invocation meets one surprise.** The loop goes on generically. | props (`run@67 checked_int32_add` x1); gcd (`run@36 checked_int32_mul` x1: `i * 104729` leaves int32 at i = 20,506, training stops at 10,000, so 99 % of the run is generic); navier-stokes's loop functions (`addFields@17 keyed_load` x87, `project@159 keyed_store` x60, `lin_solve@46` x1) | the rest of the invocation: most of the run |
+| **A long invocation meets one surprise.** The loop goes on generically. | props (`run@67 checked_int32_add` x1); gcd (`run@36 checked_int32_mul` x1: `i * 104729` leaves int32 at i = 20,506, training stops at 10,000, so 99 % of `run`'s iterations are generic); navier-stokes's loop functions (`addFields@17 keyed_load` x87, `project@159 keyed_store` x60, `lin_solve@46` x1) | the rest of the invocation: most of the run |
 | **A short function bails out on every invocation.** | acorn-parse (6,224,166 bailouts at 179 sites, most `check_maps` at offset 0 of `pp.*` methods: `pp.fullCharCodeAtPos` x1,324,832, `pp$9.eat` x861,544); cookie-many (800,000: `parseCookie@173 keyed_store`, `stringifySetCookie@187 check_maps`, x400,000 each); react-ssr (571,605: `pushStartGenericElement@66 keyed_load` x291,000, `string_add` sites x40,000); semver-many (234,034, `SemVer.format@7 string_add` x195,780); deltablue (203,007: `ScaleConstraint.markInputs@8 named_load` x101,000, `addToGraph@8` x100,000, sites the training run never reached); crypto (163, `check_maps`); picomatch-many (36,961); navier-stokes (`Field.setVelocity@28 keyed_store` x576, `setDensity` x576) | per invocation: its speculative prefix wasted, its rest generic |
 | **Once, at the end.** | almost every kernel (`deopt x1` in the program's top level at `console.log`, `string_add x1` formatting the result); splay, richards | none |
 
@@ -414,6 +414,9 @@ plan checkpoint on tree f92f02ea7a95 against origin/main: everything in test, th
     required    bench-js-programs                       arm64      1 item   20.0 min on 2  09faa81481d92701?
 ```
 
+(As sent: r4450, one checkpoint. After its failures the user asked for one test run at the end, over all open tickets
+merged together, so no second checkpoint of this branch was sent: §8.5.)
+
 The plan reaches no real-world C suite (the change is apps/js and tools/bench-js only) and runs native engines only.
 The one verdict, on the final tree, x86-64 and AArch64:
 
@@ -436,7 +439,7 @@ exercised on every kernel and program whose loops qualify; the census at the tim
 
 ## 8. Results
 
-All on the final compiler (80f1fe4 and dc38b2d); the laptop's numbers are counts and sizes, not timings.
+All on this ticket's compiler (80f1fe4 and dc38b2d), before main's PR #78 and #81 were merged in; the laptop's numbers are counts and sizes, not timings.
 
 ### 8.1 Bailouts per workload
 
@@ -471,7 +474,72 @@ compileWhole 6.1 → 9.6 s (one sample each, loaded laptop: the second number ty
 
 ### 8.4 Time on uu
 
-TIMING_PLACEHOLDER
+One timing request, r4464 (`js022-osr-ab`, 3 rounds, AMD Ryzen 9 3950X, CPUs 11 and 15), on commit dc38b2d, before main's
+PR #78 and #81 were merged in. `before` is `ours-pgo-no-osr`, `after` is `ours-pgo`; both were timed in the same item, on
+the same CPU. Run times, medians, the build's startup subtracted (`scripts/14-timing-compare.py`):
+
+| kernels | node ms | before ms | after ms | after/before | before/node | after/node |
+|---|---:|---:|---:|---:|---:|---:|
+| arrays | 329.6 | 822.2 | 856.0 | 1.041 | 2.49 | 2.60 |
+| closures | 44.9 | 143.4 | 164.0 | 1.144 | 3.20 | 3.66 |
+| collatz | 246.0 | 266.2 | 220.6 | 0.829 | 1.08 | 0.90 |
+| fib | 338.5 | 192.0 | 192.0 | 1.000 | 0.57 | 0.57 |
+| gcd | 543.3 | 338.2 | 323.7 | 0.957 | 0.62 | 0.60 |
+| loop | 450.9 | 172.4 | 172.9 | 1.002 | 0.38 | 0.38 |
+| mandel | 18.1 | 14.6 | 15.1 | 1.031 | 0.80 | 0.83 |
+| nbody | 298.7 | 1742.5 | 1744.9 | 1.001 | 5.83 | 5.84 |
+| numstr | 781.6 | 927.1 | 844.2 | 0.911 | 1.19 | 1.08 |
+| primes | 1005.4 | 1016.1 | 1017.3 | 1.001 | 1.01 | 1.01 |
+| props | 283.2 | 3766.1 | 545.4 | 0.145 | 13.30 | 1.93 |
+| sched | 263.1 | 774.0 | 793.8 | 1.026 | 2.94 | 3.02 |
+| series | 24.6 | 19.9 | 20.1 | 1.011 | 0.81 | 0.82 |
+| strbuild | 90.4 | 393.5 | 393.9 | 1.001 | 4.35 | 4.36 |
+| strsearch | 278.3 | 509.7 | 512.8 | 1.006 | 1.83 | 1.84 |
+| trycatch | 1751.0 | 40.2 | 41.9 | 1.042 | 0.02 | 0.02 |
+| **geomean (16)** | | | | **0.885** | 1.26 | 1.11 |
+
+| programs | node ms | before ms | after ms | after/before | before/node | after/node |
+|---|---:|---:|---:|---:|---:|---:|
+| acorn-parse | 412.5 | 3031.9 | 3059.1 | 1.009 | 7.35 | 7.42 |
+| cookie-many | 401.2 | 2303.7 | 2339.2 | 1.015 | 5.74 | 5.83 |
+| crypto | 186.7 | 443.7 | 443.7 | 1.000 | 2.38 | 2.38 |
+| deltablue | 181.2 | 1189.9 | 1185.7 | 0.996 | 6.57 | 6.54 |
+| navier-stokes | 170.1 | 513.7 | 383.1 | 0.746 | 3.02 | 2.25 |
+| picomatch-many | 453.0 | 10587.7 | 10606.2 | 1.002 | 23.37 | 23.41 |
+| react-ssr | 342.7 | 2765.5 | 2845.9 | 1.029 | 8.07 | 8.31 |
+| richards | 149.9 | 365.1 | 371.6 | 1.018 | 2.43 | 2.48 |
+| semver-many | 638.5 | 9316.9 | 9325.1 | 1.001 | 14.59 | 14.61 |
+| splay | 532.9 | 938.1 | 998.0 | 1.064 | 1.76 | 1.87 |
+| **geomean (10)** | | | | **0.984** | 5.46 | 5.37 |
+
+Two workloads carry the result. **props runs in 0.145 of its time**, 13.3× node's time before and 1.93× after, close to the
+2.6× its instruction counts had suggested was reachable. **navier-stokes runs in 0.746**: its `addFields` and `project`
+invocations, which bail out at a keyed access, now finish their loops in an OSR version. gcd gains 4 % only, although
+99 % of `run`'s iterations were generic: by the program's text its work is in `gcd`'s remainder loop, a function of its own that never bailed out, and
+only `run`'s two products and the accumulator were generic.
+
+Without props the kernels' geometric mean is 0.998, and without navier-stokes the programs' is 1.015. Some workloads
+whose OSR versions are never entered still moved, steadily over the three rounds: collatz 0.83, numstr 0.91, closures 1.14,
+arrays 1.04. They execute the same code as before, laid out differently in a larger binary. Code placement is the
+likely cause, as for the moves CTK-JS-018 saw, but it was not established here. splay (1.06) and react-ssr (1.03) are
+within runs the harness marks noisy.
+
+### 8.5 Verification
+
+The narrowed checkpoint r4450 (927 items on dc38b2d, x86-64 and AArch64) passed 906 and failed 21, for two reasons:
+
+- **Twenty items, apps/js's corpus inventories** (`tjs`, `generic-tjs`, `generic-coverage-1…3`, both checks modes, both
+  hosts; GitHub's `test` job too). Each checks how many functions the corpus has per kind; the first two also compare
+  every one of them with the interpreter. The comparisons passed; the totals were off by the new corpus program, `respeculate.js`
+  (7 functions, one with an int32 and a generic version), whose counts the change had not recorded. With that program
+  left out, the totals are the recorded ones exactly, so nothing else changed (`scripts/11-coverage-delta.ts`).
+- **One item, `gc-native-3`, a time limit.** `strfast.js` under a collection at every allocation was stopped at the
+  test's 600 s. That build has no profile, so no OSR version: its mid IR is identical on this branch and on the tree
+  before it (`scripts/12-ir-digest.ts`, digest 78bbff1ee36b4337 on both). The same item took 276 to 514 s in the other
+  x86-64 runs of that day, so its limit leaves little room on a busy uu.
+
+The files that failed were run again on the laptop after the fix (diary, step 7). The final verdict is the integration run
+over all open tickets merged together, not a second checkpoint of this branch.
 
 ## 9. Open questions
 
@@ -479,6 +547,8 @@ TIMING_PLACEHOLDER
   acorn-parse 6.2 M bailouts, cookie-many 800 k, react-ssr 572 k, semver-many 234 k, deltablue 203 k. A whole-function
   version entered after a per-function flag, or a version whose map checks fall back to the inline cache, or the S7
   recompile in the bench pipeline: which, measured against each other.
+- **The stress item's time limit** (§8.5): `gc-native-3` runs at 46 to 86 % of its limit on uu without a fault; the
+  limit or the program's share needs a decision, outside this ticket.
 - **OSR_TRIPS.** 1,000 back edges per invocation selects props, gcd and navier-stokes's loops, and also most kernels'
   `run`, which carry a version they do not use. A lower bound on code size would come from selecting only loops with an
   int32 speculation (a guard T2 removes); the cost is that a transient non-numeric surprise would then not be absorbed.

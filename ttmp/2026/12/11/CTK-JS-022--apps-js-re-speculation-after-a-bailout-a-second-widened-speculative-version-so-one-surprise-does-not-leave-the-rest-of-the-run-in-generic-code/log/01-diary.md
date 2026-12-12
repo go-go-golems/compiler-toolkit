@@ -113,7 +113,7 @@ navier-stokes …: 11 sites, 1336 bailouts, same output as node, 479 guards, 62 
 ```
 
 gcd's `@36` is `MulSmi [104729]`: `i * 104729` leaves int32 at i = 20,506 and the training run stops at 10,000, so
-99 % of gcd's timed run is `run`'s generic region, as 88 % of props's is. Every kernel also has a `deopt x1` in the
+99 % of gcd's iterations are in `run`'s generic region, as 88 % of props's is. Every kernel also has a `deopt x1` in the
 program's top-level function (`console.log` of the result, a site the training run reached but with another
 receiver) and some a `string_add x1` at the end: once, after the work.
 
@@ -462,3 +462,76 @@ nothing and their commands are quoted there.
 ### Remaining requirements and next action
 
 - r4464 (timing) and r4450 (checkpoint) running; then design §8.4, the PR body, the vault report.
+
+## Step 7: r4450's failures, main merged in, the timing results
+
+The laptop ran out of memory and rebooted at 22:53 on 2026-12-11; the worktree was intact, `/tmp` was not. r4450 had
+failed with 21 items and the timing r4464 had passed. Neither failure is a fault of the OSR versions: twenty are corpus
+inventories I had not updated for the new corpus program, one is a time limit on a program this change does not reach.
+I should have seen the first before sending the checkpoint: I had found that every corpus program runs through these
+test files (Step 3) and ran none of them.
+
+### Prompt Context
+
+**User prompt (relayed by the coordinator, not verbatim in full):** find r4450's bug, fix it at its source, run only the
+failed files, don't weaken an expectation; then "don't send a new checkpoint, the user wants one test run at the end"
+(all open tickets merged together); merge origin/main (#78, #81) and resolve tools/bench-js/js.ts.
+**Assistant interpretation:** Prove the cause of each failure, fix, confirm locally, finish the report.
+**Inferred user intent:** A branch ready for the integration run.
+**Commit (code):** 398b997, the merge with the inventories
+
+### What I did
+
+- `npm run gate -- ledger r4450`, `log r4450`: `tjs.test.ts` 110 !== 109, `generic-tjs.test.ts` 159 !== 158, the three
+  coverage shares; `gc-native-3`: `native: stopped by SIGTERM (the time limit)` on `strfast.js` after 638 s.
+- scripts/11-coverage-delta.ts: the inventories with and without respeculate.js, before and after merging main.
+- scripts/12-ir-digest.ts: strfast's unprofiled stress build on this branch and on ../js-018i (main's apps and packages
+  before this change): `587 functions, 78bbff1ee36b4337` on both.
+- The gate's database, `gc-native-3` on uu: 276, 347, 506, 514, 280, 333, 497, 391 s passed, 676 s failed (file times).
+- Merged origin/main (203806b); js.ts: both builds kept, one `CompileKind` per compile. #81's element kinds are lowered
+  below the versions and did not conflict with whole.ts.
+- scripts/13-rerun-failed.sh: the failed files one at a time under `batch`, respeculate.test.ts, and bench-js.test.ts for
+  js.ts's merge.
+- r4464's results copied from uu (its client died with the reboot); scripts/14-timing-compare.py; design §8.4, §8.5.
+
+### What worked
+
+```
+respeculate.js { functions: 7, int32: 1, generic: 1, tjs: 1 }
+without { functions: 520, int32: 109, generic: 158, tjs: 109 }     (main's recorded totals, every share too)
+with    { functions: 527, int32: 110, generic: 159, tjs: 110 }
+```
+
+r4464: props 3,766 → 545 ms (0.145; 13.3 → 1.93 times node), navier-stokes 514 → 383 ms (0.746); kernels' geometric mean
+0.885 (0.998 without props), programs' 0.984 (1.015 without navier-stokes).
+
+### What didn't work
+
+- `scp 'uu:…/js022-osr-ab.{csv,js.csv,…}'`: `No such file or directory` (braces are not expanded remotely); named files.
+- The first 11-coverage-delta.ts counted 511 functions, not 514: it read listings as latin1 where the tests read utf8.
+- The first conflict script resolved seven of eight conflicts and stopped with StopIteration, the file unchanged.
+
+### What I learned
+
+- A new corpus program changes four recorded totals (generic.ts COVERAGE and its shares, tjs.test.ts).
+
+### What was tricky to build
+
+- N/A.
+
+### What warrants a second pair of eyes
+
+- closures (+14 %) and collatz (−17 %) moved steadily though their OSR versions are never entered; placement is the
+  likely cause, not shown.
+
+### What should be done in the future
+
+- `gc-native-3`'s limit (600 s against 276 to 514 s in passing runs).
+
+### Code review instructions
+
+- tools/bench-js/js.ts `CompileKind`; apps/js/test/generic.ts COVERAGE; design §8.4, §8.5.
+
+### Technical details
+
+RERUN_PLACEHOLDER

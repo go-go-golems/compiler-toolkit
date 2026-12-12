@@ -8,8 +8,10 @@ for label in "$@"; do
  case $label in before) rev=9931fdd;; after) rev=6584582;; fixed) dir=$PWD;; esac
  if [[ $dir != "$PWD" ]]; then
  mkdir -p "$dir/node_modules/@go-go-golems"
- git archive "$rev" apps/js packages/mid | tar xf - -C "$dir"
+ git archive "$rev" apps/js packages/mid packages/backend apps/wasm | tar xf - -C "$dir"
  ln -sfn "$dir/packages/mid" "$dir/node_modules/@go-go-golems/ctk-mid"
+ ln -sfn "$dir/packages/backend" "$dir/node_modules/@go-go-golems/ctk-backend"
+ ln -sfn "$dir/apps/wasm" "$dir/node_modules/@go-go-golems/ctk-wasm"
  case $label in
  noinline) sed -i 's/MAX_CALLEE = 460/MAX_CALLEE = 0/' "$dir/apps/js/src/inline.ts";;
  nopoly) sed -i 's/MAX_TARGETS = 4/MAX_TARGETS = 1/' "$dir/apps/js/src/narrow.ts";;

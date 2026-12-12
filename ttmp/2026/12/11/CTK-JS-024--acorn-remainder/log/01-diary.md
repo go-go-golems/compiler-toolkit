@@ -90,3 +90,40 @@ Read scripts/01-build.ts then scripts/02-count.sh.
 
 ### Technical details
 Run from the root with s set to this ticket's scripts directory. Generated archives, binaries and logs stay in ignored work/.
+
+## Step 2: Pin the complete lowering pipeline
+
+Commit c542a79 recorded the harness. Its first run made it through mid optimization but exposed a module identity problem when selecting x64 instructions.
+
+### Prompt Context
+See Step 1. The purpose is to compare actual historical builds, preserving the identity of each compiler's IR.
+
+### What I did
+I extended the archive in 02-count.sh to include packages/backend and apps/wasm and linked their workspace names locally.
+
+### Why
+A toolkit lowering checks that its source module belongs to the same IR definition. Importing mid twice creates two definitions.
+
+### What worked
+Training took 75344 ms for 204 functions. The listing and profile were cached for reuse. The Git commit worked with escalated metadata access.
+
+### What didn't work
+`bash $s/02-count.sh before after main noinline nopoly novirtual` stopped at "TypeError: select-x64.run(…) takes a mid module, got a Module". The retry uses the matching backend. `git add $t` and `git commit -m 'CTK-JS-024: isolate Track C with a shared Acorn capture and native counts' -m 'Co-Authored-By: Codex (gpt-6.3-astra) <noreply@openai.com>'` both reported "fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/js-024-acorn-remainder/index.lock': Read-only file system". A truncated profile listing (`rg '^[^ ]' $s/work/js/*profile.txt |sort -nrk3|head -15`) printed "sort: write failed: 'standard output': Broken pipe" after head exited.
+
+### What I learned
+The hottest calls by training count include fullCharCodeAtPos and fullCharCodeAt (28,386 entries each).
+
+### What was tricky to build
+The workspace loader resolves from the importing file. The consumer and producer of mid must both resolve inside the archive.
+
+### What warrants a second pair of eyes
+The common toolkit did not change between the snapshots. Only the dependencies whose resolution mattered needed to be extracted.
+
+### What should be done in the future
+Keep the archive local and use the real bench driver for timing.
+
+### Code review instructions
+Check the symlinks in 02-count.sh and the shared input file in 01-build.ts.
+
+### Technical details
+The local comparison uses the same stack and heap sizes for each build.

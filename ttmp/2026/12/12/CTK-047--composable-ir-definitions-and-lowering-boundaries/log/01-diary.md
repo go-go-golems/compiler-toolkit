@@ -94,7 +94,17 @@ I followed the private enumeration operation through the selector, serializer an
 
 ### Prompt Context
 
-See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+**User prompt (verbatim)**
+
+> Ok, implement all tickets, make sure to write a vault report when each is done, and commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> And then run benchmarks and give me benchmark results (compared to node)
+
+> remember, no backwards compatibility needed, you can refactor and do all the things you want for a high quality result.
+
+**Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
+
+**Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
 
 ### What I did
 
@@ -134,17 +144,8 @@ Start at design-doc/01 and its evidence from CTK-046.
 
 ### Technical details
 
-**User prompt (verbatim)**
+The four investigations began from `d1ac52e`. The shared diary checkpoint is `6127b1f`.
 
-> Ok, implement all tickets, make sure to write a vault report when each is done, and commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
->
-> And then run benchmarks and give me benchmark results (compared to node)
-
-> remember, no backwards compatibility needed, you can refactor and do all the things you want for a high quality result.
-
-**Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
-
-**Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
 
 ## Step 3 — Validate the two standard consumers and keep the projector bound to its module
 
@@ -152,7 +153,7 @@ The precedents are private enumeration in JS-032 and the local graph in JS-033. 
 
 ### Prompt Context
 
-See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+See Step 2 for the implementation request and the refactoring guidance.
 
 ### What I did
 
@@ -192,7 +193,8 @@ Read create-mid.test.ts, then private-mid.test.ts. Inspect the two call sites in
 
 ### Technical details
 
-See Step 2 for the implementation request and the refactoring guidance.
+The implementation checkpoint is `bd5f61c` on `ctk-js-023/map-checks`.
+
 
 ## Step 4 — Explain private operation lifetime to a new consumer
 
@@ -200,7 +202,7 @@ The implementation checkpoint is `bd5f61c` and the corresponding vault report is
 
 ### Prompt Context
 
-See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+See Step 2 for the implementation request and the refactoring guidance.
 
 ### What I did
 
@@ -240,4 +242,4 @@ Review `bd5f61c` with `Projects/2026/12/12/PROJECT REPORT - CTK-047 - Closing a 
 
 ### Technical details
 
-See Step 2 for the implementation request and the refactoring guidance.
+The report is committed in go-go-parc at `3876039`. Publication was verified at `3505194`.

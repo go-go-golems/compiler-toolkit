@@ -1,0 +1,142 @@
+{
+  "variant": "guarded",
+  "selected": {
+    "strings": 1,
+    "dispatch": 3,
+    "indexed": 14,
+    "scan": 1,
+    "output": 1
+  },
+  "instructions": 357125974,
+  "bytes": 3625592,
+  "stdout": "51078 891038458",
+  "switchCalls": 0,
+  "sites": [
+    [
+      "renderElement@1231",
+      "0x1efe23",
+      0,
+      0
+    ],
+    [
+      "renderElement@1241",
+      "0x1efe42",
+      0,
+      0
+    ],
+    [
+      "renderElement@1248",
+      "0x1efe61",
+      0,
+      0
+    ],
+    [
+      "renderElement@1255",
+      "0x1efe80",
+      0,
+      0
+    ],
+    [
+      "renderElement@1262",
+      "0x1efe9f",
+      0,
+      0
+    ],
+    [
+      "renderElement@1269",
+      "0x1efebe",
+      0,
+      0
+    ],
+    [
+      "renderElement@1276",
+      "0x1efedd",
+      0,
+      0
+    ],
+    [
+      "renderElement@1283",
+      "0x1efefc",
+      0,
+      0
+    ],
+    [
+      "renderElement@1290",
+      "0x1eff1b",
+      0,
+      0
+    ],
+    [
+      "renderElement@1297",
+      "0x1eff3a",
+      0,
+      0
+    ],
+    [
+      "renderElement@1304",
+      "0x1eff59",
+      0,
+      0
+    ],
+    [
+      "renderElement@1311",
+      "0x1eff78",
+      0,
+      0
+    ],
+    [
+      "renderElement@1318",
+      "0x1eff97",
+      0,
+      0
+    ],
+    [
+      "renderElement@1325",
+      "0x1effb6",
+      0,
+      0
+    ],
+    [
+      "renderElement@1332",
+      "0x1effd5",
+      0,
+      0
+    ],
+    [
+      "renderElement@1339",
+      "0x1efff4",
+      0,
+      0
+    ],
+    [
+      "renderElement@1346",
+      "0x1f0013",
+      0,
+      0
+    ],
+    [
+      "renderElement@1353",
+      "0x1f0032",
+      0,
+      0
+    ],
+    [
+      "renderElement@1360",
+      "0x1f0051",
+      0,
+      0
+    ],
+    [
+      "renderElement@1367",
+      "0x1f0080",
+      0,
+      0
+    ],
+    [
+      "renderElement@1374",
+      "0x1f00af",
+      0,
+      0
+    ]
+  ]
+}

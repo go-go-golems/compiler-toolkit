@@ -94,7 +94,17 @@ I captured the renderer, translated its listing and inspected the TJS predecesso
 
 ### Prompt Context
 
-See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+**User prompt (verbatim)**
+
+> Ok, implement all tickets, make sure to write a vault report when each is done, and commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> And then run benchmarks and give me benchmark results (compared to node)
+
+> remember, no backwards compatibility needed, you can refactor and do all the things you want for a high quality result.
+
+**Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
+
+**Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
 
 ### What I did
 
@@ -134,17 +144,8 @@ Start at design-doc/01 and its evidence from CTK-046.
 
 ### Technical details
 
-**User prompt (verbatim)**
+The four investigations began from `d1ac52e`. The shared diary checkpoint is `6127b1f`.
 
-> Ok, implement all tickets, make sure to write a vault report when each is done, and commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
->
-> And then run benchmarks and give me benchmark results (compared to node)
-
-> remember, no backwards compatibility needed, you can refactor and do all the things you want for a high quality result.
-
-**Assistant interpretation** Implement the four open designs following CTK-046 on the existing combined branch, publish each result and measure React SSR versus Node.
-
-**Inferred user intent** Use concrete compiler changes to evaluate the architecture and the remaining runtime gap.
 
 ## Step 3 — Implement the returning guard and attribute the baseline
 
@@ -152,7 +153,7 @@ At `6127b1f` I had the shape and the first evidence. I implemented a local switc
 
 ### Prompt Context
 
-See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+See Step 2 for the implementation request and the refactoring guidance.
 
 ### What I did
 
@@ -192,4 +193,60 @@ Start with guardLiteralChains and the guarded-strings differential. See scripts/
 
 ### Technical details
 
-See Step 2 for the implementation request and the refactoring guidance.
+The implementation checkpoint is `95fa49b` on `ctk-js-023/map-checks`.
+
+## Step 4 — Separate the new switch result from the combined SSR comparison
+
+The first timing comparison isolates a new switch policy. The second measures all the selected opt-in SSR passes against ordinary profile-guided compilation. Both controls already have the common compiler changes.
+
+### Prompt Context
+
+**User follow-ups (verbatim)**
+
+> also, are all these previous ticket and branches merged ?
+
+> all our IR improvements and stuff are on this branch?
+
+> so this is for all the improvements we made? or was it mostly refactoring mid?
+
+**Interpretation** Distinguish integration into this worktree, publication on main and selection in the benchmark.
+
+### What I did
+
+Ran `batch bash "$J/scripts/03-count.sh" guarded`, `batch bash "$J/scripts/04-timing.sh" js040-guarded-ssr` and `batch bash "$J/scripts/04-timing.sh" js040-ssr-stack ours-pgo` sequentially. Preserved output checks, samples, stage times, scheduler state and memory under `sources/`. Compared branch history with `git fetch origin main` and `git rev-list --left-right --count origin/main...HEAD`. The initial result was `0 42` at `d1ac52e`.
+
+### Why
+
+The user asked which changes were present and which the measurement covered. The change in configuration determines what we can attribute to the switch. An ordinary PGO control measures the incremental value of enabling the larger group.
+
+### What worked
+
+All outputs matched Node (`51078 891038458`). Six renders went from 377,308,463 to 357,125,974 instructions. The 21 generic calls are still available, with zero executions compared to 208,764. In r4708 the adjusted medians for 200 renders were 1,157.285 and 1,096.945 ms with Node at 310.417 ms. In r4711 they were 1,434.020 and 1,126.514 ms with Node at 310.729 ms.
+
+### What didn't work
+
+`rg -n 'runTime|runtime|startup|relative to node' tools/bench-js/{report,js}.ts` reported `rg: tools/bench-js/report.ts: No such file or directory (os error 2)`. Found the adjustment in `tools/bench-js/render.ts`. No timing requests failed.
+
+### What I learned
+
+One unprotected TJS chain triggered on this renderer. There is no separate measurement of the protection, effect contract or standard Mid checks. The selected configuration uses the separate enumeration implementation and excludes the regressing props pass.
+
+### What was tricky to build
+
+The identical guarded configuration differed by 2.70% across requests. Kept each result with its own baseline. The memory samples cover process trees and cannot establish a per-engine difference.
+
+### What warrants a second pair of eyes
+
+Check the startup subtraction, the available fallback calls and the explicit policy list in the implementation report. The comparison excludes prior work inherited by ordinary PGO.
+
+### What should be done in the future
+
+Inspect the remaining hot instructions on the guarded build before selecting another optimization.
+
+### Code review instructions
+
+Review `95fa49b`, `b59c9c7`, `0b9cfe0`, `bd5f61c` and `6b62d1e`. Compare both raw timing JSON files with design-doc/02. The timing patch is temporary. Confirm `git diff -- tools/bench-js/js.ts` is empty.
+
+### Technical details
+
+`npm run -s gate -- db "SELECT id,family,state,host,created_for,peak_rss_kb,samples,peak_procs FROM jobs WHERE created_for IN ('r4708','r4711') ORDER BY started_at" --json` supplied the four process-tree measurements in `sources/timing/memory.tsv`. I stripped trailing spaces in the scheduler state text. The stored patch passed `git apply --check` and both benchmark requests.

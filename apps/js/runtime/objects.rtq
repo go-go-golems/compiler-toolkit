@@ -356,6 +356,11 @@ builtin OwnRawValue(o: JSReceiver, e: int32): Object {
 builtin SetOwnRawValue(o: JSReceiver, e: int32, v: Object): void {
   const m: Map = o.map;
   if (MapIsDictionary(m)) {
+    // A map cell may hold the old closure (PrototypeConstant). Ordinary assignment
+    // leaves the dictionary layout alone, so invalidate that value explicitly.
+    if (MapIsPrototypeMap(m) && Is<JSFunction>(o.properties.objects[EntrySlot(e) + 1])) {
+      BumpEpoch();
+    }
     o.properties.objects[EntrySlot(e) + 1] = v;
     return;
   }

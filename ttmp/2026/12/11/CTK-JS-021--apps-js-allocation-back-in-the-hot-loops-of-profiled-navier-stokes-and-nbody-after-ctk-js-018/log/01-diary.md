@@ -235,3 +235,39 @@ ours-pgo-wasm 0.919).
 "waiting for memory on uu: 14.7 GiB predicted, 49.7 GiB of 50.2 GiB planned" (the timing request's build holds
 memory); r4384's build item "running on uu for 11.4 min". The queue on uu, not the testing plan, sets the pace.
 
+## Step 8: r4370 fails on two things the local tests did not cover; fixed, cancelled, resubmitted as r4505
+
+The first checkpoint found two failures after 47 minutes, both from adding a corpus program and a test, none from the
+fix itself: 668 of 675 items that ran passed, including ladder/js, stress/js-gc and the arm64 bench-js suites.
+
+### What didn't work
+- `typecheck/apps/js @x64` (`npm run gate -- log r4370 typecheck/apps/js`):
+
+```
+test/inplace.test.ts(23,34): error TS2322: Type '(fd: number, b: number[]) => undefined' is not assignable to type '(fd: number, bytes: Uint8Array<ArrayBufferLike>) => void'.
+```
+
+  My one local `npx tsc --noEmit -p apps/js` ran before the test file existed (step 3). Node's type stripping does not
+  check types, so `node --test` passed.
+- `test/apps/js @arm64`: `generic-coverage-{1,2,3}.test.ts`, checks off and on: "coverage of the corpus (programs N of
+  3) … Expected values to be strictly deep-equal". `test/generic.ts` pins the corpus's function counts per share
+  (every third program), so a new corpus program changes them. I had checked tjs.test.ts's corpus count but not these.
+
+### What I did
+- `test/inplace.test.ts`: the WASI `write` takes `b: Uint8Array`. `npx tsc --noEmit -p .` in apps/js: clean.
+- `CTK_JS_COVERAGE=1 node --conditions=ctk-source --test test/generic-coverage-$i.test.ts` for i = 1..3:
+  `functions: 232, int32: 56, generic: 84`, `141, 28, 41`, `147, 25, 33`; totals 520/109/158 (514/109/158 before:
+  inplace.js adds 6 functions, none with an int32 or a generic version). `COVERAGE` and `COVERAGE_SHARES` updated.
+- Committed and pushed; `npm run gate -- cancel r4370` (no point running the rest of a known
+  failure); record in `sources/r4370-cancelled.txt`.
+- Resubmitted the same narrowed checkpoint: `submitted r4505: checkpoint ctk-js-021/alloc-regression: 927 items,
+  expected about 2 h 45 min (measured times)`.
+- The timing request r4384 keeps running: it timed tree 21d70dd2, whose compiler is this branch's (the fixes touch
+  only tests).
+
+### What I learned
+- Adding a corpus program has three pinned counts to update, not one: `tjs.test.ts` (integer functions),
+  `generic.ts` COVERAGE and COVERAGE_SHARES. A `test` request first would have found both failures in minutes; I
+  skipped it to save a round trip and paid 47 minutes instead. Testing-cost note: the right minimal step after adding
+  a corpus program is one gate `test`, not a local guess at which pinned counts it moves.
+

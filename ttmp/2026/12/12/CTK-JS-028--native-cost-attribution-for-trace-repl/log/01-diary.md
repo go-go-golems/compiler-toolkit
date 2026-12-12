@@ -126,3 +126,58 @@ Start in native-costs.ts, follow the x64CallSites map to x64/emit.ts and then ch
 ### Technical details
 
 The Callgrind run measured 544,268,878 Ir for the process. The whole program runs even when the stage selection contains one function. The ticket scripts set TMPDIR to scripts/work.
+
+## Step 3 — Query the measured archive
+
+The producer is ff03ae2. The trace-repl change is 25bde37 on ctk-js-028/native-cost. I used the new server and the installed CLI client to join both tag comparisons to V8 and retain their cold copies. I stopped the server after verification.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Deliver the workflow in trace-repl itself and provide a reproducible query.
+
+**Inferred user intent** Find a repeated operation and see the evidence for choosing it without hand-reading assembly.
+
+### What I did
+
+- Added the CTK capture field to the existing Glazed command, the native track to pkg/ctk, and native(spec) to the ctk.v1 fragment.
+- Added a model test for two PCs at one site. Documented the API in the Go help page and the compiler guide.
+- Used `batch bash "$B/scripts/01-capture.sh" "$R"` with the ticket and trace-repl worktree paths in design-doc/01. The wrapper restricts recorded compiler stages to getChildFormatContext.
+- Queried with `bash "$B/scripts/04-query.sh"` and a separate native({site:10}) selection. Formatted the JSON result under sources and compared it to the known observations. Closed both sessions and stopped the server with Ctrl-C (exit 130).
+
+### Why
+
+A dedicated query class would duplicate existing site selectors and join semantics. Keeping native calls as ordinary stage nodes allows the same projection, filter and join methods.
+
+### What worked
+
+The archive verified with both variants. The joined query reported Word64Equal at both sites. Each hot address recorded 9,942 calls and 904,722 inclusive Ir. Cold copies had zero for both counters. A local assertion checked the two distinct hot PCs, counts, tjs and TurboFan operations. `GOWORK=off batch go test ./pkg/ctk -run '^(TestNativeCalls|TestStages)$'` passed. The final focused Go check also passed after adding the missing-stage check. The app type-check exited 0 after final producer cleanup.
+
+### What didn't work
+
+No query or capture failures. The first capture's app stderr summary listed only the three original tracks even though the archive reported native=1. I added the optional count to that message and changed the selected-function membership check to reuse the compiled set. I did not repeat the heavy run for these edits. The new Go client also checks that the requested native track was present, to detect older compilers ignoring the flag.
+
+### What I learned
+
+The schema already represents multiple nodes at a site. Preserving the copies reveals which lowering ran without multiplying the counts by the number of mid nodes.
+
+### What was tricky to build
+
+The existing installed server is too old for this optional track. The test launched the branch's Go command and used the ordinary client for the wire protocol. The scripts keep the profiling jobs under batch and use only the worktree for generated trace data.
+
+### What warrants a second pair of eyes
+
+Review how a source operation with several origins is represented. This version follows the existing first-location rule. It attributes direct calls only. The two commits in different repositories must be used together for profiling.
+
+### What should be done in the future
+
+See the Later items in design-doc/01. No full test suite, broad gate or timing request was run.
+
+### Code review instructions
+
+Read sources/switch.json beside scripts/03-query.js. In the separate trace-repl checkout review `git show 25bde37`. In compiler-toolkit review `git show ff03ae2`.
+
+### Technical details
+
+The fixture used React SSR with six renders and a separate training profile. Program digest verification and the compiler's stdout check both succeeded. The local capture is ignored. The small query result is tracked.

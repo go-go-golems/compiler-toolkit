@@ -343,19 +343,19 @@ started at 10 workers (nobody waited); bling's line, sampled with `hosts` and `/
 r4125 (`test --suites test/apps/js --also test/apps/js --arch arm64`), the brief's workload, sampled every ~27 s:
 
 ```text
-18:47:52 | 84.1 | 10 cores, 4–16 workers, 10 now
-18:48:19 | 73.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:48:45 | 71.5; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:49:12 | 76.1 | 10 cores, 4–16 workers, 10 now
-18:49:39 | 69.8; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:50:06 | 72.6; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:50:34 | 73.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:51:01 | 72.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:51:28 | 75.0 | 10 cores, 4–16 workers, 10 now
-18:51:55 | 69.8; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:52:22 | 69.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:52:48 | 66.9; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
-18:53:15 | 70.2; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:47:52 | CPU wait 0 % (host PSI 0 %); 84.1 | 10 cores, 4–16 workers, 10 now
+18:48:19 | CPU wait 57 % (host PSI 35 %); 73.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:48:45 | CPU wait 37 % (host PSI 25 %); 71.5; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:49:12 | CPU wait 6 % (host PSI 7 %); 76.1 | 10 cores, 4–16 workers, 10 now
+18:49:39 | CPU wait 55 % (host PSI 29 %); 69.8; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:50:06 | CPU wait 48 % (host PSI 29 %); 72.6; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:50:34 | CPU wait 27 % (host PSI 21 %); 73.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:51:01 | CPU wait 23 % (host PSI 15 %); 72.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:51:28 | CPU wait 4 % (host PSI 6 %); 75.0 | 10 cores, 4–16 workers, 10 now
+18:51:55 | CPU wait 59 % (host PSI 31 %); 69.8; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:52:22 | CPU wait 46 % (host PSI 27 %); 69.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:52:48 | CPU wait 35 % (host PSI 22 %); 66.9; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:53:15 | CPU wait 28 % (host PSI 18 %); 70.2; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
 ```
 
 It flapped: grown to 10 whenever the pause lifted, 55-59 % CPU wait at a load of 12-13, back to 4, three cycles in

@@ -1,0 +1,3275 @@
+fn main(%closure, %receiver, %new_target, %argc, %argv) {
+  entry:
+    %5 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %6 = int32_constant 6
+    %7 = runtime_call AllocateContext %5, %6
+    %8 = create_closure Body %7
+    %9 = int32_constant 0
+    %10 = int32_constant 2
+    %11 = runtime_call StoreContextSlot %7, %9, %10, %8
+    %12 = create_closure bodies %7
+    %13 = int32_constant 0
+    %14 = int32_constant 3
+    %15 = runtime_call StoreContextSlot %7, %13, %14, %12
+    %16 = create_closure advance %7
+    %17 = int32_constant 0
+    %18 = int32_constant 4
+    %19 = runtime_call StoreContextSlot %7, %17, %18, %16
+    %20 = create_closure energy %7
+    %21 = int32_constant 0
+    %22 = int32_constant 5
+    %23 = runtime_call StoreContextSlot %7, %21, %22, %20
+    %24 = create_closure run %7
+    %25 = int32_constant 2000
+    %27 = bailout_state #d80fb3b42a47@39 to resume1 (%24)
+    %28 = global_load console bail %27
+    %31 = bailout_state #d80fb3b42a47@43 to resume2 (%28, %24)
+    check_maps %28, %31 {m1}
+    %47 = load_field %28.log @24
+    %33 = oddball_constant "undefined"
+    %34 = call_direct run %24, %33, %25 -> tagged
+    %35 = call_js %47, %28, %34
+    %36 = oddball_constant "undefined"
+    ret %36
+  resume1:
+    %26 = arg tagged
+    jump generic_b0_11(%26)
+  resume2:
+    %29 = arg tagged
+    %30 = arg tagged
+    jump generic_b0_12(%29, %30)
+  generic_b0_11:
+    %37 = arg tagged
+    %40 = global_load console
+    jump generic_b0_12(%40, %37)
+  generic_b0_12:
+    %38 = arg tagged
+    %39 = arg tagged
+    %41 = named_load %38.log [1/1x1]
+    %42 = oddball_constant "undefined"
+    %43 = int32_constant 2000
+    %44 = call_direct run %39, %42, %43 -> tagged
+    %45 = call_js %41, %38, %44
+    %46 = oddball_constant "undefined"
+    ret %46
+}
+fn Body(%closure, %receiver, %a0, %a1, %a2, %a3, %a4, %a5, %a6) {
+  entry:
+    %9 = runtime_call ConvertReceiver %receiver
+    jump b0()
+  b0:
+    %11 = bailout_state Body#8f3c22aee66e@2 to resume1 ()
+    check_maps %9, %11 {m2}
+    store_transition %9, %a0, %11 .x {m2} @24 double
+    %12 = bailout_state Body#8f3c22aee66e@8 to resume2 ()
+    check_maps %9, %12 {m3}
+    store_transition %9, %a1, %12 .y {m3} @32 double
+    %13 = bailout_state Body#8f3c22aee66e@14 to resume3 ()
+    check_maps %9, %13 {m4}
+    store_transition %9, %a2, %13 .z {m4} @40 double
+    %14 = bailout_state Body#8f3c22aee66e@20 to resume4 ()
+    check_maps %9, %14 {m5}
+    store_transition %9, %a3, %14 .vx {m5} @48 double
+    %15 = bailout_state Body#8f3c22aee66e@26 to resume5 ()
+    check_maps %9, %15 {m6}
+    store_transition %9, %a4, %15 .vy {m6} @56 double
+    %16 = bailout_state Body#8f3c22aee66e@32 to resume6 ()
+    check_maps %9, %16 {m7}
+    store_transition %9, %a5, %16 .vz {m7} @64 double
+    %17 = bailout_state Body#8f3c22aee66e@38 to resume7 ()
+    check_maps %9, %17 {m8}
+    store_transition %9, %a6, %17 .mass {m8} @72 double
+    %18 = oddball_constant "undefined"
+    ret %18
+  resume1:
+    jump generic_b0()
+  resume2:
+    jump generic_b0_1()
+  resume3:
+    jump generic_b0_2()
+  resume4:
+    jump generic_b0_3()
+  resume5:
+    jump generic_b0_4()
+  resume6:
+    jump generic_b0_5()
+  resume7:
+    jump generic_b0_6()
+  generic_b0:
+    named_store %9, %a0.x [1/1x25]
+    jump generic_b0_1()
+  generic_b0_1:
+    named_store %9, %a1.y [1/1x25]
+    jump generic_b0_2()
+  generic_b0_2:
+    named_store %9, %a2.z [1/1x25]
+    jump generic_b0_3()
+  generic_b0_3:
+    named_store %9, %a3.vx [1/1x25]
+    jump generic_b0_4()
+  generic_b0_4:
+    named_store %9, %a4.vy [1/1x25]
+    jump generic_b0_5()
+  generic_b0_5:
+    named_store %9, %a5.vz [1/1x25]
+    jump generic_b0_6()
+  generic_b0_6:
+    named_store %9, %a6.mass [1/1x25]
+    %19 = oddball_constant "undefined"
+    ret %19
+}
+fn bodies(%closure, %receiver) {
+  entry:
+    %2 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %3 = int32_constant 5
+    %4 = int32_constant 2
+    %5 = runtime_call JSAllocateArrayLiteral %3, %4
+    %6 = int32_constant 0
+    %7 = oddball_constant "undefined"
+    %8 = runtime_call JSStoreLiteralElement %5, %6, %7
+    %9 = int32_constant 1
+    %10 = oddball_constant "undefined"
+    %11 = runtime_call JSStoreLiteralElement %5, %9, %10
+    %12 = int32_constant 2
+    %13 = oddball_constant "undefined"
+    %14 = runtime_call JSStoreLiteralElement %5, %12, %13
+    %15 = int32_constant 3
+    %16 = oddball_constant "undefined"
+    %17 = runtime_call JSStoreLiteralElement %5, %15, %16
+    %18 = int32_constant 4
+    %19 = oddball_constant "undefined"
+    %20 = runtime_call JSStoreLiteralElement %5, %18, %19
+    %21 = int32_constant 0
+    %22 = load_context_slot %2, depth=0, slot=2
+    %23 = int32_constant 0
+    %24 = int32_constant 0
+    %25 = int32_constant 0
+    %26 = int32_constant 0
+    %27 = int32_constant 0
+    %28 = int32_constant 0
+    %29 = float64_constant 39.47
+    %30 = closure_is Body %22
+    br %30, construct_target(), not_construct_target()
+  not_construct_target:
+    %31 = int32_to_tagged %23
+    %32 = int32_to_tagged %24
+    %33 = int32_to_tagged %25
+    %34 = int32_to_tagged %26
+    %35 = int32_to_tagged %27
+    %36 = int32_to_tagged %28
+    %37 = float64_to_tagged %29
+    %38 = construct_js %22, %22, %31, %32, %33, %34, %35, %36, %37
+    %42 = bailout_state bodies#4785a4993c7b@27 to resume1 (%5, %2, %38)
+    deopt %42
+  resume1:
+    %39 = arg tagged
+    %40 = arg tagged
+    %41 = arg tagged
+    jump generic_b0_11(%39, %40, %41)
+  generic_b0_11:
+    %209 = arg tagged
+    %210 = arg tagged
+    %211 = arg tagged
+    %237 = int32_constant 0
+    %238 = int32_to_tagged %237
+    %239 = runtime_call JSDefineOwnKeyed %209, %238, %211
+    %241 = load_context_slot %210, depth=0, slot=2
+    jump generic_b0_21(%209, %210, %241)
+  generic_b0_21:
+    %218 = arg tagged
+    %219 = arg tagged
+    %220 = arg tagged
+    %276 = float64_constant 4.84
+    %277 = float64_to_tagged %276
+    %278 = float64_constant -1.16
+    %279 = float64_to_tagged %278
+    %280 = float64_constant -0.1
+    %281 = float64_to_tagged %280
+    %282 = float64_constant 0.606
+    %283 = float64_to_tagged %282
+    %284 = float64_constant 2.81
+    %285 = float64_to_tagged %284
+    %286 = float64_constant -0.02
+    %287 = float64_to_tagged %286
+    %288 = float64_constant 0.037
+    %289 = float64_to_tagged %288
+    %290 = construct_js %220, %220, %277, %279, %281, %283, %285, %287, %289
+    jump generic_b0_22(%218, %219, %290)
+  construct_target:
+    %43 = new_receiver %22
+    %48 = int32_to_tagged %23
+    %49 = int32_to_tagged %24
+    %50 = int32_to_tagged %25
+    %51 = int32_to_tagged %26
+    %52 = int32_to_tagged %27
+    %53 = int32_to_tagged %28
+    %54 = float64_to_tagged %29
+    %55 = call_direct Body %22, %43, %48, %49, %50, %51, %52, %53, %54 -> tagged
+    %56 = construct_result %55, %43
+    %57 = int32_to_tagged %21
+    %58 = runtime_call JSDefineOwnKeyed %5, %57, %56
+    %59 = int32_constant 1
+    %60 = load_context_slot %2, depth=0, slot=2
+    %61 = float64_constant 4.84
+    %62 = float64_constant -1.16
+    %63 = float64_constant -0.1
+    %64 = float64_constant 0.606
+    %65 = float64_constant 2.81
+    %66 = float64_constant -0.02
+    %67 = float64_constant 0.037
+    %68 = closure_is Body %60
+    br %68, construct_target'(), not_construct_target'()
+  not_construct_target':
+    %69 = float64_to_tagged %61
+    %70 = float64_to_tagged %62
+    %71 = float64_to_tagged %63
+    %72 = float64_to_tagged %64
+    %73 = float64_to_tagged %65
+    %74 = float64_to_tagged %66
+    %75 = float64_to_tagged %67
+    %76 = construct_js %60, %60, %69, %70, %71, %72, %73, %74, %75
+    %80 = bailout_state bodies#4785a4993c7b@65 to resume3 (%5, %2, %76)
+    deopt %80
+  resume3:
+    %77 = arg tagged
+    %78 = arg tagged
+    %79 = arg tagged
+    jump generic_b0_22(%77, %78, %79)
+  generic_b0_22:
+    %215 = arg tagged
+    %216 = arg tagged
+    %217 = arg tagged
+    %264 = int32_constant 1
+    %265 = int32_to_tagged %264
+    %266 = runtime_call JSDefineOwnKeyed %215, %265, %217
+    %268 = load_context_slot %216, depth=0, slot=2
+    jump generic_b0_32(%215, %216, %268)
+  generic_b0_32:
+    %224 = arg tagged
+    %225 = arg tagged
+    %226 = arg tagged
+    %303 = float64_constant 8.34
+    %304 = float64_to_tagged %303
+    %305 = float64_constant 4.12
+    %306 = float64_to_tagged %305
+    %307 = float64_constant -0.4
+    %308 = float64_to_tagged %307
+    %309 = float64_constant -1.01
+    %310 = float64_to_tagged %309
+    %311 = float64_constant 1.82
+    %312 = float64_to_tagged %311
+    %313 = float64_constant 0.008
+    %314 = float64_to_tagged %313
+    %315 = float64_constant 0.011
+    %316 = float64_to_tagged %315
+    %317 = construct_js %226, %226, %304, %306, %308, %310, %312, %314, %316
+    jump generic_b0_33(%224, %225, %317)
+  construct_target':
+    %81 = new_receiver %60
+    %86 = float64_to_tagged %61
+    %87 = float64_to_tagged %62
+    %88 = float64_to_tagged %63
+    %89 = float64_to_tagged %64
+    %90 = float64_to_tagged %65
+    %91 = float64_to_tagged %66
+    %92 = float64_to_tagged %67
+    %93 = call_direct Body %60, %81, %86, %87, %88, %89, %90, %91, %92 -> tagged
+    %94 = construct_result %93, %81
+    %95 = int32_to_tagged %59
+    %96 = runtime_call JSDefineOwnKeyed %5, %95, %94
+    %97 = int32_constant 2
+    %98 = load_context_slot %2, depth=0, slot=2
+    %99 = float64_constant 8.34
+    %100 = float64_constant 4.12
+    %101 = float64_constant -0.4
+    %102 = float64_constant -1.01
+    %103 = float64_constant 1.82
+    %104 = float64_constant 0.008
+    %105 = float64_constant 0.011
+    %106 = closure_is Body %98
+    br %106, construct_target''(), not_construct_target''()
+  not_construct_target'':
+    %107 = float64_to_tagged %99
+    %108 = float64_to_tagged %100
+    %109 = float64_to_tagged %101
+    %110 = float64_to_tagged %102
+    %111 = float64_to_tagged %103
+    %112 = float64_to_tagged %104
+    %113 = float64_to_tagged %105
+    %114 = construct_js %98, %98, %107, %108, %109, %110, %111, %112, %113
+    %118 = bailout_state bodies#4785a4993c7b@103 to resume5 (%5, %2, %114)
+    deopt %118
+  resume5:
+    %115 = arg tagged
+    %116 = arg tagged
+    %117 = arg tagged
+    jump generic_b0_33(%115, %116, %117)
+  generic_b0_33:
+    %221 = arg tagged
+    %222 = arg tagged
+    %223 = arg tagged
+    %291 = int32_constant 2
+    %292 = int32_to_tagged %291
+    %293 = runtime_call JSDefineOwnKeyed %221, %292, %223
+    %295 = load_context_slot %222, depth=0, slot=2
+    jump generic_b0_43(%221, %222, %295)
+  generic_b0_43:
+    %230 = arg tagged
+    %231 = arg tagged
+    %232 = arg tagged
+    %330 = float64_constant 12.89
+    %331 = float64_to_tagged %330
+    %332 = float64_constant -15.11
+    %333 = float64_to_tagged %332
+    %334 = float64_constant -0.22
+    %335 = float64_to_tagged %334
+    %336 = float64_constant 1.08
+    %337 = float64_to_tagged %336
+    %338 = float64_constant 0.868
+    %339 = float64_to_tagged %338
+    %340 = float64_constant -0.01
+    %341 = float64_to_tagged %340
+    %342 = float64_constant 0.0017
+    %343 = float64_to_tagged %342
+    %344 = construct_js %232, %232, %331, %333, %335, %337, %339, %341, %343
+    jump generic_b0_44(%230, %231, %344)
+  construct_target'':
+    %119 = new_receiver %98
+    %124 = float64_to_tagged %99
+    %125 = float64_to_tagged %100
+    %126 = float64_to_tagged %101
+    %127 = float64_to_tagged %102
+    %128 = float64_to_tagged %103
+    %129 = float64_to_tagged %104
+    %130 = float64_to_tagged %105
+    %131 = call_direct Body %98, %119, %124, %125, %126, %127, %128, %129, %130 -> tagged
+    %132 = construct_result %131, %119
+    %133 = int32_to_tagged %97
+    %134 = runtime_call JSDefineOwnKeyed %5, %133, %132
+    %135 = int32_constant 3
+    %136 = load_context_slot %2, depth=0, slot=2
+    %137 = float64_constant 12.89
+    %138 = float64_constant -15.11
+    %139 = float64_constant -0.22
+    %140 = float64_constant 1.08
+    %141 = float64_constant 0.868
+    %142 = float64_constant -0.01
+    %143 = float64_constant 0.0017
+    %144 = closure_is Body %136
+    br %144, construct_target'''(), not_construct_target'''()
+  not_construct_target''':
+    %145 = float64_to_tagged %137
+    %146 = float64_to_tagged %138
+    %147 = float64_to_tagged %139
+    %148 = float64_to_tagged %140
+    %149 = float64_to_tagged %141
+    %150 = float64_to_tagged %142
+    %151 = float64_to_tagged %143
+    %152 = construct_js %136, %136, %145, %146, %147, %148, %149, %150, %151
+    %156 = bailout_state bodies#4785a4993c7b@141 to resume7 (%5, %2, %152)
+    deopt %156
+  resume7:
+    %153 = arg tagged
+    %154 = arg tagged
+    %155 = arg tagged
+    jump generic_b0_44(%153, %154, %155)
+  generic_b0_44:
+    %227 = arg tagged
+    %228 = arg tagged
+    %229 = arg tagged
+    %318 = int32_constant 3
+    %319 = int32_to_tagged %318
+    %320 = runtime_call JSDefineOwnKeyed %227, %319, %229
+    %322 = load_context_slot %228, depth=0, slot=2
+    jump generic_b0_54(%227, %322)
+  generic_b0_54:
+    %235 = arg tagged
+    %236 = arg tagged
+    %348 = float64_constant 15.37
+    %349 = float64_to_tagged %348
+    %350 = float64_constant -25.91
+    %351 = float64_to_tagged %350
+    %352 = float64_constant 0.17
+    %353 = float64_to_tagged %352
+    %354 = float64_constant 0.979
+    %355 = float64_to_tagged %354
+    %356 = float64_constant 0.594
+    %357 = float64_to_tagged %356
+    %358 = float64_constant -0.034
+    %359 = float64_to_tagged %358
+    %360 = float64_constant 0.002
+    %361 = float64_to_tagged %360
+    %362 = construct_js %236, %236, %349, %351, %353, %355, %357, %359, %361
+    jump generic_b0_55(%235, %362)
+  construct_target''':
+    %157 = new_receiver %136
+    %162 = float64_to_tagged %137
+    %163 = float64_to_tagged %138
+    %164 = float64_to_tagged %139
+    %165 = float64_to_tagged %140
+    %166 = float64_to_tagged %141
+    %167 = float64_to_tagged %142
+    %168 = float64_to_tagged %143
+    %169 = call_direct Body %136, %157, %162, %163, %164, %165, %166, %167, %168 -> tagged
+    %170 = construct_result %169, %157
+    %171 = int32_to_tagged %135
+    %172 = runtime_call JSDefineOwnKeyed %5, %171, %170
+    %173 = int32_constant 4
+    %174 = load_context_slot %2, depth=0, slot=2
+    %175 = float64_constant 15.37
+    %176 = float64_constant -25.91
+    %177 = float64_constant 0.17
+    %178 = float64_constant 0.979
+    %179 = float64_constant 0.594
+    %180 = float64_constant -0.034
+    %181 = float64_constant 0.002
+    %182 = closure_is Body %174
+    br %182, construct_target''''(), not_construct_target''''()
+  not_construct_target'''':
+    %183 = float64_to_tagged %175
+    %184 = float64_to_tagged %176
+    %185 = float64_to_tagged %177
+    %186 = float64_to_tagged %178
+    %187 = float64_to_tagged %179
+    %188 = float64_to_tagged %180
+    %189 = float64_to_tagged %181
+    %190 = construct_js %174, %174, %183, %184, %185, %186, %187, %188, %189
+    %193 = bailout_state bodies#4785a4993c7b@179 to resume9 (%5, %190)
+    deopt %193
+  resume9:
+    %191 = arg tagged
+    %192 = arg tagged
+    jump generic_b0_55(%191, %192)
+  generic_b0_55:
+    %233 = arg tagged
+    %234 = arg tagged
+    %345 = int32_constant 4
+    %346 = int32_to_tagged %345
+    %347 = runtime_call JSDefineOwnKeyed %233, %346, %234
+    ret %233
+  construct_target'''':
+    %194 = new_receiver %174
+    %198 = float64_to_tagged %175
+    %199 = float64_to_tagged %176
+    %200 = float64_to_tagged %177
+    %201 = float64_to_tagged %178
+    %202 = float64_to_tagged %179
+    %203 = float64_to_tagged %180
+    %204 = float64_to_tagged %181
+    %205 = call_direct Body %174, %194, %198, %199, %200, %201, %202, %203, %204 -> tagged
+    %206 = construct_result %205, %194
+    %207 = int32_to_tagged %173
+    %208 = runtime_call JSDefineOwnKeyed %5, %207, %206
+    ret %5
+}
+fn advance(%closure, %receiver, %a0, %a1) {
+  entry:
+    jump b0()
+  b0:
+    %8 = bailout_state advance#36c74b3fd3bf@0 to resume1 ()
+    %9 = named_load %a0, %8.length [1/1x7 any] bail
+    %11 = bailout_state advance#36c74b3fd3bf@0 to resume2 (%9)
+    %12 = untag_float64 %9, %11
+    %13 = int32_constant 0
+    jump b7(%13)
+  resume2:
+    %10 = arg tagged
+    jump generic_b0_1(%10)
+  resume1:
+    jump generic_b0()
+  generic_b0:
+    %1315 = named_load %a0.length [1/1x7 any]
+    jump generic_b0_1(%1315)
+  generic_b0_1:
+    %691 = arg tagged
+    %1316 = int32_constant 0
+    %1317 = int32_to_float64 %1316
+    jump generic_b7(%1317, %691)
+  b7:
+    %4 = arg int32
+    %17 = int32_to_float64 %4
+    %18 = float64_lt %17, %12
+    br %18, b14(), b295()
+  b295:
+    %19 = int32_constant 0
+    jump b297(%19)
+  b297:
+    %5 = arg int32
+    %23 = int32_to_float64 %5
+    %24 = float64_lt %23, %12
+    br %24, b304(), b376()
+  b376:
+    %25 = oddball_constant "undefined"
+    ret %25
+  b304:
+    %28 = bailout_state advance#36c74b3fd3bf@306 to resume5 (%12, %5)
+    %29 = keyed_load %a0, %5, %28, doubles=0, bail=1
+    %33 = bailout_state advance#36c74b3fd3bf@310 to resume6 (%12, %5, %29)
+    check_maps %29, %33 {m10}
+    %1433 = load_field %29.x @24 double
+    %1435 = load_field %29.vx @48 double
+    %54 = float64_mul %a1, %1435
+    %55 = float64_add %1433, %54
+    %60 = bailout_state advance#36c74b3fd3bf@325 to resume10 (%12, %5, %29, %55)
+    %61 = float64_to_tagged %55
+    store_field %29, %61, %60 .x @24 double
+    %1437 = load_field %29.y @32 double
+    %1439 = load_field %29.vy @56 double
+    %86 = float64_mul %a1, %1439
+    %87 = float64_add %1437, %86
+    %92 = bailout_state advance#36c74b3fd3bf@344 to resume15 (%12, %5, %29, %87)
+    %93 = float64_to_tagged %87
+    store_field %29, %93, %92 .y @32 double
+    %1441 = load_field %29.z @40 double
+    %1443 = load_field %29.vz @64 double
+    %118 = float64_mul %a1, %1443
+    %119 = float64_add %1441, %118
+    %124 = bailout_state advance#36c74b3fd3bf@363 to resume20 (%12, %5, %29, %119)
+    %125 = float64_to_tagged %119
+    store_field %29, %125, %124 .z @40 double
+    %126 = int32_constant 1
+    %129 = bailout_state advance#36c74b3fd3bf@369 to resume21 (%12, %5)
+    %130 = checked_int32_add %5, %126, checks=overflow, state=%129
+    jump b297(%130)
+  resume21:
+    %127 = arg float64
+    %128 = arg int32
+    %793 = float64_to_tagged %127
+    %794 = int32_to_float64 %128
+    jump generic_b304_16(%793, %794)
+  resume20:
+    %120 = arg float64
+    %121 = arg int32
+    %122 = arg tagged
+    %123 = arg float64
+    %788 = float64_to_tagged %120
+    %789 = int32_to_float64 %121
+    %790 = float64_to_tagged %123
+    jump generic_b304_15(%788, %789, %122, %790)
+  resume15:
+    %88 = arg float64
+    %89 = arg int32
+    %90 = arg tagged
+    %91 = arg float64
+    %759 = float64_to_tagged %88
+    %760 = int32_to_float64 %89
+    %761 = float64_to_tagged %91
+    jump generic_b304_10(%759, %760, %90, %761)
+  resume10:
+    %56 = arg float64
+    %57 = arg int32
+    %58 = arg tagged
+    %59 = arg float64
+    %730 = float64_to_tagged %56
+    %731 = int32_to_float64 %57
+    %732 = float64_to_tagged %59
+    jump generic_b304_5(%730, %731, %58, %732)
+  resume6:
+    %30 = arg float64
+    %31 = arg int32
+    %32 = arg tagged
+    %707 = float64_to_tagged %30
+    %708 = int32_to_float64 %31
+    jump generic_b304_1(%707, %708, %32)
+  resume5:
+    %26 = arg float64
+    %27 = arg int32
+    %702 = float64_to_tagged %26
+    %703 = int32_to_float64 %27
+    jump generic_b304(%702, %703)
+  b14:
+    %133 = bailout_state advance#36c74b3fd3bf@16 to resume22 (%4, %12)
+    %134 = keyed_load %a0, %4, %133, doubles=0, bail=1
+    %135 = int32_constant 1
+    %139 = bailout_state advance#36c74b3fd3bf@22 to resume23 (%134, %4, %12)
+    %140 = checked_int32_add %4, %135, checks=overflow, state=%139
+    %1481 = bailout_state advance#36c74b3fd3bf@28 to resume24 (%134, %4, %12, %140)
+    check_maps %134, %1481 {m10}
+    %1482 = load_field %134.x @24 double
+    %1483 = load_field %134.y @32 double
+    %1484 = load_field %134.z @40 double
+    %1485 = load_field %134.mass @72 double
+    jump b26(%140)
+  resume24:
+    %141 = arg tagged
+    %142 = arg int32
+    %143 = arg float64
+    %144 = arg int32
+    %808 = int32_to_float64 %144
+    %809 = int32_to_float64 %142
+    %810 = float64_to_tagged %143
+    jump generic_b26(%808, %141, %809, %810)
+  resume23:
+    %136 = arg tagged
+    %137 = arg int32
+    %138 = arg float64
+    %802 = int32_to_float64 %137
+    %803 = float64_to_tagged %138
+    jump generic_b14_2(%136, %802, %803)
+  resume22:
+    %131 = arg int32
+    %132 = arg float64
+    %797 = int32_to_float64 %131
+    %798 = float64_to_tagged %132
+    jump generic_b14(%797, %798)
+  b26:
+    %6 = arg int32
+    %146 = int32_to_float64 %6
+    %147 = float64_lt %146, %12
+    br %147, b33(), b282()
+  b282:
+    %148 = int32_constant 1
+    %151 = bailout_state advance#36c74b3fd3bf@284 to resume25 (%12, %4)
+    %152 = checked_int32_add %4, %148, checks=overflow, state=%151
+    jump b7(%152)
+  resume25:
+    %149 = arg float64
+    %150 = arg int32
+    %813 = float64_to_tagged %149
+    %814 = int32_to_float64 %150
+    jump generic_b282(%813, %814)
+  b33:
+    %157 = bailout_state advance#36c74b3fd3bf@35 to resume26 (%134, %4, %12, %6)
+    %158 = keyed_load %a0, %6, %157, doubles=0, bail=1
+    %180 = bailout_state advance#36c74b3fd3bf@44 to resume29 (%134, %4, %12, %6, %158, %1482)
+    check_maps %158, %180 {m10}
+    %1447 = load_field %158.x @24 double
+    %191 = float64_sub %1482, %1447
+    %1451 = load_field %158.y @32 double
+    %228 = float64_sub %1483, %1451
+    %1455 = load_field %158.z @40 double
+    %269 = float64_sub %1484, %1455
+    %270 = float64_mul %191, %191
+    %271 = float64_mul %228, %228
+    %272 = float64_add %270, %271
+    %273 = float64_mul %269, %269
+    %274 = float64_add %272, %273
+    %284 = bailout_state advance#36c74b3fd3bf@102 to resume39 (%134, %4, %12, %6, %158, %269, %228, %191, %274)
+    %285 = global_load Math bail %284
+    %296 = bailout_state advance#36c74b3fd3bf@106 to resume40 (%134, %4, %12, %6, %158, %269, %228, %191, %274, %285)
+    %297 = named_load %285, %296.sqrt [1/1x3] bail
+    %309 = bailout_state advance#36c74b3fd3bf@111 to resume41 (%134, %4, %12, %6, %158, %269, %228, %191, %274, %297, %285)
+    %310 = known_call f64.sqrt %297, %285, %274, %309
+    %321 = bailout_state advance#36c74b3fd3bf@111 to resume42 (%134, %4, %12, %6, %158, %269, %228, %191, %274, %310)
+    %322 = untag_float64 %310, %321
+    %323 = float64_mul %274, %322
+    %324 = float64_div %a1, %323
+    %1457 = load_field %134.vx @48 double
+    %1459 = load_field %158.mass @72 double
+    %373 = float64_mul %191, %1459
+    %374 = float64_mul %373, %324
+    %375 = float64_sub %1457, %374
+    %386 = bailout_state advance#36c74b3fd3bf@144 to resume47 (%134, %4, %12, %6, %158, %324, %269, %228, %191, %375)
+    %387 = float64_to_tagged %375
+    store_field %134, %387, %386 .vx @48 double
+    %1461 = load_field %134.vy @56 double
+    %436 = float64_mul %228, %1459
+    %437 = float64_mul %436, %324
+    %438 = float64_sub %1461, %437
+    %449 = bailout_state advance#36c74b3fd3bf@169 to resume52 (%134, %4, %12, %6, %158, %324, %269, %228, %191, %438)
+    %450 = float64_to_tagged %438
+    store_field %134, %450, %449 .vy @56 double
+    %1465 = load_field %134.vz @64 double
+    %499 = float64_mul %269, %1459
+    %500 = float64_mul %499, %324
+    %501 = float64_sub %1465, %500
+    %512 = bailout_state advance#36c74b3fd3bf@194 to resume57 (%134, %4, %12, %6, %158, %324, %269, %228, %191, %501)
+    %513 = float64_to_tagged %501
+    store_field %134, %513, %512 .vz @64 double
+    %1469 = load_field %158.vx @48 double
+    %562 = float64_mul %191, %1485
+    %563 = float64_mul %562, %324
+    %564 = float64_add %1469, %563
+    %574 = bailout_state advance#36c74b3fd3bf@219 to resume62 (%134, %4, %12, %6, %158, %324, %269, %228, %564)
+    %575 = float64_to_tagged %564
+    store_field %158, %575, %574 .vx @48 double
+    %1473 = load_field %158.vy @56 double
+    %620 = float64_mul %228, %1485
+    %621 = float64_mul %620, %324
+    %622 = float64_add %1473, %621
+    %631 = bailout_state advance#36c74b3fd3bf@244 to resume67 (%134, %4, %12, %6, %158, %324, %269, %622)
+    %632 = float64_to_tagged %622
+    store_field %158, %632, %631 .vy @56 double
+    %1477 = load_field %158.vz @64 double
+    %673 = float64_mul %269, %1485
+    %674 = float64_mul %673, %324
+    %675 = float64_add %1477, %674
+    %682 = bailout_state advance#36c74b3fd3bf@269 to resume72 (%134, %4, %12, %6, %158, %675)
+    %683 = float64_to_tagged %675
+    store_field %158, %683, %682 .vz @64 double
+    %684 = int32_constant 1
+    %689 = bailout_state advance#36c74b3fd3bf@275 to resume73 (%134, %4, %12, %6)
+    %690 = checked_int32_add %6, %684, checks=overflow, state=%689
+    jump b26(%690)
+  resume73:
+    %685 = arg tagged
+    %686 = arg int32
+    %687 = arg float64
+    %688 = arg int32
+    %1312 = int32_to_float64 %686
+    %1313 = float64_to_tagged %687
+    %1314 = int32_to_float64 %688
+    jump generic_b33_56(%685, %1312, %1313, %1314)
+  resume72:
+    %676 = arg tagged
+    %677 = arg int32
+    %678 = arg float64
+    %679 = arg int32
+    %680 = arg tagged
+    %681 = arg float64
+    %1304 = int32_to_float64 %677
+    %1305 = float64_to_tagged %678
+    %1306 = int32_to_float64 %679
+    %1307 = float64_to_tagged %681
+    jump generic_b33_55(%676, %1304, %1305, %1306, %680, %1307)
+  resume67:
+    %623 = arg tagged
+    %624 = arg int32
+    %625 = arg float64
+    %626 = arg int32
+    %627 = arg tagged
+    %628 = arg float64
+    %629 = arg float64
+    %630 = arg float64
+    %1256 = int32_to_float64 %624
+    %1257 = float64_to_tagged %625
+    %1258 = int32_to_float64 %626
+    %1259 = float64_to_tagged %630
+    jump generic_b33_49(%623, %1256, %1257, %1258, %627, %628, %629, %1259)
+  resume62:
+    %565 = arg tagged
+    %566 = arg int32
+    %567 = arg float64
+    %568 = arg int32
+    %569 = arg tagged
+    %570 = arg float64
+    %571 = arg float64
+    %572 = arg float64
+    %573 = arg float64
+    %1203 = int32_to_float64 %566
+    %1204 = float64_to_tagged %567
+    %1205 = int32_to_float64 %568
+    %1206 = float64_to_tagged %573
+    jump generic_b33_43(%565, %1203, %1204, %1205, %569, %570, %571, %572, %1206)
+  resume57:
+    %502 = arg tagged
+    %503 = arg int32
+    %504 = arg float64
+    %505 = arg int32
+    %506 = arg tagged
+    %507 = arg float64
+    %508 = arg float64
+    %509 = arg float64
+    %510 = arg float64
+    %511 = arg float64
+    %1147 = int32_to_float64 %503
+    %1148 = float64_to_tagged %504
+    %1149 = int32_to_float64 %505
+    jump generic_b33_37(%502, %1147, %1148, %1149, %506, %507, %508, %509, %510, %511)
+  resume52:
+    %439 = arg tagged
+    %440 = arg int32
+    %441 = arg float64
+    %442 = arg int32
+    %443 = arg tagged
+    %444 = arg float64
+    %445 = arg float64
+    %446 = arg float64
+    %447 = arg float64
+    %448 = arg float64
+    %1090 = int32_to_float64 %440
+    %1091 = float64_to_tagged %441
+    %1092 = int32_to_float64 %442
+    jump generic_b33_31(%439, %1090, %1091, %1092, %443, %444, %445, %446, %447, %448)
+  resume47:
+    %376 = arg tagged
+    %377 = arg int32
+    %378 = arg float64
+    %379 = arg int32
+    %380 = arg tagged
+    %381 = arg float64
+    %382 = arg float64
+    %383 = arg float64
+    %384 = arg float64
+    %385 = arg float64
+    %1033 = int32_to_float64 %377
+    %1034 = float64_to_tagged %378
+    %1035 = int32_to_float64 %379
+    jump generic_b33_25(%376, %1033, %1034, %1035, %380, %381, %382, %383, %384, %385)
+  resume42:
+    %311 = arg tagged
+    %312 = arg int32
+    %313 = arg float64
+    %314 = arg int32
+    %315 = arg tagged
+    %316 = arg float64
+    %317 = arg float64
+    %318 = arg float64
+    %319 = arg float64
+    %320 = arg tagged
+    %976 = int32_to_float64 %312
+    %977 = float64_to_tagged %313
+    %978 = int32_to_float64 %314
+    jump generic_b33_18(%311, %976, %977, %978, %315, %316, %317, %318, %319, %320)
+  resume41:
+    %298 = arg tagged
+    %299 = arg int32
+    %300 = arg float64
+    %301 = arg int32
+    %302 = arg tagged
+    %303 = arg float64
+    %304 = arg float64
+    %305 = arg float64
+    %306 = arg float64
+    %307 = arg tagged
+    %308 = arg tagged
+    %963 = int32_to_float64 %299
+    %964 = float64_to_tagged %300
+    %965 = int32_to_float64 %301
+    jump generic_b33_17(%298, %963, %964, %965, %302, %303, %304, %305, %306, %307, %308)
+  resume40:
+    %286 = arg tagged
+    %287 = arg int32
+    %288 = arg float64
+    %289 = arg int32
+    %290 = arg tagged
+    %291 = arg float64
+    %292 = arg float64
+    %293 = arg float64
+    %294 = arg float64
+    %295 = arg tagged
+    %949 = int32_to_float64 %287
+    %950 = float64_to_tagged %288
+    %951 = int32_to_float64 %289
+    jump generic_b33_16(%286, %949, %950, %951, %290, %291, %292, %293, %294, %295)
+  resume39:
+    %275 = arg tagged
+    %276 = arg int32
+    %277 = arg float64
+    %278 = arg int32
+    %279 = arg tagged
+    %280 = arg float64
+    %281 = arg float64
+    %282 = arg float64
+    %283 = arg float64
+    %936 = int32_to_float64 %276
+    %937 = float64_to_tagged %277
+    %938 = int32_to_float64 %278
+    jump generic_b33_15(%275, %936, %937, %938, %279, %280, %281, %282, %283)
+  resume29:
+    %174 = arg tagged
+    %175 = arg int32
+    %176 = arg float64
+    %177 = arg int32
+    %178 = arg tagged
+    %179 = arg float64
+    %839 = int32_to_float64 %175
+    %840 = float64_to_tagged %176
+    %841 = int32_to_float64 %177
+    %842 = float64_to_tagged %179
+    jump generic_b33_2(%174, %839, %840, %841, %178, %842)
+  resume26:
+    %153 = arg tagged
+    %154 = arg int32
+    %155 = arg float64
+    %156 = arg int32
+    %819 = int32_to_float64 %154
+    %820 = float64_to_tagged %155
+    %821 = int32_to_float64 %156
+    jump generic_b33(%153, %819, %820, %821)
+  generic_b33:
+    %815 = arg tagged
+    %816 = arg float64
+    %817 = arg tagged
+    %818 = arg float64
+    %1355 = float64_to_tagged %818
+    %1356 = keyed_load %a0, %1355, doubles=0
+    jump generic_b33_1(%815, %816, %817, %818, %1356)
+  generic_b33_1:
+    %822 = arg tagged
+    %823 = arg float64
+    %824 = arg tagged
+    %825 = arg float64
+    %826 = arg tagged
+    %1357 = named_load %822.x [1/1x17]
+    jump generic_b33_2(%822, %823, %824, %825, %826, %1357)
+  generic_b33_2:
+    %830 = arg tagged
+    %831 = arg float64
+    %832 = arg tagged
+    %833 = arg float64
+    %834 = arg tagged
+    %835 = arg tagged
+    %1358 = named_load %834.x [1/1x17]
+    jump generic_b33_3(%830, %831, %832, %833, %834, %835, %1358)
+  generic_b33_3:
+    %843 = arg tagged
+    %844 = arg float64
+    %845 = arg tagged
+    %846 = arg float64
+    %847 = arg tagged
+    %848 = arg tagged
+    %849 = arg tagged
+    %1359 = to_float64 %848
+    %1360 = to_float64 %849
+    %1361 = float64_sub %1359, %1360
+    jump generic_b33_4(%843, %844, %845, %846, %847, %1361)
+  generic_b33_4:
+    %854 = arg tagged
+    %855 = arg float64
+    %856 = arg tagged
+    %857 = arg float64
+    %858 = arg tagged
+    %859 = arg float64
+    %1362 = named_load %854.y [1/1x17]
+    jump generic_b33_5(%854, %855, %856, %857, %858, %859, %1362)
+  generic_b33_5:
+    %863 = arg tagged
+    %864 = arg float64
+    %865 = arg tagged
+    %866 = arg float64
+    %867 = arg tagged
+    %868 = arg float64
+    %869 = arg tagged
+    %1363 = named_load %867.y [1/1x17]
+    jump generic_b33_6(%863, %864, %865, %866, %867, %868, %869, %1363)
+  generic_b33_6:
+    %877 = arg tagged
+    %878 = arg float64
+    %879 = arg tagged
+    %880 = arg float64
+    %881 = arg tagged
+    %882 = arg float64
+    %883 = arg tagged
+    %884 = arg tagged
+    %1364 = to_float64 %883
+    %1365 = to_float64 %884
+    %1366 = float64_sub %1364, %1365
+    jump generic_b33_7(%877, %878, %879, %880, %881, %1366, %882)
+  generic_b33_7:
+    %889 = arg tagged
+    %890 = arg float64
+    %891 = arg tagged
+    %892 = arg float64
+    %893 = arg tagged
+    %894 = arg float64
+    %895 = arg float64
+    %1367 = named_load %889.z [1/1x17]
+    jump generic_b33_8(%889, %890, %891, %892, %893, %894, %895, %1367)
+  generic_b33_8:
+    %899 = arg tagged
+    %900 = arg float64
+    %901 = arg tagged
+    %902 = arg float64
+    %903 = arg tagged
+    %904 = arg float64
+    %905 = arg float64
+    %906 = arg tagged
+    %1368 = named_load %903.z [1/1x17]
+    jump generic_b33_9(%899, %900, %901, %902, %903, %904, %905, %906, %1368)
+  generic_b33_9:
+    %914 = arg tagged
+    %915 = arg float64
+    %916 = arg tagged
+    %917 = arg float64
+    %918 = arg tagged
+    %919 = arg float64
+    %920 = arg float64
+    %921 = arg tagged
+    %922 = arg tagged
+    %1369 = to_float64 %921
+    %1370 = to_float64 %922
+    %1371 = float64_sub %1369, %1370
+    %1372 = float64_mul %920, %920
+    %1373 = float64_mul %919, %919
+    %1374 = float64_add %1372, %1373
+    %1375 = float64_mul %1371, %1371
+    %1376 = float64_add %1374, %1375
+    jump generic_b33_15(%914, %915, %916, %917, %918, %1371, %919, %920, %1376)
+  generic_b33_15:
+    %927 = arg tagged
+    %928 = arg float64
+    %929 = arg tagged
+    %930 = arg float64
+    %931 = arg tagged
+    %932 = arg float64
+    %933 = arg float64
+    %934 = arg float64
+    %935 = arg float64
+    %1377 = global_load Math
+    jump generic_b33_16(%927, %928, %929, %930, %931, %932, %933, %934, %935, %1377)
+  generic_b33_16:
+    %939 = arg tagged
+    %940 = arg float64
+    %941 = arg tagged
+    %942 = arg float64
+    %943 = arg tagged
+    %944 = arg float64
+    %945 = arg float64
+    %946 = arg float64
+    %947 = arg float64
+    %948 = arg tagged
+    %1378 = named_load %948.sqrt [1/1x3]
+    jump generic_b33_17(%939, %940, %941, %942, %943, %944, %945, %946, %947, %1378, %948)
+  generic_b33_17:
+    %952 = arg tagged
+    %953 = arg float64
+    %954 = arg tagged
+    %955 = arg float64
+    %956 = arg tagged
+    %957 = arg float64
+    %958 = arg float64
+    %959 = arg float64
+    %960 = arg float64
+    %961 = arg tagged
+    %962 = arg tagged
+    %1379 = known_call f64.sqrt %961, %962, %960
+    jump generic_b33_18(%952, %953, %954, %955, %956, %957, %958, %959, %960, %1379)
+  generic_b33_18:
+    %966 = arg tagged
+    %967 = arg float64
+    %968 = arg tagged
+    %969 = arg float64
+    %970 = arg tagged
+    %971 = arg float64
+    %972 = arg float64
+    %973 = arg float64
+    %974 = arg float64
+    %975 = arg tagged
+    %1380 = to_float64 %975
+    %1381 = float64_mul %974, %1380
+    %1382 = float64_div %a1, %1381
+    jump generic_b33_20(%966, %967, %968, %969, %970, %1382, %971, %972, %973)
+  generic_b33_20:
+    %979 = arg tagged
+    %980 = arg float64
+    %981 = arg tagged
+    %982 = arg float64
+    %983 = arg tagged
+    %984 = arg float64
+    %985 = arg float64
+    %986 = arg float64
+    %987 = arg float64
+    %1383 = named_load %979.vx [1/1x17]
+    jump generic_b33_21(%979, %980, %981, %982, %983, %984, %985, %986, %987, %1383)
+  generic_b33_21:
+    %991 = arg tagged
+    %992 = arg float64
+    %993 = arg tagged
+    %994 = arg float64
+    %995 = arg tagged
+    %996 = arg float64
+    %997 = arg float64
+    %998 = arg float64
+    %999 = arg float64
+    %1000 = arg tagged
+    %1384 = named_load %995.mass [1/1x17]
+    jump generic_b33_22(%991, %992, %993, %994, %995, %996, %997, %998, %999, %1000, %1384)
+  generic_b33_22:
+    %1008 = arg tagged
+    %1009 = arg float64
+    %1010 = arg tagged
+    %1011 = arg float64
+    %1012 = arg tagged
+    %1013 = arg float64
+    %1014 = arg float64
+    %1015 = arg float64
+    %1016 = arg float64
+    %1017 = arg tagged
+    %1018 = arg tagged
+    %1385 = to_float64 %1018
+    %1386 = float64_mul %1016, %1385
+    %1387 = float64_mul %1386, %1013
+    %1388 = to_float64 %1017
+    %1389 = float64_sub %1388, %1387
+    jump generic_b33_25(%1008, %1009, %1010, %1011, %1012, %1013, %1014, %1015, %1016, %1389)
+  generic_b33_25:
+    %1023 = arg tagged
+    %1024 = arg float64
+    %1025 = arg tagged
+    %1026 = arg float64
+    %1027 = arg tagged
+    %1028 = arg float64
+    %1029 = arg float64
+    %1030 = arg float64
+    %1031 = arg float64
+    %1032 = arg float64
+    %1390 = float64_to_tagged %1032
+    named_store %1023, %1390.vx [1/1x25]
+    jump generic_b33_26(%1023, %1024, %1025, %1026, %1027, %1028, %1029, %1030, %1031)
+  generic_b33_26:
+    %1036 = arg tagged
+    %1037 = arg float64
+    %1038 = arg tagged
+    %1039 = arg float64
+    %1040 = arg tagged
+    %1041 = arg float64
+    %1042 = arg float64
+    %1043 = arg float64
+    %1044 = arg float64
+    %1391 = named_load %1036.vy [1/1x17]
+    jump generic_b33_27(%1036, %1037, %1038, %1039, %1040, %1041, %1042, %1043, %1044, %1391)
+  generic_b33_27:
+    %1048 = arg tagged
+    %1049 = arg float64
+    %1050 = arg tagged
+    %1051 = arg float64
+    %1052 = arg tagged
+    %1053 = arg float64
+    %1054 = arg float64
+    %1055 = arg float64
+    %1056 = arg float64
+    %1057 = arg tagged
+    %1392 = named_load %1052.mass [1/1x17]
+    jump generic_b33_28(%1048, %1049, %1050, %1051, %1052, %1053, %1054, %1055, %1056, %1057, %1392)
+  generic_b33_28:
+    %1065 = arg tagged
+    %1066 = arg float64
+    %1067 = arg tagged
+    %1068 = arg float64
+    %1069 = arg tagged
+    %1070 = arg float64
+    %1071 = arg float64
+    %1072 = arg float64
+    %1073 = arg float64
+    %1074 = arg tagged
+    %1075 = arg tagged
+    %1393 = to_float64 %1075
+    %1394 = float64_mul %1072, %1393
+    %1395 = float64_mul %1394, %1070
+    %1396 = to_float64 %1074
+    %1397 = float64_sub %1396, %1395
+    jump generic_b33_31(%1065, %1066, %1067, %1068, %1069, %1070, %1071, %1072, %1073, %1397)
+  generic_b33_31:
+    %1080 = arg tagged
+    %1081 = arg float64
+    %1082 = arg tagged
+    %1083 = arg float64
+    %1084 = arg tagged
+    %1085 = arg float64
+    %1086 = arg float64
+    %1087 = arg float64
+    %1088 = arg float64
+    %1089 = arg float64
+    %1398 = float64_to_tagged %1089
+    named_store %1080, %1398.vy [1/1x25]
+    jump generic_b33_32(%1080, %1081, %1082, %1083, %1084, %1085, %1086, %1087, %1088)
+  generic_b33_32:
+    %1093 = arg tagged
+    %1094 = arg float64
+    %1095 = arg tagged
+    %1096 = arg float64
+    %1097 = arg tagged
+    %1098 = arg float64
+    %1099 = arg float64
+    %1100 = arg float64
+    %1101 = arg float64
+    %1399 = named_load %1093.vz [1/1x17]
+    jump generic_b33_33(%1093, %1094, %1095, %1096, %1097, %1098, %1099, %1100, %1101, %1399)
+  generic_b33_33:
+    %1105 = arg tagged
+    %1106 = arg float64
+    %1107 = arg tagged
+    %1108 = arg float64
+    %1109 = arg tagged
+    %1110 = arg float64
+    %1111 = arg float64
+    %1112 = arg float64
+    %1113 = arg float64
+    %1114 = arg tagged
+    %1400 = named_load %1109.mass [1/1x17]
+    jump generic_b33_34(%1105, %1106, %1107, %1108, %1109, %1110, %1111, %1112, %1113, %1114, %1400)
+  generic_b33_34:
+    %1122 = arg tagged
+    %1123 = arg float64
+    %1124 = arg tagged
+    %1125 = arg float64
+    %1126 = arg tagged
+    %1127 = arg float64
+    %1128 = arg float64
+    %1129 = arg float64
+    %1130 = arg float64
+    %1131 = arg tagged
+    %1132 = arg tagged
+    %1401 = to_float64 %1132
+    %1402 = float64_mul %1128, %1401
+    %1403 = float64_mul %1402, %1127
+    %1404 = to_float64 %1131
+    %1405 = float64_sub %1404, %1403
+    jump generic_b33_37(%1122, %1123, %1124, %1125, %1126, %1127, %1128, %1129, %1130, %1405)
+  generic_b33_37:
+    %1137 = arg tagged
+    %1138 = arg float64
+    %1139 = arg tagged
+    %1140 = arg float64
+    %1141 = arg tagged
+    %1142 = arg float64
+    %1143 = arg float64
+    %1144 = arg float64
+    %1145 = arg float64
+    %1146 = arg float64
+    %1406 = float64_to_tagged %1146
+    named_store %1137, %1406.vz [1/1x25]
+    jump generic_b33_38(%1137, %1138, %1139, %1140, %1141, %1142, %1143, %1144, %1145)
+  generic_b33_38:
+    %1150 = arg tagged
+    %1151 = arg float64
+    %1152 = arg tagged
+    %1153 = arg float64
+    %1154 = arg tagged
+    %1155 = arg float64
+    %1156 = arg float64
+    %1157 = arg float64
+    %1158 = arg float64
+    %1407 = named_load %1154.vx [1/1x17]
+    jump generic_b33_39(%1150, %1151, %1152, %1153, %1154, %1155, %1156, %1157, %1407, %1158)
+  generic_b33_39:
+    %1162 = arg tagged
+    %1163 = arg float64
+    %1164 = arg tagged
+    %1165 = arg float64
+    %1166 = arg tagged
+    %1167 = arg float64
+    %1168 = arg float64
+    %1169 = arg float64
+    %1170 = arg tagged
+    %1171 = arg float64
+    %1408 = named_load %1162.mass [1/1x17]
+    jump generic_b33_40(%1162, %1163, %1164, %1165, %1166, %1167, %1168, %1169, %1170, %1171, %1408)
+  generic_b33_40:
+    %1179 = arg tagged
+    %1180 = arg float64
+    %1181 = arg tagged
+    %1182 = arg float64
+    %1183 = arg tagged
+    %1184 = arg float64
+    %1185 = arg float64
+    %1186 = arg float64
+    %1187 = arg tagged
+    %1188 = arg float64
+    %1189 = arg tagged
+    %1409 = to_float64 %1189
+    %1410 = float64_mul %1188, %1409
+    %1411 = float64_mul %1410, %1184
+    %1412 = float64_to_tagged %1411
+    %1413 = generic_binary add %1187, %1412
+    jump generic_b33_43(%1179, %1180, %1181, %1182, %1183, %1184, %1185, %1186, %1413)
+  generic_b33_43:
+    %1194 = arg tagged
+    %1195 = arg float64
+    %1196 = arg tagged
+    %1197 = arg float64
+    %1198 = arg tagged
+    %1199 = arg float64
+    %1200 = arg float64
+    %1201 = arg float64
+    %1202 = arg tagged
+    named_store %1198, %1202.vx [1/1x25]
+    jump generic_b33_44(%1194, %1195, %1196, %1197, %1198, %1199, %1200, %1201)
+  generic_b33_44:
+    %1207 = arg tagged
+    %1208 = arg float64
+    %1209 = arg tagged
+    %1210 = arg float64
+    %1211 = arg tagged
+    %1212 = arg float64
+    %1213 = arg float64
+    %1214 = arg float64
+    %1414 = named_load %1211.vy [1/1x17]
+    jump generic_b33_45(%1207, %1208, %1209, %1210, %1211, %1212, %1213, %1414, %1214)
+  generic_b33_45:
+    %1218 = arg tagged
+    %1219 = arg float64
+    %1220 = arg tagged
+    %1221 = arg float64
+    %1222 = arg tagged
+    %1223 = arg float64
+    %1224 = arg float64
+    %1225 = arg tagged
+    %1226 = arg float64
+    %1415 = named_load %1218.mass [1/1x17]
+    jump generic_b33_46(%1218, %1219, %1220, %1221, %1222, %1223, %1224, %1225, %1226, %1415)
+  generic_b33_46:
+    %1234 = arg tagged
+    %1235 = arg float64
+    %1236 = arg tagged
+    %1237 = arg float64
+    %1238 = arg tagged
+    %1239 = arg float64
+    %1240 = arg float64
+    %1241 = arg tagged
+    %1242 = arg float64
+    %1243 = arg tagged
+    %1416 = to_float64 %1243
+    %1417 = float64_mul %1242, %1416
+    %1418 = float64_mul %1417, %1239
+    %1419 = float64_to_tagged %1418
+    %1420 = generic_binary add %1241, %1419
+    jump generic_b33_49(%1234, %1235, %1236, %1237, %1238, %1239, %1240, %1420)
+  generic_b33_49:
+    %1248 = arg tagged
+    %1249 = arg float64
+    %1250 = arg tagged
+    %1251 = arg float64
+    %1252 = arg tagged
+    %1253 = arg float64
+    %1254 = arg float64
+    %1255 = arg tagged
+    named_store %1252, %1255.vy [1/1x25]
+    jump generic_b33_50(%1248, %1249, %1250, %1251, %1252, %1253, %1254)
+  generic_b33_50:
+    %1260 = arg tagged
+    %1261 = arg float64
+    %1262 = arg tagged
+    %1263 = arg float64
+    %1264 = arg tagged
+    %1265 = arg float64
+    %1266 = arg float64
+    %1421 = named_load %1264.vz [1/1x17]
+    jump generic_b33_51(%1260, %1261, %1262, %1263, %1264, %1421, %1265, %1266)
+  generic_b33_51:
+    %1270 = arg tagged
+    %1271 = arg float64
+    %1272 = arg tagged
+    %1273 = arg float64
+    %1274 = arg tagged
+    %1275 = arg tagged
+    %1276 = arg float64
+    %1277 = arg float64
+    %1422 = named_load %1270.mass [1/1x17]
+    jump generic_b33_52(%1270, %1271, %1272, %1273, %1274, %1275, %1276, %1277, %1422)
+  generic_b33_52:
+    %1285 = arg tagged
+    %1286 = arg float64
+    %1287 = arg tagged
+    %1288 = arg float64
+    %1289 = arg tagged
+    %1290 = arg tagged
+    %1291 = arg float64
+    %1292 = arg float64
+    %1293 = arg tagged
+    %1423 = to_float64 %1293
+    %1424 = float64_mul %1292, %1423
+    %1425 = float64_mul %1424, %1291
+    %1426 = float64_to_tagged %1425
+    %1427 = generic_binary add %1290, %1426
+    jump generic_b33_55(%1285, %1286, %1287, %1288, %1289, %1427)
+  generic_b33_55:
+    %1298 = arg tagged
+    %1299 = arg float64
+    %1300 = arg tagged
+    %1301 = arg float64
+    %1302 = arg tagged
+    %1303 = arg tagged
+    named_store %1302, %1303.vz [1/1x25]
+    jump generic_b33_56(%1298, %1299, %1300, %1301)
+  generic_b33_56:
+    %1308 = arg tagged
+    %1309 = arg float64
+    %1310 = arg tagged
+    %1311 = arg float64
+    %1428 = float64_constant 1
+    %1429 = float64_add %1311, %1428
+    jump generic_b26(%1429, %1308, %1309, %1310)
+  generic_b26:
+    %804 = arg float64
+    %805 = arg tagged
+    %806 = arg float64
+    %807 = arg tagged
+    %1351 = to_float64 %807
+    %1352 = float64_lt %804, %1351
+    br %1352, generic_b33(%805, %806, %807, %804), generic_b282(%807, %806)
+  generic_b282:
+    %811 = arg tagged
+    %812 = arg float64
+    %1353 = float64_constant 1
+    %1354 = float64_add %812, %1353
+    jump generic_b7(%1354, %811)
+  generic_b7:
+    %692 = arg float64
+    %693 = arg tagged
+    %1318 = to_float64 %693
+    %1319 = float64_lt %692, %1318
+    br %1319, generic_b14(%692, %693), generic_b295(%693)
+  generic_b295:
+    %1320 = arg tagged
+    %1430 = int32_constant 0
+    %1431 = int32_to_float64 %1430
+    jump generic_b297(%1431, %1320)
+  generic_b297:
+    %696 = arg float64
+    %697 = arg tagged
+    %1321 = to_float64 %697
+    %1322 = float64_lt %696, %1321
+    br %1322, generic_b304(%697, %696), generic_b376()
+  generic_b376:
+    %1432 = oddball_constant "undefined"
+    ret %1432
+  generic_b304:
+    %700 = arg tagged
+    %701 = arg float64
+    %1323 = float64_to_tagged %701
+    %1324 = keyed_load %a0, %1323, doubles=0
+    jump generic_b304_1(%700, %701, %1324)
+  generic_b304_1:
+    %704 = arg tagged
+    %705 = arg float64
+    %706 = arg tagged
+    %1325 = named_load %706.x [1/1x17]
+    jump generic_b304_2(%704, %705, %706, %1325)
+  generic_b304_2:
+    %709 = arg tagged
+    %710 = arg float64
+    %711 = arg tagged
+    %712 = arg tagged
+    %1326 = named_load %711.vx [1/1x17]
+    jump generic_b304_3(%709, %710, %711, %712, %1326)
+  generic_b304_3:
+    %718 = arg tagged
+    %719 = arg float64
+    %720 = arg tagged
+    %721 = arg tagged
+    %722 = arg tagged
+    %1327 = to_float64 %722
+    %1328 = float64_mul %a1, %1327
+    %1329 = float64_to_tagged %1328
+    %1330 = generic_binary add %721, %1329
+    jump generic_b304_5(%718, %719, %720, %1330)
+  generic_b304_5:
+    %726 = arg tagged
+    %727 = arg float64
+    %728 = arg tagged
+    %729 = arg tagged
+    named_store %728, %729.x [1/1x25]
+    jump generic_b304_6(%726, %727, %728)
+  generic_b304_6:
+    %733 = arg tagged
+    %734 = arg float64
+    %735 = arg tagged
+    %1331 = named_load %735.y [1/1x17]
+    jump generic_b304_7(%733, %734, %735, %1331)
+  generic_b304_7:
+    %738 = arg tagged
+    %739 = arg float64
+    %740 = arg tagged
+    %741 = arg tagged
+    %1332 = named_load %740.vy [1/1x17]
+    jump generic_b304_8(%738, %739, %740, %741, %1332)
+  generic_b304_8:
+    %747 = arg tagged
+    %748 = arg float64
+    %749 = arg tagged
+    %750 = arg tagged
+    %751 = arg tagged
+    %1333 = to_float64 %751
+    %1334 = float64_mul %a1, %1333
+    %1335 = float64_to_tagged %1334
+    %1336 = generic_binary add %750, %1335
+    jump generic_b304_10(%747, %748, %749, %1336)
+  generic_b304_10:
+    %755 = arg tagged
+    %756 = arg float64
+    %757 = arg tagged
+    %758 = arg tagged
+    named_store %757, %758.y [1/1x25]
+    jump generic_b304_11(%755, %756, %757)
+  generic_b304_11:
+    %762 = arg tagged
+    %763 = arg float64
+    %764 = arg tagged
+    %1337 = named_load %764.z [1/1x17]
+    jump generic_b304_12(%762, %763, %764, %1337)
+  generic_b304_12:
+    %767 = arg tagged
+    %768 = arg float64
+    %769 = arg tagged
+    %770 = arg tagged
+    %1338 = named_load %769.vz [1/1x17]
+    jump generic_b304_13(%767, %768, %769, %770, %1338)
+  generic_b304_13:
+    %776 = arg tagged
+    %777 = arg float64
+    %778 = arg tagged
+    %779 = arg tagged
+    %780 = arg tagged
+    %1339 = to_float64 %780
+    %1340 = float64_mul %a1, %1339
+    %1341 = float64_to_tagged %1340
+    %1342 = generic_binary add %779, %1341
+    jump generic_b304_15(%776, %777, %778, %1342)
+  generic_b304_15:
+    %784 = arg tagged
+    %785 = arg float64
+    %786 = arg tagged
+    %787 = arg tagged
+    named_store %786, %787.z [1/1x25]
+    jump generic_b304_16(%784, %785)
+  generic_b304_16:
+    %791 = arg tagged
+    %792 = arg float64
+    %1343 = float64_constant 1
+    %1344 = float64_add %792, %1343
+    jump generic_b297(%1344, %791)
+  generic_b14:
+    %795 = arg float64
+    %796 = arg tagged
+    %1345 = float64_to_tagged %795
+    %1346 = keyed_load %a0, %1345, doubles=0
+    jump generic_b14_2(%1346, %795, %796)
+  generic_b14_2:
+    %799 = arg tagged
+    %800 = arg float64
+    %801 = arg tagged
+    %1348 = int32_constant 1
+    %1349 = int32_to_float64 %1348
+    %1350 = float64_add %800, %1349
+    jump generic_b26(%1350, %799, %800, %801)
+}
+fn energy(%closure, %receiver, %a0) {
+  entry:
+    jump b0()
+  b0:
+    %8 = int32_constant 0
+    %9 = int32_constant 0
+    %10 = int32_to_float64 %8
+    jump b4(%9, %10)
+  b4:
+    %3 = arg int32
+    %4 = arg float64
+    %16 = bailout_state energy#6f645e069754@4 to resume2 (%3, %4)
+    %17 = named_load %a0, %16.length [1/1x7 any] bail
+    %21 = bailout_state energy#6f645e069754@4 to resume3 (%3, %4, %17)
+    %22 = untag_float64 %17, %21
+    %23 = int32_to_float64 %3
+    %24 = float64_lt %23, %22
+    br %24, b13(), b223()
+  resume3:
+    %18 = arg int32
+    %19 = arg float64
+    %20 = arg tagged
+    %393 = int32_to_float64 %18
+    jump generic_b4_1(%393, %19, %20)
+  resume2:
+    %14 = arg int32
+    %15 = arg float64
+    %389 = int32_to_float64 %14
+    jump generic_b4(%389, %15)
+  resume1:
+    %11 = arg int32
+    %12 = arg float64
+    %388 = int32_to_float64 %11
+    jump generic_b4(%388, %12)
+  b223:
+    ret %4
+  b13:
+    %27 = bailout_state energy#6f645e069754@15 to resume4 (%3, %4)
+    %28 = keyed_load %a0, %3, %27, doubles=0, bail=1
+    %29 = float64_constant 0.5
+    %33 = bailout_state energy#6f645e069754@22 to resume5 (%28, %3, %4)
+    check_maps %28, %33 {m10}
+    %751 = load_field %28.mass @72 double
+    %41 = float64_mul %29, %751
+    %753 = load_field %28.vx @48 double
+    %70 = float64_mul %753, %753
+    %757 = load_field %28.vy @56 double
+    %103 = float64_mul %757, %757
+    %104 = float64_add %70, %103
+    %761 = load_field %28.vz @64 double
+    %137 = float64_mul %761, %761
+    %138 = float64_add %104, %137
+    %139 = float64_mul %41, %138
+    %140 = float64_add %4, %139
+    %141 = int32_constant 1
+    %145 = bailout_state energy#6f645e069754@86 to resume19 (%28, %3, %140)
+    %146 = checked_int32_add %3, %141, checks=overflow, state=%145
+    jump b90(%146, %140)
+  resume19:
+    %142 = arg tagged
+    %143 = arg int32
+    %144 = arg float64
+    %478 = int32_to_float64 %143
+    jump generic_b13_18(%142, %478, %144)
+  resume5:
+    %30 = arg tagged
+    %31 = arg int32
+    %32 = arg float64
+    %400 = int32_to_float64 %31
+    jump generic_b13_2(%30, %400, %32)
+  resume4:
+    %25 = arg int32
+    %26 = arg float64
+    %396 = int32_to_float64 %25
+    jump generic_b13(%396, %26)
+  b90:
+    %5 = arg int32
+    %6 = arg float64
+    %156 = bailout_state energy#6f645e069754@90 to resume21 (%28, %3, %5, %6)
+    %157 = named_load %a0, %156.length [1/1x7 any] bail
+    %163 = bailout_state energy#6f645e069754@90 to resume22 (%28, %3, %5, %6, %157)
+    %164 = untag_float64 %157, %163
+    %165 = int32_to_float64 %5
+    %166 = float64_lt %165, %164
+    br %166, b99(), b214()
+  resume22:
+    %158 = arg tagged
+    %159 = arg int32
+    %160 = arg int32
+    %161 = arg float64
+    %162 = arg tagged
+    %492 = int32_to_float64 %159
+    %493 = int32_to_float64 %160
+    jump generic_b90_1(%158, %492, %493, %161, %162)
+  resume21:
+    %152 = arg tagged
+    %153 = arg int32
+    %154 = arg int32
+    %155 = arg float64
+    %485 = int32_to_float64 %154
+    %486 = int32_to_float64 %153
+    jump generic_b90(%485, %155, %152, %486)
+  resume20:
+    %147 = arg tagged
+    %148 = arg int32
+    %149 = arg int32
+    %150 = arg float64
+    %483 = int32_to_float64 %149
+    %484 = int32_to_float64 %148
+    jump generic_b90(%483, %150, %147, %484)
+  b214:
+    %167 = int32_constant 1
+    %170 = bailout_state energy#6f645e069754@216 to resume23 (%6, %3)
+    %171 = checked_int32_add %3, %167, checks=overflow, state=%170
+    jump b4(%171, %6)
+  resume23:
+    %168 = arg float64
+    %169 = arg int32
+    %496 = int32_to_float64 %169
+    jump generic_b214(%168, %496)
+  b99:
+    %176 = bailout_state energy#6f645e069754@101 to resume24 (%28, %3, %5, %6)
+    %177 = keyed_load %a0, %5, %176, doubles=0, bail=1
+    %765 = load_field %28.x @24 double
+    %199 = bailout_state energy#6f645e069754@110 to resume27 (%28, %3, %5, %6, %177, %765)
+    check_maps %177, %199 {m10}
+    %767 = load_field %177.x @24 double
+    %210 = float64_sub %765, %767
+    %769 = load_field %28.y @32 double
+    %771 = load_field %177.y @32 double
+    %247 = float64_sub %769, %771
+    %773 = load_field %28.z @40 double
+    %775 = load_field %177.z @40 double
+    %288 = float64_sub %773, %775
+    %779 = load_field %177.mass @72 double
+    %332 = float64_mul %751, %779
+    %341 = bailout_state energy#6f645e069754@157 to resume41 (%28, %3, %5, %6, %332, %288, %247, %210)
+    %342 = global_load Math bail %341
+    %352 = bailout_state energy#6f645e069754@161 to resume42 (%28, %3, %5, %6, %332, %342, %288, %247, %210)
+    %353 = named_load %342, %352.sqrt [1/1x3] bail
+    %354 = float64_mul %210, %210
+    %355 = float64_mul %247, %247
+    %356 = float64_add %354, %355
+    %357 = float64_mul %288, %288
+    %358 = float64_add %356, %357
+    %367 = bailout_state energy#6f645e069754@190 to resume43 (%28, %3, %5, %6, %332, %353, %342, %358)
+    %368 = known_call f64.sqrt %353, %342, %358, %367
+    %375 = bailout_state energy#6f645e069754@190 to resume44 (%28, %3, %5, %6, %332, %368)
+    %376 = untag_float64 %368, %375
+    %377 = float64_div %332, %376
+    %378 = float64_sub %6, %377
+    %379 = int32_constant 1
+    %384 = bailout_state energy#6f645e069754@207 to resume45 (%28, %3, %378, %5)
+    %385 = checked_int32_add %5, %379, checks=overflow, state=%384
+    jump b90(%385, %378)
+  resume45:
+    %380 = arg tagged
+    %381 = arg int32
+    %382 = arg float64
+    %383 = arg int32
+    %675 = int32_to_float64 %381
+    %676 = int32_to_float64 %383
+    jump generic_b99_23(%380, %675, %382, %676)
+  resume44:
+    %369 = arg tagged
+    %370 = arg int32
+    %371 = arg int32
+    %372 = arg float64
+    %373 = arg float64
+    %374 = arg tagged
+    %669 = int32_to_float64 %370
+    %670 = int32_to_float64 %371
+    jump generic_b99_21(%369, %669, %670, %372, %373, %374)
+  resume43:
+    %359 = arg tagged
+    %360 = arg int32
+    %361 = arg int32
+    %362 = arg float64
+    %363 = arg float64
+    %364 = arg tagged
+    %365 = arg tagged
+    %366 = arg float64
+    %661 = int32_to_float64 %360
+    %662 = int32_to_float64 %361
+    jump generic_b99_20(%359, %661, %662, %362, %363, %364, %365, %366)
+  resume42:
+    %343 = arg tagged
+    %344 = arg int32
+    %345 = arg int32
+    %346 = arg float64
+    %347 = arg float64
+    %348 = arg tagged
+    %349 = arg float64
+    %350 = arg float64
+    %351 = arg float64
+    %651 = int32_to_float64 %344
+    %652 = int32_to_float64 %345
+    jump generic_b99_14(%343, %651, %652, %346, %347, %348, %349, %350, %351)
+  resume41:
+    %333 = arg tagged
+    %334 = arg int32
+    %335 = arg int32
+    %336 = arg float64
+    %337 = arg float64
+    %338 = arg float64
+    %339 = arg float64
+    %340 = arg float64
+    %640 = int32_to_float64 %334
+    %641 = int32_to_float64 %335
+    jump generic_b99_13(%333, %640, %641, %336, %337, %338, %339, %340)
+  resume27:
+    %193 = arg tagged
+    %194 = arg int32
+    %195 = arg int32
+    %196 = arg float64
+    %197 = arg tagged
+    %198 = arg float64
+    %518 = int32_to_float64 %194
+    %519 = int32_to_float64 %195
+    %520 = float64_to_tagged %198
+    jump generic_b99_2(%193, %518, %519, %196, %197, %520)
+  resume24:
+    %172 = arg tagged
+    %173 = arg int32
+    %174 = arg int32
+    %175 = arg float64
+    %501 = int32_to_float64 %173
+    %502 = int32_to_float64 %174
+    jump generic_b99(%172, %501, %502, %175)
+  generic_b99:
+    %497 = arg tagged
+    %498 = arg float64
+    %499 = arg float64
+    %500 = arg float64
+    %716 = float64_to_tagged %499
+    %717 = keyed_load %a0, %716, doubles=0
+    jump generic_b99_1(%497, %498, %499, %500, %717)
+  generic_b99_1:
+    %503 = arg tagged
+    %504 = arg float64
+    %505 = arg float64
+    %506 = arg float64
+    %507 = arg tagged
+    %718 = named_load %503.x [1/1x17]
+    jump generic_b99_2(%503, %504, %505, %506, %507, %718)
+  generic_b99_2:
+    %510 = arg tagged
+    %511 = arg float64
+    %512 = arg float64
+    %513 = arg float64
+    %514 = arg tagged
+    %515 = arg tagged
+    %719 = named_load %514.x [1/1x17]
+    jump generic_b99_3(%510, %511, %512, %513, %514, %515, %719)
+  generic_b99_3:
+    %521 = arg tagged
+    %522 = arg float64
+    %523 = arg float64
+    %524 = arg float64
+    %525 = arg tagged
+    %526 = arg tagged
+    %527 = arg tagged
+    %720 = to_float64 %526
+    %721 = to_float64 %527
+    %722 = float64_sub %720, %721
+    jump generic_b99_4(%521, %522, %523, %524, %722, %525)
+  generic_b99_4:
+    %531 = arg tagged
+    %532 = arg float64
+    %533 = arg float64
+    %534 = arg float64
+    %535 = arg float64
+    %536 = arg tagged
+    %723 = named_load %531.y [1/1x17]
+    jump generic_b99_5(%531, %532, %533, %534, %535, %536, %723)
+  generic_b99_5:
+    %539 = arg tagged
+    %540 = arg float64
+    %541 = arg float64
+    %542 = arg float64
+    %543 = arg float64
+    %544 = arg tagged
+    %545 = arg tagged
+    %724 = named_load %544.y [1/1x17]
+    jump generic_b99_6(%539, %540, %541, %542, %543, %544, %545, %724)
+  generic_b99_6:
+    %551 = arg tagged
+    %552 = arg float64
+    %553 = arg float64
+    %554 = arg float64
+    %555 = arg float64
+    %556 = arg tagged
+    %557 = arg tagged
+    %558 = arg tagged
+    %725 = to_float64 %557
+    %726 = to_float64 %558
+    %727 = float64_sub %725, %726
+    jump generic_b99_7(%551, %552, %553, %554, %727, %555, %556)
+  generic_b99_7:
+    %562 = arg tagged
+    %563 = arg float64
+    %564 = arg float64
+    %565 = arg float64
+    %566 = arg float64
+    %567 = arg float64
+    %568 = arg tagged
+    %728 = named_load %562.z [1/1x17]
+    jump generic_b99_8(%562, %563, %564, %565, %566, %567, %568, %728)
+  generic_b99_8:
+    %571 = arg tagged
+    %572 = arg float64
+    %573 = arg float64
+    %574 = arg float64
+    %575 = arg float64
+    %576 = arg float64
+    %577 = arg tagged
+    %578 = arg tagged
+    %729 = named_load %577.z [1/1x17]
+    jump generic_b99_9(%571, %572, %573, %574, %575, %576, %577, %578, %729)
+  generic_b99_9:
+    %584 = arg tagged
+    %585 = arg float64
+    %586 = arg float64
+    %587 = arg float64
+    %588 = arg float64
+    %589 = arg float64
+    %590 = arg tagged
+    %591 = arg tagged
+    %592 = arg tagged
+    %730 = to_float64 %591
+    %731 = to_float64 %592
+    %732 = float64_sub %730, %731
+    jump generic_b99_10(%584, %585, %586, %587, %732, %588, %589, %590)
+  generic_b99_10:
+    %596 = arg tagged
+    %597 = arg float64
+    %598 = arg float64
+    %599 = arg float64
+    %600 = arg float64
+    %601 = arg float64
+    %602 = arg float64
+    %603 = arg tagged
+    %733 = named_load %596.mass [1/1x17]
+    jump generic_b99_11(%596, %597, %598, %599, %600, %601, %602, %733, %603)
+  generic_b99_11:
+    %606 = arg tagged
+    %607 = arg float64
+    %608 = arg float64
+    %609 = arg float64
+    %610 = arg float64
+    %611 = arg float64
+    %612 = arg float64
+    %613 = arg tagged
+    %614 = arg tagged
+    %734 = named_load %614.mass [1/1x17]
+    jump generic_b99_12(%606, %607, %608, %609, %610, %611, %612, %613, %734)
+  generic_b99_12:
+    %620 = arg tagged
+    %621 = arg float64
+    %622 = arg float64
+    %623 = arg float64
+    %624 = arg float64
+    %625 = arg float64
+    %626 = arg float64
+    %627 = arg tagged
+    %628 = arg tagged
+    %735 = to_float64 %627
+    %736 = to_float64 %628
+    %737 = float64_mul %735, %736
+    jump generic_b99_13(%620, %621, %622, %623, %737, %624, %625, %626)
+  generic_b99_13:
+    %632 = arg tagged
+    %633 = arg float64
+    %634 = arg float64
+    %635 = arg float64
+    %636 = arg float64
+    %637 = arg float64
+    %638 = arg float64
+    %639 = arg float64
+    %738 = global_load Math
+    jump generic_b99_14(%632, %633, %634, %635, %636, %738, %637, %638, %639)
+  generic_b99_14:
+    %642 = arg tagged
+    %643 = arg float64
+    %644 = arg float64
+    %645 = arg float64
+    %646 = arg float64
+    %647 = arg tagged
+    %648 = arg float64
+    %649 = arg float64
+    %650 = arg float64
+    %739 = named_load %647.sqrt [1/1x3]
+    %740 = float64_mul %650, %650
+    %741 = float64_mul %649, %649
+    %742 = float64_add %740, %741
+    %743 = float64_mul %648, %648
+    %744 = float64_add %742, %743
+    jump generic_b99_20(%642, %643, %644, %645, %646, %739, %647, %744)
+  generic_b99_20:
+    %653 = arg tagged
+    %654 = arg float64
+    %655 = arg float64
+    %656 = arg float64
+    %657 = arg float64
+    %658 = arg tagged
+    %659 = arg tagged
+    %660 = arg float64
+    %745 = known_call f64.sqrt %658, %659, %660
+    jump generic_b99_21(%653, %654, %655, %656, %657, %745)
+  generic_b99_21:
+    %663 = arg tagged
+    %664 = arg float64
+    %665 = arg float64
+    %666 = arg float64
+    %667 = arg float64
+    %668 = arg tagged
+    %746 = to_float64 %668
+    %747 = float64_div %667, %746
+    %748 = float64_sub %666, %747
+    jump generic_b99_23(%663, %664, %748, %665)
+  generic_b99_23:
+    %671 = arg tagged
+    %672 = arg float64
+    %673 = arg float64
+    %674 = arg float64
+    %749 = float64_constant 1
+    %750 = float64_add %674, %749
+    jump generic_b90(%750, %673, %671, %672)
+  generic_b90:
+    %479 = arg float64
+    %480 = arg float64
+    %481 = arg tagged
+    %482 = arg float64
+    %711 = named_load %a0.length [1/1x7 any]
+    jump generic_b90_1(%481, %482, %479, %480, %711)
+  generic_b90_1:
+    %487 = arg tagged
+    %488 = arg float64
+    %489 = arg float64
+    %490 = arg float64
+    %491 = arg tagged
+    %712 = to_float64 %491
+    %713 = float64_lt %489, %712
+    br %713, generic_b99(%487, %488, %489, %490), generic_b214(%490, %488)
+  generic_b214:
+    %494 = arg float64
+    %495 = arg float64
+    %714 = float64_constant 1
+    %715 = float64_add %495, %714
+    jump generic_b4(%715, %494)
+  generic_b4:
+    %386 = arg float64
+    %387 = arg float64
+    %677 = named_load %a0.length [1/1x7 any]
+    jump generic_b4_1(%386, %387, %677)
+  generic_b4_1:
+    %390 = arg float64
+    %391 = arg float64
+    %392 = arg tagged
+    %678 = to_float64 %392
+    %679 = float64_lt %390, %678
+    br %679, generic_b13(%390, %391), generic_b223(%391)
+  generic_b223:
+    %680 = arg float64
+    ret %680
+  generic_b13:
+    %394 = arg float64
+    %395 = arg float64
+    %681 = float64_to_tagged %394
+    %682 = keyed_load %a0, %681, doubles=0
+    jump generic_b13_2(%682, %394, %395)
+  generic_b13_2:
+    %397 = arg tagged
+    %398 = arg float64
+    %399 = arg float64
+    %684 = named_load %397.mass [1/1x17]
+    jump generic_b13_3(%397, %398, %399, %684)
+  generic_b13_3:
+    %401 = arg tagged
+    %402 = arg float64
+    %403 = arg float64
+    %404 = arg tagged
+    %685 = float64_constant 0.5
+    %686 = to_float64 %404
+    %687 = float64_mul %685, %686
+    jump generic_b13_4(%401, %402, %403, %687)
+  generic_b13_4:
+    %406 = arg tagged
+    %407 = arg float64
+    %408 = arg float64
+    %409 = arg float64
+    %688 = named_load %406.vx [1/1x17]
+    jump generic_b13_5(%406, %407, %408, %409, %688)
+  generic_b13_5:
+    %411 = arg tagged
+    %412 = arg float64
+    %413 = arg float64
+    %414 = arg float64
+    %415 = arg tagged
+    %689 = named_load %411.vx [1/1x17]
+    jump generic_b13_6(%411, %412, %413, %414, %415, %689)
+  generic_b13_6:
+    %419 = arg tagged
+    %420 = arg float64
+    %421 = arg float64
+    %422 = arg float64
+    %423 = arg tagged
+    %424 = arg tagged
+    %690 = to_float64 %423
+    %691 = to_float64 %424
+    %692 = float64_mul %690, %691
+    jump generic_b13_7(%419, %420, %421, %422, %692)
+  generic_b13_7:
+    %427 = arg tagged
+    %428 = arg float64
+    %429 = arg float64
+    %430 = arg float64
+    %431 = arg float64
+    %693 = named_load %427.vy [1/1x17]
+    jump generic_b13_8(%427, %428, %429, %430, %431, %693)
+  generic_b13_8:
+    %433 = arg tagged
+    %434 = arg float64
+    %435 = arg float64
+    %436 = arg float64
+    %437 = arg float64
+    %438 = arg tagged
+    %694 = named_load %433.vy [1/1x17]
+    jump generic_b13_9(%433, %434, %435, %436, %437, %438, %694)
+  generic_b13_9:
+    %442 = arg tagged
+    %443 = arg float64
+    %444 = arg float64
+    %445 = arg float64
+    %446 = arg float64
+    %447 = arg tagged
+    %448 = arg tagged
+    %695 = to_float64 %447
+    %696 = to_float64 %448
+    %697 = float64_mul %695, %696
+    %698 = float64_add %446, %697
+    jump generic_b13_11(%442, %443, %444, %445, %698)
+  generic_b13_11:
+    %451 = arg tagged
+    %452 = arg float64
+    %453 = arg float64
+    %454 = arg float64
+    %455 = arg float64
+    %699 = named_load %451.vz [1/1x17]
+    jump generic_b13_12(%451, %452, %453, %454, %455, %699)
+  generic_b13_12:
+    %457 = arg tagged
+    %458 = arg float64
+    %459 = arg float64
+    %460 = arg float64
+    %461 = arg float64
+    %462 = arg tagged
+    %700 = named_load %457.vz [1/1x17]
+    jump generic_b13_13(%457, %458, %459, %460, %461, %462, %700)
+  generic_b13_13:
+    %466 = arg tagged
+    %467 = arg float64
+    %468 = arg float64
+    %469 = arg float64
+    %470 = arg float64
+    %471 = arg tagged
+    %472 = arg tagged
+    %701 = to_float64 %471
+    %702 = to_float64 %472
+    %703 = float64_mul %701, %702
+    %704 = float64_add %470, %703
+    %705 = float64_mul %469, %704
+    %706 = float64_add %468, %705
+    jump generic_b13_18(%466, %467, %706)
+  generic_b13_18:
+    %475 = arg tagged
+    %476 = arg float64
+    %477 = arg float64
+    %708 = int32_constant 1
+    %709 = int32_to_float64 %708
+    %710 = float64_add %476, %709
+    jump generic_b90(%710, %477, %475, %476)
+}
+fn run(%closure, %receiver, %a0) {
+  entry:
+    %4 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %5 = load_context_slot %4, depth=0, slot=3
+    %6 = oddball_constant "undefined"
+    %7 = call_direct bodies %5, %6 -> tagged
+    %8 = int32_constant 0
+    jump b9(%8)
+  b9:
+    %3 = arg int32
+    %13 = int32_lt %3, %a0
+    br %13, b16(), b36()
+  b36:
+    %16 = bailout_state run#06b9b0b867d2@36 to resume2 (%7, %4)
+    %17 = global_load Math bail %16
+    %21 = bailout_state run#06b9b0b867d2@40 to resume3 (%17, %7, %4)
+    %22 = named_load %17, %21.round [1/1x3] bail
+    %23 = load_context_slot %4, depth=0, slot=5
+    %24 = oddball_constant "undefined"
+    %25 = call_direct energy %23, %24, %7 -> float64
+    %26 = int32_constant 1000000
+    %27 = int32_to_float64 %26
+    %28 = float64_mul %25, %27
+    %29 = float64_to_tagged %28
+    %30 = call_js %22, %17, %29
+    %32 = bailout_state run#06b9b0b867d2@63 to resume4 (%30)
+    %33 = untag_float64 %30, %32
+    %34 = float64_to_tagged %33
+    ret %34
+  resume4:
+    %31 = arg tagged
+    jump generic_b36_8(%31)
+  resume3:
+    %18 = arg tagged
+    %19 = arg tagged
+    %20 = arg tagged
+    jump generic_b36_1(%18, %19, %20)
+  resume2:
+    %14 = arg tagged
+    %15 = arg tagged
+    jump generic_b36(%14, %15)
+  b16:
+    %36 = float64_constant 0.01
+    jump advance:entry.i1()
+  advance:entry.i1:
+    jump advance:b0.i1()
+  advance:b0.i1:
+    %978 = bailout_state advance#36c74b3fd3bf@0 to advance:resume1.i1 ()
+    %979 = named_load %7, %978.length [1/1x7 any] bail
+    %980 = bailout_state advance#36c74b3fd3bf@0 to advance:resume2.i1 (%979)
+    %981 = untag_float64 %979, %980
+    %982 = int32_constant 0
+    jump advance:b7.i1(%982)
+  advance:resume2.i1:
+    %78 = arg tagged
+    jump advance:generic_b0_1.i1(%78)
+  advance:resume1.i1:
+    jump advance:generic_b0.i1()
+  advance:generic_b0.i1:
+    %983 = named_load %7.length [1/1x7 any]
+    jump advance:generic_b0_1.i1(%983)
+  advance:generic_b0_1.i1:
+    %79 = arg tagged
+    %984 = int32_constant 0
+    %985 = int32_to_float64 %984
+    jump advance:generic_b7.i1(%985, %79)
+  advance:b7.i1:
+    %80 = arg int32
+    %987 = int32_to_float64 %80
+    %988 = float64_lt %987, %981
+    br %988, advance:b14.i1(), advance:b295.i1()
+  advance:b295.i1:
+    %991 = int32_constant 0
+    jump advance:b297.i1(%991)
+  advance:b297.i1:
+    %83 = arg int32
+    %993 = int32_to_float64 %83
+    %994 = float64_lt %993, %981
+    br %994, advance:b304.i1(), advance:b376.i1()
+  advance:b376.i1:
+    jump b16.r1()
+  b16.r1:
+    %44 = int32_constant 1
+    %45 = int32_add %3, %44
+    jump b9(%45)
+  advance:b304.i1:
+    %998 = bailout_state advance#36c74b3fd3bf@306 to advance:resume5.i1 (%981, %83)
+    %999 = keyed_load %7, %83, %998, doubles=0, bail=1
+    %1000 = bailout_state advance#36c74b3fd3bf@310 to advance:resume6.i1 (%981, %83, %999)
+    check_maps %999, %1000 {m10}
+    %1505 = load_field %999.x @24 double
+    %1507 = load_field %999.vx @48 double
+    %1008 = float64_mul %36, %1507
+    %1009 = float64_add %1505, %1008
+    %1010 = bailout_state advance#36c74b3fd3bf@325 to advance:resume10.i1 (%981, %83, %999, %1009)
+    %1011 = float64_to_tagged %1009
+    store_field %999, %1011, %1010 .x @24 double
+    %1509 = load_field %999.y @32 double
+    %1511 = load_field %999.vy @56 double
+    %1020 = float64_mul %36, %1511
+    %1021 = float64_add %1509, %1020
+    %1022 = bailout_state advance#36c74b3fd3bf@344 to advance:resume15.i1 (%981, %83, %999, %1021)
+    %1023 = float64_to_tagged %1021
+    store_field %999, %1023, %1022 .y @32 double
+    %1513 = load_field %999.z @40 double
+    %1515 = load_field %999.vz @64 double
+    %1032 = float64_mul %36, %1515
+    %1033 = float64_add %1513, %1032
+    %1034 = bailout_state advance#36c74b3fd3bf@363 to advance:resume20.i1 (%981, %83, %999, %1033)
+    %1035 = float64_to_tagged %1033
+    store_field %999, %1035, %1034 .z @40 double
+    %1036 = int32_constant 1
+    %1037 = bailout_state advance#36c74b3fd3bf@369 to advance:resume21.i1 (%981, %83)
+    %1038 = checked_int32_add %83, %1036, checks=overflow, state=%1037
+    jump advance:b297.i1(%1038)
+  advance:resume21.i1:
+    %86 = arg float64
+    %87 = arg int32
+    %1039 = float64_to_tagged %86
+    %1040 = int32_to_float64 %87
+    jump advance:generic_b304_16.i1(%1039, %1040)
+  advance:resume20.i1:
+    %88 = arg float64
+    %89 = arg int32
+    %90 = arg tagged
+    %91 = arg float64
+    %1041 = float64_to_tagged %88
+    %1042 = int32_to_float64 %89
+    %1043 = float64_to_tagged %91
+    jump advance:generic_b304_15.i1(%1041, %1042, %90, %1043)
+  advance:resume15.i1:
+    %108 = arg float64
+    %109 = arg int32
+    %110 = arg tagged
+    %111 = arg float64
+    %1054 = float64_to_tagged %108
+    %1055 = int32_to_float64 %109
+    %1056 = float64_to_tagged %111
+    jump advance:generic_b304_10.i1(%1054, %1055, %110, %1056)
+  advance:resume10.i1:
+    %128 = arg float64
+    %129 = arg int32
+    %130 = arg tagged
+    %131 = arg float64
+    %1067 = float64_to_tagged %128
+    %1068 = int32_to_float64 %129
+    %1069 = float64_to_tagged %131
+    jump advance:generic_b304_5.i1(%1067, %1068, %130, %1069)
+  advance:resume6.i1:
+    %145 = arg float64
+    %146 = arg int32
+    %147 = arg tagged
+    %1078 = float64_to_tagged %145
+    %1079 = int32_to_float64 %146
+    jump advance:generic_b304_1.i1(%1078, %1079, %147)
+  advance:resume5.i1:
+    %148 = arg float64
+    %149 = arg int32
+    %1080 = float64_to_tagged %148
+    %1081 = int32_to_float64 %149
+    jump advance:generic_b304.i1(%1080, %1081)
+  advance:b14.i1:
+    %1082 = bailout_state advance#36c74b3fd3bf@16 to advance:resume22.i1 (%80, %981)
+    %1083 = keyed_load %7, %80, %1082, doubles=0, bail=1
+    %1084 = int32_constant 1
+    %1085 = bailout_state advance#36c74b3fd3bf@22 to advance:resume23.i1 (%1083, %80, %981)
+    %1086 = checked_int32_add %80, %1084, checks=overflow, state=%1085
+    %1553 = bailout_state advance#36c74b3fd3bf@28 to advance:resume24.i1 (%1083, %80, %981, %1086)
+    check_maps %1083, %1553 {m10}
+    %1554 = load_field %1083.x @24 double
+    %1555 = load_field %1083.y @32 double
+    %1556 = load_field %1083.z @40 double
+    %1557 = load_field %1083.mass @72 double
+    jump advance:b26.i1(%1086)
+  advance:resume24.i1:
+    %156 = arg tagged
+    %157 = arg int32
+    %158 = arg float64
+    %159 = arg int32
+    %1094 = int32_to_float64 %159
+    %1095 = int32_to_float64 %157
+    %1096 = float64_to_tagged %158
+    jump advance:generic_b26.i1(%1094, %156, %1095, %1096)
+  advance:resume23.i1:
+    %150 = arg tagged
+    %151 = arg int32
+    %152 = arg float64
+    %1087 = int32_to_float64 %151
+    %1088 = float64_to_tagged %152
+    jump advance:generic_b14_2.i1(%150, %1087, %1088)
+  advance:resume22.i1:
+    %153 = arg int32
+    %154 = arg float64
+    %1089 = int32_to_float64 %153
+    %1090 = float64_to_tagged %154
+    jump advance:generic_b14.i1(%1089, %1090)
+  advance:b26.i1:
+    %155 = arg int32
+    %1092 = int32_to_float64 %155
+    %1093 = float64_lt %1092, %981
+    br %1093, advance:b33.i1(), advance:b282.i1()
+  advance:b282.i1:
+    %1097 = int32_constant 1
+    %1098 = bailout_state advance#36c74b3fd3bf@284 to advance:resume25.i1 (%981, %80)
+    %1099 = checked_int32_add %80, %1097, checks=overflow, state=%1098
+    jump advance:b7.i1(%1099)
+  advance:resume25.i1:
+    %160 = arg float64
+    %161 = arg int32
+    %1100 = float64_to_tagged %160
+    %1101 = int32_to_float64 %161
+    jump advance:generic_b282.i1(%1100, %1101)
+  advance:b33.i1:
+    %1102 = bailout_state advance#36c74b3fd3bf@35 to advance:resume26.i1 (%1083, %80, %981, %155)
+    %1103 = keyed_load %7, %155, %1102, doubles=0, bail=1
+    %1108 = bailout_state advance#36c74b3fd3bf@44 to advance:resume29.i1 (%1083, %80, %981, %155, %1103, %1554)
+    check_maps %1103, %1108 {m10}
+    %1519 = load_field %1103.x @24 double
+    %1112 = float64_sub %1554, %1519
+    %1523 = load_field %1103.y @32 double
+    %1121 = float64_sub %1555, %1523
+    %1527 = load_field %1103.z @40 double
+    %1130 = float64_sub %1556, %1527
+    %1131 = float64_mul %1112, %1112
+    %1132 = float64_mul %1121, %1121
+    %1133 = float64_add %1131, %1132
+    %1134 = float64_mul %1130, %1130
+    %1135 = float64_add %1133, %1134
+    %1136 = bailout_state advance#36c74b3fd3bf@102 to advance:resume39.i1 (%1083, %80, %981, %155, %1103, %1130, %1121, %1112, %1135)
+    %1137 = global_load Math bail %1136
+    %1138 = bailout_state advance#36c74b3fd3bf@106 to advance:resume40.i1 (%1083, %80, %981, %155, %1103, %1130, %1121, %1112, %1135, %1137)
+    %1139 = named_load %1137, %1138.sqrt [1/1x3] bail
+    %1140 = bailout_state advance#36c74b3fd3bf@111 to advance:resume41.i1 (%1083, %80, %981, %155, %1103, %1130, %1121, %1112, %1135, %1139, %1137)
+    %1141 = known_call f64.sqrt %1139, %1137, %1135, %1140
+    %1142 = bailout_state advance#36c74b3fd3bf@111 to advance:resume42.i1 (%1083, %80, %981, %155, %1103, %1130, %1121, %1112, %1135, %1141)
+    %1143 = untag_float64 %1141, %1142
+    %1144 = float64_mul %1135, %1143
+    %1145 = float64_div %36, %1144
+    %1529 = load_field %1083.vx @48 double
+    %1531 = load_field %1103.mass @72 double
+    %1154 = float64_mul %1112, %1531
+    %1155 = float64_mul %1154, %1145
+    %1156 = float64_sub %1529, %1155
+    %1157 = bailout_state advance#36c74b3fd3bf@144 to advance:resume47.i1 (%1083, %80, %981, %155, %1103, %1145, %1130, %1121, %1112, %1156)
+    %1158 = float64_to_tagged %1156
+    store_field %1083, %1158, %1157 .vx @48 double
+    %1533 = load_field %1083.vy @56 double
+    %1167 = float64_mul %1121, %1531
+    %1168 = float64_mul %1167, %1145
+    %1169 = float64_sub %1533, %1168
+    %1170 = bailout_state advance#36c74b3fd3bf@169 to advance:resume52.i1 (%1083, %80, %981, %155, %1103, %1145, %1130, %1121, %1112, %1169)
+    %1171 = float64_to_tagged %1169
+    store_field %1083, %1171, %1170 .vy @56 double
+    %1537 = load_field %1083.vz @64 double
+    %1180 = float64_mul %1130, %1531
+    %1181 = float64_mul %1180, %1145
+    %1182 = float64_sub %1537, %1181
+    %1183 = bailout_state advance#36c74b3fd3bf@194 to advance:resume57.i1 (%1083, %80, %981, %155, %1103, %1145, %1130, %1121, %1112, %1182)
+    %1184 = float64_to_tagged %1182
+    store_field %1083, %1184, %1183 .vz @64 double
+    %1541 = load_field %1103.vx @48 double
+    %1193 = float64_mul %1112, %1557
+    %1194 = float64_mul %1193, %1145
+    %1195 = float64_add %1541, %1194
+    %1196 = bailout_state advance#36c74b3fd3bf@219 to advance:resume62.i1 (%1083, %80, %981, %155, %1103, %1145, %1130, %1121, %1195)
+    %1197 = float64_to_tagged %1195
+    store_field %1103, %1197, %1196 .vx @48 double
+    %1545 = load_field %1103.vy @56 double
+    %1206 = float64_mul %1121, %1557
+    %1207 = float64_mul %1206, %1145
+    %1208 = float64_add %1545, %1207
+    %1209 = bailout_state advance#36c74b3fd3bf@244 to advance:resume67.i1 (%1083, %80, %981, %155, %1103, %1145, %1130, %1208)
+    %1210 = float64_to_tagged %1208
+    store_field %1103, %1210, %1209 .vy @56 double
+    %1549 = load_field %1103.vz @64 double
+    %1219 = float64_mul %1130, %1557
+    %1220 = float64_mul %1219, %1145
+    %1221 = float64_add %1549, %1220
+    %1222 = bailout_state advance#36c74b3fd3bf@269 to advance:resume72.i1 (%1083, %80, %981, %155, %1103, %1221)
+    %1223 = float64_to_tagged %1221
+    store_field %1103, %1223, %1222 .vz @64 double
+    %1224 = int32_constant 1
+    %1225 = bailout_state advance#36c74b3fd3bf@275 to advance:resume73.i1 (%1083, %80, %981, %155)
+    %1226 = checked_int32_add %155, %1224, checks=overflow, state=%1225
+    jump advance:b26.i1(%1226)
+  advance:resume73.i1:
+    %162 = arg tagged
+    %163 = arg int32
+    %164 = arg float64
+    %165 = arg int32
+    %1227 = int32_to_float64 %163
+    %1228 = float64_to_tagged %164
+    %1229 = int32_to_float64 %165
+    jump advance:generic_b33_56.i1(%162, %1227, %1228, %1229)
+  advance:resume72.i1:
+    %166 = arg tagged
+    %167 = arg int32
+    %168 = arg float64
+    %169 = arg int32
+    %170 = arg tagged
+    %171 = arg float64
+    %1230 = int32_to_float64 %167
+    %1231 = float64_to_tagged %168
+    %1232 = int32_to_float64 %169
+    %1233 = float64_to_tagged %171
+    jump advance:generic_b33_55.i1(%166, %1230, %1231, %1232, %170, %1233)
+  advance:resume67.i1:
+    %204 = arg tagged
+    %205 = arg int32
+    %206 = arg float64
+    %207 = arg int32
+    %208 = arg tagged
+    %209 = arg float64
+    %210 = arg float64
+    %211 = arg float64
+    %1248 = int32_to_float64 %205
+    %1249 = float64_to_tagged %206
+    %1250 = int32_to_float64 %207
+    %1251 = float64_to_tagged %211
+    jump advance:generic_b33_49.i1(%204, %1248, %1249, %1250, %208, %209, %210, %1251)
+  advance:resume62.i1:
+    %248 = arg tagged
+    %249 = arg int32
+    %250 = arg float64
+    %251 = arg int32
+    %252 = arg tagged
+    %253 = arg float64
+    %254 = arg float64
+    %255 = arg float64
+    %256 = arg float64
+    %1266 = int32_to_float64 %249
+    %1267 = float64_to_tagged %250
+    %1268 = int32_to_float64 %251
+    %1269 = float64_to_tagged %256
+    jump advance:generic_b33_43.i1(%248, %1266, %1267, %1268, %252, %253, %254, %255, %1269)
+  advance:resume57.i1:
+    %297 = arg tagged
+    %298 = arg int32
+    %299 = arg float64
+    %300 = arg int32
+    %301 = arg tagged
+    %302 = arg float64
+    %303 = arg float64
+    %304 = arg float64
+    %305 = arg float64
+    %306 = arg float64
+    %1284 = int32_to_float64 %298
+    %1285 = float64_to_tagged %299
+    %1286 = int32_to_float64 %300
+    jump advance:generic_b33_37.i1(%297, %1284, %1285, %1286, %301, %302, %303, %304, %305, %306)
+  advance:resume52.i1:
+    %347 = arg tagged
+    %348 = arg int32
+    %349 = arg float64
+    %350 = arg int32
+    %351 = arg tagged
+    %352 = arg float64
+    %353 = arg float64
+    %354 = arg float64
+    %355 = arg float64
+    %356 = arg float64
+    %1301 = int32_to_float64 %348
+    %1302 = float64_to_tagged %349
+    %1303 = int32_to_float64 %350
+    jump advance:generic_b33_31.i1(%347, %1301, %1302, %1303, %351, %352, %353, %354, %355, %356)
+  advance:resume47.i1:
+    %397 = arg tagged
+    %398 = arg int32
+    %399 = arg float64
+    %400 = arg int32
+    %401 = arg tagged
+    %402 = arg float64
+    %403 = arg float64
+    %404 = arg float64
+    %405 = arg float64
+    %406 = arg float64
+    %1318 = int32_to_float64 %398
+    %1319 = float64_to_tagged %399
+    %1320 = int32_to_float64 %400
+    jump advance:generic_b33_25.i1(%397, %1318, %1319, %1320, %401, %402, %403, %404, %405, %406)
+  advance:resume42.i1:
+    %447 = arg tagged
+    %448 = arg int32
+    %449 = arg float64
+    %450 = arg int32
+    %451 = arg tagged
+    %452 = arg float64
+    %453 = arg float64
+    %454 = arg float64
+    %455 = arg float64
+    %456 = arg tagged
+    %1335 = int32_to_float64 %448
+    %1336 = float64_to_tagged %449
+    %1337 = int32_to_float64 %450
+    jump advance:generic_b33_18.i1(%447, %1335, %1336, %1337, %451, %452, %453, %454, %455, %456)
+  advance:resume41.i1:
+    %457 = arg tagged
+    %458 = arg int32
+    %459 = arg float64
+    %460 = arg int32
+    %461 = arg tagged
+    %462 = arg float64
+    %463 = arg float64
+    %464 = arg float64
+    %465 = arg float64
+    %466 = arg tagged
+    %467 = arg tagged
+    %1338 = int32_to_float64 %458
+    %1339 = float64_to_tagged %459
+    %1340 = int32_to_float64 %460
+    jump advance:generic_b33_17.i1(%457, %1338, %1339, %1340, %461, %462, %463, %464, %465, %466, %467)
+  advance:resume40.i1:
+    %468 = arg tagged
+    %469 = arg int32
+    %470 = arg float64
+    %471 = arg int32
+    %472 = arg tagged
+    %473 = arg float64
+    %474 = arg float64
+    %475 = arg float64
+    %476 = arg float64
+    %477 = arg tagged
+    %1341 = int32_to_float64 %469
+    %1342 = float64_to_tagged %470
+    %1343 = int32_to_float64 %471
+    jump advance:generic_b33_16.i1(%468, %1341, %1342, %1343, %472, %473, %474, %475, %476, %477)
+  advance:resume39.i1:
+    %478 = arg tagged
+    %479 = arg int32
+    %480 = arg float64
+    %481 = arg int32
+    %482 = arg tagged
+    %483 = arg float64
+    %484 = arg float64
+    %485 = arg float64
+    %486 = arg float64
+    %1344 = int32_to_float64 %479
+    %1345 = float64_to_tagged %480
+    %1346 = int32_to_float64 %481
+    jump advance:generic_b33_15.i1(%478, %1344, %1345, %1346, %482, %483, %484, %485, %486)
+  advance:resume29.i1:
+    %554 = arg tagged
+    %555 = arg int32
+    %556 = arg float64
+    %557 = arg int32
+    %558 = arg tagged
+    %559 = arg float64
+    %1379 = int32_to_float64 %555
+    %1380 = float64_to_tagged %556
+    %1381 = int32_to_float64 %557
+    %1382 = float64_to_tagged %559
+    jump advance:generic_b33_2.i1(%554, %1379, %1380, %1381, %558, %1382)
+  advance:resume26.i1:
+    %571 = arg tagged
+    %572 = arg int32
+    %573 = arg float64
+    %574 = arg int32
+    %1389 = int32_to_float64 %572
+    %1390 = float64_to_tagged %573
+    %1391 = int32_to_float64 %574
+    jump advance:generic_b33.i1(%571, %1389, %1390, %1391)
+  advance:generic_b33.i1:
+    %575 = arg tagged
+    %576 = arg float64
+    %577 = arg tagged
+    %578 = arg float64
+    %1392 = float64_to_tagged %578
+    %1393 = keyed_load %7, %1392, doubles=0
+    jump advance:generic_b33_1.i1(%575, %576, %577, %578, %1393)
+  advance:generic_b33_1.i1:
+    %579 = arg tagged
+    %580 = arg float64
+    %581 = arg tagged
+    %582 = arg float64
+    %583 = arg tagged
+    %1394 = named_load %579.x [1/1x17]
+    jump advance:generic_b33_2.i1(%579, %580, %581, %582, %583, %1394)
+  advance:generic_b33_2.i1:
+    %584 = arg tagged
+    %585 = arg float64
+    %586 = arg tagged
+    %587 = arg float64
+    %588 = arg tagged
+    %589 = arg tagged
+    %1395 = named_load %588.x [1/1x17]
+    jump advance:generic_b33_3.i1(%584, %585, %586, %587, %588, %589, %1395)
+  advance:generic_b33_3.i1:
+    %590 = arg tagged
+    %591 = arg float64
+    %592 = arg tagged
+    %593 = arg float64
+    %594 = arg tagged
+    %595 = arg tagged
+    %596 = arg tagged
+    %1396 = to_float64 %595
+    %1397 = to_float64 %596
+    %1398 = float64_sub %1396, %1397
+    jump advance:generic_b33_4.i1(%590, %591, %592, %593, %594, %1398)
+  advance:generic_b33_4.i1:
+    %597 = arg tagged
+    %598 = arg float64
+    %599 = arg tagged
+    %600 = arg float64
+    %601 = arg tagged
+    %602 = arg float64
+    %1399 = named_load %597.y [1/1x17]
+    jump advance:generic_b33_5.i1(%597, %598, %599, %600, %601, %602, %1399)
+  advance:generic_b33_5.i1:
+    %603 = arg tagged
+    %604 = arg float64
+    %605 = arg tagged
+    %606 = arg float64
+    %607 = arg tagged
+    %608 = arg float64
+    %609 = arg tagged
+    %1400 = named_load %607.y [1/1x17]
+    jump advance:generic_b33_6.i1(%603, %604, %605, %606, %607, %608, %609, %1400)
+  advance:generic_b33_6.i1:
+    %610 = arg tagged
+    %611 = arg float64
+    %612 = arg tagged
+    %613 = arg float64
+    %614 = arg tagged
+    %615 = arg float64
+    %616 = arg tagged
+    %617 = arg tagged
+    %1401 = to_float64 %616
+    %1402 = to_float64 %617
+    %1403 = float64_sub %1401, %1402
+    jump advance:generic_b33_7.i1(%610, %611, %612, %613, %614, %1403, %615)
+  advance:generic_b33_7.i1:
+    %618 = arg tagged
+    %619 = arg float64
+    %620 = arg tagged
+    %621 = arg float64
+    %622 = arg tagged
+    %623 = arg float64
+    %624 = arg float64
+    %1404 = named_load %618.z [1/1x17]
+    jump advance:generic_b33_8.i1(%618, %619, %620, %621, %622, %623, %624, %1404)
+  advance:generic_b33_8.i1:
+    %625 = arg tagged
+    %626 = arg float64
+    %627 = arg tagged
+    %628 = arg float64
+    %629 = arg tagged
+    %630 = arg float64
+    %631 = arg float64
+    %632 = arg tagged
+    %1405 = named_load %629.z [1/1x17]
+    jump advance:generic_b33_9.i1(%625, %626, %627, %628, %629, %630, %631, %632, %1405)
+  advance:generic_b33_9.i1:
+    %633 = arg tagged
+    %634 = arg float64
+    %635 = arg tagged
+    %636 = arg float64
+    %637 = arg tagged
+    %638 = arg float64
+    %639 = arg float64
+    %640 = arg tagged
+    %641 = arg tagged
+    %1406 = to_float64 %640
+    %1407 = to_float64 %641
+    %1408 = float64_sub %1406, %1407
+    %1409 = float64_mul %639, %639
+    %1410 = float64_mul %638, %638
+    %1411 = float64_add %1409, %1410
+    %1412 = float64_mul %1408, %1408
+    %1413 = float64_add %1411, %1412
+    jump advance:generic_b33_15.i1(%633, %634, %635, %636, %637, %1408, %638, %639, %1413)
+  advance:generic_b33_15.i1:
+    %642 = arg tagged
+    %643 = arg float64
+    %644 = arg tagged
+    %645 = arg float64
+    %646 = arg tagged
+    %647 = arg float64
+    %648 = arg float64
+    %649 = arg float64
+    %650 = arg float64
+    %1414 = global_load Math
+    jump advance:generic_b33_16.i1(%642, %643, %644, %645, %646, %647, %648, %649, %650, %1414)
+  advance:generic_b33_16.i1:
+    %651 = arg tagged
+    %652 = arg float64
+    %653 = arg tagged
+    %654 = arg float64
+    %655 = arg tagged
+    %656 = arg float64
+    %657 = arg float64
+    %658 = arg float64
+    %659 = arg float64
+    %660 = arg tagged
+    %1415 = named_load %660.sqrt [1/1x3]
+    jump advance:generic_b33_17.i1(%651, %652, %653, %654, %655, %656, %657, %658, %659, %1415, %660)
+  advance:generic_b33_17.i1:
+    %661 = arg tagged
+    %662 = arg float64
+    %663 = arg tagged
+    %664 = arg float64
+    %665 = arg tagged
+    %666 = arg float64
+    %667 = arg float64
+    %668 = arg float64
+    %669 = arg float64
+    %670 = arg tagged
+    %671 = arg tagged
+    %1416 = known_call f64.sqrt %670, %671, %669
+    jump advance:generic_b33_18.i1(%661, %662, %663, %664, %665, %666, %667, %668, %669, %1416)
+  advance:generic_b33_18.i1:
+    %672 = arg tagged
+    %673 = arg float64
+    %674 = arg tagged
+    %675 = arg float64
+    %676 = arg tagged
+    %677 = arg float64
+    %678 = arg float64
+    %679 = arg float64
+    %680 = arg float64
+    %681 = arg tagged
+    %1417 = to_float64 %681
+    %1418 = float64_mul %680, %1417
+    %1419 = float64_div %36, %1418
+    jump advance:generic_b33_20.i1(%672, %673, %674, %675, %676, %1419, %677, %678, %679)
+  advance:generic_b33_20.i1:
+    %682 = arg tagged
+    %683 = arg float64
+    %684 = arg tagged
+    %685 = arg float64
+    %686 = arg tagged
+    %687 = arg float64
+    %688 = arg float64
+    %689 = arg float64
+    %690 = arg float64
+    %1420 = named_load %682.vx [1/1x17]
+    jump advance:generic_b33_21.i1(%682, %683, %684, %685, %686, %687, %688, %689, %690, %1420)
+  advance:generic_b33_21.i1:
+    %691 = arg tagged
+    %692 = arg float64
+    %693 = arg tagged
+    %694 = arg float64
+    %695 = arg tagged
+    %696 = arg float64
+    %697 = arg float64
+    %698 = arg float64
+    %699 = arg float64
+    %700 = arg tagged
+    %1421 = named_load %695.mass [1/1x17]
+    jump advance:generic_b33_22.i1(%691, %692, %693, %694, %695, %696, %697, %698, %699, %700, %1421)
+  advance:generic_b33_22.i1:
+    %701 = arg tagged
+    %702 = arg float64
+    %703 = arg tagged
+    %704 = arg float64
+    %705 = arg tagged
+    %706 = arg float64
+    %707 = arg float64
+    %708 = arg float64
+    %709 = arg float64
+    %710 = arg tagged
+    %711 = arg tagged
+    %1422 = to_float64 %711
+    %1423 = float64_mul %709, %1422
+    %1424 = float64_mul %1423, %706
+    %1425 = to_float64 %710
+    %1426 = float64_sub %1425, %1424
+    jump advance:generic_b33_25.i1(%701, %702, %703, %704, %705, %706, %707, %708, %709, %1426)
+  advance:generic_b33_25.i1:
+    %712 = arg tagged
+    %713 = arg float64
+    %714 = arg tagged
+    %715 = arg float64
+    %716 = arg tagged
+    %717 = arg float64
+    %718 = arg float64
+    %719 = arg float64
+    %720 = arg float64
+    %721 = arg float64
+    %1427 = float64_to_tagged %721
+    named_store %712, %1427.vx [1/1x25]
+    jump advance:generic_b33_26.i1(%712, %713, %714, %715, %716, %717, %718, %719, %720)
+  advance:generic_b33_26.i1:
+    %722 = arg tagged
+    %723 = arg float64
+    %724 = arg tagged
+    %725 = arg float64
+    %726 = arg tagged
+    %727 = arg float64
+    %728 = arg float64
+    %729 = arg float64
+    %730 = arg float64
+    %1428 = named_load %722.vy [1/1x17]
+    jump advance:generic_b33_27.i1(%722, %723, %724, %725, %726, %727, %728, %729, %730, %1428)
+  advance:generic_b33_27.i1:
+    %731 = arg tagged
+    %732 = arg float64
+    %733 = arg tagged
+    %734 = arg float64
+    %735 = arg tagged
+    %736 = arg float64
+    %737 = arg float64
+    %738 = arg float64
+    %739 = arg float64
+    %740 = arg tagged
+    %1429 = named_load %735.mass [1/1x17]
+    jump advance:generic_b33_28.i1(%731, %732, %733, %734, %735, %736, %737, %738, %739, %740, %1429)
+  advance:generic_b33_28.i1:
+    %741 = arg tagged
+    %742 = arg float64
+    %743 = arg tagged
+    %744 = arg float64
+    %745 = arg tagged
+    %746 = arg float64
+    %747 = arg float64
+    %748 = arg float64
+    %749 = arg float64
+    %750 = arg tagged
+    %751 = arg tagged
+    %1430 = to_float64 %751
+    %1431 = float64_mul %748, %1430
+    %1432 = float64_mul %1431, %746
+    %1433 = to_float64 %750
+    %1434 = float64_sub %1433, %1432
+    jump advance:generic_b33_31.i1(%741, %742, %743, %744, %745, %746, %747, %748, %749, %1434)
+  advance:generic_b33_31.i1:
+    %752 = arg tagged
+    %753 = arg float64
+    %754 = arg tagged
+    %755 = arg float64
+    %756 = arg tagged
+    %757 = arg float64
+    %758 = arg float64
+    %759 = arg float64
+    %760 = arg float64
+    %761 = arg float64
+    %1435 = float64_to_tagged %761
+    named_store %752, %1435.vy [1/1x25]
+    jump advance:generic_b33_32.i1(%752, %753, %754, %755, %756, %757, %758, %759, %760)
+  advance:generic_b33_32.i1:
+    %762 = arg tagged
+    %763 = arg float64
+    %764 = arg tagged
+    %765 = arg float64
+    %766 = arg tagged
+    %767 = arg float64
+    %768 = arg float64
+    %769 = arg float64
+    %770 = arg float64
+    %1436 = named_load %762.vz [1/1x17]
+    jump advance:generic_b33_33.i1(%762, %763, %764, %765, %766, %767, %768, %769, %770, %1436)
+  advance:generic_b33_33.i1:
+    %771 = arg tagged
+    %772 = arg float64
+    %773 = arg tagged
+    %774 = arg float64
+    %775 = arg tagged
+    %776 = arg float64
+    %777 = arg float64
+    %778 = arg float64
+    %779 = arg float64
+    %780 = arg tagged
+    %1437 = named_load %775.mass [1/1x17]
+    jump advance:generic_b33_34.i1(%771, %772, %773, %774, %775, %776, %777, %778, %779, %780, %1437)
+  advance:generic_b33_34.i1:
+    %781 = arg tagged
+    %782 = arg float64
+    %783 = arg tagged
+    %784 = arg float64
+    %785 = arg tagged
+    %786 = arg float64
+    %787 = arg float64
+    %788 = arg float64
+    %789 = arg float64
+    %790 = arg tagged
+    %791 = arg tagged
+    %1438 = to_float64 %791
+    %1439 = float64_mul %787, %1438
+    %1440 = float64_mul %1439, %786
+    %1441 = to_float64 %790
+    %1442 = float64_sub %1441, %1440
+    jump advance:generic_b33_37.i1(%781, %782, %783, %784, %785, %786, %787, %788, %789, %1442)
+  advance:generic_b33_37.i1:
+    %792 = arg tagged
+    %793 = arg float64
+    %794 = arg tagged
+    %795 = arg float64
+    %796 = arg tagged
+    %797 = arg float64
+    %798 = arg float64
+    %799 = arg float64
+    %800 = arg float64
+    %801 = arg float64
+    %1443 = float64_to_tagged %801
+    named_store %792, %1443.vz [1/1x25]
+    jump advance:generic_b33_38.i1(%792, %793, %794, %795, %796, %797, %798, %799, %800)
+  advance:generic_b33_38.i1:
+    %802 = arg tagged
+    %803 = arg float64
+    %804 = arg tagged
+    %805 = arg float64
+    %806 = arg tagged
+    %807 = arg float64
+    %808 = arg float64
+    %809 = arg float64
+    %810 = arg float64
+    %1444 = named_load %806.vx [1/1x17]
+    jump advance:generic_b33_39.i1(%802, %803, %804, %805, %806, %807, %808, %809, %1444, %810)
+  advance:generic_b33_39.i1:
+    %811 = arg tagged
+    %812 = arg float64
+    %813 = arg tagged
+    %814 = arg float64
+    %815 = arg tagged
+    %816 = arg float64
+    %817 = arg float64
+    %818 = arg float64
+    %819 = arg tagged
+    %820 = arg float64
+    %1445 = named_load %811.mass [1/1x17]
+    jump advance:generic_b33_40.i1(%811, %812, %813, %814, %815, %816, %817, %818, %819, %820, %1445)
+  advance:generic_b33_40.i1:
+    %821 = arg tagged
+    %822 = arg float64
+    %823 = arg tagged
+    %824 = arg float64
+    %825 = arg tagged
+    %826 = arg float64
+    %827 = arg float64
+    %828 = arg float64
+    %829 = arg tagged
+    %830 = arg float64
+    %831 = arg tagged
+    %1446 = to_float64 %831
+    %1447 = float64_mul %830, %1446
+    %1448 = float64_mul %1447, %826
+    %1449 = float64_to_tagged %1448
+    %1450 = generic_binary add %829, %1449
+    jump advance:generic_b33_43.i1(%821, %822, %823, %824, %825, %826, %827, %828, %1450)
+  advance:generic_b33_43.i1:
+    %832 = arg tagged
+    %833 = arg float64
+    %834 = arg tagged
+    %835 = arg float64
+    %836 = arg tagged
+    %837 = arg float64
+    %838 = arg float64
+    %839 = arg float64
+    %840 = arg tagged
+    named_store %836, %840.vx [1/1x25]
+    jump advance:generic_b33_44.i1(%832, %833, %834, %835, %836, %837, %838, %839)
+  advance:generic_b33_44.i1:
+    %841 = arg tagged
+    %842 = arg float64
+    %843 = arg tagged
+    %844 = arg float64
+    %845 = arg tagged
+    %846 = arg float64
+    %847 = arg float64
+    %848 = arg float64
+    %1451 = named_load %845.vy [1/1x17]
+    jump advance:generic_b33_45.i1(%841, %842, %843, %844, %845, %846, %847, %1451, %848)
+  advance:generic_b33_45.i1:
+    %849 = arg tagged
+    %850 = arg float64
+    %851 = arg tagged
+    %852 = arg float64
+    %853 = arg tagged
+    %854 = arg float64
+    %855 = arg float64
+    %856 = arg tagged
+    %857 = arg float64
+    %1452 = named_load %849.mass [1/1x17]
+    jump advance:generic_b33_46.i1(%849, %850, %851, %852, %853, %854, %855, %856, %857, %1452)
+  advance:generic_b33_46.i1:
+    %858 = arg tagged
+    %859 = arg float64
+    %860 = arg tagged
+    %861 = arg float64
+    %862 = arg tagged
+    %863 = arg float64
+    %864 = arg float64
+    %865 = arg tagged
+    %866 = arg float64
+    %867 = arg tagged
+    %1453 = to_float64 %867
+    %1454 = float64_mul %866, %1453
+    %1455 = float64_mul %1454, %863
+    %1456 = float64_to_tagged %1455
+    %1457 = generic_binary add %865, %1456
+    jump advance:generic_b33_49.i1(%858, %859, %860, %861, %862, %863, %864, %1457)
+  advance:generic_b33_49.i1:
+    %868 = arg tagged
+    %869 = arg float64
+    %870 = arg tagged
+    %871 = arg float64
+    %872 = arg tagged
+    %873 = arg float64
+    %874 = arg float64
+    %875 = arg tagged
+    named_store %872, %875.vy [1/1x25]
+    jump advance:generic_b33_50.i1(%868, %869, %870, %871, %872, %873, %874)
+  advance:generic_b33_50.i1:
+    %876 = arg tagged
+    %877 = arg float64
+    %878 = arg tagged
+    %879 = arg float64
+    %880 = arg tagged
+    %881 = arg float64
+    %882 = arg float64
+    %1458 = named_load %880.vz [1/1x17]
+    jump advance:generic_b33_51.i1(%876, %877, %878, %879, %880, %1458, %881, %882)
+  advance:generic_b33_51.i1:
+    %883 = arg tagged
+    %884 = arg float64
+    %885 = arg tagged
+    %886 = arg float64
+    %887 = arg tagged
+    %888 = arg tagged
+    %889 = arg float64
+    %890 = arg float64
+    %1459 = named_load %883.mass [1/1x17]
+    jump advance:generic_b33_52.i1(%883, %884, %885, %886, %887, %888, %889, %890, %1459)
+  advance:generic_b33_52.i1:
+    %891 = arg tagged
+    %892 = arg float64
+    %893 = arg tagged
+    %894 = arg float64
+    %895 = arg tagged
+    %896 = arg tagged
+    %897 = arg float64
+    %898 = arg float64
+    %899 = arg tagged
+    %1460 = to_float64 %899
+    %1461 = float64_mul %898, %1460
+    %1462 = float64_mul %1461, %897
+    %1463 = float64_to_tagged %1462
+    %1464 = generic_binary add %896, %1463
+    jump advance:generic_b33_55.i1(%891, %892, %893, %894, %895, %1464)
+  advance:generic_b33_55.i1:
+    %900 = arg tagged
+    %901 = arg float64
+    %902 = arg tagged
+    %903 = arg float64
+    %904 = arg tagged
+    %905 = arg tagged
+    named_store %904, %905.vz [1/1x25]
+    jump advance:generic_b33_56.i1(%900, %901, %902, %903)
+  advance:generic_b33_56.i1:
+    %906 = arg tagged
+    %907 = arg float64
+    %908 = arg tagged
+    %909 = arg float64
+    %1465 = float64_constant 1
+    %1466 = float64_add %909, %1465
+    jump advance:generic_b26.i1(%1466, %906, %907, %908)
+  advance:generic_b26.i1:
+    %910 = arg float64
+    %911 = arg tagged
+    %912 = arg float64
+    %913 = arg tagged
+    %1467 = to_float64 %913
+    %1468 = float64_lt %910, %1467
+    br %1468, advance:generic_b33.i1(%911, %912, %913, %910), advance:generic_b282.i1(%913, %912)
+  advance:generic_b282.i1:
+    %914 = arg tagged
+    %915 = arg float64
+    %1469 = float64_constant 1
+    %1470 = float64_add %915, %1469
+    jump advance:generic_b7.i1(%1470, %914)
+  advance:generic_b7.i1:
+    %916 = arg float64
+    %917 = arg tagged
+    %1471 = to_float64 %917
+    %1472 = float64_lt %916, %1471
+    br %1472, advance:generic_b14.i1(%916, %917), advance:generic_b295.i1(%917)
+  advance:generic_b295.i1:
+    %918 = arg tagged
+    %1473 = int32_constant 0
+    %1474 = int32_to_float64 %1473
+    jump advance:generic_b297.i1(%1474, %918)
+  advance:generic_b297.i1:
+    %919 = arg float64
+    %920 = arg tagged
+    %1475 = to_float64 %920
+    %1476 = float64_lt %919, %1475
+    br %1476, advance:generic_b304.i1(%920, %919), advance:generic_b376.i1()
+  advance:generic_b376.i1:
+    %1477 = oddball_constant "undefined"
+    jump resume5(%7, %4, %3, %1477)
+  resume5:
+    %39 = arg tagged
+    %40 = arg tagged
+    %41 = arg int32
+    %42 = arg tagged
+    jump generic_b16_4(%39, %40, %41)
+  generic_b16_4:
+    %55 = arg tagged
+    %56 = arg tagged
+    %57 = arg int32
+    %72 = int32_constant 1
+    %73 = int32_add %57, %72
+    jump generic_b9(%73, %55, %56)
+  generic_b9:
+    %46 = arg int32
+    %47 = arg tagged
+    %48 = arg tagged
+    %58 = int32_lt %46, %a0
+    br %58, generic_b16(%46, %47, %48), generic_b36(%47, %48)
+  generic_b36:
+    %49 = arg tagged
+    %50 = arg tagged
+    %62 = global_load Math
+    jump generic_b36_1(%62, %49, %50)
+  generic_b36_1:
+    %51 = arg tagged
+    %52 = arg tagged
+    %53 = arg tagged
+    %63 = named_load %51.round [1/1x3]
+    %64 = load_context_slot %53, depth=0, slot=5
+    %65 = oddball_constant "undefined"
+    %66 = call_direct energy %64, %65, %52 -> float64
+    %67 = int32_constant 1000000
+    %68 = int32_to_float64 %67
+    %69 = float64_mul %66, %68
+    %70 = float64_to_tagged %69
+    %71 = call_js %63, %51, %70
+    jump generic_b36_8(%71)
+  generic_b36_8:
+    %54 = arg tagged
+    ret %54
+  generic_b16:
+    %59 = arg int32
+    %60 = arg tagged
+    %61 = arg tagged
+    %74 = load_context_slot %61, depth=0, slot=4
+    %75 = float64_constant 0.01
+    %76 = oddball_constant "undefined"
+    %77 = call_direct advance %74, %76, %60, %75 -> tagged
+    jump generic_b16_4(%60, %61, %59)
+  advance:generic_b304.i1:
+    %921 = arg tagged
+    %922 = arg float64
+    %1478 = float64_to_tagged %922
+    %1479 = keyed_load %7, %1478, doubles=0
+    jump advance:generic_b304_1.i1(%921, %922, %1479)
+  advance:generic_b304_1.i1:
+    %923 = arg tagged
+    %924 = arg float64
+    %925 = arg tagged
+    %1480 = named_load %925.x [1/1x17]
+    jump advance:generic_b304_2.i1(%923, %924, %925, %1480)
+  advance:generic_b304_2.i1:
+    %926 = arg tagged
+    %927 = arg float64
+    %928 = arg tagged
+    %929 = arg tagged
+    %1481 = named_load %928.vx [1/1x17]
+    jump advance:generic_b304_3.i1(%926, %927, %928, %929, %1481)
+  advance:generic_b304_3.i1:
+    %930 = arg tagged
+    %931 = arg float64
+    %932 = arg tagged
+    %933 = arg tagged
+    %934 = arg tagged
+    %1482 = to_float64 %934
+    %1483 = float64_mul %36, %1482
+    %1484 = float64_to_tagged %1483
+    %1485 = generic_binary add %933, %1484
+    jump advance:generic_b304_5.i1(%930, %931, %932, %1485)
+  advance:generic_b304_5.i1:
+    %935 = arg tagged
+    %936 = arg float64
+    %937 = arg tagged
+    %938 = arg tagged
+    named_store %937, %938.x [1/1x25]
+    jump advance:generic_b304_6.i1(%935, %936, %937)
+  advance:generic_b304_6.i1:
+    %939 = arg tagged
+    %940 = arg float64
+    %941 = arg tagged
+    %1486 = named_load %941.y [1/1x17]
+    jump advance:generic_b304_7.i1(%939, %940, %941, %1486)
+  advance:generic_b304_7.i1:
+    %942 = arg tagged
+    %943 = arg float64
+    %944 = arg tagged
+    %945 = arg tagged
+    %1487 = named_load %944.vy [1/1x17]
+    jump advance:generic_b304_8.i1(%942, %943, %944, %945, %1487)
+  advance:generic_b304_8.i1:
+    %946 = arg tagged
+    %947 = arg float64
+    %948 = arg tagged
+    %949 = arg tagged
+    %950 = arg tagged
+    %1488 = to_float64 %950
+    %1489 = float64_mul %36, %1488
+    %1490 = float64_to_tagged %1489
+    %1491 = generic_binary add %949, %1490
+    jump advance:generic_b304_10.i1(%946, %947, %948, %1491)
+  advance:generic_b304_10.i1:
+    %951 = arg tagged
+    %952 = arg float64
+    %953 = arg tagged
+    %954 = arg tagged
+    named_store %953, %954.y [1/1x25]
+    jump advance:generic_b304_11.i1(%951, %952, %953)
+  advance:generic_b304_11.i1:
+    %955 = arg tagged
+    %956 = arg float64
+    %957 = arg tagged
+    %1492 = named_load %957.z [1/1x17]
+    jump advance:generic_b304_12.i1(%955, %956, %957, %1492)
+  advance:generic_b304_12.i1:
+    %958 = arg tagged
+    %959 = arg float64
+    %960 = arg tagged
+    %961 = arg tagged
+    %1493 = named_load %960.vz [1/1x17]
+    jump advance:generic_b304_13.i1(%958, %959, %960, %961, %1493)
+  advance:generic_b304_13.i1:
+    %962 = arg tagged
+    %963 = arg float64
+    %964 = arg tagged
+    %965 = arg tagged
+    %966 = arg tagged
+    %1494 = to_float64 %966
+    %1495 = float64_mul %36, %1494
+    %1496 = float64_to_tagged %1495
+    %1497 = generic_binary add %965, %1496
+    jump advance:generic_b304_15.i1(%962, %963, %964, %1497)
+  advance:generic_b304_15.i1:
+    %967 = arg tagged
+    %968 = arg float64
+    %969 = arg tagged
+    %970 = arg tagged
+    named_store %969, %970.z [1/1x25]
+    jump advance:generic_b304_16.i1(%967, %968)
+  advance:generic_b304_16.i1:
+    %971 = arg tagged
+    %972 = arg float64
+    %1498 = float64_constant 1
+    %1499 = float64_add %972, %1498
+    jump advance:generic_b297.i1(%1499, %971)
+  advance:generic_b14.i1:
+    %973 = arg float64
+    %974 = arg tagged
+    %1500 = float64_to_tagged %973
+    %1501 = keyed_load %7, %1500, doubles=0
+    jump advance:generic_b14_2.i1(%1501, %973, %974)
+  advance:generic_b14_2.i1:
+    %975 = arg tagged
+    %976 = arg float64
+    %977 = arg tagged
+    %1502 = int32_constant 1
+    %1503 = int32_to_float64 %1502
+    %1504 = float64_add %976, %1503
+    jump advance:generic_b26.i1(%1504, %975, %976, %977)
+}

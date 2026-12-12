@@ -275,3 +275,20 @@ test/inplace.test.ts(23,34): error TS2322: Type '(fd: number, b: number[]) => un
   skipped it to save a round trip and paid 47 minutes instead. Testing-cost note: the right minimal step after adding
   a corpus program is one gate `test`, not a local guess at which pinned counts it moves.
 
+## Step 9: Every step as a script, every intermediate in the ticket
+
+At the coordinator's relay of the user's request ("save scripts and other important intermediary files in the ticket's
+scripts/ and co as well, so we can trace your steps"), the commands of steps 1–8 that ran inline are now numbered
+scripts, and the dumps they produced are under `sources/`.
+
+### What I did
+- `scripts/05-build-both.sh` (step 1's builds), `06-wasm-gc.sh` (the collection counts), `07-dump-ir.sh` (tjs, mid and
+  the extracts of step 2), `08-bailouts.sh` (nbody's bailout count), `09-experiments.sh` (the `eliminateLoads` toggle
+  and the three one-line experiments, applied to a scratch worktree and reverted), `10-callgrind.sh` (named native
+  builds and callgrind, step 3), `11-local-tests.sh` (every test run by hand: steps 4 and 8), `12-v8-trace-repl.sh` with
+  `12-v8-query.js` (step 5), `13-gate.sh` (the plan, the checkpoint, the timing request). `bash -n` on each: clean.
+- `sources/ir/`: navier-stokes' whole tjs before and after, nbody's (native and Wasm-build `run`/`advance`), `project`'s
+  tjs before and after with `project.tjs.diff`, `addFields.tjs.diff`, `addFields`' optimized mid before and after,
+  the calls of nbody's `advance#direct` before and after. `sources/plan-checkpoint.txt`: the plan of step 6.
+- Not kept: the `.so`/`.wasm` builds and callgrind's raw outputs (tens of MB, reproducible with 05, 09 and 10).
+

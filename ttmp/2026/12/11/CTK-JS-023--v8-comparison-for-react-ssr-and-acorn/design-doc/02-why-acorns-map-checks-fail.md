@@ -158,8 +158,23 @@ batch env TMPDIR="$(realpath "$s/pinned")" node --conditions=ctk-source --stack-
 batch env TMPDIR="$(realpath "$s/pinned")" node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/maps-1.test.ts apps/js/test/maps-2.test.ts
 ~~~
 
+## Wall time against Node
+
+The follow-up timing request r4695 ran commit 113a75d on uu against Node 22.23.5. These are medians of three whole-process runs, including startup. All outputs matched. See the [benchmark report](../sources/timing/js023-map-checks.md) and [CSV](../sources/timing/js023-map-checks.csv).
+
+| Workload | Node | Native PGO | Native time / Node time |
+|---|---:|---:|---:|
+| Acorn, eight parses | 419.96 ms | 806.85 ms | 1.9212× |
+| React SSR, 200 renders | 343.79 ms | 2,012.15 ms | 5.8528× |
+
+CTK-JS-026's earlier run on uu (js026-p.csv) measured 1,567.56 ms for native Acorn and 1,989.43 ms for native React. Native Acorn took 48.5% less time in the new run. Native React took 1.1% longer, while Node's React median fell from 360.20 to 343.79 ms. These are separate runs, so the React difference cannot be attributed to the patch alone. The direct ratios in the table use Node measured alongside each workload.
+
+~~~sh
+batch env OUT="$(realpath "$t")/sources/timing" tools/bench-js/uu.sh js023-map-checks --workloads acorn-parse,react-ssr --builds node,ours-pgo --rounds 3
+~~~
+
 ## Later
 
 - Investigate readWord's keyed load separately. It accounts for more remaining exits than all residual check_maps sites together.
 - Consider wider versions only where multiple real shapes are observed. These measurements do not establish a benefit for that mechanism.
-- Leave cross-engine gates and timing to the coordinator. This comparison covers native x86-64 only.
+- Leave cross-engine gates to the coordinator. This comparison covers native x86-64 only.

@@ -226,3 +226,15 @@ All 179 before sites match the earlier census by key. The four startup counts to
 ### Final validation
 
 `batch env TMPDIR="$(realpath $S/pinned)" node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/maps-1.test.ts apps/js/test/maps-2.test.ts` passed all 13 tests. With the focused test in step 7, 14 passed. No full suite, timing or gate requests. The last documentation commit is titled “CTK-JS-023: report the parser validation fix and measured tradeoffs”.
+
+## Step 9 — Time the fixed branch against Node
+
+After 113a75d the user asked “do you have benchmarks against node ?” and then “measure it”. The earlier 1.91× for Acorn was an estimate from instruction counts. This follow-up authorizes a timing request for the two workloads. I used CTK-JS-026's three rounds and limited the builds to Node and native PGO.
+
+A first search under `ttmp/2026/12/12/CTK-JS-026*/{log,design-doc,scripts}` returned “no matches found” for design-doc. Searching the ticket recursively found the protocol in log/01-diary.md:39. `bash -n tools/bench-js/uu.sh` passed. The scheduler accepted r4695 for HEAD 113a75d, tree 22312f441ef151f4, after copying 4,348 files.
+
+~~~sh
+batch env OUT="$(realpath "$T")/sources/timing" tools/bench-js/uu.sh js023-map-checks --workloads acorn-parse,react-ssr --builds node,ours-pgo --rounds 3
+~~~
+
+The wrapper returned PASS after 2:50, three items run. All outputs matched. The three-round process medians were 806.85 vs 419.96 ms for eight parses and 2,012.15 vs 343.79 ms for 200 renders, native PGO vs Node. I added the results to report 02, retained the four small timing files and trimmed trailing whitespace from generated text. The checkout fingerprint changed during the run because I appended this diary. The returned report identifies the submitted commit 113a75d.

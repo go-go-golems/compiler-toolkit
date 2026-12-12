@@ -313,3 +313,30 @@ test, 3.7 MB and 3.3 MB uncompressed). What stays is the summary: `sources/test2
 **To regenerate the records:** `scripts/03-test262-baseline.sh OUT_DIR` writes `OUT_DIR/records.jsonl` (10 minutes
 at 7 jobs; the gate's test262/js job writes the same records as `results.jsonl`), and
 `node scripts/04-test262-failures.mjs OUT_DIR/records.jsonl native` gives step 9's counts again (1,163 of 1,186).
+
+## Step 11 — wrapping up after the laptop's reboot: the verdict, and corrections to what I had written
+
+The coordinator asked for the paperwork only, with no local builds or test runs. **r4494 passed** (step 8,
+`sources/gate-r4494.txt`): a narrowed checkpoint, because the change reaches no shared compiler code; it reran the two
+suites r4321 had failed. `git diff --stat 6aba456 1ad765f -- . ':!ttmp'` lists only `.gate.d/46-js-front-end.ts` and
+`tools/gate/test/fixtures/plans.json`, and `1ad765f..HEAD` nothing outside `ttmp/`, so r4321's passes hold for the head.
+Neither request ran AArch64.
+
+Rereading the report against the code and the records, these were wrong or missing, and are corrected in the design doc,
+PR #78 and the vault report:
+- **The test262 totals needed splitting.** Parse-negative tests pass when acorn rejects the text, and the native column
+  records them as passed without compiling them. From r4494's records on uu (`scripts/08-test262-what-passes.py`):
+
+      ign     parse-negative    4272 of   4272  100.0%
+      ign     runs              5416 of  13957  38.8%
+      native  parse-negative     531 of    531  100.0%
+      native  runs               632 of   1748  36.2%
+
+  So step 9's "1,163 of the 1,186" natively is 632 of 655 for the tests that were really compiled (the same 23 fail).
+- The real programs and the native ladder had not "passed with all five bugs": they first ran after the fixes.
+- "392 tests in 57 CPU-minutes" (step 5) is the sum of the workers' wall times, on a loaded machine, and partly the
+  grouping bug.
+- codeload stalled once on record, not twice. Failures by `features` were never recorded. The reason given for V8's
+  shorter `sum` was a guess. Not every gate failure was a configuration slip: r4306 also had a cut-off GitHub transfer.
+- `scripts/02`, `03`, `05`, `06`, `07` were written after the fact from the commands I had typed inline. They were
+  syntax-checked (`bash -n`), not run in that form. `01`, `04` and `08` were run.

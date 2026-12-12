@@ -33,7 +33,7 @@ RelatedFiles:
     - Path: repo://tools/bench-js/js.ts
       Note: the ours-front build
 ExternalSources: []
-Summary: 'apps/js compiles JavaScript source to the V8 12.4 bytecode ign reads: acorn parses, our scopes and generator emit; every function compiled, every constant exact; refusals per function. Built and measured: corpus 56/55, ladder 7/7 on ign and native, real programs 11/11 native, test262 language/ 9,688/18,229 on ign and 1,163/2,279 (sample) native; gate suites front/js and test262/js.'
+Summary: 'apps/js compiles JavaScript source to the V8 12.4 bytecode ign reads: acorn parses, our scopes and generator emit; every function compiled, every constant exact; refusals per function. Built and measured: corpus 56/55, ladder 7/7 on ign and native, real programs 11/11 native, test262 language/ 9,688/18,229 on ign (4,272 of them syntax-error tests acorn decides; 5,416 of the 13,957 that execute) and 1,163/2,279 (sample) native (632 of the 1,748 that execute); gate suites front/js and test262/js.'
 LastUpdated: 2026-12-11T19:27:36.567730092-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -51,13 +51,14 @@ itself: acorn parses, `scopes.ts` decides where every binding lives, `generate.t
 `BytecodeGenerator` would, and `assembler.ts` encodes it into the same `Program` the listing importer produces. Every
 function is compiled whether or not it runs, every constant is exact, and a function using something ign cannot run
 (a generator, a class, `with`, …) is refused alone, with its reason, while the rest of the program runs. The front end
-runs node's output on the whole corpus, the package ladder (React included) and the eleven real programs, and test262's
-`language/` tests give it a baseline: 9,688 of 18,229 on ign, 53.1%, of which classes and generators are 6,900 of the
-failures.
+gives node's output on the corpus (all 56 programs on ign, 55 compiled natively), the package ladder (React included)
+and the eleven real programs. test262's `language/` tests give it a baseline: 9,688 of 18,229 pass on ign (53.1%). That
+figure flatters the front end: 4,272 of the passes are tests that only ask for a syntax error, which acorn gives. Of the
+13,957 tests that execute, **5,416 pass (38.8%)**. Classes and generators are 6,900 of the failures.
 
 ## 1. The problem
 
-apps/js has no front end of its own. A program runs under node 22.23.5 with `--print-bytecode` (`src/capture.ts`,
+*(The state before this ticket.)* apps/js has no front end of its own. A program runs under node 22.23.5 with `--print-bytecode` (`src/capture.ts`,
 `src/driver.cjs`); `src/listing.ts`, `src/decode.ts` and `src/program.ts` import V8's text, and `src/source.ts` uses
 acorn to recover the constants the text does not print. Four consequences follow from that design:
 
@@ -221,7 +222,7 @@ match; `stages --ours` records ours. `bytecode --v8` and `bytecode` side by side
 
 - **Data:** test262 at a pinned commit (380d42b73e4b, `tools/test262-pin.ts`), in the third-party directory
   (`test262-<commit 12>`), never in the repository. *Revised during implementation:* not GitHub's archive of the
-  commit (codeload stalled at 5.8 MB of ~100 MB, twice) but a shallow, sparse git fetch of just `harness/`,
+  commit (codeload stalled at 5.8 MB after two minutes) but a shallow, sparse git fetch of just `harness/`,
   `test/language/` and `LICENSE` (`--depth 1 --filter=blob:none`, ~55 s), checked by a SHA-256 over the files (the
   sorted lines `<path> <sha256 of its bytes>`: an archive's sha256 cannot pin a checkout). `tools/test262.ts fetch` is
   the `g.fetch` `js-test262`; the pin is its own file without imports so the gate's configuration can read it.
@@ -230,8 +231,8 @@ match; `stages --ours` records ours. `bytecode --v8` and `bytecode` side by side
   `"use strict"` prepended, `noStrict` and `raw` as they are, others in sloppy mode (one run, not two: a baseline, not
   a certification); `negative: {phase: parse}` passes when our front end refuses the text with a `SyntaxError`;
   `negative: {phase: runtime}` when the program throws an error of that type; `includes` are the harness files
-  prepended after `assert.js` and `sta.js`. `features` are recorded with each failure, so the failures can be counted
-  by feature.
+  prepended after `assert.js` and `sta.js`. (Counting
+  failures by test262's `features` was planned and not built: the records carry the failure's reason instead.)
 - **Engines:** `ign` (the interpreter, in worker processes, the host's library: this measures the front end), and
   `native` (compiled whole: front end, compiler and runtime). The tests that pass on ign are compiled in batches (each
   test a function of one program, its outcome printed), a failing batch split in halves down to single tests.
@@ -298,15 +299,16 @@ them into `.gate.d/`.
 
 ## 10. What was built
 
-Two more decisions were taken during implementation and belong beside D1–D9:
+Three more decisions were taken during implementation and belong beside D1–D9:
 
 **D10. Natives syntax.** Some corpus programs call V8's runtime directly (`%HaveSameMap(a, b)` in `maps.js`), which is
 not JavaScript and acorn rejects. When a text does not parse, `parseProgram` replaces `%Name(` by a call of `ᐅName(`
 (one UTF-16 unit for one, so every position is kept) and parses again; the generator compiles such a call to
 `CallRuntime`. *Rejected:* a fork of acorn's tokenizer (a dependency patch for one corpus program).
 
-**D11. test262 on native is a sample.** The first full native run compiled 392 tests in 57 CPU-minutes before it was
-stopped: every program carries the runtime, so a compile has a floor of about 20 s. All ~9,600 tests that pass on ign
+**D11. test262 on native is a sample.** The first full native run had executed 392 tests, at 57 worker-minutes, when it
+was looked into and stopped. Part of that was a bug (tests directly in a directory were each their own batch); the rest
+is inherent: every program carries the runtime, so a compile took 20–35 s on the loaded laptop. All ~9,600 tests that pass on ign
 would cost hours of CPU per gate run. Native runs every 8th test by path (deterministic, so the counts are comparable
 between runs) in batches of 40, by kind and strictness. *Rejected:* larger batches (one failing test splits a batch;
 cost grows with batch size) and native only at `pr` (then nothing guards the native count while working).
@@ -350,8 +352,38 @@ flowchart LR
 ```
 
 For `function sum(xs) { let total = 0; for (const x of xs) total += x; return total; }` the generator emits 71
-instructions in 14 registers (V8: 64 in 13); both print node's output. The difference is in register reuse and in
-V8's elision of a few hole checks and moves; equality was never the goal (§4).
+instructions in 14 registers (V8: 64 in 13); both print node's output. Where the seven extra instructions come
+from was not analysed; equality was never the goal (§4).
+
+### 10.3 Interfaces
+
+```ts
+// src/front/generate.ts
+compileSource(text: string, opts?: { script?: boolean }): SourceProgram
+interface SourceProgram { program: Program; refused: { fn: string; error: FrontEndError }[] }
+class FrontEndError extends Error { what: string; /* the construct, and its source position */ }
+parseProgram(text: string, script?: boolean): Node            // acorn's ESTree, with the natives fallback (D10)
+
+// src/front/scopes.ts
+analyze(program: Node): Analysis                              // scopes, functions, references → Variable | null (a global)
+type Location = { kind: 'register'; operand: number } | { kind: 'context'; slot: number }
+
+// src/program.ts: what both front ends produce and everything downstream reads
+interface Program { strict: boolean; root: BytecodeFunction; functions: Map<string, BytecodeFunction>; refused?: Map<string, string> }
+```
+
+`compileSource` has three outcomes, and a caller has to handle each:
+
+- **A text that does not parse** throws acorn's `SyntaxError`. `script: true` makes a top-level `return` one too, as a
+  script requires; by default the program is a function body, as the capture compiles it.
+- **A refused construct in the program's own top-level code** throws a `FrontEndError`: there is nothing to run.
+- **A refused construct in any other function** leaves that function out. It is listed in `refused` and in
+  `program.refused` (by address), and the rest is a normal `Program`. Calling the missing function stops the interpreter
+  with the reason; never calling it has no effect.
+
+The result goes where an imported program goes: `translate(program)`, then `HostRuntime` (ign) or `compileWhole`.
+The engine itself still runs in a node process; what is no longer needed is node 22.23.5 as the *compiler*, and a run
+of the program to find its functions.
 
 ## 11. Results
 
@@ -361,7 +393,8 @@ V8's elision of a few hole checks and moves; equality was never the goal (§4).
 | package ladder (7 rungs: ms … React `renderToString`) | 7 / 7 | 7 / 7 | ladder columns `front`, `front-native` |
 | real programs (Octane ×5, acorn-parse, react-ssr, semver-, picomatch-, cookie-many, startup) | | 11 / 11 | bench-js build `ours-front`, gate `bench-js-programs` |
 | unit tests | 5 / 5 | | `test/front.test.ts` |
-| test262 `language/` | 9,688 / 18,229 (53.1%) | 1,163 / 2,279 (51.0%, sample) | `tools/test262.ts`, gate `test262/js` |
+| test262 `language/`, all | 9,688 / 18,229 (53.1%) | 1,163 / 2,279 (51.0%, sample) | `tools/test262.ts`, gate `test262/js` |
+| test262 `language/`, the tests that execute | **5,416 / 13,957 (38.8%)** | **632 / 1,748 (36.2%, sample)** | §12, `scripts/08-test262-what-passes.py` |
 
 The native corpus failure is `conversions.js` (BigInt: the compiled runtime has none; the listing path does not compile
 it whole either). The real programs compile from source in 13–77 s each (react-ssr 77 s, acorn-parse 70 s).
@@ -372,7 +405,20 @@ it whole either). The real programs compile from source in 13–77 s each (react
 module tests, `flags: [async]` tests and fixtures are skipped (no modules, no event loop). One run per test (sloppy,
 or strict when `onlyStrict`; `raw` as is), not two: a baseline, not a certification.
 
-**Per area, ign:**
+**What the totals count.** A *parse-negative* test asks only that a text be rejected with a `SyntaxError`. All 4,272 of
+them pass on ign, because acorn rejects the text before any code of ours runs. They measure the choice of parser (D1).
+On native the runner records them as passed *without compiling anything*. The measure of the front end and the engine is
+the other tests:
+
+| Engine | Parse-negative | Tests that execute | Total |
+|---|---:|---:|---:|
+| ign | 4,272 / 4,272 | **5,416 / 13,957 (38.8%)** | 9,688 / 18,229 (53.1%) |
+| native (every 8th test) | 531 / 531 (not compiled) | **632 / 1,748 (36.2%)** | 1,163 / 2,279 (51.0%) |
+
+The gate's minimums are the totals, so they guard both. One more limit: a test whose refused function is never called
+runs to its end and passes.
+
+**Per area, ign** (totals, parse-negative tests included; areas such as reserved words are largely those):
 
 | Area | Pass / total | |
 |---|---:|---:|
@@ -411,14 +457,19 @@ or strict when `onlyStrict`; `raw` as is), not two: a baseline, not a certificat
 | refused: mapped arguments | 31 | `CreateMappedArguments` |
 | refused: super, new.target, delete of a global name, `__proto__` in a literal, async | 62 | each its own op |
 | uncaught Test262Error / TypeError / String / ReferenceError | ~280 | real gaps: per-function strictness (34, D7), indirect eval's global declarations, `arguments` details, the rest individually |
+| other parser errors (decorators' `@`, `arguments` in class initializers), or no error where one was expected | 28 | acorn's coverage; individual gaps |
 | RangeError: stack overflow | 30 | `tco-*` tests: proper tail calls (ign recurses on the host stack; V8 does not do them either) |
 
-**Native** (the sample): 1,163 of 2,279. Of the 1,186 sampled tests that pass on ign, all but 23 pass natively: 7 runtime aborts ("a feature this build does not support yet"), 5 `eval is not defined`, 3 typed arrays the runtime lacks (Int8Array, Float32Array, Uint8ClampedArray), 4 Test262Errors, 2 compile failures (`bit_constant has no mid value`, a lowering bug), 2 regular expressions with the `u` flag (`scripts/04-test262-failures.mjs … native`).
+A test is counted under the first thing that stopped it, so a row is an upper bound on what its fix would gain: a test
+refused for a class may fail for another reason once classes compile.
+
+**Native** (the sample). 655 sampled tests execute and pass on ign; natively 632 of them pass and 23 fail: 7 runtime aborts ("a feature this build does not support yet"), 5 `eval is not defined`, 3 typed arrays the runtime lacks (Int8Array, Float32Array, Uint8ClampedArray), 4 Test262Errors, 2 compile failures (`bit_constant has no mid value`, a lowering bug), 2 regular expressions with the `u` flag (`scripts/04-test262-failures.mjs … native`).
 
 **What test262 found** (all fixed before the baseline): accessor pairs erased by ign's
 `DefineAccessorPropertyUnchecked`; destructuring targets evaluated after their values; a compound assignment's base
 checked after its key's conversion, and the key converted twice; `return` at the top of a script accepted; `using`
-compiled as `let`. The corpus, the ladder and the real programs had passed with all five.
+compiled as `let`. The corpus (on ign and native) and the ladder (on ign) had passed with all five present. The real
+programs and the ladder on native were first run after the fixes.
 
 **The harness's own problems.** ign runs a test on the host's own built-ins, so a test that replaces, say,
 `Array.prototype[Symbol.iterator]` breaks every later test in the process and the runner itself. Each worker snapshots
@@ -443,21 +494,28 @@ data exists on the host, so its first run on a host is one whole item.
 **Verdict** (narrowed checkpoint, x86-64, native only; the change reaches no shared compiler code). r4321: 646 of 650
 items passed: test/apps/js (checks-on 578, checks-off 685), ladder/js (front 7, front-native 7), bench-js (ours-front
 17), bench-js-programs (ours-front 11), stress/js-gc 126, front/js (56, 55); the 3 failures were gate-configuration
-slips, fixed in 1ad765f. r4494 on the fixed tree: test/tools/gate 279 and test262/js ign 9,688, native 1,163, the
-laptop's counts exactly.
+slips, fixed in 1ad765f. **r4494 passed** on the fixed tree (8aca466): test/tools/gate 279 and test262/js ign 9,688,
+native 1,163, the laptop's counts exactly.
+
+*Why narrowed.* The change is in apps/js, tools/bench-js and the gate's configuration, and reaches no lowering another app
+shares, so AGENTS.md's final verdict is a checkpoint with only the suites it reaches, not `pr`. r4494 itself ran only the
+two suites r4321 had failed. Between the two trees only `.gate.d/46-js-front-end.ts`, the plan fixture and `ttmp/`
+differ, so r4321's passes hold for the second; after 1ad765f only `ttmp/` changed. No single request passed the whole
+set on one tree. **AArch64 was not run**: AGENTS.md asks for x86-64 and AArch64, and this ticket was told x86-64 only,
+to keep testing minimal. Both new suites also declare arm64, so their expectations there are unconfirmed.
 
 ## 14. Testing cost
 
 | Check | Wall time | Found |
 |---|---|---|
 | corpus on ign | ~3 s per run | the empty-argument-list spread bug (29 failures, one cause), natives syntax, `[...x]` |
-| corpus native | 3 min, once | nothing ign had not |
+| corpus native | 3 min, once on the laptop | nothing ign had not |
 | ladder | 8 s (ign), 3.5 min (native, once) | nothing |
 | test262 subsets, ign | 13–36 s each | five real bugs (§12) |
 | test262 full | 3 min (ign), 10 min (ign + native sample) | the baseline |
 | test262 full native, unsampled | ~25 min, abandoned | that a whole compile has a 20 s floor (D11) |
 | real programs, native | 2.5 min, once | nothing |
-| gate: r4306, r4321, r4494 | ~35 + ~45 + 19 min | three rounds of configuration slips, nothing in the front end |
+| gate: r4306, r4321, r4494 | 35 + 38 + 19 min | undeclared inputs, a test's build list, recorded plans, a fetch GitHub cut off; nothing in the front end |
 
 The corpus on ign is the fast check that catches what breaks everything; test262 on ign is the check that catches the
 subtle bugs; native runs found nothing ign had not. A long run is judged by its throughput after its first minutes.
@@ -483,5 +541,6 @@ subtle bugs; native runs found nothing ign had not. A long run is judged by its 
 - Code: `apps/js/src/front/`, `apps/js/tools/front-check.ts`, `apps/js/tools/test262.ts`, `apps/js/test/front.test.ts`
 - Gate: `.gate.d/46-js-front-end.ts`
 - The baseline as JSON: `sources/test262-baseline-380d42b73e4b.json`
-- Ticket scripts: `scripts/01-front-ladder.ts` (the ladder's front columns alone, cached bundles)
+- Ticket scripts: `scripts/01-front-ladder.ts` (the ladder's front columns alone, cached bundles), `03` (the baseline),
+  `04` (failure reasons), `08` (what the passes are); `scripts/07-gate-checkpoint.sh` has the gate commands
 - PR: https://github.com/go-go-golems/compiler-toolkit/pull/78

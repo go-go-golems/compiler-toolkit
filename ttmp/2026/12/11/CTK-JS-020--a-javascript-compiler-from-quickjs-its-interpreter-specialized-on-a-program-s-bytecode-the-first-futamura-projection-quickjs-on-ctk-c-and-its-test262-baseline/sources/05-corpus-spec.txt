@@ -1,0 +1,150 @@
+pass spec/arrays (38809 ms): 4 of 5 functions specialized (5 with a stub), 5 bound
+pass spec/bailouts (27519 ms): 3 of 3 functions specialized (3 with a stub), 3 bound
+pass spec/bits (41 ms): 4 of 5 functions specialized (5 with a stub), 5 bound
+pass spec/boilerplates (30935 ms): 8 of 9 functions specialized (8 with a stub), 8 bound
+pass spec/closureis (26261 ms): 5 of 7 functions specialized (5 with a stub), 5 bound
+pass spec/closures (23765 ms): 4 of 8 functions specialized (4 with a stub), 4 bound
+pass spec/coercions (26604 ms): 9 of 11 functions specialized (9 with a stub), 9 bound
+pass spec/collections (34271 ms): 13 of 14 functions specialized (13 with a stub), 13 bound
+pass spec/construct (30227 ms): 5 of 6 functions specialized (5 with a stub), 5 bound
+pass spec/conversions (30350 ms): 8 of 12 functions specialized (9 with a stub), 9 bound
+pass spec/counter (27781 ms): 2 of 3 functions specialized (2 with a stub), 2 bound
+pass spec/coverage (28040 ms): 3 of 3 functions specialized (3 with a stub), 3 bound
+pass spec/doubles (42 ms): 12 of 12 functions specialized (12 with a stub), 12 bound
+pass spec/elementkinds (36028 ms): 16 of 18 functions specialized (16 with a stub), 16 bound
+pass spec/exceptions (31130 ms): 3 of 12 functions specialized (3 with a stub), 3 bound
+pass spec/fib (31898 ms): 2 of 2 functions specialized (2 with a stub), 2 bound
+pass spec/fieldreps (37122 ms): 7 of 8 functions specialized (7 with a stub), 7 bound
+pass spec/forin (37494 ms): 1 of 4 functions specialized (1 with a stub), 1 bound
+pass spec/format (24886 ms): 8 of 13 functions specialized (8 with a stub), 8 bound
+pass spec/gcd (24158 ms): 3 of 3 functions specialized (3 with a stub), 3 bound
+pass spec/indexed (29522 ms): 15 of 18 functions specialized (15 with a stub), 15 bound
+pass spec/inspect (23761 ms): 10 of 11 functions specialized (10 with a stub), 10 bound
+pass spec/iterators (24938 ms): 9 of 15 functions specialized (9 with a stub), 9 bound
+pass spec/json (23385 ms): 5 of 6 functions specialized (5 with a stub), 5 bound
+pass spec/literals (23818 ms): 3 of 11 functions specialized (4 with a stub), 4 bound
+pass spec/logic (27053 ms): 10 of 11 functions specialized (11 with a stub), 11 bound
+pass spec/longjumps (34777 ms): 5 of 12 functions specialized (12 with a stub), 12 bound
+pass spec/machine (28620 ms): 5 of 6 functions specialized (6 with a stub), 6 bound
+FAIL spec/maps (25 ms): not built: maps: QuickJS does not compile it: SyntaxError: SyntaxError: unexpected token in expression: '%'
+pass spec/mixed (27234 ms): 12 of 13 functions specialized (13 with a stub), 13 bound
+pass spec/nested (23712 ms): 4 of 4 functions specialized (4 with a stub), 4 bound
+pass spec/nullish (28431 ms): 4 of 5 functions specialized (5 with a stub), 5 bound
+pass spec/numbers (45360 ms): 22 of 26 functions specialized (24 with a stub), 24 bound
+pass spec/numtext (35258 ms): 3 of 4 functions specialized (4 with a stub), 4 bound
+pass spec/objects (28268 ms): 2 of 3 functions specialized (3 with a stub), 3 bound
+pass spec/oddballs (27849 ms): 19 of 20 functions specialized (20 with a stub), 20 bound
+pass spec/order (30402 ms): 16 of 18 functions specialized (16 with a stub), 16 bound
+pass spec/overflow (26564 ms): 9 of 9 functions specialized (9 with a stub), 9 bound
+pass spec/polycalls (52765 ms): 36 of 38 functions specialized (37 with a stub), 37 bound
+pass spec/profiles (29464 ms): 17 of 19 functions specialized (18 with a stub), 18 bound
+pass spec/regexps (27302 ms): 2 of 4 functions specialized (2 with a stub), 2 bound
+pass spec/regexpstrings (27342 ms): 7 of 8 functions specialized (7 with a stub), 7 bound
+pass spec/retype (39306 ms): 9 of 9 functions specialized (9 with a stub), 9 bound
+pass spec/shapes (35674 ms): 7 of 9 functions specialized (7 with a stub), 7 bound
+pass spec/strfast (41153 ms): 18 of 22 functions specialized (18 with a stub), 18 bound
+pass spec/strict (27795 ms): 3 of 7 functions specialized (3 with a stub), 3 bound
+pass spec/strings (35187 ms): 4 of 4 functions specialized (4 with a stub), 4 bound
+pass spec/strmethods (28001 ms): 1 of 3 functions specialized (2 with a stub), 2 bound
+pass spec/sum (22757 ms): 2 of 2 functions specialized (2 with a stub), 2 bound
+pass spec/symbols (23071 ms): 6 of 7 functions specialized (6 with a stub), 6 bound
+pass spec/text (37353 ms): 7 of 7 functions specialized (7 with a stub), 7 bound
+pass spec/throw (25705 ms): 2 of 2 functions specialized (2 with a stub), 2 bound
+pass spec/tofixed (23812 ms): 2 of 4 functions specialized (2 with a stub), 2 bound
+pass spec/trycatch (23854 ms): 4 of 14 functions specialized (4 with a stub), 4 bound
+pass spec/uri (23076 ms): 0 of 1 functions specialized (0 with a stub), 0 bound
+pass spec/virtual (54620 ms): 20 of 22 functions specialized (20 with a stub), 20 bound
+qjs/corpus: 55 of 56 pass
+arrays           4 of 5 <eval>: more than 20000 nodes
+bailouts         3 of 3 
+bits             4 of 5 ops: more than 20000 nodes
+boilerplates     8 of 9 
+closureis        5 of 7 
+closures         4 of 8 
+coercions        9 of 11 
+collections      13 of 14 
+construct        5 of 6 
+conversions      8 of 12 <eval>: more than 20000 nodes
+counter          2 of 3 
+coverage         3 of 3 
+doubles          12 of 12 
+elementkinds     16 of 18 
+exceptions       3 of 12 
+fib              2 of 2 
+fieldreps        7 of 8 
+forin            1 of 4 
+format           8 of 13 
+gcd              3 of 3 
+indexed          15 of 18 
+inspect          10 of 11 
+interp           no build
+iterators        9 of 15 
+json             5 of 6 
+literals         3 of 11 <eval>: more than 20000 nodes
+logic            10 of 11 <eval>: more than 20000 nodes
+longjumps        5 of 12 <eval>: more than 20000 nodes; ifFalse: more than 20000 nodes; ifTrue: more than 20000 nodes; ifUndefined: more than 20000 nodes; ifNotUndefined: more than 20000 nodes; overElse: more than 20000 nodes; optional: more than 20000 nodes
+machine          5 of 6 run: more than 20000 nodes
+maps             no build
+mixed            12 of 13 <eval>: more than 20000 nodes
+nested           4 of 4 
+nullish          4 of 5 <eval>: more than 20000 nodes
+numbers          22 of 26 typed: more than 20000 nodes; generic: more than 20000 nodes
+numtext          3 of 4 <eval>: more than 20000 nodes
+objects          2 of 3 <eval>: more than 20000 nodes
+oddballs         19 of 20 <eval>: more than 20000 nodes
+order            16 of 18 
+overflow         9 of 9 
+polycalls        36 of 38 <eval>: more than 20000 nodes
+profiles         17 of 19 <eval>: more than 20000 nodes
+regexps          2 of 4 
+regexpstrings    7 of 8 
+retype           9 of 9 
+shapes           7 of 9 
+strfast          18 of 22 
+strict           3 of 7 
+strings          4 of 4 
+strmethods       1 of 3 each: more than 20000 nodes
+sum              2 of 2 
+symbols          6 of 7 
+text             7 of 7 
+throw            2 of 2 
+tofixed          2 of 4 
+trycatch         4 of 14 
+uri              0 of 1 
+virtual          20 of 22 
+{'programs': 55, 'functions': 532, 'specialized': 420, 'no build': 2}
+23 more than 20000 nodes
+22 a closure captures one of its locals
+10 opcodes outside the subset: catch, nip_catch
+6 opcodes outside the subset: catch
+6 opcodes outside the subset: catch, gosub, ret
+4 opcodes outside the subset: for_in_next, for_in_start
+3 opcodes outside the subset: define_method
+3 opcodes outside the subset: copy_data_properties
+3 opcodes outside the subset: special_object
+2 opcodes outside the subset: append, apply
+2 opcodes outside the subset: catch, gosub, nip_catch, ret
+2 opcodes outside the subset: catch, gosub
+2 opcodes outside the subset: append
+2 opcodes outside the subset: regexp
+2 opcodes outside the subset: rest
+1 opcodes outside the subset: append, catch, define_method, for_of_next, for_of_start, iterator_close, regexp, set_name
+1 opcodes outside the subset: define_array_el, to_propkey
+1 opcodes outside the subset: define_array_el, set_name_computed, to_propkey
+1 opcodes outside the subset: define_array_el, set_proto, to_propkey
+1 opcodes outside the subset: append, for_in_next, for_in_start, for_of_next, for_of_start, iterator_close
+1 opcodes outside the subset: define_method, set_name
+1 opcodes outside the subset: define_method, for_of_next, for_of_start, iterator_close, regexp, set_proto
+1 opcodes outside the subset: append, apply, catch, for_of_next, for_of_start, iterator_close
+1 opcodes outside the subset: append, special_object
+1 opcodes outside the subset: catch, define_array_el, for_of_next, for_of_start, iterator_close, to_propkey
+1 opcodes outside the subset: append, define_array_el
+1 opcodes outside the subset: catch, define_method, for_of_next, for_of_start, iterator_close
+1 opcodes outside the subset: copy_data_properties, define_array_el, define_method, for_in_next, for_in_start, to_object, to_propkey
+1 opcodes outside the subset: catch, regexp
+1 opcodes outside the subset: append, catch, define_method_computed, regexp
+1 opcodes outside the subset: catch, define_method, set_name
+1 opcodes outside the subset: define_method, for_of_next, for_of_start, iterator_close, set_name
+1 opcodes outside the subset: catch, copy_data_properties, set_name
+1 opcodes outside the subset: set_name
+1 opcodes outside the subset: catch, for_of_next, for_of_start, iterator_close

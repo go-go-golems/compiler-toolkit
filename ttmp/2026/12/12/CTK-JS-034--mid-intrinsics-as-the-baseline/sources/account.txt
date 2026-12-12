@@ -1,0 +1,49 @@
+react-ssr6 475000948 2896880
+enumeration 99207520
+pushStartGenericElement#direct	ForInEnumerate	8730	53033862
+ForInEnumerate	OwnPropertyKeys	36792	42878020
+ForInEnumerate	AddElement	65628	41272950
+AllocateRawSlow	CollectGarbage	6	37288323
+exports.createElement#call	ForInEnumerate	7254	35231038
+OwnPropertyKeys	SortedDictionaryEntries	18396	13668228
+pushStartInstance#direct	ForInEnumerate	1200	5877600
+pushStyleAttribute#direct	ForInEnumerate	1200	5023200
+pushStartSingletonElement#direct	ForInEnumerate	12	41820
+ObjectGetOwnPropertyNames	OwnPropertyKeys	5	4160
+ObjectAssign	OwnPropertyKeys	1	1324
+self	OwnPropertyKeys	6380082
+self	SSREnumerate	0
+self	ForInEnumerate	5095656
+self	CollectGarbage	2497354
+self	AddElement	13773452
+self	SortedDictionaryEntries	13116348
+intrinsic 432446273 2896952
+enumeration 57337255
+SSREnumerate	OwnPropertyKeys	36792	55865575
+AllocateRawSlow	CollectGarbage	5	31018080
+pushStartGenericElement#direct	SSREnumerate	8730	30585140
+exports.createElement#call	SSREnumerate	7254	15029508
+OwnPropertyKeys	SortedDictionaryEntries	18396	13668228
+pushStyleAttribute#direct	SSREnumerate	1200	8967083
+pushStartInstance#direct	SSREnumerate	1200	2732400
+pushStartSingletonElement#direct	SSREnumerate	12	23124
+ObjectGetOwnPropertyNames	OwnPropertyKeys	5	4160
+ObjectAssign	OwnPropertyKeys	1	1324
+self	OwnPropertyKeys	6741036
+self	SSREnumerate	1471680
+self	ForInEnumerate	0
+self	CollectGarbage	2075605
+self	AddElement	8664404
+self	SortedDictionaryEntries	13116348
+policy	calls	unique	Ir	bytes	output	assembly sha256
+intrinsic	34	21	432446273	2896952	51078 891038458	3dc8e08d6a9617a24167d9b126418a0e881d2655f7151c1438e737302cd38b12
+tjs	34	21	432446269	2896952	51078 891038458	3dc8e08d6a9617a24167d9b126418a0e881d2655f7151c1438e737302cd38b12
+separate	34	21	432446283	2896952	51078 891038458	3dc8e08d6a9617a24167d9b126418a0e881d2655f7151c1438e737302cd38b12
+extended	34	21	432448682	2896952	51078 891038458	9c0b2492c4fc76d51bce98d163543c00118cc4f87ba038f61ca5d11d0b583903
+self-delta	0x000000000025e350	0	12	12
+self-delta	0x000000000025e370	12	0	-12
+self-delta	0x000000000516d370	0	4	4
+self-delta	0x000000000516d390	4	0	-4
+self-delta	_dl_new_object	958	954	-4
+self-delta	pushStyleAttribute#direct	1800367	1802766	2399
+self-delta	strcspn	247	261	14

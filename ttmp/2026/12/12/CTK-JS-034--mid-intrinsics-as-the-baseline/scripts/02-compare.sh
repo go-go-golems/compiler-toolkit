@@ -16,7 +16,7 @@ for variant in "$@"; do
   cat "$b.actual"
   stat -c %s "$b.so"
   sha256sum "$b.so"
-  if [ "$variant" != intrinsic ] && cmp -s "$w/intrinsic.so" "$b.so"; then continue; fi
+  if [ "$variant" != intrinsic ] && cmp -s "$w/intrinsic.s" "$b.s"; then continue; fi
   valgrind --tool=callgrind --callgrind-out-file="$b.cg" "$w/native/ctkc-wasi" "$b.so" program >"$b.instrumented"
   diff "$b.actual" "$b.instrumented"
   python3 - "$p" "$b" <<'PY'

@@ -23,7 +23,7 @@ test('SSR enumeration preserves order, shadowing, mutation and getter effects', 
     for (var name in d) { console.log(name); delete d.second; }
   `;
   const { program } = compileSource(source);
-  for (const ssrEnumeration of ['intrinsic', undefined] as const) {
+  for (const ssrEnumeration of ['intrinsic', 'tjs', 'separate', 'extended', undefined] as const) {
     const p = compileWhole(translate(program).module, { ssrEnumeration });
     assert.deepEqual([...p.rejected], []);
     assert.equal(p.names.includes('SSREnumerate'), !!ssrEnumeration);

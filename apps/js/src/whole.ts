@@ -40,6 +40,9 @@ import { Layout, expectedProperties } from './layout.ts';
 import type { Place } from './layout.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing, widenInt32 } from './narrow.ts';
+import { selectTjsEnumeration } from './ssr-tjs.ts';
+import { selectSsrEnumeration } from './ssr-ir.ts';
+import { createEnumerationModule, selectExtendedEnumeration } from './ssr-mid.ts';
 import { selectIntrinsicEnumeration } from './ssr-intrinsic.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
@@ -1232,7 +1235,7 @@ export type ForcedBailouts = 'all' | { seed: number };
 
 export interface WholeOptions {
   /** CTK-JS-030 experiments. Absent by default. */
-  ssrEnumeration?: 'intrinsic';
+  ssrEnumeration?: 'intrinsic' | 'tjs' | 'separate' | 'extended';
   /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
   gc?: GcOptions;
   /** a training run's profile (speculateWhole) */
@@ -1299,7 +1302,10 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
-  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
+  if (opts.ssrEnumeration === 'tjs') selectTjsEnumeration(tjs);
+  if (opts.ssrEnumeration === 'separate') selectSsrEnumeration(tjs);
+  const extended = opts.ssrEnumeration === 'extended' ? createEnumerationModule() : undefined;
+  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 }, extended);
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
@@ -1401,6 +1407,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
     fn.orderBlocks(rpo);
   }
+  if (extended) selectExtendedEnumeration(ir, program);
   if (opts.ssrEnumeration === 'intrinsic') selectIntrinsicEnumeration(ir, program);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
   keepRoots(ir, m);
@@ -1761,6 +1768,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         rt.bind(convert);
         rt.goto(done, builtin('ConvertReceiver', x));
         r = rt.bind(done)[0];
+      } else if (k === 'ssr_enumerate') {
+        r = builtin('SSREnumerate', of(v.args[0] as V));
       } else if (k === 'runtime_call') {
         const name = v.attrs.builtin as string;
         if (m.sig(name).results[0] !== m.tagged) throw new Error(`${f.name}: runtime_call ${name} does not give a tagged value`);

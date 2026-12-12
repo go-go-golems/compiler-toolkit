@@ -1,0 +1,7 @@
+total	432446269
+SSREnumerate	OwnPropertyKeys	36792	55865575
+pushStartGenericElement#direct	SSREnumerate	8730	30585140
+exports.createElement#call	SSREnumerate	7254	15029508
+pushStyleAttribute#direct	SSREnumerate	1200	8967083
+pushStartInstance#direct	SSREnumerate	1200	2732400
+pushStartSingletonElement#direct	SSREnumerate	12	23124

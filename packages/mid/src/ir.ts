@@ -551,7 +551,7 @@ const resultType = (v: AnyValue): IrType => {
 };
 
 /** mid: the IR, its ops, and their evals */
-export const Mid = tk
+const defineMid = () => tk
   .ir('mid')
   .use(tk.frag.edges, typeMember, numeric, memory, tables, simd, pointers)
   .op('i32.const', { attrs: { value: 'i32' }, type: 'i32', eval: (_, { value }) => value })
@@ -757,22 +757,29 @@ export const Mid = tk
   .extend('param', { type: (v: AnyValue) => v.fn.meta.params[v.attrs.index] })
   .extend('arg', { type: (v: AnyValue) => ARG_TYPE.get(v) });
 
-// Poison (facts.ts) for every op: an op without an effect propagates it, an op with one throws UBError on it, and so
-// does a terminator on its own operands (a branch condition, a switch value, a returned value). Edge arguments pass
-// through: they are block parameters' operands, phis.
-for (const [name, op] of Mid.ops) {
-  const spec = op.spec as { eval?: any; control?: any; effect?: unknown; terminator?: boolean };
-  if (spec.terminator && spec.control) {
-    const c = spec.control;
-    Mid.extend(name as any, {
-      control: (own: unknown[], targets: unknown, ctx: unknown, v: unknown) => {
-        for (let i = 0; i < own.length; i++) if (own[i] === POISON) ub(`${name}: operand ${i} is poison`);
-        return c(own, targets, ctx, v);
-      },
-    });
-  } else if (spec.eval && name !== 'select') Mid.extend(name as any, { eval: spec.effect ? strict(name, spec.eval) : propagating(spec.eval) });
+/** A complete, independent definition for front ends that add project-local ops. Lower them before
+ * handing a module to consumers of ordinary Mid. Added ops supply their own poison handling. */
+export function createMid() {
+  const ir = defineMid();
+  // Poison (facts.ts) for every op: an op without an effect propagates it, an op with one throws UBError on it, and so
+  // does a terminator on its own operands (a branch condition, a switch value, a returned value). Edge arguments pass
+  // through: they are block parameters' operands, phis.
+  for (const [name, op] of ir.ops) {
+    const spec = op.spec as { eval?: any; control?: any; effect?: unknown; terminator?: boolean };
+    if (spec.terminator && spec.control) {
+      const c = spec.control;
+      ir.extend(name as any, {
+        control: (own: unknown[], targets: unknown, ctx: unknown, v: unknown) => {
+          for (let i = 0; i < own.length; i++) if (own[i] === POISON) ub(`${name}: operand ${i} is poison`);
+          return c(own, targets, ctx, v);
+        },
+      });
+    } else if (spec.eval && name !== 'select') ir.extend(name as any, { eval: spec.effect ? strict(name, spec.eval) : propagating(spec.eval) });
+  }
+  return ir;
 }
 
+export const Mid = createMid();
 export type MidIR = typeof Mid;
 export type MidValue = ValueOf<MidIR>;
 

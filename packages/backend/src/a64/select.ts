@@ -18,7 +18,6 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import {
-  Mid,
   ARG_TYPE,
   CONVERSIONS,
   F32_BIN,
@@ -182,10 +181,10 @@ function product(wv: V, lv: V, w: number): [V, V] | null {
 const TBZ_LIMIT = 2000;
 
 /** the selection, for one module */
-export function makeSelect(ctx: SelectContext) {
+export function makeSelect(ctx: SelectContext, source: MidIR) {
   const { meta, layout } = ctx;
   const fold = ctx.fold !== false;
-  const L = tk.lower(Mid, A64, 'select-a64') as any;
+  const L = tk.lower(source, A64, 'select-a64') as any;
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {

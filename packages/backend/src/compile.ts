@@ -121,7 +121,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   }
   const lay = layout(m);
   const a64 = opts.target === 'a64';
-  const sel = (a64 ? makeSelectA64 : makeSelect)({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
+  const sel = (a64 ? makeSelectA64 : makeSelect)({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false }, ir.ir);
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');

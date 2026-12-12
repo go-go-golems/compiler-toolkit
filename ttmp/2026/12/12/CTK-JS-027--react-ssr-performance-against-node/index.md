@@ -20,6 +20,8 @@ WhenToUse: ""
 
 ## Start here
 
+[Native profiles and compiler decisions](design-doc/02-from-native-hotspots-to-compiler-decisions.md) · [Interactive hotspot breakdown](sources/hotspots.html)
+
 [Read the implementation guide](design-doc/01-why-react-ssr-costs-more-than-node-and-how-to-improve-it.md) for the Node comparison, two annotated compiler graphs and a measured first patch. The isolated final-holder filter reduced six-render instruction count by 20.94%. The production compiler is unchanged.
 
 - [Graph dependencies](sources/graphs.txt) and [one-render exits](sources/exits.txt)

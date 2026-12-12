@@ -19,3 +19,7 @@ Completed intern guide with the terminal-holder proof, API map, tests and reprod
 ## 2026-12-12
 
 Implemented the final-holder filter in ForInEnumerate and checked the extended forin fixture against Node.
+
+## 2026-12-12
+
+Added native cycle samples, caller costs, a controlled equality experiment and a trace-repl attribution design.

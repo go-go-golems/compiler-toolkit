@@ -315,3 +315,55 @@ Review sources/switch.txt with sources/getChildFormatContext.json and sources/ho
 ### Technical details
 
 perf sampled user cycles on the workstation. The previous process medians came from uu. No new timing request.
+
+## Step 9 — Compare execution costs with optimization opportunities
+
+I added the second report and an offline HTML view. The evidence commit is fe732df. The HTML separates measured cycle shares from caller costs and controlled deltas.
+
+### Prompt Context
+
+**User prompts** See Step 8.
+
+**Assistant interpretation** Evaluate how trace-repl could connect execution and compiler decisions.
+
+**Inferred user intent** Distinguish dispersed source costs from repeated optimization opportunities.
+
+### What I did
+
+Extended script 16 to render the saved counts as expandable tables and bars. Linked the view from index.md and design-doc/02. Documented the site join, its limits and a proposed first acceptance case.
+
+### Why
+
+A flat sample cannot recover a caller stack. Explicit measured edges answer the caller question for instructions while preserving the integrity of the cycle profile.
+
+### What worked
+
+Running `python3 "$A/16-hotspots.py"` regenerated the text evidence without differences. A local check found all report links, 28 balanced details elements and the retryNode increase of 726,468 Ir. `docmgr doctor --ticket CTK-JS-027 --stale-after 30` passed.
+
+### What didn't work
+
+No further collection attempted. No browser rendering check.
+
+### What I learned
+
+Four callers make up 91.22% of the strict comparison budget. Four non-nested runtime entry points cover 46.36% of total instructions.
+
+### What was tricky to build
+
+Use the sample period as the cycle weight and keep descendant costs out of the self ranking. The HTML explicitly labels the metric and denominator in each panel.
+
+### What warrants a second pair of eyes
+
+Check the manual site correspondence in the second report. An automated join would require a code range map from the same build.
+
+### What should be done in the future
+
+Start with the two switch arms as a small validation case before expanding trace-repl.
+
+### Code review instructions
+
+Open sources/hotspots.html locally and expand GenericStrictEqual and retryNode. Compare the deltas with sources/hotspots.tsv.
+
+### Technical details
+
+The HTML uses native details elements and embeds its counts. The trace-repl changes are a proposal only.

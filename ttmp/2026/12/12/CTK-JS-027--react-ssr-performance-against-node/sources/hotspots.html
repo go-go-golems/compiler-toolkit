@@ -1,0 +1,198 @@
+<!doctype html><html lang=en><meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>React SSR · Where the work goes</title>
+<style>
+body{font:16px/1.5 system-ui;color:#163342;background:#f4f6f5;max-width:920px;margin:4vw auto;padding:0 18px}
+h1,h2{line-height:1.1;letter-spacing:-.03em}h2{margin-top:2em}
+details{background:white;border-bottom:1px solid #cad8da;padding:10px}
+summary{cursor:pointer;font-weight:bold}small{color:#48636a}
+.bar{height:13px;background:#117c79;border-radius:2px;margin:4px 0}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+b{color:#aa4217}p{max-width:76ch}a{color:#086158}section{padding:10px;background:white}
+</style><body><small>CTK-JS-027 &nbsp; / &nbsp; React SSR &nbsp; / &nbsp; x86-64</small>
+<h1>Where the work goes</h1>
+<p>Expand a runtime operation to see its immediate callers. The charts use different units. No sampled cycles are assigned to callers.</p>
+<h2>01 &nbsp; Native CPU hotspots</h2>
+<p>200 renders · 1,497 user-cycle samples · self share weighted by sample period. Bar lengths relative to the largest symbol.</p><section>
+<div class=row><span>GenericStrictEqual</span><span>13.79%</span></div><div class=bar style="width:100.000%"></div>
+<div class=row><span>retryNode#direct</span><span>4.10%</span></div><div class=bar style="width:29.698%"></div>
+<div class=row><span>GetProperty</span><span>3.62%</span></div><div class=bar style="width:26.271%"></div>
+<div class=row><span>RegExpMatchAt</span><span>3.05%</span></div><div class=bar style="width:22.118%"></div>
+<div class=row><span>renderElement#direct</span><span>3.01%</span></div><div class=bar style="width:21.797%"></div>
+<div class=row><span>SortedDictionaryEntries</span><span>2.93%</span></div><div class=bar style="width:21.229%"></div>
+<div class=row><span>flushSubtree#direct</span><span>2.89%</span></div><div class=bar style="width:20.935%"></div>
+<div class=row><span>FastElementStore</span><span>2.76%</span></div><div class=bar style="width:20.008%"></div>
+<div class=row><span>GrowFastElements</span><span>2.55%</span></div><div class=bar style="width:18.502%"></div>
+<div class=row><span>__memset_evex_unaligned_erms</span><span>2.55%</span></div><div class=bar style="width:18.477%"></div>
+</section><details><summary>Remaining symbols</summary>
+<div class=row><span>CallFunction</span><span>2.54%</span></div><div class=bar style="width:18.440%"></div>
+<div class=row><span>renderNode#direct</span><span>2.35%</span></div><div class=bar style="width:17.038%"></div>
+<div class=row><span>AddElement</span><span>2.12%</span></div><div class=bar style="width:15.385%"></div>
+<div class=row><span>exports.createElement#call</span><span>2.09%</span></div><div class=bar style="width:15.135%"></div>
+<div class=row><span>EvacuateSlot</span><span>2.07%</span></div><div class=bar style="width:14.994%"></div>
+<div class=row><span>StringHashField</span><span>1.91%</span></div><div class=bar style="width:13.853%"></div>
+<div class=row><span>SetInheritedElement</span><span>1.88%</span></div><div class=bar style="width:13.636%"></div>
+<div class=row><span>StringEqual</span><span>1.82%</span></div><div class=bar style="width:13.188%"></div>
+<div class=row><span>OwnPropertyKeys</span><span>1.82%</span></div><div class=bar style="width:13.170%"></div>
+<div class=row><span>renderWithHooks#direct</span><span>1.48%</span></div><div class=bar style="width:10.702%"></div>
+<div class=row><span>DictionaryFind</span><span>1.47%</span></div><div class=bar style="width:10.684%"></div>
+<div class=row><span>IndexOfKey</span><span>1.35%</span></div><div class=bar style="width:9.759%"></div>
+<div class=row><span>FindTransition</span><span>1.27%</span></div><div class=bar style="width:9.236%"></div>
+<div class=row><span>ForInEnumerate</span><span>1.25%</span></div><div class=bar style="width:9.094%"></div>
+<div class=row><span>SetElement</span><span>1.21%</span></div><div class=bar style="width:8.778%"></div>
+<div class=row><span>TypeofKind</span><span>1.20%</span></div><div class=bar style="width:8.708%"></div>
+<div class=row><span>AllocateJSArray</span><span>1.20%</span></div><div class=bar style="width:8.706%"></div>
+<div class=row><span>GetElement</span><span>1.15%</span></div><div class=bar style="width:8.318%"></div>
+<div class=row><span>pushStartGenericElement#direct</span><span>1.13%</span></div><div class=bar style="width:8.159%"></div>
+<div class=row><span>DefineDataElement</span><span>1.08%</span></div><div class=bar style="width:7.838%"></div>
+<div class=row><span>PropertyValue</span><span>0.95%</span></div><div class=bar style="width:6.870%"></div>
+<div class=row><span>renderNodeDestructive#direct</span><span>0.94%</span></div><div class=bar style="width:6.832%"></div>
+<div class=row><span>TableFindEntry</span><span>0.87%</span></div><div class=bar style="width:6.344%"></div>
+<div class=row><span>AddDataProperty</span><span>0.87%</span></div><div class=bar style="width:6.281%"></div>
+<div class=row><span>pushStartInstance#direct</span><span>0.81%</span></div><div class=bar style="width:5.873%"></div>
+<div class=row><span>pushAttribute#direct</span><span>0.81%</span></div><div class=bar style="width:5.853%"></div>
+<div class=row><span>UpdateLoadIC</span><span>0.81%</span></div><div class=bar style="width:5.851%"></div>
+<div class=row><span>HasProperty</span><span>0.73%</span></div><div class=bar style="width:5.327%"></div>
+<div class=row><span>CollectGarbage</span><span>0.73%</span></div><div class=bar style="width:5.263%"></div>
+<div class=row><span>ArrayPrototypePush</span><span>0.68%</span></div><div class=bar style="width:4.900%"></div>
+<div class=row><span>ctkw_memory_fill</span><span>0.67%</span></div><div class=bar style="width:4.891%"></div>
+<div class=row><span>JSGetKeyed</span><span>0.67%</span></div><div class=bar style="width:4.859%"></div>
+<div class=row><span>OwnPropertyAttributes</span><span>0.67%</span></div><div class=bar style="width:4.837%"></div>
+<div class=row><span>AllocateWords</span><span>0.61%</span></div><div class=bar style="width:4.402%"></div>
+<div class=row><span>HasOwnProperty</span><span>0.61%</span></div><div class=bar style="width:4.394%"></div>
+<div class=row><span>pushTextInstance#direct</span><span>0.60%</span></div><div class=bar style="width:4.376%"></div>
+<div class=row><span>renderChildrenArray#direct</span><span>0.54%</span></div><div class=bar style="width:3.927%"></div>
+<div class=row><span>getChildFormatContext#direct</span><span>0.54%</span></div><div class=bar style="width:3.889%"></div>
+<div class=row><span>Internalize</span><span>0.54%</span></div><div class=bar style="width:3.882%"></div>
+<div class=row><span>pushTreeContext#direct</span><span>0.53%</span></div><div class=bar style="width:3.876%"></div>
+<div class=row><span>ObjectPrototypeHasOwnProperty</span><span>0.47%</span></div><div class=bar style="width:3.425%"></div>
+<div class=row><span>escapeTextForBrowser#direct</span><span>0.47%</span></div><div class=bar style="width:3.413%"></div>
+<div class=row><span>pushStyleAttribute#direct</span><span>0.47%</span></div><div class=bar style="width:3.403%"></div>
+<div class=row><span>ToName</span><span>0.47%</span></div><div class=bar style="width:3.400%"></div>
+<div class=row><span>ToBoolean</span><span>0.47%</span></div><div class=bar style="width:3.390%"></div>
+<div class=row><span>SubString</span><span>0.46%</span></div><div class=bar style="width:3.367%"></div>
+<div class=row><span>endChunkForTag#direct</span><span>0.40%</span></div><div class=bar style="width:2.917%"></div>
+<div class=row><span>EvacuateImageSlot</span><span>0.34%</span></div><div class=bar style="width:2.448%"></div>
+<div class=row><span>StringPrototypeIndexOfDirect</span><span>0.34%</span></div><div class=bar style="width:2.446%"></div>
+<div class=row><span>JSDefineOwnKeyed</span><span>0.34%</span></div><div class=bar style="width:2.438%"></div>
+<div class=row><span>SetProperty</span><span>0.34%</span></div><div class=bar style="width:2.437%"></div>
+<div class=row><span>GenericLessThan</span><span>0.27%</span></div><div class=bar style="width:1.969%"></div>
+<div class=row><span>LoadField</span><span>0.27%</span></div><div class=bar style="width:1.957%"></div>
+<div class=row><span>Float64ToFixed</span><span>0.27%</span></div><div class=bar style="width:1.955%"></div>
+<div class=row><span>CreateUnmappedArguments</span><span>0.27%</span></div><div class=bar style="width:1.950%"></div>
+<div class=row><span>JSStoreLiteralElement</span><span>0.27%</span></div><div class=bar style="width:1.950%"></div>
+<div class=row><span>RegExpExecRaw</span><span>0.27%</span></div><div class=bar style="width:1.946%"></div>
+<div class=row><span>StoreContextSlot</span><span>0.27%</span></div><div class=bar style="width:1.936%"></div>
+<div class=row><span>__memmove_evex_unaligned_erms</span><span>0.26%</span></div><div class=bar style="width:1.914%"></div>
+<div class=row><span>DecimalShift</span><span>0.25%</span></div><div class=bar style="width:1.809%"></div>
+<div class=row><span>finishFunctionComponent#direct</span><span>0.21%</span></div><div class=bar style="width:1.488%"></div>
+<div class=row><span>StoreFieldWord</span><span>0.20%</span></div><div class=bar style="width:1.482%"></div>
+<div class=row><span>ctkw_memory_fill@plt</span><span>0.20%</span></div><div class=bar style="width:1.470%"></div>
+<div class=row><span>GenericAdd</span><span>0.20%</span></div><div class=bar style="width:1.466%"></div>
+<div class=row><span>MapWithElementsKind</span><span>0.20%</span></div><div class=bar style="width:1.457%"></div>
+<div class=row><span>NumberPrototypeToFixed</span><span>0.20%</span></div><div class=bar style="width:1.456%"></div>
+<div class=row><span>MapPrototypeGet</span><span>0.20%</span></div><div class=bar style="width:1.451%"></div>
+<div class=row><span>RegExpPrototypeExec</span><span>0.20%</span></div><div class=bar style="width:1.450%"></div>
+<div class=row><span>LoadICMiss</span><span>0.20%</span></div><div class=bar style="width:1.446%"></div>
+<div class=row><span>FunctionContext</span><span>0.20%</span></div><div class=bar style="width:1.443%"></div>
+<div class=row><span>f0#osr1#direct</span><span>0.15%</span></div><div class=bar style="width:1.117%"></div>
+<div class=row><span>ReactElement#direct</span><span>0.14%</span></div><div class=bar style="width:0.992%"></div>
+<div class=row><span>pushInnerHTML#direct</span><span>0.14%</span></div><div class=bar style="width:0.990%"></div>
+<div class=row><span>resetHooksState#direct</span><span>0.14%</span></div><div class=bar style="width:0.990%"></div>
+<div class=row><span>RegExpBuiltinExec</span><span>0.14%</span></div><div class=bar style="width:0.982%"></div>
+<div class=row><span>FunctionPrototypeCall</span><span>0.14%</span></div><div class=bar style="width:0.981%"></div>
+<div class=row><span>DefineDataProperty</span><span>0.13%</span></div><div class=bar style="width:0.978%"></div>
+<div class=row><span>ArraySetLength</span><span>0.13%</span></div><div class=bar style="width:0.977%"></div>
+<div class=row><span>Flatten</span><span>0.13%</span></div><div class=bar style="width:0.977%"></div>
+<div class=row><span>ToObject</span><span>0.13%</span></div><div class=bar style="width:0.976%"></div>
+<div class=row><span>HasOwnElement</span><span>0.13%</span></div><div class=bar style="width:0.975%"></div>
+<div class=row><span>ForInNext</span><span>0.13%</span></div><div class=bar style="width:0.975%"></div>
+<div class=row><span>ArrayConstructor</span><span>0.13%</span></div><div class=bar style="width:0.974%"></div>
+<div class=row><span>HasElement</span><span>0.13%</span></div><div class=bar style="width:0.972%"></div>
+<div class=row><span>MathClz32</span><span>0.13%</span></div><div class=bar style="width:0.940%"></div>
+<div class=row><span>StringAdd</span><span>0.07%</span></div><div class=bar style="width:0.500%"></div>
+<div class=row><span>ArrayIsArray</span><span>0.07%</span></div><div class=bar style="width:0.500%"></div>
+<div class=row><span>getComponentNameFromType#direct</span><span>0.07%</span></div><div class=bar style="width:0.490%"></div>
+<div class=row><span>Int32ToString</span><span>0.07%</span></div><div class=bar style="width:0.490%"></div>
+<div class=row><span>createRenderState#direct</span><span>0.07%</span></div><div class=bar style="width:0.488%"></div>
+<div class=row><span>AllocateJSObjectFromMap</span><span>0.07%</span></div><div class=bar style="width:0.488%"></div>
+<div class=row><span>ctkw_memory_copy@plt</span><span>0.07%</span></div><div class=bar style="width:0.487%"></div>
+<div class=row><span>OwnRawValue</span><span>0.07%</span></div><div class=bar style="width:0.487%"></div>
+<div class=row><span>push#direct</span><span>0.07%</span></div><div class=bar style="width:0.486%"></div>
+<div class=row><span>ctkw_memory_copy</span><span>0.07%</span></div><div class=bar style="width:0.486%"></div>
+<div class=row><span>JSAllocateObjectLiteral</span><span>0.07%</span></div><div class=bar style="width:0.484%"></div>
+<div class=row><span>WriteToFlat</span><span>0.07%</span></div><div class=bar style="width:0.483%"></div>
+<div class=row><span>memset@plt</span><span>0.07%</span></div><div class=bar style="width:0.482%"></div>
+<div class=row><span>NativeAccessorGet</span><span>0.07%</span></div><div class=bar style="width:0.481%"></div>
+<div class=row><span>FunctionPrototypeGet</span><span>0.07%</span></div><div class=bar style="width:0.480%"></div>
+<div class=row><span>CollectionHash</span><span>0.07%</span></div><div class=bar style="width:0.471%"></div>
+<div class=row><span>[unknown]</span><span>0.06%</span></div><div class=bar style="width:0.447%"></div>
+<div class=row><span>ClearDoubleICEntries</span><span>0.03%</span></div><div class=bar style="width:0.185%"></div>
+<div class=row><span>CloseRangesUnderCase</span><span>0.01%</span></div><div class=bar style="width:0.087%"></div>
+<div class=row><span>__memcmp_evex_movbe</span><span>0.01%</span></div><div class=bar style="width:0.059%"></div>
+</details><h2>02 &nbsp; Which operations repeat?</h2>
+<p>Six renders · Callgrind · inclusive instructions as a fraction of the whole run. These four paths never nest in this capture. Child bars show the share within each path.</p>
+<details><summary>ForInEnumerate · 18.23% of run</summary>
+<div class=row><span>pushStartGenericElement#direct</span><span>8,730 calls · 53.030 M</span></div><div class=bar style="width:53.456%"></div>
+<div class=row><span>exports.createElement#call</span><span>7,254 calls · 35.230 M</span></div><div class=bar style="width:35.513%"></div>
+<div class=row><span>pushStartInstance#direct</span><span>1,200 calls · 5.878 M</span></div><div class=bar style="width:5.925%"></div>
+<div class=row><span>pushStyleAttribute#direct</span><span>1,200 calls · 5.023 M</span></div><div class=bar style="width:5.064%"></div>
+<div class=row><span>pushStartSingletonElement#direct</span><span>12 calls · 0.042 M</span></div><div class=bar style="width:0.042%"></div>
+</details>
+<details open><summary>GenericStrictEqual · 17.06% of run</summary>
+<div class=row><span>pushStartInstance#direct</span><span>364,698 calls · 33.477 M</span></div><div class=bar style="width:36.055%"></div>
+<div class=row><span>renderElement#direct</span><span>225,924 calls · 19.637 M</span></div><div class=bar style="width:21.149%"></div>
+<div class=row><span>pushAttribute#direct</span><span>205,212 calls · 19.015 M</span></div><div class=bar style="width:20.479%"></div>
+<div class=row><span>getChildFormatContext#direct</span><span>136,668 calls · 12.569 M</span></div><div class=bar style="width:13.537%"></div>
+<div class=row><span>exports.createElement#call</span><span>37,308 calls · 3.388 M</span></div><div class=bar style="width:3.648%"></div>
+<div class=row><span>pushStartGenericElement#direct</span><span>18,354 calls · 1.618 M</span></div><div class=bar style="width:1.742%"></div>
+<div class=row><span>retryNode#direct</span><span>33,150 calls · 1.409 M</span></div><div class=bar style="width:1.518%"></div>
+<div class=row><span>renderNodeDestructive#direct</span><span>13,560 calls · 0.773 M</span></div><div class=bar style="width:0.832%"></div>
+<div class=row><span>pushTextInstance#direct</span><span>3,600 calls · 0.328 M</span></div><div class=bar style="width:0.353%"></div>
+<div class=row><span>pushStyleAttribute#direct</span><span>6,000 calls · 0.246 M</span></div><div class=bar style="width:0.265%"></div>
+<div class=row><span>getComponentNameFromType#direct</span><span>3,606 calls · 0.206 M</span></div><div class=bar style="width:0.221%"></div>
+<div class=row><span>finishFunctionComponent#direct</span><span>2,412 calls · 0.137 M</span></div><div class=bar style="width:0.148%"></div>
+<div class=row><span>renderChildrenArray#direct</span><span>2,430 calls · 0.044 M</span></div><div class=bar style="width:0.047%"></div>
+<div class=row><span>pushStartSingletonElement#direct</span><span>12 calls · 0.001 M</span></div><div class=bar style="width:0.001%"></div>
+<div class=row><span>performWork#direct</span><span>36 calls · 0.001 M</span></div><div class=bar style="width:0.001%"></div>
+<div class=row><span>flushCompletedQueues#direct</span><span>42 calls · 0.001 M</span></div><div class=bar style="width:0.001%"></div>
+<div class=row><span>pushComponentStack#direct</span><span>6 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+<div class=row><span>switchContext#direct</span><span>6 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+<div class=row><span>preparePreamble#direct</span><span>6 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+<div class=row><span>renderToStringImpl#direct</span><span>12 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+<div class=row><span>startFlowing#direct</span><span>12 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+<div class=row><span>finishedTask#direct</span><span>12 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+<div class=row><span>abort#direct</span><span>6 calls · 0.000 M</span></div><div class=bar style="width:0.000%"></div>
+</details>
+<details><summary>ArrayPrototypePush · 7.94% of run</summary>
+<div class=row><span>CallFunction</span><span>46,874 calls · 43.213 M</span></div><div class=bar style="width:100.000%"></div>
+</details>
+<details><summary>RegExpMatchAt · 3.14% of run</summary>
+<div class=row><span>RegExpExecRaw</span><span>84,651 calls · 17.069 M</span></div><div class=bar style="width:100.000%"></div>
+</details>
+<h2>03 &nbsp; What actually changed?</h2>
+<p>Private equality shortcut · across all six renders, 46.79 million fewer instructions (8.60%). Open each caller for its inclusive comparison cost. Orange marks regressions.</p>
+<details><summary>pushStartInstance#direct · -18,050,286 Ir</summary>33,476,802 → 15,426,516 instructions across 364,698 calls</details>
+<details><summary>renderElement#direct · -10,302,168 Ir</summary>19,636,536 → 9,334,368 instructions across 225,924 calls</details>
+<details><summary>pushAttribute#direct · -10,286,916 Ir</summary>19,015,020 → 8,728,104 instructions across 205,212 calls</details>
+<details><summary>getChildFormatContext#direct · -6,828,708 Ir</summary>12,568,764 → 5,740,056 instructions across 136,668 calls</details>
+<details><summary>exports.createElement#call · -1,820,676 Ir</summary>3,387,612 → 1,566,936 instructions across 37,308 calls</details>
+<details><summary>pushStartGenericElement#direct · -846,966 Ir</summary>1,617,834 → 770,868 instructions across 18,354 calls</details>
+<details><summary>retryNode#direct · <b>+726,468 Ir</b></summary>1,409,382 → 2,135,850 instructions across 33,150 calls</details>
+<details><summary>renderNodeDestructive#direct · <b>+352,560 Ir</b></summary>772,920 → 1,125,480 instructions across 13,560 calls</details>
+<details><summary>pushTextInstance#direct · <b>+42,000 Ir</b></summary>327,600 → 369,600 instructions across 3,600 calls</details>
+<details><summary>pushStyleAttribute#direct · <b>+32,400 Ir</b></summary>246,000 → 278,400 instructions across 6,000 calls</details>
+<details><summary>getComponentNameFromType#direct · <b>+93,756 Ir</b></summary>205,542 → 299,298 instructions across 3,606 calls</details>
+<details><summary>finishFunctionComponent#direct · <b>+62,712 Ir</b></summary>137,484 → 200,196 instructions across 2,412 calls</details>
+<details><summary>renderChildrenArray#direct · <b>+36,450 Ir</b></summary>43,740 → 80,190 instructions across 2,430 calls</details>
+<details><summary>pushStartSingletonElement#direct · -516 Ir</summary>1,020 → 504 instructions across 12 calls</details>
+<details><summary>performWork#direct · <b>+606 Ir</b></summary>882 → 1,488 instructions across 36 calls</details>
+<details><summary>flushCompletedQueues#direct · <b>+630 Ir</b></summary>756 → 1,386 instructions across 42 calls</details>
+<details><summary>pushComponentStack#direct · <b>+156 Ir</b></summary>342 → 498 instructions across 6 calls</details>
+<details><summary>switchContext#direct · <b>+156 Ir</b></summary>342 → 498 instructions across 6 calls</details>
+<details><summary>preparePreamble#direct · <b>+156 Ir</b></summary>342 → 498 instructions across 6 calls</details>
+<details><summary>renderToStringImpl#direct · <b>+180 Ir</b></summary>216 → 396 instructions across 12 calls</details>
+<details><summary>startFlowing#direct · <b>+180 Ir</b></summary>216 → 396 instructions across 12 calls</details>
+<details><summary>finishedTask#direct · <b>+180 Ir</b></summary>216 → 396 instructions across 12 calls</details>
+<details><summary>abort#direct · <b>+90 Ir</b></summary>108 → 198 instructions across 6 calls</details>
+<p><a href="hotspots.tsv">Raw counts</a> · <a href="switch.txt">Compiler stages</a> · <a href="equality.asm.txt">Sampled assembly</a></p></body></html>

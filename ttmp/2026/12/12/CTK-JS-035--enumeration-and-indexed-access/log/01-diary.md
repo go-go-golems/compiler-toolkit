@@ -259,3 +259,51 @@ Inspect scripts/16 through 18 with sources/residual.txt and sources/v8-switch.tx
 ### Technical details
 
 The Node 22.23.5 binary embeds V8 12.4.254.21. The second graph records an origin from node 408 to CheckMaps 544 and LoadField 545. The first graph's node 408 instead exits. Verify those origins independently within each compilation.
+
+## Step 5 — Publish the full analysis and its decision criteria
+
+I wrote design-doc/03 and published the same article body under `Research/2026/12/12/ARTICLE - Can a native JavaScript compiler catch V8 on React SSR.md` in go-go-parc. The report relates the new graph evidence to the 200-render timing and proposes a discriminating first experiment.
+
+### Prompt Context
+
+See Step 4 for the verbatim request. I interpreted the article as an independent technical explanation of what the compiler comparison establishes and what remains uncertain.
+
+### What I did
+
+I checked each time boundary against the raw JSON and `tools/bench-js/render.ts`, grouped native counts by attribution level and included three diagrams, counterexamples and a reproducibility section. I related the ticket report to the evidence and compiler source.
+
+### Why
+
+A net instruction count does not establish the time saved by a specific compiler pass. The article distinguishes evidence of an optimization in a graph from causal speedup in an isolated benchmark.
+
+### What worked
+
+The note has 13 numbered sections and 79,690 bytes of body text. The YAML parsed, all nine vault links resolved and the article body matched the ticket copy. `git ls-remote origin refs/heads/main` confirmed vault commit `96ce982208c23f3c41a91bfc62c30204114eb1f1`. Only the new note was staged. The two untracked research artifacts in November were untouched. `docmgr doctor --ticket CTK-JS-035 --stale-after 30` passed.
+
+### What didn't work
+
+The initial draft gave 1.67 s for the remaining baseline compile stages by subtraction of rounded figures. Summing the raw stages gave 1680.5 ms. I corrected the draft to 1.68 s before publication. `ls ../../go-go-parc/Research/2026/12` returned “No such file or directory”. The dated path was new and I created it when adding the note.
+
+### What I learned
+
+Both versions share one checked subject across the switch and inlined endChunkForTag. Later feedback changed an adjacent named access. These are separable optimization questions.
+
+### What was tricky to build
+
+Preserving provenance for the six-render archive and the timed process required two tables and explicit descriptions of which metric each could support.
+
+### What warrants a second pair of eyes
+
+The first-write representation hypothesis remains unverified. The planned local fallback must preserve cleanup and keep comparison inputs live without replaying effects.
+
+### What should be done in the future
+
+Use the ordered experiments and counterexamples in sections 10–12. No production compiler changes or new timing jobs were made during this analysis.
+
+### Code review instructions
+
+Start with the per-site table in section 4, then compare section 5 with `sources/v8-switch.txt`. Review the exact script outputs from commit `1b972ed`.
+
+### Technical details
+
+The vault is on main at the verified publication hash. The compiler work stays local.

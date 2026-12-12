@@ -1889,7 +1889,7 @@ recorded.
    `push_empty_string`, `push_minus1`), `div`, `mod`, `plus`, `inc_loc`, `dec_loc`, `add_loc`, `nip`, `dup1`, `dup2`,
    `set_loc_check`, `put_loc_check_init`, and the property reads `get_field`, `get_field2`, `get_length` with
    `call_method` (runtime calls with the stack below them materialized, as `call`). Once the corpus was correct with
-   that, 47 more opcodes joined it, all of them runtime calls the pass already handles: tail calls, constructors,
+   that, 50 more opcodes joined it, all of them runtime calls the pass already handles: tail calls, constructors,
    closure variables and closures over them, property and element writes, `object`, `array_from`, `define_field`,
    `typeof`, `instanceof`, `in`, `delete`, `pow`, `throw` (no handler in the function). `src/images.ts`'s `SUBSET`.
    Outside: functions whose locals a closure captures, `catch`, iteration, classes, `arguments`, rest, spread.

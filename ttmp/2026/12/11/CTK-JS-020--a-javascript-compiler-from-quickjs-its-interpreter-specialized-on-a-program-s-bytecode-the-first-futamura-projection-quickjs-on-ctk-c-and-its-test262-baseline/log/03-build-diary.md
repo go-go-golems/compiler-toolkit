@@ -344,10 +344,11 @@ builds; that cost is the product's, and the runner builds them in parallel child
 
 ## Step 5: The specialized corpus made correct, one refusal at a time
 
-The first whole corpus run on `spec` failed 8 of 56 programs, and in the programs that passed the pass refused 27 stubs,
-for four reasons. This step takes the refusals one at a time, each first reproduced on a toy interpreter that runs in
-five seconds instead of a 40-second QuickJS build, then widens the subset of opcodes. Along the way the laptop ran out
-of memory and rebooted (22:53, 2026-12-11): my re-run with `--jobs 7` was one of the main loads.
+The first whole corpus run on `spec` failed 8 of 56 programs, and in the programs that passed 37 stubs were refused,
+for four reasons (one of them size: more than 20,000 nodes, 5 stubs). This step takes the refusals one at a time, each
+first reproduced on a toy interpreter that runs in five seconds instead of a 40-second QuickJS build, then widens the
+subset of opcodes. Along the way the laptop ran out of memory and rebooted (22:53, 2026-12-11): my re-run with
+`--jobs 7` was one of the main loads.
 
 ### Prompt Context
 
@@ -381,12 +382,13 @@ registered in `.gate.d/`, so the integration run picks them up."
 
   | refusal on QuickJS | cause | fix |
   |---|---|---|
-  | `br uses the frame` (16 stubs) | each copy of an inlined helper entered a frame of its own; copies that join passed the handle as a block argument | one frame around the specialization for the slots that stay memory; regions end at `frame.leave` |
+  | `br uses the frame` (13 stubs) | each copy of an inlined helper entered a frame of its own; copies that join passed the handle as a block argument | one frame around the specialization for the slots that stay memory; regions end at `frame.leave` |
   | `addresses into a private region differ where paths join` (18) | the exit frees locals and stack in a loop over an address; after 8 copies its turns joined | states with different addresses are never candidates for a join |
   | `reads memory the pass does not know` (1) | `js_post_inc_slow` writes `sp[0]`, a slot never written before | the word at an address passed to a call is read back |
   | `an address … at an offset that is not constant` (3) | `for (i = -2; i < call_argc; i++) JS_FreeValue(ctx, call_argv[i])` joined after 8 turns | a refused call is tried again with 64 copies per block |
 
-- The subset widened by 47 opcodes that are runtime calls, after a first correct run of the programs above.
+- The subset widened by 50 opcodes (115 to 165) that are runtime calls, after a first correct run of the programs
+  above (the commit's message says 47: a miscount).
 
 ### What didn't work
 

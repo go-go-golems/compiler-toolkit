@@ -173,6 +173,30 @@ macro ListHasKey(list: JSArray, key: Name): bool {
   return false;
 }
 
+// CTK-JS-030..034. When the prototype chain contributes no names, the
+// receiver list already has the right order. Recheck on every enumeration:
+// a formerly empty prototype can gain an enumerable property.
+transitioning builtin SSREnumerate(x: Object): JSArray {
+  if (Is<JSObject>(x)) {
+    const o: JSObject = UnsafeCast<JSObject>(x);
+    const p: Object = PrototypeOf(o);
+    const filter: int32 = KeysStrings() | KeysEnumerableOnly();
+    if (p == NullConstant()) {
+      return OwnPropertyKeys(o, filter);
+    }
+    if (Is<JSObject>(p)) {
+      const parent: JSObject = UnsafeCast<JSObject>(p);
+      if (PrototypeOf(parent) == NullConstant()) {
+        const inherited: JSArray = OwnPropertyKeys(parent, filter);
+        if (ArrayLengthInt(inherited) == 0) {
+          return OwnPropertyKeys(o, filter);
+        }
+      }
+    }
+  }
+  return ForInEnumerate(x);
+}
+
 // the keys for-in visits: o's own enumerable string keys, then each prototype's that no object before it had
 // (enumerable or not); nothing for null and undefined
 transitioning builtin ForInEnumerate(x: Object): JSArray {

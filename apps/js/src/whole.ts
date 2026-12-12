@@ -40,6 +40,7 @@ import { Layout, expectedProperties } from './layout.ts';
 import type { Place } from './layout.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing, widenInt32 } from './narrow.ts';
+import { selectIntrinsicEnumeration } from './ssr-intrinsic.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
 import type { InlineStats } from './inline.ts';
@@ -1230,6 +1231,8 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
 export type ForcedBailouts = 'all' | { seed: number };
 
 export interface WholeOptions {
+  /** CTK-JS-030 experiments. Absent by default. */
+  ssrEnumeration?: 'intrinsic';
   /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
   gc?: GcOptions;
   /** a training run's profile (speculateWhole) */
@@ -1398,6 +1401,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
     fn.orderBlocks(rpo);
   }
+  if (opts.ssrEnumeration === 'intrinsic') selectIntrinsicEnumeration(ir, program);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
   keepRoots(ir, m);
   // the inline caches' miss handlers stay calls: each site's cold path calls one, and mid's inliner would copy the

@@ -53,3 +53,6 @@ submitted r4464: timing timing/js022-osr-ab: 27 items, expected about 1 h 30 min
 [45:02] r4464: 1 of 27 items have an outcome; about 1 h 15 min more (measured times)
 [46:02] r4464: 1 of 27 items have an outcome; about 1 h 15 min more (measured times)
 [47:02] r4464: 1 of 27 items have an outcome; about 1 h more (measured times)
+[48:02] r4464: 1 of 27 items have an outcome; about 15 min more (measured times)
+[49:02] r4464: 1 of 27 items have an outcome; about 10 min more (measured times)
+[50:04] r4464: 1 of 27 items have an outcome; about 9 min more (measured times)

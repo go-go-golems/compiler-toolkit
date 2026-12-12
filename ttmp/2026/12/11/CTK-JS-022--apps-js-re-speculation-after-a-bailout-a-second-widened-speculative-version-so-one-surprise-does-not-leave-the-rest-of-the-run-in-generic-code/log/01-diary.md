@@ -423,3 +423,42 @@ react-ssr-…pgo-no-osr.native.compile.json … "compileWhole":6102.6, … "byte
 ### Technical details
 
 - N/A.
+
+## Step 6: Every script in scripts/, the intermediate files in sources/
+
+The user asked for every script and important intermediate file in the ticket, so the steps can be traced. The commands
+I had run inline (Steps 1 and 3) are now numbered scripts; their outputs are in `sources/`.
+
+### Prompt Context
+
+**User prompt (verbatim, relayed by the coordinator):** "save scripts and other important intermediary files in the
+ticket's scripts/ and co as well, so we can trace your steps"; also "minimize testing to what is exactly necessary"
+(r4450 and r4464 are the one checkpoint and the one timing; nothing to cancel).
+**Assistant interpretation:** No inline heredoc without a file in the ticket.
+**Inferred user intent:** Reproducible steps.
+
+### Evidence and commits
+
+| script | what it reproduces | output |
+|---|---|---|
+| scripts/01-bailout-census.ts | the census (Step 1; `CENSUS_OSR=0` the before) | sources/01-bailout-census-main.txt, 03-bailout-census-osr.txt |
+| scripts/02-props-overflows.js | where props's adds leave int32 (Step 1) | in Step 1 |
+| scripts/03-after-measures.sh | the census with OSR versions, React's builds (Step 5) | sources/03-*.txt |
+| scripts/04-build-native.ts, 05-props-counts.sh | props's callgrind counts (Step 5) | sources/05-props-counts.txt |
+| scripts/06-v8-props.sh | V8's trace, run's bytecode and optimized code (Step 1) | sources/02-v8-props-40m-trace-opt-deopt.txt, sources/v8/ |
+| scripts/07-chain-start-search.js | the corpus program's start value and products (Step 3) | in Step 3 |
+| scripts/08-rough-ab.ts | the rough laptop A/B (Step 3) | in Step 3 |
+| scripts/09-profile-hotness.ts | the profiles' invocations/back edges (Step 3) | in Step 3 |
+| scripts/10-gate-requests.sh | the plan, the checkpoint (r4450), the timing (r4464) | design §6, sources/timing/ |
+
+`sources/v8/props-40m-run-bytecode.txt` was regenerated with 06's command (it had only been grepped in Step 1). The
+capture-debugging one-liners of Step 3 (running `src/driver.cjs` by hand, `capture()` alone) are not kept: they found
+nothing and their commands are quoted there.
+
+### Noteworthy decisions or failures
+
+- None.
+
+### Remaining requirements and next action
+
+- r4464 (timing) and r4450 (checkpoint) running; then design §8.4, the PR body, the vault report.

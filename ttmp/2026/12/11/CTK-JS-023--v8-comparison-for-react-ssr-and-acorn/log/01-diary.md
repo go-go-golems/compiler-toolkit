@@ -180,3 +180,15 @@ python3 $t/scripts/07-cost.py acorn-parse reconciled self costs. python3 $t/scri
 ### What failed and how I handled it
 
 git commit -q -m 'CTK-JS-023: reconcile pinned React costs and isolate the final Acorn tree walk' -m 'Co-Authored-By: Codex (gpt-6.3-astra) <noreply@openai.com>' stalled in ssh-keygen. After confirming the parent and child I terminated that signer. Git reported “error: ssh-keygen died of signal 15” and “fatal: failed to write commit object”. I used --no-gpg-sign for c553b84 and the closing commit without changing Git configuration. git diff --check flagged trailing whitespace on the Markdown line breaks. I changed them to explicit breaks.
+
+## Step 5 — Follow the inherited load
+
+The verbatim follow-up is [sources/02](../sources/02-codex-prompt-map-checks.md), committed as e2166f1. I started there on ctk-js-023/map-checks. The question is which assumption rejects the parser, and whether we can validate it cheaply and safely.
+
+### First evidence and failures
+
+The first script listing `cat $S/{0[12569]*sh}` failed with “no matches found” in zsh. Removing braces worked. `batch true` failed with “Read-only file system: '/run/user/1000/batch.start'”. The approved outside-sandbox retry returned zero. I moved the old pinned Acorn JSON aside and started `batch bash $S/02-count.sh acorn-parse 8`. Training recorded 204 functions. Looking for dictionary writes with `rg -n 'prototype|Dictionary' apps/js/runtime/dictionary.rtq` failed with “No such file or directory”. They live in objects.rtq.
+
+### Finding to verify
+
+Profile m284 owns pos but inherits fullCharCodeAt. Acorn installs getters with Object.defineProperties before adding the methods. DefineAccessorProperty normalizes the holder. PrototypeConstant rejects a dictionary hit. Since access.ts groups all the assumptions for a path, even a check on an own field may fail for that reason. Review invalidation on replacement before accepting any such method.

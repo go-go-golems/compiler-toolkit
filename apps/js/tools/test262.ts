@@ -4,10 +4,11 @@
 //   node --conditions=ctk-source tools/test262.ts fetch            the pinned test262 into the third-party directory
 //   node --conditions=ctk-source tools/test262.ts --list-items     the items, one per line: `<engine>/<test path>`
 //   node --conditions=ctk-source tools/test262.ts [item | dir …] [--engines ign,native] [--jobs N] [--records FILE]
-//                                                 [--summary FILE.json] [--work DIR]
+//                                                 [--summary FILE.json] [--work DIR] [--native-every N]
 //
-// Data: test262 at TEST262_COMMIT, the GitHub archive of that commit checked against TEST262_SHA256, extracted into
-// <third party>/test262-<first 12 of the commit>; never into the repository.
+// Data: test262 at TEST262_COMMIT (test262-pin.ts): harness/, test/language/ and LICENSE of that commit, by a shallow
+// sparse git fetch, checked against TEST262_SHA256 (contentDigest), in <third party>/test262-<first 12 of the commit>;
+// never in the repository.
 //
 // What runs: test/language/**, less the tests flagged `module` (no modules) or `async` (no event loop), and the
 // fixtures (`_FIXTURE`). A test is the harness (assert.js, sta.js, its `includes`) and its text, in sloppy mode, or
@@ -16,8 +17,10 @@
 //   - `negative: {phase: runtime, type: T}`: the program ends with an uncaught exception of type T;
 //   - otherwise: the program ends without an uncaught exception.
 // Engines: `ign` (the interpreter, in a worker process: the host's library; this measures the front end) and `native`
-// (compiled whole: the front end, the compiler and the runtime). Native compiles take seconds, so the tests of a
-// directory that pass on ign are compiled together, in batches of BATCH, each test a function of one program that
+// (compiled whole: the front end, the compiler and the runtime). A whole compile takes 20 s and more (the runtime is
+// part of every program), so native runs a sample, every NATIVE_EVERY-th test by path (`--native-every 1`: all), and
+// the sampled tests of a kind (language/expressions, …) that pass on ign are compiled together, in batches of BATCH,
+// each test a function of one program that
 // prints its outcome; a batch that does not compile is split in halves, and one that stops part way runs again without
 // the test it stopped in. A test that fails on ign fails on native with ign's reason.
 //
@@ -514,21 +517,27 @@ async function main(args: string[]): Promise<void> {
   const engines = (opt('--engines')?.split(',') ?? [...ENGINES]).filter(e => e !== 'native' || !NO_NATIVE) as Engine[];
   const dir = fetchTest262({ offline: true });
   const all = testPaths(dir);
+  // native runs a sample: every n-th test (a compile of the whole program, its runtime included, takes 20 s and more;
+  // all of them would take hours of CPU); --native-every 1 runs every test
+  const every = Math.max(1, Number(opt('--native-every') ?? NATIVE_EVERY));
+  const sampled = new Set(all.filter((_, i) => i % every === 0));
+  const on = (e: Engine, p: string): boolean => e !== 'native' || sampled.has(p);
   if (args.includes('--list-items')) {
-    process.stdout.write(engines.flatMap(e => all.map(p => `${e}/${p}`)).join('\n') + '\n');
+    process.stdout.write(engines.flatMap(e => all.filter(p => on(e, p)).map(p => `${e}/${p}`)).join('\n') + '\n');
     return;
   }
-  const named = args.filter((a, i) => !a.startsWith('--') && !['--engines', '--jobs', '--records', '--summary', '--work'].includes(args[i - 1]));
+  const named = args.filter((a, i) => !a.startsWith('--') && !['--engines', '--jobs', '--records', '--summary', '--work', '--native-every'].includes(args[i - 1]));
   const gated = process.env['GATED_ITEMS'];
   const asked = gated && existsSync(gated) ? readFileSync(gated, 'utf8').split('\n').filter(Boolean) : named;
   // an item, a test path (both engines), or a directory (every test under it)
   const items = new Set<string>();
-  if (!asked.length) for (const e of engines) for (const p of all) items.add(`${e}/${p}`);
+  if (!asked.length) for (const e of engines) for (const p of all) if (on(e, p)) items.add(`${e}/${p}`);
   for (const a of asked) {
     const [head, ...rest] = a.split('/');
     const e = (ENGINES as readonly string[]).includes(head) ? [head as Engine] : engines;
     const path = (ENGINES as readonly string[]).includes(head) ? rest.join('/') : a;
-    for (const en of e) for (const p of all) if (p === path || p.startsWith(path.endsWith('/') ? path : `${path}/`)) items.add(`${en}/${p}`);
+    // a test named runs; a directory's tests on native are its sample
+    for (const en of e) for (const p of all) if (p === path || (p.startsWith(path.endsWith('/') ? path : `${path}/`) && on(en, p))) items.add(`${en}/${p}`);
   }
   const records = opt('--records') ?? process.env['GATED_RESULTS'];
   const jobs = Number(opt('--jobs') ?? 1);
@@ -570,7 +579,8 @@ async function main(args: string[]): Promise<void> {
         record('native', p, { outcome: 'pass', why: undefined, ms: 0 });
         continue;
       }
-      const key = alone ? `alone:${p}` : `${groupOf(p)}:${meta.flags.includes('onlyStrict') ? 'strict' : 'sloppy'}`;
+      // batched by kind (language/expressions, …) and strictness: each test is a function of its own in the program
+      const key = alone ? `alone:${p}` : `${p.split('/').slice(0, 2).join('/')}:${meta.flags.includes('onlyStrict') ? 'strict' : 'sloppy'}`;
       byGroup.set(key, [...(byGroup.get(key) ?? []), p]);
     }
     for (const [key, ps] of byGroup) for (let i = 0; i < ps.length; i += BATCH) batches.push({ engine: 'native', paths: ps.slice(i, i + BATCH), strict: key.endsWith(':strict') });
@@ -585,5 +595,7 @@ async function main(args: string[]): Promise<void> {
 
 /** tests per native program */
 export const BATCH = 40;
+/** native runs every NATIVE_EVERY-th test (sorted by path) by default */
+export const NATIVE_EVERY = 8;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));

@@ -6,8 +6,22 @@ booleans, undefined and null: an int32 version where every value is an int32 (sp
 version on tagged values that speculates nothing (CTK-JS-002), whose operations call the runtime's builtins in rtq.
 **Whole programs** (CTK-JS-003) compile with no interpreter beside them: every function, the runtime in rtq (heap
 strings, number↔string, dictionary-mode objects, the built-in objects, exceptions) and a heap image in one module that
-runs as a WASI command on mid's interpreter, WebAssembly and native code. Nothing here parses JavaScript, and the
-interpreter's values, objects and library are still those of the process that runs the toolkit.
+runs as a WASI command on mid's interpreter, WebAssembly and native code. **Its own front end** (CTK-JS-019,
+`src/front/`) compiles a program's source to the same bytecode, every function of it, with no node in the loop: acorn
+parses, `scopes.ts` resolves and allocates, `generate.ts` generates as V8's BytecodeGenerator does. What ign cannot run
+(generators, async functions, classes, `with`, direct `eval`, BigInt, …) is refused by function, saying why, and the
+rest of the program still runs. The interpreter's values, objects and library are still those of the process that runs
+the toolkit.
+
+```sh
+npm run js -- run      prog.js --check           # from the source by our front end, on ign; compared with node's output
+npm run js -- run      prog.js --whole --engine native   # the same, compiled whole: no node needed (--check compares)
+npm run js -- run      prog.js --v8 --check      # V8's own bytecode for it instead (node 22.23.5 captures it)
+npm run js -- stages   prog.js --ours -o s.json  # stages of our front end's bytecode (default: V8's, for trace-repl)
+```
+
+A `.js` file goes through our front end unless `--v8` is given; a `.listing` is node's, imported. `--check` compares
+with node's output: the capture's, else the `.stdout` beside the program, else a run of node 22.23.5.
 
 ```sh
 npm run js -- bytecode corpus/sum.listing sum   # the bytecode as imported from node's listing
@@ -37,6 +51,7 @@ npm run js -- run      corpus/profiles.listing --whole --profile p.json --count-
 
 | Stage | File | What it does |
 |---|---|---|
+| front end | `src/front/scopes.ts`, `generate.ts`, `assembler.ts` | source to V8 12.4's bytecode (CTK-JS-019): acorn's tree, scopes (hoisting, TDZ, captured bindings in context slots), a generator after V8's BytecodeGenerator (registers, feedback slots, constant pools, handler tables, try/finally's deferred commands, the iteration protocol), an assembler that lays out jump widths and decodes what it encoded; a `Program` like an imported one |
 | capture | `src/capture.ts`, `src/driver.cjs` | runs a program under node with `--print-bytecode`; keeps V8's text and the program's output |
 | listing | `src/listing.ts` | V8's text to one record per function: instructions as bytes and text, constants, handlers |
 | decode | `src/bytecodes.ts`, `src/decode.ts` | bytes to bytecodes and operands, and back to V8's text (the importer's own check) |
@@ -72,6 +87,14 @@ into the third-party directory (never into the repository) and prints, per rung,
 translated, and the program compiled whole on each engine (columns `mid`, `wasm`, `native`), or the ops that keep it
 from compiling. The rungs, in order: ms, fast-deep-equal, cookie, semver, picomatch, acorn, React's `renderToString`.
 The gate runs it as the suite `ladder/js` on every `test` (and later events) of a change that reaches apps/js.
+
+**The front end's checks** (CTK-JS-019): `tools/front-check.ts` compiles the corpus from source and runs each program
+on ign and compiled whole on native code against node's output (gate suite `front/js`); the ladder's columns `front`
+and `front-native` do the same for its rungs. **test262** (`tools/test262.ts`): `fetch` gets test262's harness and
+`test/language` at a pinned commit (`tools/test262-pin.ts`: a shallow sparse git fetch checked by a SHA-256 over the
+files, into the third-party directory; never vendored); a run prints pass counts per directory and the reasons of the
+failures, on ign and native (`--engines`, `--jobs N`, directories or files as arguments). The gate runs it as
+`test262/js`, a baseline: failures are allowed, the counts must not fall.
 
 **trace-repl** (`docs/trace-repl.md`, CTK-JS-TRACE-REPL): `stages` records what each step of the whole-program compiler
 made of every function, every op keyed by its bytecode instruction, in the `ctk-stages/1` file that trace-repl reads beside

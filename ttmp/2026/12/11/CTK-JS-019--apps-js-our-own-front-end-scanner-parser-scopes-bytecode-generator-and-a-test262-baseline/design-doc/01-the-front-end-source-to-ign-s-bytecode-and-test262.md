@@ -149,8 +149,14 @@ naming why. A program whose root is refused does not compile. `compileSource` re
 `translate` reports its skipped ones.
 
 **D7. Strictness is the program's**, as `module.meta.strict` is today: a program is strict when its directive prologue
-says so. A function's own `"use strict"` in a sloppy program is refused (D6) rather than run with the program's
-sloppy semantics.
+says so. *Revised during implementation:* a function's own `"use strict"` in a sloppy program is **not** refused. The
+first plan refused it (D6) rather than run it with the program's sloppy semantics, but bundles put `"use strict"` in
+nearly every module function (the ladder's rungs: every one of them would have lost most of its code), and the listing
+path already runs such functions in the program's mode. The generator knows each function's strictness (`fn.strict`)
+and uses it where the bytecode differs (no `arguments` mapping question, assignment to an undeclared name, `this`
+left as is); what ign does at run time (receiver conversion, `this` of a plain call) follows the program's mode. The
+cost is visible in test262: `language/function-code`'s `10.4.3-1-*gs` tests (a strict function's `this` in a sloppy
+script) fail; a per-function mode in ign is the follow-up.
 
 **D8. Names and addresses.** A function's `name` is ECMAScript's: its identifier, the binding or property it is
 assigned to (`const f = () => …`, `{ m() {} }`, `{ [k]: function () {} }` is anonymous, as ign's `set_name` names it at
@@ -176,9 +182,12 @@ match; `stages --ours` records ours. `bytecode --v8` and `bytecode` side by side
 
 ## 5. test262
 
-- **Data:** test262 at a pinned commit, the GitHub archive of that commit, checked by sha256, extracted into the
-  third-party directory (`test262-<commit>`), never into the repository. `tools/test262.ts fetch` is the `g.fetch`
-  `js-test262`, after `ladder/fetch.ts`.
+- **Data:** test262 at a pinned commit (380d42b73e4b, `tools/test262-pin.ts`), in the third-party directory
+  (`test262-<commit 12>`), never in the repository. *Revised during implementation:* not GitHub's archive of the
+  commit (codeload stalled at 5.8 MB of ~100 MB, twice) but a shallow, sparse git fetch of just `harness/`,
+  `test/language/` and `LICENSE` (`--depth 1 --filter=blob:none`, ~55 s), checked by a SHA-256 over the files (the
+  sorted lines `<path> <sha256 of its bytes>`: an archive's sha256 cannot pin a checkout). `tools/test262.ts fetch` is
+  the `g.fetch` `js-test262`; the pin is its own file without imports so the gate's configuration can read it.
 - **What runs:** `test/language/**`, the part of test262 our front end is responsible for. A test's frontmatter
   decides: `flags: [module]` and `[async]` are skipped (no modules, no event loop); `onlyStrict` runs with
   `"use strict"` prepended, `noStrict` and `raw` as they are, others in sloppy mode (one run, not two: a baseline, not
@@ -236,4 +245,4 @@ them into `.gate.d/`.
    and resumption) on every engine; they are the first follow-ups, ordered by test262's counts.
 3. *test262 beyond `language/`?* Not in the baseline. `built-ins/` measures the library (node's on ign, rtq's on
    native) more than the front end; it is the follow-up that measures the runtime.
-4. *Per-function strictness?* Refused (D7) until ign has a per-function mode.
+4. *Per-function strictness?* Compiled in the program's mode (D7, revised) until ign has a per-function mode.

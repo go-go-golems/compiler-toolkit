@@ -28,7 +28,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NODE_RELEASE, V8_VERSION, buildNative, buildWasm, capture, captureNode, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
+import { NODE_RELEASE, V8_VERSION, buildNative, buildWasm, capture, captureNode, compileSource, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
 import type { BuildInput, Profile } from '@go-go-golems/ctk-js';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
@@ -116,6 +116,8 @@ export interface JsBuild {
   flags?: string[];
   /** compiled with the profile of a training run (CTK-JS-014) */
   profiled?: boolean;
+  /** compiled from the program's source by apps/js's own front end (CTK-JS-019), not from node's listing */
+  front?: boolean;
   what: string;
 }
 
@@ -128,6 +130,7 @@ export const JS_BUILDS: Record<string, JsBuild> = {
   ign: { runner: 'ign', what: 'the ign interpreter in node 22.23.5, at a smaller n' },
   'ours-pgo': { runner: 'native', profiled: true, what: 'ours, compiled with the profile of a training run at the workload\'s train size' },
   'ours-pgo-wasm': { runner: 'wasm', profiled: true, what: 'ours-wasm, compiled with the profile of a training run at the workload\'s train size' },
+  'ours-front': { runner: 'native', front: true, what: 'ours, compiled from the source by apps/js\'s own front end (every function, no capture)' },
 };
 /** the builds a run makes when none are named: every one (the profiled builds since CTK-JS-014's guarded code) */
 export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS);
@@ -151,7 +154,7 @@ export const trainSize = (w: JsWorkload, trainN?: number): Size | null => (w.tra
 
 const base = (work: string, name: string, s: Size) => join(work, 'js', `${name}-${s.tag}`);
 /** a build's compiled program (`.so`, `.wasm`): the profiled builds' have their own */
-const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${JS_BUILDS[build]?.profiled ? '.pgo' : ''}`;
+const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${JS_BUILDS[build]?.profiled ? '.pgo' : JS_BUILDS[build]?.front ? '.front' : ''}`;
 /** what a build's compile took (CTK-JS-016): beside its `.so` or `.wasm` */
 const compileRecord = (work: string, name: string, build: string, s: Size) => `${compiled(work, name, build, s)}.${JS_BUILDS[build]!.runner}.compile.json`;
 /** a training run's profile */
@@ -221,8 +224,14 @@ export function readCompileRecord(work: string, name: string, build: string, s: 
 /** a workload's capture compiled whole (with the profile, when there is one), as what its builds take: its functions
  * and its shell. The rest of compileWhole's result (the ign module, the TJS IR, the image: hundreds of MB for a real
  * program) is gone when this returns; `note` is what the build's log line says of it */
-function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, tierUpOnEntry: boolean): { input: BuildInput; note: string } {
-  const { module, skipped } = translate(importProgram(cap.listing, cap.source));
+function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, tierUpOnEntry: boolean, front = false): { input: BuildInput; note: string } {
+  let program;
+  if (front) {
+    const r = compileSource(cap.source);
+    if (r.refused.length) throw new Error(`js/${name}: our front end refused ${r.refused.map(x => `${x.fn}: ${x.error.message}`).join('; ')}`);
+    program = r.program;
+  } else program = importProgram(cap.listing, cap.source);
+  const { module, skipped } = translate(program);
   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
   const p = compileWhole(module, profile ? { profile, tierUpOnEntry } : {});
   if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
@@ -237,9 +246,9 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
  * optimizer and the previous compile's program besides, acorn-parse's profiled native build needed more than node's
  * 4 GB heap (r3628).
  */
-function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, tierUpOnEntry = false): string {
+function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, tierUpOnEntry = false, front = false): string {
   const t0 = performance.now();
-  const { input, note } = compileWholeFor(name, cap, profile, tierUpOnEntry);
+  const { input, note } = compileWholeFor(name, cap, profile, tierUpOnEntry, front);
   const whole = performance.now() - t0;
   const t1 = performance.now();
   optimizeMid(input.ir);
@@ -332,12 +341,13 @@ export function buildWorkload(job: BuildJob, log: (s: string) => void): void {
     const done: string[] = [`captured in ${cap.ms} ms`];
     // one compile per kind: unprofiled (native and Wasm alike), profiled for native, profiled for Wasm (whose engine
     // tiers up on entry alone: apps/js inlines less for it, CTK-JS-017 D4)
-    for (const [withProfile, wasm] of [[false, null], [true, false], [true, true]] as const) {
-      const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
+    // and one from the source by our own front end (CTK-JS-019)
+    for (const [withProfile, wasm, front] of [[false, null, false], [true, false, false], [true, true, false], [false, null, true]] as const) {
+      const these = [...bs].filter(b => !!JS_BUILDS[b]!.profiled === withProfile && !!JS_BUILDS[b]!.front === front && JS_BUILDS[b]!.runner !== 'node' && JS_BUILDS[b]!.runner !== 'ign' && (wasm === null || (JS_BUILDS[b]!.runner === 'wasm') === wasm));
       if (!these.length) continue;
       const t0 = performance.now();
-      const note = compileBuilds(work, name, size, cap, these, withProfile ? profile : null, !!wasm);
-      done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''} in ${Math.round(performance.now() - t0)} ms (${note})`);
+      const note = compileBuilds(work, name, size, cap, these, withProfile ? profile : null, !!wasm, front);
+      done.push(`compiled whole${withProfile && train ? ` with the profile of ${train.tag}${wasm ? ' for Wasm' : ''}` : ''}${front ? ' from the source by our front end' : ''} in ${Math.round(performance.now() - t0)} ms (${note})`);
     }
     log(`build: js/${name} ${size.tag}: ${done.join(', ')}`);
   }

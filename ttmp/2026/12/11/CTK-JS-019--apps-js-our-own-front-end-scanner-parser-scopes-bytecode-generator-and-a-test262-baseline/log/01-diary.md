@@ -133,3 +133,43 @@ and fixed). Total wall time waiting: about 6 minutes of roughly 90 minutes of wo
 on ign (the spread bug, in one run, 29 failures with one cause), maps.js (natives syntax), iterators.js
 (CreateArrayFromIterable). Noise: the harness's own output capture and UTF-8 comparison. The corpus native column
 caught nothing ign had not (one expected failure); it stays in the gate suite but not in the laptop loop.
+
+## Step 4 — the full test262 run on ign, and what it found
+
+Commit fd82bd6 (ladder columns, test262 runner), then merged origin/main (CTK-JS-018 and CTK-044 had landed): 1ef25ba.
+
+Full `language/` on ign, `--jobs 7`: **9,629 of 18,229 in 186 s**. Workers crashed now and then with node's own
+`TypeError: Cannot assign to read only property '1' of object '[object Array]'` (in `async_hooks`: a test froze
+`Array.prototype` or similar, node's internals then failed); the parent respawns and requeues, the run completed.
+Reasons, counted: refused class 5,518, generator 1,400, direct eval 553, with 258, BigInt 167, import()/import.meta
+134, tagged template 42, mapped arguments 31, super 25, new.target 11; real failures: uncaught Test262Error 252,
+TypeError 43, String 34, ReferenceError 32, stack overflow 30 (`tco-*` tests: ign recurses on the host stack).
+
+The real ones, grouped by directory, were mostly five bugs of ours:
+- `__proto__-permitted-dup.js` and `accessor-name-*` (41): ign's `DefineAccessorPropertyUnchecked` defined the other
+  half of a pair as undefined (a `set` after its `get` erased the getter). Fixed in `ir.ts`: null leaves the other
+  half alone, unless the property is still a boilerplate's placeholder (otherwise corpus/inspect.js printed
+  `[Getter/Setter]` for a getter alone: the one corpus regression, caught by the 3-second corpus run).
+- `dstr/array-elem-*-thrw-close*`, `array-rest-*` (~30): ECMAScript evaluates a destructuring target's reference
+  (`[o[f()]] = it`) before stepping the iterator; we evaluated it after. `prepare(target)` now evaluates the
+  reference first and returns the store.
+- `compound-assignment S11.13.2_A7*`, `postfix-increment S11.3.1_A6*`, `logical-assignment *-lhs-before-rhs` (~60):
+  the base must be checked (TypeError for null) before the key is converted, and the key converted once
+  (`ToName`) for both the read and the write.
+- `statements/return S12.9_A1_*` (11): `return` at the top of a script; our parse options allow it (for the corpus's
+  driver programs), test262 compiles with `{ script: true }`.
+- `statements/using` (16): acorn parses `using` declarations; refused now.
+Left: per-function strictness (`function-code/10.4.3-1-*gs`, 34 "uncaught String": D7, revised), indirect eval's
+global declarations (ign runs eval on the host, which does not see ign's globals), `arguments` objects' details
+(caller/callee on unmapped arguments: node's own strict arguments object), tail calls.
+
+After the fixes, the six directories involved: 1,403 → (assignment etc. 857/1,059) — the full rerun is the baseline.
+
+### Testing cost, step 4
+
+Full ign run 3:06 in the background while reading failures; subsets of 1–6 directories 13–36 s each, four of them.
+The corpus ign run (3 s) after each fix. Unit tests (`test/front.test.ts`, 2 s): the assembler's Wide layout, scope
+allocation, refusals, exact constants, and one semantics program (per-iteration bindings, finally under
+break/continue/return, iterator closing, destructuring, accessors, TDZ) checked against node on ign and once,
+by hand, compiled whole on native (same output). test262 is by far the most productive check per minute: five real
+bugs in under ten minutes of runs, none of which the corpus or the ladder had shown.

@@ -68,7 +68,9 @@ sessions, plans (`q.run` evaluates them) and the query grammar; the cells below 
 ## 3. What the `stages` command records
 
 `npm run js -- stages <program.js> [function…] -o FILE` compiles the program as `run --whole` does and records each
-function after every step:
+function after every step. It compiles V8's own bytecode for the program (node captures it), since trace-repl joins
+the records with V8's by the digest of the bytecode; `--ours` records what apps/js's own front end (CTK-JS-019)
+generated instead, whose functions have their own digests:
 
 ```sh
 npm run js -- stages test/fixtures/trace-repl/mandel-900.js -o /tmp/mandel.stages.json

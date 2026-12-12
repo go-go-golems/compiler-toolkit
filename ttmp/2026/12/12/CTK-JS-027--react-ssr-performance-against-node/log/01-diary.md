@@ -239,3 +239,79 @@ Compare sources/timing/js027-forin.csv rows 4–5 with CTK-JS-023 sources/timing
 ### Technical details
 
 Job j4701 ran on uu with Node 22.23.5. Native process times ranged from 1,637.50 to 1,641.91 ms. Compilation was outside the timed process.
+
+## Step 8 — Connect CPU samples to a compiler decision
+
+I profiled the production filter and isolated the cost of handling two internalized strings earlier in GenericStrictEqual. The new trace ties an individual call to its JavaScript literal. The comparison experiment is confined to scripts/work/equality.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> ok, zone into the existing gap with trace-repl more. is it death by 1000 cuts, at this point?
+
+> can you run a profiler or something like that to find actual hotspots (either through wasm / emulator or just using host `perf` or so?)
+
+> can you trace native instructions back to which optimizations caused them? 8.6% is not all that much, do you think it's a whole set of optimization passes and techniques that overall make react ssr so much faster on node?
+
+> you are allowed to use perf
+
+> yeah i think it would be great if we could kind of "flamegraph optimization techniques" in addition to "flamegrap execution hotspot froms the original code", although both go hand in hand I think.
+>
+> Do you think extending trace-repl could help here?
+
+> if you can't do perf by yourself, tell me if I can help you out and set things up properly
+
+> how do I enable it (userspace perf)
+
+> ok done
+
+**Assistant interpretation** Find measured costs, trace them back to compilation choices and assess a trace-repl extension.
+
+**Inferred user intent** Prioritize optimizations by work they can remove.
+
+### What I did
+
+At 200f4d0 I used scripts/01-trace.sh and 02-query.sh on getChildFormatContext, then stopped the loopback server. I ran scripts 12 through 15 individually under batch. Script 16 summarizes the saved artifacts. A and W below denote the ticket scripts directory and its work subdirectory.
+
+### Why
+
+Flat cycles locate CPU costs. Callgrind gives the actual calls that led there. Changing only one helper in a private copy tests how much of its inclusive budget is removable.
+
+### What worked
+
+- The new trace has one V8 graph. Fourteen word comparisons consume node 324. The CTK calls survive inline, simplify and gvn.
+- Script 12 matched Node, reducing 544,265,383 to 497,478,107 Ir. Script 14 measured the first call at 0x13117d. Its separate run counted 544,263,951 Ir overall, a difference of 1,432. I kept the original paired baseline for percentages.
+- The user enabled user-only sampling. The final script 15 captured 1,497 samples with zero lost and matched Node. I told the user they could restore the host policy.
+
+### What didn't work
+
+- `batch bash "$A/01-trace.sh" pushStartInstance` reported `decode turbo-pushStartInstance-12.json: invalid character '"' after array element`. The corresponding flushSubtree capture reported `decode turbo-flushSubtree-14.json: invalid character '>' after array element`. No graph claims for those functions. I removed their unused stage selections.
+- `perf stat -e cycles:u true` initially reported “Access to performance monitoring and observability operations is limited.” at paranoid 4, also outside the sandbox. `sudo -n /usr/bin/perf stat -e cycles:u /usr/bin/true` returned “sudo: a password is required”. After user action the ordinary probe succeeded at 2.
+- `batch bash "$A/13-sample.sh"` initially failed diff with “0a1” because gprofng printed “Creating experiment directory” on stdout. Filtering that line gave the expected checksum. I fixed the script. The header warned “Collection interval timer period was changed (997 -> 0); profile data may be unreliable”. Only 17 samples represented 1.72 seconds of user CPU. Discarded this profile and reused the binary.
+- `batch bash "$A/15-perf.sh"` initially failed with the same access diagnostic using --call-graph dwarf,8192. The probes `batch perf record --all-user -N -e cycles:u -F 997 --call-graph dwarf,8192 -o "$W/sample/probe.data" -- /usr/bin/true` and `batch perf record --all-user -N -e cycles:u -F 997 --call-graph lbr -o "$W/sample/lbr.data" -- /usr/bin/true` were denied. Flat collection worked.
+- The search `rg -n 'setitimer|SIGPROF|sigaction|timer_settime' packages/wasm*` failed with “no matches found: packages/wasm*”. I did not establish the timer issue's cause. Truncating output with head also produced “grep: write error: Broken pipe” and “gzip: stdout: Broken pipe”. Script 16 reads the full archive.
+
+### What I learned
+
+The top self cost by cycles is also the top one by Ir. The broad shortcut raises the cost of some non-string comparisons.
+
+### What was tricky to build
+
+The trace captures the 200-render source. The six-render binary has its own addresses. I checked the literal value, call target and order explicitly. There is no general machine-PC mapping in the stages file.
+
+### What warrants a second pair of eyes
+
+Inspect the experiment's type guards and avoid attributing all cycles of a shared helper to the illustrated caller.
+
+### What should be done in the future
+
+Use a compiler-produced origin map for broader attribution. Keep the experiments out of production.
+
+### Code review instructions
+
+Review sources/switch.txt with sources/getChildFormatContext.json and sources/hotspots.tsv. Script 16 checks that selected inclusive roots do not call one another.
+
+### Technical details
+
+perf sampled user cycles on the workstation. The previous process medians came from uu. No new timing request.

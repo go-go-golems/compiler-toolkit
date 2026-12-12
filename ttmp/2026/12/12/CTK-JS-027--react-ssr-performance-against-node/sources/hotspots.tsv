@@ -1,0 +1,164 @@
+symbol	samples	period	% cycles (200 renders)	self Ir (6 renders)
+total	1497	6145638543	100	544265383
+GenericStrictEqual	206	847655173	13.793	68397840
+retryNode#direct	61	251733531	4.096	13930843
+GetProperty	54	222685323	3.623	13936816
+RegExpMatchAt	46	187483138	3.051	17068852
+renderElement#direct	45	184761500	3.006	13806668
+SortedDictionaryEntries	44	179944779	2.928	13116348
+flushSubtree#direct	43	177456586	2.888	18616549
+FastElementStore	41	169598722	2.76	13567904
+GrowFastElements	38	156832823	2.552	16486516
+__memset_evex_unaligned_erms	38	156620361	2.548	0
+CallFunction	38	156309511	2.543	7670392
+renderNode#direct	35	144422463	2.35	10707495
+AddElement	32	130411409	2.122	13773452
+exports.createElement#call	31	128292175	2.088	11158937
+EvacuateSlot	31	127093396	2.068	6906214
+StringHashField	29	117429236	1.911	8901970
+SetInheritedElement	28	115586813	1.881	10125882
+StringEqual	27	111791645	1.819	25107296
+OwnPropertyKeys	27	111636768	1.817	6380082
+renderWithHooks#direct	22	90715215	1.476	3398049
+DictionaryFind	22	90565958	1.474	8134956
+IndexOfKey	20	82726469	1.346	8399349
+FindTransition	19	78291751	1.274	8108122
+ForInEnumerate	19	77085403	1.254	5095656
+SetElement	18	74409573	1.211	10950942
+TypeofKind	18	73810570	1.201	5259956
+AllocateJSArray	18	73795060	1.201	9047406
+GetElement	17	70505972	1.147	5734734
+pushStartGenericElement#direct	17	69162631	1.125	6034158
+DefineDataElement	16	66441428	1.081	3217344
+PropertyValue	14	58234657	0.948	4245136
+renderNodeDestructive#direct	14	57908500	0.942	5093103
+TableFindEntry	13	53772443	0.875	2557062
+AddDataProperty	13	53243391	0.866	3752947
+pushStartInstance#direct	12	49783819	0.81	5723632
+pushAttribute#direct	12	49616494	0.807	3497606
+UpdateLoadIC	12	49592271	0.807	5509024
+HasProperty	11	45153547	0.735	2331108
+CollectGarbage	11	44612707	0.726	2496478
+ArrayPrototypePush	10	41531074	0.676	4249876
+ctkw_memory_fill	10	41457182	0.675	1508964
+JSGetKeyed	10	41184692	0.67	1377791
+OwnPropertyAttributes	10	41000259	0.667	2429888
+AllocateWords	9	37316273	0.607	2754056
+HasOwnProperty	9	37245561	0.606	1936962
+pushTextInstance#direct	9	37089949	0.604	1114727
+renderChildrenArray#direct	8	33289346	0.542	2161217
+getChildFormatContext#direct	8	32962650	0.536	4105512
+Internalize	8	32903458	0.535	4623616
+pushTreeContext#direct	8	32854062	0.535	3337566
+ObjectPrototypeHasOwnProperty	7	29031230	0.472	2042528
+escapeTextForBrowser#direct	7	28929334	0.471	4511261
+pushStyleAttribute#direct	7	28841874	0.469	1800367
+ToName	7	28821791	0.469	1970625
+ToBoolean	7	28731893	0.468	2020553
+SubString	7	28542033	0.464	1321145
+endChunkForTag#direct	6	24729373	0.402	1007157
+EvacuateImageSlot	5	20752422	0.338	1399328
+StringPrototypeIndexOfDirect	5	20737184	0.337	1257864
+JSDefineOwnKeyed	5	20667334	0.336	1788336
+SetProperty	5	20658129	0.336	2734265
+GenericLessThan	4	16692261	0.272	1331460
+LoadField	4	16588690	0.27	1348961
+Float64ToFixed	4	16571476	0.27	651402
+CreateUnmappedArguments	4	16528959	0.269	2022834
+JSStoreLiteralElement	4	16525688	0.269	1023100
+RegExpExecRaw	4	16491147	0.268	2601690
+StoreContextSlot	4	16412719	0.267	1476695
+__memmove_evex_unaligned_erms	4	16224933	0.264	0
+DecimalShift	4	15332607	0.249	1026942
+finishFunctionComponent#direct	3	12613549	0.205	1210229
+StoreFieldWord	3	12565401	0.204	1317183
+ctkw_memory_fill@plt	3	12459422	0.203	0
+GenericAdd	3	12424209	0.202	367959
+MapWithElementsKind	3	12353325	0.201	1672633
+NumberPrototypeToFixed	3	12339745	0.201	123168
+MapPrototypeGet	3	12302808	0.2	1430312
+RegExpPrototypeExec	3	12292068	0.2	570997
+LoadICMiss	3	12257305	0.199	2904162
+FunctionContext	3	12230187	0.199	634416
+f0#osr1#direct	3	9464793	0.154	15847787
+ReactElement#direct	2	8407932	0.137	537505
+pushInnerHTML#direct	2	8394179	0.137	208782
+resetHooksState#direct	2	8391598	0.137	123012
+RegExpBuiltinExec	2	8326715	0.135	1208635
+FunctionPrototypeCall	2	8315714	0.135	563456
+DefineDataProperty	2	8288660	0.135	740609
+ArraySetLength	2	8278079	0.135	349218
+Flatten	2	8277364	0.135	1491028
+ToObject	2	8274396	0.135	294144
+HasOwnElement	2	8266786	0.135	60858
+ForInNext	2	8261739	0.134	1148490
+ArrayConstructor	2	8259717	0.134	161604
+HasElement	2	8235400	0.134	44712
+MathClz32	2	7964957	0.13	289800
+StringAdd	1	4240966	0.069	824862
+ArrayIsArray	1	4234709	0.069	51030
+getComponentNameFromType#direct	1	4156408	0.068	872674
+Int32ToString	1	4150178	0.068	623868
+createRenderState#direct	1	4140558	0.067	21297
+AllocateJSObjectFromMap	1	4135766	0.067	963336
+ctkw_memory_copy@plt	1	4131521	0.067	0
+OwnRawValue	1	4125459	0.067	2253366
+push#direct	1	4120558	0.067	5802
+ctkw_memory_copy	1	4116970	0.067	851400
+JSAllocateObjectLiteral	1	4101273	0.067	277842
+WriteToFlat	1	4096910	0.067	1376332
+memset@plt	1	4084410	0.066	0
+NativeAccessorGet	1	4077698	0.066	140714
+FunctionPrototypeGet	1	4067412	0.066	238245
+CollectionHash	1	3995736	0.065	557760
+[unknown]	2	3793045	0.062	0
+ClearDoubleICEntries	1	1565994	0.025	54360
+CloseRangesUnderCase	1	736626	0.012	1046677
+__memcmp_evex_movbe	1	501504	0.008	0
+entry	caller	calls	inclusive Ir	equality experiment calls	experiment inclusive Ir
+ForInEnumerate	all	18396	99202550	18396	99202550
+ForInEnumerate	pushStartGenericElement#direct	8730	53030164	8730	53030164
+ForInEnumerate	exports.createElement#call	7254	35229766	7254	35229766
+ForInEnumerate	pushStartInstance#direct	1200	5877600	1200	5877600
+ForInEnumerate	pushStyleAttribute#direct	1200	5023200	1200	5023200
+ForInEnumerate	pushStartSingletonElement#direct	12	41820	12	41820
+GenericStrictEqual	all	1053072	92849676	1053072	46062120
+GenericStrictEqual	pushStartInstance#direct	364698	33476802	364698	15426516
+GenericStrictEqual	renderElement#direct	225924	19636536	225924	9334368
+GenericStrictEqual	pushAttribute#direct	205212	19015020	205212	8728104
+GenericStrictEqual	getChildFormatContext#direct	136668	12568764	136668	5740056
+GenericStrictEqual	exports.createElement#call	37308	3387612	37308	1566936
+GenericStrictEqual	pushStartGenericElement#direct	18354	1617834	18354	770868
+GenericStrictEqual	retryNode#direct	33150	1409382	33150	2135850
+GenericStrictEqual	renderNodeDestructive#direct	13560	772920	13560	1125480
+GenericStrictEqual	pushTextInstance#direct	3600	327600	3600	369600
+GenericStrictEqual	pushStyleAttribute#direct	6000	246000	6000	278400
+GenericStrictEqual	getComponentNameFromType#direct	3606	205542	3606	299298
+GenericStrictEqual	finishFunctionComponent#direct	2412	137484	2412	200196
+GenericStrictEqual	renderChildrenArray#direct	2430	43740	2430	80190
+GenericStrictEqual	pushStartSingletonElement#direct	12	1020	12	504
+GenericStrictEqual	performWork#direct	36	882	36	1488
+GenericStrictEqual	flushCompletedQueues#direct	42	756	42	1386
+GenericStrictEqual	pushComponentStack#direct	6	342	6	498
+GenericStrictEqual	switchContext#direct	6	342	6	498
+GenericStrictEqual	preparePreamble#direct	6	342	6	498
+GenericStrictEqual	renderToStringImpl#direct	12	216	12	396
+GenericStrictEqual	startFlowing#direct	12	216	12	396
+GenericStrictEqual	finishedTask#direct	12	216	12	396
+GenericStrictEqual	abort#direct	6	108	6	198
+ArrayPrototypePush	all	46874	43213033	46874	43213033
+ArrayPrototypePush	CallFunction	46874	43213033	46874	43213033
+RegExpMatchAt	all	84651	17068852	84651	17068852
+RegExpMatchAt	RegExpExecRaw	84651	17068852	84651	17068852
+total Ir	544265383	497478107
+self Ir	GenericStrictEqual	68397840	45946920
+self Ir	StringEqual	25107296	770660
+GenericStrictEqual -> StringEqual	975816	4800
+training strict_eq	operand classes	observations
+getChildFormatContext#0f67a7df40d2	string	11576
+getChildFormatContext#0f67a7df40d2	smi	224
+pushAttribute#9097ce9823db	string	17102
+pushStartInstance#e8de278c1c12	string	31122
+pushStartInstance#e8de278c1c12	smi	642
+renderElement#2ad511063387	smi	1450
+renderElement#2ad511063387	string	17718

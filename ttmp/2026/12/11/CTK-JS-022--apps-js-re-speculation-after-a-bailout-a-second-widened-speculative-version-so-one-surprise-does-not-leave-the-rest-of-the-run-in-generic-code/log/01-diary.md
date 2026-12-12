@@ -534,4 +534,56 @@ r4464: props 3,766 → 545 ms (0.145; 13.3 → 1.93 times node), navier-stokes 5
 
 ### Technical details
 
-RERUN_PLACEHOLDER
+The rerun on the merged tree (398b997; documents changed after it), `scripts/13-rerun-failed.sh fast` (pass, fail and
+file lines), then `gc` in full:
+
+```
+== checks=0 test/tjs.test.ts
+ℹ pass 5
+ℹ fail 0
+== checks=1 test/tjs.test.ts
+ℹ pass 5
+ℹ fail 0
+== checks=0 test/generic-tjs.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=1 test/generic-tjs.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=0 test/generic-coverage-1.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=1 test/generic-coverage-1.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=0 test/generic-coverage-2.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=1 test/generic-coverage-2.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=0 test/generic-coverage-3.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=1 test/generic-coverage-3.test.ts
+ℹ pass 1
+ℹ fail 0
+== checks=0 test/respeculate.test.ts
+ℹ pass 2
+ℹ fail 0
+== checks=0 test/bench-js.test.ts
+ℹ pass 6
+ℹ fail 0
+exit 0
+
+== checks=0 test/stress/gc-native-3.test.ts
+✔ strfast.js whole, a collection at every allocation, the heap verified: native (231785.57873ms)
+✔ mixed.js whole, a collection at every allocation, the heap verified: native (6561.322853ms)
+✔ overflow.js whole, a collection at every allocation, the heap verified: native (7953.111352ms)
+ℹ pass 3
+ℹ fail 0
+exit 0
+```
+
+Not rerun: AArch64, `gc-native-3` with checks on, any other suite, the timing after the merge. The integration run
+covers the verdict.

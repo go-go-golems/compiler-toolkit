@@ -24,6 +24,8 @@ jobs:
         run: npm run spec:fetch -w apps/wasm
       - name: The C library's pinned sources that ctk-c builds wasi-libc from, and libc-test (pinned downloads, checked by sha256)
         run: npm run libc:fetch -w apps/c
+      - name: The QuickJS source that apps/qjs builds and tests (a pinned download, checked by sha256)
+        run: npm run qjs -w apps/qjs -- fetch
       - name: Tests of every workspace (the toolkit's type check, then its tests on the sources, checks off and on)
         run: npm test
       # apps/gb (CTK-022) runs without ROMs here: its npm test above uses a synthetic program; the checks on the games

@@ -1,0 +1,62 @@
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  check/ticket-references @x64         uu        ok 1
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @x64             uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @arm64           bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/rt-native @x64                  uu        v1 18830 (430 skipped), v2 52811 (1112 skipped)
+pass  spec/rt-native @arm64                bling     v1 18830 (430 skipped), v2 52811 (1112 skipped)
+pass  corpus/c-testsuite/native @x64       uu        native 219 (1 known failures)
+pass  corpus/torture/native @x64           uu        native 1518 (126 known failures)
+pass  libc-test/native @x64                uu        native 120
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  realworld/chibicc/native @x64        uu        chibicc/native 52, chibicc/ref 52
+pass  realworld/cjson/native @x64          uu        cjson/native 22, cjson/ref 22
+pass  realworld/coremark/native @x64       uu        coremark/native 5, coremark/ref 5
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/embench/native @x64        uu        embench/native 19, embench/ref 19
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/micropython/native @x64    uu        micropython/native 387 (4 known failures), micropython/ref 386 (5 known failures)
+pass  realworld/quickjs/native @x64        uu        quickjs/native 8, quickjs/ref 8
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/xz/native @x64             uu        xz/native 20, xz/ref 20
+pass  realworld/zlib/native @x64           uu        zlib/native 7, zlib/ref 7
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  realworld-rt/chibicc/native @x64     uu        chibicc/native 52, chibicc/ref 52
+pass  realworld-rt/cjson/native @x64       uu        cjson/native 22, cjson/ref 22
+pass  realworld-rt/coremark/native @x64    uu        coremark/native 5, coremark/ref 5
+pass  realworld-rt/doom/native @x64        uu        doom/native 8, doom/ref 9
+pass  realworld-rt/embench/native @x64     uu        embench/native 19, embench/ref 19
+pass  realworld-rt/lua/native @x64         uu        lua/native 8, lua/ref 35
+pass  realworld-rt/micropython/native @x64 uu        micropython/native 387 (4 known failures), micropython/ref 386 (5 known failures)
+pass  realworld-rt/quickjs/native @x64     uu        quickjs/native 8, quickjs/ref 8
+pass  realworld-rt/sqlite/native @x64      uu        sqlite/native 4, sqlite/ref 5
+pass  realworld-rt/xz/native @x64          uu        xz/native 20, xz/ref 20
+pass  realworld-rt/zlib/native @x64        uu        zlib/native 7, zlib/ref 7
+pass  realworld-rt/zstd/native @x64        uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  gb/cpu-test @x64                     uu        ok 1
+pass  gb/pie-test @x64                     uu        ok 1
+pass  gb/image-check @x64                  uu        ok 1
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  front/js @x64                        uu        ign 58, native 57 (1 known failures)
+pass  front/js @arm64                      bling     ign 58, native 57 (1 known failures)
+pass  test262/js @x64                      uu        ign 9688 (8541 known failures), native 1163 (1116 known failures)
+pass  test262/js @arm64                    bling     ign 9688 (8541 known failures), native 1163 (1116 known failures)
+pass  qjs/corpus @x64                      uu        interp 39 (19 known failures), spec 57 (1 known failures)
+pass  qjs/corpus @arm64                    bling     interp 39 (19 known failures), spec 57 (1 known failures)
+pass  test262/qjs @x64                     uu        interp 17994 (235 known failures)
+pass  test262/qjs @arm64                   bling     interp 17994 (235 known failures)
+ledger: 85243 required items: 65272 passed, 19971 known failures (suites that allow them); 0 recommended or diagnostic
+PASS after 72.3 min  integrate integrate/2026-12-12 on b532dc3079c10b28 (r4567)
+

@@ -1,0 +1,43 @@
+---
+Title: Diary
+Ticket: CTK-JS-027
+Status: active
+Topics:
+    - js
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-12T11:18:01.606889017-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+## Step 1 — Locate the current costs
+
+User request verbatim
+
+> can  you now examine why react-ssr is so much slower than node, using a new docmgr ticket and writing a detailed analysis doc . use trace-repl to compare the optimizations at playa and all that. Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+
+I started at 375dd14. CTK-JS-023 has a three-round timing pair and local six-render native counters from the same runtime. Its original React writeup predates collector changes. I will use fresh joins at the prop loop and attribute switch, and keep diagnostic experiments outside the production tree.
+
+### Early evidence and failures
+
+`batch bash $A/01-trace.sh pushStartGenericElement` followed by `bash $A/02-query.sh pushStartGenericElement` joined the exact @66. V8 LoadKeyed MEGAMORPHIC coexists with LoadFieldByIndex. The engine has special information from the enumeration. I stopped the server with Ctrl-C. This first run used 023's 04-stage-node.sh. I narrowed the stage wrapper to 03 for the additional roots.
+
+`batch bash $A/01-trace.sh pushAttribute` failed with “decode turbo-pushAttribute-13.json: invalid character '>' after array element”. The same command with pushStyleAttribute gave “decode turbo-pushStyleAttribute-20.json: invalid character '>' after array element”. No graph claims from those attempts. A source search including apps/js/src/rtq/builtins.ts reported “No such file or directory”. The built-in definitions are in src/builtins.ts.
+
+The next question is whether the final prototype needs sorting at all. In a private copy I changed only its OwnPropertyKeys filter. No later holder needs shadowing. Script 04 uses the same program, trainer output and build script as 023. The compiler's runtime source reader resolves relative to the copied module (rtq/sources.ts:7).
+
+## Step 2 — Separate the cost of producing keys from the cost of consuming them
+
+`batch bash $A/01-trace.sh exports.createElement` succeeded. I used 02 for exports.createElement, pushAttribute and pushStyleAttribute, then stopped the server. Only the first has its own TurboFan graph here. 09-graphs.py verifies the index input to LoadFieldByIndex in both successful captures. Script 06 reproduced 2,864 exits, 2,257 labelled keyed_load.
+
+`batch bash $A/04-terminal.sh` and `batch bash $A/07-keyed.sh` tested independent edits in ignored copies of apps/js. The common build lines now live in 08. Script 05 checked the baseline, 544,265,383 Ir after filtering only the final holder and 686,138,549 Ir for the string-key fallback, both matching 51078 891038458. The latter still calls JSGetKeyed 36,384 times. `batch bash $A/11-check.sh` on the first copy matched Node for the new shadowing example and corpus/forin.js. The 20.94% reduction is an instruction count, with no timing claim.
+
+An exploratory search including apps/js/src/import.ts reported “No such file or directory”. I looked up importProgram by symbol. A Python snippet generating script 07 warned “invalid escape sequence” for a backslash before ampersand. The printed diff confirmed the intended single edit to whole.ts. No production changes.
+`git diff --cached --check` caught trailing whitespace in graphs.txt:27–31 for sites with no attributed nodes. Script 09 now prints a dash there.

@@ -9,7 +9,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
 import { ABORT, GLOBAL, HeapView, Image, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
-import { classShapes, keepRoots } from '../src/rtq/gc.ts';
+import { CARD_BYTES, classShapes, keepRoots } from '../src/rtq/gc.ts';
 import { rng } from './rng.ts';
 import type { Rng } from './rng.ts';
 
@@ -21,7 +21,7 @@ interface GcModule {
   ir: ReturnType<RuntimeModule['finish']>['ir'];
   shell: WasmModule;
   names: string[];
-  /** an image FixedArray of 8 slots (undefined), its tagged pointer */
+  /** an image FixedArray spanning multiple cards, its tagged pointer */
   holder: number;
 }
 
@@ -33,7 +33,7 @@ function gcModule(verify = true): GcModule {
   image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);
   m.gc = { verify, semispace: SEMISPACE };
   compileRtq(runtimeSources(), m);
-  const holder = image.fixedArray(new Array(8).fill(root('undefined')));
+  const holder = image.fixedArray(new Array(CARD_BYTES / 8 + 1).fill(root('undefined')));
   const { datas, end } = image.finish();
   m.datas.push(...datas);
   const base = Math.ceil(end / 8) * 8;
@@ -53,8 +53,7 @@ interface Running {
   global(i: number): number;
   setGlobal(i: number, v: number): void;
 }
-function onInterpreter(x: GcModule): Running {
-  const ctx = interpreterContext(x.ir, x.names, x.m);
+function onInterpreter(x: GcModule, ctx = interpreterContext(x.ir, x.names, x.m)): Running {
   return {
     call: (fn, args) => (x.ir.run(fn, args, ctx) as unknown[])[0],
     dv: () => ctx.dv,
@@ -216,6 +215,28 @@ const ENGINES: [string, (x: GcModule) => Running][] = [
   ['WebAssembly', onWasm],
 ];
 const module = gcModule();
+
+test('two dirty cards of one image array evacuate each slot once and retain both roots', () => {
+  const { ir, names, m, holder } = module;
+  const ctx = interpreterContext(ir, names, m);
+  const call = ctx.call;
+  const first = holder - 1 + OBJECTS;
+  const last = first + CARD_BYTES;
+  let visits = 0;
+  ctx.call = (fn, args) => {
+    if (names[fn] === 'EvacuateImageSlot' && args[0] === first) visits++;
+    return call(fn, args);
+  };
+  const mk = new Maker(onInterpreter(module, ctx));
+  for (const slot of [first, last]) {
+    setWord(ctx.dv, slot, mk.number(slot));
+    ir.run('WriteBarrier', [slot], ctx);
+  }
+  ir.run('CollectGarbage', [0], ctx);
+  assert.equal(visits, 1);
+  ir.run('CollectGarbage', [0], ctx);
+  for (const slot of [first, last]) assert.equal(ctx.dv.getFloat64(Number(word(ctx.dv, slot)) - 1 + 8, true), slot);
+});
 
 for (const [name, run] of ENGINES)
   test(`${name}: a collection keeps exactly the graph the roots reach (root stack, image card, pending exception)`, () => {

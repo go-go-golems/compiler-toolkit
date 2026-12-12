@@ -184,6 +184,17 @@ function shapeOf(s: State, order: V[]): string {
   return parts.join('|');
 }
 
+/** the region addresses a state holds, and where */
+function addressesOf(s: State, order: V[]): string {
+  const parts: string[] = [];
+  order.forEach((v, i) => {
+    const a = s.env.get(v);
+    if (a?.k === 'ptr') parts.push(`${i}:${a.r}+${a.off}`);
+  });
+  for (const [r, es] of s.mem) for (const e of es) if (e.val?.k === 'ptr') parts.push(`${r}@${e.off}:${e.val.r}+${e.val.off}`);
+  return parts.join(',');
+}
+
 // ------------------------------------------------------------------ the interpreter's facts: markers, liveness, privacy
 
 const MARKERS: ReadonlySet<string> = new Set(['spec.key', 'spec.const', 'spec.private']);
@@ -359,7 +370,8 @@ class Spec {
   declare callee: F;
   declare live: Map<B, V[]>;
   declare priv: Set<V>;
-  declare framed: boolean;
+  /** the frame.enter values with a slot that is not private: emitted; the others stay abstract */
+  declare framed: Set<V>;
   declare image: Image;
   declare regionOf: Map<V, number>;
   declare regionSize: Map<number, number>;
@@ -376,7 +388,7 @@ class Spec {
     this.callee = callee;
     this.live = liveness(callee);
     this.priv = privateSlots(callee);
-    this.framed = (callee.values('stack.slot') as V[]).some(s => !this.priv.has(s));
+    this.framed = new Set((callee.values('stack.slot') as V[]).filter(s => !this.priv.has(s)).map(s => s.args[0] as V));
     this.image = image;
     this.regionOf = new Map();
     this.regionSize = new Map();
@@ -417,12 +429,14 @@ class Spec {
       ctx = from?.ctx ?? null;
     }
     const bi = (this.callee.blocks as B[]).indexOf(to);
+    const order = this.order(to);
     // a context's blocks are keyed by its marker node's state version: when that state gets more general, the copies
     // made for the older one are left behind (unreachable), not counted against `split`
-    const tkey = marker ? `${bi}|k${String(key)}` : `${bi}|c${ctx ? `${ctx.id}.${ctx.version}` : 'pre'}`;
+    // addresses into regions never join (an address is a constant or the pass refuses): states with different ones are
+    // told apart before `split` counts them. QuickJS's exit frees its locals and stack in a loop over an address
+    const tkey = `${marker ? `${bi}|k${String(key)}` : `${bi}|c${ctx ? `${ctx.id}.${ctx.version}` : 'pre'}`}|${addressesOf(s, order)}`;
     let t = this.table.get(tkey);
     if (!t) this.table.set(tkey, (t = { merge: null, splits: [] }));
-    const order = this.order(to);
     // at a marker, paths join at leaders (and everywhere in the first run, which finds them); elsewhere they split
     const join = !!marker && (!this.leaders || this.leaders.has(key));
     if (!join) {
@@ -620,9 +634,15 @@ class Spec {
       return null;
     }
     // frames and regions
-    if (k === 'frame.enter') return this.framed ? this.emit(v, args, e) : { k: 'frame' };
+    // a frame is emitted only when one of its slots is not private: the inlined helpers' frames (R0) whose slots all
+    // became regions stay abstract, so that no copy of one is ever a block parameter (two copies of a helper joined
+    // made a frame a block argument, which legalize refuses: CTK-JS-020's corpus)
+    if (k === 'frame.enter') return this.framed.has(v) ? this.emit(v, args, e) : { k: 'frame' };
     if (k === 'frame.leave') {
-      if (this.framed) this.emit(v, args, e);
+      if (args[0]?.k !== 'frame') this.emit(v, args, e);
+      // the frame's slots end here: their regions leave the state, so that what an inlined helper left in its locals
+      // neither tells two paths apart nor becomes a parameter
+      for (const [slot, r] of this.regionOf) if (slot.kind === 'stack.slot' && slot.args[0] === v.args[0]) s.mem.delete(r);
       return null;
     }
     if (k === 'stack.slot') {

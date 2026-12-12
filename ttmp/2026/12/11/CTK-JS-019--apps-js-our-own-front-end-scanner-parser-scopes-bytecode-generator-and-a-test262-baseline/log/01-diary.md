@@ -295,11 +295,21 @@ What I had run as inline commands is now in `scripts/`:
 - `07-gate-checkpoint.sh`: the two narrowed checkpoint forms (steps 6–8).
 
 Intermediate files, copied from the session's scratch directory:
-- `sources/`: `test262-baseline-records.jsonl.gz` (every record of the baseline run), `test262-baseline-380d42b73e4b.json`
+- `sources/`: `test262-baseline-380d42b73e4b.json`
   (its summary), `gate-r4306.txt`, `gate-r4321.txt`, `gate-r4494.txt` (the verdicts as `gate wait` printed them),
   `front-programs-ours-front.log` (11 of 11), `example-sum.js`.
-- `various/`: `test262-baseline-run.log`, the first full ign run (`test262-first-ign-run*.{log,json,jsonl.gz}`, 9,629
+- `various/`: `test262-baseline-run.log`, the first full ign run (`test262-first-ign-run*.{log,json}`, 9,629
   before step 4's fixes), `test262-unsampled-native-run-abandoned.log`, `ladder-front-native-large-rungs.log` (the
   last lines of the native ladder run: the small rungs' lines are in this diary, step 5), `semantics-probe-native.out`.
 Not kept: the one-off Python edits of the sources (their result is the commits), and the scratch files of other
 agents in the same scratch directory.
+
+## Step 10 — no raw per-test files in the repository
+
+The user: "big files that don't relaly have to be committed, no real need". Removed again before the PR:
+`sources/test262-baseline-records.jsonl.gz` and `various/test262-first-ign-run-records.jsonl.gz` (one record per
+test, 3.7 MB and 3.3 MB uncompressed). What stays is the summary: `sources/test262-baseline-380d42b73e4b.json`
+(pass counts per directory and the failure reasons, counted), the design doc's §12 tables, and the run's log.
+**To regenerate the records:** `scripts/03-test262-baseline.sh OUT_DIR` writes `OUT_DIR/records.jsonl` (10 minutes
+at 7 jobs; the gate's test262/js job writes the same records as `results.jsonl`), and
+`node scripts/04-test262-failures.mjs OUT_DIR/records.jsonl native` gives step 9's counts again (1,163 of 1,186).

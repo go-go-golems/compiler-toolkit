@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "apps/js property access in TurboFan's structure: map checks against run-time map cells with constant-offset fields (R1), load elimination in tjs (R2), map-dispatched polymorphic calls (R3), closure checks and the write barrier inline (R4), retyping after inlining (R5). Design done; build next. R6 (backend spills and moves) is a later ticket."
+Summary: "apps/js property access in TurboFan's structure: map checks against run-time map cells with constant-offset fields (R1), load elimination in tjs (R2), map-dispatched polymorphic calls (R3), closure checks and the write barrier inline (R4), retyping after inlining (R5). Built (Track 1: R1-R3, PR #74; Track 2: R4-R5, PR #73), integrated on main as PR #75 and measured: sched 1,619 -> 363, props 865 -> 222, nbody 15,120 -> 8,600 instructions per unit; uu profiled kernels 0.875, programs 0.780; navier-stokes regresses (allocation in array loops). R6 (backend spills and moves) is a later ticket."
 LastUpdated: 2026-12-11T14:08:30.328392528-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -27,6 +27,11 @@ user's request ("ok, create it and design agent", 2026-12-11); R6, the backend's
 
 - Design: [design-doc/01-property-access-as-turbofan-does-it.md](./design-doc/01-property-access-as-turbofan-does-it.md)
 - Design diary: [log/01-design-diary.md](./log/01-design-diary.md)
+- Build diaries: [log/02-track-1-build-diary.md](./log/02-track-1-build-diary.md) (R1-R3, PR #74),
+  [log/03-track-2-diary.md](./log/03-track-2-diary.md) (R4, R5, PR #73)
+- Integration diary: [log/04-integration-diary.md](./log/04-integration-diary.md): the full verdict, the timing
+  (`sources/integration/timing/`: uu-kernels.md, uu-programs.md, bling-kernels.md, bling-programs.md, gc-counts.md),
+  React's compile (`sources/integration/compile-time/ct-compare.md`), the laptop counts; scripts `scripts/i-01`-`i-04`
 - Evidence: `sources/03-access-counts.txt`, `sources/04-r2-simulate.txt`, `sources/05-closures-count.txt`,
   `sources/adversarial/` (programs, V8's deopts and dependencies, the apps/js baseline); scripts `scripts/01`–`05`.
 
@@ -37,7 +42,7 @@ user's request ("ok, create it and design agent", 2026-12-11); R6, the backend's
 
 ## Status
 
-Current status: **active**
+Current status: **active** (built, integrated and measured; open: navier-stokes/nbody allocation, props's remaining check, R6)
 
 ## Topics
 

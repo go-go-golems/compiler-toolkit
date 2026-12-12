@@ -486,11 +486,54 @@ test('explain on a request whose jobs all run says nothing is blocked and names 
 test('a job waiting for cores names the cores kept for test work, and says when the jobs holding them have run past their estimates (CTK-033 C9)', () => {
   const d = new Driver([UU]);
   d.submit({ requester: 'x', demands: [demand('a', 10, { cores: 8 })] }); // a checkpoint: 8 of uu's 12, about 20 s
+  // a test waits for 6 cores: the 2 kept for test work stay kept (CTK-044: they are lent only while no test waits)
+  d.submit({ requester: 't', event: 'test', tree: 'T2', demands: [demand('quick', 5, { cores: 6 })] });
   d.submit({ requester: 'y', tree: 'Y', demands: [demand('wide', 10, { cores: 4 })] }); // 4, and 2 kept for test work
   assert.deepEqual(d.running().map(j => j.family), ['a']);
-  assert.match(d.queued()[0]!.blocked!, /^waiting for 4 cores on uu \(and 2 kept for test work\), free in about 20 s$/);
+  const wide = () => d.queued().find(j => j.family === 'wide')!.blocked;
+  assert.match(wide()!, /^waiting for 4 cores on uu \(and 2 kept for test work\), free in about 20 s$/);
   d.tick(60_000); // a runs on, 40 s past its estimate
-  assert.equal(d.queued()[0]!.blocked, 'waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates');
+  assert.equal(wide(), 'waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates');
+});
+
+test('kept cores: lent to the first checkpoint in the queue while no test waits, and a test takes them back (CTK-044)', () => {
+  const d = new Driver([UU]);
+  d.submit({ requester: 'x', demands: [demand('a', 100, { cores: 8 })] }); // a checkpoint: 8 of uu's 12
+  const y = d.submit({ requester: 'y', tree: 'Y', demands: [demand('wide', 100, { cores: 4 })] }); // 4 fit only in the 2 kept
+  assert.deepEqual(d.running().map(j => j.family).sort(), ['a', 'wide']);
+  const wide = d.running().find(j => j.family === 'wide')!;
+  assert.equal(wide.borrowed, true);
+  assert.ok(d.sched.log.some(l => l.text === `${wide.id} wide starts in the cores kept for test work on uu: lent to ${y}, first in the x64 queue, while no test waits`));
+  // nobody else's: a second request waits behind them (it is not the first in the queue when they are lent)
+  d.submit({ requester: 'z', tree: 'Z', demands: [demand('more', 5, { cores: 2 })] });
+  assert.equal(d.queued().length, 1);
+  // a test that comes waits, then stops the job that borrowed them (it keeps what it finished), as it stops preemptible work
+  d.submit({ requester: 't', event: 'test', tree: 'T2', demands: [demand('quick', 5, { cores: 2 })] });
+  assert.equal(d.killed.length, 0);
+  d.tick(2_000);
+  assert.deepEqual(d.killed, [wide.id]);
+  d.end(wide, { i1: 'pass' }, 'stopped');
+  assert.ok(d.running().some(j => j.family === 'quick'));
+  // a pull request is not lent them: its jobs are stopped for urgent work anyway (the spare-cores test: 10 of 12)
+});
+
+test('elastic: extras go back only for a waiting job that then starts; they grow into what no waiting job can start on (CTK-044)', () => {
+  const host = { ...UU, cores: 8 };
+  const d = new Driver([host]);
+  // an elastic job alone grows to the host's 8
+  d.submit({ requester: 'e', demands: [demand('elastic', 40, { cores: 2, upTo: 8, batch: 1 })] });
+  const e = d.running()[0]!;
+  assert.equal(e.workers, 8);
+  // a 7-core job waits: with every extra back it would have 6, so it cannot start; the extras stay (before CTK-044 they
+  // were all taken back, and idled)
+  d.submit({ requester: 'w', tree: 'W', demands: [demand('seven', 5, { cores: 7 })] });
+  assert.equal(e.workers, 8);
+  // a 2-core job could start with extras back: it gets them, and starts
+  d.submit({ requester: 'v', tree: 'V', demands: [demand('two', 5, { cores: 2 })] });
+  assert.ok(d.running().some(j => j.family === 'two'));
+  // the 7-core job still cannot start beside the two least: what is free is grown into
+  assert.equal(e.workers, 6);
+  assert.equal(d.queued().map(j => j.family).join(), 'seven');
 });
 
 test('a job that ran to its end without reporting its items: each is an error that says how it ended and its first error line, once per job in the log (CTK-035 item 1)', () => {

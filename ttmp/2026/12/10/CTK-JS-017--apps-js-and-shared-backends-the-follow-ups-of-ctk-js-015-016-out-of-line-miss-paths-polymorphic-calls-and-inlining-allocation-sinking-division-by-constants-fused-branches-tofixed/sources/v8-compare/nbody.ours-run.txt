@@ -1,0 +1,30 @@
+## tjs over the program
+inlined: 1 calls, 378 bytes of bytecode; refused: none
+virtual objects: 0 of 5; real: escapes: call_direct 5
+
+## tjs run: 966 values in 92 blocks; speculative region 198 values in 17 blocks, cold 768 in 75
+speculative region by kind: bailout_state 31, named_load 27, untag_float64 27, float64_mul 20, jump 12, float64_to_tagged 11, int32_constant 9, named_store 9, float64_add 8, float64_sub 6, arg 4, br 4, int32_to_float64 4, checked_int32_add 4, float64_lt 3, keyed_load 3, load_context_slot 2, oddball_constant 2, call_direct 2, global_load 2, runtime_call FunctionContext 1, int32_lt 1, call_js 1, ret 1, float64_constant 1, known_call 1, float64_div 1, int32_add 1
+cold by kind: arg 462, jump 70, float64_to_tagged 54, int32_to_float64 53, named_load 26, to_float64 22, float64_mul 20, named_store 9, float64_sub 6, float64_add 6, generic_binary 6, int32_constant 5, float64_constant 4, br 4, float64_lt 3, oddball_constant 3, keyed_load 3, global_load 2, load_context_slot 2, call_direct 2, known_call 1, float64_div 1, ret 1, int32_add 1, int32_lt 1, call_js 1
+named and keyed accesses of the speculative region (39):
+  3x keyed_load
+  1x named_load .length [1/1x7]
+  6x named_load .mass [1/1x17]
+  1x named_load .round [1/1x3]
+  1x named_load .sqrt [1/1x3]
+  3x named_load .vx [1/1x17]
+  3x named_load .vy [1/1x17]
+  3x named_load .vz [1/1x17]
+  3x named_load .x [1/1x17]
+  3x named_load .y [1/1x17]
+  3x named_load .z [1/1x17]
+  2x named_store .vx [1/1x25]
+  2x named_store .vy [1/1x25]
+  2x named_store .vz [1/1x25]
+  1x named_store .x [1/1x25]
+  1x named_store .y [1/1x25]
+  1x named_store .z [1/1x25]
+
+## mid run#direct after mid's optimizer: 15506 values, 4618 in cold blocks, 1895 blocks
+hot values by kind: arg 1484, i32.const 1109, i64.const 1074, br 884, i64.load 634, jump 633, i32.add 534, i32.wrap_i64 502, i32.and 418, i64.store 361, global.get 232, i64.and 217, i64.eqz 217, i64.shr_s 181, f64.convert_i32_s 176, i32.eqz 148, f64.store 134, i32.gt_u 127, global.set 120, i64.extend_i32_s 117, i64.shl 117, i64.reinterpret_f64 116, i64.lt_s 116, i32.lt_u 110, i32.or 110, i64.extend_i32_u 110, i64.add 110, i64.ne 106, i32.shr_u 106, f64.load 82, call 80, i32.trunc_sat_f64_s 70, f64.ne 70, i64.eq 63, select 62, f64.mul 40, i32.ne 37, i32.load 20, i32.ge_u 12, f64.sub 12, f64.add 10, f64.lt 6, i32.shl 6, i32.add_overflow 4, f64.const 3, f64.sqrt 2, f64.div 2, i32.lt_s 1, ret 1, i32.le_u 1, i32.eq 1
+calls in hot blocks: WriteBarrier 54, StoreICMiss 12, GenericAdd 6, CallFunction 4, energy#direct 2, FunctionContext 1, bodies#direct 1
+calls in cold blocks: AllocateRawSlow 110, LoadICMiss 53, CopyDoubleBox 32, ToNumber 22, JSGetKeyed 6, StoreICMiss 6, LoadGlobalICMiss 4, ReportAbort 4, advance#direct 1, RootStackOverflow 1

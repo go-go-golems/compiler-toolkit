@@ -1,0 +1,58 @@
+Handler.run@0 | GetNamedProperty <this>, [0] |  | V8: - (0 copies) | ours: 1 × named_load %.take [1/1x2] | mid ops 80
+Handler.run@5 | CallProperty0 r1, <this> |  | V8: - (0 copies) | ours: 2 × closure_is Task.take % | call_js %, % | mid ops 46
+Handler.run@10 | GetNamedProperty <this>, [1] |  | V8: 1 LoadField (1 copies) | ours: 1 × named_load %.count [1/1x1] | mid ops 84
+Handler.run@16 | SetNamedProperty <this>, [1] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.count [1/1x9] | mid ops 288
+Handler.run@20 | GetNamedProperty <this>, [2] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.total [1/1x1] | mid ops 165
+Handler.run@25 | GetNamedProperty r0, [3] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.value [1/1x1] | mid ops 167
+Handler.run@35 | SetNamedProperty <this>, [2] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.total [1/1x9] | mid ops 152
+Handler.run@41 | SetNamedProperty r0, [4] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.id [1/1x9] | mid ops 138
+Handler.run@45 | GetNamedProperty a0, [5] |  | V8: 1 CheckMaps (1 copies) | ours: 2 × named_load %.send [1/1x2] | mid ops 160
+Handler.run@50 | CallProperty1 r1, a0, r0 |  | V8: - (0 copies) | ours: 3 × closure_is Scheduler.send % | call_js %, %, % | mid ops 84
+Packet.append@1 | SetNamedProperty <this>, [0] | MONOMORPHIC | V8: 3 StoreField (3 copies) | ours: 3 × named_store %, %.link [1/1x9] | mid ops 195
+Packet.append@17 | GetNamedProperty r0, [0] | MONOMORPHIC | V8: 6 LoadField, 6 CheckMaps (3 copies) | ours: 3 × named_load %.link [1/1x1] | mid ops 216
+Packet.append@23 | GetNamedProperty r0, [0] | MONOMORPHIC | V8: - (0 copies) | ours: 3 × named_load %.link [1/1x1] | mid ops 216
+Packet.append@34 | SetNamedProperty r0, [0] | MONOMORPHIC | V8: 3 StoreField (3 copies) | ours: 3 × named_store %, %.link [1/1x9] | mid ops 300
+Scheduler.schedule@0 | GetNamedProperty <this>, [0] | MONOMORPHIC | V8: 1 Call (1 copies) | ours: 2 × named_load %.current [1/1x1] | mid ops 132
+Scheduler.schedule@16 | GetNamedProperty r0, [1] | POLYMORPHIC | V8: 1 CheckMaps (1 copies) | ours: 2 × named_load %.ready [3/3x2] | mid ops 372
+Scheduler.schedule@21 | CallProperty0 r3, r0 | MONOMORPHIC | V8: - (0 copies) | ours: 3 × closure_is Task.ready % | call_js %, % | mid ops 69
+Scheduler.schedule@34 | GetNamedProperty r0, [2] | UNINITIALIZED | V8: - (0 copies) | ours: 2 × runtime_call GetProperty %, % | mid ops 28
+Scheduler.schedule@57 | GetNamedProperty r0, [3] | POLYMORPHIC | V8: 2 CompareMaps, 1 CheckMaps (1 copies) | ours: 2 × named_load %.run [3/3x2] | mid ops 372
+Scheduler.schedule@62 | CallProperty1 r3, r0, <this> | GENERIC | V8: - (0 copies) | ours: 5 × closure_is Worker.run % | closure_is Handler.run % | closure_is Sink.run % | call_js %, %, % | mid ops 137
+Scheduler.schedule@79 | SetNamedProperty <this>, [0] | UNINITIALIZED | V8: - (0 copies) | ours: 2 × named_store %, %.current [1/1x9] | mid ops 192
+Scheduler.send@0 | GetNamedProperty <this>, [0] | MONOMORPHIC | V8: 3 LoadField (3 copies) | ours: 3 × named_load %.tasks [1/1x1] | mid ops 210
+Scheduler.send@5 | GetNamedProperty a0, [1] | MONOMORPHIC | V8: - (0 copies) | ours: 3 × named_load %.id [1/1x1] | mid ops 291
+Scheduler.send@9 | GetKeyedProperty r1 | MONOMORPHIC | V8: 3 LoadElement, 6 LoadField, 3 CheckMaps (3 copies) | ours: 6 × keyed_load %, %, 0 | mid ops 315
+Scheduler.send@13 | GetNamedProperty <this>, [2] | MONOMORPHIC | V8: 3 LoadField (3 copies) | ours: 6 × named_load %.sent [1/1x1] | mid ops 471
+Scheduler.send@19 | SetNamedProperty <this>, [2] | MONOMORPHIC | V8: 3 StoreField (3 copies) | ours: 6 × named_store %, %.sent [1/1x9] | mid ops 870
+Scheduler.send@23 | GetNamedProperty a0, [3] | MONOMORPHIC | V8: - (0 copies) | ours: 6 × named_load %.append [1/1x2] | mid ops 492
+Scheduler.send@28 | GetNamedProperty r0, [4] | POLYMORPHIC | V8: 3 LoadField, 3 CheckMaps (3 copies) | ours: 6 × named_load %.queue [3/3x1] | mid ops 948
+Scheduler.send@33 | CallProperty1 r2, a0, r4 | MONOMORPHIC | V8: - (0 copies) | ours: 9 × closure_is Packet.append % | call_js %, %, % | mid ops 261
+Scheduler.send@38 | SetNamedProperty r0, [4] | POLYMORPHIC | V8: 6 StoreField, 3 CompareMaps, 3 CheckMaps (3 copies) | ours: 6 × named_store %, %.queue [3/3x9] | mid ops 1458
+Sink.run@0 | GetNamedProperty <this>, [0] |  | V8: - (0 copies) | ours: 1 × named_load %.take [1/1x2] | mid ops 80
+Sink.run@5 | CallProperty0 r1, <this> |  | V8: - (0 copies) | ours: 2 × closure_is Task.take % | call_js %, % | mid ops 46
+Sink.run@10 | GetNamedProperty <this>, [1] |  | V8: 1 LoadField (1 copies) | ours: 1 × named_load %.count [1/1x1] | mid ops 84
+Sink.run@16 | SetNamedProperty <this>, [1] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.count [1/1x9] | mid ops 288
+Sink.run@20 | GetNamedProperty <this>, [2] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.seen [1/1x1] | mid ops 165
+Sink.run@25 | GetNamedProperty r0, [3] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.value [1/1x1] | mid ops 167
+Sink.run@33 | GetNamedProperty r0, [4] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.kind [1/1x1] | mid ops 167
+Sink.run@43 | SetNamedProperty <this>, [2] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.seen [1/1x9] | mid ops 152
+Sink.run@48 | SetNamedProperty r0, [5] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.id [1/1x9] | mid ops 138
+Sink.run@52 | GetNamedProperty a0, [6] |  | V8: 1 CheckMaps (1 copies) | ours: 2 × named_load %.send [1/1x2] | mid ops 160
+Sink.run@57 | CallProperty1 r1, a0, r0 |  | V8: - (0 copies) | ours: 3 × closure_is Scheduler.send % | call_js %, %, % | mid ops 84
+Task.ready@0 | GetNamedProperty <this>, [0] | POLYMORPHIC | V8: 1 LoadField (1 copies) | ours: 1 × named_load %.queue [3/3x1] | mid ops 150
+Task.take@0 | GetNamedProperty <this>, [0] | POLYMORPHIC | V8: - (0 copies) | ours: 3 × named_load %.queue [3/3x1] | mid ops 462
+Task.take@5 | GetNamedProperty r0, [1] | MONOMORPHIC | V8: 3 CheckMaps, 3 LoadField (3 copies) | ours: 3 × named_load %.link [1/1x1] | mid ops 216
+Task.take@9 | SetNamedProperty <this>, [0] | POLYMORPHIC | V8: 3 StoreField, 1 CheckMaps (3 copies) | ours: 3 × named_store %, %.queue [3/3x9] | mid ops 732
+Worker.run@0 | GetNamedProperty <this>, [0] |  | V8: - (0 copies) | ours: 1 × named_load %.take [1/1x2] | mid ops 80
+Worker.run@5 | CallProperty0 r1, <this> |  | V8: - (0 copies) | ours: 2 × closure_is Task.take % | call_js %, % | mid ops 46
+Worker.run@10 | GetNamedProperty <this>, [1] |  | V8: 1 LoadField (1 copies) | ours: 1 × named_load %.count [1/1x1] | mid ops 84
+Worker.run@16 | SetNamedProperty <this>, [1] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.count [1/1x9] | mid ops 288
+Worker.run@20 | GetNamedProperty <this>, [2] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.dest [1/1x1] | mid ops 154
+Worker.run@41 | SetNamedProperty r1, [2] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.dest [1/1x9] | mid ops 154
+Worker.run@45 | GetNamedProperty r0, [3] |  | V8: 1 LoadField (1 copies) | ours: 2 × named_load %.value [1/1x1] | mid ops 165
+Worker.run@50 | GetNamedProperty <this>, [1] |  | V8: - (0 copies) | ours: 2 × named_load %.count [1/1x1] | mid ops 167
+Worker.run@67 | SetNamedProperty r0, [3] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.value [1/1x9] | mid ops 154
+Worker.run@71 | GetNamedProperty <this>, [2] |  | V8: - (0 copies) | ours: 2 × named_load %.dest [1/1x1] | mid ops 151
+Worker.run@75 | SetNamedProperty r0, [4] |  | V8: 1 StoreField (1 copies) | ours: 2 × named_store %, %.id [1/1x9] | mid ops 241
+Worker.run@79 | GetNamedProperty a0, [5] |  | V8: 1 CheckMaps (1 copies) | ours: 2 × named_load %.send [1/1x2] | mid ops 160
+Worker.run@84 | CallProperty1 r1, a0, r0 |  | V8: - (0 copies) | ours: 3 × closure_is Scheduler.send % | call_js %, %, % | mid ops 84

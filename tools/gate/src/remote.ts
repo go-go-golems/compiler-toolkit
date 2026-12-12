@@ -337,15 +337,18 @@ export class Remote {
         h.load = { load: m['load'] as number[], nproc: Number(m['nproc']), at: Number(m['at']) };
         this.sampleOthers(name, h);
         const num = (k: string): number | undefined => (typeof m[k] === 'number' ? (m[k] as number) : undefined);
+        // CPU pressure (CTK-044 design §5.2): the run-queue wait on the gate's CPUs pauses the overcommit; the host's PSI is
+        // recorded beside it
+        const cpuWait = num('cpuWait') ?? null;
         const cpuSome = num('cpuSome') ?? null;
         const wasPaused = this.sched.hosts.get(name)?.paused;
         const wasMeasuring = this.sched.hosts.get(name)?.measuring;
         if (typeof m['timingLock'] === 'boolean') this.sched.setMeasuring(name, m['timingLock'], Date.now());
-        this.sched.setSignals(name, { cpuSome, ...(num('memTotalKb') !== undefined ? { memTotalKb: num('memTotalKb')! } : {}), ...(num('memAvailKb') !== undefined ? { memAvailKb: num('memAvailKb')! } : {}) }, Date.now());
+        this.sched.setSignals(name, { cpuWait, cpuSome, ...(num('memTotalKb') !== undefined ? { memTotalKb: num('memTotalKb')! } : {}), ...(num('memAvailKb') !== undefined ? { memAvailKb: num('memAvailKb')! } : {}) }, Date.now());
         if (this.db) {
           const running = (this.sched.hosts.get(name)?.running ?? []).map(id => this.sched.jobs.get(id)).filter((j): j is Job => !!j);
           const charged = Math.round(running.reduce((n, j) => n + (j.charge ?? j.width ?? 0), 0) * 100) / 100;
-          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, j) => n + (j.width ?? 0), 0), running.length, { busy: num('busy'), busyGate: num('busyGate'), gateCpus: num('gateCpus'), slots: num('slots'), cpuSome, memAvailKb: num('memAvailKb'), memTotalKb: num('memTotalKb'), charged });
+          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, j) => n + (j.width ?? 0), 0), running.length, { busy: num('busy'), busyGate: num('busyGate'), gateCpus: num('gateCpus'), slots: num('slots'), cpuSome, cpuWait, memAvailKb: num('memAvailKb'), memTotalKb: num('memTotalKb'), charged });
         }
         // the pressure fell, or memory was freed: queued jobs may fit now
         if (wasPaused !== this.sched.hosts.get(name)?.paused || wasMeasuring !== this.sched.hosts.get(name)?.measuring || num('memAvailKb') !== undefined) this.pump();
@@ -476,9 +479,10 @@ export class Remote {
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
     // a command runs whole (a timed run), unless it is a runner of the job contract (a campaign's: `runner: items`)
     const coarse = argv ? j.params?.['runner'] !== 'items' : !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
-    // with overcommit, a job floats over the host's gate CPUs and the kernel spreads its threads (CTK-040 design §3.5);
-    // the cores taken stay its lanes on the dashboard. A shared host keeps jobs on their cores: its other work is beside
-    const float = this.sched.policy.overcommit.enabled && !h.cfg.shared;
+    // with overcommit, a job floats over the host's gate CPUs and the kernel spreads its threads (CTK-040 design §3.5), on
+    // every host (CTK-044 design §5.1: pinned to its own cores on bling, a job's processes queued there while the gate's
+    // other CPUs idled, and an elastic job could not grow past them); the cores taken stay its lanes on the dashboard
+    const float = this.sched.policy.overcommit.enabled;
     h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: float ? h.cores.all : got.cpus, ...(j.upTo ? { workers: j.workers ?? j.cores, ...(j.batch ? { batch: j.batch } : {}) } : {}), timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}), ...(j.slot !== undefined ? { slot: j.slot } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
@@ -808,7 +812,8 @@ export class Remote {
         ...(st.spec.quietCores !== undefined ? { quietCores: st.spec.quietCores } : {}),
         // admission by measured use (CTK-040): what the running jobs are charged, and the signals that guard it
         charged: Math.round(st.running.reduce((n, id) => n + (this.sched.jobs.get(id)!.charge ?? this.sched.jobs.get(id)!.width ?? 0), 0) * 100) / 100,
-        ...(st.signals?.cpuSome !== null && st.signals?.cpuSome !== undefined ? { pressure: st.signals.cpuSome } : {}),
+        ...(st.signals?.cpuWait !== null && st.signals?.cpuWait !== undefined ? { pressure: st.signals.cpuWait } : {}),
+        ...(st.signals?.cpuSome !== null && st.signals?.cpuSome !== undefined ? { psi: st.signals.cpuSome } : {}),
         ...(st.signals?.memAvailKb !== undefined ? { memAvailKb: st.signals.memAvailKb } : {}),
         ...(st.signals?.memTotalKb !== undefined ? { memTotalKb: st.signals.memTotalKb } : {}),
         ...(st.paused ? { paused: true } : {}),

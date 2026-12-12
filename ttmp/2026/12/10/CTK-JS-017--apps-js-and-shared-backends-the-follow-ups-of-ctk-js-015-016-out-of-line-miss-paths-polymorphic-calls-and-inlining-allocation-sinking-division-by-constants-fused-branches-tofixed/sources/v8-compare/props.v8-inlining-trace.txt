@@ -1,0 +1,51 @@
+[marking 0x262ae7565a09 <JSFunction step (sfi = 0xaeb5091c011)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x262ae7565a49 <JSFunction sumX (sfi = 0xaeb5091c069)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x262ae7565a09 <JSFunction step (sfi = 0xaeb5091c011)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x262ae7565a49 <JSFunction sumX (sfi = 0xaeb5091c069)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x262ae7565989 <JSFunction Point (sfi = 0xaeb5091bf61)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x262ae75659c9 <JSFunction make (sfi = 0xaeb5091bfb9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x262ae7565989 <JSFunction Point (sfi = 0xaeb5091bf61)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x262ae75659c9 <JSFunction make (sfi = 0xaeb5091bfb9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x262ae7565a89 <JSFunction run (sfi = 0xaeb5091c0c1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[completed compiling 0x262ae7565a49 <JSFunction sumX (sfi = 0xaeb5091c069)> (target TURBOFAN) - took 0.002, 0.822, 0.012 ms]
+[completed optimizing 0x262ae7565a49 <JSFunction sumX (sfi = 0xaeb5091c069)> (target TURBOFAN)]
+[completed compiling 0x262ae7565a09 <JSFunction step (sfi = 0xaeb5091c011)> (target TURBOFAN) - took 0.013, 0.853, 0.004 ms]
+[completed optimizing 0x262ae7565a09 <JSFunction step (sfi = 0xaeb5091c011)> (target TURBOFAN)]
+[completed compiling 0x262ae7565989 <JSFunction Point (sfi = 0xaeb5091bf61)> (target TURBOFAN) - took 0.003, 0.363, 0.004 ms]
+[completed optimizing 0x262ae7565989 <JSFunction Point (sfi = 0xaeb5091bf61)> (target TURBOFAN)]
+[compiling method 0x262ae7565a89 <JSFunction run (sfi = 0xaeb5091c0c1)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x262ae75659c9 <JSFunction make (sfi = 0xaeb5091bfb9)> (target TURBOFAN) - took 0.006, 0.478, 0.007 ms]
+[completed optimizing 0x262ae75659c9 <JSFunction make (sfi = 0xaeb5091bfb9)> (target TURBOFAN)]
+Considering 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>} for inlining with 0x2475cb00 {0x0aeb5091c9d1 <FeedbackVector[17]>}
+Considering 0x2475c3a8 {0x0aeb5091c069 <SharedFunctionInfo sumX>} for inlining with 0x2475cb60 {0x0aeb5091ca91 <FeedbackVector[5]>}
+Inlining small function(s) at call site #77:JSCall
+Inlining 0x2475c3a8 {0x0aeb5091c069 <SharedFunctionInfo sumX>} into 0x2475bbf0 {0x0aeb5091c0c1 <SharedFunctionInfo run>}
+Considering 0x2475c3a8 {0x0aeb5091c069 <SharedFunctionInfo sumX>} for inlining with 0x2475cb60 {0x0aeb5091ca91 <FeedbackVector[5]>}
+Inlining small function(s) at call site #84:JSCall
+Inlining 0x2475c3a8 {0x0aeb5091c069 <SharedFunctionInfo sumX>} into 0x2475bbf0 {0x0aeb5091c0c1 <SharedFunctionInfo run>}
+Considering 0x2475bfd0 {0x0aeb5091bfb9 <SharedFunctionInfo make>} for inlining with 0x728d7c01b560 {0x0aeb5091cb49 <FeedbackVector[11]>}
+Considering 0x2475c0f8 {0x0aeb5091bf61 <SharedFunctionInfo Point>} for inlining with 0x728d7c01bdb0 {0x0aeb5091caf1 <FeedbackVector[4]>}
+Inlining small function(s) at call site #56:JSConstruct
+Inlining 0x2475c0f8 {0x0aeb5091bf61 <SharedFunctionInfo Point>} into 0x2475bbf0 {0x0aeb5091c0c1 <SharedFunctionInfo run>}
+Considering 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>} for inlining with 0x2475cb00 {0x0aeb5091c9d1 <FeedbackVector[17]>}
+3 candidate(s) for inlining:
+- candidate: JSCall node #70 with frequency 5079, 1 target(s):
+  - target: 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>}, bytecode size: 57
+- candidate: JSCall node #63 with frequency 5047, 1 target(s):
+  - target: 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>}, bytecode size: 57
+- candidate: JSCall node #46 with frequency 4979, 1 target(s):
+  - target: 0x2475bfd0 {0x0aeb5091bfb9 <SharedFunctionInfo make>}, bytecode size: 44
+Inlining 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>} into 0x2475bbf0 {0x0aeb5091c0c1 <SharedFunctionInfo run>}
+2 candidate(s) for inlining:
+- candidate: JSCall node #63 with frequency 5047, 1 target(s):
+  - target: 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>}, bytecode size: 57
+- candidate: JSCall node #46 with frequency 4979, 1 target(s):
+  - target: 0x2475bfd0 {0x0aeb5091bfb9 <SharedFunctionInfo make>}, bytecode size: 44
+Inlining 0x2475c238 {0x0aeb5091c011 <SharedFunctionInfo step>} into 0x2475bbf0 {0x0aeb5091c0c1 <SharedFunctionInfo run>}
+1 candidate(s) for inlining:
+- candidate: JSCall node #46 with frequency 4979, 1 target(s):
+  - target: 0x2475bfd0 {0x0aeb5091bfb9 <SharedFunctionInfo make>}, bytecode size: 44
+Inlining 0x2475bfd0 {0x0aeb5091bfb9 <SharedFunctionInfo make>} into 0x2475bbf0 {0x0aeb5091c0c1 <SharedFunctionInfo run>}
+[completed compiling 0x0aeb5091f8c9 <JSFunction run (sfi = 0xaeb5091c0c1)> (target TURBOFAN) OSR - took 0.002, 3.245, 0.023 ms]
+[completed optimizing 0x0aeb5091f8c9 <JSFunction run (sfi = 0xaeb5091c0c1)> (target TURBOFAN) OSR]
+460379776

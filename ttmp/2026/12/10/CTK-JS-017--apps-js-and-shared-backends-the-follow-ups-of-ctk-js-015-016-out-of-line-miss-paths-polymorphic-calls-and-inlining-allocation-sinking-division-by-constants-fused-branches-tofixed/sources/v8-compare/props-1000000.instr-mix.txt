@@ -1,0 +1,16 @@
+mnemonics: mov 372.0, and 88.0, test 84.0, jne 50.0, lea 48.0, cmp 30.0, je 30.0, sar 25.0, movzx 24.0, jmp 21.0, movsd 16.0, sete 16.0, movsxd 13.0, shl 13.0, xorps 12.0, cvtsi2sd 12.0
+props-1000000 __ctkw_f296: 911000124 instructions executed, 911.0 per unit (1000000 units)
+     430.0  register arithmetic and moves
+     114.0  compare
+     112.0  branch
+     110.0  stack slots (spills and reloads, [rsp + k])
+      56.0  set, movzx, cmov
+      52.0  load
+      18.0  inline-cache entry: the vector address
+      14.0  inline-cache entry: a word loaded
+       4.0  store
+       1.0  call
+       0.0  push, pop
+       0.0  root stack and context (__ctkw_ctx)
+  in the inline caches' blocks (an entry read, or the field at the handler's offset): 380.0 per unit, 41.7%
+hottest blocks (instructions per unit; executions per unit; text):

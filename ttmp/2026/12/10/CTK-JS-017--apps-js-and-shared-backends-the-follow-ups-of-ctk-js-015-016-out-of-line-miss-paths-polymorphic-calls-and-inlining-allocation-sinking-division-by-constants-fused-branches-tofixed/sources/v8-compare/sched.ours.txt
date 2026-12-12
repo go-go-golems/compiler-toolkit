@@ -1,0 +1,41 @@
+## tjs over the program
+inlined: 11 calls, 869 bytes of bytecode; refused: none
+virtual objects: 0 of 6; real: escapes: call_direct 6
+
+## tjs Scheduler.schedule: 676 values in 171 blocks; speculative region 328 values in 94 blocks, cold 348 in 77
+speculative region by kind: jump 69, named_load 49, named_store 26, br 24, arg 23, bailout_state 19, runtime_call ConvertReceiver 14, int32_constant 13, closure_is 13, untag_int32 10, untag_float64 9, generic_is 7, float64_constant 7, float64_add 7, float64_to_tagged 7, int32_to_tagged 6, int32_add 5, oddball_constant 4, keyed_load 3, int32_to_float64 2, int32_or 2, float64_lt 1, bit_not 1, int32_lt 1, string_constant 1, runtime_call GetProperty 1, int32_eq 1, float64_eq 1, int32_and 1, ret 1
+cold by kind: arg 132, jump 71, named_load 24, call_js 19, named_store 17, int32_constant 13, int32_to_tagged 11, to_float64 10, float64_constant 7, float64_add 7, float64_to_tagged 6, br 5, generic_binary 4, float64_to_int32 3, keyed_load 3, int32_or 2, int32_to_float64 1, bailout_state 1, untag_bit 1, generic_compare 1, int32_and 1, float64_lt 1, generic_to_boolean 1, int32_lt 1, string_constant 1, runtime_call 1, int32_add 1, int32_eq 1, oddball_constant 1, ret 1
+named and keyed accesses of the speculative region (78):
+  3x keyed_load
+  3x named_load .append [1/1x2]
+  4x named_load .count [1/1x1]
+  1x named_load .current [1/1x1]
+  2x named_load .dest [1/1x1]
+  3x named_load .id [1/1x1]
+  1x named_load .kind [1/1x1]
+  9x named_load .link [1/1x1]
+  7x named_load .queue [3/3x1]
+  1x named_load .ready [3/3x2]
+  1x named_load .run [3/3x2]
+  1x named_load .seen [1/1x1]
+  3x named_load .send [1/1x2]
+  3x named_load .sent [1/1x1]
+  3x named_load .take [1/1x2]
+  3x named_load .tasks [1/1x1]
+  1x named_load .total [1/1x1]
+  3x named_load .value [1/1x1]
+  3x named_store .count [1/1x9]
+  1x named_store .current [1/1x9]
+  1x named_store .dest [1/1x9]
+  3x named_store .id [1/1x9]
+  6x named_store .link [1/1x9]
+  6x named_store .queue [3/3x9]
+  1x named_store .seen [1/1x9]
+  3x named_store .sent [1/1x9]
+  1x named_store .total [1/1x9]
+  1x named_store .value [1/1x9]
+
+## mid Scheduler.schedule#direct after mid's optimizer: 17000 values, 4555 in cold blocks, 1951 blocks
+hot values by kind: i32.const 2064, br 1163, i64.load 1160, i64.const 1120, arg 800, i32.add 768, i32.wrap_i64 749, i32.and 749, i64.and 453, i64.eqz 453, jump 430, i64.store 364, i64.ne 277, i64.shr_s 266, call 200, i32.shr_u 170, i32.ne 166, select 155, i32.eqz 153, f64.store 117, f64.convert_i32_s 104, i64.eq 87, f64.load 74, global.set 45, global.get 43, i32.gt_u 33, i32.load 32, f64.const 26, i64.extend_i32_s 20, i64.shl 20, i32.trunc_sat_f64_s 16, i32.le_u 14, i32.or 14, f64.add 13, f64.ne 13, i64.reinterpret_f64 13, i64.lt_s 13, i32.lt_u 13, i64.extend_i32_u 13, i64.add 13, i32.ge_u 12, i32.shl 6, f64.lt 5, f64.abs 3, f64.trunc 3, f64.div 3, f64.floor 3, f64.mul 3, f64.sub 3, i64.trunc_sat_f64_s 3, ret 2, i32.lt_s 1, i32.eq 1, f64.eq 1
+calls in hot blocks: WriteBarrier 171, CallFunction 15, IsClosureOf 13, GetProperty 1
+calls in cold blocks: CopyDoubleBox 93, LoadICMiss 73, StoreICMiss 43, ConvertReceiver 14, ReportAbort 14, AllocateRawSlow 13, ToNumber 10, JSGetKeyed 6, CallFunction 4, GenericAdd 4, GenericStrictEqual 1, ToBoolean 1, GetProperty 1, RootStackOverflow 1

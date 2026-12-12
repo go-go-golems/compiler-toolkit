@@ -486,6 +486,8 @@ builtin InitialMap(f: JSFunction): Map {
   if (!Is<JSReceiver>(proto)) {
     return NewObjectMap(ObjectPrototype(), n);
   }
+  // the prototype is one from now on (CTK-JS-018 I3): its map a prototype map before any object of the initial map exists
+  MarkPrototype(UnsafeCast<JSReceiver>(proto));
   const m: Map = NewObjectMap(proto, n);
   f.prototypeOrInitialMap = m;
   return m;

@@ -1,0 +1,400 @@
+kind = TURBOFAN
+stack_slots = 24
+compiler = turbofan
+address = 0x2a46b8b4b201
+
+Instructions (size = 1280)
+0x7f6b40004a80     0  488b59e8             REX.W movq rbx,[rcx-0x18]
+0x7f6b40004a84     4  f6433220             testb [rbx+0x32],0x20
+0x7f6b40004a88     8  0f85b2a7e01f         jnz 0x7f6b5fe0f240  (CompileLazyDeoptimizedCode)    ;; near builtin entry
+0x7f6b40004a8e     e  55                   push rbp
+0x7f6b40004a8f     f  4889e5               REX.W movq rbp,rsp
+0x7f6b40004a92    12  56                   push rsi
+0x7f6b40004a93    13  57                   push rdi
+0x7f6b40004a94    14  50                   push rax
+0x7f6b40004a95    15  48ba000000002d000000 REX.W movq rdx,0x2d00000000
+0x7f6b40004a9f    1f  41ff95a0530000       call [r13+0x53a0]
+0x7f6b40004aa6    26  cc                   int3l
+0x7f6b40004aa7    27  4883ec40             REX.W subq rsp,0x40
+0x7f6b40004aab    2b  48897588             REX.W movq [rbp-0x78],rsi
+0x7f6b40004aaf    2f  493b65a0             REX.W cmpq rsp,[r13-0x60] (external value (StackGuard::address_of_jslimit()))
+0x7f6b40004ab3    33  0f86c5030000         jna 0x7f6b40004e7e  <+0x3fe>
+0x7f6b40004ab9    39  488b55b8             REX.W movq rdx,[rbp-0x48]
+0x7f6b40004abd    3d  f6c201               testb rdx,0x1
+0x7f6b40004ac0    40  0f85aa040000         jnz 0x7f6b40004f70  <+0x4f0>
+0x7f6b40004ac6    46  488b4d18             REX.W movq rcx,[rbp+0x18]
+0x7f6b40004aca    4a  f6c101               testb rcx,0x1
+0x7f6b40004acd    4d  0f854d040000         jnz 0x7f6b40004f20  <+0x4a0>
+0x7f6b40004ad3    53  483bd1               REX.W cmpq rdx,rcx
+0x7f6b40004ad6    56  0f8c1e000000         jl 0x7f6b40004afa  <+0x7a>
+0x7f6b40004adc    5c  488b45c0             REX.W movq rax,[rbp-0x40]
+0x7f6b40004ae0    60  488b4de8             REX.W movq rcx,[rbp-0x18]
+0x7f6b40004ae4    64  488be5               REX.W movq rsp,rbp
+0x7f6b40004ae7    67  5d                   pop rbp
+0x7f6b40004ae8    68  4883f902             REX.W cmpq rcx,0x2
+0x7f6b40004aec    6c  7f03                 jg 0x7f6b40004af1  <+0x71>
+0x7f6b40004aee    6e  c21000               ret 0x10
+0x7f6b40004af1    71  415a                 pop r10
+0x7f6b40004af3    73  488d24cc             REX.W leaq rsp,[rsp+rcx*8]
+0x7f6b40004af7    77  4152                 push r10
+0x7f6b40004af9    79  c3                   retl
+0x7f6b40004afa    7a  488b7d88             REX.W movq rdi,[rbp-0x78]
+0x7f6b40004afe    7e  49b8e14a759c4f290000 REX.W movq r8,0x294f9c754ae1    ;; object: 0x294f9c754ae1 <JSFunction make (sfi = 0xa0de0c57651)>
+0x7f6b40004b08    88  4c394727             REX.W cmpq [rdi+0x27],r8
+0x7f6b40004b0c    8c  0f855a040000         jnz 0x7f6b40004f6c  <+0x4ec>
+0x7f6b40004b12    92  4c8bc2               REX.W movq r8,rdx
+0x7f6b40004b15    95  49c1f820             REX.W sarq r8, 32
+0x7f6b40004b19    99  458bc8               movl r9,r8
+0x7f6b40004b1c    9c  450fb6d9             movzxbl r11,r9
+0x7f6b40004b20    a0  41c1f808             sarl r8, 8
+0x7f6b40004b24    a4  4d63e3               REX.W movsxlq r12,r11
+0x7f6b40004b27    a7  49c1e420             REX.W shlq r12, 32
+0x7f6b40004b2b    ab  450fb6c0             movzxbl r8,r8
+0x7f6b40004b2f    af  4d63f8               REX.W movsxlq r15,r8
+0x7f6b40004b32    b2  49c1e720             REX.W shlq r15, 32
+0x7f6b40004b36    b6  458bf1               movl r14,r9
+0x7f6b40004b39    b9  4183e607             andl r14,0x7
+0x7f6b40004b3d    bd  4963c6               REX.W movsxlq rax,r14
+0x7f6b40004b40    c0  48c1e020             REX.W shlq rax, 32
+0x7f6b40004b44    c4  488b5f1f             REX.W movq rbx,[rdi+0x1f]
+0x7f6b40004b48    c8  418bf1               movl rsi,r9
+0x7f6b40004b4b    cb  83e60f               andl rsi,0xf
+0x7f6b40004b4e    ce  4863ce               REX.W movsxlq rcx,rsi
+0x7f6b40004b51    d1  48c1e120             REX.W shlq rcx, 32
+0x7f6b40004b55    d5  4c897580             REX.W movq [rbp-0x80],r14
+0x7f6b40004b59    d9  458bf1               movl r14,r9
+0x7f6b40004b5c    dc  4183e61f             andl r14,0x1f
+0x7f6b40004b60    e0  48baa14a759c4f290000 REX.W movq rdx,0x294f9c754aa1    ;; object: 0x294f9c754aa1 <JSFunction Point (sfi = 0xa0de0c575f9)>
+0x7f6b40004b6a    ea  483bda               REX.W cmpq rbx,rdx
+0x7f6b40004b6d    ed  0f85f5030000         jnz 0x7f6b40004f68  <+0x4e8>
+0x7f6b40004b73    f3  4963de               REX.W movsxlq rbx,r14
+0x7f6b40004b76    f6  48c1e320             REX.W shlq rbx, 32
+0x7f6b40004b7a    fa  488b572f             REX.W movq rdx,[rdi+0x2f]
+0x7f6b40004b7e    fe  4c898d58ffffff       REX.W movq [rbp-0xa8],r9
+0x7f6b40004b85   105  49b9214b759c4f290000 REX.W movq r9,0x294f9c754b21    ;; object: 0x294f9c754b21 <JSFunction step (sfi = 0xa0de0c576a9)>
+0x7f6b40004b8f   10f  4c3bca               REX.W cmpq r9,rdx
+0x7f6b40004b92   112  0f85cc030000         jnz 0x7f6b40004f64  <+0x4e4>
+0x7f6b40004b98   118  488b55c8             REX.W movq rdx,[rbp-0x38]
+0x7f6b40004b9c   11c  f6c201               testb rdx,0x1
+0x7f6b40004b9f   11f  0f84bb030000         jz 0x7f6b40004f60  <+0x4e0>
+0x7f6b40004ba5   125  49b94986c5e00d0a0000 REX.W movq r9,0xa0de0c58649    ;; object: 0x0a0de0c58649 <Map[40](HOLEY_ELEMENTS)>
+0x7f6b40004baf   12f  4c394aff             REX.W cmpq [rdx-0x1],r9
+0x7f6b40004bb3   133  0f85a3030000         jnz 0x7f6b40004f5c  <+0x4dc>
+0x7f6b40004bb9   139  4c8b4a17             REX.W movq r9,[rdx+0x17]
+0x7f6b40004bbd   13d  49c1f920             REX.W sarq r9, 32
+0x7f6b40004bc1   141  4503cb               addl r9,r11
+0x7f6b40004bc4   144  4181e1ff030000       andl r9,0x3ff
+0x7f6b40004bcb   14b  4c89a578ffffff       REX.W movq [rbp-0x88],r12
+0x7f6b40004bd2   152  4d63e1               REX.W movsxlq r12,r9
+0x7f6b40004bd5   155  49c1e420             REX.W shlq r12, 32
+0x7f6b40004bd9   159  4c896217             REX.W movq [rdx+0x17],r12
+0x7f6b40004bdd   15d  4c8b621f             REX.W movq r12,[rdx+0x1f]
+0x7f6b40004be1   161  49c1fc20             REX.W sarq r12, 32
+0x7f6b40004be5   165  4503e0               addl r12,r8
+0x7f6b40004be8   168  4181e4ff030000       andl r12,0x3ff
+0x7f6b40004bef   16f  4c89bd50ffffff       REX.W movq [rbp-0xb0],r15
+0x7f6b40004bf6   176  4d63fc               REX.W movsxlq r15,r12
+0x7f6b40004bf9   179  49c1e720             REX.W shlq r15, 32
+0x7f6b40004bfd   17d  48898570ffffff       REX.W movq [rbp-0x90],rax
+0x7f6b40004c04   184  438d040c             leal rax,[r12+r9*1]
+0x7f6b40004c08   188  4c897a1f             REX.W movq [rdx+0x1f],r15
+0x7f6b40004c0c   18c  4c8b7dc0             REX.W movq r15,[rbp-0x40]
+0x7f6b40004c10   190  41f6c701             testb r15,0x1
+0x7f6b40004c14   194  0f853e030000         jnz 0x7f6b40004f58  <+0x4d8>
+0x7f6b40004c1a   19a  48898d68ffffff       REX.W movq [rbp-0x98],rcx
+0x7f6b40004c21   1a1  498bcf               REX.W movq rcx,r15
+0x7f6b40004c24   1a4  48c1f920             REX.W sarq rcx, 32
+0x7f6b40004c28   1a8  8bc9                 movl rcx,rcx
+0x7f6b40004c2a   1aa  48899d60ffffff       REX.W movq [rbp-0xa0],rbx
+0x7f6b40004c31   1b1  488bd8               REX.W movq rbx,rax
+0x7f6b40004c34   1b4  03d9                 addl rbx,rcx
+0x7f6b40004c36   1b6  0f8018030000         jo 0x7f6b40004f54  <+0x4d4>
+0x7f6b40004c3c   1bc  428d0c0e             leal rcx,[rsi+r9*1]
+0x7f6b40004c40   1c0  81e1ff030000         andl rcx,0x3ff
+0x7f6b40004c46   1c6  4c63c9               REX.W movsxlq r9,rcx
+0x7f6b40004c49   1c9  49c1e120             REX.W shlq r9, 32
+0x7f6b40004c4d   1cd  4c894a17             REX.W movq [rdx+0x17],r9
+0x7f6b40004c51   1d1  478d0c26             leal r9,[r14+r12*1]
+0x7f6b40004c55   1d5  4181e1ff030000       andl r9,0x3ff
+0x7f6b40004c5c   1dc  4d63e1               REX.W movsxlq r12,r9
+0x7f6b40004c5f   1df  49c1e420             REX.W shlq r12, 32
+0x7f6b40004c63   1e3  4103c9               addl rcx,r9
+0x7f6b40004c66   1e6  4c89621f             REX.W movq [rdx+0x1f],r12
+0x7f6b40004c6a   1ea  4c8bcb               REX.W movq r9,rbx
+0x7f6b40004c6d   1ed  4403c9               addl r9,rcx
+0x7f6b40004c70   1f0  0f80da020000         jo 0x7f6b40004f50  <+0x4d0>
+0x7f6b40004c76   1f6  4503c3               addl r8,r11
+0x7f6b40004c79   1f9  49bb614b759c4f290000 REX.W movq r11,0x294f9c754b61    ;; object: 0x294f9c754b61 <JSFunction sumX (sfi = 0xa0de0c57701)>
+0x7f6b40004c83   203  4c395f37             REX.W cmpq [rdi+0x37],r11
+0x7f6b40004c87   207  0f85bf020000         jnz 0x7f6b40004f4c  <+0x4cc>
+0x7f6b40004c8d   20d  498bc8               REX.W movq rcx,r8
+0x7f6b40004c90   210  4103c9               addl rcx,r9
+0x7f6b40004c93   213  0f80af020000         jo 0x7f6b40004f48  <+0x4c8>
+0x7f6b40004c99   219  458d0436             leal r8,[r14+rsi*1]
+0x7f6b40004c9d   21d  4c8bc9               REX.W movq r9,rcx
+0x7f6b40004ca0   220  4503c8               addl r9,r8
+0x7f6b40004ca3   223  0f809b020000         jo 0x7f6b40004f44  <+0x4c4>
+0x7f6b40004ca9   229  4c8b9d58ffffff       REX.W movq r11,[rbp-0xa8]
+0x7f6b40004cb0   230  4183c301             addl r11,0x1
+0x7f6b40004cb4   234  0f8086020000         jo 0x7f6b40004f40  <+0x4c0>
+0x7f6b40004cba   23a  8b4d80               movl rcx,[rbp-0x80]
+0x7f6b40004cbd   23d  4103c9               addl rcx,r9
+0x7f6b40004cc0   240  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x7f6b40004cc5   245  0f85e1010000         jnz 0x7f6b40004eac  <+0x42c>
+0x7f6b40004ccb   24b  e934000000           jmp 0x7f6b40004d04  <+0x284>
+0x7f6b40004cd0   250  660f1f840000000000   nop
+0x7f6b40004cd9   259  660f1f840000000000   nop
+0x7f6b40004ce2   262  660f1f840000000000   nop
+0x7f6b40004ceb   26b  660f1f840000000000   nop
+0x7f6b40004cf4   274  660f1f840000000000   nop
+0x7f6b40004cfd   27d  0f1f00               nop
+0x7f6b40004d00   280  488b7d88             REX.W movq rdi,[rbp-0x78]
+0x7f6b40004d04   284  4c8b6518             REX.W movq r12,[rbp+0x18]
+0x7f6b40004d08   288  49c1fc20             REX.W sarq r12, 32
+0x7f6b40004d0c   28c  49b94986c5e00d0a0000 REX.W movq r9,0xa0de0c58649    ;; object: 0x0a0de0c58649 <Map[40](HOLEY_ELEMENTS)>
+0x7f6b40004d16   296  49b8a14a759c4f290000 REX.W movq r8,0x294f9c754aa1    ;; object: 0x294f9c754aa1 <JSFunction Point (sfi = 0xa0de0c575f9)>
+0x7f6b40004d20   2a0  4539e3               cmpl r11,r12
+0x7f6b40004d23   2a3  0f8d46010000         jge 0x7f6b40004e6f  <+0x3ef>
+0x7f6b40004d29   2a9  450fb6e3             movzxbl r12,r11
+0x7f6b40004d2d   2ad  458bfb               movl r15,r11
+0x7f6b40004d30   2b0  41c1ff08             sarl r15, 8
+0x7f6b40004d34   2b4  4d63f4               REX.W movsxlq r14,r12
+0x7f6b40004d37   2b7  49c1e620             REX.W shlq r14, 32
+0x7f6b40004d3b   2bb  450fb6ff             movzxbl r15,r15
+0x7f6b40004d3f   2bf  4963c7               REX.W movsxlq rax,r15
+0x7f6b40004d42   2c2  48c1e020             REX.W shlq rax, 32
+0x7f6b40004d46   2c6  418bdb               movl rbx,r11
+0x7f6b40004d49   2c9  83e307               andl rbx,0x7
+0x7f6b40004d4c   2cc  4863f3               REX.W movsxlq rsi,rbx
+0x7f6b40004d4f   2cf  48c1e620             REX.W shlq rsi, 32
+0x7f6b40004d53   2d3  48895d80             REX.W movq [rbp-0x80],rbx
+0x7f6b40004d57   2d7  488b5f1f             REX.W movq rbx,[rdi+0x1f]
+0x7f6b40004d5b   2db  418bfb               movl rdi,r11
+0x7f6b40004d5e   2de  83e70f               andl rdi,0xf
+0x7f6b40004d61   2e1  4c899d58ffffff       REX.W movq [rbp-0xa8],r11
+0x7f6b40004d68   2e8  4c63df               REX.W movsxlq r11,rdi
+0x7f6b40004d6b   2eb  49c1e320             REX.W shlq r11, 32
+0x7f6b40004d6f   2ef  4c89b560ffffff       REX.W movq [rbp-0xa0],r14
+0x7f6b40004d76   2f6  448bb558ffffff       movl r14,[rbp-0xa8]
+0x7f6b40004d7d   2fd  4183e61f             andl r14,0x1f
+0x7f6b40004d81   301  48898568ffffff       REX.W movq [rbp-0x98],rax
+0x7f6b40004d88   308  4963c6               REX.W movsxlq rax,r14
+0x7f6b40004d8b   30b  48c1e020             REX.W shlq rax, 32
+0x7f6b40004d8f   30f  4c3bc3               REX.W cmpq r8,rbx
+0x7f6b40004d92   312  0f85a4010000         jnz 0x7f6b40004f3c  <+0x4bc>
+0x7f6b40004d98   318  4c394aff             REX.W cmpq [rdx-0x1],r9
+0x7f6b40004d9c   31c  0f8596010000         jnz 0x7f6b40004f38  <+0x4b8>
+0x7f6b40004da2   322  488b5a17             REX.W movq rbx,[rdx+0x17]
+0x7f6b40004da6   326  48c1fb20             REX.W sarq rbx, 32
+0x7f6b40004daa   32a  4401e3               addl rbx,r12
+0x7f6b40004dad   32d  81e3ff030000         andl rbx,0x3ff
+0x7f6b40004db3   333  4c63c3               REX.W movsxlq r8,rbx
+0x7f6b40004db6   336  49c1e020             REX.W shlq r8, 32
+0x7f6b40004dba   33a  4c894217             REX.W movq [rdx+0x17],r8
+0x7f6b40004dbe   33e  4c8b421f             REX.W movq r8,[rdx+0x1f]
+0x7f6b40004dc2   342  49c1f820             REX.W sarq r8, 32
+0x7f6b40004dc6   346  4503c7               addl r8,r15
+0x7f6b40004dc9   349  4181e0ff030000       andl r8,0x3ff
+0x7f6b40004dd0   350  4d63c8               REX.W movsxlq r9,r8
+0x7f6b40004dd3   353  49c1e120             REX.W shlq r9, 32
+0x7f6b40004dd7   357  4889b570ffffff       REX.W movq [rbp-0x90],rsi
+0x7f6b40004dde   35e  418d3418             leal rsi,[r8+rbx*1]
+0x7f6b40004de2   362  4c894a1f             REX.W movq [rdx+0x1f],r9
+0x7f6b40004de6   366  4c8bce               REX.W movq r9,rsi
+0x7f6b40004de9   369  4403c9               addl r9,rcx
+0x7f6b40004dec   36c  0f8042010000         jo 0x7f6b40004f34  <+0x4b4>
+0x7f6b40004df2   372  8d0c1f               leal rcx,[rdi+rbx*1]
+0x7f6b40004df5   375  81e1ff030000         andl rcx,0x3ff
+0x7f6b40004dfb   37b  4863d9               REX.W movsxlq rbx,rcx
+0x7f6b40004dfe   37e  48c1e320             REX.W shlq rbx, 32
+0x7f6b40004e02   382  48895a17             REX.W movq [rdx+0x17],rbx
+0x7f6b40004e06   386  4503c6               addl r8,r14
+0x7f6b40004e09   389  4181e0ff030000       andl r8,0x3ff
+0x7f6b40004e10   390  4963d8               REX.W movsxlq rbx,r8
+0x7f6b40004e13   393  48c1e320             REX.W shlq rbx, 32
+0x7f6b40004e17   397  4103c8               addl rcx,r8
+0x7f6b40004e1a   39a  48895a1f             REX.W movq [rdx+0x1f],rbx
+0x7f6b40004e1e   39e  4c8bc1               REX.W movq r8,rcx
+0x7f6b40004e21   3a1  4503c1               addl r8,r9
+0x7f6b40004e24   3a4  0f8006010000         jo 0x7f6b40004f30  <+0x4b0>
+0x7f6b40004e2a   3aa  438d0c27             leal rcx,[r15+r12*1]
+0x7f6b40004e2e   3ae  4c8bc9               REX.W movq r9,rcx
+0x7f6b40004e31   3b1  4503c8               addl r9,r8
+0x7f6b40004e34   3b4  0f80f2000000         jo 0x7f6b40004f2c  <+0x4ac>
+0x7f6b40004e3a   3ba  418d0c3e             leal rcx,[r14+rdi*1]
+0x7f6b40004e3e   3be  498bf9               REX.W movq rdi,r9
+0x7f6b40004e41   3c1  03f9                 addl rdi,rcx
+0x7f6b40004e43   3c3  0f80df000000         jo 0x7f6b40004f28  <+0x4a8>
+0x7f6b40004e49   3c9  4c8b9d58ffffff       REX.W movq r11,[rbp-0xa8]
+0x7f6b40004e50   3d0  4183c301             addl r11,0x1
+0x7f6b40004e54   3d4  0f80ca000000         jo 0x7f6b40004f24  <+0x4a4>
+0x7f6b40004e5a   3da  8b4d80               movl rcx,[rbp-0x80]
+0x7f6b40004e5d   3dd  03cf                 addl rcx,rdi
+0x7f6b40004e5f   3df  41807db100           cmpb [r13-0x4f] (external value (StackGuard::address_of_interrupt_request(StackGuard::InterruptLevel::kNoH
+0x7f6b40004e64   3e4  0f8496feffff         jz 0x7f6b40004d00  <+0x280>
+0x7f6b40004e6a   3ea  e97a000000           jmp 0x7f6b40004ee9  <+0x469>
+0x7f6b40004e6f   3ef  4863d1               REX.W movsxlq rdx,rcx
+0x7f6b40004e72   3f2  48c1e220             REX.W shlq rdx, 32
+0x7f6b40004e76   3f6  488bc2               REX.W movq rax,rdx
+0x7f6b40004e79   3f9  e962fcffff           jmp 0x7f6b40004ae0  <+0x60>
+0x7f6b40004e7e   3fe  48ba0000000038000000 REX.W movq rdx,0x3800000000
+0x7f6b40004e88   408  52                   push rdx
+0x7f6b40004e89   409  48bb70248a0100000000 REX.W movq rbx,0x18a2470
+0x7f6b40004e93   413  b801000000           movl rax,0x1
+0x7f6b40004e98   418  48be3112b8145a380000 REX.W movq rsi,0x385a14b81231    ;; object: 0x385a14b81231 <NativeContext[287]>
+0x7f6b40004ea2   422  e8197cea1f           call 0x7f6b5feacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x7f6b40004ea7   427  e90dfcffff           jmp 0x7f6b40004ab9  <+0x39>
+0x7f6b40004eac   42c  48bbc0228a0100000000 REX.W movq rbx,0x18a22c0
+0x7f6b40004eb6   436  33c0                 xorl rax,rax
+0x7f6b40004eb8   438  48be3112b8145a380000 REX.W movq rsi,0x385a14b81231    ;; object: 0x385a14b81231 <NativeContext[287]>
+0x7f6b40004ec2   442  48894d80             REX.W movq [rbp-0x80],rcx
+0x7f6b40004ec6   446  4c899d58ffffff       REX.W movq [rbp-0xa8],r11
+0x7f6b40004ecd   44d  e8ee7bea1f           call 0x7f6b5feacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x7f6b40004ed2   452  488b7d88             REX.W movq rdi,[rbp-0x78]
+0x7f6b40004ed6   456  488b55c8             REX.W movq rdx,[rbp-0x38]
+0x7f6b40004eda   45a  8b4d80               movl rcx,[rbp-0x80]
+0x7f6b40004edd   45d  4c8b9d58ffffff       REX.W movq r11,[rbp-0xa8]
+0x7f6b40004ee4   464  e91bfeffff           jmp 0x7f6b40004d04  <+0x284>
+0x7f6b40004ee9   469  48894d80             REX.W movq [rbp-0x80],rcx
+0x7f6b40004eed   46d  4c899d78ffffff       REX.W movq [rbp-0x88],r11
+0x7f6b40004ef4   474  488b1db3ffffff       REX.W movq rbx,[rip+0xffffffb3]
+0x7f6b40004efb   47b  33c0                 xorl rax,rax
+0x7f6b40004efd   47d  48be3112b8145a380000 REX.W movq rsi,0x385a14b81231    ;; object: 0x385a14b81231 <NativeContext[287]>
+0x7f6b40004f07   487  e8b47bea1f           call 0x7f6b5feacac0  (CEntry_Return1_ArgvOnStack_NoBuiltinExit)    ;; near builtin entry
+0x7f6b40004f0c   48c  488b55c8             REX.W movq rdx,[rbp-0x38]
+0x7f6b40004f10   490  8b4d80               movl rcx,[rbp-0x80]
+0x7f6b40004f13   493  4c8b9d78ffffff       REX.W movq r11,[rbp-0x88]
+0x7f6b40004f1a   49a  e9e1fdffff           jmp 0x7f6b40004d00  <+0x280>
+0x7f6b40004f1f   49f  90                   nop
+0x7f6b40004f20   4a0  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '25e'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'not a Smi'
+                                                             ;; debug: deopt index 0
+0x7f6b40004f24   4a4  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '264'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 1
+0x7f6b40004f28   4a8  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2dd'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 2
+0x7f6b40004f2c   4ac  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2d3'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 3
+0x7f6b40004f30   4b0  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2c4'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 4
+0x7f6b40004f34   4b4  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2b5'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 5
+0x7f6b40004f38   4b8  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '1a0'
+                                                             ;; debug: deopt position, inlining id '4'
+                                                             ;; debug: deopt reason 'wrong map'
+                                                             ;; debug: deopt index 6
+0x7f6b40004f3c   4bc  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '28f'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'wrong call target'
+                                                             ;; debug: deopt index 7
+0x7f6b40004f40   4c0  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '264'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 8
+0x7f6b40004f44   4c4  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2dd'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index 9
+0x7f6b40004f48   4c8  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2d3'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index a
+0x7f6b40004f4c   4cc  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2d5'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'wrong call target'
+                                                             ;; debug: deopt index b
+0x7f6b40004f50   4d0  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2c4'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index c
+0x7f6b40004f54   4d4  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2b5'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'overflow'
+                                                             ;; debug: deopt index d
+0x7f6b40004f58   4d8  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2b5'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'not a Smi'
+                                                             ;; debug: deopt index e
+0x7f6b40004f5c   4dc  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '1a0'
+                                                             ;; debug: deopt position, inlining id '4'
+                                                             ;; debug: deopt reason 'wrong map'
+                                                             ;; debug: deopt index f
+0x7f6b40004f60   4e0  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '1a0'
+                                                             ;; debug: deopt position, inlining id '4'
+                                                             ;; debug: deopt reason 'Smi'
+                                                             ;; debug: deopt index 10
+0x7f6b40004f64   4e4  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '2b7'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'wrong call target'
+                                                             ;; debug: deopt index 11
+0x7f6b40004f68   4e8  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '28f'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'wrong call target'
+                                                             ;; debug: deopt index 12
+0x7f6b40004f6c   4ec  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '278'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'wrong call target'
+                                                             ;; debug: deopt index 13
+0x7f6b40004f70   4f0  41ff55d0             call [r13-0x30]    ;; debug: deopt position, script offset '25e'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason 'not a Smi'
+                                                             ;; debug: deopt index 14
+0x7f6b40004f74   4f4  41ff55d8             call [r13-0x28]    ;; debug: deopt position, script offset '218'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason '(unknown)'
+                                                             ;; debug: deopt index 15
+0x7f6b40004f78   4f8  41ff55d8             call [r13-0x28]    ;; debug: deopt position, script offset '24c'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason '(unknown)'
+                                                             ;; debug: deopt index 16
+0x7f6b40004f7c   4fc  41ff55d8             call [r13-0x28]    ;; debug: deopt position, script offset '24c'
+                                                             ;; debug: deopt position, inlining id 'ffffffff'
+                                                             ;; debug: deopt reason '(unknown)'
+                                                             ;; debug: deopt index 17
+
+Source positions:
+ pc offset  position
+         0       536
+        39       606
+        5c       770
+        7a       632
+        92       343
+        a0       356
+        a4       343
+        ab       362
+        b6       374
+        c4       655
+        c8       667
+        ce       287
+        d5       675
+        e0       655
+        f3       301
+        fa       686
+        fe       695
+       118       416
+       13d       418
+       144       425
+       14b       411
+       15d       444
+       161       446
+       168       453
+       16f       439
+       17d       474
+       188       439
+       18c       693
+       1bc       418
+       1c0       425
+       1c6       411
+       1d1       446
+       1d5       453

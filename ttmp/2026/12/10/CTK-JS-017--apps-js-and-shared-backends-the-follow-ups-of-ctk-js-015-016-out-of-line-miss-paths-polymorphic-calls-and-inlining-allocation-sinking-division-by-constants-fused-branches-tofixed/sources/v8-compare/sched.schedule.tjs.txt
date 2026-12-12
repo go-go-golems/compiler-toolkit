@@ -1,0 +1,849 @@
+fn Scheduler.schedule(%closure, %receiver, %a0) {
+  entry:
+    %3 = runtime_call ConvertReceiver %receiver
+    %9 = bailout_state Scheduler.schedule#9e64535bfbfa@entry to resume1 ()
+    %10 = untag_float64 %a0, %9
+    jump b0()
+  resume1:
+    jump generic_entry()
+  generic_entry:
+    jump generic_b0()
+  generic_b0:
+    %81 = named_load %3.current [1/1x1]
+    %82 = int32_constant 0
+    %83 = int32_to_float64 %82
+    jump generic_b7(%83, %81)
+  b0:
+    %12 = named_load %3.current [1/1x1]
+    %13 = int32_constant 0
+    %14 = int32_to_float64 %13
+    jump b7(%14, %12)
+  b7:
+    %4 = arg float64
+    %5 = arg tagged
+    %15 = float64_lt %4, %10
+    br %15, b14(), b77(%5)
+  b14:
+    %16 = int32_constant 0
+    jump b16(%5, %16)
+  b16:
+    %6 = arg tagged
+    %7 = arg int32
+    %17 = named_load %6.ready [3/3x2]
+    %19 = closure_is Task.ready %17
+    br %19, call_target(), not_target()
+  not_target:
+    %26 = call_js %17, %6
+    %31 = bailout_state Scheduler.schedule#9e64535bfbfa@21 to resume3 (%6, %4, %7, %26)
+    %32 = untag_bit %26, %31
+    jump called(%32)
+  resume3:
+    %27 = arg tagged
+    %28 = arg float64
+    %29 = arg int32
+    %30 = arg tagged
+    jump generic_b16_2(%27, %28, %29, %30)
+  call_target:
+    jump Task.ready:entry.i8()
+  Task.ready:entry.i8:
+    %112 = runtime_call ConvertReceiver %6
+    jump Task.ready:b0.i8()
+  Task.ready:b0.i8:
+    %113 = named_load %112.queue [3/3x1]
+    %114 = generic_is null %113
+    %115 = bit_not %114
+    jump call_target.r8()
+  call_target.r8:
+    jump called(%115)
+  called:
+    %18 = arg bit
+    br %18, b48(), b27()
+  b27:
+    %33 = int32_constant 4
+    %34 = int32_lt %7, %33
+    br %34, b34(), b48()
+  b34:
+    %35 = string_constant "next"
+    %36 = runtime_call GetProperty %6, %35
+    %37 = int32_constant 1
+    %38 = int32_add %7, %37
+    jump b16(%36, %38)
+  b48:
+    %39 = int32_constant 4
+    %40 = int32_eq %7, %39
+    br %40, b55(), b57()
+  b57:
+    %41 = named_load %6.run [3/3x2]
+    %43 = closure_is Worker.run %41
+    br %43, call_target'(), not_target'()
+  not_target':
+    %48 = closure_is Handler.run %41
+    br %48, call_target''(), not_target''()
+  not_target'':
+    %53 = closure_is Sink.run %41
+    br %53, call_target'''(), not_target'''()
+  not_target''':
+    %58 = call_js %41, %6, %3
+    jump called'(%58)
+  call_target''':
+    jump Sink.run:entry.i11()
+  Sink.run:entry.i11:
+    %397 = runtime_call ConvertReceiver %6
+    jump Sink.run:b0.i11()
+  Sink.run:b0.i11:
+    %398 = named_load %397.take [1/1x2]
+    %399 = closure_is Task.take %398
+    br %399, Sink.run:call_target.i11(), Sink.run:not_target.i11()
+  Sink.run:not_target.i11:
+    %400 = call_js %398, %397
+    jump Sink.run:called.i11(%400)
+  Sink.run:call_target.i11:
+    jump Sink.run:Task.take:entry.i6.i11()
+  Sink.run:Task.take:entry.i6.i11:
+    %401 = runtime_call ConvertReceiver %397
+    jump Sink.run:Task.take:b0.i6.i11()
+  Sink.run:Task.take:b0.i6.i11:
+    %402 = named_load %401.queue [3/3x1]
+    %403 = named_load %402.link [1/1x1]
+    named_store %401, %403.queue [3/3x9]
+    jump Sink.run:call_target.r6.i11()
+  Sink.run:call_target.r6.i11:
+    jump Sink.run:called.i11(%402)
+  Sink.run:called.i11:
+    %360 = arg tagged
+    %404 = named_load %397.count [1/1x1]
+    %405 = bailout_state Sink.run#d94bdb12d534@10 to Sink.run:resume2.i11 (%360, %404)
+    %406 = untag_float64 %404, %405
+    %407 = float64_constant 1
+    %408 = float64_add %406, %407
+    %409 = float64_to_tagged %408
+    named_store %397, %409.count [1/1x9]
+    %410 = named_load %397.seen [1/1x1]
+    %411 = bailout_state Sink.run#d94bdb12d534@20 to Sink.run:resume3.i11 (%360, %410)
+    %412 = untag_int32 %410, %411
+    %413 = named_load %360.value [1/1x1]
+    %414 = bailout_state Sink.run#d94bdb12d534@25 to Sink.run:resume4.i11 (%360, %412, %413)
+    %415 = untag_int32 %413, %414
+    %416 = int32_add %412, %415
+    %417 = named_load %360.kind [1/1x1]
+    %418 = bailout_state Sink.run#d94bdb12d534@33 to Sink.run:resume5.i11 (%360, %416, %417)
+    %419 = untag_int32 %417, %418
+    %420 = int32_add %416, %419
+    %421 = int32_constant 0
+    %422 = int32_or %420, %421
+    %423 = int32_to_tagged %422
+    named_store %397, %423.seen [1/1x9]
+    %424 = int32_constant 0
+    %425 = int32_to_tagged %424
+    named_store %360, %425.id [1/1x9]
+    %426 = named_load %3.send [1/1x2]
+    %427 = closure_is Scheduler.send %426
+    br %427, Sink.run:call_target'.i11(), Sink.run:not_target'.i11()
+  Sink.run:resume5.i11:
+    %361 = arg tagged
+    %362 = arg int32
+    %363 = arg tagged
+    %428 = int32_to_tagged %362
+    jump Sink.run:generic_b0_9.i11(%361, %428, %363)
+  Sink.run:resume4.i11:
+    %364 = arg tagged
+    %365 = arg int32
+    %366 = arg tagged
+    %429 = int32_to_tagged %365
+    jump Sink.run:generic_b0_7.i11(%364, %429, %366)
+  Sink.run:resume3.i11:
+    %367 = arg tagged
+    %368 = arg tagged
+    jump Sink.run:generic_b0_6.i11(%367, %368)
+  Sink.run:resume2.i11:
+    %369 = arg tagged
+    %370 = arg tagged
+    jump Sink.run:generic_b0_3.i11(%369, %370)
+  Sink.run:generic_b0_3.i11:
+    %371 = arg tagged
+    %372 = arg tagged
+    %430 = to_float64 %372
+    %431 = float64_constant 1
+    %432 = float64_add %430, %431
+    %433 = float64_to_tagged %432
+    named_store %397, %433.count [1/1x9]
+    %434 = named_load %397.seen [1/1x1]
+    jump Sink.run:generic_b0_6.i11(%371, %434)
+  Sink.run:generic_b0_6.i11:
+    %373 = arg tagged
+    %374 = arg tagged
+    %435 = named_load %373.value [1/1x1]
+    jump Sink.run:generic_b0_7.i11(%373, %374, %435)
+  Sink.run:generic_b0_7.i11:
+    %375 = arg tagged
+    %376 = arg tagged
+    %377 = arg tagged
+    %436 = generic_binary add %376, %377
+    %437 = named_load %375.kind [1/1x1]
+    jump Sink.run:generic_b0_9.i11(%375, %436, %437)
+  Sink.run:generic_b0_9.i11:
+    %378 = arg tagged
+    %379 = arg tagged
+    %380 = arg tagged
+    %438 = generic_binary add %379, %380
+    %439 = int32_constant 0
+    %440 = to_float64 %438
+    %441 = float64_to_int32 %440
+    %442 = int32_or %441, %439
+    %443 = int32_to_tagged %442
+    named_store %397, %443.seen [1/1x9]
+    %444 = int32_constant 0
+    %445 = int32_to_tagged %444
+    named_store %378, %445.id [1/1x9]
+    %446 = named_load %3.send [1/1x2]
+    %447 = call_js %446, %3, %378
+    jump Sink.run:generic_b0_17.i11(%447)
+  Sink.run:not_target'.i11:
+    %448 = call_js %426, %3, %360
+    jump Sink.run:called'.i11(%448)
+  Sink.run:call_target'.i11:
+    jump Sink.run:Scheduler.send:entry.i7.i11()
+  Sink.run:Scheduler.send:entry.i7.i11:
+    %449 = runtime_call ConvertReceiver %3
+    jump Sink.run:Scheduler.send:b0.i7.i11()
+  Sink.run:Scheduler.send:b0.i7.i11:
+    %450 = named_load %449.tasks [1/1x1]
+    %451 = named_load %360.id [1/1x1]
+    %452 = bailout_state Scheduler.send#5a251e325f5f@5 to Sink.run:Scheduler.send:resume1.i7.i11 (%450, %451)
+    %453 = untag_int32 %451, %452
+    %454 = keyed_load %450, %453, 0
+    %455 = named_load %449.sent [1/1x1]
+    %456 = bailout_state Scheduler.send#5a251e325f5f@13 to Sink.run:Scheduler.send:resume2.i7.i11 (%454, %455)
+    %457 = untag_float64 %455, %456
+    %458 = float64_constant 1
+    %459 = float64_add %457, %458
+    %460 = float64_to_tagged %459
+    named_store %449, %460.sent [1/1x9]
+    %461 = named_load %360.append [1/1x2]
+    %462 = named_load %454.queue [3/3x1]
+    %463 = closure_is Packet.append %461
+    br %463, Sink.run:Scheduler.send:call_target.i7.i11(), Sink.run:Scheduler.send:not_target.i7.i11()
+  Sink.run:Scheduler.send:resume2.i7.i11:
+    %381 = arg tagged
+    %382 = arg tagged
+    jump Sink.run:Scheduler.send:generic_b0_4.i7.i11(%381, %382)
+  Sink.run:Scheduler.send:resume1.i7.i11:
+    %383 = arg tagged
+    %384 = arg tagged
+    jump Sink.run:Scheduler.send:generic_b0_2.i7.i11(%383, %384)
+  Sink.run:Scheduler.send:generic_b0_2.i7.i11:
+    %385 = arg tagged
+    %386 = arg tagged
+    %464 = keyed_load %385, %386, 0
+    %465 = named_load %449.sent [1/1x1]
+    jump Sink.run:Scheduler.send:generic_b0_4.i7.i11(%464, %465)
+  Sink.run:Scheduler.send:generic_b0_4.i7.i11:
+    %387 = arg tagged
+    %388 = arg tagged
+    %466 = to_float64 %388
+    %467 = float64_constant 1
+    %468 = float64_add %466, %467
+    %469 = float64_to_tagged %468
+    named_store %449, %469.sent [1/1x9]
+    %470 = named_load %360.append [1/1x2]
+    %471 = named_load %387.queue [3/3x1]
+    %472 = call_js %470, %360, %471
+    jump Sink.run:Scheduler.send:generic_b0_9.i7.i11(%387, %472)
+  Sink.run:Scheduler.send:generic_b0_9.i7.i11:
+    %389 = arg tagged
+    %390 = arg tagged
+    named_store %389, %390.queue [3/3x9]
+    jump Sink.run:resume6.i11(%389)
+  Sink.run:resume6.i11:
+    %391 = arg tagged
+    jump Sink.run:generic_b0_17.i11(%391)
+  Sink.run:generic_b0_17.i11:
+    %392 = arg tagged
+    jump resume6(%4, %392)
+  resume6:
+    %55 = arg float64
+    %56 = arg tagged
+    jump generic_b57_2(%56, %55)
+  Sink.run:Scheduler.send:not_target.i7.i11:
+    %473 = call_js %461, %360, %462
+    jump Sink.run:Scheduler.send:called.i7.i11(%473)
+  Sink.run:Scheduler.send:call_target.i7.i11:
+    jump Sink.run:Scheduler.send:Packet.append:entry.i1.i7.i11()
+  Sink.run:Scheduler.send:Packet.append:entry.i1.i7.i11:
+    %474 = runtime_call ConvertReceiver %360
+    jump Sink.run:Scheduler.send:Packet.append:b0.i1.i7.i11()
+  Sink.run:Scheduler.send:Packet.append:b0.i1.i7.i11:
+    %475 = oddball_constant "null"
+    named_store %474, %475.link [1/1x9]
+    %476 = generic_is null %462
+    br %476, Sink.run:Scheduler.send:Packet.append:b9.i1.i7.i11(), Sink.run:Scheduler.send:Packet.append:b12.i1.i7.i11()
+  Sink.run:Scheduler.send:Packet.append:b12.i1.i7.i11:
+    jump Sink.run:Scheduler.send:Packet.append:b17.i1.i7.i11(%462)
+  Sink.run:Scheduler.send:Packet.append:b17.i1.i7.i11:
+    %393 = arg tagged
+    %477 = named_load %393.link [1/1x1]
+    %478 = generic_is null %477
+    br %478, Sink.run:Scheduler.send:Packet.append:b32.i1.i7.i11(), Sink.run:Scheduler.send:Packet.append:b23.i1.i7.i11()
+  Sink.run:Scheduler.send:Packet.append:b23.i1.i7.i11:
+    %479 = named_load %393.link [1/1x1]
+    jump Sink.run:Scheduler.send:Packet.append:b17.i1.i7.i11(%479)
+  Sink.run:Scheduler.send:Packet.append:b32.i1.i7.i11:
+    named_store %393, %474.link [1/1x9]
+    jump Sink.run:Scheduler.send:call_target.r1.i7.i11(%462)
+  Sink.run:Scheduler.send:Packet.append:b9.i1.i7.i11:
+    jump Sink.run:Scheduler.send:call_target.r1.i7.i11(%474)
+  Sink.run:Scheduler.send:call_target.r1.i7.i11:
+    %394 = arg tagged
+    jump Sink.run:Scheduler.send:called.i7.i11(%394)
+  Sink.run:Scheduler.send:called.i7.i11:
+    %395 = arg tagged
+    named_store %454, %395.queue [3/3x9]
+    jump Sink.run:call_target'.r7.i11()
+  Sink.run:call_target'.r7.i11:
+    jump Sink.run:called'.i11(%454)
+  Sink.run:called'.i11:
+    %396 = arg tagged
+    jump call_target'''.r11()
+  call_target'''.r11:
+    jump called'(%396)
+  call_target'':
+    jump Handler.run:entry.i10()
+  Handler.run:entry.i10:
+    %284 = runtime_call ConvertReceiver %6
+    jump Handler.run:b0.i10()
+  Handler.run:b0.i10:
+    %285 = named_load %284.take [1/1x2]
+    %286 = closure_is Task.take %285
+    br %286, Handler.run:call_target.i10(), Handler.run:not_target.i10()
+  Handler.run:not_target.i10:
+    %287 = call_js %285, %284
+    jump Handler.run:called.i10(%287)
+  Handler.run:call_target.i10:
+    jump Handler.run:Task.take:entry.i4.i10()
+  Handler.run:Task.take:entry.i4.i10:
+    %288 = runtime_call ConvertReceiver %284
+    jump Handler.run:Task.take:b0.i4.i10()
+  Handler.run:Task.take:b0.i4.i10:
+    %289 = named_load %288.queue [3/3x1]
+    %290 = named_load %289.link [1/1x1]
+    named_store %288, %290.queue [3/3x9]
+    jump Handler.run:call_target.r4.i10()
+  Handler.run:call_target.r4.i10:
+    jump Handler.run:called.i10(%289)
+  Handler.run:called.i10:
+    %253 = arg tagged
+    %291 = named_load %284.count [1/1x1]
+    %292 = bailout_state Handler.run#a5d72fb4c374@10 to Handler.run:resume2.i10 (%253, %291)
+    %293 = untag_float64 %291, %292
+    %294 = float64_constant 1
+    %295 = float64_add %293, %294
+    %296 = float64_to_tagged %295
+    named_store %284, %296.count [1/1x9]
+    %297 = named_load %284.total [1/1x1]
+    %298 = bailout_state Handler.run#a5d72fb4c374@20 to Handler.run:resume3.i10 (%253, %297)
+    %299 = untag_int32 %297, %298
+    %300 = named_load %253.value [1/1x1]
+    %301 = bailout_state Handler.run#a5d72fb4c374@25 to Handler.run:resume4.i10 (%253, %299, %300)
+    %302 = untag_int32 %300, %301
+    %303 = int32_add %299, %302
+    %304 = int32_constant 0
+    %305 = int32_or %303, %304
+    %306 = int32_to_tagged %305
+    named_store %284, %306.total [1/1x9]
+    %307 = int32_constant 3
+    %308 = int32_to_tagged %307
+    named_store %253, %308.id [1/1x9]
+    %309 = named_load %3.send [1/1x2]
+    %310 = closure_is Scheduler.send %309
+    br %310, Handler.run:call_target'.i10(), Handler.run:not_target'.i10()
+  Handler.run:resume4.i10:
+    %254 = arg tagged
+    %255 = arg int32
+    %256 = arg tagged
+    %311 = int32_to_tagged %255
+    jump Handler.run:generic_b0_7.i10(%254, %311, %256)
+  Handler.run:resume3.i10:
+    %257 = arg tagged
+    %258 = arg tagged
+    jump Handler.run:generic_b0_6.i10(%257, %258)
+  Handler.run:resume2.i10:
+    %259 = arg tagged
+    %260 = arg tagged
+    jump Handler.run:generic_b0_3.i10(%259, %260)
+  Handler.run:generic_b0_3.i10:
+    %261 = arg tagged
+    %262 = arg tagged
+    %312 = to_float64 %262
+    %313 = float64_constant 1
+    %314 = float64_add %312, %313
+    %315 = float64_to_tagged %314
+    named_store %284, %315.count [1/1x9]
+    %316 = named_load %284.total [1/1x1]
+    jump Handler.run:generic_b0_6.i10(%261, %316)
+  Handler.run:generic_b0_6.i10:
+    %263 = arg tagged
+    %264 = arg tagged
+    %317 = named_load %263.value [1/1x1]
+    jump Handler.run:generic_b0_7.i10(%263, %264, %317)
+  Handler.run:generic_b0_7.i10:
+    %265 = arg tagged
+    %266 = arg tagged
+    %267 = arg tagged
+    %318 = generic_binary add %266, %267
+    %319 = int32_constant 0
+    %320 = to_float64 %318
+    %321 = float64_to_int32 %320
+    %322 = int32_or %321, %319
+    %323 = int32_to_tagged %322
+    named_store %284, %323.total [1/1x9]
+    %324 = int32_constant 3
+    %325 = int32_to_tagged %324
+    named_store %265, %325.id [1/1x9]
+    %326 = named_load %3.send [1/1x2]
+    %327 = call_js %326, %3, %265
+    jump Handler.run:generic_b0_15.i10(%327)
+  Handler.run:not_target'.i10:
+    %328 = call_js %309, %3, %253
+    jump Handler.run:called'.i10(%328)
+  Handler.run:call_target'.i10:
+    jump Handler.run:Scheduler.send:entry.i5.i10()
+  Handler.run:Scheduler.send:entry.i5.i10:
+    %329 = runtime_call ConvertReceiver %3
+    jump Handler.run:Scheduler.send:b0.i5.i10()
+  Handler.run:Scheduler.send:b0.i5.i10:
+    %330 = named_load %329.tasks [1/1x1]
+    %331 = named_load %253.id [1/1x1]
+    %332 = bailout_state Scheduler.send#5a251e325f5f@5 to Handler.run:Scheduler.send:resume1.i5.i10 (%330, %331)
+    %333 = untag_int32 %331, %332
+    %334 = keyed_load %330, %333, 0
+    %335 = named_load %329.sent [1/1x1]
+    %336 = bailout_state Scheduler.send#5a251e325f5f@13 to Handler.run:Scheduler.send:resume2.i5.i10 (%334, %335)
+    %337 = untag_float64 %335, %336
+    %338 = float64_constant 1
+    %339 = float64_add %337, %338
+    %340 = float64_to_tagged %339
+    named_store %329, %340.sent [1/1x9]
+    %341 = named_load %253.append [1/1x2]
+    %342 = named_load %334.queue [3/3x1]
+    %343 = closure_is Packet.append %341
+    br %343, Handler.run:Scheduler.send:call_target.i5.i10(), Handler.run:Scheduler.send:not_target.i5.i10()
+  Handler.run:Scheduler.send:resume2.i5.i10:
+    %268 = arg tagged
+    %269 = arg tagged
+    jump Handler.run:Scheduler.send:generic_b0_4.i5.i10(%268, %269)
+  Handler.run:Scheduler.send:resume1.i5.i10:
+    %270 = arg tagged
+    %271 = arg tagged
+    jump Handler.run:Scheduler.send:generic_b0_2.i5.i10(%270, %271)
+  Handler.run:Scheduler.send:generic_b0_2.i5.i10:
+    %272 = arg tagged
+    %273 = arg tagged
+    %344 = keyed_load %272, %273, 0
+    %345 = named_load %329.sent [1/1x1]
+    jump Handler.run:Scheduler.send:generic_b0_4.i5.i10(%344, %345)
+  Handler.run:Scheduler.send:generic_b0_4.i5.i10:
+    %274 = arg tagged
+    %275 = arg tagged
+    %346 = to_float64 %275
+    %347 = float64_constant 1
+    %348 = float64_add %346, %347
+    %349 = float64_to_tagged %348
+    named_store %329, %349.sent [1/1x9]
+    %350 = named_load %253.append [1/1x2]
+    %351 = named_load %274.queue [3/3x1]
+    %352 = call_js %350, %253, %351
+    jump Handler.run:Scheduler.send:generic_b0_9.i5.i10(%274, %352)
+  Handler.run:Scheduler.send:generic_b0_9.i5.i10:
+    %276 = arg tagged
+    %277 = arg tagged
+    named_store %276, %277.queue [3/3x9]
+    jump Handler.run:resume5.i10(%276)
+  Handler.run:resume5.i10:
+    %278 = arg tagged
+    jump Handler.run:generic_b0_15.i10(%278)
+  Handler.run:generic_b0_15.i10:
+    %279 = arg tagged
+    jump resume5(%4, %279)
+  resume5:
+    %50 = arg float64
+    %51 = arg tagged
+    jump generic_b57_2(%51, %50)
+  Handler.run:Scheduler.send:not_target.i5.i10:
+    %353 = call_js %341, %253, %342
+    jump Handler.run:Scheduler.send:called.i5.i10(%353)
+  Handler.run:Scheduler.send:call_target.i5.i10:
+    jump Handler.run:Scheduler.send:Packet.append:entry.i1.i5.i10()
+  Handler.run:Scheduler.send:Packet.append:entry.i1.i5.i10:
+    %354 = runtime_call ConvertReceiver %253
+    jump Handler.run:Scheduler.send:Packet.append:b0.i1.i5.i10()
+  Handler.run:Scheduler.send:Packet.append:b0.i1.i5.i10:
+    %355 = oddball_constant "null"
+    named_store %354, %355.link [1/1x9]
+    %356 = generic_is null %342
+    br %356, Handler.run:Scheduler.send:Packet.append:b9.i1.i5.i10(), Handler.run:Scheduler.send:Packet.append:b12.i1.i5.i10()
+  Handler.run:Scheduler.send:Packet.append:b12.i1.i5.i10:
+    jump Handler.run:Scheduler.send:Packet.append:b17.i1.i5.i10(%342)
+  Handler.run:Scheduler.send:Packet.append:b17.i1.i5.i10:
+    %280 = arg tagged
+    %357 = named_load %280.link [1/1x1]
+    %358 = generic_is null %357
+    br %358, Handler.run:Scheduler.send:Packet.append:b32.i1.i5.i10(), Handler.run:Scheduler.send:Packet.append:b23.i1.i5.i10()
+  Handler.run:Scheduler.send:Packet.append:b23.i1.i5.i10:
+    %359 = named_load %280.link [1/1x1]
+    jump Handler.run:Scheduler.send:Packet.append:b17.i1.i5.i10(%359)
+  Handler.run:Scheduler.send:Packet.append:b32.i1.i5.i10:
+    named_store %280, %354.link [1/1x9]
+    jump Handler.run:Scheduler.send:call_target.r1.i5.i10(%342)
+  Handler.run:Scheduler.send:Packet.append:b9.i1.i5.i10:
+    jump Handler.run:Scheduler.send:call_target.r1.i5.i10(%354)
+  Handler.run:Scheduler.send:call_target.r1.i5.i10:
+    %281 = arg tagged
+    jump Handler.run:Scheduler.send:called.i5.i10(%281)
+  Handler.run:Scheduler.send:called.i5.i10:
+    %282 = arg tagged
+    named_store %334, %282.queue [3/3x9]
+    jump Handler.run:call_target'.r5.i10()
+  Handler.run:call_target'.r5.i10:
+    jump Handler.run:called'.i10(%334)
+  Handler.run:called'.i10:
+    %283 = arg tagged
+    jump call_target''.r10()
+  call_target''.r10:
+    jump called'(%283)
+  call_target':
+    jump Worker.run:entry.i9()
+  Worker.run:entry.i9:
+    %160 = runtime_call ConvertReceiver %6
+    jump Worker.run:b0.i9()
+  Worker.run:b0.i9:
+    %161 = named_load %160.take [1/1x2]
+    %162 = closure_is Task.take %161
+    br %162, Worker.run:call_target.i9(), Worker.run:not_target.i9()
+  Worker.run:not_target.i9:
+    %163 = call_js %161, %160
+    jump Worker.run:called.i9(%163)
+  Worker.run:call_target.i9:
+    jump Worker.run:Task.take:entry.i2.i9()
+  Worker.run:Task.take:entry.i2.i9:
+    %164 = runtime_call ConvertReceiver %160
+    jump Worker.run:Task.take:b0.i2.i9()
+  Worker.run:Task.take:b0.i2.i9:
+    %165 = named_load %164.queue [3/3x1]
+    %166 = named_load %165.link [1/1x1]
+    named_store %164, %166.queue [3/3x9]
+    jump Worker.run:call_target.r2.i9()
+  Worker.run:call_target.r2.i9:
+    jump Worker.run:called.i9(%165)
+  Worker.run:called.i9:
+    %116 = arg tagged
+    %167 = named_load %160.count [1/1x1]
+    %168 = bailout_state Worker.run#4a6667e56910@10 to Worker.run:resume2.i9 (%116, %167)
+    %169 = untag_float64 %167, %168
+    %170 = float64_constant 1
+    %171 = float64_add %169, %170
+    %172 = float64_to_tagged %171
+    named_store %160, %172.count [1/1x9]
+    %173 = named_load %160.dest [1/1x1]
+    %174 = bailout_state Worker.run#4a6667e56910@20 to Worker.run:resume3.i9 (%116, %173)
+    %175 = untag_float64 %173, %174
+    %176 = int32_constant 1
+    %177 = int32_to_float64 %176
+    %178 = float64_eq %175, %177
+    br %178, Worker.run:b35.i9(), Worker.run:b39.i9()
+  Worker.run:resume3.i9:
+    %117 = arg tagged
+    %118 = arg tagged
+    jump Worker.run:generic_b0_6.i9(%117, %118)
+  Worker.run:resume2.i9:
+    %119 = arg tagged
+    %120 = arg tagged
+    jump Worker.run:generic_b0_3.i9(%119, %120)
+  Worker.run:generic_b0_3.i9:
+    %121 = arg tagged
+    %122 = arg tagged
+    %179 = to_float64 %122
+    %180 = float64_constant 1
+    %181 = float64_add %179, %180
+    %182 = float64_to_tagged %181
+    named_store %160, %182.count [1/1x9]
+    %183 = named_load %160.dest [1/1x1]
+    jump Worker.run:generic_b0_6.i9(%121, %183)
+  Worker.run:generic_b0_6.i9:
+    %123 = arg tagged
+    %124 = arg tagged
+    %184 = int32_constant 1
+    %185 = int32_to_tagged %184
+    %186 = generic_compare strict_eq %124, %185
+    br %186, Worker.run:generic_b35.i9(%123), Worker.run:generic_b39.i9(%123)
+  Worker.run:generic_b39.i9:
+    %125 = arg tagged
+    %187 = int32_constant 1
+    jump Worker.run:generic_b41.i9(%187, %125)
+  Worker.run:generic_b35.i9:
+    %126 = arg tagged
+    %188 = int32_constant 2
+    jump Worker.run:generic_b41.i9(%188, %126)
+  Worker.run:generic_b41.i9:
+    %127 = arg int32
+    %128 = arg tagged
+    %189 = int32_to_tagged %127
+    named_store %160, %189.dest [1/1x9]
+    %190 = named_load %128.value [1/1x1]
+    jump Worker.run:generic_b41_2.i9(%128, %190)
+  Worker.run:b39.i9:
+    %191 = int32_constant 1
+    jump Worker.run:b41.i9(%191)
+  Worker.run:b35.i9:
+    %192 = int32_constant 2
+    jump Worker.run:b41.i9(%192)
+  Worker.run:b41.i9:
+    %129 = arg int32
+    %193 = int32_to_tagged %129
+    named_store %160, %193.dest [1/1x9]
+    %194 = named_load %116.value [1/1x1]
+    %195 = bailout_state Worker.run#4a6667e56910@45 to Worker.run:resume4.i9 (%116, %194)
+    %196 = untag_int32 %194, %195
+    %197 = named_load %160.count [1/1x1]
+    %198 = bailout_state Worker.run#4a6667e56910@50 to Worker.run:resume5.i9 (%116, %196, %197)
+    %199 = untag_int32 %197, %198
+    %200 = int32_add %196, %199
+    %201 = int32_constant 65535
+    %202 = int32_and %200, %201
+    %203 = int32_to_tagged %202
+    named_store %116, %203.value [1/1x9]
+    %204 = named_load %160.dest [1/1x1]
+    %205 = bailout_state Worker.run#4a6667e56910@71 to Worker.run:resume6.i9 (%116, %204)
+    %206 = untag_float64 %204, %205
+    %207 = float64_to_tagged %206
+    named_store %116, %207.id [1/1x9]
+    %208 = named_load %3.send [1/1x2]
+    %209 = closure_is Scheduler.send %208
+    br %209, Worker.run:call_target'.i9(), Worker.run:not_target'.i9()
+  Worker.run:resume6.i9:
+    %130 = arg tagged
+    %131 = arg tagged
+    jump Worker.run:generic_b41_8.i9(%130, %131)
+  Worker.run:resume5.i9:
+    %132 = arg tagged
+    %133 = arg int32
+    %134 = arg tagged
+    %210 = int32_to_tagged %133
+    jump Worker.run:generic_b41_3.i9(%132, %210, %134)
+  Worker.run:resume4.i9:
+    %135 = arg tagged
+    %136 = arg tagged
+    jump Worker.run:generic_b41_2.i9(%135, %136)
+  Worker.run:generic_b41_2.i9:
+    %137 = arg tagged
+    %138 = arg tagged
+    %211 = named_load %160.count [1/1x1]
+    jump Worker.run:generic_b41_3.i9(%137, %138, %211)
+  Worker.run:generic_b41_3.i9:
+    %139 = arg tagged
+    %140 = arg tagged
+    %141 = arg tagged
+    %212 = generic_binary add %140, %141
+    %213 = int32_constant 65535
+    %214 = to_float64 %212
+    %215 = float64_to_int32 %214
+    %216 = int32_and %215, %213
+    %217 = int32_to_tagged %216
+    named_store %139, %217.value [1/1x9]
+    %218 = named_load %160.dest [1/1x1]
+    jump Worker.run:generic_b41_8.i9(%139, %218)
+  Worker.run:generic_b41_8.i9:
+    %142 = arg tagged
+    %143 = arg tagged
+    named_store %142, %143.id [1/1x9]
+    %219 = named_load %3.send [1/1x2]
+    %220 = call_js %219, %3, %142
+    jump Worker.run:generic_b41_11.i9(%220)
+  Worker.run:not_target'.i9:
+    %221 = call_js %208, %3, %116
+    jump Worker.run:called'.i9(%221)
+  Worker.run:call_target'.i9:
+    jump Worker.run:Scheduler.send:entry.i3.i9()
+  Worker.run:Scheduler.send:entry.i3.i9:
+    %222 = runtime_call ConvertReceiver %3
+    jump Worker.run:Scheduler.send:b0.i3.i9()
+  Worker.run:Scheduler.send:b0.i3.i9:
+    %223 = named_load %222.tasks [1/1x1]
+    %224 = named_load %116.id [1/1x1]
+    %225 = bailout_state Scheduler.send#5a251e325f5f@5 to Worker.run:Scheduler.send:resume1.i3.i9 (%223, %224)
+    %226 = untag_int32 %224, %225
+    %227 = keyed_load %223, %226, 0
+    %228 = named_load %222.sent [1/1x1]
+    %229 = bailout_state Scheduler.send#5a251e325f5f@13 to Worker.run:Scheduler.send:resume2.i3.i9 (%227, %228)
+    %230 = untag_float64 %228, %229
+    %231 = float64_constant 1
+    %232 = float64_add %230, %231
+    %233 = float64_to_tagged %232
+    named_store %222, %233.sent [1/1x9]
+    %234 = named_load %116.append [1/1x2]
+    %235 = named_load %227.queue [3/3x1]
+    %236 = closure_is Packet.append %234
+    br %236, Worker.run:Scheduler.send:call_target.i3.i9(), Worker.run:Scheduler.send:not_target.i3.i9()
+  Worker.run:Scheduler.send:resume2.i3.i9:
+    %144 = arg tagged
+    %145 = arg tagged
+    jump Worker.run:Scheduler.send:generic_b0_4.i3.i9(%144, %145)
+  Worker.run:Scheduler.send:resume1.i3.i9:
+    %146 = arg tagged
+    %147 = arg tagged
+    jump Worker.run:Scheduler.send:generic_b0_2.i3.i9(%146, %147)
+  Worker.run:Scheduler.send:generic_b0_2.i3.i9:
+    %148 = arg tagged
+    %149 = arg tagged
+    %237 = keyed_load %148, %149, 0
+    %238 = named_load %222.sent [1/1x1]
+    jump Worker.run:Scheduler.send:generic_b0_4.i3.i9(%237, %238)
+  Worker.run:Scheduler.send:generic_b0_4.i3.i9:
+    %150 = arg tagged
+    %151 = arg tagged
+    %239 = to_float64 %151
+    %240 = float64_constant 1
+    %241 = float64_add %239, %240
+    %242 = float64_to_tagged %241
+    named_store %222, %242.sent [1/1x9]
+    %243 = named_load %116.append [1/1x2]
+    %244 = named_load %150.queue [3/3x1]
+    %245 = call_js %243, %116, %244
+    jump Worker.run:Scheduler.send:generic_b0_9.i3.i9(%150, %245)
+  Worker.run:Scheduler.send:generic_b0_9.i3.i9:
+    %152 = arg tagged
+    %153 = arg tagged
+    named_store %152, %153.queue [3/3x9]
+    jump Worker.run:resume7.i9(%152)
+  Worker.run:resume7.i9:
+    %154 = arg tagged
+    jump Worker.run:generic_b41_11.i9(%154)
+  Worker.run:generic_b41_11.i9:
+    %155 = arg tagged
+    jump resume4(%4, %155)
+  resume4:
+    %45 = arg float64
+    %46 = arg tagged
+    jump generic_b57_2(%46, %45)
+  generic_b57_2:
+    %67 = arg tagged
+    %68 = arg float64
+    %77 = float64_constant 1
+    %78 = float64_add %68, %77
+    jump generic_b7(%78, %67)
+  generic_b7:
+    %79 = arg float64
+    %80 = arg tagged
+    %94 = to_float64 %a0
+    %95 = float64_lt %79, %94
+    br %95, generic_b14(%79, %80), generic_b77(%80)
+  generic_b14:
+    %96 = arg float64
+    %97 = arg tagged
+    %108 = int32_constant 0
+    jump generic_b16(%97, %108, %96)
+  generic_b16:
+    %105 = arg tagged
+    %106 = arg int32
+    %107 = arg float64
+    %110 = named_load %105.ready [3/3x2]
+    %111 = call_js %110, %105
+    jump generic_b16_2(%105, %107, %106, %111)
+  generic_b16_2:
+    %62 = arg tagged
+    %63 = arg float64
+    %64 = arg int32
+    %65 = arg tagged
+    %70 = generic_to_boolean %65
+    br %70, generic_b48(%62, %63, %64), generic_b27(%64, %62, %63)
+  generic_b27:
+    %74 = arg int32
+    %75 = arg tagged
+    %76 = arg float64
+    %89 = int32_constant 4
+    %90 = int32_lt %74, %89
+    br %90, generic_b34(%76, %74, %75), generic_b48(%75, %76, %74)
+  generic_b34:
+    %91 = arg float64
+    %92 = arg int32
+    %93 = arg tagged
+    %101 = string_constant "next"
+    %102 = runtime_call GetProperty %93, %101
+    %103 = int32_constant 1
+    %104 = int32_add %92, %103
+    jump generic_b16(%102, %104, %91)
+  generic_b48:
+    %71 = arg tagged
+    %72 = arg float64
+    %73 = arg int32
+    %84 = int32_constant 4
+    %85 = int32_eq %73, %84
+    br %85, generic_b55(%71), generic_b57(%72, %71)
+  generic_b57:
+    %87 = arg float64
+    %88 = arg tagged
+    %99 = named_load %88.run [3/3x2]
+    %100 = call_js %99, %88, %3
+    jump generic_b57_2(%100, %87)
+  generic_b55:
+    %86 = arg tagged
+    jump generic_b77(%86)
+  generic_b77:
+    %98 = arg tagged
+    named_store %3, %98.current [1/1x9]
+    %109 = oddball_constant "undefined"
+    ret %109
+  Worker.run:Scheduler.send:not_target.i3.i9:
+    %246 = call_js %234, %116, %235
+    jump Worker.run:Scheduler.send:called.i3.i9(%246)
+  Worker.run:Scheduler.send:call_target.i3.i9:
+    jump Worker.run:Scheduler.send:Packet.append:entry.i1.i3.i9()
+  Worker.run:Scheduler.send:Packet.append:entry.i1.i3.i9:
+    %247 = runtime_call ConvertReceiver %116
+    jump Worker.run:Scheduler.send:Packet.append:b0.i1.i3.i9()
+  Worker.run:Scheduler.send:Packet.append:b0.i1.i3.i9:
+    %248 = oddball_constant "null"
+    named_store %247, %248.link [1/1x9]
+    %249 = generic_is null %235
+    br %249, Worker.run:Scheduler.send:Packet.append:b9.i1.i3.i9(), Worker.run:Scheduler.send:Packet.append:b12.i1.i3.i9()
+  Worker.run:Scheduler.send:Packet.append:b12.i1.i3.i9:
+    jump Worker.run:Scheduler.send:Packet.append:b17.i1.i3.i9(%235)
+  Worker.run:Scheduler.send:Packet.append:b17.i1.i3.i9:
+    %156 = arg tagged
+    %250 = named_load %156.link [1/1x1]
+    %251 = generic_is null %250
+    br %251, Worker.run:Scheduler.send:Packet.append:b32.i1.i3.i9(), Worker.run:Scheduler.send:Packet.append:b23.i1.i3.i9()
+  Worker.run:Scheduler.send:Packet.append:b23.i1.i3.i9:
+    %252 = named_load %156.link [1/1x1]
+    jump Worker.run:Scheduler.send:Packet.append:b17.i1.i3.i9(%252)
+  Worker.run:Scheduler.send:Packet.append:b32.i1.i3.i9:
+    named_store %156, %247.link [1/1x9]
+    jump Worker.run:Scheduler.send:call_target.r1.i3.i9(%235)
+  Worker.run:Scheduler.send:Packet.append:b9.i1.i3.i9:
+    jump Worker.run:Scheduler.send:call_target.r1.i3.i9(%247)
+  Worker.run:Scheduler.send:call_target.r1.i3.i9:
+    %157 = arg tagged
+    jump Worker.run:Scheduler.send:called.i3.i9(%157)
+  Worker.run:Scheduler.send:called.i3.i9:
+    %158 = arg tagged
+    named_store %227, %158.queue [3/3x9]
+    jump Worker.run:call_target'.r3.i9()
+  Worker.run:call_target'.r3.i9:
+    jump Worker.run:called'.i9(%227)
+  Worker.run:called'.i9:
+    %159 = arg tagged
+    jump call_target'.r9()
+  call_target'.r9:
+    jump called'(%159)
+  called':
+    %42 = arg tagged
+    %59 = float64_constant 1
+    %60 = float64_add %4, %59
+    jump b7(%60, %42)
+  b55:
+    jump b77(%6)
+  b77:
+    %8 = arg tagged
+    named_store %3, %8.current [1/1x9]
+    %61 = oddball_constant "undefined"
+    ret %61
+}

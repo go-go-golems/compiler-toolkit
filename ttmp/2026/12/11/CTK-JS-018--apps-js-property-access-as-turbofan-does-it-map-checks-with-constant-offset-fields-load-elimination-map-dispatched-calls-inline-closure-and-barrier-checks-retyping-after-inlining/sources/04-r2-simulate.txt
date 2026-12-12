@@ -1,0 +1,12 @@
+Scheduler.schedule: speculative region 94 blocks, 5 loop(s)
+  static: map checks 75 -> 17 (removed 58); own-field loads 38 -> 27 (removed 11); stores 26; prototype loads (constants after R1) 11; accesses not split 0
+  per unit (estimate): map checks 26.7 -> 6.5; own-field loads 14.0 -> 9.8; stores 7.7
+  hoistable out of loops: 0 checks, 3 loads (per unit, at most: 0.0 checks, 1.0 loads)
+run: speculative region 25 blocks, 1 loop(s)
+  static: map checks 12 -> 1 (removed 11); own-field loads 8 -> 2 (removed 6); stores 4; prototype loads (constants after R1) 0; accesses not split 0
+  per unit (estimate): map checks 12.0 -> 1.0; own-field loads 8.0 -> 2.0; stores 4.0
+  hoistable out of loops: 1 checks, 0 loads (per unit, at most: 1.0 checks, 0.0 loads)
+run: speculative region 17 blocks, 4 loop(s)
+  static: map checks 36 -> 6 (removed 30); own-field loads 27 -> 23 (removed 4); stores 9; prototype loads (constants after R1) 0; accesses not split 0
+  per unit (estimate): map checks 296.0 -> 36.0; own-field loads 221.0 -> 181.0; stores 75.0
+  hoistable out of loops: 2 checks, 5 loads (per unit, at most: 11.0 checks, 41.0 loads)

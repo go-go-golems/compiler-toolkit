@@ -168,7 +168,8 @@ function layOut(m: RuntimeModule): void {
 }
 
 /** WriteBarrier(slot): the card of the field at address `slot` is dirty when the field is in the image (one unsigned
- * comparison otherwise) */
+ * comparison otherwise). Always inlined (mid's `meta.alwaysInline`, CTK-JS-018 R4): a compare and a byte store, in
+ * every caller whatever its size, the program's large functions included */
 function defineWriteBarrier(m: RuntimeModule): void {
   m.define(WRITE_BARRIER, ['i32'], [], (rt, slot) => {
     const g = m.memory.gc;
@@ -183,6 +184,7 @@ function defineWriteBarrier(m: RuntimeModule): void {
     }
     rt.ret();
   });
+  m.ir.fns.find(f => f.name === WRITE_BARRIER)!.meta.alwaysInline = true;
 }
 
 /** after a store of a tagged value into a field of an object that may be in the image, at `where` (an address and a

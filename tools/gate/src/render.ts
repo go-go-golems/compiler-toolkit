@@ -28,6 +28,8 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   const never = notRun(v);
   if (never) parts.push(`${never} not run (${v.state})`);
   out.push(`  ${parts.join(', ')}${v.savedMs > 1000 ? `; about ${seconds(v.savedMs)} of job time not spent` : ''}`);
+  const part = narrowed(v.selection);
+  if (part) out.push(`  ${part}: part of ${v.event}'s plan`);
   // one line per cause: the same check, outcome and reason
   const groups = new Map<string, Failure[]>();
   const known = new Set<string>();
@@ -48,6 +50,13 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   // polling status is what agents did instead (CTK-033 C7): name the command that returns when the verdict is in
   if (v.state === 'active') out.push(`  (npm run gate -- wait ${v.id}: returns with the verdict; progress every minute)`);
   return out;
+}
+
+/** how a request's selection narrowed its event's plan (CTK-035, CTK-044): `narrowed to x64`, `narrowed to --suites
+ * a,b`, both joined; null when it ran the event's whole plan (`--also` only adds) */
+export function narrowed(sel: RequestView['selection']): string | null {
+  const parts = [...(sel?.suites?.length ? [`--suites ${sel.suites.join(',')}`] : []), ...(sel?.arch ? [sel.arch] : [])];
+  return parts.length ? `narrowed to ${parts.join(' on ')}` : null;
 }
 
 /** an estimated time, rounded and said as one (CTK-035): `under a minute`, `about 4 min` (to the minute up to ten), `about

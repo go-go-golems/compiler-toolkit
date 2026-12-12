@@ -216,6 +216,8 @@ export class HostRuntime implements IgnRuntime {
       }
       rt.calls.set(fn, (rt.calls.get(fn) ?? 0) + 1);
       rt.feedback?.invoke(fn);
+      // `new F` of a function of the program: the new object was made from F's initial map (profile.ts `made`)
+      if (new.target !== undefined && isObject(this)) rt.feedback?.allocated?.(this as object, `new:${FUNCTIONS.get(new.target as never) ?? fn}`);
       const receiver = rt.strict || isObject(this) ? this : this === undefined || this === null ? rt.global : Object(this);
       const actual: unknown[] = [closure, receiver];
       for (let i = 0; i < declared; i++) actual.push(args[i]);

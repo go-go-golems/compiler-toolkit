@@ -131,6 +131,10 @@ test('status and wait show a superseded request as SUPERSEDED by its successor, 
   assert.deepEqual(failed.slice(2, 5), ['  before it ended:', 'ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic', '  fail     first @x64  one  [j1]']);
   // a done request is still PASS or FAIL by its suites
   assert.match(statusLines({ ...v, state: 'done', verdict: 'fail', supersededBy: undefined }, { ok: true, demands: [] })[0]!, /^PASS after/);
+  // a request narrowed to an architecture says so, in status and in its verdict (CTK-044)
+  const x64 = { ...v, state: 'done' as const, verdict: 'pass' as const, supersededBy: undefined, selection: { suites: ['test/apps/js'], arch: 'x64' as const } };
+  assert.equal(statusLines(x64, { ok: true, demands: [] })[2], "  narrowed to --suites test/apps/js on x64: part of checkpoint's plan");
+  assert.equal(verdictLines(x64, [], [], null)[1], "  narrowed to --suites test/apps/js on x64: part of checkpoint's plan");
 });
 
 test('estimates in words: rounded, "about", and what they come from; the submission and wait\'s progress lines (CTK-035 item 5)', async () => {
@@ -186,7 +190,7 @@ test('status --head: the requests on this tree by event, newest first; what is p
       'tree 77a9965f1112abcd: HEAD 3c5034f with changes, on ctk-035/gate-usability',
       '  test        PASS        r1162  after 4:18, 787 items; 12 min ago',
       '  test        FAIL        r1150  after 2:07, 787 items; 20 min ago: typecheck/tools/bench @x64, bench @x64, bench @arm64',
-      "  test        PASS        r1217  after 0:41, 15 items; 25 min ago (--suites spec/native-eh-g: not the event's whole plan)",
+      "  test        PASS        r1217  after 0:41, 15 items; 25 min ago (narrowed to --suites spec/native-eh-g: not the event's whole plan)",
       '  checkpoint  RUNNING     r1263  1200 of 1351 items have an outcome; about 2 min more (measured times)',
       '  checkpoint  SUPERSEDED  r1174  by r1221; 18 min ago: 1 of 3310 items run',
       'proven on this tree: test (r1162)',
@@ -203,6 +207,11 @@ test('status --head: the requests on this tree by event, newest first; what is p
   // a narrowed test proves nothing; a test whose tree differs only in ttmp/ does
   const narrowed = headLines(tree, [{ v: view('r1', 'test', { selection: { suites: ['a'] } }), judged: pass, mine: true }], now, ladder);
   assert.deepEqual(narrowed.slice(-2), ['proven on this tree: nothing', 'missing: no passing test on this tree (npm run gate -- test; sent by an agent, while iterating)']);
+  assert.match(narrowed[1]!, /\(narrowed to --suites a: not the event's whole plan\)$/);
+  // so does one narrowed to an architecture (CTK-044)
+  const x64 = headLines(tree, [{ v: view('r1', 'test', { selection: { arch: 'x64' } }), judged: pass, mine: true }], now, ladder);
+  assert.match(x64[1]!, /\(narrowed to x64: not the event's whole plan\)$/);
+  assert.equal(x64.at(-2), 'proven on this tree: nothing');
   const near = headLines(tree, [{ v: view('r2', 'test', { selection: { also: ['x'] } }), judged: pass, mine: true, differs: 'ttmp/' }], now, ladder);
   assert.match(near[1]!, /r2 +after 1:00, 787 items; 1 min ago \(its tree differs only in ttmp\/\)$/);
   assert.equal(near[2], 'proven on this tree: test (r2)', '--also narrows nothing');

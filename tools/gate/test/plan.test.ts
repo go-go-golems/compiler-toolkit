@@ -306,3 +306,17 @@ test('plan: each request says how long it would take on idle hosts, at the confi
   const text = render({ ...pl, expected: [f] }, POLICY).find(l => l.startsWith('  request 1:'))!;
   assert.match(text, /, about \d+ core-minutes; expected (about \d+ min|under a minute) on idle hosts \(configured times\)$/);
 });
+
+test('--arch narrows test and checkpoint to one architecture, says what it leaves out; pr and integrate refuse it (CTK-044)', () => {
+  // apps/js runs on x64 and arm64: a change there plans both, and --arch x64 only x64's
+  const change = changeFor(['apps/js/src/x.ts']);
+  for (const event of ['test', 'checkpoint'] as const) {
+    const whole = planFor(event, change);
+    assert.ok(whole.requests[0]!.demands.some(d => d.arch === 'arm64'), `${event}: the whole plan has arm64 demands`);
+    const x64 = planFor(event, change, { arch: 'x64' });
+    assert.deepEqual([...new Set(x64.requests[0]!.demands.map(d => d.arch))], ['x64']);
+    assert.deepEqual(x64.requests[0]!.demands.map(d => d.suite), whole.requests[0]!.demands.filter(d => d.arch === 'x64').map(d => d.suite));
+    assert.ok(x64.notes.some(n => /^--arch x64 leaves out .*test\/apps\/js @arm64/.test(n)), x64.notes.join('\n'));
+  }
+  for (const event of ['pr', 'integrate'] as const) assert.throws(() => planFor(event, change, { arch: 'x64' }), new RegExp(`--arch: ${event} is a verdict on every architecture`));
+});

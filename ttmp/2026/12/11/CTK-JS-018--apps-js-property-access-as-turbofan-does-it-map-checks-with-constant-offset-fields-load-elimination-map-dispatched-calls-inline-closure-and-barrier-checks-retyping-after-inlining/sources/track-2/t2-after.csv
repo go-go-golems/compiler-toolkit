@@ -1,0 +1,11 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/closures,node,host,ns,3000000,79738546,79259737,80632881,0.0172,false,true,1
+js/closures,ours-pgo,host,ns,3000000,139217002,137875013,140187197,0.0166,false,true,1.7459
+js/props,node,host,ns,40000000,318406096,317666593,321179154,0.011,false,true,1
+js/props,ours-pgo,host,ns,40000000,6019964207,6016204418,6029229135,0.0022,false,true,18.9066
+js/sched,node,host,ns,30000000,299417441,297315825,306416582,0.0304,false,true,1
+js/sched,ours-pgo,host,ns,30000000,4298416494,4286338125,4300342901,0.0033,false,true,14.3559
+js/nbody,node,host,ns,3000000,335237620,333509166,339813556,0.0188,false,true,1
+js/nbody,ours-pgo,host,ns,3000000,2764451504,2758233251,2766628273,0.003,false,true,8.2462
+js/startup,node,host,ns,0,35904286,31625449,37788583,0.1717,true,true,1
+js/startup,ours-pgo,host,ns,0,3541251,3336332,4236637,0.2542,true,true,0.0986

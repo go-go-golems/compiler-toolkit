@@ -1,0 +1,16 @@
+kernels (16): node 1.050, ours 1.018, ours-pgo 0.992, ours-wasm 1.053, ours-pgo-wasm 0.997
+programs (10): node 1.059, ours 1.055, ours-pgo 1.032, ours-wasm 1.035, ours-pgo-wasm 1.042
+programs without splay (9): node 1.024, ours 1.016, ours-pgo 0.983, ours-wasm 0.983, ours-pgo-wasm 1.007
+acorn-parse ours-pgo 6739376 -> 6649264 (-1.3 %), ours-pgo-wasm 6029787 -> 5826728 (-3.4 %)
+arrays ours-pgo 527296 -> 527296 (+0.0 %), ours-pgo-wasm 423134 -> 423670 (+0.1 %)
+cookie-many ours-pgo 956536 -> 960632 (+0.4 %), ours-pgo-wasm 740006 -> 740919 (+0.1 %)
+crypto ours-pgo 2834256 -> 2899792 (+2.3 %), ours-pgo-wasm 2154444 -> 2265405 (+5.2 %)
+deltablue ours-pgo 1937824 -> 1937824 (+0.0 %), ours-pgo-wasm 1550314 -> 1554226 (+0.3 %)
+navier-stokes ours-pgo 1101320 -> 1105416 (+0.4 %), ours-pgo-wasm 1037031 -> 1040121 (+0.3 %)
+nbody ours-pgo 659296 -> 651104 (-1.2 %), ours-pgo-wasm 542057 -> 529605 (-2.3 %)
+picomatch-many ours-pgo 2390264 -> 2410744 (+0.9 %), ours-pgo-wasm 1607756 -> 1617800 (+0.6 %)
+react-ssr ours-pgo 2720600 -> 2704216 (-0.6 %), ours-pgo-wasm 2131150 -> 2126002 (-0.2 %)
+richards ours-pgo 1208616 -> 1204520 (-0.3 %), ours-pgo-wasm 899598 -> 896459 (-0.3 %)
+sched ours-pgo 963208 -> 963208 (+0.0 %), ours-pgo-wasm 702677 -> 702285 (-0.1 %)
+semver-many ours-pgo 3705584 -> 3939056 (+6.3 %), ours-pgo-wasm 1966317 -> 2057071 (+4.6 %)
+splay ours-pgo 1572240 -> 1572240 (+0.0 %), ours-pgo-wasm 1507960 -> 1508976 (+0.1 %)

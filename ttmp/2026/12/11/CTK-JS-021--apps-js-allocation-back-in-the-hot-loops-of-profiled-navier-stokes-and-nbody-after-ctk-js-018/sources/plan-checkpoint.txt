@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+plan checkpoint on tree 6f21fe22bfce against 08bafb2: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/js
+  request 1: checkpoint worktree: 13 demands, 13 items, about 284 core-minutes; expected about 20 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/js                            x64        1 item   19.0 min on 4  f83c5e0a8980f8a9?
+    required    test/apps/js                            arm64      1 item   19.0 min on 4  4c066c71be2cb231?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/tools/bench-js                     x64        1 item       18 s on 2  e12a358cc5117519?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  b8948cf899176bcc?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  29eeff64d9275e5f?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  df4030f243d279fd?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  3ff7ca907db84227?
+    why: the JS kernels' outputs against node 22's on every JS build (CTK-JS-008); at `test`, apps/js's own tests compile whole programs on every engine
+    required    bench-js                                x64        1 item    1.0 min on 2  396edb3ad62a8715?
+    required    bench-js                                arm64      1 item    1.0 min on 2  a46e23217f5dcc00?
+    why: apps/js's programs under the collector's stress mode (CTK-JS-005) (g.join in 37-suites-js-gc.ts)
+    required    stress/js-gc                            x64        1 item    9.0 min on 2  2d7e98dffb443de8?
+    required    stress/js-gc                            arm64      1 item    9.0 min on 2  ef4ab7ee0eb73c96?
+    why: the real programs' outputs against node 22's on every JS build (CTK-JS-016) (g.join in 45-bench-js-programs.ts)
+    required    bench-js-programs                       x64        1 item   20.0 min on 2  cbbd9e78f84e634c?
+    required    bench-js-programs                       arm64      1 item   20.0 min on 2  53f5cbbc9b5735b9?

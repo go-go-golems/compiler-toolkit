@@ -1,0 +1,1446 @@
+fn addFields#direct(%0, %1, %2, %3, %4) {
+  entry:
+    %788 = global.get global=4, ty="i32"
+    %789 = i32.const 48
+    %790 = i32.add %788, %789
+    %791 = global.get global=5, ty="i32"
+    %792 = i32.gt_u %790, %791
+    br %792, RootStackOverflow.entry.i6202(), roots_reserved()
+  roots_reserved:
+    global.set %790, 4
+    %793 = i64.const 0
+    i64.store %788, %793 align=8 volatile
+    i64.store %788, %793 offset=8 align=8 volatile
+    i64.store %788, %793 offset=16 align=8 volatile
+    i64.store %788, %793 offset=24 align=8 volatile
+    i64.store %788, %793 offset=32 align=8 volatile
+    i64.store %788, %793 offset=40 align=8 volatile
+    %36 = i64.const 1
+    %37 = i64.and %4, %36
+    %38 = i64.eqz %37
+    br %38, smi2(), not_smi3()
+  not_smi3:
+    %43 = i32.wrap_i64 %4
+    %44 = i32.const -1
+    %45 = i32.add %43, %44
+    %46 = i64.load %45 align=8
+    %47 = i64.const 89
+    %48 = i64.eq %46, %47
+    br %48, ok1(), FunctionContext.entry.i6194()
+  FunctionContext.entry.i6194:
+    %1113 = i32.wrap_i64 %0
+    %1114 = i64.load %1113 offset=31 align=8
+    %1139 = f64.const 0
+    jump generic_b2(%1139, %1114, %2, %3, %4)
+  ok1:
+    %51 = f64.load %43 offset=7 align=8
+    jump untagged1(%51)
+  smi2:
+    %39 = i64.const 32
+    %40 = i64.shr_s %4, %39
+    %41 = i32.wrap_i64 %40
+    %42 = f64.convert_i32_s %41
+    jump untagged1(%42)
+  untagged1:
+    %35 = arg
+    %1116 = i32.wrap_i64 %0
+    %1117 = i64.load %1116 offset=31 align=8
+    %53 = i32.const 0
+    jump b2(%53, %2, %3, %4, %1117)
+  b2:
+    %5 = arg
+    %875 = arg
+    %932 = arg
+    %992 = arg
+    %1042 = arg
+    %54 = i32.wrap_i64 %1042
+    %55 = i64.load %54 offset=223 align=8
+    %57 = i64.const 1
+    %58 = i64.and %55, %57
+    %59 = i64.eqz %58
+    br %59, smi5(), not_smi6()
+  not_smi6:
+    %64 = i32.wrap_i64 %55
+    %65 = i32.const -1
+    %66 = i32.add %64, %65
+    %67 = i64.load %66 align=8
+    %68 = i64.const 89
+    %69 = i64.eq %67, %68
+    br %69, ok2(), resume2()
+  resume2:
+    %343 = f64.convert_i32_s %5
+    jump generic_b2_1(%1042, %343, %55, %875, %932, %992)
+  ok2:
+    %72 = f64.load %64 offset=7 align=8
+    jump untagged4(%72)
+  smi5:
+    %60 = i64.const 32
+    %61 = i64.shr_s %55, %60
+    %62 = i32.wrap_i64 %61
+    %63 = f64.convert_i32_s %62
+    jump untagged4(%63)
+  untagged4:
+    %56 = arg
+    %73 = f64.convert_i32_s %5
+    %74 = f64.lt %73, %56
+    br %74, b9(), b39()
+  b39:
+    %75 = i64.const 2033
+    global.set %788, 4
+    ret %75
+  b9:
+    %78 = i64.const 1
+    %79 = i64.and %875, %78
+    %80 = i64.eqz %79
+    br %80, element_miss9(), ok10()
+  ok10:
+    %81 = i32.wrap_i64 %875
+    %82 = i32.const -1
+    %83 = i32.add %81, %82
+    %84 = i64.load %83 align=8
+    %85 = i32.wrap_i64 %84
+    %86 = i32.load %85 offset=7 align=4
+    %1140 = i32.const -18
+    %1141 = i32.add %86, %1140
+    %89 = i32.const 14
+    %1142 = i32.gt_u %1141, %89
+    br %1142, element_miss9(), ok11()
+  ok11:
+    %93 = i32.load %85 offset=19 align=4
+    %94 = i32.const 15
+    %95 = i32.and %93, %94
+    %96 = i32.const 5
+    %97 = i32.gt_u %95, %96
+    br %97, element_miss9(), ok12()
+  ok12:
+    %99 = i64.load %81 offset=15 align=8
+    %100 = i32.wrap_i64 %99
+    %101 = i32.load %100 offset=7 align=4
+    %102 = i32.ge_u %5, %101
+    br %102, element_miss9(), ok13()
+  ok13:
+    %103 = i32.const 4
+    %104 = i32.ge_u %95, %103
+    br %104, double_elements14(), ok15()
+  ok15:
+    %105 = i32.const 3
+    %106 = i32.shl %5, %105
+    %108 = i32.add %100, %106
+    %109 = i64.load %108 offset=15 align=8
+    %110 = i64.const 2161
+    %111 = i64.eq %109, %110
+    br %111, element_miss9(), element7(%109, %875, %932, %992, %1042)
+  double_elements14:
+    %112 = i32.const 3
+    %113 = i32.shl %5, %112
+    %115 = i32.add %100, %113
+    %116 = i64.load %115 offset=15 align=8
+    %117 = i64.const -2251799814209537
+    %118 = i64.eq %116, %117
+    br %118, element_miss9(), ok17()
+  ok17:
+    %119 = f64.reinterpret_i64 %116
+    jump element_f648(%119, %875, %932, %992, %1042)
+  element_miss9:
+    %120 = i64.extend_i32_s %5
+    %121 = i64.const 32
+    %122 = i64.shl %120, %121
+    i64.store %788, %875 align=8 volatile
+    i64.store %788, %932 offset=8 align=8 volatile
+    i64.store %788, %992 offset=16 align=8 volatile
+    i64.store %788, %1042 offset=24 align=8 volatile
+    %123 = call JSGetKeyed(%875, %122)
+    %794 = i64.load %788 align=8 volatile
+    %795 = i64.load %788 offset=8 align=8 volatile
+    %796 = i64.load %788 offset=16 align=8 volatile
+    %797 = i64.load %788 offset=24 align=8 volatile
+    %124 = i64.const 2193
+    %125 = i64.eq %123, %124
+    br %125, propagate(), element7(%123, %794, %795, %796, %797)
+  element7:
+    %76 = arg
+    %882 = arg
+    %942 = arg
+    %1001 = arg
+    %1049 = arg
+    %127 = i64.const 1
+    %128 = i64.and %76, %127
+    %129 = i64.eqz %128
+    br %129, smi19(), not_smi20()
+  not_smi20:
+    %134 = i32.wrap_i64 %76
+    %135 = i32.const -1
+    %136 = i32.add %134, %135
+    %137 = i64.load %136 align=8
+    %138 = i64.const 89
+    %139 = i64.eq %137, %138
+    br %139, ok4(), generic_b9_1(%1049, %73, %76, %882, %942, %1001)
+  ok4:
+    %142 = f64.load %134 offset=7 align=8
+    jump element_f648(%142, %882, %942, %1001, %1049)
+  smi19:
+    %130 = i64.const 32
+    %131 = i64.shr_s %76, %130
+    %132 = i32.wrap_i64 %131
+    %133 = f64.convert_i32_s %132
+    jump element_f648(%133, %882, %942, %1001, %1049)
+  element_f648:
+    %77 = arg
+    %880 = arg
+    %930 = arg
+    %990 = arg
+    %1046 = arg
+    %144 = i64.const 1
+    %145 = i64.and %930, %144
+    %146 = i64.eqz %145
+    br %146, element_miss22(), ok23()
+  ok23:
+    %147 = i32.wrap_i64 %930
+    %148 = i32.const -1
+    %149 = i32.add %147, %148
+    %150 = i64.load %149 align=8
+    %151 = i32.wrap_i64 %150
+    %152 = i32.load %151 offset=7 align=4
+    %1143 = i32.const -18
+    %1144 = i32.add %152, %1143
+    %155 = i32.const 14
+    %1145 = i32.gt_u %1144, %155
+    br %1145, element_miss22(), ok24()
+  ok24:
+    %159 = i32.load %151 offset=19 align=4
+    %160 = i32.const 15
+    %161 = i32.and %159, %160
+    %162 = i32.const 5
+    %163 = i32.gt_u %161, %162
+    br %163, element_miss22(), ok25()
+  ok25:
+    %165 = i64.load %147 offset=15 align=8
+    %166 = i32.wrap_i64 %165
+    %167 = i32.load %166 offset=7 align=4
+    %168 = i32.ge_u %5, %167
+    br %168, element_miss22(), ok26()
+  ok26:
+    %169 = i32.const 4
+    %170 = i32.ge_u %161, %169
+    br %170, element_miss22(), ok27()
+  ok27:
+    %171 = i32.const 3
+    %172 = i32.shl %5, %171
+    %174 = i32.add %166, %172
+    %175 = i64.load %174 offset=15 align=8
+    %176 = i64.const 2161
+    %177 = i64.eq %175, %176
+    br %177, element_miss22(), element21(%175, %880, %930, %990, %1046)
+  element_miss22:
+    %178 = i64.extend_i32_s %5
+    %179 = i64.const 32
+    %180 = i64.shl %178, %179
+    i64.store %788, %880 align=8 volatile
+    i64.store %788, %930 offset=8 align=8 volatile
+    i64.store %788, %990 offset=16 align=8 volatile
+    i64.store %788, %1046 offset=24 align=8 volatile
+    %181 = call JSGetKeyed(%930, %180)
+    %798 = i64.load %788 align=8 volatile
+    %799 = i64.load %788 offset=8 align=8 volatile
+    %800 = i64.load %788 offset=16 align=8 volatile
+    %801 = i64.load %788 offset=24 align=8 volatile
+    %182 = i64.const 2193
+    %183 = i64.eq %181, %182
+    br %183, propagate(), element21(%181, %798, %799, %800, %801)
+  element21:
+    %143 = arg
+    %879 = arg
+    %936 = arg
+    %989 = arg
+    %1045 = arg
+    %185 = i64.const 1
+    %186 = i64.and %143, %185
+    %187 = i64.eqz %186
+    br %187, smi30(), not_smi31()
+  not_smi31:
+    %191 = i32.wrap_i64 %143
+    %192 = i32.const -1
+    %193 = i32.add %191, %192
+    %194 = i64.load %193 align=8
+    %195 = i64.const 89
+    %196 = i64.eq %194, %195
+    br %196, ok6(), resume4()
+  ok6:
+    %199 = f64.load %191 offset=7 align=8
+    %200 = i32.trunc_sat_f64_s %199
+    %201 = f64.convert_i32_s %200
+    %202 = f64.ne %201, %199
+    %203 = i32.eqz %200
+    %204 = i64.reinterpret_f64 %199
+    %205 = i64.const 0
+    %206 = i64.lt_s %204, %205
+    %207 = i32.and %203, %206
+    %208 = i32.or %202, %207
+    br %208, resume4(), untagged29(%200)
+  resume4:
+    %346 = i32.trunc_sat_f64_s %77
+    %348 = f64.convert_i32_s %346
+    %349 = f64.ne %348, %77
+    br %349, box65(), ok66()
+  ok66:
+    %350 = i32.eqz %346
+    %351 = i64.reinterpret_f64 %77
+    %352 = i64.const 0
+    %353 = i64.lt_s %351, %352
+    %354 = i32.and %350, %353
+    br %354, box65(), ok67()
+  ok67:
+    %355 = i64.extend_i32_s %346
+    %356 = i64.const 32
+    %357 = i64.shl %355, %356
+    jump generic_b9_2(%1045, %73, %357, %143, %879, %936, %989)
+  box65:
+    %358 = i32.const 16
+    %359 = global.get global=0, ty="i32"
+    %360 = i32.add %359, %358
+    %362 = global.get global=1, ty="i32"
+    %363 = i32.gt_u %360, %362
+    %364 = i32.lt_u %360, %359
+    %365 = i32.or %363, %364
+    br %365, heap_full68(), ok70()
+  ok70:
+    global.set %360, 0
+    jump allocated69(%359, %879, %936, %989, %1045, %143)
+  heap_full68:
+    i64.store %788, %879 align=8 volatile
+    i64.store %788, %936 offset=8 align=8 volatile
+    i64.store %788, %989 offset=16 align=8 volatile
+    i64.store %788, %1045 offset=24 align=8 volatile
+    i64.store %788, %143 offset=32 align=8 volatile
+    %366 = call AllocateRawSlow(%358)
+    %814 = i64.load %788 align=8 volatile
+    %815 = i64.load %788 offset=8 align=8 volatile
+    %816 = i64.load %788 offset=16 align=8 volatile
+    %817 = i64.load %788 offset=24 align=8 volatile
+    %818 = i64.load %788 offset=32 align=8 volatile
+    jump allocated69(%366, %814, %815, %816, %817, %818)
+  allocated69:
+    %361 = arg
+    %921 = arg
+    %975 = arg
+    %1002 = arg
+    %1062 = arg
+    %1065 = arg
+    %367 = i64.const 89
+    i64.store %361, %367 align=8
+    f64.store %361, %77 offset=8 align=8
+    %368 = i64.extend_i32_u %361
+    %369 = i64.const 1
+    %370 = i64.add %368, %369
+    jump generic_b9_2(%1062, %73, %370, %1065, %921, %975, %1002)
+  smi30:
+    %188 = i64.const 32
+    %189 = i64.shr_s %143, %188
+    %190 = i32.wrap_i64 %189
+    jump untagged29(%190)
+  untagged29:
+    %184 = arg
+    %209 = f64.convert_i32_s %184
+    %210 = f64.mul %35, %209
+    %211 = f64.add %77, %210
+    %212 = i64.const 1
+    %213 = i64.and %879, %212
+    %214 = i64.eqz %213
+    br %214, element_store_miss33(), ok34()
+  ok34:
+    %215 = i32.wrap_i64 %879
+    %216 = i32.const -1
+    %217 = i32.add %215, %216
+    %218 = i64.load %217 align=8
+    %219 = i32.wrap_i64 %218
+    %220 = i32.load %219 offset=7 align=4
+    %1146 = i32.const -18
+    %1147 = i32.add %220, %1146
+    %223 = i32.const 14
+    %1148 = i32.gt_u %1147, %223
+    br %1148, element_store_miss33(), ok35()
+  ok35:
+    %227 = i32.load %219 offset=19 align=4
+    %228 = i32.const 15
+    %229 = i32.and %227, %228
+    %230 = i32.const 5
+    %231 = i32.gt_u %229, %230
+    br %231, element_store_miss33(), ok36()
+  ok36:
+    %233 = i64.load %215 offset=15 align=8
+    %234 = i32.wrap_i64 %233
+    %235 = i32.load %234 offset=7 align=4
+    %236 = i32.ge_u %5, %235
+    br %236, element_store_miss33(), ok37()
+  ok37:
+    %237 = i32.const 4
+    %238 = i32.ge_u %229, %237
+    br %238, double_elements38(), ok40()
+  ok40:
+    %239 = i32.const 2
+    %240 = i32.ge_u %229, %239
+    br %240, tagged_elements39(), ok41()
+  ok41:
+    %241 = i32.const 3
+    %242 = i32.shl %5, %241
+    %244 = i32.add %234, %242
+    %245 = i64.load %244 offset=15 align=8
+    %246 = i64.const 2161
+    %247 = i64.eq %245, %246
+    br %247, element_store_miss33(), ok42()
+  ok42:
+    %248 = i32.trunc_sat_f64_s %211
+    %249 = f64.convert_i32_s %248
+    %250 = f64.ne %249, %211
+    br %250, element_store_miss33(), ok43()
+  ok43:
+    %251 = i32.eqz %248
+    %252 = i64.reinterpret_f64 %211
+    %253 = i64.const 0
+    %254 = i64.lt_s %252, %253
+    %255 = i32.and %251, %254
+    br %255, element_store_miss33(), ok44()
+  ok44:
+    %256 = i64.extend_i32_s %248
+    %257 = i64.const 32
+    %258 = i64.shl %256, %257
+    i64.store %244, %258 offset=15 align=8
+    jump element_stored32(%879, %936, %989, %1045)
+  tagged_elements39:
+    %259 = i32.const 3
+    %260 = i32.shl %5, %259
+    %262 = i32.add %234, %260
+    %263 = i64.load %262 offset=15 align=8
+    %264 = i64.const 2161
+    %265 = i64.eq %263, %264
+    br %265, element_store_miss33(), ok45()
+  ok45:
+    %266 = i32.trunc_sat_f64_s %211
+    %268 = f64.convert_i32_s %266
+    %269 = f64.ne %268, %211
+    br %269, box47(), ok48()
+  ok48:
+    %270 = i32.eqz %266
+    %271 = i64.reinterpret_f64 %211
+    %272 = i64.const 0
+    %273 = i64.lt_s %271, %272
+    %274 = i32.and %270, %273
+    br %274, box47(), ok49()
+  ok49:
+    %275 = i64.extend_i32_s %266
+    %276 = i64.const 32
+    %277 = i64.shl %275, %276
+    jump Number46(%277, %879, %936, %989, %1045)
+  box47:
+    %278 = i32.const 16
+    %279 = global.get global=0, ty="i32"
+    %280 = i32.add %279, %278
+    %282 = global.get global=1, ty="i32"
+    %283 = i32.gt_u %280, %282
+    %284 = i32.lt_u %280, %279
+    %285 = i32.or %283, %284
+    br %285, heap_full50(), ok52()
+  ok52:
+    global.set %280, 0
+    jump allocated51(%279, %879, %936, %989, %1045)
+  heap_full50:
+    i64.store %788, %879 align=8 volatile
+    i64.store %788, %936 offset=8 align=8 volatile
+    i64.store %788, %989 offset=16 align=8 volatile
+    i64.store %788, %1045 offset=24 align=8 volatile
+    %286 = call AllocateRawSlow(%278)
+    %802 = i64.load %788 align=8 volatile
+    %803 = i64.load %788 offset=8 align=8 volatile
+    %804 = i64.load %788 offset=16 align=8 volatile
+    %805 = i64.load %788 offset=24 align=8 volatile
+    jump allocated51(%286, %802, %803, %804, %805)
+  allocated51:
+    %281 = arg
+    %884 = arg
+    %938 = arg
+    %997 = arg
+    %1051 = arg
+    %287 = i64.const 89
+    i64.store %281, %287 align=8
+    f64.store %281, %211 offset=8 align=8
+    %288 = i64.extend_i32_u %281
+    %289 = i64.const 1
+    %290 = i64.add %288, %289
+    jump Number46(%290, %884, %938, %997, %1051)
+  Number46:
+    %267 = arg
+    %883 = arg
+    %937 = arg
+    %996 = arg
+    %1050 = arg
+    %291 = i32.wrap_i64 %883
+    %292 = i64.load %291 offset=15 align=8
+    %293 = i32.const 3
+    %294 = i32.shl %5, %293
+    %295 = i32.wrap_i64 %292
+    %296 = i32.add %295, %294
+    i64.store %296, %267 offset=15 align=8
+    %1149 = i32.const -8177
+    %1150 = i32.add %296, %1149
+    %1120 = i32.const 170320
+    %1121 = i32.ge_u %1150, %1120
+    br %1121, element_stored32(%883, %937, %996, %1050), WriteBarrier.ok2.i6197()
+  WriteBarrier.ok2.i6197:
+    %1122 = i32.const 9
+    %1123 = i32.shr_u %1150, %1122
+    %1124 = i32.const 1
+    i32.store8 %1123, %1124 offset=1227088 align=1
+    jump element_stored32(%883, %937, %996, %1050)
+  double_elements38:
+    %299 = i32.const 3
+    %300 = i32.shl %5, %299
+    %302 = i32.add %234, %300
+    %303 = i64.load %302 offset=15 align=8
+    %304 = i64.const -2251799814209537
+    %305 = i64.eq %303, %304
+    br %305, element_store_miss33(), ok53()
+  ok53:
+    %307 = f64.ne %211, %211
+    %308 = f64.const nan:0x8000000000000
+    %1151 = select %308, %211, %307
+    f64.store %302, %1151 offset=15 align=8
+    jump element_stored32(%879, %936, %989, %1045)
+  element_store_miss33:
+    %309 = i32.trunc_sat_f64_s %211
+    %311 = f64.convert_i32_s %309
+    %312 = f64.ne %311, %211
+    br %312, box58(), ok59()
+  ok59:
+    %313 = i32.eqz %309
+    %314 = i64.reinterpret_f64 %211
+    %315 = i64.const 0
+    %316 = i64.lt_s %314, %315
+    %317 = i32.and %313, %316
+    br %317, box58(), ok60()
+  ok60:
+    %318 = i64.extend_i32_s %309
+    %319 = i64.const 32
+    %320 = i64.shl %318, %319
+    jump Number57(%320, %879, %936, %989, %1045)
+  box58:
+    %321 = i32.const 16
+    %322 = global.get global=0, ty="i32"
+    %323 = i32.add %322, %321
+    %325 = global.get global=1, ty="i32"
+    %326 = i32.gt_u %323, %325
+    %327 = i32.lt_u %323, %322
+    %328 = i32.or %326, %327
+    br %328, heap_full61(), ok63()
+  ok63:
+    global.set %323, 0
+    jump allocated62(%322, %879, %936, %989, %1045)
+  heap_full61:
+    i64.store %788, %879 align=8 volatile
+    i64.store %788, %936 offset=8 align=8 volatile
+    i64.store %788, %989 offset=16 align=8 volatile
+    i64.store %788, %1045 offset=24 align=8 volatile
+    %329 = call AllocateRawSlow(%321)
+    %810 = i64.load %788 align=8 volatile
+    %811 = i64.load %788 offset=8 align=8 volatile
+    %812 = i64.load %788 offset=16 align=8 volatile
+    %813 = i64.load %788 offset=24 align=8 volatile
+    jump allocated62(%329, %810, %811, %812, %813)
+  allocated62:
+    %324 = arg
+    %890 = arg
+    %969 = arg
+    %1030 = arg
+    %1059 = arg
+    %330 = i64.const 89
+    i64.store %324, %330 align=8
+    f64.store %324, %211 offset=8 align=8
+    %331 = i64.extend_i32_u %324
+    %332 = i64.const 1
+    %333 = i64.add %331, %332
+    jump Number57(%333, %890, %969, %1030, %1059)
+  Number57:
+    %310 = arg
+    %888 = arg
+    %967 = arg
+    %1028 = arg
+    %1058 = arg
+    %334 = i64.extend_i32_s %5
+    %335 = i64.const 32
+    %336 = i64.shl %334, %335
+    i64.store %788, %888 align=8 volatile
+    i64.store %788, %967 offset=8 align=8 volatile
+    i64.store %788, %1028 offset=16 align=8 volatile
+    i64.store %788, %1058 offset=24 align=8 volatile
+    %337 = call JSSetKeyed(%888, %336, %310)
+    %806 = i64.load %788 align=8 volatile
+    %807 = i64.load %788 offset=8 align=8 volatile
+    %808 = i64.load %788 offset=16 align=8 volatile
+    %809 = i64.load %788 offset=24 align=8 volatile
+    %338 = i64.const 2193
+    %339 = i64.eq %337, %338
+    br %339, propagate(), element_stored32(%806, %807, %808, %809)
+  element_stored32:
+    %877 = arg
+    %934 = arg
+    %994 = arg
+    %1043 = arg
+    %340 = i32.const 1
+    %341 = i32.add %5, %340
+    %342 = i32.add_overflow %5, %340
+    br %342, generic_b9_5(%1043, %73, %877, %934, %994), b2(%341, %877, %934, %994, %1043)
+  generic_b9_5:
+    %28 = arg
+    %29 = arg
+    %900 = arg
+    %951 = arg
+    %1012 = arg
+    %677 = f64.const 1
+    %678 = f64.add %29, %677
+    jump generic_b2(%678, %28, %900, %951, %1012)
+  generic_b2:
+    %33 = arg
+    %34 = arg
+    %899 = arg
+    %950 = arg
+    %1011 = arg
+    %785 = i32.wrap_i64 %34
+    %786 = i64.load %785 offset=223 align=8
+    jump generic_b2_1(%34, %33, %786, %899, %950, %1011)
+  generic_b2_1:
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %898 = arg
+    %949 = arg
+    %1010 = arg
+    %374 = i64.const 1
+    %375 = i64.and %20, %374
+    %376 = i64.eqz %375
+    br %376, smi72(), heap73()
+  heap73:
+    %381 = i32.wrap_i64 %20
+    %382 = i32.const -1
+    %383 = i32.add %381, %382
+    %384 = i64.load %383 align=8
+    %385 = i64.const 89
+    %386 = i64.eq %384, %385
+    br %386, heap_number75(), to_number74()
+  to_number74:
+    i64.store %788, %898 align=8 volatile
+    i64.store %788, %949 offset=8 align=8 volatile
+    i64.store %788, %1010 offset=16 align=8 volatile
+    i64.store %788, %18 offset=24 align=8 volatile
+    %389 = call ToNumber(%20)
+    %819 = i64.load %788 align=8 volatile
+    %820 = i64.load %788 offset=8 align=8 volatile
+    %821 = i64.load %788 offset=16 align=8 volatile
+    %822 = i64.load %788 offset=24 align=8 volatile
+    %390 = i64.const 2193
+    %391 = i64.eq %389, %390
+    br %391, propagate(), ok10'()
+  ok10':
+    %393 = i64.const 1
+    %394 = i64.and %389, %393
+    %395 = i64.eqz %394
+    br %395, smi77(), heap_number78()
+  heap_number78:
+    %400 = i32.wrap_i64 %389
+    %401 = f64.load %400 offset=7 align=8
+    jump f6471(%401, %819, %820, %821, %822)
+  smi77:
+    %396 = i64.const 32
+    %397 = i64.shr_s %389, %396
+    %398 = i32.wrap_i64 %397
+    %399 = f64.convert_i32_s %398
+    jump f6471(%399, %819, %820, %821, %822)
+  heap_number75:
+    %388 = f64.load %381 offset=7 align=8
+    jump f6471(%388, %898, %949, %1010, %18)
+  smi72:
+    %377 = i64.const 32
+    %378 = i64.shr_s %20, %377
+    %379 = i32.wrap_i64 %378
+    %380 = f64.convert_i32_s %379
+    jump f6471(%380, %898, %949, %1010, %18)
+  f6471:
+    %373 = arg
+    %897 = arg
+    %948 = arg
+    %1009 = arg
+    %1066 = arg
+    %402 = f64.lt %19, %373
+    br %402, generic_b9(), generic_b39()
+  generic_b39:
+    %784 = i64.const 2033
+    global.set %788, 4
+    ret %784
+  generic_b9:
+    %681 = i32.trunc_sat_f64_s %19
+    %683 = f64.convert_i32_s %681
+    %684 = f64.ne %683, %19
+    br %684, box147(), ok148()
+  ok148:
+    %685 = i32.eqz %681
+    %686 = i64.reinterpret_f64 %19
+    %687 = i64.const 0
+    %688 = i64.lt_s %686, %687
+    %689 = i32.and %685, %688
+    br %689, box147(), ok149()
+  ok149:
+    %690 = i64.extend_i32_s %681
+    %691 = i64.const 32
+    %692 = i64.shl %690, %691
+    jump Number146(%692, %897, %948, %1009, %1066)
+  box147:
+    %693 = i32.const 16
+    %694 = global.get global=0, ty="i32"
+    %695 = i32.add %694, %693
+    %697 = global.get global=1, ty="i32"
+    %698 = i32.gt_u %695, %697
+    %699 = i32.lt_u %695, %694
+    %700 = i32.or %698, %699
+    br %700, heap_full150(), ok152()
+  ok152:
+    global.set %695, 0
+    jump allocated151(%694, %897, %948, %1009, %1066)
+  heap_full150:
+    i64.store %788, %897 align=8 volatile
+    i64.store %788, %948 offset=8 align=8 volatile
+    i64.store %788, %1009 offset=16 align=8 volatile
+    i64.store %788, %1066 offset=24 align=8 volatile
+    %701 = call AllocateRawSlow(%693)
+    %862 = i64.load %788 align=8 volatile
+    %863 = i64.load %788 offset=8 align=8 volatile
+    %864 = i64.load %788 offset=16 align=8 volatile
+    %865 = i64.load %788 offset=24 align=8 volatile
+    jump allocated151(%701, %862, %863, %864, %865)
+  allocated151:
+    %696 = arg
+    %904 = arg
+    %958 = arg
+    %1019 = arg
+    %1106 = arg
+    %702 = i64.const 89
+    i64.store %696, %702 align=8
+    f64.store %696, %19 offset=8 align=8
+    %703 = i64.extend_i32_u %696
+    %704 = i64.const 1
+    %705 = i64.add %703, %704
+    jump Number146(%705, %904, %958, %1019, %1106)
+  Number146:
+    %682 = arg
+    %896 = arg
+    %947 = arg
+    %1008 = arg
+    %1105 = arg
+    %707 = i64.const 1
+    %708 = i64.and %682, %707
+    %709 = i64.eqz %708
+    br %709, ok155(), element_miss154()
+  ok155:
+    %711 = i64.const 32
+    %712 = i64.shr_s %682, %711
+    %713 = i32.wrap_i64 %712
+    %714 = i64.const 1
+    %715 = i64.and %896, %714
+    %716 = i64.eqz %715
+    br %716, element_miss154(), ok156()
+  ok156:
+    %717 = i32.wrap_i64 %896
+    %718 = i32.const -1
+    %719 = i32.add %717, %718
+    %720 = i64.load %719 align=8
+    %721 = i32.wrap_i64 %720
+    %722 = i32.load %721 offset=7 align=4
+    %1152 = i32.const -18
+    %1153 = i32.add %722, %1152
+    %725 = i32.const 14
+    %1154 = i32.gt_u %1153, %725
+    br %1154, element_miss154(), ok157()
+  ok157:
+    %729 = i32.load %721 offset=19 align=4
+    %730 = i32.const 15
+    %731 = i32.and %729, %730
+    %732 = i32.const 5
+    %733 = i32.gt_u %731, %732
+    br %733, element_miss154(), ok158()
+  ok158:
+    %735 = i64.load %717 offset=15 align=8
+    %736 = i32.wrap_i64 %735
+    %737 = i32.load %736 offset=7 align=4
+    %738 = i32.ge_u %713, %737
+    br %738, element_miss154(), ok159()
+  ok159:
+    %739 = i32.const 4
+    %740 = i32.ge_u %731, %739
+    br %740, double_elements160(), ok161()
+  ok161:
+    %741 = i32.const 3
+    %742 = i32.shl %713, %741
+    %744 = i32.add %736, %742
+    %745 = i64.load %744 offset=15 align=8
+    %746 = i64.const 2161
+    %747 = i64.eq %745, %746
+    br %747, element_miss154(), generic_b9_1(%1105, %19, %745, %896, %947, %1008)
+  double_elements160:
+    %748 = i32.const 3
+    %749 = i32.shl %713, %748
+    %751 = i32.add %736, %749
+    %752 = i64.load %751 offset=15 align=8
+    %753 = i64.const -2251799814209537
+    %754 = i64.eq %752, %753
+    br %754, element_miss154(), ok163()
+  ok163:
+    %755 = f64.reinterpret_i64 %752
+    %756 = i32.trunc_sat_f64_s %755
+    %758 = f64.convert_i32_s %756
+    %759 = f64.ne %758, %755
+    br %759, box165(), ok166()
+  ok166:
+    %760 = i32.eqz %756
+    %761 = i64.reinterpret_f64 %755
+    %762 = i64.const 0
+    %763 = i64.lt_s %761, %762
+    %764 = i32.and %760, %763
+    br %764, box165(), ok167()
+  ok167:
+    %765 = i64.extend_i32_s %756
+    %766 = i64.const 32
+    %767 = i64.shl %765, %766
+    jump generic_b9_1(%1105, %19, %767, %896, %947, %1008)
+  box165:
+    %768 = i32.const 16
+    %769 = global.get global=0, ty="i32"
+    %770 = i32.add %769, %768
+    %772 = global.get global=1, ty="i32"
+    %773 = i32.gt_u %770, %772
+    %774 = i32.lt_u %770, %769
+    %775 = i32.or %773, %774
+    br %775, heap_full168(), ok170()
+  ok170:
+    global.set %770, 0
+    jump allocated169(%769, %896, %947, %1008, %1105)
+  heap_full168:
+    i64.store %788, %896 align=8 volatile
+    i64.store %788, %947 offset=8 align=8 volatile
+    i64.store %788, %1008 offset=16 align=8 volatile
+    i64.store %788, %1105 offset=24 align=8 volatile
+    %776 = call AllocateRawSlow(%768)
+    %870 = i64.load %788 align=8 volatile
+    %871 = i64.load %788 offset=8 align=8 volatile
+    %872 = i64.load %788 offset=16 align=8 volatile
+    %873 = i64.load %788 offset=24 align=8 volatile
+    jump allocated169(%776, %870, %871, %872, %873)
+  allocated169:
+    %771 = arg
+    %914 = arg
+    %961 = arg
+    %1022 = arg
+    %1111 = arg
+    %777 = i64.const 89
+    i64.store %771, %777 align=8
+    f64.store %771, %755 offset=8 align=8
+    %778 = i64.extend_i32_u %771
+    %779 = i64.const 1
+    %780 = i64.add %778, %779
+    jump generic_b9_1(%1111, %19, %780, %914, %961, %1022)
+  element_miss154:
+    i64.store %788, %896 align=8 volatile
+    i64.store %788, %947 offset=8 align=8 volatile
+    i64.store %788, %1008 offset=16 align=8 volatile
+    i64.store %788, %1105 offset=24 align=8 volatile
+    %781 = call JSGetKeyed(%896, %682)
+    %866 = i64.load %788 align=8 volatile
+    %867 = i64.load %788 offset=8 align=8 volatile
+    %868 = i64.load %788 offset=16 align=8 volatile
+    %869 = i64.load %788 offset=24 align=8 volatile
+    %782 = i64.const 2193
+    %783 = i64.eq %781, %782
+    br %783, propagate(), generic_b9_1(%869, %19, %781, %866, %867, %868)
+  generic_b9_1:
+    %21 = arg
+    %22 = arg
+    %23 = arg
+    %911 = arg
+    %945 = arg
+    %1006 = arg
+    %403 = i32.trunc_sat_f64_s %22
+    %405 = f64.convert_i32_s %403
+    %406 = f64.ne %405, %22
+    br %406, box80(), ok81()
+  ok81:
+    %407 = i32.eqz %403
+    %408 = i64.reinterpret_f64 %22
+    %409 = i64.const 0
+    %410 = i64.lt_s %408, %409
+    %411 = i32.and %407, %410
+    br %411, box80(), ok82()
+  ok82:
+    %412 = i64.extend_i32_s %403
+    %413 = i64.const 32
+    %414 = i64.shl %412, %413
+    jump Number79(%414, %911, %945, %1006, %21, %23)
+  box80:
+    %415 = i32.const 16
+    %416 = global.get global=0, ty="i32"
+    %417 = i32.add %416, %415
+    %419 = global.get global=1, ty="i32"
+    %420 = i32.gt_u %417, %419
+    %421 = i32.lt_u %417, %416
+    %422 = i32.or %420, %421
+    br %422, heap_full83(), ok85()
+  ok85:
+    global.set %417, 0
+    jump allocated84(%416, %911, %945, %1006, %21, %23)
+  heap_full83:
+    i64.store %788, %911 align=8 volatile
+    i64.store %788, %945 offset=8 align=8 volatile
+    i64.store %788, %1006 offset=16 align=8 volatile
+    i64.store %788, %21 offset=24 align=8 volatile
+    i64.store %788, %23 offset=32 align=8 volatile
+    %423 = call AllocateRawSlow(%415)
+    %823 = i64.load %788 align=8 volatile
+    %824 = i64.load %788 offset=8 align=8 volatile
+    %825 = i64.load %788 offset=16 align=8 volatile
+    %826 = i64.load %788 offset=24 align=8 volatile
+    %827 = i64.load %788 offset=32 align=8 volatile
+    jump allocated84(%423, %823, %824, %825, %826, %827)
+  allocated84:
+    %418 = arg
+    %918 = arg
+    %963 = arg
+    %1024 = arg
+    %1070 = arg
+    %1075 = arg
+    %424 = i64.const 89
+    i64.store %418, %424 align=8
+    f64.store %418, %22 offset=8 align=8
+    %425 = i64.extend_i32_u %418
+    %426 = i64.const 1
+    %427 = i64.add %425, %426
+    jump Number79(%427, %918, %963, %1024, %1070, %1075)
+  Number79:
+    %404 = arg
+    %917 = arg
+    %944 = arg
+    %1005 = arg
+    %1069 = arg
+    %1074 = arg
+    %429 = i64.const 1
+    %430 = i64.and %404, %429
+    %431 = i64.eqz %430
+    br %431, ok88(), element_miss87()
+  ok88:
+    %433 = i64.const 32
+    %434 = i64.shr_s %404, %433
+    %435 = i32.wrap_i64 %434
+    %436 = i64.const 1
+    %437 = i64.and %944, %436
+    %438 = i64.eqz %437
+    br %438, element_miss87(), ok89()
+  ok89:
+    %439 = i32.wrap_i64 %944
+    %440 = i32.const -1
+    %441 = i32.add %439, %440
+    %442 = i64.load %441 align=8
+    %443 = i32.wrap_i64 %442
+    %444 = i32.load %443 offset=7 align=4
+    %1155 = i32.const -18
+    %1156 = i32.add %444, %1155
+    %447 = i32.const 14
+    %1157 = i32.gt_u %1156, %447
+    br %1157, element_miss87(), ok90()
+  ok90:
+    %451 = i32.load %443 offset=19 align=4
+    %452 = i32.const 15
+    %453 = i32.and %451, %452
+    %454 = i32.const 5
+    %455 = i32.gt_u %453, %454
+    br %455, element_miss87(), ok91()
+  ok91:
+    %457 = i64.load %439 offset=15 align=8
+    %458 = i32.wrap_i64 %457
+    %459 = i32.load %458 offset=7 align=4
+    %460 = i32.ge_u %435, %459
+    br %460, element_miss87(), ok92()
+  ok92:
+    %461 = i32.const 4
+    %462 = i32.ge_u %453, %461
+    br %462, element_miss87(), ok93()
+  ok93:
+    %463 = i32.const 3
+    %464 = i32.shl %435, %463
+    %466 = i32.add %458, %464
+    %467 = i64.load %466 offset=15 align=8
+    %468 = i64.const 2161
+    %469 = i64.eq %467, %468
+    br %469, element_miss87(), generic_b9_2(%1069, %22, %1074, %467, %917, %944, %1005)
+  element_miss87:
+    i64.store %788, %917 align=8 volatile
+    i64.store %788, %944 offset=8 align=8 volatile
+    i64.store %788, %1005 offset=16 align=8 volatile
+    i64.store %788, %1069 offset=24 align=8 volatile
+    i64.store %788, %1074 offset=32 align=8 volatile
+    %470 = call JSGetKeyed(%944, %404)
+    %828 = i64.load %788 align=8 volatile
+    %829 = i64.load %788 offset=8 align=8 volatile
+    %830 = i64.load %788 offset=16 align=8 volatile
+    %831 = i64.load %788 offset=24 align=8 volatile
+    %832 = i64.load %788 offset=32 align=8 volatile
+    %471 = i64.const 2193
+    %472 = i64.eq %470, %471
+    br %472, propagate(), generic_b9_2(%831, %22, %832, %470, %828, %829, %830)
+  generic_b9_2:
+    %24 = arg
+    %25 = arg
+    %26 = arg
+    %27 = arg
+    %919 = arg
+    %973 = arg
+    %986 = arg
+    %474 = i64.const 1
+    %475 = i64.and %986, %474
+    %476 = i64.eqz %475
+    br %476, smi96(), heap97()
+  heap97:
+    %481 = i32.wrap_i64 %986
+    %482 = i32.const -1
+    %483 = i32.add %481, %482
+    %484 = i64.load %483 align=8
+    %485 = i64.const 89
+    %486 = i64.eq %484, %485
+    br %486, heap_number99(), to_number98()
+  to_number98:
+    i64.store %788, %919 align=8 volatile
+    i64.store %788, %973 offset=8 align=8 volatile
+    i64.store %788, %986 offset=16 align=8 volatile
+    i64.store %788, %24 offset=24 align=8 volatile
+    i64.store %788, %26 offset=32 align=8 volatile
+    i64.store %788, %27 offset=40 align=8 volatile
+    %489 = call ToNumber(%986)
+    %833 = i64.load %788 align=8 volatile
+    %834 = i64.load %788 offset=8 align=8 volatile
+    %835 = i64.load %788 offset=16 align=8 volatile
+    %836 = i64.load %788 offset=24 align=8 volatile
+    %837 = i64.load %788 offset=32 align=8 volatile
+    %838 = i64.load %788 offset=40 align=8 volatile
+    %490 = i64.const 2193
+    %491 = i64.eq %489, %490
+    br %491, propagate(), ok12'()
+  ok12':
+    %493 = i64.const 1
+    %494 = i64.and %489, %493
+    %495 = i64.eqz %494
+    br %495, smi101(), heap_number102()
+  heap_number102:
+    %500 = i32.wrap_i64 %489
+    %501 = f64.load %500 offset=7 align=8
+    jump f6495(%501, %833, %834, %835, %836, %837, %838)
+  smi101:
+    %496 = i64.const 32
+    %497 = i64.shr_s %489, %496
+    %498 = i32.wrap_i64 %497
+    %499 = f64.convert_i32_s %498
+    jump f6495(%499, %833, %834, %835, %836, %837, %838)
+  heap_number99:
+    %488 = f64.load %481 offset=7 align=8
+    jump f6495(%488, %919, %973, %986, %24, %26, %27)
+  smi96:
+    %477 = i64.const 32
+    %478 = i64.shr_s %986, %477
+    %479 = i32.wrap_i64 %478
+    %480 = f64.convert_i32_s %479
+    jump f6495(%480, %919, %973, %986, %24, %26, %27)
+  f6495:
+    %473 = arg
+    %923 = arg
+    %977 = arg
+    %1033 = arg
+    %1082 = arg
+    %1093 = arg
+    %1098 = arg
+    %503 = i64.const 1
+    %504 = i64.and %1098, %503
+    %505 = i64.eqz %504
+    br %505, smi104(), heap105()
+  heap105:
+    %510 = i32.wrap_i64 %1098
+    %511 = i32.const -1
+    %512 = i32.add %510, %511
+    %513 = i64.load %512 align=8
+    %514 = i64.const 89
+    %515 = i64.eq %513, %514
+    br %515, heap_number107(), to_number106()
+  to_number106:
+    i64.store %788, %923 align=8 volatile
+    i64.store %788, %977 offset=8 align=8 volatile
+    i64.store %788, %1033 offset=16 align=8 volatile
+    i64.store %788, %1082 offset=24 align=8 volatile
+    i64.store %788, %1093 offset=32 align=8 volatile
+    %518 = call ToNumber(%1098)
+    %839 = i64.load %788 align=8 volatile
+    %840 = i64.load %788 offset=8 align=8 volatile
+    %841 = i64.load %788 offset=16 align=8 volatile
+    %842 = i64.load %788 offset=24 align=8 volatile
+    %843 = i64.load %788 offset=32 align=8 volatile
+    %519 = i64.const 2193
+    %520 = i64.eq %518, %519
+    br %520, propagate(), ok13'()
+  ok13':
+    %522 = i64.const 1
+    %523 = i64.and %518, %522
+    %524 = i64.eqz %523
+    br %524, smi109(), heap_number110()
+  heap_number110:
+    %529 = i32.wrap_i64 %518
+    %530 = f64.load %529 offset=7 align=8
+    jump f64103(%530, %839, %840, %841, %842, %843)
+  smi109:
+    %525 = i64.const 32
+    %526 = i64.shr_s %518, %525
+    %527 = i32.wrap_i64 %526
+    %528 = f64.convert_i32_s %527
+    jump f64103(%528, %839, %840, %841, %842, %843)
+  heap_number107:
+    %517 = f64.load %510 offset=7 align=8
+    jump f64103(%517, %923, %977, %1033, %1082, %1093)
+  smi104:
+    %506 = i64.const 32
+    %507 = i64.shr_s %1098, %506
+    %508 = i32.wrap_i64 %507
+    %509 = f64.convert_i32_s %508
+    jump f64103(%509, %923, %977, %1033, %1082, %1093)
+  f64103:
+    %502 = arg
+    %926 = arg
+    %980 = arg
+    %1036 = arg
+    %1085 = arg
+    %1092 = arg
+    %531 = f64.mul %473, %502
+    %532 = i32.trunc_sat_f64_s %531
+    %534 = f64.convert_i32_s %532
+    %535 = f64.ne %534, %531
+    br %535, box112(), ok113()
+  ok113:
+    %536 = i32.eqz %532
+    %537 = i64.reinterpret_f64 %531
+    %538 = i64.const 0
+    %539 = i64.lt_s %537, %538
+    %540 = i32.and %536, %539
+    br %540, box112(), ok114()
+  ok114:
+    %541 = i64.extend_i32_s %532
+    %542 = i64.const 32
+    %543 = i64.shl %541, %542
+    jump Number111(%543, %926, %980, %1036, %1085, %1092)
+  box112:
+    %544 = i32.const 16
+    %545 = global.get global=0, ty="i32"
+    %546 = i32.add %545, %544
+    %548 = global.get global=1, ty="i32"
+    %549 = i32.gt_u %546, %548
+    %550 = i32.lt_u %546, %545
+    %551 = i32.or %549, %550
+    br %551, heap_full115(), ok117()
+  ok117:
+    global.set %546, 0
+    jump allocated116(%545, %926, %980, %1036, %1085, %1092)
+  heap_full115:
+    i64.store %788, %926 align=8 volatile
+    i64.store %788, %980 offset=8 align=8 volatile
+    i64.store %788, %1036 offset=16 align=8 volatile
+    i64.store %788, %1085 offset=24 align=8 volatile
+    i64.store %788, %1092 offset=32 align=8 volatile
+    %552 = call AllocateRawSlow(%544)
+    %848 = i64.load %788 align=8 volatile
+    %849 = i64.load %788 offset=8 align=8 volatile
+    %850 = i64.load %788 offset=16 align=8 volatile
+    %851 = i64.load %788 offset=24 align=8 volatile
+    %852 = i64.load %788 offset=32 align=8 volatile
+    jump allocated116(%552, %848, %849, %850, %851, %852)
+  allocated116:
+    %547 = arg
+    %928 = arg
+    %982 = arg
+    %1038 = arg
+    %1087 = arg
+    %1096 = arg
+    %553 = i64.const 89
+    i64.store %547, %553 align=8
+    f64.store %547, %531 offset=8 align=8
+    %554 = i64.extend_i32_u %547
+    %555 = i64.const 1
+    %556 = i64.add %554, %555
+    jump Number111(%556, %928, %982, %1038, %1087, %1096)
+  Number111:
+    %533 = arg
+    %925 = arg
+    %979 = arg
+    %1035 = arg
+    %1084 = arg
+    %1091 = arg
+    i64.store %788, %925 align=8 volatile
+    i64.store %788, %979 offset=8 align=8 volatile
+    i64.store %788, %1035 offset=16 align=8 volatile
+    i64.store %788, %1084 offset=24 align=8 volatile
+    %557 = call GenericAdd(%1091, %533)
+    %844 = i64.load %788 align=8 volatile
+    %845 = i64.load %788 offset=8 align=8 volatile
+    %846 = i64.load %788 offset=16 align=8 volatile
+    %847 = i64.load %788 offset=24 align=8 volatile
+    %558 = i64.const 2193
+    %559 = i64.eq %557, %558
+    br %559, propagate(), ok14()
+  ok14:
+    %560 = i32.trunc_sat_f64_s %25
+    %562 = f64.convert_i32_s %560
+    %563 = f64.ne %562, %25
+    br %563, box119(), ok120()
+  ok120:
+    %564 = i32.eqz %560
+    %565 = i64.reinterpret_f64 %25
+    %566 = i64.const 0
+    %567 = i64.lt_s %565, %566
+    %568 = i32.and %564, %567
+    br %568, box119(), ok121()
+  ok121:
+    %569 = i64.extend_i32_s %560
+    %570 = i64.const 32
+    %571 = i64.shl %569, %570
+    jump Number118(%571, %844, %845, %846, %847, %557)
+  box119:
+    %572 = i32.const 16
+    %573 = global.get global=0, ty="i32"
+    %574 = i32.add %573, %572
+    %576 = global.get global=1, ty="i32"
+    %577 = i32.gt_u %574, %576
+    %578 = i32.lt_u %574, %573
+    %579 = i32.or %577, %578
+    br %579, heap_full122(), ok124()
+  ok124:
+    global.set %574, 0
+    jump allocated123(%573, %844, %845, %846, %847, %557)
+  heap_full122:
+    i64.store %788, %557 offset=32 align=8 volatile
+    %580 = call AllocateRawSlow(%572)
+    %853 = i64.load %788 align=8 volatile
+    %854 = i64.load %788 offset=8 align=8 volatile
+    %855 = i64.load %788 offset=16 align=8 volatile
+    %856 = i64.load %788 offset=24 align=8 volatile
+    %857 = i64.load %788 offset=32 align=8 volatile
+    jump allocated123(%580, %853, %854, %855, %856, %857)
+  allocated123:
+    %575 = arg
+    %893 = arg
+    %954 = arg
+    %1015 = arg
+    %1080 = arg
+    %1101 = arg
+    %581 = i64.const 89
+    i64.store %575, %581 align=8
+    f64.store %575, %25 offset=8 align=8
+    %582 = i64.extend_i32_u %575
+    %583 = i64.const 1
+    %584 = i64.add %582, %583
+    jump Number118(%584, %893, %954, %1015, %1080, %1101)
+  Number118:
+    %561 = arg
+    %892 = arg
+    %953 = arg
+    %1014 = arg
+    %1079 = arg
+    %1100 = arg
+    %585 = i64.const 1
+    %586 = i64.and %561, %585
+    %587 = i64.eqz %586
+    br %587, ok127(), element_store_miss126()
+  ok127:
+    %589 = i64.const 32
+    %590 = i64.shr_s %561, %589
+    %591 = i32.wrap_i64 %590
+    %592 = i64.const 1
+    %593 = i64.and %892, %592
+    %594 = i64.eqz %593
+    br %594, element_store_miss126(), ok128()
+  ok128:
+    %595 = i32.wrap_i64 %892
+    %596 = i32.const -1
+    %597 = i32.add %595, %596
+    %598 = i64.load %597 align=8
+    %599 = i32.wrap_i64 %598
+    %600 = i32.load %599 offset=7 align=4
+    %1158 = i32.const -18
+    %1159 = i32.add %600, %1158
+    %603 = i32.const 14
+    %1160 = i32.gt_u %1159, %603
+    br %1160, element_store_miss126(), ok129()
+  ok129:
+    %607 = i32.load %599 offset=19 align=4
+    %608 = i32.const 15
+    %609 = i32.and %607, %608
+    %610 = i32.const 5
+    %611 = i32.gt_u %609, %610
+    br %611, element_store_miss126(), ok130()
+  ok130:
+    %613 = i64.load %595 offset=15 align=8
+    %614 = i32.wrap_i64 %613
+    %615 = i32.load %614 offset=7 align=4
+    %616 = i32.ge_u %591, %615
+    br %616, element_store_miss126(), ok131()
+  ok131:
+    %617 = i32.const 4
+    %618 = i32.ge_u %609, %617
+    br %618, double_elements132(), ok134()
+  ok134:
+    %619 = i32.const 2
+    %620 = i32.ge_u %609, %619
+    br %620, tagged_elements133(), ok135()
+  ok135:
+    %621 = i32.const 3
+    %622 = i32.shl %591, %621
+    %624 = i32.add %614, %622
+    %625 = i64.load %624 offset=15 align=8
+    %626 = i64.const 2161
+    %627 = i64.eq %625, %626
+    br %627, element_store_miss126(), ok136()
+  ok136:
+    %628 = i64.const 1
+    %629 = i64.and %1100, %628
+    %630 = i64.eqz %629
+    br %630, ok137(), element_store_miss126()
+  ok137:
+    i64.store %624, %1100 offset=15 align=8
+    jump generic_b9_5(%1079, %25, %892, %953, %1014)
+  tagged_elements133:
+    %632 = i32.const 3
+    %633 = i32.shl %591, %632
+    %635 = i32.add %614, %633
+    %636 = i64.load %635 offset=15 align=8
+    %637 = i64.const 2161
+    %638 = i64.eq %636, %637
+    br %638, element_store_miss126(), ok138()
+  ok138:
+    %641 = i32.const 3
+    %642 = i32.shl %591, %641
+    %644 = i32.add %614, %642
+    i64.store %644, %1100 offset=15 align=8
+    %1161 = i32.const -8177
+    %1162 = i32.add %644, %1161
+    %1127 = i32.const 170320
+    %1128 = i32.ge_u %1162, %1127
+    br %1128, generic_b9_5(%1079, %25, %892, %953, %1014), WriteBarrier.ok2.i6200()
+  WriteBarrier.ok2.i6200:
+    %1129 = i32.const 9
+    %1130 = i32.shr_u %1162, %1129
+    %1131 = i32.const 1
+    i32.store8 %1130, %1131 offset=1227088 align=1
+    jump generic_b9_5(%1079, %25, %892, %953, %1014)
+  double_elements132:
+    %647 = i32.const 3
+    %648 = i32.shl %591, %647
+    %650 = i32.add %614, %648
+    %651 = i64.load %650 offset=15 align=8
+    %652 = i64.const -2251799814209537
+    %653 = i64.eq %651, %652
+    br %653, element_store_miss126(), ok139()
+  ok139:
+    %655 = i64.const 1
+    %656 = i64.and %1100, %655
+    %657 = i64.eqz %656
+    br %657, ok142(), heap_number141()
+  heap_number141:
+    %663 = i32.wrap_i64 %1100
+    %664 = i32.const -1
+    %665 = i32.add %663, %664
+    %666 = i64.load %665 align=8
+    %667 = i64.const 89
+    %668 = i64.eq %666, %667
+    br %668, ok143(), element_store_miss126()
+  ok143:
+    %671 = f64.load %663 offset=7 align=8
+    %672 = f64.ne %671, %671
+    %673 = f64.const nan:0x8000000000000
+    %1163 = select %673, %671, %672
+    jump element_double140(%1163)
+  ok142:
+    %659 = i64.const 32
+    %660 = i64.shr_s %1100, %659
+    %661 = i32.wrap_i64 %660
+    %662 = f64.convert_i32_s %661
+    jump element_double140(%662)
+  element_double140:
+    %654 = arg
+    f64.store %650, %654 offset=15 align=8
+    jump generic_b9_5(%1079, %25, %892, %953, %1014)
+  element_store_miss126:
+    i64.store %788, %892 align=8 volatile
+    i64.store %788, %953 offset=8 align=8 volatile
+    i64.store %788, %1014 offset=16 align=8 volatile
+    i64.store %788, %1079 offset=24 align=8 volatile
+    %674 = call JSSetKeyed(%892, %561, %1100)
+    %858 = i64.load %788 align=8 volatile
+    %859 = i64.load %788 offset=8 align=8 volatile
+    %860 = i64.load %788 offset=16 align=8 volatile
+    %861 = i64.load %788 offset=24 align=8 volatile
+    %675 = i64.const 2193
+    %676 = i64.eq %674, %675
+    br %676, propagate(), generic_b9_5(%861, %25, %858, %859, %860)
+  propagate:
+    %787 = i64.const 2193
+    global.set %788, 4
+    ret %787
+  RootStackOverflow.entry.i6202:
+    %1132 = i32.const 4
+    global.set %1132, 6
+    %1133 = i64.const 144313
+    %1134 = i32.const 2
+    %1135 = i64.const 144505
+    call WriteRaw(%1134, %1135)
+    call WriteRaw(%1134, %1133)
+    %1138 = i64.const 8825
+    call WriteRaw(%1134, %1138)
+    unreachable
+}
+fn addFields#call(%0, %1, %2, %3, %4) {
+  entry:
+    %5 = i32.const 0
+    %30 = i32.gt_s %3, %5
+    br %30, have_argument2(), no_argument3()
+  no_argument3:
+    %12 = i64.const 2033
+    jump argument1(%12)
+  have_argument2:
+    %11 = i64.load %4 align=8
+    jump argument1(%11)
+  argument1:
+    %6 = arg
+    %13 = i32.const 1
+    %31 = i32.gt_s %3, %13
+    br %31, have_argument5(), no_argument6()
+  no_argument6:
+    %20 = i64.const 2033
+    jump argument4(%20)
+  have_argument5:
+    %34 = i32.const 8
+    %18 = i32.add %4, %34
+    %19 = i64.load %18 align=8
+    jump argument4(%19)
+  argument4:
+    %14 = arg
+    %21 = i32.const 2
+    %33 = i32.gt_s %3, %21
+    br %33, have_argument8(), no_argument9()
+  no_argument9:
+    %28 = i64.const 2033
+    jump argument7(%28)
+  have_argument8:
+    %35 = i32.const 16
+    %26 = i32.add %4, %35
+    %27 = i64.load %26 align=8
+    jump argument7(%27)
+  argument7:
+    %22 = arg
+    %29 = call addFields#direct(%0, %1, %6, %14, %22)
+    ret %29
+}

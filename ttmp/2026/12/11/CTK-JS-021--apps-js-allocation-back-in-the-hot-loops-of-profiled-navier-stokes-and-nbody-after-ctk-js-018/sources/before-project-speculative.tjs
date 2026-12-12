@@ -1,0 +1,278 @@
+fn project(%closure, %receiver, %a0, %a1, %a2, %a3) {
+  entry:
+    %20 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %21 = float64_constant -0.5
+    %22 = global_load Math
+    %23 = named_load %22.sqrt [1/1x3]
+    %24 = load_context_slot %20, depth=0, slot=23
+    %29 = bailout_state project#7452b4b4cf55@14 to resume1 (%20, %23, %22, %24)
+    %30 = untag_float64 %24, %29
+    %31 = load_context_slot %20, depth=0, slot=24
+    %37 = bailout_state project#7452b4b4cf55@18 to resume2 (%20, %23, %22, %30, %31)
+    %38 = untag_float64 %31, %37
+    %39 = float64_mul %30, %38
+    %40 = known_call f64.sqrt %23, %22, %39
+    %43 = bailout_state project#7452b4b4cf55@25 to resume3 (%20, %40)
+    %44 = untag_float64 %40, %43
+    %45 = float64_div %21, %44
+    %46 = int32_constant 1
+    jump b37(%46)
+  b37:
+    %6 = arg int32
+    %47 = load_context_slot %20, depth=0, slot=24
+    %52 = bailout_state project#7452b4b4cf55@37 to resume4 (%45, %6, %20, %47)
+    %53 = untag_float64 %47, %52
+    %54 = int32_to_float64 %6
+    %55 = float64_le %54, %53
+    br %55, b44(), b181()
+  b181:
+    %56 = load_context_slot %20, depth=0, slot=3
+    %57 = int32_constant 0
+    %58 = oddball_constant "undefined"
+    %59 = call_direct set_bnd %56, %58, %57, %a3 -> tagged
+    %60 = load_context_slot %20, depth=0, slot=3
+    %61 = int32_constant 0
+    %62 = oddball_constant "undefined"
+    %63 = call_direct set_bnd %60, %62, %61, %a2 -> tagged
+    %64 = load_context_slot %20, depth=0, slot=4
+    %65 = int32_constant 0
+    %66 = int32_constant 1
+    %67 = int32_constant 4
+    %68 = oddball_constant "undefined"
+    %69 = int32_to_float64 %67
+    %70 = call_direct lin_solve %64, %68, %65, %a2, %a3, %66, %69 -> tagged
+    %71 = float64_constant 0.5
+    %72 = load_context_slot %20, depth=0, slot=23
+    %75 = bailout_state project#7452b4b4cf55@231 to resume5 (%20, %72)
+    %76 = untag_float64 %72, %75
+    %77 = float64_mul %71, %76
+    %80 = bailout_state project#7452b4b4cf55@233 to resume6 (%20, %77)
+    %81 = checked_float64_to_int32 %77, %80
+    %82 = float64_constant 0.5
+    %83 = load_context_slot %20, depth=0, slot=24
+    %87 = bailout_state project#7452b4b4cf55@240 to resume7 (%81, %20, %83)
+    %88 = untag_float64 %83, %87
+    %89 = float64_mul %82, %88
+    %93 = bailout_state project#7452b4b4cf55@242 to resume8 (%81, %20, %89)
+    %94 = checked_float64_to_int32 %89, %93
+    %95 = int32_constant 1
+    jump b249(%95)
+  b249:
+    %7 = arg int32
+    %96 = load_context_slot %20, depth=0, slot=24
+    %102 = bailout_state project#7452b4b4cf55@249 to resume9 (%94, %81, %7, %20, %96)
+    %103 = untag_float64 %96, %102
+    %104 = int32_to_float64 %7
+    %105 = float64_le %104, %103
+    br %105, b256(), b417()
+  b417:
+    %106 = load_context_slot %20, depth=0, slot=3
+    %107 = int32_constant 1
+    %108 = oddball_constant "undefined"
+    %109 = call_direct set_bnd %106, %108, %107, %a0 -> tagged
+    %110 = load_context_slot %20, depth=0, slot=3
+    %111 = int32_constant 2
+    %112 = oddball_constant "undefined"
+    %113 = call_direct set_bnd %110, %112, %111, %a1 -> tagged
+    %114 = oddball_constant "undefined"
+    ret %114
+  b256:
+    %115 = load_context_slot %20, depth=0, slot=25
+    %121 = bailout_state project#7452b4b4cf55@256 to resume10 (%94, %81, %7, %20, %115)
+    %122 = untag_int32 %115, %121
+    %128 = bailout_state project#7452b4b4cf55@258 to resume11 (%94, %81, %7, %20, %122)
+    %129 = checked_int32_mul %7, %122, checks=overflow,minus_zero, state=%128
+    %130 = int32_constant 1
+    %136 = bailout_state project#7452b4b4cf55@261 to resume12 (%94, %81, %7, %20, %129)
+    %137 = checked_int32_sub %129, %130, checks=overflow, state=%136
+    %138 = load_context_slot %20, depth=0, slot=25
+    %145 = bailout_state project#7452b4b4cf55@265 to resume13 (%94, %81, %7, %20, %137, %138)
+    %146 = untag_int32 %138, %145
+    %153 = bailout_state project#7452b4b4cf55@267 to resume14 (%94, %81, %7, %20, %137, %146)
+    %154 = checked_int32_mul %7, %146, checks=overflow,minus_zero, state=%153
+    %155 = load_context_slot %20, depth=0, slot=25
+    %163 = bailout_state project#7452b4b4cf55@271 to resume15 (%94, %81, %7, %20, %154, %137, %155)
+    %164 = untag_int32 %155, %163
+    %172 = bailout_state project#7452b4b4cf55@273 to resume16 (%94, %81, %7, %20, %154, %137, %164)
+    %173 = checked_int32_mul %7, %164, checks=overflow,minus_zero, state=%172
+    %174 = int32_constant 1
+    %182 = bailout_state project#7452b4b4cf55@276 to resume17 (%94, %81, %7, %20, %154, %137, %173)
+    %183 = checked_int32_add %173, %174, checks=overflow, state=%182
+    %184 = int32_constant 1
+    %192 = bailout_state project#7452b4b4cf55@282 to resume18 (%94, %81, %7, %20, %154, %183, %137)
+    %193 = checked_int32_sub %7, %184, checks=overflow, state=%192
+    %194 = load_context_slot %20, depth=0, slot=25
+    %204 = bailout_state project#7452b4b4cf55@286 to resume19 (%94, %81, %7, %20, %154, %183, %137, %193, %194)
+    %205 = untag_int32 %194, %204
+    %215 = bailout_state project#7452b4b4cf55@288 to resume20 (%94, %81, %7, %20, %154, %183, %137, %193, %205)
+    %216 = checked_int32_mul %193, %205, checks=overflow,minus_zero, state=%215
+    %217 = load_context_slot %20, depth=0, slot=25
+    %227 = bailout_state project#7452b4b4cf55@292 to resume21 (%94, %81, %7, %20, %154, %183, %137, %216, %217)
+    %228 = untag_float64 %217, %227
+    %231 = int32_constant 1
+    %240 = bailout_state project#7452b4b4cf55@300 to resume22 (%94, %81, %7, %20, %154, %183, %137, %216)
+    %241 = checked_int32_add %7, %231, checks=overflow, state=%240
+    %242 = load_context_slot %20, depth=0, slot=25
+    %253 = bailout_state project#7452b4b4cf55@304 to resume23 (%94, %81, %7, %20, %154, %183, %137, %216, %241, %242)
+    %254 = untag_int32 %242, %253
+    %265 = bailout_state project#7452b4b4cf55@306 to resume24 (%94, %81, %7, %20, %154, %183, %137, %216, %241, %254)
+    %266 = checked_int32_mul %241, %254, checks=overflow,minus_zero, state=%265
+    %267 = int32_constant 1
+    %268 = int32_to_float64 %267
+    jump b313(%268, %154, %183, %137, %266, %216)
+  b313:
+    %8 = arg float64
+    %9 = arg int32
+    %10 = arg int32
+    %11 = arg int32
+    %12 = arg int32
+    %13 = arg int32
+    %269 = load_context_slot %20, depth=0, slot=23
+    %281 = bailout_state project#7452b4b4cf55@313 to resume25 (%94, %81, %7, %20, %8, %13, %12, %11, %10, %9, %269)
+    %282 = untag_float64 %269, %281
+    %283 = float64_le %8, %282
+    br %283, b320(), b408()
+  b408:
+    %284 = int32_constant 1
+    %289 = bailout_state project#7452b4b4cf55@410 to resume26 (%94, %81, %20, %7)
+    %290 = checked_int32_add %7, %284, checks=overflow, state=%289
+    jump b249(%290)
+  b320:
+    %291 = int32_constant 1
+    %302 = bailout_state project#7452b4b4cf55@322 to resume27 (%94, %81, %7, %20, %8, %13, %12, %11, %10, %9)
+    %303 = checked_int32_add %9, %291, checks=overflow, state=%302
+    %304 = keyed_load %a0, %303, 1
+    %316 = bailout_state project#7452b4b4cf55@325 to resume28 (%94, %81, %7, %20, %303, %8, %13, %12, %11, %10, %304)
+    %317 = untag_float64 %304, %316
+    %318 = int32_constant 1
+    %330 = bailout_state project#7452b4b4cf55@332 to resume29 (%94, %81, %7, %20, %303, %8, %13, %12, %317, %11, %10)
+    %331 = checked_int32_add %10, %318, checks=overflow, state=%330
+    %332 = keyed_load %a2, %331, 1
+    %345 = bailout_state project#7452b4b4cf55@335 to resume30 (%94, %81, %7, %20, %303, %331, %8, %13, %12, %317, %11, %332)
+    %346 = untag_float64 %332, %345
+    %347 = int32_constant 1
+    %360 = bailout_state project#7452b4b4cf55@342 to resume31 (%94, %81, %7, %20, %303, %331, %8, %13, %12, %317, %346, %11)
+    %361 = checked_int32_add %11, %347, checks=overflow, state=%360
+    %362 = keyed_load %a2, %361, 1
+    %376 = bailout_state project#7452b4b4cf55@345 to resume32 (%94, %81, %7, %20, %303, %331, %361, %8, %13, %12, %317, %346, %362)
+    %377 = untag_float64 %362, %376
+    %378 = float64_sub %346, %377
+    %379 = int32_to_float64 %81
+    %380 = float64_mul %379, %378
+    %381 = float64_sub %317, %380
+    %382 = float64_to_tagged %381
+    keyed_store %a0, %303, %382, 1
+    %383 = keyed_load %a1, %303, 1
+    %395 = bailout_state project#7452b4b4cf55@363 to resume33 (%94, %81, %7, %20, %303, %331, %361, %8, %13, %12, %383)
+    %396 = untag_float64 %383, %395
+    %397 = int32_constant 1
+    %409 = bailout_state project#7452b4b4cf55@370 to resume34 (%94, %81, %7, %20, %303, %331, %361, %8, %396, %13, %12)
+    %410 = checked_int32_add %12, %397, checks=overflow, state=%409
+    %411 = keyed_load %a2, %410, 1
+    %424 = bailout_state project#7452b4b4cf55@373 to resume35 (%94, %81, %7, %20, %303, %331, %361, %410, %8, %396, %13, %411)
+    %425 = untag_float64 %411, %424
+    %426 = int32_constant 1
+    %439 = bailout_state project#7452b4b4cf55@380 to resume36 (%94, %81, %7, %20, %303, %331, %361, %410, %8, %396, %425, %13)
+    %440 = checked_int32_add %13, %426, checks=overflow, state=%439
+    %441 = keyed_load %a2, %440, 1
+    %455 = bailout_state project#7452b4b4cf55@383 to resume37 (%94, %81, %7, %20, %303, %331, %361, %410, %440, %8, %396, %425, %441)
+    %456 = untag_float64 %441, %455
+    %457 = float64_sub %425, %456
+    %458 = int32_to_float64 %94
+    %459 = float64_mul %458, %457
+    %460 = float64_sub %396, %459
+    %461 = float64_to_tagged %460
+    keyed_store %a1, %303, %461, 1
+    %462 = float64_constant 1
+    %463 = float64_add %8, %462
+    jump b313(%463, %303, %331, %361, %410, %440)
+  b44:
+    %464 = load_context_slot %20, depth=0, slot=25
+    %469 = bailout_state project#7452b4b4cf55@44 to resume38 (%45, %6, %20, %464)
+    %470 = untag_int32 %464, %469
+    %475 = bailout_state project#7452b4b4cf55@46 to resume39 (%45, %6, %20, %470)
+    %476 = checked_int32_mul %6, %470, checks=overflow,minus_zero, state=%475
+    %477 = int32_constant 1
+    %482 = bailout_state project#7452b4b4cf55@52 to resume40 (%45, %6, %20, %476)
+    %483 = checked_int32_sub %6, %477, checks=overflow, state=%482
+    %484 = load_context_slot %20, depth=0, slot=25
+    %491 = bailout_state project#7452b4b4cf55@56 to resume41 (%45, %6, %20, %476, %483, %484)
+    %492 = untag_int32 %484, %491
+    %499 = bailout_state project#7452b4b4cf55@58 to resume42 (%45, %6, %20, %476, %483, %492)
+    %500 = checked_int32_mul %483, %492, checks=overflow,minus_zero, state=%499
+    %501 = int32_constant 1
+    %507 = bailout_state project#7452b4b4cf55@64 to resume43 (%45, %6, %20, %476, %500)
+    %508 = checked_int32_sub %476, %501, checks=overflow, state=%507
+    %509 = int32_constant 1
+    %516 = bailout_state project#7452b4b4cf55@73 to resume44 (%45, %6, %20, %476, %508, %500)
+    %517 = checked_int32_add %476, %509, checks=overflow, state=%516
+    %518 = int32_constant 1
+    %526 = bailout_state project#7452b4b4cf55@79 to resume45 (%45, %6, %20, %476, %517, %508, %500)
+    %527 = checked_int32_add %6, %518, checks=overflow, state=%526
+    %528 = load_context_slot %20, depth=0, slot=25
+    %538 = bailout_state project#7452b4b4cf55@83 to resume46 (%45, %6, %20, %476, %517, %508, %500, %527, %528)
+    %539 = untag_int32 %528, %538
+    %549 = bailout_state project#7452b4b4cf55@85 to resume47 (%45, %6, %20, %476, %517, %508, %500, %527, %539)
+    %550 = checked_int32_mul %527, %539, checks=overflow,minus_zero, state=%549
+    %551 = int32_constant 1
+    %552 = int32_to_float64 %551
+    jump b92(%552, %476, %517, %508, %550, %500)
+  b92:
+    %14 = arg float64
+    %15 = arg int32
+    %16 = arg int32
+    %17 = arg int32
+    %18 = arg int32
+    %19 = arg int32
+    %553 = load_context_slot %20, depth=0, slot=23
+    %564 = bailout_state project#7452b4b4cf55@92 to resume48 (%45, %6, %20, %14, %19, %18, %17, %16, %15, %553)
+    %565 = untag_float64 %553, %564
+    %566 = float64_le %14, %565
+    br %566, b99(), b172()
+  b172:
+    %567 = int32_constant 1
+    %571 = bailout_state project#7452b4b4cf55@174 to resume49 (%45, %20, %6)
+    %572 = checked_int32_add %6, %567, checks=overflow, state=%571
+    jump b37(%572)
+  b99:
+    %573 = int32_constant 1
+    %583 = bailout_state project#7452b4b4cf55@101 to resume50 (%45, %6, %20, %14, %19, %18, %17, %16, %15)
+    %584 = checked_int32_add %15, %573, checks=overflow, state=%583
+    %585 = int32_constant 1
+    %595 = bailout_state project#7452b4b4cf55@106 to resume51 (%45, %6, %20, %584, %14, %19, %18, %17, %16)
+    %596 = checked_int32_add %16, %585, checks=overflow, state=%595
+    %597 = keyed_load %a0, %596, 1
+    %608 = bailout_state project#7452b4b4cf55@109 to resume52 (%45, %6, %20, %584, %596, %14, %19, %18, %17, %597)
+    %609 = untag_float64 %597, %608
+    %610 = int32_constant 1
+    %621 = bailout_state project#7452b4b4cf55@116 to resume53 (%45, %6, %20, %584, %596, %14, %19, %18, %609, %17)
+    %622 = checked_int32_add %17, %610, checks=overflow, state=%621
+    %623 = keyed_load %a0, %622, 1
+    %635 = bailout_state project#7452b4b4cf55@119 to resume54 (%45, %6, %20, %584, %596, %622, %14, %19, %18, %609, %623)
+    %636 = untag_float64 %623, %635
+    %637 = float64_sub %609, %636
+    %638 = int32_constant 1
+    %649 = bailout_state project#7452b4b4cf55@129 to resume55 (%45, %6, %20, %584, %596, %622, %14, %19, %637, %18)
+    %650 = checked_int32_add %18, %638, checks=overflow, state=%649
+    %651 = keyed_load %a1, %650, 1
+    %663 = bailout_state project#7452b4b4cf55@132 to resume56 (%45, %6, %20, %584, %596, %622, %650, %14, %19, %637, %651)
+    %664 = untag_float64 %651, %663
+    %665 = float64_add %637, %664
+    %666 = int32_constant 1
+    %677 = bailout_state project#7452b4b4cf55@142 to resume57 (%45, %6, %20, %584, %596, %622, %650, %14, %665, %19)
+    %678 = checked_int32_add %19, %666, checks=overflow, state=%677
+    %679 = keyed_load %a1, %678, 1
+    %691 = bailout_state project#7452b4b4cf55@145 to resume58 (%45, %6, %20, %584, %596, %622, %650, %678, %14, %665, %679)
+    %692 = untag_float64 %679, %691
+    %693 = float64_sub %665, %692
+    %694 = float64_mul %45, %693
+    %695 = float64_to_tagged %694
+    keyed_store %a3, %584, %695, 1
+    %696 = int32_constant 0
+    %697 = int32_to_tagged %696
+    keyed_store %a2, %584, %697, 0
+    %698 = float64_constant 1
+    %699 = float64_add %14, %698
+    jump b92(%699, %584, %596, %622, %650, %678)

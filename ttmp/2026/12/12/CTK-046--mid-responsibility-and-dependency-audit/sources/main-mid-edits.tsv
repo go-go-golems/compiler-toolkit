@@ -1,0 +1,54 @@
+commit	other_workspaces	areas	files	subject
+cc66ab8fbf5d889218027b9606ee0fa5dc2b79fb	apps/js	optimizer,roots	opt/gcroots.ts,opt/inline.ts	apps/js: the stages file for trace-repl (ctk-stages/1), keyed by V8's bytecode
+64d4c59d45c3d8110ec24d14f788bcc62c17bf08	-	roots	opt/gcroots.ts	mid: keepGcRoots's precise mode (CTK-JS-005 phase A): roots on a root stack, reloaded after each collecting call
+d29a7b386285cc2bbf2d4032639cce1ecf66b44d	apps/js,packages/backend	definition,legalize,verify	ir.ts,legalize.ts,verify.ts	Overflow predicates: tjs's overflow checks are add/sub/imul and jo on x86-64 (tjs task 6)
+b57bd97f6bf4231fd00caf22bf5a7a8b59c8583e	apps/js,packages/backend,packages/toolkit	definition,optimizer	ir.ts,opt/inline.ts	Cold blocks: rtq's deferred reaches the backends' layout and the inliner
+721f18f26d864e09e31c26a304e61704d8a00847	apps/js	ssa	ssa.ts	mid: SsaBuilder.adopt, for blocks a front end makes itself
+a9f96c6e98467b03f5bab55e1ba6d4b3be046b2b	apps/c,apps/wasm,packages/backend	definition	ir.ts	CTK-039: no pending-exception test where no exception can be pending
+c715504b139e859b6ead2481d0022ec908f266c2	apps/wasm,packages/backend	format	module.ts	Validate typed EH payloads and restore the unfiltered pinned scripts
+4ccd46e2a5d5ea4f3eaf370e612f5168d08413b3	apps/wasm,packages/backend	definition,format,semantics	ir.ts,module.ts,opcodes.ts,runtime.ts	Replace frames on Wasm tail calls and restore the EH tail-call cases
+d8c2f00b57a483b849abea477ca31b9ca6275051	apps/wasm	format	module.ts,opcodes.ts	Lower legacy Wasm handlers through the exception CFG
+93d3dd9a0fd8ff26209ee3dafa603d2fcf19a22c	apps/wasm	definition	ir.ts	Enable exception handling through the Wasm CLI entry points
+f3eb0515c336668789e84f867620b18cd5f41b0b	apps/wasm,packages/backend	definition,format	ir.ts,module.ts	Preserve historical Wasm presets and gate scoped exception conformance
+5dfdc85de437720e18ee8a7cd9942e857bba94f3	apps/c,apps/wasm,packages/backend	definition,format,optimizer,semantics,ssa	ir.ts,module.ts,opcodes.ts,opt/inline.ts,runtime.ts,ssa.ts	Lower Wasm exceptions through SSA and add native unwinding and pinned conformance
+3ab611e8bd35af272958571511b8e8fa83b9c47b	-	optimizer	opt/vectorize.ts	vectorize: a run-time count's least vector advance must fit in 32 bits (PR #27 review)
+9a08bebf00ecd316a97c9e1d62b5b1b182673243	-	optimizer	opt/vectorize.ts	vectorize: the vector loop counts bytes when its streams share one coefficient
+23d512a34f27562ab53e8f6dd9d2f10020face0b	packages/backend	optimizer	opt/vectorize.ts	vectorize: the decision log is a parameter of the pass (vectorizeLoopsTo), so instruments see it
+5f8aebb4fe5936ef98c7191fc0ec3b599efc14dc	-	optimizer	opt/vectorize.ts	vectorize: a run-time count branches to the scalar loop on the count alone, before the bounds tests
+1f2dcf661a5a5cc0775b4397e4ab0db953005654	apps/c,apps/workbench,packages/backend	optimizer	opt/pipeline.ts,opt/util.ts	CTK-027: mid, ctk-c, the backends and the workbench on the toolkit's instruments
+52506fff936d89c8db97b19c511beed086f6063c	apps/c	index,instrumentation,optimizer	index.ts,instrument/profile.ts,instrument/read.ts,opt/inline.ts	CTK-028: -fprofile, runtime profiling in mid (calls, blocks, time) on every engine
+06f548bd8661b36be85a152f82f838aab0d95503	-	optimizer	opt/vectorize.ts	vectorize: a loop with no accesses and an exact count needs no test before it
+8bf155a5bca8655badb5f1cd7b406109821bfc65	-	optimizer	opt/vectorize.ts	vectorize: a sum of bytes takes 16 bytes per vector iteration with pairwise widening adds
+fbc69d4232166cbf9b9d56c1252c0c3e8da58b54	apps/c	optimizer	opt/inline.ts,opt/pipeline.ts,opt/util.ts	always_inline reaches mid's inliner (meta.alwaysInline); zstd's FORCE_INLINE_ATTR under ctk-c
+e6a121e76b122c54de8583173bbe6beb226b3871	-	optimizer	opt/vectorize.ts	vectorize: integer reductions, run-time trip counts, live-outs, 8- and 16-bit loads, per-stream strides
+3345cc704ea96b8027fabd4f7cffc4c79c1a1c35	packages/backend	optimizer	opt/unroll.ts,opt/vectorize.ts	vectorize: stream bases plus a byte counter, and interleaved copies, in the vector loop; a vectorizer log option
+62c248bbac5891d4bfa5b2d628625f3d36f60575	apps/c	roots	opt/gcroots.ts	-fgc-roots: named collectors stay calls through the optimizer (PR #22 review, P1)
+579bcaa37c1f644acfe62f1f0dd5e94ce7da5ab7	apps/c,packages/backend	optimizer	opt/pipeline.ts,opt/util.ts	CTK-026: observe hooks for pass tracing in ctk-c, mid's optimizer and the backends; ctk-c's exports map
+ff77ae629796818c1f85630ecdc4556384d2ec33	-	roots	opt/gcroots.ts	mid: keepGcRoots clears the slot-area words a call does not use
+9dc67d7a0568854440d835c96487e11e81700ada	-	roots	opt/gcroots.ts	mid: keepGcRoots makes a frame of its own instead of reusing an inlined callee's
+8a79e65db5562232a32b64b554a8bf8a6dcc3dc1	apps/c	index,roots	index.ts,opt/gcroots.ts	mid, ctk-c: -fgc-roots, the roots of a conservative GC kept in the shadow stack (keepGcRoots)
+9b89800c8d7815472c8b237c9de8b09e35a0dfb1	-	optimizer	opt/simplify.ts,opt/util.ts	PR #18 review: a write to an unread frame slot that may trap stays unless memory is UB
+e892f19f9b7e2231b492b844ce0a59d87efd1d9f	-	index,optimizer	index.ts,opt/idiom.ts,opt/pipeline.ts	mid optimizer: a loop that stores one value at consecutive addresses becomes memory.fill
+4dcc361182f974ed5bf5dab1d1698795669571be	apps/c	index,optimizer	index.ts,opt/alias.ts,opt/pipeline.ts,opt/promote.ts,opt/util.ts	mid optimizer: scalar promotion of static words in loops; calls carry read sets, indirect calls the table's
+0334780ebfc79039357a630bf04c7f15671a8943	apps/c	index,legalize,optimizer	index.ts,legalize.ts,opt/alias.ts,opt/gvn.ts,opt/licm.ts,opt/pipeline.ts,opt/simplify.ts,opt/unswitch.ts,opt/util.ts	mid optimizer: non-escaping static objects, call mod sets, speculative LICM, loop unswitching, word-store parts
+afdb82f359139ae629ed840c960f7d9bde81ad06	apps/c	optimizer	opt/inline.ts	noinline and noipa reach mid's inliner (meta.noinline)
+9727981cb52c3c538de97c606e6cf26e4b465831	-	legalize	legalize.ts	legalizeMid: accesses at a frame slot read fp with the slot's offset; other uses of its address are made per block
+9ce9f1844bd9d8dc7941a559978fe637ad5c9271	-	optimizer	opt/simplify.ts	simplify: a select round a loop stays a branch only when its condition reads the carried value
+a1fc5c09ce06e4a86eb2f67907524502d4c60622	-	optimizer	opt/simplify.ts	simplify: (x + a) + b is not folded when x + a is x's next value round a loop
+3a300aadc928746f1c430c8bbcf08600943a7d0b	apps/c	optimizer	opt/gvn.ts,opt/pipeline.ts,opt/simplify.ts	PR #16 review: GVN keys SIMD loads by shape and signedness; a negative shift count is masked; the compiler reads no environment
+e3ab251cacef8cd3cfe9ac3f30a15d76b363b03a	apps/c	index,optimizer	index.ts,opt/dead.ts,opt/pipeline.ts	CTK-015 phase 4a: functions nothing reaches after inlining are removed
+bc4a62c510c532e6128da4b45d7776eb655d93a9	-	definition,semantics	facts.ts,ir.ts	ctk-mid facts: moving the stack pointer down drops the objects below it (CTK-018)
+8f9239ef46fdd774dafd14fe59633c46e4ed2f57	-	legalize	legalize.ts	CTK-015 phase 4a: legalizeMid shares a folded address sum per block
+7fae09102c88e77cc29a003210c1ff4e91f0cfee	-	optimizer	opt/simplify.ts	CTK-015 phase 4a: small constant-size copies as loads and stores (CTK-014's inlineCopy, on mid)
+b78acc7c34ddf106c0e61f0dad6cd8d69c78005a	-	legalize,optimizer	legalize.ts,opt/gvn.ts,opt/simplify.ts	CTK-015 phase 4a: GVN forwards loads past writes that cannot touch them; narrow store forwarding; loop-carried selects stay branches; static accesses on a shared zero
+daa8e7d7fe10d04adcd2f2b01de415c3295e8674	-	legalize	legalize.ts	CTK-015 phase 4a: legalizeMid folds a static object's address into the offset of accesses through a chain of inbounds sums
+1f2ac98bf585dca4c9599ff600f1ee9e0cfbf3fe	-	index,optimizer	index.ts,opt/inline.ts,opt/pipeline.ts,opt/simplify.ts,opt/sr.ts	CTK-015 phase 4a: strength reduction on mid (sr.ts); the inliner copies in reverse postorder; selects up to 4 values a side
+4fc130317c8b8d4c2848ddd7a193accc3339bd3f	apps/c	optimizer	opt/gvn.ts,opt/pipeline.ts,opt/util.ts	CTK-015 phase 4a: GVN keeps stack pointer reads apart across the frame's ops (QuickJS natively 3/8 → 8/8)
+360f00855ac05e1d96cae8be2857473bb4a8161e	apps/c	legalize,optimizer	legalize.ts,opt/inline.ts,opt/simplify.ts,opt/tre.ts,opt/util.ts	CTK-015 phase 4a: TRE peels its first iteration and fixes a parameter term; selects; static addresses and split constants in offsets
+ccfc3e73efc4f2ad143c11ca399f8d4b90e3a067	apps/c,apps/wasm	index,optimizer	index.ts,opt/alias.ts,opt/gvn.ts,opt/inline.ts,opt/licm.ts,opt/pipeline.ts,opt/simplify.ts,opt/tre.ts,opt/util.ts	CTK-015 phase 4a: an optimizer on mid (simplify, inline, tre, gvn, licm) that ctk-c runs on every program
+b4378dd343691fdc34368a025b548a587cc58a3b	apps/wasm	index	index.ts	CTK-015 phase 2b: tee stackification, copy hoisting and fall-through in the structurizer; the allocator scales to QuickJS
+53ba27402c7d0b90ec509c4134f33ee1ab51f541	apps/c	semantics	facts.ts	CTK-015 phase 3: ctk-c lowers to mid's own ops, with C's facts
+b15374bf2c678f415d10288030c265abc047b102	apps/wasm	ssa	ssa.ts	CTK-015 phase 2b: the structurizer — mid to Wasm (reducible, stackify, locals by regalloc, Ramsey structuring), and --roundtrip
+c8e22b1c30b6b9fd99ea6000b271681a9ba1a9eb	apps/c,apps/wasm	index,serial	index.ts,serial.ts	CTK-015 phase 3: ctk-c lowers C to mid (lower.ts); codegen.ts and the tree passes are gone
+fb54f9cf01f3f1f501aecf331bd9d7aa5548038b	apps/wasm	definition,format,index,legalize,optimizer,semantics,ssa,verify	facts.ts,index.ts,ir.ts,legalize.ts,numeric.ts,opcodes.ts,opt/checks.ts,opt/clone.ts,opt/inline.ts,opt/ranges.ts,opt/retdup.ts,opt/unroll.ts,opt/vectorize.ts,runtime.ts,simd.ts,ssa.ts,verify.ts	mid 2a: mid's own ops and facts — ptr, symbols, frames, facts with poison, a verifier, the legalization to the Wasm subset
+e81da55433b8115b87569cfc29623244ca1a063c	apps/c,apps/wasm	definition,index,legalize,optimizer,semantics,ssa	index.ts,ir.ts,legalize.ts,opt/checks.ts,opt/inline.ts,opt/retdup.ts,runtime.ts,ssa.ts	CTK-015 phase 1: packages/mid (@go-go-golems/ctk-mid) with MidRuntime and the SSA builder; apps/wasm and apps/c import it

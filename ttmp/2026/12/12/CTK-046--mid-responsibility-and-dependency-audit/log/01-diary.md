@@ -83,3 +83,53 @@ Read design-doc/01 and `packages/mid/src/index.ts`.
 ### Technical details
 
 Worktree 4b86034, local main 557aa51, common ancestor 82502c2. A sibling directory named js-040 had a different branch and no ticket with the requested ID.
+
+## Step 2 — Separate changes to a package from changes to its definition
+
+Commit `9f6f1d5` set out the audit and the four pending designs. I measured two Git snapshots and ran a separate source-loading experiment. Both distinguish the responsibilities in a workspace from the costs a caller actually incurs.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+- Wrote `scripts/01-audit.py` to emit per-file classifications, import records, commit lists and per-owner totals for two pinned trees.
+- Read all fifteen changes to `ir.ts` and checked whether the same changes affected an app or the backend.
+- Probed the decoder with a minimal module and then a function returning 42. Wrote `scripts/02-load.mjs` to count distinct Mid source modules in fresh Node processes and compare the JSON representation of the latter decode with a smaller set of exports.
+
+### Why
+
+The earlier denominator excluded the Game Boy compiler. The old package total also included optimizer changes with no new IR operation. A static type dependency, a loaded module and a joint edit measure different things.
+
+### What worked
+
+`python3 "$A/scripts/01-audit.py"` reported 284 source commits on the branch and 184 on main. Across 228 application changes on the branch, 37 touched Mid and 12 touched its definition file. The in-memory export experiment reduced Mid files loaded by the decoder from 38 to 5, counting the modified entry in both cases. The real profile subpath loaded one.
+
+### What didn't work
+
+The first `node --conditions=ctk-source "$A/scripts/02-load.mjs"` reported `Error: spawnSync /home/manuel/.nvm/versions/node/v24.18.0/bin/node EPERM`. The following `cat "$A"/sources/load.tsv` reported `No such file or directory`. The same Node command succeeded outside the sandbox with approval. While previewing diffs, `git diff "$h^" "$h" -- packages/mid/src/ir.ts |grep '^[+-][^+-]' |cut -c1-115 |head -3` printed `cut: write error: Broken pipe` twice when head stopped reading. This was display truncation and did not enter the tables.
+
+### What I learned
+
+The private Mid definition actually loads six Mid implementation files. The decoder only needs the format and value definitions. The two dependency sets overlap in numeric, SIMD and opcode support.
+
+### What was tricky to build
+
+The local main snapshot and this worktree share the extraction history but diverge. Static imports are recognized by source syntax. Bare side-effect imports and computed loads would require a different observation. The optional source hook is process-local.
+
+### What warrants a second pair of eyes
+
+Review file scope, especially the source root for GB, how type-only files are counted and the exclusion of merge commits. No production behavior or performance conclusion follows from the one decoder case.
+
+### What should be done in the future
+
+Write design-doc/02 with the diffs, exception case and concrete ownership recommendations.
+
+### Code review instructions
+
+Read `sources/branch-mid-edits.tsv`, inspect `git show d66fac1 -- packages` and compare `sources/load.tsv` with `packages/mid/src/index.ts`.
+
+### Technical details
+
+Commands above assume `A` is the path to this ticket from the repository root. Node v24.18.0 with `--conditions=ctk-source` was used for the load probe. No whole-program builds, timing runs, or correctness suites were needed.

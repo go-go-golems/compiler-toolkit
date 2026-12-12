@@ -1,0 +1,16 @@
+workspace	commits	with_mid	with_ir_ts	with_backend	with_toolkit
+apps/c	51	19	3	6	1
+apps/gb	15	0	0	0	0
+apps/js	57	4	2	2	1
+apps/query	0	0	0	0	0
+apps/tensor	0	0	0	0	0
+apps/typed	0	0	0	0	0
+apps/wasm	33	13	7	6	0
+apps/workbench	6	1	0	2	0
+packages/backend	21	11	6	21	1
+packages/mid	53	53	10	11	1
+packages/rv32	0	0	0	0	0
+packages/toolkit	3	1	1	1	3
+packages/workbench	7	0	0	1	0
+apps/src-only	134	31	9	11	2
+apps/including-gb	149	31	9	11	2

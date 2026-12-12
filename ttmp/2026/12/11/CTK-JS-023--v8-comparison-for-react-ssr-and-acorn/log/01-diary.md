@@ -214,3 +214,15 @@ The final reduced read returns this.m to the caller, keeping the lookup separate
 The red test and capture evidence are bc7c69c. I changed PrototypeConstant to use LookupOwn, OwnDetails and OwnRawValue for both storage modes. Fast fields retain their mutability test. Marked dictionary prototypes can supply a data function, excluding the global object. SetOwnRawValue bumps the existing epoch when it overwrites such a function. A search that included apps/js/runtime/functions.rtq reported “No such file or directory”. FunctionPrototypeGet and InitialMap live in objects.rtq.
 
 The step 6 test command now passes, including the value after assignment. The fixture comments were stale and have the same byte length after correction to preserve listing offsets. Review the direct dictionary writes in objects.rtq and objectlib.rtq alongside SetDictionaryDetails, which already invalidates on redefinition. Started 06 for Acorn, followed by 02 Acorn 8 and React 6, all through batch.
+
+## Step 8 — Measure 31158ed and reconcile the two reports
+
+The signed runtime commit is 31158ed. The sequential batch jobs from step 7 all returned zero and matched Node. Acorn's one-parse log totals 18,408, down from 778,061. The two Callgrind pairs are 14,113,515,533 to 7,358,690,794 for Acorn and 688,435,656 to 688,444,906 for React. I retained the original .cg files as .cg.before under pinned, and used 07's costs function on both suffixes. React pays 9,250 extra Ir, concentrated in DefineDataProperty and SetOwnRawValue.
+
+### Review
+
+All 179 before sites match the earlier census by key. The four startup counts total 46 and stay fixed. The remaining 175 scale by eight. The 6,151,072 attributed rejections are an extrapolation from measured dictionary hits, distinct from the net change in bailouts. Script 18 now extracts method constants and inlining records as well as checks. Report 01 retains its historical measurements and points to report 02 for the resolution.
+
+### Final validation
+
+`batch env TMPDIR="$(realpath $S/pinned)" node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/maps-1.test.ts apps/js/test/maps-2.test.ts` passed all 13 tests. With the focused test in step 7, 14 passed. No full suite, timing or gate requests. The last documentation commit is titled “CTK-JS-023: report the parser validation fix and measured tradeoffs”.

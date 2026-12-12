@@ -29,7 +29,9 @@ with (out/'mismatch.txt').open('w') as f:
             if 'JSFunction '+name+' ' in line and ('deoptimizing' in line or 'completed compiling' in line):
                 print('stdout',i,line.strip().split(' - took')[0],file=f)
         for path in sorted((v/'turbo').glob('*.gz'), key=lambda p:int(p.name.split('-')[-1].split('.')[0])):
-            graph = [p for p in json.load(gzip.open(path))['phases'] if p['type']=='graph'][-1]
+            data = json.load(gzip.open(path))
+            print(path.name, 'inlinings', data['inlinings'], file=f)
+            graph = [p for p in data['phases'] if p['type']=='graph'][-1]
             for node in graph['data']['nodes']:
-                if node['label'].startswith('CheckMaps'):
+                if node['label'].startswith('CheckMaps') or any(x in node['label'] for x in ['JSFunction pp.next ', 'JSFunction pp.fullCharCodeAt ']):
                     print(path.name,graph['name'],node['id'],node['label'],node['sourcePosition'],file=f)

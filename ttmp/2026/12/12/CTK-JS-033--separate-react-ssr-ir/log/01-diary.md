@@ -195,3 +195,19 @@ The focused probe and report are ready for coordinator review. The report draft 
 ### Remaining requirements and next action
 
 The coordinator owns the common execution evidence, commits and publication receipt.
+
+## Step 5 — Integrate and publish
+
+The separate policy is available through WholeOptions.ssrEnumeration. Its six-render checksum matches Node. The detailed report records the limits of this representation and identifies which obligations can remain project-local.
+
+### Prompt Context
+See CTK-JS-030 Step 1 and CTK-JS-034 Step 1 for the request and framework follow-up. The deliverable is an independently reviewable experiment.
+
+### Evidence and commits
+Implementation c4aa12c, shared integration ae17ef1. `batch bash "$D/scripts/02-compare.sh"` with the separate selector counted 432,446,283 instructions. D denotes ticket 034. Its sources directory records all sites and costs. The shared native fixture passed for all policies and the default. Published `Projects/2026/12/12/PROJECT REPORT - CTK-JS-033 - Verifying a separate React SSR region.md` to go-go-parc main in cde67ca.
+
+### Noteworthy decisions or failures
+The coordinator kept the compiler branch local and verified vault publication on origin/main. Integration diagnostics are recorded in CTK-JS-032 Step 3, CTK-JS-033 Step 3 and CTK-JS-034 Step 2.
+
+### Remaining requirements and next action
+Comparison complete. The assessment in CTK-JS-030 study 04 is the stopping point.

@@ -8,7 +8,13 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/runtime/keys.rtq
+      Note: Shared helper
+    - Path: repo://apps/js/src/ssr-intrinsic.ts
+      Note: Signature and target resolution
+    - Path: repo://ttmp/2026/12/12/CTK-JS-034--mid-intrinsics-as-the-baseline/sources/account.txt
+      Note: Whole workload results
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-12T13:35:25.644038963-05:00

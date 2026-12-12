@@ -100,3 +100,19 @@ Only the guide went to reMarkable. Both subsequent studies are in the ticket. No
 
 ### Remaining requirements and next action
 Implement 031 through 034 on the common input and compare results.
+
+## Step 3 — Evaluate the framework after integration
+
+Integrated the four selectors in ae17ef1. Study 04 compares the evidence, the cost of extending shared infrastructure and the local verifier's stronger contract. The four policies achieved effectively the same instruction reduction.
+
+### Prompt Context
+Step 1 contains the original request. CTK-JS-034 Step 1 quotes the user's additional question about project-local semantics. I asked all three parallel agents to investigate framework improvements and assessed the intrinsic directly.
+
+### Evidence and commits
+Initial research eec1c4b. Implementations 04f2774, 1dbbc84, d66fac1 and c4aa12c. The five go-go-parc commits are e10d836, 1b23f8e, 6b01a49, cde67ca and 8742d05. Verified that origin/main contains all five notes, 921 lines total. Removed the detached publication checkout after checking ancestry.
+
+### Noteworthy decisions or failures
+The vault's local main had unrelated commits. The separate checkout isolated publication. `git -C "$V" diff --stat 0150cdd..origin/main -- Projects/2026/12/12/*CTK-JS-03\*` produced `zsh:1: no matches found`. Quoting the entire pattern passed it to Git. Initial docmgr scans included the temporary vault and flagged unrelated Markdown. Moving the checkout outside ttmp resolved that finding. Working report bodies under ignored work directories were kept as plain text during final validation.
+
+### Remaining requirements and next action
+No further implementation. Recommend comparing a local graph of enumeration and keyed access against a project-local TJS pass.

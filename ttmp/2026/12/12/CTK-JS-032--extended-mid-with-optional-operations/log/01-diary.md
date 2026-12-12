@@ -155,3 +155,19 @@ Follow compileMid to makeSelect and tk.lower, then inspect the focused test.
 
 ### Technical details
 The selector is typed against MidIR. The application still removes its extension before root protection. Only AArch64 assembly generation was exercised.
+
+## Step 4 — Integrate and publish
+
+The extended policy is available through WholeOptions.ssrEnumeration. Its six-render checksum matches Node. The detailed report records the limits of this representation and identifies which obligations can remain project-local.
+
+### Prompt Context
+See CTK-JS-030 Step 1 and CTK-JS-034 Step 1 for the request and framework follow-up. The deliverable is an independently reviewable experiment.
+
+### Evidence and commits
+Implementation d66fac1, shared integration ae17ef1. `batch bash "$D/scripts/02-compare.sh"` with the extended selector counted 432,448,682 instructions. D denotes ticket 034. Its sources directory records all sites and costs. The shared native fixture passed for all policies and the default. Published `Projects/2026/12/12/PROJECT REPORT - CTK-JS-032 - Adding one instruction to a private Mid definition.md` to go-go-parc main in 6b01a49.
+
+### Noteworthy decisions or failures
+The coordinator kept the compiler branch local and verified vault publication on origin/main. Integration diagnostics are recorded in CTK-JS-032 Step 3, CTK-JS-033 Step 3 and CTK-JS-034 Step 2.
+
+### Remaining requirements and next action
+Comparison complete. The assessment in CTK-JS-030 study 04 is the stopping point.

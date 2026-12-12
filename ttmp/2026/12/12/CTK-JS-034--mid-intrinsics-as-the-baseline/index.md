@@ -20,7 +20,7 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+Read design-doc 01 for the intrinsic selector and sources/account.txt for the common measurements. The comparative analysis is in CTK-JS-030 study 04.
 
 ## Key Links
 

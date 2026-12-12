@@ -250,3 +250,51 @@ Review `95fa49b`, `b59c9c7`, `0b9cfe0`, `bd5f61c` and `6b62d1e`. Compare both ra
 ### Technical details
 
 `npm run -s gate -- db "SELECT id,family,state,host,created_for,peak_rss_kb,samples,peak_procs FROM jobs WHERE created_for IN ('r4708','r4711') ORDER BY started_at" --json` supplied the four process-tree measurements in `sources/timing/memory.tsv`. I stripped trailing spaces in the scheduler state text. The stored patch passed `git apply --check` and both benchmark requests.
+
+## Step 5 — Publish and verify the four reports
+
+Published the switch results with a separate article for each supporting contract. Recorded measurements in `bf7f9fb`.
+
+### Prompt Context
+
+See Steps 2 and 4 for the implementation and benchmark requests.
+
+### What I did
+
+Compared the bodies of all four design-doc/02 files with their vault copies and checked the relative links in each index. Linked all four articles from this ticket. Updated the task, closed CTK-JS-040 and ran `docmgr doctor --ticket CTK-JS-040 --stale-after 30`.
+
+### Why
+
+Readers need to distinguish between the active optimization, code used only in other graphs and the private Mid experiment.
+
+### What worked
+
+All four bodies matched. The doctor reported `All checks passed`. After `git -C "$V" push origin HEAD:main`, `git -C "$V" ls-remote origin refs/heads/main` returned `35051941da7ce1f70f5012c34aa064ec3dc30ea9`.
+
+### What didn't work
+
+The diary template placed the implementation prompt under technical details and retained the earlier audit context. Corrected the headings and commit references in the four diaries before committing the measurements.
+
+### What I learned
+
+Of the changed production code, only verification at the shared consumer boundary belongs to packages/mid. The guard and the decisions about misses belong to the JS application.
+
+### What was tricky to build
+
+Scoped each vault commit to one note so unrelated untracked research files stayed untouched.
+
+### What warrants a second pair of eyes
+
+Check the configurations in section 7 against the saved timing patch before drawing cumulative conclusions.
+
+### What should be done in the future
+
+Measure the next candidate against the guarded configuration. The compiler branch is local pending integration.
+
+### Code review instructions
+
+Read the switch report first, then CTK-048 for control flow, CTK-049 for heap facts and CTK-047 for private operations.
+
+### Technical details
+
+Vault commits are `3876039`, `38b77cb`, `b3f8bfe` and `3505194`. No compiler push or pull request. Focused validation only.

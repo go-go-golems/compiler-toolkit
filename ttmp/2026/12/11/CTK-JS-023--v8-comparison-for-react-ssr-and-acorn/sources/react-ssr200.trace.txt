@@ -1,0 +1,169 @@
+[2621829:0x2f533000]       78 ms: Scavenge 5.3 (5.6) -> 4.6 (6.6) MB, pooled: 0 MB, 1.32 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x155b755141a9 <JSFunction pushComponentStack (sfi = 0x2df983058cd1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x155b755141a9 <JSFunction pushComponentStack (sfi = 0x2df983058cd1)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x155b75504681 <JSFunction renderNodeDestructive (sfi = 0x2df9830591a9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x155b75504681 <JSFunction renderNodeDestructive (sfi = 0x2df9830591a9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[2621829:0x2f533000]       87 ms: Scavenge 5.3 (6.6) -> 4.6 (6.9) MB, pooled: 0 MB, 2.14 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2f66dac0bae1 <JSFunction escapeTextForBrowser (sfi = 0x2df983056819)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bae1 <JSFunction escapeTextForBrowser (sfi = 0x2df983056819)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2df98307b231 <JSFunction renderNodeDestructive (sfi = 0x2df9830591a9)> (target TURBOFAN) - took 0.007, 4.141, 0.059 ms]
+[completed optimizing 0x2df98307b231 <JSFunction renderNodeDestructive (sfi = 0x2df9830591a9)> (target TURBOFAN)]
+[completed compiling 0x2df98307c1c9 <JSFunction pushComponentStack (sfi = 0x2df983058cd1)> (target TURBOFAN) - took 0.038, 7.572, 0.025 ms]
+[completed optimizing 0x2df98307c1c9 <JSFunction pushComponentStack (sfi = 0x2df983058cd1)> (target TURBOFAN)]
+[marking 0x0199c8138109 <JSFunction push (sfi = 0x2df983065a89)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x0199c8138109 <JSFunction push (sfi = 0x2df983065a89)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x0199c8138109 <JSFunction push (sfi = 0x2df983065a89)> (target TURBOFAN) - took 0.010, 0.800, 0.013 ms]
+[completed optimizing 0x0199c8138109 <JSFunction push (sfi = 0x2df983065a89)> (target TURBOFAN)]
+[marking 0x2df983051389 <JSFunction exports.createElement (sfi = 0x2df98304eed1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df983051389 <JSFunction exports.createElement (sfi = 0x2df98304eed1)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2df98307b1f1 <JSFunction retryNode (sfi = 0x2df983059201)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307b1f1 <JSFunction retryNode (sfi = 0x2df983059201)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[2621829:0x2f533000]      101 ms: Scavenge 5.5 (6.9) -> 5.2 (7.1) MB, pooled: 0 MB, 1.44 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2f66dac0b931 <JSFunction ReactElement (sfi = 0x2df98304e109)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0b931 <JSFunction ReactElement (sfi = 0x2df98304e109)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[2621829:0x2f533000]      110 ms: Scavenge 5.6 (7.1) -> 5.2 (9.6) MB, pooled: 0 MB, 5.13 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2df983051389 <JSFunction exports.createElement (sfi = 0x2df98304eed1)> (target TURBOFAN) - took 0.010, 29.125, 0.081 ms]
+[completed optimizing 0x2df983051389 <JSFunction exports.createElement (sfi = 0x2df98304eed1)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0bae1 <JSFunction escapeTextForBrowser (sfi = 0x2df983056819)> (target TURBOFAN) - took 0.019, 34.760, 0.030 ms]
+[completed optimizing 0x2f66dac0bae1 <JSFunction escapeTextForBrowser (sfi = 0x2df983056819)> (target TURBOFAN)]
+[marking 0x2df98307b271 <JSFunction renderNode (sfi = 0x2df983059469)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307b271 <JSFunction renderNode (sfi = 0x2df983059469)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2f66dac0ba61 <JSFunction startChunkForTag (sfi = 0x2df983057169)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0ba61 <JSFunction startChunkForTag (sfi = 0x2df983057169)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2f66dac0baa1 <JSFunction pushInnerHTML (sfi = 0x2df983056df1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0baa1 <JSFunction pushInnerHTML (sfi = 0x2df983056df1)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2f66dac0bf79 <JSFunction endChunkForTag (sfi = 0x2df983057219)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bf79 <JSFunction endChunkForTag (sfi = 0x2df983057219)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2f66dac0c2f1 <JSFunction pushTreeContext (sfi = 0x2df983058151)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0c2f1 <JSFunction pushTreeContext (sfi = 0x2df983058151)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2df98307b1f1 <JSFunction retryNode (sfi = 0x2df983059201)> (target TURBOFAN) - took 0.009, 32.271, 6.076 ms]
+[completed optimizing 0x2df98307b1f1 <JSFunction retryNode (sfi = 0x2df983059201)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> (target TURBOFAN) - took 0.012, 22.124, 0.060 ms]
+[completed optimizing 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0ba61 <JSFunction startChunkForTag (sfi = 0x2df983057169)> (target TURBOFAN) - took 0.008, 1.374, 0.019 ms]
+[completed optimizing 0x2f66dac0ba61 <JSFunction startChunkForTag (sfi = 0x2df983057169)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0baa1 <JSFunction pushInnerHTML (sfi = 0x2df983056df1)> (target TURBOFAN) - took 0.028, 0.839, 0.007 ms]
+[completed optimizing 0x2f66dac0baa1 <JSFunction pushInnerHTML (sfi = 0x2df983056df1)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0b931 <JSFunction ReactElement (sfi = 0x2df98304e109)> (target TURBOFAN) - took 0.013, 10.136, 0.013 ms]
+[completed optimizing 0x2f66dac0b931 <JSFunction ReactElement (sfi = 0x2df98304e109)> (target TURBOFAN)]
+[marking 0x2f66dac0bf39 <JSFunction getChildFormatContext (sfi = 0x2df9830569d1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bf39 <JSFunction getChildFormatContext (sfi = 0x2df9830569d1)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac0c2f1 <JSFunction pushTreeContext (sfi = 0x2df983058151)> (target TURBOFAN) - took 0.026, 2.226, 0.019 ms]
+[completed optimizing 0x2f66dac0c2f1 <JSFunction pushTreeContext (sfi = 0x2df983058151)> (target TURBOFAN)]
+[marking 0x35c07508d709 <JSFunction push (sfi = 0x2df983065a89)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x35c07508d709 <JSFunction push (sfi = 0x2df983065a89)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac0bf79 <JSFunction endChunkForTag (sfi = 0x2df983057219)> (target TURBOFAN) - took 0.021, 6.958, 0.033 ms]
+[completed optimizing 0x2f66dac0bf79 <JSFunction endChunkForTag (sfi = 0x2df983057219)> (target TURBOFAN)]
+[completed compiling 0x35c07508d709 <JSFunction push (sfi = 0x2df983065a89)> (target TURBOFAN) - took 0.010, 0.608, 0.007 ms]
+[completed optimizing 0x35c07508d709 <JSFunction push (sfi = 0x2df983065a89)> (target TURBOFAN)]
+[completed compiling 0x2df98307b271 <JSFunction renderNode (sfi = 0x2df983059469)> (target TURBOFAN) - took 0.010, 10.662, 0.042 ms]
+[completed optimizing 0x2df98307b271 <JSFunction renderNode (sfi = 0x2df983059469)> (target TURBOFAN)]
+[completed compiling 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> (target TURBOFAN) - took 0.032, 17.672, 0.060 ms]
+[completed optimizing 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> (target TURBOFAN)]
+[bailout (kind: deopt-eager, reason: not a Smi): begin. deoptimizing 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)>, 0x2151145e29b1 <Code TURBOFAN>, opt id 6, bytecode offset 13, deopt exit 25, FP to SP delta 104, caller SP 0x7fff861b3300, pc 0x7248437ecedd]
+[marking 0x2df98307adb1 <JSFunction pushStartInstance (sfi = 0x2df9830571c1)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307adb1 <JSFunction pushStartInstance (sfi = 0x2df9830571c1)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac0bf39 <JSFunction getChildFormatContext (sfi = 0x2df9830569d1)> (target TURBOFAN) - took 0.016, 11.973, 0.042 ms]
+[completed optimizing 0x2f66dac0bf39 <JSFunction getChildFormatContext (sfi = 0x2df9830569d1)> (target TURBOFAN)]
+[2621829:0x2f533000]      159 ms: Scavenge 7.2 (9.6) -> 5.9 (9.6) MB, pooled: 0 MB, 5.26 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2df98307a611 <JSFunction pushAttribute (sfi = 0x2df983056d99)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307a611 <JSFunction pushAttribute (sfi = 0x2df983056d99)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[bailout (kind: deopt-eager, reason: Insufficient type feedback for generic named access): begin. deoptimizing 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)>, 0x2151145e3d71 <Code TURBOFAN>, opt id 8, bytecode offset 1386, deopt exit 19, FP to SP delta 88, caller SP 0x7fff861b3ca0, pc 0x7248437ef1f0]
+[bailout (kind: deopt-lazy, reason: (unknown)): begin. deoptimizing 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)>, 0x2151145e3d71 <Code TURBOFAN>, opt id 8, bytecode offset 1200, deopt exit 52, FP to SP delta 88, caller SP 0x7fff861b3e58, pc 0x7248437ef274]
+[bailout (kind: deopt-lazy, reason: (unknown)): begin. deoptimizing 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)>, 0x2151145e3d71 <Code TURBOFAN>, opt id 8, bytecode offset 79, deopt exit 48, FP to SP delta 88, caller SP 0x7fff861b3f70, pc 0x7248437ef264]
+[marking 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+[2621829:0x2f533000]      184 ms: Scavenge 7.2 (9.6) -> 6.4 (10.1) MB, pooled: 0 MB, 14.65 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> (target TURBOFAN) OSR - took 0.011, 2.778, 0.049 ms]
+[completed optimizing 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> (target TURBOFAN) OSR]
+[marking 0x2f66dac0bb61 <JSFunction createFormatContext (sfi = 0x2df983056979)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bb61 <JSFunction createFormatContext (sfi = 0x2df983056979)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> (target TURBOFAN) - took 0.012, 18.187, 0.067 ms]
+[completed optimizing 0x2f66dac0bb21 <JSFunction pushStartGenericElement (sfi = 0x2df983057111)> (target TURBOFAN)]
+[completed compiling 0x2df98307adb1 <JSFunction pushStartInstance (sfi = 0x2df9830571c1)> (target TURBOFAN) - took 0.012, 55.459, 0.091 ms]
+[completed optimizing 0x2df98307adb1 <JSFunction pushStartInstance (sfi = 0x2df9830571c1)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0bb61 <JSFunction createFormatContext (sfi = 0x2df983056979)> (target TURBOFAN) - took 0.017, 0.912, 0.086 ms]
+[completed optimizing 0x2f66dac0bb61 <JSFunction createFormatContext (sfi = 0x2df983056979)> (target TURBOFAN)]
+[compiling method 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[2621829:0x2f533000]      215 ms: Scavenge 7.8 (10.4) -> 6.4 (14.6) MB, pooled: 0 MB, 5.30 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> (target TURBOFAN) - took 0.013, 6.845, 0.066 ms]
+[completed optimizing 0x2f66dac22bf9 <JSFunction flushSubtree (sfi = 0x2df9830598e9)> (target TURBOFAN)]
+[completed compiling 0x2df98307a611 <JSFunction pushAttribute (sfi = 0x2df983056d99)> (target TURBOFAN) - took 0.012, 62.959, 0.069 ms]
+[completed optimizing 0x2df98307a611 <JSFunction pushAttribute (sfi = 0x2df983056d99)> (target TURBOFAN)]
+[marking 0x2f66dac0bc11 <JSFunction pushTextInstance (sfi = 0x2df983057e39)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0bc11 <JSFunction pushTextInstance (sfi = 0x2df983057e39)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[marking 0x2df98307b2b1 <JSFunction renderChildrenArray (sfi = 0x2df983059259)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307b2b1 <JSFunction renderChildrenArray (sfi = 0x2df983059259)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> (target TURBOFAN) - took 0.011, 23.276, 0.197 ms]
+[completed optimizing 0x2df98307afe9 <JSFunction renderElement (sfi = 0x2df9830590f9)> (target TURBOFAN)]
+[marking 0x2f66dac0c1c1 <JSFunction pushStyleAttribute (sfi = 0x2df983056b31)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2f66dac0c1c1 <JSFunction pushStyleAttribute (sfi = 0x2df983056b31)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2df98307b2b1 <JSFunction renderChildrenArray (sfi = 0x2df983059259)> (target TURBOFAN) - took 0.013, 2.911, 0.043 ms]
+[completed optimizing 0x2df98307b2b1 <JSFunction renderChildrenArray (sfi = 0x2df983059259)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0bc11 <JSFunction pushTextInstance (sfi = 0x2df983057e39)> (target TURBOFAN) - took 0.013, 15.108, 0.048 ms]
+[completed optimizing 0x2f66dac0bc11 <JSFunction pushTextInstance (sfi = 0x2df983057e39)> (target TURBOFAN)]
+[2621829:0x2f533000]      252 ms: Scavenge 9.9 (14.6) -> 6.5 (14.6) MB, pooled: 0 MB, 1.60 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      265 ms: Scavenge 9.9 (14.9) -> 6.5 (14.9) MB, pooled: 0 MB, 3.90 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[completed compiling 0x2f66dac0c1c1 <JSFunction pushStyleAttribute (sfi = 0x2df983056b31)> (target TURBOFAN) - took 0.012, 23.909, 0.078 ms]
+[completed optimizing 0x2f66dac0c1c1 <JSFunction pushStyleAttribute (sfi = 0x2df983056b31)> (target TURBOFAN)]
+[2621829:0x2f533000]      274 ms: Scavenge 9.9 (14.9) -> 6.6 (14.9) MB, pooled: 0 MB, 1.55 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      283 ms: Scavenge 9.9 (14.9) -> 6.6 (14.9) MB, pooled: 0 MB, 1.49 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      289 ms: Scavenge 10.0 (14.9) -> 6.6 (14.9) MB, pooled: 0 MB, 1.40 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x07f2839921b9 <JSFunction (sfi = 0x2df98306af31)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x07f2839921b9 <JSFunction (sfi = 0x2df98306af31)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x07f2839921b9 <JSFunction (sfi = 0x2df98306af31)> (target TURBOFAN) - took 0.013, 5.483, 0.071 ms]
+[completed optimizing 0x07f2839921b9 <JSFunction (sfi = 0x2df98306af31)> (target TURBOFAN)]
+[marking 0x2df98307b3c1 <JSFunction Row (sfi = 0x2df983046d99)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x2f66dac0fcf9 <JSFunction Price (sfi = 0x2df983046ce9)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[marking 0x2f66dac0fcb9 <JSFunction Tags (sfi = 0x2df983046d41)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307b3c1 <JSFunction Row (sfi = 0x2df983046d99)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x2f66dac0fcf9 <JSFunction Price (sfi = 0x2df983046ce9)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[compiling method 0x2f66dac0fcb9 <JSFunction Tags (sfi = 0x2df983046d41)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2f66dac0fcb9 <JSFunction Tags (sfi = 0x2df983046d41)> (target TURBOFAN) - took 0.007, 2.797, 0.050 ms]
+[completed optimizing 0x2f66dac0fcb9 <JSFunction Tags (sfi = 0x2df983046d41)> (target TURBOFAN)]
+[2621829:0x2f533000]      318 ms: Scavenge 10.0 (14.9) -> 6.6 (14.9) MB, pooled: 0 MB, 1.51 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[completed compiling 0x2df98307b3c1 <JSFunction Row (sfi = 0x2df983046d99)> (target TURBOFAN) - took 0.010, 17.840, 0.106 ms]
+[completed optimizing 0x2df98307b3c1 <JSFunction Row (sfi = 0x2df983046d99)> (target TURBOFAN)]
+[completed compiling 0x2f66dac0fcf9 <JSFunction Price (sfi = 0x2df983046ce9)> (target TURBOFAN) - took 0.011, 15.702, 0.062 ms]
+[completed optimizing 0x2f66dac0fcf9 <JSFunction Price (sfi = 0x2df983046ce9)> (target TURBOFAN)]
+[2621829:0x2f533000]      326 ms: Scavenge 10.0 (14.9) -> 6.6 (14.9) MB, pooled: 0 MB, 1.48 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      333 ms: Scavenge 10.0 (14.9) -> 6.6 (22.9) MB, pooled: 0 MB, 2.41 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      349 ms: Scavenge 13.9 (22.9) -> 6.7 (22.9) MB, pooled: 0 MB, 1.72 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      364 ms: Scavenge 13.9 (22.9) -> 7.0 (22.9) MB, pooled: 0 MB, 2.29 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      377 ms: Scavenge 13.9 (22.9) -> 6.6 (22.9) MB, pooled: 0 MB, 1.51 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      390 ms: Scavenge 13.9 (22.9) -> 6.6 (22.9) MB, pooled: 0 MB, 1.57 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      402 ms: Scavenge 13.9 (22.9) -> 6.7 (22.9) MB, pooled: 0 MB, 1.76 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      416 ms: Scavenge 13.9 (22.9) -> 7.1 (22.9) MB, pooled: 0 MB, 2.36 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      428 ms: Scavenge 13.9 (22.9) -> 6.6 (22.9) MB, pooled: 0 MB, 1.45 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      443 ms: Scavenge 13.9 (22.9) -> 6.6 (22.9) MB, pooled: 0 MB, 3.06 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      456 ms: Scavenge 13.9 (22.9) -> 6.7 (22.9) MB, pooled: 0 MB, 1.67 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      469 ms: Scavenge 13.9 (22.9) -> 7.0 (22.9) MB, pooled: 0 MB, 2.24 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      482 ms: Scavenge 13.9 (22.9) -> 6.6 (22.9) MB, pooled: 0 MB, 1.47 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      496 ms: Scavenge 13.9 (22.9) -> 6.6 (38.9) MB, pooled: 0 MB, 3.28 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      527 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.85 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      561 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.66 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      588 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.74 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      615 ms: Scavenge 21.8 (38.9) -> 6.7 (38.9) MB, pooled: 0 MB, 1.76 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      641 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.77 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      667 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.73 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      693 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.81 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      721 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.78 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      747 ms: Scavenge 21.8 (38.9) -> 6.7 (38.9) MB, pooled: 0 MB, 1.61 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      774 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.57 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      804 ms: Scavenge 21.8 (38.9) -> 6.6 (38.9) MB, pooled: 0 MB, 1.56 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      832 ms: Scavenge 21.8 (38.9) -> 6.7 (38.9) MB, pooled: 0 MB, 1.54 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      859 ms: Scavenge 21.8 (38.9) -> 6.7 (38.9) MB, pooled: 0 MB, 1.60 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[2621829:0x2f533000]      886 ms: Scavenge 21.8 (38.9) -> 6.7 (38.9) MB, pooled: 0 MB, 1.50 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[marking 0x2df98307bdf1 <JSFunction (sfi = 0x2df983046c79)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method 0x2df98307bdf1 <JSFunction (sfi = 0x2df983046c79)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+[completed compiling 0x2df98307bdf1 <JSFunction (sfi = 0x2df983046c79)> (target TURBOFAN) OSR - took 0.016, 2.352, 0.032 ms]
+[completed optimizing 0x2df98307bdf1 <JSFunction (sfi = 0x2df983046c79)> (target TURBOFAN) OSR]
+51078 891038458

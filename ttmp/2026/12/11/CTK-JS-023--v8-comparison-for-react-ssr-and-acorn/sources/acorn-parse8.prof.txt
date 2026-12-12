@@ -1,0 +1,147 @@
+Statistical profiling result from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.v8, (834 ticks, 229 unaccounted, 0 excluded).
+
+ [Shared libraries]:
+   ticks  total  nonlib   name
+     54    6.5%          /usr/lib/x86_64-linux-gnu/libc.so.6
+      2    0.2%          /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+
+ [JavaScript]:
+   ticks  total  nonlib   name
+    101   12.1%   13.0%  Builtin: LoadIC
+     25    3.0%    3.2%  JS: *pp.readWord file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5690:31
+     24    2.9%    3.1%  JS: *pp.next file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:4863:27
+     16    1.9%    2.1%  Builtin: StrictEqual_Baseline
+     13    1.6%    1.7%  Builtin: LoadIC_Megamorphic
+     12    1.4%    1.5%  JS: *pp$5.parseMaybeAssign file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2358:41
+     12    1.4%    1.5%  Builtin: StoreIC
+     11    1.3%    1.4%  Builtin: StringSubstring
+     11    1.3%    1.4%  Builtin: StoreIC_Megamorphic
+     11    1.3%    1.4%  Builtin: RegExpPrototypeTestFast
+     10    1.2%    1.3%  JS: *pp$5.parseMaybeUnary file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2481:40
+      9    1.1%    1.2%  RegExp: ^(?:break|case|catch|continue|debugger|default|do|else|finally|for|function|if|return|switch|throw|try|var|while|with|null|true|false|instanceof|typeof|void|delete|new|in|this|const|class|extends|export|import|super)$ {1}
+      9    1.1%    1.2%  JS: *pp$5.parseExprAtom file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2665:38
+      9    1.1%    1.2%  Builtin: LoadICTrampoline
+      8    1.0%    1.0%  Builtin: CallFunction_ReceiverIsNotNullOrUndefined
+      8    1.0%    1.0%  Builtin: BaselineOutOfLinePrologue
+      7    0.8%    0.9%  Builtin: Call_ReceiverIsNotNullOrUndefined_Baseline_Compact
+      6    0.7%    0.8%  Builtin: LoadICBaseline
+      5    0.6%    0.6%  JS: *pp$8.parseStatement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:863:39
+      5    0.6%    0.6%  JS: *pp$5.parseSubscript file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2603:39
+      5    0.6%    0.6%  Builtin: LoadIC_NoFeedback
+      5    0.6%    0.6%  Builtin: KeyedLoadIC_Megamorphic
+      5    0.6%    0.6%  Builtin: BaselineLeaveFrame
+      4    0.5%    0.5%  JS: *pp.skipLineComment file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:4953:38
+      4    0.5%    0.5%  JS: *pp.readString file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5440:33
+      4    0.5%    0.5%  JS: *pp.getTokenFromCode file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5165:39
+      4    0.5%    0.5%  JS: *pp$5.parseIdent file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:3287:35
+      4    0.5%    0.5%  JS: *pp$5.checkUnreserved file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:3257:40
+      4    0.5%    0.5%  Builtin: RecordWriteSaveFP
+      3    0.4%    0.4%  JS: ^pp$8.isUsingKeyword file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:809:39
+      3    0.4%    0.4%  JS: *pp$2.finishNode file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:3487:35
+      3    0.4%    0.4%  Builtin: RegExpPrototypeTest
+      3    0.4%    0.4%  Builtin: GreaterThanOrEqual_Baseline
+      3    0.4%    0.4%  Builtin: FastNewObject
+      3    0.4%    0.4%  Builtin: Call_ReceiverIsNotNullOrUndefined
+      3    0.4%    0.4%  Builtin: CallFunction_ReceiverIsNullOrUndefined
+      3    0.4%    0.4%  Builtin: ArrayPrototypePush
+      2    0.2%    0.3%  JS: ^visit file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5760:15
+      2    0.2%    0.3%  JS: ^pp.readEscapedChar file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5571:38
+      2    0.2%    0.3%  JS: ^pp.nextToken file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:4894:32
+      2    0.2%    0.3%  JS: ^pp$8.parseFunction file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:1349:38
+      2    0.2%    0.3%  JS: *visit file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5760:15
+      2    0.2%    0.3%  JS: *types$1.parenR.updateContext.types$1.braceR.updateContext file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2217:79
+      2    0.2%    0.3%  JS: *types$1.name.updateContext file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2276:46
+      2    0.2%    0.3%  JS: *pp.skipSpace file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:4971:32
+      2    0.2%    0.3%  JS: *pp.readToken_dot file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5023:36
+      2    0.2%    0.3%  JS: *pp.readNumber file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5382:33
+      2    0.2%    0.3%  JS: *pp.finishToken file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5013:34
+      2    0.2%    0.3%  JS: *pp$9.isContextual file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:643:37
+      2    0.2%    0.3%  JS: *pp$8.parseBlock file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:1270:35
+      2    0.2%    0.3%  JS: *pp$7.toAssignable file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:1904:37
+      2    0.2%    0.3%  JS: *pp$5.buildBinary file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2471:36
+      2    0.2%    0.3%  Builtin: ToBooleanForBaselineJump
+      2    0.2%    0.3%  Builtin: StringPrototypeReplace
+      2    0.2%    0.3%  Builtin: StringEqual
+      2    0.2%    0.3%  Builtin: RegExpReplace
+      2    0.2%    0.3%  Builtin: LoadICTrampoline_Megamorphic
+      2    0.2%    0.3%  Builtin: KeyedStoreIC_Megamorphic
+      2    0.2%    0.3%  Builtin: Call_ReceiverIsAny
+      1    0.1%    0.1%  RegExp: ^(?:break|case|catch|continue|debugger|default|do|else|finally|for|function|if|return|switch|throw|try|var|while|with|null|true|false|instanceof|typeof|void|delete|new|in|this|const|class|extends|export|import|super)$
+      1    0.1%    0.1%  JS: ~<anonymous> node:tty:1:1
+      1    0.1%    0.1%  JS: ^types$1.parenL.updateContext file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2236:48
+      1    0.1%    0.1%  JS: ^pp.readWord1 file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5661:32
+      1    0.1%    0.1%  JS: ^pp.readToken_dot file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5023:36
+      1    0.1%    0.1%  JS: ^pp.getTokenFromCode file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5165:39
+      1    0.1%    0.1%  JS: ^pp$8.parseThrowStatement file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:1171:44
+      1    0.1%    0.1%  JS: ^pp$7.parseMaybeDefault file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2056:42
+      1    0.1%    0.1%  JS: ^pp$7.checkLValSimple file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2066:40
+      1    0.1%    0.1%  JS: ^pp$5.parseSubscript file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2603:39
+      1    0.1%    0.1%  JS: ^pp$5.parsePropertyValue file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:3080:43
+      1    0.1%    0.1%  JS: ^pp$5.parseLiteral file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2830:37
+      1    0.1%    0.1%  JS: ^pp$5.parseExpression file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2342:40
+      1    0.1%    0.1%  JS: ^pp$5.parseExprOps file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2441:37
+      1    0.1%    0.1%  JS: ^pp$5.parseExprOp file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2449:36
+      1    0.1%    0.1%  JS: ^pp$3.declareName file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:3391:36
+      1    0.1%    0.1%  JS: ^DestructuringErrors2 file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:702:64
+      1    0.1%    0.1%  JS: *types$1.braceL.updateContext file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2228:48
+      1    0.1%    0.1%  JS: *pp.readWord1 file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:5661:32
+      1    0.1%    0.1%  JS: *pp.readToken file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:4912:32
+      1    0.1%    0.1%  JS: *pp$9.expect file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:696:31
+      1    0.1%    0.1%  JS: *pp$9.eat file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:635:28
+      1    0.1%    0.1%  JS: *pp$8.parseVar file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:1320:33
+      1    0.1%    0.1%  JS: *pp$5.parseExprOp file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:2449:36
+      1    0.1%    0.1%  JS: *pp$2.startNodeAt file:///home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-023-v8-compare/ttmp/2026/12/11/CTK-JS-023--v8-comparison-for-react-ssr-and-acorn/scripts/work/acorn-parse8.js:3473:36
+      1    0.1%    0.1%  Builtin: SubString
+      1    0.1%    0.1%  Builtin: StringIndexOf
+      1    0.1%    0.1%  Builtin: StringAdd_CheckNone
+      1    0.1%    0.1%  Builtin: StoreICBaseline
+      1    0.1%    0.1%  Builtin: LessThanOrEqual_Baseline
+      1    0.1%    0.1%  Builtin: KeyedStoreICTrampoline_Megamorphic
+      1    0.1%    0.1%  Builtin: KeyedStoreIC
+      1    0.1%    0.1%  Builtin: JSConstructStubGeneric
+      1    0.1%    0.1%  Builtin: ForInEnumerate
+      1    0.1%    0.1%  Builtin: FindOrderedHashMapEntry
+      1    0.1%    0.1%  Builtin: FastNewClosure
+      1    0.1%    0.1%  Builtin: CreateEmptyArrayLiteral
+      1    0.1%    0.1%  Builtin: Construct
+      1    0.1%    0.1%  Builtin: ArrayIteratorPrototypeNext
+
+ [C++]:
+   ticks  total  nonlib   name
+     32    3.8%    4.1%  fwrite@@GLIBC_2.2.5
+     20    2.4%    2.6%  std::basic_ostream<char, std::char_traits<char> >& std::__ostream_insert<char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, char const*, long)@@GLIBCXX_3.4.9
+      9    1.1%    1.2%  __write@@GLIBC_2.2.5
+      9    1.1%    1.2%  _IO_file_xsputn@@GLIBC_2.2.5
+      6    0.7%    0.8%  pthread_cond_signal@@GLIBC_2.3.2
+      3    0.4%    0.4%  std::ostream::sentry::sentry(std::ostream&)@@GLIBCXX_3.4
+      2    0.2%    0.3%  std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_insert_int<long>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, long) const@@GLIBCXX_3.4
+      2    0.2%    0.3%  std::ostream::operator<<(int)@@GLIBCXX_3.4
+      2    0.2%    0.3%  isprint@@GLIBC_2.2.5
+      2    0.2%    0.3%  fputc@@GLIBC_2.2.5
+      1    0.1%    0.1%  std::_Rb_tree_decrement(std::_Rb_tree_node_base const*)@@GLIBCXX_3.4
+      1    0.1%    0.1%  __pthread_rwlock_unlock@GLIBC_2.2.5
+      1    0.1%    0.1%  __munmap@@GLIBC_PRIVATE
+      1    0.1%    0.1%  __mprotect@@GLIBC_PRIVATE
+
+ [Summary]:
+   ticks  total  nonlib   name
+    458   54.9%   58.9%  JavaScript
+     91   10.9%   11.7%  C++
+     43    5.2%    5.5%  GC
+     56    6.7%          Shared libraries
+    229   27.5%          Unaccounted
+
+ [C++ entry points]:
+   ticks    cpp   total   name
+     29   38.2%    3.5%  fwrite@@GLIBC_2.2.5
+     18   23.7%    2.2%  std::basic_ostream<char, std::char_traits<char> >& std::__ostream_insert<char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, char const*, long)@@GLIBCXX_3.4.9
+      8   10.5%    1.0%  _IO_file_xsputn@@GLIBC_2.2.5
+      6    7.9%    0.7%  __write@@GLIBC_2.2.5
+      5    6.6%    0.6%  pthread_cond_signal@@GLIBC_2.3.2
+      2    2.6%    0.2%  std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_insert_int<long>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, long) const@@GLIBCXX_3.4
+      2    2.6%    0.2%  std::ostream::sentry::sentry(std::ostream&)@@GLIBCXX_3.4
+      2    2.6%    0.2%  std::ostream::operator<<(int)@@GLIBCXX_3.4
+      2    2.6%    0.2%  isprint@@GLIBC_2.2.5
+      1    1.3%    0.1%  std::_Rb_tree_decrement(std::_Rb_tree_node_base const*)@@GLIBCXX_3.4
+      1    1.3%    0.1%  __pthread_rwlock_unlock@GLIBC_2.2.5
+

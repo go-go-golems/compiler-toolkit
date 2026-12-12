@@ -20,7 +20,7 @@ function run(tierUpOnEntry: boolean): { stdout: string; collections: number } {
   const p = compileWhole(module(), { profile, tierUpOnEntry, gc: { interval: 1 } });
   assert.deepEqual([...p.rejected], []);
   const out: number[] = [];
-  const host = wasiHost({ write: (fd: number, b: number[]) => void (fd === 1 ? out.push(...b) : process.stderr.write(Buffer.from(b))) });
+  const host = wasiHost({ write: (fd: number, b: Uint8Array) => void (fd === 1 ? out.push(...b) : process.stderr.write(Buffer.from(b))) });
   const W = (globalThis as any).WebAssembly;
   const inst = new W.Instance(new W.Module(buildWasm(p).bytes), { wasi_snapshot_preview1: jsImports(host) });
   host.bindBytes(() => new Uint8Array(inst.exports.memory.buffer));

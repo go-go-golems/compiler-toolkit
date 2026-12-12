@@ -1,0 +1,124 @@
+# CTK-JS-020 gate setup: real output, 2026-12-11, worktree js-020 (HEAD 8be63b2 + the ticket's files)
+
+## npm run gate -- config, linked, apps/qjs/package.json absent (the script declares nothing)
+.gate.d/ of /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-020 (config 2a334fb9d9fe, .local 4c6d26daa3bd):
+  01-hosts.ts: 3 hosts
+  02-data.ts: 4 fetchs
+  10-suites-packages.ts: 34 suites
+  20-suites-wasm.ts: 8 suites
+  30-suites-c.ts: 7 suites
+  35-suites-bench.ts: 2 suites
+  36-suites-realworld.ts: 72 suites
+  37-suites-js-gc.ts: 1 suite, 1 join
+  40-suites-gb.ts: 3 suites
+  45-bench-js-programs.ts: 1 fetch, 1 suite, 1 join
+  45-qjs.local.ts -> ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/gate/45-qjs.ts (this worktree's own): pins, settings
+  50-campaigns.ts: 1 campaign, 1 timing, 2 proposals
+  60-inputs.ts: 2 inputRules
+  90-events.ts: 7 events
+  not loaded: lib.ts (not NN-name.{js,ts,mjs,mts})
+  not loaded: tsconfig.json (not NN-name.{js,ts,mjs,mts})
+  128 suites, 1 campaigns, 1 timing families, 2 proposals; hosts laptop, uu, bling; events test, checkpoint, pr, integrate, timing, sweep, campaign (2 rows joined: checkpoint stress/js-gc by 37-suites-js-gc.ts; checkpoint bench-js-programs by 45-bench-js-programs.ts)
+  on request: interp, rv32emu; inert: ttmp/; server: uu (hosts uu, bling); data pins: 22
+
+## npm run gate -- config, linked, with a placeholder apps/qjs/package.json (phase A step 1's file; removed afterwards)
+.gate.d/ of /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-020 (config 2a334fb9d9fe, .local 4c6d26daa3bd):
+  01-hosts.ts: 3 hosts
+  02-data.ts: 4 fetchs
+  10-suites-packages.ts: 34 suites
+  20-suites-wasm.ts: 8 suites
+  30-suites-c.ts: 7 suites
+  35-suites-bench.ts: 2 suites
+  36-suites-realworld.ts: 72 suites
+  37-suites-js-gc.ts: 1 suite, 1 join
+  40-suites-gb.ts: 3 suites
+  45-bench-js-programs.ts: 1 fetch, 1 suite, 1 join
+  45-qjs.local.ts -> ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/gate/45-qjs.ts (this worktree's own): 2 fetchs, 4 suites, 2 joins
+  50-campaigns.ts: 1 campaign, 1 timing, 2 proposals
+  60-inputs.ts: 2 inputRules
+  90-events.ts: 7 events
+  not loaded: lib.ts (not NN-name.{js,ts,mjs,mts})
+  not loaded: tsconfig.json (not NN-name.{js,ts,mjs,mts})
+  132 suites, 1 campaigns, 1 timing families, 2 proposals; hosts laptop, uu, bling; events test, checkpoint, pr, integrate, timing, sweep, campaign (4 rows joined: checkpoint stress/js-gc by 37-suites-js-gc.ts; checkpoint bench-js-programs by 45-bench-js-programs.ts; test qjs/corpus by 45-qjs.local.ts; checkpoint qjs/corpus,test262/qjs by 45-qjs.local.ts)
+  on request: interp, rv32emu; inert: ttmp/; server: uu (hosts uu, bling); data pins: 22
+
+## npm run gate -- plan checkpoint --base origin/main (origin/main = 08bafb2)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-qjs.local.ts -> ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/gate/45-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+plan checkpoint on tree a96934da18ea against origin/main: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/qjs
+  the workspace list: apps/qjs/package.json added
+  request 1: checkpoint worktree: 23 demands, 23 items, about 147 core-minutes; expected about 15 min on idle hosts (configured times)
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  752b39b858249e1e?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/toolkit              x64        1 item       12 s on 1  e893658987735629?
+    required    typecheck/packages/mid                  x64        1 item       12 s on 1  1176c440afd85e8a?
+    required    typecheck/packages/rv32                 x64        1 item       12 s on 1  3279c6be42f58244?
+    required    typecheck/packages/backend              x64        1 item       12 s on 1  eb56744b395f0dfb?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  3fa1395adbb1e00c?
+    required    typecheck/apps/query                    x64        1 item       12 s on 1  edb7a52473f6d4f7?
+    required    typecheck/apps/tensor                   x64        1 item       12 s on 1  25d3e2b9fdd4b0db?
+    required    typecheck/apps/typed                    x64        1 item       12 s on 1  5cef947e3cbeff35?
+    required    typecheck/apps/gb                       x64        1 item       12 s on 1  1625d1df2b987acc?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  72004e05b6bab2fa?
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  a3108a18bba8ce30?
+    required    typecheck/packages/workbench            x64        1 item       12 s on 1  de99ee767656045b?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  b02ddad766736972?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  0dcd78b7d3e59c49?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  15ccd740feccaf37?
+    required    typecheck/tools/gate                    x64        1 item       12 s on 1  59116b74aac00072?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/qjs                           x64        1 item    3.0 min on 2  d0544b20e7557209?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  ee76487984512041?
+    why: the corpus and test262's baseline through QuickJS on ctk-c (CTK-JS-020) (g.join in 45-qjs.local.ts)
+    required    qjs/corpus                              x64        1 item    4.0 min on 2  cddc033beea2de96?
+    required    qjs/corpus                              arm64      1 item    4.0 min on 2  22b3446b317264bb?
+    required    test262/qjs                             x64        1 item   15.0 min on 4  d1e2547c16921a3b?
+    required    test262/qjs                             arm64      1 item   15.0 min on 4  e8b1075d19700ba2?
+
+## npm run gate -- plan test --base 8be63b2
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-qjs.local.ts -> ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/gate/45-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree a96934da18ea against 8be63b2: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/qjs
+  the workspace list: apps/qjs/package.json added
+  request 1: test worktree: 20 demands, 20 items, about 25 core-minutes; expected about 4 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/toolkit              x64        1 item       12 s on 1  e893658987735629?
+    required    typecheck/packages/mid                  x64        1 item       12 s on 1  1176c440afd85e8a?
+    required    typecheck/packages/rv32                 x64        1 item       12 s on 1  3279c6be42f58244?
+    required    typecheck/packages/backend              x64        1 item       12 s on 1  eb56744b395f0dfb?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  3fa1395adbb1e00c?
+    required    typecheck/apps/query                    x64        1 item       12 s on 1  edb7a52473f6d4f7?
+    required    typecheck/apps/tensor                   x64        1 item       12 s on 1  25d3e2b9fdd4b0db?
+    required    typecheck/apps/typed                    x64        1 item       12 s on 1  5cef947e3cbeff35?
+    required    typecheck/apps/gb                       x64        1 item       12 s on 1  1625d1df2b987acc?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  72004e05b6bab2fa?
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  a3108a18bba8ce30?
+    required    typecheck/packages/workbench            x64        1 item       12 s on 1  de99ee767656045b?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  b02ddad766736972?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  0dcd78b7d3e59c49?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  15ccd740feccaf37?
+    required    typecheck/tools/gate                    x64        1 item       12 s on 1  59116b74aac00072?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/qjs                           x64        1 item    3.0 min on 2  d0544b20e7557209?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  ee76487984512041?
+    why: apps/js's corpus through QuickJS on ctk-c, interpreted and specialized (CTK-JS-020) (g.join in 45-qjs.local.ts)
+    required    qjs/corpus                              x64        1 item    4.0 min on 2  cddc033beea2de96?
+    required    qjs/corpus                              arm64      1 item    4.0 min on 2  22b3446b317264bb?
+
+## npm run gate -- plan checkpoint --base 8be63b2 --suites test/apps/qjs,typecheck/apps/qjs,qjs/corpus,test262/qjs --arch x64
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-qjs.local.ts -> ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/gate/45-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+plan checkpoint on tree a96934da18ea against 8be63b2: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/qjs
+  the workspace list: apps/qjs/package.json added
+  request 1: checkpoint worktree: 4 demands, 4 items, about 74 core-minutes; expected about 15 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/qjs                           x64        1 item    3.0 min on 2  d0544b20e7557209?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  ee76487984512041?
+    why: the corpus and test262's baseline through QuickJS on ctk-c (CTK-JS-020) (g.join in 45-qjs.local.ts)
+    required    qjs/corpus                              x64        1 item    4.0 min on 2  cddc033beea2de96?
+    required    test262/qjs                             x64        1 item   15.0 min on 4  d1e2547c16921a3b?
+  --arch x64 leaves out qjs/corpus @arm64, test262/qjs @arm64

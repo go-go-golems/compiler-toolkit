@@ -279,8 +279,6 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('argument', { args: 2, attrs: { index: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });
   // a call of an rtq builtin whose result is tagged: the `exception` root when it threw
   ir.op('runtime_call', { args: '*', attrs: { builtin: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `runtime_call ${v.attrs.builtin} ${show(v)}` });
-  // A fresh for-in list. The runtime checks the current prototype before taking the own-keys shortcut.
-  ir.op('ssr_enumerate', { args: 1, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // a call of any value: (callee, receiver, arguments…), through CallFunction and the function table
   ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   // new: (constructor, new.target, arguments…)

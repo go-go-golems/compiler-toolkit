@@ -19,3 +19,7 @@
 ## 2026-12-12
 
 Implemented the private builtin map and tested live changes. The production run matched Node with 11 .call miss entries.
+
+## 2026-12-12
+
+c50428d installed the cache change. Unified region selection preserved measured work and the Node result.

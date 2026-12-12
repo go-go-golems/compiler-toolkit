@@ -24,10 +24,10 @@ test('SSR enumeration preserves order, shadowing, mutation and getter effects', 
     for (var name in d) { console.log(name); delete d.second; }
   `;
   const { program } = compileSource(source);
-  for (const ssrEnumeration of ['intrinsic', 'tjs', 'separate', 'extended', undefined] as const) {
-    const p = compileWhole(translate(program).module, { ssrEnumeration });
+  for (const enabled of [true, false]) {
+    const p = compileWhole(translate(program).module, { ssrExperiments: enabled ? ['iteration'] : [] });
     assert.deepEqual([...p.rejected], []);
-    assert.equal(p.names.includes('SSREnumerate'), !!ssrEnumeration);
+    assert.equal(p.names.includes('SSREnumerate'), enabled);
     const result = runWhole(p, 'native');
     assert.equal(result.code, 0, result.stderr);
     assert.equal(result.stdout, '2,9,value,z, 0 1 1\n2,9,value,z,parent, hidden,parent, 2,9,value,z,parent,\n0,1,  \nfirst\n');
@@ -67,7 +67,7 @@ test('SSR enumeration rechecks named and indexed inheritance after an empty pare
   `;
   const input = compileSource(source);
   assert.deepEqual(input.refused, []);
-  const p = compileWhole(translate(input.program).module, { ssrEnumeration: 'separate' });
+  const p = compileWhole(translate(input.program).module, { ssrExperiments: ['iteration'] });
   assert.deepEqual([...p.rejected], []);
   assert.ok(p.names.includes('EmptyEnumerableParent'));
   const result = runWhole(p, 'native');

@@ -4,7 +4,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
 import { ARG_REP, Tjs } from '../src/tjs.ts';
 import { eliminateAllLoads } from '../src/maps.ts';
-import { selectIndexed } from '../src/ssr-indexed.ts';
+import { selectIteration } from '../src/iteration.ts';
 
 // The hit carries other.x into the join. Only a *returning* slow arm
 // can invalidate it. The result of the second load is live at the return.
@@ -39,10 +39,37 @@ for (const path of ['direct', 'bail', 'getter', 'append'] as const) {
     const stats = eliminateAllLoads(tjs);
     const reuse = path === 'direct' || path === 'bail';
     assert.equal(stats.loadsRemoved, +reuse);
-    assert.equal(selectIndexed(tjs), +(path === 'getter'));
+    assert.equal(selectIteration(tjs), +(path === 'getter'));
     const ops = f.values() as AnyValue[];
     assert.equal(ops.filter(v => v.kind === 'load_field').length, reuse ? 1 : 2);
     assert.equal(ops.filter(v => v.kind === 'keyed_load' && v.attrs.bail).length, +(path === 'bail'));
     tjs.apply(tk.std.verifySSA);
   });
 }
+
+test('iteration keeps a single snapshot and projects only same-receiver reads at their original sites', () => {
+  const tjs = Tjs.module();
+  const f = tjs.fn('attributes', ['object', 'other', 'i'], (b0, object, other, i) => {
+    const b = b0 as AnyBuilder;
+    const keys = b.runtime_call(object, { builtin: 'ForInEnumerate' });
+    b.runtime_call(keys, { builtin: 'ForInLength' });
+    const key = b.runtime_call(object, i, keys, { builtin: 'ForInNext' });
+    b.loc('attributes@1');
+    b.runtime_call(object, key, { builtin: 'JSGetKeyed' });
+    b.loc('attributes@2');
+    b.runtime_call(other, key, { builtin: 'JSGetKeyed' });
+    b.loc('attributes@3');
+    b.ret(b.runtime_call(object, key, { builtin: 'JSGetKeyed' }));
+  });
+  assert.equal(selectIteration(tjs), 1);
+  tjs.apply(tk.std.verifySSA);
+  const ops = (f.values() as AnyValue[]).filter(v => v.kind === 'runtime_call');
+  assert.deepEqual(ops.map(v => v.attrs.builtin), [
+    'SSREnumerate', 'ForInLength', 'ForInNext', 'SSRGetEnumerated', 'JSGetKeyed', 'SSRGetEnumerated',
+  ]);
+  for (const index of [3, 5]) {
+    assert.equal(ops[index].arg(1), ops[2]);
+    assert.equal(ops[index].arg(2), f.params[2]);
+    assert.equal(ops[index].loc?.where, 'attributes@' + (index - 2));
+  }
+});

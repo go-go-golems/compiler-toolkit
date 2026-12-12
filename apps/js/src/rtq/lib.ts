@@ -106,8 +106,8 @@ export class RuntimeModule {
   readonly datas: { at: number; bytes: Uint8Array }[] = [];
   /** which functions the module exports (by default every one) */
   exported: (name: string) => boolean = () => true;
-  constructor(tagging: Tagging = TAGGING, memory: MemoryPlan = { pages: 1, start: LAYOUT.allocationStart }, ir: ModuleOf<MidIR> = Mid.module()) {
-    this.ir = ir;
+  constructor(tagging: Tagging = TAGGING, memory: MemoryPlan = { pages: 1, start: LAYOUT.allocationStart }) {
+    this.ir = Mid.module();
     this.tagging = tagging;
     this.tagged = tagging.type;
     this.memory = memory;

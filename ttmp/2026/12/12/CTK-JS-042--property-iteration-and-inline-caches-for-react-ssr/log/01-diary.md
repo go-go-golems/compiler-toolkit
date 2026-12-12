@@ -291,3 +291,51 @@ Read apps/js/src/builtins.ts, runtime/ics.rtq and the last test in test/ssr-enum
 `O` denotes JS-023. Heavy runs are serialized under batch. The Node probe `node -e "console.log(process.resourceUsage().maxRSS > 0)"` returned true. Peak RSS is for the Node compilation driver, excluding child processes.
 
 The production run `batch bash "$T/scripts/07-iteration.sh" cache` matched Node and counted 303,107,294 instructions. The .call miss count was 11. Calls to CallFunction at @56 and @64 still cost 7,864,374 inclusive instructions. The keyed read at @66 paid 4,507,566 inclusive instructions in JSGetKeyed.
+
+## Step 6 — Replace the separate graphs at one TJS selection point
+
+After `c50428d` I replaced the four enumeration experiments and indexed read selector with a toolkit graph for each snapshot. Its data dependencies are independent of execution order. Projection checks every operand and anchor before making edits.
+
+### Prompt Context
+
+See Step 5 for the implementation request. This step continues CTK-JS-042.
+
+### What I did
+
+Introduced iteration.ts and the iteration experiment. Removed the old selectors, the unused JS runtime module injection parameter, and the retired private enumeration test. Added a graph case with multiple reads, locations and a different receiver. Updated the active measurement script.
+
+### Why
+
+All users of the snapshot need one representation decision. A checked read can still be selected for a key from a resumed list without recovering its producer.
+
+### What worked
+
+`node --conditions=ctk-source --test apps/js/test/map-effects.test.ts` passed. `batch bash "$T/scripts/07-iteration.sh" region` matched Node with 34 selected regions and 303,107,294 instructions. The cache-only count is identical. `batch env … node node_modules/typescript/bin/tsc -p apps/js --pretty false` passed after the typing fix.
+
+### What didn't work
+
+The first type check returned `iteration.ts(108,30): error TS2345: Argument of type '"runtime_call"' is not assignable to parameter of type 'OpNames<…'`. The static TJS type omits late runtime operations. I used the existing AnyValue traversal. An exploratory `rg -n 'fn\(.+[\047\x27"]\w+.., \[' apps/js/src/ssr*.ts` rejected the escape with `error: backreferences are not supported`. The direct lookup of the builder in ssr-props.ts was sufficient.
+
+### What I learned
+
+The old and new loop costs at the two sites agree. At @66 every read still reached JSGetKeyed. The new selector has preserved the prior behavior before changing this path.
+
+### What was tricky to build
+
+The original source program and its generic continuation use distinct SSA values. A parameter list may be supplied by an external producer. The checked hint is legal on that list because it revalidates the live key and receiver.
+
+### What warrants a second pair of eyes
+
+Check that no edit creates a returning getter on a terminal site. Replacing a graph node cannot move its TJS operation.
+
+### What should be done in the future
+
+Use the ordinary call and named-load identities to recognize the ownership invocation. Keep a small miss path at each affected site.
+
+### Code review instructions
+
+Read selectSnapshot and the map-effects test. Compare sources/cache.json and region.json.
+
+### Technical details
+
+The shared toolkit and Mid are unchanged. The physical temporary compiler object used in the pilot is not referenced by the compiler.

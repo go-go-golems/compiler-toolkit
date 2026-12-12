@@ -1,0 +1,115 @@
+// A dependency graph per for-in snapshot. TJS retains the control flow, effects,
+// exceptions and resume points. Project edits only at their original operations.
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
+import { allowsReturningCall } from './maps.ts';
+import type { TjsIR } from './tjs.ts';
+
+type V = AnyValue;
+const Iteration = tk.ir('property-iteration').use(tk.frag.cfg)
+  .op('snapshot', { args: 1, effect: 'call' })
+  .op('own_keys', { args: 1, effect: 'call' })
+  .op('length', { args: 1, effect: 'call' })
+  .op('next', { args: 3, effect: 'call' })
+  .op('read', { args: 2, effect: 'call' })
+  .op('indexed', { args: 3, effect: 'call' });
+
+const enumerate = tk.pass('iteration-keys').rules(
+  tk.rules('iteration', Iteration).rule('empty-parent')
+    .match('snapshot(r)').to(({ r }, b) => b.own_keys(r)),
+);
+const indexed = tk.pass('iteration-read').rules(
+  tk.rules('iteration', Iteration).rule('same-receiver')
+    .match('read(r, k@next(r, i, s))').to(({ r, k, i }, b) => b.indexed(r, k, i)),
+);
+
+const call = (v: V, name: string) => v.kind === 'runtime_call' && v.attrs.builtin === name;
+const read = (v: V) => call(v, 'JSGetKeyed') || v.kind === 'keyed_load';
+// The checked read only uses this equivalence as a hint. A primitive
+// receiver still takes the generic path, even if ToObject boxed it.
+const unbox = (v: V) => call(v, 'ToObject') ? v.arg(0) : v;
+
+function selectSnapshot(list: V): number {
+  const own = call(list, 'ForInEnumerate') && allowsReturningCall(list);
+  // A resume block can receive a list as an argument. It can still use a
+  // checked read without knowing which enumeration originally supplied it.
+  const lengths = (list.uses as V[]).filter(v => call(v, 'ForInLength'));
+  const keys = (list.uses as V[]).filter(v => call(v, 'ForInNext') && v.args[2] === list);
+  const inputs = new Set<V>([own ? list.arg(0) : list]);
+  const consumers = new Map<V, V[]>();
+  for (const key of keys) {
+    inputs.add(unbox(key.arg(0))).add(key.arg(1));
+    const sites = (key.uses as V[]).filter(v => read(v) && v.args[1] === key && allowsReturningCall(v));
+    for (const site of sites) inputs.add(site.arg(0));
+    consumers.set(key, sites);
+  }
+
+  const params = [...inputs];
+  const anchors: V[] = [];
+  const graph = Iteration.module().fn('iteration', params.map(() => null), (b, ...args) => {
+    const value = new Map(params.map((p, i) => [p, args[i]]));
+    const anchor = (v: V) => { anchors.push(v); b.origin(v); };
+    let snapshot: ValueOf<typeof Iteration>;
+    if (own) {
+      anchor(list);
+      snapshot = b.snapshot(value.get(list.arg(0))!);
+    } else snapshot = value.get(list)!;
+    for (const length of lengths) {
+      anchor(length);
+      b.length(snapshot);
+    }
+    for (const [key, sites] of consumers) {
+      anchor(key);
+      const k = b.next(value.get(unbox(key.arg(0)))!, value.get(key.arg(1))!, snapshot);
+      for (const site of sites) {
+        anchor(site);
+        b.read(value.get(site.arg(0))!, k);
+      }
+    }
+    b.ret(snapshot);
+  });
+  graph.apply(enumerate).apply(indexed).apply(tk.std.verifySSA);
+
+  // Check the one-to-one projection and the exact operand identities before
+  // changing TJS. Graph order alone is never evidence of execution order.
+  const ops = graph.values();
+  const original = new Map<V, V>(graph.params.map((p, i) => [p, params[i]]));
+  const edits: (() => void)[] = [];
+  const ret = ops[anchors.length];
+  if (ops.length !== anchors.length + 1 || ret.kind !== 'ret') throw new Error('invalid iteration region');
+  for (const [i, site] of anchors.entries()) {
+    const op = ops[i];
+    const [r, k, p] = op.args.map(v => original.get(v));
+    original.set(op, site);
+    if (op.kind === 'own_keys' && site === list && r === list.arg(0)) {
+      edits.push(() => site.setAttr('builtin', 'SSREnumerate'));
+    } else if (op.kind === 'length' && call(site, 'ForInLength') && r === list) continue;
+    else if (op.kind === 'next' && call(site, 'ForInNext') &&
+        r === unbox(site.arg(0)) && k === site.arg(1) && p === list) continue;
+    else if (read(site) && r === site.arg(0) && k === site.arg(1)) {
+      if (op.kind === 'read') continue;
+      if (op.kind !== 'indexed' || !k || !p || r !== unbox(k.arg(0)) || p !== k.arg(1))
+        throw new Error('invalid iteration index');
+      edits.push(() => site.replaceWith(b => {
+        if (site.loc) b.loc(site.loc.where, site.loc.text);
+        return b.runtime_call(site.arg(0), k, p, { builtin: 'SSRGetEnumerated' });
+      }));
+    } else throw new Error('invalid iteration projection at ' + site.ref);
+  }
+  if (original.get(ret.arg(0)) !== list) throw new Error('invalid iteration snapshot');
+  for (const edit of edits) edit();
+  return edits.length;
+}
+
+export function selectIteration(tjs: ModuleOf<TjsIR>): number {
+  let selected = 0;
+  for (const f of tjs.fns) {
+    const lists = new Set<V>();
+    for (const v of f.values() as V[]) {
+      if (call(v, 'ForInEnumerate')) lists.add(v);
+      if (call(v, 'ForInNext')) lists.add(v.arg(2));
+    }
+    for (const list of lists) if (selectSnapshot(list)) selected++;
+  }
+  return selected;
+}

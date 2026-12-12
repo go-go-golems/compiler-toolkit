@@ -24,8 +24,8 @@ for (const f of module.fns) for (const v of f.values('get_named')) {
   if (v.loc?.where) loads.set(site(v.loc.where), { key: v.attrs.key, slot: v.attrs.slot });
 }
 const profile = readProfile(readFileSync(pin + '/react-ssr.json', 'utf8'));
-const p = compileWhole(module, { profile, ssrEnumeration: 'separate',
-  ssrExperiments: ['indexed', 'dispatch', 'output', 'scan', 'strings'] });
+const p = compileWhole(module, { profile,
+  ssrExperiments: ['iteration', 'dispatch', 'output', 'scan', 'strings'] });
 assert.deepEqual([...p.rejected], []);
 optimizeMid(p.ir);
 const memo = new Map();

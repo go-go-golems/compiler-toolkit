@@ -9,15 +9,51 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://.gate.d/46-js-front-end.ts
+      Note: gate suites front/js and test262/js (§13)
+    - Path: repo://apps/js/ladder/ladder.ts
+      Note: the ladder's front and front-native columns
+    - Path: repo://apps/js/src/cli.ts
+      Note: CLI defaults (D9)
+    - Path: repo://apps/js/src/front/assembler.ts
+      Note: encoding, jump layout, handler tables (D2)
+    - Path: repo://apps/js/src/front/generate.ts
+      Note: the bytecode generator after V8's BytecodeGenerator (D5, D6, D10)
+    - Path: repo://apps/js/src/front/scopes.ts
+      Note: scope analysis and allocation (D4)
+    - Path: repo://apps/js/test/front.test.ts
+      Note: unit tests of the front end
+    - Path: repo://apps/js/tools/front-check.ts
+      Note: the corpus through the front end on ign and native (§4)
+    - Path: repo://apps/js/tools/test262-pin.ts
+      Note: the test262 pin the gate reads
+    - Path: repo://apps/js/tools/test262.ts
+      Note: test262 fetch, harness and runner (§5, §12, D11)
+    - Path: repo://tools/bench-js/js.ts
+      Note: the ours-front build
 ExternalSources: []
-Summary: "apps/js compiles JavaScript source to the V8 12.4 bytecode ign reads: acorn parses, our scopes and generator emit; every function compiled, every constant exact; test262 as the conformance measure"
+Summary: 'apps/js compiles JavaScript source to the V8 12.4 bytecode ign reads: acorn parses, our scopes and generator emit; every function compiled, every constant exact; refusals per function. Built and measured: corpus 56/55, ladder 7/7 on ign and native, real programs 11/11 native, test262 language/ 9,688/18,229 on ign and 1,163/2,279 (sample) native; gate suites front/js and test262/js.'
 LastUpdated: 2026-12-11T19:27:36.567730092-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
 # The front end: source to ign's bytecode, and test262
+
+This document is the design of apps/js's own front end and of its test262 baseline (CTK-JS-019), and the report of
+what was built and measured. §1–§9 are the design as decided before the code, with the decisions that changed during
+implementation marked *revised* in place; §10–§16 describe what exists now, what it measured, and what is open. The
+diary (`log/01-diary.md`) has the chronology: every command, failure and fix.
+
+**In one paragraph.** apps/js used to read only V8's bytecode, captured from node. It now also compiles JavaScript source
+itself: acorn parses, `scopes.ts` decides where every binding lives, `generate.ts` emits V8 12.4's bytecode as V8's
+`BytecodeGenerator` would, and `assembler.ts` encodes it into the same `Program` the listing importer produces. Every
+function is compiled whether or not it runs, every constant is exact, and a function using something ign cannot run
+(a generator, a class, `with`, …) is refused alone, with its reason, while the rest of the program runs. The front end
+runs node's output on the whole corpus, the package ladder (React included) and the eleven real programs, and test262's
+`language/` tests give it a baseline: 9,688 of 18,229 on ign, 53.1%, of which classes and generators are 6,900 of the
+failures.
 
 ## 1. The problem
 
@@ -175,8 +211,9 @@ match; `stages --ours` records ours. `bytecode --v8` and `bytecode` side by side
   native code. A runner of its own, `tools/front-check.ts`: items per program and engine (`ign`, `native`), records for
   the gate, `--list-items`; elastic.
 - **Bytecode equality with V8 is a diagnostic, never a requirement** (AGENTS.md: correct output, not identical output).
-- **The ladder** gets a column `front`: each rung's bundle through our front end on ign and native.
-- **The real programs** (tools/bench-js's Octane and package programs) through the front end, on ign and native.
+- **The ladder** gets two columns, `front` (ign) and `front-native`: each rung's bundle through our front end.
+- **The real programs** (tools/bench-js's Octane and package programs) through the front end, compiled whole on
+  native: a bench-js build of its own, `ours-front` (§10).
 - **Unit tests** (`test/front.test.ts`): the assembler's encoding and layout (operand scaling, jumps that need `Wide`),
   scope allocation, the refusals; small programs per feature, each compared with node's output on ign.
 
@@ -195,10 +232,12 @@ match; `stages --ours` records ours. `bytecode --v8` and `bytecode` side by side
   `negative: {phase: runtime}` when the program throws an error of that type; `includes` are the harness files
   prepended after `assert.js` and `sta.js`. `features` are recorded with each failure, so the failures can be counted
   by feature.
-- **Engines:** `ign` (the interpreter, in process, the host's library: this measures the front end), and `native`
-  (compiled whole: front end, compiler and runtime). Native compiles are seconds each; the tests that pass on ign are
-  compiled in batches (each test a function of one program, its outcome printed), a failing batch split in halves
-  down to single tests.
+- **Engines:** `ign` (the interpreter, in worker processes, the host's library: this measures the front end), and
+  `native` (compiled whole: front end, compiler and runtime). The tests that pass on ign are compiled in batches (each
+  test a function of one program, its outcome printed), a failing batch split in halves down to single tests.
+  *Revised during implementation:* a whole compile costs 20–35 s whatever the program (the runtime is part of every
+  program), so native runs **a sample, every 8th test by path** (2,279 items; `--native-every 1` for all), batched by
+  kind (`language/expressions`, …) and strictness (D11).
 - **Records:** one item per test file (`language/expressions/addition/S11.6.1_A1.js`) and engine, so the suite is
   elastic and `GATED_ITEMS` narrows it; keys `ign` and `native`; `failuresAllowed` (a baseline), with `min` the count
   passed: the count must not fall. The runner prints pass counts per directory (`language/expressions`,
@@ -226,7 +265,17 @@ them into `.gate.d/`.
 ## 7. Compatibility breaks
 
 - `npm run js -- <cmd> file.js` compiles with our front end; `--v8` is the old behaviour (capture with node).
-- `source.ts` exports its boilerplate rules (`shapeOf`, `boilerplateOf`); nothing is removed.
+  `stages` keeps V8's bytecode by default (`--ours` for ours).
+- `source.ts` exports its boilerplate rules (`isProto`, `shapeOf`, `valueOf`, `boilerplateOf`); nothing is removed.
+- A refused function's stub is named `name (not compiled: why)` beside `name (never compiled)`; `functionNameOf`
+  strips both. `Program.refused` (optional) maps a refused function's address to why.
+- `apps/js/src/index.ts` exports the front end: `compileSource`, `parseProgram`, `PARSE_OPTIONS`, `addressOf`,
+  `FrontEndError`, `analyze`, `Assembler`, `BytecodeLabel` (the assembler's `Label`, renamed: the IR has a `Label`).
+- ign's `DefineAccessorPropertyUnchecked` leaves the other half of an accessor pair (a behaviour fix).
+- tools/bench-js: `DEFAULT_JS_BUILDS` includes `ours-front`, so every bench-js run compiles one more build per program.
+- The gate: suites `front/js` and `test262/js`, the fetch `js-test262`, the keys `front`/`front-native` in `ladder/js`
+  and `ours-front` in `bench-js-programs`, `apps/js/tools/test262-pin.ts` in `GATE_READS`, and tools/gate's recorded
+  plans (`test/fixtures/plans.json`).
 
 ## 8. Risks
 
@@ -246,3 +295,195 @@ them into `.gate.d/`.
 3. *test262 beyond `language/`?* Not in the baseline. `built-ins/` measures the library (node's on ign, rtq's on
    native) more than the front end; it is the follow-up that measures the runtime.
 4. *Per-function strictness?* Compiled in the program's mode (D7, revised) until ign has a per-function mode.
+
+## 10. What was built
+
+Two more decisions were taken during implementation and belong beside D1–D9:
+
+**D10. Natives syntax.** Some corpus programs call V8's runtime directly (`%HaveSameMap(a, b)` in `maps.js`), which is
+not JavaScript and acorn rejects. When a text does not parse, `parseProgram` replaces `%Name(` by a call of `ᐅName(`
+(one UTF-16 unit for one, so every position is kept) and parses again; the generator compiles such a call to
+`CallRuntime`. *Rejected:* a fork of acorn's tokenizer (a dependency patch for one corpus program).
+
+**D11. test262 on native is a sample.** The first full native run compiled 392 tests in 57 CPU-minutes before it was
+stopped: every program carries the runtime, so a compile has a floor of about 20 s. All ~9,600 tests that pass on ign
+would cost hours of CPU per gate run. Native runs every 8th test by path (deterministic, so the counts are comparable
+between runs) in batches of 40, by kind and strictness. *Rejected:* larger batches (one failing test splits a batch;
+cost grows with batch size) and native only at `pr` (then nothing guards the native count while working).
+
+**D12. The gate suites join `test`, not `checkpoint`.** A join to `test` does not carry into `checkpoint`; a first
+version joined both, which pushed the recorded fixture PRs' checkpoints past tools/gate's bound of half a `pr`
+(`plan.test.ts`). A narrowed checkpoint names them in `--suites`/`--also`.
+
+### 10.1 Files
+
+| File | Lines | What it is |
+|---|---:|---|
+| `apps/js/src/front/scopes.ts` | 571 | declarations and hoisting (Annex B.3.3), resolution, context or register allocation, hole checks, `assigned` for immutable loads, inferred names |
+| `apps/js/src/front/generate.ts` | 1,798 | `compileSource`, `parseProgram` (natives syntax), `FunctionGenerator`: prologue, statements, loops with per-iteration contexts, try/catch/finally with deferred commands, for-in/of with iterator closing, switch, expressions, calls and construct (spread), literals with boilerplates, destructuring (`prepare` evaluates a target before its value), refusals |
+| `apps/js/src/front/assembler.ts` | 251 | labels, the constant pool (shared strings and numbers), feedback slots, closure cells, switch tables, the handler table, positions; iterative jump layout (`Wide`/`ExtraWide`); `finish` decodes, keys and verifies |
+| `apps/js/src/source.ts` | (exports) | V8's boilerplate rules, shared by both front ends |
+| `apps/js/src/program.ts`, `translate.ts` | (small) | `Program.refused`; the stub's name carries the refusal |
+| `apps/js/src/ir.ts` | (fix) | `DefineAccessorPropertyUnchecked` keeps the other half of a pair, unless the property is still a boilerplate's placeholder |
+| `apps/js/src/cli.ts` | (CLI) | `.js` through our front end; `--v8`; `stages --ours` |
+| `apps/js/tools/front-check.ts` | 137 | the corpus × {ign, native} against node's `.stdout`, records, `--jobs` |
+| `apps/js/tools/test262.ts`, `test262-pin.ts` | 615, 7 | fetch (sparse git, retried, content digest), metadata, harness, ign workers with a pollution guard, native batches, the sample, records and the summary |
+| `apps/js/ladder/ladder.ts` | (columns) | `front`, `front-native` (`runFront`) |
+| `tools/bench-js/js.ts` | (build) | `ours-front`: compiled whole from the source by our front end |
+| `apps/js/test/front.test.ts`, `test/fixtures/front/semantics.{js,stdout}` | 67 | the assembler's Wide layout, scope allocation, refusals, exact constants, one semantics program against node |
+| `.gate.d/46-js-front-end.ts` | 69 | `front/js`, `test262/js`, the fetch `js-test262` |
+
+### 10.2 How a program goes through it
+
+```mermaid
+flowchart LR
+  src[source] --> parse[parseProgram: acorn, natives fallback]
+  parse --> scopes[analyze: scopes, allocation, hole checks]
+  scopes --> gen[FunctionGenerator per function]
+  gen -->|FrontEndError| ref[refused: stub named with why]
+  gen --> asm[Assembler.finish: layout, encode, decode, verify, key]
+  asm --> prog[Program]
+  ref --> prog
+  prog --> tr[translate: ign SSA]
+  tr --> ign[interpreter]
+  tr --> whole[compileWhole: native / Wasm / mid]
+```
+
+For `function sum(xs) { let total = 0; for (const x of xs) total += x; return total; }` the generator emits 71
+instructions in 14 registers (V8: 64 in 13); both print node's output. The difference is in register reuse and in
+V8's elision of a few hole checks and moves; equality was never the goal (§4).
+
+## 11. Results
+
+| Check | ign | native | Where |
+|---|---|---|---|
+| corpus (56 programs) | 56 / 56 | 55 / 56 | `tools/front-check.ts`, gate `front/js` |
+| package ladder (7 rungs: ms … React `renderToString`) | 7 / 7 | 7 / 7 | ladder columns `front`, `front-native` |
+| real programs (Octane ×5, acorn-parse, react-ssr, semver-, picomatch-, cookie-many, startup) | | 11 / 11 | bench-js build `ours-front`, gate `bench-js-programs` |
+| unit tests | 5 / 5 | | `test/front.test.ts` |
+| test262 `language/` | 9,688 / 18,229 (53.1%) | 1,163 / 2,279 (51.0%, sample) | `tools/test262.ts`, gate `test262/js` |
+
+The native corpus failure is `conversions.js` (BigInt: the compiled runtime has none; the listing path does not compile
+it whole either). The real programs compile from source in 13–77 s each (react-ssr 77 s, acorn-parse 70 s).
+
+## 12. The test262 baseline
+
+**Selection.** test262 at 380d42b73e4b (2026-11-30), `test/language/**`: 24,115 test files, of which 18,229 run;
+module tests, `flags: [async]` tests and fixtures are skipped (no modules, no event loop). One run per test (sloppy,
+or strict when `onlyStrict`; `raw` as is), not two: a baseline, not a certification.
+
+**Per area, ign:**
+
+| Area | Pass / total | |
+|---|---:|---:|
+| asi, keywords, punctuators, (future) reserved words, import, source-text | 226 / 226 | 100% |
+| block-scope | 144 / 145 | 99.3% |
+| types | 104 / 113 | 92.0% |
+| literals | 489 / 536 | 91.2% |
+| rest-parameters | 10 / 11 | 90.9% |
+| comments | 45 / 51 | 88.2% |
+| destructuring | 16 / 19 | 84.2% |
+| line-terminators | 32 / 41 | 78.0% |
+| identifiers | 208 / 268 | 77.6% |
+| white-space | 51 / 67 | 76.1% |
+| function-code | 130 / 217 | 59.9% |
+| directive-prologue | 35 / 62 | 56.5% |
+| expressions | 4,812 / 8,911 | 54.0% |
+| global-code | 23 / 42 | 54.8% |
+| statements | 3,212 / 6,879 | 46.7% |
+| statementList | 30 / 80 | 37.5% |
+| computed-property-names | 14 / 48 | 29.2% |
+| arguments-object | 59 / 203 | 29.1% |
+| eval-code | 40 / 295 | 13.6% |
+
+**Failure categories, ign** (8,541 failures):
+
+| Reason | Tests | What it needs |
+|---|---:|---|
+| refused: a class | 5,517 | class bytecodes in ign (`DefineClass`, private names), `super` |
+| refused: a generator function | 1,400 | `SuspendGenerator`/`ResumeGenerator`, generator objects |
+| refused: a direct eval | 553 | the front end at run time with the caller's scopes |
+| refused: a with statement | 258 | object environments in ign |
+| refused: a BigInt literal | 167 | BigInt in the runtime |
+| import.meta (parse error in a script), import() | 137 | modules |
+| refused: a tagged template | 42 | `GetTemplateObject` |
+| refused: a using declaration | 37 | explicit resource management |
+| refused: mapped arguments | 31 | `CreateMappedArguments` |
+| refused: super, new.target, delete of a global name, `__proto__` in a literal, async | 62 | each its own op |
+| uncaught Test262Error / TypeError / String / ReferenceError | ~280 | real gaps: per-function strictness (34, D7), indirect eval's global declarations, `arguments` details, the rest individually |
+| RangeError: stack overflow | 30 | `tco-*` tests: proper tail calls (ign recurses on the host stack; V8 does not do them either) |
+
+**Native** (the sample): 1,163 of 2,279. Of the sampled tests that pass on ign, all but about 27 pass natively:
+`eval is not defined` (no eval in the compiled runtime), 7 runtime aborts ("a feature this build does not support
+yet"), 2 compile failures (`bit_constant has no mid value`, a lowering bug), 4 Test262Errors.
+
+**What test262 found** (all fixed before the baseline): accessor pairs erased by ign's
+`DefineAccessorPropertyUnchecked`; destructuring targets evaluated after their values; a compound assignment's base
+checked after its key's conversion, and the key converted twice; `return` at the top of a script accepted; `using`
+compiled as `let`. The corpus, the ladder and the real programs had passed with all five.
+
+**The harness's own problems.** ign runs a test on the host's own built-ins, so a test that replaces, say,
+`Array.prototype[Symbol.iterator]` breaks every later test in the process and the runner itself. Each worker snapshots
+the built-ins (index loops only, so the snapshot does not use what it guards) and exits after any test that changed
+them; the parent respawns it and requeues the rest. Node adds `Symbol(undici.*)` globals lazily; the snapshot ignores
+them.
+
+## 13. The gate
+
+| Suite | Runner | Items | Expectation | Joins |
+|---|---|---|---|---|
+| `front/js` | `tools/front-check.ts` | `<program>/<engine>`, 112 | ign ≥ 56, native ≥ 55 (conversions.js allowed) | `test` when apps/js is reached |
+| `test262/js` | `tools/test262.ts` | `<engine>/<test path>`, 20,508 | ign ≥ 9,688, native ≥ 1,163, failures allowed | `test` when apps/js is reached |
+| `ladder/js` (existing) | `ladder/ladder.ts` | + `<rung>/front`, `<rung>/front-native` | `front` 7, `front-native` 7 | unchanged |
+| `bench-js-programs` (existing) | `bench.ts check` | + `ours-front/<program>` | `ours-front` 11 | unchanged |
+
+The fetch `js-test262` runs `tools/test262.ts fetch` on whichever host runs a job (retried: GitHub ended a transfer on
+uu once), into `test262-380d42b73e4b`; its data pin is the content digest from `test262-pin.ts`, a file without imports
+because the gate's configuration reads it (and therefore in `GATE_READS`). test262/js cannot list its items before its
+data exists on the host, so its first run on a host is one whole item.
+
+**Verdict** (narrowed checkpoint, x86-64, native only; the change reaches no shared compiler code). r4321: 646 of 650
+items passed: test/apps/js (checks-on 578, checks-off 685), ladder/js (front 7, front-native 7), bench-js (ours-front
+17), bench-js-programs (ours-front 11), stress/js-gc 126, front/js (56, 55); the 3 failures were gate-configuration
+slips, fixed in 1ad765f. r4494 on the fixed tree: test/tools/gate 279 and test262/js ign 9,688, native 1,163, the
+laptop's counts exactly.
+
+## 14. Testing cost
+
+| Check | Wall time | Found |
+|---|---|---|
+| corpus on ign | ~3 s per run | the empty-argument-list spread bug (29 failures, one cause), natives syntax, `[...x]` |
+| corpus native | 3 min, once | nothing ign had not |
+| ladder | 8 s (ign), 3.5 min (native, once) | nothing |
+| test262 subsets, ign | 13–36 s each | five real bugs (§12) |
+| test262 full | 3 min (ign), 10 min (ign + native sample) | the baseline |
+| test262 full native, unsampled | ~25 min, abandoned | that a whole compile has a 20 s floor (D11) |
+| real programs, native | 2.5 min, once | nothing |
+| gate: r4306, r4321, r4494 | ~35 + ~45 + 19 min | three rounds of configuration slips, nothing in the front end |
+
+The corpus on ign is the fast check that catches what breaks everything; test262 on ign is the check that catches the
+subtle bugs; native runs found nothing ign had not. A long run is judged by its throughput after its first minutes.
+
+## 15. Open questions and follow-ups
+
+1. **Generators and async functions** (1,400+ tests): ign needs the generator bytecodes and generator objects; the
+   compiled runtime needs resumable functions. The largest single gain after classes.
+2. **Classes and `super`** (5,517 tests): `DefineClass`, home objects, private names, field initializers.
+3. **Per-function strictness in ign** (D7): `this` of a plain call and receiver conversion by the callee's mode.
+4. **eval:** direct eval through the front end at run time with the caller's scopes (553 tests); indirect eval
+   against ign's globals rather than the host's.
+5. **Native:** `eval` in the runtime, the aborts, the `bit_constant` lowering failure.
+6. **test262 `built-ins/`**, which measures the runtime library rather than the front end; on native that is rtq's
+   library, on ign the host's.
+7. **Bytecode diff as a diagnostic:** `bytecode` and `bytecode --v8` side by side per function, to find where our
+   register use differs from V8's when it matters for speed.
+8. **Should the front end become the default path for the benchmarks?** Its output is correct on every program; whether
+   its bytecode compiles to code as fast as V8's is a timing question for CTK-JS-008's protocol, not measured here.
+
+## 16. Where to look
+
+- Code: `apps/js/src/front/`, `apps/js/tools/front-check.ts`, `apps/js/tools/test262.ts`, `apps/js/test/front.test.ts`
+- Gate: `.gate.d/46-js-front-end.ts`
+- The baseline as JSON: `sources/test262-baseline-380d42b73e4b.json`
+- Ticket scripts: `scripts/01-front-ladder.ts` (the ladder's front columns alone, cached bundles)
+- PR: https://github.com/go-go-golems/compiler-toolkit/pull/78

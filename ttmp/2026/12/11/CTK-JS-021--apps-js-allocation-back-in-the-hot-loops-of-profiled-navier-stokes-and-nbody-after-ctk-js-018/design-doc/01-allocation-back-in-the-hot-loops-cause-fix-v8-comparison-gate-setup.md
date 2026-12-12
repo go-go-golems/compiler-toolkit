@@ -9,9 +9,19 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/corpus/inplace.js
+      Note: the test program (both patterns)
+    - Path: repo://apps/js/src/ics.ts
+      Note: lowerKeyedLoad/lowerKeyedStore handle every fast elements kind inline
+    - Path: repo://apps/js/src/tjs.ts
+      Note: keyed_load/keyed_store lose the doubles attribute
+    - Path: repo://apps/js/src/whole.ts
+      Note: storedAt (R1 stores fused) and the keyed lowering without doubles
+    - Path: repo://apps/js/test/inplace.test.ts
+      Note: the allocation-count test
 ExternalSources: []
-Summary: "Why profiled navier-stokes and nbody allocate again after CTK-JS-018 (two lowering gaps around R1 and R1e), the fix, how V8 keeps the same loops allocation-free, and the gate setup."
+Summary: Why profiled navier-stokes and nbody allocate again after CTK-JS-018 (two lowering gaps around R1 and R1e), the fix, how V8 keeps the same loops allocation-free, and the gate setup.
 LastUpdated: 2026-12-11T21:36:44.868649698-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -286,6 +296,13 @@ No ticket gate script: no suite is added (the new test is part of `test/apps/js`
 Locally, only `node --test test/inplace.test.ts` and the corpus count test that a new corpus program can change
 (`tjs.test.ts`, "random arguments"). Nothing else runs by hand.
 
+What happened: the first request, r4370, was cancelled after 47 minutes with 668 of 675 items passed and 7 failed,
+none from the fix. `typecheck/apps/js` caught a type error in the new test (node's type stripping does not check
+types), and `generic-coverage-{1,2,3}` (checks off and on) caught the per-share function counts that a new corpus
+program changes (`test/generic.ts` `COVERAGE`, `COVERAGE_SHARES`: 514 → 520 functions, int32 and generic unchanged).
+Both fixed in one commit; the same narrowed request was resubmitted as r4505. The lesson for the testing budget: after
+adding a corpus program, one gate `test` is cheaper than guessing locally which pinned counts it moves.
+
 ### 5.3 Timing
 
 One timing request on uu (`tools/bench-js/uu.sh`) on this branch: kernels and programs, builds `node, ours, ours-pgo,
@@ -293,3 +310,56 @@ ours-wasm, ours-pgo-wasm`. Its base needs no second request: `git diff 16787a1 0
 is empty, so CTK-JS-018's integration after-runs (`js018i-after-k`, `js018i-after-p`: r4150, r4260) timed exactly
 this branch's base compiler with the same harness, and its before-runs (r4132, r4248) time c028429. Collection counts
 come from the Wasm cells' `detail.gc`; instruction counts from the laptop callgrind of §2.5.
+
+## 6. The implementation as built
+
+Two commits on `ctk-js-021/alloc-regression` change code: 196372b (the fix and the test) and 542bf24 (the test's type
+and the corpus counts). Files:
+
+| file | change |
+|---|---|
+| `apps/js/src/whole.ts` | `lowerWholeBody`: `storedAt` returns 1 for `store_field` and `store_transition`, so `storedDoubles` covers R1's stores; the keyed branch of `wholeFunction` no longer computes a `doubles` attribute; `keyedDoubles` deleted; the `keyed_load`/`keyed_store` lowering calls the two functions below without it |
+| `apps/js/src/ics.ts` | `lowerKeyedLoad(rt, o, key, int32, miss[, float64])`: the double kinds always inline; `lowerKeyedStore(rt, o, key, value, int32, miss)`: the double kinds inline whenever the value is a number (`other === null`), and the "box a double at a site that saw none" prologue is gone |
+| `apps/js/src/tjs.ts` | `keyed_load`, `keyed_store`: attributes `{ bail: 'int?' }` only |
+| `apps/js/corpus/inplace.js` (+ `.listing`, `.stdout`) | the test program, captured under node 22.23.5 (`npm run corpus -- inplace`) |
+| `apps/js/test/inplace.test.ts` | the allocation-count test (§5.1) |
+| `apps/js/test/generic.ts` | corpus coverage counts with inplace.js |
+
+The diff of the fix is small: 34 lines in ics.ts, 23 in whole.ts, 8 in tjs.ts. Its shape in whole.ts:
+
+```ts
+// the fusion rule (lowerWholeBody)
+const storedAt = (x: V): number => (x.kind === 'named_store' || x.kind === 'store_field' || x.kind === 'store_transition' ? 1 : x.kind === 'keyed_store' ? 2 : -1);
+// the keyed lowering
+if (k === 'keyed_load' && fusedLoads.has(v)) {
+  const l = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, true);
+  …
+} else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss);
+else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, value => void (state ? bailOut(state, value) : builtin('JSSetKeyed', a(0), tagKey(), value)));
+```
+
+Compatibility breaks, all inside apps/js: the tjs attribute `doubles` of `keyed_load` and `keyed_store` (a tjs dump no
+longer prints it), `keyedDoubles`, and the `doubles` parameter of `lowerKeyedLoad` and `lowerKeyedStore`. Nothing
+outside apps/js used them (`grep -rn` over apps, tools and tests). No shim.
+
+The ticket's scripts (`scripts/`): `01-gcwasm.ts` (a profiled Wasm build with extra `compileWhole` options; `$DUMP`
+prints a function's tjs), `02-native-named.ts` (a profiled native build with its function names, for callgrind),
+`03-cg-names.py` (callgrind's top functions by name), `04-compare.py` (the timing tables of §7).
+
+## 7. Results
+
+RESULTS_PENDING
+
+## 8. Open questions
+
+- **Loads that keep failing their guard.** In navier-stokes, `addFields`' `s[i]` was trained on Smis (`untag_int32`),
+  and `s` later holds non-integral doubles. The load now reads the double inline and boxes it, and the guard fails and
+  bails out, every call, as before CTK-JS-018. That is a speculation that never gets revised, the subject of
+  CTK-JS-022 (re-speculation after bailouts), not an allocation bug; it is why `addFields#direct` is 8 % above
+  c028429's count while `project#direct` is below.
+- **A profile of elements kinds.** Recording each keyed site's receivers' elements kinds, as V8's map feedback does,
+  would let a site omit the kinds it never saw. It needs the profiling interpreter to model elements kinds. Nothing
+  measured here says the inline double path's code size matters; revisit only if a compile-size budget does.
+- **The general hazard.** Two rules keyed on op kinds missed CTK-JS-018's new ops. Any pass that matches "the stores"
+  or "the loads" by kind is exposed the same way when an op is added. A cheap guard is what found this one: the Wasm
+  builds' collection counts per workload, already in the timing results, compared across runs.

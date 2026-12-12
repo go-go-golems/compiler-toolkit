@@ -9,9 +9,13 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/ics.ts
+      Note: the fix
+    - Path: repo://apps/js/src/whole.ts
+      Note: the fix
 ExternalSources: []
-Summary: "The design-and-build agent's diary for CTK-JS-021: finding why profiled navier-stokes and nbody allocate again after CTK-JS-018, the fix, the test, the gate and the timing."
+Summary: 'The design-and-build agent''s diary for CTK-JS-021: finding why profiled navier-stokes and nbody allocate again after CTK-JS-018, the fix, the test, the gate and the timing.'
 LastUpdated: 2026-12-11T21:36:45.664612503-05:00
 WhatFor: ""
 WhenToUse: ""

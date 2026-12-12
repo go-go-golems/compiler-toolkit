@@ -1,0 +1,248 @@
+refused []
+fn run(%0, %1) {
+  entry:
+    %3 = frame.enter
+    %5 = stack.slot %3, size=64, align=4
+    %6 = stack.slot %3, size=64, align=4
+    %7 = stack.slot %3, size=12, align=4
+    %8 = stack.slot %3, size=12, align=4
+    %9 = stack.slot %3, size=2, align=1
+    %10 = i32.const 0
+    i32.store %7, %10 align=4
+    i32.store %7, %10 offset=4 align=4
+    i32.store %7, %10 offset=8 align=4
+    i32.store %8, %1 align=4
+    i32.store %8, %10 offset=4 align=4
+    i32.store %8, %10 offset=8 align=4
+    jump loop1(%10, %10, %5, %6)
+  loop1:
+    %17 = arg
+    %255 = arg
+    %404 = arg
+    %440 = arg
+    %20 = i32.const 1
+    %21 = i32.shl %17, %20
+    %22 = ptr.add %0, %21 inbounds
+    %272 = i32.load16_u %22 align=1
+    i32.store16 %9, %272 align=1
+    %24 = i32.load8_u %9 align=1
+    switch %24 [0 -> case5(), 1 -> case6(), 2 -> case7(), 3 -> case8(), 4 -> case9(), 5 -> case10(), 6 -> case11(), 7 -> case12()], loop1(%17, %255, %404, %440)
+  case12:
+    %241 = global.addr ret_tag.15 @1024, size=4
+    %275 = i32.const 2
+    %276 = i32.shl %255, %275
+    %277 = i32.const -4
+    %279 = ptr.add %5, %276
+    %280 = ptr.add %279, %277
+    %248 = i32.load %280 align=4
+    i32.store %241, %248 align=4
+    %287 = ptr.add %6, %276
+    %288 = ptr.add %287, %277
+    %254 = i32.load %288 align=4
+    frame.leave %3
+    ret %254
+  case11:
+    %240 = i32.load8_s %9 offset=1 align=1
+    jump loop1(%240, %255, %404, %440)
+  case10:
+    %209 = i32.const -1
+    %210 = i32.add %255, %209, nsw=true
+    %436 = i32.const -4
+    %437 = ptr.add %404, %436
+    %215 = i32.load %437 align=4
+    br %215, else27(), then26()
+  then26:
+    %474 = i32.const -4
+    %475 = ptr.add %440, %474
+    %221 = i32.load %475 align=4
+    %222 = i32.const 0
+    %223 = i32.ne %221, %222
+    jump cond25(%223)
+  else27:
+    %438 = i32.const -4
+    %439 = ptr.add %404, %438
+    %227 = i32.load %439 align=4
+    %477 = ptr.add %440, %438
+    %231 = i32.load %477 align=4
+    %268 = frame.enter
+    %269 = stack.slot %268, size=4, align=4
+    br %227, as_float.join2.i16(), as_float.then1.i15()
+  as_float.then1.i15:
+    %270 = f32.convert_i32_s %231
+    frame.leave %268
+    jump else27.r16(%270)
+  as_float.join2.i16:
+    i32.store %269, %231 align=4
+    %271 = f32.load %269 align=4
+    frame.leave %268
+    jump else27.r16(%271)
+  else27.r16:
+    %267 = arg
+    %233 = f32.const 0
+    %234 = f32.ne %267, %233
+    jump cond25(%234)
+  cond25:
+    %211 = arg
+    br %211, then22(), else24()
+  else24:
+    %239 = i32.load8_s %9 offset=1 align=1
+    %408 = i32.const -4
+    %409 = ptr.add %404, %408
+    %445 = ptr.add %440, %408
+    jump loop1(%239, %210, %409, %445)
+  then22:
+    %237 = i32.const 1
+    %238 = i32.add %17, %237, nsw=true
+    %410 = i32.const -4
+    %411 = ptr.add %404, %410
+    %447 = ptr.add %440, %410
+    jump loop1(%238, %210, %411, %447)
+  case9:
+    %153 = i32.const -1
+    %154 = i32.add %255, %153, nsw=true
+    %294 = i32.const -4
+    %435 = ptr.add %404, %294
+    %479 = i32.const -8
+    %480 = ptr.add %404, %479
+    %160 = i32.load %480 align=4
+    %471 = ptr.add %440, %294
+    %481 = i32.const -8
+    %482 = ptr.add %440, %481
+    %166 = i32.load %482 align=4
+    %170 = i32.load %435 align=4
+    %174 = i32.load %471 align=4
+    br %160, else20(), and21()
+  and21:
+    br %170, else20(), then18()
+  then18:
+    %483 = i32.const -8
+    %484 = ptr.add %440, %483
+    %184 = i32.lt_s %166, %174
+    i32.store %484, %184 align=4
+    jump join19()
+  else20:
+    %485 = i32.const -8
+    %486 = ptr.add %440, %485
+    %195 = call slow_lt(%160, %166, %170, %174)
+    i32.store %486, %195 align=4
+    jump join19()
+  join19:
+    %328 = i32.const -4
+    %433 = ptr.add %404, %328
+    %487 = i32.const -8
+    %488 = ptr.add %404, %487
+    %202 = i32.const 0
+    i32.store %488, %202 align=4
+    %206 = i32.const 1
+    %207 = i32.add %17, %206, nsw=true
+    %449 = ptr.add %440, %328
+    jump loop1(%207, %154, %433, %449)
+  case8:
+    %84 = i32.const -1
+    %85 = i32.add %255, %84, nsw=true
+    %336 = i32.const -4
+    %427 = ptr.add %404, %336
+    %489 = i32.const -8
+    %490 = ptr.add %404, %489
+    %91 = i32.load %490 align=4
+    %463 = ptr.add %440, %336
+    %491 = i32.const -8
+    %492 = ptr.add %440, %491
+    %97 = i32.load %492 align=4
+    %101 = i32.load %427 align=4
+    %105 = i32.load %463 align=4
+    br %91, join14(), and15()
+  and15:
+    br %101, join14(), then13()
+  then13:
+    %110 = i64.extend_i32_s %97
+    %111 = i64.extend_i32_s %105
+    %112 = i64.add %110, %111, nsw=true
+    %113 = i32.wrap_i64 %112
+    %114 = i64.extend_i32_s %113
+    %115 = i64.eq %114, %112
+    br %115, then16(), join14()
+  then16:
+    %370 = i32.const -4
+    %429 = ptr.add %404, %370
+    %493 = i32.const -8
+    %494 = ptr.add %404, %493
+    %121 = i32.const 0
+    i32.store %494, %121 align=4
+    %465 = ptr.add %440, %370
+    %495 = i32.const -8
+    %496 = ptr.add %440, %495
+    i32.store %496, %113 align=4
+    %129 = i32.const 1
+    %130 = i32.add %17, %129, nsw=true
+    jump loop1(%130, %85, %429, %465)
+  join14:
+    %354 = i32.const -4
+    %467 = ptr.add %440, %354
+    %497 = i32.const -8
+    %498 = ptr.add %440, %497
+    %141 = call slow_add(%91, %97, %101, %105)
+    i32.store %498, %141 align=4
+    %431 = ptr.add %404, %354
+    %499 = i32.const -8
+    %500 = ptr.add %404, %499
+    %147 = global.addr slow_tag.16 @1032, size=4
+    %148 = i32.load %147 align=4
+    i32.store %500, %148 align=4
+    %150 = i32.const 1
+    %151 = i32.add %17, %150, nsw=true
+    jump loop1(%151, %85, %431, %467)
+  case7:
+    %62 = i32.const -1
+    %63 = i32.add %255, %62, nsw=true
+    %64 = i32.load8_s %9 offset=1 align=1
+    %65 = i32.const 2
+    %66 = i32.shl %64, %65
+    %67 = ptr.add %7, %66 inbounds
+    %424 = i32.const -4
+    %425 = ptr.add %404, %424
+    %71 = i32.load %425 align=4
+    i32.store %67, %71 align=4
+    %75 = ptr.add %8, %66 inbounds
+    %461 = ptr.add %440, %424
+    %79 = i32.load %461 align=4
+    i32.store %75, %79 align=4
+    %81 = i32.const 1
+    %82 = i32.add %17, %81, nsw=true
+    jump loop1(%82, %63, %425, %461)
+  case6:
+    %40 = i32.const 2
+    %43 = i32.load8_s %9 offset=1 align=1
+    %45 = i32.shl %43, %40
+    %46 = ptr.add %7, %45 inbounds
+    %47 = i32.load %46 align=4
+    i32.store %404, %47 align=4
+    %54 = ptr.add %8, %45 inbounds
+    %55 = i32.load %54 align=4
+    i32.store %440, %55 align=4
+    %56 = i32.const 1
+    %57 = i32.add %255, %56, nsw=true
+    %60 = i32.add %17, %56, nsw=true
+    %420 = i32.const 4
+    %421 = ptr.add %404, %420
+    %457 = ptr.add %440, %420
+    jump loop1(%60, %57, %421, %457)
+  case5:
+    %29 = i32.const 0
+    i32.store %404, %29 align=4
+    %33 = i32.load8_s %9 offset=1 align=1
+    i32.store %440, %33 align=4
+    %34 = i32.const 1
+    %35 = i32.add %255, %34, nsw=true
+    %38 = i32.add %17, %34, nsw=true
+    %422 = i32.const 4
+    %423 = ptr.add %404, %422
+    %459 = ptr.add %440, %422
+    jump loop1(%38, %35, %423, %459)
+}
+fn sum(%0) {
+  entry:
+    %4 = global.addr SUM.58 @1037, size=128
+    %5 = call run(%4, %0)
+    ret %5
+}

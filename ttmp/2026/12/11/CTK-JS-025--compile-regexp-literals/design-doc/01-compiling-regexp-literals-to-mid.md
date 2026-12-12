@@ -62,8 +62,8 @@ scripts/02-count.cjs wraps the original Node exec for one driver iteration at th
 
 |Source in the manifest packages|Observed operations|Decision|
 |---|---|---|
-|semver 6.3.1 semver.js:814,960,1006,1014,1105,1145,1204|The literal /\s+/ is split with a sticky copy 679,380 times.|Compile a greedy whitespace run and accept y.|
-|semver.js:399,648|/^[0-9]+$/ runs 96,654 times.|Compile both anchors and ranges.|
+|semver 6.3.1 semver.js:814,960,1006,1014,1105,1145,1204|The literal `/\s+/` is split with a sticky copy 679,380 times.|Compile a greedy whitespace run and accept y.|
+|semver.js:399,648|`/^[0-9]+$/` runs 96,654 times.|Compile both anchors and ranges.|
 |semver.js safeRe construction around lines 204–289|The remaining 165,461 calls include bounded repeats, alternation, optional groups, global replacement and captures.|Keep the word interpreter for generated version grammars.|
 |picomatch 4.0.4 lib/parse.js:1110 and lib/constants.js:98–102|55 tests use an anchored escaped parenthesis followed by a negated class, 39 use an anchored negated punctuation run and three use a punctuation class.|Support an escaped punctuation prefix, negation and escaped class members.|
 |Other picomatch literals|20 use a grouped alternative, 14 use lazy dot with two captures, one repeats a closing parenthesis.|Delegate alternatives and lazy captures.|

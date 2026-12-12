@@ -19,7 +19,7 @@ const DIR = join(dirname(fileURLToPath(import.meta.url)), 'specialize');
 
 /** a test program around one of the toys: main prints `sum(n)` (and the result's tag) for each n */
 function program(toy: string, ns: number[], tagged: boolean): { path: string; text: string } {
-  const show = tagged ? 'print_int(sum(n)); putchar(ret_tag ? \'f\' : \'i\');' : 'print_int(sum(n));';
+  const show = tagged ? 'print_int(sum(n)); putchar(ret_tag ? \'f\' : \'i\');' : 'print_int(sum(n)); putchar(\' \'); print_int(negsum(n));';
   const text = `#include "${toy}"
 void print_int(int);
 int putchar(int);
@@ -37,7 +37,7 @@ interface Built {
   report: SpecializeReport | undefined;
   sum: string;
   facts: { folded: AnyValue; from: AnyValue[] }[];
-  copies?: ReturnType<typeof checkCopies>;
+  copies?: ReturnType<typeof checkCopies>[];
   factCheck?: ReturnType<typeof checkFacts>;
 }
 
@@ -57,7 +57,7 @@ function build(toy: string, ns: number[], tagged: boolean, opts: CompileOptions 
           const add = (s.caller.values('i32.add') as AnyValue[]).find(v => s.owner.has(v.block as never));
           add!.replaceWith(bb => (bb as any)['i32.sub'](add!.args[0], add!.args[1]));
         }
-        b.copies = checkCopies(ir as never, s, wasm, { random: 64 });
+        (b.copies ??= []).push(checkCopies(ir as never, s, wasm, { random: 64 }));
         b.factCheck = checkFacts(s.refines, { random: 1024 });
       }
     },
@@ -73,9 +73,11 @@ test('the toy: specialized, the explainer\'s SSA, the interpreter\'s outputs, ev
   const plain = build('toy.c', NS, false, { specialize: false });
   const spec = build('toy.c', NS, false);
   assert.equal(spec.out, plain.out);
-  assert.equal(spec.out, NS.map(n => `${n > 0 ? (n * (n - 1)) / 2 : 0}\n`).join(''));
+  assert.equal(spec.out, NS.map(n => `${n > 0 ? (n * (n - 1)) / 2 : 0} ${n > 0 ? -(n * (n - 1)) / 2 : 0}\n`).join(''));
   assert.deepEqual(spec.report!.refused, []);
-  assert.equal(spec.report!.specialized.length, 1);
+  // sum and negsum; negsum's NEG passes the stack's address to the runtime, so the stack is written out for that call
+  assert.equal(spec.report!.specialized.length, 2);
+  assert.deepEqual(spec.report!.specialized.map(s => s.materialized), [0, 1]);
   // -fno-specialize: the call stays, the markers are gone
   assert.match(plain.sum, /call run/);
   assert.equal(plain.report!.specialized.length, 0);
@@ -86,15 +88,15 @@ test('the toy: specialized, the explainer\'s SSA, the interpreter\'s outputs, ev
   for (const k of ['i32.load', 'i32.store', 'call', 'switch', 'memory.copy']) assert.ok(!spec.sum.includes(k), `${k} in\n${spec.sum}`);
   assert.equal(spec.sum.split('\n').filter(l => / = arg$/.test(l)).length, 2, spec.sum);
   // every copy agrees with the interpreter
-  assert.equal(spec.copies!.copies, 19);
-  assert.deepEqual(spec.copies!.failures, []);
+  assert.deepEqual(spec.copies!.map(c => c.copies), [19, 20]);
+  assert.deepEqual(spec.copies!.flatMap(c => c.failures), []);
   assert.deepEqual(spec.factCheck!.failures, []);
 });
 
 test('the per-copy check names a wrong copy', () => {
   const bad = build('toy.c', [3], false, { mutate: true, optimize: false });
-  assert.ok(bad.copies!.failures.length >= 1);
-  assert.match(bad.copies!.failures[0]!, /^key \d+ \(node \d+\): /);
+  assert.ok(bad.copies![0]!.failures.length >= 1);
+  assert.match(bad.copies![0]!.failures[0]!, /^key \d+ \(node \d+\): /);
 });
 
 test('the tagged toy: the loop counter keeps no tag test and no overflow test; each fact used is validated', () => {
@@ -103,7 +105,7 @@ test('the tagged toy: the loop counter keeps no tag test and no overflow test; e
   assert.equal(spec.out, plain.out);
   assert.equal(spec.out, NS.map(n => `${n > 0 ? (n * (n - 1)) / 2 : 0}i\n`).join(''));
   assert.deepEqual(spec.report!.refused, []);
-  assert.deepEqual(spec.copies!.failures, []);
+  assert.deepEqual(spec.copies![0]!.failures, []);
   // the facts: refines on the loop's i < n edge, each validated against its condition
   const s = spec.report!.specialized[0]!;
   assert.ok(s.refines.length >= 2);

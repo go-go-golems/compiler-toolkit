@@ -216,3 +216,48 @@ per-copy and fact checks (2–6 s each), plus the native script. The mistake: th
 `test/specialize.test.ts` ran `sum(65535)` and `sum(100000)` through the *unspecialized* build on mid's interpreter,
 i.e. the toy interpreter interpreted by mid's interpreter, and did not finish in 2 minutes. The test now uses n ≤ 100;
 large n are the native script's (ticket `scripts/`). No gate request yet; one narrowed native checkpoint at the end.
+
+## 2026-12-12 01:00 — Tests, docs, and the first checkpoint (cancelled)
+
+`apps/c/test/specialize.test.ts` (3 tests: the toy's shape, outputs and copies; a mutated copy is named; the tagged
+toy's facts) and `packages/mid/test/values.test.ts` (5 tests) pass with `TK_CHECKS` off and on. Two failures on the
+way: the toy test asserted two loop parameters and found three, because the `n` refine flowed back to the loop
+header as a different value from `n` (fixed in `removeRedundantParams`: a parameter that is a value on some edges and
+a refine of it on others is the value; first version replaced a parameter all of whose edges passed the same refine
+by the unrefined value and lost the fact, so the unrefined form is tried only when the exact one fails). And the
+mutation test hung: the mutated `sum` (an add turned into a subtraction) never ends on the interpreter; it is now
+checked, not run.
+
+`npm run gate -- plan checkpoint --base 8be63b2`: 37 demands (packages/mid reaches every compiler and apps/js), about
+20 min on idle hosts, native only. Submitted as r4332 (`submitted r4332: checkpoint ctk-045/specialize: 4013 items,
+expected about 2 h (measured times)`), then cancelled (`npm run gate -- cancel r4332`) when the coordinator relayed
+CTK-JS-020's requirements, since R0/R5/R11 change packages/mid again and the one checkpoint should be on the final
+tree.
+
+## 2026-12-12 01:20 — CTK-JS-020's R0, R5, R11 in the toy
+
+The coordinator: CTK-JS-020's guide §5.7 lists R0–R11; R0 (helpers inlined before specialization), R5
+(materialization at calls) and R11 (prologue loops with constant trip counts) block its phase B; build them into the
+toy if cheap, record the rest, add a way to name the argument to specialize on.
+
+- R0: `specializeMid` runs `inlineCalls` with a new `InlineOptions.callers` (only the interpreters get calls inlined).
+- R11: no split limit before the first marker.
+- R5: `Spec.callWithRegions`: frame slot per call, entries stored, call, entries loaded back. The privacy analysis
+  accepts call arguments.
+- `SpecializeOptions.on`: the parameters to specialize on, per interpreter.
+
+The toy gained all three: `arg_of(&in)` (a helper taking a region's address: inlined), `neg_at(&stack[sp-1])` for a new
+`NEG` opcode and a `negsum` program (materialized), and a prologue loop clearing the stack (unrolled). `sum`'s output
+is unchanged. The per-copy check failed on negsum's NEG copy: `calls differ: call 1(65536) vs call 1(66768)`, the two
+runs passing different addresses for the stack (the interpreter's region, the copy's frame slot). The check now records
+512 bytes around each argument that may be an address and accepts a region's address when the region's bytes at the
+call are the same; it also moved its regions to a page after the program's memory, away from the shadow stack. All
+copies pass (toy: 19 and 20; tagged: 42). Native: same outputs, `negsum(1000) = -499500`; counts unchanged (toy 4.0
+against 213.0 per iteration).
+
+R0–R11 are in design-doc/01 §9.6: R0, R5, R11 met; R6, R7, R8 will be met (R6 is the next blocker: a store of
+`sp` into `sf`); R4 met but untested; R9, R10 met.
+
+Testing assessment at the end: the local targeted runs (one test file, 20 s; the two check drivers, 2–6 s each) found
+every problem, including two the check itself raised (non-zero inputs, region addresses at calls). One gate request
+was submitted and cancelled; the one checkpoint goes on the final tree.

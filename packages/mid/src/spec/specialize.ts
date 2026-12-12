@@ -28,6 +28,7 @@ import { LOADS, STORES, accessBytes } from '../opcodes.ts';
 import { POISON } from '../facts.ts';
 import { VALUE_FACTS } from '../values.ts';
 import { makeConst } from '../opt/util.ts';
+import { inlineCalls } from '../opt/inline.ts';
 
 type V = AnyValue;
 type B = Block<any>;
@@ -46,6 +47,16 @@ export interface SpecializeOptions {
   split?: number;
   /** why a call was left alone */
   log?: (message: string) => void;
+  /**
+   * the parameters to specialize on, by interpreter name (indices); the others are dynamic even where a call passes a
+   * constant. Default: every constant argument. A call that passes none of the named ones as a constant is skipped.
+   */
+  on?: Readonly<Record<string, readonly number[]>>;
+  /**
+   * inline small and always_inline callees into each interpreter first (opt/inline.ts, limited to the interpreters as
+   * callers), so that its helpers (`get_u16`, `JS_DupValue`) are code the pass sees through, not calls. Default true.
+   */
+  inline?: boolean;
 }
 
 /** an abstract value */
@@ -98,6 +109,8 @@ export interface Specialization {
   regions: { size: number; slot?: V }[];
   /** the slots of a node's block's state in order (its live-in values, then its parameters) */
   order: (block: B) => V[];
+  /** how many calls took a private region's address, so that the region was written to memory around them */
+  materialized: number;
 }
 
 export interface SpecializeReport {
@@ -208,8 +221,8 @@ function liveness(fn: F): Map<B, V[]> {
   return new Map([...live].map(([b, s]) => [b, [...s].sort((x, y) => (x.id ?? 0) - (y.id ?? 0))]));
 }
 
-/** the frame slots that stay abstract: those whose address reaches only accesses, bulk ops, markers, block parameters
- * and ptr.add; and those `spec.private` names */
+/** the frame slots that stay abstract: those whose address reaches only accesses, bulk ops, markers, call arguments,
+ * block parameters and ptr.add; and those `spec.private` names */
 function privateSlots(fn: F): Set<V> {
   const out = new Set<V>();
   for (const s of fn.values('stack.slot') as V[]) {
@@ -226,6 +239,8 @@ function privateSlots(fn: F): Set<V> {
         else if (u.kind === 'memory.copy' && u.args[2] !== p) continue;
         else if (u.kind === 'memory.fill' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p) continue;
         else if (MARKERS.has(u.kind)) continue;
+        // an argument of a call: the region is written to memory around that call (Spec.callWithRegions)
+        else if ((u.kind === 'call' || u.kind === 'call_indirect') && (u.kind === 'call' || u.args[u.args.length - 1] !== p)) continue;
         else if (u.op.terminator && u.edges && !(u.own as V[]).includes(p)) {
           // a block parameter that receives it
           for (const e of u.edges as { block: B; args: V[] }[]) e.args.forEach((a, i) => a === p && work.push((e.block.params as V[])[i]!));
@@ -369,6 +384,7 @@ class Spec {
     this.table = new Map();
     this.out = new Map();
     this.keyPreds = new Map();
+    this.materialized = 0;
     for (const b of callee.blocks as B[])
       for (const v of b.values() as V[]) if (v.kind === 'spec.key' && isMarkerBlock(b) !== v) refuse(`a spec.key marker that does not start its block (${b.name})`);
   }
@@ -409,7 +425,9 @@ class Spec {
       const sh = shapeOf(s, order);
       const hit = t.splits.find(n => shapeOf(n.state, order) === sh);
       if (hit) return hit;
-      if (t.splits.length < this.split) {
+      // before the first marker (the interpreter's prologue) there is no key to bound the copies: its loops with
+      // constant trip counts unroll completely, within maxCopies
+      if (t.splits.length < (ctx || marker ? this.split : Infinity)) {
         const n = this.make(to, key, ctx, this.fresh(s, order));
         t.splits.push(n);
         return n;
@@ -630,6 +648,8 @@ class Spec {
       this.bulk(v, args, s, e);
       return null;
     }
+    // a call that takes a region's address: the region in memory for the call (§3.7)
+    if ((k === 'call' || k === 'call_indirect') && args.some(a => a.k === 'ptr')) return this.callWithRegions(v, args, s, e);
     // everything else: computed when its operands are constants and it is pure, else emitted
     for (const a of args) if (a.k === 'ptr' || a.k === 'frame') return refuse(`the address of a private region reaches ${k} (${v.ref})`);
     if (k === 'select' && args[2].k === 'const') return (args[2].c as number) !== 0 ? args[0] : args[1];
@@ -651,6 +671,56 @@ class Spec {
     }
     return this.emit(v, args, e);
   }
+
+  /**
+   * A call that takes the address of private regions (a runtime function reading the operand stack through `sp`): each
+   * region is written to a frame slot of its own made for the call, the call gets the slots' addresses, and afterwards
+   * every entry the state knew is read back as a new dynamic value (the callee may have written any of them).
+   */
+  callWithRegions(v: V, args: Abs[], s: State, e: Emit): Abs {
+    const regions = [...new Set(args.filter(a => a.k === 'ptr').map(a => (a as { r: number }).r))];
+    for (const r of regions)
+      for (const en of s.mem.get(r) ?? []) if (en.val && en.val.k !== 'dyn') refuse(`region ${r} holds an address and is passed to ${v.kind} (${v.ref})`);
+    if (e.b) this.materialized++;
+    const kindOf = (t: string, w: number, store: boolean): string => {
+      const base = t === 'ptr' ? 'i32' : t;
+      if (w === 8 || base === 'f32' || base === 'f64' || (w === 4 && base === 'i32')) return `${base}.${store ? 'store' : 'load'}`;
+      return store ? `${base}.store${8 * w}` : `${base}.load${8 * w}_u`;
+    };
+    const b = e.b;
+    const fp = b ? (b as any)['frame.enter']() : null;
+    const slot = new Map<number, V>();
+    if (b)
+      for (const r of regions) {
+        const p: V = (b as any)['stack.slot'](fp, { size: this.regionSize.get(r)!, align: 8 });
+        slot.set(r, p);
+        for (const en of s.mem.get(r) ?? []) {
+          const t = en.bytes ? typeOfWidth(en.w) : en.t!;
+          const x = en.bytes ? this.mat({ k: 'const', t, c: bytesConst(t, en.bytes) }, b) : ((en.val as { x: unknown }).x as V);
+          (b as any)[kindOf(t, en.w, true)](p, t === 'ptr' ? b['ptr.toint'](x) : x, { offset: en.off, align: 0 });
+        }
+      }
+    let r: Abs;
+    if (b) {
+      const xs = args.map((a, i) => (a.k === 'ptr' ? b['ptr.add'](slot.get(a.r)!, b['i32.const'](a.off)) : this.mat(a, b, (v.args[i] as V).type as string)));
+      const at = attrsOfV(v);
+      const c: V = (b as any)[v.kind](...xs, at);
+      r = { k: 'dyn', t: (c?.type as string) ?? 'none', x: c };
+    } else r = { k: 'dyn', t: (v.type as string) ?? 'none', x: {} };
+    // read back what the callee may have changed
+    for (const rg of regions) {
+      const es = (s.mem.get(rg) ?? []).map(en => {
+        const t = en.bytes ? typeOfWidth(en.w) : en.t!;
+        const x = b ? (b as any)[kindOf(t, en.w, false)](slot.get(rg)!, { offset: en.off, align: 0 }) : {};
+        const y = b && t === 'ptr' ? b['ptr.fromint'](x) : x;
+        return { off: en.off, w: en.w, val: { k: 'dyn', t, x: y } as Abs, t };
+      });
+      s.mem.set(rg, es);
+    }
+    if (b) (b as any)['frame.leave'](fp);
+    return r;
+  }
+  declare materialized: number;
 
   load(v: V, p: Abs, s: State, e: Emit): Abs {
     const w = accessBytes(v.kind);
@@ -1081,6 +1151,7 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     owner,
     regions: [...sp.regionSize].sort((a, b) => a[0] - b[0]).map(([r, size]) => ({ size, slot: [...sp.regionOf].find(([, x]) => x === r)?.[0] })),
     order: b => sp.order(b),
+    materialized: sp.materialized,
   };
 }
 
@@ -1111,6 +1182,7 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
   const fns = ir.fns as unknown as F[];
   const interps = new Set(fns.filter(f => (f.values('spec.key') as V[]).length));
   if (opts.enabled !== false && interps.size) {
+    if (opts.inline !== false) inlineCalls(ir as never, { selfLevels: 0, callers: f => interps.has(f as F) });
     const byIndex = new Map(fns.map(f => [f.meta.index as number, f]));
     const image = new Image(opts.data ?? []);
     for (const caller of fns) {
@@ -1118,7 +1190,8 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
       for (const call of [...(caller.values('call') as V[])]) {
         const callee = byIndex.get(call.attrs.func as number);
         if (!callee || !interps.has(callee)) continue;
-        const args = (call.args as V[]).map(argAbs);
+        const on = opts.on?.[callee.name];
+        const args = (call.args as V[]).map((a, i) => (on && !on.includes(i) ? ({ k: 'dyn', t: a.type as string, x: a } as Abs) : argAbs(a)));
         if (!args.some(a => a.k === 'const')) continue;
         try {
           report.specialized.push(specializeCall(call, callee, args, image, opts));

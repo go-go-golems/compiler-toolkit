@@ -62,8 +62,19 @@ function randomOf(t: string, r: () => number): unknown {
 }
 
 /** a concrete memory and runtime for one run: the module's data and globals, calls through the module */
-function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: any }, wasm: WasmModule, log: string[]): MidRuntime & { buf: Uint8Array } {
-  const pages = Math.max(2, Number(wasm.mems[0]?.limits?.min ?? 2));
+/** a call a run made: the function, its arguments, and the 512 bytes around each argument that may be an address */
+interface Call {
+  f: number;
+  args: unknown[];
+  around: (Uint8Array | null)[];
+}
+const AROUND = 256;
+
+/** the program's memory size, in pages; the regions of the check live in the page after it */
+const memPages = (wasm: WasmModule): number => Math.max(2, Number(wasm.mems[0]?.limits?.min ?? 2));
+
+function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: any }, wasm: WasmModule, log: Call[]): MidRuntime & { buf: Uint8Array } {
+  const pages = memPages(wasm) + 1;
   const u8 = new Uint8Array(pages * 65536);
   for (const d of wasm.datas) if (d.mode === 'active' && d.offset?.[0]?.op === 'i32.const') u8.set(d.bytes, (d.offset[0].value as number) >>> 0);
   const dv = new DataView(u8.buffer);
@@ -88,7 +99,7 @@ function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta:
     tables: [],
     funcs: [],
     call: (f: number, args: unknown[]) => {
-      log.push(`call ${f}(${args.map(String).join(', ')})`);
+      log.push({ f, args: [...args], around: args.map(a => (typeof a === 'number' && a >>> 0 >= AROUND && (a >>> 0) + AROUND <= u8.length ? u8.slice((a >>> 0) - AROUND, (a >>> 0) + AROUND) : null)) });
       const name = mod.meta.fnNames[f];
       if (f < (mod.meta.imports ?? 0) || !name) throw new Error(`a call of import ${f} in a copy check`);
       return mod.run(name, args, ctx) as unknown[];
@@ -181,7 +192,7 @@ export function checkCopies(mod: { run(n: string, a: unknown[], c: unknown): unk
   const maxProduct = opts.maxProduct ?? 4096;
   const r = rng(opts.seed ?? 0x45);
   // region r lives at REGION + r * 4096 in the scratch memory, above the program's data
-  const base = (rg: number) => 0x10000 + rg * 4096;
+  const base = (rg: number) => memPages(wasm) * 65536 + rg * 4096;
   const markerBlocks = new Set(sp.nodes.filter(n => n.ctx === n).map(n => n.block));
   for (const n of sp.nodes) {
     if (n.ctx !== n) continue;
@@ -237,8 +248,8 @@ function nonZero(n: SpecNode, sp: Specialization): boolean[] {
 }
 
 function checkOne(mod: any, sp: Specialization, n: SpecNode, input: unknown[], wasm: WasmModule, base: (r: number) => number, markers: Set<B>): string | null {
-  const logI: string[] = [],
-    logS: string[] = [];
+  const logI: Call[] = [],
+    logS: Call[] = [];
   const ci = runtime(mod, wasm, logI),
     cs = runtime(mod, wasm, logS);
   // the concrete entry state
@@ -285,7 +296,8 @@ function checkOne(mod: any, sp: Specialization, n: SpecNode, input: unknown[], w
   // compare; where the interpreter's run is undefined (a UBError: C's signed overflow, say), any copy is right
   if ('trap' in oi && oi.trap.startsWith('UBError')) return null;
   if ('trap' in oi || 'trap' in os) return 'trap' in oi && 'trap' in os && oi.trap === os.trap ? null : `traps differ: interpreter ${'trap' in oi ? oi.trap : 'none'}, copy ${'trap' in os ? os.trap : 'none'}`;
-  if (logI.join(';') !== logS.join(';')) return `calls differ: ${logI.join('; ')} vs ${logS.join('; ')}`;
+  const calls = sameCalls(logI, logS, sp, base);
+  if (calls) return calls;
   for (let g = 0; g < ci.globals.length; g++) if (!same(ci.globals[g]!.value, cs.globals[g]!.value) && g !== mod.meta.stackPointer) return `global ${g} differs: ${show(ci.globals[g]!.value)} vs ${show(cs.globals[g]!.value)}`;
   if ('ret' in oi) {
     if (!('block' in os) || os.block !== sp.after) return 'the interpreter returns, the copy does not';
@@ -322,6 +334,36 @@ function checkOne(mod: any, sp: Specialization, n: SpecNode, input: unknown[], w
         if (e.w < 4 && typeof got === 'number') got = got & ((1 << (8 * e.w)) - 1);
       }
       if (!same(want, got)) return `at ${t.block.name} (key ${String(t.key)}), region ${rg} offset ${e.off}: interpreter ${show(want)}, copy ${show(got)}`;
+    }
+  return null;
+}
+
+/**
+ * whether two runs made the same calls: the same functions, arguments equal, except that an address into one of the
+ * interpreter's regions matches any address in the copy (where the region was written to a frame slot for the call)
+ * whose bytes around it, over the region, are the same. A message if not.
+ */
+function sameCalls(a: Call[], b: Call[], sp: Specialization, base: (r: number) => number): string | null {
+  const show = (c: Call[]) => c.map(x => `${x.f}(${x.args.map(String).join(', ')})`).join('; ');
+  if (a.length !== b.length || a.some((c, i) => c.f !== b[i]!.f || c.args.length !== b[i]!.args.length)) return `calls differ: ${show(a)} vs ${show(b)}`;
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < a[i]!.args.length; j++) {
+      const x = a[i]!.args[j],
+        y = b[i]!.args[j];
+      if (x === y) continue;
+      const r = typeof x === 'number' ? sp.regions.findIndex((g, k) => x >>> 0 >= base(k) && x >>> 0 < base(k) + g.size) : -1;
+      const ax = a[i]!.around[j],
+        ay = b[i]!.around[j];
+      if (r >= 0 && ax && ay) {
+        const off = (x as number) - base(r);
+        const lo = Math.max(0, AROUND - off),
+          hi = Math.min(2 * AROUND, AROUND - off + sp.regions[r]!.size);
+        let ok = true;
+        for (let k = lo; k < hi && ok; k++) ok = ax[k] === ay[k];
+        if (ok) continue;
+        return `call ${i} (${a[i]!.f}): region ${r}'s bytes differ at the call`;
+      }
+      return `calls differ: ${show(a)} vs ${show(b)}`;
     }
   return null;
 }

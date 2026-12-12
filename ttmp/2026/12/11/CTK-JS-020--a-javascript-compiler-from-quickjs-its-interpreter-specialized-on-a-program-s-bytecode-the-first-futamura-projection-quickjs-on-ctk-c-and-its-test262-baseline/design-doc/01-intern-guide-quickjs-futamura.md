@@ -9,12 +9,24 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/c/realworld/quickjs/manifest.json
+      Note: QuickJS's pin and wasm32 build for ctk-c, chapter 2.1 and 3.2
+    - Path: repo://apps/c/src/index.ts
+      Note: ctk-c's compileProgram, where specializeMid would be called, chapter 3
+    - Path: repo://apps/wasm/src/run/native.ts
+      Note: native build and the WASI host, chapter 3.3
+    - Path: repo://packages/mid/src/opt/pipeline.ts
+      Note: optimizeMid, the pass runs before it, chapter 4.2
+    - Path: repo://ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/gate/45-qjs.ts
+      Note: the ticket's gate setup, chapter 10.4
+    - Path: repo://ttmp/2026/12/11/CTK-JS-020--a-javascript-compiler-from-quickjs-its-interpreter-specialized-on-a-program-s-bytecode-the-first-futamura-projection-quickjs-on-ctk-c-and-its-test262-baseline/various/02-gate-config-and-plan.txt
+      Note: the real gate config and plan output quoted in chapter 10.4
 ExternalSources: []
-Summary: "From the ground up: QuickJS's values, bytecode and interpreter; ctk-c and mid; CTK-045's specialization pass and what this ticket needs from it; how QuickJS is annotated, how a function's bytecode finds its compiled code and falls back; folding what exists at build time; the app apps/qjs; the gate setup, written up front; the phases A-D with acceptance checks; risks and decisions."
+Summary: 'From the ground up: QuickJS''s values, bytecode and interpreter; ctk-c and mid; CTK-045''s specialization pass and what this ticket needs from it; how QuickJS is annotated, how a function''s bytecode finds its compiled code and falls back; folding what exists at build time; the app apps/qjs; the gate setup, written up front; the phases A-D with acceptance checks; risks and decisions.'
 LastUpdated: 2026-12-11T23:00:00-05:00
-WhatFor: "The build agent's and a new reader's single explanation of CTK-JS-020: what to build, on what, in which order, and how little to test."
-WhenToUse: "Before writing any of apps/qjs, the QuickJS annotation patch, or this ticket's gate script; when CTK-045's contract changes."
+WhatFor: 'The build agent''s and a new reader''s single explanation of CTK-JS-020: what to build, on what, in which order, and how little to test.'
+WhenToUse: Before writing any of apps/qjs, the QuickJS annotation patch, or this ticket's gate script; when CTK-045's contract changes.
 ---
 
 # Intern guide: a JavaScript compiler from QuickJS and the first Futamura projection
@@ -38,6 +50,12 @@ Three kinds of statement appear, and the text keeps them apart:
   exist yet. CTK-045's pass is itself being written while this guide is; where this guide depends on it, it cites
   CTK-045's design document (`ttmp/2026/12/11/CTK-045--…/design-doc/01-specializing-an-interpreter-in-mid.md` on branch
   `ctk-045/specialize`, commit 9ebb5ab) and lists what this ticket needs from it (§5.7).
+
+Three words of this repository's process recur. A *ticket* is a folder under `ttmp/` with its design documents, its
+diaries and its scripts; this guide is in CTK-JS-020's. A *worktree* is a git checkout of its own per piece of work
+(`compiler-toolkit-wt/js-020` for this one). *The gate* is the repository's shared test scheduler: an agent asks it for
+an event (`test`, `checkpoint`) and it runs the suites the change needs on the test machines; chapter 10 explains the
+part this work uses.
 
 The chapters build on each other. Chapter 1 gives the whole picture. Chapters 2 to 4 teach the three existing systems
 (QuickJS, ctk-c, mid). Chapter 5 teaches the specialization pass. Chapters 6 to 8 are this ticket's design: how
@@ -100,6 +118,13 @@ interpreter with its dispatch removed.
  run time: each function QuickJS creates is matched with an image by content; a match runs the
  compiled stub, anything else runs QuickJS's interpreter                                             §7
 ```
+
+Three names in the diagram belong to this design. An **image** is the part of one JavaScript function that is fixed
+at build time (its bytecode bytes and the sizes the interpreter needs), written out as static C data. A **stub** is a
+small generated C function per JavaScript function that calls the interpreter with that function's image; the
+specializer replaces exactly that call, so the stub becomes the compiled function. **Binding** is the run-time step
+that attaches a stub to the `JSFunctionBytecode` QuickJS creates for the same function. Chapters 6 and 7 define all
+three.
 
 ### 1.4 Where we start, measured on the laptop
 
@@ -389,6 +414,9 @@ CASE(OP_get_loc): {
 }
 BREAK;
 ```
+
+`sum`'s bytecode uses `get_loc_check` (`quickjs.c:18730`) instead: the same handler plus a test that throws a
+`ReferenceError` when the local still holds `JS_TAG_UNINITIALIZED` (a `let` read before its declaration ran).
 
 `OP_if_false` (`quickjs.c:18885–18905`) tests the top of the stack, with a fast path for the tags whose payload is the
 truth value, and polls for interrupts on every branch:
@@ -983,11 +1011,11 @@ needs, where CTK-045's design stands on it, and whether it blocks a phase of thi
 
 | # | need (QuickJS) | CTK-045 (design doc §) | blocks |
 |---|---|---|---|
+| R0 | **the interpreter's helpers inlined before or during specialization**: `get_u16`, `get_u32` (`cutils.h:179, 194`), `set_value` (`quickjs.c:2664`), `JS_DupValue`, `JS_FreeValue`, `JS_NewInt32` are `static inline`, and are still calls in mid when `specializeMid` runs before `optimizeMid`. A call is emitted as a call (§3.6), so `idx = get_u16(pc)` would be `dyn` and `var_buf[idx]` an unknown address | not covered: the toy has no helpers | **B** |
 | R1 | the three intrinsics and `<ctk/specialize.h>`, empty under other compilers | §0.1, spike | A uses its own empty macros; B needs it |
 | R2 | specialization at a call site whose argument is the `global.addr` of a constant image (§6.1) | §0.2, spike | B |
 | R3 | `spec.const` over a static struct: loads at constant offsets fold to the data's bytes, including loads through a constant pointer read from that data | §3.1, spike | B |
 | R4 | `spec.private` over memory from `alloca` (QuickJS's `local_buf`) | §0.1 names exactly this case | B |
-| R0 | **the interpreter's helpers inlined before or during specialization**: `get_u16`, `get_u32` (`cutils.h:179, 194`), `set_value` (`quickjs.c:2664`), `JS_DupValue`, `JS_FreeValue`, `JS_NewInt32` are `static inline`, and are still calls in mid when `specializeMid` runs before `optimizeMid`. A call is emitted as a call (§3.6), so `idx = get_u16(pc)` would be `dyn` and `var_buf[idx]` an unknown address | not covered: the toy has no helpers | **B** |
 | R5 | materialization of a region at a call that takes its address (`js_add_slow(ctx, sp)`, `OP_call`'s `call_argv`, `set_value(&var_buf[idx])`), and reloading after it | §3.6 full design; the spike stops | **B** |
 | R6 | a store of a private region's address into memory (`sf->var_buf = var_buf`, `sf->arg_buf`): the store must write the region's real address while its contents stay abstract | §0.1 says the address may escape; how the store is emitted is not stated | B (to confirm) |
 | R7 | tag facts on NaN-boxed `i64`s (`bits` on the high half), so that a tag tested in one handler is known in the next | §0.3, design only | B's speed, not its correctness |
@@ -1016,9 +1044,14 @@ time.
 
 ```c
 /* apps/qjs/c/ctk-qjs.h (Proposal) */
+typedef JSValue (*CtkCallFn)(JSContext *ctx, JSValueConst func_obj, JSValueConst this_obj,
+                             JSValueConst new_target, int argc, JSValue *argv, int flags);   /* JS_CallInternal's shape */
+
 typedef struct CtkCatch {          /* per instruction: where an exception raised there goes (§6.5) */
-    int16_t depth;                 /* stack depth of the innermost catch marker, or -1: none */
-    uint32_t handler;              /* the handler's offset in the bytecode (0: a for-of iterator to close) */
+    int16_t depth;                 /* stack depth of the innermost marker (OP_catch or for-of), or -1: none */
+    uint32_t handler;              /* the handler's offset in the bytecode; 0: a for-of iterator to close */
+    int32_t outer;                 /* for a for-of marker: the instruction offset whose entry names the next
+                                      marker out (the search goes on after closing the iterator), or -1 */
 } CtkCatch;
 
 typedef struct CtkImage {
@@ -1035,7 +1068,7 @@ typedef struct CtkImage {
 The build writes one image per function, as C:
 
 ```c
-static const uint8_t qjs_code_3[41] = { 0x5d, 0x00, 0x00, 0xb5, 0xc1, ... };   /* sum's bytecode */
+static const uint8_t qjs_code_3[41] = { /* the 41 bytes of sum's relocated bytecode (§2.4.2) */ };
 static const CtkCatch qjs_catch_3[41] = { ... };
 static JSValue qjs_stub_3(JSContext *, JSValueConst, JSValueConst, JSValueConst, int, JSValue *, int);
 static const CtkImage qjs_img_3 = { qjs_code_3, 41, 1, 2, 2, 0, 0, 0, qjs_catch_3, NULL, qjs_stub_3 };
@@ -1050,7 +1083,8 @@ final program initializes it (§2.8). The build gets them by running the program
 initialization, same read, then a walk of every function (the top level and, recursively, the `JSFunctionBytecode`s in
 each constant pool) that prints its bytes and header fields. The per-instruction tables are computed in TypeScript
 from the bytes (§9.1, `bytecode.ts`): a replica of `compute_stack_size`'s walk (`quickjs.c:35636–35835`) that records,
-per instruction, the stack depth and the innermost catch position (an `OP_catch` or `OP_for_of_start`), and checks its
+per instruction, the stack depth and the innermost catch position (an `OP_catch` or `OP_for_of_start`, with the chain
+of outer markers for the for-of case), and checks its
 maximum depth against the dumped `stack_size`.
 
 ### 6.2 One more parameter: `js_call_bytecode`
@@ -1102,7 +1136,10 @@ static JSValue js_call_bytecode(JSContext *caller_ctx, JSValueConst func_obj, JS
 Under specialization `img` is the constant `&qjs_img_3`, so `if (!img && …)` folds away, every `img->…` read folds to
 the image's bytes, `alloca_size` is a constant, `pc` starts as the constant `qjs_code_3`, and the marker sees a constant
 key at every turn of the loop. In a normal call `img` is `NULL` and the interpreter runs as before. A generator or async
-function never gets a stub (§2.7), so the generator path at the top of the prologue is not specialized.
+function never gets a stub (§2.7), so the generator path at the top of the prologue is not specialized. One detail of
+CTK-045's trigger: the wrapper's call passes `NULL`, a constant, so `specializeMid` will try it, find a key that is not
+constant, report it and leave it alone. Ask CTK-045 for a way to name the argument to specialize on (or to skip
+callers by name) if that report is noise.
 
 Three details of the prologue:
 
@@ -1143,9 +1180,12 @@ In the `img` path the patch replaces the search of §2.5.5 by a lookup in the im
         const CtkCatch *c = &img->catch_tab[op_pc - code_base];   /* a constant under specialization */
         while (sp > stack_buf + c->depth + 1)                      /* a constant number of slots */
             JS_FreeValue(ctx, *--sp);
+        while (c->depth >= 0 && c->handler == 0) {                 /* for-of markers: close, search on */
+            ... free down to the marker, close the iterator as the original does (quickjs.c:20559–20563) ...
+            c = c->outer >= 0 ? &img->catch_tab[c->outer] : &NO_CATCH;  /* a constant chain */
+        }
         if (c->depth >= 0) {
             sp--;                                                  /* the marker itself */
-            if (c->handler == 0) { ... close the for-of iterator, as the original does, and continue ... }
             *sp++ = rt->current_exception;
             rt->current_exception = JS_UNINITIALIZED;
             pc = code_base + c->handler;
@@ -1157,7 +1197,7 @@ In the `img` path the patch replaces the search of §2.5.5 by a lookup in the im
     }
 ```
 
-At each pc the table entry is a constant, the loop runs a constant number of times, and `goto restart` reaches the
+At each pc the table entry is a constant, the loops run a constant number of times, and `goto restart` reaches the
 marker with a constant pc: the catch handler's node. An exception edge in a specialized function is a branch to its
 handler's block, or to the exit, decided at build time. This is correct because the catch position per pc is the
 compiler's own (§2.4.3): the marker the search would find is the one the table names. The catch-offset value still
@@ -1884,8 +1924,9 @@ Each is a recommendation the build agent may revisit with a reason in the diary.
 5. **Copy the arguments in the image path (§6.2).** *Alternative:* leave `arg_buf` as the caller's memory.
    *Why:* private arguments become SSA values; the cost is a duplicate and a free per argument.
 6. **Keep NaN-boxing.** *Alternative:* patch `quickjs.h` to the two-word struct on wasm32, whose tag is a word of its
-   own. *Why:* a struct `JSValue` is passed through memory in ctk-c's ABI, which would put every runtime call's
-   arguments in regions; an `i64` is a scalar. Tag facts become `bits` facts (R7).
+   own. *Why:* ctk-c passes a struct argument by value as a copy in the caller's frame, by address, and returns a
+   struct through an sret pointer (`apps/c/src/lower/expr.ts:517–533`), which would put every runtime call's
+   arguments in memory; an `i64` is a scalar. Tag facts become `bits` facts (R7).
 7. **A new app, apps/qjs (§9).** *Alternatives:* inside apps/c (a C compiler is not a JS engine), inside apps/js (a
    different engine with a different runtime). *Why:* its own CLI, tests and gate suites, depending on ctk-c and mid
    as packages.

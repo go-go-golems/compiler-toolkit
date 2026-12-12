@@ -245,3 +245,108 @@ $ npm run -s gate -- plan checkpoint --base 8be63b2 --suites test/apps/qjs,typec
 ### What warrants a second pair of eyes
 
 - The expectation minimums start at 1; the build agent must raise them to the measured counts per phase.
+
+## Step 3: Writing the guide (chapters 0 to 13)
+
+I wrote `design-doc/01-intern-guide-quickjs-futamura.md` in four appends: chapters 0–5 (the existing systems and the
+pass), 6–9 (this ticket's design: images, `js_call_bytecode`, binding, folding, apps/qjs), 10–13 (testing and the gate,
+phases, risks and decisions, file index). The first draft was committed as 45f9356. Every QuickJS line number in it
+was checked against `_third_party/quickjs-2026-06-04/quickjs-2026-06-04/quickjs.c` with `grep -n`/`sed -n` while
+writing; every repository line against the worktree at 8be63b2.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1.
+
+**Coordinator mid-task message (verbatim):** "the user just said 'again, minimal testing, let's move forward.' Make the
+guide's testing chapter say so plainly for the build agent: local focused tests on the changed files; one narrowed
+native checkpoint per milestone at most, and one at the end; no extra verification rounds. Keep the gate setup as
+designed. Don't submit any gate requests yourself."
+
+**Interpretation:** §10.1 states those three rules as the first thing in the testing chapter, with the exact commands;
+the gate setup of Step 2 is unchanged.
+
+### What I did
+
+- §6 (Proposal): `CtkImage` (relocated bytes, header fields, per-pc catch table, callee table, stub), generated as C per
+  function; `JS_CallInternal` → wrapper around `js_call_bytecode(…, const CtkImage *img)`; the image path of the
+  prologue (copy arguments always, so they are private; phase B only for `var_ref_count == 0`); the marker at the loop
+  head; materialization at calls; the catch table replacing the run-time search; a worked specialized `sum` in
+  simplified mid (labelled an illustration, not pass output); what specialization does not remove.
+- §7: binding by content in one hook called from `JS_ReadFunctionTag` and `js_create_function`; the call path
+  (mermaid sequence diagram); a table of what runs where.
+- §8: callee folding (proven: script `const` bound once from `fclosure`, checked against `OP_put_var`'s `is_const`
+  refusal at `quickjs.c:18525`; guarded: design only), `eval` of constant strings through the same binding, the heap
+  snapshot (Wizer, StarlingMonkey + weval) design only.
+- §9: apps/qjs layout, build pipeline pseudocode, CLI and API (all Proposal).
+- §10: the testing policy (the coordinator's three rules), references, the two suites' design, the gate setup with
+  the real `config`/`plan` output from `various/02-gate-config-and-plan.txt`, measuring (callgrind on the laptop is
+  allowed because counts are load-independent; no timing), when real-world suites become required, before-PR steps.
+- §11 phases A–D with steps, the decoder's walk as pseudocode, acceptance and the one gate request per phase; §12
+  risks, ten decisions with alternatives, open questions; §13 file index.
+- Added requirement R11 to §5.7: the prologue's three initialization loops (`quickjs.c:17874–17893`) index a private
+  region by a loop counter outside any key context; with `split = 4` a fifth iteration joins to `dyn`.
+- Removed `JS_ToBoolFree` from R5's list: it takes the value, not an address (`quickjs.c:18896`).
+- Verified every opcode name the subset lists exists in `quickjs-opcode.h` (a loop of `grep -qE "^(DEF|def)\( *op,"`:
+  no output, so none missing).
+- Fixed the gate script's references to the guide's final numbering (§10, §11, §10.7) and re-checked it:
+  `npx tsc -p .gate.d/tsconfig.json` exit 0, `gate config` loads `45-qjs.local.ts`, then `gate unlink`.
+- Prepended the placeholder `apps/qjs/package.json` used for the plan to `various/02-gate-config-and-plan.txt`.
+
+### Why
+
+- The image and stub shape follow from what CTK-045 can fold (R2, R3): a constant address in the module's data and a
+  call with a constant argument. A heap `JSFunctionBytecode` is neither.
+- Binding by content is the only scheme I found that is correct whatever the run-time atom numbering is.
+
+### What didn't work
+
+- `docmgr changelog update … --file-note "$G:the guide"` failed with
+  `Error: malformed --file-note value "01-intern-guide-quickjs-futamura.mdhe guide"`: zsh read `$G:t` as the `:t`
+  (tail) modifier. Fixed with `"${G}:the intern guide"`.
+
+### What I learned
+
+- `compute_stack_size` records for-of positions as catch positions too (`OP_for_of_start`, `catch_pos = pos`), and the
+  run-time unwinder closes such an iterator and *continues* the search (`quickjs.c:20559–20563`). So the static catch
+  table needs a chain to the next marker out (`CtkCatch.outer`), not one entry.
+- ctk-c passes a struct by value as a caller-frame copy by address and returns one through sret
+  (`apps/c/src/lower/expr.ts:517–533`): the evidence for keeping NaN-boxing (decision 6).
+
+### What warrants a second pair of eyes
+
+- §6.5's catch-table code is a sketch; the build agent must check it against every unwinder case (`OP_ret`/`gosub`
+  finally blocks, `OP_nip_catch`).
+- §6.6's per-iteration estimate (30–40 mid operations) is an estimate, labelled so.
+
+## Step 4: Second pass, reading as the intern
+
+I reread the guide from §0 as its only reader and wrote down where I, without this conversation, would stop. Then I
+revised and reconciled. Notes (N) and what was done:
+
+- N21 §0 uses "ticket", "worktree", "the gate" before defining them → added a paragraph defining all three.
+- N22 "image", "stub", "binding" appear in §1.3's diagram, defined only in §6–§7 → added a definition paragraph after
+  the diagram.
+- N23 §2.5.3 shows `get_loc`, but `sum`'s dump uses `get_loc_check` → added a sentence on `get_loc_check`
+  (`quickjs.c:18730`).
+- N24 §5.7's table started at R1; R0 (blocking) sat lower → moved R0 to the top.
+- N11 `CtkCallFn` used in `CtkImage` but never defined → added its typedef (JS_CallInternal's signature).
+- N12 the example image listed invented bytes (`0x5d, 0x00, …`) → replaced by a comment; no invented data.
+- N14 the catch-table sketch handled one for-of marker and stopped → a loop over a constant chain (`outer`).
+- N25 the wrapper's `js_call_bytecode(…, NULL)` is itself a call with a constant argument → noted that CTK-045 will
+  try and report it, and what to ask for if the report is noise.
+- Decision 6 had no evidence for "a struct is passed through memory" → cited `apps/c/src/lower/expr.ts:517–533`.
+- Cross-references: listed every `§x.y` in the guide; all of this guide's exist; `§0.x`, `§3.4`, `§3.6`, `§4.5` are
+  CTK-045's ("its §…"), checked against its headings at 9ebb5ab (`git show 9ebb5ab:<doc> | grep '^#'`).
+
+What I did not change: the guide is long (about 1,950 lines). Chapters 2–5 are teaching material the build agent can
+skip to §5.7; §0 says how the chapters depend on each other.
+
+### Bookkeeping
+
+- `docmgr doc relate` on the guide: the gate script, QuickJS's manifest, `apps/c/src/index.ts`,
+  `packages/mid/src/opt/pipeline.ts`, `apps/wasm/src/run/native.ts`, the gate output file.
+- Tasks: phases A–D, before-PR, the snapshot design (`docmgr task add`, six tasks).
+- `docmgr doctor --ticket CTK-JS-020 --stale-after 30`: one warning, unknown topics `compiler`, `js`, `quickjs`
+  (the vocabulary lists only chat, backend, websocket, tooling, testing, ci); left as is, as other tickets do.
+- `index.md` overview filled.

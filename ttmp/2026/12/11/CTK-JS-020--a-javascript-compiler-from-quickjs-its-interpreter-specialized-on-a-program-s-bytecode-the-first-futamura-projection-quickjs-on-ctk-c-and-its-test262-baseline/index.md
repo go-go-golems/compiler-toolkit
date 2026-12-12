@@ -21,7 +21,14 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+A JavaScript compiler made of QuickJS's interpreter, compiled by ctk-c and specialized on each function's bytecode
+by CTK-045's pass (`specializeMid`): the first Futamura projection. The rest of QuickJS is linked in, so the result runs
+all of JavaScript; functions created at run time are interpreted. New workspace `apps/qjs`.
+
+Status: the design is written; the build agent starts from it. Start with
+[design-doc/01-intern-guide-quickjs-futamura.md](./design-doc/01-intern-guide-quickjs-futamura.md) (chapter 11 is the
+plan, chapter 10 the testing policy and the gate setup in `gate/45-qjs.ts`). Diaries: `log/01-diary.md` (a stopped
+first run), `log/02-guide-diary.md` (the guide).
 
 ## Key Links
 
@@ -48,7 +55,9 @@ See [changelog.md](./changelog.md) for recent changes and decisions.
 
 ## Structure
 
-- design/ - Architecture and design documents
+- design-doc/ - the intern guide
+- gate/ - the ticket's gate script (link with `npm run gate -- link <ticket>/gate`)
+- log/ - diaries
 - reference/ - Prompt packs, API contracts, context summaries
 - playbooks/ - Command sequences and test procedures
 - scripts/ - Temporary code and tooling

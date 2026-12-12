@@ -235,3 +235,20 @@ Three failures, each fixed in its own commit, resubmitted after r4306's verdict 
   retried up to five times; a fetch into an empty directory on the laptop took 2:00 this time (55 s before).
 Also: test262/js could not list its items at submission (`--list-items` needs the data, which the fetch makes on the
 host), so it runs whole, as one item; its records still carry every test.
+
+## Step 7 — the final checkpoint (r4321)
+
+r4306's verdict: 650 required items, 618 passed, 1 known failure (front/js conversions/native, allowed), 30 failed
+(test/tools/bench-js 1, test/tools/gate 29: the two configuration slips), 1 error (test262/js: the fetch). Everything
+else passed on x86-64: test/apps/js (180 items, 33 min on a loaded uu), ladder/js with its front columns,
+bench-js-programs with ours-front, stress/js-gc, bench-js, front/js, the type-checks. Resubmitted on the fixed head as
+r4321, the same narrowed checkpoint. The coordinator relayed the user's "again, minimal testing, let's move forward":
+r4321 is the last verification round; nothing else is run.
+
+### Testing cost, overall
+
+Laptop: corpus runs (seconds each), test262 subsets and three full runs (one abandoned), the real programs once, the
+ladder on native once: about 1 h 10 min of waiting across the ticket, roughly a third of it the abandoned unsampled
+native run. Gate: r4306 (~45 min wall, 650 items) and r4321. What paid: the corpus on ign (fast, caught the bugs that
+broke everything) and test262 on ign (five real bugs). What did not: native runs, which found nothing ign had not,
+and waiting on a slow run without checking its throughput.

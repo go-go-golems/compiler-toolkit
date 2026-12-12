@@ -315,6 +315,9 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   return { entries, inline: entries, kinds: IC_KINDS.ownField | IC_KINDS.transition | (s.operands?.includes('heapnumber') ? IC_KINDS.double : 0), length: '' };
 }
 
+/** whether a value is read only as an int32: by untag_int32 guards, and the bailout states */
+const onlyInt32 = (v: V): boolean => (v.uses as V[]).some(u => u.kind === 'untag_int32') && (v.uses as V[]).every(u => u.kind === 'untag_int32' || u.kind === 'bailout_state');
+
 /** a call `x.charCodeAt(i)`: its callee a load of `charCodeAt` from its receiver, one argument */
 const isCharCodeAt = (v: V): boolean => {
   const [callee, receiver] = v.args as V[];
@@ -830,7 +833,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const inBounds = !!s?.count && !s.outOfBounds && !s.hole;
         const extra = inBounds ? bail() : [];
         const attrs = inBounds ? bailAttr() : {};
-        if (k === 'get_keyed') set(b.keyed_load(a(0), key, ...extra, attrs));
+        // `doubles`: 0 at a load that bails out on a miss and whose profile saw no double (lowerKeyedLoad's `double`)
+        if (k === 'get_keyed') set(b.keyed_load(a(0), key, ...extra, { doubles: inBounds && !s.results?.includes('heapnumber') ? 0 : 1, ...attrs }));
         else b.keyed_store(a(0), key, a(2), ...extra, attrs);
       }
       else if (k === 'get_named') set(call('GetProperty', a(0), str(v.attrs.key)));
@@ -1820,10 +1824,10 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const state = v.attrs.bail ? (v.args[v.args.length - 1] as V) : null;
         const loadMiss = (): V => (state ? bailOut(state, rt.oddball('undefined')) : builtin('JSGetKeyed', a(0), tagKey()));
         if (k === 'keyed_load' && fusedLoads.has(v)) {
-          const l = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, true);
+          const l = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, 'inline', true);
           fusedUntags.set(fusedLoads.get(v)!, l.f64);
           r = l.tagged;
-        } else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss);
+        } else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, v.attrs.doubles ? 'inline' : onlyInt32(v) ? 'smi' : () => builtin('JSGetKeyed', a(0), tagKey()));
         else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, value => void (state ? bailOut(state, value) : builtin('JSSetKeyed', a(0), tagKey(), value)));
       }
       else if (k === 'load_context_slot') {

@@ -18,6 +18,7 @@ if (!existsSync(base+'.json')) {
  writeFileSync(base+'.json',JSON.stringify({source,listing,profile}));
 }
 const {source,listing,profile}=JSON.parse(readFileSync(base+'.json','utf8'));
+const {optimizeMid}=await import(dir+"/packages/mid/src/index.ts");
 const p=compileWhole(translate(importProgram(listing,source)).module,{profile,tierUpOnEntry:false});
 if(p.rejected.size) throw Error([...p.rejected.keys()].join());
 writeFileSync(out+'.names',JSON.stringify(p.names));
@@ -27,4 +28,5 @@ for(const [stage,m] of [['tjs',p.tjs],['mid',p.ir]]) {
 }
 const native=join(work,'native');
 buildWasiHost(native);
-console.log(label,buildNative(p,out+'.so',{dir:native}).times);
+optimizeMid(p.ir);
+console.log(label,buildNative(p,out+".so",{dir:native,optimize:false}).times);

@@ -127,3 +127,79 @@ Check the symlinks in 02-count.sh and the shared input file in 01-build.ts.
 
 ### Technical details
 The local comparison uses the same stack and heap sizes for each build.
+
+## Step 3: Resume with one build at a time
+
+The laptop rebooted before the corrected build produced a library. I committed the pending archive and diary changes first (6256586). I switched script 01 to the benchmark's in-place optimizeMid followed by buildNative with optimize false to avoid retaining a cloned IR.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+~~~~
+Continue CTK-JS-024 in this worktree. Commit your uncommitted work first.
+
+1. Find the cause. Count acorn-parse only, one build at a time, in this order: `before`, `after`, `main`. Compare the functions that grew. Then run an ablation (`noinline`, `nopoly`, `novirtual`) only if the comparison does not already name the cause, starting with the most likely one, and stop as soon as one explains it.
+2. Fix it with the smallest change that addresses that cause. If the regression is the price of something that helps the other programs more, or the fix would need a new mechanism, do not build it: report the evidence and recommend.
+3. If you fix it: one focused test for the mechanism, and instruction counts for sched and nbody to show they did not get slower. Nothing else locally.
+4. If you fix it: one `npm run gate -- checkpoint --base origin/main --suites <only what you reach> --arch x64`, and one timing request for the real programs against origin/main, with the results written into your ticket.
+
+CTK-JS-021 (PR #81, branch ctk-js-021/alloc-regression) changes `apps/js/src/access.ts` and `maps.ts` and fixes keyed accesses that bailed out on double arrays. Read that diff before you conclude, in case it is the same cause.
+
+## Rules for the rest of this ticket
+The laptop ran out of memory and rebooted because agents ran too many builds at once. `/tmp` was wiped; your worktree is intact. The user then said: "run the codex agents, and make sure they don't over test and overengineer things."
+
+**Running things**
+- One heavy command at a time (a whole-program build, valgrind, a trace-repl capture). Wait for it before you start the next. No parallel builds and no loops that fan out.
+- Do not use tmux or leave background jobs behind. Run commands in the foreground or with your own exec session.
+- You run under a 14 GB memory cap. A command that exceeds it is killed (exit 137). Make the command smaller; do not retry it unchanged.
+- Keep outputs you need inside the worktree, not in /tmp.
+
+**Testing: only what is exactly necessary**
+- Run only the test file that covers the code you changed. No full suites, no repeated runs to be sure, no extra benchmarks beyond what your task below names.
+- If a result answers the question, stop measuring.
+
+**No overengineering**
+- The smallest change that does the job. No new framework, abstraction, option, tool or generality that your task does not need today; put such ideas in one "Later" line each.
+- A negative result is a good result: if the evidence says the change is not worth it, say so and stop.
+
+**Documents**
+- The design doc in your ticket is the full report a reader needs: the problem with its numbers, the evidence with commands and file:line references, the decision and the simplest alternative, what was built, the results, open questions. Textbook prose, no analogies. Complete, but no longer than that needs.
+- Scripts you ran go numbered in `scripts/`. Do not commit raw dumps or any file of about 1 MB or more; put a small summary in the report.
+- Keep the diary current, commit as you go (same message format as before), do not push, no pull request.
+
+**Final message:** the result with its numbers, what is left open, the report's path, and your last commit hash.
+~~~~
+
+**Assistant interpretation** Limit the experiment to the first explanation that fits the evidence.
+**Inferred user intent** Protect shared memory and avoid a speculative change.
+
+### What I did
+I read `git diff origin/main...ctk-js-021/alloc-regression -- apps/js/src`. This checkout's branch changes ics.ts, tjs.ts and whole.ts. It removes keyedDoubles, accepts all fast element kinds, and recognizes unboxed stores to store_field and store_transition.
+
+### Why
+The distinguishing signal would be growth in keyed misses on double arrays.
+
+### What didn't work
+The interrupted command from Step 2 had no completed count. The first call after reboot lost the saved command helper ("TypeError: eval(...) is not a function"). Restoring the helper allowed the commit.
+
+### What worked
+I ran `bash $s/02-count.sh before`, then the same command for after and main, waiting for each exit 0. Each checksum matched. `python3 $s/03-diff.py before after main` showed 4,941,254,717 → 13,402,935,994 → 7,092,995,823 instructions. I filtered anonymous host addresses out of the ranked table. An inspection pipeline `grep '???:' $s/work/acorn-parse-before.txt|head -20|cut -c1-62` produced a broken pipe when head exited. A source search included a missing path ("rg: packages/mid/src/eval.ts: No such file or directory (os error 2)"). The actual mid evaluator is in ir.ts.
+
+### What I learned
+The collection count is 26 throughout. Image slot visits rose from 78,240,650 to 390,214,966, then fell to 147,696,343. CollectGarbage and EvacuateImageSlot account for more than the entire net Track C increase. No ablation is needed.
+
+### What was tricky to build
+The collector visits a whole object for each dirty card. Inlined copies get distinct cache sites in the same image FixedArray, so the number of slots per visit and number of visits both grow.
+
+### What warrants a second pair of eyes
+A later card can already have been marked again by evacuation of the first object that overlaps it. Clearing it blindly loses live roots.
+
+### What should be done in the future
+Carry the next unvisited object across the card loop.
+
+### Code review instructions
+Start at ScanDirtyCards and the first-object table in src/rtq/gc.ts.
+
+### Technical details
+The report gives the static IR and dynamic comparisons. All generated data remains ignored.

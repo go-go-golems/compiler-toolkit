@@ -193,3 +193,51 @@ Compare map-effects.test.ts with sources/miss.txt and the code in ssr-indexed.ts
 ### Technical details
 
 See Step 2 for the implementation request and the refactoring guidance.
+
+## Step 4 — Compare terminal and returning paths, including indirect append
+
+The implementation checkpoint is `0b9cfe0` and the corresponding vault report is `b3f8bfe`. I completed design-doc/02 using the evidence in this ticket.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+Changed the synthetic append from a named runtime call to call_js with the actual callee, receiver and argument order from whole.ts. The native fixture exercises both packed and setter behavior.
+
+### Why
+
+Each design needs its own measurable or behavioral outcome. Only a measured active path should be credited with reducing renderer time.
+
+### What worked
+
+`batch bash "$J/scripts/02-test.sh" apps/js/test/map-effects.test.ts` passed 4/4 again with the indirect append. The consumed field remains twice on the returning paths and once on the other two. The complete article body was compared with the vault copy. The task and ticket were closed and the doctor check passed.
+
+### What didn't work
+
+No failures during the documentation and closure step.
+
+### What I learned
+
+Changed the synthetic append from a named runtime call to call_js with the actual callee, receiver and argument order from whole.ts. The native fixture exercises both packed and setter behavior.
+
+### What was tricky to build
+
+The two timing requests share the common compiler code. They cannot attribute an individual speed change to this ticket.
+
+### What warrants a second pair of eyes
+
+Review the domain limitations at the end of design-doc/02 before reusing this transformation.
+
+### What should be done in the future
+
+No more changes are required for this ticket. The comparison is filed in CTK-JS-040.
+
+### Code review instructions
+
+Review `0b9cfe0` with `Projects/2026/12/12/PROJECT REPORT - CTK-049 - Which heap facts survive a returning miss.md` in go-go-parc.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

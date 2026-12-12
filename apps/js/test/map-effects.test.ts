@@ -11,7 +11,7 @@ import { selectIndexed } from '../src/ssr-indexed.ts';
 for (const path of ['direct', 'bail', 'getter', 'append'] as const) {
   test('heap facts at the join after ' + path, () => {
     const tjs = Tjs.module();
-    const f = tjs.fn('join', ['other', 'props', 'i', 'keys', 'flag'], (b0, other, props, i, keys, flag) => {
+    const f = tjs.fn('join', ['other', 'props', 'i', 'keys', 'flag', 'push'], (b0, other, props, i, keys, flag, push) => {
       const b = b0 as AnyBuilder;
       const key = b.runtime_call(props, i, keys, { builtin: 'ForInNext' });
       const field = () => b.load_field(other, { key: 'x', space: 'object', offset: 16, double: 0 });
@@ -24,7 +24,7 @@ for (const path of ['direct', 'bail', 'getter', 'append'] as const) {
         const state = b.bailout_state(props, key, { to: 'resume', site: 'join@1' });
         b.keyed_load(props, key, state, { doubles: 1, bail: 1 });
       } else if (path === 'getter') b.keyed_load(props, key, { doubles: 1 });
-      else if (path === 'append') b.runtime_call(props, x, { builtin: 'ArrayPrototypePush' });
+      else if (path === 'append') b.call_js(push, props, x);
       b.jump(join.to());
       b.at(join);
       b.ret(b.generic_compare(x, field(), { operator: 'strict_eq' }));

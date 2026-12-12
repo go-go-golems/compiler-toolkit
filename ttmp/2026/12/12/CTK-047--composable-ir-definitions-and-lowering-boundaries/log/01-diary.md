@@ -193,3 +193,51 @@ Read create-mid.test.ts, then private-mid.test.ts. Inspect the two call sites in
 ### Technical details
 
 See Step 2 for the implementation request and the refactoring guidance.
+
+## Step 4 — Explain private operation lifetime to a new consumer
+
+The implementation checkpoint is `bd5f61c` and the corresponding vault report is `3876039`. I completed design-doc/02 using the evidence in this ticket.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+The writer and target legalization both use standard Mid. The application keeps sole ownership of project operations. Documented the tested round trip, C and JS consumer boundaries and explicit limitations of the name check.
+
+### Why
+
+Each design needs its own measurable or behavioral outcome. Only a measured active path should be credited with reducing renderer time.
+
+### What worked
+
+Mid and JS type checks passed. The five focused shared tests and the single JS projection test are recorded in Step 3. The complete article body was compared with the vault copy. The task and ticket were closed and the doctor check passed.
+
+### What didn't work
+
+No failures during the documentation and closure step.
+
+### What I learned
+
+The writer and target legalization both use standard Mid. The application keeps sole ownership of project operations. Documented the tested round trip, C and JS consumer boundaries and explicit limitations of the name check.
+
+### What was tricky to build
+
+The two timing requests share the common compiler code. They cannot attribute an individual speed change to this ticket.
+
+### What warrants a second pair of eyes
+
+Review the domain limitations at the end of design-doc/02 before reusing this transformation.
+
+### What should be done in the future
+
+No more changes are required for this ticket. The comparison is filed in CTK-JS-040.
+
+### Code review instructions
+
+Review `bd5f61c` with `Projects/2026/12/12/PROJECT REPORT - CTK-047 - Closing a private Mid definition before shared consumption.md` in go-go-parc.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

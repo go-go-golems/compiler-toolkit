@@ -193,3 +193,51 @@ Read sources/protected.txt with normalTest and guardLiteralChains. Both are appl
 ### Technical details
 
 See Step 2 for the implementation request and the refactoring guidance.
+
+## Step 4 — Record the protected and ordinary graph distinction
+
+The implementation checkpoint is `b59c9c7` and the corresponding vault report is `38b77cb`. I completed design-doc/02 using the evidence in this ticket.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+Compared the real protected fixture with the renderer. The renderer head begins in b1205 with a normal branch. The protected path is demonstrated by an independent native case.
+
+### Why
+
+Each design needs its own measurable or behavioral outcome. Only a measured active path should be credited with reducing renderer time.
+
+### What worked
+
+The combined guard fixture passed with toolkit checks in the integrated run of the two JS files. Its two selected chains include a protected and an unprotected chain. The complete article body was compared with the vault copy. The task and ticket were closed and the doctor check passed.
+
+### What didn't work
+
+No failures during the documentation and closure step.
+
+### What I learned
+
+Compared the real protected fixture with the renderer. The renderer head begins in b1205 with a normal branch. The protected path is demonstrated by an independent native case.
+
+### What was tricky to build
+
+The two timing requests share the common compiler code. They cannot attribute an individual speed change to this ticket.
+
+### What warrants a second pair of eyes
+
+Review the domain limitations at the end of design-doc/02 before reusing this transformation.
+
+### What should be done in the future
+
+No more changes are required for this ticket. The comparison is filed in CTK-JS-040.
+
+### Code review instructions
+
+Review `b59c9c7` with `Projects/2026/12/12/PROJECT REPORT - CTK-048 - Splitting a protected comparison while preserving its handler.md` in go-go-parc.
+
+### Technical details
+
+See Step 2 for the implementation request and the refactoring guidance.

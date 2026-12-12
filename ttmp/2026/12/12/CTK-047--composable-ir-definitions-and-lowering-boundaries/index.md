@@ -1,7 +1,7 @@
 ---
 Title: Composable IR definitions and lowering boundaries
 Ticket: CTK-047
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -11,15 +11,16 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-12T15:31:47.34764056-05:00
+LastUpdated: 2026-12-12T16:17:23.477676871-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
 # Composable IR definitions and lowering boundaries
 
-Compare local projection and private Mid composition at a real consumer boundary. Design only. Revisit when another transformation needs temporary operations inside an ordinary Mid program.
+Private definitions now have a checked handoff to standard serialization and legalization. Enumeration projection stays bound to its own module.
 
+- [Implementation report](design-doc/02-closing-a-private-mid-definition-before-shared-consumption.md)
 - [Design and analysis](design-doc/01-when-a-project-needs-its-own-ir-definition.md)
 - [Diary](log/01-diary.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)

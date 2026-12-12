@@ -17,3 +17,15 @@ tjs Counter({'runtime_call': 124, 'string_constant': 93, 'oddball_constant': 44,
 flushSubtree 43 selected sites, 43 with CTK ops, 0 graphs
 V8 Counter({None: 43})
 tjs Counter({'jump': 25, 'bailout_state': 17, 'named_load': 16, 'runtime_call': 13, 'string_constant': 10, 'call_js': 10, 'float64_to_tagged': 9, 'int32_to_tagged': 7, 'bit_to_tagged': 5, 'load_field': 5, 'deopt': 5, 'int32_to_float64': 4, 'float64_eq': 4, 'generic_compare': 4, 'keyed_load': 4, 'check_maps': 3, 'bit_constant': 3, 'untag_float64': 3, 'oddball_constant': 3, 'store_field': 2, 'named_store': 2, 'call_direct': 2, 'closure_is': 2, 'br': 2, 'int32_constant': 1})
+Total Ir 1001890923.0
+EvacuateImageSlot CollectGarbage EvacuateSlot 252110027.0
+ForInEnumerate OwnPropertyKeys SortedDictionaryEntries ForInNext 77106996.0
+StringAdd Flatten SubString StringCharCodeAt 3728254.0
+GenericStrictEqual StringEqual 105025700.0
+CallFunction Construct 7676032.0
+AllocateWords AllocateJSArray AllocateJSObjectFromMap 41448833.0
+AddElement FastElementStore GrowFastElements 74346828.0
+GetProperty UpdateLoadIC LoadICMiss JSGetKeyed JSSetKeyed 24594216.0
+RegExpMatchAt 17061185.0
+JS by entry suffix [('#direct', 115890090.0), ('#call', 11160544.0)]
+Most frequent callees [('EvacuateImageSlot', 8608624.0), ('StringEqual', 1461786.0), ('GenericStrictEqual', 1053072.0), ('StringHashField', 688221.0), ('EvacuateSlot', 507685.0), ('FastElementStore', 447709.0), ('IndexOfKey', 421497.0), ('AddElement', 407065.0), ('Internalize', 254864.0), ('CallFunction', 247444.0), ('DictionaryFind', 240572.0), ('FunctionContext', 210117.0), ('GetElement', 182360.0), ('TypeofKind', 162312.0), ('__memset_avx2_unaligned_erms', 144152.0), ('0x0000000004843320', 144146.0), ('ctkw_memory_fill', 144146.0), ('OwnPropertyAttributes', 143194.0), ('StoreContextSlot', 132890.0), ('GetProperty', 130754.0), ('AllocateJSArray', 126785.0), ('ToBoolean', 109569.0), ('FindTransition', 106739.0), ('OwnRawValue', 97623.0), ('PropertyValue', 97436.0), ('SetElement', 86546.0), ('SetInheritedElement', 86546.0), ('__memcpy_avx_unaligned_erms', 85497.0), ('ctkw_memory_copy', 85492.0), ('0x0000000004843400', 85492.0)]

@@ -32,11 +32,8 @@ def save(name,header,rows):
         print(header,file=f)
         for row in rows: print(*row,sep='\t',file=f)
 for k in sys.argv[1:]:
-    n=6 if k=='react-ssr' else 2
+    n=6 if k=='react-ssr' else 8
     a,b,c=costs(k+str(n))
-    print(k,n,a.total(),a.most_common(22))
-    x,y,z=costs(k+'1')
-    print(k,1,x.total())
-    def rate(v): return round(v/(n-1),1)
-    save(k+'.self.tsv','function\tIr1\tIr'+str(n)+'\tIrPerRepeat',[(i,x[i],a[i],rate(a[i]-x[i])) for i in sorted(a.keys()|x.keys(),key=lambda i:(x[i]-a[i],i))])
-    save(k+'.edges.tsv','caller\tcallee\tcalls1\tcalls'+str(n)+'\tcallsPerRepeat\tinclusiveIrPerRepeat',[(i,j,y[i,j],b[i,j],rate(b[i,j]-y[i,j]),rate(c[i,j]-z[i,j])) for i,j in sorted(b.keys()|y.keys(),key=lambda p:(z[p]-c[p],p))])
+    print(k,n,a.total())
+    save(k+'.self.tsv','function\tIr'+str(n),a.most_common())
+    save(k+'.edges.tsv','caller\tcallee\tcalls\tinclusiveIr',[(i,j,b[i,j],v) for (i,j),v in c.most_common()])

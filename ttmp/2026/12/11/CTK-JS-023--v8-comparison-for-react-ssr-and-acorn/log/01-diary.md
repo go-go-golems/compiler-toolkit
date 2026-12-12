@@ -109,3 +109,62 @@ Review the profile's receiver groups separately from V8 feedback. Inclusive recu
 ### Code review instructions and next work
 
 Check the corrected package versions in 01's generated bundles, inspect the named roots in 04 and compare the two totals against 07. Next isolate the repeat costs and preserve the full function tables.
+
+## Step 3: Resume with the surviving pinned inputs
+
+The machine rebooted during the native builds. I had run multiple builds concurrently. I preserved the pinned profiles and joins in cb7dec3 before resuming. I excluded the two stale React tables and the empty Acorn bailout file.
+
+### Prompt Context
+
+```text
+Continue CTK-JS-023 in this worktree. You have most of the data already. Commit your uncommitted work first.
+
+Finish the analysis from what is in `sources/` and `scripts/pinned/`. Run at most one more capture or count per program, and only if a specific claim in the report depends on it. Say which claim.
+
+The report must answer, for react-ssr and acorn-parse:
+1. where our time goes and where V8's goes, as one table per program;
+2. for the three to five largest gaps, what V8 does that we do not, with evidence, and a rough estimate of the instructions it would save;
+3. a ranked list of at most five candidate tickets, each with a two-line scope and its expected gain, marked as evidenced or conjecture.
+
+You already found that acorn's megamorphic keyed loads come from the one-time AST walk, and that react-ssr bails out at a keyed load in `pushStartGenericElement` and at a string add in `Row`. Findings like these are what the report is for. No production code, no tests, no gate request.
+
+## Rules for the rest of this ticket
+The laptop ran out of memory and rebooted because agents ran too many builds at once. `/tmp` was wiped; your worktree is intact. The user then said: "run the codex agents, and make sure they don't over test and overengineer things."
+
+**Running things**
+- One heavy command at a time (a whole-program build, valgrind, a trace-repl capture). Wait for it before you start the next. No parallel builds and no loops that fan out.
+- Do not use tmux or leave background jobs behind. Run commands in the foreground or with your own exec session.
+- You run under a 14 GB memory cap. A command that exceeds it is killed (exit 137). Make the command smaller; do not retry it unchanged.
+- Keep outputs you need inside the worktree, not in /tmp.
+
+**Testing: only what is exactly necessary**
+- Run only the test file that covers the code you changed. No full suites, no repeated runs to be sure, no extra benchmarks beyond what your task below names.
+- If a result answers the question, stop measuring.
+
+**No overengineering**
+- The smallest change that does the job. No new framework, abstraction, option, tool or generality that your task does not need today; put such ideas in one "Later" line each.
+- A negative result is a good result: if the evidence says the change is not worth it, say so and stop.
+
+**Documents**
+- The design doc in your ticket is the full report a reader needs: the problem with its numbers, the evidence with commands and file:line references, the decision and the simplest alternative, what was built, the results, open questions. Textbook prose, no analogies. Complete, but no longer than that needs.
+- Scripts you ran go numbered in `scripts/`. Do not commit raw dumps or any file of about 1 MB or more; put a small summary in the report.
+- Keep the diary current, commit as you go (same message format as before), do not push, no pull request.
+
+**Final message:** the result with its numbers, what is left open, the report's path, and your last commit hash.
+```
+
+### What I did and why
+
+The interrupted bash $t/scripts/02-count.sh acorn-parse left only the training message. The interrupted bash $t/scripts/06-bail.sh left zero Acorn output and no diagnostic. I used bash $t/scripts/02-count.sh acorn-parse 8 as the only new measurement to determine the leading native costs and the instruction budget per helper. React's saved six-render Callgrind file sufficed.
+
+### What worked and what was tricky
+
+Replaced slope calculations with whole-run self counts. Python's parser reconciled the pinned React total of 1,001,890,923. Its checksum matched the 200-render run. The old two-point numbers are invalid for the pinned workload. An initial attempt to reuse the previous tool session's helper returned “TypeError: eval(...) is not a function”. I restored the working-directory prefix and checked pwd before Git operations.
+
+### What warrants review
+
+The first pinned native React run completed before the reboot. I retained its whole-process counts and replaced the original V8 event streams with numbered excerpts via 13-excerpt.awk. git diff --check initially reported “trailing whitespace” on the first Scavenge excerpts. The reducer now strips trailing spaces. The site records remain compact summaries of the last stages.
+
+### Code review instructions
+
+Start with the two profiles and the driver loops. Check 08's site.key match, then 07's separation of edges from self. The report explicitly distinguishes the training sizes, the one-render bailout run and the measured sizes.

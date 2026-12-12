@@ -18,7 +18,7 @@ for k in sys.argv[1:]:
                 ops=Counter()
                 for r in rows: ops.update(r[layer])
                 if ops: log(layer,ops)
-        if not (root/'scripts/pinned'/(k+'1.cg')).exists(): continue
+        if not (src/(k+'.self.tsv')).exists(): continue
         def table(kind):
             with (src/(k+'.'+kind+'.tsv')).open() as f: return list(csv.reader(f,delimiter='\t'))[1:]
         counts={r[0]:float(r[-1]) for r in table('self')}
@@ -27,5 +27,5 @@ for k in sys.argv[1:]:
             log(group,round(sum(counts.get(i,0) for i in group.split()),1))
         log('JS by entry suffix',[(s,round(sum(v for f,v in counts.items() if f.endswith(s)),1)) for s in ('#direct','#call')])
         calls=Counter()
-        for a,b,_,_,n,_ in table('edges'): calls[b]+=float(n)
+        for a,b,n,_ in table('edges'): calls[b]+=float(n)
         log('Most frequent callees',calls.most_common(30))

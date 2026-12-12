@@ -1025,7 +1025,9 @@ needs, where CTK-045's design stands on it, and whether it blocks a phase of thi
 | R11 | loops with constant trip counts outside any key context unrolled: the prologue's three initialization loops (`arg_buf`, `var_buf`, `var_refs`, `quickjs.c:17874–17893`) index a region by the loop counter; with `split` = 4, a fifth iteration would join to a `dyn` counter and an unknown address | §3.4 bounds splitting per (block, key); the prologue has no key yet | **B** |
 | R12 | *(found by the build)* two addresses into one region compared or subtracted (`while (sp > stack_buf)`, `for (pval = local_buf; pval < sp; pval++)`) | not covered; built on this branch (0253e0c) | B |
 | R13 | *(found by the build)* a value stored as `f64` and loaded as `i64` from a private slot (NaN-boxing's union in `__JS_NewFloat64`) | not covered; built on this branch (0253e0c) | B |
-| R14 | *(found by the build)* the frames of inlined helpers whose slots all became regions: never emitted, so that two copies of one never meet as a block parameter (legalize refuses a frame as a block argument) | not covered; built on this branch | B |
+| R14 | *(found by the build)* the frames of the interpreter and its inlined helpers: no copy has a frame of its own, because two copies that join would pass a frame handle as a block argument, which legalize refuses. Slots that became regions need no frame; the others share one frame around the whole specialization; a helper's regions end at its `frame.leave` | not covered; built on this branch | B |
+| R15 | *(found by the build)* states that hold different addresses into regions are told apart before the split limit counts them: the exit frees locals and stack in a loop over an address (`for (pval = local_buf; pval < sp; pval++)`), one turn per slot | refused above 8 slots; built on this branch | B |
+| R16 | *(found by the build)* the word at an address passed to a call is read back even when the state knew nothing of it: `js_post_inc_slow` writes the slot above the stack's top | refused; built on this branch | B |
 
 R0, R5 and R11 are the ones that would stop phase B outright; raise them with CTK-045 as soon as phase A starts (its §9 is
 "what QuickJS will need", to be filled in at the end of that ticket). A workable answer for R0 that does not need
@@ -1036,7 +1038,8 @@ callees, before `specializeMid` (in ctk-c's `compileProgram`, or in apps/qjs's b
 more: R0's inliner kept its 4,000-value limit per caller, which `js_call_bytecode` is far over, so no helper was inlined
 (fixed: no caller limit for interpreters); and R4, "meets, untested", made a new region on every evaluation of a
 `spec.private` node (fixed: one region per marker). R6 was not needed: the image path stores no pointer into the private
-block (§6.2). R12 to R14 are new. All five fixes are small and on this branch; they belong in CTK-045's pass.
+block (§6.2). R12 to R16 are new. The fixes are small and on this branch, with a toy of their own
+(`apps/c/test/specialize/boxed.c`, every copy checked against the interpreter).
 
 ## 6. Preparing QuickJS for the pass (Proposal)
 
@@ -1885,7 +1888,11 @@ recorded.
    *Built:* the subset also has the other constant pushes (`push_const`, `push_const8`, `push_atom_value`,
    `push_empty_string`, `push_minus1`), `div`, `mod`, `plus`, `inc_loc`, `dec_loc`, `add_loc`, `nip`, `dup1`, `dup2`,
    `set_loc_check`, `put_loc_check_init`, and the property reads `get_field`, `get_field2`, `get_length` with
-   `call_method` (runtime calls with the stack below them materialized, as `call`); `src/images.ts`'s `SUBSET`.
+   `call_method` (runtime calls with the stack below them materialized, as `call`). Once the corpus was correct with
+   that, 47 more opcodes joined it, all of them runtime calls the pass already handles: tail calls, constructors,
+   closure variables and closures over them, property and element writes, `object`, `array_from`, `define_field`,
+   `typeof`, `instanceof`, `in`, `delete`, `pow`, `throw` (no handler in the function). `src/images.ts`'s `SUBSET`.
+   Outside: functions whose locals a closure captures, `catch`, iteration, classes, `arguments`, rest, spread.
 4. `spec` engine in `tools/corpus.ts`; the `spec` key in the gate script's corpus expectation.
 5. Measurements (§10.5): instructions for `sum`, `fib`, two corpus programs; code size; compile time; nodes per stub;
    regions materialized per call (R9).

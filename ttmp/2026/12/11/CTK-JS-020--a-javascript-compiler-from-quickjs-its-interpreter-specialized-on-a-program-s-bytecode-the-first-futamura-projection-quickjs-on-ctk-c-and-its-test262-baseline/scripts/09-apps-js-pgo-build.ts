@@ -1,5 +1,5 @@
 // 09-apps-js-pgo-build.ts — CTK-JS-020 build diary step 5: apps/js's ours-pgo native builds (tools/bench-js's
-// buildWorkload, CTK-JS-014: trained at the workload's train size on the ign interpreter) of two bench kernels at
+// buildWorkload, CTK-JS-014: trained at the workload's train size on the ign interpreter) of six bench kernels at
 // sizes callgrind can run QuickJS's interpreter on, and the same program texts for QuickJS (OUT/<name>-<N>.js).
 // The kernels' timed sizes are bench-js's; this script lowers N in its own process only.
 //   usage: node --conditions=ctk-source --stack-size=4000 --max-old-space-size=12000 09-apps-js-pgo-build.ts OUT
@@ -9,7 +9,7 @@ import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import { JS_WORKLOADS, buildWorkload, sizeOf, jsCommand } from '../../../../../../tools/bench-js/js.ts';
 
 const out = resolve(process.argv[2] ?? 'out');
-const SIZES: Record<string, number> = { loop: 1_000_000, fib: 8 };
+const SIZES: Record<string, number> = { loop: 1_000_000, fib: 8, gcd: 20_000, props: 40_000, nbody: 4000, strbuild: 200 };
 mkdirSync(join(out, 'js', 'native'), { recursive: true });
 buildWasiHost(join(out, 'js', 'native'));
 for (const [name, n] of Object.entries(SIZES)) {

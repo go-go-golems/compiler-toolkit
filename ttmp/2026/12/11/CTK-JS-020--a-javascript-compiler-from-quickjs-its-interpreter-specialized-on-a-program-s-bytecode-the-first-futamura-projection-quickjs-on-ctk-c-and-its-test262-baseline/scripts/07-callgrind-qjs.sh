@@ -2,20 +2,20 @@
 # 07-callgrind-qjs.sh — CTK-JS-020 build diary steps 4 and 5: instruction counts (callgrind) of QuickJS on ctk-c,
 # interpreted and with the program's functions specialized (apps/qjs's `build FILE --engine spec`), an empty script's
 # for the start-up, the shared objects' sizes and the builds' reports (functions specialized, compile times).
-# Programs: fixtures/loop.js (sum(1000000)), fixtures/fib25.js, and any FILE.js given (09's bench kernels).
+# Programs: fixtures/loop.js (sum(1000000)) and any FILE.js given (09's bench kernels).
 #   usage: 07-callgrind-qjs.sh OUT [FILE.js…]
 set -euo pipefail
-OUT=${1:?usage: $0 OUT [FILE.js…]}
+OUT=$(realpath -m "${1:?usage: $0 OUT [FILE.js…]}")
 shift
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../../../.." && pwd)
 A=$REPO/apps/qjs
-mkdir -p "$OUT"; cp "$HERE"/fixtures/{loop,empty,fib25}.js "$OUT/"
+mkdir -p "$OUT"; cp "$HERE"/fixtures/{loop,empty}.js "$OUT/"
 for f in "$@"; do cp "$f" "$OUT/"; done
-progs=(loop fib25); for f in "$@"; do b=$(basename "$f" .js); progs+=("$b"); done
+progs=(loop); for f in "$@"; do b=$(basename "$f" .js); progs+=("$b"); done
 H=$REPO/apps/wasm/out/wasi/ctkc-wasi
 cd "$A"
-q() { node --conditions=ctk-source --stack-size=4000 --max-old-space-size=12000 src/cli.ts "$@"; }
+q() { batch node --conditions=ctk-source --stack-size=4000 --max-old-space-size=12000 src/cli.ts "$@"; }
 for p in "${progs[@]}"; do q build "$OUT/$p.js" --engine spec > "$OUT/$p.build.txt" 2>&1; done
 BASE=$(ls -td "$A"/out/build/quickjs-*/qjs.so | head -1)
 cd "$OUT"

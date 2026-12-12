@@ -173,24 +173,63 @@ macro ListHasKey(list: JSArray, key: Name): bool {
   return false;
 }
 
-// CTK-JS-030..034. When the prototype chain contributes no names, the
-// receiver list already has the right order. Recheck on every enumeration:
-// a formerly empty prototype can gain an enumerable property.
+// The caller has checked that this is the last prototype. Named changes
+// invalidate its proof in ShapeChanged. Indexed writes can bypass that hook,
+// so require empty element storage on every hit. String wrappers have virtual
+// indices and use the general enumeration below.
+transitioning builtin EmptyEnumerableParent(parent: JSObject): bool {
+  const plain: bool = FastCapacity(parent) == 0 && WrappedString(parent) == NullConstant();
+  const info: Object = parent.map.prototypeInfo;
+  if (plain && info != UndefinedConstant() && UnsafeCast<PrototypeInfo>(info).noEnumerableNames == TrueConstant()) {
+    return true;
+  }
+  const keys: JSArray = OwnPropertyKeys(parent, KeysStrings() | KeysEnumerableOnly());
+  if (ArrayLengthInt(keys) != 0) {
+    return false;
+  }
+  if (plain && MarkPrototype(parent) && MapIsPrototypeMap(parent.map)) {
+    const pi: PrototypeInfo = EnsurePrototypeInfo(parent.map);
+    pi.noEnumerableNames = TrueConstant();
+  }
+  return true;
+}
+
+// Snapshot the receiver's enumerable strings in descriptor order. No getters
+// run here. ForInNext still checks whether each key survived the loop body.
+transitioning builtin OwnEnumerationKeys(o: JSObject): JSArray {
+  const m: Map = o.map;
+  if (MapIsDictionary(m) || FastCapacity(o) != 0 || WrappedString(o) != NullConstant()) {
+    return OwnPropertyKeys(o, KeysStrings() | KeysEnumerableOnly());
+  }
+  const keys: JSArray = AllocateJSArray(m.ownDescriptors, 0, PackedElements());
+  const slots: FixedArray = UnsafeCast<FixedArray>(keys.elements);
+  let n: int32 = 0;
+  let i: int32 = 0;
+  while (i < m.ownDescriptors) {
+    const key: Object = DescriptorKey(m.descriptors, i);
+    if (!Is<Symbol>(key) && (DescriptorDetails(m.descriptors, i) & DontEnum()) == 0) {
+      slots.objects[n] = key;
+      n = n + 1;
+    }
+    i = i + 1;
+  }
+  keys.length = SmiTag(n);
+  return keys;
+}
+
+// When the prototype chain contributes no names, the receiver list already
+// has the right order. Otherwise preserve the full walk and shadowing rules.
 transitioning builtin SSREnumerate(x: Object): JSArray {
   if (Is<JSObject>(x)) {
     const o: JSObject = UnsafeCast<JSObject>(x);
     const p: Object = PrototypeOf(o);
-    const filter: int32 = KeysStrings() | KeysEnumerableOnly();
     if (p == NullConstant()) {
-      return OwnPropertyKeys(o, filter);
+      return OwnEnumerationKeys(o);
     }
     if (Is<JSObject>(p)) {
       const parent: JSObject = UnsafeCast<JSObject>(p);
-      if (PrototypeOf(parent) == NullConstant()) {
-        const inherited: JSArray = OwnPropertyKeys(parent, filter);
-        if (ArrayLengthInt(inherited) == 0) {
-          return OwnPropertyKeys(o, filter);
-        }
+      if (PrototypeOf(parent) == NullConstant() && EmptyEnumerableParent(parent)) {
+        return OwnEnumerationKeys(o);
       }
     }
   }

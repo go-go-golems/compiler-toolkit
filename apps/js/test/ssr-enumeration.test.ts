@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { compileSource, compileWhole, runWhole, translate } from '../src/index.ts';
 
@@ -31,4 +32,45 @@ test('SSR enumeration preserves order, shadowing, mutation and getter effects', 
     assert.equal(result.code, 0, result.stderr);
     assert.equal(result.stdout, '2,9,value,z, 0 1 1\n2,9,value,z,parent, hidden,parent, 2,9,value,z,parent,\n0,1,  \nfirst\n');
   }
+});
+
+test('SSR enumeration rechecks named and indexed inheritance after an empty parent', () => {
+  const source = `
+    function keys(o) {
+      var result = '';
+      for (var k in o) result += k + ',';
+      return result;
+    }
+    var a = { first: 1, last: 2 };
+    a[Symbol('s')] = 3;
+    console.log(keys(a), keys(a));
+    Object.defineProperty(Object.prototype, 'extra', { configurable: true, value: 1 });
+    console.log(keys(a));
+    Object.defineProperty(Object.prototype, 'extra', { enumerable: true });
+    console.log(keys(a));
+    delete Object.prototype.extra;
+    console.log(keys(a), keys(a));
+    Object.prototype[7] = 1;
+    console.log(keys(a));
+    delete Object.prototype[7];
+
+    var parent = Object.create(null);
+    var child = Object.create(parent);
+    child.own = 1;
+    console.log(keys(child), keys(Object.create(parent)));
+    parent.added = 2;
+    console.log(keys(child));
+    delete parent.added;
+    console.log(keys(child));
+    Object.setPrototypeOf(parent, { deep: 3 });
+    console.log(keys(child), keys(new String('xy')));
+  `;
+  const input = compileSource(source);
+  assert.deepEqual(input.refused, []);
+  const p = compileWhole(translate(input.program).module, { ssrEnumeration: 'separate' });
+  assert.deepEqual([...p.rejected], []);
+  assert.ok(p.names.includes('EmptyEnumerableParent'));
+  const result = runWhole(p, 'native');
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));
 });

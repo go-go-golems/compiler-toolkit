@@ -120,3 +120,51 @@ Start at apps/js/runtime/keys.rtq and compare the two new guards against OwnProp
 ### Technical details
 
 `batch bash "$Q/scripts/03-timing.sh" js041-before` uses the existing temporary JS-040 patch with only Node and the guarded configuration selected. No permanent benchmark switches. The gate uploaded the baseline tree before implementation.
+
+## Step 3 — Reuse the prototype proof and fill receiver snapshots directly
+
+The measured baseline is committed as `17a29ec`. The change belongs in the JS runtime implementation of the existing optional enumeration operation. Neither the choice of IR nor the recognized source program changed.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. This step continues the guarded React SSR investigation.
+
+### What I did
+
+In `base.rtq` I renamed the unused tagged field of PrototypeInfo. Extracted `EnsurePrototypeInfo` from `ObjectCreateMap` in `maps.rtq`. `ShapeChanged` clears the proof in `ics.rtq`. Added `EmptyEnumerableParent` and `OwnEnumerationKeys` in `keys.rtq`. Extended `ssr-enumeration.test.ts` with a native comparison against Node.
+
+### Why
+
+An empty enumeration is a fact about the individual prototype. A general map can be shared by different objects, and dictionary entries can change without changing their map. Only a marked private prototype may acquire the proof. An array snapshot still belongs to one invocation of the loop.
+
+### What worked
+
+r4714 completed both timing jobs successfully. CTK took 1,105.880 ms after startup subtraction. `node --conditions=ctk-source apps/js/src/cli.ts rtq check` accepted 46 classes and 621 builtins. `batch bash "$J/scripts/02-test.sh" --test-name-pattern='SSR enumeration rechecks' apps/js/test/ssr-enumeration.test.ts` passed 1/1 in checks mode. Its Node reference covers adding a hidden key, making it enumerable, deleting it, adding an index, custom prototypes, an extended chain and a wrapped string.
+
+### What didn't work
+
+No implementation or test failures at this step. The source declaration of `DescriptorKey` returns Object, so the new loop uses that type before excluding symbols. The timing state text had trailing spaces stripped before the evidence commit.
+
+### What I learned
+
+`MarkPrototype` can succeed for the global object without making the map private. `MapIsPrototypeMap` is therefore checked separately. Array elements can be changed without a named shape change, and wrapped strings have virtual indices. Those cases require a check each time.
+
+### What was tricky to build
+
+`AllocateJSArray(capacity, 0, PackedElements())` initializes unused slots as holes. The loop writes only enumerable non-symbol keys and publishes length once, with no intervening user calls. No receiver values or lists are reused across iterations.
+
+### What warrants a second pair of eyes
+
+Review shape changes before named additions, attribute edits, deletion and prototype replacement. Check that copying a prototype map preserves the same owner's PrototypeInfo and that the Object.create result map stays intact.
+
+### What should be done in the future
+
+Complete the post-change profile and timing. Use the same code revision for both.
+
+### Code review instructions
+
+Follow `apps/js/runtime/keys.rtq:180–237` into `apps/js/runtime/ics.rtq:72` and `apps/js/runtime/maps.rtq:610`. The new test is the second in `apps/js/test/ssr-enumeration.test.ts`. `J` denotes the JS-040 ticket.
+
+### Technical details
+
+The parent proof is initially undefined, true only after observing the empty list and undefined after invalidation. Root maps and ineligible parents keep their ordinary inspection. The child snapshot takes at most one slot per descriptor. `ForInNext` and property value reads retain their original positions.

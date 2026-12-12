@@ -71,6 +71,10 @@ macro PrototypeEpoch(): Smi {
 // that depends on the epoch becomes invalid
 macro ShapeChanged(o: JSReceiver): void {
   if (MapIsPrototypeMap(o.map) || o == GlobalObject()) {
+    const info: Object = o.map.prototypeInfo;
+    if (info != UndefinedConstant()) {
+      UnsafeCast<PrototypeInfo>(info).noEnumerableNames = UndefinedConstant();
+    }
     BumpEpoch();
   }
 }

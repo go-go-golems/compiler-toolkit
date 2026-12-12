@@ -183,3 +183,51 @@ Read design-doc/02 sections 3–4 against `sources/*history.tsv` and `branch-mid
 ### Technical details
 
 The source and control-flow diagrams describe different things. The latter is proposed behavior. I reused existing processed trace evidence. There was no new whole-program compilation, timing run, gate or suite.
+
+## Step 4 — Publish the complete audit and close CTK-046
+
+The report and updated designs are in local compiler commit `4315155`. The vault commit is `689834e0e2c638fe392057e1c4230ed0d0479589` on go-go-parc main.
+
+### Prompt Context
+
+See Step 1 for the verbatim request. I interpreted this step as part of the dependency audit and publication, with follow-up implementation deferred.
+
+### What I did
+
+Fetched the vault's main branch, confirmed no divergence, and wrote `Research/2026/12/12/ARTICLE - How much of Compiler Toolkit depends on Mid.md`. Added the two verified Obsidian links. Compared the body with design-doc/02 before committing only the new note. Pushed the vault, checked task `kgod`, closed CTK-046 and ran the doctor on all five tickets.
+
+### Why
+
+A reader of the vault should be able to follow the analysis without opening the worktree. Only the vault was meant to be published.
+
+### What worked
+
+`git -C "$V" ls-remote origin refs/heads/main` returned the same full commit ID as the vault's HEAD. `docmgr doctor --ticket TICKET --stale-after 30` passed for CTK-046, CTK-047, CTK-048, CTK-049 and CTK-JS-040 after closure.
+
+### What didn't work
+
+No publication errors. The two unrelated untracked vault paths under Research/2026/11/26 remained untouched.
+
+### What I learned
+
+The report can be read alongside the enumeration and V8 studies. The new source loading evidence and history are independent of their timing results.
+
+### What was tricky to build
+
+The compiler repository and vault have separate histories. The compiler work remains local.
+
+### What warrants a second pair of eyes
+
+The runtime value of the proposed local string fallback is still unmeasured.
+
+### What should be done in the future
+
+Stop here. CTK-JS-040 is a recommendation only.
+
+### Code review instructions
+
+The index links the pinned vault article, reproduction scripts, analysis and all four open designs.
+
+### Technical details
+
+The vault copy preserves every section and both diagrams. No push of compiler-toolkit or pull request.

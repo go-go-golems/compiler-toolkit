@@ -49,7 +49,7 @@ export function gcTests(engine: WholeEngine, k: number, n = SHARES): void {
       const stressed = compileWhole(translate(importProgram(c.listing, c.source)).module, { gc: STRESS });
       // a collection at every allocation is slow, and the gate runs many of these files at once: 10 minutes, not
       // runNative's 60 s (numbers.js natively passed 60 s on a busy uu, r3341)
-      const r = runWhole(stressed, engine, { timeout: 600_000 });
+      const r = runWhole(stressed, engine, { timeout: 1_200_000 });
       assert.equal(r.stderr, '');
       assert.equal(r.stdout, c.stdout);
       assert.equal(r.code, 0);

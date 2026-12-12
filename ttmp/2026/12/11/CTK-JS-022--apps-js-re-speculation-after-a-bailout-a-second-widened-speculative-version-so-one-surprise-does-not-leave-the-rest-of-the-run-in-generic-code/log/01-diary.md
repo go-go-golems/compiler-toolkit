@@ -337,3 +337,89 @@ timed size (about 25 minutes of a loaded laptop) and the rough A/B. The guarded 
 whatever its loop sizes (shrinking the loops four times did not change it): the time is the native compiles of each
 variant, as for every GUARDED program. Testing is not slowing the work down; the census is the measurement the ticket
 asked for.
+
+## Step 5: Measurements on the final compiler (laptop): props's counts, the census with OSR versions, React's size
+
+Counts and sizes on the laptop, not timings. props past its bailout costs what v1 costs: the OSR version runs 220.0
+instructions per iteration where the generic region ran 1,624.1. Every workload still prints node's output with OSR
+versions; the bailout counts are the same as before except one version-2 map check in react-ssr. React's profiled
+native `.so` grows 4.8 %.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** Report bailout counts per workload, props's instruction counts, code-size growth.
+**Inferred user intent:** Evidence that the second versions are fast, correct and cheap.
+**Commit (code):** 80f1fe4, dc38b2d (unchanged since)
+
+### What I did
+
+- `scripts/05-props-counts.sh $SCRATCH/counts` → sources/05-props-counts.txt (callgrind, N 6,000,000 and 7,000,000,
+  both past iteration 4,660,587; bench's training at 20,000; `scripts/04-build-native.ts` builds both variants).
+- `scripts/03-after-measures.sh $SCRATCH/after` → sources/03-bailout-census-osr.txt (the census with OSR versions) and
+  sources/03-react-build.txt (`bench.ts build --workloads react-ssr --builds ours-pgo,ours-pgo-no-osr`).
+- Opened PR #82 (numbers to follow).
+
+### What worked
+
+```
+props no-osr: Ir N 6000000 3205766383, N 7000000 4829924274 -> 1624.1 per iteration after the bailout
+props osr: Ir N 6000000 1390635776, N 7000000 1610637831 -> 220.0 per iteration after the bailout
+```
+
+At N = 40,000,000 that is about 4.66 M × 220 + 35.3 M × 1,624 ≈ 58.4 G instructions before and 40 M × 220 ≈ 8.8 G after
+(0.15). CTK-JS-018's integration counted 222 per unit for v1, so v2 runs at v1's cost.
+
+The census with OSR versions (every workload "same output as node"; lines with versions):
+
+```
+loop … OSR versions: run 1          gcd … run 1          collatz … run 1       primes … run 1
+mandel … run 1                       series … run 1       numstr … run 1        closures … run 1
+strsearch … text 1, run 1            props … run 1        sched … Scheduler.schedule 1
+nbody … run 1                        arrays … sieve 2, sums 3, run 2
+richards … Scheduler.schedule 1      navier-stokes … addFields 1, lin_solve 2, lin_solve2 2, advect 1, project 2, queryUI 1, reset 1, __checksum 1
+splay … SplaySetup 1, SplayTearDown 1                    react-ssr … f0 3, flushSubtree 2
+```
+
+Bailout counts are those of the census before (Step 1) site for site, plus `#89897747d70c@643 check_maps v2 x1` in
+react-ssr (a map check of an OSR version, which keeps bailing by design §4.3). navier-stokes's `addFields@17
+keyed_load x87` and `project@159 keyed_store x60` are v1's; no guard of their OSR versions fails, so each of those
+invocations finishes its loop in the version (its keyed accesses have generic arms there).
+
+React (react-ssr's profiled native build, compile records):
+
+```
+react-ssr-…pgo.native.compile.json        … "compileWhole":9626.7, … "bytes":2851824
+react-ssr-…pgo-no-osr.native.compile.json … "compileWhole":6102.6, … "bytes":2720576
+```
+
+`.so` 2,720,576 → 2,851,824 bytes (+131,248, +4.8 %). compileWhole 6.1 → 9.6 s on the loaded laptop (one sample each).
+
+### What didn't work
+
+- N/A.
+
+### What I learned
+
+- Most kernels' `run` qualifies (one invocation, long loop), so most kernels carry a version they do not use (their
+  bailouts are once, at the end).
+
+### What was tricky to build
+
+- N/A.
+
+### What warrants a second pair of eyes
+
+- compileWhole's growth on React (one laptop sample): the second number typing of the program (T2) and five versions.
+
+### What should be done in the future
+
+- Re-speculation at the next invocation for the programs' per-invocation bailouts (design §5.5).
+
+### Code review instructions
+
+- sources/05-props-counts.txt, sources/03-bailout-census-osr.txt, sources/03-react-build.txt.
+
+### Technical details
+
+- N/A.

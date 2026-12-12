@@ -307,10 +307,10 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('named_store', { args: '*', attrs: { key: 'str', entries: 'int', inline: 'int', kinds: 'int', define: 'int', plan: 'str?' }, effect: 'call', result: false, eval: notEvaluable, format: (v: AnyValue) => `named_store${v.attrs.define ? ' define' : ''} ${show(v)}.${v.attrs.key} [${ic(v)}]${v.attrs.plan ? ' plan' : ''}` });
   // a global variable's value (`inside_typeof`: undefined for a missing one), through one entry
   ir.op('global_load', { args: '*', attrs: { key: 'str', inside_typeof: 'int', bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `global_load ${v.attrs.key}${v.attrs.inside_typeof ? ' inside_typeof' : ''}${v.attrs.bail ? ` bail ${show(v)}` : ''}` });
-  // an element of an object with fast elements by an index (a tagged key, or an int32): inline, no entries
-  // `doubles`: double elements inline (a profile saw HeapNumbers at the site: CTK-JS-015 design-doc/01 §4.4)
-  ir.op('keyed_load', { args: '*', attrs: { doubles: 'int', bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
-  ir.op('keyed_store', { args: '*', attrs: { doubles: 'int', bail: 'int?' }, effect: 'call', result: false, eval: notEvaluable });
+  // an element of an object with fast elements by an index (a tagged key, or an int32): inline for every fast kind, Smi,
+  // tagged and double (CTK-JS-021), no entries
+  ir.op('keyed_load', { args: '*', attrs: { bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  ir.op('keyed_store', { args: '*', attrs: { bail: 'int?' }, effect: 'call', result: false, eval: notEvaluable });
   // `s.charCodeAt(i)` (callee, receiver, index: tagged or int32): inline for the built-in on a flat string, else the call
   ir.op('char_code_at', { args: '*', attrs: { bail: 'int?' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // a known built-in's call (callee, receiver, its arguments: tagged, or Math.sqrt's float64): the built-in's work,

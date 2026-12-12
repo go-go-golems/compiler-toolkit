@@ -1,0 +1,173 @@
+---
+Title: Diary
+Ticket: CTK-JS-021
+Status: active
+Topics:
+    - compiler
+    - javascript
+    - performance
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "The design-and-build agent's diary for CTK-JS-021: finding why profiled navier-stokes and nbody allocate again after CTK-JS-018, the fix, the test, the gate and the timing."
+LastUpdated: 2026-12-11T21:36:45.664612503-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+The design-and-build agent's diary for CTK-JS-021. Worktree `compiler-toolkit-wt/js-021-alloc`, branch
+`ctk-js-021/alloc-regression`, from origin/main 08bafb2 (CTK-JS-018's integration report merged). Entries oldest first.
+Scratch files are under the session's scratchpad (`$S` below: `/tmp/claude-1000/s/311601399593/scratchpad`); what
+matters is copied into `sources/` and `scripts/`.
+
+## Step 1: The request, and reproducing the regression on the laptop
+
+The coordinator's brief opens the ticket. I read AGENTS.md, CTK-JS-018's integration diary (step 8, the finding),
+`sources/integration/timing/gc-counts.md` and `laptop-navier-stokes-ir.txt`, then built both trees' profiled
+navier-stokes and nbody and ran the Wasm builds, which print their collections. The regression reproduces exactly.
+
+### Prompt Context
+**User prompt (verbatim):** The coordinator asked: "Should I open the allocation-regression ticket and the
+re-speculation ticket next?" The user said "yes". The standing rules, from the user's earlier messages (as the brief
+quotes them): "don't overtest / test just barely enough / set up gate setup up front (and make it part of the design
+doc)"; "commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)";
+"make sure to tell the workers not to overtest and instead move swiftly with targeted tests (using the gate runner
+scripting capabilities to the best of your abilities, and assessing midcourse how well the testing is going or if it's
+slowing us down)". Mid-task, the coordinator relayed: the user said "again, minimal testing, let's move forward."
+**Assistant interpretation:** Find which part of CTK-JS-018 brought allocation back into profiled navier-stokes and
+nbody, fix the cause, lock it in with one focused test, one narrowed native checkpoint, one uu timing request, a PR and
+a vault report.
+**Inferred user intent:** Recover navier-stokes (1.37×/2.07× slower profiled) without losing CTK-JS-018's gains, cheaply.
+
+### What I did
+- `git worktree add -b ctk-js-021/alloc-regression ../compiler-toolkit-wt/js-021-alloc origin/main`; `npm install`.
+- The before tree is the existing worktree `compiler-toolkit-wt/js-018i-base` (c028429, CTK-JS-018's base).
+- In both trees: `node --conditions=ctk-source tools/bench-js/bench.ts build --workloads navier-stokes,nbody --builds
+  ours-pgo,ours-pgo-wasm --work $S/{before,after}`.
+- `~/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node tools/bench-js/js/wasm-run.mjs X.pgo.wasm`, stderr:
+
+```
+before navier-stokes-N30-SEED49734321
+NavierStokes 30 8898 run_ns 558603429 gc 1
+before nbody-3000000
+-166397 run_ns 3319949306 gc 0
+after navier-stokes-N30-SEED49734321
+NavierStokes 30 8898 run_ns 1456968091 gc 74
+after nbody-3000000
+-166397 run_ns 2255115219 gc 858
+```
+
+### What worked
+- The collection counts are CTK-JS-018's exactly (1 → 74, 0 → 858).
+
+### What didn't work
+- `node … apps/js/src/cli.ts tjs --whole --profile P.json X.js` failed with
+  `Error: ENOENT: no such file or directory, open '/tmp/ctk-js-uOpSPg/stdout'` from `capture`: the CLI takes the
+  program as the first argument after the command, so `--whole` was read as the program. With the program first (and
+  its `.listing`, which needs no capture) it works: `cli.ts tjs X.listing --whole --profile P.json`.
+
+### What I learned
+- 858 collections of a 4 MiB semispace (`rtq/gc.ts` SEMISPACE_BYTES) over 3,000,000 `advance` calls is about 1,150
+  bytes per call: some 70 HeapNumbers, about one per double field store (75 per `advance`).
+
+## Step 2: Isolating the two causes
+
+Two experiments and a reading of the tjs settled it without a bisection: the two workloads allocate for two different
+reasons, both in apps/js's lowering of CTK-JS-018's new ops (`whole.ts` and `ics.ts`), neither in maps.ts.
+
+### What I did
+- `scripts/01-gcwasm.ts` (compileWhole as ours-pgo-wasm with extra options; prints tjs with `$DUMP`):
+  `eliminateLoads: false` still gives navier-stokes `gc 74` and nbody `gc 858`. So not R2/R2c.
+- tjs of navier-stokes (`cli.ts tjs …N2….listing --whole --profile …profile.json`) in both trees; `addFields` and
+  `project` (`sources/{before,after}-addFields.tjs`, `sources/{before,after}-project-speculative.tjs`). The speculative
+  regions have the same ops in both (10 keyed_load, 4 keyed_store, 3 float64_to_tagged…); what changed is that every
+  keyed access now carries a bailout state (`bail=1`, R1e), and `p[currentRow] = 0` is
+  `keyed_store %a2, %720, %897, %896, doubles=0, bail=1`.
+- nbody's `advance` (`sources/after-nbody-advance-speculative.tjs`): `float64_to_tagged %55` then
+  `store_field %29, %61, %60 .x @24 double`, for every field.
+- `cli.ts run nbody-2000.listing --whole --profile … --count-bailouts` on main: one bailout in the whole run
+  (`bailout #d80fb3b42a47@43 check_maps x1`), so nbody's allocation is in the speculative code itself.
+
+### What I learned
+- **nbody:** whole.ts's `storedDoubles` (CTK-JS-015: a `float64_to_tagged` whose only uses are stores is not lowered;
+  the store takes the f64) recognizes `named_store` and `keyed_store`, not R1's `store_field` and `store_transition`.
+  So each split store boxes its double first (a HeapNumber per store), and `lowerStoreField` then copies the box's
+  value into the field's own box. Before R1 the same stores were `named_store` and fused.
+- **navier-stokes:** a keyed site's `doubles` attribute (keyedDoubles: did the training run see a HeapNumber loaded or
+  stored *there*) decides whether double-element arrays are handled inline. `p[i] = 0` always stores a Smi, so it is
+  `doubles=0`, but `p` holds doubles. Before R1e the double kinds went to the miss handler, a JSSetKeyed call: slow, no
+  allocation. R1e made the miss a bailout, so every call of `project` leaves its speculative region at the first
+  `p[i] = 0` and runs the rest (both loops, the `lin_solve` call) in the generic region, which boxes every double it
+  stores. The same holds for loads at sites trained on Smis (set_bnd, addFields' `s[i]`).
+
+### What was tricky to build
+- The tjs of `project` looks unchanged at a glance (same op counts); the cause is an attribute plus a changed miss
+  semantics, visible only when both are read together with `lowerKeyedStore`.
+
+## Step 3: The fix, and the experiments that confirm it
+
+Both fixes are local to apps/js's lowering. The store fusion gets R1's stores; keyed accesses handle every fast
+elements kind inline whatever the profile, and the `doubles` attribute is deleted (with `keyedDoubles`).
+
+### What I did
+- First as one-line experiments (`whole.ts`: `true` for the doubles argument, then `storedAt` with `store_field` and
+  `store_transition`), each measured with `01-gcwasm.ts` + `wasm-run.mjs`:
+
+```
+stores only inline for double kinds:        NavierStokes 30 8898 run_ns 801334572 gc 13
+loads and stores inline for double kinds:   NavierStokes 30 8898 run_ns 780356051 gc 1
+nbody, keyed fix only:                      -166397 run_ns 3046390851 gc 858
+nbody, + store_field/store_transition fused: -166397 run_ns 1092429153 gc 0
+```
+
+- Then the real change: `ics.ts` `lowerKeyedLoad`/`lowerKeyedStore` lose their `doubles` parameter (every fast kind
+  inline); `tjs.ts` `keyed_load`/`keyed_store` lose the `doubles` attribute; `whole.ts` loses `keyedDoubles`, and
+  `storedAt` counts `store_field` and `store_transition` (value at index 1). `npx tsc --noEmit -p apps/js`: clean.
+- Rebuilt both workloads (`$S/fix-*.wasm`): navier-stokes `gc 1`, nbody `gc 0`.
+- Native, named (`scripts/02-native-named.ts`), callgrind (`valgrind --tool=callgrind ./native/ctkc-wasi ./ns.so
+  program`), by function (`scripts/03-cg-names.py`; `sources/callgrind-navier-stokes-{before,fix}.txt`):
+
+| | c028429 (before) | 08bafb2 (CTK-JS-018) | fix |
+|---|---:|---:|---:|
+| total | 6,651,486,917 | 8,109,836,874 (integration diary) | **5,835,951,778** |
+| `lin_solve#direct` | 4,195,679,631 | 4,038,577,094 | 4,038,577,094 |
+| `project#direct` | 587,914,040 | 1,437,598,968 | 561,356,362 |
+| `addFields#direct` | 215,439,151 | 425,919,383 | 233,710,774 |
+| SetElement, FastElementStore, GetElement, JSSetKeyed | 621 M together | | SetElement 29 M |
+
+### Why
+- Deleting `doubles` rather than keeping it with a JSSetKeyed miss: a training run's values never say which elements
+  kind an array has when timed (the interpreter has no elements kinds), so the attribute rested on the wrong fact. The
+  inline double path is a few instructions; a load boxes only what is not a Smi (float64ToNumber makes integral doubles
+  Smis), as JSGetKeyed did. Unprofiled code already took this path (keyedDoubles returned true without a profile).
+
+### What worked
+- navier-stokes now executes 12 % fewer instructions than before CTK-JS-018 (the element builtins it called are gone),
+  not just the 22 % it gained back.
+
+### What warrants a second pair of eyes
+- `storedDoubles` now skips lowering a `float64_to_tagged` feeding `store_field`/`store_transition`; their lowerings
+  take `{ f64 }` on every path (Tagged field: boxed there; Double field: Smi, new box or into the box; bailout: the
+  resume state carries the f64, not the box). Checked by reading `lowerStoreField`/`lowerStoreTransition`.
+
+## Step 4: The focused test
+
+A new corpus program and one test file lock in both causes, cheaply, with the collector's interval mode as an
+allocation counter.
+
+### What I did
+- `apps/js/corpus/inplace.js`: nbody's pattern (a body whose fields start as Smis, double fields updated by split
+  stores), addFields, and navier-stokes' `p[i] = 0` into a double array followed by double work in the same loop.
+  `npm run corpus -- inplace` (node 22.23.5): `inplace.js: 11 bytes of output`, `1748629248`.
+- `apps/js/test/inplace.test.ts`: self-trained profile (`recordProfile`), `compileWhole(…, { profile, tierUpOnEntry,
+  gc: { interval: 1 } })`, built as Wasm, run in-process; the module's `gc_count` is then its allocation count. Both
+  `tierUpOnEntry` settings. Asserts node's output and fewer than 1,000 allocations.
+- `node --conditions=ctk-source --test test/inplace.test.ts`: with the fix, 247 allocations each; with `src/` stashed
+  (main), 40,247 each (20 per iteration): the test fails on main and passes with the fix. 21 s wall.
+- The corpus count in `tjs.test.ts` (`assert.equal(functions, 109)`, every integer function of the corpus): ran it,
+  passes (68 s): inplace.js adds no integer function.
+

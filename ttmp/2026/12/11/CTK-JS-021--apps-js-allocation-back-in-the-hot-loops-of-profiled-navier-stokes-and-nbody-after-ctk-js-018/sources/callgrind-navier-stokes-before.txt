@@ -1,0 +1,12 @@
+   6,651,486,917 PROGRAM
+   4,195,679,631 lin_solve#direct
+     643,704,244 advect#direct
+     587,914,040 project#direct
+     215,439,151 addFields#direct
+     203,381,007 SetElement
+     159,146,086 FastElementStore
+     151,448,180 GetElement
+     107,360,400 JSSetKeyed
+     102,929,760 set_bnd#direct
+      80,827,824 lin_solve2#direct
+      70,055,822 queryUI#direct

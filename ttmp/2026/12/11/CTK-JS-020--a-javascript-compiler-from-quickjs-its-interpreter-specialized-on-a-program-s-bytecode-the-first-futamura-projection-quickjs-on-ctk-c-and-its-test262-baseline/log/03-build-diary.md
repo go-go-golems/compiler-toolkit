@@ -411,3 +411,41 @@ registered in `.gate.d/`, so the integration run picks them up."
 - Start at `specialize.ts`: `enter` (the node key with `addressesOf`), `value` (`frame.leave`, `stack.slot`),
   `callWithRegions`, and `emitInto`'s `slotOf`.
 - `cd apps/c && node --conditions=ctk-source --stack-size=4000 --test test/specialize.test.ts`: 4 pass.
+
+## Step 6: The corpus on spec, the instruction counts, the report
+
+One whole run of the specialized corpus on the final pass and subset: every program QuickJS compiles prints what it
+prints interpreted. Then the counts: specialized code executes 1.2 to 3.4 times fewer instructions than the
+interpreter, and 3 to 41 times more than apps/js's profiled native code.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 5; then, from the coordinator: "Once your report is finished, please merge
+origin/integrate/2026-12-12 into your branch. […] Keep both sides' suites, regenerate the plans fixture the way its test
+expects rather than merging it by hand, and run just the test that checks it plus apps/qjs's type-check. Then commit,
+push and hand back. I take it from there: one PR for everything, then the integration run. Don't start further
+optimization, put ideas under "next steps" in the report."
+
+### What worked
+
+```text
+$ scripts/08-corpus-runs.sh's spec half, one job under batch:
+FAIL spec/maps (25 ms): not built: maps: QuickJS does not compile it: SyntaxError: SyntaxError: unexpected token in expression: '%'
+qjs/corpus: 55 of 56 pass
+$ scripts/10-spec-reports.py: 55 programs, 532 functions, 420 specialized          (sources/05-corpus-spec.txt)
+$ scripts/09-apps-js-pgo-callgrind.sh apps/qjs/out/measure                         (sources/06-callgrind-counts.txt)
+```
+
+- The kernels' output equals node's on ours-pgo, interpreted and specialized QuickJS.
+- The implementation report is `design-doc/02-implementation-report.md`.
+
+### What didn't work
+
+- `nbody` gains almost nothing: `advance` and `energy`, where it spends its time, were refused (`more than 20000
+  nodes`), so 86 % of its instructions are still the interpreter.
+
+### What warrants a second pair of eyes
+
+- 50 opcodes joined the subset and were tested by the corpus only. test262 has not run on specialized code.
+- The integration run is the first gate run of the `spec` items (56 builds of QuickJS, about 35 s and 4 GB each) and the
+  first run of any of this on AArch64.

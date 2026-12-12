@@ -39,11 +39,14 @@ The question of this ticket: can a JavaScript compiler be obtained from an exist
 interpreter on each function's bytecode, and how good is the code?
 
 **It works.** QuickJS 2026-06-04, compiled by ctk-c, runs natively. A program built by `apps/qjs` is QuickJS plus
-compiled code for {{SPECFN}} of the {{ALLFN}} functions in apps/js's corpus; every other function is interpreted by the
+compiled code for 420 of the 532 functions in apps/js's corpus; every other function is interpreted by the
 same binary. All 55 corpus programs that QuickJS can compile print the same with their functions specialized as
 interpreted.
 
-**How fast.** {{HEADLINE}}
+**How fast.** On seven small programs the specialized code executes between 1.2 and 3.4 times fewer machine instructions
+than interpreted QuickJS: 2.5 to 3.4 times fewer on integer loops, 1.7 on recursive calls, 1.2 to 1.4 on objects and
+strings. apps/js's own compiler, which removes type checks with a profile, needs 3 to 41 times fewer instructions than
+the specialized code. So the projection removes the interpreter's dispatch, but not the cost of QuickJS's values.
 
 **Conformance.** Interpreted, QuickJS on ctk-c passes 17,994 of the 18,229 selected test262 language tests. Its 235
 failures all fail on a gcc build of the same sources too, so ctk-c adds none. apps/js's interpreter passed 9,688 of the
@@ -191,21 +194,77 @@ QuickJS formats `console.log` output and error messages its own way.
 |---|---|---|
 | interpreted (`interp`) | node's output | 37 of 56 |
 | interpreted, ctk-c build | interpreted, gcc build | 56 of 56 |
-| specialized (`spec`) | `interp` | {{SPECPASS}} |
+| specialized (`spec`) | `interp` | 55 of 55 |
 
-{{SPECNOTE}}
+The 56th program, `maps.js`, uses V8's internal `%` syntax, which QuickJS does not parse. The list per program is
+`sources/05-corpus-spec.txt`.
 
 ### 6.2 Coverage: which functions are compiled
 
-{{COVERAGE}}
+Over the 55 programs, 420 of 532 functions (79 %) were specialized. These counts are per function in the source, not
+weighted by how often a function runs. The other 112 are interpreted:
+
+| reason | functions |
+|---|---|
+| an exception handler (`catch` or `finally`), alone or with other opcodes | 35 |
+| other opcodes outside the subset: iteration, methods and classes, spread, rest, `arguments`, regular expressions | 32 |
+| more than 20,000 blocks of specialized code | 23 |
+| a closure captures one of its locals | 22 |
+
+The limit of 20,000 blocks stops large functions. Twelve of the 23 are a script's top-level code, which usually runs
+once. The others can matter: on the `nbody` kernel below, both hot functions hit it.
 
 ### 6.3 Speed: instruction counts
 
-{{COUNTS}}
+Counted with callgrind on x86-64, the whole process, start-up included (2.7 million instructions for QuickJS on an empty
+script). `sum` is the example of chapter 2 with n = 1,000,000. The others are apps/js's benchmark kernels at small sizes.
+*ours-pgo* is apps/js's native build with a profile from a training run. The six
+kernels print node's output on all three engines.
+
+| program | interpreted | specialized | interpreted / specialized | apps/js ours-pgo | specialized / ours-pgo |
+|---|---|---|---|---|---|
+| `sum` | 497,679,134 | 196,765,466 | 2.5 | not measured | |
+| `loop` (int32 arithmetic) | 1,266,847,093 | 375,672,546 | 3.4 | 18,677,225 | 20 |
+| `gcd` | 124,040,899 | 47,551,676 | 2.6 | 5,550,632 | 9 |
+| `fib` (recursive calls) | 263,502,629 | 150,940,180 | 1.7 | 8,562,025 | 18 |
+| `strbuild` (strings) | 142,817,305 | 104,890,641 | 1.4 | 36,733,776 | 3 |
+| `props` (objects) | 502,242,633 | 390,751,402 | 1.3 | 9,583,541 | 41 |
+| `nbody` (doubles in objects) | 365,071,788 | 317,318,872 | 1.2 | 34,293,855 | 9 |
+
+**Where the rest goes.** One turn of `sum` went from about 495 instructions to about 194. What remains is what the
+bytecode itself does not decide:
+
+- **Type tests.** The bytecode says *add*; it does not say *add two integers*. Each operand's tag is tested, each time.
+- **Reference counts.** Each overwritten value is passed to `JS_FreeValue`, a call that finds an integer and returns. In
+  `loop` these calls are 10 % of all instructions.
+- **The runtime.** Property reads, allocation and string operations are the same functions either way. That is why
+  `props` and `strbuild` gain little.
+- **Refused functions.** In `nbody`, the two hot functions were too large and stayed interpreted (86 % of the
+  instructions).
+
+**Against node.** No timing compares specialized QuickJS with node, so this is an estimate from two separate
+measurements. On uu, CTK-JS-017 measured node at 2.6, 1.9 and 1.6 times ours-pgo's run time on `loop`, `fib` and `gcd`.
+Specialized QuickJS executes 20, 18 and 9 times ours-pgo's instructions there. It is therefore probably several times
+slower than node on these three. On `props`, `nbody` and `strbuild`, node was already faster than ours-pgo.
 
 ### 6.4 Size and build time
 
-{{SIZE}}
+| build | shared object, bytes | over QuickJS alone | functions specialized |
+|---|---|---|---|
+| QuickJS alone | 1,392,024 | | |
+| `sum` | 1,415,280 | 23,256 | 2 |
+| `loop` | 1,439,856 | 47,832 | 2 |
+| `fib` | 1,435,872 | 43,848 | 3 |
+| `gcd` | 1,444,064 | 52,040 | 3 |
+| `strbuild` | 1,538,376 | 146,352 | 4 |
+| `nbody` | 1,559,160 | 167,136 | 4 of 6 |
+| `props` | 1,591,928 | 199,904 | 6 |
+
+That is roughly 12 to 42 KB of machine code per small function, because every copy of an opcode carries its slow paths.
+
+A build compiles all of QuickJS again: on the laptop, 20 to 35 seconds against 25 for QuickJS alone (single runs on a
+shared machine, so indicative only). The specializer itself is a small part. apps/js compiled the same kernels in 4 to 6
+seconds.
 
 ### 6.5 Conformance: the test262 baseline
 
@@ -245,7 +304,7 @@ The guide (`design-doc/01`) is corrected at each of these places, marked *Built*
 |---|---|
 | r4496, narrowed checkpoint after phase A (x64): `test/apps/qjs`, `typecheck/apps/qjs`, `qjs/corpus`, `test262/qjs` | PASS, 18,288 items |
 | the specializer's toys, `apps/c/test/specialize.test.ts`, after the last change of the pass | 4 of 4 |
-| the whole corpus on `spec`, once, on the final pass and subset (laptop) | {{SPECPASS}} |
+| the whole corpus on `spec`, once, on the final pass and subset (laptop) | 55 of 55 |
 
 **No gate request ran on phase B.** The user asked for one test run on all open tickets combined. The suites are
 registered for it: `apps/qjs`'s tests and type-check in `.gate.d/10-suites-packages.ts`; `qjs/corpus` (interp 37, spec 55)
@@ -253,7 +312,28 @@ and `test262/qjs` (interp 17,994) in `.gate.d/47-qjs.ts`. AArch64 has not run an
 
 ## 9. What is open
 
-{{OPEN}}
+**To do before this is relied on:**
+
+1. **test262 on specialized code.** The corpus is 55 small programs; test262 would test the specializer far harder. At
+   half a minute per build it needs many tests per program (the guide's §10.3 describes the batches).
+2. **AArch64.** Nothing here has run on it. The integration run covers it.
+
+**Next steps for coverage**, by what they unlock in the corpus: exception handlers (35 functions; the guide's catch table,
+§6.5); captured locals (22; the local's variable reference must hold its value from the start); the block limit (23;
+fewer copies per opcode, or slow paths shared instead of copied).
+
+**Next steps for speed**, not started:
+
+- **Use what is known about types.** After an `add` of two integers, the result's tag is known on that path. Carrying
+  such facts across opcodes would remove tests and the `JS_FreeValue` calls on integers.
+- **Share the slow paths** out of line. This would reduce code size and the number of blocks together.
+- **Call compiled functions directly** (phase C). A call goes through `JS_CallInternal`, the binding check and an argument
+  copy today.
+- **Compile the stubs alone** and link them to a prebuilt QuickJS. A build would then take seconds.
+
+**Is it worth continuing?** The projection gives a correct compiler for most functions at little cost, and every feature
+QuickJS has keeps working. On speed it does not compete with apps/js's compiler, which starts from types. The type
+facts above are the experiment that would show how much of that gap this route can close.
 
 ## 10. Reproducing the numbers
 

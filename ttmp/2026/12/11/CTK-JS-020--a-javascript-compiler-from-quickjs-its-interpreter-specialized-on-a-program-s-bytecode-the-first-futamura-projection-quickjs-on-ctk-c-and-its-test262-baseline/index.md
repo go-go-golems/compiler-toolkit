@@ -25,10 +25,11 @@ A JavaScript compiler made of QuickJS's interpreter, compiled by ctk-c and speci
 by CTK-045's pass (`specializeMid`): the first Futamura projection. The rest of QuickJS is linked in, so the result runs
 all of JavaScript; functions created at run time are interpreted. New workspace `apps/qjs`.
 
-Status: the design is written; the build agent starts from it. Start with
-[design-doc/01-intern-guide-quickjs-futamura.md](./design-doc/01-intern-guide-quickjs-futamura.md) (chapter 11 is the
-plan, chapter 10 the testing policy and the gate setup in `gate/45-qjs.ts`). Diaries: `log/01-diary.md` (a stopped
-first run), `log/02-guide-diary.md` (the guide).
+Status: phases A and B are built and measured. Start with the implementation report,
+[design-doc/02-implementation-report.md](./design-doc/02-implementation-report.md); the design is
+[design-doc/01-intern-guide-quickjs-futamura.md](./design-doc/01-intern-guide-quickjs-futamura.md), corrected where the
+build differs. Diaries: `log/03-build-diary.md` (the build), `log/02-guide-diary.md` (the guide), `log/01-diary.md` (a
+stopped first run).
 
 ## Key Links
 

@@ -15,6 +15,9 @@
 // every function compiles; otherwise each column fails with the ops that keep the program from compiling whole.
 //   --list-items      print the items, one per line, and run nothing (the gate's lister): each rung, and each rung's
 //                     compiled columns `<rung>/<engine>`
+// The front-end columns (CTK-JS-019): the same bundle compiled from its source by our own front end (src/front), with
+// every function and no capture, run on ign's interpreter (`<rung>/front`, key `front`) and compiled whole on native
+// code (`<rung>/front-native`, key `front-native`); node's output is the capture's.
 // $GATED_ITEMS names a file of the items to run (the gate's contract); rungs given as arguments do the same. An item
 // runs its rung (all its columns).
 // It exits 0 when every rung ran to a verdict, whatever the verdicts: the records carry them.
@@ -27,6 +30,7 @@ import { Writable } from 'node:stream';
 import { buildSync } from 'esbuild';
 import { capture, compileWhole, HostRuntime, importProgram, isInternal, NO_NATIVE, runWhole, translate, WHOLE_ENGINES } from '../src/index.ts';
 import type { WholeEngine } from '../src/index.ts';
+import { compileSource } from '../src/front/generate.ts';
 import { fetchLadder, LADDER, MANIFEST } from './fetch.ts';
 import type { Rung } from './fetch.ts';
 
@@ -43,7 +47,12 @@ export interface RungResult {
   ms: number;
   /** the program compiled whole, per engine: its outcome and why */
   compiled: Map<WholeEngine, { outcome: 'pass' | 'fail' | 'error'; why: string; ms: number }>;
+  /** through our own front end: on ign (`front`) and compiled whole on native code (`front-native`) */
+  front: Map<FrontColumn, { outcome: 'pass' | 'fail' | 'error'; why: string; ms: number }>;
 }
+
+export type FrontColumn = 'front' | 'front-native';
+export const FRONT_COLUMNS: readonly FrontColumn[] = ['front', 'front-native'];
 
 /** what refused a function: its bytecode's name and the reason, from an UnsupportedError's message */
 function refusal(message: string): [string, string] {
@@ -72,7 +81,7 @@ export function bundle(rung: Rung, modules: string, work: string): string {
 
 export function runRung(rung: Rung, modules: string, work: string): RungResult {
   const t0 = Date.now();
-  const r: RungResult = { rung: rung.name, outcome: 'fail', why: '', functions: 0, translated: 0, refused: new Map(), ms: 0, compiled: new Map() };
+  const r: RungResult = { rung: rung.name, outcome: 'fail', why: '', functions: 0, translated: 0, refused: new Map(), ms: 0, compiled: new Map(), front: new Map() };
   try {
     const file = bundle(rung, modules, work);
     const c = capture(file, { timeout: 120000 });
@@ -108,6 +117,7 @@ export function runRung(rung: Rung, modules: string, work: string): RungResult {
     } else r.why = `a different output: ${firstDifference(out, c.stdout)}`;
     writeFileSync(join(work, `${rung.name}.stdout`), c.stdout);
     runCompiled(r, module, c.stdout, skipped.length);
+    runFront(r, readFileSync(file, 'utf8'), c.stdout);
     return r;
   } catch (e) {
     r.outcome = 'error';
@@ -153,6 +163,57 @@ function runCompiled(r: RungResult, module: Parameters<typeof compileWhole>[0], 
   }
 }
 
+/** the program through our own front end (CTK-JS-019): every function compiled from the source, on ign, then whole on
+ * native code */
+export function runFront(r: RungResult, source: string, stdout: string): void {
+  let t = Date.now();
+  const set = (col: FrontColumn, outcome: 'pass' | 'fail' | 'error', why: string) => {
+    r.front.set(col, { outcome, why, ms: Date.now() - t });
+    t = Date.now();
+  };
+  let module: ReturnType<typeof translate>['module'];
+  let left: string[];
+  try {
+    const { program, refused } = compileSource(source);
+    const tr = translate(program);
+    module = tr.module;
+    left = [...refused.map(x => `${x.fn}: ${x.error.message}`), ...tr.skipped.map(x => x.error.message)];
+  } catch (e) {
+    for (const col of FRONT_COLUMNS) set(col, 'error', `the front end failed: ${String(e).split('\n')[0]}`);
+    return;
+  }
+  let out = '';
+  const sink = new Writable({
+    write(chunk, _encoding, done) {
+      out += chunk;
+      done();
+    },
+  });
+  const rt = new HostRuntime(module, Object.create(globalThis, { console: { value: new Console(sink) } }));
+  try {
+    rt.runMain(text => (out += text));
+    if (out === stdout) set('front', 'pass', "node's output");
+    else set('front', 'fail', `a different output: ${firstDifference(out, stdout)}${left.length ? `; left out: ${left.length} (${left[0]})` : ''}`);
+  } catch (e) {
+    if (!isInternal(e)) throw e;
+    set('front', 'fail', `the interpreter stopped: ${String(e).split('\n')[0]}${left.length ? `; left out: ${left.length} (${left[0]})` : ''}`);
+  }
+  // CTK_FRONT_NO_NATIVE: the ign column alone (a quick look while the front end is worked on)
+  if (NO_NATIVE || process.env['CTK_FRONT_NO_NATIVE']) return;
+  try {
+    const p = compileWhole(module);
+    if (p.rejected.size) {
+      const [fn, why] = [...p.rejected][0];
+      return set('front-native', 'fail', `not compiled whole: ${p.rejected.size} functions refused (${fn}: ${why.slice(0, 120)})`);
+    }
+    const w = runWhole(p, 'native');
+    const ok = w.stdout === stdout && w.code === 0;
+    set('front-native', ok ? 'pass' : 'fail', ok ? "node's output" : `exit ${w.code}, ${firstDifference(w.stdout, stdout)} ${w.stderr.slice(0, 200)}`);
+  } catch (e) {
+    set('front-native', 'error', String(e).split('\n')[0]);
+  }
+}
+
 /** the coverage table (design §7.2) */
 export function report(results: RungResult[]): string {
   const lines = ['rung             runs  functions  translated  refused by (functions)'];
@@ -164,6 +225,7 @@ export function report(results: RungResult[]): string {
   for (const r of results) {
     lines.push(`${r.rung}: ${r.why}`);
     for (const [e, c] of r.compiled) lines.push(`  compiled (${e}): ${c.outcome}, ${c.why}`);
+    for (const [e, c] of r.front) lines.push(`  our front end (${e}): ${c.outcome}, ${c.why}`);
     for (const [k, v] of r.refused) lines.push(`  ${k}: ${v.example}`);
   }
   return lines.join('\n');
@@ -173,7 +235,7 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const args = process.argv.slice(2);
   const opt = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   if (args.includes('--list-items')) {
-    for (const r of MANIFEST.rungs) for (const item of [r.name, ...WHOLE_ENGINES.filter(e => e !== 'native' || !NO_NATIVE).map(e => `${r.name}/${e}`)]) console.log(item);
+    for (const r of MANIFEST.rungs) for (const item of [r.name, ...WHOLE_ENGINES.filter(e => e !== 'native' || !NO_NATIVE).map(e => `${r.name}/${e}`), ...FRONT_COLUMNS.filter(e => e !== 'front-native' || !NO_NATIVE).map(e => `${r.name}/${e}`)]) console.log(item);
     process.exit(0);
   }
   const named = args.filter((a, i) => !a.startsWith('--') && !['--work', '--records'].includes(args[i - 1]));
@@ -190,7 +252,7 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
     console.error(`${r.rung}: ${r.outcome} (${r.translated}/${r.functions} functions translated) ${r.why}`);
     if (records) {
       appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: r.rung, key: 'interp', outcome: r.outcome, ms: r.ms, ...(r.outcome === 'pass' ? {} : { error: r.why }) }) + '\n');
-      for (const [e, c] of r.compiled) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: `${r.rung}/${e}`, key: e, outcome: c.outcome, ms: c.ms, ...(c.outcome === 'pass' ? {} : { error: c.why }) }) + '\n');
+      for (const [e, c] of [...r.compiled, ...r.front]) appendFileSync(records, JSON.stringify({ schema: 'ctk-records/2', item: `${r.rung}/${e}`, key: e, outcome: c.outcome, ms: c.ms, ...(c.outcome === 'pass' ? {} : { error: c.why }) }) + '\n');
     }
   }
   console.log(report(results));

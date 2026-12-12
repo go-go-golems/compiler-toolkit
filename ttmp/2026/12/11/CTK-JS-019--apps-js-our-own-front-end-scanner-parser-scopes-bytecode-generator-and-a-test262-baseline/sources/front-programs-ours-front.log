@@ -1,0 +1,26 @@
+build: js/startup 0: captured in 260 ms, compiled whole from the source by our front end in 11345 ms (1 functions)
+build: js/richards N1-SEED49734321: captured in 366 ms, compiled whole from the source by our front end in 21349 ms (49 functions)
+build: js/deltablue N1-SEED49734321: captured in 366 ms, compiled whole from the source by our front end in 24135 ms (85 functions)
+build: js/navier-stokes N1-SEED49734321: captured in 635 ms, compiled whole from the source by our front end in 22698 ms (46 functions)
+build: js/splay N1-SEED49734321: captured in 637 ms, compiled whole from the source by our front end in 15690 ms (30 functions)
+build: js/crypto N1-SEED49734321: captured in 696 ms, compiled whole from the source by our front end in 54080 ms (142 functions)
+build: js/acorn-parse N1-INPUTacorn: captured in 1389 ms, compiled whole from the source by our front end in 69871 ms (366 functions)
+build: js/semver-many N1-K50-SEED7: captured in 463 ms, compiled whole from the source by our front end in 35271 ms (103 functions)
+build: js/react-ssr N1-R20-SEED12345: captured in 854 ms, compiled whole from the source by our front end in 77097 ms (304 functions)
+build: js/cookie-many N1-K300-SEED3: captured in 422 ms, compiled whole from the source by our front end in 13109 ms (18 functions)
+build: js/picomatch-many N1-K300-SEED11: captured in 493 ms, compiled whole from the source by our front end in 30040 ms (86 functions)
+== round 1 of 1
+js/startup        ours-front           2.6 ms  0
+js/richards       ours-front           3.9 ms  Richards 1 2322 928
+js/deltablue      ours-front           5.6 ms  DeltaBlue 1 307
+js/navier-stokes  ours-front         128.1 ms  NavierStokes 1 3049
+js/splay          ours-front         331.2 ms  Splay 1 8000 0.0001611746847629547 0.9999594986438751
+js/crypto         ours-front          52.2 ms  Encrypt 1 256 0599c0900f04d914
+Decrypt 1 ok
+js/acorn-parse    ours-front        2912.6 ms  244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpr…
+js/react-ssr      ours-front           6.4 ms  5179 2944188655
+js/semver-many    ours-front         973.1 ms  316 0.0.6 4.16.18-beta.0 222
+js/picomatch-many ours-front          61.6 ms  95 95 300 0 0 19 0 0 0 91 0 95 300 300 0 86 0 0 27 0 0 0 13 0
+js/cookie-many    ours-front           6.5 ms  302 15973 cart=E%253Dmc%255E2; Max-Age=299; Path=/; SameSite=Lax {"sid":"abc"}
+check: 11 of 11 cells print node's output (11 workloads × 1 builds)
+node --conditions=ctk-source --stack-size=4000 tools/bench-js/bench.ts check   527.03s user 26.77s system 371% cpu 2:28.91 total

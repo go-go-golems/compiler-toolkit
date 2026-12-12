@@ -77,6 +77,8 @@ export interface Program {
   root: BytecodeFunction;
   /** every compiled function of the program, the root first, by SharedFunctionInfo address */
   functions: Map<string, BytecodeFunction>;
+  /** the functions our front end left out (CTK-JS-019 design-doc/01, D6), by address: why */
+  refused?: Map<string, string>;
 }
 
 export class ImportError extends Error {
@@ -248,9 +250,10 @@ export function importProgram(listing: string, source?: string): Program {
 /** A function's `name` from the name its listing shows. V8's listing prints a function's debug name, which for an
  * anonymous function is the name its parser inferred from the context (`obj.method`, `console.log.f`: identifiers
  * joined by dots); such a function's `name` is empty (CTK-JS-004 design-doc/01 §13.10). A function never compiled
- * shows as `<name> (never compiled)`, an anonymous one as `anonymous`. */
+ * shows as `<name> (never compiled)`, one our front end refused as `<name> (not compiled: <why>)`, an anonymous one as
+ * `anonymous`. */
 export function functionNameOf(listed: string): string {
-  const name = listed.replace(/ \(never compiled\)$/, '').replace(/^anonymous$/, '');
+  const name = listed.replace(/ \((never compiled|not compiled: .*)\)$/, '').replace(/^anonymous$/, '');
   return /^[\w$<>]+(\.[\w$<>]+)+$/.test(name) ? '' : name;
 }
 

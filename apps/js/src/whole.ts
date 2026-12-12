@@ -366,14 +366,6 @@ export function accessPlan(access: Access, v: V): AccessPlan | null {
   return { entries, inline: entries, kinds: IC_KINDS.ownField | IC_KINDS.transition | (s.operands?.includes('heapnumber') ? IC_KINDS.double : 0), length: '' };
 }
 
-/** whether a keyed site's compiled code reads and writes double elements inline: without a profile, always; with one,
- * when it saw HeapNumbers loaded or stored there (CTK-JS-015 design-doc/01 §4.4) */
-function keyedDoubles(access: Access, v: V): boolean {
-  if (!access.profiled) return true;
-  const s = feedbackOf(access.fp, v);
-  return !!s && (v.kind === 'get_keyed' ? !!s.results?.includes('heapnumber') : !!s.operands?.includes('heapnumber'));
-}
-
 /** a call `x.charCodeAt(i)`: its callee a load of `charCodeAt` from its receiver, one argument */
 const isCharCodeAt = (v: V): boolean => {
   const [callee, receiver] = v.args as V[];
@@ -946,12 +938,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       } else if ((k === 'get_keyed' || k === 'set_keyed') && accessPlan(access, v)) {
         // an int32 index stays one (the fast path takes it as it is)
         const key = T.of(y) === 'int32' ? i32v(y) : a(1);
-        const doubles = keyedDoubles(access, v) ? 1 : 0;
         // R1e: an access whose profile saw no index out of bounds and no hole bails out on a miss (CTK-JS-018 §4.6)
         const s = speculative() && !access.widened ? feedbackOf(access.fp, v) : undefined;
         const inBounds = !!s?.count && !s.outOfBounds && !s.hole;
         const extra = inBounds ? bail() : [];
-        const attrs = { doubles, ...(inBounds ? bailAttr() : {}) };
+        const attrs = inBounds ? bailAttr() : {};
         if (k === 'get_keyed') set(b.keyed_load(a(0), key, ...extra, attrs));
         else b.keyed_store(a(0), key, a(2), ...extra, attrs);
       }
@@ -1655,8 +1646,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   // ---- doubles (CTK-JS-015 design-doc/01 §3.4): a narrowed load (keyed_load or Math.sqrt's known_call, then its
   // untag_float64 guard with nothing but its bailout state between them) is lowered as one, so that a double element's
   // double needs no box (a Double field's is R1's load_field, CTK-JS-018); a
-  // double boxed only to be stored (float64_to_tagged whose every use is a store's value) is boxed by the store, on the
-  // paths that need a tagged value
+  // double boxed only to be stored (float64_to_tagged whose every use is a store's value: named_store, keyed_store, and
+  // R1's store_field and store_transition, CTK-JS-021) is boxed by the store, on the paths that need a tagged value
   const fusedLoads = new Map<V, V>();
   const storedDoubles = new Set<V>();
   for (const blk of f.blocks as Block[]) {
@@ -1668,7 +1659,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const j = vs.indexOf(u);
         if (j > i && vs.slice(i + 1, j).every(x => x.kind === 'bailout_state')) fusedLoads.set(v, u);
       }
-      const storedAt = (x: V): number => (x.kind === 'named_store' ? 1 : x.kind === 'keyed_store' ? 2 : -1);
+      const storedAt = (x: V): number => (x.kind === 'named_store' || x.kind === 'store_field' || x.kind === 'store_transition' ? 1 : x.kind === 'keyed_store' ? 2 : -1);
       if (v.kind === 'float64_to_tagged' && w.ics && v.uses.length && (v.uses as V[]).every(x => storedAt(x) >= 0 && x.args[storedAt(x)] === v && x.args.indexOf(v) === storedAt(x))) storedDoubles.add(v);
     });
   }
@@ -1976,11 +1967,11 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const state = v.attrs.bail ? (v.args[v.args.length - 1] as V) : null;
         const loadMiss = (): V => (state ? bailOut(state, rt.oddball('undefined')) : builtin('JSGetKeyed', a(0), tagKey()));
         if (k === 'keyed_load' && fusedLoads.has(v)) {
-          const l = lowerKeyedLoad(rt, a(0), a(1), int32, !!v.attrs.doubles, loadMiss, true);
+          const l = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, true);
           fusedUntags.set(fusedLoads.get(v)!, l.f64);
           r = l.tagged;
-        } else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, !!v.attrs.doubles, loadMiss);
-        else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, !!v.attrs.doubles, value => void (state ? bailOut(state, value) : builtin('JSSetKeyed', a(0), tagKey(), value)));
+        } else if (k === 'keyed_load') r = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss);
+        else lowerKeyedStore(rt, a(0), a(1), stored(v.args[2] as V), int32, value => void (state ? bailOut(state, value) : builtin('JSSetKeyed', a(0), tagKey(), value)));
       }
       else if (k === 'load_context_slot') {
         // a Context is a FixedArray: the outer context in element 1, the slots after it (runtime/js.rtq OuterContext)

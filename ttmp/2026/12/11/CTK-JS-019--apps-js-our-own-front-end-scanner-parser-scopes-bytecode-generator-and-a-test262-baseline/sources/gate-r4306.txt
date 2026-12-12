@@ -1,0 +1,42 @@
+FAIL  test/tools/gate @x64                 uu        checks-off 0 (279 failed) (5 skipped)
+      test/tools/gate on uu: read outside its inputs: apps/js/tools/test262-pin.ts (declare them in the suite's inputs in .gate.d/, the file `npm run gate -- config` names; docs/user-guide.md §5.3)
+      test/tools/gate/checks-off on uu: 0 passed, expected at least 265; 279 failed, 5 skipped: checks-off/test/toy.test.ts: fail: read outside its inputs: apps/js/tools/test262-pin.ts; checks-off/test/remote.test.ts: fail: read outside its inputs: apps/js/tools/test262-pin.ts; checks-off/test/overcommit.test.ts: fail: read outside its inputs: apps/js/tools/test262-pin.ts; and 26 more
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  front/js @x64                        uu        ign 56, native 55 (1 known failures)
+FAIL  test262/js @x64                      uu        0 of 1 items
+      test262/js on uu: not run: fetch js-test262 failed on uu (exit 1): at checkExecSyncError (node:child_process:925:11); expected test262/js/ign, test262/js/native; log uu:~/ctk-uu/gated/jobs/0cfb9f-j4317/log
+      test262/js @x64 on uu: 1 of 1 items not run (fetch js-test262 failed on uu (exit 1): at checkExecSyncError (node:child_process:925:11))
+ledger: 650 required items: 618 passed, 1 known failures (suites that allow them), 30 fail, 1 error; 0 recommended or diagnostic
+  fail     test/tools/bench-js @x64  checks-off/test/bench-js.test.ts  [j4308]
+  fail     test/tools/gate @x64  checks-off/test/toy.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/remote.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/overcommit.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/scenarios.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/elastic.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/node-tests.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/plan.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/db.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/server.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/scheduler.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/enforce.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/dash.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/local.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/plans.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/cache.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/config.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/roots.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/code.test.ts  [j4309]
+  fail     test/tools/gate @x64  checks-off/test/timing.test.ts  [j4309]
+  … and 11 more items (npm run gate -- ledger r4306)
+  why they failed: npm run gate -- log r4306 (a job's log: --job J)
+  log: npm run gate -- log r4306 test/tools/bench-js@x64
+  log: npm run gate -- log r4306 test/tools/gate@x64
+  log: npm run gate -- log r4306 test262/js@x64
+
+[exited with code 0]

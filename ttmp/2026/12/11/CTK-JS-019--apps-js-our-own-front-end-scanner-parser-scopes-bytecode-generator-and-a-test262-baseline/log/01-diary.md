@@ -216,3 +216,22 @@ throughput (records per minute, ms per record) after the first minutes of any lo
 The sample keeps native's share of a gate run to ~7 laptop-minutes at 7 jobs. Real programs 2.5 min, ladder native
 3.5 min, both once. Nothing in this step found a bug: the front end's output was already right for every real
 program; the cost bought the baseline numbers and confidence for the gate's expectations.
+
+## Step 6 — the PR, and the first checkpoint (r4306)
+
+PR #78 opened (https://github.com/go-go-golems/compiler-toolkit/pull/78). Narrowed checkpoint, x86-64 only, the
+suites the change reaches among the JS ones (the full checkpoint plan listed every workspace because the shared
+`.gate.d/10-suites-packages.ts` changed, only for the ladder's expectations):
+
+    npm run gate -- checkpoint --base origin/main --arch x64 --suites test/apps/js,typecheck/apps/js,test/tools/bench-js,typecheck/tools/bench-js,test/tools/gate,typecheck/tools/gate,ladder/js,bench-js,stress/js-gc,bench-js-programs,front/js,test262/js --detach
+    submitted r4306: checkpoint ctk-js-019/front-end: 650 items, expected about 30 min
+
+Three failures, each fixed in its own commit, resubmitted after r4306's verdict (no resubmits mid-request):
+- `test/tools/bench-js`: `bench-js.test.ts` lists the default builds; `ours-front` added (7658abb).
+- `test/tools/gate`: 29 items `read outside its inputs: apps/js/tools/test262-pin.ts`: the configuration now reads
+  the pin; added to `GATE_READS` in `.gate.d/lib.ts` (7658abb).
+- `test262/js`: `fetch js-test262 failed on uu`: `error: RPC failed; curl 92 HTTP/2 stream 0 was not closed
+  cleanly: CANCEL (err 8)` … `fatal: early EOF`. GitHub again (as with codeload). The fetch and the checkout are now
+  retried up to five times; a fetch into an empty directory on the laptop took 2:00 this time (55 s before).
+Also: test262/js could not list its items at submission (`--list-items` needs the data, which the fetch makes on the
+host), so it runs whole, as one item; its records still carry every test.

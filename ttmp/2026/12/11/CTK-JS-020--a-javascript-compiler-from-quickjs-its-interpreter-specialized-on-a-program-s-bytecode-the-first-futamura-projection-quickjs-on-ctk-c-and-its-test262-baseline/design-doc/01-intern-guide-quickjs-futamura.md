@@ -1023,11 +1023,20 @@ needs, where CTK-045's design stands on it, and whether it blocks a phase of thi
 | R9 | budgets for QuickJS: `maxCopies` large enough for functions of hundreds of instructions; a report of the nodes per call, of why a call was left alone, and of the regions materialized | §0.2 report | B (measurement) |
 | R10 | the per-copy check on handlers that call QuickJS's runtime: differential, not exhaustive | §6.2 | B (validation) |
 | R11 | loops with constant trip counts outside any key context unrolled: the prologue's three initialization loops (`arg_buf`, `var_buf`, `var_refs`, `quickjs.c:17874–17893`) index a region by the loop counter; with `split` = 4, a fifth iteration would join to a `dyn` counter and an unknown address | §3.4 bounds splitting per (block, key); the prologue has no key yet | **B** |
+| R12 | *(found by the build)* two addresses into one region compared or subtracted (`while (sp > stack_buf)`, `for (pval = local_buf; pval < sp; pval++)`) | not covered; built on this branch (0253e0c) | B |
+| R13 | *(found by the build)* a value stored as `f64` and loaded as `i64` from a private slot (NaN-boxing's union in `__JS_NewFloat64`) | not covered; built on this branch (0253e0c) | B |
+| R14 | *(found by the build)* the frames of inlined helpers whose slots all became regions: never emitted, so that two copies of one never meet as a block parameter (legalize refuses a frame as a block argument) | not covered; built on this branch | B |
 
 R0, R5 and R11 are the ones that would stop phase B outright; raise them with CTK-045 as soon as phase A starts (its §9 is
 "what QuickJS will need", to be filled in at the end of that ticket). A workable answer for R0 that does not need
 CTK-045's pass to change: run the inliner on the interpreter's function, restricted to `always_inline` and small
 callees, before `specializeMid` (in ctk-c's `compileProgram`, or in apps/qjs's build which calls the passes itself).
+
+*Built (build diary steps 4 and 5):* CTK-045's 8d9c67d met R0, R5 and R11 on its toy. On QuickJS two of them needed
+more: R0's inliner kept its 4,000-value limit per caller, which `js_call_bytecode` is far over, so no helper was inlined
+(fixed: no caller limit for interpreters); and R4, "meets, untested", made a new region on every evaluation of a
+`spec.private` node (fixed: one region per marker). R6 was not needed: the image path stores no pointer into the private
+block (§6.2). R12 to R14 are new. All five fixes are small and on this branch; they belong in CTK-045's pass.
 
 ## 6. Preparing QuickJS for the pass (Proposal)
 
@@ -1153,6 +1162,16 @@ Three details of the prologue:
   over a captured-bit table in the image, unrolled under specialization).
 - **The initialization loops** (`quickjs.c:17874–17893`) index the region by a loop counter: R11 (§5.7).
 
+*Built (build diary step 4):* four details the design above did not have. (1) The wrapper passes `ctk_no_image`, a
+`NULL` read through a `volatile` pointer, so the interpreter's own call is never a constant image to `specializeMid`
+(simpler than naming the parameter to specialize on). (2) The generator resume at the top of the prologue (`pc =
+sf->cur_pc; goto restart`) is reachable whenever `func_obj`'s tag is unknown, and makes the key dynamic: the patch
+guards it with `!img`. (3) The arguments are copied with a constant trip count, `arg_buf[i] = i < argc ?
+JS_DupValue(argv[i]) : JS_UNDEFINED` for `i < arg_count`, so that the copy unrolls. (4) The frame record gets `NULL` for
+`var_buf`, `arg_buf` and `var_refs` on the image path instead of the region's address (R6 avoided): nothing a function
+in phase B's subset does reads them (no closure over the frame, no `arguments` object, no direct `eval`). The patch is
+made by `scripts/03-make-ctk-qjs-patch.ts` from the pristine `quickjs.c`.
+
 ### 6.3 What the marker turns into
 
 At the marker, `pc` is a constant pointer into `qjs_code_3`. `*pc++` (the switch's operand) is a load at a constant
@@ -1202,6 +1221,10 @@ marker with a constant pc: the catch handler's node. An exception edge in a spec
 handler's block, or to the exit, decided at build time. This is correct because the catch position per pc is the
 compiler's own (§2.4.3): the marker the search would find is the one the table names. The catch-offset value still
 sits on the stack (`OP_catch` pushes it as a constant), so `OP_nip_catch` and `OP_ret` see what they always saw.
+
+*Built:* deferred to phase D. Phase B's subset (§11.2) has no `catch`, `for_of_start` or `for_in_start`, so a stubbed
+function has no marker on its stack, and the image path's exception handler only frees the stack (a constant number of
+slots) and returns `JS_EXCEPTION`. The image carries no catch table yet.
 
 ### 6.6 Worked example: `sum`, specialized
 
@@ -1500,6 +1523,12 @@ buildProgram(js source, opts):
 Phase A builds everything but the stubs: the same program with its bytecode embedded, run by the interpreter. That
 validates the pipeline, the dump and the decoder before the pass exists.
 
+*Built:* `js_call_bytecode` is `static` in `quickjs.c`, so a stub in a file of its own cannot call it. The program's C
+(`ctk-qjs-program.c`, `src/images.ts`) is included at the end of `quickjs/quickjs-qjs.c` when `CTK_QJS_PROGRAM` is
+defined, from the build's own include directory; the interpreter-only build links `c/ctk-qjs-noimages.c` (an empty
+table, no program) instead. A stub whose specialized code a later stage refuses is dropped and the program built again
+(`buildProgram`), so a build always ends with a correct program.
+
 Two costs shape the build. Compiling QuickJS takes about 16 s in ctk-c (§1.4) and the native backend more; a build per
 JavaScript program is therefore a build of QuickJS plus a small file. Caching the front end's analysis of QuickJS's
 units in the process (as ctk-c's library archive caches its members, `apps/c/src/index.ts`, the `libc` stage) and
@@ -1605,6 +1634,11 @@ compiler. So apps/qjs gets its own runner with the same parts:
 - `interp` runs every selected test, one process per test (QuickJS on ctk-c starts in about 2 ms, §1.4); `spec` runs
   a sample (every *N*-th test by path) in batches, one program per batch, each test a function the batch's `main`
   calls in a fresh runtime, so the expensive build happens once per batch.
+
+*Built (build diary steps 3 and 5):* `qjs/corpus`'s `spec` item passes when its output equals `interp`'s on the same
+program (QuickJS interpreted is spec's reference, §10.2), not node's, so that the 19 programs whose output is QuickJS's
+own (`console.log` formatting, error messages) still test the specializer; `interp` is compared with node's. test262's
+runner has a `node` column (`tools/node-script.ts`, `vm.Script`), a reference for the baseline and never a gate item.
 
 ### 10.4 The gate setup
 
@@ -1847,6 +1881,11 @@ recorded.
    `strict_neq`, `and`, `or`, `xor`, `shl`, `sar`, `shr`, `not`, `lnot`), branches (`goto*`, `if_true*`,
    `if_false*`), `return`, `return_undef`, calls (`call*`, through `JS_CallInternal`), and `get_var` for globals (a
    runtime path). Anything else: no stub, with the opcode named in the report.
+
+   *Built:* the subset also has the other constant pushes (`push_const`, `push_const8`, `push_atom_value`,
+   `push_empty_string`, `push_minus1`), `div`, `mod`, `plus`, `inc_loc`, `dec_loc`, `add_loc`, `nip`, `dup1`, `dup2`,
+   `set_loc_check`, `put_loc_check_init`, and the property reads `get_field`, `get_field2`, `get_length` with
+   `call_method` (runtime calls with the stack below them materialized, as `call`); `src/images.ts`'s `SUBSET`.
 4. `spec` engine in `tools/corpus.ts`; the `spec` key in the gate script's corpus expectation.
 5. Measurements (§10.5): instructions for `sum`, `fib`, two corpus programs; code size; compile time; nodes per stub;
    regions materialized per call (R9).

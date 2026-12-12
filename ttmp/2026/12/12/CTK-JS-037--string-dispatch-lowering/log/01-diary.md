@@ -112,3 +112,53 @@ I linked arm origins to source tests in `apps/js/src/ssr-dispatch.ts` and checke
 ### Technical details
 
 The bound is ceil(log2(n)) partitions plus one equality. The fixture printed `1 2 3 4 5 6` and `7 1 7 7`. Integration is recorded under CTK-JS-035.
+
+## Step 3 — Compare native work and publish the study
+
+I integrated `dispatch` with the shared option, reviewed the focused differential and published the intern report in go-go-parc. The policy stays disabled by default.
+
+### Prompt Context
+
+The verbatim request is in Step 1. I interpreted the request for an intern explanation as a requirement to trace a concrete source operation through selection, verification and emission.
+
+### What I did
+
+I compared `apps/js/src/ssr-dispatch.ts` with `whole.ts` and the `dispatch.counts` evidence under CTK-JS-035/sources.
+
+### Why
+
+Using the same six-render input, profile and enumeration policy lets us isolate the effect of selection. Separate process totals also capture changes in allocation and collection.
+
+### What worked
+
+The differential matched Node. The full workload returned `51078 891038458` with 431,377,426 instructions against 432,447,193. `npm run check -w apps/js` passed after integration.
+
+### What didn't work
+
+The improvement was only 0.25% across the process despite the local reduction.
+
+### What I learned
+
+Three chains were selected in the pinned renderer. The self instruction counts isolate the functions where changes occurred.
+
+### What was tricky to build
+
+Only reorder a chain whose intermediate blocks perform pure literal tests on the same checked SSA value. Reject secondary predecessors, carried values and duplicate literals unless the first match is explicitly preserved. The original string guard must still run. It handles equal strings with different storage. Use a balanced comparison plan over stable image identities and compare with existing linear branches.
+
+### What warrants a second pair of eyes
+
+Verify the leaf equality and the guard on dynamic strings.
+
+### What should be done in the future
+
+Keep the simple linear lowering as default given the small process effect.
+
+### Code review instructions
+
+I compared `apps/js/src/ssr-dispatch.ts` with `whole.ts` and the `dispatch.counts` evidence under CTK-JS-035/sources. Compare the graph in design-doc/01 with the supported and rejected cases in scripts/.
+
+### Technical details
+
+Design a4ccc73, implementation fa83cb9, integration 80ca679. Vault commit f534754 under `Projects/2026/12/12`. I verified the remote tree and fast-forwarded the local vault. The compiler commits remain local.
+
+`batch bash "$A/scripts/11-cases.sh" 6 7` exercised the focused cases. A is the CTK-JS-035 ticket path. The two measurement commands were `batch bash ttmp/2026/12/12/CTK-JS-035--enumeration-and-indexed-access/scripts/13-compare.sh base indexed props dispatch output scan` and the same command with `indexed+dispatch+output+scan` alone. The latter used 377,307,951 instructions. See CTK-JS-035 design-doc/02 for the accounting and scope.

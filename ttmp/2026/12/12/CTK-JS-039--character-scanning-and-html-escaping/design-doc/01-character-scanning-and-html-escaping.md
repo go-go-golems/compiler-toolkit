@@ -8,7 +8,11 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/runtime/ssr-scan.rtq
+      Note: Runtime guard and scalar search
+    - Path: repo://apps/js/src/ssr-scan.ts
+      Note: Literal selection
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-12T13:51:56.890023224-05:00

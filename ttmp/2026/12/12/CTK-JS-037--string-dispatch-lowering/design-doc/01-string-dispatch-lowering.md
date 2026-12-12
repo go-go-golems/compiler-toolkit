@@ -8,7 +8,9 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/ssr-dispatch.ts
+      Note: Extraction and emission
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-12T13:51:55.228422577-05:00

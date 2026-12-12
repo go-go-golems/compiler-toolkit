@@ -112,3 +112,53 @@ I verified the rewrite to `html_bounds` in `apps/js/src/ssr-scan.ts` and checked
 ### Technical details
 
 The scalar search returns a pair of tagged offsets for one code unit or null. The combined integration is under CTK-JS-035.
+
+## Step 3 — Compare native work and publish the study
+
+I integrated `scan` with the shared option, reviewed the focused differential and published the intern report in go-go-parc. The policy stays disabled by default.
+
+### Prompt Context
+
+The verbatim request is in Step 1. I interpreted the request for an intern explanation as a requirement to trace a concrete source operation through selection, verification and emission.
+
+### What I did
+
+I compared `apps/js/src/ssr-scan.ts` with `whole.ts` and the `scan.counts` evidence under CTK-JS-035/sources.
+
+### Why
+
+Using the same six-render input, profile and enumeration policy lets us isolate the effect of selection. Separate process totals also capture changes in allocation and collection.
+
+### What worked
+
+The differential matched Node. The full workload returned `51078 891038458` with 406,655,062 instructions against 432,447,193. `npm run check -w apps/js` passed after integration.
+
+### What didn't work
+
+The guard rejected 1,222 requests. A source literal alone would have selected the wrong implementation for some calls.
+
+### What I learned
+
+The scan policy retargeted one raw call in `RegExpBuiltinExec`. It executed 13,279 times in this benchmark. The helper fell back 1,222 times, leaving 12,057 requests for the specialized loop. That count is larger than the old trace's 8,445 calls from `escapeTextForBrowser` to `CallFunction`. The runtime edge includes other paths. A single caller's call count is not the denominator for a shared runtime optimization.
+
+### What was tricky to build
+
+Specialize the raw matcher only for the exact flag-free character class used by React. A match beginning at i returns [i,i+1] in the runtime register format. Preserve lastIndex handling, custom exec, conversion, HTML substitution and escaping order outside the region. The first unsupported pattern uses the original matcher.
+
+### What warrants a second pair of eyes
+
+Verify the original raw matcher remains reachable on every unsupported request.
+
+### What should be done in the future
+
+Require a second literal class before adding generator infrastructure.
+
+### Code review instructions
+
+I compared `apps/js/src/ssr-scan.ts` with `whole.ts` and the `scan.counts` evidence under CTK-JS-035/sources. Compare the graph in design-doc/01 with the supported and rejected cases in scripts/.
+
+### Technical details
+
+Design a4ccc73, implementation 39d5ea6, integration 80ca679. Vault commit 0370add under `Projects/2026/12/12`. I verified the remote tree and fast-forwarded the local vault. The compiler commits remain local.
+
+`batch bash "$A/scripts/11-cases.sh" 9` exercised the focused cases. A is the CTK-JS-035 ticket path. The two measurement commands were `batch bash ttmp/2026/12/12/CTK-JS-035--enumeration-and-indexed-access/scripts/13-compare.sh base indexed props dispatch output scan` and the same command with `indexed+dispatch+output+scan` alone. The latter used 377,307,951 instructions. See CTK-JS-035 design-doc/02 for the accounting and scope.

@@ -1,4 +1,4 @@
 # Tasks
 
 ## TODO
-- [ ] Implement and verify a project-local IR, compare with 033 and publish the study <!-- t:7f86 -->
+- [x] Implement and verify a project-local IR, compare with 033 and publish the study <!-- t:7f86 -->

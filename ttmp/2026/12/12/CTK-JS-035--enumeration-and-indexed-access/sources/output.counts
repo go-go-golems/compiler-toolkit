@@ -1,0 +1,32 @@
+total	406761501
+SSREnumerate	OwnPropertyKeys	36792	48356899
+AllocateRawSlow	CollectGarbage	5	30810250
+RegExpBuiltinExec	RegExpExecRaw	13279	29422455
+pushStartGenericElement#direct	SSREnumerate	8730	23331714
+CallFunction	SSROutputPush	46874	18371964
+AddElement	GrowFastElements	20887	17548600
+RegExpExecRaw	RegExpMatchAt	84651	17068852
+exports.createElement#call	SSREnumerate	7254	15029508
+SSROutputPush	GrowFastElements	94	12012796
+pushStartInstance#direct	SSREnumerate	1200	8921833
+pushStartGenericElement#direct	JSGetKeyed	13542	4507566
+exports.createElement#call	JSGetKeyed	12024	3997914
+JSSetKeyed	SetElement	8424	3893940
+pushStyleAttribute#direct	SSREnumerate	1200	2522400
+OwnRawValue	LoadField	48003	1348961
+pushStartInstance#direct	JSGetKeyed	3600	1216800
+pushStyleAttribute#direct	JSGetKeyed	2400	802800
+pushAttribute#direct	JSGetKeyed	4800	633600
+pushStartSingletonElement#direct	SSREnumerate	12	23124
+SSROutputPush	ArrayPrototypePush	19	15979
+ArrayPrototypePush	SetElement	19	14573
+pushStartSingletonElement#direct	JSGetKeyed	12	3924
+__require#direct	JSGetKeyed	5	1635
+f5#direct	JSGetKeyed	1	119
+self	getChildFormatContext#direct	3522345
+self	pushStartInstance#direct	3498767
+self	pushAttribute#direct	2331304
+self	exports.createElement#call	11305133
+self	RegExpMatchAt	17068852
+self	SetElement	1033365
+self	GrowFastElements	8125488

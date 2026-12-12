@@ -40,6 +40,11 @@ import { Layout, expectedProperties } from './layout.ts';
 import type { Place } from './layout.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing, widenInt32 } from './narrow.ts';
+import { selectIndexed } from './ssr-indexed.ts';
+import { selectOutput } from './ssr-output.ts';
+import { emitDispatch } from './ssr-dispatch.ts';
+import { selectProps } from './ssr-props.ts';
+import { selectScan } from './ssr-scan.ts';
 import { selectTjsEnumeration } from './ssr-tjs.ts';
 import { selectSsrEnumeration } from './ssr-ir.ts';
 import { createEnumerationModule, selectExtendedEnumeration } from './ssr-mid.ts';
@@ -1199,6 +1204,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
 
 // ---------------------------------------------------------------- the module
 export interface WholeProgram {
+  /** Static transformations selected before Mid optimization. */
+  ssrSelections?: Partial<Record<SsrExperiment, number>>;
   ir: ModuleOf<MidIR>;
   shell: WasmModule;
   names: string[];
@@ -1233,9 +1240,13 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
 export type ForcedBailouts = 'all' | { seed: number };
 
+export type SsrExperiment = 'indexed' | 'props' | 'dispatch' | 'output' | 'scan';
+
 export interface WholeOptions {
   /** CTK-JS-030 experiments. Absent by default. */
   ssrEnumeration?: 'intrinsic' | 'tjs' | 'separate' | 'extended';
+  /** Opt-in project-local experiments. Omission keeps the ordinary compiler. */
+  ssrExperiments?: readonly SsrExperiment[];
   /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
   gc?: GcOptions;
   /** a training run's profile (speculateWhole) */
@@ -1302,6 +1313,10 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
+  const selections: Partial<Record<SsrExperiment, number>> = {};
+  if (opts.ssrExperiments?.includes('dispatch')) selections.dispatch = 0;
+  if (opts.ssrExperiments?.includes('props')) selections.props = selectProps(tjs);
+  if (opts.ssrExperiments?.includes('indexed')) selections.indexed = selectIndexed(tjs);
   if (opts.ssrEnumeration === 'tjs') selectTjsEnumeration(tjs);
   if (opts.ssrEnumeration === 'separate') selectSsrEnumeration(tjs);
   const extended = opts.ssrEnumeration === 'extended' ? createEnumerationModule() : undefined;
@@ -1370,7 +1385,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
   for (const f of tjs.fns) {
-    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
+    const w = { selections, sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
     if (!f.meta.direct) {
       m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
       continue;
@@ -1407,20 +1422,23 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
     fn.orderBlocks(rpo);
   }
+  if (opts.ssrExperiments?.includes('scan')) selections.scan = selectScan(tjs, ir);
   if (extended) selectExtendedEnumeration(ir, program);
   if (opts.ssrEnumeration === 'intrinsic') selectIntrinsicEnumeration(ir, program);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
+  if (opts.ssrExperiments?.includes('output')) selections.output = selectOutput(ir, shell);
   keepRoots(ir, m);
   // the inline caches' miss handlers stay calls: each site's cold path calls one, and mid's inliner would copy the
   // handler (and the generic access it makes) into every site, which made React's mid six times larger (CTK-JS-007)
   for (const fn of ir.fns as AnyFn[]) if (IC_MISS_HANDLERS.has(fn.name)) (fn.meta as { noinline?: boolean }).noinline = true;
   removeDeadFunctions(shell, ir);
-  return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
+  return { ssrSelections: selections, pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
 }
 
 
 
 interface WholeLowering {
+  selections: Partial<Record<SsrExperiment, number>>;
   sfiOf: (target: string) => number;
   image: Image;
   /** the program's functions in tjs, by name (a direct call's callee: whether it has a direct entry) */
@@ -1703,6 +1721,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     });
   }
   const fusedUntags = new Map<V, ReturnType<Rt['label']>>();
+  const dispatched = w.selections.dispatch !== undefined ? new Set<V>() : undefined;
   /** a stored value: a double boxed by the store, a value known to be a Smi (an int32 tagged: a Smi with the i64
    * tagging; a Smi constant), or a tagged value */
   const stored = (x: V): StoredValue =>
@@ -2085,7 +2104,10 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         b.jump(start.get(f.block(state.attrs.to as string))!.to(...(state.args as V[]).map(of)));
       }
       else if (k === 'jump') b.jump(edge(v.edges[0]));
-      else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
+      else if (k === 'br') {
+        if (dispatched && emitDispatch(v, rt, w.image, of, edge, dispatched)) w.selections.dispatch!++;
+        else b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
+      }
       else if (k === 'switch') {
         // a Smi against each case (V8's SwitchOnSmiNoFeedback: finally's completion token)
         const x = of(v.own[0]);

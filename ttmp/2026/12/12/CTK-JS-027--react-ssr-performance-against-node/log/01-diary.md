@@ -3,14 +3,15 @@ Title: Diary
 Ticket: CTK-JS-027
 Status: active
 Topics:
-    - js
+    - tooling
+    - testing
 DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-12T11:18:01.606889017-05:00
+LastUpdated: 2026-12-12T11:35:00.284924615-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -41,3 +42,21 @@ The next question is whether the final prototype needs sorting at all. In a priv
 
 An exploratory search including apps/js/src/import.ts reported “No such file or directory”. I looked up importProgram by symbol. A Python snippet generating script 07 warned “invalid escape sequence” for a backslash before ampersand. The printed diff confirmed the intended single edit to whole.ts. No production changes.
 `git diff --cached --check` caught trailing whitespace in graphs.txt:27–31 for sites with no attributed nodes. Script 09 now prints a dash there.
+
+## Step 3 — Guide review before revision
+
+Evidence checkpoint a7e5664. During an initial sed and heredoc write the sandbox reported “bwrap: Can't bind mount /oldroot/ on /newroot/: Unable to apply mount flags: remount "/newroot/mnt/pico": No such device”. A follow-up wc confirmed the skeleton remained. Once the sandbox recovered I wrote and read back the complete draft.
+
+### Comprehension review
+
+The opening mentions the last holder before introducing inheritance. Define the prototype chain early and identify the toolkit and the host in the pipeline. The field-load diagram says “props parameter 3”, which could be mistaken for the third argument. Label node 3 with its actual Parameter[2]. Explain the cost of the visited check via ListHasKey.
+
+### Technical review
+
+The rank-order description should distinguish the temporary FixedArray of sorted entry numbers from the JSArray key lists. An Acorn comparison needs to explain what a fill does. Add exact API contracts for the enumeration operations and make the distinction between existing and future dynamic index loads explicit. Include a measured Node sample cross-check. Remove the suggestion that the two append deltas are statistically independent. Spell out how to read the artifacts on a clean checkout. Initial doctor flagged the conventional topic js as unknown in this repository's vocabulary. Use registered tooling and testing topics in this ticket.
+
+## Step 4 — Deliver the reviewed guide
+
+I addressed the review points above. The shell scripts passed bash -n, all four JSON joins had ok=true, ticket links and related files resolved, and I checked the diagrams against the code. docmgr validate frontmatter and doctor passed. The terminal-filter and fallback experiments remain isolated. No production change or timing request.
+
+`remarquee upload bundle "$D" --name "CTK-JS-027 React SSR against Node" --remote-dir /ai/2026/12/12/CTK-JS-027 --toc-depth 2 --non-interactive` returned “OK: uploaded CTK-JS-027 React SSR against Node.pdf -> /ai/2026/12/12/CTK-JS-027”. This confirms cloud upload. Physical sync is unverified.

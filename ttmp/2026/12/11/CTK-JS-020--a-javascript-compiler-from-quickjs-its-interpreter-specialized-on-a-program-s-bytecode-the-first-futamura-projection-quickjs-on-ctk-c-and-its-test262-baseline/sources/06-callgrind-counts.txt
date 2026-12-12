@@ -1,0 +1,35 @@
+ours-pgo-loop-1000000: refs:      18,677,225
+ours-pgo-loop-1000000 shared object: 501352 bytes
+ours-pgo-fib-8: refs:      8,562,025
+ours-pgo-fib-8 shared object: 505712 bytes
+ours-pgo-gcd-20000: refs:      5,550,632
+ours-pgo-gcd-20000 shared object: 505784 bytes
+ours-pgo-props-40000: refs:      9,583,541
+ours-pgo-props-40000 shared object: 552104 bytes
+ours-pgo-nbody-4000: refs:      34,293,855
+ours-pgo-nbody-4000 shared object: 659272 bytes
+ours-pgo-strbuild-200: refs:      36,733,776
+ours-pgo-strbuild-200 shared object: 531528 bytes
+interp-empty: refs:      2,666,006
+interp shared object: 1392024 bytes
+interp-loop: refs:      497,679,134
+spec-loop: refs:      196,765,466
+spec-loop shared object: 1415280 bytes
+interp-loop-1000000: refs:      1,266,847,093
+spec-loop-1000000: refs:      375,672,546
+spec-loop-1000000 shared object: 1439856 bytes
+interp-fib-8: refs:      263,502,629
+spec-fib-8: refs:      150,940,180
+spec-fib-8 shared object: 1435872 bytes
+interp-gcd-20000: refs:      124,040,899
+spec-gcd-20000: refs:      47,551,676
+spec-gcd-20000 shared object: 1444064 bytes
+interp-props-40000: refs:      502,242,633
+spec-props-40000: refs:      390,751,402
+spec-props-40000 shared object: 1591928 bytes
+interp-nbody-4000: refs:      365,071,788
+spec-nbody-4000: refs:      317,318,872
+spec-nbody-4000 shared object: 1559160 bytes
+interp-strbuild-200: refs:      142,817,305
+spec-strbuild-200: refs:      104,890,641
+spec-strbuild-200 shared object: 1538376 bytes

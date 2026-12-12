@@ -254,6 +254,9 @@ function checkOne(mod: any, sp: Specialization, n: SpecNode, input: unknown[], w
     cs = runtime(mod, wasm, logS);
   // the concrete entry state
   const vals = new Map<V, unknown>(dynValues(n, sp).map((x, i) => [x, input[i]]));
+  // the slots that stay memory: at the same scratch addresses in both runs, below the frames the runs make
+  const slotAt = new Map<V, number>([...sp.slots.keys()].map((v, i) => [v, 0x8000 + i * 256]));
+  for (const [v, x] of sp.slots) vals.set(x, slotAt.get(v)!);
   const st = n.entry!;
   const concrete = (a: Abs): unknown => {
     switch (a.k) {
@@ -261,6 +264,8 @@ function checkOne(mod: any, sp: Specialization, n: SpecNode, input: unknown[], w
         return a.c;
       case 'ptr':
         return base(a.r) + a.off;
+      case 'slot':
+        return slotAt.get(a.v);
       case 'frame':
         return 0xf000;
       case 'dyn':

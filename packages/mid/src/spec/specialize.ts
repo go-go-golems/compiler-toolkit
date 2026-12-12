@@ -43,7 +43,8 @@ export interface SpecializeOptions {
   enabled?: boolean;
   /** the most nodes for one call (default 20 000) */
   maxCopies?: number;
-  /** the most copies of one block per context that differ in their constants (default 4) */
+  /** the most copies of one block per context that differ in their constants (default 8, and 64 when
+   * that refuses the call) */
   split?: number;
   /** why a call was left alone */
   log?: (message: string) => void;
@@ -64,6 +65,8 @@ export type Abs =
   | { k: 'const'; t: string; c: unknown; re?: V }
   | { k: 'ptr'; r: number; off: number }
   | { k: 'dyn'; t: string; x: object; nz?: true }
+  /** the address of a stack slot that is not private: memory, one slot for every copy (Spec.slotOf) */
+  | { k: 'slot'; v: V }
   | { k: 'frame' };
 
 /** a slot of a state that is a block parameter of its node's block when dynamic */
@@ -107,6 +110,8 @@ export interface Specialization {
   owner: Map<B, SpecNode>;
   /** the private regions by id: their size, and the frame slot each one is (none: memory `spec.private` declared) */
   regions: { size: number; slot?: V }[];
+  /** the interpreter's stack slots that stayed memory → the caller's slot each became */
+  slots: Map<V, V>;
   /** the slots of a node's block's state in order (its live-in values, then its parameters) */
   order: (block: B) => V[];
   /** how many calls took a private region's address, so that the region was written to memory around them */
@@ -119,7 +124,13 @@ export interface SpecializeReport {
   refused: { caller: string; callee: string; reason: string }[];
 }
 
+/** a value of one type read back as another of the same width: the reinterpreting op (CTK-JS-020: a union's store
+ * and load) */
+const REINTERPRET: Record<string, string> = { 'ptr>i32': 'ptr.toint', 'i32>ptr': 'ptr.fromint', 'f64>i64': 'i64.reinterpret_f64', 'i64>f64': 'f64.reinterpret_i64', 'f32>i32': 'i32.reinterpret_f32', 'i32>f32': 'f32.reinterpret_i32' };
+
 class Refuse extends Error {}
+/** too many nodes: more copies per block would not help */
+class TooLarge extends Refuse {}
 const refuse = (m: string): never => {
   throw new Refuse(m);
 };
@@ -159,6 +170,8 @@ function absKey(a: Abs | undefined): string {
       return `p${a.r}+${a.off}`;
     case 'dyn':
       return `d${a.t}${a.nz ? '!' : ''}`;
+    case 'slot':
+      return `s${a.v.ref}`;
     case 'frame':
       return 'f';
   }
@@ -178,6 +191,17 @@ function shapeOf(s: State, order: V[]): string {
     for (const e of s.mem.get(r)!) parts.push(`${r}@${e.off}/${e.w}=${e.bytes ? hex(e.bytes) : key(e.val)}`);
   parts.push(s.consts.map(([a, b]) => `${a}-${b}`).join(','));
   return parts.join('|');
+}
+
+/** the region addresses a state holds, and where */
+function addressesOf(s: State, order: V[]): string {
+  const parts: string[] = [];
+  order.forEach((v, i) => {
+    const a = s.env.get(v);
+    if (a?.k === 'ptr') parts.push(`${i}:${a.r}+${a.off}`);
+  });
+  for (const [r, es] of s.mem) for (const e of es) if (e.val?.k === 'ptr') parts.push(`${r}@${e.off}:${e.val.r}+${e.val.off}`);
+  return parts.join(',');
 }
 
 // ------------------------------------------------------------------ the interpreter's facts: markers, liveness, privacy
@@ -355,7 +379,10 @@ class Spec {
   declare callee: F;
   declare live: Map<B, V[]>;
   declare priv: Set<V>;
-  declare framed: boolean;
+  /** phase 2: the emitted slot of each interpreter slot that is not private, made when first used: in one frame around
+   * the whole specialization, since the interpreter holds each of its slots once at a time (a frame per copy would
+   * pass its handle between blocks where copies join, which legalize refuses: CTK-JS-020's corpus) */
+  declare slotOf: (v: V) => V;
   declare image: Image;
   declare regionOf: Map<V, number>;
   declare regionSize: Map<number, number>;
@@ -372,7 +399,6 @@ class Spec {
     this.callee = callee;
     this.live = liveness(callee);
     this.priv = privateSlots(callee);
-    this.framed = (callee.values('stack.slot') as V[]).some(s => !this.priv.has(s));
     this.image = image;
     this.regionOf = new Map();
     this.regionSize = new Map();
@@ -413,12 +439,14 @@ class Spec {
       ctx = from?.ctx ?? null;
     }
     const bi = (this.callee.blocks as B[]).indexOf(to);
+    const order = this.order(to);
     // a context's blocks are keyed by its marker node's state version: when that state gets more general, the copies
     // made for the older one are left behind (unreachable), not counted against `split`
-    const tkey = marker ? `${bi}|k${String(key)}` : `${bi}|c${ctx ? `${ctx.id}.${ctx.version}` : 'pre'}`;
+    // addresses into regions never join (an address is a constant or the pass refuses): states with different ones are
+    // told apart before `split` counts them. QuickJS's exit frees its locals and stack in a loop over an address
+    const tkey = `${marker ? `${bi}|k${String(key)}` : `${bi}|c${ctx ? `${ctx.id}.${ctx.version}` : 'pre'}`}|${addressesOf(s, order)}`;
     let t = this.table.get(tkey);
     if (!t) this.table.set(tkey, (t = { merge: null, splits: [] }));
-    const order = this.order(to);
     // at a marker, paths join at leaders (and everywhere in the first run, which finds them); elsewhere they split
     const join = !!marker && (!this.leaders || this.leaders.has(key));
     if (!join) {
@@ -449,7 +477,7 @@ class Spec {
   declare queue: SpecNode[];
 
   make(block: B, key: unknown, ctx: SpecNode | null, state: State): SpecNode {
-    if (this.nodes.length >= this.maxCopies) refuse(`more than ${this.maxCopies} nodes`);
+    if (this.nodes.length >= this.maxCopies) throw new TooLarge(`more than ${this.maxCopies} nodes`);
     const n: SpecNode = { id: this.nodes.length, block, key, ctx, state, version: 0 };
     if (!ctx && isMarkerBlock(block)) n.ctx = n;
     this.nodes.push(n);
@@ -514,6 +542,7 @@ class Spec {
       return refuse(`${what}: addresses into a private region differ where paths join (a stack depth that is not a function of the key?)`);
     }
     if (x.k === 'frame' && y.k === 'frame') return x;
+    if (x.k === 'slot' && y.k === 'slot' && x.v === y.v) return x;
     if (x.k === 'frame' || y.k === 'frame') return refuse(`${what}: a frame joins another value`);
     const pk = `${pairKey(x)}/${pairKey(y)}`;
     let tok = this.pairs.get(pk);
@@ -579,6 +608,8 @@ class Spec {
         if (!c) return refuse(`no constant of type ${a.t}`);
         return c;
       }
+      case 'slot':
+        return this.slotOf(a.v);
       case 'ptr':
         return refuse(`the address of private region ${a.r} escapes (as a ${t ?? 'value'})`);
       case 'frame':
@@ -603,22 +634,28 @@ class Spec {
     if (k === 'spec.private') {
       const [p, n] = args;
       if (p.k === 'dyn' && n.k === 'const') {
-        // memory that was dynamic (alloca's) becomes a region from here on
-        const r = this.nextRegion++;
-        this.regionSize.set(r, (n.c as number) >>> 0);
+        // memory that was dynamic (alloca's) becomes a region from here on; one region per marker, the same on every
+        // evaluation of its node (phase 2 evaluates it again, and the states it reaches name the region phase 1 made)
+        let r = this.regionOf.get(v);
+        if (r === undefined) {
+          this.regionOf.set(v, (r = this.nextRegion++));
+          this.regionSize.set(r, (n.c as number) >>> 0);
+        }
         this.substitute(s, p.x, { k: 'ptr', r, off: 0 });
         s.mem.set(r, []);
       }
       return null;
     }
     // frames and regions
-    if (k === 'frame.enter') return this.framed ? this.emit(v, args, e) : { k: 'frame' };
+    if (k === 'frame.enter') return { k: 'frame' };
     if (k === 'frame.leave') {
-      if (this.framed) this.emit(v, args, e);
+      // the frame's slots end here: their regions leave the state, so that what an inlined helper left in its locals
+      // neither tells two paths apart nor becomes a parameter
+      for (const [slot, r] of this.regionOf) if (slot.kind === 'stack.slot' && slot.args[0] === v.args[0]) s.mem.delete(r);
       return null;
     }
     if (k === 'stack.slot') {
-      if (!this.priv.has(v)) return this.emit(v, args, e);
+      if (!this.priv.has(v)) return { k: 'slot', v };
       let r = this.regionOf.get(v);
       if (r === undefined) {
         this.regionOf.set(v, (r = this.nextRegion++));
@@ -650,6 +687,14 @@ class Spec {
     }
     // a call that takes a region's address: the region in memory for the call (§3.7)
     if ((k === 'call' || k === 'call_indirect') && args.some(a => a.k === 'ptr')) return this.callWithRegions(v, args, s, e);
+    // two addresses into one region: compared, or subtracted, by their offsets (a region does not wrap). CTK-JS-020's
+    // QuickJS frees its operand stack with `while (sp > stack_buf)` and `for (pval = local_buf; pval < sp; pval++)`
+    if (args.length === 2 && args[0].k === 'ptr' && args[1].k === 'ptr' && args[0].r === args[1].r) {
+      const [a, b] = [args[0].off, args[1].off];
+      const cmp: Record<string, boolean> = { 'i32.eq': a === b, 'i32.ne': a !== b, 'i32.lt_u': a < b, 'i32.lt_s': a < b, 'i32.gt_u': a > b, 'i32.gt_s': a > b, 'i32.le_u': a <= b, 'i32.le_s': a <= b, 'i32.ge_u': a >= b, 'i32.ge_s': a >= b };
+      if (k in cmp) return { k: 'const', t: 'i32', c: cmp[k] ? 1 : 0 };
+      if (k === 'i32.sub') return { k: 'const', t: 'i32', c: (a - b) | 0 };
+    }
     // everything else: computed when its operands are constants and it is pure, else emitted
     for (const a of args) if (a.k === 'ptr' || a.k === 'frame') return refuse(`the address of a private region reaches ${k} (${v.ref})`);
     if (k === 'select' && args[2].k === 'const') return (args[2].c as number) !== 0 ? args[0] : args[1];
@@ -675,12 +720,13 @@ class Spec {
   /**
    * A call that takes the address of private regions (a runtime function reading the operand stack through `sp`): each
    * region is written to a frame slot of its own made for the call, the call gets the slots' addresses, and afterwards
-   * every entry the state knew is read back as a new dynamic value (the callee may have written any of them).
+   * every entry the state knew, and the word at each address passed, is read back as a new dynamic value (the callee may
+   * have written any of them).
    */
   callWithRegions(v: V, args: Abs[], s: State, e: Emit): Abs {
     const regions = [...new Set(args.filter(a => a.k === 'ptr').map(a => (a as { r: number }).r))];
     for (const r of regions)
-      for (const en of s.mem.get(r) ?? []) if (en.val && en.val.k !== 'dyn') refuse(`region ${r} holds an address and is passed to ${v.kind} (${v.ref})`);
+      for (const en of s.mem.get(r) ?? []) if (en.val && en.val.k !== 'dyn' && en.val.k !== 'slot') refuse(`region ${r} holds an address and is passed to ${v.kind} (${v.ref})`);
     if (e.b) this.materialized++;
     const kindOf = (t: string, w: number, store: boolean): string => {
       const base = t === 'ptr' ? 'i32' : t;
@@ -696,7 +742,7 @@ class Spec {
         slot.set(r, p);
         for (const en of s.mem.get(r) ?? []) {
           const t = en.bytes ? typeOfWidth(en.w) : en.t!;
-          const x = en.bytes ? this.mat({ k: 'const', t, c: bytesConst(t, en.bytes) }, b) : ((en.val as { x: unknown }).x as V);
+          const x = en.bytes ? this.mat({ k: 'const', t, c: bytesConst(t, en.bytes) }, b) : this.mat(en.val!, b);
           (b as any)[kindOf(t, en.w, true)](p, t === 'ptr' ? b['ptr.toint'](x) : x, { offset: en.off, align: 0 });
         }
       }
@@ -707,6 +753,14 @@ class Spec {
       const c: V = (b as any)[v.kind](...xs, at);
       r = { k: 'dyn', t: (c?.type as string) ?? 'none', x: c };
     } else r = { k: 'dyn', t: (v.type as string) ?? 'none', x: {} };
+    // a word at an address passed that the state knows nothing of is the callee's to write (a result it leaves there:
+    // QuickJS's js_post_inc_slow above the stack's top, an uninitialized local's address): read back as well
+    for (const a of args) {
+      if (a.k !== 'ptr') continue;
+      const es = s.mem.get(a.r) ?? [];
+      const w = [8, 4].find(w => a.off >= 0 && a.off + w <= this.regionSize.get(a.r)! && !es.some(x => x.off < a.off + w && x.off + x.w > a.off));
+      if (w) s.mem.set(a.r, [...es, { off: a.off, w, val: undefined, t: typeOfWidth(w) } as Entry].sort((x, y) => x.off - y.off));
+    }
     // read back what the callee may have changed
     for (const rg of regions) {
       const es = (s.mem.get(rg) ?? []).map(en => {
@@ -731,7 +785,10 @@ class Spec {
       const hit = es.find(x => x.off === at && x.w === w);
       if (hit?.val) {
         if (hit.val.k === 'dyn' && hit.t === v.type) return hit.val;
-        if (hit.val.k === 'ptr' && v.type === 'ptr') return hit.val;
+        if ((hit.val.k === 'ptr' || hit.val.k === 'slot') && v.type === 'ptr') return hit.val;
+        // the bits of a value stored as another type of the same width (a union: QuickJS's NaN-boxed doubles)
+        const pun = REINTERPRET[`${hit.t}>${v.type as string}`];
+        if (hit.val.k === 'dyn' && pun) return { k: 'dyn', t: v.type as string, x: e.b ? (e.b as any)[pun](hit.val.x as V) : {} };
         return refuse(`a ${v.kind} of private region ${p.r} at ${at} reads a value stored as ${hit.t}`);
       }
       // a narrow read of a wider-stored dynamic value
@@ -797,7 +854,7 @@ class Spec {
     let n: Entry;
     if (x.k === 'const') n = { off: at, w, bytes: storeBytes(v, x.c, w) };
     else if (x.k === 'dyn') n = { off: at, w, val: x, t: x.t };
-    else if (x.k === 'ptr' && w === 4) n = { off: at, w, val: x, t: 'ptr' };
+    else if ((x.k === 'ptr' || x.k === 'slot') && w === 4) n = { off: at, w, val: x, t: 'ptr' };
     else return void refuse(`a frame handle stored into region ${p.r}`);
     kept.push(n);
     kept.sort((a, b) => a.off - b.off);
@@ -1020,6 +1077,14 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
   dfs(entry);
   const rpo = post.reverse();
   const inState = new Map<SpecNode, State>();
+  let frame: V | null = null;
+  const slots = new Map<V, V>();
+  sp.slotOf = v => {
+    const b = fn.builder(call) as any;
+    frame ??= b['frame.enter']() as V;
+    if (!slots.has(v)) slots.set(v, b['stack.slot'](frame, attrsOfV(v)));
+    return slots.get(v)!;
+  };
   // blocks and parameters
   let last = B0;
   for (const n of reached) {
@@ -1063,11 +1128,15 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
       if ('env' in sl) return sp.mat(s.env.get(sl.env)!, b, sl.env.type as string);
       const en = (s.mem.get(sl.r) ?? []).find(x => x.off === sl.off && x.w === sl.w);
       if (!en) return refuse(`internal: region ${sl.r} at ${sl.off} missing on an edge into node ${t.id}`);
+      const tt = t.state.mem.get(sl.r)!.find(x => x.off === sl.off)!.t!;
       if (en.bytes) {
-        const tt = t.state.mem.get(sl.r)!.find(x => x.off === sl.off)!.t!;
         return sp.mat({ k: 'const', t: tt, c: bytesConst(tt, en.bytes) }, b);
       }
-      return sp.mat(en.val!, b);
+      // paths that stored values of different types there (both sides of a union) join as the node's type
+      const x = sp.mat(en.val!, b);
+      if (x.type === tt) return x;
+      const pun = REINTERPRET[`${x.type as string}>${tt}`];
+      return pun ? (b as any)[pun](x) : refuse(`region ${sl.r} at ${sl.off} holds a ${x.type as string} on one path and a ${tt} on another`);
     });
   };
   for (const n of reached) owner.set(n.emitted!, n);
@@ -1126,6 +1195,7 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     else (b as any).unreachable();
   }
   // the call becomes a jump to the entry node; what followed it moves to `after`
+  if (frame) (fn.builder(after) as any)['frame.leave'](frame);
   const vs = B0.values() as V[];
   for (const v of vs.slice(vs.indexOf(call) + 1)) v.moveTo(after);
   const cb = fn.builder(call) as unknown as AnyBuilder;
@@ -1150,6 +1220,7 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     refines,
     owner,
     regions: [...sp.regionSize].sort((a, b) => a[0] - b[0]).map(([r, size]) => ({ size, slot: [...sp.regionOf].find(([, x]) => x === r)?.[0] })),
+    slots,
     order: b => sp.order(b),
     materialized: sp.materialized,
   };
@@ -1182,7 +1253,9 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
   const fns = ir.fns as unknown as F[];
   const interps = new Set(fns.filter(f => (f.values('spec.key') as V[]).length));
   if (opts.enabled !== false && interps.size) {
-    if (opts.inline !== false) inlineCalls(ir as never, { selfLevels: 0, callers: f => interps.has(f as F) });
+    // no caller-size limit: an interpreter is as large as it is (QuickJS's js_call_bytecode is far over the inliner's
+    // 4,000 values), and its helpers must be code the pass sees through (CTK-JS-020's R0)
+    if (opts.inline !== false) inlineCalls(ir as never, { selfLevels: 0, callers: f => interps.has(f as F), maxCaller: Infinity });
     const byIndex = new Map(fns.map(f => [f.meta.index as number, f]));
     const image = new Image(opts.data ?? []);
     for (const caller of fns) {
@@ -1194,7 +1267,16 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
         const args = (call.args as V[]).map((a, i) => (on && !on.includes(i) ? ({ k: 'dyn', t: a.type as string, x: a } as Abs) : argAbs(a)));
         if (!args.some(a => a.k === 'const')) continue;
         try {
-          report.specialized.push(specializeCall(call, callee, args, image, opts));
+          let done: Specialization;
+          try {
+            done = specializeCall(call, callee, args, image, opts.split ?? 8, opts);
+          } catch (e) {
+            if (!(e instanceof Refuse) || e instanceof TooLarge || opts.split) throw e;
+            // a loop inside one key's code whose counter must stay constant (QuickJS frees a call's arguments by index)
+            // may turn more often than the copies a block gets: once more, with more of them
+            done = specializeCall(call, callee, args, image, 64, opts);
+          }
+          report.specialized.push(done);
         } catch (e) {
           if (!(e instanceof Refuse)) throw e;
           report.refused.push({ caller: caller.name, callee: callee.name, reason: e.message });
@@ -1207,18 +1289,19 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
   return report;
 }
 
-function specializeCall(call: V, callee: F, args: Abs[], image: Image, opts: SpecializeOptions): Specialization {
+function specializeCall(call: V, callee: F, args: Abs[], image: Image, split: number, opts: SpecializeOptions): Specialization {
   const entryState = (): State => ({ env: new Map((callee.params as V[]).map((p, i) => [p, args[i]!])), mem: new Map(), consts: [] });
   const maxCopies = opts.maxCopies ?? 20000;
   // a first run without splitting finds the key values two or more others reach: the leaders (§3.4)
-  const probe = new Spec(callee, image, opts.split ?? 8, maxCopies, null);
+  const probe = new Spec(callee, image, split, maxCopies, null);
   probe.explore(entryState());
   const leaders = new Set<unknown>();
   for (const [k, preds] of probe.keyPreds) if (preds.size >= 2) leaders.add(k);
-  const sp = new Spec(callee, image, opts.split ?? 8, maxCopies, leaders);
+  const sp = new Spec(callee, image, split, maxCopies, leaders);
   const entry = sp.explore(entryState());
   // phase 2 on the caller: the dynamic arguments are the caller's own values
   const before = (call.fn as F).blocks.length;
+  const had = new Set((call.block as B).values() as V[]);
   try {
     return emitInto(sp, entry, call, args);
   } catch (e) {
@@ -1226,6 +1309,7 @@ function specializeCall(call: V, callee: F, args: Abs[], image: Image, opts: Spe
     const fn = call.fn as F;
     const added = (fn.blocks as B[]).slice(before);
     if (added.length) fn.removeBlocks(added);
+    for (const v of ([...(call.block as B).values()] as V[]).reverse()) if (!had.has(v)) v.erase();
     throw e;
   }
 }

@@ -17,9 +17,13 @@ import { run } from '../src/run/test-host.ts';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'specialize');
 
-/** a test program around one of the toys: main prints `sum(n)` (and the result's tag) for each n */
+/** a test program around one of the toys: main prints `sum(n)` (and the result's tag, or the values freed) for each n */
 function program(toy: string, ns: number[], tagged: boolean): { path: string; text: string } {
-  const show = tagged ? 'print_int(sum(n)); putchar(ret_tag ? \'f\' : \'i\');' : 'print_int(sum(n)); putchar(\' \'); print_int(negsum(n));';
+  const show = tagged
+    ? 'print_int(sum(n)); putchar(ret_tag ? \'f\' : \'i\');'
+    : toy === 'boxed.c'
+      ? 'print_int(sum(n)); putchar(\' \'); print_int(frees);'
+      : 'print_int(sum(n)); putchar(\' \'); print_int(negsum(n));';
   const text = `#include "${toy}"
 void print_int(int);
 int putchar(int);
@@ -117,4 +121,16 @@ test('the tagged toy: the loop counter keeps no tag test and no overflow test; e
   // what remains: the overflow test of s + i only (s is not bounded), and no tag test of i after the loop's
   const overflowTests = spec.sum.split('\n').filter(l => / = i64\.(eq|ne) /.test(l)).length;
   assert.equal(overflowTests, 1, spec.sum);
+});
+
+test('the boxed toy: punned loads, an alloca stack popped by address, helpers with frames of their own (CTK-JS-020)', () => {
+  const plain = build('boxed.c', NS, false, { specialize: false });
+  const spec = build('boxed.c', NS, false);
+  assert.equal(spec.out, plain.out);
+  // sum(n), and the values free_value saw: 21 ints a call
+  assert.equal(spec.out, NS.map((n, k) => `${n > 0 ? (n * (n - 1)) / 2 : 0} ${21 * (k + 1)}\n`).join(''));
+  assert.deepEqual(spec.report!.refused, []);
+  assert.equal(spec.report!.specialized.length, 1);
+  assert.deepEqual(spec.copies![0]!.failures, []);
+  for (const k of ['call run', 'switch']) assert.ok(!spec.sum.includes(k), `${k} in\n${spec.sum}`);
 });

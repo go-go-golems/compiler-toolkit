@@ -1,0 +1,33 @@
+fib n=2000 train=4: 1 sites, 1 bailouts, same output as node, 1 guards, OSR versions: none, 11 s
+  #a6ff28399d96@25 deopt x1
+loop n=100000000 train=100000: 1 sites, 1 bailouts, same output as node, 1 guards, OSR versions: run 1, 11 s
+  #1b3db0d43baf@16 deopt x1
+gcd n=3000000 train=10000: 2 sites, 2 bailouts, same output as node, 12 guards, OSR versions: run 1, 10 s
+  #bd599558468a@27 deopt x1
+  run#9ac4b932a624@36 checked_int32_mul x1
+collatz n=1000000 train=1500: 2 sites, 2 bailouts, same output as node, 16 guards, OSR versions: run 1, 9 s
+  #3fecbbaf9af1@27 deopt x1
+  run#2429cf3b7031@74 string_add x1
+primes n=2000000 train=1000: 2 sites, 2 bailouts, same output as node, 17 guards, OSR versions: run 1, 7 s
+  #ab1cde7b477c@27 deopt x1
+  run#a6cb90b3de7b@73 string_add x1
+mandel n=900 train=8: 1 sites, 1 bailouts, same output as node, 3 guards, OSR versions: run 1, 7 s
+  #496eb512800b@25 deopt x1
+series n=5000000 train=50000: 2 sites, 2 bailouts, same output as node, 5 guards, OSR versions: run 1, 6 s
+  #dca146d7b8bb@16 deopt x1
+  run#a9dce0301c7a@100 string_add x1
+strbuild n=30000 train=100: 1 sites, 1 bailouts, same output as node, 21 guards, OSR versions: none, 6 s
+  #3ab42257abf9@31 deopt x1
+numstr n=2000000 train=5000: 2 sites, 2 bailouts, same output as node, 33 guards, OSR versions: run 1, 9 s
+  #ab1cde7b477c@27 deopt x1
+  run#343bace5b575@34 string_add x1
+closures n=3000000 train=15000: 1 sites, 1 bailouts, same output as node, 25 guards, OSR versions: run 1, 8 s
+  #fac0350e5170@39 deopt x1
+trycatch n=3000000 train=15000: 1 sites, 1 bailouts, same output as node, 2 guards, OSR versions: none, 12 s
+  #8d379b088629@33 deopt x1
+strsearch n=100000 train=2500: 1 sites, 1 bailouts, same output as node, 20 guards, OSR versions: text 1, run 1, 10 s
+  #315159d607f8@27 deopt x1
+props n=40000000 train=20000: 3 sites, 3 bailouts, same output as node, 40 guards, OSR versions: run 1, 11 s
+  #b0e635ec0093@45 deopt x1
+  sumX#f6cc041cfa6b@0 deopt x1
+  run#b0ef7b0d4edd@67 checked_int32_add x1

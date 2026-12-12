@@ -1,0 +1,8 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+timing js022-osr-ab: 26 items: js/fib, js/loop, js/gcd, js/collatz, js/primes, js/mandel, js/series, js/strbuild, and 18 more
+timing timing/js022-osr-ab for respeculate on tree b6423995335678c7 (HEAD dc38b2d + changes): 2 demands, 27 items before listing
+  required    bench/timed:build                   x64
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 4010 files of tree b6423995335678c7 in 13.7 s
+submitted r4464: timing timing/js022-osr-ab: 27 items, expected about 1 h 30 min (measured times)

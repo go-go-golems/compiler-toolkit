@@ -155,3 +155,185 @@ receiver) and some a `string_add x1` at the end: once, after the work.
 ### Technical details
 
 - Training sizes are js.ts's `train` column (props 20,000, gcd 10,000); timed n its `n`.
+
+## Step 2: The design — OSR into a widened second version, chosen over a version entered at the resume point
+
+The brief's design (a) enters a second version at the bailout's resume point. Reading the passes after translation
+showed why that would not make props fast: inline.ts, virtual.ts, access.ts, maps.ts and retype.ts all take the
+speculative region to be the blocks the entry reaches by edges, and a resume block is reached through a bailout state.
+A v2 entered there would be treated like the generic region (no inlining, no virtual objects, no split accesses, no load
+elimination). Re-entering v1's own loop header (design e) fails on SSA (values defined in v1's preheader) and on R2's
+facts.
+
+The design chosen, (a′), makes the second version a separate function entered at a loop header: the generic region runs
+to the next arrival at that header and calls `f#osr<k>`, which every pass sees as an ordinary function. That is V8's OSR
+structure; its assumptions (every int32 widened to a number, slow paths with generic arms) are chosen ahead of time
+because we cannot recompile. Design doc committed in 314b4e7.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** Recommend one design, record the alternatives, design the gate setup up front.
+**Inferred user intent:** A design that composes with the existing speculation machinery and that the user can review
+before the code.
+**Commit (code):** 314b4e7 — "CTK-JS-022: ticket, design (OSR into a widened second version), V8 trace of props, bailout census"
+
+### What I did
+
+- Wrote design-doc/01 (problem with numbers, census, V8, designs (a)–(e), the design, interfaces, gate setup,
+  measurement).
+- The gate plan, before any code, for the files the change would touch:
+  `npm run -s gate -- plan checkpoint --base origin/main --changed apps/js/src/whole.ts,…` (pasted in design §6): 13
+  demands, 8 suites, no real-world C suite.
+
+### Why
+
+- (b) (wider speculation by heuristic) slows v1 wherever it fires; (c) needs run-time code installation; (a′) keeps
+  v1's int32 code and pays one generic iteration when it fails.
+
+### What worked
+
+- The plan: `request 1: checkpoint worktree: 13 demands, 13 items, about 284 core-minutes; expected about 20 min on idle hosts`.
+
+### What didn't work
+
+- N/A.
+
+### What I learned
+
+- A same-request A/B is the trustworthy before → after on uu (CTK-JS-018 saw 14 % between two runs of one build), so
+  the design adds `osr: false` and a bench build `ours-pgo-no-osr`, as whole.ts already has `eliminateLoads: false`.
+
+### What was tricky to build
+
+- N/A (design).
+
+### What warrants a second pair of eyes
+
+- Whether OSR_TRIPS (1,000 back edges per invocation in training) is the right selector.
+
+### What should be done in the future
+
+- Re-speculation at the next invocation (design §5.5).
+
+### Code review instructions
+
+- design-doc/01 §3 (the table of designs) and §4.
+
+### Technical details
+
+- N/A.
+
+## Step 3: Building the OSR versions; the focused test; testing cost so far
+
+whole.ts now compiles, for each qualifying loop, `f#osr<k>`: `wholeFunction` with a `version.header`, the blocks the
+header reaches, an entry block that converts the incoming values (a narrower representation by a guard that resumes in
+the version's own generic region at the header), the widened types T2 and `access.widened` (no slow-path bailouts).
+f's generic region routes its edges to such a header through `osrCall`, a block that calls the version and returns.
+props and gcd printed node's output at their timed sizes on the first try, each with one OSR version, v1's overflow
+guard failing once and no version-2 guard failing.
+
+Building it surfaced one soundness rule that went into the design (§4.4): a header qualifies only if every value live
+into it is defined in a block it does not reach, otherwise an enclosing loop's value would have two definitions in the
+version with no join.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** Build the design with just enough testing.
+**Inferred user intent:** props and gcd fast after their overflow, correct everywhere.
+**Commit (code):** 80f1fe4 — "apps/js: OSR versions, a bailout in a long loop goes on in a widened second version at
+the next loop header (CTK-JS-022)"; dc38b2d — "tools/bench-js: ours-pgo-no-osr, …"
+
+### What I did
+
+- narrow.ts `widenInt32`; whole.ts `osrLoops`, `OSR_TRIPS`, `reachedFrom`, `wholeFunction(…, version)`, `resumeState`
+  (factored out of `bailoutState`), `osrCall`, the OSR entry block, `Access.widened` (`slowBails`, `unreached`,
+  `methodCall`, R1e's `inBounds`, D3's fallback), `WholeOptions.osr`, `GuardSite.version`, `WholeProgram.osr`,
+  `compiled` without the versions; profile.ts `BailoutCount.version` (merged by site, guard and version); cli.ts prints
+  `v2`.
+- corpus/respeculate.js (props's loop started near the limit, gcd's product; shorter loops when the global `training`
+  is defined), `npm run -s corpus -- respeculate`; test/respeculate.test.ts; `respeculate` in GUARDED.
+- tools/bench-js: `ours-pgo-no-osr` (not a default build), the compile group per (profile, Wasm, OSR).
+- Census with OSR versions for props and gcd (`scripts/01-bailout-census.ts … props gcd`), a rough laptop A/B.
+
+### What worked
+
+```
+props n=40000000 train=20000: 3 sites, 3 bailouts, same output as node, 40 guards, OSR versions: run 1, 26 s
+  run#b0ef7b0d4edd@67 checked_int32_add x1
+gcd n=3000000 train=10000: 2 sites, 2 bailouts, same output as node, 12 guards, OSR versions: run 1, 13 s
+  run#9ac4b932a624@36 checked_int32_mul x1
+```
+
+The laptop look (native run only, loaded laptop, not a timing): props `osr false: run 6600 ms`, `5606 ms`; `osr true:
+run 778 ms`, `904 ms`; gcd 504/506 → 441/431 ms.
+
+Local tests: `node --conditions=ctk-source --test test/respeculate.test.ts` → `ℹ pass 2`, `ℹ fail 0` (13 s);
+`TK_CHECKS=1 …` (Wasm) pass 2 (39 s); `CTK_JS_GUARDED_PROGRAMS=respeculate node --conditions=ctk-source --test
+test/guarded-right.test.ts test/guarded-wrong.test.ts test/guarded-bailouts.test.ts` → pass 3 (33 s, GC stress
+included); `npx tsc -p apps/js/tsconfig.json` and `tools/bench-js/tsconfig.json` clean.
+
+### What didn't work
+
+- The rough A/B script failed twice in `capture` with `code: 'ENOENT', syscall: 'open', path:
+  '/tmp/ctk-js-wnyVNU/stdout'` (and with TMPDIR in the scratchpad, `…/scratchpad/tmp/ctk-js-8gHZ5h/stdout`), then
+  worked unchanged on the next run. Running the capture driver by hand and `capture()` alone worked every time; cause
+  not found (the laptop was at load 9–11).
+- First version of the test: `osr is not iterable`: `adversarialProfile` raises every function's invocations to 1,000
+  (`main 1000/0; step 5000/0; chain 1000/5000; product 1000/30000`), which hides that one invocation of each loop runs
+  long.
+- Then `chain's checked_int32_add in v1 … actual []`: with a profile of Smis only, `make(i)`'s result (an object) is
+  narrowed to a number, and both versions bail out there (`chain#…@11 untag_float64` with and without `version: 2`)
+  before any overflow. Replaced by an honest training run: the program shortens its loops when the global `training`
+  is defined (`recordProfile(module, { global })`).
+- Then no chain bailout at all: a shorter chain (two adds) and, with the props-shaped chain, a start value whose
+  overflow came at the chain's second add: R5 makes the adds after the first wrapping int32 adds (the `| 0` truncates
+  them), so only the first add (props's @67) carries a guard. Start value 2,144,700,000: the first add leaves int32 at
+  iteration 1,281 (found with a node one-liner over start values).
+- `test/bench-js.test.ts` expected two profiled builds (`[4, 4]`, actual `[4, 4, 4]`): updated for the third.
+
+### What I learned
+
+- R5's rule 3 already handles truncated chains past the first add; props's cliff is only the first add.
+- `adversarialProfile` is for bailout tests, not for re-speculation tests.
+
+### What was tricky to build
+
+- The OSR entry: constants defined before the header and used after it must be made in the entry block (the
+  speculative region shares one value map by dominance, so making them where first used would not dominate later
+  uses); H's own parameters come from the jump, the live-in values from the entry's conversions.
+- Nested loops: a version contains the enclosing loop, so an inner header's live values defined by the enclosing loop
+  would be defined twice without a join; such headers are not selected (design §4.4).
+
+### What warrants a second pair of eyes
+
+- `osrCall` passes `fnOut`'s declared parameters (not the narrowed `out` values) at f's signature's representations,
+  matching the version's `sigReps`.
+- The version's `meta.direct` is true even when f is not direct; its uniform adapter aborts (non-tagged reps) and is
+  never referenced, so `removeDeadFunctions` drops it.
+
+### What should be done in the future
+
+- The join for nested loops if a workload needs it.
+
+### Code review instructions
+
+- apps/js/src/whole.ts: `osrLoops`, `translateAll`, `wholeFunction` (the `header` branches, `osrCall`, the entry block
+  before the rpo loop), `slowBails`.
+- `node --conditions=ctk-source --test apps/js/test/respeculate.test.ts`.
+
+### Technical details
+
+- Version names: `<f>#osr<k>`, mid names `<f>#osr<k>#direct`.
+
+## Step 4: Mid-course note on testing cost
+
+The user asked twice for minimal testing ("again, minimal testing, let's move forward"). So far: one focused test file
+(13 s native, 39 s Wasm under checks), the three guarded files on the one new program (33 s), one bench-js test file (32
+s, which found the stale count), two type-checks. No gate request was sent while building; the one checkpoint goes on
+the final tree. The cost that dominated was not tests but laptop measurement: the census over every workload at its
+timed size (about 25 minutes of a loaded laptop) and the rough A/B. The guarded files take 25–34 s each on respeculate
+whatever its loop sizes (shrinking the loops four times did not change it): the time is the native compiles of each
+variant, as for every GUARDED program. Testing is not slowing the work down; the census is the measurement the ticket
+asked for.

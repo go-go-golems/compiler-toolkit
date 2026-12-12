@@ -77,11 +77,14 @@ failed fall into three kinds:
 | kind | workloads (site, guard, failures) | cost |
 |---|---|---|
 | **A long invocation meets one surprise.** The loop goes on generically. | props (`run@67 checked_int32_add` x1); gcd (`run@36 checked_int32_mul` x1: `i * 104729` leaves int32 at i = 20,506, training stops at 10,000, so 99 % of the run is generic); navier-stokes's loop functions (`addFields@17 keyed_load` x87, `project@159 keyed_store` x60, `lin_solve@46` x1) | the rest of the invocation: most of the run |
-| **A short function bails out on every invocation.** | deltablue (`ScaleConstraint.markInputs@8 named_load` x101,000, `ScaleConstraint.addToGraph@8` x100,000: sites the training run never reached); navier-stokes (`Field.setVelocity@28 keyed_store` x576, `setDensity` x576) | per invocation: its speculative prefix wasted, its rest generic |
+| **A short function bails out on every invocation.** | acorn-parse (6,224,166 bailouts at 179 sites, most `check_maps` at offset 0 of `pp.*` methods: `pp.fullCharCodeAtPos` x1,324,832, `pp$9.eat` x861,544); cookie-many (800,000: `parseCookie@173 keyed_store`, `stringifySetCookie@187 check_maps`, x400,000 each); react-ssr (571,605: `pushStartGenericElement@66 keyed_load` x291,000, `string_add` sites x40,000); semver-many (234,034, `SemVer.format@7 string_add` x195,780); deltablue (203,007: `ScaleConstraint.markInputs@8 named_load` x101,000, `addToGraph@8` x100,000, sites the training run never reached); crypto (163, `check_maps`); picomatch-many (36,961); navier-stokes (`Field.setVelocity@28 keyed_store` x576, `setDensity` x576) | per invocation: its speculative prefix wasted, its rest generic |
 | **Once, at the end.** | almost every kernel (`deopt x1` in the program's top level at `console.log`, `string_add x1` formatting the result); splay, richards | none |
 
-The first kind is the subject of the ticket. The second is real (deltablue's 200,000 bailouts) but needs a different
-mechanism, re-speculation at the next *invocation* (§5.5); the third costs nothing.
+The first kind is the subject of the ticket: two kernels (props, gcd) and the loop functions of one program
+(navier-stokes). The second is far larger than expected: every real program but richards and splay bails out tens of
+thousands to millions of times, in short functions, mostly at map checks (`check_maps`) and keyed accesses whose
+training input did not show the timed input's maps or bounds. It needs a different mechanism, re-speculation at the next
+*invocation* (§5.5), and is the next ticket's subject; the third kind costs nothing.
 
 ## 2. What V8 does on props
 
@@ -227,11 +230,18 @@ keep bailing out: they protect facts the passes rely on.
 A loop gets an OSR version when its function is speculated (a profile, no exception handler), it has no `arguments`
 object or rest parameters (`meta.argv`: they read the caller's argument area), the build is not for an engine that
 tiers up only on entry (V8's Wasm has no OSR: a function entered once would stay at Liftoff), and the training run took
-at least `OSR_TRIPS` = 1,000 back edges per invocation of the function. The last condition selects the loops in which
+at least `OSR_TRIPS` = 1,000 back edges per invocation of the function. That condition selects the loops in which
 one invocation can run for a long time, which are the only ones where the cliff is large; it is V8's OSR trigger
-(back edges within one invocation), read from the profile. Every loop header of such a function gets one (nested loops
-each get theirs: a bailout in an inner loop re-enters at the inner header, whose version contains the rest of the
-function).
+(back edges within one invocation), read from the profile.
+
+A header qualifies only if every value live into it is defined in a block it does not reach. The OSR version contains
+every block the header reaches, enclosing loops included; a value an enclosing loop defines and the inner loop uses
+would then have two definitions in the version (the parameter it came in as, and the enclosing loop's next iteration)
+with no join between them, since in f's ign the enclosing loop's definition dominates the inner loop and needs none.
+So outermost loops qualify, and inner loops whose values all come from before the outermost loop; for the others, a
+bailout in the inner loop runs generically until the generic region reaches a qualifying header (the enclosing loop's).
+Building the join (the values as extra header parameters, the version's SSA repaired) would lift the restriction; no
+measured workload needs it yet.
 
 ### 4.5 S7
 
@@ -290,11 +300,12 @@ Testing is just enough, as the user asked: one focused test, the files touched, 
 **Locally, while building:** `node --conditions=ctk-source --test test/respeculate.test.ts` (native), and
 `CTK_JS_GUARDED_PROGRAMS=respeculate` for the three guarded files.
 
-**The focused test** (`apps/js/test/respeculate.test.ts`, corpus `respeculate.js`): a long loop whose int32
-accumulator chain overflows after training (the training profile simulated by Smis only, `adversarialProfile(own,
-['smi'])`, as retype.test.ts does), with a product past int32 as gcd has, compiled with `countBailouts`: node's output
-natively; an OSR version of `run` exists; v1's overflow sites fail once each and v2's do not fail (`version: 2` absent
-for them). `respeculate` also joins `GUARDED`, so guarded-right, -wrong and -bailouts (every guard forced to fail, v2's
+**The focused test** (`apps/js/test/respeculate.test.ts`, corpus `respeculate.js`): props's loop started near the
+int32 limit and gcd's product, each leaving int32 after the training run (the same program with a global `training`
+defined, which shortens both loops) never did; compiled with `countBailouts`, with and without OSR versions: node's
+output natively (Wasm under TK_CHECKS); each loop has an OSR version; v1's overflow guards fail once each and no guard of
+an OSR version fails. (A profile of Smis only, as retype.test.ts uses, narrows every call's result to a number, objects
+included, so both versions fail at `make(i)` before any overflow: it tests the bailouts, not re-speculation.) `respeculate` also joins `GUARDED`, so guarded-right, -wrong and -bailouts (every guard forced to fail, v2's
 included) run it in the apps/js suite.
 
 **The checkpoint.** No suite is added, so there is no ticket gate script. The plan for the files this change touches

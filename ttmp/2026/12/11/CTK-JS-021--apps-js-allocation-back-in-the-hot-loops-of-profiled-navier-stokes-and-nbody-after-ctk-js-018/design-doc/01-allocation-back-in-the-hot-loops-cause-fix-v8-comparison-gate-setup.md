@@ -482,7 +482,12 @@ loses what was not traced.
 
 | profiled native build | 08bafb2 | PR #81 (main) | second change | ÷ 08bafb2 | ÷ main |
 |---|---:|---:|---:|---:|---:|
-FINAL_ROWS
+| crypto | 7,459,891,201 | 8,967,294,572 | **7,567,847,038** | 1.014 | 0.844 |
+| navier-stokes | 8,109,839,319 | 5,835,954,908 | **5,824,191,880** | 0.718 | 0.998 |
+| nbody | 25,621,485,950 | 14,385,736,035 | **14,235,736,048** | 0.556 | 0.990 |
+| acorn-parse | 26,142,579,972 | 26,142,694,546 | **26,142,599,534** | 1.000 | 1.000 |
+
+crypto is within 1.5 % of 08bafb2, and navier-stokes and nbody keep all of PR #81's gain.
 
 These are instruction counts, not times, and of native builds only. crypto's Wasm build regressed more (1.33×). It is
 compiled from the same lowering, so it should recover as well, but that is for the integration run's timing to show.

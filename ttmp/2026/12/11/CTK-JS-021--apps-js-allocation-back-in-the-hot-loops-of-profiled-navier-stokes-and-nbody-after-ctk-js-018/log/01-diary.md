@@ -402,3 +402,24 @@ integration run covers everything. Every heavy command goes through `batch`.
 - `CTK_JS_GUARDED_PROGRAMS=elementkinds,arrays … test/guarded-wrong.test.ts` (profiles of Smis only, of doubles only, a
   seeded mix; native): 2 of 2. `npx tsc --noEmit -p .`: clean.
 
+## Step 13: The four programs on the committed fix
+
+Instructions of the profiled native builds at their timed sizes (`sources/counts-crypto.txt`), 08bafb2 → main (203806b)
+→ 5c15b73:
+
+| program | 08bafb2 | main | fix | ÷ 08bafb2 | ÷ main |
+|---|---:|---:|---:|---:|---:|
+| crypto | 7,459,891,201 | 8,967,294,572 | **7,567,847,038** | 1.014 | 0.844 |
+| navier-stokes | 8,109,839,319 | 5,835,954,908 | **5,824,191,880** | 0.718 | 0.998 |
+| nbody | 25,621,485,950 | 14,385,736,035 | **14,235,736,048** | 0.556 | 0.990 |
+| acorn-parse | 26,142,579,972 | 26,142,694,546 | **26,142,599,534** | 1.000 | 1.000 |
+
+### What I learned
+- acorn-parse executes the same instructions with and without PR #81, so its 1.13 and 1.21 in r4384 were not extra work.
+  Step 10 had called it probably affected; the report is corrected.
+- crypto's count moved from 7,551 M to 7,568 M when the rule was limited to loads that bail out on a miss: the others
+  read doubles inline again, as on main.
+
+### What warrants a second pair of eyes
+- Nothing here was timed, and the Wasm builds were not measured at all. crypto's Wasm build had regressed the most (1.33).
+

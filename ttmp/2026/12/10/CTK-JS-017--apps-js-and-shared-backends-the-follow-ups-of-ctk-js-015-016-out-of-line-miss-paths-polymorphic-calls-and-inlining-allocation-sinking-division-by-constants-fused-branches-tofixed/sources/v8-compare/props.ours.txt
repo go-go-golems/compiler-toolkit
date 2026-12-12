@@ -1,0 +1,17 @@
+## tjs over the program
+inlined: 6 calls, 198 bytes of bytecode; refused: none
+virtual objects: 2 of 4; real: escapes: ret 1, escapes: call_direct 1
+
+## tjs run: 704 values in 69 blocks; speculative region 145 values in 25 blocks, cold 559 in 44
+speculative region by kind: jump 21, int32_constant 16, bailout_state 14, int32_to_tagged 11, oddball_constant 10, int32_and 9, int32_add 9, named_load 8, untag_int32 8, named_store 4, untag_float64 4, float64_add 4, float64_to_tagged 4, int32_to_float64 4, br 3, load_context_slot 2, closure_is 2, arg 2, runtime_call FunctionContext 1, new_receiver 1, call_direct 1, construct_result 1, int32_lt 1, ret 1, int32_sar 1, addition_guard 1, checked_int32_add 1, int32_or 1
+cold by kind: arg 255, string_constant 69, runtime_call 69, jump 40, int32_to_tagged 16, empty_object 15, new_receiver 12, named_load 11, generic_binary 11, int32_constant 10, oddball_constant 6, int32_and 6, load_context_slot 6, to_float64 5, float64_to_int32 5, call_direct 5, named_store 4, construct_js 3, bailout_state 2, deopt 2, float64_to_tagged 2, int32_or 1, int32_add 1, int32_lt 1, br 1, ret 1
+named and keyed accesses of the speculative region (12):
+  4x named_load .x [1/1x1]
+  4x named_load .y [1/1x1]
+  2x named_store .x [1/1x9]
+  2x named_store .y [1/1x9]
+
+## mid run#direct after mid's optimizer: 8492 values, 2698 in cold blocks, 733 blocks
+hot values by kind: i64.store 966, arg 724, i64.load 716, i64.const 568, i32.const 468, br 361, i32.add 272, i32.wrap_i64 221, jump 190, i32.and 139, call 102, i64.eq 92, i64.and 83, i64.eqz 83, global.get 78, i64.shr_s 65, i32.gt_u 59, global.set 51, i32.lt_u 51, i32.load 46, i64.ne 39, i64.extend_i32_u 37, i64.add 37, f64.convert_i32_s 36, i32.or 35, i32.shr_u 35, select 31, i32.eqz 25, i64.extend_i32_s 23, i64.shl 23, i32.ne 19, f64.load 14, f64.store 14, i32.trunc_sat_f64_s 11, f64.const 10, f64.ne 6, i64.reinterpret_f64 6, i64.lt_s 6, f64.abs 5, f64.lt 5, f64.trunc 5, f64.div 5, f64.floor 5, f64.mul 5, f64.sub 5, i64.trunc_sat_f64_s 5, i32.le_u 4, f64.add 4, i32.lt_s 1, ret 1, i32.shr_s 1, i32.add_overflow 1
+calls in hot blocks: JSDefineOwn 69, WriteBarrier 16, GenericAdd 4, CallFunction 3, Construct 3, IsClosureOf 2, sumX#direct 2, FunctionContext 1, Point#direct 1, step#direct 1
+calls in cold blocks: AllocateRawSlow 37, CopyDoubleBox 19, LoadICMiss 19, InitialMap 14, StoreICMiss 8, GenericAdd 7, ReportAbort 6, ToNumber 5, CheckAddition 2, make#direct 1, step#direct 1, RootStackOverflow 1

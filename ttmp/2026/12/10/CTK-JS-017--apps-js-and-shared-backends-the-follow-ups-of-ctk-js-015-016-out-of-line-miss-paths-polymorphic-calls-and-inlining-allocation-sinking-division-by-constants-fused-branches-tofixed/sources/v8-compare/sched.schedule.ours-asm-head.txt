@@ -1,0 +1,151 @@
+__ctkw_f567:
+  push rbx
+  push rbp
+  push r12
+  push r13
+  push r14
+  sub rsp, 1248
+.L__ctkw_f567_0:
+  mov r12d, DWORD PTR [rip + __ctkw_ctx + 120]
+  lea ecx, [r12 + 48]
+  mov eax, DWORD PTR [rip + __ctkw_ctx + 128]
+  cmp ecx, eax
+  ja .L__ctkw_f567_2095
+.L__ctkw_f567_1:
+  mov DWORD PTR [rip + __ctkw_ctx + 120], ecx
+  mov rax, rsi
+  and rax, 1
+  test rax, rax
+  je .L__ctkw_f567_1740
+.L__ctkw_f567_2:
+  mov eax, esi
+  lea eax, [rax - 1]
+  mov rax, QWORD PTR [r15 + rax]
+  mov eax, eax
+  mov eax, DWORD PTR [r15 + rax + 7]
+  lea eax, [rax - 18]
+  cmp eax, 14
+  ja .L__ctkw_f567_1740
+.L__ctkw_f567_3:
+  mov rdi, rsi
+  mov r14, rdx
+.L__ctkw_f567_4:
+  mov rax, r14
+  and rax, 1
+  test rax, rax
+  je .L__ctkw_f567_9
+  jmp .L__ctkw_f567_1741
+.L__ctkw_f567_5:
+  mov r9d, edi
+  lea eax, [r9 - 1]
+  mov r8, QWORD PTR [r15 + rax]
+  mov eax, 156401
+  mov rax, QWORD PTR [r15 + rax + 7407]
+  cmp r8, rax
+  jne .L__ctkw_f567_1744
+.L__ctkw_f567_6:
+  mov eax, 156401
+  mov rax, QWORD PTR [r15 + rax + 7415]
+  sar rax, 32
+  mov r8d, eax
+  mov rax, r8
+  and eax, 6
+  test eax, eax
+  jne .L__ctkw_f567_1744
+.L__ctkw_f567_7:
+  mov rdx, QWORD PTR [r15 + r9 + 7]
+  mov rax, r8
+  and eax, 1
+  mov rcx, rdi
+  test eax, eax
+  cmovne rcx, rdx
+  mov rax, r8
+  shr eax, 8
+  mov ecx, ecx
+  lea eax, [rax - 1]
+  lea eax, [rcx + rax]
+  mov rax, QWORD PTR [r15 + rax]
+  and r8d, 32
+  cmp r8d, 0
+  setne dl
+  movzx edx, dl
+  mov rcx, rax
+  and rcx, 1
+  test rcx, rcx
+  sete cl
+  movzx ecx, cl
+  test ecx, ecx
+  sete cl
+  movzx ecx, cl
+  and edx, ecx
+  test edx, edx
+  jne .L__ctkw_f567_1743
+.L__ctkw_f567_8:
+  xorps xmm0, xmm0
+  movsd QWORD PTR [rsp + 232], xmm0
+  jmp .L__ctkw_f567_2053
+.L__ctkw_f567_9:
+  mov rax, r14
+  sar rax, 32
+  mov eax, eax
+  xorps xmm0, xmm0
+  cvtsi2sd xmm0, eax
+  movsd QWORD PTR [rsp + 880], xmm0
+.L__ctkw_f567_10:
+  mov edx, 156401
+  mov ecx, 232
+  mov esi, 170169
+  mov rax, rdi
+  and rax, 1
+  test rax, rax
+  je .L__ctkw_f567_1747
+.L__ctkw_f567_11:
+  mov r9d, edi
+  lea eax, [r9 - 1]
+  mov r8, QWORD PTR [r15 + rax]
+  mov eax, 156401
+  mov rax, QWORD PTR [r15 + rax + 7439]
+  cmp r8, rax
+  jne .L__ctkw_f567_1747
+.L__ctkw_f567_12:
+  mov eax, 156401
+  mov rax, QWORD PTR [r15 + rax + 7447]
+  sar rax, 32
+  mov r8d, eax
+  mov rax, r8
+  and eax, 6
+  test eax, eax
+  jne .L__ctkw_f567_1747
+.L__ctkw_f567_13:
+  mov rdx, QWORD PTR [r15 + r9 + 7]
+  mov rax, r8
+  and eax, 1
+  mov rcx, rdi
+  test eax, eax
+  cmovne rcx, rdx
+  mov rax, r8
+  shr eax, 8
+  mov ecx, ecx
+  lea eax, [rax - 1]
+  lea eax, [rcx + rax]
+  mov rax, QWORD PTR [r15 + rax]
+  and r8d, 32
+  cmp r8d, 0
+  setne dl
+  movzx edx, dl
+  mov rcx, rax
+  and rcx, 1
+  test rcx, rcx
+  sete cl
+  movzx ecx, cl
+  test ecx, ecx
+  sete cl
+  movzx ecx, cl
+  and edx, ecx
+  test edx, edx
+  jne .L__ctkw_f567_1746
+.L__ctkw_f567_14:
+  xorps xmm0, xmm0
+  movsd QWORD PTR [rsp + 232], xmm0
+  .p2align 4
+.L__ctkw_f567_15:

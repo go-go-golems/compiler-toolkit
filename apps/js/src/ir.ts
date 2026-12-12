@@ -215,11 +215,23 @@ const numeric = tk.fragment('ign-operators').define(ir => {
  * builds every op by name), so that the IR's type stays within what TypeScript instantiates */
 const objects = tk.fragment('ign-objects').define(ir => {
   // ---- objects: literals, own properties, deletion, the tests `in` and `instanceof`
-  ir.op('new_object', { attrs: { null_proto: 'bool?' }, effect: 'write', eval: (_, { null_proto }) => (null_proto ? Object.create(null) : {}) });
+  ir.op('new_object', {
+    attrs: { null_proto: 'bool?' },
+    effect: 'write',
+    eval: (_, { null_proto }, rt: Rt | undefined) => {
+      const o = null_proto ? Object.create(null) : {};
+      if (!null_proto) rt?.feedback?.allocated?.(o, 'literal:0');
+      return o;
+    },
+  });
   ir.op('object_literal', {
     attrs: { properties: 'any', null_proto: 'bool?', slot: 'int', at: 'str' },
     effect: 'write',
-    eval: (_, { properties, null_proto, at }) => objectFrom(properties, !!null_proto, at),
+    eval: (_, { properties, null_proto, at }, rt: Rt | undefined) => {
+      const o = objectFrom(properties, !!null_proto, at);
+      if (!null_proto) rt?.feedback?.allocated?.(o as object, `literal:${(properties as unknown[]).length}`);
+      return o;
+    },
     format: (v: any) => `object_literal ${showLiteral({ kind: 'object', properties: v.properties, nullProto: !!v.null_proto })}${v.null_proto ? ' null_proto' : ''}`,
   });
   ir.op('array_literal', {
@@ -382,6 +394,9 @@ export interface FeedbackRecorder {
   before(op: string, attrs: object, args: readonly unknown[]): unknown;
   after(handle: unknown, result: unknown): void;
   backEdge(jump: object): void;
+  /** an object made by `new_object` or `object_literal` (`literal:<n>`, n its properties) or by `new F` of a function of
+   * the program (`new:<its name>`, told by the runtime at the constructor's entry): how it was made (CTK-JS-018 §4.2) */
+  allocated?(o: object, how: string): void;
 }
 
 /** the ops that tell a feedback recorder what they see: every op with a feedback slot, and the tests without one */

@@ -1,0 +1,14 @@
+# 05-closures-count.sh on the laptop at 38498d7 (callgrind instruction counts, not timings)
+closures: N 200000 / 600000; node Ir 204320990 / 263552085 -> 148.1 per unit; ours-pgo Ir 149113333 / 450162822 -> 752.6 per unit; ours / node 5.08
+by function at N = 200000 (instructions, self):
+  53,800,072 (36.08%) ???:run#direct [OUT/closures-200000.so]
+  42,351,676 (28.40%) ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  30,600,234 (20.52%) ???:AllocateContext [OUT/closures-200000.so]
+  16,000,334 (10.73%) ???:CreateClosure [OUT/closures-200000.so]
+  4,000,130 ( 2.68%) ROOT/apps/wasm/src/native/runtime.c:ctkw_memory_fill [OUT/native/libctkwasm.so]
+  800,031 ( 0.54%) ???:0x0000000004843320 [???]
+  800,026 ( 0.54%) /usr/include/x86_64-linux-gnu/bits/string_fortified.h:ctkw_memory_fill
+  176,989 ( 0.12%) ROOT/apps/wasm/src/native/runtime.c:ctkw_type_id [OUT/native/libctkwasm.so]
+  166,752 ( 0.11%) ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  62,696 ( 0.04%) ./elf/./elf/dl-tunables.c:__GI___tunables_init [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+calls per unit: CreateClosure 2.00

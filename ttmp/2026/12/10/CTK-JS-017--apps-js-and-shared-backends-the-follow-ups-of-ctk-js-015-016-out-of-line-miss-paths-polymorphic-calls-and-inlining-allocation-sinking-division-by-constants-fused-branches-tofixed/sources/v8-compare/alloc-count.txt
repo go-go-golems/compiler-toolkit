@@ -1,0 +1,12 @@
+nbody N=100: nbody-100.js profile: stdout "-166392
+" allocated 4800 bytes
+nbody N=200: nbody-200.js profile: stdout "-166370
+" allocated 4800 bytes
+props N=100: props-100.js profile: stdout "178912
+" allocated 1424 bytes
+props N=200: props-200.js profile: stdout "418912
+" allocated 1424 bytes
+sched N=100: sched-100.js profile: stdout "2919
+" allocated 12248 bytes
+sched N=200: sched-200.js profile: stdout "19489
+" allocated 12248 bytes

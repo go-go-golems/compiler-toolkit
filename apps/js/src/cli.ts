@@ -37,7 +37,7 @@
 //                                      one in three, fail (a test of the bailouts); --count-bailouts counts each
 //                                      guard's failures (S7) and prints them, with -o Q.json the profile and them merged,
 //                                      which the next compile reads: a site that bailed out is not speculated
-//   profile wrong P.json smi|heapnumber|seed:N -o Q.json   a deliberately wrong profile (adversarialProfile)
+//   profile wrong P.json smi|heapnumber|seed:N|maps:N -o Q.json   a deliberately wrong profile (adversarialProfile; maps:N wrongMaps)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -63,7 +63,7 @@ import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
 import { recordStages } from './stages.ts';
 import { translate } from './translate.ts';
-import { adversarialProfile, withBailouts, describeMatch, describeProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
+import { adversarialProfile, wrongMaps, withBailouts, describeMatch, describeProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
 import type { Kind } from './profile.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));
@@ -71,7 +71,8 @@ if (process.argv[2] === 'profile' && process.argv[3] === 'wrong') {
   // profile wrong P.json smi|heapnumber|seed:N -o Q.json: a deliberately wrong profile (adversarialProfile)
   const [file, how] = process.argv.slice(4);
   const args = process.argv.slice(6);
-  const p = adversarialProfile(readProfile(readFileSync(file, 'utf8')), how.startsWith('seed:') ? { seed: Number(how.slice(5)) } : (how.split(',') as Kind[]));
+  const read = readProfile(readFileSync(file, 'utf8'));
+  const p = how.startsWith('maps:') ? wrongMaps(read, Number(how.slice(5))) : adversarialProfile(read, how.startsWith('seed:') ? { seed: Number(how.slice(5)) } : (how.split(',') as Kind[]));
   if (args.includes('-o')) writeFileSync(args[args.indexOf('-o') + 1], writeProfile(p));
   else console.log(describeProfile(p));
   process.exit(0);

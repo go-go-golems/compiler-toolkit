@@ -168,6 +168,7 @@ function copyInto(f: AnyFn, c: V, g: AnyFn): void {
       else if (v.kind === 'br') b.br(own[0], edge(es[0]!), edge(es[1]!));
       else if (v.kind === 'switch') b.switch(own[0], (v.attrs.cases as unknown[]).map((k, i) => [k, edge(es[i]!)]), edge(es[es.length - 1]!));
       else if (v.kind === 'throw' || v.kind === 'deopt') b.branch(v.kind, own, []);
+      else if (v.kind === 'map_dispatch') b.branch(v.kind, own, es.map(edge), { ...v.attrs });
       else if (v.kind === 'ret') {
         const x = map((v.args as V[])[0]!);
         if (hot.has(blk)) {

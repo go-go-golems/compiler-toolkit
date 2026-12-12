@@ -1,0 +1,175 @@
+
+## compile
+[{"fn":"advance","compile":0,"osr":false,"codeSize":2756,"invocations":279,"deopts":0,"inlined":[]}]
+tiers: (top) (60 B): interpreted 60; Body (44 B): interpreted 44; bodies (191 B): interpreted 191; advance (378 B): interpreted 378 > baseline 2536 > turbofan 2756; energy (226 B): interpreted 226; run (69 B): interpreted 69 > baseline 488
+deopts: []
+
+## per phase (turbofan)
+BytecodeGraphBuilder    300 nodes; JSCall 1
+Inlining                322 nodes; CheckMaps 37, LoadField 64, StoreField 9, LoadElement 3, CheckNumber 9
+EarlyGraphTrimming      322 nodes; CheckMaps 37, LoadField 64, StoreField 9, LoadElement 3, CheckNumber 9
+Typer                   325 nodes; CheckMaps 37, LoadField 64, StoreField 9, LoadElement 3, CheckNumber 9, TypeGuard 3
+TypedLowering           315 nodes; CheckMaps 37, LoadField 64, StoreField 9, LoadElement 3, TypeGuard 3
+LoopPeeling             567 nodes; CheckMaps 72, LoadField 125, StoreField 18, LoadElement 5, TypeGuard 5
+LoadElimination         335 nodes; CheckMaps 6, LoadField 75, StoreField 18, LoadElement 5, TypeGuard 5
+EscapeAnalysis          335 nodes; CheckMaps 6, LoadField 75, StoreField 18, LoadElement 5, TypeGuard 5
+SimplifiedLowering      375 nodes; CheckMaps 6, LoadField 75, StoreField 18, LoadElement 5, CheckedTaggedToFloat64 8, TypeGuard 5
+GenericLowering         423 nodes; CheckMaps 6, LoadField 75, StoreField 18, LoadElement 5, Call 6, CheckedTaggedToFloat64 8, TypeGuard 5
+EarlyOptimization       401 nodes; CheckMaps 6, LoadField 75, StoreField 18, LoadElement 5, Call 6, CheckedTaggedToFloat64 2, TypeGuard 5
+
+## per phase (turboshaft)
+TurboshaftBuildGraph                      319 ops; Load 86, Call 6, DeoptimizeIf 11, CheckMaps 6, ConvertJSPrimitiveToUntagged 1, Change 5, ConvertJSPrimitiveToUntaggedOrDeopt 2, Store 18
+TurboshaftMachineLowering                 519 ops; Load 113, Call 11, DeoptimizeIf 29, AssumeMap 6, Change 9, Store 18
+TurboshaftStoreStoreElim                  437 ops; Load 113, Call 11, DeoptimizeIf 24, Change 9, Store 18
+TurboshaftOptimize                        437 ops; Load 113, Call 11, DeoptimizeIf 24, Change 9, Store 18
+TurboshaftCodeEliminationAndSimplification  437 ops; Load 113, Call 11, DeoptimizeIf 24, Change 9, Store 18
+TurboshaftDecompressionOpt                437 ops; Load 113, Call 11, DeoptimizeIf 24, Change 9, Store 18
+before instruction selection              437 ops; Load 113, Call 11, DeoptimizeIf 24, Change 9, Store 18
+
+## last graph: map checks by source line
+1x CheckMaps [1 maps] @ advance | L22:16 const n = bs.length;
+1x CheckMaps [1 maps] @ advance | L27:20 const dx = a.x - b.x;
+2x CheckMaps [1 maps] @ advance | L27:26 const dx = a.x - b.x;
+2x CheckMaps [1 maps] @ advance | L42:5 a.x += dt * a.vx;
+
+## last graph: field loads and stores by source line
+1x LoadField [+16] @ advance | L24:17 const a = bs[i];
+1x LoadField [+16] @ advance | L41:17 const a = bs[i];
+1x LoadField [+24] @ advance | L22:16 const n = bs.length;
+1x LoadField [+24] @ advance | L27:20 const dx = a.x - b.x;
+2x LoadField [+24] @ advance | L27:26 const dx = a.x - b.x;
+2x LoadField [+24] @ advance | L42:5 a.x += dt * a.vx;
+1x LoadField [+32] @ advance | L28:20 const dy = a.y - b.y;
+2x LoadField [+32] @ advance | L28:26 const dy = a.y - b.y;
+2x LoadField [+32] @ advance | L43:5 a.y += dt * a.vy;
+1x LoadField [+40] @ advance | L29:20 const dz = a.z - b.z;
+2x LoadField [+40] @ advance | L29:26 const dz = a.z - b.z;
+2x LoadField [+40] @ advance | L44:5 a.z += dt * a.vz;
+1x LoadField [+48] @ advance | L32:7 a.vx -= dx * b.mass * mag;
+2x LoadField [+48] @ advance | L35:7 b.vx += dx * a.mass * mag;
+2x LoadField [+48] @ advance | L42:19 a.x += dt * a.vx;
+1x LoadField [+56] @ advance | L33:7 a.vy -= dy * b.mass * mag;
+2x LoadField [+56] @ advance | L36:7 b.vy += dy * a.mass * mag;
+2x LoadField [+56] @ advance | L43:19 a.y += dt * a.vy;
+1x LoadField [+64] @ advance | L34:7 a.vz -= dz * b.mass * mag;
+2x LoadField [+64] @ advance | L37:7 b.vz += dz * a.mass * mag;
+2x LoadField [+64] @ advance | L44:19 a.z += dt * a.vz;
+2x LoadField [+72] @ advance | L32:22 a.vx -= dx * b.mass * mag;
+1x LoadField [+72] @ advance | L35:22 b.vx += dx * a.mass * mag;
+2x LoadField [+8] @ advance | L27:20 const dx = a.x - b.x;
+2x LoadField [+8] @ advance | L27:26 const dx = a.x - b.x;
+2x LoadField [+8] @ advance | L28:20 const dy = a.y - b.y;
+2x LoadField [+8] @ advance | L28:26 const dy = a.y - b.y;
+2x LoadField [+8] @ advance | L29:20 const dz = a.z - b.z;
+2x LoadField [+8] @ advance | L29:26 const dz = a.z - b.z;
+2x LoadField [+8] @ advance | L32:22 a.vx -= dx * b.mass * mag;
+2x LoadField [+8] @ advance | L32:7 a.vx -= dx * b.mass * mag;
+2x LoadField [+8] @ advance | L33:7 a.vy -= dy * b.mass * mag;
+2x LoadField [+8] @ advance | L34:7 a.vz -= dz * b.mass * mag;
+1x LoadField [+8] @ advance | L35:22 b.vx += dx * a.mass * mag;
+2x LoadField [+8] @ advance | L35:7 b.vx += dx * a.mass * mag;
+2x LoadField [+8] @ advance | L36:7 b.vy += dy * a.mass * mag;
+2x LoadField [+8] @ advance | L37:7 b.vz += dz * a.mass * mag;
+2x LoadField [+8] @ advance | L42:19 a.x += dt * a.vx;
+2x LoadField [+8] @ advance | L42:5 a.x += dt * a.vx;
+2x LoadField [+8] @ advance | L43:19 a.y += dt * a.vy;
+2x LoadField [+8] @ advance | L43:5 a.y += dt * a.vy;
+2x LoadField [+8] @ advance | L44:19 a.z += dt * a.vz;
+2x LoadField [+8] @ advance | L44:5 a.z += dt * a.vz;
+2x StoreField [+8] @ advance | L32:12 a.vx -= dx * b.mass * mag;
+2x StoreField [+8] @ advance | L33:12 a.vy -= dy * b.mass * mag;
+2x StoreField [+8] @ advance | L34:12 a.vz -= dz * b.mass * mag;
+2x StoreField [+8] @ advance | L35:12 b.vx += dx * a.mass * mag;
+2x StoreField [+8] @ advance | L36:12 b.vy += dy * a.mass * mag;
+2x StoreField [+8] @ advance | L37:12 b.vz += dz * a.mass * mag;
+2x StoreField [+8] @ advance | L42:9 a.x += dt * a.vx;
+2x StoreField [+8] @ advance | L43:9 a.y += dt * a.vy;
+2x StoreField [+8] @ advance | L44:9 a.z += dt * a.vz;
+
+## last graph: element access, allocations, calls, number conversions
+1x Call  @ advance | L21:17 function advance(bs, dt) {
+1x Call  @ advance | L23:3 for (let i = 0; i < n; i++) {
+2x Call  @ advance | L25:5 for (let j = i + 1; j < n; j++) {
+2x Call  @ advance | L40:3 for (let i = 0; i < n; i++) {
+1x CheckedTaggedToFloat64  @ advance | L31:22 const mag = dt / (d2 * Math.sqrt(d2));
+1x CheckedTaggedToFloat64  @ advance | L42:15 a.x += dt * a.vx;
+1x LoadElement  @ advance | L24:17 const a = bs[i];
+2x LoadElement  @ advance | L26:19 const b = bs[j];
+2x LoadElement  @ advance | L41:17 const a = bs[i];
+
+## load elimination: what it removed (ids present after loop peeling, gone after load elimination)
+CheckMaps: 72 → 6 (66 removed)
+  removed 1x @ advance | L24:17 const a = bs[i];
+  removed 2x @ advance | L26:19 const b = bs[j];
+  removed 1x @ advance | L27:20 const dx = a.x - b.x;
+  removed 2x @ advance | L28:20 const dy = a.y - b.y;
+  removed 2x @ advance | L28:26 const dy = a.y - b.y;
+  removed 2x @ advance | L29:20 const dz = a.z - b.z;
+  removed 2x @ advance | L29:26 const dz = a.z - b.z;
+  removed 2x @ advance | L32:12 a.vx -= dx * b.mass * mag;
+  removed 2x @ advance | L32:22 a.vx -= dx * b.mass * mag;
+  removed 2x @ advance | L32:7 a.vx -= dx * b.mass * mag;
+  removed 2x @ advance | L33:12 a.vy -= dy * b.mass * mag;
+  removed 2x @ advance | L33:22 a.vy -= dy * b.mass * mag;
+  removed 2x @ advance | L33:7 a.vy -= dy * b.mass * mag;
+  removed 2x @ advance | L34:12 a.vz -= dz * b.mass * mag;
+  removed 2x @ advance | L34:22 a.vz -= dz * b.mass * mag;
+  removed 2x @ advance | L34:7 a.vz -= dz * b.mass * mag;
+  removed 2x @ advance | L35:12 b.vx += dx * a.mass * mag;
+  removed 2x @ advance | L35:22 b.vx += dx * a.mass * mag;
+  removed 2x @ advance | L35:7 b.vx += dx * a.mass * mag;
+  removed 2x @ advance | L36:12 b.vy += dy * a.mass * mag;
+  removed 2x @ advance | L36:22 b.vy += dy * a.mass * mag;
+  removed 2x @ advance | L36:7 b.vy += dy * a.mass * mag;
+  removed 2x @ advance | L37:12 b.vz += dz * a.mass * mag;
+  removed 2x @ advance | L37:22 b.vz += dz * a.mass * mag;
+  removed 2x @ advance | L37:7 b.vz += dz * a.mass * mag;
+  removed 2x @ advance | L41:17 const a = bs[i];
+  removed 2x @ advance | L42:19 a.x += dt * a.vx;
+  removed 2x @ advance | L42:9 a.x += dt * a.vx;
+  removed 2x @ advance | L43:19 a.y += dt * a.vy;
+  removed 2x @ advance | L43:5 a.y += dt * a.vy;
+  removed 2x @ advance | L43:9 a.y += dt * a.vy;
+  removed 2x @ advance | L44:19 a.z += dt * a.vz;
+  removed 2x @ advance | L44:5 a.z += dt * a.vz;
+  removed 2x @ advance | L44:9 a.z += dt * a.vz;
+LoadField: 125 → 75 (50 removed)
+  removed 2x LoadField[+16] @ advance | L26:19 const b = bs[j];
+  removed 1x LoadField[+16] @ advance | L41:17 const a = bs[i];
+  removed 1x LoadField[+24] @ advance | L24:17 const a = bs[i];
+  removed 2x LoadField[+24] @ advance | L26:19 const b = bs[j];
+  removed 1x LoadField[+24] @ advance | L27:20 const dx = a.x - b.x;
+  removed 2x LoadField[+24] @ advance | L41:17 const a = bs[i];
+  removed 2x LoadField[+24] @ advance | L42:9 a.x += dt * a.vx;
+  removed 1x LoadField[+32] @ advance | L28:20 const dy = a.y - b.y;
+  removed 2x LoadField[+32] @ advance | L43:9 a.y += dt * a.vy;
+  removed 1x LoadField[+40] @ advance | L29:20 const dz = a.z - b.z;
+  removed 2x LoadField[+40] @ advance | L44:9 a.z += dt * a.vz;
+  removed 2x LoadField[+48] @ advance | L32:12 a.vx -= dx * b.mass * mag;
+  removed 1x LoadField[+48] @ advance | L32:7 a.vx -= dx * b.mass * mag;
+  removed 2x LoadField[+48] @ advance | L35:12 b.vx += dx * a.mass * mag;
+  removed 2x LoadField[+56] @ advance | L33:12 a.vy -= dy * b.mass * mag;
+  removed 1x LoadField[+56] @ advance | L33:7 a.vy -= dy * b.mass * mag;
+  removed 2x LoadField[+56] @ advance | L36:12 b.vy += dy * a.mass * mag;
+  removed 2x LoadField[+64] @ advance | L34:12 a.vz -= dz * b.mass * mag;
+  removed 1x LoadField[+64] @ advance | L34:7 a.vz -= dz * b.mass * mag;
+  removed 2x LoadField[+64] @ advance | L37:12 b.vz += dz * a.mass * mag;
+  removed 2x LoadField[+72] @ advance | L33:22 a.vy -= dy * b.mass * mag;
+  removed 2x LoadField[+72] @ advance | L34:22 a.vz -= dz * b.mass * mag;
+  removed 1x LoadField[+72] @ advance | L35:22 b.vx += dx * a.mass * mag;
+  removed 2x LoadField[+72] @ advance | L36:22 b.vy += dy * a.mass * mag;
+  removed 2x LoadField[+72] @ advance | L37:22 b.vz += dz * a.mass * mag;
+  removed 2x LoadField[+8] @ advance | L33:22 a.vy -= dy * b.mass * mag;
+  removed 2x LoadField[+8] @ advance | L34:22 a.vz -= dz * b.mass * mag;
+  removed 1x LoadField[+8] @ advance | L35:22 b.vx += dx * a.mass * mag;
+  removed 2x LoadField[+8] @ advance | L36:22 b.vy += dy * a.mass * mag;
+  removed 2x LoadField[+8] @ advance | L37:22 b.vz += dz * a.mass * mag;
+StoreField: 18 → 18 (0 removed)
+
+## inlining phase: allocations and their fate
+escape analysis: Allocate 0 → 0, AllocateRaw 0 → 0, FinishRegion 0 → 0, ObjectState 0 → 0, TypedObjectState 0 → 0
+
+## disassembly
+instructions 394, size 2756; calls 4; jumps to deopt exits 1
+cmpl with an immediate (compressed map compares) 1
+call targets: CEntry_Return1_ArgvOnStack_NoBuiltinExit 4

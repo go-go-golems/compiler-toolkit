@@ -1,6 +1,6 @@
 function P() {}
 Object.defineProperty(P.prototype, "x", {get: function() {}});
 P.prototype.m = function m() { return 1; };
-function read(p) { return p.m(); }
+P.prototype.read = function read() { return this.m; };
 var p = new P();
-console.log(read(p), read(p));
+for (var i = 0; i < 10; i++) console.log(p.read()());

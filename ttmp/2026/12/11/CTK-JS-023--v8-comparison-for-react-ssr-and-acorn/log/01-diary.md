@@ -192,3 +192,19 @@ The first script listing `cat $S/{0[12569]*sh}` failed with “no matches found�
 ### Finding to verify
 
 Profile m284 owns pos but inherits fullCharCodeAt. Acorn installs getters with Object.defineProperties before adding the methods. DefineAccessorProperty normalizes the holder. PrototypeConstant rejects a dictionary hit. Since access.ts groups all the assumptions for a path, even a check on an own field may fail for that reason. Review invalidation on replacement before accepting any such method.
+
+## Step 6 — Count dictionary rejections and provoke one real V8 mismatch
+
+Step 5's Git commands `git add $S/14-prototype.js $T/log/01-diary.md` and `git commit -m "CTK-JS-023: isolate the inherited method on a normalized prototype"` failed with “index.lock': Read-only file system”. The approved retry signed a039487.
+
+### Evidence and corrections
+
+The first `batch bash $S/16-repro.sh` printed 1 1 without a claim. Two calls fall below HOT in narrow.ts:33. At ten calls the instrumentation from 15-observe.py counted ten rejections with matching method m. The own front end attributed these to read@3 deopt. I switched the example to a receiver method and the scripts to V8 bytecode to match the benchmark. A search including apps/js/src/feedback.ts failed with “No such file or directory”, narrow.ts contained the threshold.
+
+The fresh `batch bash $S/02-count.sh acorn-parse 8` matched Node at 14,113,515,533 Ir. The first `batch bash $S/06-bail.sh acorn-parse` matched stdout but produced zero claims and an empty log. cli.ts:106–125 now defaults to compileSource, while 01 trains on imported bytecode. Adding --v8 and repeating produced 778,061 bailouts. I saved the diagnostic output as pinned/before.txt and reversed the temporary patch with git apply -R. All six guards failed on methods found in the dictionary, 768,884 rejections across all 115 affected cells. The pp.next cell includes two offsets.
+
+### V8 and review
+
+I ran 17-mismatch.sh through batch for pp.fullCharCodeAtPos and pp$9.eat sequentially. The first `bash $S/09-query.sh 39234 pp.fullCharCodeAtPos` failed with “socket: operation not permitted”. Approved loopback queries succeeded on 39234 and 39235, both servers stopped with Ctrl-C. Each capture added a ninth parse after the checksum to induce a new map. Review the one-to-two map change in mismatch.txt against the joined JSON. No probe was added to counted programs.
+
+The final reduced read returns this.m to the caller, keeping the lookup separate from call inlining. With 15 applied, `batch bash $S/16-repro.sh` printed “dictionary 5 m 0 4 1 matching”, “rejected 5 10” and “bailout read#51ab73a5a346@0 check_maps x10”. I reversed 15 again. Fresh React training recorded 73 functions, six renders matched Node at 688,435,656 Ir. `batch env TMPDIR="$(realpath $S/pinned)" node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/dictionary-method.test.ts` failed as intended at line 28, actual check_maps 11, expected 1 (only after replacement).

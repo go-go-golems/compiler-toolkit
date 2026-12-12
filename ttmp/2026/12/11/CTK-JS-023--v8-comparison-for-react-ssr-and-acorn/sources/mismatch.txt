@@ -1,0 +1,16 @@
+pp.fullCharCodeAtPos
+v8.log 5593 - slot #0 LoadProperty MONOMORPHIC - slot #2 LoadProperty MONOMORPHIC - slot #4 Call MONOMORPHIC {
+v8.log 8124 - slot #0 LoadProperty POLYMORPHIC - slot #2 LoadProperty POLYMORPHIC - slot #4 Call MONOMORPHIC {
+stdout 24134 [completed compiling 0x0c2a0a9d8fc1 <JSFunction pp.fullCharCodeAtPos (sfi = 0x9f97d13e319)> (target TURBOFAN)
+stdout 29934 [bailout (kind: deopt-eager, reason: wrong map): begin. deoptimizing 0x0c2a0a9d8fc1 <JSFunction pp.fullCharCodeAtPos (sfi = 0x9f97d13e319)>, 0x1bb49f4e3ea9 <Code TURBOFAN>, opt id 2, bytecode offset 0, deopt exit 1, FP to SP delta 40, caller SP 0x7ffcfa29c218, pc 0x793c32fd7e77]
+stdout 32243 [completed compiling 0x0c2a0a9d8fc1 <JSFunction pp.fullCharCodeAtPos (sfi = 0x9f97d13e319)> (target TURBOFAN)
+turbo-pp.fullCharCodeAtPos-2.json.gz V8.TFEarlyOptimization 33 CheckMaps[None, 0xdce5c48, FeedbackSource(INVALID)] {'scriptOffset': 472418, 'inliningId': -1}
+turbo-pp.fullCharCodeAtPos-97.json.gz V8.TFEarlyOptimization 33 CheckMaps[None, 0xdce7b28, 0xdce7b68, FeedbackSource(INVALID)] {'scriptOffset': 472418, 'inliningId': -1}
+pp$9.eat
+v8.log 4910 - slot #0 LoadProperty MONOMORPHIC - slot #2 CompareOp CompareOp:Receiver { - slot #3 LoadProperty MONOMORPHIC - slot #5 Call MONOMORPHIC {
+v8.log 8115 - slot #0 LoadProperty POLYMORPHIC - slot #2 CompareOp CompareOp:Receiver { - slot #3 LoadProperty POLYMORPHIC - slot #5 Call MONOMORPHIC {
+stdout 20635 [completed compiling 0x05957fecd571 <JSFunction pp$9.eat (sfi = 0x3fad3bb34bd1)> (target TURBOFAN)
+stdout 30608 [bailout (kind: deopt-eager, reason: wrong map): begin. deoptimizing 0x05957fecd571 <JSFunction pp$9.eat (sfi = 0x3fad3bb34bd1)>, 0x1daba80de3f1 <Code TURBOFAN>, opt id 0, bytecode offset 0, deopt exit 1, FP to SP delta 32, caller SP 0x7fffa76d7020, pc 0x78618800ce9d]
+stdout 32237 [completed compiling 0x05957fecd571 <JSFunction pp$9.eat (sfi = 0x3fad3bb34bd1)> (target TURBOFAN)
+turbo-pp$9.eat-0.json.gz V8.TFEarlyOptimization 42 CheckMaps[None, 0x704bbb8, FeedbackSource(INVALID)] {'scriptOffset': 292919, 'inliningId': -1}
+turbo-pp$9.eat-95.json.gz V8.TFEarlyOptimization 42 CheckMaps[None, 0x7049c98, 0x7049cd8, FeedbackSource(INVALID)] {'scriptOffset': 292919, 'inliningId': -1}

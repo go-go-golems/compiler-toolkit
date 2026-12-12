@@ -1,0 +1,50 @@
+== js-acorn-parse
+before: load 14.87 14.86 16.94; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:01:42-05:00
+after: load 15.33 14.96 16.90; 2026-12-12T00:02:16-05:00; 34 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 1.2% cpu13 1.1% cpu14 1.3% cpu28 0.3% cpu29 5.6% cpu30 1.5% cpu31 0.2% 
+cpu 15 clock: 3795 MHz before, 3790 MHz after
+== js-cookie-many
+before: load 15.68 15.30 16.76; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:04:38-05:00
+after: load 16.73 15.56 16.82; 2026-12-12T00:04:58-05:00; 20 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 8.1% cpu13 2.9% cpu14 6.0% cpu28 2.9% cpu29 4.3% cpu30 1.3% cpu31 1.9% 
+cpu 15 clock: 3795 MHz before, 3759 MHz after
+== js-crypto
+before: load 14.70 14.82 16.96; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:01:27-05:00
+after: load 15.20 14.92 16.98; 2026-12-12T00:01:38-05:00; 11 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 7.3% cpu13 4.4% cpu14 14.4% cpu28 5.4% cpu29 1.7% cpu30 6.2% cpu31 0.6% 
+cpu 15 clock: 3795 MHz before, 3793 MHz after
+== js-deltablue
+before: load 14.48 15.37 17.56; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-11T23:58:34-05:00
+after: load 14.33 15.31 17.52; 2026-12-11T23:58:46-05:00; 12 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.5% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.1% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3792 MHz after
+== js-navier-stokes
+before: load 13.12 14.58 16.97; cpu 15 at 3705 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:00:52-05:00
+after: load 13.56 14.63 16.96; 2026-12-12T00:01:02-05:00; 10 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 17.8% cpu13 18.9% cpu14 43.5% cpu28 18.2% cpu29 22.2% cpu30 11.6% cpu31 8.8% 
+cpu 15 clock: 3705 MHz before, 3790 MHz after
+== js-picomatch-many
+before: load 15.10 15.13 16.79; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:03:47-05:00
+after: load 15.68 15.30 16.76; 2026-12-12T00:04:34-05:00; 47 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.9% cpu13 1.9% cpu14 0.7% cpu28 2.0% cpu29 0.9% cpu30 1.6% cpu31 0.2% 
+cpu 15 clock: 3796 MHz before, 3793 MHz after
+== js-react-ssr
+before: load 15.46 14.99 16.90; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:02:20-05:00
+after: load 16.41 15.24 16.94; 2026-12-12T00:02:42-05:00; 22 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 1.5% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.1% cpu30 0.1% cpu31 0.0% 
+cpu 15 clock: 3795 MHz before, 3794 MHz after
+== js-richards
+before: load 14.67 15.43 17.61; cpu 15 at 3796 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-11T23:58:24-05:00
+after: load 14.78 15.44 17.60; 2026-12-11T23:58:30-05:00; 6 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 0.2% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3790 MHz after
+== js-semver-many
+before: load 16.22 15.21 16.92; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:02:47-05:00
+after: load 15.20 15.15 16.80; 2026-12-12T00:03:42-05:00; 55 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 2.4% cpu13 3.9% cpu14 3.6% cpu28 4.6% cpu29 8.7% cpu30 5.4% cpu31 4.1% 
+cpu 15 clock: 3795 MHz before, 3789 MHz after
+== js-splay
+before: load 14.00 14.70 16.97; cpu 15 at 3795 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-12T00:01:07-05:00
+after: load 14.59 14.80 16.97; 2026-12-12T00:01:22-05:00; 15 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 3.1% cpu13 3.8% cpu14 1.0% cpu28 2.4% cpu29 5.3% cpu30 0.4% cpu31 2.4% 
+cpu 15 clock: 3795 MHz before, 3790 MHz after

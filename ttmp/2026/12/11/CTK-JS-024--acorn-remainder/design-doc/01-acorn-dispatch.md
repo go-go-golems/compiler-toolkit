@@ -106,6 +106,22 @@ The 50 additional sched instructions were entirely in host code (index +40, _dl_
 
 This is also below the 4,941,254,717 instructions from before Track C.
 
+## Timing on uu (r4536)
+
+Three rounds, medians in ms, ours-pgo. Main is CTK-JS-018's r4260, a separate run. All checksums matched. Data in `sources/timing/`.
+
+| Program | Main | Fixed | Change | Ratio to Node |
+|---|---:|---:|---:|---|
+| picomatch-many | 10,591 | 6,866 | −35.2% | 21.2 → 13.5 |
+| acorn-parse | 3,103 | 2,167 | −30.2% | 6.2 → 4.5 |
+| react-ssr | 2,805 | 2,126 | −24.2% | 7.2 → 5.3 |
+| semver-many | 9,393 | 8,545 | −9.0% | 12.8 → 12.4 |
+| splay | 1,032 | 1,210 | +17.3% | 1.91 → 1.85 |
+
+Splay is slower in absolute terms, but Node's own splay was 21.4% slower in this run and noisy, so this comparison cannot show a regression or rule out a small one. Its Wasm build went from 3.32 to 3.53 times Node. Navier-stokes moved the same way (+6.9%, Node +7.6%). Acorn on Wasm gained only 6.2% (8,501 to 7,975 ms); why is open.
+
+The two commands below failed on 2026-12-11 because the laptop's ssh-agent was frozen. They were resubmitted as r4518 and r4536, the timing with the builds node, ours-pgo and ours-pgo-wasm.
+
 ## Remote validation
 
 The changed plan reached these eight x64 suites. The baseline for the one timing request is CTK-JS-018's r4260 (sources/integration/timing/js018i-after-p.json). Its diary lines 80–104 identify ff1540c plus ticket files. `git diff --stat ff1540c origin/main -- apps packages tools/bench-js tools/bench` was empty. This comparison uses separate runs and the same three rounds and builds.

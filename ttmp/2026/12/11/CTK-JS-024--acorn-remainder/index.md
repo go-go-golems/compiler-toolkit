@@ -17,36 +17,6 @@ WhenToUse: ""
 
 # Acorn remainder
 
-## Overview
+The [report](design-doc/01-acorn-dispatch.md) traces the profiled parser regression to repeated evacuation of the same image object. The fix and focused test are in 5c21fb8. Remote validation is pending SSH access.
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
-
-## Key Links
-
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
-
-## Status
-
-Current status: **active**
-
-## Topics
-
-- js
-
-## Tasks
-
-See [tasks.md](./tasks.md) for the current task list.
-
-## Changelog
-
-See [changelog.md](./changelog.md) for recent changes and decisions.
-
-## Structure
-
-- design/ - Architecture and design documents
-- reference/ - Prompt packs, API contracts, context summaries
-- playbooks/ - Command sequences and test procedures
-- scripts/ - Temporary code and tooling
-- various/ - Working notes and research
-- archive/ - Deprecated or reference-only artifacts
+See the [diary](log/01-diary.md) for the investigation and [tasks](tasks.md) for progress.

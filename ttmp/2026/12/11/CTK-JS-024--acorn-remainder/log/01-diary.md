@@ -240,3 +240,47 @@ Read apps/js/runtime/gc.rtq:224–249 and apps/js/test/gc.test.ts:219–239 toge
 
 ### Technical details
 The plan reaches eight x64 suites, including stress/js-gc. See the report for the exact command.
+
+## Step 5: Remote validation blocked before submission
+
+Commit 5c21fb8 contains the collector change and test. I attempted the requested checkpoint and timing. The client could not forward the scheduler socket.
+
+### Prompt Context
+See Step 3. The intent is one narrowed x64 verdict and one real-program timing.
+
+### What I did
+I used the x64 items of the changed plan and the r4260 timing protocol. I checked the baseline against origin/main and recorded the results in the design.
+
+### Why
+The benchmark request runs one tree. Reusing the measured baseline with unchanged compiler and harness avoids modifying the benchmark or requesting a second run.
+
+### What worked
+The plan identified only JS suites. The baseline diff was empty.
+
+### What didn't work
+Both commands exited 2 with `gate: no forwarded socket from manuel@uu.local after 15 s:`.
+
+```sh
+npm run gate -- checkpoint --base origin/main --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,typecheck/tools/bench-js,ladder/js,bench-js,stress/js-gc,bench-js-programs --arch x64
+OUT=ttmp/2026/12/11/CTK-JS-024--acorn-remainder/scripts/work/results tools/bench/uu.sh js024-acorn bench-js --rounds 3 --builds node,ours,ours-pgo,ours-wasm,ours-pgo-wasm --workloads programs
+```
+
+`ssh -o BatchMode=yes -o ConnectTimeout=10 manuel@uu.local true` was still waiting on a local Unix socket after 99 seconds without output. I terminated only that process (exit 143). I alerted the user to the possible SSH agent blocker.
+
+### What I learned
+No request ID was issued. No speedup can be claimed from the local evidence alone.
+
+### What was tricky to build
+The gate timeout precedes the request itself (tools/gate/src/deploy.ts:101–121).
+
+### What warrants a second pair of eyes
+Check the remote gate and measured times before integration.
+
+### What should be done in the future
+Submit when the SSH agent is available.
+
+### Code review instructions
+The design contains the commands, revision references, numbers and limitations.
+
+### Technical details
+The client returned no stderr from SSH. The cause of the socket timeout is unconfirmed.

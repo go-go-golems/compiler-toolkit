@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "The integration of CTK-JS-018 on main (16787a1, PR #75, with CTK-044): the full integrate verdict, the timing (uu and bling, before c028429 and after 16787a1), the ticket's bookkeeping and the vault report."
-LastUpdated: 2026-12-11T19:33:41.578896462-05:00
+LastUpdated: 2026-12-11T21:20:00-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -278,3 +278,69 @@ established; the design's `store_field` makes "a new box when the field holds a 
 is one candidate for nbody. A follow-up: count the allocations per `advance` with CTK-JS-017's `v8c-09-alloc-count.ts`
 on both trees and find the allocating op in `project`'s tjs.
 
+## Step 9 — GitHub Actions on main after #75
+
+`gh run view 48906161253` (the push of #75's merge, 16787a1): "completed success", jobs `gb-firmware` success and
+`test` success. So Track 1's `test` run on 85cf4a5, which was not seen before the merge (Track 1 diary step 13), is
+covered by main's run on the merged tree.
+
+## Step 10 — bling real programs
+
+The driver ended "21:03:06 all done": before-p "== done 20:40:12 exit 0" (timed at load 1.49 → 1.09), after-p "== done
+21:02:05 exit 0" (0.95 → 1.15), CPU 7 at 3.9 GHz. → `sources/integration/timing/bling-programs.md`. After ÷ before,
+geometric mean over 10 programs: **ours 1.005, ours-pgo 0.727, ours-wasm 0.995, ours-pgo-wasm 0.886**; node 1.002.
+
+| program | ours-pgo | ours-pgo-wasm |
+|---|---:|---:|
+| richards | 525 → 129 (0.25) | 0.52 |
+| deltablue | 1133 → 470 (0.41) | 0.59 |
+| acorn-parse | 2091 → 1384 (0.66) | 5915 → 4439 (0.75) |
+| semver-many | 0.66 | 0.61 |
+| crypto | 0.79 | 1.00 |
+| splay | 0.98 | 1.02 |
+| **navier-stokes** | **190 → 223 (1.18)** | **434 → 852 (1.97)** |
+
+The same picture as uu: richards and deltablue gain most, acorn-parse 0.66/0.75 on both hosts, navier-stokes's
+profiled builds regress on both (the Wasm build by 2× on both: the allocation is in what both backends are given).
+Against CTK-JS-017's bling numbers before Track C (80a7cd2: acorn-parse ours-pgo 903 ms, ours-pgo-wasm 2408 ms;
+CTK-JS-017 diary step 16), acorn-parse is still 1.53× and 1.84× slower (different runs).
+
+## Step 11 — the verdict: r4168, every required item passes; the header FAIL is the budget's deferrals
+
+`npm run gate -- wait r4168` (`sources/integration/r4168-verdict.txt`):
+
+    FAIL  integrate ctk-js-018/integration-report (r4168) on tree a572bb685d05ae78 after 88:48: 7188 items, 2168 run, 0 shared, 30 already proven, 4990 deferred (budget)
+    ledger: 940 required items: 940 passed, 0 known failures (suites that allow them); 6248 recommended or diagnostic
+
+Required, all pass on x86-64 and AArch64: test/apps/js (checks-on 551 with 14 skipped, checks-off 680, on both),
+test/tools/bench-js 6, test/tools/gate 279, the three type-checks, ladder/js (interp, mid, wasm, native 7 each, both),
+bench-js (17 per build, both), stress/js-gc (126, both), bench-js-programs (11 per build, both),
+check/ticket-references. Recommended that ran and passed: test/apps/c (223), test/apps/wasm on arm64 (290), spec/native,
+spec/native-checked and spec/rt-native on arm64 (v1 18,830, v2 52,811, eh 205), bench (13 per build, both),
+realworld/xz.
+
+No item failed. The 56 `FAIL` lines below the header are all "0 of N items; N deferred [recommended]": the recommended
+work beyond the event's 30-minute budget (the other packages' tests and type-checks, spec/native-checked and
+spec/rt-native on x64, the C corpora, libc-test, the real-world C programs plain and with the runtime, gb), which the
+plan listed as "the others, as far as the budget goes". The budget ran out because the timing requests held uu's
+timing groups and memory while the verdict ran (step 2), and test/apps/js on x86-64 took two attempts at
+`guarded-wrong.test.ts` under TK_CHECKS (the first stopped at the allowance after 1,377 s; on bling the same file
+passed in 1,042 s, 17 tests). This change reaches only apps/js and tools/gate, so by AGENTS.md's rule the real-world C
+suites are not needed for it; none of the deferred suites is reached by the change. The known failures (torture 126,
+c-testsuite 1, micropython 18) did not come up because those suites were deferred. No fix PR.
+
+## Step 12 — the PR #75 comment, the vault report, the docs PR
+
+- PR #75 comment (verdict, counts, kernels on both hosts, programs on both hosts, React's compile):
+  https://github.com/go-go-golems/compiler-toolkit/pull/75#issuecomment-7642092624 (copy:
+  `sources/integration/pr75-comment.md`).
+- Vault: `Projects/2026/12/11/PROJECT REPORT - CTK-JS-018 Integrated - Property Access as TurboFan Does It, Merged,
+  Verified and Measured - A Technical Deep Dive.md`, linking the V8 comparison, CTK-JS-017's integrated report and the
+  two track reports. go-go-parc: `git pull --rebase`, only that file staged, commit db898a4. Not pushed:
+  `git log origin/main..HEAD` listed another agent's commit too (7847212, "CTK-045 report: interpreter specialization in
+  mid", committed seconds before mine), so the push is left to that agent or the coordinator.
+- tasks.md, changelog.md and index.md updated; this branch changes only `ttmp/` against main. The docs PR is opened
+  and merged without waiting for CI, as the brief allows.
+
+Left behind: the worktree `compiler-toolkit-wt/js-018i-base` (c028429), bling's copies `~/ctk-arm64/js018i-a` and
+`js018i-b`, laptop builds in the scratchpad (`wb-*`, `ns-*`, `nsn-*`, `counts-integrated`).

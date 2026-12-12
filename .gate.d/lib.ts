@@ -22,7 +22,7 @@ export const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
 
 /** what reading this repository's gate configuration reads beyond .gate.d/: the real-world manifests and patches (the
  * suites and the data's pins) and the files that pin the other data (02-data.ts) */
-export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts', 'apps/wasm/src/spec/ehdata.ts', 'apps/js/tools/node22.json', 'apps/js/ladder/manifest.json', 'tools/bench-js/programs/octane.ts'];
+export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts', 'apps/wasm/src/spec/ehdata.ts', 'apps/js/tools/node22.json', 'apps/js/tools/test262-pin.ts', 'apps/js/ladder/manifest.json', 'tools/bench-js/programs/octane.ts'];
 
 /** the runner of a workspace's tests per file and checks mode, the node:test reporter it loads, and the package.json node
  * reads beside them for their module type (tools/gate/node-tests.ts, CTK-JS-010): what a test/<ws> job runs from its

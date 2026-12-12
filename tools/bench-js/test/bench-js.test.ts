@@ -21,7 +21,7 @@ const PROGRAMS = JS_WORKLOADS.filter(k => k.kind === 'program');
 test('options: the workloads with their startup program, the builds, check items, sizes', () => {
   const o = parseArgs(['run', '--workloads', 'js/mandel,fib']);
   assert.deepEqual(o.workloads, ['fib', 'mandel', 'startup']);
-  assert.deepEqual(o.builds, ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm']);
+  assert.deepEqual(o.builds, ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm', 'ours-front']);
   assert.equal(parseArgs(['run']).workloads.length, JS_WORKLOADS.length);
   assert.equal(parseArgs(['run', '--workloads', 'js']).workloads.length, JS_WORKLOADS.length);
   // the kinds by name (CTK-JS-016): the startup program comes with the programs too

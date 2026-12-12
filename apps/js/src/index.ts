@@ -65,6 +65,12 @@ export type { Narrowing } from './narrow.ts';
 export { WHOLE_ENGINES, buildNative, buildWasm, runWhole } from './engines.ts';
 export type { BuildInput, BuildTimes, WholeEngine, WholeRun } from './engines.ts';
 export { STAGES_FORMAT, recordStages } from './stages.ts';
+// our own front end (CTK-JS-019): source to the bytecode ign reads
+export { FrontEndError, PARSE_OPTIONS, addressOf, compileSource, parseProgram } from './front/generate.ts';
+export type { SourceProgram } from './front/generate.ts';
+export { analyze } from './front/scopes.ts';
+export type { Analysis, FunctionInfo, Scope, Variable } from './front/scopes.ts';
+export { Assembler, Label as BytecodeLabel } from './front/assembler.ts';
 export type { Stage, StageEvent, StageFunction, StageOp, StagesFile, StagesInput, Track } from './stages.ts';
 // the number conversions' tables (runtime/conversions.rtq), registered as image objects
 import './numtables.ts';

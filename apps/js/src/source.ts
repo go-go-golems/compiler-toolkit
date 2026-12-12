@@ -241,10 +241,10 @@ export function v8Literal(n: Node | null | undefined): { value: Prim } | undefin
 const isMaterialized = (n: Node | null): boolean => !!n && (n.type === 'ObjectExpression' || n.type === 'ArrayExpression' || (n.type === 'Literal' && !!n.regex));
 const isSmi = (x: number): boolean => Number.isInteger(x) && x >= -0x80000000 && x <= 0x7fffffff && !Object.is(x, -0);
 /** a property whose key is `__proto__`, written as such (V8's PROTOTYPE property) */
-const isProto = (p: Node): boolean => p.type === 'Property' && !p.computed && !p.method && !p.shorthand && p.kind === 'init' && ((p.key.type === 'Identifier' && p.key.name === '__proto__') || (p.key.type === 'Literal' && p.key.value === '__proto__'));
+export const isProto = (p: Node): boolean => p.type === 'Property' && !p.computed && !p.method && !p.shorthand && p.kind === 'init' && ((p.key.type === 'Identifier' && p.key.name === '__proto__') || (p.key.type === 'Literal' && p.key.value === '__proto__'));
 
 /** an object or array literal as V8's boilerplate builder sees it */
-interface Shape {
+export interface Shape {
   /** properties (objects) or elements (arrays) in the boilerplate: before the first computed key or spread */
   count: number;
   simple: boolean;
@@ -255,7 +255,7 @@ interface Shape {
 }
 
 const shapes = new WeakMap<Node, Shape>();
-function shapeOf(n: Node): Shape {
+export function shapeOf(n: Node): Shape {
   let s = shapes.get(n);
   if (s) return s;
   if (n.type === 'ObjectExpression') {
@@ -324,7 +324,7 @@ function keyOf(p: Node): string | undefined {
 }
 
 /** the boilerplate of a compile-time value or of a literal's own boilerplate part */
-function valueOf(n: Node | null): LiteralValue {
+export function valueOf(n: Node | null): LiteralValue {
   if (n === null) return { kind: 'hole' };
   const lit = v8Literal(n);
   if (lit) return { kind: 'value', value: lit.value };
@@ -332,7 +332,7 @@ function valueOf(n: Node | null): LiteralValue {
   return { kind: 'computed' };
 }
 
-function boilerplateOf(n: Node): LiteralValue & { kind: 'object' | 'array' } {
+export function boilerplateOf(n: Node): LiteralValue & { kind: 'object' | 'array' } {
   const s = shapeOf(n);
   if (n.type === 'ObjectExpression') {
     const properties: [string, LiteralValue][] = [];

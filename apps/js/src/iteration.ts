@@ -11,6 +11,9 @@ const Iteration = tk.ir('property-iteration').use(tk.frag.cfg)
   .op('own_keys', { args: 1, effect: 'call' })
   .op('length', { args: 1, effect: 'call' })
   .op('next', { args: 3, effect: 'call' })
+  .op('lookup_call', { args: 1, effect: 'call' })
+  .op('invoke', { args: 4, effect: 'call' })
+  .op('check_own', { args: 5, effect: 'call' })
   .op('read', { args: 2, effect: 'call' })
   .op('indexed', { args: 3, effect: 'call' });
 
@@ -22,9 +25,16 @@ const indexed = tk.pass('iteration-read').rules(
   tk.rules('iteration', Iteration).rule('same-receiver')
     .match('read(r, k@next(r, i, s))').to(({ r, k, i }, b) => b.indexed(r, k, i)),
 );
+const ownership = tk.pass('iteration-ownership').rules(
+  tk.rules('iteration', Iteration).rule('builtin-call-candidate')
+    .match('invoke(g@lookup_call(f), f, r, k@next(r, i, s))')
+    .to(({ g, f, r, k, i }, b) => b.check_own(g, f, r, k, i)),
+);
 
 const call = (v: V, name: string) => v.kind === 'runtime_call' && v.attrs.builtin === name;
 const read = (v: V) => call(v, 'JSGetKeyed') || v.kind === 'keyed_load';
+const invokes = (v: V, key: V) => v.kind === 'call_js' && v.args.length === 4 && v.arg(3) === key &&
+  v.arg(0).kind === 'named_load' && v.arg(0).attrs.key === 'call' && v.arg(0).arg(0) === v.arg(1);
 // The checked read only uses this equivalence as a hint. A primitive
 // receiver still takes the generic path, even if ToObject boxed it.
 const unbox = (v: V) => call(v, 'ToObject') ? v.arg(0) : v;
@@ -39,8 +49,11 @@ function selectSnapshot(list: V): number {
   const consumers = new Map<V, V[]>();
   for (const key of keys) {
     inputs.add(unbox(key.arg(0))).add(key.arg(1));
-    const sites = (key.uses as V[]).filter(v => read(v) && v.args[1] === key && allowsReturningCall(v));
-    for (const site of sites) inputs.add(site.arg(0));
+    const sites = (key.uses as V[]).filter(v => (read(v) && v.args[1] === key && allowsReturningCall(v)) || invokes(v, key));
+    for (const site of sites) {
+      if (read(site)) inputs.add(site.arg(0));
+      else inputs.add(site.arg(1)).add(site.arg(2));
+    }
     consumers.set(key, sites);
   }
 
@@ -62,13 +75,21 @@ function selectSnapshot(list: V): number {
       anchor(key);
       const k = b.next(value.get(unbox(key.arg(0)))!, value.get(key.arg(1))!, snapshot);
       for (const site of sites) {
-        anchor(site);
-        b.read(value.get(site.arg(0))!, k);
+        if (read(site)) {
+          anchor(site);
+          b.read(value.get(site.arg(0))!, k);
+        } else {
+          const f = value.get(site.arg(1))!;
+          anchor(site.arg(0));
+          const g = b.lookup_call(f);
+          anchor(site);
+          b.invoke(g, f, value.get(site.arg(2))!, k);
+        }
       }
     }
     b.ret(snapshot);
   });
-  graph.apply(enumerate).apply(indexed).apply(tk.std.verifySSA);
+  graph.apply(enumerate).apply(ownership).apply(indexed).apply(tk.std.verifySSA);
 
   // Check the one-to-one projection and the exact operand identities before
   // changing TJS. Graph order alone is never evidence of execution order.
@@ -79,14 +100,23 @@ function selectSnapshot(list: V): number {
   if (ops.length !== anchors.length + 1 || ret.kind !== 'ret') throw new Error('invalid iteration region');
   for (const [i, site] of anchors.entries()) {
     const op = ops[i];
-    const [r, k, p] = op.args.map(v => original.get(v));
+    const [r, k, p, key, position] = op.args.map(v => original.get(v));
     original.set(op, site);
     if (op.kind === 'own_keys' && site === list && r === list.arg(0)) {
       edits.push(() => site.setAttr('builtin', 'SSREnumerate'));
     } else if (op.kind === 'length' && call(site, 'ForInLength') && r === list) continue;
     else if (op.kind === 'next' && call(site, 'ForInNext') &&
         r === unbox(site.arg(0)) && k === site.arg(1) && p === list) continue;
-    else if (read(site) && r === site.arg(0) && k === site.arg(1)) {
+    else if (op.kind === 'lookup_call' && site.kind === 'named_load' && site.arg(0) === r) continue;
+    else if (key && invokes(site, key) && site.arg(0) === r && site.arg(1) === k && site.arg(2) === p) {
+      if (op.kind === 'invoke') continue;
+      if (op.kind !== 'check_own' || !position || position !== key.arg(1) || unbox(key.arg(0)) !== p)
+        throw new Error('invalid iteration ownership proof');
+      edits.push(() => site.replaceWith(b => {
+        if (site.loc) b.loc(site.loc.where, site.loc.text);
+        return b.guarded_own_call(...site.args, position);
+      }));
+    } else if (read(site) && r === site.arg(0) && k === site.arg(1)) {
       if (op.kind === 'read') continue;
       if (op.kind !== 'indexed' || !k || !p || r !== unbox(k.arg(0)) || p !== k.arg(1))
         throw new Error('invalid iteration index');

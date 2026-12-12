@@ -1789,6 +1789,21 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const name = v.attrs.builtin as string;
         if (m.sig(name).results[0] !== m.tagged) throw new Error(`${f.name}: runtime_call ${name} does not give a tagged value`);
         r = builtin(name, ...(v.args as V[]).map(of));
+      } else if (k === 'guarded_own_call') {
+        // Preserve the evaluated method (it can come from a getter) and
+        // branch at the invocation, after all arguments have been computed.
+        const slow = rt.label('ordinary_call');
+        const done = rt.label('own', [m.tagged]);
+        rt.markCold(slow);
+        rt.branchOut(rt.compareTagged('ne', a(0), rt.taggedConst(w.ic.functionOf('FunctionPrototypeCall'))), slow);
+        rt.branchOut(rt.compareTagged('ne', a(1), rt.taggedConst(w.ic.functionOf('ObjectPrototypeHasOwnProperty'))), slow);
+        rt.branchOut(eq(builtin('IterationField', a(2), a(3), a(4)), rt.root('the_hole')), slow);
+        rt.goto(done, rt.oddball('true'));
+        rt.bind(slow);
+        const c = rt.callJS(a(0), a(1), [a(2), a(3)]);
+        guard(threwTagged(c));
+        rt.goto(done, c);
+        r = rt.bind(done)[0];
       } else if (k === 'call_js') {
         const [callee, receiver, ...args] = (v.args as V[]).map(of);
         r = rt.callJS(callee, receiver, args);

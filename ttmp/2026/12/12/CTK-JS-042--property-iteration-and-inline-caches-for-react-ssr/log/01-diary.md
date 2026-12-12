@@ -339,3 +339,51 @@ Read selectSnapshot and the map-effects test. Compare sources/cache.json and reg
 ### Technical details
 
 The shared toolkit and Mid are unchanged. The physical temporary compiler object used in the pilot is not referenced by the compiler.
+
+## Step 7 — Guard the ownership invocation
+
+Starting at `dede324`, I added the method and invocation to the graph. The fast arm returns true only for both original builtin identities and a matching live data descriptor. The lookup stays where the JavaScript evaluated it.
+
+### Prompt Context
+
+See Step 5 for the implementation request. This step continues CTK-JS-042.
+
+### What I did
+
+Added the ownership rule, guarded_own_call and IterationField. Factored the checked position validation out of SSRGetEnumerated. Used the existing IcContext.functionOf to compare against interned functions.
+
+### Why
+
+Caching the lookup leaves the ordinary invocation and its argument shifting. It cannot itself establish ownership.
+
+### What worked
+
+The native test selected by `--test-name-pattern 'evaluated method'` matched Node for an alternate function, an observable method getter, a second-visit throw and an inherited property. `batch bash "$T/scripts/07-iteration.sh" ownership` reduced six renders by 4,866,694 instructions to 298,240,600. At @56 the fast guard ran 8,730 times and at @64 it ran 10,860 times.
+
+### What didn't work
+
+An exploratory `rg -n 'rtq|ssr-indexed' apps/js/src/rtq/compile.ts` reported `No such file or directory (os error 2)`. The existing runtime file already participates in compilation. No build-list edit was necessary.
+
+### What I learned
+
+The remaining 4,812 and 2,400 ordinary calls at these two sites match the generic copies forwarded through block arguments. This makes a terminal read hit at @66 particularly interesting.
+
+### What was tricky to build
+
+Adding the position to an ordinary call would change arguments.length. The slow arm receives exactly object and key. It runs the previously evaluated method and uses the enclosing exception handler.
+
+### What warrants a second pair of eyes
+
+Review the identity guards and descriptor check independently. Neither a constant spelling nor successful key presence on a prototype suffices.
+
+### What should be done in the future
+
+Pass positions to the data-only load through the terminal continuation and measure whether it avoids resuming the generic loop.
+
+### Code review instructions
+
+Read the invocation projection in iteration.ts, guarded_own_call in whole.ts and the method test. Compare region.json to ownership.json.
+
+### Technical details
+
+The helper returns details as a tagged small integer or the hole. No accessor executes during validation. The profile driver calls compileWhole, optimizeMid and nativeCalls once per build.

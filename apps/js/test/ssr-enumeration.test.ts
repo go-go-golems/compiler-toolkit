@@ -119,3 +119,43 @@ test('an inherited method cache follows shadows, sibling functions and prototype
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));
 });
+
+test('iteration calls the evaluated method once and reads the current field after effects', () => {
+  const source = `
+    var owns = Object.prototype.hasOwnProperty, reads = 0;
+    var o = { id: 7, title: 'ok' };
+    function visit(props, method) {
+      var text = '';
+      try {
+        for (var key in props) {
+          if (method.call(props, key)) text += key + '=' + props[key] + ' ';
+        }
+      } catch (e) { text += e; }
+      return text;
+    }
+    console.log(visit(o, owns));
+    console.log(visit(o, function (k) { return k !== 'id'; }));
+    Object.defineProperty(owns, 'call', {
+      configurable: true, get: function () {
+        reads++;
+        if (reads === 2) throw 'stop';
+        o.id = 'changed';
+        return function (obj, key) { return arguments.length === 2; };
+      }
+    });
+    console.log(visit(o, owns), reads);
+    delete owns.call;
+    var proto = { title: 'inherited' };
+    var child = Object.create(proto);
+    child.id = 1;
+    console.log(visit(child, owns));
+  `;
+  const input = compileSource(source);
+  assert.deepEqual(input.refused, []);
+  const p = compileWhole(translate(input.program).module, { ssrExperiments: ['iteration'] });
+  assert.deepEqual([...p.rejected], []);
+  assert.ok(p.tjs.fns.some(f => f.values().some(v => String(v.kind) === 'guarded_own_call')));
+  const result = runWhole(p, 'native');
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stdout, execFileSync(process.execPath, ['-e', source], { encoding: 'utf8' }));
+});

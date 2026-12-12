@@ -1,6 +1,6 @@
-// CTK-JS-035. The position is a hint. Read the current descriptor and
-// field at the original access, after any intervening JavaScript.
-transitioning builtin SSRGetEnumerated(receiver: Object, key: Object, position: Object): Object {
+// Positive evidence of an own data field at this instant. The enumeration
+// ordinal is only a hint (non-enumerables and symbols occupy descriptors).
+builtin IterationField(receiver: Object, key: Object, position: Object): Object {
   if (Is<JSObject>(receiver) && Is<Smi>(position)) {
     const o: JSObject = UnsafeCast<JSObject>(receiver);
     const m: Map = o.map;
@@ -9,10 +9,18 @@ transitioning builtin SSRGetEnumerated(receiver: Object, key: Object, position: 
       if (DescriptorKey(m.descriptors, i) == key) {
         const details: int32 = DescriptorDetails(m.descriptors, i);
         if (DetailsIsField(details) && !DetailsIsAccessor(details)) {
-          return LoadField(o, details);
+          return SmiTag(details);
         }
       }
     }
+  }
+  return TheHoleConstant();
+}
+
+transitioning builtin SSRGetEnumerated(receiver: Object, key: Object, position: Object): Object {
+  const field: Object = IterationField(receiver, key, position);
+  if (Is<Smi>(field)) {
+    return LoadField(UnsafeCast<JSObject>(receiver), SmiUntag(UnsafeCast<Smi>(field)));
   }
   return JSGetKeyed(receiver, key);
 }

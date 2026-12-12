@@ -54,6 +54,8 @@ import { speculate, speculateGeneric } from './speculate.ts';
 import { ARITH, checksOf } from './tjs.ts';
 import { NO_NATIVE } from './native.ts';
 import { importProgram } from './program.ts';
+import type { Program } from './program.ts';
+import { compileSource } from './front/generate.ts';
 import { DECLINE, HostRuntime } from './runtime.ts';
 import { compileProgram } from './tier.ts';
 import type { EngineName, Tier } from './tier.ts';
@@ -98,14 +100,31 @@ if (!cmd || !file) {
   process.exit(2);
 }
 
-// a .listing file (what `npm run corpus` keeps beside a corpus program) is read as it is, on any node; a program is
-// captured first, which needs the node the bytecode table is for
+// where the program's bytecode comes from (CTK-JS-019 design-doc/01, D9): a .js file through our own front end (no node
+// needed), or with --v8 captured under node and imported from V8's listing; a .listing file (what `npm run corpus`
+// keeps beside a corpus program) is imported as it is, on any node. `stages` keeps V8's by default: its function keys
+// join with V8's own records by the digest of V8's bytecode (docs/trace-repl.md); `stages --ours` records ours.
 const listed = file.endsWith('.listing');
-const cap = listed ? { listing: readFileSync(file, 'utf8'), stdout: existsSync(file.replace(/\.listing$/, '.stdout')) ? readFileSync(file.replace(/\.listing$/, '.stdout'), 'utf8') : '' } : capture(file);
-// the program's text, for the constants the listing does not give exactly (source.ts): the program itself, or the one
-// beside its listing
+const v8 = listed || flag('--v8') || (cmd === 'stages' && !flag('--ours'));
 const sourceFile = listed ? file.replace(/\.listing$/, '.js') : file;
-const program = importProgram(cap.listing, existsSync(sourceFile) ? readFileSync(sourceFile, 'utf8') : undefined);
+const cap = listed ? { listing: readFileSync(file, 'utf8'), stdout: existsSync(file.replace(/\.listing$/, '.stdout')) ? readFileSync(file.replace(/\.listing$/, '.stdout'), 'utf8') : '' } : v8 ? capture(file) : null;
+/** what node printed for the program: from its capture, else the .stdout beside it, else a capture now (which needs node) */
+let nodeOut: string | undefined = cap?.stdout;
+const expected = (): string => {
+  if (nodeOut !== undefined) return nodeOut;
+  const beside = file.replace(/\.js$/, '.stdout');
+  return (nodeOut = existsSync(beside) ? readFileSync(beside, 'utf8') : capture(file).stdout);
+};
+let program: Program;
+if (cap) {
+  // the program's text, for the constants the listing does not give exactly (source.ts): the program itself, or the
+  // one beside its listing
+  program = importProgram(cap.listing, existsSync(sourceFile) ? readFileSync(sourceFile, 'utf8') : undefined);
+} else {
+  const compiled = compileSource(readFileSync(file, 'utf8'));
+  for (const r of compiled.refused) console.error(`not compiled: ${r.fn}: ${r.error.message}`);
+  program = compiled.program;
+}
 
 if (cmd === 'bytecode') {
   for (const f of program.functions.values()) {
@@ -143,7 +162,7 @@ if (cmd === 'bytecode') {
     if (value('-o')) writeFileSync(value('-o')!, writeProfile(p));
   } else if (cmd === 'stages') {
     const source = existsSync(sourceFile) ? { file: basename(sourceFile), text: readFileSync(sourceFile, 'utf8') } : undefined;
-    const doc = recordStages({ program, module, skipped, listing: cap.listing, source, fns: positional.length ? positional : undefined, ...profileOpt() });
+    const doc = recordStages({ program, module, skipped, listing: cap?.listing ?? '', source, fns: positional.length ? positional : undefined, ...profileOpt() });
     const text = JSON.stringify(doc) + '\n';
     const out = value('-o');
     if (out) writeFileSync(out, text);
@@ -171,8 +190,8 @@ if (cmd === 'bytecode') {
       if (out && p.profile) writeFileSync(out, writeProfile(withBailouts(p.profile.profile, bailouts)));
     } else process.stderr.write(r.stderr);
     if (flag('--check')) {
-      const same = r.stdout === cap.stdout;
-      console.error(same ? 'same output as node' : `DIFFERENT from node, which printed:\n${cap.stdout}`);
+      const same = r.stdout === expected();
+      console.error(same ? 'same output as node' : `DIFFERENT from node, which printed:\n${expected()}`);
       process.exit(same ? 0 : 1);
     }
     process.exit(r.code);
@@ -204,9 +223,9 @@ if (cmd === 'bytecode') {
       }
     }
     if (flag('--check')) {
-      const same = out.join('') === cap.stdout;
+      const same = out.join('') === expected();
       write(out.join(''));
-      console.error(same ? 'same output as node' : `DIFFERENT from node, which printed:\n${cap.stdout}`);
+      console.error(same ? 'same output as node' : `DIFFERENT from node, which printed:\n${expected()}`);
       process.exit(same ? 0 : 1);
     }
   } else {

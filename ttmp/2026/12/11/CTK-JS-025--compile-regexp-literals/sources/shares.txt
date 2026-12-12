@@ -1,0 +1,33 @@
+semver.before 25919752120
+RegExpExecRaw 941837 inclusive 20095804034 net 20095804034 77.531%
+RegExpCompile 176133 inclusive 1521541583 net 1521541583 5.870%
+RegExpPrototypeSplit 82410 inclusive 9676336277 net 1469307181 5.669%
+RegExpPrototypeReplace 96279 inclusive 8429687517 net 891658355 3.440%
+nested {('RegExpPrototypeSplit', 'RegExpCompile'): 748375676, ('RegExpPrototypeSplit', 'RegExpExecRaw'): 7458653420, ('RegExpPrototypeReplace', 'RegExpExecRaw'): 7538029162}
+outer inclusive StringPrototypeSplit 107351 9752459657 37.626%
+outer inclusive StringPrototypeReplace 96279 8470317255 32.679%
+within matching stack 941837 17752846185 68.492%
+within matching RegExpMatchAt 1219016 2169650878 8.371%
+semver.after 16104506878
+RegExpExecRaw 941837 inclusive 11812499512 net 11812499512 73.349%
+RegExpCompile 176133 inclusive 52262169 net 52262169 0.325%
+RegExpPrototypeSplit 82410 inclusive 1559973769 net 1455200509 9.036%
+RegExpPrototypeReplace 96279 inclusive 8760159960 net 854814911 5.308%
+nested {('RegExpPrototypeSplit', 'RegExpCompile'): 24475770, ('RegExpPrototypeSplit', 'RegExpExecRaw'): 80297490, ('RegExpPrototypeReplace', 'RegExpExecRaw'): 7905345049}
+outer inclusive StringPrototypeSplit 107351 1643744087 10.207%
+outer inclusive StringPrototypeReplace 96279 8800789698 54.648%
+within matching stack 165585 9790201354 60.792%
+within matching RegExpMatchAt 442764 1831189368 11.371%
+within matching RegExpExecRawWords 165585 11707195712 72.695%
+within matching LiteralMatch1 96872 14226440 0.088%
+within matching LiteralMatch2 679380 38175930 0.237%
+picomatch.before 1747146824
+RegExpExecRaw 48132 inclusive 1516067121 net 1516067121 86.774%
+RegExpCompile 120 inclusive 976506 net 976506 0.056%
+RegExpPrototypeSplit 0 inclusive 0 net 0 0.000%
+RegExpPrototypeReplace 0 inclusive 0 net 0 0.000%
+nested {}
+outer inclusive StringPrototypeSplit 0 0 0.000%
+outer inclusive StringPrototypeReplace 0 0 0.000%
+within matching stack 48132 1116299146 63.893%
+within matching RegExpMatchAt 48164 393942974 22.548%

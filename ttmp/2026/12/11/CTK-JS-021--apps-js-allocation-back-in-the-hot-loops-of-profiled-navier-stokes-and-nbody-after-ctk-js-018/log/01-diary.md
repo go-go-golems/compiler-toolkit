@@ -171,3 +171,55 @@ allocation counter.
 - The corpus count in `tjs.test.ts` (`assert.equal(functions, 109)`, every integer function of the corpus): ran it,
   passes (68 s): inplace.js adds no integer function.
 
+## Step 5: The V8 comparison, through trace-repl
+
+A short comparison, as the project rule asks of an apps/js optimizer design: does TurboFan's code for the same two
+patterns allocate, and how does it avoid it? It does not, and the reasons fit the fix (design doc §4).
+
+### What I did
+- `trace-repl capture inplace.js --variant inplace --keep program -o $S/tr` in `apps/js/corpus` (6 functions, 3
+  TurboFan compiles, 0 deopts, 2.16 s); `trace-repl serve --archive $S/tr --addr 127.0.0.1:3811`; queries with
+  `trace-repl eval`. Result: `sources/v8-inplace-turbofan.json`.
+- Allocate nodes in TurboFan's last graph: `{'advance': 0, 'addFields': 0, 'project': 0, 'run': 0}`.
+- `p[i] = 0` (offset 12, feedback `StoreKeyedSloppy MONOMORPHIC`): node 110 `StoreElement`, node 143 `Float64Constant`
+  at the same site. The store IC's map carries the double elements kind; the value is not consulted.
+- `b.x += …`: `CheckMaps`, `LoadField` ×2 (box, value), `StoreField` into the box.
+
+### What didn't work
+- The first query cell, `v8.functions().map(n => … stages("turbofan").names() …)`, failed:
+  `QueryError: [absent] (top) was not compiled by TurboFan in inplace`. The second redeclared `const v8`:
+  `SyntaxError: Identifier 'v8' has already been declared` (a session's top-level names persist). Plans are lazy:
+  `.count()` returns a plan, `q.run(plan)` evaluates it.
+
+## Step 6: Gate plan, the checkpoint request, the timing request, and a mid-course note on testing cost
+
+The gate setup went into the design doc (§5.2) before the request: the plan's real output, then the narrowed command.
+The checkpoint and the one timing request were sent together.
+
+### What I did
+- `npm run -s gate -- plan checkpoint --base 08bafb2`: `changed: apps/js`; 13 demands (test/apps/js x64+arm64,
+  test/tools/bench-js, two type-checks, ladder/js ×2, bench-js ×2, stress/js-gc ×2, bench-js-programs ×2); no real-world
+  C suites. Pasted in the design doc.
+- `npm run -s gate -- checkpoint --base 08bafb2 --no-supersede --detach --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,typecheck/tools/bench-js,ladder/js,bench-js,stress/js-gc,bench-js-programs`:
+
+```
+bling: copied 4011 files of tree 21d70dd2f8568db4 in 24.4 s
+uu: copied 4011 files of tree 21d70dd2f8568db4 in 34.7 s
+submitted r4370: checkpoint ctk-js-021/alloc-regression: 927 items, expected about 2 h (measured times)
+```
+
+- `OUT=$S/timing tools/bench-js/uu.sh js021-after --workloads kernels,programs --rounds 3 --builds
+  node,ours,ours-pgo,ours-wasm,ours-pgo-wasm` (26 items). Base numbers come from CTK-JS-018's integration runs:
+  `git diff --stat 16787a1 08bafb2 -- apps tools packages .gate.d` printed nothing, so js018i-after-k/p (r4150, r4260)
+  timed this branch's base compiler with the same harness. Kernels: 3 rounds here against their 5.
+
+### Mid-course note on testing cost
+- Local testing so far: one new test file (21 s, run twice: with the fix and with `src/` stashed to see it fail on main)
+  and the corpus-count test (68 s; needed because a corpus program was added). The experiments that found the cause
+  were builds plus one Wasm run each (about 20–30 s per build) and two callgrind runs (a few minutes); they did the
+  work a bisection would have, without a gate request. No gate `test` request was sent before the checkpoint: the
+  change is small, the focused test covers both causes, and the checkpoint's suites are the ones a `test` would run
+  plus the JS benchmarks' and stress checks. The cost that dominates is the checkpoint's own: `explain r4370` at start
+  estimated test/apps/js on x64 at "about 985.2 min left" (on arm64 27.3 min), so the x86-64 queue, not the testing
+  plan, decides when this ends.
+

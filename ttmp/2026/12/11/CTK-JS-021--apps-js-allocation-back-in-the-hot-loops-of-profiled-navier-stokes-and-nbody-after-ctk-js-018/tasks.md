@@ -1,3 +1,11 @@
 # Tasks
 
-## TODO
+## Done
+- [x] Reproduce: navier-stokes ours-pgo-wasm gc 1 → 74, nbody 0 → 858 (laptop)
+- [x] Find the cause: R1's store_field/store_transition missing from storedDoubles (nbody); keyed `doubles=0` sites bailing out on double arrays since R1e (navier-stokes)
+- [x] Fix: storedAt with R1's stores; every fast elements kind inline in keyed access; `doubles` attribute deleted
+- [x] Focused test: corpus/inplace.js, test/inplace.test.ts
+- [x] Design doc with V8 comparison and the gate setup
+- [x] Narrowed checkpoint (r4370), native, x86-64 and AArch64
+- [x] Timing on uu (js021-after), compared with CTK-JS-018's js018i runs
+- [x] PR, vault report

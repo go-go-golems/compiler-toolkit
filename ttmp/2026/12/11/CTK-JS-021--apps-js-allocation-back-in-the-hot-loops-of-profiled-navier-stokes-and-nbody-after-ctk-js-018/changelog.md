@@ -3,3 +3,5 @@
 ## 2026-12-11
 
 - Initial workspace created
+- Cause found (two lowering gaps after CTK-JS-018's R1/R1e), fixed in apps/js (ics.ts, tjs.ts, whole.ts), test
+  inplace.test.ts; design doc 01; checkpoint r4370 and timing js021-after sent

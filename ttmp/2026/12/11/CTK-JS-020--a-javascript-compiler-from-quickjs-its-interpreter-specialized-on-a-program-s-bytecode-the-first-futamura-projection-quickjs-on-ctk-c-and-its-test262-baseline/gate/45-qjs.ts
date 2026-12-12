@@ -43,11 +43,13 @@ import { ALL, at, NATIVE_TOOLS, NODE, TEST_RUNNER, WASI_LIBC } from '#gate/lib.t
 
 const WS = 'apps/qjs';
 
-/** the counts that must pass, per record key; raised as the phases land (the guide's §11) */
+/** the counts that must pass, per record key; raised as the phases land (the guide's §11). Phase A (build diary step
+ * 3): apps/qjs's 7 tests; the corpus 37 of 56 on interp (the other 19 are QuickJS's own output, the same from a gcc
+ * build: tools/corpus.ts's KNOWN_GAPS); test262 17,994 of 18,229 on interp (the 235 others fail on a gcc build too) */
 const EXPECT = {
-  tests: { 'checks-off': at(1) },
-  corpus: { interp: at(1) },
-  test262: { interp: at(1) },
+  tests: { 'checks-off': at(7) },
+  corpus: { interp: at(37) },
+  test262: { interp: at(17994) },
 };
 
 /** what the runners of apps/qjs read of the workspace: not its documents or tests */
@@ -79,8 +81,8 @@ const corpus: Suite = {
   arch: ['x64', 'arm64'],
   jobs: 2,
   upTo: 8,
-  minutes: 4,
-  timeout: 30,
+  minutes: 2,
+  timeout: 20,
   workspaces: [WS],
   inputs: { own: OWN, paths: ['apps/js/corpus/*.js', 'apps/js/corpus/*.stdout'], tools: NATIVE_TOOLS },
   data: [WASI_LIBC],
@@ -101,8 +103,8 @@ const test262: Suite = {
   arch: ['x64', 'arm64'],
   jobs: 4,
   upTo: 12,
-  minutes: 15,
-  timeout: 90,
+  minutes: 6,
+  timeout: 40,
   workspaces: [WS],
   inputs: { own: OWN, tools: NATIVE_TOOLS },
   data: [WASI_LIBC],

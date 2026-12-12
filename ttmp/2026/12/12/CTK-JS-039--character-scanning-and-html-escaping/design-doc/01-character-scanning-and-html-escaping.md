@@ -60,3 +60,25 @@ A compile-time failure to establish eligibility leaves the original operation in
 Start with apps/js/runtime/regexp-object.rtq RegExpBuiltinExec, runtime/regexp.rtq RegExpExecRaw, runtime/strings.rtq SeqCharAt, pinned react-ssr6.js lines 805–839. Use the existing application layer for domain semantics and the existing toolkit for graph construction. Do not add shared instructions solely for this experiment. Document any missing facility and the simplest way to address it locally.
 
 The experimental API is `compileWhole(module, {profile, ssrExperiments: ["scan"]})`. Enable explicitly and measure separately from the sibling policies. The comparison input is the CTK-JS-023 pinned six-render program, the same profile and native host, with CTK-JS-033 enumeration enabled on both sides. Compare Node output, static selection, dynamic work where observable, and executable size. A benchmark checksum cannot establish safety on the counterexamples above. Use a focused test as well. Record a miss or a regression without silently expanding the domain.
+
+## Implemented graph and runtime boundary
+
+`apps/js/src/ssr-scan.ts` finds the two constant arguments of `JSCreateRegExpLiteral` in TJS. The local language describes one expression using integer units, a variadic class operation and a search over a subject parameter. Replacing the search with `html_bounds(subject)` and applying dead-code elimination removes the class description. The application verifies that the return consumes the new result on the original subject.
+
+```text
+unit(34), unit(39), unit(38), unit(60), unit(62)
+                      |
+                    one_of
+                      |
+subject ---------- first_match ---------- return
+
+subject ---------- html_bounds ---------- return
+```
+
+The seven-unit source includes the two brackets and exactly five characters in the supported spelling. The check for a matching literal selects an implementation at compilation time. Since the same builtin serves unrelated searches, it cannot certify a particular runtime expression. Recheck the actual `RegExpData.source`, flags, capture count and starting position in `apps/js/runtime/ssr-scan.rtq`. The source and flags are the ones recorded when compiling the expression. Only the raw call from `RegExpBuiltinExec` changes its target. The fallback inside the new helper calls the original raw routine.
+
+A successful match allocates a fixed array holding two tagged small integers. The runtime numbers UTF-16 units. The ampersand in `"😀a&<"` starts at three and ends at four. After a miss the builtin receives null and the renderer can return the original text. A changed `exec` property remains observable.
+
+`TK_CHECKS=1 node --conditions=ctk-source "$S/scripts/01-plan.mjs"` checks the spelling and flags. The differential script also exercises a global expression with lastIndex, another expression, one-byte and two-byte subjects, and a custom method. The experiment is a scalar search. General regular expression compilation, vector loads and direct escaped output remain separate questions.
+
+The small graph describes the selected algorithm. A string comparison would suffice for this one precompiled helper. To justify a general graph, demonstrate a second character class whose implementation can be generated from the unit set. Keep the supported pattern language and its verifier in the JavaScript project.

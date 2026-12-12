@@ -64,3 +64,51 @@ Begin with design-doc/01 and inspect the cited code. Runtime and compiler integr
 
 ### Technical details
 The baseline policy is `ssrEnumeration: 'separate'`. Heavy jobs are serialized through batch.
+
+## Step 2 — Separate literal selection from dynamic validation
+
+I built a small expression graph for the first matching UTF-16 unit. The runtime still owns conversions and the observable regexp protocol.
+
+### Prompt Context
+
+The verbatim request is in Step 1. I interpreted the request for an intern explanation as a requirement to trace a concrete source operation through selection, verification and emission.
+
+### What I did
+
+I verified the rewrite to `html_bounds` in `apps/js/src/ssr-scan.ts` and checked the Mid signatures before changing the call.
+
+### Why
+
+A shared raw matcher sees expressions originating outside the recognized literal.
+
+### What worked
+
+`TK_CHECKS=1 node --conditions=ctk-source "$S/scripts/01-plan.mjs"` accepted the exact flag-free spelling. `batch bash "$A/scripts/11-cases.sh" 9` matched Node for the five characters, plain text, emoji, two-byte input, global lastIndex, another pattern and custom exec.
+
+### What didn't work
+
+No failure in these probes.
+
+### What I learned
+
+The first match after a surrogate pair needs a code-unit offset.
+
+### What was tricky to build
+
+Retarget only the builtin edge so fallback reaches the original raw matcher without recursion.
+
+### What warrants a second pair of eyes
+
+Check match register bounds and roots at allocation in `apps/js/runtime/ssr-scan.rtq`.
+
+### What should be done in the future
+
+Count avoided matcher entries on the shared six-render workload.
+
+### Code review instructions
+
+I verified the rewrite to `html_bounds` in `apps/js/src/ssr-scan.ts` and checked the Mid signatures before changing the call. Compare the graph in design-doc/01 with the supported and rejected cases in scripts/.
+
+### Technical details
+
+The scalar search returns a pair of tagged offsets for one code unit or null. The combined integration is under CTK-JS-035.

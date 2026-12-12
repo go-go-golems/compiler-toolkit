@@ -223,3 +223,15 @@ submitted r4370: checkpoint ctk-js-021/alloc-regression: 927 items, expected abo
   estimated test/apps/js on x64 at "about 985.2 min left" (on arm64 27.3 min), so the x86-64 queue, not the testing
   plan, decides when this ends.
 
+## Step 7: The pull request, opened while the requests run
+
+PR #81 (https://github.com/go-go-golems/compiler-toolkit/pull/81) opened with the cause, the fix, the breaks and the
+test; verdict and timing are filled in when they arrive. `scripts/04-compare.py` compares three runs per workload
+(c028429 = js018i-before, base 08bafb2 = js018i-after, this branch), with the Wasm builds' collections. Checked on
+CTK-JS-018's own runs: it reproduces their kernel geometric means (ours 0.997, ours-pgo 0.875, ours-wasm 1.022,
+ours-pgo-wasm 0.919).
+
+`explain` 17 min in: r4370's test/apps/js on bling "about 15.9 min left", ladder/js x64 done, bench-js-programs x64
+"waiting for memory on uu: 14.7 GiB predicted, 49.7 GiB of 50.2 GiB planned" (the timing request's build holds
+memory); r4384's build item "running on uu for 11.4 min". The queue on uu, not the testing plan, sets the pace.
+

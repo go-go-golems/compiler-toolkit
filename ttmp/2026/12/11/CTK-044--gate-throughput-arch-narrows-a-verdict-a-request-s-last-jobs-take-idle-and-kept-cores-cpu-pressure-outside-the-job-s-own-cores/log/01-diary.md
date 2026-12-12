@@ -399,3 +399,14 @@ Two pauses (10, then 8 workers), then 7 workers, charged 7.7, CPU wait 6-9 %, no
 suite ran at 4 workers pinned to 4 CPUs for 37 min (r4068's j4070), paused by the host's PSI at 46-57 %.
 
 CI: run 48893139465 (be96a6e) success; 48893242733 (2342d0f) success (gb-firmware, test).
+
+## Step 9 — results
+
+r4130: PASS after 18:17, 160 items run (10 already proven), checks-on 541 (14 skipped), checks-off 648. Its job j4131
+used 7.93 cores on average (`cpu_ms / run_ms`), p90 9.54 threads, 18.3 min; the same suite's earlier bling jobs
+(j4037, j4049, j4070, j4111) used 3.91-3.99 and the full ones ran 25-40 min. After 19:04 the samples show 7 workers at
+6-18 % CPU wait, a pause at 19:08:58 (20 %) → 6 workers, another at 19:12:30 (21 %) → 5: the ceiling only comes down.
+
+Live measure since the deployment (`db pull …/after.db`; scripts/01 `--since 0.51`): 0 h with a job waiting on either
+host. The four requests since 23:44 UTC were all this ticket's (`requests.requester = gate-044`). The live "after" needs
+a day of other agents' traffic.

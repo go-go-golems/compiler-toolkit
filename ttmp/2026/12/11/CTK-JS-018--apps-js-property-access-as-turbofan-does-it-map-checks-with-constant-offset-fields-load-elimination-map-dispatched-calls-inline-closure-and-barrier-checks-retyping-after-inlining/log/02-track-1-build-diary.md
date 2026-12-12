@@ -343,3 +343,22 @@ pass  bench-js-programs @x64, @arm64   11 per build
 
 No timing request after the merge: the tree after r4081 changed only the unused loop states (no instruction changed
 in collatz, step 10) and guards.test.
+
+## Step 13 — the pull request, CI, the report, the merge
+
+- PR #74 (https://github.com/go-go-golems/compiler-toolkit/pull/74), opened on 85cf4a5 with the instruction counts,
+  the uu timing, the coverage and the narrowed verdict r4109 in its body.
+- GitHub Actions on 85cf4a5: `gb-firmware` pass (2m57s); `test` was still running about an hour later (other branches'
+  runs took about an hour that evening) when the coordinator merged #74 through #75 (main 16787a1, with Track 2's #73
+  and CTK-044). The one conflict was `speculateWhole`'s pass order, resolved as R1, R2, then R5. The `integrate`
+  verdict and the integrated timing run on main; no further gate request was sent for #74.
+- Vault report: `Projects/2026/12/11/PROJECT REPORT - CTK-JS-018 Track 1 Map Checks, Load Elimination and
+  Map-Dispatched Calls - A Technical Deep Dive.md` (go-go-parc 2f965b4, pushed).
+
+Open:
+
+- props keeps one check per iteration of `run`'s loop: the virtual `Point`'s `addition_guard` counts as a transition of
+  unknown objects in maps.ts, so the loop is not clean for R2c.
+- At bench sizes, props' `t` overflows int32 and the rest of `run` is generic: the training size never shows it.
+- collatz 1.31, fib 1.11, numstr 1.07 and strsearch 1.08 slower on uu (ours-pgo) with the same instructions executed
+  (collatz measured): not explained.

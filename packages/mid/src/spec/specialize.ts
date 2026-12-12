@@ -64,6 +64,8 @@ export type Abs =
   | { k: 'const'; t: string; c: unknown; re?: V }
   | { k: 'ptr'; r: number; off: number }
   | { k: 'dyn'; t: string; x: object; nz?: true }
+  /** the address of a stack slot that is not private: memory, one slot for every copy (Spec.slotOf) */
+  | { k: 'slot'; v: V }
   | { k: 'frame' };
 
 /** a slot of a state that is a block parameter of its node's block when dynamic */
@@ -107,6 +109,8 @@ export interface Specialization {
   owner: Map<B, SpecNode>;
   /** the private regions by id: their size, and the frame slot each one is (none: memory `spec.private` declared) */
   regions: { size: number; slot?: V }[];
+  /** the interpreter's stack slots that stayed memory → the caller's slot each became */
+  slots: Map<V, V>;
   /** the slots of a node's block's state in order (its live-in values, then its parameters) */
   order: (block: B) => V[];
   /** how many calls took a private region's address, so that the region was written to memory around them */
@@ -121,7 +125,7 @@ export interface SpecializeReport {
 
 /** a value of one type read back as another of the same width: the reinterpreting op (CTK-JS-020: a union's store
  * and load) */
-const REINTERPRET: Record<string, string> = { 'f64>i64': 'i64.reinterpret_f64', 'i64>f64': 'f64.reinterpret_i64', 'f32>i32': 'i32.reinterpret_f32', 'i32>f32': 'f32.reinterpret_i32' };
+const REINTERPRET: Record<string, string> = { 'ptr>i32': 'ptr.toint', 'i32>ptr': 'ptr.fromint', 'f64>i64': 'i64.reinterpret_f64', 'i64>f64': 'f64.reinterpret_i64', 'f32>i32': 'i32.reinterpret_f32', 'i32>f32': 'f32.reinterpret_i32' };
 
 class Refuse extends Error {}
 const refuse = (m: string): never => {
@@ -163,6 +167,8 @@ function absKey(a: Abs | undefined): string {
       return `p${a.r}+${a.off}`;
     case 'dyn':
       return `d${a.t}${a.nz ? '!' : ''}`;
+    case 'slot':
+      return `s${a.v.ref}`;
     case 'frame':
       return 'f';
   }
@@ -370,8 +376,10 @@ class Spec {
   declare callee: F;
   declare live: Map<B, V[]>;
   declare priv: Set<V>;
-  /** the frame.enter values with a slot that is not private: emitted; the others stay abstract */
-  declare framed: Set<V>;
+  /** phase 2: the emitted slot of each interpreter slot that is not private, made when first used: in one frame around
+   * the whole specialization, since the interpreter holds each of its slots once at a time (a frame per copy would
+   * pass its handle between blocks where copies join, which legalize refuses: CTK-JS-020's corpus) */
+  declare slotOf: (v: V) => V;
   declare image: Image;
   declare regionOf: Map<V, number>;
   declare regionSize: Map<number, number>;
@@ -388,7 +396,6 @@ class Spec {
     this.callee = callee;
     this.live = liveness(callee);
     this.priv = privateSlots(callee);
-    this.framed = new Set((callee.values('stack.slot') as V[]).filter(s => !this.priv.has(s)).map(s => s.args[0] as V));
     this.image = image;
     this.regionOf = new Map();
     this.regionSize = new Map();
@@ -532,6 +539,7 @@ class Spec {
       return refuse(`${what}: addresses into a private region differ where paths join (a stack depth that is not a function of the key?)`);
     }
     if (x.k === 'frame' && y.k === 'frame') return x;
+    if (x.k === 'slot' && y.k === 'slot' && x.v === y.v) return x;
     if (x.k === 'frame' || y.k === 'frame') return refuse(`${what}: a frame joins another value`);
     const pk = `${pairKey(x)}/${pairKey(y)}`;
     let tok = this.pairs.get(pk);
@@ -597,6 +605,8 @@ class Spec {
         if (!c) return refuse(`no constant of type ${a.t}`);
         return c;
       }
+      case 'slot':
+        return this.slotOf(a.v);
       case 'ptr':
         return refuse(`the address of private region ${a.r} escapes (as a ${t ?? 'value'})`);
       case 'frame':
@@ -634,19 +644,15 @@ class Spec {
       return null;
     }
     // frames and regions
-    // a frame is emitted only when one of its slots is not private: the inlined helpers' frames (R0) whose slots all
-    // became regions stay abstract, so that no copy of one is ever a block parameter (two copies of a helper joined
-    // made a frame a block argument, which legalize refuses: CTK-JS-020's corpus)
-    if (k === 'frame.enter') return this.framed.has(v) ? this.emit(v, args, e) : { k: 'frame' };
+    if (k === 'frame.enter') return { k: 'frame' };
     if (k === 'frame.leave') {
-      if (args[0]?.k !== 'frame') this.emit(v, args, e);
       // the frame's slots end here: their regions leave the state, so that what an inlined helper left in its locals
       // neither tells two paths apart nor becomes a parameter
       for (const [slot, r] of this.regionOf) if (slot.kind === 'stack.slot' && slot.args[0] === v.args[0]) s.mem.delete(r);
       return null;
     }
     if (k === 'stack.slot') {
-      if (!this.priv.has(v)) return this.emit(v, args, e);
+      if (!this.priv.has(v)) return { k: 'slot', v };
       let r = this.regionOf.get(v);
       if (r === undefined) {
         this.regionOf.set(v, (r = this.nextRegion++));
@@ -711,12 +717,13 @@ class Spec {
   /**
    * A call that takes the address of private regions (a runtime function reading the operand stack through `sp`): each
    * region is written to a frame slot of its own made for the call, the call gets the slots' addresses, and afterwards
-   * every entry the state knew is read back as a new dynamic value (the callee may have written any of them).
+   * every entry the state knew, and the word at each address passed, is read back as a new dynamic value (the callee may
+   * have written any of them).
    */
   callWithRegions(v: V, args: Abs[], s: State, e: Emit): Abs {
     const regions = [...new Set(args.filter(a => a.k === 'ptr').map(a => (a as { r: number }).r))];
     for (const r of regions)
-      for (const en of s.mem.get(r) ?? []) if (en.val && en.val.k !== 'dyn') refuse(`region ${r} holds an address and is passed to ${v.kind} (${v.ref})`);
+      for (const en of s.mem.get(r) ?? []) if (en.val && en.val.k !== 'dyn' && en.val.k !== 'slot') refuse(`region ${r} holds an address and is passed to ${v.kind} (${v.ref})`);
     if (e.b) this.materialized++;
     const kindOf = (t: string, w: number, store: boolean): string => {
       const base = t === 'ptr' ? 'i32' : t;
@@ -732,7 +739,7 @@ class Spec {
         slot.set(r, p);
         for (const en of s.mem.get(r) ?? []) {
           const t = en.bytes ? typeOfWidth(en.w) : en.t!;
-          const x = en.bytes ? this.mat({ k: 'const', t, c: bytesConst(t, en.bytes) }, b) : ((en.val as { x: unknown }).x as V);
+          const x = en.bytes ? this.mat({ k: 'const', t, c: bytesConst(t, en.bytes) }, b) : this.mat(en.val!, b);
           (b as any)[kindOf(t, en.w, true)](p, t === 'ptr' ? b['ptr.toint'](x) : x, { offset: en.off, align: 0 });
         }
       }
@@ -743,6 +750,14 @@ class Spec {
       const c: V = (b as any)[v.kind](...xs, at);
       r = { k: 'dyn', t: (c?.type as string) ?? 'none', x: c };
     } else r = { k: 'dyn', t: (v.type as string) ?? 'none', x: {} };
+    // a word at an address passed that the state knows nothing of is the callee's to write (a result it leaves there:
+    // QuickJS's js_post_inc_slow above the stack's top, an uninitialized local's address): read back as well
+    for (const a of args) {
+      if (a.k !== 'ptr') continue;
+      const es = s.mem.get(a.r) ?? [];
+      const w = [8, 4].find(w => a.off >= 0 && a.off + w <= this.regionSize.get(a.r)! && !es.some(x => x.off < a.off + w && x.off + x.w > a.off));
+      if (w) s.mem.set(a.r, [...es, { off: a.off, w, val: undefined, t: typeOfWidth(w) } as Entry].sort((x, y) => x.off - y.off));
+    }
     // read back what the callee may have changed
     for (const rg of regions) {
       const es = (s.mem.get(rg) ?? []).map(en => {
@@ -767,7 +782,7 @@ class Spec {
       const hit = es.find(x => x.off === at && x.w === w);
       if (hit?.val) {
         if (hit.val.k === 'dyn' && hit.t === v.type) return hit.val;
-        if (hit.val.k === 'ptr' && v.type === 'ptr') return hit.val;
+        if ((hit.val.k === 'ptr' || hit.val.k === 'slot') && v.type === 'ptr') return hit.val;
         // the bits of a value stored as another type of the same width (a union: QuickJS's NaN-boxed doubles)
         const pun = REINTERPRET[`${hit.t}>${v.type as string}`];
         if (hit.val.k === 'dyn' && pun) return { k: 'dyn', t: v.type as string, x: e.b ? (e.b as any)[pun](hit.val.x as V) : {} };
@@ -836,7 +851,7 @@ class Spec {
     let n: Entry;
     if (x.k === 'const') n = { off: at, w, bytes: storeBytes(v, x.c, w) };
     else if (x.k === 'dyn') n = { off: at, w, val: x, t: x.t };
-    else if (x.k === 'ptr' && w === 4) n = { off: at, w, val: x, t: 'ptr' };
+    else if ((x.k === 'ptr' || x.k === 'slot') && w === 4) n = { off: at, w, val: x, t: 'ptr' };
     else return void refuse(`a frame handle stored into region ${p.r}`);
     kept.push(n);
     kept.sort((a, b) => a.off - b.off);
@@ -1059,6 +1074,14 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
   dfs(entry);
   const rpo = post.reverse();
   const inState = new Map<SpecNode, State>();
+  let frame: V | null = null;
+  const slots = new Map<V, V>();
+  sp.slotOf = v => {
+    const b = fn.builder(call) as any;
+    frame ??= b['frame.enter']() as V;
+    if (!slots.has(v)) slots.set(v, b['stack.slot'](frame, attrsOfV(v)));
+    return slots.get(v)!;
+  };
   // blocks and parameters
   let last = B0;
   for (const n of reached) {
@@ -1102,11 +1125,15 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
       if ('env' in sl) return sp.mat(s.env.get(sl.env)!, b, sl.env.type as string);
       const en = (s.mem.get(sl.r) ?? []).find(x => x.off === sl.off && x.w === sl.w);
       if (!en) return refuse(`internal: region ${sl.r} at ${sl.off} missing on an edge into node ${t.id}`);
+      const tt = t.state.mem.get(sl.r)!.find(x => x.off === sl.off)!.t!;
       if (en.bytes) {
-        const tt = t.state.mem.get(sl.r)!.find(x => x.off === sl.off)!.t!;
         return sp.mat({ k: 'const', t: tt, c: bytesConst(tt, en.bytes) }, b);
       }
-      return sp.mat(en.val!, b);
+      // paths that stored values of different types there (both sides of a union) join as the node's type
+      const x = sp.mat(en.val!, b);
+      if (x.type === tt) return x;
+      const pun = REINTERPRET[`${x.type as string}>${tt}`];
+      return pun ? (b as any)[pun](x) : refuse(`region ${sl.r} at ${sl.off} holds a ${x.type as string} on one path and a ${tt} on another`);
     });
   };
   for (const n of reached) owner.set(n.emitted!, n);
@@ -1165,6 +1192,7 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     else (b as any).unreachable();
   }
   // the call becomes a jump to the entry node; what followed it moves to `after`
+  if (frame) (fn.builder(after) as any)['frame.leave'](frame);
   const vs = B0.values() as V[];
   for (const v of vs.slice(vs.indexOf(call) + 1)) v.moveTo(after);
   const cb = fn.builder(call) as unknown as AnyBuilder;
@@ -1189,6 +1217,7 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     refines,
     owner,
     regions: [...sp.regionSize].sort((a, b) => a[0] - b[0]).map(([r, size]) => ({ size, slot: [...sp.regionOf].find(([, x]) => x === r)?.[0] })),
+    slots,
     order: b => sp.order(b),
     materialized: sp.materialized,
   };
@@ -1260,6 +1289,7 @@ function specializeCall(call: V, callee: F, args: Abs[], image: Image, opts: Spe
   const entry = sp.explore(entryState());
   // phase 2 on the caller: the dynamic arguments are the caller's own values
   const before = (call.fn as F).blocks.length;
+  const had = new Set((call.block as B).values() as V[]);
   try {
     return emitInto(sp, entry, call, args);
   } catch (e) {
@@ -1267,6 +1297,7 @@ function specializeCall(call: V, callee: F, args: Abs[], image: Image, opts: Spe
     const fn = call.fn as F;
     const added = (fn.blocks as B[]).slice(before);
     if (added.length) fn.removeBlocks(added);
+    for (const v of ([...(call.block as B).values()] as V[]).reverse()) if (!had.has(v)) v.erase();
     throw e;
   }
 }

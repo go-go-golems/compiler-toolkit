@@ -284,3 +284,7 @@ The design contains the commands, revision references, numbers and limitations.
 
 ### Technical details
 The client returned no stderr from SSH. The cause of the socket timeout is unconfirmed.
+
+## Review by the coordinator: acorn counted with the fix
+
+The coordinator (Claude) ran the missing count, `PROGRAMS=acorn-parse batch bash scripts/02-count.sh fixed`: 7.09 to 3.21 billion instructions, output equal to Node's. The table is in the design doc. The gate could not be reached earlier because the coordinator's own cgroup test had frozen the laptop's ssh-agent. The checkpoint is r4518 and the timing request r4536, both sent for 7d31a77.

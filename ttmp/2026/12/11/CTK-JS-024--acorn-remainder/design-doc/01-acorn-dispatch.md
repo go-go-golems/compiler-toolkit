@@ -92,6 +92,20 @@ PROGRAMS='sched nbody' bash "$s/02-count.sh" main fixed
 
 The 50 additional sched instructions were entirely in host code (index +40, _dl_new_object +4, strlen +20, strcspn −14). These counts measure work at the stated sizes, not wall time.
 
+## Acorn with the fix (added after review)
+
+`PROGRAMS=acorn-parse bash "$s/02-count.sh" fixed`, then `python3 "$s/03-diff.py" main fixed`. The output matched Node.
+
+| Local x64, one parse | Main 08bafb2 | Fixed |
+|---|---:|---:|
+| All instructions | 7,092,995,823 | 3,211,166,916 (−54.7%) |
+| CollectGarbage self | 818,881,195 | 84,430,960 |
+| EvacuateImageSlot self | 3,168,973,030 | 21,602,817 |
+| Collections | 26 | 26 |
+| Image slot visits | 147,696,343 | 913,078 |
+
+This is also below the 4,941,254,717 instructions from before Track C.
+
 ## Remote validation
 
 The changed plan reached these eight x64 suites. The baseline for the one timing request is CTK-JS-018's r4260 (sources/integration/timing/js018i-after-p.json). Its diary lines 80–104 identify ff1540c plus ticket files. `git diff --stat ff1540c origin/main -- apps packages tools/bench-js tools/bench` was empty. This comparison uses separate runs and the same three rounds and builds.

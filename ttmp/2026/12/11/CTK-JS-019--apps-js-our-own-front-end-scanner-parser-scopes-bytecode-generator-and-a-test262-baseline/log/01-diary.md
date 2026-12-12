@@ -252,3 +252,25 @@ ladder on native once: about 1 h 10 min of waiting across the ticket, roughly a 
 native run. Gate: r4306 (~45 min wall, 650 items) and r4321. What paid: the corpus on ign (fast, caught the bugs that
 broke everything) and test262 on ign (five real bugs). What did not: native runs, which found nothing ign had not,
 and waiting on a slow run without checking its throughput.
+
+## Step 8 — the verdict
+
+r4321 (tree 203855b): 650 required items, 646 passed, 1 known failure, 3 failed: test/tools/gate's `plan.test.ts`
+("#27 inline-a64: checkpoint": my `g.join('checkpoint', …)` pushed a checkpoint past half of a pr) and `plans.test.ts`
+(the recorded plans, 66 differences: the new suites), and test262/js (`read outside its inputs:
+apps/js/tools/test262-pin.ts`, and the module then missing in the enforced tree). Everything else passed: test/apps/js
+(checks-on 578, checks-off 685), ladder/js (front 7, front-native 7), bench-js (ours-front 17), bench-js-programs
+(ours-front 11), stress/js-gc 126, front/js (ign 56, native 55).
+
+Fixed in 1ad765f: the checkpoint join dropped (the suites join `test`; a narrowed checkpoint names them), the pin in
+test262/js's inputs, `npm run -w tools/gate plans:update`. Resubmitted only the two suites whose inputs changed. A
+first try, `--suites test/tools/gate,test262/js`, left test262/js out (no longer in checkpoint's plan); `--also
+test262/js` adds it by name:
+
+    npm run gate -- checkpoint --base origin/main --arch x64 --suites test/tools/gate --also test262/js --detach
+    PASS  checkpoint ctk-js-019/front-end (r4494) on tree 8aca46648a0fcaa1 after 18:58: 20537 items
+    pass  test/tools/gate @x64   uu   checks-off 279 (5 skipped)
+    pass  test262/js @x64        uu   ign 9688 (8541 known failures), native 1163 (1116 known failures)
+
+test262 on uu gives the laptop's counts exactly (9,688 and 1,163), in 19 minutes with 4 workers under the gate's
+read tracing.

@@ -311,3 +311,17 @@ Narrowed as the brief asks: the suites `plan checkpoint --base origin/main` list
 test/tools/bench-js, the two type-checks, ladder/js, bench-js, stress/js-gc, bench-js-programs), x86-64 only (the
 linked `95-x64-only.ts`), native engines by default. bench-js-programs passed (#65 is on main). The script is unlinked
 (`npm run gate -- unlink`); later commits change only `ttmp/`.
+
+## Step 9 — pull request, CI, vault report
+
+- PR #73, https://github.com/go-go-golems/compiler-toolkit/pull/73, "CTK-JS-018 Track 2: closure checks and the write
+  barrier inline (R4), retyping after inlining (R5)", against main, from f7ffe63.
+- GitHub Actions run 48898346422 on the PR's head: `test` passed in 1h36m54s, `gb-firmware` in 2m58s (the first
+  `gh run watch` died of "net/http: TLS handshake timeout" while it ran; polled again with `gh run view`).
+- Vault report: `go-go-parc/Projects/2026/12/11/PROJECT REPORT - CTK-JS-018 Track 2 Inline Closure Checks, an
+  Always-Inline Write Barrier and Retyping after Inlining - A Technical Deep Dive.md`, committed 41cfe67 and pushed
+  (only that file).
+
+Left open: retype's place after Track 1's `maps.ts` once both are merged, and props's count then; the uu timings
+that do not follow the counts (a counter run on uu); the coverage counts in `test/generic.ts` and `test/tjs.test.ts`,
+which Track 1's corpus programs will also change.

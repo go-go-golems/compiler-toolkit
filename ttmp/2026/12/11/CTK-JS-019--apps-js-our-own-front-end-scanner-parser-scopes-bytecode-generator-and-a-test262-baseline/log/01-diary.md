@@ -66,3 +66,70 @@ and worked in earlier tickets as is).
 `docmgr ticket create --ticket CTK-JS-019 …`, a design doc and this diary. Design doc 01 written: acorn as parser (D1),
 V8 12.4 bytecode as output (D2), scopes and generator of our own after V8's (D4, D5), per-function refusals for what
 ign cannot run (D6), CLI default to our front end with `--v8` (D9), test262 plan (§5), phases (§6).
+
+## Step 2 — the front end: assembler, scopes, generator (phases 1–4 in one pass)
+
+Wrote `apps/js/src/front/`:
+- `assembler.ts`: instructions with label operands, the constant pool (strings and numbers shared), feedback slots,
+  closure cells, switch tables, the handler table, positions; the layout iterates until no jump needs a wider scale
+  (`Wide`/`ExtraWide`), then encodes, `decodeAll`s and `verifyFunction`s the result like an imported function.
+  Runtime ids from node 22.23.5's own encodings in the corpus listings (ThrowIteratorResultNotAnObject 0xce,
+  DefineAccessorPropertyUnchecked 0xfc, HaveSameMap 0x1dd, the intrinsics 0x0e/0x0f) and one capture for
+  ThrowPatternAssignmentNonCoercible (`68 d1 00 f9 01 CallRuntime [ThrowPatternAssignmentNonCoercible], r0-r0` → 0xd1).
+- `scopes.ts`: declarations (var/function hoisting, lexical, Annex B.3.3), resolution, capture → context slots,
+  hole checks, `assigned` for immutable loads.
+- `generate.ts`: the generator (design D5). `source.ts` now exports `shapeOf`, `boilerplateOf`, `isProto` so both
+  front ends build boilerplates by the same (V8's) rules.
+- The CLI: `.js` through our front end by default, `--v8` for the capture; `stages` keeps V8's unless `--ours`.
+
+First runs: `npm run -s js -- run corpus/{sum,fib,gcd}.js --check` → `same output as node` for all three.
+
+`tools/front-check.ts` (corpus × {ign, native}, records for the gate, `--jobs`). First full ign run: 25 of 54. Two
+bugs explained almost all of it:
+- `args()` returned "the last argument is a spread" for an empty list (`spreadAt === list.length - 1` with both -1):
+  every call without arguments became a CallWithSpread (`TypeError: args[(args.length - 1)] is not iterable`), and an
+  empty Construct list became register NaN (`DecodeError: register operand NaN`). One-line fix.
+- the harness: program output went to the real stdout (the host runtime's console); captured by swapping
+  `process.stdout.write`, as the CLI does; and compared after a UTF-8 round trip (node wrote a lone surrogate as U+FFFD).
+Then: `maps.js` uses `%HaveSameMap` (natives syntax): when the text does not parse, `%Name(` becomes a call of
+`ᐅName` (one UTF-16 unit for one, positions kept), compiled to CallRuntime. `[...x]` alone is V8's
+CreateArrayFromIterable (its error message, "x is not iterable", is what iterators.js prints).
+
+Result: **corpus through our front end: ign 54/54, native 53/54** (2:57 for both columns with `--jobs 6`; the native
+failure is conversions.js, `BigInt is not defined`: the compiled runtime has no BigInt; the listing path does not run
+it compiled either, it is not in whole-helpers' WHOLE).
+
+The ladder: `ladder.ts` gained the columns `front` (ign) and `front-native` (`runFront`); ticket script
+`scripts/01-front-ladder.ts` runs only the front-end column on cached bundles. **All seven rungs (ms, fast-deep-equal,
+cookie, semver, picomatch, acorn, React's renderToString) print node's output on ign through our front end**, 7.7 s.
+
+## Step 3 — test262: fetch and runner
+
+Pinned test262 at 380d42b73e4b (2026-11-30, older than a week). GitHub's codeload archive of that commit stalled
+at 5.8 MB after two minutes (`curl … codeload.github.com/tc39/test262/tar.gz/380d42b…`), so the fetch is a shallow,
+sparse git fetch of the commit (`--depth 1 --filter=blob:none`, `harness/ test/language/ LICENSE`), 51–55 s, pinned
+additionally by a SHA-256 over the files (`<path> <sha256>` lines, sorted): 77e4030c…, 24180 files, 24115 tests.
+(An aside that cost a minute: `pkill -f "curl … t.tgz"` matched its own shell and killed the command — the memory's
+"no self-matching" note.)
+
+`tools/test262.ts`: items `ign/<path>` and `native/<path>` (18229 per engine after module/async/fixtures),
+frontmatter (includes, flags, negative), worker processes with time limits, native batches per directory (failing
+batches split in halves; a run that stops reruns the rest). First run on two directories: workers died with
+`TypeError: msg.paths is not iterable` — a test had replaced `Array.prototype[Symbol.iterator]` in the worker
+(ign runs on the host's own objects). Fix: the worker snapshots the host's built-ins (index loops only) and ends
+after any test that changed them. Node itself adds `Symbol(undici.globalDispatcher.1)` to the global object lazily:
+ignored. Refused functions now carry why (`Program.refused`, the stub's name `g (not compiled: a generator
+function …)`).
+
+`language/expressions/addition` + `language/statements/for-of` on ign: 651/796 in 13 s; failures: 103 generator
+functions refused, 9 classes, 8 direct eval, 6 BigInt, 15 Test262Error and 3 TypeError (real bugs, next).
+
+### Testing cost, phases 1–3 (midcourse note)
+
+All on the laptop, nothing sent to the gate yet. Waiting on tests: corpus ign ~3 s per run (several runs), corpus
+native 3 min once (in the background while writing the ladder columns), ladder front column 8 s, test262 subsets
+13–16 s; one slow run of 3 min that turned out to be the pollution guard restarting a worker after every test (killed
+and fixed). Total wall time waiting: about 6 minutes of roughly 90 minutes of work. What caught real bugs: the corpus
+on ign (the spread bug, in one run, 29 failures with one cause), maps.js (natives syntax), iterators.js
+(CreateArrayFromIterable). Noise: the harness's own output capture and UTF-8 comparison. The corpus native column
+caught nothing ign had not (one expected failure); it stays in the gate suite but not in the laptop loop.

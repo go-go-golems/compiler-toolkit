@@ -48,6 +48,7 @@ export function compileSource(text: string): SourceProgram {
   const a = analyze(ast);
   const functions = new Map<string, BytecodeFunction>();
   const refused: SourceProgram['refused'] = [];
+  const why = new Map<string, string>();
   const ids = new Map<FunctionInfo, string>();
   const used = new Set<string>();
   let anonymous = 0;
@@ -67,10 +68,11 @@ export function compileSource(text: string): SourceProgram {
       if (!(e instanceof FrontEndError)) throw e;
       if (fn.parent === null) throw e;
       refused.push({ fn: ids.get(fn)!, error: e });
+      why.set(addressOf(fn.node), e.what);
     }
   }
   rankKeys(functions.values());
-  return { program: { strict: a.root.strict, root: root!, functions }, refused };
+  return { program: { strict: a.root.strict, root: root!, functions, refused: why }, refused };
 }
 
 /** V8's natives syntax (`%HaveSameMap(a, b)`, which the capture allows: --allow-natives-syntax) is no JavaScript: when

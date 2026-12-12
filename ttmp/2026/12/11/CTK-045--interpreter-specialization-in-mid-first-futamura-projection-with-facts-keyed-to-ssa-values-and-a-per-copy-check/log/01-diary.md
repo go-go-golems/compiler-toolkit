@@ -95,3 +95,124 @@ $ node apps/c/bin/ctk-c.mjs toy-main.c --run --engine native
 6
 499500
 ```
+
+## 2026-12-11 21:40 — The design, first, with the contract on top
+
+design-doc/01 written and pushed (9ebb5ab) before any code, with §0 "The contract" (the three intrinsics, the
+`specializeMid` entry point and its options, `ValueFacts`/`VALUE_FACTS`/`refine`) on top for CTK-JS-020. The
+constant-object fact the user asked for is §4.5 (design only: proven facts are constants to the specializer; guarded
+facts are a `refine` on the identity check's success edge).
+
+## 2026-12-11 22:00–23:30 — Step 1: the pass on the toy
+
+Code (commit after the first green toy: see "Commits" below):
+
+- `packages/mid/src/ir.ts`: ops `spec.key`, `spec.const`, `spec.private` (no result, effect `write`) and `refine`
+  (effect `trap`, the identity); `legalize.ts` drops all four.
+- `packages/mid/src/values.ts`: `VALUE_FACTS` (a `tk.attr` side table, no `follows`), `rangeOf`, `decideByFacts`,
+  `extendOfWrapByFacts`, `assertFacts`.
+- `packages/mid/src/opt/simplify.ts`: folds comparisons and overflow tests the facts decide, only where a fact was
+  read, reporting each to `OptOptions.onFact`; `refine` of a constant folds, an unused one goes (`util.removable`).
+- `packages/mid/src/spec/specialize.ts`: `specializeMid`.
+- ctk-c: `__builtin_ctk_*` in `sema/builtins.ts` and `lower/builtins.ts`; `include/ctk/specialize.h`;
+  `compileProgram` runs `specializeMid` before `optimizeMid`; `-fno-specialize`.
+
+Failures on the way, in order:
+
+1. `the key at loop1 is not a constant (di32)`: the first run of phase 1 (which finds the leaders) joined paths at
+   every block. The toy's `JZ` makes `pc` a join of `pc + 1` and `in.arg` inside one key value. Fix: the first run
+   splits inside a context as the second does and only joins at every marker.
+2. The same message, from `swexit4 key 7`: copies made for an earlier, less general state of a context's marker node
+   used up the `split` budget. Fix: a context's blocks are keyed by the marker node's state version.
+3. Then the toy specialized (62 nodes, 19 key values, leader `[4]`) and the optimized `sum` had three loop parameters
+   for two locals: a local and its stale copy in a stack slot. Fix, in `opt/util.ts` `removeRedundantParams`: two
+   parameters every edge gives the same value (or each itself) are one. Result, the explainer's SSA:
+
+```
+fn sum(%0) {
+  entry:
+    %253 = i32.const 0
+    jump run.case9.k6.n116(%253, %253)
+  run.case9.k6.n116:
+    %116 = arg
+    %119 = arg
+    %261 = i32.lt_s %116, %0
+    br %261, run.case8.k10.n138(), entry.spec()
+  entry.spec:
+    ret %119
+  run.case8.k10.n138:
+    %262 = i32.add %119, %116, nsw=true
+    %257 = i32.const 1
+    %258 = i32.add %116, %257, nsw=true
+    jump run.case9.k6.n116(%258, %262)
+}
+```
+
+4. The hosted build then crashed in that new rule: `TypeError: Cannot read properties of undefined (reading 'id')` at
+   `opt/util.ts:184`: it read the block's parameter list from before the trivial-parameter loop removed some. Fixed
+   by reading it again.
+
+The per-copy check (`spec/check.ts`, `checkCopies`) first reported
+`traps differ: interpreter UBError: i32.store: operand 1 is poison, copy none` for `sum` inputs near INT_MAX: the
+interpreter's `nsw` add overflows (C's undefined behaviour), the copy keeps the value abstract. A UBError of the
+interpreter allows any behaviour of the copy, and a POISON value any value: the check now treats both as passing.
+Then: `copies 19 states 21280 failures []`.
+
+Native, hosted (wasi-libc), `toy-main.c`, both builds print the same:
+
+```
+sum(-1) = 0 … sum(5) = 10
+sum(1000) = 499500
+sum(65535) = 2147385345
+```
+
+callgrind (laptop; counts, not times), `toy N` runs `sum(60000)` N times (6 000 050 loop iterations at N = 100):
+
+| build | N = 0 | N = 100 | per iteration |
+|---|---|---|---|
+| specialized | 599 284 | 24 601 153 | 4.0 |
+| `-fno-specialize` | 14 510 083 | 1 292 539 440 | 213.0 |
+
+## 2026-12-12 00:00 — Step 2: the tagged toy and the facts
+
+`apps/c/test/specialize/tagged.c`: values are (tag, payload) in parallel arrays; ADD and LT take the integer path
+when both tags are INT, ADD checks overflow as QuickJS's `OP_add` does (`(int)r != r` on the 64-bit sum), the runtime
+calls (`slow_add`, `slow_lt`) return the payload and leave the tag in a global.
+
+What it took:
+
+1. First run: `i`'s tag was still tested in `ADD i + 1`. Cause: the interpreter branches on the tag itself
+   (`br x`), not on `eqz x`. Added: the edge taken when a condition is zero knows it is zero.
+2. Still tested. The dump of marker-node states showed `ltag[2]` (i's tag) dynamic at pc 7 on the integer path: each
+   node entry gave every dynamic slot a fresh token, so the local and its copy on the operand stack were no longer
+   one value, and the branch on the copy taught nothing about the local. Fix: dynamic slots are numbered by value in
+   the shape, `fresh` maps one old token to one new one, a join keeps two slots one value when both sides do, and
+   phase 2 gives such slots one parameter.
+3. The order fact (`i < n`) did not reach the add: the `JZ`'s condition was a block parameter of a node by then. Fix:
+   a node that one edge enters takes that edge's values directly, without parameters (filled in reverse postorder).
+   The refines appeared (2: `i` and `n` on the `i < n` edge).
+4. The overflow test of `i + 1` stayed on one copy: a path where `slow_lt` had run (i's tag not INT) and then the ADD's
+   tag test of the same `i` said INT joined the integer path at pc 11 without the fact. That path is infeasible; the
+   pass now tracks values known to be non-zero (the edge where a test was not zero), which folds the second test.
+5. The per-copy check then failed on key 14: `calls differ:  vs call 2(0, -59, 0, 1); …` with input 0 for a slot the
+   copy knows is non-zero. The check generated states the copy's entry excludes; it now keeps non-zero slots non-zero.
+   `copies 42 states 53792 failures []`; `facts { facts: 2, samples: 4154, failures: [] }`.
+
+The optimized tagged loop's `i = i + 1` is `i64.add (extend_s i'), 1` and `i32.wrap_i64`: no tag test, no overflow
+test (simplify folded `extend_s(wrap(r))` to `r` and then `eq r, r`, reading `i'`'s range fact). The one remaining
+`i64.eq` is the overflow test of `s + i`, which no fact bounds. Native, hosted: both builds print the same, including
+the overflow into floats (`sum(65537) = 2147516416.0 (float)`, `sum(100000) = 4999920128.0 (float)`).
+
+| build (tagged) | N = 0 | N = 100 | per iteration |
+|---|---|---|---|
+| specialized | 5 785 993 | 119 790 364 | 19.0 |
+| `-fno-specialize` | 79 420 297 | 2 101 465 477 | 337.0 |
+
+## Midway: is testing slowing us down?
+
+No, apart from one mistake. All checking so far has been local and targeted: two throwaway drivers
+(`test/specialize/_dbg*.ts`, not committed) that print the specialized and optimized `sum`, the report, and the
+per-copy and fact checks (2–6 s each), plus the native script. The mistake: the first version of
+`test/specialize.test.ts` ran `sum(65535)` and `sum(100000)` through the *unspecialized* build on mid's interpreter,
+i.e. the toy interpreter interpreted by mid's interpreter, and did not finish in 2 minutes. The test now uses n ≤ 100;
+large n are the native script's (ticket `scripts/`). No gate request yet; one narrowed native checkpoint at the end.

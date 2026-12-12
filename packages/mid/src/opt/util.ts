@@ -139,6 +139,13 @@ export function removeParam(B: AnyBlock, j: number, by: V, inc: [V, number][]): 
   p.erase();
 }
 
+/** a value without the refines around it (values.ts: a refine is its operand with facts; a parameter that is a value on
+ * some edges and a refine of it on others is the value) */
+const unrefined = (v: V): V => {
+  while (v.kind === 'refine') v = v.args[0] as V;
+  return v;
+};
+
 /**
  * Block parameters that do not need to be: a parameter every incoming edge gives the same value (or itself), and the
  * redundant groups of parameters (Braun et al. §3.2: parameters that only pass each other around and one value from
@@ -156,18 +163,20 @@ export function removeRedundantParams(fn: AnyFn): number {
       const ps = B.params as V[];
       for (let j = ps.length - 1; j >= 0; j--) {
         const p = ps[j]!;
-        let same: V | null = null,
-          trivial = true;
-        for (const [t, k] of edges) {
-          const a = edgesOf(t)[k]!.args[j]!;
-          if (a === p || a === same) continue;
-          if (same) {
-            trivial = false;
-            break;
+        // the one value every edge gives (or the parameter itself); failing that, the one value under refines
+        const one = (strip: boolean): V | null => {
+          let same: V | null = null;
+          for (const [t, k] of edges) {
+            const a0 = edgesOf(t)[k]!.args[j]!;
+            const a = strip ? unrefined(a0) : a0;
+            if (a === p || a === same) continue;
+            if (same) return null;
+            same = a;
           }
-          same = a;
-        }
-        if (!trivial || !same) continue;
+          return same;
+        };
+        const same = one(false) ?? one(true);
+        if (!same) continue;
         removeParam(B, j, same, edges);
         removed++;
         again = true;
@@ -180,7 +189,7 @@ export function removeRedundantParams(fn: AnyFn): number {
       for (let j = 0; j < qs.length; j++) {
         const p = qs[j]!;
         const key = edges.map(([t, k]) => {
-          const a = edgesOf(t)[k]!.args[j]!;
+          const a = unrefined(edgesOf(t)[k]!.args[j]!);
           return a === p ? 'self' : String(a.id);
         }).join(',');
         const i = seen.get(key);

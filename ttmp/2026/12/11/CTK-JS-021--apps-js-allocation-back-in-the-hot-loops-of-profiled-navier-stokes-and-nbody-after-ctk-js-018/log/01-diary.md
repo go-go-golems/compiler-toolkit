@@ -353,3 +353,52 @@ CANCELLED after 97.2 min  checkpoint ctk-js-021/alloc-regression on 68b7ae620eab
 ### What warrants a second pair of eyes
 - This branch has no passing verdict of its own. The integration run should include `test/apps/js` on x86-64.
 
+## Step 12: crypto: the cause measured, and not quite the one I had guessed
+
+The user had PR #81 merged (b1550ba), so crypto's slowdown is on main. The coordinator asked for it to be fixed here:
+confirm the cause with one count, then the smallest fix that keeps the navier-stokes and nbody gains. Branch
+`ctk-js-021/crypto` from origin/main (203806b) with 0ec75d0b cherry-picked; no checkpoint and no timing request, since one
+integration run covers everything. Every heavy command goes through `batch`.
+
+### What I did
+- `bench.ts build --workloads crypto,navier-stokes,nbody,acorn-parse --builds ours-pgo --work …/compiler-toolkit-wt/_js021`
+  once, then `scripts/15-counts.sh WORK SIDE TREE PROGRAM…`: the same listings and profiles compiled by each tree, run
+  at the timed size under callgrind, output compared with node's. A second worktree, `js-021-base`, holds 08bafb2 and
+  later 203806b.
+- crypto, 08bafb2 against main now: **7,459,891,201 → 8,967,294,572** (+20.2 %). All of it is in the functions that
+  inline `am3`'s loop (`montSqrTo` 3,023 M → 3,535 M, `bnpSquareTo` 2,164 M → 2,644 M, `montMulTo`, `montReduce`,
+  `bnModPow`, `bnpExp`); the runtime builtins are unchanged.
+- Variants, the first in the tree, the next three through temporary environment switches (not committed):
+
+| variant | crypto, instructions |
+|---|---:|
+| a double at an untrained load: a cold runtime call (my candidate) | 8,534,779,176 |
+| … a miss, as 08bafb2; stores inline | 7,456,243,195 |
+| … a Smi when it is one, else a miss; stores inline | 7,551,280,212 |
+| loads and stores both a miss | 7,454,954,646 |
+
+- The fix: at a load that bails out on a miss and whose profile saw no double, `untag_int32` as the only reader gives the
+  third variant and any other reader the cold call; other loads and all stores stay inline.
+
+### What I learned
+- The design doc's guess (code size, or values forced out of registers) was the wrong level. The stores' inline double
+  path costs nothing. What costs is a path that calls or allocates and **returns** into the loop. In 08bafb2 every rare
+  path of the loop bailed out of it. The likely mechanism is that what mid knows about memory does not survive a call, so
+  the array's map, elements and length are read again; I did not trace which pass loses what.
+- A load read only as an int32 loses nothing by missing on 1.5: its guard would bail out on it anyway.
+
+### What didn't work
+- The candidate alone recovered 29 % of the regression.
+- First version of the structural test: it counted `JSGetKeyed` calls, found 2 where 1 was expected, and so showed that
+  the *generic* region's load had also been given the cold call. The rule is now limited to loads that bail out. That
+  test would have passed on main's code, whose extra path allocates without calling `JSGetKeyed`; it now asks that the
+  speculative loop contain no call at all, and fails with main's `src/`.
+- Scripts 09 and 10, written after the fact (step 9), compiled with the ticket's own tree whatever tree they were given:
+  an import resolves from the script's place, not the working directory. Fixed (the script is copied into the tree).
+
+### Tests
+- `test/inplace.test.ts`, 4 of 4: the two allocation counts, the loop without a call, and loads trained on integers given
+  arrays with fractions, -0, NaN, 2^32 - 1, -2^31 and a hole, against node's own results.
+- `CTK_JS_GUARDED_PROGRAMS=elementkinds,arrays … test/guarded-wrong.test.ts` (profiles of Smis only, of doubles only, a
+  seeded mix; native): 2 of 2. `npx tsc --noEmit -p .`: clean.
+

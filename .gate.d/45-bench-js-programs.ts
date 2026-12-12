@@ -17,7 +17,7 @@ import { ALL, at, NATIVE_TOOLS, NODE } from '#gate/lib.ts';
 
 /** the programs of the set and the startup program, per build: tools/bench-js/js.ts's JS_WORKLOADS of kind program */
 const PROGRAMS = 11;
-const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm'];
+const JS_BUILDS = ['node', 'node-sparkplug', 'node-jitless', 'ours', 'ours-wasm', 'ign', 'ours-pgo', 'ours-pgo-wasm', 'ours-front'];
 
 const suite: Suite = {
   name: 'bench-js-programs',

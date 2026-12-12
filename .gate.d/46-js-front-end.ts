@@ -8,7 +8,7 @@
 //     test file and engine; a baseline: failures are allowed, the count passed must not fall (`min`).
 //   - `js-test262`: test262 at its pinned commit, fetched on whichever host runs a job (git, shallow and sparse, checked
 //     by a SHA-256 over the files: tools/test262.ts).
-// Both join `test` when apps/js is reached.
+// Both join `test` and `checkpoint` when apps/js is reached.
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,7 +31,7 @@ const front: Suite = {
   workspaces: ['apps/js'],
   inputs: { own: ['package.json', 'src/**', 'runtime/**', 'tools/front-check.ts', 'corpus/**'], tools: NATIVE_TOOLS },
   failuresAllowed: 'conversions.js on native: BigInt, which the compiled runtime has not yet',
-  expect: { ign: at(54), native: at(53) },
+  expect: { ign: at(56), native: at(55) },
   tiers: ALL,
 };
 
@@ -61,7 +61,10 @@ export default async (g: GateConfig) => {
   g.fetch({ name: 'js-test262', what: "test262's harness and language tests at a pinned commit (apps/js/tools/test262.ts)", argv: ['node', '--conditions=ctk-source', 'apps/js/tools/test262.ts', 'fetch'], timeout: 15, ...(t ? { dir: t.TEST262_DIR } : {}) });
   if (t) g.dataPins(() => ({ 'js-test262': t.TEST262_SHA256 }));
   g.suite(front);
-  g.suite(test262(1, 1));
+  // the baseline (CTK-JS-019 diary step 5): ign 9,688 of 18,229, native 1,163 of its sample of 2,279
+  g.suite(test262(9688, 1163));
   g.join('test', { suites: ['front/js'], when: 'reached', strength: 'required', why: "the corpus through apps/js's own front end (CTK-JS-019)" });
   g.join('test', { suites: ['test262/js'], when: 'reached', strength: 'required', why: "test262's baseline through apps/js's own front end (CTK-JS-019)" });
+  // a join to `test` does not carry to `checkpoint`: the same rows there
+  g.join('checkpoint', { suites: ['front/js', 'test262/js'], when: 'reached', strength: 'required', why: "the corpus and test262's baseline through apps/js's own front end (CTK-JS-019)" });
 };

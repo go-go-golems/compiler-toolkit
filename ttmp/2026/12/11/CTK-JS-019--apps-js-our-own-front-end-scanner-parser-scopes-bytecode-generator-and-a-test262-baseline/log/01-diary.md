@@ -173,3 +173,46 @@ allocation, refusals, exact constants, and one semantics program (per-iteration 
 break/continue/return, iterator closing, destructuring, accessors, TDZ) checked against node on ign and once,
 by hand, compiled whole on native (same output). test262 is by far the most productive check per minute: five real
 bugs in under ten minutes of runs, none of which the corpus or the ladder had shown.
+
+## Step 5 — the baseline, the real programs, the ladder on native, the gate
+
+**test262, the first full run on both engines, abandoned.** `tools/test262.ts --jobs 7` (every test on both
+engines): ign done in 196 s, then native crawled: 392 tests actually compiled in 57 CPU-minutes, workers at 3–4 GB.
+Two causes: a whole compile carries the runtime and takes 20–35 s whatever the program, and a grouping bug (tests
+directly in a directory were grouped by their own path: one compile each). All ~9,600 tests that pass on ign would
+have been hours of CPU per run. Killed (the ign half kept), and changed: native batches by kind
+(`language/expressions`, …) and strictness, and native runs **a sample, every 8th test by path**
+(`--native-every 1`: all); 2,279 native items.
+
+**The baseline** (test262 380d42b73e4b, `sources/test262-baseline-380d42b73e4b.json`), `--jobs 7` on the laptop,
+10:07 wall (ign 170 s, native 435 s), 54 CPU-minutes:
+- **ign: 9,688 of 18,229 (53.1%)**; asi, keywords, punctuators, reserved and future-reserved words, import 100%,
+  block-scope 99%, types 92%, literals 91%, expressions 54.0%, statements 46.7%, eval-code 13.6%.
+- **native (sample): 1,163 of 2,279 (51.0%)**: of the sampled tests that pass on ign, all but ~27 pass natively:
+  `eval is not defined` (the compiled runtime has no eval), 7 aborts ("a feature this build does not support yet"),
+  2 `bit_constant has no mid value` (a compile failure in the lowering), 4 Test262Errors.
+- Out of reach, counted on ign: classes 5,517, generators 1,400, direct eval 553, with 258, BigInt 167, import.meta
+  84 and import() 53, tagged templates 42, `using` 37, mapped arguments 31, super 25, new.target 11, delete of a
+  global name 11, `__proto__` in literals 9, async functions 6 (most async tests are skipped as `flags: [async]`).
+
+**The real programs** (phase 6): tools/bench-js gained the build `ours-front` (compiled from the source by our front
+end, natively). `bench.ts check --workloads programs --builds ours-front --jobs 3`: **11 of 11 print node's output**
+(startup, richards, deltablue, navier-stokes, splay, crypto, acorn-parse, react-ssr, semver-many, picomatch-many,
+cookie-many), 2:29. Compiles 13–77 s each (react-ssr 77 s, acorn-parse 70 s).
+
+**The ladder on native through the front end:** `scripts/01-front-ladder.ts --native`: **7 of 7 on ign and 7 of 7
+compiled whole on native** (3:11 for the four large rungs, 27 s for the three small ones).
+
+**The gate.** The ticket's script is now `.gate.d/46-js-front-end.ts` (unlinked; `gate/README.md` says where it
+went). `front/js` expects ign 56, native 55 (the corpus grew by CTK-JS-018's closureis.js and retype.js, both pass
+on both engines); `test262/js` expects ign 9,688 and native 1,163; ladder/js expects `front` and `front-native` 7;
+bench-js-programs expects `ours-front` 11. A finding: a `g.join('test', …)` does not carry into `checkpoint`
+(`plan checkpoint` did not list the suites); the script joins both events.
+
+### Testing cost, step 5
+
+The abandoned native run cost ~25 minutes of wall time before I looked at what it was doing; the lesson is to look at
+throughput (records per minute, ms per record) after the first minutes of any long run rather than waiting on it.
+The sample keeps native's share of a gate run to ~7 laptop-minutes at 7 jobs. Real programs 2.5 min, ladder native
+3.5 min, both once. Nothing in this step found a bug: the front end's output was already right for every real
+program; the cost bought the baseline numbers and confidence for the gate's expectations.

@@ -119,6 +119,10 @@ export interface SpecializeReport {
   refused: { caller: string; callee: string; reason: string }[];
 }
 
+/** a value of one type read back as another of the same width: the reinterpreting op (CTK-JS-020: a union's store
+ * and load) */
+const REINTERPRET: Record<string, string> = { 'f64>i64': 'i64.reinterpret_f64', 'i64>f64': 'f64.reinterpret_i64', 'f32>i32': 'i32.reinterpret_f32', 'i32>f32': 'f32.reinterpret_i32' };
+
 class Refuse extends Error {}
 const refuse = (m: string): never => {
   throw new Refuse(m);
@@ -603,9 +607,13 @@ class Spec {
     if (k === 'spec.private') {
       const [p, n] = args;
       if (p.k === 'dyn' && n.k === 'const') {
-        // memory that was dynamic (alloca's) becomes a region from here on
-        const r = this.nextRegion++;
-        this.regionSize.set(r, (n.c as number) >>> 0);
+        // memory that was dynamic (alloca's) becomes a region from here on; one region per marker, the same on every
+        // evaluation of its node (phase 2 evaluates it again, and the states it reaches name the region phase 1 made)
+        let r = this.regionOf.get(v);
+        if (r === undefined) {
+          this.regionOf.set(v, (r = this.nextRegion++));
+          this.regionSize.set(r, (n.c as number) >>> 0);
+        }
         this.substitute(s, p.x, { k: 'ptr', r, off: 0 });
         s.mem.set(r, []);
       }
@@ -650,6 +658,14 @@ class Spec {
     }
     // a call that takes a region's address: the region in memory for the call (§3.7)
     if ((k === 'call' || k === 'call_indirect') && args.some(a => a.k === 'ptr')) return this.callWithRegions(v, args, s, e);
+    // two addresses into one region: compared, or subtracted, by their offsets (a region does not wrap). CTK-JS-020's
+    // QuickJS frees its operand stack with `while (sp > stack_buf)` and `for (pval = local_buf; pval < sp; pval++)`
+    if (args.length === 2 && args[0].k === 'ptr' && args[1].k === 'ptr' && args[0].r === args[1].r) {
+      const [a, b] = [args[0].off, args[1].off];
+      const cmp: Record<string, boolean> = { 'i32.eq': a === b, 'i32.ne': a !== b, 'i32.lt_u': a < b, 'i32.lt_s': a < b, 'i32.gt_u': a > b, 'i32.gt_s': a > b, 'i32.le_u': a <= b, 'i32.le_s': a <= b, 'i32.ge_u': a >= b, 'i32.ge_s': a >= b };
+      if (k in cmp) return { k: 'const', t: 'i32', c: cmp[k] ? 1 : 0 };
+      if (k === 'i32.sub') return { k: 'const', t: 'i32', c: (a - b) | 0 };
+    }
     // everything else: computed when its operands are constants and it is pure, else emitted
     for (const a of args) if (a.k === 'ptr' || a.k === 'frame') return refuse(`the address of a private region reaches ${k} (${v.ref})`);
     if (k === 'select' && args[2].k === 'const') return (args[2].c as number) !== 0 ? args[0] : args[1];
@@ -732,6 +748,9 @@ class Spec {
       if (hit?.val) {
         if (hit.val.k === 'dyn' && hit.t === v.type) return hit.val;
         if (hit.val.k === 'ptr' && v.type === 'ptr') return hit.val;
+        // the bits of a value stored as another type of the same width (a union: QuickJS's NaN-boxed doubles)
+        const pun = REINTERPRET[`${hit.t}>${v.type as string}`];
+        if (hit.val.k === 'dyn' && pun) return { k: 'dyn', t: v.type as string, x: e.b ? (e.b as any)[pun](hit.val.x as V) : {} };
         return refuse(`a ${v.kind} of private region ${p.r} at ${at} reads a value stored as ${hit.t}`);
       }
       // a narrow read of a wider-stored dynamic value
@@ -1182,7 +1201,9 @@ export function specializeMid(ir: ModuleOf<MidIR>, opts: SpecializeOptions = {})
   const fns = ir.fns as unknown as F[];
   const interps = new Set(fns.filter(f => (f.values('spec.key') as V[]).length));
   if (opts.enabled !== false && interps.size) {
-    if (opts.inline !== false) inlineCalls(ir as never, { selfLevels: 0, callers: f => interps.has(f as F) });
+    // no caller-size limit: an interpreter is as large as it is (QuickJS's js_call_bytecode is far over the inliner's
+    // 4,000 values), and its helpers must be code the pass sees through (CTK-JS-020's R0)
+    if (opts.inline !== false) inlineCalls(ir as never, { selfLevels: 0, callers: f => interps.has(f as F), maxCaller: Infinity });
     const byIndex = new Map(fns.map(f => [f.meta.index as number, f]));
     const image = new Image(opts.data ?? []);
     for (const caller of fns) {

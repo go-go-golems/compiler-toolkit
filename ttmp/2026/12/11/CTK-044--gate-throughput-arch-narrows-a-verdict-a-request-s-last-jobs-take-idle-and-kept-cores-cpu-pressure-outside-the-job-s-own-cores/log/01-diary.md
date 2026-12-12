@@ -312,3 +312,90 @@ old figure until the deploy.) The tree's tools/gate is 98a5797's; later commits 
 PR #71: https://github.com/go-go-golems/compiler-toolkit/pull/71. CI run 48893139465 queued.
 
 The deploy waits for a quiet gate: at 17:53 `status --all` listed CTK-JS-018's checkpoints r4068 and r4089 active.
+
+## Step 8 — the deployment (18:43 local) and what bling did
+
+The poll (`status --all` every minute) saw 2 active requests from 17:55, 1 from 18:41, none at 18:43. Then:
+
+```text
+$ npm run gate -- db pull …/before2.db          (72.3 MiB)
+$ npm run gate -- status --all | grep -cE '^(ACTIVE|RUNNING|QUEUED)'
+0
+$ npm run gate -- server down
+stopped the server (pid 2395355); its state is in ~/ctk-uu/gated/state
+$ npm run gate -- server up
+uu: the code and deploy.json (config 701d623eac9c096c) are in ~/ctk-uu/gated/app
+bling: the code and deploy.json (config 701d623eac9c096c) are in ~/ctk-arm64/gated/app
+2026-12-11T23:44:05.859Z gated: listening on /home/manuel/ctk-uu/gated/gated.sock (pid 3309780, gate code 2ac74053558b)
+2026-12-11T23:44:06.055Z uu: executor ready (0 job directories, 0 still ours)
+2026-12-11T23:44:06.289Z bling: executor ready (0 job directories, 0 still ours)
+```
+
+r4123 (`test --suites test/apps/wasm --also test/apps/wasm --arch arm64`): PASS after 0:38 on bling, 290 + 290. It
+started at 10 workers (nobody waited); bling's line, sampled with `hosts` and `/proc/pressure/cpu` every 13 s:
+
+```text
+18:44:47 bling: may use 10 of 10 cores, 10 charged; CPU wait 17 % on the gate's CPUs (host PSI 7 %)   j4124 … 10 now
+18:45:01 bling: 4.33 charged; CPU wait 61 % on the gate's CPUs (host PSI 28 %); overcommit paused by CPU pressure   … 4 now
+18:45:40 bling: 0 charged; CPU wait 0 % (host PSI 5 %)
+```
+
+r4125 (`test --suites test/apps/js --also test/apps/js --arch arm64`), the brief's workload, sampled every ~27 s:
+
+```text
+18:47:52 | 84.1 | 10 cores, 4–16 workers, 10 now
+18:48:19 | 73.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:48:45 | 71.5; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:49:12 | 76.1 | 10 cores, 4–16 workers, 10 now
+18:49:39 | 69.8; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:50:06 | 72.6; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:50:34 | 73.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:51:01 | 72.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:51:28 | 75.0 | 10 cores, 4–16 workers, 10 now
+18:51:55 | 69.8; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:52:22 | 69.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:52:48 | 66.9; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+18:53:15 | 70.2; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now
+```
+
+It flapped: grown to 10 whenever the pause lifted, 55-59 % CPU wait at a load of 12-13, back to 4, three cycles in
+five minutes; each shrink stops batches (job.ts, after 60 s over its grant) that then run again. Its model (u.threads
+from bling's last jobs) was a thread a worker, measured while pinned to 4 CPUs, and `predict()` caps a charge at the
+host's cores, so 10 workers at 1.1 each read as 10, which fits. I cancelled r4125 and added the damping (commit
+3111d6c): when CPU pressure takes an elastic job's extras back, its `workersCeiling` becomes one less than the grant it
+had. Test: elastic.test.ts, four pressure cycles on a 4-core host give grants 3, 2, 1, 1. `npm test` in tools/gate:
+284 pass. Redeployed at 18:55 (status --all: 0 active; gate code 45541a11bc1f).
+
+Final-tree checkpoint r4127 (`checkpoint --base 7238e1e --suites test/tools/gate,typecheck/tools/gate --arch x64`):
+PASS after 0:57, test/tools/gate checks-off 279 (5 skipped), typecheck ok, on uu.
+
+r4130, the same apps/js arm64 request on the damped gate:
+
+```text
+18:56:10 | CPU wait 0 % (host PSI 0 %); 84.1 | 10 cores, 4–16 workers, 10 now
+18:56:36 | CPU wait 69 % (host PSI 37 %); 73.5; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:57:03 | CPU wait 55 % (host PSI 32 %); 69.7; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:57:29 | CPU wait 36 % (host PSI 25 %); 71.2; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:57:56 | CPU wait 40 % (host PSI 22 %); 70.4; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:58:22 | CPU wait 15 % (host PSI 12 %); 71.3; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:58:48 | CPU wait 10 % (host PSI 8 %); 72.4; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:59:15 | CPU wait 32 % (host PSI 18 %); 70.9; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+18:59:42 | CPU wait 25 % (host PSI 17 %); 69.9; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+19:00:08 | CPU wait 23 % (host PSI 15 %); 69.0; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+19:00:35 | CPU wait 19 % (host PSI 10 %); 69.6 | 8 cores, 4–16 workers, 8 now (charged 8.8)
+19:01:02 | CPU wait 20 % (host PSI 12 %); 71.5; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+19:01:28 | CPU wait 21 % (host PSI 13 %); 67.6; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+19:01:55 | CPU wait 11 % (host PSI 9 %); 75.6; overcommit paused by CPU pressure | 4 cores, 4–16 workers, 4 now (charged 4.4)
+19:02:21 | CPU wait 12 % (host PSI 8 %); 73.1 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+19:02:48 | CPU wait 9 % (host PSI 7 %); 73.0 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+19:03:14 | CPU wait 7 % (host PSI 5 %); 73.1 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+19:03:40 | CPU wait 7 % (host PSI 5 %); 76.1 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+19:04:07 | CPU wait 8 % (host PSI 5 %); 74.9 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+19:04:33 | CPU wait 6 % (host PSI 4 %); 73.1 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+19:05:00 | CPU wait 7 % (host PSI 4 %); 76.0 | 7 cores, 4–16 workers, 7 now (charged 7.7)
+```
+
+Two pauses (10, then 8 workers), then 7 workers, charged 7.7, CPU wait 6-9 %, no pause. Before this ticket the same
+suite ran at 4 workers pinned to 4 CPUs for 37 min (r4068's j4070), paused by the host's PSI at 46-57 %.
+
+CI: run 48893139465 (be96a6e) success; 48893242733 (2342d0f) success (gb-firmware, test).

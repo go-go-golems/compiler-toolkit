@@ -413,9 +413,7 @@ or strict when `onlyStrict`; `raw` as is), not two: a baseline, not a certificat
 | uncaught Test262Error / TypeError / String / ReferenceError | ~280 | real gaps: per-function strictness (34, D7), indirect eval's global declarations, `arguments` details, the rest individually |
 | RangeError: stack overflow | 30 | `tco-*` tests: proper tail calls (ign recurses on the host stack; V8 does not do them either) |
 
-**Native** (the sample): 1,163 of 2,279. Of the 1,186 sampled tests that pass on ign, all but 23 pass natively:
-`eval is not defined` (no eval in the compiled runtime), 7 runtime aborts ("a feature this build does not support
-yet"), 2 compile failures (`bit_constant has no mid value`, a lowering bug), 4 Test262Errors: 23 failures in all, 1,163 of 1,186 (`scripts/04-test262-failures.mjs … native`).
+**Native** (the sample): 1,163 of 2,279. Of the 1,186 sampled tests that pass on ign, all but 23 pass natively: 7 runtime aborts ("a feature this build does not support yet"), 5 `eval is not defined`, 3 typed arrays the runtime lacks (Int8Array, Float32Array, Uint8ClampedArray), 4 Test262Errors, 2 compile failures (`bit_constant has no mid value`, a lowering bug), 2 regular expressions with the `u` flag (`scripts/04-test262-failures.mjs … native`).
 
 **What test262 found** (all fixed before the baseline): accessor pairs erased by ign's
 `DefineAccessorPropertyUnchecked`; destructuring targets evaluated after their values; a compound assignment's base
@@ -472,7 +470,7 @@ subtle bugs; native runs found nothing ign had not. A long run is judged by its 
 3. **Per-function strictness in ign** (D7): `this` of a plain call and receiver conversion by the callee's mode.
 4. **eval:** direct eval through the front end at run time with the caller's scopes (553 tests); indirect eval
    against ign's globals rather than the host's.
-5. **Native:** `eval` in the runtime, the aborts, the `bit_constant` lowering failure.
+5. **Native:** `eval` in the runtime, typed arrays, the regexp `u` flag, the aborts, the `bit_constant` lowering failure.
 6. **test262 `built-ins/`**, which measures the runtime library rather than the front end; on native that is rtq's
    library, on ign the host's.
 7. **Bytecode diff as a diagnostic:** `bytecode` and `bytecode --v8` side by side per function, to find where our

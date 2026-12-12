@@ -288,8 +288,8 @@ What I had run as inline commands is now in `scripts/`:
 - `03-test262-baseline.sh`: fetch and run test262 with records and summary (steps 3–5).
 - `04-test262-failures.mjs`: the failure queries I ran by hand (reasons, real failures by directory, native-only).
   Run on the saved baseline records it gives 10,851 of 20,508 (9,688 + 1,163) and, natively, **1,163 of the 1,186
-  sampled tests that pass on ign** (23 failures: 8 `eval`/ReferenceError, 7 aborts, 4 Test262Error, 2
-  `bit_constant`, 2 SyntaxError); step 5's "about 27" was an estimate from the summary.
+  sampled tests that pass on ign** (23 failures: 7 aborts, 5 `eval`, 3 typed arrays missing, 4 Test262Error, 2
+  `bit_constant`, 2 regexp `u` flag); step 5's "about 27" was an estimate from the summary.
 - `05-front-programs.sh`: the real programs with `ours-front` (step 5).
 - `06-front-example.sh`: the report's worked example (`sources/example-sum.js`).
 - `07-gate-checkpoint.sh`: the two narrowed checkpoint forms (steps 6–8).

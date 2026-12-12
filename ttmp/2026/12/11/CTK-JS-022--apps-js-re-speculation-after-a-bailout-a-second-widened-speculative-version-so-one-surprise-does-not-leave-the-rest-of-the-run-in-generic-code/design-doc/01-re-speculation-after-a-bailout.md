@@ -520,8 +520,9 @@ only `run`'s two products and the accumulator were generic.
 
 Without props the kernels' geometric mean is 0.998, and without navier-stokes the programs' is 1.015. Some workloads
 whose OSR versions are never entered still moved, steadily over the three rounds: collatz 0.83, numstr 0.91, closures 1.14,
-arrays 1.04. They execute the same code as before, laid out differently in a larger binary. Code placement is the
-likely cause, as for the moves CTK-JS-018 saw, but it was not established here. splay (1.06) and react-ssr (1.03) are
+arrays 1.04. That they are never entered is the census's evidence (sources/03-bailout-census-osr.txt: their only
+bailouts are at the top level or at a `string_add` after the loop). Whether the code they do execute is the same
+instruction for instruction was not checked, so code placement in the larger binary is a guess, not a finding. splay (1.06) and react-ssr (1.03) are
 within runs the harness marks noisy.
 
 ### 8.5 Verification

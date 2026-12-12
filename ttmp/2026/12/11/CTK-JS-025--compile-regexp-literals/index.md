@@ -7,7 +7,13 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/regexp-literals.ts
+      Note: Generated literal matchers
+    - Path: repo://ttmp/2026/12/11/CTK-JS-025--compile-regexp-literals/design-doc/01-compiling-regexp-literals-to-mid.md
+      Note: Design and native instruction shares
+    - Path: repo://ttmp/2026/12/11/CTK-JS-025--compile-regexp-literals/sources/shares.txt
+      Note: Three sequential native profiles summarized
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-11T22:40:08.704048225-05:00
@@ -19,7 +25,7 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+[Design and results](design-doc/01-compiling-regexp-literals-to-mid.md) cover the literal compiler, the 37.87% instruction reduction on semver and the remaining interpreter cost on picomatch. The remote gate and timings remain blocked.
 
 ## Key Links
 

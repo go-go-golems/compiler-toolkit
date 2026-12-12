@@ -17,11 +17,17 @@ WhenToUse: ""
 
 # Compiling regexp literals to mid
 
+## Decision
+
+Keep the slice for qualification. The profiled native semver-many build executed 37.87% fewer instructions with it. Keeping only the existing runtime would be simpler but would retain 776,252 unnecessary matcher stack allocations in this pass. For picomatch, work on stack setup in the existing interpreter first. Both remote submissions were blocked before receiving IDs.
+
+The starting measurements on uu were 10.591 s against Node’s 0.499 s for picomatch-many (21.22×), and 9.393 s against 0.733 s for semver-many (12.81×). These are the ours-pgo and node rows of CTK-JS-018 sources/integration/timing/js018i-after-p.csv. The following counts explain work on the local x64 machine. They do not measure elapsed speedup.
+
 ## From a literal to a match
 
-The input is a whole apps/js program translated from the pinned Node listing. In apps/js/src/translate.ts, CreateRegExpLiteral becomes an ign regexp carrying pattern and flags. In whole.ts the TJS call JSCreateRegExpLiteral passes two strings. The program already compiles the matcher itself to mid via rtq/lower.ts, but every evaluation still parses the expression. In runtime/regexp-object.rtq it allocates a fresh JSRegExp with zero lastIndex and escaped source. In regexp.rtq, RegExpCompile scans captures, emits relative jumps and copies the words to a FixedArray. RegExpExecRaw flattens the subject and reserves registers plus a stack for 64 frames. RegExpMatchAt interprets opcodes, saves alternatives and restores registers on failure. Exhaustion retries with doubled space up to the existing limit. Failure otherwise advances the candidate position unless sticky or anchored.
+The input is a whole apps/js program translated from the pinned Node listing. In apps/js/src/translate.ts:266, CreateRegExpLiteral becomes an ign regexp carrying pattern and flags. In whole.ts:982 the TJS call JSCreateRegExpLiteral passes two strings. The program already compiles the matcher itself to mid via rtq/lower.ts, but every evaluation still parses the expression. In runtime/regexp-object.rtq:116 it allocates a fresh JSRegExp with zero lastIndex and escaped source. In regexp.rtq:1137, RegExpCompile scans captures, emits relative jumps and copies the words to a FixedArray. RegExpExecRaw flattens the subject and reserves registers plus a stack for 64 frames. RegExpMatchAt interprets opcodes, saves alternatives and restores registers on failure. Exhaustion retries with doubled space up to the existing limit. Failure otherwise advances the candidate position unless sticky or anchored.
 
-RegExpBuiltinExec produces strings and index from half-open register pairs. Test uses the exec protocol. In regexp-methods.rtq match, replace and split can read properties and call user exec. Replacing a call to test at its use site would need guards for all of that behavior.
+RegExpBuiltinExec (regexp-object.rtq:175) produces strings and index from half-open register pairs. Test uses the exec protocol. In regexp-methods.rtq match, replace and split can read properties and call user exec. Replacing a call to test at its use site would need guards for all of that behavior.
 
 ### Irregexp
 
@@ -33,8 +39,8 @@ scripts/02-count.cjs wraps the original Node exec for one driver iteration at th
 
 |Source in the manifest packages|Observed operations|Decision|
 |---|---|---|
-|semver 6.3.1 semver.js range normalization|The literal /\s+/ is split with a sticky copy 679,380 times.|Compile a greedy whitespace run and accept y.|
-|semver.js numeric and prerelease checks|/^[0-9]+$/ runs 96,654 times.|Compile both anchors and ranges.|
+|semver 6.3.1 semver.js:814,960,1006,1014,1105,1145,1204|The literal /\s+/ is split with a sticky copy 679,380 times.|Compile a greedy whitespace run and accept y.|
+|semver.js:399,648|/^[0-9]+$/ runs 96,654 times.|Compile both anchors and ranges.|
 |semver.js safeRe construction around lines 204–289|The remaining 165,461 calls include bounded repeats, alternation, optional groups, global replacement and captures.|Keep the word interpreter for generated version grammars.|
 |picomatch 4.0.4 lib/parse.js:1110 and lib/constants.js:98–102|55 tests use an anchored escaped parenthesis followed by a negated class, 39 use an anchored negated punctuation run and three use a punctuation class.|Support an escaped punctuation prefix, negation and escaped class members.|
 |Other picomatch literals|20 use a grouped alternative, 14 use lazy dot with two captures, one repeats a closing parenthesis.|Delegate alternatives and lazy captures.|
@@ -42,9 +48,9 @@ scripts/02-count.cjs wraps the original Node exec for one driver iteration at th
 
 ## Lowering and semantics
 
-Recognize one consuming atom (a class, whitespace, digit or escaped punctuation), optionally greedy +, an optional escaped prefix and optional outer anchors. A capture enclosing the consuming expression needs just a copy of the whole span. Accept only empty, g, y or gy combinations. This covers the two dominant semver literals without implementing a general parser. For each distinct supported source emit checked rtq builtins in the program's runtime, using the existing lowering to mid. A handwritten mid loop would duplicate the runtime's string and allocation operations. Keep the cached runtime unchanged for programs with no candidates.
+In apps/js/src/regexp-literals.ts:12–55, the compiler recognizes one atom with optional greedy + and outer anchors. Atoms are `\s`, `\d`, an escaped member of `().*+?`, or a nonempty printable ASCII class with optional negation, punctuation escapes and ranges. The class predicate falls back above 95 tests, the size of the printable alphabet, to bound expression depth. Only a class can have the optional escaped opening parenthesis prefix. A capture enclosing the consuming expression needs just a copy of the whole span. Accept only empty, g, y or gy combinations. This covers the two dominant semver literals without implementing a general parser. For each distinct supported source emit checked rtq builtins in the program's runtime, using the existing lowering to mid. A handwritten mid loop would duplicate the runtime's string and allocation operations. Keep the cached runtime unchanged for programs with no candidates.
 
-At construction, compare source and parsed flags, including when the ordinary constructor receives the source again through split. Store a negative first program word identifying the matcher. All existing opcodes are nonnegative. This avoids changing object layout or comparing strings per character. A constructor with identical source and compatible flags can share the same code. Otherwise use the original compiler. At raw execution dispatch on that word, leaving the interpreter intact for every ordinary program.
+whole.ts:1142 calls literalRuntime (regexp-literals.ts:92–126), which renames the two original declarations in a fresh runtime syntax tree and checks both the wrappers and the generated matchers. At construction, compare source and parsed flags, including when the ordinary constructor receives the source again through split. Store a negative first program word identifying the matcher. All existing opcodes are nonnegative. This avoids changing object layout or comparing strings per character. A constructor with identical source and compatible flags can share the same code. Otherwise use the original compiler. At raw execution dispatch on that word, leaving the interpreter intact for every ordinary program.
 
     for candidate from start through the subject in UTF-16 units
         require the start assertion when present
@@ -58,7 +64,7 @@ The leftmost candidate wins. Shortening a greedy run cannot enable an end assert
 
 ## Gate
 
-The initial plan below measures the pristine branch (ticket files are inert). Replan after code to identify reached suites. Compare observable captures, index and lastIndex to Node locally in one file. Submit one x64 native checkpoint restricted to reached suites and one uu programs timing with a baseline using the original runtime and the same profile. Measure compile and raw match time separately from uninstrumented comparisons. No shared lowering changes or C suites are needed.
+The initial plan below measures the pristine branch. The post-change plan in sources/plan.txt reached eight x64 suites. No shared lowering changed. The follow-up request narrowed timing to the two drivers and made both submissions conditional on the instruction counts.
 
 ```text
 
@@ -71,8 +77,66 @@ plan checkpoint on tree a514e0fbbf5a against origin/main: everything in test, th
   request 1: checkpoint worktree: 0 demands, 0 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
 ```
 
+The focused command `node --conditions=ctk-source --test apps/js/test/regexp-literals.test.ts` passed once with no skips (sources/local.txt). The table in apps/js/test/regexp-literals.js:2–29 compares the start and computed end of the match, capture values and lastIndex with the pinned Node capture. It exercises both generated and fallback paths, including a sticky failure, a surrogate pair before a match, and the sticky copy used by split. It verifies Wasm output and checks that mid contains a generated matcher.
+
+## Native instruction counts
+
+The baseline uses origin/main at 08bafb2. The change is d265003. Scripts 04 and 05 ran each build and count sequentially. The pinned packages and drivers are those of tools/bench-js/js.ts:107–108. Each measured pass runs all 40 ranges and 200 versions or all 24 globs and 2,000 paths once. One pass exercises the full driver and includes startup, unlike the repeated timed workload. Training uses the separate small K and seed from the same table. Both semver builds read the same saved profile. Each native checksum equalled the pinned Node result. The outputs below are Callgrind Ir, including the WASI host.
+
+|Cost as a share of all instructions|Semver before|Semver after|Picomatch before|
+|---|---:|---:|---:|
+|Total instructions|25,919,752,120|16,104,506,878|1,747,146,824|
+|Raw matching|77.531%|73.349%|86.774%|
+|Pattern compilation|5.870%|0.325%|0.056%|
+|RegExp split excluding the engine|5.669%|9.036%|0%|
+|RegExp replace excluding the engine|3.440%|5.308%|0%|
+|Of the total, stack allocation and fill within matching|68.492%|60.792%|63.893%|
+|Of the total, RegExpMatchAt within matching|8.371%|11.371%|22.548%|
+
+scripts/06-shares.py sums inclusive incoming edges into RegExpExecRaw and RegExpCompile. For the two Symbol methods (regexp-methods.rtq:238,355), it subtracts the engine edges with that method on the stack. The 12 caller levels cover the observed five edges from raw execution to the method, plus JS dispatch and the outer String method. The last two rows overlap raw matching. Stack cost counts the direct calls from the word engine to AllocateWords, including any collection inside that call. The separate String wrappers also handle plain strings. Including all descendants, String split and replace took 37.63% and 32.68% before, 10.21% and 54.65% after. Neither ran in picomatch. See sources/shares.txt for integer counts.
+
+Semver saved 9,815,245,242 instructions. Stack setup fell from 17.753 to 9.790 billion, accounting for 81.1% of the saving. The two generated matchers ran 96,872 and 679,380 times. Together they account exactly for the fall from 941,837 to 165,585 calls to allocate the matcher stack. The native counts include package initialization, which the earlier Node probe excludes. The remaining word path alone consumes 72.695% of the new total. The larger percentage for split machinery reflects the smaller denominator. Its own cost fell slightly from 1.469 to 1.455 billion.
+
+### Reproduction
+
+Run from the root in a fresh ticket work directory. Script 01 retrieves the two pinned tarballs. Check their printed digests against apps/js/ladder/manifest.json. Script 02 produced the source census. The raw profiles and binaries stay in ignored scripts/work.
+
+```sh
+D=ttmp/2026/12/11/CTK-JS-025--compile-regexp-literals
+bash "$D/scripts/01-sources.sh"
+~/.cache/ctk-js/node-v22.23.5-linux-x64/bin/node "$D/scripts/02-count.cjs"
+mkdir -p "$D/scripts/work"
+git archive 08bafb2 apps/js/src apps/js/runtime apps/js/package.json | tar -xC "$D/scripts/work"
+TMPDIR=$PWD/$D/scripts/work node --stack-size=4000 --max-old-space-size=8192 --conditions=ctk-source $D/scripts/04-build.mts semver before
+bash $D/scripts/05-count.sh semver before
+TMPDIR=$PWD/$D/scripts/work node --stack-size=4000 --max-old-space-size=8192 --conditions=ctk-source $D/scripts/04-build.mts semver after
+bash $D/scripts/05-count.sh semver after
+TMPDIR=$PWD/$D/scripts/work node --stack-size=4000 --max-old-space-size=8192 --conditions=ctk-source $D/scripts/04-build.mts picomatch before
+bash $D/scripts/05-count.sh picomatch before
+python3 $D/scripts/06-shares.py semver.before semver.after picomatch.before
+```
+
+## Next step for picomatch
+
+**Reduce stack setup first.** The allocator at regexp.rtq:46 fills every word of a fresh array sized for 64 frames (lines 1435–1437). RegExpMatchAt initializes its registers again and starts with no saved frames (1205–1218). A smaller initial stack could use the existing grow-and-retry path. Check whether the allocator already provides GC-safe zeroed slots before considering omitting the fill. The 63.89% includes allocation and collection, so it is an upper bound on this opportunity. The open question is how often smaller capacity would force a retry.
+
+**Cache by source and flags.** A cache could reuse immutable programs across newly allocated regexp objects. Even eliminating all compilation would save just 976,506 instructions out of 1.747 billion in this pass. The 24 glob programs already serve 2,000 paths each.
+
+**Optimize opcode execution.** The loop in RegExpMatchAt accounts for 22.55%. Improving common class checks and backtracking could benefit constructed patterns, but the larger setup cost would remain. Reassess the loop after changing stack setup.
+
+**Compile constructed patterns at runtime.** The generated globs get enough reuse to consider this eventually. It requires installation of code and support for lookahead, choices and lazy repetition. The cheaper stack change reaches these same patterns without adding an execution tier.
+
+## Remote qualification
+
+The semver reduction justified both requests. The following commands each failed before submission with `gate: no forwarded socket from manuel@uu.local after 15 s:`. See sources/checkpoint.txt and sources/timing.txt. No verdict or new uu timing is available.
+
+```sh
+npm run gate -- checkpoint --base origin/main --suites test/apps/js,test/tools/bench-js,typecheck/apps/js,typecheck/tools/bench-js,ladder/js,bench-js,stress/js-gc,bench-js-programs --arch x64
+OUT=$PWD/$D/sources/timing tools/bench/uu.sh js025-regexp bench-js --workloads semver-many,picomatch-many --builds node,ours-pgo --rounds 3
+```
+
 ## Later
 
-- Profile-guided specialization of constructed globs needs actual runtime pattern values and guards.
-- General choice and capture restoration require a backtracking representation beyond this deterministic grammar.
-- Unicode and indices flags need runtime support before optimizing their execution.
+- Complete the narrowed checkpoint and timing once uu is reachable to establish correctness and wall time.
+- Investigate interpreter stack setup for constructed expressions, keeping GC safety and retry cost visible.
+- Leave richer backtracking, Unicode and indices support to their own runtime work.

@@ -5,7 +5,7 @@
 // The file is included into quickjs.c's translation unit (quickjs/quickjs-qjs.c with CTK_QJS_PROGRAM), because
 // js_call_bytecode is static there.
 //
-// Only functions in the subset get a stub (phase B: design-doc/01 §11.2 step 3): a normal function (no generator or
+// Only functions in the subset get a stub (design-doc/01 §11.2 step 3): a normal function (no generator or
 // async), no local captured by a closure, and only the opcodes below. Every other function is interpreted, and
 // `supported` says why.
 
@@ -13,8 +13,9 @@ import { codeOf, decode } from './bytecode.ts';
 import type { DumpedFunction, OpInfo } from './bytecode.ts';
 
 /**
- * Phase B's opcodes: constants, locals and arguments, stack shuffles, integer-friendly arithmetic and comparisons,
- * branches, returns, calls (through JS_CallInternal), and global variables and properties read through the runtime.
+ * The opcodes a stubbed function may have: constants, locals and arguments, stack shuffles, arithmetic and comparisons,
+ * branches, returns, calls (through JS_CallInternal), and variables, properties and objects through the runtime. Not in
+ * it: exception handlers, iteration, generators, classes, `arguments`, rest and spread.
  * None of them creates a closure over the frame, an arguments object, a catch marker or a generator state, so a stubbed
  * function's frame record never needs a pointer into its private block (the patch's image path stores NULL there).
  */
@@ -38,7 +39,17 @@ export const SUBSET: ReadonlySet<string> = new Set([
   'goto', 'goto8', 'goto16', 'if_true', 'if_false', 'if_true8', 'if_false8', 'return', 'return_undef',
   // calls, globals and properties: runtime calls with the stack below them written to memory around the call
   'call', 'call0', 'call1', 'call2', 'call3', 'call_method', 'get_var', 'get_var_undef', 'get_field', 'get_field2',
-  'get_length',
+  'get_length', 'tail_call', 'tail_call_method', 'call_constructor', 'put_var', 'put_var_init', 'put_field',
+  'get_array_el', 'get_array_el2', 'put_array_el', 'throw',
+  // the variables of the enclosing functions, and closures over them (a function whose own locals are captured has
+  // var_ref_count > 0 and no stub)
+  'get_var_ref', 'put_var_ref', 'set_var_ref', 'get_var_ref0', 'get_var_ref1', 'get_var_ref2', 'get_var_ref3',
+  'put_var_ref0', 'put_var_ref1', 'put_var_ref2', 'put_var_ref3', 'set_var_ref0', 'set_var_ref1', 'set_var_ref2',
+  'set_var_ref3', 'get_var_ref_check', 'put_var_ref_check', 'put_var_ref_check_init', 'fclosure', 'fclosure8',
+  // operations that are one runtime call
+  'push_this', 'object', 'array_from', 'define_field', 'typeof', 'typeof_is_function', 'typeof_is_undefined',
+  'is_undefined', 'is_null', 'is_undefined_or_null', 'instanceof', 'in', 'delete', 'pow', 'insert2', 'insert3', 'insert4',
+  'perm3', 'perm4', 'perm5',
 ]);
 
 /** why a function gets no stub, or null when it gets one */

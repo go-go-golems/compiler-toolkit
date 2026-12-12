@@ -153,3 +153,12 @@ Compare the direct AllocateWords costs to the RegExpMatchAt costs inside raw exe
 ### Recording the result
 
 As in Step 2, `git add "$D"` hit the read-only linked index.lock. With metadata permission, staging and `git diff --cached --check` passed. `git commit -m "CTK-JS-025: Measure native regexp costs and document the blocked gate" -m 'Co-Authored-By: Codex (gpt-6.3-astra) <noreply@openai.com>'` stalled in ssh-keygen. I terminated that child, yielding `error: ssh-keygen died of signal 15` and `fatal: failed to write commit object`. I used --no-gpg-sign for this evidence commit alone.
+
+## Review by the coordinator: the stack change replaces the literal compiler
+
+The coordinator (Claude) reviewed the slice. The report attributes 81.1% of its saving to skipping matcher stack setup, so I measured the setup itself: 4 frames instead of 64 on the archived baseline (`batch bash scripts/07-small-stack.sh`). Semver 25.92 to 10.37 billion instructions, picomatch 1.747 to 0.805 billion, both outputs equal to Node's. With the slice on top, semver is 8.13 billion.
+
+I kept the stack change, removed the slice (regexp-literals.ts, its test and the whole.ts hook) and cancelled its checkpoint r4527, which was testing code that no longer ships. The earlier gate failures were not a fault of this ticket: the coordinator's own cgroup test had frozen the laptop's ssh-agent, which also explains the hanging ssh-keygen. SSH and signing work again.
+
+Local check: `batch node --conditions=ctk-source --test apps/js/test/regexp.test.ts`, which compares with Node and includes cases that force the stack to grow.
+

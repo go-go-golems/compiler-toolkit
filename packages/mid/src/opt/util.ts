@@ -174,11 +174,11 @@ export function removeRedundantParams(fn: AnyFn): number {
       }
       // two parameters every edge gives the same value (or each itself) are one value: by induction over the edges
       // taken, they are equal on every entry (CTK-045: the specializer's copy of a local in a stack slot)
-      if (ps.length < 2 || ps.length > 256 || !edges.length) continue;
+      const qs = B.params as V[];
+      if (qs.length < 2 || qs.length > 256 || !edges.length) continue;
       const seen = new Map<string, number>();
-      for (let j = 0; j < ps.length; j++) {
-        const p = ps[j]!;
-        if (p.erased) continue;
+      for (let j = 0; j < qs.length; j++) {
+        const p = qs[j]!;
         const key = edges.map(([t, k]) => {
           const a = edgesOf(t)[k]!.args[j]!;
           return a === p ? 'self' : String(a.id);
@@ -188,7 +188,7 @@ export function removeRedundantParams(fn: AnyFn): number {
           seen.set(key, j);
           continue;
         }
-        removeParam(B, j, ps[i]!, edges);
+        removeParam(B, j, qs[i]!, edges);
         removed++;
         again = true;
         break;

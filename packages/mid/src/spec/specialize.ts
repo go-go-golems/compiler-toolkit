@@ -52,7 +52,7 @@ export interface SpecializeOptions {
 export type Abs =
   | { k: 'const'; t: string; c: unknown; re?: V }
   | { k: 'ptr'; r: number; off: number }
-  | { k: 'dyn'; t: string; x: object }
+  | { k: 'dyn'; t: string; x: object; nz?: true }
   | { k: 'frame' };
 
 /** a slot of a state that is a block parameter of its node's block when dynamic */
@@ -72,6 +72,10 @@ export interface SpecNode {
   /** phase 2: the emitted block, its slots in parameter order and their parameters */
   emitted?: B;
   slots?: Slot[];
+  /** phase 2: its entry state with the emitted code's values (parameters, or its one predecessor's values) */
+  entry?: State;
+  /** phase 2: for each parameter, every slot that holds its value (the first is `slots`' entry) */
+  alias?: Slot[][];
   params?: V[];
 }
 
@@ -90,6 +94,10 @@ export interface Specialization {
   refines: V[];
   /** emitted block → the node it belongs to (an edge block: the node it leaves) */
   owner: Map<B, SpecNode>;
+  /** the private regions by id: their size, and the frame slot each one is (none: memory `spec.private` declared) */
+  regions: { size: number; slot?: V }[];
+  /** the slots of a node's block's state in order (its live-in values, then its parameters) */
+  order: (block: B) => V[];
 }
 
 export interface SpecializeReport {
@@ -137,16 +145,24 @@ function absKey(a: Abs | undefined): string {
     case 'ptr':
       return `p${a.r}+${a.off}`;
     case 'dyn':
-      return `d${a.t}`;
+      return `d${a.t}${a.nz ? '!' : ''}`;
     case 'frame':
       return 'f';
   }
 }
 /** a state's shape: its constants, pointers and dynamic positions (not which dynamic values) */
 function shapeOf(s: State, order: V[]): string {
-  const parts = order.map(v => absKey(s.env.get(v)));
+  // dynamic slots are numbered by their value: two slots holding one value are part of the shape (a local and its copy
+  // on the operand stack), so a branch that proves something about one of them proves it about the other
+  const ids = new Map<object, number>();
+  const key = (a: Abs | undefined) => {
+    if (a?.k !== 'dyn') return absKey(a);
+    if (!ids.has(a.x)) ids.set(a.x, ids.size);
+    return `${absKey(a)}#${ids.get(a.x)}`;
+  };
+  const parts = order.map(v => key(s.env.get(v)));
   for (const r of [...s.mem.keys()].sort((a, b) => a - b))
-    for (const e of s.mem.get(r)!) parts.push(`${r}@${e.off}/${e.w}=${e.bytes ? hex(e.bytes) : absKey(e.val)}`);
+    for (const e of s.mem.get(r)!) parts.push(`${r}@${e.off}/${e.w}=${e.bytes ? hex(e.bytes) : key(e.val)}`);
   parts.push(s.consts.map(([a, b]) => `${a}-${b}`).join(','));
   return parts.join('|');
 }
@@ -425,19 +441,24 @@ class Spec {
 
   /** a state with a fresh token for each dynamic slot: what a node's block starts with */
   fresh(s: State, order: V[]): State {
+    // one new token per old one: slots that held one value still do
+    const map = new Map<object, object>();
+    const tok = (x: object) => map.get(x) ?? (map.set(x, {}), map.get(x)!);
     const env = new Map<V, Abs>();
     for (const v of order) {
       const a = s.env.get(v);
       if (!a) continue;
-      env.set(v, a.k === 'dyn' ? { k: 'dyn', t: a.t, x: {} } : a);
+      env.set(v, a.k === 'dyn' ? { ...a, x: tok(a.x) } : a);
     }
     const mem = new Map<number, Entry[]>();
-    for (const [r, es] of s.mem) mem.set(r, es.map(e => (e.val?.k === 'dyn' ? { ...e, val: { k: 'dyn', t: e.val.t, x: {} } } : { ...e })));
+    for (const [r, es] of s.mem) mem.set(r, es.map(e => (e.val?.k === 'dyn' ? { ...e, val: { ...e.val, x: tok(e.val.x) } } : { ...e })));
     return { env, mem, consts: s.consts.slice() };
   }
 
   /** the join of two states of one block */
   join(a: State, b: State, order: V[]): State {
+    // slots that hold one value on both sides hold one value in the join
+    this.pairs = new Map();
     const env = new Map<V, Abs>();
     for (const v of order) {
       const x = a.env.get(v),
@@ -476,8 +497,13 @@ class Spec {
     }
     if (x.k === 'frame' && y.k === 'frame') return x;
     if (x.k === 'frame' || y.k === 'frame') return refuse(`${what}: a frame joins another value`);
-    return { k: 'dyn', t: x.k === 'dyn' ? x.t : y.k === 'dyn' ? y.t : t(), x: {} };
+    const pk = `${pairKey(x)}/${pairKey(y)}`;
+    let tok = this.pairs.get(pk);
+    if (!tok) this.pairs.set(pk, (tok = {}));
+    const nz = x.k === 'dyn' && y.k === 'dyn' && x.nz && y.nz;
+    return nz ? { k: 'dyn', t: x.t, x: tok, nz } : { k: 'dyn', t: x.k === 'dyn' ? x.t : y.k === 'dyn' ? y.t : t(), x: tok };
   }
+  declare pairs: Map<string, object>;
 
   // ---------------------------------------------------------------- phase 1
 
@@ -607,6 +633,13 @@ class Spec {
     // everything else: computed when its operands are constants and it is pure, else emitted
     for (const a of args) if (a.k === 'ptr' || a.k === 'frame') return refuse(`the address of a private region reaches ${k} (${v.ref})`);
     if (k === 'select' && args[2].k === 'const') return (args[2].c as number) !== 0 ? args[0] : args[1];
+    // a value known not to be zero, tested against zero
+    if (/^i(32|64)\.(eqz|eq|ne)$/.test(k)) {
+      const [a, b] = args;
+      const zero = (x: Abs | undefined) => x?.k === 'const' && (x.c === 0 || x.c === 0n);
+      const nz = (x: Abs | undefined) => x?.k === 'dyn' && !!x.nz;
+      if (k.endsWith('eqz') ? nz(a) : (nz(a) && zero(b)) || (zero(a) && nz(b))) return { k: 'const', t: 'i32', c: k.endsWith('ne') ? 1 : 0 };
+    }
     if ((v.pure || v.spec.effect === 'trap') && v.op.spec.eval && v.hasResult && args.every(a => a.k === 'const')) {
       let r: unknown;
       try {
@@ -727,6 +760,12 @@ class Spec {
     s.mem.set(d.r, es);
   }
 
+  /** mark a dynamic value known not to be zero everywhere in a state (the edge on which a test of it was not zero) */
+  nonZero(s: State, x: object): void {
+    for (const [v, a] of s.env) if (a.k === 'dyn' && a.x === x) s.env.set(v, { ...a, nz: true });
+    for (const es of s.mem.values()) for (const en of es) if (en.val?.k === 'dyn' && en.val.x === x) en.val = { ...en.val, nz: true };
+  }
+
   /** replace a dynamic value (a token, or an emitted value) by another abstract value everywhere in a state */
   substitute(s: State, x: object, by: Abs): void {
     for (const [v, a] of s.env) if (a.k === 'dyn' && a.x === x) s.env.set(v, by);
@@ -764,9 +803,13 @@ class Spec {
       case 'br': {
         const c = own[0];
         if (c.k === 'const') return [along((c.c as number) !== 0 ? 0 : 1)];
+        if (c.k === 'dyn' && c.nz) return [along(0)];
         if (c.k !== 'dyn') return refuse('a branch on an address');
         const cond = t.own[0] as V;
         const ss = [cloneState(s), cloneState(s)];
+        // the edge taken when the condition is zero knows it is
+        this.substitute(ss[1]!, c.x, { k: 'const', t: 'i32', c: 0 });
+        this.nonZero(ss[0]!, c.x);
         this.refineEq(cond, s, get, ss);
         const out = [along(0, ss[0]), along(1, ss[1])];
         if (e.b) this.refineOrder(c.x as V, out);
@@ -801,14 +844,20 @@ class Spec {
     const at = (v: V) => s.env.get(v);
     if (k === 'i32.eqz' || k === 'i64.eqz') {
       const x = at(cond.args[0] as V);
-      if (x?.k === 'dyn') this.substitute(ss[0]!, x.x, { k: 'const', t: x.t, c: k === 'i64.eqz' ? 0n : 0 });
+      if (x?.k === 'dyn') {
+        this.substitute(ss[0]!, x.x, { k: 'const', t: x.t, c: k === 'i64.eqz' ? 0n : 0 });
+        this.nonZero(ss[1]!, x.x);
+      }
       return;
     }
     if (k === 'i32.eq' || k === 'i32.ne' || k === 'i64.eq' || k === 'i64.ne') {
       const a = at(cond.args[0] as V),
         b = at(cond.args[1] as V);
       const [x, c] = a?.k === 'dyn' && b?.k === 'const' ? [a, b] : b?.k === 'dyn' && a?.k === 'const' ? [b, a] : [null, null];
-      if (x && c && x.k === 'dyn') this.substitute(ss[k.endsWith('eq') ? 0 : 1]!, x.x, c);
+      if (x && c && x.k === 'dyn') {
+        this.substitute(ss[k.endsWith('eq') ? 0 : 1]!, x.x, c);
+        if (c.k === 'const' && (c.c === 0 || c.c === 0n)) this.nonZero(ss[k.endsWith('eq') ? 1 : 0]!, x.x);
+      }
     }
     void get;
   }
@@ -854,6 +903,14 @@ class Spec {
   }
 }
 
+const objIds = new WeakMap<object, number>();
+let nextObj = 0;
+const pairKey = (a: Abs): string => {
+  if (a.k !== 'dyn') return absKey(a);
+  if (!objIds.has(a.x)) objIds.set(a.x, nextObj++);
+  return `d${objIds.get(a.x)}`;
+};
+
 /** the attributes of v that are set */
 function attrsOfV(v: V): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -878,27 +935,47 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     for (const m of sp.out.get(n) ?? []) work.push(m);
   }
   reached.sort((a, b) => a.id - b.id);
+  // a node one edge enters takes that edge's values directly, without parameters (its one predecessor dominates it);
+  // so the nodes are filled in reverse postorder
+  const incoming = new Map<SpecNode, number>();
+  for (const n of reached) for (const m of sp.out.get(n)!) incoming.set(m, (incoming.get(m) ?? 0) + 1);
+  const direct = (n: SpecNode) => n !== entry && incoming.get(n) === 1;
+  const post: SpecNode[] = [];
+  const visited = new Set<SpecNode>();
+  const dfs = (n: SpecNode) => {
+    visited.add(n);
+    for (const m of sp.out.get(n)!) if (!visited.has(m)) dfs(m);
+    post.push(n);
+  };
+  dfs(entry);
+  const rpo = post.reverse();
+  const inState = new Map<SpecNode, State>();
   // blocks and parameters
   let last = B0;
   for (const n of reached) {
     n.emitted = fn.addBlock(`${sp.callee.name}.${n.block.name}.k${n.key === undefined ? '_' : String(n.key)}.n${n.id}`, { after: last });
     last = n.emitted;
+    // one parameter per dynamic value of the state; the slots that hold it share it
     const slots: Slot[] = [];
     const types: MidType[] = [];
-    for (const v of sp.order(n.block)) {
-      const a = n.state.env.get(v);
-      if (a?.k === 'dyn') {
-        slots.push({ env: v });
-        types.push(a.t as MidType);
+    const groups = new Map<object, Slot[]>();
+    const add = (x: object, sl: Slot, t: string) => {
+      const g = groups.get(x);
+      if (g) return void g.push(sl);
+      groups.set(x, [sl]);
+      slots.push(sl);
+      types.push(t as MidType);
+    };
+    if (!direct(n)) {
+      for (const v of sp.order(n.block)) {
+        const a = n.state.env.get(v);
+        if (a?.k === 'dyn') add(a.x, { env: v }, a.t);
       }
+      for (const r of [...n.state.mem.keys()].sort((a, b) => a - b))
+        for (const en of n.state.mem.get(r)!) if (en.val?.k === 'dyn') add(en.val.x, { r, off: en.off, w: en.w }, en.t!);
     }
-    for (const r of [...n.state.mem.keys()].sort((a, b) => a - b))
-      for (const en of n.state.mem.get(r)!)
-        if (en.val?.k === 'dyn') {
-          slots.push({ r, off: en.off, w: en.w });
-          types.push(en.t as MidType);
-        }
     n.slots = slots;
+    n.alias = [...groups.values()];
     n.params = typedParams(fn.builder(n.emitted) as unknown as AnyBuilder, n.emitted, types);
   }
   const results: MidType[] = (sp.callee.meta.results as MidType[]) ?? [];
@@ -907,8 +984,12 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
   const owner = new Map<B, SpecNode>();
   const refines: V[] = [];
   // the slot values of a state for a target node's parameters
-  const argsFor = (t: SpecNode, s: State, b: AnyBuilder): V[] =>
-    t.slots!.map(sl => {
+  const argsFor = (t: SpecNode, s: State, b: AnyBuilder): V[] => {
+    if (direct(t)) {
+      inState.set(t, cloneState(s));
+      return [];
+    }
+    return t.slots!.map(sl => {
       if ('env' in sl) return sp.mat(s.env.get(sl.env)!, b, sl.env.type as string);
       const en = (s.mem.get(sl.r) ?? []).find(x => x.off === sl.off && x.w === sl.w);
       if (!en) return refuse(`internal: region ${sl.r} at ${sl.off} missing on an edge into node ${t.id}`);
@@ -918,20 +999,24 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
       }
       return sp.mat(en.val!, b);
     });
-  for (const n of reached) {
-    owner.set(n.emitted!, n);
-    // the node's state with its parameters for its dynamic slots
-    const s = cloneState(n.state);
-    n.slots!.forEach((sl, i) => {
+  };
+  for (const n of reached) owner.set(n.emitted!, n);
+  for (const n of rpo) {
+    // the node's state: its one edge's, or its own with its parameters for its dynamic slots
+    if (direct(n) && !inState.has(n)) return refuse(`internal: node ${n.id} is filled before its one predecessor`);
+    const s = direct(n) ? inState.get(n)! : cloneState(n.state);
+    n.alias!.forEach((group, i) => {
       const p = n.params![i]!;
-      if ('env' in sl) {
-        const a = s.env.get(sl.env) as { t: string };
-        s.env.set(sl.env, { k: 'dyn', t: a.t, x: p });
-      } else {
-        const en = s.mem.get(sl.r)!.find(x => x.off === sl.off && x.w === sl.w)!;
-        en.val = { k: 'dyn', t: en.t!, x: p };
-      }
+      for (const sl of group)
+        if ('env' in sl) {
+          const a = s.env.get(sl.env) as Abs & { k: 'dyn' };
+          s.env.set(sl.env, { ...a, x: p });
+        } else {
+          const en = s.mem.get(sl.r)!.find(x => x.off === sl.off && x.w === sl.w)!;
+          en.val = { ...(en.val as Abs & { k: 'dyn' }), x: p };
+        }
     });
+    n.entry = cloneState(s);
     const b = fn.builder(n.emitted!) as unknown as AnyBuilder;
     const exits = sp.evalNode(n, s, { b });
     const targets = sp.out.get(n)!;
@@ -994,6 +1079,8 @@ function emitInto(sp: Spec, entry: SpecNode, call: V, entryArgs: Abs[]): Special
     after,
     refines,
     owner,
+    regions: [...sp.regionSize].sort((a, b) => a[0] - b[0]).map(([r, size]) => ({ size, slot: [...sp.regionOf].find(([, x]) => x === r)?.[0] })),
+    order: b => sp.order(b),
   };
 }
 
@@ -1051,11 +1138,11 @@ function specializeCall(call: V, callee: F, args: Abs[], image: Image, opts: Spe
   const entryState = (): State => ({ env: new Map((callee.params as V[]).map((p, i) => [p, args[i]!])), mem: new Map(), consts: [] });
   const maxCopies = opts.maxCopies ?? 20000;
   // a first run without splitting finds the key values two or more others reach: the leaders (§3.4)
-  const probe = new Spec(callee, image, opts.split ?? 4, maxCopies, null);
+  const probe = new Spec(callee, image, opts.split ?? 8, maxCopies, null);
   probe.explore(entryState());
   const leaders = new Set<unknown>();
   for (const [k, preds] of probe.keyPreds) if (preds.size >= 2) leaders.add(k);
-  const sp = new Spec(callee, image, opts.split ?? 4, maxCopies, leaders);
+  const sp = new Spec(callee, image, opts.split ?? 8, maxCopies, leaders);
   const entry = sp.explore(entryState());
   // phase 2 on the caller: the dynamic arguments are the caller's own values
   const before = (call.fn as F).blocks.length;

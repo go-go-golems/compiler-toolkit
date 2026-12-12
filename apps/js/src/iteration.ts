@@ -14,6 +14,7 @@ const Iteration = tk.ir('property-iteration').use(tk.frag.cfg)
   .op('lookup_call', { args: 1, effect: 'call' })
   .op('invoke', { args: 4, effect: 'call' })
   .op('check_own', { args: 5, effect: 'call' })
+  .op('stable_own', { args: 6, effect: 'call' })
   .op('read', { args: 2, effect: 'call' })
   .op('indexed', { args: 3, effect: 'call' });
 
@@ -29,6 +30,13 @@ const ownership = tk.pass('iteration-ownership').rules(
   tk.rules('iteration', Iteration).rule('builtin-call-candidate')
     .match('invoke(g@lookup_call(f), f, r, k@next(r, i, s))')
     .to(({ g, f, r, k, i }, b) => b.check_own(g, f, r, k, i)),
+);
+// Only a next key tied to our validated producer can use map identity in
+// place of the full descriptor search. External lists retain the checked hint.
+const stable = tk.pass('iteration-layout').rules(
+  tk.rules('iteration', Iteration).rule('snapshot-map')
+    .match('check_own(g, f, r, k@next(r, i, s@own_keys(base)), i)')
+    .to(({ g, f, r, k, i, s }, b) => b.stable_own(g, f, r, k, i, s)),
 );
 
 const call = (v: V, name: string) => v.kind === 'runtime_call' && v.attrs.builtin === name;
@@ -83,9 +91,7 @@ function availableField(site: V, resumes: Set<string>): V | undefined {
   }
 }
 
-function selectSnapshot(list: V, migrate: Set<V>, resumes: Set<string>): number {
-  const users = call(list, 'ForInEnumerate') && allowsReturningCall(list) ? snapshotUsers(list) : undefined;
-  const own = !!users;
+function extract(list: V, own: boolean) {
   // A resume block can receive a list as an argument. It can still use a
   // checked read without knowing which enumeration originally supplied it.
   const lengths = (list.uses as V[]).filter(v => call(v, 'ForInLength'));
@@ -134,7 +140,13 @@ function selectSnapshot(list: V, migrate: Set<V>, resumes: Set<string>): number 
     }
     b.ret(snapshot);
   });
-  graph.apply(enumerate).apply(ownership).apply(indexed).apply(tk.std.verifySSA);
+  return { graph, anchors, params };
+}
+
+function selectSnapshot(list: V, migrate: Set<V>, resumes: Set<string>): number {
+  const users = call(list, 'ForInEnumerate') && allowsReturningCall(list) ? snapshotUsers(list) : undefined;
+  const { graph, anchors, params } = extract(list, !!users);
+  graph.apply(enumerate).apply(ownership).apply(indexed).apply(stable).apply(tk.std.verifySSA);
 
   // Check the one-to-one projection and the exact operand identities before
   // changing TJS. Graph order alone is never evidence of execution order.
@@ -146,30 +158,40 @@ function selectSnapshot(list: V, migrate: Set<V>, resumes: Set<string>): number 
   if (ops.length !== anchors.length + 1 || ret.kind !== 'ret') throw new Error('invalid iteration region');
   for (const [i, site] of anchors.entries()) {
     const op = ops[i];
-    const [r, k, p, key, position] = op.args.map(v => original.get(v));
+    const args = op.args.map(v => original.get(v));
     original.set(op, site);
-    if (op.kind === 'own_keys' && site === list && r === list.arg(0)) {
+    if (op.kind === 'own_keys' && site === list && args[0] === list.arg(0)) {
       edits.push(() => site.setAttr('builtin', 'SSREnumerate'));
-    } else if (op.kind === 'length' && call(site, 'ForInLength') && r === list) continue;
-    else if (op.kind === 'next' && call(site, 'ForInNext') &&
-        r === unbox(site.arg(0)) && k === site.arg(1) && p === list) continue;
-    else if (op.kind === 'lookup_call' && site.kind === 'named_load' && site.arg(0) === r) continue;
-    else if (key && invokes(site, key) && site.arg(0) === r && site.arg(1) === k && site.arg(2) === p) {
+      continue;
+    }
+    if (op.kind === 'length' && call(site, 'ForInLength') && args[0] === list) continue;
+    if (op.kind === 'next' && call(site, 'ForInNext') &&
+        args[0] === unbox(site.arg(0)) && args[1] === site.arg(1) && args[2] === list) continue;
+    if (op.kind === 'lookup_call' && site.kind === 'named_load' && site.arg(0) === args[0]) continue;
+    if (site.kind === 'call_js') {
+      const [method, fn, receiver, key, position, saved] = args;
+      if (!key || !invokes(site, key) || method !== site.arg(0) || fn !== site.arg(1) || receiver !== site.arg(2))
+        throw new Error('invalid iteration invocation');
       if (op.kind === 'invoke') continue;
-      if (op.kind !== 'check_own' || !position || position !== key.arg(1) || unbox(key.arg(0)) !== p)
+      const dense = op.kind === 'stable_own';
+      if (dense && (!users || saved !== list || key.arg(2) !== list))
+        throw new Error('invalid iteration layout proof');
+      if ((!dense && op.kind !== 'check_own') || !position || position !== key.arg(1) || unbox(key.arg(0)) !== receiver)
         throw new Error('invalid iteration ownership proof');
       edits.push(() => site.replaceWith(b => {
         if (site.loc) b.loc(site.loc.where, site.loc.text);
-        const field = b.iteration_guard(...site.args, position);
+        const field = b.iteration_guard(...site.args, position, ...(dense ? [list] : []));
         return b.guarded_own_call(...site.args, field);
       }));
-    } else if (read(site) && r === site.arg(0) && k === site.arg(1)) {
+    } else if (read(site)) {
+      const [receiver, key, position] = args;
+      if (!key || receiver !== site.arg(0) || key !== site.arg(1)) throw new Error('invalid iteration read');
       if (op.kind === 'read') continue;
-      if (op.kind !== 'indexed' || !k || !p || r !== unbox(k.arg(0)) || p !== k.arg(1))
+      if (op.kind !== 'indexed' || !position || receiver !== unbox(key.arg(0)) || position !== key.arg(1))
         throw new Error('invalid iteration index');
       const state = keyedBailout(site);
       if (!state && !allowsReturningCall(site)) continue;
-      reads.push({ site, position: p, state });
+      reads.push({ site, position, state });
     } else throw new Error('invalid iteration projection at ' + site.ref);
   }
   if (original.get(ret.arg(0)) !== list) throw new Error('invalid iteration snapshot');

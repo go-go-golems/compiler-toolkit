@@ -202,7 +202,9 @@ transitioning builtin OwnEnumerationKeys(o: JSObject): Object {
   if (!MapIsDictionary(m) && FastCapacity(o) == 0 && WrappedString(o) == NullConstant()) {
     let i: int32 = 0;
     while (i < m.ownDescriptors) {
-      if (Is<Symbol>(DescriptorKey(m.descriptors, i)) || (DescriptorDetails(m.descriptors, i) & DontEnum()) != 0) {
+      const details: int32 = DescriptorDetails(m.descriptors, i);
+      if (Is<Symbol>(DescriptorKey(m.descriptors, i)) || (details & DontEnum()) != 0 ||
+          !DetailsIsField(details) || DetailsIsAccessor(details)) {
         return OwnPropertyKeys(o, KeysStrings() | KeysEnumerableOnly());
       }
       i = i + 1;

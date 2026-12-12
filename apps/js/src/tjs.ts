@@ -282,7 +282,8 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // a call of any value: (callee, receiver, arguments…), through CallFunction and the function table
   ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   // A field proof is tagged descriptor details on a guarded hit, the hole on a miss.
-  ir.op('iteration_guard', { args: 5, effect: 'read', rep: 'tagged', eval: notEvaluable });
+  // (method, function, object, key, position, optional original snapshot)
+  ir.op('iteration_guard', { args: '*', effect: 'read', rep: 'tagged', eval: notEvaluable });
   // (method, function, object, key, proof). Only object and key are JS arguments.
   ir.op('guarded_own_call', { args: 5, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // (object, key, proof, optional bailout state). A terminal miss cannot return.

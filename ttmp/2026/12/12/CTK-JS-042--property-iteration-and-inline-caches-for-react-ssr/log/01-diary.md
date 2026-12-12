@@ -531,3 +531,59 @@ Read availableField, preservesFieldLayout and the proof and load arms in whole.t
 ### Technical details
 
 The training profile at slot 11 of pushStartGenericElement records m190, m191, m192 and m193 with counts 538, 300, 300 and 4. createElement slot 11 is megamorphic. No single profiled map is representative at both sites.
+
+## Step 11 — Specialize stable layouts with the saved map
+
+The guarded read implementation from `d35f7ab` leaves one check at the ownership call. I used the original map captured during enumeration to specialize this check without picking one of the four observed maps. I retained the local checked path for changed layouts.
+
+During final review the user also asked about published main. I fetched its remote-tracking reference and compared the branch without publishing anything.
+
+### Prompt Context
+
+See Step 5 for the implementation request.
+
+**Additional user prompt (verbatim)**
+
+> should we open a PR at some point, how far are we from published main by now?
+
+**Assistant interpretation** Compare against the current remote branch and recommend a review strategy. Keep the working branch local.
+
+### What I did
+
+The stable rule binds the original list and position to the actual next operation. Dense snapshot formation now verifies that every descriptor is a string data field. IterationStableField compares the current map to the saved map and reloads the current details. On failure it returns to the existing descriptor check. I separated extraction from projection, clarified operand names, restored the ordinary RuntimeModule initializer and added a test for a replacement method that deletes the value and returns true.
+
+### Why
+
+The training profile is polymorphic at one target and megamorphic at the other. The runtime already holds an exact map for the current iteration. Using its identity avoids a predicted layout, an extra map cell and a second continuation.
+
+### What worked
+
+`batch bash "$T/scripts/07-iteration.sh" stable` produced 274,540,922 instructions with 28,014 IterationStableField calls and the Node output. `TK_CHECKS=1 node --conditions=ctk-source --test apps/js/test/map-effects.test.ts` passed. `batch env … node node_modules/typescript/bin/tsc -p apps/js --pretty false` passed. `batch env … node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/map-effects.test.ts apps/js/test/ssr-enumeration.test.ts` passed 13 tests with 0 failures in 44.84 seconds. The environment prefix is recorded in Step 5.
+
+### What didn't work
+
+No new failure in the layout rule or native tests. The stable helper required a slightly more expensive snapshot. SSREnumerate inclusive instructions rose from 4,201,828 to 4,300,270. Net process work still fell by 764,290 instructions.
+
+### What I learned
+
+`git fetch --no-tags origin main:refs/remotes/origin/main` succeeded. At `d35f7ab`, `git rev-list --left-right --count origin/main...HEAD` returned 0 and 64. The remote tip is `3d99208`, also the merge base, so every published commit is already included. Local main has a different history.
+
+### What was tricky to build
+
+The map can retain its identity while a Double field becomes Tagged. I deliberately reload descriptor details. The key may have been skipped if the receiver changed between next and the call, so an undefined key cannot use the direct proof.
+
+### What warrants a second pair of eyes
+
+Review the proof at the runtime boundary. Only an original, certified list tied to the same ForInNext supplies the sixth operand. A generic list takes the checked path.
+
+### What should be done in the future
+
+Finish the report and leave any PR creation or coordinator checks to a separately authorized step.
+
+### Code review instructions
+
+Read the stable rule in iteration.ts, OwnEnumerationKeys in keys.rtq and IterationStableField in ssr-indexed.rtq. Check the matching saved operand assertion in map-effects.test.ts.
+
+### Technical details
+
+The measured build preceded a naming and extraction cleanup, the equivalent class-field initializer for Mid and an extra test. The final scoped tests and type check include that cleanup. No further repeated profile was requested.

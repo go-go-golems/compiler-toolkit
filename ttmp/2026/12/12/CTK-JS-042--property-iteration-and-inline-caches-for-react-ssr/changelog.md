@@ -39,3 +39,7 @@ a5c4646 delivered terminal position forwarding. The new saved-map snapshot avoid
 ## 2026-12-12
 
 a5966c4 introduced dense map snapshots. Sharing validated descriptor details across safe paths enabled direct LoadField calls.
+
+## 2026-12-12
+
+d35f7ab shared field proofs. The saved map now specializes the descriptor check with the ordinary checked path on a mismatch.

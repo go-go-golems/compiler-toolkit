@@ -9,5 +9,5 @@
 - [x] 045 – Forward proven descriptor positions into current field reads <!-- t:d6p7 -->
 - [x] 046 – Avoid per-loop key arrays when the snapshot can be reconstructed <!-- t:0ifd -->
 - [x] 047 – Share layout guards within a proven effect interval <!-- t:tyl6 -->
-- [ ] 048 – Specialize stable layouts while retaining a local continuation <!-- t:ntuo -->
+- [x] 048 – Specialize stable layouts while retaining a local continuation <!-- t:ntuo -->
 - [ ] 049 – Compare independent and combined optimizations and decide what to retain <!-- t:37m4 -->

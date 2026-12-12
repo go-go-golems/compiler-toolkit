@@ -150,6 +150,17 @@ test('iteration calls the evaluated method once and reads the current field afte
     var child = Object.create(proto);
     child.id = 1;
     console.log(visit(child, owns));
+
+    // Even a true result from a replacement method is no field proof.
+    function readAfterCall(obj, method) {
+      for (var k in obj) if (method.call(obj, k)) return obj[k];
+    }
+    var x = { title: 'own' };
+    console.log(readAfterCall(x, owns));
+    console.log(readAfterCall(x, function (k) {
+      delete this[k];
+      return true;
+    }));
   `;
   const input = compileSource(source);
   assert.deepEqual(input.refused, []);

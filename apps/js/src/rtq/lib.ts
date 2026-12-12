@@ -83,7 +83,7 @@ interface Sig {
 }
 
 export class RuntimeModule {
-  readonly ir: ModuleOf<MidIR>;
+  readonly ir: ModuleOf<MidIR> = Mid.module();
   private readonly sigs = new Map<string, Sig>();
   private readonly order: string[] = [];
   /** how wide a tagged value is; `tagged` is its mid type, for signatures */
@@ -107,7 +107,6 @@ export class RuntimeModule {
   /** which functions the module exports (by default every one) */
   exported: (name: string) => boolean = () => true;
   constructor(tagging: Tagging = TAGGING, memory: MemoryPlan = { pages: 1, start: LAYOUT.allocationStart }) {
-    this.ir = Mid.module();
     this.tagging = tagging;
     this.tagged = tagging.type;
     this.memory = memory;

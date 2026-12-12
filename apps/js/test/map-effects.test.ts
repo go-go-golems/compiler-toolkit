@@ -113,6 +113,7 @@ for (const mutates of [false, true]) {
     tjs.apply(tk.std.verifySSA);
     const ops = f.values() as AnyValue[];
     const proof = ops.find(v => v.kind === 'iteration_guard')!;
+    assert.equal(proof.arg(5), ops.find(v => v.attrs.builtin === 'SSREnumerate'));
     const load = ops.find(v => v.kind === 'iteration_load')!;
     assert.equal(ops.find(v => v.kind === 'guarded_own_call')!.arg(4), proof);
     if (mutates) assert.equal(load.arg(2).attrs.builtin, 'IterationField');

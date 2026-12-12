@@ -1797,7 +1797,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         rt.markCold(slow);
         rt.branchOut(rt.compareTagged('ne', a(0), rt.taggedConst(w.ic.functionOf('FunctionPrototypeCall'))), slow);
         rt.branchOut(rt.compareTagged('ne', a(1), rt.taggedConst(w.ic.functionOf('ObjectPrototypeHasOwnProperty'))), slow);
-        rt.goto(done, builtin('IterationField', a(2), a(3), a(4)));
+        rt.goto(done, v.args.length === 6 ? builtin('IterationStableField', a(2), a(3), a(4), a(5))
+          : builtin('IterationField', a(2), a(3), a(4)));
         rt.bind(slow);
         rt.goto(done, rt.root('the_hole'));
         r = rt.bind(done)[0];

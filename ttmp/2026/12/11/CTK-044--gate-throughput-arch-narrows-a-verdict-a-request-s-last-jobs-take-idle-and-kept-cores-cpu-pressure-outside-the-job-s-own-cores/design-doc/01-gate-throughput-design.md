@@ -116,6 +116,12 @@ The two rules cannot oscillate: growing moves free cores into extras, so "fits i
 same before and after. When a running job ends and a waiting one would then fit, rule 1 takes extras back in that pass.
 A paused host, a quiet one, or one preparing a timed run still takes every extra back.
 
+3. **A grant that brought the host to pressure is not granted again** (added after the deployment, §7): when CPU
+   pressure takes an elastic job's extras back, its ceiling (`workersCeiling`) becomes one worker less than the grant it
+   had. Without it, bling's `test/apps/js`, whose model said a thread a worker (measured while pinned to 4 CPUs) and
+   whose predicted charge is capped at the host's cores, grew to all 10 CPUs each time the pause lifted and was taken
+   back to 4, three times in five minutes.
+
 ## 5. CPU pressure is the gate's, read on the gate's CPUs
 
 ### 5.1 Jobs float on every host
@@ -153,5 +159,19 @@ other trees may reuse. The cost was measured on uu (scripts/02-strace-cost.sh, t
 
 ## 7. Results
 
-Filled in from the diary once deployed: the idle-while-waiting measure before and after, a checkpoint with
-`--arch x64` running nothing on bling, bling's pressure reading with a test job running, the strace cost.
+- **`--arch`:** checkpoint r4105 (`--suites test/tools/gate,typecheck/tools/gate --also test/apps/wasm --arch x64`):
+  the plan left out `test/apps/wasm @arm64`, the tree went to uu only, nothing ran on bling, PASS after 3:13, verdict
+  "narrowed to --suites test/tools/gate,typecheck/tools/gate on x64". The final tree's r4127 passed the same way.
+- **Idle while waiting, before:** the job database, 24 h to 2026-12-11 22:22 UTC: uu 12.57 core-hours idle while a job
+  waited for cores, 12.41 of them only because of the kept cores; bling 2.10. **After, simulated** (scripts/03, the
+  same scenarios on both schedulers): phase-4c, a recorded day, 57.9 → 24.4 core-min on uu; merge-day 124.4 → 112.6
+  (one of six checkpoints slower, five as fast or faster). **After, live:** the half hour after the deployment had only
+  this ticket's requests and no waits; scripts/01 measures it again over a day of real traffic (`--since 24`).
+- **bling's pressure:** with `test/apps/js` running arm64-only (r4130), the new reading settled at 6-18 % CPU wait on
+  the gate's CPUs (host PSI 4-13 %) with the job at 5-7 workers floating over the 10 CPUs; it paused four times as the
+  grant came down from 10 (10, 8, 7, 6 workers). The job used 7.93 cores on average and ended in 18.3 min; the same
+  suite's earlier bling jobs used 3.9 and ran 40 min (r4068's j4070), paused by PSI at 46-57 %.
+- **strace:** within uu's noise: `interp.test.ts` 43.3 s plain, 42.5 s traced (5 rounds each); the native-programs file
+  41.2 s and 42.5 s, system time 3.8 s and 4.7 s. Tracing stays on every suite's job.
+- **Open:** the ceiling only comes down within a job (r4130 ended at 5 workers as heavier files came); a job's model on
+  bling was measured while pinned and is relearned from floating runs (its last five jobs).

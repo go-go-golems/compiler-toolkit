@@ -399,3 +399,29 @@ Two pauses (10, then 8 workers), then 7 workers, charged 7.7, CPU wait 6-9 %, no
 suite ran at 4 workers pinned to 4 CPUs for 37 min (r4068's j4070), paused by the host's PSI at 46-57 %.
 
 CI: run 48893139465 (be96a6e) success; 48893242733 (2342d0f) success (gb-firmware, test).
+
+## Step 9 — results
+
+r4130: PASS after 18:17, 160 items run (10 already proven), checks-on 541 (14 skipped), checks-off 648. Its job j4131
+used 7.93 cores on average (`cpu_ms / run_ms`), p90 9.54 threads, 18.3 min; the same suite's earlier bling jobs
+(j4037, j4049, j4070, j4111) used 3.91-3.99 and the full ones ran 25-40 min. After 19:04 the samples show 7 workers at
+6-18 % CPU wait, a pause at 19:08:58 (20 %) → 6 workers, another at 19:12:30 (21 %) → 5: the ceiling only comes down.
+
+Live measure since the deployment (`db pull …/after.db`; scripts/01 `--since 0.51`): 0 h with a job waiting on either
+host. The four requests since 23:44 UTC were all this ticket's (`requests.requester = gate-044`). The live "after" needs
+a day of other agents' traffic.
+
+## Step 10: redeploy for CTK-JS-018's integrate
+
+The coordinator: "Deploy now, if `npm run gate -- status --all` shows nothing active. I'm about to start CTK-JS-018's full `integrate` verdict (2 h), and it should run on the new gate." #71's code reached main through PR #75 (main 16787a1); `git diff --quiet origin/main HEAD -- tools/gate .gate.d` printed SAME-AS-MAIN, so this branch deploys main's gate.
+
+`npm run gate -- hosts` before: uu and bling up, executors connected, 0 charged, CPU wait 0 %. `status --all` listed no running or queued request. Then `server down` / `server up`:
+
+```
+stopped the server (pid 3313058); its state is in ~/ctk-uu/gated/state
+uu: the code and deploy.json (config 701d623eac9c096c) are in ~/ctk-uu/gated/app
+bling: the code and deploy.json (config 701d623eac9c096c) are in ~/ctk-arm64/gated/app
+2026-12-12T00:32:27.911Z gated: listening on /home/manuel/ctk-uu/gated/gated.sock (pid 3324090, gate code 45541a11bc1f)
+2026-12-12T00:32:28.104Z uu: executor ready (0 job directories, 0 still ours)
+2026-12-12T00:32:28.326Z bling: executor ready (0 job directories, 0 still ours)
+```

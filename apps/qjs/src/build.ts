@@ -204,33 +204,49 @@ export function buildProgram(source: string, name: string, opts: { work: string;
   const p = quickjsProject();
   const ops = opcodeTable(p.src);
   const functions: FunctionReport[] = fns.map(f => ({ id: f.id, name: f.name, why: opts.only && !opts.only.includes(f.name) ? 'not asked for (--only)' : unsupported(f, ops) }));
-  const stubbed = new Set(functions.filter(f => f.why === null).map(f => f.id));
-  const program = programC(name, c.bytecode, fns, stubbed);
-  const key = createHash('sha256').update(b.key).update('\0').update(program).update(opts.specialize ? 'spec' : 'interp').digest('hex').slice(0, 16);
-  const dir = join(opts.work, `${name}-${opts.specialize ? 'spec' : 'interp'}-${key}`);
-  const so = join(dir, 'qjs.so');
-  const reportFile = join(dir, 'report.json');
-  if (existsSync(so) && existsSync(reportFile)) return { ...b, so, ...(JSON.parse(readFileSync(reportFile, 'utf8')) as Pick<ProgramBuild, 'functions' | 'times' | 'values'>) };
-  log(`building ${name} (${stubbed.size} of ${fns.length} functions with a stub${opts.specialize ? ', specialized' : ''}) into ${dir}`);
-  const built = compileQuickJS(p, dir, {
-    program,
-    specialize: opts.specialize,
-    onSpecialized: rep => {
-      const byStub = (fnName: string): FunctionReport | undefined => {
-        const m = /^qjs_stub_(\d+)$/.exec(fnName);
-        return m ? functions.find(f => f.id === Number(m[1])) : undefined;
-      };
-      for (const s of rep.specialized) {
-        const f = byStub(s.caller.name);
-        if (f) Object.assign(f, { specialized: true, nodes: s.nodes.length, keys: s.keys.length, materialized: s.materialized });
-      }
-      for (const r of rep.refused) {
-        const f = byStub(r.caller);
-        if (f) Object.assign(f, { specialized: false, refused: r.reason });
-      }
-    },
-  });
-  const out = { functions, times: { toSpecializedMs: built.toSpecializedMs, ctkcMs: built.ctkcMs, nativeMs: built.nativeMs }, values: built.values };
-  writeFileSync(reportFile, JSON.stringify(out, null, 1) + '\n');
-  return { ...b, so, ...out };
+  // a stub whose specialized code a later stage of the compiler refuses (CTK-045's pass is new: build diary step 4)
+  // loses its stub and the program is built again, so that a build always ends with a correct program
+  for (let attempt = 0; ; attempt++) {
+    const stubbed = new Set(functions.filter(f => f.why === null).map(f => f.id));
+    const program = programC(name, c.bytecode, fns, stubbed);
+    const key = createHash('sha256').update(b.key).update('\0').update(program).update(opts.specialize ? 'spec' : 'interp').digest('hex').slice(0, 16);
+    const dir = join(opts.work, `${name}-${opts.specialize ? 'spec' : 'interp'}-${key}`);
+    const so = join(dir, 'qjs.so');
+    const reportFile = join(dir, 'report.json');
+    if (existsSync(so) && existsSync(reportFile)) return { ...b, so, ...(JSON.parse(readFileSync(reportFile, 'utf8')) as Pick<ProgramBuild, 'functions' | 'times' | 'values'>) };
+    log(`building ${name} (${stubbed.size} of ${fns.length} functions with a stub${opts.specialize ? ', specialized' : ''}) into ${dir}`);
+    let built;
+    try {
+      built = compileQuickJS(p, dir, {
+        program,
+        specialize: opts.specialize,
+        onSpecialized: rep => {
+          const byStub = (fnName: string): FunctionReport | undefined => {
+            const m = /^qjs_stub_(\d+)$/.exec(fnName);
+            return m ? functions.find(f => f.id === Number(m[1])) : undefined;
+          };
+          for (const f of functions) delete f.specialized, delete f.refused;
+          for (const s of rep.specialized) {
+            const f = byStub(s.caller.name);
+            if (f) Object.assign(f, { specialized: true, nodes: s.nodes.length, keys: s.keys.length, materialized: s.materialized });
+          }
+          for (const r of rep.refused) {
+            const f = byStub(r.caller);
+            if (f) Object.assign(f, { specialized: false, refused: r.reason });
+          }
+        },
+      });
+    } catch (e) {
+      const msg = String((e as Error).message ?? e).split('\n')[0];
+      const m = /qjs_stub_(\d+)/.exec(msg);
+      const f = m && functions.find(x => x.id === Number(m[1]) && x.why === null);
+      if (!f || attempt >= 8) throw e;
+      log(`  #${f.id} ${f.name}: its specialized code does not compile (${msg.slice(0, 160)}); built again without its stub`);
+      f.why = `its specialized code does not compile: ${msg.slice(0, 200)}`;
+      continue;
+    }
+    const out = { functions, times: { toSpecializedMs: built.toSpecializedMs, ctkcMs: built.ctkcMs, nativeMs: built.nativeMs }, values: built.values };
+    writeFileSync(reportFile, JSON.stringify(out, null, 1) + '\n');
+    return { ...b, so, ...out };
+  }
 }

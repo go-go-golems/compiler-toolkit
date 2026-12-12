@@ -1,0 +1,4 @@
+same definition true names [ 'ssr.test' ]
+fresh definition []
+Mid count 240 extended? false
+probe has no op 'unknown' (ops: ssr.test)

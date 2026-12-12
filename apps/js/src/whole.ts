@@ -25,7 +25,7 @@ import { declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
-import { checkedRuntime, fieldOffset } from './rtq/classes.ts';
+import { checkedRuntime, fieldOffset, runtimeClass } from './rtq/classes.ts';
 import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
@@ -49,6 +49,7 @@ import { splitAccesses } from './access.ts';
 import { eliminateAllLoads } from './maps.ts';
 import type { MapsStats } from './maps.ts';
 import type { SplitStats } from './access.ts';
+import { retypeAll } from './retype.ts';
 import { KNOWN_BY_WORK, knownBuiltinOf } from './known.ts';
 import type { KnownBuiltin } from './known.ts';
 import { cellHit, cellWord, lowerCheckMaps, lowerLoadField, lowerStoreField, lowerStoreTransition, lowerStringAdd, lowerCharCodeAt, lowerConstruct, lowerEmptyObject, lowerGlobalLoad, lowerKeyedLoad, lowerKeyedStore, lowerNamedLoad, lowerNamedStore, lowerNewReceiver, lowerAdditionGuard, receiverRange } from './ics.ts';
@@ -146,6 +147,8 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean;
   const split = T1 !== T0 ? splitAccesses(spec.tjs) : null;
   // R2: load elimination over the speculative regions (CTK-JS-018 §5, maps.ts)
   const maps = T1 !== T0 && opts.eliminateLoads !== false ? eliminateAllLoads(spec.tjs) : null;
+  // R5: retyping after inlining, after R2's load elimination (CTK-JS-018 §8)
+  if (T1 !== T0) retypeAll(spec.tjs);
   return { ...spec, dynamicKeys, inlined, virtual, split, maps };
 }
 
@@ -1602,7 +1605,25 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       }
       // ---- guards (CTK-JS-014; CTK-JS-012 design-doc/01 §5.9)
       else if (k === 'bailout_state') continue;
-      else if (k === 'closure_is') r = rt.call('IsClosureOf', a(0), rt.taggedConst(w.sfiOf(v.attrs.target as string)));
+      else if (k === 'closure_is') {
+        // whether x is a closure of the target (CTK-JS-018 R4): not a Smi, a JSFunction, its `shared` the target's
+        // SharedFunctionInfo; inline, whatever mid's inliner would do with a call
+        const x = a(0);
+        const done = rt.label('closure_is', ['i32']);
+        const object = rt.label('closure_object');
+        const fn = rt.label('closure_function');
+        const no = rt.label('closure_not');
+        rt.branch(rt.isSmi(x), no, object);
+        rt.bind(object);
+        const { first, last } = runtimeClass('JSFunction').types;
+        const type = rt.loadInt32Field(rt.loadMap(x), fieldOffset('Map', 'instanceType'));
+        rt.branch(first === last ? b['i32.eq'](type, rt.int32(first)) : rt.inRange(type, first, last), fn, no);
+        rt.bind(fn);
+        rt.goto(done, rt.compareTagged('eq', rt.loadTaggedField(x, fieldOffset('JSFunction', 'shared')), rt.taggedConst(w.sfiOf(v.attrs.target as string))));
+        rt.bind(no);
+        rt.goto(done, rt.int32(0));
+        r = rt.bind(done)[0];
+      }
       else if (k === 'new_receiver') r = lowerNewReceiver(rt, a(0));
       else if (k === 'addition_guard') {
         const keys = v.attrs.keys ? (v.attrs.keys as string).split(',') : [];

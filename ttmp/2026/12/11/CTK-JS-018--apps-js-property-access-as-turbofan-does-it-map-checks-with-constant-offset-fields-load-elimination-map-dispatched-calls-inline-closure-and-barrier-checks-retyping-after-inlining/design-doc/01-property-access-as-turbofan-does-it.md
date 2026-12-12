@@ -556,6 +556,10 @@ inside them, about 50 around them) and the `.run` probe go: about −150.
   always-inline callee whatever its size, up to `MAX_ALWAYS_CALLER` (40,000) values per caller; sched's function has
   17,000. mid does not change.
 
+*As built (Track 2):* the attribute is set where the barrier is defined, `defineWriteBarrier` in `rtq/gc.ts`, so every
+module that has a barrier inlines it, without a line in compileWhole. `IsClosureOf` is removed from
+`runtime/values.rtq`: nothing else called it (break 9).
+
 ### 7.2 Alternatives
 
 Raising mid's `MAX_CALLER` touches packages/mid, which brings every compiler's suites into the gate and changes C's
@@ -597,6 +601,16 @@ Rules, applied until none fires:
 
 A rule leaves the float64 op in place for its other uses. The structural alternative, typing each inlined copy again
 from the caller's representations, would need inlining before translation (in ign) or numbers.ts over tjs (Q6).
+
+*As built (Track 2):* `retype.ts` runs in speculateWhole after `virtualizeAll` (where `maps.ts` goes; once Track 1's R2
+is in the order, retype moves after it, so that fields R2 forwards from int32 stores reach rules 2 and 3 as
+`int32_to_float64`). Rules 1–4 run until none fires, then `simplify`. Rule 5 moves a value only out of a state whose
+resume block that state alone reaches: a resume block an inlined copy's generic return also jumps to (inline.ts) keeps
+its parameters. The state is made again with the value's operands in its place (an operand it already passes is not
+passed twice; a constant operand is made again in the resume block), the resume block is replaced by one with the new
+parameters that computes the value first, and the value, unused, goes at once, so that its own operands can move next:
+`untag_int32(float64_to_tagged(float64_add(int32_to_float64 a, int32_to_float64 b)))` ends as `checked_int32_add(a, b)`
+with a state that passes a and b, and a resume block that makes the two conversions, the add and the box.
 
 ### 8.3 Tests and expected effect
 

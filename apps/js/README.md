@@ -23,6 +23,10 @@ npm run js -- stages   prog.js --ours -o s.json  # stages of our front end's byt
 A `.js` file goes through our front end unless `--v8` is given; a `.listing` is node's, imported. `--check` compares
 with node's output: the capture's, else the `.stdout` beside the program, else a run of node 22.23.5.
 
+For compiled programs, `--verify-heap` checks the heap before and after each collection. `TK_CHECKS=1` enables
+verification by default. Use `--gc-interval N` to force a collection every N allocations. Either diagnostic mode
+fills the old space with `0xF1` after a move to expose stale references. Ordinary collections skip this fill.
+
 ```sh
 npm run js -- bytecode corpus/sum.listing sum   # the bytecode as imported from node's listing
 npm run js -- ir       corpus/sum.listing sum   # ign: the bytecode as SSA, one op per operation

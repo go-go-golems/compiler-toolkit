@@ -187,3 +187,54 @@ Start with Sections 2, 3 and 5 of the guide, then compare Section 7 with the tes
 ### Technical details
 
 The bundle has one Markdown input and a two-level table of contents. The evidence file names are relative to the ticket.
+
+## Step 4 — Keep the write in both diagnostics and test ordinary reuse
+
+The two-move test failed on the old collector at the retired payload, with the live copy still correct. After guarding the write in `CollectGarbage`, the ordinary case and the existing diagnostic cases passed. No allocation path, visitor, root handling, verifier or host operation changed.
+
+### Prompt Context
+
+See Step 1. **Commit (design)** `9630881` — “CTK-JS-049: document the collector fill policy and measure the starting workload”.
+
+### What I did
+
+- Changed the local `gcModule` test helper to take named verification and interval settings. Reused the existing `unverified()` module for the ordinary case. The intentionally broken class test now explicitly requests stress without verification. The graph case uses `ZAP_BYTE` for its positive check.
+- Ran `batch node --conditions=ctk-source --test --test-name-pattern='ordinary collection' apps/js/test/gc.test.ts` against the existing runtime. Compared its observed failure with a direct decoding of the poison pattern.
+- Guarded the single `MemoryFill(from, 241, fromEnd - from)` with `VerifyHeapEnabled() || GcInterval() != 0`. Adjusted comments in `src/rtq/{gc,lower}.ts` and the app README. Used `HeapView.read` on live copies in the final test to also validate their maps. The retired payload is a raw host read because the header is now a forwarding word.
+- Ran `batch node --conditions=ctk-source --test --test-name-pattern='ordinary collection|keeps exactly|visitor misses' apps/js/test/gc.test.ts` and `batch node node_modules/typescript/bin/tsc --noEmit -p apps/js/tsconfig.json`. All queued commands used the approved access to the shared lock.
+
+### Why
+
+Placing the condition in rtq directly expresses the policy and reuses the two existing predicates. A new build setting would add a third control for a behavior already specified by the two diagnostics.
+
+### What worked
+
+Four focused tests passed. The graph case in the existing runtime fixture checked verification-only behavior through both of its memory adapters, Mid and WebAssembly. The new ordinary case and the missed-visitor case use the fixture's Mid memory view. The workspace type check exited 0. These are direct collector checks, independent of the native application benchmark.
+
+### What didn't work
+
+The deliberate regression run before the fix reported `AssertionError [ERR_ASSERTION]: no fill of the retired space` at `apps/js/test/gc.test.ts:317:10`. Actual `-7.478635795308384e+240`, expected `42.5`. `node -e "console.log(Buffer.alloc(8, 0xf1).readDoubleLE())"` printed exactly `-7.478635795308384e+240`. No unexpected failures.
+
+### What I learned
+
+The occurrence of `0xF1` can be tested without any new counters. Reading the original payload before reuse detects the write, while reading a different live value after reuse shows the destination did receive the second copy.
+
+### What was tricky to build
+
+The original test intentionally selected `verify: false` to inspect a damaged object. That alone now selects an ordinary collection. Its stress-only setting both preserves the corruption evidence and distinguishes the new policy from a verifier-only guard.
+
+### What warrants a second pair of eyes
+
+Check the guard's scope against both calls that follow it. Neither capacity planning nor limit reset may become conditional. A latent missed reference may now survive longer before showing symptoms in ordinary mode.
+
+### What should be done in the future
+
+Take the post-change native count at the next committed revision.
+
+### Code review instructions
+
+Review the small change in `apps/js/runtime/gc.rtq` first. In `gc.test.ts` compare the unverified fixture's two copies, the graph test's `ZAP_BYTE` check and the broken visitor's manual verifier call.
+
+### Technical details
+
+Each collection uses the saved source bounds. In the ordinary case the only object's header changes on evacuation. The memory check looks eight bytes past that header's address. The first and second payload values are exactly representable in binary floating point.

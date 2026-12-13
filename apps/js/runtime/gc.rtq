@@ -133,8 +133,8 @@ macro HeapExhausted(): never {
 
 // ---------------------------------------------------------------- a collection (§5.1)
 // Cheney: evacuate the roots (the root stack, the pending exception, the image's dirty cards) into the other space, then
-// scan what was copied, evacuating its fields, until the scan reaches the end of the copies; then the spaces swap, the
-// old one is zapped, and the next to-space is made large enough. `request`: the bytes an allocation is waiting for.
+// scan what was copied, evacuating its fields, until the scan reaches the end of the copies; then swap spaces and
+// prepare the next to-space. `request`: the bytes an allocation is waiting for.
 builtin CollectGarbage(request: int32): void {
   SetGcCount(GcCount() + 1);
   if (VerifyHeapEnabled()) {
@@ -166,7 +166,10 @@ builtin CollectGarbage(request: int32): void {
   if (VerifyHeapEnabled()) {
     VerifyHeap(1);
   }
-  MemoryFill(from, 241, fromEnd - from);
+  // Poison stale references in diagnostic runs, after the verifier has used from-space for its bitmaps.
+  if (VerifyHeapEnabled() || GcInterval() != 0) {
+    MemoryFill(from, 241, fromEnd - from);
+  }
   PrepareNextSpace(HeapTop() - to, toEnd - to, request);
   ResetLimit();
 }

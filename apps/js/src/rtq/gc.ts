@@ -60,10 +60,11 @@ export function gcDescriptor(): number {
 const DESCRIPTOR = { flags: 0, rootStackBase: 4, imageStart: 8, imageEnd: 12, cards: 16, cardCount: 20, firstObjects: 24, scratch: 28, bytes: 32 } as const;
 /** the bytes of the scratch area */
 const SCRATCH_BYTES = 256;
-/** the byte every byte of an abandoned semispace is set to: a word of them is a tagged pointer (low bits 01) to an
- * address past linear memory's 1 GiB maximum, so a stale pointer traps at its first use (design-doc/01 §5.6) */
+/** In verification or stress mode, CollectGarbage fills the old space with this byte. A word of these bytes
+ * looks like a tagged pointer (low bits 01) beyond linear memory's 1 GiB maximum. */
 export const ZAP_BYTE = 0xf1;
 
+/** Either heap verification or a nonzero stress interval enables poisoning after each collection. */
 export interface GcOptions {
   /** collect at every `interval`-th allocation, each taking the slow path (0, the default: when the space is full) */
   interval?: number;

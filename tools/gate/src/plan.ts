@@ -27,9 +27,8 @@
 // At `pr` and `integrate` a configuration with a worktree's `.local` file is refused: a pull request's gate is the
 // tracked configuration.
 
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { isGit } from '../cache.ts';
+import { isGit, treeInfo } from '../cache.ts';
 import { itemsOf } from '../config.ts';
 import type { Config } from '../config.ts';
 import type { ToolVersions } from '../inputs.ts';
@@ -43,9 +42,9 @@ import { catalogueOf, MIN } from './catalogue.ts';
 import type { Catalogue, Family } from './catalogue.ts';
 import { hostSpec } from './deploy.ts';
 import { fingerprinter, treeOf } from './inputs.ts';
-import { REUSE } from './policy.ts';
+import { REUSE, TIMING_HOST } from './policy.ts';
 import { about } from './render.ts';
-import { Scheduler, TIMING_HOST } from './scheduler.ts';
+import { Scheduler } from './scheduler.ts';
 import type { Arch, Demand, EventClass, ForecastResult, RequestSpec, Strength } from './types.ts';
 
 /** what a change touches: select.ts's reading of the changed files, against which each family's declared inputs are
@@ -259,6 +258,7 @@ export function plan(o: PlanOptions): Plan {
     if ((p.campaigns === 'once' || p.campaigns === 'unless-parts') && !hit) notes.push(`${f.name}: not needed, the change does not reach it (${f.workspaces.join(', ')})`);
     if (!want || !kept(f) || !f.archs.some(onArch)) continue;
     const decl = f.campaign!;
+    if (!decl.argv) notes.push(`${f.name}: planning only, no campaign runner configured`);
     const n = o.seeds ?? p.campaignItems;
     requests.push({
       requester,
@@ -266,7 +266,7 @@ export function plan(o: PlanOptions): Plan {
       event: 'campaign',
       tree: o.tree,
       demands: f.archs.filter(onArch).map(arch => ({
-        ...cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) }),
+        ...cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), strength: decl.argv ? 'required' : 'diagnostic', preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) }),
         why: p.campaigns === 'all' ? `${o.event} runs every campaign` : `a campaign the change reaches (${f.workspaces.join(', ')}), once at ${o.event}`,
       })),
     });
@@ -283,15 +283,8 @@ export function changeOf(cat: Catalogue, files: string[], roots: Map<string, Rea
   return { affected: a, own: a.direct, config: { files: new Set(conf.filter(f => parseName(f))), all: conf.some(f => !parseName(f)) } };
 }
 
-const git = (repo: string, args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
-
-/** files that differ between `base` (from its merge base) and the commit `head` */
-export function changedBetween(repo: string, base: string, head: string): string[] {
-  const mb = git(repo, ['merge-base', base, head]).trim();
-  return git(repo, ['diff', '--name-only', '-z', mb, head]).split('\0').filter(Boolean).sort();
-}
-
 export interface TreePlanOptions {
+  snapshot?: ReturnType<typeof treeInfo>;
   event: Event;
   /** the repository's configuration (load.ts loadConfig): its root is the repository */
   config: Config;
@@ -324,8 +317,9 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
   // outside a git checkout (a gate's copy) the changed files must be given, and there are no fingerprints
   const git = isGit(repo);
   if (!git && (!o.changed || o.head || o.parts?.length)) throw new Error('not a git checkout: give the changed files (--changed), and no --head or --parts');
-  const ch = changeAgainst(repo, { base, ...(o.head ? { head: o.head } : {}), ...(o.changed ? { changed: o.changed } : {}), git });
-  const tree = git ? treeOf(repo, o.head ?? null) : 'no-git';
+  const snapshot = git && !o.head ? o.snapshot ?? treeInfo(repo) : undefined;
+  const ch = changeAgainst(repo, { base, snapshot, ...(o.head ? { head: o.head } : {}), ...(o.changed ? { changed: o.changed } : {}), git });
+  const tree = git ? snapshot?.hash ?? treeOf(repo, o.head!) : 'no-git';
   const fp = { ...(o.toolchains ? { toolchains: o.toolchains } : {}), ...(o.env ? { env: o.env } : {}) };
   const inputs = git ? fingerprinter(cat, tree, fp) : (f: Family) => `no-git:${f.inputs.suite}?`;
   const parts: PartPlan[] = (o.parts ?? []).map(r => ({ name: r, inputs: fingerprinter(cat, treeOf(repo, r), fp), campaigned: (o.campaigned ?? []).includes(r) }));

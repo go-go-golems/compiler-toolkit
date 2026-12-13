@@ -27,9 +27,9 @@ import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Suite } from '../types.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
 import type { Scheduler } from './scheduler.ts';
-import { judgeDemand, judgeRequest } from './verdict.ts';
+import { judgeDemand, submittedVerdict } from './verdict.ts';
 import type { EventClass, Job, LedgerLine, RequestView } from './types.ts';
 
 // ---------------------------------------------------------------- what the dashboard reads
@@ -368,13 +368,11 @@ function judgedOf(src: DashSource, id: string): 'pass' | 'fail' | undefined {
   const have = cache.get(id);
   if (have) return have;
   const r = src.sched.requests.get(id)!;
-  const suites = r.demands.map(ds => ds.spec.run?.suite).filter((x): x is Suite => !!x);
+  if (r.state !== 'done') return undefined;
   try {
-    const recs = src.records(id);
-    // the request-level judgement `gate wait` prints (verdict.ts): a diagnostic demand never fails a request
-    const ok = r.state === 'done' && judgeRequest(recs, suites).ok;
-    cache.set(id, ok ? 'pass' : 'fail');
-    return ok ? 'pass' : 'fail';
+    const verdict = submittedVerdict(src.records(id));
+    if (verdict) cache.set(id, verdict);
+    return verdict;
   } catch {
     return undefined;
   }

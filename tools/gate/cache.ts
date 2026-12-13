@@ -1,10 +1,9 @@
 // cache.ts — the tree a request tests, as git sees it. The hash is the git tree of the worktree with its uncommitted
 // and untracked files (not the ignored ones): `git add -A` into a temporary copy of the index, then `git write-tree`.
-// The worktree's own index is not touched. The same file list is what the upload to a host receives (src/deploy.ts),
-// so the hash names exactly what ran; `treeIndex` gives each file's git object id, which fingerprints read (inputs.ts).
+// Both planning and publication use that tree. No host reads the live worktree during transfer.
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -54,19 +53,17 @@ export function treeInfo(repo: string): TreeInfo {
   }
 }
 
-/** the files of the tree (tracked and untracked, not ignored; deleted ones left out), relative to `repo` */
-export function treeFiles(repo: string): string[] {
-  return git(repo, ['ls-files', '-z', '-c', '-o', '--exclude-standard', '--deduplicate'])
-    .split('\0')
-    .filter(f => {
-      if (!f) return false;
-      try {
-        lstatSync(join(repo, f));
-        return true;
-      } catch {
-        return false;
-      }
-    });
+/**
+ * Export one captured tree to a new directory. The private index lives beside the
+ * export, never in it. The caller owns the temporary parent for the whole transfer.
+ */
+export function materialize(repo: string, hash: string, parent: string): string {
+  const dir = resolve(parent, 'tree');
+  mkdirSync(dir);
+  const env = { ...process.env, GIT_INDEX_FILE: resolve(parent, 'index') };
+  git(repo, ['read-tree', hash], env);
+  git(repo, ['checkout-index', '--all', `--prefix=${dir}/`], env);
+  return dir;
 }
 
 /** the files of a git tree (`treeInfo().hash`, or a commit's tree) and their object ids, the configuration's inert
@@ -77,7 +74,7 @@ export function treeIndex(repo: string, tree: string, inert: string[] = []): Map
     if (!e) continue;
     const tab = e.indexOf('\t');
     const path = e.slice(tab + 1);
-    if (!inert.some(d => path.startsWith(d))) out.set(path, e.slice(e.lastIndexOf(' ', tab) + 1, tab));
+    if (!inert.some(d => path.startsWith(d))) out.set(path, e.slice(0, tab));
   }
   return out;
 }

@@ -32,7 +32,7 @@ test('db: a new file has the schema, its views, and refuses nothing it can read'
   const names = (db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'view') ORDER BY name").all() as { name: string }[]).map(r => r.name);
   assert.equal(Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version), DB_VERSION);
   db.close();
-  for (const t of ['requests', 'demands', 'jobs', 'job_requests', 'job_blocks', 'job_samples', 'items', 'host_samples', 'events', 'servers', 'imports', 'job_times', 'block_spans']) assert.ok(names.includes(t), t);
+  for (const t of ['requests', 'judgments', 'demands', 'jobs', 'job_requests', 'job_blocks', 'job_samples', 'items', 'host_samples', 'events', 'servers', 'imports', 'job_times', 'block_spans']) assert.ok(names.includes(t), t);
   // opening it again changes nothing; a read-only connection cannot write
   openDb(f).close();
   assert.throws(() => query(f, "INSERT INTO servers VALUES ('x', 1, 'y')"), /readonly|read-only/i);
@@ -77,18 +77,31 @@ test('db: a Remote records requests, demands, jobs, who they served, waits, item
     remote.save();
     remote.event('here', { ev: 'load', load: [1.5, 1.2, 1.0], nproc: 4, at: Date.now(), busy: 1.25, busyGate: 0.75, gateCpus: 4, slots: 2 });
     remote.event('here', { ev: 'item', id: started[0]!.id, line: line('a1') });
+    remote.event('here', { ev: 'item', id: started[0]!.id, line: line('a1') });
+    assert.deepEqual(remote.status(a.id).progress, { running: 1, queued: 1, observed: 1, findings: [], allowed: [] });
+    assert.equal(remote.status(a.id).items.pending, 3);
+    assert.equal(remote.status(b.id).progress?.observed, 0);
+    assert.equal(remote.status(c.id).progress, undefined);
     const t = Date.now();
     remote.event('here', { ev: 'usage', id: started[0]!.id, samples: [[t - 2_000, 900, 51_200, 3]] });
     remote.event('here', { ev: 'item', id: started[0]!.id, line: line('a2', 'fail') });
+    assert.deepEqual(remote.status(a.id).progress?.findings, [], 'a failed line alone is not a settled failure');
     // the end repeats the sample already sent: it is kept once
     const usage = { cpuMs: 1_800, peakRssKb: 61_440, peakProcs: 4, samples: [[t - 2_000, 900, 51_200, 3], [t - 1_000, 1_800, 61_440, 4]] };
     remote.event('here', { ev: 'end', id: started[0]!.id, end: { exit: 1, signal: null, timedOut: false, ms: 2_500, usage } });
     await until('the second start', () => started.length === 2);
+    const p = remote.status(a.id).progress!;
+    assert.equal(p.observed, 0);
+    assert.deepEqual(p.findings.map(f => [f.demand, f.suite, f.arch]), [[0, 'known', 'x64']]);
     remote.event('here', { ev: 'item', id: started[1]!.id, line: line('b1') });
+    assert.equal(remote.status(a.id).progress?.observed, 1);
+    assert.equal(remote.status(b.id).progress?.observed, 1);
     remote.event('here', { ev: 'end', id: started[1]!.id, end: { exit: 0, signal: null, timedOut: false, ms: 100 } });
     await Promise.all([remote.report(a.id), remote.report(b.id)]);
     remote.save();
 
+    assert.deepEqual(rows(dbFile, 'SELECT request, verdict FROM judgments ORDER BY request'), [[a.id, 'fail'], [b.id, 'pass']]);
+    assert.equal(remote.status(a.id).progress, undefined);
     const server = remote.serverId;
     assert.deepEqual(rows(dbFile, `SELECT id, requester, event, state, branch, worktree, items_total FROM requests ORDER BY CAST(substr(id, 2) AS INT)`), [
       [a.id, 'ada', 'checkpoint', 'done', 'b', '/w/ada', 3],
@@ -307,4 +320,55 @@ test("item times: an elastic suite of one item per process starts its longest it
   r.close();
   // a recorder that is not recording measured nothing: the listed order stays
   assert.deepEqual([...new Recorder(tmp).itemTimes('test/apps/js', '', 'x64', 0)], []);
+});
+
+test('an existing database gains the judgment table without inventing history', () => {
+  const f = join(tmp, 'existing.db');
+  const db = openDb(f);
+  db.exec("DROP TABLE judgments; PRAGMA user_version = 4; INSERT INTO requests(server,id,verdict) VALUES ('old','r1','fail')");
+  db.close();
+  openDb(f).close();
+  assert.deepEqual(rows(f, 'SELECT r.verdict,j.verdict FROM requests r LEFT JOIN judgments j ON j.server=r.server AND j.request=r.id'), [['fail', null]]);
+});
+
+test('a shared job reports only pending members, known failures pass by count and diagnostics stay advisory', async () => {
+  const file = join(tmp, 'allowed.db');
+  const remote = new Remote({
+    hosts: [{ spec: { name: 'here', arch: 'x64', cores: 2 }, cpus: ['0', '1'] }],
+    state: join(tmp, 'allowed'), enforce: false, db: file,
+  });
+  const started: string[] = [];
+  remote.attach('here', { send: o => {
+    const msg = o as { op: string; job: { id: string } };
+    if (msg.op === 'start') started.push(msg.job.id);
+  }, close: () => {} });
+  const report = (item: string, outcome: string) => remote.event('here', { ev: 'item', id: started[started.length - 1], line: line(item, outcome) });
+  const end = () => remote.event('here', { ev: 'end', id: started[started.length - 1], end: { exit: 0, signal: null, timedOut: false, ms: 1 } });
+  try {
+    remote.event('here', { ev: 'hello', jobs: [], nproc: 2 });
+    const known = (items: string[]) => demand('corpus', items, { run: { tool: 'tools/gate', suite: { ...SUITE, failuresAllowed: 'a known issue' } } });
+    const a = await remote.submit(spec('ada', [known(['bad', 'ok']), demand('diag', ['d'], { strength: 'diagnostic' }), demand('tail', ['last'])]));
+    await until('corpus', () => started.length === 1);
+    const b = await remote.submit(spec('bob', [known(['ok'])]));
+    report('bad', 'fail');
+    assert.equal(remote.status(a.id).progress?.observed, 1);
+    assert.equal(remote.status(b.id).progress?.observed, 0);
+    report('ok', 'pass');
+    assert.equal(remote.status(b.id).progress?.observed, 1);
+    end();
+    await until('diagnostic', () => started.length === 2);
+    assert.deepEqual(remote.status(a.id).progress?.findings, []);
+    report('d', 'fail');
+    end();
+    await until('tail', () => started.length === 3);
+    assert.deepEqual(remote.status(a.id).progress?.findings, []);
+    report('last', 'pass');
+    end();
+    const v = await remote.report(a.id);
+    assert.equal(v.verdict, 'fail');
+    remote.save();
+    assert.deepEqual(rows(file, `SELECT r.verdict,j.verdict FROM requests r JOIN judgments j ON j.server=r.server AND j.request=r.id WHERE r.id='${a.id}'`), [['fail', 'pass']]);
+  } finally {
+    await remote.close();
+  }
 });

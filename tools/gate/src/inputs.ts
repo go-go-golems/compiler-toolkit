@@ -16,7 +16,7 @@
 
 import { execFileSync } from 'node:child_process';
 import type { Config } from '../config.ts';
-import { treeIndex, treeInfo } from '../cache.ts';
+import { treeIndex } from '../cache.ts';
 import { fingerprint } from '../inputs.ts';
 import type { ToolVersions } from '../inputs.ts';
 import type { Catalogue, Family } from './catalogue.ts';
@@ -24,9 +24,9 @@ import type { Arch } from './types.ts';
 
 const git = (repo: string, args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
 
-/** the git tree of a revision, or of the worktree with its uncommitted and untracked files (rev null) */
-export function treeOf(repo: string, rev: string | null): string {
-  return rev ? git(repo, ['rev-parse', `${rev}^{tree}`]).trim() : treeInfo(repo).hash;
+/** the git tree of a revision */
+export function treeOf(repo: string, rev: string): string {
+  return git(repo, ['rev-parse', `${rev}^{tree}`]).trim();
 }
 
 /** the jobs' environment on the hosts of each architecture: those the server schedules on, or else every host */

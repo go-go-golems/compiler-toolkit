@@ -14,16 +14,10 @@
 // then the requester with the least recent use; then submission order; a request's longest job first. The first job
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
-import { policy as makePolicy } from './policy.ts';
+import { policy as makePolicy, workKey, TIMING, hostHas, unrunnable } from './policy.ts';
 import { etaText } from './render.ts';
 import type { Use } from './use.ts';
 import type { Action, Arch, Demand, Failure, ForecastResult, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
-
-/** what a timed job needs (design §6.4, CTK-043): one of its host's timing slots, held while it runs; while one is held
- * the host's other work is capped */
-export const TIMING = 'timing';
-/** what a timing request's build needs: a host with timing slots (its items run there, on its build), no slot */
-export const TIMING_HOST = 'timing-host';
 
 /** a timing slot a timed job could take now: its CPU, the cores its group's hold would add (0 when the group is held
  * already), and whether its group is firm */
@@ -74,7 +68,7 @@ export interface HostSignals {
   at: number;
 }
 
-interface DemandState {
+export interface DemandState {
   spec: Demand;
   key: string;
   results: Map<string, ItemResult>;
@@ -87,7 +81,7 @@ interface DemandState {
   audits?: Map<string, Proof>;
 }
 
-interface RequestState {
+export interface RequestState {
   id: string;
   spec: RequestSpec;
   submittedAt: number;
@@ -291,7 +285,7 @@ export class Scheduler {
    * test work, so that nothing is stopped or quieted for it */
   private elasticClosed(j: Job, h: HostState, holds: number): string {
     for (const x of this.jobs.values())
-      if (x.state === 'queued' && x !== j && x.arch === h.spec.arch && !x.needs.includes(TIMING) && this.depsReady(x) && x.needs.every(n => this.has(h, n))) return `${x.id} ${x.family} waits`;
+      if (x.state === 'queued' && x !== j && x.arch === h.spec.arch && !x.needs.includes(TIMING) && this.depsReady(x) && x.needs.every(n => hostHas(h.spec, n))) return `${x.id} ${x.family} waits`;
     if (h.paused) return `CPU pressure on ${h.spec.name}`;
     const heavy = h.running.find(id => this.jobs.get(id)!.memoryHeavy);
     if (heavy) return `memory-heavy ${heavy} runs`;
@@ -448,7 +442,7 @@ export class Scheduler {
       const want = (w: Job) => this.predict(w, h, Math.min(w.cores, this.cap(h)));
       const fits = (w: Job, p: { charge: number; memKb?: number }) => this.busy(h) + p.charge + this.headroom(h, w, p.charge, now) <= this.cap(h) && !this.memoryShort(w, h, p.memKb);
       const blocked = [...this.jobs.values()]
-        .filter(x => x.state === 'queued' && x.arch === h.spec.arch && this.depsReady(x) && x.needs.every(n => this.has(h, n)) && (x.blockKind === 'cores' || x.blockKind === 'memory'))
+        .filter(x => x.state === 'queued' && x.arch === h.spec.arch && this.depsReady(x) && x.needs.every(n => hostHas(h.spec, n)) && (x.blockKind === 'cores' || x.blockKind === 'memory'))
         .sort((a, b) => this.baseRank(a) - this.baseRank(b) || a.queuedAt - b.queuedAt);
       const could = this.atLeast(elastic, h, () => blocked.filter(w => fits(w, want(w))));
       const w = could.find(x => !fits(x, want(x)));
@@ -583,7 +577,7 @@ export class Scheduler {
     // evidence: what is proven on each demand's key, and not too old
     const maxAge = this.policy.evidenceMaxAgeMs;
     const usable = spec.demands.map(d => {
-      const proven = this.evidence.get(this.keyOf(d, spec.tree));
+      const proven = this.evidence.get(workKey(d, spec.tree, this.policy.keyBy));
       const known = proven ? d.items.filter(it => proven.has(it) && (!maxAge || now - proven.get(it)!.at <= maxAge)) : [];
       return this.policy.itemEvidence || known.length === d.items.length ? known : [];
     });
@@ -592,7 +586,7 @@ export class Scheduler {
     const a = this.policy.audit;
     if (a.share > 0 && a.events.includes(spec.event)) {
       const foreign = spec.demands.flatMap((d, i) =>
-        d.strength !== 'required' ? [] : usable[i]!.filter(it => this.evidence.get(this.keyOf(d, spec.tree))!.get(it)!.tree !== spec.tree).map(it => [i, it] as const),
+        d.strength !== 'required' ? [] : usable[i]!.filter(it => this.evidence.get(workKey(d, spec.tree, this.policy.keyBy))!.get(it)!.tree !== spec.tree).map(it => [i, it] as const),
       );
       for (let n = foreign.length ? Math.max(1, Math.round(foreign.length * a.share)) : 0; n > 0; n--) {
         const [i, it] = foreign.splice(Math.floor(this.random() * foreign.length), 1)[0]!;
@@ -602,7 +596,7 @@ export class Scheduler {
     }
     spec.demands.forEach((d, i) => {
       if (this.policy.rank[spec.event] <= this.policy.headroom.forRankAtMost) this.lastUrgent.set(d.arch, now);
-      const key = this.keyOf(d, spec.tree);
+      const key = workKey(d, spec.tree, this.policy.keyBy);
       const ds: DemandState = { spec: d, key, results: new Map(), awaiting: new Map(), deferred: [], savedMs: 0 };
       r.demands.push(ds);
       // 1. evidence
@@ -623,7 +617,7 @@ export class Scheduler {
         cached += known.length;
       }
       // 2. a demand no host can ever run fails now, with the reason
-      const never = todo.length ? this.unrunnable(d) : null;
+      const never = todo.length ? unrunnable(d, [...this.hosts.values()].map(h => h.spec)) : null;
       if (never) {
         for (const it of todo) ds.results.set(it, { outcome: 'error', via: 'run', note: never });
         this.note(now, 'unrunnable', `${id} ${d.family} @${d.arch}: ${never}`);
@@ -734,7 +728,7 @@ export class Scheduler {
 
   /** evidence from before the scheduler started: a demand's items are known to pass on a tree (proven at `at`) */
   learn(d: Demand, tree: string, by = 'earlier', at = 0): void {
-    const key = this.keyOf(d, tree);
+    const key = workKey(d, tree, this.policy.keyBy);
     const proven = this.evidence.get(key) ?? new Map<string, Proof>();
     for (const it of d.items) proven.set(it, { job: by, at, tree });
     this.evidence.set(key, proven);
@@ -773,28 +767,8 @@ export class Scheduler {
     return width > h.spec.cores - keep ? 0 : keep; // a job as wide as the host has it whole
   }
 
-  private keyOf(d: Demand, tree: string): string {
-    const params = d.params && Object.keys(d.params).length ? `|${JSON.stringify(Object.entries(d.params).sort())}` : '';
-    // a fingerprint that misses a part (`?`) says nothing about another tree: keyed by tree
-    return `${d.family}|${d.variant}|${d.arch}|${this.policy.keyBy === 'tree' || d.inputs.endsWith('?') ? `tree:${tree}` : d.inputs}${params}`;
-  }
-
   private requesterOf(request: string): string {
     return this.requests.get(request)?.spec.requester ?? '?';
-  }
-
-  /** why no host could ever run the demand, or null */
-  private unrunnable(d: Demand): string | null {
-    const ofArch = [...this.hosts.values()].filter(h => h.spec.arch === d.arch);
-    if (!ofArch.length) return `no ${d.arch} host`;
-    const missing = (d.needs ?? []).filter(n => !ofArch.some(h => this.has(h, n)));
-    if (missing.length) return `no ${d.arch} host has ${missing.join(', ')}`;
-    if (!ofArch.some(h => (d.needs ?? []).every(n => this.has(h, n)))) return `no ${d.arch} host has all of ${d.needs!.join(', ')}`;
-    return null;
-  }
-
-  private has(h: HostState, need: string): boolean {
-    return need === TIMING || need === TIMING_HOST ? !!h.spec.timing : !!h.spec.data?.includes(need) || h.spec.exclusive?.[need] !== undefined;
   }
 
   private perItem(d: Pick<Demand, 'family' | 'variant' | 'arch' | 'perItemMs'>): number {
@@ -1275,7 +1249,7 @@ export class Scheduler {
     });
     if (limits.length && Math.max(...limits) < now + est) return this.block(j, 'budget', 'would not end within the budget');
 
-    const able = [...this.hosts.values()].filter(h => h.spec.arch === j.arch && j.needs.every(n => this.has(h, n)));
+    const able = [...this.hosts.values()].filter(h => h.spec.arch === j.arch && j.needs.every(n => hostHas(h.spec, n)));
     const up = able.filter(h => h.state === 'up');
     if (!up.length) return this.block(j, 'host', `${able.map(h => h.spec.name).join(', ') || `every ${j.arch} host`} unreachable`);
     const open = up.filter(h => !this.drained(h, now));
@@ -1484,7 +1458,7 @@ export class Scheduler {
     waiting.sort((a, b) => a.queuedAt - b.queuedAt);
     for (const j of waiting)
       for (const h of this.hosts.values()) {
-        if (h.spec.arch !== j.arch || h.state !== 'up' || this.drained(h, now) || !j.needs.every(n => this.has(h, n))) continue;
+        if (h.spec.arch !== j.arch || h.state !== 'up' || this.drained(h, now) || !j.needs.every(n => hostHas(h.spec, n))) continue;
         const cores = this.predict(j, h, Math.min(j.cores, this.cap(h))).charge;
         const width = cores + this.headroom(h, j, cores, now); // what must be free for it to start
         const stopping = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'stopping').reduce((n, x) => n + this.chargeOf(x, h), 0);
@@ -1758,7 +1732,7 @@ export class Scheduler {
     s.seq = this.seq;
     if (spec)
       for (const d of spec.demands) {
-        const key = this.keyOf(d, spec.tree);
+        const key = workKey(d, spec.tree, this.policy.keyBy);
         const proven = this.evidence.get(key);
         if (proven) s.evidence.set(key, new Map(proven));
       }

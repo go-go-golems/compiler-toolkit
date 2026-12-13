@@ -222,7 +222,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -384,7 +384,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -613,7 +613,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -810,7 +810,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -972,7 +972,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -1182,7 +1182,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -1386,7 +1386,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -1548,7 +1548,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -1762,7 +1762,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -1982,7 +1982,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -2144,7 +2144,7 @@
      "typecheck/tools/gate @x64 required cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -2371,7 +2371,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -2529,7 +2529,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -2691,7 +2691,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -2867,7 +2867,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -3062,7 +3062,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -3224,7 +3224,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -3433,7 +3433,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -3627,7 +3627,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -3789,7 +3789,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -3998,7 +3998,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -4180,7 +4180,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -4342,7 +4342,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -4548,7 +4548,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -4734,7 +4734,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -4896,7 +4896,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -5104,7 +5104,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -5221,7 +5221,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -5383,7 +5383,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -5460,7 +5460,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -5603,7 +5603,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -5765,7 +5765,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -5869,7 +5869,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -5994,7 +5994,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -6156,7 +6156,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -6241,7 +6241,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -6591,7 +6591,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -6944,7 +6944,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -7297,7 +7297,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -7412,7 +7412,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -7574,7 +7574,7 @@
      "typecheck/tools/gate @x64 recommended cores 1 1 item"
     ],
     "request 2: campaign": [
-     "csmith engine=native @x64 required cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 440 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ],
     "on request (--engines, --suites)": [
      "corpus/c-testsuite/interp",
@@ -7649,7 +7649,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -7989,7 +7989,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -8329,7 +8329,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   },
@@ -8669,7 +8669,7 @@
    },
    "campaign": {
     "request 1: campaign": [
-     "csmith engine=native @x64 required cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
+     "csmith engine=native @x64 diagnostic cores 2 2000 items preemptible at most 50 items a job needs data:wasi-libc-wasi-sdk-34"
     ]
    }
   }

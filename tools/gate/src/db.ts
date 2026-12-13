@@ -25,10 +25,10 @@ import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
 import { p90Threads } from './usage.ts';
 import { fileURLToPath } from 'node:url';
-import { Scheduler } from './scheduler.ts';
+import { Scheduler, type RequestState } from './scheduler.ts';
 import type { Job, LogLine } from './types.ts';
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /** columns added after version 1 (CTK-040): a version-1 file gains them when it opens */
 const ADDED: [table: string, column: string, type: string][] = [
@@ -54,6 +54,9 @@ CREATE TABLE IF NOT EXISTS requests (
   items_total INTEGER, items_cached INTEGER, items_shared INTEGER, items_run INTEGER,
   config_hash TEXT, selection TEXT, server_code TEXT, superseded_by TEXT,
   PRIMARY KEY (server, id));
+CREATE TABLE IF NOT EXISTS judgments (
+  server TEXT NOT NULL, request TEXT NOT NULL, verdict TEXT NOT NULL,
+  PRIMARY KEY (server, request));
 CREATE TABLE IF NOT EXISTS demands (
   server TEXT NOT NULL, request TEXT NOT NULL, idx INTEGER NOT NULL, family TEXT, variant TEXT, arch TEXT, suite TEXT,
   strength TEXT, items INTEGER, cores INTEGER, fixed_ms INTEGER, per_item_ms REAL, timeout_ms INTEGER,
@@ -159,9 +162,6 @@ function backfillP90(db: DatabaseSync): void {
 type Value = SQLInputValue | undefined | boolean;
 const v = (x: Value): SQLInputValue => (x === undefined ? null : typeof x === 'boolean' ? (x ? 1 : 0) : x);
 const json = (x: unknown): string | null => (x === undefined || x === null ? null : JSON.stringify(x));
-
-/** the scheduler's request state (scheduler.ts RequestState) */
-export type RequestState = Scheduler['requests'] extends Map<string, infer R> ? R : never;
 
 interface Row {
   table: string;
@@ -316,6 +316,7 @@ class Writer {
 const PK: Record<string, string[]> = {
   servers: ['server'],
   requests: ['server', 'id'],
+  judgments: ['server', 'request'],
   demands: ['server', 'request', 'idx'],
   jobs: ['server', 'id'],
   job_requests: ['server', 'job', 'request', 'demand'],
@@ -388,6 +389,14 @@ export class Recorder {
         this.log(`db: ${this.path}: imported the state of ${server} (${n} rows)`);
       }
       w.put(row('servers', { server, first_seen: now, source: 'live' }), 'upsert');
+    });
+  }
+
+  /** Live terminal decisions only. Keep evaluation inside the optional recorder's failure boundary. */
+  judgment(request: string, evaluate: () => 'pass' | 'fail' | undefined): void {
+    this.guard('judgment', w => {
+      const verdict = evaluate();
+      if (verdict) w.put(row('judgments', { server: this.server, request, verdict }), 'ignore');
     });
   }
 

@@ -48,6 +48,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { changedFiles } from '../select.ts';
 import { isGit, treeInfo } from '../cache.ts';
 import type { Config } from '../config.ts';
 import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '../load.ts';
@@ -61,7 +62,8 @@ import type { Deployment } from './hostd.ts';
 import { startHere } from './here.ts';
 import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
-import type { DemandRecords, LogPart } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
+import type { LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
 import { copyOver, dbCommand } from './db-cli.ts';
 import { etaText, narrowed, notRun, render, sourceLine } from './render.ts';
@@ -110,7 +112,7 @@ export async function main(argv: string[]): Promise<number> {
         const mine = { requester: basename(config.root), worktree: config.root };
         const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests(a.all ? undefined : mine);
         for (const v of views) {
-          const recs = (await c.records(v.id)) ?? [];
+          const recs = v.progress ? [] : (await c.records(v.id)) ?? [];
           const judged = judgeRequest(recs, suites, rootsOf(config));
           const lines = statusLines(v, judged);
           if (v.state === 'done') {
@@ -355,6 +357,16 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   }
 }
 
+export function executableRequests(requests: RequestSpec[], event: Event): RequestSpec[] {
+  const executable = requests.map(r => ({ ...r, demands: r.demands.filter(dm => {
+    if (dm.suite || dm.params?.['argv']) return true;
+    if (dm.strength !== 'diagnostic') throw new Error(`${dm.family}: no runner configured for ${dm.strength} work`);
+    return false;
+  }) })).filter(r => r.demands.length);
+  if (event === 'campaign' && requests.length && !executable.length) throw new Error('campaign: no configured runner for the selected campaigns');
+  return executable;
+}
+
 async function submitPlanned(
   event: Event,
   o: TreePlanOptions,
@@ -362,7 +374,7 @@ async function submitPlanned(
 ): Promise<number> {
   const { c, d, info, tree, detach, dry, json, label, extra } = a;
   const config = o.config;
-  const pl = planTree(o);
+  const pl = planTree({ ...o, snapshot: info });
   const notes: string[] = [...pl.notes];
   // the server's code against this tree's (CTK-033 B4): a pr that changes the gate is refused unless its own code runs
   if (a.code) {
@@ -380,8 +392,8 @@ async function submitPlanned(
   // what it narrowed or added (CTK-035, CTK-044): `status --head` does not count a request sent with --suites or --arch
   // as its event's plan. A timed run's --arch is its architecture, not a narrowing
   const arch = o.arch && event !== 'timing' ? o.arch : undefined;
-  const selection = o.suites?.length || o.also?.length || arch ? { selection: { ...(o.suites?.length ? { suites: o.suites } : {}), ...(o.also?.length ? { also: o.also } : {}), ...(arch ? { arch } : {}) } } : {};
-  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...selection, ...(a.keep ? { supersede: false } : {}) }));
+  const selection = { changed: o.changed, suites: o.suites, also: o.also, arch };
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, selection, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');
@@ -399,9 +411,8 @@ async function submitPlanned(
       demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, ...(items ? { items } : {}), params: params(t.argv) } : dm.family === `${timing!.name}:build` && t.build ? { ...dm, params: params(t.build.argv) } : dm)),
     }));
   }
-  // what gated cannot run: a campaign without a runner (Csmith's is still CTK-011's ticket script)
-  for (const r of requests) for (const dm of r.demands) if (!dm.suite && !dm.params?.['argv']) notes.push(`${dm.family}: no runner in the configuration (g.campaign's argv), not submitted`);
-  requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => dm.suite || dm.params?.['argv']) })).filter(r => r.demands.length);
+  // Only diagnostic previews can be left out. A required demand is never silently dropped.
+  requests = executableRequests(requests, event);
   if (a.here) {
     const away = requests.flatMap(r => r.demands.filter(dm => dm.arch !== a.here));
     if (away.length) notes.push(`--here runs ${a.here} only: ${away.length} demands of other architectures left out (${[...new Set(away.map(dm => dm.suite ?? dm.family))].slice(0, 5).join(', ')}${away.length > 5 ? ', …' : ''})`);
@@ -423,7 +434,7 @@ async function submitPlanned(
     log(a.here ? `would run ${requests.length} request(s) here` : `would upload the tree to ${hosts.join(', ')} and submit ${requests.length} request(s) to the server on ${d?.server.host}`);
     return 0;
   }
-  if (d) await upload(d, o.config.root, tree, hosts, log);
+  if (d) await upload(d, o.config.root, info.hash, hosts, log);
   const ids = await submitAll(c, event, requests, (r, s) => log(`${submittedLine(s.id, r, s)}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`));
   if (detach) {
     process.stdout.write(`${ids.join(' ')}\n`);
@@ -497,20 +508,26 @@ const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Objec
 
 export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined; asConfigured?: boolean } = {}): Promise<number> {
   const t0 = Date.now();
+  const seen = new Set<string>();
+  let finished = false;
+  async function update(id: string, initial = false): Promise<void> {
+    const v = await c.status(id).catch(() => null);
+    if (!v || v.state !== 'active' || finished) return;
+    for (const line of findingLines(v, seen)) log(line);
+    if (initial) return;
+    const eta = await c.estimate(id).catch(() => null);
+    if (!finished) log(progressLine(Date.now() - t0, v, eta));
+  }
+  // A client attaching after a failure should see it immediately.
+  for (const id of ids) void update(id, true);
   const tick = setInterval(() => {
-    void Promise.all(
-      ids.map(async id => {
-        const v = await c.status(id).catch(() => null);
-        return v && v.state === 'active' ? { v, eta: await c.estimate(id).catch(() => null) } : null;
-      }),
-    ).then(xs => {
-      for (const x of xs) if (x) log(progressLine(Date.now() - t0, x.v, x.eta));
-    });
+    for (const id of ids) void update(id);
   }, 60_000);
   let views: RequestView[];
   try {
     views = await Promise.all(ids.map(id => c.wait(id)));
   } finally {
+    finished = true;
     clearInterval(tick);
   }
   let ok = true;
@@ -653,7 +670,7 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
 function inertOnly(repo: string, a: string, b: string, inert: string[]): string | null {
   if (!inert.length) return null;
   try {
-    const files = execFileSync('git', ['-C', repo, 'diff', '--name-only', '-z', a, b], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
+    const files = changedFiles(repo, a, b);
     if (!files.length || !files.every(f => inert.some(d => f.startsWith(d)))) return null;
     return inert.filter(d => files.some(f => f.startsWith(d))).join(', ');
   } catch {
@@ -695,15 +712,34 @@ export function submittedLine(id: string, r: Pick<RequestSpec, 'event' | 'task'>
 }
 
 /** `wait`'s line each minute: the items that have an outcome, and the time it is expected to take still (CTK-035) */
+function activity(v: RequestView): string {
+  const p = v.progress;
+  return p ? `${p.running} ${p.running === 1 ? 'job' : 'jobs'} running, ${p.queued} queued, ${p.observed} provisional item ${p.observed === 1 ? 'report' : 'reports'} in running jobs` : '';
+}
+
+export function findingLines(v: RequestView, seen: Set<string>): string[] {
+  const lines: string[] = [];
+  for (const f of v.progress?.findings ?? []) {
+    const key = `${v.id}:${f.demand}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push(`  ${v.id} still active. ${f.suite}@${f.arch} failed by submitted rules. ${f.reason}`,
+      `  npm run gate -- log ${v.id} ${f.suite}@${f.arch}`);
+  }
+  return lines;
+}
+
 export function progressLine(elapsedMs: number, v: RequestView, eta: ForecastResult | null): string {
-  return `[${clock(elapsedMs)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${eta ? `; ${etaText(eta, ' more')}` : ''}`;
+  return `[${clock(elapsedMs)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${v.progress ? `; ${activity(v)}` : ''}${eta ? `; ${etaText(eta, ' more')}` : ''}`;
 }
 
 /** `status`'s lines for one request: render's, with the word of a request that ended `done` judged by its suites, as
  * wait judges it (known failures pass by their counts; the scheduler's verdict is per item). A superseded or cancelled
  * request is neither a pass nor a fail: render's word stands, never FAIL (CTK-035) */
 export function statusLines(v: RequestView, judged: { ok: boolean; demands: DemandVerdict[] }): string[] {
-  const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
+  const allowed = v.progress ? new Map(v.progress.allowed.map(key => [key, null])) : allowedOf(judged.demands, v.state === 'active');
+  const lines = render(v, { allowed });
+  if (v.progress) lines.push(`  ${activity(v)}`, ...findingLines(v, new Set()));
   if (v.state === 'done') {
     const word = judged.ok ? 'PASS' : 'FAIL';
     if (!lines[0]!.startsWith(word)) {

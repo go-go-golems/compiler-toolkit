@@ -189,7 +189,7 @@ test('toy: test --here runs the plan in-process, in the worktree, through vendor
   assert.match(r.stderr, /^submitted r1: test work: 6 items, expected (under a minute|about 1 min) \(configured times: no run of these suites measured yet\)$/m);
   assert.ok(!existsSync(join(repo, '.gate.d/.gated-prepare.lock')));
   // its jobs ran the tree's own copy of the gate
-  const jobs = join(tmp, 'here-host', 'gated', 'jobs');
+  const jobs = join(tmp, 'here-host', 'gated', 'local-jobs');
   const job = readdirSync(jobs)[0]!;
   assert.match(execFileSync('cat', [join(jobs, job, 'job.json')], { encoding: 'utf8' }), /"tool": ?"vendor\/gate"/);
   // b's answer is wrong: test/b fails, by its items
@@ -276,7 +276,7 @@ export default (g: GateConfig) => {
   assert.doesNotMatch(r.stderr, /no runner/);
   // five seeds in jobs of at most two, every one with its own line
   assert.match(r.stdout, /^PASS +campaign work\/fuzz .*: 5 items, 5 run/m);
-  const jobs = join(tmp, 'campaign-host', 'gated', 'jobs');
+  const jobs = join(tmp, 'campaign-host', 'gated', 'local-jobs');
   const runs = readdirSync(jobs).map(j => JSON.parse(readFileSync(join(jobs, j, 'job.json'), 'utf8')) as { argv?: string[]; coarse: boolean; items: string[]; enforce?: boolean });
   assert.ok(runs.length >= 3 && runs.every(j => !j.coarse && j.argv?.join(' ') === 'node a/fuzz.mjs' && j.items.length <= 2 && !!j.enforce === haveStrace()), JSON.stringify(runs));
 });

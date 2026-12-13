@@ -61,6 +61,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 |---|---|---|
 | `servers` | server state recorded; `source` is `live`, or the path it was imported from | at the server's start, at an import |
 | `requests` | request: requester, task, event, tree, source (head, branch, worktree, dirty), submission, times (`submitted_at`, `first_start_at`, `finished_at`), `state`, `verdict`, items (total, from evidence `items_cached`, from others' jobs `items_shared`, run for it `items_run`) | at every save in which it changed |
+| `judgments` | original submitted suite verdict, keyed by `server, request` | when a live request reaches done and its rules are available |
 | `demands` | demand of a request (`idx`): family, variant, arch, suite, strength, items, cores, the estimate (`fixed_ms`, `per_item_ms`), timeout, `memory_heavy`, needs | when the request is first seen |
 | `jobs` | job (each attempt is a job of its own: `attempt`, `confirm_of`, `replaced_by`); the columns below | at every save in which it changed, and at its end |
 | `job_requests` | request (and demand) a job's items went to: a job shared by several requests has several rows | with the job |
@@ -195,3 +196,17 @@ SELECT count(*), round(sum(wait_ms) / 60000.0) FROM job_times WHERE last_block_w
 SELECT family, count(*), round(avg(run_ms * 1.0 / est_ms), 2) AS run_per_est FROM job_times
 WHERE est_ms > 0 AND ended_at IS NOT NULL GROUP BY family ORDER BY 3 DESC;
 ```
+
+## Compare item outcomes and the submitted decision
+
+Schema 5 keeps `requests.verdict` as the scheduler's item verdict. A corpus can have failed items and enough passes to satisfy its suite. The server records that distinction in `judgments.verdict` using the same evaluator as `wait`. A later `wait --as-configured` cannot change it.
+
+```sql
+SELECT r.server, r.id, r.state, r.config_hash,
+       r.verdict AS item_verdict, j.verdict AS submitted_verdict
+FROM requests AS r
+LEFT JOIN judgments AS j ON j.server = r.server AND j.request = r.id
+ORDER BY r.submitted_at DESC;
+```
+
+A NULL submitted verdict means no decision was recorded. This includes historical imports, requests without original rules, cancellations and supersessions. Recording is best effort. The writer adds the table when it opens an older file and leaves past requests alone. `--here` has no recorder.

@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { DB_VERSION, openDb, query } from '../src/db.ts';
 import { Remote } from '../src/remote.ts';
-import { TIMING } from '../src/scheduler.ts';
+import { TIMING } from '../src/policy.ts';
 import type { Demand, HostSpec, RequestSpec } from '../src/types.ts';
 import type { Suite } from '../types.ts';
 import { UseModel } from '../src/use.ts';

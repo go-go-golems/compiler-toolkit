@@ -27,6 +27,7 @@ export class VariableSsa<B extends AnyBuilder = AnyBuilder> {
   declare entry: Block;
   declare defs: Map<Block, Map<number, Value>>;
   declare sealed: Set<Block>;
+  private readonly chasing = new Set<Block>();
   declare incomplete: Map<Block, Map<number, Value>>;
   declare incompleteSet: Set<Value>;
   declare incoming: Map<Block, InEdge[]>;
@@ -121,7 +122,17 @@ export class VariableSsa<B extends AnyBuilder = AnyBuilder> {
    * following a back edge. Repair callers keep it separate from the final write. */
   readIncoming(x: number, blk: Block, remember: (v: Value) => void): Value {
     const preds = new Set(this.incoming.get(blk)!.map(e => e.t.block as Block));
-    if (preds.size === 1) return this.readVar(x, [...preds][0]);
+    if (preds.size === 1) {
+      // A reachable cycle must have an entry edge and therefore a join,
+      // where we memoize a parameter. A closed unary cycle has no definition.
+      if (this.chasing.has(blk)) return this.zeroOf(x);
+      this.chasing.add(blk);
+      try {
+        return this.readVar(x, [...preds][0]);
+      } finally {
+        this.chasing.delete(blk);
+      }
+    }
     const p = this.newVarParam(blk, x);
     remember(p);
     return this.addOperands(x, p);

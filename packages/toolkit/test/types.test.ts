@@ -309,6 +309,12 @@ test('variable numbering and entry policy', () => {
     const v = s.readVar(0, b.entry);
     expect<Equal<typeof v, ValueOf<typeof ir>>>();
     if (false) {
+      const live = tk.std.liveness(b.fn, { coverage: 'all' });
+      expect<Equal<ReturnType<typeof live.liveIn>, AnyValue[]>>();
+      // @ts-expect-error the selected points are values
+      live.across(new Set([b.entry]));
+    }
+    if (false) {
       // @ts-expect-error variables are numbered
       s.writeVar('x', b.entry, x);
       // @ts-expect-error initial value must be an IR value

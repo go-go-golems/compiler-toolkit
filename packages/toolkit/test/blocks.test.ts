@@ -179,3 +179,97 @@ test('sealed variables preserve both edges, forward eliminated parameters and re
   assert.equal(mod.run('twice', [4]), 10);
   assert.equal(mod.run('twice', [0]), 2);
 });
+
+test('edge operands, argument definitions, instructions and unreachable blocks have different live sets', () => {
+  const m = H().module();
+  const f = m.fn('branch', ['x', 'y'], (b, x, y) => {
+    const join = b.block('join');
+    const dead = b.block('dead');
+    const sum = b.add(x, y);
+    b.br(x, join.to(sum), join.to(y));
+    const [z] = b.params(join, 1);
+    b.at(join).ret(b.add(z, x));
+    b.at(dead).ret(y);
+  });
+  const [entry, join, dead] = f.blocks;
+  const [x, y] = f.params;
+  const [sum] = entry.values();
+  const live = tk.std.liveness(f);
+  assert.deepEqual(live.liveIn(join), [x]);
+  assert.deepEqual(new Set(live.before(join, 0)), new Set([x, join.params[0]]));
+  assert.deepEqual(new Set(live.before(entry, 1)), new Set([sum, y, x]));
+  const sites = new Set([sum, dead.terminator!]);
+  assert.deepEqual(new Set(live.across(sites).get(sum)), new Set([x, y]));
+  assert.equal(live.across(sites).has(dead.terminator!), false);
+  assert.deepEqual(live.liveIn(dead), []);
+  const all = tk.std.liveness(f, { coverage: 'all' });
+  assert.deepEqual(all.liveIn(dead), [y]);
+  assert.deepEqual(all.across(sites).get(dead.terminator!), []);
+  const policy = tk.std.liveness(f, {
+    tracked: v => v !== y,
+    uses: v => v === sum ? [x] : v.args,
+  });
+  assert.deepEqual(policy.liveIn(entry), [x]);
+});
+
+test('a later iteration keeps a value live across a loop body', () => {
+  const m = H().module();
+  const f = m.fn('loop', ['x'], (b, x) => {
+    const head = b.block('head');
+    const done = b.block('done');
+    b.jump(head.to(x));
+    const [n] = b.params(head, 1);
+    b.at(head);
+    const next = b.add(n, b.const(-1));
+    b.br(next, head.to(next), done.to());
+    b.at(done).ret(x);
+  });
+  const live = tk.std.liveness(f);
+  const head = f.blocks[1];
+  assert.deepEqual(live.liveIn(head), [f.params[0]]);
+  assert.ok(live.iterations > f.blocks.length);
+});
+
+test('SSA repair terminates on a disconnected cycle and a self edge without definitions', () => {
+  const f = H().module().fn('unreachable', [], b => {
+    const left = b.block('left'), right = b.block('right'), self = b.block('self');
+    b.ret(b.const(7));
+    b.at(left).jump(right.to());
+    b.at(right).jump(left.to());
+    b.at(self).jump(self.to());
+  });
+  const ssa = tk.std.ssaBuilder(f.builder(f.entry), {
+    parameter: (b, block) => b.params(block, 1)[0],
+    initial: b => b.const(0),
+  }).adoptExisting();
+  const initial = ssa.readVar(0, f.entry);
+  for (const block of f.blocks) assert.equal(ssa.readVar(0, block), initial);
+});
+
+test('sealing an outer merge revisits a dependent parameter made nontrivial by a pending input', () => {
+  const mod = H().module();
+  mod.fn('cascade', ['x'], (b, x) => {
+    const s = tk.std.ssaBuilder(b, {
+      parameter: (w, block) => w.params(block, 1)[0],
+      initial: () => x,
+    });
+    const left = s.adopt(b.block('left')), join = s.adopt(b.block('join'));
+    s.writeVar(0, b.entry, x);
+    b.br(x, left.to(), join.to());
+    s.edgesOut();
+    b.at(left);
+    const p = s.readVar(0, left);
+    b.jump(join.to());
+    s.edgesOut();
+    b.at(join);
+    s.seal(join);
+    const q = s.readVar(0, join);
+    b.ret(q);
+    assert.equal(join.params.length, 1);
+    s.seal(left);
+    assert.equal(s.resolve(p), x);
+    assert.equal(s.resolve(q), x);
+    assert.equal(join.params.length, 0);
+  });
+  assert.equal(mod.run('cascade', [3]), 3);
+});

@@ -83,3 +83,51 @@ Read the duplicate-edge test in packages/toolkit/test/blocks.test.ts, then compa
 ### Technical details
 
 Base 513f672. The suite task/ssa combines the nine precise-root cases with the five existing construction cases.
+
+## Step 3. Move three liveness consumers and count the retained references
+
+After `e990150`, applications supply variable policies. The same separation works for the uses of a value during backward analysis.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Added tk.std.liveness on the existing dataflow worklist and set lattice. Backward analysis visits reachable blocks by default and all blocks on request. Mid's precise roots and specialization request all blocks. Ign supplies its fused-compare operand rule and rematerialization filter. Added an explicit case for an uninitialized variable in an unreachable unary cycle.
+
+### Why
+
+A value used solely as a call argument need not remain live after the call. A derived pointer live across a call still matters to diagnostics even if it cannot itself be a GC root.
+
+### What worked
+
+[The shared analysis gate](../sources/std-liveness.txt) passed 20 items. [The cycle and release gate](../sources/std-cycles.txt) passed all 22 including 72 toolkit cases in each mode, distribution tests, QuickJS, client type checks and moving-root checks.
+
+### What didn't work
+
+Code review found a sealed single-predecessor chain could follow itself indefinitely if the cycle had no entry or definition. The old reachable loop examples could not expose that path. A separate uninitialized cycle and self-edge case now checks that both use the entry value. No gate command failed in this step.
+
+### What I learned
+
+The [measurement](../sources/visits.txt) on Ign insertion sort used 14 visits across 11 blocks. Capturing every operation used 37 arrays containing 82 value references. Recording only terminators used 11 arrays and 20 references. Freestanding C yielded 9 visits over 8 Mid blocks, reducing 26 arrays with 36 references to 8 arrays with 2 references.
+
+### What was tricky to build
+
+Block parameters are definitions, while incoming operands are ordinary uses of a terminator. The set before the first non-parameter operation can include a parameter even when the block's live-in set excludes it.
+
+### What warrants a second pair of eyes
+
+The counts compare slots in returned arrays, not allocator bytes. Both selections run on the same solution and compare each selected result.
+
+### What should be done in the future
+
+Separate the toolkit definition, mutation and construction files. Verify QuickJS again after changing imports.
+
+### Code review instructions
+
+See tests in blocks.test.ts and the script in scripts/01-live.mjs. Inspect repairUses and the precise root checks before considering further filtering.
+
+### Technical details
+
+The finite operand universe bounds the monotone analysis. Callers must use a fresh solution after mutation. Stable sorting of specialization arguments remains a Mid responsibility.

@@ -1,0 +1,18 @@
+{
+  name: 'Ign sort',
+  blocks: 11,
+  visits: 14,
+  points: 37,
+  slots: 82,
+  selected: 11,
+  kept: 20
+}
+{
+  name: 'Mid freestanding',
+  blocks: 8,
+  visits: 9,
+  points: 26,
+  slots: 36,
+  selected: 8,
+  kept: 2
+}

@@ -9,6 +9,7 @@ import { asGraph, depthFirst } from './graph.ts';
 /** a dataflow problem over nodes N with facts L */
 export interface Problem<N, L> {
   dir?: 'forward' | 'backward';
+  coverage?: 'reachable' | 'all';
   bottom: () => L;
   join: (a: L, b: L) => L;
   equal: (a: L, b: L) => boolean;
@@ -50,13 +51,19 @@ export function dataflow(view: any, problem: Problem<any, any>): Solution<any, a
   }
   const order = fwd ? [...postorder].reverse() : postorder;
   const reach = new Set(postorder);
+  if (problem.coverage === 'all') {
+    for (const n of g.nodes) if (!reach.has(n)) {
+      reach.add(n);
+      order.push(n);
+    }
+  }
   const work = [...order];
   const queued = new Set(work);
   let iterations = 0;
-  while (work.length) {
+  for (let cursor = 0; cursor < work.length; cursor++) {
     if (++iterations > max)
       throw new TkError(`dataflow: no fixpoint after ${max} visits (is transfer monotone? does the lattice need widen?)`);
-    const n = work.shift();
+    const n = work[cursor];
     queued.delete(n);
     const sources = (fwd ? preds.get(n)! : g.succ(n)).filter(x => reach.has(x));
     let x = fwd ? (n === g.entry ? (boundary ?? bottom()) : bottom()) : sources.length ? bottom() : (boundary ?? bottom());

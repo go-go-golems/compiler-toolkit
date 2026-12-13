@@ -17,6 +17,7 @@ import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
 import { dataflow } from './std/dataflow.ts';
 import { sets, constants, TOP } from './std/lattice.ts';
 import { fold, dce, verifySSA } from './std/passes.ts';
+import { liveness } from './std/liveness.ts';
 import { ssaBuilder } from './std/ssa.ts';
 import { asm } from './std/asm.ts';
 import type { AnyValue, FragShape, Shape } from './types.ts';
@@ -57,7 +58,7 @@ const tkObject = {
   /** a compilation as a graph of stages */
   graph: (name: string): StageGraph => new StageGraph(name),
   view: named('tk.view', { graph: <N>(spec: GraphView<N>) => asGraph(spec) }),
-  std: named('tk.std', { fold, dce, verifySSA, ssaBuilder, dataflow, dominators, loops, scc, depthFirst, asm }),
+  std: named('tk.std', { fold, dce, verifySSA, ssaBuilder, liveness, dataflow, dominators, loops, scc, depthFirst, asm }),
   lattice: named('tk.lattice', { sets, constants, TOP }),
   regs: REGS,
   checks,
@@ -76,6 +77,7 @@ export type { Lowering, LowerCase } from './lower.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
 export type { StageGraph } from './stages.ts';
 export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
+export type { Liveness, LivenessOptions } from './std/liveness.ts';
 export type { Problem, Solution } from './std/dataflow.ts';
 export { VariableSsa } from './std/ssa.ts';
 export type { VariablePolicy } from './std/ssa.ts';

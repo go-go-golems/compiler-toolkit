@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { JS_WORKLOADS, jsSize } from '../../../../../../tools/bench-js/js.ts';
 import { programSource } from '../../../../../../tools/bench-js/programs.ts';
 import { linkArgs } from '@go-go-golems/ctk-wasm/native';
+import { oracle, release } from './oracle.mjs';
 import { buildSync } from 'esbuild';
 
 const work = join(import.meta.dirname, 'work');
@@ -52,7 +53,8 @@ for (const name of selected) {
     rec.sourceBytes = statSync(js).size;
     rec.sha256 = sha(readFileSync(js));
     rec.stage = 'oracle';
-    const expected = execFileSync(process.execPath, [js]);
+    const expected = oracle(js);
+    rec.reference = release;
     rec.node = expected.toString();
     rec.stage = 'compile';
     console.log('compile', name, rec.sourceBytes);

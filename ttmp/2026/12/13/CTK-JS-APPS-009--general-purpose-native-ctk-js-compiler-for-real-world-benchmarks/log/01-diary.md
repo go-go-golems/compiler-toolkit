@@ -370,3 +370,51 @@ Compare the first two program rows of sources/04-streaming.json to the correspon
 ### Technical details
 
 Started `batch node --conditions=ctk-source $S/02-programs.mjs unicode richards deltablue navier-stokes splay crypto semver-many picomatch-many cookie-many mustache preact markdown typescript` for the remaining checks. Each is serial in the same scheduled request.
+
+## Step 8 — Use the benchmark harness as the reference
+
+After 0edd6ae the remaining runner reached Crypto. Its direct Node launch rejected a legal sloppy assignment because the script inherited module semantics from the repository.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Inspected tools/bench-js/js/node-run.cjs and verified that `../_third_party/node-v22.23.5-linux-x64/bin/node tools/bench-js/js/node-run.cjs "$W/crypto/input.js"` produced `Encrypt 1 256 0599c0900f04d914` and `Decrypt 1 ok`. Switched the oracle to the pinned runner. Added user instructions in apps/js/tools/native-compiler/README.md.
+
+### Why
+
+The original comparison ran JS as an ES module. The CTK source path and existing harness compile it as a function body. A comparison must use the same input semantics.
+
+### What worked
+
+`../_third_party/node-v22.23.5-linux-x64/bin/node --conditions=ctk-source "$S/04-receipt.mjs"` verified all eight successful outputs so far against v22.23.5, preserving the input digest and compiler identity.
+
+### What didn't work
+
+The matrix command in Step 7 reported `ReferenceError: setupEngine is not defined` at crypto/input.js:180:13 before the native attempt. `node22()` under sandboxed Node 24 returned `no node v22.23.5: run npm run node22 -w apps/js (or bench.ts build)`. The explicit Node 22 probe succeeded. The receipt command first returned `spawnSync /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/node-v22.23.5-linux-x64/bin/node EPERM` under sandboxing. Retried the same command with permission. `ls -l apps/js/.node*` and `ls -dl ../../_third_party/*node*` found no matches. The installed binary is one level up.
+
+### What I learned
+
+A failed reference run is distinct from a native failure. Node's vm.compileFunction uses the source as a function body. This is also how CTK handles top-level sloppy assignment.
+
+### What was tricky to build
+
+The active matrix already loaded its own runner. scripts/04-receipt.mjs compares saved output for completed cases against the pinned reference only after verifying input SHA-256. This avoids recompiling correct native output.
+
+### What warrants a second pair of eyes
+
+Review the script-mode entry and the pinned version. Error messages printed on stdout by the Node driver must fail comparison.
+
+### What should be done in the future
+
+Retry Crypto after the active serial run. Inspect any other inputs that do not reach the compiler.
+
+### Code review instructions
+
+See scripts/oracle.mjs and scripts/04-receipt.mjs. Node wrote timing telemetry automatically. I did not use that telemetry for a speed comparison.
+
+### Technical details
+
+The initial receipt includes a failed Crypto oracle. Its replacement is expected only after the corrected driver and compiled target both run.

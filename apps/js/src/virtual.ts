@@ -30,6 +30,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { removeUnreached, simplify } from './inline.ts';
+import { constructionUse } from './construction.ts';
 import { ARG_REP } from './tjs.ts';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { TjsIR } from './tjs.ts';
@@ -58,8 +59,6 @@ const SAFE = new Set([
   'checked_int32_add', 'checked_int32_sub', 'checked_int32_mul', 'checked_int32_div', 'checked_int32_mod', 'checked_int32_neg', 'checked_int32_shr_logical',
   'bailout_state', 'untag_int32', 'untag_float64', 'untag_bit', 'checked_float64_to_int32', 'addition_guard', 'empty_object', 'new_receiver', 'jump', 'br',
 ]);
-/** keys a named access never has as a plain own property of a new object */
-const SPECIAL_KEY = (k: string): boolean => k === '__proto__' || /^(0|[1-9]\d*)$/.test(k);
 
 const edgesOf = (t: V | null | undefined): { block: Block; args: V[] }[] => (t?.edges ?? []) as { block: Block; args: V[] }[];
 
@@ -103,10 +102,7 @@ function virtualize(f: AnyFn, o: V, hot: Set<Block>, rpo: Block[], dom: { domina
       generic.push(u);
       continue;
     }
-    if (u.kind === 'named_store' && u.args[0] === o && u.args[1] !== o && !SPECIAL_KEY(u.attrs.key as string)) continue;
-    if (u.kind === 'named_load' && u.args[0] === o && !SPECIAL_KEY(u.attrs.key as string)) continue;
-    if (u.kind === 'bailout_state') continue;
-    return `escapes: ${u.kind}`;
+    if (constructionUse(o, u) === 'escape') return `escapes: ${u.kind}`;
   }
   // ---- the shape at each point: the blocks o's block dominates, in reverse postorder (o's block from o on)
   const region = rpo.filter(blk => dom.dominates(home, blk));

@@ -353,7 +353,7 @@ class Lowering {
     rt.store(rt.at(o, 0), rt.module.tagged, values.get('map') ?? rt.taggedConst(CLASS_MAPS[cls.name]));
     for (const k of [cls, ...ancestors(cls)])
       for (const fld of k.fields) if (fld.name !== 'map') rt.store(rt.at(o, l.offsets.get(fld.name)!), this.memType(fld.type), values.get(fld.name)!);
-    // tagged elements start as Smi zero: the collector visits them before the program writes them (the space was zapped)
+    // Tagged elements start as Smi zero. A collection can visit them before the caller overwrites the reused bytes.
     if (l.indexed && l.indexed.type.kind === 'tagged') {
       const n = values.get(l.indexed.length)!;
       b['memory.fill'](b['i32.add'](at, rt.int32(l.indexed.offset)), rt.int32(0), b['i32.shl'](n, rt.int32(Math.log2(l.indexed.elementSize))));

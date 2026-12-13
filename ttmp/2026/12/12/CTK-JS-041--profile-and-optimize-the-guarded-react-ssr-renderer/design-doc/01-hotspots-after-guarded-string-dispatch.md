@@ -188,7 +188,7 @@ The selected enumerator used 79.49% fewer inclusive instructions. The whole proc
 
 ## Measured execution and compilation
 
-Both scheduler requests ran the same 200-render workload on CPU 15 of `uu`, an x86-64 Ryzen 9 3950X. Each compiled its own profiled build using 50 training renders with seed 54321. The measured seed was 12345. Both use Node 22.23.5 with V8 12.4.254.21. The clock range across the three rounds per request was 3794–3797 MHz. The other reserved CPUs were idle. No profiler ran on the timed process.
+Both scheduler requests ran the same 200-render workload on CPU 15 of `uu`, an x86-64 Ryzen 9 3950X. Each compiled its own profiled build using two training renders of 50 rows each with seed 54321. The measured seed was 12345. Both use Node 22.23.5 with V8 12.4.254.21. The clock range across the three rounds per request was 3794–3797 MHz. The other reserved CPUs were idle. No profiler ran on the timed process.
 
 | Request | CTK process median | CTK adjusted | Node process median | Node adjusted | CTK / Node adjusted |
 |---|---:|---:|---:|---:|---:|

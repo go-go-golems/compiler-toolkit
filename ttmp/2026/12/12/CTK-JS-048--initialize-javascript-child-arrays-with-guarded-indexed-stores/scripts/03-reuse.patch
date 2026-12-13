@@ -1,0 +1,20 @@
+diff --git a/tools/bench/timing.sh b/tools/bench/timing.sh
+--- a/tools/bench/timing.sh
++++ b/tools/bench/timing.sh
+@@ -34,6 +34,8 @@
+   build)
+     dir=$HOME/ctk-uu/timing/${1:?DIR}; shift
+     pick "$@"
++    # Repeat only the measurement of the outputs from CTK-JS-048 request r4842.
++    if [[ $dir == */js048-remeasure-* ]]; then test -f "$(dirname "$dir")/js048-ssr-77538aae57471e6d/work/renderer-peak.json"; exit; fi
+     # a request's directory outlives its jobs; those of two days ago are gone
+     find "$HOME/ctk-uu/timing" -mindepth 1 -maxdepth 1 -mtime +2 -exec rm -rf {} + 2> /dev/null || true
+     mkdir -p "$dir"
+@@ -42,6 +44,7 @@
+   measure)
+     label=${1:?LABEL} commit=${2:?COMMIT} dir=$HOME/ctk-uu/timing/${3:?DIR} item=${4:?ITEM}; shift 4
+     pick "$@"
++    if [[ $label == js048-remeasure-* ]]; then dir="$(dirname "$dir")/js048-ssr-77538aae57471e6d"; fi
+     res=$HOME/ctk-uu/results/$label
+     stem=$res/${item//\//-}
+     mkdir -p "$res"

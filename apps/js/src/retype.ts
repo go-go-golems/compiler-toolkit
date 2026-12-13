@@ -3,6 +3,7 @@
 // { return o.x + o.y; }` adds doubles (an int32 does not pay inside it), and a caller that wants an int32 boxes the
 // double and untags it again. The rules see the copy and its caller together:
 //
+//   0  carry a provably integral loop index as int32 across the back edge (see integerIndices)
 //   1  untag_int32(float64_to_tagged x, s)            → checked_float64_to_int32(x, s)
 //   2  checked_float64_to_int32(float64_add|sub(int32_to_float64 a, int32_to_float64 b), s)
 //                                                      → checked_int32_add|sub(a, b, s) {overflow}
@@ -23,6 +24,7 @@
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD } from '@go-go-golems/ctk-mid';
 import { simplify } from './inline.ts';
+import { isInt32Constant } from './numbers.ts';
 import { ARG_REP } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
 
@@ -59,7 +61,7 @@ export function retypeAll(tjs: ModuleOf<TjsIR>): RetypeStats {
 }
 
 export function retype(f: AnyFn, stats: RetypeStats): void {
-  let fired = false;
+  let fired = integerIndices(f, stats);
   for (let changed = true; changed; ) {
     changed = false;
     for (const v of f.values() as V[]) {
@@ -72,6 +74,70 @@ export function retype(f: AnyFn, stats: RetypeStats): void {
   }
   if (fired) simplify(f);
   if (sinkStates(f, stats)) simplify(f);
+}
+
+/** Rule 0. A checked increment widened back to a double to meet the entry value at a loop header.
+ * After inlining or an exit to generic code, the entry may itself be a widened int32 forwarded through
+ * a block parameter. Inspect every edge (two arms can have the same destination), never an implicit
+ * resume entry. No new assumption on the loop limit, no change to the point of the overflow check. */
+function integerIndices(f: AnyFn, stats: RetypeStats): boolean {
+  if (f.meta.osr) return false;
+  let resumes: Map<Block, V[]> | undefined;
+  const inputs = (arg: V) => {
+    const block = arg.block as Block;
+    const incoming: { term: V; edge: number; args: V[]; index: number }[] = [];
+    if (block === f.entry || COLD.has(block) || (resumes ??= statesOf(f)).has(block)) return incoming;
+    const index = (block.params as V[]).indexOf(arg);
+    for (const pred of block.preds as Block[]) {
+      const term = pred.terminator as V;
+      (term.edges as { block: Block; args: V[] }[]).forEach((e, edge) => {
+        if (e.block === block) incoming.push({ term, edge, args: e.args, index });
+      });
+    }
+    return incoming;
+  };
+  const integer = (x: V): V | null => {
+    const seen = new Set<V>();
+    while (x.kind === 'arg' && !seen.has(x)) {
+      seen.add(x);
+      const edges = inputs(x);
+      if (edges.length !== 1) return null;
+      x = edges[0].args[edges[0].index];
+    }
+    return x.kind === 'int32_to_float64' ? x.arg(0) : null;
+  };
+  let changed = false;
+  for (const guard of f.values('checked_float64_to_int32') as V[]) {
+    const sum = guard.arg(0);
+    if (sum.kind !== 'float64_add' && sum.kind !== 'float64_sub') continue;
+    const i = sum.arg(0), step = sum.arg(1);
+    if (i.kind !== 'arg' || i.rep !== 'float64' || step.kind !== 'float64_constant' || !isInt32Constant(step.attrs.value as number)) continue;
+    const uses = [...i.uses] as V[];
+    const keys = uses.filter(u => u.kind === 'float64_to_tagged').flatMap(u =>
+      (u.uses as V[]).filter(k => (k.kind === 'keyed_load' || k.kind === 'keyed_store') && k.arg(1) === u));
+    if (!keys.length) continue;
+    const edges = inputs(i);
+    const sources = edges.map(e => integer(e.args[e.index]));
+    if (!sources.includes(guard) || sources.includes(null)) continue;
+
+    // Only the parameter and the key change representation. The original double view remains valid
+    // for all other uses, including the exact result in the overflow state, which rule 5 can sink.
+    const block = i.block as Block;
+    ARG_REP.set(i, 'int32');
+    edges.forEach(({ term, edge, args, index }, j) => {
+      args[index] = sources[j]!;
+      term.setEdge(edge, block.to(...args));
+    });
+    const first = (block.values() as V[]).find(v => v.kind !== 'arg')!;
+    const wide = (f.builder(first) as B).int32_to_float64(i);
+    for (const u of uses) (u.args as V[]).forEach((x, j) => { if (x === i) u.setArg(j, wide); });
+    for (const key of keys) key.setArg(1, i);
+    const op = INT32_OF[sum.kind as keyof typeof INT32_OF][0];
+    guard.replaceWith((b: B) => b[op](i, b.int32_constant({ value: step.attrs.value }), guard.arg(1), { checks: 'overflow' }));
+    stats.checkedAdd++;
+    changed = true;
+  }
+  return changed;
 }
 
 /** rules 1 to 4: what replaces v (a function of a builder placed before it), or null */

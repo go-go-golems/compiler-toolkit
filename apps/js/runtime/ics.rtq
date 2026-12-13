@@ -479,6 +479,31 @@ transitioning builtin StoreICMiss(receiver: Object, key: Name, value: Object, ve
   if (StoreICHit(receiver, value, vector, at, count, false)) {
     return UndefinedConstant();
   }
+  return UpdateStoreIC(receiver, key, value, vector, at, count, kinds);
+}
+
+// A single dynamic site copies several names, often onto the same empty map.
+// Only cache additions: the last descriptor of their target identifies the key
+// without a second vector. A matching key alone proves nothing about the
+// receiver. StoreICHit checks its map, the prototype epoch and the value.
+transitioning builtin ConstructionStore(receiver: Object, key: Object, value: Object, vector: FixedArray, at: int32, count: int32): Object {
+  if (!Is<InternalizedOneByteString>(key) && !Is<InternalizedTwoByteString>(key)) {
+    return JSSetKeyed(receiver, key, value);
+  }
+  const name: String = UnsafeCast<String>(key);
+  const slot: int32 = at + (Int32(StringHash(name)) & (count - 1));
+  const target: Object = vector.objects[slot * 4 + 2];
+  if (Is<Map>(target)) {
+    const m: Map = UnsafeCast<Map>(target);
+    if (DescriptorKey(m.descriptors, m.ownDescriptors - 1) == name && StoreICHit(receiver, value, vector, slot, 1, false)) {
+      return UndefinedConstant();
+    }
+  }
+  // A colliding key must bypass StoreICMiss's map-only hit test.
+  return UpdateStoreIC(receiver, name, value, vector, slot, 1, KindTransition());
+}
+
+transitioning macro UpdateStoreIC(receiver: Object, key: Name, value: Object, vector: FixedArray, at: int32, count: int32, kinds: int32): Object {
   if (Is<JSObject>(receiver) && IndexOfKey(key) < 0) {
     const o: JSObject = UnsafeCast<JSObject>(receiver);
     const before: Map = o.map;

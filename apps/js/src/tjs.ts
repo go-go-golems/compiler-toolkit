@@ -288,6 +288,8 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('guarded_own_call', { args: 5, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // (object, key, proof, optional bailout state). A terminal miss cannot return.
   ir.op('iteration_load', { args: '*', attrs: { bail: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // (destination, key, evaluated source value). A missed assignment may execute a setter.
+  ir.op('construction_store', { args: 3, attrs: { entries: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // new: (constructor, new.target, arguments…)
   ir.op('construct_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   ir.op('create_closure', { args: 1, attrs: { target: 'str' }, effect: 'write', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `create_closure ${v.attrs.target} ${show(v)}` });

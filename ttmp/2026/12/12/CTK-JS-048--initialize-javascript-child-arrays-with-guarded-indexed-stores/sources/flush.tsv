@@ -1,0 +1,529 @@
+pc	self_Ir	instruction
+0x23a140	200	push rbx
+0x23a141	200	push rbp
+0x23a142	200	push r12
+0x23a144	200	push r13
+0x23a146	200	push r14
+0x23a148	200	sub rsp,0x260
+0x23a14f	200	mov r14,rdi
+0x23a152	200	mov QWORD PTR [rsp+0x128],rsi
+0x23a15a	200	mov QWORD PTR [rsp+0x118],rdx
+0x23a162	200	mov r12,rcx
+0x23a165	200	mov rbp,r8
+0x23a168	200	mov r13,r9
+0x23a16b	200	mov ebx,DWORD PTR [rip+0x7ef87]
+0x23a171	200	lea ecx,[rbx+0x58]
+0x23a174	200	mov eax,DWORD PTR [rip+0x7ef86]
+0x23a17a	200	cmp ecx,eax
+0x23a17c	200	ja 23e89e <__ctkw_pc17907>
+0x23a182	200	mov DWORD PTR [rip+0x7ef70],ecx
+0x23a188	200	mov QWORD PTR [r15+rbx*1],0x0
+0x23a190	200	mov QWORD PTR [r15+rbx*1+0x8],0x0
+0x23a199	200	mov QWORD PTR [r15+rbx*1+0x10],0x0
+0x23a1a2	200	mov QWORD PTR [r15+rbx*1+0x18],0x0
+0x23a1ab	200	mov QWORD PTR [r15+rbx*1+0x20],0x0
+0x23a1b4	200	mov QWORD PTR [r15+rbx*1+0x28],0x0
+0x23a1bd	200	mov QWORD PTR [r15+rbx*1+0x30],0x0
+0x23a1c6	200	mov QWORD PTR [r15+rbx*1+0x38],0x0
+0x23a1cf	200	mov QWORD PTR [r15+rbx*1+0x40],0x0
+0x23a1d8	200	mov QWORD PTR [r15+rbx*1+0x48],0x0
+0x23a1e1	200	mov QWORD PTR [r15+rbx*1+0x50],0x0
+0x23a1ea	200	mov rdi,r14
+0x23a1ed	200	call 43650 <FunctionContext>
+0x23a1f2	200	mov ecx,0x831
+0x23a1f7	200	mov rdx,rbp
+0x23a1fa	200	and rdx,0x1
+0x23a1fe	200	test rdx,rdx
+0x23a201	200	je 23ce8c <__ctkw_pc17817+0x2d>
+0x23a207	200	mov edx,ebp
+0x23a209	200	lea edx,[rdx-0x1]
+0x23a20c	200	mov rsi,QWORD PTR [r15+rdx*1]
+0x23a210	200	mov edx,0x292b9
+0x23a215	200	mov rdx,QWORD PTR [r15+rdx*1+0xd2f]
+0x23a21d	200	cmp rsi,rdx
+0x23a220	200	jne 23ce8c <__ctkw_pc17817+0x2d>
+0x23a226	199	mov rsi,QWORD PTR [rsp+0x118]
+0x23a22e	199	mov rdx,QWORD PTR [rsp+0x128]
+0x23a236	199	mov rdi,rbp
+0x23a239	199	mov rbp,r12
+0x23a23c	199	mov r12,rsi
+0x23a23f	199	mov r10,r13
+0x23a242	199	mov r13,rdx
+0x23a245	199	jmp 23a250 <__ctkw_pc17796+0x63>
+0x23a247	1	mov r11,r10
+0x23a24a	1	mov r10,rax
+0x23a24d	1	mov rax,r11
+0x23a250	200	mov r8d,edi
+0x23a253	200	mov QWORD PTR [r15+r8*1+0x1f],rcx
+0x23a258	200	lea ecx,[r8-0x1fe1]
+0x23a25f	200	cmp ecx,0x4c7f8
+0x23a265	200	jae 23a273 <__ctkw_pc17796+0x86>
+0x23a273	200	mov rcx,QWORD PTR [r15+r8*1+0x17]
+0x23a278	200	mov rdx,rcx
+0x23a27b	200	and rdx,0x1
+0x23a27f	200	test rdx,rdx
+0x23a282	200	je 23a28f <__ctkw_pc17796+0xa2>
+0x23a28f	200	sar rcx,0x20
+0x23a293	200	mov ecx,ecx
+0x23a295	200	xorps xmm0,xmm0
+0x23a298	200	cvtsi2sd xmm0,ecx
+0x23a29c	200	xorps xmm1,xmm1
+0x23a29f	200	ucomisd xmm0,xmm1
+0x23a2a3	200	jne 23a2ac <__ctkw_pc17796+0xbf>
+0x23a2ac	200	movsd xmm1,QWORD PTR [rip+0x28f4c]
+0x23a2b4	200	ucomisd xmm0,xmm1
+0x23a2b8	200	jne 23a2c1 <__ctkw_pc17796+0xd4>
+0x23a2c1	200	movsd xmm1,QWORD PTR [rip+0x28d5f]
+0x23a2c9	200	ucomisd xmm0,xmm1
+0x23a2cd	200	jne 23a2d6 <__ctkw_pc17796+0xe9>
+0x23a2cf	200	jp 23a2d6 <__ctkw_pc17796+0xe9>
+0x23a2d1	200	jmp 23a38d <__ctkw_pc17798+0x54>
+0x23a38d	200	movabs rsi,0x200000000
+0x23a397	200	mov rcx,QWORD PTR [r15+r8*1+0x17]
+0x23a39c	200	mov rdx,rcx
+0x23a39f	200	and rdx,0x1
+0x23a3a3	200	test rdx,rdx
+0x23a3a6	200	je 23a3bb <__ctkw_pc17798+0x82>
+0x23a3bb	200	mov QWORD PTR [r15+r8*1+0x17],rsi
+0x23a3c0	200	mov rsi,QWORD PTR [r15+r8*1+0x37]
+0x23a3c5	200	xor ecx,ecx
+0x23a3c7	200	mov QWORD PTR [rsp+0x78],rcx
+0x23a3cc	200	mov rdx,QWORD PTR [r15+r8*1+0x3f]
+0x23a3d1	200	xorps xmm0,xmm0
+0x23a3d4	200	movsd QWORD PTR [rsp+0x20],xmm0
+0x23a3da	200	mov ecx,0x831
+0x23a3df	200	mov QWORD PTR [rsp+0x1f8],rcx
+0x23a3e7	200	mov rcx,rdx
+0x23a3ea	200	and rcx,0x1
+0x23a3ee	200	test rcx,rcx
+0x23a3f1	200	je 23d01d <__ctkw_pc17821+0x46>
+0x23a3f7	200	mov r8d,edx
+0x23a3fa	200	lea ecx,[r8-0x1]
+0x23a3fe	200	mov rcx,QWORD PTR [r15+rcx*1]
+0x23a402	200	mov QWORD PTR [rsp+0x110],rcx
+0x23a40a	200	mov ecx,ecx
+0x23a40c	200	mov ecx,DWORD PTR [r15+rcx*1+0x7]
+0x23a411	200	lea r9d,[rcx-0x3]
+0x23a415	200	mov QWORD PTR [rsp+0x1c0],r9
+0x23a41d	200	cmp r9d,0x5
+0x23a421	200	jbe 23a738 <__ctkw_pc17798+0x3ff>
+0x23a427	200	cmp ecx,0x15
+0x23a42a	200	je 23a715 <__ctkw_pc17798+0x3dc>
+0x23a715	200	mov rcx,QWORD PTR [r15+r8*1+0x17]
+0x23a71a	200	mov r8,QWORD PTR [rsp+0x1f8]
+0x23a722	200	mov QWORD PTR [rsp+0x230],rax
+0x23a72a	200	mov r9,rsi
+0x23a72d	200	mov r11,rdx
+0x23a730	200	mov rdx,rdi
+0x23a733	200	mov rdi,r11
+0x23a736	200	jmp 23a786 <__ctkw_pc17798+0x44d>
+0x23a786	200	mov rax,rcx
+0x23a789	200	and rax,0x1
+0x23a78d	200	test rax,rax
+0x23a790	200	je 23a7b0 <__ctkw_pc17798+0x477>
+0x23a7b0	200	sar rcx,0x20
+0x23a7b4	200	mov eax,ecx
+0x23a7b6	200	xorps xmm0,xmm0
+0x23a7b9	200	cvtsi2sd xmm0,eax
+0x23a7bd	200	movsd xmm1,QWORD PTR [rsp+0x20]
+0x23a7c3	200	ucomisd xmm0,xmm1
+0x23a7c7	200	ja 23bd21 <__ctkw_pc17806+0x43>
+0x23a7cd	200	mov rsi,rbp
+0x23a7d0	200	mov rcx,r10
+0x23a7d3	200	mov rbp,r8
+0x23a7d6	200	mov rdi,r9
+0x23a7d9	200	jmp 23a7f7 <__ctkw_pc17798+0x4be>
+0x23a7e0	2596200	mov QWORD PTR [rsp+0x78],r10
+0x23a7e5	2596200	mov r13,rcx
+0x23a7e8	2596200	mov r12,rax
+0x23a7eb	2596200	mov rcx,r9
+0x23a7ee	2596200	mov r11,r14
+0x23a7f1	2596200	mov r14,rdx
+0x23a7f4	2596200	mov rdx,r11
+0x23a7f7	2596400	mov rax,QWORD PTR [rsp+0x78]
+0x23a7fc	2596400	xorps xmm0,xmm0
+0x23a7ff	2596400	cvtsi2sd xmm0,eax
+0x23a803	2596400	movsd QWORD PTR [rsp+0x48],xmm0
+0x23a809	2596400	mov rax,rdi
+0x23a80c	2596400	and rax,0x1
+0x23a810	2596400	test rax,rax
+0x23a813	2596400	je 23d1ac <__ctkw_pc17824+0x31>
+0x23a819	2596400	mov r9d,edi
+0x23a81c	2596400	lea eax,[r9-0x1]
+0x23a820	2596400	mov rax,QWORD PTR [r15+rax*1]
+0x23a824	2596400	mov r8d,eax
+0x23a827	2596400	mov r10d,DWORD PTR [r15+r8*1+0x7]
+0x23a82c	2596400	lea r8d,[r10-0x3]
+0x23a830	2596400	cmp r8d,0x5
+0x23a834	2596400	jbe 23a97f <__ctkw_pc17798+0x646>
+0x23a83a	2596400	cmp r10d,0x15
+0x23a83e	2596400	je 23a978 <__ctkw_pc17798+0x63f>
+0x23a978	2596400	mov rax,QWORD PTR [r15+r9*1+0x17]
+0x23a97d	2596400	jmp 23a98b <__ctkw_pc17798+0x652>
+0x23a98b	2596400	mov r8,rax
+0x23a98e	2596400	and r8,0x1
+0x23a992	2596400	test r8,r8
+0x23a995	2596400	jne 23d22b <__ctkw_pc17825+0x3d>
+0x23a99b	2596400	sar rax,0x20
+0x23a99f	2596400	mov eax,eax
+0x23a9a1	2596400	xorps xmm0,xmm0
+0x23a9a4	2596400	cvtsi2sd xmm0,eax
+0x23a9a8	2596400	subsd xmm0,QWORD PTR [rip+0x28678]
+0x23a9b0	2596400	movsd xmm1,QWORD PTR [rsp+0x48]
+0x23a9b6	2596400	ucomisd xmm0,xmm1
+0x23a9ba	2596400	ja 23acba <__ctkw_pc17799+0x42>
+0x23a9c0	200	mov edx,0x2a0b1
+0x23a9c5	200	mov ecx,0x85d
+0x23a9ca	200	mov eax,0x2061
+0x23a9cf	200	mov r8,rdi
+0x23a9d2	200	and r8,0x1
+0x23a9d6	200	test r8,r8
+0x23a9d9	200	je 23d2a2 <__ctkw_pc17827+0x19>
+0x23a9df	200	mov r10d,edi
+0x23a9e2	200	lea r8d,[r10-0x1]
+0x23a9e6	200	mov r8,QWORD PTR [r15+r8*1]
+0x23a9ea	200	mov r9d,r8d
+0x23a9ed	200	mov r12d,DWORD PTR [r15+r9*1+0x7]
+0x23a9f2	200	lea r9d,[r12-0x3]
+0x23a9f7	200	cmp r9d,0x5
+0x23a9fb	200	jbe 23ab47 <__ctkw_pc17798+0x80e>
+0x23aa01	200	cmp r12d,0x15
+0x23aa05	200	je 23ab40 <__ctkw_pc17798+0x807>
+0x23ab40	200	mov rax,QWORD PTR [r15+r10*1+0x17]
+0x23ab45	200	jmp 23ab53 <__ctkw_pc17798+0x81a>
+0x23ab53	200	mov rcx,rax
+0x23ab56	200	and rcx,0x1
+0x23ab5a	200	test rcx,rcx
+0x23ab5d	200	jne 23d2e5 <__ctkw_pc17828+0x25>
+0x23ab63	200	sar rax,0x20
+0x23ab67	200	mov eax,eax
+0x23ab69	200	xorps xmm0,xmm0
+0x23ab6c	200	cvtsi2sd xmm0,eax
+0x23ab70	200	movsd xmm1,QWORD PTR [rsp+0x48]
+0x23ab76	200	ucomisd xmm0,xmm1
+0x23ab7a	200	jbe 23aca1 <__ctkw_pc17799+0x29>
+0x23ab80	200	mov rax,rsi
+0x23ab83	200	and rax,0x1
+0x23ab87	200	test rax,rax
+0x23ab8a	200	je 23d304 <__ctkw_pc17828+0x44>
+0x23ab90	200	mov eax,esi
+0x23ab92	200	lea eax,[rax-0x1]
+0x23ab95	200	mov rcx,QWORD PTR [r15+rax*1]
+0x23ab99	200	mov eax,0x292b9
+0x23ab9e	200	mov rax,QWORD PTR [r15+rax*1+0xd6f]
+0x23aba6	200	cmp rcx,rax
+0x23aba9	200	jne 23d304 <__ctkw_pc17828+0x44>
+0x23abaf	200	mov eax,esi
+0x23abb1	200	mov rdx,QWORD PTR [r15+rax*1+0x17]
+0x23abb6	200	mov rax,rdi
+0x23abb9	200	and rax,0x1
+0x23abbd	200	test rax,rax
+0x23abc0	200	je 23d923 <__ctkw_pc17845+0x1f>
+0x23abc6	200	mov r8d,edi
+0x23abc9	200	lea eax,[r8-0x1]
+0x23abcd	200	mov rax,QWORD PTR [r15+rax*1]
+0x23abd1	200	mov ecx,eax
+0x23abd3	200	mov eax,DWORD PTR [r15+rcx*1+0x7]
+0x23abd8	200	lea eax,[rax-0x12]
+0x23abdb	200	cmp eax,0xe
+0x23abde	200	ja 23d923 <__ctkw_pc17845+0x1f>
+0x23abe4	200	mov eax,DWORD PTR [r15+rcx*1+0x13]
+0x23abe9	200	and eax,0xf
+0x23abec	200	cmp eax,0x5
+0x23abef	200	ja 23d923 <__ctkw_pc17845+0x1f>
+0x23abf5	200	mov rcx,QWORD PTR [r15+r8*1+0xf]
+0x23abfa	200	mov r9d,ecx
+0x23abfd	200	mov r8d,DWORD PTR [r15+r9*1+0x7]
+0x23ac02	200	mov rcx,QWORD PTR [rsp+0x78]
+0x23ac07	200	cmp ecx,r8d
+0x23ac0a	200	jae 23d923 <__ctkw_pc17845+0x1f>
+0x23ac10	200	cmp eax,0x4
+0x23ac13	200	jae 23d336 <__ctkw_pc17829+0x1d>
+0x23ac19	200	mov rax,QWORD PTR [rsp+0x78]
+0x23ac1e	200	lea eax,[r9+rax*8]
+0x23ac22	200	mov rax,QWORD PTR [r15+rax*1+0xf]
+0x23ac27	200	cmp rax,0x871
+0x23ac2d	200	je 23d923 <__ctkw_pc17845+0x1f>
+0x23ac33	200	mov rcx,rdx
+0x23ac36	200	and rcx,0x1
+0x23ac3a	200	test rcx,rcx
+0x23ac3d	200	je 23ac68 <__ctkw_pc17798+0x92f>
+0x23ac3f	200	mov edi,edx
+0x23ac41	200	lea ecx,[rdi-0x1]
+0x23ac44	200	mov rcx,QWORD PTR [r15+rcx*1]
+0x23ac48	200	mov ecx,ecx
+0x23ac4a	200	mov ecx,DWORD PTR [r15+rcx*1+0x7]
+0x23ac4f	200	cmp ecx,0x14
+0x23ac52	200	jne 23ac68 <__ctkw_pc17798+0x92f>
+0x23ac54	200	mov rcx,QWORD PTR [r15+rdi*1+0x17]
+0x23ac59	200	cmp rcx,0x460b9
+0x23ac60	200	sete cl
+0x23ac63	200	movzx ecx,cl
+0x23ac66	200	jmp 23ac6a <__ctkw_pc17798+0x931>
+0x23ac6a	200	test ecx,ecx
+0x23ac6c	200	je 23d9d8 <__ctkw_pc17848+0x1a>
+0x23ac72	200	mov rdi,rdx
+0x23ac75	200	mov rdx,rax
+0x23ac78	200	call 25cdd0 <__ctkw_f722>
+0x23ac7d	200	mov rcx,QWORD PTR [rip+0x7e464]
+0x23ac84	200	cmp rcx,0x871
+0x23ac8b	200	jne 23e883 <__ctkw_pc17906+0x7>
+0x23ac91	200	mov ecx,0x831
+0x23ac96	200	mov ebp,0x851
+0x23ac9b	200	test eax,eax
+0x23ac9d	200	cmovne rbp,rcx
+0x23aca1	200	mov DWORD PTR [rip+0x7e451],ebx
+0x23aca7	200	mov rax,rbp
+0x23acaa	200	add rsp,0x260
+0x23acb1	200	pop r14
+0x23acb3	200	pop r13
+0x23acb5	200	pop r12
+0x23acb7	200	pop rbp
+0x23acb8	200	pop rbx
+0x23acb9	200	ret
+0x23acba	2596200	mov rax,rsi
+0x23acbd	2596200	and rax,0x1
+0x23acc1	2596200	test rax,rax
+0x23acc4	2596200	je 23d36d <__ctkw_pc17830+0x1f>
+0x23acca	2596200	mov eax,esi
+0x23accc	2596200	lea eax,[rax-0x1]
+0x23accf	2596200	mov r8,QWORD PTR [r15+rax*1]
+0x23acd3	2596200	mov eax,0x292b9
+0x23acd8	2596200	mov rax,QWORD PTR [r15+rax*1+0xd6f]
+0x23ace0	2596200	cmp r8,rax
+0x23ace3	2596200	jne 23d36d <__ctkw_pc17830+0x1f>
+0x23ace9	2596200	mov eax,esi
+0x23aceb	2596200	mov rax,QWORD PTR [r15+rax*1+0x17]
+0x23acf0	2596200	mov r8,rdi
+0x23acf3	2596200	and r8,0x1
+0x23acf7	2596200	test r8,r8
+0x23acfa	2596200	je 23db0d <__ctkw_pc17851+0x38>
+0x23ad00	2596200	mov r9d,edi
+0x23ad03	2596200	lea r8d,[r9-0x1]
+0x23ad07	2596200	mov r8,QWORD PTR [r15+r8*1]
+0x23ad0b	2596200	mov r8d,r8d
+0x23ad0e	2596200	mov r10d,DWORD PTR [r15+r8*1+0x7]
+0x23ad13	2596200	lea r10d,[r10-0x12]
+0x23ad17	2596200	cmp r10d,0xe
+0x23ad1b	2596200	ja 23db0d <__ctkw_pc17851+0x38>
+0x23ad21	2596200	mov r8d,DWORD PTR [r15+r8*1+0x13]
+0x23ad26	2596200	and r8d,0xf
+0x23ad2a	2596200	cmp r8d,0x5
+0x23ad2e	2596200	ja 23db0d <__ctkw_pc17851+0x38>
+0x23ad34	2596200	mov r9,QWORD PTR [r15+r9*1+0xf]
+0x23ad39	2596200	mov r9d,r9d
+0x23ad3c	2596200	mov QWORD PTR [rsp+0x238],r9
+0x23ad44	2596200	mov r9d,DWORD PTR [r15+r9*1+0x7]
+0x23ad49	2596200	mov QWORD PTR [rsp+0x1e8],r9
+0x23ad51	2596200	mov r10,QWORD PTR [rsp+0x78]
+0x23ad56	2596200	mov r9,QWORD PTR [rsp+0x1e8]
+0x23ad5e	2596200	cmp r10d,r9d
+0x23ad61	2596200	jae 23db0d <__ctkw_pc17851+0x38>
+0x23ad67	2596200	cmp r8d,0x4
+0x23ad6b	2596200	jae 23d3d9 <__ctkw_pc17831+0x3a>
+0x23ad71	2596200	mov r9,QWORD PTR [rsp+0x78]
+0x23ad76	2596200	mov r8,QWORD PTR [rsp+0x238]
+0x23ad7e	2596200	lea r8d,[r8+r9*8]
+0x23ad82	2596200	mov r8,QWORD PTR [r15+r8*1+0xf]
+0x23ad87	2596200	cmp r8,0x871
+0x23ad8e	2596200	je 23db0d <__ctkw_pc17851+0x38>
+0x23ad94	2596200	mov QWORD PTR [rsp+0x28],rdx
+0x23ad99	2596200	mov QWORD PTR [rsp+0x30],rsi
+0x23ad9e	2596200	mov QWORD PTR [rsp+0x38],r12
+0x23ada3	2596200	mov QWORD PTR [rsp+0x40],r13
+0x23ada8	2596200	mov QWORD PTR [rsp+0x50],r14
+0x23adad	2596200	mov r14,r8
+0x23adb0	2596200	mov r13,rcx
+0x23adb3	2596200	mov r12,rdi
+0x23adb6	2596200	mov rdi,rax
+0x23adb9	2596200	jmp 23add7 <__ctkw_pc17799+0x15f>
+0x23add7	2596200	mov rax,rdi
+0x23adda	2596200	and rax,0x1
+0x23adde	2596200	test rax,rax
+0x23ade1	2596200	je 23ae0b <__ctkw_pc17799+0x193>
+0x23ade3	2596200	mov ecx,edi
+0x23ade5	2596200	lea eax,[rcx-0x1]
+0x23ade8	2596200	mov rax,QWORD PTR [r15+rax*1]
+0x23adec	2596200	mov eax,eax
+0x23adee	2596200	mov eax,DWORD PTR [r15+rax*1+0x7]
+0x23adf3	2596200	cmp eax,0x14
+0x23adf6	2596200	jne 23ae0b <__ctkw_pc17799+0x193>
+0x23adf8	2596200	mov rax,QWORD PTR [r15+rcx*1+0x17]
+0x23adfd	2596200	cmp rax,0x460b9
+0x23ae03	2596200	sete al
+0x23ae06	2596200	movzx eax,al
+0x23ae09	2596200	jmp 23ae0d <__ctkw_pc17799+0x195>
+0x23ae0d	2596200	test eax,eax
+0x23ae0f	2596200	jne 23ae3a <__ctkw_pc17800>
+0x23ae3a	2596200	call 43650 <FunctionContext>
+0x23ae3f	2596200	mov rdi,rax
+0x23ae42	2596200	cmp r14,0x811
+0x23ae49	2596200	je 23b288 <__ctkw_pc17804+0x2a>
+0x23ae4f	2596200	mov eax,edi
+0x23ae51	2596200	mov rdx,QWORD PTR [r15+rax*1+0x2f]
+0x23ae56	2596200	mov rax,rdx
+0x23ae59	2596200	and rax,0x1
+0x23ae5d	2596200	mov rcx,r14
+0x23ae60	2596200	and rcx,0x1
+0x23ae64	2596200	test rax,rax
+0x23ae67	2596200	je 23d4ed <__ctkw_pc17833+0x45>
+0x23ae6d	2596200	test rcx,rcx
+0x23ae70	2596200	je 23d4ed <__ctkw_pc17833+0x45>
+0x23ae76	2596200	mov ecx,edx
+0x23ae78	2596200	lea eax,[rcx-0x1]
+0x23ae7b	2596200	mov rax,QWORD PTR [r15+rax*1]
+0x23ae7f	2596200	mov eax,eax
+0x23ae81	2596200	mov r8d,DWORD PTR [r15+rax*1+0x7]
+0x23ae86	2596200	mov eax,r14d
+0x23ae89	2596200	lea esi,[rax-0x1]
+0x23ae8c	2596200	mov rsi,QWORD PTR [r15+rsi*1]
+0x23ae90	2596200	mov esi,esi
+0x23ae92	2596200	mov esi,DWORD PTR [r15+rsi*1+0x7]
+0x23ae97	2596200	lea r10d,[r8-0x3]
+0x23ae9b	2596200	lea r9d,[rsi-0x3]
+0x23ae9f	2596200	cmp r10d,0x5
+0x23aea3	2596200	ja 23d4ed <__ctkw_pc17833+0x45>
+0x23aea9	2596200	cmp r9d,0x5
+0x23aead	2596200	ja 23d4ed <__ctkw_pc17833+0x45>
+0x23aeb3	2596200	lea r8d,[r8-0x3]
+0x23aeb7	2596200	lea esi,[rsi-0x3]
+0x23aeba	2596200	cmp r8d,0x2
+0x23aebe	2596200	ja 23af8f <__ctkw_pc17800+0x155>
+0x23aec4	2596200	cmp esi,0x2
+0x23aec7	2596200	ja 23af8f <__ctkw_pc17800+0x155>
+0x23aecd	2596200	mov esi,DWORD PTR [r15+rcx*1+0xb]
+0x23aed2	2596200	mov ecx,DWORD PTR [r15+rax*1+0xb]
+0x23aed7	2596200	lea eax,[rsi+rcx*1]
+0x23aeda	2596200	mov QWORD PTR [rsp+0x70],rax
+0x23aedf	2596200	test esi,esi
+0x23aee1	2596200	je 23af8f <__ctkw_pc17800+0x155>
+0x23aee7	2596200	test ecx,ecx
+0x23aee9	2596200	je 23af8f <__ctkw_pc17800+0x155>
+0x23aeef	2596200	mov rax,QWORD PTR [rsp+0x70]
+0x23aef4	2596200	cmp eax,0xd
+0x23aef7	2596200	jb 23af8f <__ctkw_pc17800+0x155>
+0x23aefd	2596200	mov rax,QWORD PTR [rsp+0x70]
+0x23af02	2596200	cmp eax,0x1fffffe8
+0x23af07	2596200	ja 23af8f <__ctkw_pc17800+0x155>
+0x23af0d	2596200	mov ecx,0x20
+0x23af12	2596200	mov eax,DWORD PTR [rip+0x7e1c0]
+0x23af18	2596200	lea r8d,[rax+0x20]
+0x23af1c	2596200	mov esi,DWORD PTR [rip+0x7e1be]
+0x23af22	2596200	cmp r8d,esi
+0x23af25	2596200	ja 23d456 <__ctkw_pc17832+0x42>
+0x23af2b	2596186	cmp r8d,eax
+0x23af2e	2596186	jb 23d456 <__ctkw_pc17832+0x42>
+0x23af34	2596186	mov DWORD PTR [rip+0x7e19d],r8d
+0x23af3b	2596186	mov rcx,QWORD PTR [rsp+0x28]
+0x23af40	2596186	mov rsi,QWORD PTR [rsp+0x30]
+0x23af45	2596186	mov r8,QWORD PTR [rsp+0x38]
+0x23af4a	2596186	mov r9,QWORD PTR [rsp+0x40]
+0x23af4f	2596200	mov QWORD PTR [r15+rax*1],0x179
+0x23af57	2596200	mov DWORD PTR [r15+rax*1+0x8],0x0
+0x23af60	2596200	mov r10,QWORD PTR [rsp+0x70]
+0x23af65	2596200	mov DWORD PTR [r15+rax*1+0xc],r10d
+0x23af6a	2596200	mov QWORD PTR [r15+rax*1+0x10],rdx
+0x23af6f	2596200	mov QWORD PTR [r15+rax*1+0x18],r14
+0x23af74	2596200	lea rax,[rax+0x1]
+0x23af78	2596200	mov QWORD PTR [rsp+0x58],rsi
+0x23af7d	2596200	mov QWORD PTR [rsp+0x60],r8
+0x23af82	2596200	mov QWORD PTR [rsp+0x68],r9
+0x23af87	2596200	mov r14,rcx
+0x23af8a	2596200	jmp 23b02b <__ctkw_pc17801+0x51>
+0x23b02b	2596200	xor esi,esi
+0x23b02d	2596200	mov edx,0x4
+0x23b032	2596200	mov rcx,rax
+0x23b035	2596200	call 435f0 <StoreContextSlot>
+0x23b03a	2596200	mov rsi,QWORD PTR [rsp+0x58]
+0x23b03f	2596200	mov rax,QWORD PTR [rsp+0x60]
+0x23b044	2596200	mov rcx,QWORD PTR [rsp+0x68]
+0x23b049	2596200	mov rdx,QWORD PTR [rsp+0x50]
+0x23b04e	2596200	mov r9,r13
+0x23b051	2596200	mov rdi,r12
+0x23b054	2596200	jmp 23b2a7 <__ctkw_pc17804+0x49>
+0x23b2a7	2596200	mov r8,QWORD PTR [rsp+0x78]
+0x23b2ac	2596200	lea r10d,[r8+0x1]
+0x23b2b0	2596200	mov r8,QWORD PTR [rsp+0x78]
+0x23b2b5	2596200	mov r11d,r8d
+0x23b2b8	2596200	add r11d,0x1
+0x23b2bc	2596200	jo 23d636 <__ctkw_pc17835+0x42>
+0x23b2c2	2596200	jmp 23a7e0 <__ctkw_pc17798+0x4a7>
+0x23ce8c	1	mov esi,0x291f9
+0x23ce91	1	mov QWORD PTR [r15+rbx*1],r14
+0x23ce95	1	mov rcx,QWORD PTR [rsp+0x128]
+0x23ce9d	1	mov QWORD PTR [r15+rbx*1+0x8],rcx
+0x23cea2	1	mov rcx,QWORD PTR [rsp+0x118]
+0x23ceaa	1	mov QWORD PTR [r15+rbx*1+0x10],rcx
+0x23ceaf	1	mov QWORD PTR [r15+rbx*1+0x18],r12
+0x23ceb4	1	mov QWORD PTR [r15+rbx*1+0x20],rbp
+0x23ceb9	1	mov QWORD PTR [r15+rbx*1+0x28],r13
+0x23cebe	1	mov QWORD PTR [r15+rbx*1+0x30],rax
+0x23cec3	1	mov QWORD PTR [r15+rbx*1+0x38],0x831
+0x23cecc	1	mov rdi,rbp
+0x23cecf	1	call 36670 <FillMapCell>
+0x23ced4	1	mov rdx,rax
+0x23ced7	1	mov r14,QWORD PTR [r15+rbx*1]
+0x23cedb	1	mov r13,QWORD PTR [r15+rbx*1+0x8]
+0x23cee0	1	mov r12,QWORD PTR [r15+rbx*1+0x10]
+0x23cee5	1	mov rbp,QWORD PTR [r15+rbx*1+0x18]
+0x23ceea	1	mov rdi,QWORD PTR [r15+rbx*1+0x20]
+0x23ceef	1	mov rax,QWORD PTR [r15+rbx*1+0x28]
+0x23cef4	1	mov r10,QWORD PTR [r15+rbx*1+0x30]
+0x23cef9	1	mov rcx,QWORD PTR [r15+rbx*1+0x38]
+0x23cefe	1	cmp edx,0x0
+0x23cf01	1	jl 23e13f <__ctkw_pc17868+0xa>
+0x23cf07	1	jmp 23a247 <__ctkw_pc17796+0x5a>
+0x23d36d	1	mov eax,0x29229
+0x23d372	1	mov QWORD PTR [r15+rbx*1],r14
+0x23d376	1	mov QWORD PTR [r15+rbx*1+0x8],r13
+0x23d37b	1	mov QWORD PTR [r15+rbx*1+0x10],r12
+0x23d380	1	mov QWORD PTR [r15+rbx*1+0x18],rsi
+0x23d385	1	mov QWORD PTR [r15+rbx*1+0x20],rdx
+0x23d38a	1	mov QWORD PTR [r15+rbx*1+0x28],rcx
+0x23d38f	1	mov QWORD PTR [r15+rbx*1+0x38],rbp
+0x23d394	1	mov QWORD PTR [r15+rbx*1+0x40],rdi
+0x23d399	1	mov rdi,rsi
+0x23d39c	1	mov rsi,rax
+0x23d39f	1	call 36670 <FillMapCell>
+0x23d3a4	1	mov r14,QWORD PTR [r15+rbx*1]
+0x23d3a8	1	mov r13,QWORD PTR [r15+rbx*1+0x8]
+0x23d3ad	1	mov r12,QWORD PTR [r15+rbx*1+0x10]
+0x23d3b2	1	mov rsi,QWORD PTR [r15+rbx*1+0x18]
+0x23d3b7	1	mov rdx,QWORD PTR [r15+rbx*1+0x20]
+0x23d3bc	1	mov rcx,QWORD PTR [r15+rbx*1+0x28]
+0x23d3c1	1	mov rbp,QWORD PTR [r15+rbx*1+0x38]
+0x23d3c6	1	mov rdi,QWORD PTR [r15+rbx*1+0x40]
+0x23d3cb	1	cmp eax,0x0
+0x23d3ce	1	jl 23da24 <__ctkw_pc17849+0xa>
+0x23d3d4	1	jmp 23ace9 <__ctkw_pc17799+0x71>
+0x23d456	14	mov rax,QWORD PTR [rsp+0x50]
+0x23d45b	14	mov QWORD PTR [r15+rbx*1],rax
+0x23d45f	14	mov rax,QWORD PTR [rsp+0x40]
+0x23d464	14	mov QWORD PTR [r15+rbx*1+0x8],rax
+0x23d469	14	mov rax,QWORD PTR [rsp+0x38]
+0x23d46e	14	mov QWORD PTR [r15+rbx*1+0x10],rax
+0x23d473	14	mov rax,QWORD PTR [rsp+0x30]
+0x23d478	14	mov QWORD PTR [r15+rbx*1+0x18],rax
+0x23d47d	14	mov rax,QWORD PTR [rsp+0x28]
+0x23d482	14	mov QWORD PTR [r15+rbx*1+0x20],rax
+0x23d487	14	mov QWORD PTR [r15+rbx*1+0x28],r13
+0x23d48c	14	mov QWORD PTR [r15+rbx*1+0x38],rbp
+0x23d491	14	mov QWORD PTR [r15+rbx*1+0x40],r12
+0x23d496	14	mov QWORD PTR [r15+rbx*1+0x30],r14
+0x23d49b	14	mov QWORD PTR [r15+rbx*1+0x48],rdi
+0x23d4a0	14	mov QWORD PTR [r15+rbx*1+0x50],rdx
+0x23d4a5	14	mov rdi,rcx
+0x23d4a8	14	call 26f30 <AllocateRawSlow>
+0x23d4ad	14	mov r10,QWORD PTR [r15+rbx*1]
+0x23d4b1	14	mov r9,QWORD PTR [r15+rbx*1+0x8]
+0x23d4b6	14	mov r8,QWORD PTR [r15+rbx*1+0x10]
+0x23d4bb	14	mov rsi,QWORD PTR [r15+rbx*1+0x18]
+0x23d4c0	14	mov rcx,QWORD PTR [r15+rbx*1+0x20]
+0x23d4c5	14	mov r13,QWORD PTR [r15+rbx*1+0x28]
+0x23d4ca	14	mov rbp,QWORD PTR [r15+rbx*1+0x38]
+0x23d4cf	14	mov r12,QWORD PTR [r15+rbx*1+0x40]
+0x23d4d4	14	mov r14,QWORD PTR [r15+rbx*1+0x30]
+0x23d4d9	14	mov rdi,QWORD PTR [r15+rbx*1+0x48]
+0x23d4de	14	mov rdx,QWORD PTR [r15+rbx*1+0x50]
+0x23d4e3	14	mov QWORD PTR [rsp+0x50],r10
+0x23d4e8	14	jmp 23af4f <__ctkw_pc17800+0x115>

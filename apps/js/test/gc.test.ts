@@ -9,7 +9,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
 import { ABORT, GLOBAL, HeapView, Image, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
-import { CARD_BYTES, classShapes, keepRoots } from '../src/rtq/gc.ts';
+import { CARD_BYTES, ZAP_BYTE, classShapes, keepRoots } from '../src/rtq/gc.ts';
 import { rng } from './rng.ts';
 import type { Rng } from './rng.ts';
 
@@ -26,12 +26,12 @@ interface GcModule {
 }
 
 /** the runtime lowered into a module with an image and a root stack: a module that collects */
-function gcModule(verify = true): GcModule {
+function gcModule({ verify = true, interval = 0 } = {}): GcModule {
   const m = new RuntimeModule(undefined, { pages: 1, maxPages: 1024, start: 0 });
   const image = new Image();
   m.image = image;
   image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);
-  m.gc = { verify, semispace: SEMISPACE };
+  m.gc = { verify, interval, semispace: SEMISPACE };
   compileRtq(runtimeSources(), m);
   const holder = image.fixedArray(new Array(CARD_BYTES / 8 + 1).fill(root('undefined')));
   const { datas, end } = image.finish();
@@ -272,9 +272,9 @@ for (const [name, run] of ENGINES)
       r.call('CollectGarbage', [0]);
       assert.equal(r.global(GLOBAL.top) - r.global(GLOBAL.gc_space), live, `seed ${seed}: only reachable objects survive`);
       assert.deepEqual([base, base + 8, slot, base + 16].map(at => canon(r, word(r.dv(), at))), before);
-      // the old space is zapped
+      // Verification poisons the old space after using it for bitmaps.
       const old = r.global(GLOBAL.gc_other);
-      assert.equal(r.dv().getUint8(old + 8), 0xf1);
+      assert.equal(r.dv().getUint8(old + 8), ZAP_BYTE);
     }
   });
 
@@ -299,7 +299,28 @@ for (const [name, run] of ENGINES)
 
 let unverifiedModule: GcModule | undefined;
 /** a module without the heap verifier: what a collection does when nothing checks it afterwards */
-const unverified = () => (unverifiedModule ??= gcModule(false));
+const unverified = () => (unverifiedModule ??= gcModule({ verify: false }));
+
+test('ordinary collection skips poisoning and reuses the space on the next move', () => {
+  const x = unverified();
+  const r = onInterpreter(x);
+  const base = x.m.memory.rootStack!.base;
+  const original = new Maker(r).number(42.5);
+  setWord(r.dv(), base, original);
+  r.setGlobal(GLOBAL.root_sp, base + 8);
+
+  r.call('CollectGarbage', [0]);
+  const moved = word(r.dv(), base);
+  assert.notEqual(moved, original);
+  assert.equal(new HeapView(r.dv()).read(moved), 42.5);
+  // The header became a forwarding word. A full-space fill would also overwrite the payload.
+  assert.equal(r.dv().getFloat64(Number(original) - 1 + 8, true), 42.5, 'no fill of the retired space');
+
+  r.dv().setFloat64(Number(moved) - 1 + 8, 43.5, true);
+  r.call('CollectGarbage', [0]);
+  assert.equal(word(r.dv(), base), original, 'the only live object moved back');
+  assert.equal(new HeapView(r.dv()).read(original), 43.5);
+});
 
 for (const [name, run] of ENGINES)
   test(`${name}: survivors that do not fit the next space abort as heap exhausted; nothing is copied past its end (PR #49 review)`, () => {
@@ -386,18 +407,16 @@ for (const [name, run] of ENGINES)
     assert.equal(verify(h.r), BROKEN, "a cons string's length that is not the sum of its halves'");
   });
 
-test('a class whose visitor misses a field: the field is left pointing into the zapped space, where its first use traps', () => {
+test('stress without verification poisons the stale target when a visitor misses a field', () => {
   // a visitor generated from a declaration that lost ConsOneByteString.second (shapes are generated once and cached).
-  // The verifier walks fields with the same visitors, so its rules 2 and 3 cannot see the field either: what catches
-  // the mistake is the zap (design-doc/01 §5.6), which makes the stale pointer's first use trap in the stress mode, and
-  // for a class with invariants that read the field, rule 4 (a cons string's length is its halves'). Built without the
-  // verifier around collections, so that the collection completes and the zap can be seen.
+  // The verifier shares the visitor, so rules 2 and 3 miss the field too. Disable automatic verification
+  // to observe the poison in stress mode before explicitly checking the string's length invariant (rule 4).
   const cons = classShapes().find(s => s.name === 'ConsOneByteString')!;
   const saved = cons.tagged;
   cons.tagged = saved.slice(0, -1);
   let broken: GcModule;
   try {
-    broken = gcModule(false);
+    broken = gcModule({ verify: false, interval: 1 });
   } finally {
     cons.tagged = saved;
   }

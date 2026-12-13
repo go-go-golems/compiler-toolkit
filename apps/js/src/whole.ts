@@ -43,7 +43,7 @@ import { profileNarrowing, widenInt32 } from './narrow.ts';
 import { selectIteration } from './iteration.ts';
 import { selectOutput } from './ssr-output.ts';
 import { emitDispatch, guardLiteralChains } from './ssr-dispatch.ts';
-import { selectProps } from './ssr-props.ts';
+import { selectConstruction, selectProps } from './construction.ts';
 import { selectScan } from './ssr-scan.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
@@ -243,7 +243,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
 /** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box, in a
  * cold block), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'LoadICDataMiss', 'CopyDoubleBox', 'FillMapCell']);
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'ConstructionStore', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'LoadICDataMiss', 'CopyDoubleBox', 'FillMapCell']);
 /** `double` (CTK-JS-015 design-doc/01 §3.4, §4.4): the site's compiled code handles numbers in Double fields' boxes
  * and double elements inline (a profile saw HeapNumbers there); otherwise a box or a double element is the miss
  * handler's, and only Smis are inline (unprofiled code stays small: React's rung, diary) */
@@ -484,6 +484,35 @@ export function ignLiveness(f: AnyFn): IgnLiveness {
 }
 /** a block's ops: its values but its parameters */
 const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');
+
+/** A packed literal of computed values starts with every slot already filled with undefined
+ * (AllocateJSArray). Its own definitions can use the literal store while the array is private.
+ * A named read may run JS or collect, but has no access to the array. Keep it in place. */
+function packedInitializers(f: AnyFn): { allocations: Set<V>; stores: Map<V, number> } {
+  const allocations = new Set<V>(), stores = new Map<V, number>();
+  for (const block of f.blocks as Block[]) {
+    const ops = block.values() as V[];
+    for (let i = 0; i < ops.length; i++) {
+      const array = ops[i];
+      if (array.kind !== 'array_literal') continue;
+      const elements = array.attrs.elements as LiteralValue[];
+      if (!elements.length || !elements.every(e => e.kind === 'computed')) continue;
+      const writes: V[] = [];
+      for (let j = i + 1; j < ops.length && writes.length < elements.length; j++) {
+        const v = ops[j];
+        const [receiver, key, value] = v.args as V[];
+        if (v.kind === 'smi' || (v.kind === 'get_named' && receiver !== array)) continue;
+        if (v.kind !== 'define_own_keyed' || v.attrs.set_name || receiver !== array || value === array ||
+            key.kind !== 'smi' || key.attrs.value !== writes.length) break;
+        writes.push(v);
+      }
+      if (writes.length !== elements.length) continue;
+      allocations.add(array);
+      writes.forEach((v, index) => stores.set(v, index));
+    }
+  }
+  return { allocations, stores };
+}
 /** the blocks a block reaches by edges, itself first, in reverse postorder (an OSR version's blocks, CTK-JS-022) */
 function reachedFrom(head: Block): Block[] {
   const post: Block[] = [];
@@ -512,6 +541,7 @@ function reachedFrom(head: Block): Block[] {
  * `version.name`, T1 its widened types; `version.osrOf`: the OSR versions of f's loops, which f's generic region calls
  * at their headers (§4.1). */
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access, version: { header?: Block; name?: string; osrOf?: ReadonlyMap<Block, string> } = {}): void {
+  const packed = packedInitializers(f);
   const header = version.header ?? null;
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
   // a function with a direct entry takes its declared parameters as values, at their types' representations; the
@@ -644,6 +674,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
         const kind = (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
         const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(kind));
+        if (packed.allocations.has(v)) return a;
         lv.elements.forEach((e, i) => {
           if (e.kind !== 'hole') call('JSStoreLiteralElement', a, i32(i), literal(e, v));
         });
@@ -984,7 +1015,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'get_keyed') set(call('JSGetKeyed', a(0), a(1)));
       else if (k === 'set_keyed') call('JSSetKeyed', a(0), a(1), a(2));
       else if (k === 'define_own') call('JSDefineOwn', a(0), str(v.attrs.key), a(1));
-      else if (k === 'define_own_keyed') call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
+      else if (k === 'define_own_keyed') {
+        const index = packed.stores.get(v);
+        if (index !== undefined) call('JSStoreLiteralElement', a(0), i32(index), a(2));
+        else call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
+      }
       else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
       else if (k === 'has') set(call('JSHas', a(0), a(1)));
       // ---- calls
@@ -1201,7 +1236,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
 // ---------------------------------------------------------------- the module
 export interface WholeProgram {
   /** Static transformations selected before Mid optimization. */
-  ssrSelections?: Partial<Record<SsrExperiment, number>>;
+  ssrSelections?: SsrSelections;
   ir: ModuleOf<MidIR>;
   shell: WasmModule;
   names: string[];
@@ -1236,6 +1271,7 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
 export type ForcedBailouts = 'all' | { seed: number };
 
+type SsrSelections = Partial<Record<SsrExperiment | 'construction', number>>;
 export type SsrExperiment = 'iteration' | 'props' | 'strings' | 'dispatch' | 'output' | 'scan';
 
 export interface WholeOptions {
@@ -1307,11 +1343,14 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
-  const selections: Partial<Record<SsrExperiment, number>> = {};
+  const selections: SsrSelections = {};
   if (opts.ssrExperiments?.includes('strings')) selections.strings = guardLiteralChains(tjs);
   if (opts.ssrExperiments?.includes('dispatch')) selections.dispatch = 0;
   if (opts.ssrExperiments?.includes('props')) selections.props = selectProps(tjs);
-  if (opts.ssrExperiments?.includes('iteration')) selections.iteration = selectIteration(tjs);
+  if (opts.ssrExperiments?.includes('iteration')) {
+    selections.iteration = selectIteration(tjs);
+    if (opts.ics !== false) selections.construction = selectConstruction(tjs, MAX_ENTRIES, IC_KINDS.ownField | IC_KINDS.transition | IC_KINDS.double);
+  }
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -1356,7 +1395,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   let icEntries = 0;
   for (const f of tjs.fns)
     for (const v of f.values() as V[])
-      if (v.kind === 'named_load' || v.kind === 'named_store' || v.kind === 'global_load') {
+      if (v.kind === 'named_load' || v.kind === 'named_store' || v.kind === 'construction_store' || v.kind === 'global_load') {
         icAt.set(v, icEntries);
         icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
       } else if (v.kind === 'addition_guard' && v.attrs.keys) {
@@ -1428,7 +1467,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
 
 
 interface WholeLowering {
-  selections: Partial<Record<SsrExperiment, number>>;
+  selections: SsrSelections;
   sfiOf: (target: string) => number;
   image: Image;
   /** the program's functions in tjs, by name (a direct call's callee: whether it has a direct entry) */
@@ -2053,6 +2092,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         // in the speculative region another callee or receiver bails out (CTK-JS-018 §4.6); the built-in itself on a
         // string and an integer index (a cons string to flatten, an index out of bounds) runs no JavaScript: called
         r = v.attrs.bail ? lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => bailOut(v.args[3] as V, rt.oddball('undefined')), callBuiltin) : lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, callBuiltin);
+      } else if (k === 'construction_store') {
+        r = builtin('ConstructionStore', a(0), a(1), a(2), rt.taggedConst(w.ic.vector), rt.int32(w.icAt.get(v)!), rt.int32(v.attrs.entries));
       } else if (k === 'iteration_load') {
         const state = keyedBailout(v);
         const miss = eq(a(2), rt.root('the_hole'));

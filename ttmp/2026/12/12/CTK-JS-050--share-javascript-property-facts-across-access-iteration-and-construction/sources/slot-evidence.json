@@ -1,0 +1,67 @@
+{
+  "exports.createElement#2cf627f96817 slot 1": {
+    "sites": {
+      "exports.createElement#2cf627f96817@11": "%11 = get_named %a1, key=\"key\", slot=1",
+      "exports.createElement#2cf627f96817@22": "%15 = get_named %a1, key=\"key\", slot=1"
+    },
+    "feedback": {
+      "kind": "load",
+      "op": "get_named",
+      "count": 724,
+      "results": [
+        "smi",
+        "string",
+        "oddball"
+      ],
+      "key": "key",
+      "megamorphic": true,
+      "holders": [
+        "absent",
+        "own"
+      ]
+    }
+  },
+  "renderElement#2ad511063387 slot 0": {
+    "sites": {
+      "renderElement#2ad511063387@6": "%12 = get_named %a3, key=\"prototype\", slot=0",
+      "renderElement#2ad511063387@12": "%14 = get_named %a3, key=\"prototype\", slot=0"
+    },
+    "feedback": {
+      "kind": "load",
+      "op": "get_named",
+      "count": 604,
+      "results": [
+        "receiver"
+      ],
+      "key": "prototype",
+      "receivers": [
+        {
+          "map": "m46",
+          "count": 604,
+          "holder": "own"
+        }
+      ],
+      "holders": [
+        "own"
+      ]
+    }
+  },
+  "retryNode#2bd39b956f0b slot 13": {
+    "sites": {
+      "retryNode#2bd39b956f0b@64": "%21 = get_named %20, key=\"ref\", slot=13"
+    },
+    "feedback": {
+      "kind": "load",
+      "op": "get_named",
+      "count": 1146,
+      "key": "ref",
+      "results": [
+        "oddball"
+      ],
+      "megamorphic": true,
+      "holders": [
+        "absent"
+      ]
+    }
+  }
+}

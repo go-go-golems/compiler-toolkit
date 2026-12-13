@@ -1,0 +1,6 @@
+cycles:u	1232298384	100.00
+instructions:u	2568366190	100.00
+branches:u	547189684	100.00
+branch-misses:u	4580773	100.00
+cache-references:u	11348868	100.00
+cache-misses:u	3725251	100.00

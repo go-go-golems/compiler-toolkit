@@ -170,7 +170,7 @@ The process difference exceeds the inclusive helper count by 854,833 instruction
 
 ## 7. Timing against Node
 
-I ran two dedicated requests on `uu`, an AMD Ryzen 9 3950X, under the repository timing scheduler. Both used CPU 15 and Node 22.23.5 with V8 12.4.254.21. Each request used three rounds, 200 renders per measured process, seed 12345, and a separate profile training workload of 50 renders with seed 54321. The driver in `tools/bench-js/js.ts` defines these parameters. All six workload cells across both comparisons returned `51078 891038458`. Startup cells passed as well.
+I ran two dedicated requests on `uu`, an AMD Ryzen 9 3950X, under the repository timing scheduler. Both used CPU 15 and Node 22.23.5 with V8 12.4.254.21. Each request used three rounds, 200 renders per measured process, seed 12345, and a separate profile training workload of two renders of 50 rows each with seed 54321. The driver in `tools/bench-js/js.ts` defines these parameters. All six workload cells across both comparisons returned `51078 891038458`. Startup cells passed as well.
 
 The benchmark reports two quantities. **Wall time** is the median lifetime of the process, including startup. **Adjusted runtime** uses the median of Node's internally measured run time minus the corresponding startup-program median. For a native build it subtracts the native startup-program wall median from its wall median. `tools/bench-js/render.ts` defines these conventions. This approximates the execution component for this workload. It still includes warm-up and setup performed during the run. Neither measure adds CTK's ahead-of-time compilation to each render.
 

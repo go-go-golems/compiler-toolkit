@@ -1,0 +1,457 @@
+{
+  "fn": "exports.createElement",
+  "compiles": [
+    {
+      "codeSize": 3548,
+      "compile": 5,
+      "deopts": 0,
+      "feedback": true,
+      "file": "turbo/turbo-exports.createElement-5.json",
+      "function": "exports.createElement",
+      "inlined": [
+        "ReactElement"
+      ],
+      "invocations": 2852,
+      "osr": false,
+      "time": 811448,
+      "tracks": {
+        "codegen": 6,
+        "turbofan": 11,
+        "turboshaft": 7
+      }
+    }
+  ],
+  "deopts": [],
+  "lastStage": [
+    "V8.TFEarlyOptimization"
+  ],
+  "sites": [
+    {
+      "site": "exports.createElement#2cf627f96817@0",
+      "line": 338,
+      "text": "CreateUnmappedArguments",
+      "feedback": null,
+      "typed": [
+        "HeapConstant",
+        "StateValues",
+        "HeapConstant",
+        "Parameter",
+        "HeapConstant",
+        "Start",
+        "Parameter",
+        "JSStackCheck",
+        "FinishRegion",
+        "NumberConstant",
+        "HeapConstant",
+        "Parameter",
+        "HeapConstant",
+        "Parameter",
+        "Parameter",
+        "FrameState",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "Allocate",
+        "NewArgumentsElements",
+        "StateValues",
+        "ArgumentsLength",
+        "HeapConstant",
+        "BeginRegion"
+      ],
+      "late": [
+        "HeapConstant",
+        "HeapConstant",
+        "Call",
+        "TypedStateValues",
+        "TypedStateValues",
+        "Parameter",
+        "HeapConstant",
+        "Start",
+        "Parameter",
+        "Merge",
+        "HeapConstant",
+        "Parameter",
+        "HeapConstant",
+        "LoadStackCheckOffset",
+        "ExternalConstant",
+        "FrameState",
+        "StackPointerGreaterThan",
+        "IfFalse",
+        "EffectPhi",
+        "Parameter",
+        "Parameter",
+        "Branch",
+        "Load",
+        "HeapConstant",
+        "ArgumentsLength",
+        "TypedStateValues",
+        "IfTrue",
+        "ExternalConstant"
+      ],
+      "tjs": [
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%319 = call CreateUnmappedArguments(%3, %4)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "CreateUnmappedArguments",
+          451600,
+          99571800
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@36",
+      "line": null,
+      "text": "ForInEnumerate r7",
+      "feedback": null,
+      "typed": [
+        "JSForInEnumerate",
+        "FrameState",
+        "StateValues"
+      ],
+      "late": [
+        "TypedStateValues",
+        "Call",
+        "FrameState",
+        "HeapConstant"
+      ],
+      "tjs": [
+        "runtime_call",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%1918 = call SSREnumerate(%1915)",
+        "%437 = call SSREnumerate(%434)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "SSREnumerate",
+          40000,
+          9720000
+        ],
+        [
+          "exports.createElement#call",
+          "SSREnumerate",
+          201800,
+          47249696
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@48",
+      "line": null,
+      "text": "ForInNext r7, r11, r8-r9, [0]",
+      "feedback": "ForIn ForIn:EnumCacheKeysAndIndices",
+      "typed": [
+        "TypeGuard",
+        "ReferenceEqual",
+        "LoadElement",
+        "LoadField",
+        "CheckIf"
+      ],
+      "late": [
+        "TypeGuard",
+        "TypeGuard",
+        "LoadField",
+        "ChangeUint32ToUint64",
+        "LoadField",
+        "LoadElement",
+        "CheckIf",
+        "LoadElement",
+        "CheckIf",
+        "Word64Equal",
+        "Word64Equal"
+      ],
+      "tjs": [
+        "runtime_call",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%449 = call IterationNext(%2784, %2777, %2785)",
+        "%1948 = call IterationNext(%2919, %2916, %2920)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "IterationNext",
+          362000,
+          19548000
+        ],
+        [
+          "exports.createElement#call",
+          "IterationNext",
+          80000,
+          4320000
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@64",
+      "line": 342,
+      "text": "CallProperty2 r12, r13, a1, r0, [6]",
+      "feedback": "Call MONOMORPHIC",
+      "typed": [],
+      "late": [],
+      "tjs": [
+        "iteration_guard",
+        "guarded_own_call",
+        "call_js"
+      ],
+      "midCalls": [
+        "%528 = call IterationStableField(%3494, %3711, %3688, %3695)",
+        "%543 = call CallFunction(%459, %3718, %534, %542, %535)",
+        "%2031 = call CallFunction(%1958, %3756, %2022, %2030, %2023)",
+        "call ReportAbort(%2028)",
+        "call ReportAbort(%540)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "IterationStableField",
+          362000,
+          11584000
+        ],
+        [
+          "exports.createElement#call",
+          "CallFunction",
+          80000,
+          23480000
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@107",
+      "line": 342,
+      "text": "GetKeyedProperty a1, [11]",
+      "feedback": "LoadKeyed MEGAMORPHIC",
+      "typed": [
+        "LoadField",
+        "LoadElement",
+        "LoadField",
+        "HeapConstant",
+        "LoadFieldByIndex",
+        "LoadField",
+        "CheckIf",
+        "ReferenceEqual",
+        "BooleanNot"
+      ],
+      "late": [
+        "Word32Equal",
+        "Word32Equal",
+        "Word64Equal",
+        "CheckIf",
+        "Word64Equal",
+        "CheckIf",
+        "LoadField",
+        "HeapConstant",
+        "LoadElement",
+        "LoadField",
+        "LoadElement",
+        "LoadFieldByIndex",
+        "LoadFieldByIndex",
+        "LoadField",
+        "LoadField",
+        "ChangeTaggedSignedToInt32",
+        "ChangeTaggedSignedToInt32"
+      ],
+      "tjs": [
+        "runtime_call",
+        "iteration_load"
+      ],
+      "midCalls": [
+        "%575 = call LoadField(%3497, %574)",
+        "%576 = call JSGetKeyed(%3497, %3714)",
+        "%1935 = call JSGetKeyed(%3010, %3008)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "LoadField",
+          360800,
+          10102400
+        ],
+        [
+          "exports.createElement#call",
+          "JSGetKeyed",
+          40000,
+          13520000
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@111",
+      "line": 342,
+      "text": "SetKeyedProperty r1, r0, [13]",
+      "feedback": "StoreKeyedStrict MEGAMORPHIC",
+      "typed": [
+        "JSSetKeyedProperty",
+        "StateValues",
+        "FrameState"
+      ],
+      "late": [
+        "Call",
+        "Call",
+        "TypedStateValues",
+        "TypedStateValues",
+        "HeapConstant",
+        "TaggedIndexConstant",
+        "FrameState",
+        "FrameState",
+        "TypedStateValues"
+      ],
+      "tjs": [
+        "runtime_call",
+        "jump",
+        "runtime_call",
+        "jump"
+      ],
+      "midCalls": [
+        "%579 = call JSSetKeyed(%3628, %3715, %571)",
+        "%1938 = call JSSetKeyed(%3012, %3020, %1935)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "JSSetKeyed",
+          360800,
+          258299800
+        ],
+        [
+          "exports.createElement#call",
+          "JSSetKeyed",
+          40000,
+          35481534
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@144",
+      "line": 344,
+      "text": "SetNamedProperty r1, [6], [20]",
+      "feedback": "SetNamedStrict MEGAMORPHIC",
+      "typed": [
+        "StateValues",
+        "JSSetNamedProperty",
+        "FrameState"
+      ],
+      "late": [
+        "Call",
+        "TypedStateValues",
+        "HeapConstant",
+        "HeapConstant",
+        "TaggedIndexConstant",
+        "FrameState"
+      ],
+      "tjs": [
+        "string_constant",
+        "runtime_call",
+        "string_constant",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%935 = call JSSetNamed(%3629, %934, %3515)",
+        "%2183 = call JSSetNamed(%3875, %2182, %3522)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "JSSetNamed",
+          251000,
+          169563646
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@186",
+      "line": 347,
+      "text": "SetKeyedProperty r4, r5, [31]",
+      "feedback": "StoreKeyedStrict POLYMORPHIC",
+      "typed": [
+        "LoadField",
+        "LoadField",
+        "CheckMaps",
+        "TransitionElementsKind",
+        "CheckBounds",
+        "CheckMaps",
+        "StoreElement",
+        "Checkpoint"
+      ],
+      "late": [
+        "CheckedUint32Bounds",
+        "CheckedUint32Bounds",
+        "CheckMaps",
+        "ChangeUint32ToUint64",
+        "StoreElement",
+        "TypedStateValues",
+        "ChangeUint32ToUint64",
+        "StoreElement",
+        "Checkpoint",
+        "TransitionElementsKind"
+      ],
+      "tjs": [
+        "keyed_store",
+        "float64_to_tagged",
+        "keyed_store",
+        "jump"
+      ],
+      "midCalls": [
+        "%928 = call JSSetKeyed(%3799, %927, %800)",
+        "%2387 = call AllocateRawSlow(%2379)",
+        "%2481 = call JSSetKeyed(%3900, %2368, %3970)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "JSSetKeyed",
+          280800,
+          141030000
+        ]
+      ]
+    },
+    {
+      "site": "exports.createElement#2cf627f96817@201",
+      "line": 348,
+      "text": "SetNamedProperty r1, [6], [20]",
+      "feedback": "SetNamedStrict MEGAMORPHIC",
+      "typed": [
+        "JSSetNamedProperty",
+        "FrameState",
+        "Checkpoint",
+        "FrameState"
+      ],
+      "late": [
+        "Call",
+        "Checkpoint",
+        "FrameState",
+        "FrameState",
+        "TypedStateValues"
+      ],
+      "tjs": [
+        "string_constant",
+        "runtime_call",
+        "jump",
+        "string_constant",
+        "runtime_call",
+        "jump"
+      ],
+      "midCalls": [
+        "%794 = call JSSetNamed(%3634, %793, %3797)",
+        "%2488 = call JSSetNamed(%213, %2487, %210)"
+      ],
+      "native": [
+        [
+          "exports.createElement#call",
+          "JSSetNamed",
+          80400,
+          34789841
+        ]
+      ]
+    }
+  ]
+}

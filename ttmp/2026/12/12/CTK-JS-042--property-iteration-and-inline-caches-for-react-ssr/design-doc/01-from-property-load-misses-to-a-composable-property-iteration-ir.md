@@ -137,7 +137,7 @@ The first graph ends at the list. The second starts at the key. Neither represen
 
 ### Start with the denominator
 
-CTK-JS-041 measured the guarded build after the parent and key-list improvements. In scheduled request `r4717` on the x86-64 host `uu`, 200 renders took **979.089 ms in CTK and 311.094 ms in Node**, a ratio of 3.147. Those are medians adjusted for startup using `tools/bench-js/render.ts:32–45`. The compilation took 34.192 seconds separately. The workload used 50 training renders at seed 54321 and a measured seed of 12345. See CTK-JS-041, `design-doc/01`, “Measured execution and compilation” and “Remaining costs”.
+CTK-JS-041 measured the guarded build after the parent and key-list improvements. In scheduled request `r4717` on the x86-64 host `uu`, 200 renders took **979.089 ms in CTK and 311.094 ms in Node**, a ratio of 3.147. Those are medians adjusted for startup using `tools/bench-js/render.ts:32–45`. The compilation took 34.192 seconds separately. The workload used two training renders of 50 rows each at seed 54321 and a measured seed of 12345. See CTK-JS-041, `design-doc/01`, “Measured execution and compilation” and “Remaining costs”.
 
 A separate 200-render Callgrind run recorded 10,027,323,016 instructions. Callgrind counts instructions executed by the program. The event `Ir` is an instruction reference. An inclusive count at a call includes instructions in its descendants. A self count excludes callees. `LoadICMiss` appeared 1,595,863 times with 912,449,035 inclusive instructions. Some of that work is also charged to `GetProperty`. Adding those two totals would count instructions twice.
 

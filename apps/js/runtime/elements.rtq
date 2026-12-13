@@ -367,6 +367,18 @@ builtin NormalizeElements(o: JSObject): FixedArray {
 }
 
 // ---------------------------------------------------------------- writing
+macro NewElementsCapacity(required: int32): int32 {
+  return required + (required >> 1) + 16;
+}
+
+// For standard array maps, adding an index cannot observe a prototype setter or read-only element
+// while the original chain is intact and neither prototype has any indexed storage.
+macro ArrayPrototypesHaveNoElements(): bool {
+  return PrototypeOf(ArrayPrototype()) == ObjectPrototype() &&
+         PrototypeOf(ObjectPrototype()) == NullConstant() &&
+         FastCapacity(ArrayPrototype()) == 0 && FastCapacity(ObjectPrototype()) == 0;
+}
+
 // a new element i of o (o has none at i, and is extensible): stored in the fast elements, grown to i + 1 + (i + 1) / 2
 // + 16 when needed (V8's NewElementsCapacity applied to the length the store needs); a store far past the capacity
 // makes the elements a dictionary. An array's length follows.
@@ -385,8 +397,7 @@ builtin AddElement(o: JSObject, i: int32, v: Object): void {
     if (i < capacity) {
       FastElementStore(o, i, v);
     } else if (i - capacity < MaxGap() && i < MaxFastElements()) {
-      const n: int32 = i + 1;
-      GrowFastElements(o, n + (n >> 1) + 16);
+      GrowFastElements(o, NewElementsCapacity(i + 1));
       FastElementStore(o, i, v);
     } else {
       o.elements = DictionaryAddEntry(NormalizeElements(o), SmiTag(i), v, 0);
@@ -473,9 +484,24 @@ transitioning builtin SetElement(receiver: Object, i: int32, value: Object): voi
           return;
         }
       } else {
-        if (i < FastCapacity(o) && !FastElementIsHole(o, i)) {
+        const capacity: int32 = FastCapacity(o);
+        if (i < capacity && !FastElementIsHole(o, i)) {
           FastElementStore(o, i, value);
           return;
+        }
+        // Array(n) has length n but initially no storage. For a first write at zero, reserve
+        // exactly n slots if ordinary growth would allocate at least that many. The standard
+        // maps guarantee extensibility. Recheck the prototype chain on every hole.
+        if (o.map == ArrayMapOfKind(HoleySmiElements()) || o.map == ArrayMapOfKind(HoleyElements())) {
+          const length: int32 = ArrayLengthInt(UnsafeCast<JSArray>(o));
+          if (i < length && (i < capacity || (i == 0 && length <= NewElementsCapacity(1))) &&
+              ArrayPrototypesHaveNoElements()) {
+            if (capacity == 0) {
+              GrowFastElements(o, length);
+            }
+            FastElementStore(o, i, value);
+            return;
+          }
         }
         const s: Object = WrappedString(o);
         if (s != NullConstant() && i < UnsafeCast<String>(s).length) deferred {

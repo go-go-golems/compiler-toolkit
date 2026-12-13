@@ -1,0 +1,47 @@
+{
+  "ReactElement#63a10ef63408 slot 0": {
+    "kind": "load",
+    "op": "get_named",
+    "count": 1146,
+    "key": "ref",
+    "results": [
+      "oddball"
+    ],
+    "megamorphic": true,
+    "holders": [
+      "absent"
+    ]
+  },
+  "retryNode#2bd39b956f0b slot 13": {
+    "kind": "load",
+    "op": "get_named",
+    "count": 1146,
+    "key": "ref",
+    "results": [
+      "oddball"
+    ],
+    "megamorphic": true,
+    "holders": [
+      "absent"
+    ]
+  },
+  "exports.createElement#2cf627f96817 slot 31": {
+    "kind": "keyed-store",
+    "op": "set_keyed",
+    "count": 708,
+    "operands": [
+      "string",
+      "receiver"
+    ],
+    "receivers": [
+      {
+        "map": "m112",
+        "count": 708
+      }
+    ],
+    "keys": [
+      "smi"
+    ],
+    "hole": true
+  }
+}

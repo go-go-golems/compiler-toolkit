@@ -7,12 +7,20 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://tools/gate/cache.ts
+      Note: Capture and materialize a Git tree
+    - Path: repo://tools/gate/src/deploy.ts
+      Note: Publish to a host atomically
+    - Path: repo://tools/gate/src/evidence.ts
+      Note: Assemble submitted evidence
+    - Path: repo://tools/gate/src/policy.ts
+      Note: Work identity and host eligibility
 ExternalSources: []
-Summary: ""
+Summary: Capture one Git tree, preserve input identity, separate work policy and assemble accepted evidence.
 LastUpdated: 2026-12-13T17:37:50.020011156-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Implementation and review in tools/gate.
+WhenToUse: Start here before changing selection, submission, reuse or the host executor.
 ---
 
 # Gate core — from a Git tree to a justified result

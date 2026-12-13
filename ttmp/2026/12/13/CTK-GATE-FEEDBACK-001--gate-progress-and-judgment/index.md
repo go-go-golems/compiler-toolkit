@@ -9,10 +9,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: Distinguish live reports, settled findings and the historical submitted verdict.
 LastUpdated: 2026-12-13T17:37:49.023435407-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Implementation and review in tools/gate.
+WhenToUse: Use this when reading a progress line, changing the evaluator or querying gate.db.
 ---
 
 # Gate progress and judgment
@@ -21,32 +21,13 @@ WhenToUse: ""
 
 See the [implementation guide](design-doc/01-intern-design-and-implementation-guide.md) and [diary](log/01-implementation-diary.md).
 
-## Key Links
+Distinguish live reports, settled findings and the historical submitted verdict. Use this when reading a progress line, changing the evaluator or querying gate.db.
 
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
+## Reading order
 
-## Status
+Start with [Gate core and evidence](../CTK-GATE-CORE-001--gate-core-and-evidence/index.md). The historical study is CTK-GATE-TRACE-001 in the original checkout. Both guides include the cases needed for review.
 
-Current status: **active**
+- [Compare raw and submitted verdicts](scripts/01-compare-judgments.sql) on a schema 5 snapshot with `npm run -s gate -- db "$(cat PATH/01-compare-judgments.sql)" --file FILE`.
+- [Ticket architecture settings](gate/80-gate-architectures.ts) exercise both shared executors. The diary gives the commands and results.
 
-## Topics
-
-- testing
-
-## Tasks
-
-See [tasks.md](./tasks.md) for the current task list.
-
-## Changelog
-
-See [changelog.md](./changelog.md) for recent changes and decisions.
-
-## Structure
-
-- design/ - Architecture and design documents
-- reference/ - Prompt packs, API contracts, context summaries
-- playbooks/ - Command sequences and test procedures
-- scripts/ - Temporary code and tooling
-- various/ - Working notes and research
-- archive/ - Deprecated or reference-only artifacts
+[Tasks](tasks.md) · [Changelog](changelog.md)

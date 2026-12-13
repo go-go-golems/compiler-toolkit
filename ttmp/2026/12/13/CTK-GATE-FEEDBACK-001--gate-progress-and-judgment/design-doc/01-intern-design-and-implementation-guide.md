@@ -7,12 +7,20 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://tools/gate/src/cli.ts
+      Note: Render progress and deduplicate warnings
+    - Path: repo://tools/gate/src/db.ts
+      Note: Persist the submitted decision
+    - Path: repo://tools/gate/src/evidence.ts
+      Note: Join observations to demand membership
+    - Path: repo://tools/gate/test/db.test.ts
+      Note: Check live and historical results
 ExternalSources: []
-Summary: ""
+Summary: Distinguish live reports, settled findings and the historical submitted verdict.
 LastUpdated: 2026-12-13T17:37:51.51364176-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Implementation and review in tools/gate.
+WhenToUse: Use this when reading a progress line, changing the evaluator or querying gate.db.
 ---
 
 # Gate feedback — what is running, what counts, and when to act

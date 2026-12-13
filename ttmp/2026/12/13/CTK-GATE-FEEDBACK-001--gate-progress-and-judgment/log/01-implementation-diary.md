@@ -113,3 +113,106 @@ Follow src/remote.ts status and onReport, src/evidence.ts progressOf, src/cli.ts
 `gate/80-gate-architectures.ts` extends the existing test and typecheck entries with arm64 for the checkpoint. Its symlink is worktree-local. Both here and remote tests run through Gate. The shared server continues to use the installed version until an operator deploys the change.
 
 Rechecked with the same local command on 386acc93aa60081f. All 30 items passed in 1:16. The suite reported 285 passed, 5 skipped. At 1:00 the client recorded one outcome and 27 provisional reports again.
+
+## Step 3 — Observe the shared checkpoint
+
+The service ran its installed version. Its old progress line provided a useful comparison with the new local implementation. At 1:00 it showed one outcome in 60. A separate database sample shortly afterwards showed 17 reports from j5277 alone, while j5279 had finished. The samples were taken at different times and cannot be subtracted as though simultaneous.
+
+### Prompt context
+
+See Step 1. Commit 6c1ead1 contains the feedback changes. Commit 434c541 finishes the manifest review.
+
+### What I did
+
+Linked `gate/80-gate-architectures.ts` with `npm run -s gate -- link` and its parent folder. Submitted `npm run -s gate -- checkpoint --base 16fc40f --suites test/tools/gate,typecheck/tools/gate`. Inspected `npm run -s gate -- explain r5275` and saved `scripts/02-checkpoint.sql`. Run it with `npm run -s gate -- db "$(cat PATH/02-checkpoint.sql)"`.
+
+### Why
+
+An engineer deciding whether to detach needs to separate waiting for a host, executing a test file and waiting for the job's evidence to be accepted.
+
+### What worked
+
+The query reads the installed schema and scopes the request by ID and tree. Both job and item joins include the server instance. The first ARM test report arrived 4.282 seconds after job start, following 34.019 seconds in the queue. The ARM typecheck ran in 4.786 seconds.
+
+### What didn't work
+
+The installed service cannot emit the new progress fields before deployment. At 46 seconds the x64 tests and typecheck were both waiting for memory. The scheduler reported 49.7 GiB of 50.2 GiB planned and predicted another 1.0 and 3.1 GiB respectively.
+
+### What I learned
+
+The initial completion estimate of about 15 minutes moved to about 20 minutes at the one-minute tick. A remaining-time estimate is neither an event timestamp nor a count of reports.
+
+### What was tricky to build
+
+`scripts/01-compare-judgments.sql` needs a schema 5 database. The checkpoint timing query only uses the existing tables. A left join preserves jobs that have not reported yet.
+
+### What warrants a second pair of eyes
+
+The checkpoint query counts physical item reports per job. It is appropriate for this run. It does not replace the live membership calculation when requests share a subset.
+
+### What should be done in the future
+
+Compare raw and submitted verdicts after a planned service upgrade. Keep the ticket override local to review.
+
+### Code review instructions
+
+Check both SQL scripts against tools/gate/docs/db.md, then compare the local and shared progress samples above.
+
+### Technical details
+
+The service was 0cfb9f, request r5275, tree f1caa7170257d3bc. The transferred snapshot corresponds to 434c541. Subsequent ticket-only notes are inert.
+
+## Step 4 — Compare the requests against physical job history
+
+The milestone passed in 18 minutes 53 seconds. The later test passed in 2 minutes 17 seconds. Both used exactly the same x64 jobs. The second request did not make the tests themselves run eight times faster. It arrived late enough to share remaining work and reuse completed ARM results.
+
+### Prompt context
+
+See Step 1. The corrected manifest fixture is in f398523 and the feedback implementation is in 6c1ead1.
+
+### What I did
+
+Ran `npm run -s gate -- test --base 16fc40f` on the corrected code while checkpoint r5281 was active. I extended `scripts/02-checkpoint.sql` to select the three (request, tree) pairs and ran it against the service's read-only database. Only ticket content changed between r5281 and r5444.
+
+### Why
+
+The additional test verified the correction through the normal test event and measured whether a request for the same work actually reused it. The service saw the same input fingerprints and the same linked configuration, 9ed7ae76821b.
+
+### What worked
+
+| Physical job | Architecture | Queue, ms | First report after start, ms | Execution, ms |
+|---|---|---:|---:|---:|
+| j5283 tests | arm64 | 8 | 41,121 | 91,189 |
+| j5285 typecheck | arm64 | 91,199 | 10,518 | 10,518 |
+| j5282 tests | x64 | 1,021,267 | 52,589 | 105,868 |
+| j5284 typecheck | x64 | 1,127,138 | 6,326 | 6,326 |
+
+The checkpoint ran 60 items in 1,133,464 ms. Both architectures passed 285 checks, skipped 5 and passed typechecking. Test r5444 on 5bb2a5dd3721fd15 took 137,267 ms. It ran zero new items, shared 30 and used 30 proofs. The SQL repeats j5282 and j5284 for both requests. Deduplicate by server and job before summing work. A job's queue time can exceed the age of the request that later joins it.
+
+### What didn't work
+
+Checkpoint r5275 was superseded after the invalid manifest input described in the core diary. The command `npm run -s gate -- log r5275 test/tools/gate@arm64 --tail 2500` showed `Unexpected token 'c', "changed af"... is not valid JSON`. Both replacement requests passed. The ETA for r5281 at elapsed 16:06 said about 2 hours 45 minutes more. At elapsed 17:08 it said about 2 minutes more.
+
+### What I learned
+
+The x64 test waited 1,021,267 / 1,133,464 or about 90% of the checkpoint wall time before it started. Its first report arrived another 52.589 seconds later. Distinguishing queued, running and reported work matters even if none has yet been credited. The second request joined after 996,197 ms of the first request. The two estimates refer to different moments in the queue.
+
+### What was tricky to build
+
+The installed server predates this implementation. The measured history confirms job identity, queueing and reuse. The in-process gate exercised the new view directly and the test fixtures exercised the recorder. The shared database was never migrated.
+
+### What warrants a second pair of eyes
+
+A test request can affect the rank of work it joins. This observation cannot establish a causal speedup. Do not use repeated submissions to manipulate queue position.
+
+### What should be done in the future
+
+Use the SQL comparison on a schema 5 snapshot once the service is upgraded. Measure ETA calibration separately from notification lead.
+
+### Code review instructions
+
+Read `scripts/02-checkpoint.sql` with the table above and check the two verdicts with `npm run gate -- status r5281 r5444` while the server retains them.
+
+### Technical details
+
+Removed the ticket link with `npm run -s gate -- unlink` and checked task e56a. The guide PDF contains the design written before implementation. The diary carries measured results and corrections.

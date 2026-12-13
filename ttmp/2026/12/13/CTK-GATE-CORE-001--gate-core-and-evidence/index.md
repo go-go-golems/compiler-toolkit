@@ -9,10 +9,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: Capture one Git tree, preserve input identity, separate work policy and assemble accepted evidence.
 LastUpdated: 2026-12-13T17:37:48.954293819-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Implementation and review in tools/gate.
+WhenToUse: Start here before changing selection, submission, reuse or the host executor.
 ---
 
 # Gate core and evidence
@@ -21,32 +21,13 @@ WhenToUse: ""
 
 See the [implementation guide](design-doc/01-intern-design-and-implementation-guide.md) and [diary](log/01-implementation-diary.md).
 
-## Key Links
+Capture one Git tree, preserve input identity, separate work policy and assemble accepted evidence. Start here before changing selection, submission, reuse or the host executor.
 
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
+## Reading order
 
-## Status
+1. Trace `treeInfo` through planning and remote publication in the guide.
+2. Read the regression cases in `tools/gate/test/cache.test.ts` and `scheduler.test.ts`.
+3. Read the diary for the local executor recovery issue found during implementation.
+4. Continue to [Gate progress and judgment](../CTK-GATE-FEEDBACK-001--gate-progress-and-judgment/index.md).
 
-Current status: **active**
-
-## Topics
-
-- testing
-
-## Tasks
-
-See [tasks.md](./tasks.md) for the current task list.
-
-## Changelog
-
-See [changelog.md](./changelog.md) for recent changes and decisions.
-
-## Structure
-
-- design/ - Architecture and design documents
-- reference/ - Prompt packs, API contracts, context summaries
-- playbooks/ - Command sequences and test procedures
-- scripts/ - Temporary code and tooling
-- various/ - Working notes and research
-- archive/ - Deprecated or reference-only artifacts
+[Tasks](tasks.md) · [Changelog](changelog.md)

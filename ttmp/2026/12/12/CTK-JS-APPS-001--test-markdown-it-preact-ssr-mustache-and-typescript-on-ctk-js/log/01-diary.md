@@ -227,3 +227,51 @@ Read `sources/handler.txt` alongside `whole.ts:757–760,1159,1647–1664,1770,2
 ### Technical details
 
 The V8 constant printed at Markdown-it index 233 (beside EntityDecoder) and TypeScript index 8809 is `<ClassBoilerplate>`. `program.ts:149` preserves the printed kind as an inexact constant and `translate.ts:199` refuses the load. These are first failures only.
+
+## Step 5 — Publish and check the compatibility matrix
+
+**Commit (diagnostics)** `c4f4993`. Completed the report and closed the ticket. The four source programs agree with Node on the host. Mustache can proceed to native profiling immediately.
+
+### Prompt Context
+
+See Step 1. Preserve enough evidence to choose the next application without changing the compiler or PatchOS.
+
+### What I did
+
+Added design document 02, linked the design, index and report, and recorded the four completed tasks with docmgr. Verified the reference binary, JSON receipts, source hashes and document links.
+
+### Why
+
+The package names alone overstate the coverage. The results identify the actual API, versions and input used. The normal Preact result and the altered scheduler diagnostic have different hashes and verdicts.
+
+### What worked
+
+All five bundle hashes matched the saved oracles and the nine route records. Relative links in the index and design documents resolved. `node --check` on the three modules, `bash -n` on both wrappers, `git diff --check` and `docmgr doctor --ticket CTK-JS-APPS-001 --stale-after 30` passed.
+
+### What didn't work
+
+No new application failures in this documentation step. During source lookup, `rg -n 'the constant is|no translation yet|constant V8 prints|class_builder' apps/js/src/{import*,translate,whole,parse*}.ts` produced `zsh:1: no matches found: apps/js/src/import*.ts`. Searching the source directory instead identified `program.ts`.
+
+### What I learned
+
+The strongest immediately usable performance candidate and the most useful compiler reduction come from different applications.
+
+### What was tricky to build
+
+A partial V8 listing and a full source module admit different statements about a library. The report gives each its own denominator and records whether a native executable actually ran.
+
+### What warrants a second pair of eyes
+
+The TypeScript result is single-file transpilation with diagnostics. The application probes establish no timing or overall package conformance claims.
+
+### What should be done in the future
+
+Use the report's follow-ups as distinct projects. No permanent suite, timing request, runtime shim or compiler change was needed to answer this ticket.
+
+### Code review instructions
+
+Start at `design-doc/02-package-compatibility-results-and-native-failure-analysis.md`. The checks and original failure evidence are under `scripts` and `sources`. The final documentation commit is the one containing this entry, accessible with `git log -1 -- "$L"`.
+
+### Technical details
+
+The work is confined to this ticket on `ctk-js-apps-001/package-probes`. The base is `d15191e`. The bundles, install, native artifacts and large bytecode listings are ignored.

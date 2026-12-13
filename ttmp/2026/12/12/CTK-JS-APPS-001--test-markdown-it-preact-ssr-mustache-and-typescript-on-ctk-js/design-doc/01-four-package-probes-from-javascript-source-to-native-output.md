@@ -92,3 +92,7 @@ Use the first failing operation or runtime discrepancy to identify a small next 
 - Add qualified workloads to the permanent ladder after reviewing runtime and maintenance costs.
 - Schedule timing or trace-repl only after selecting a correct candidate.
 - Investigate compiler fixes and full TypeScript type checking separately once the limiting stages are known.
+
+## Outcome
+
+See [results and replay commands](02-package-compatibility-results-and-native-failure-analysis.md). The implementation added a preflight for `fn.meta.resumeKind` after the initial TypeScript build attempt. This records a known eligibility limit separately from a completed compiler rejection. The timer diagnostic and the reduction remain separate from the four normal probes.

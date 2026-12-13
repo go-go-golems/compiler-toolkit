@@ -1,0 +1,453 @@
+{
+  "main": {
+    "kind": "let",
+    "recursive": true,
+    "inits": [
+      {
+        "binding": {
+          "id": 0,
+          "name": "make-counter",
+          "at": "examples/04-shared.scm:3:10",
+          "owner": -1,
+          "cell": true
+        },
+        "value": {
+          "kind": "lambda",
+          "code": 0,
+          "at": "examples/04-shared.scm:3:10"
+        }
+      }
+    ],
+    "body": {
+      "kind": "let",
+      "recursive": false,
+      "inits": [
+        {
+          "value": {
+            "kind": "call",
+            "operator": {
+              "kind": "get",
+              "binding": {
+                "id": 0,
+                "name": "make-counter",
+                "at": "examples/04-shared.scm:3:10",
+                "owner": -1,
+                "cell": true
+              },
+              "at": "examples/04-shared.scm:8:11"
+            },
+            "args": [
+              {
+                "kind": "literal",
+                "value": 10,
+                "at": "examples/04-shared.scm:8:24"
+              }
+            ],
+            "at": "examples/04-shared.scm:8:10"
+          },
+          "binding": {
+            "id": 5,
+            "name": "a",
+            "at": "examples/04-shared.scm:8:8",
+            "owner": -1,
+            "cell": false
+          }
+        },
+        {
+          "value": {
+            "kind": "call",
+            "operator": {
+              "kind": "get",
+              "binding": {
+                "id": 0,
+                "name": "make-counter",
+                "at": "examples/04-shared.scm:3:10",
+                "owner": -1,
+                "cell": true
+              },
+              "at": "examples/04-shared.scm:8:33"
+            },
+            "args": [
+              {
+                "kind": "literal",
+                "value": 10,
+                "at": "examples/04-shared.scm:8:46"
+              }
+            ],
+            "at": "examples/04-shared.scm:8:32"
+          },
+          "binding": {
+            "id": 6,
+            "name": "b",
+            "at": "examples/04-shared.scm:8:30",
+            "owner": -1,
+            "cell": false
+          }
+        }
+      ],
+      "body": {
+        "kind": "begin",
+        "items": [
+          {
+            "kind": "call",
+            "operator": {
+              "kind": "get",
+              "binding": {
+                "id": 5,
+                "name": "a",
+                "at": "examples/04-shared.scm:8:8",
+                "owner": -1,
+                "cell": false
+              },
+              "at": "examples/04-shared.scm:9:4"
+            },
+            "args": [
+              {
+                "kind": "literal",
+                "value": true,
+                "at": "examples/04-shared.scm:9:6"
+              }
+            ],
+            "at": "examples/04-shared.scm:9:3"
+          },
+          {
+            "kind": "call",
+            "operator": {
+              "kind": "get",
+              "binding": {
+                "id": 5,
+                "name": "a",
+                "at": "examples/04-shared.scm:8:8",
+                "owner": -1,
+                "cell": false
+              },
+              "at": "examples/04-shared.scm:10:4"
+            },
+            "args": [
+              {
+                "kind": "literal",
+                "value": true,
+                "at": "examples/04-shared.scm:10:6"
+              }
+            ],
+            "at": "examples/04-shared.scm:10:3"
+          },
+          {
+            "kind": "primitive",
+            "name": "-",
+            "args": [
+              {
+                "kind": "call",
+                "operator": {
+                  "kind": "get",
+                  "binding": {
+                    "id": 5,
+                    "name": "a",
+                    "at": "examples/04-shared.scm:8:8",
+                    "owner": -1,
+                    "cell": false
+                  },
+                  "at": "examples/04-shared.scm:11:7"
+                },
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": false,
+                    "at": "examples/04-shared.scm:11:9"
+                  }
+                ],
+                "at": "examples/04-shared.scm:11:6"
+              },
+              {
+                "kind": "call",
+                "operator": {
+                  "kind": "get",
+                  "binding": {
+                    "id": 6,
+                    "name": "b",
+                    "at": "examples/04-shared.scm:8:30",
+                    "owner": -1,
+                    "cell": false
+                  },
+                  "at": "examples/04-shared.scm:11:14"
+                },
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": false,
+                    "at": "examples/04-shared.scm:11:16"
+                  }
+                ],
+                "at": "examples/04-shared.scm:11:13"
+              }
+            ],
+            "at": "examples/04-shared.scm:11:3"
+          }
+        ],
+        "at": "examples/04-shared.scm:8:1"
+      },
+      "at": "examples/04-shared.scm:8:1"
+    },
+    "at": "examples/04-shared.scm:1:1"
+  },
+  "procedures": [
+    {
+      "id": 0,
+      "name": "make-counter",
+      "at": "examples/04-shared.scm:3:10",
+      "params": [
+        {
+          "id": 1,
+          "name": "n",
+          "at": "examples/04-shared.scm:3:23",
+          "owner": 0,
+          "cell": true
+        }
+      ],
+      "free": [],
+      "body": {
+        "kind": "let",
+        "recursive": false,
+        "inits": [
+          {
+            "value": {
+              "kind": "lambda",
+              "code": 1,
+              "at": "examples/04-shared.scm:4:20"
+            },
+            "binding": {
+              "id": 2,
+              "name": "increment",
+              "at": "examples/04-shared.scm:4:10",
+              "owner": 0,
+              "cell": false
+            }
+          },
+          {
+            "value": {
+              "kind": "lambda",
+              "code": 2,
+              "at": "examples/04-shared.scm:5:18"
+            },
+            "binding": {
+              "id": 3,
+              "name": "current",
+              "at": "examples/04-shared.scm:5:10",
+              "owner": 0,
+              "cell": false
+            }
+          }
+        ],
+        "body": {
+          "kind": "lambda",
+          "code": 3,
+          "at": "examples/04-shared.scm:6:5"
+        },
+        "at": "examples/04-shared.scm:4:3"
+      }
+    },
+    {
+      "id": 1,
+      "name": "lambda",
+      "at": "examples/04-shared.scm:4:20",
+      "params": [],
+      "free": [
+        {
+          "id": 1,
+          "name": "n",
+          "at": "examples/04-shared.scm:3:23",
+          "owner": 0,
+          "cell": true
+        }
+      ],
+      "body": {
+        "kind": "set",
+        "binding": {
+          "id": 1,
+          "name": "n",
+          "at": "examples/04-shared.scm:3:23",
+          "owner": 0,
+          "cell": true
+        },
+        "value": {
+          "kind": "primitive",
+          "name": "+",
+          "args": [
+            {
+              "kind": "get",
+              "binding": {
+                "id": 1,
+                "name": "n",
+                "at": "examples/04-shared.scm:3:23",
+                "owner": 0,
+                "cell": true
+              },
+              "at": "examples/04-shared.scm:4:42"
+            },
+            {
+              "kind": "literal",
+              "value": 1,
+              "at": "examples/04-shared.scm:4:44"
+            }
+          ],
+          "at": "examples/04-shared.scm:4:39"
+        },
+        "at": "examples/04-shared.scm:4:31"
+      }
+    },
+    {
+      "id": 2,
+      "name": "lambda",
+      "at": "examples/04-shared.scm:5:18",
+      "params": [],
+      "free": [
+        {
+          "id": 1,
+          "name": "n",
+          "at": "examples/04-shared.scm:3:23",
+          "owner": 0,
+          "cell": true
+        }
+      ],
+      "body": {
+        "kind": "get",
+        "binding": {
+          "id": 1,
+          "name": "n",
+          "at": "examples/04-shared.scm:3:23",
+          "owner": 0,
+          "cell": true
+        },
+        "at": "examples/04-shared.scm:5:29"
+      }
+    },
+    {
+      "id": 3,
+      "name": "lambda",
+      "at": "examples/04-shared.scm:6:5",
+      "params": [
+        {
+          "id": 4,
+          "name": "advance?",
+          "at": "examples/04-shared.scm:6:14",
+          "owner": 3,
+          "cell": false
+        }
+      ],
+      "free": [
+        {
+          "id": 2,
+          "name": "increment",
+          "at": "examples/04-shared.scm:4:10",
+          "owner": 0,
+          "cell": false
+        },
+        {
+          "id": 3,
+          "name": "current",
+          "at": "examples/04-shared.scm:5:10",
+          "owner": 0,
+          "cell": false
+        }
+      ],
+      "body": {
+        "kind": "if",
+        "test": {
+          "kind": "get",
+          "binding": {
+            "id": 4,
+            "name": "advance?",
+            "at": "examples/04-shared.scm:6:14",
+            "owner": 3,
+            "cell": false
+          },
+          "at": "examples/04-shared.scm:7:11"
+        },
+        "yes": {
+          "kind": "call",
+          "operator": {
+            "kind": "get",
+            "binding": {
+              "id": 2,
+              "name": "increment",
+              "at": "examples/04-shared.scm:4:10",
+              "owner": 0,
+              "cell": false
+            },
+            "at": "examples/04-shared.scm:7:21"
+          },
+          "args": [],
+          "at": "examples/04-shared.scm:7:20"
+        },
+        "no": {
+          "kind": "call",
+          "operator": {
+            "kind": "get",
+            "binding": {
+              "id": 3,
+              "name": "current",
+              "at": "examples/04-shared.scm:5:10",
+              "owner": 0,
+              "cell": false
+            },
+            "at": "examples/04-shared.scm:7:33"
+          },
+          "args": [],
+          "at": "examples/04-shared.scm:7:32"
+        },
+        "at": "examples/04-shared.scm:7:7"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "id": 0,
+      "name": "make-counter",
+      "at": "examples/04-shared.scm:3:10",
+      "owner": -1,
+      "cell": true
+    },
+    {
+      "id": 1,
+      "name": "n",
+      "at": "examples/04-shared.scm:3:23",
+      "owner": 0,
+      "cell": true
+    },
+    {
+      "id": 2,
+      "name": "increment",
+      "at": "examples/04-shared.scm:4:10",
+      "owner": 0,
+      "cell": false
+    },
+    {
+      "id": 3,
+      "name": "current",
+      "at": "examples/04-shared.scm:5:10",
+      "owner": 0,
+      "cell": false
+    },
+    {
+      "id": 4,
+      "name": "advance?",
+      "at": "examples/04-shared.scm:6:14",
+      "owner": 3,
+      "cell": false
+    },
+    {
+      "id": 5,
+      "name": "a",
+      "at": "examples/04-shared.scm:8:8",
+      "owner": -1,
+      "cell": false
+    },
+    {
+      "id": 6,
+      "name": "b",
+      "at": "examples/04-shared.scm:8:30",
+      "owner": -1,
+      "cell": false
+    }
+  ]
+}

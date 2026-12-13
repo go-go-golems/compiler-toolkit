@@ -227,3 +227,57 @@ Check `scripts/05-context.patch` against `sources/proof.json` and the captured a
 ### Technical details
 
 The retained hashes differ across shared objects. The timed generated-text digest is `58406d6a91dddf600739f490782a3964a6de4aef3364447b223529e3a059efac`. Both stdout checks yielded `51078 891038458`.
+
+## Step 5 — Explain the measured change and rank the remaining work
+
+The helper call remains on the child-store path. Its inclusive cost fell 42.89%. Whole-program instructions fell 1.35%. The earlier timing predates several changes, so the 048 effect is stated in instructions only.
+
+### Prompt Context
+
+See Step 1. **Commit (profile evidence)** `ad26c93`.
+
+### What I did
+
+- Wrote `scripts/06-review.py` and ran `python3 "$S/06-review.py"` against the saved evidence. Compared the 049 call summaries, checked the flat total, extracted three training slots and grouped the output assembly by its executed branches.
+- Read the measured input at lines 86, 347, 4271, 5126–5128 and 5545–5548. Followed the site keys through the joins. Inspected `src/retype.ts`, `src/whole.ts`, `src/profile.ts` and `runtime/ics.rtq`.
+- Recorded the comparison and the remaining uncertainty in design document 02.
+
+### Why
+
+A runtime helper can do less work without changing its call count. The largest site differences must be distinguished from the incidental attribution of slow allocations.
+
+### What worked
+
+All tracked counts match 049. Two tracked inclusive costs changed. `exports.createElement@186` dropped 60,483,200 instructions and `retryNode@112` dropped 37,180,244. The overall reduction is 100,992,974. The first five generated bodies account for 29.63% of instructions. The two reads of `props.ref` have identical costs and recorded absent holders even though both sites are megamorphic.
+
+### What didn't work
+
+`rg -n 'ConstructionStore\(|table|SetProperty\(' apps/js/runtime/*construction*` returned `zsh:1: no matches found: apps/js/runtime/*construction*`. A search under `apps/js/runtime` located the helper in `ics.rtq:489`. The retained 049 site data do not isolate the cause of the change in the inclusive allocation cost.
+
+### What I learned
+
+The counter stays integer on the loop back edge. The header still widens two values for subtraction and comparison. The output closure concatenates strings. Its work is distinct from the separately profiled array push.
+
+### What was tricky to build
+
+The assembly grouping uses the 2,596,200 observed body visits and allows for 14 slow allocations. The script checks the recorded text hash before applying hand-read addresses.
+
+### What warrants a second pair of eyes
+
+The missing-property experiment relies on live map and prototype validation. Training evidence alone can never substitute for that check. V8 also retained a call for the corresponding load at 64 in this trace.
+
+### What should be done in the future
+
+Try the existing constant handler for megamorphic reads with exclusively absent training holders. Measure the two sites before expanding scope. No new optimization was added on the basis of this profile.
+
+### Code review instructions
+
+Start with design document 02, then the joined JSON at 186, 257 and 64. Compare `sources/loop.tsv` with `sources/flush.tsv` and `sources/feedback.json` with the profile recorder.
+
+### Technical details
+
+The test scope remains the two focused cases and the JS type check. All timing and profiling processes have ended. No compiler push or PR was made.
+
+### Closeout
+
+`docmgr ticket close --ticket CTK-JS-048 --changelog-entry 'Implemented guarded child-array stores and documented the matched timing, native counters and trace-repl results.'` completed. `docmgr doctor --ticket CTK-JS-048 --stale-after 30` initially reported `scripts/work/repro.md frontmatter delimiters '---' not found` for the ignored reproduction fragment already incorporated into 02. Renamed the fragment to `repro.fragment`. The same doctor command passed. The relative Markdown links resolved, `git diff --check` passed and the largest source table is about 312 KiB.

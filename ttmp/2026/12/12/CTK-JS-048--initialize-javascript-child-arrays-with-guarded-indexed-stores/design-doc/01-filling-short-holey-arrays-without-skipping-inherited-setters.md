@@ -79,3 +79,7 @@ Use the image fixture to check actual backing capacity and hole semantics, and c
 ## Later
 
 - Consider eliminating the miss in generated code only if the remaining profile justifies duplicating the fast test there.
+
+## Outcome
+
+Implemented in `88e05ac`. Both focused cases and the JS TypeScript check passed. At the measured child store the same 280,800 calls required 42.89% fewer inclusive instructions. The matched program count fell by 1.35%. See [the timing and native analysis](02-react-ssr-timing-and-native-costs-after-child-array-initialization.md) for the separate elapsed comparison with Node, the uncertainty between runs and the remaining work.

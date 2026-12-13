@@ -1,0 +1,7 @@
+first_pc	last_pc	work	hot_path_insns	self_Ir
+0x23a7e0	0x23a9ba	header moves and comparison	39	101258200
+0x23acba	0x23aceb	method load	13	33750600
+0x23acf0	0x23ad8e	element load	33	85674600
+0x23ad94	0x23ae0f	save and check closure	28	72693600
+0x23ae3a	0x23b054	append and restore	86	223273102
+0x23b2a7	0x23b2c2	increment and back edge	7	18173400

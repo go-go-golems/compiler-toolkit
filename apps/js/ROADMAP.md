@@ -1,8 +1,10 @@
-# JavaScript support for browser applications
+# JavaScript roadmap
 
 [JavaScript engine](README.md) · [Browser API](src/browser.ts) · [UI application checklist](../../ttmp/2026/12/12/CTK-JS-ASYNC-001--async-functions-and-await-in-the-ctk-javascript-host-runtime/reference/01-js-ui-application-readiness-in-patchos.md)
 
-## What we want to run
+[Browser applications](#browser-applications) · [Native compilation and self-hosting](#native-compilation-and-self-hosting)
+
+## Browser applications
 
 A developer writes an ordinary component, splits storage and rendering into separate files, awaits a service response and inspects the running handler by file and line. A host such as PatchOS supplies React, windows and permissions. CTK owns language semantics, the executable program, source locations and observable execution.
 
@@ -63,11 +65,25 @@ A source position alone cannot identify the running code here. Two windows can e
 
 Start with each ticket's small host observation, then compare the compiled program with the same input. Cover the browser bundle and inspect an actual consuming app. Use the [repository gate](../../tools/gate/docs/user-guide.md) for implementation verdicts. The existing [async guide](../../ttmp/2026/12/12/CTK-JS-ASYNC-001--async-functions-and-await-in-the-ctk-javascript-host-runtime/design-doc/01-compiling-async-functions-and-await-for-the-ctk-javascript-host-runtime.md) covers the most involved control-flow change.
 
+## Native compilation and self-hosting
+
+The [standalone driver](tools/native-compiler/README.md) runs CTK on Linux x86-64. Node builds the first compiler. In [APPS-009](../../ttmp/2026/12/13/CTK-JS-APPS-009--general-purpose-native-ctk-js-compiler-for-real-world-benchmarks/index.md), one untrained compiler matched Node on all ten registered programs at check size and three extra packages. The TypeScript compiler bundle reached the last source body. Runtime finalization and an end-to-end comparison remain open on that path.
+
+The [project report](../../ttmp/2026/12/13/CTK-JS-APPS-012--second-generation-native-ctk-bootstrap/design-doc/02-from-a-native-javascript-compiler-to-a-second-compiler-generation.md) explains the measurements and proposed architecture. Implementation is open for all three tickets.
+
+| Order | Ticket | Design | Evidence sought |
+| --- | --- | --- | --- |
+| 1 | [CTK-JS-APPS-010](../../ttmp/2026/12/13/CTK-JS-APPS-010--native-compiler-instrumentation-and-scalability/index.md) | [Native compiler instrumentation and scalability](../../ttmp/2026/12/13/CTK-JS-APPS-010--native-compiler-instrumentation-and-scalability/design-doc/01-measure-and-reduce-native-compiler-work-per-function-and-during-finalization.md) | Locate the dominant compilation cost, improve it and verify the TypeScript application. |
+| 2 | [CTK-JS-APPS-011](../../ttmp/2026/12/13/CTK-JS-APPS-011--native-resumable-execution-for-javascript/index.md) | [Native resumable execution](../../ttmp/2026/12/13/CTK-JS-APPS-011--native-resumable-execution-for-javascript/design-doc/01-lower-generators-and-async-functions-through-shared-suspension-frames.md) | Execute generators, promises, async functions and async iteration through one native frame design. |
+| 3 | [CTK-JS-APPS-012](../../ttmp/2026/12/13/CTK-JS-APPS-012--second-generation-native-ctk-bootstrap/index.md) | [Second-generation bootstrap](../../ttmp/2026/12/13/CTK-JS-APPS-012--second-generation-native-ctk-bootstrap/design-doc/01-build-a-second-native-compiler-and-verify-it-on-unseen-programs.md) | Use a native compiler to build its successor and check both generations against Node. |
+
+Start with APPS-010 to make long compiles diagnosable. APPS-011 can use the host tests above independently. A body refusal matters to the bootstrap when the compiler actually needs to execute that body. APPS-012 uses the stage measurements to localize failures and the native language support to close demonstrated gaps. Record the compiler-generation result separately from application coverage.
+
 ## Later
 
 - Update the PatchOS dependency, carry module records across its worker boundary and expose runtime activations in the inspector.
 - Top-level await requires asynchronous dependency evaluation. The current linker evaluates module bodies synchronously.
 - Linking remote packages and granting host services are responsibilities of the embedding application.
 - Source-level stepping and profiling need stable locations and activation identities from these features.
-- Native and Wasm execution of new language constructs need target-specific runtime support and a demonstrated use case.
+- Wasm execution of resumable functions still needs a host scheduling contract.
 - Broader language compatibility, including BigInt and the remaining operator and declaration gaps, should follow real application examples.

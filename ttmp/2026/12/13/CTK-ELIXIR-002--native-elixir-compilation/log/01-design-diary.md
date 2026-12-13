@@ -131,3 +131,53 @@ Run the two regeneration commands in test/upstream/README.md. Compare test/live.
 ### Technical details
 
 The pinned revision is f1e5d770eaa6841cc9536be35794c867774d0dbc. Gate minima track exactly six new named cases.
+
+## Step 4. Restrict captures to lexical reads and retain the defining program
+
+I reproduced two observable faults reported in #101 and carried into #102. The first changed equality when an unused argument differed. The second sent a closure to a different function with the same internal name in the receiving program.
+
+### Prompt Context
+
+> ok, where are we at overall? common lisp / scheme / jvm are a bit "stretch projects" don't make them the priority. and of them, scheme is the most important.
+
+> you can work on them in parallel all you like, that's not a problem.
+
+### What I did
+
+I added a minimal module with six makers. I captured its quoted forms with `cd apps/elixir && elixir src/quote.exs closures.ex <examples/closures.ex >examples/closures.json` and used the existing live comparison to check equality on BEAM. I added a two-module test with deliberately colliding lifted IDs.
+
+### Why
+
+The names of Elixir functions lifted to Ex are unique only within a compilation. A caller can pass terms between programs. A local call lookup must remain associated with the defining module.
+
+### What worked
+
+`npm run -s gate -- test --here --base bbaa365 --suites test/apps/elixir,typecheck/apps/elixir,live/elixir` passed all 10 [items](../sources/review-closures.txt), including 16 tests per mode. The fixture produced `true true true false false false` on Elixir 1.15.1 and in Ex. The Elixir compiler warns about the deliberately unused variables.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base bbaa365 --suites test/apps/elixir,test/packages/jvm` failed both new tests in both modes before the change. The first assertion failed on make/1, and the second program dispatched the original function as its own. See [the regression receipt](../../CTK-ROADMAP-001--composable-compilers-and-elixir/sources/review-repro.txt).
+
+### What I learned
+
+The environment of a closure affects function equality. An unused binding can also keep an arbitrarily large list alive.
+
+### What was tricky to build
+
+Nested lambdas pass unbound reads through the enclosing lambda. Clause patterns shadow names. A match binds only after its right operand has been read. Siblings see the same incoming bindings. I implemented the walk on the existing normalized Elixir AST because this scope rule is language-specific.
+
+### What warrants a second pair of eyes
+
+The lexical walk and expression lowering must stay in sync when new AST forms are added. Read the sibling example and the guard fixture together. Check the identity comparison for closures produced by different compilations.
+
+### What should be done in the future
+
+Preserve the same capture order in the native lowering. The host callback is for executable Ex only.
+
+### Code review instructions
+
+Read apps/elixir/src/captures.ts and the fn branch in compiler.ts. Check the function dispatch in ir.ts and the identity check in terms.ts. Review apps/elixir/test/closures.test.ts and test/live.ts.
+
+### Technical details
+
+The closure stores the existing call callback. It does not duplicate the module lookup. The new tests raise the checks-on and checks-off minima from 14 to 16.

@@ -28,3 +28,13 @@ const beam = execFileSync('elixir', ['-r', 'test/upstream/kernel.ex', '-e',
   'for i <- 0..5, do: IO.puts(apply(KernelExamples, String.to_atom("example#{i}"), []))'], { encoding: 'utf8' });
 assert.deepEqual(Array.from({ length: 6 }, (_, i) => program.run('example' + i)), beam.trim().split('\n'));
 console.log('Six adapted Kernel examples agree with BEAM');
+
+const closureSource = parse(example('closures.ex'), 'closures.ex');
+assert.deepEqual(closureSource, JSON.parse(example('closures.json')));
+const closures = compile(closureSource);
+const makers = ['make', 'shadow', 'rebind', 'captured', 'siblings', 'in_guard'];
+const equalities = execFileSync('elixir', ['-r', 'examples/closures.ex', '-e',
+  makers.map(name => `IO.inspect(Closures.${name}(1) === Closures.${name}(2))`).join('\n')],
+  { encoding: 'utf8' }).trim().split('\n');
+assert.deepEqual(makers.map(name => closures.run('same', closures.run(name, 1n), closures.run(name, 2n))), equalities);
+console.log('Closure equality agrees with BEAM', equalities);

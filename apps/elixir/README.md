@@ -50,3 +50,7 @@ The repository gate runs the saved examples in both toolkit checks modes. The ti
 - Cross-function tail dispatch and native code belong to the runtime and native compiler work.
 - Macros, general guards, binaries, processes and OTP are outside this sequential subset.
 - Editing arbitrary source in-browser needs a parser deployment. The normalized module already supports browser inspection.
+
+## Anonymous functions
+
+A closure retains its defining program and the bindings read by its clauses, including guards and nested anonymous functions. A function returned by one program can be passed to another program's `run` method. Invocation uses the original program even when both programs use the same internal function names. Closure equality compares the defining program, function and captured terms. Closures have no portable JSON encoding. See the [scope examples](examples/closures.ex).

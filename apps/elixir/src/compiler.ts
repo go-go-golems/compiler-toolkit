@@ -3,6 +3,7 @@ import type { BlockOf, BuilderOfIR, ValueOf } from '@go-go-golems/compiler-toolk
 import { printFunction } from '@go-go-golems/ctk-workbench/trace';
 import type { IRSnapshot } from '@go-go-golems/ctk-workbench';
 import type { Definition, Expr, Row, Source } from './ast.ts';
+import { freeNames } from './captures.ts';
 import { Ex } from './ir.ts';
 import type { Term } from './terms.ts';
 
@@ -167,7 +168,7 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
         if (e.clauses.some(row => row.patterns.length !== arity))
           throw Error(`${source.file}:${e.at} clauses of an anonymous function must have the same arity`);
         const callee = `$lambda${lifted.size}/${arity}`;
-        const names = [...env.keys()];
+        const names = freeNames(e.clauses).filter(name => env.has(name));
         lifted.set(callee, { rows: e.clauses, names });
         return b.closure(...names.map(name => env.get(name)!), { callee, arity });
       }

@@ -462,3 +462,63 @@ I ran `git push --atomic origin ctk-refactor/04-mid-runtime ctk-refactor/05-rtq 
 - [#102](https://github.com/go-go-golems/compiler-toolkit/pull/102) Inventory the ANSI Common Lisp suite and map language references to coverage (`3ed4eba`)
 
 This records publication for review. The pending 92–94 checkpoints remain separate from the local implementation evidence.
+
+## Step 11. Consolidate the review stack and carry findings into the surviving branches
+
+I reduced eight follow-up reviews to three by changing the comparison bases. These merge targets keep the original commits and have no history rewrite. Each review has its own worktree for validation.
+
+### Prompt Context
+
+> you can consolidate your PRs if you want, we don't need to start dozens of them either. you can work on one branch per feature and just push to that
+
+> ok, where are we at overall? common lisp / scheme / jvm are a bit "stretch projects" don't make them the priority. and of them, scheme is the most important.
+
+> you can work on them in parallel all you like, that's not a problem.
+
+> merge the PRs when they are ready / open the PRs when ready
+
+### What I did
+
+I checked each new PR head and review thread before retargeting #96 to the branch of #94 and #102 to the branch of #97. #97 already uses #96 as its parent. I checked ancestry across the entire chain with `git merge-base --is-ancestor` and closed #95 and #98 through #101 with references to the consolidated reviews. No source branch was deleted. I retained links to the four JVM and Elixir review findings in #102.
+
+### Why
+
+The eight new reviews made independent navigation possible but increased review and CI overhead. The three remaining changes separate infrastructure, scheduler policy and language examples. The current priority is integration and native Elixir. Scheme is the next language priority.
+
+### What worked
+
+The GitHub listing showed six open non-draft PRs with the expected bases. I planned checkpoints for #96 and #97 and submitted r5287 and r5339 against 047cf46 and afb2a92 with --no-supersede. The shared compiler plan includes real-world suites. The scheduler application request uses its listed suites. The [offline references](../../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/SPECS.md) were committed as 65f7665, reviewed as fde9e43.
+
+### What didn't work
+
+The first comment-summary query using `gh pr list --limit 40 --json number,comments --jq '.[]|select(.number>=95 and .number<=102)|[.number, .comments[]| [.author.login,.body[:92]]]'` reported `expected an object but got: number (102)`. I grouped the comments expression and verified that all eight top-level summaries were from the review connector. `npm run -s gate -- test --here --base bbaa365 --suites test/apps/elixir,test/packages/jvm` reproduced [the three implementation regressions](../sources/review-repro.txt). The JVM and Elixir diaries describe how the failures were fixed.
+
+### What I learned
+
+The new base for the consolidated languages PR already has all the shared compiler work. Its two prerequisite branches leave the language changes out of the compiler diff.
+
+### What was tricky to build
+
+Closing a review does not transfer its comments. I saved links to each discussion and tested the issues explicitly before updating the remaining branch.
+
+### What warrants a second pair of eyes
+
+Use the review heads and their gate tree IDs. The laptop integration workspace contains separate native Elixir work in progress that is outside the PR.
+
+### What should be done in the future
+
+Merge sequentially once the active reviews are clear, the corresponding gate passes and the head still matches. Retarget each child to main when the parent lands.
+
+### Code review instructions
+
+Inspect #96, #97 and #102 in order after #92 through #94. Review the child diaries and regression receipts. Do not infer that a pending gate has passed.
+
+### Technical details
+
+The client sessions retain their own compiler snapshots. The gate request identifiers and GitHub head hashes must be checked together before merge.
+
+### Integrated review gate
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base bbaa365 --suites jvm/openjdk,jvm/jtreg,test/apps/jvm,typecheck/apps/jvm,test/packages/jvm,typecheck/packages/jvm,test/tools/gate,typecheck/tools/gate,test/apps/elixir,typecheck/apps/elixir` passed [49 of 49 items](../sources/review-final.txt) on x64. Gate units passed 279 with 5 skips. Both JVM checks, all three language workspaces in both modes, and the corresponding typechecks passed. The [live Elixir result](../../CTK-ELIXIR-002--native-elixir-compilation/sources/review-closures.txt) independently compared BEAM and Ex.
+
+The JVM changes were committed as `2b14d50`. The remaining changes in this checkpoint are the Elixir capture and dispatch corrections and the shared evidence.

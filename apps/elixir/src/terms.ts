@@ -2,6 +2,7 @@
 // null represents [], so a list and a tuple never share a representation.
 export type Term = bigint | string | Tuple | List | Closure;
 export interface Closure {
+  readonly call: (id: string, args: Term[]) => Term;
   readonly callee: string;
   readonly arity: number;
   readonly captures: readonly Term[];
@@ -26,7 +27,7 @@ export function equal(a: Term, b: Term): boolean {
     if (x === y) continue;
     if (!x || !y || typeof x !== 'object' || typeof y !== 'object') return false;
     if ('captures' in x && 'captures' in y) {
-      if (x.callee !== y.callee || x.captures.length !== y.captures.length) return false;
+      if (x.call !== y.call || x.callee !== y.callee || x.captures.length !== y.captures.length) return false;
       x.captures.forEach((item, i) => pairs.push(item, y.captures[i]));
     } else if ('items' in x && 'items' in y) {
       if (x.items.length !== y.items.length) return false;

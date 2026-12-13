@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 29f205280c0385ba (HEAD 94b68f2 + changes): 2 demands, 2 items before listing
+  required    test/tools/bench-js                 x64
+  required    typecheck/tools/bench-js            x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.1 s
+  test/tools/bench-js: fetch node-22.23.5 (node v22.23.5, the node whose V8 apps/js captures with (apps/js/tools/node22.ts)) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test main (r1) on tree 29f205280c0385ba after 0:50: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites test/tools/bench-js,typecheck/tools/bench-js: part of test's plan
+  (judged by the expectations it was submitted with, config 526f31b5e94e; this checkout is tree 6f6b6548f9314fc3)
+pass  test/tools/bench-js @x64             laptop    checks-off 6
+pass  typecheck/tools/bench-js @x64        laptop    ok 1
+exit=0

@@ -138,3 +138,51 @@ Start at statement and expr in generate.ts. Follow jumpOut and tryFinally in con
 ### Technical details
 
 The successful local command was `npm run -s gate -- test --here --base 5a1ba7a --suites typecheck/apps/js,js/emission`. Unlinked 54-emission.local.ts before `npm run -s gate -- test --base 5a1ba7a --no-supersede` and `npm run -s gate -- checkpoint --base 5a1ba7a --no-supersede`.
+
+## Step 4. Track independent frontend verdicts
+
+The generator cutover landed in `124a63b` following the program and module change in `d0971e3`. The frontend tree can be evaluated independently while the optimizer changes.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Submitted `npm run -s gate -- test --base 5a1ba7a` and the checkpoint with supersession disabled. The sessions retain their own request handles.
+
+### Why
+
+A pass through the parser alone does not cover the context in which closures are created or the final completion of a protected loop.
+
+### What worked
+
+Both requests reached the scheduler. Test r4990 covers 41,767 items. Checkpoint r5002 covers 1,125.
+
+### What didn't work
+
+`git diff --cached --check` reported `apps/js/src/front/assignment.ts:219: trailing whitespace.` The same issue appeared in control.ts at 93 and iteration.ts at 150. Removed those spaces before committing.
+
+### What I learned
+
+The frontend type checks and emission fixture are short. The distributed request includes individual test262 cases and has a much longer life.
+
+### What was tricky to build
+
+The scheduler snapshots source before the diary commit. Only whitespace and documentation changed after submission.
+
+### What warrants a second pair of eyes
+
+Check the asynchronous close after a finally block in both the return and throw paths.
+
+### What should be done in the future
+
+Record both final verdicts before closing task t8na.
+
+### Code review instructions
+
+Review the two commits in order and consult the emission verdict in sources.
+
+### Technical details
+
+The two logs are `js-front-test.txt` and `js-front-checkpoint.txt`. Their progress counts are not pass counts.

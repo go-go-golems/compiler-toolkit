@@ -5,6 +5,7 @@ import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
 import { ARG_REP, Tjs } from '../src/tjs.ts';
 import { eliminateAllLoads } from '../src/maps.ts';
 import { selectIteration } from '../src/iteration.ts';
+import { extendedOrder, forwardResumeArgument, incomingStates } from '../src/tjs-flow.ts';
 
 // The hit carries other.x into the join. Only a *returning* slow arm
 // can invalidate it. The result of the second load is live at the return.
@@ -36,6 +37,16 @@ for (const path of ['direct', 'bail', 'getter', 'append'] as const) {
         b.ret(b.runtime_call(...args, { builtin: 'JSGetKeyed' }));
       }
     });
+    if (path === 'bail') {
+      const resume = f.block('resume');
+      assert.equal(tk.std.depthFirst(f).rpo.includes(resume), false);
+      assert.ok(extendedOrder(f).includes(resume));
+      const states = incomingStates(f).get(resume)!;
+      assert.equal(states.length, 1);
+      const forwarded = new Set<AnyValue>();
+      forwardResumeArgument(states[0], states[0].arg(1), forwarded);
+      assert.deepEqual([...forwarded], [resume.params[1]]);
+    }
     const stats = eliminateAllLoads(tjs);
     const reuse = path === 'direct' || path === 'bail';
     assert.equal(stats.loadsRemoved, +reuse);

@@ -27,6 +27,7 @@
 //                 included) and goes on with it. A bailout never comes back to the speculative region (inline.ts), so
 //                 one object is made per path at most
 
+import { resumeOf, statesFor } from './tjs-flow.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { removeUnreached, simplify } from './inline.ts';
@@ -71,7 +72,7 @@ export function virtualObjects(f: AnyFn, stats: VirtualStats): void {
   const dom = tk.std.dominators(f);
   // the resume blocks, by name, and the bailout state of each
   const stateOf = new Map<Block, V>();
-  for (const blk of rpo) for (const s of (blk.values() as V[]).filter(v => v.kind === 'bailout_state')) stateOf.set(f.block(s.attrs.to as string) as Block, s);
+  for (const blk of rpo) for (const s of statesFor(blk)) stateOf.set(resumeOf(s), s);
   for (const o of candidates) {
     stats.candidates++;
     const why = virtualize(f, o, hot, rpo, dom, stateOf);

@@ -66,7 +66,9 @@ import type { WholeEngine } from './engines.ts';
 import { rtqMain } from './rtq/cli.ts';
 import { recordStages } from './stages.ts';
 import { translate } from './translate.ts';
-import { adversarialProfile, wrongMaps, withBailouts, describeMatch, describeProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
+import { adversarialProfile, wrongMaps } from './profile-faults.ts';
+import { withBailouts, describeMatch, describeProfile, mergeProfiles, readProfile, writeProfile } from './profile.ts';
+import { recordProfile } from './profile-recorder.ts';
 import type { Kind } from './profile.ts';
 
 if (process.argv[2] === 'rtq') process.exit(rtqMain(process.argv.slice(3)));

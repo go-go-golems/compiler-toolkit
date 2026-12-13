@@ -82,5 +82,7 @@ export type { Stage, StageEvent, StageFunction, StageOp, StagesFile, StagesInput
 import './numtables.ts';
 export { feedbackOf, matchProfile } from './feedback.ts';
 export type { ProfileMatch } from './feedback.ts';
-export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, ProfileRecorder, adversarialProfile, wrongMaps, mapPathText, withBailouts, describeMatch, describeProfile, describeSlot, kindOf, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
+export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, mapPathText, withBailouts, describeMatch, describeProfile, describeSlot, mergeProfiles, readProfile, writeProfile } from './profile.ts';
+export { ProfileRecorder, kindOf, recordProfile } from './profile-recorder.ts';
+export { adversarialProfile, wrongMaps } from './profile-faults.ts';
 export type { BailoutCount, FunctionProfile, Kind, MapPath, Profile, Receiver, SlotFeedback, SlotKind, Target } from './profile.ts';

@@ -136,3 +136,52 @@ Read ROADMAP.md, the two restructuring designs, the measured architecture decisi
 ### Technical details
 
 The active vault is the sibling go-go-parc repository. Preserve its two unrelated untracked research paths. The compiler worktree also contains an unrelated `apps/Untitled`.
+
+## Step 5. Publish the two completed technical reports
+
+The first reports cover the experiments and executable frontend in the merged baseline. Each follows a concrete program or artifact through the implementation.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Wrote and pushed both technical reports under `Projects/2026/12/13` in go-go-parc.
+
+### Why
+
+Readers need the evidence for the cut between frozen inputs and mutable IR, and a way to follow a real frontend that consumes the toolkit.
+
+### What worked
+
+The remote main ref matched `179f20b287e5b880b3aead361cafb8fcf07e7102` after push.
+
+### What didn't work
+
+No publication failure.
+
+### What I learned
+
+The frontend already has a useful execution contract even before a native representation has been chosen.
+
+### What was tricky to build
+
+Kept experiment results distinct from planned native and interactive work.
+
+### What warrants a second pair of eyes
+
+The Elixir account describes the supported quoted forms and their ordered clause semantics. Compare with the tests in `apps/elixir`.
+
+### What should be done in the future
+
+Add the implementation reports as each milestone passes its gates.
+
+### Code review instructions
+
+In the vault review `git show 179f20b`. The compiler commits are `14aaef4` and `5a1ba7a`.
+
+### Technical details
+
+ - `Projects/2026/12/13/PROJECT REPORT - CTK-ARCH-001 - What a compiler can reuse after an optimization changes.md`
+ - `Projects/2026/12/13/PROJECT REPORT - CTK-ELIXIR-001 - Compiling ordered Elixir patterns into executable control flow.md`

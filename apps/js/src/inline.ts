@@ -28,6 +28,7 @@
 // them), the blocks no longer reached go, and simplify() folds the conversions a copy makes redundant (an untag of a
 // value the caller had untagged).
 
+import { extendedOrder, statesFor } from './tjs-flow.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD } from '@go-go-golems/ctk-mid';
@@ -57,38 +58,6 @@ export interface InlineStats {
 
 const edgesOf = (t: V | null | undefined): { block: Block; args: V[] }[] => (t?.edges ?? []) as { block: Block; args: V[] }[];
 
-/** the resume blocks a block's bailout states name */
-const resumesOf = (f: AnyFn, blk: Block): Block[] => (blk.values() as V[]).filter(v => v.kind === 'bailout_state').map(s => f.block(s.attrs.to as string) as Block);
-
-/** a function's blocks reached from its entry through edges and through bailout states (to their resume blocks), in
- * reverse postorder: a value comes before its uses */
-export function extendedOrder(f: AnyFn): Block[] {
-  const seen = new Set<Block>();
-  const post: Block[] = [];
-  const visit = (b0: Block): void => {
-    // iterative DFS
-    const stack: [Block, Block[], number][] = [[b0, [...edgesOf(b0.terminator as V).map(e => e.block), ...resumesOf(f, b0)], 0]];
-    seen.add(b0);
-    while (stack.length) {
-      const top = stack[stack.length - 1]!;
-      const [blk, succs, i] = top;
-      if (i < succs.length) {
-        top[2]++;
-        const s = succs[i]!;
-        if (!seen.has(s)) {
-          seen.add(s);
-          stack.push([s, [...edgesOf(s.terminator as V).map(e => e.block), ...resumesOf(f, s)], 0]);
-        }
-      } else {
-        post.push(blk);
-        stack.pop();
-      }
-    }
-  };
-  visit(f.entry as Block);
-  return post.reverse();
-}
-
 /** the blocks the entry reaches through edges alone: the speculative region (and the cold blocks its edges reach, such
  * as a call's generic fallback) */
 const reachedByEdges = (f: AnyFn): Set<Block> => new Set(tk.std.depthFirst(f).rpo as Block[]);
@@ -99,7 +68,7 @@ let copies = 0;
 function stateAfter(c: V): V | null {
   const to = c.attrs.resume as string | undefined;
   if (!to) return null;
-  return ((c.block as Block).values() as V[]).find(v => v.kind === 'bailout_state' && v.attrs.to === to) ?? null;
+  return statesFor(c.block as Block).find(v => v.attrs.to === to) ?? null;
 }
 
 /** Replace the call c in f by a copy of g (see the file's header). */

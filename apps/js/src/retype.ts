@@ -21,6 +21,7 @@
 // load elimination (maps.ts) runs, retype runs after it: a field R2 forwards from an int32 store is an
 // int32_to_float64 that rules 2 and 3 can use.
 
+import { incomingStates } from './tjs-flow.ts';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD } from '@go-go-golems/ctk-mid';
 import { simplify } from './inline.ts';
@@ -86,7 +87,7 @@ function integerIndices(f: AnyFn, stats: RetypeStats): boolean {
   const inputs = (arg: V) => {
     const block = arg.block as Block;
     const incoming: { term: V; edge: number; args: V[]; index: number }[] = [];
-    if (block === f.entry || COLD.has(block) || (resumes ??= statesOf(f)).has(block)) return incoming;
+    if (block === f.entry || COLD.has(block) || (resumes ??= incomingStates(f)).has(block)) return incoming;
     const index = (block.params as V[]).indexOf(arg);
     for (const pred of block.preds as Block[]) {
       const term = pred.terminator as V;
@@ -169,16 +170,6 @@ function rewrite(v: V, stats: RetypeStats): ((b: B) => V) | null {
   return null;
 }
 
-/** the bailout states that name each resume block */
-function statesOf(f: AnyFn): Map<Block, V[]> {
-  const by = new Map<Block, V[]>();
-  for (const s of f.values('bailout_state') as V[]) {
-    const to = f.block(s.attrs.to as string) as Block;
-    by.set(to, [...(by.get(to) ?? []), s]);
-  }
-  return by;
-}
-
 let blocks = 0;
 
 /** rule 5, until no value moves; whether one did */
@@ -186,7 +177,7 @@ function sinkStates(f: AnyFn, stats: RetypeStats): boolean {
   let any = false;
   for (let changed = true; changed; ) {
     changed = false;
-    const states = statesOf(f);
+    const states = incomingStates(f);
     for (const v of f.values() as V[]) {
       if (!SINKABLE.has(v.kind) || !v.uses.length) continue;
       if (!(v.uses as V[]).every(u => u.kind === 'bailout_state')) continue;

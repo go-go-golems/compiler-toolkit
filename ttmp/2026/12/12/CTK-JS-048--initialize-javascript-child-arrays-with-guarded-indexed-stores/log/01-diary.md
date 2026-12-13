@@ -73,3 +73,53 @@ Start at `ArrayConstructor`, then `ArraySetLength`, `SetElement`, `SetInheritedE
 ### Technical details
 
 The 049 native site cost was 141,030,000 inclusive Ir. The denominator after 049 was 7,464,570,229 Ir. 043 supplies the three-round comparison. The 044 scripts retain the direct-call profile for a private copy of the frontend.
+
+## Step 2 — Specialize additions below the current length
+
+The unit fixture exposed the 17-slot reservation on a three-element array. The new path makes that three and leaves the other two slots absent. The native test compares observable effects with Node during collection at every allocation.
+
+### Prompt Context
+
+See Step 1. **Design commit** `0b6be65`.
+
+### What I did
+
+- In `runtime/elements.rtq` shared the existing growth expression and the output helper's prototype check. Used those macros in `runtime/ssr-output.rtq` as well. The new branch runs after the own-element check and before walking prototypes. It accepts only canonical holey Smi or tagged maps and a slot within length.
+- Wrote a direct fixture check in `objects-builtins.test.ts` and a native comparison in `holey-init.test.ts`. Used the existing rtq image and compiler APIs.
+- Prepared `scripts/01-timing.sh` using 043's adapter and three rounds for comparability.
+
+### Why
+
+A missing first backing slot would always miss a pure in-capacity optimization. The first-write rule gives small pre-sized arrays no larger backing than ordinary first growth and allows the subsequent writes to reuse that storage.
+
+### What worked
+
+With `T` denoting this ticket, `batch env TMPDIR="$(realpath "$T/scripts/work")" node --conditions=ctk-source --test --test-concurrency=1 --test-name-pattern='first write to a short|pre-sized array stores' apps/js/test/objects-builtins.test.ts apps/js/test/holey-init.test.ts` passed both tests. `batch node node_modules/typescript/bin/tsc --noEmit -p apps/js/tsconfig.json` passed. The native test exercised the mixed double/tagged transition, a setter installed during RHS evaluation, a throwing inherited setter and a non-writable inherited element.
+
+### What didn't work
+
+Before the runtime change, `batch node --conditions=ctk-source --test --test-name-pattern='first write to a short' apps/js/test/objects-builtins.test.ts` failed as intended at line 30 with `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: 17 !== 3`.
+
+### What I learned
+
+The existing grow and store routines cover GC and representation transitions. Avoiding an ordinary indexed lookup does not require new IR or generated pointer arithmetic.
+
+### What was tricky to build
+
+No prior evaluation of the source or knowledge of the Array constructor is required. The current map and prototype chain are checked at the point of assignment. Writes into an already-present slot are handled by the prior branch.
+
+### What warrants a second pair of eyes
+
+A later push past a short pre-sized array's length may now cause earlier growth. The first-write policy is bounded by the same growth formula as normal additions.
+
+### What should be done in the future
+
+Measure through the existing timing scheduler, then profile once on the measured inputs.
+
+### Code review instructions
+
+Inspect `SetElement`, `ArrayPrototypesHaveNoElements` and `NewElementsCapacity`, and run the two name-filtered cases above.
+
+### Technical details
+
+The normal fast maps are built in `src/builtins.ts`. The transition to a holey tagged array remains `FastElementStore`'s responsibility. The missing slot check does not apply to a present property or to dictionary elements.

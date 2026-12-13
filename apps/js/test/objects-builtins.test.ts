@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { root } from '../src/index.ts';
+import { fieldOffset, root } from '../src/index.ts';
 import type { HeapView } from '../src/index.ts';
 import { imageModule, onInterpreter, onWasm, place } from './image-harness.ts';
 import type { Running } from './image-harness.ts';
@@ -15,6 +15,26 @@ import { rng } from './rng.ts';
 const built = imageModule();
 const CHECKS = !!process.env['TK_CHECKS'];
 const smi = (n: number): bigint => BigInt(n) << 32n;
+
+test('first write to a short pre-sized array reserves only its length and leaves holes', () => {
+  const r = onInterpreter(built);
+  const a = r.call('JSNewArray', []) as bigint;
+  const capacity = () => {
+    const h = r.heap();
+    const el = h.dv.getBigInt64(h.address(a) + fieldOffset('JSObject', 'elements'), true);
+    return h.dv.getInt32(h.address(el) + fieldOffset('FixedArrayBase', 'length'), true);
+  };
+  r.call('ArraySetLength', [a, smi(3)]);
+  assert.equal(capacity(), 0);
+  r.call('JSSetKeyed', [a, smi(0), a]);
+  assert.equal(capacity(), 3);
+  assert.equal(r.call('JSGetKeyed', [a, smi(0)]), a);
+  assert.equal(r.call('HasOwnElement', [a, 1]), 0);
+  r.call('JSSetKeyed', [a, smi(1), smi(42)]);
+  assert.equal(r.call('HasOwnElement', [a, 1]), 1);
+  assert.equal(r.call('HasOwnElement', [a, 2]), 0);
+  assert.equal(r.call('VerifyObject', [a]), 1);
+});
 
 for (const [engine, make] of [['interpreter', onInterpreter], ['WebAssembly', onWasm]] as const)
   describe(`objects on ${engine}`, () => {

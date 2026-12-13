@@ -4,15 +4,12 @@
 transitioning builtin SSROutputPush(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   if (Is<JSArray>(receiver)) {
     const a: JSArray = UnsafeCast<JSArray>(receiver);
-    if (a.map == ArrayMapOfKind(PackedElements()) &&
-        PrototypeOf(ArrayPrototype()) == ObjectPrototype() &&
-        PrototypeOf(ObjectPrototype()) == NullConstant() &&
-        FastCapacity(ArrayPrototype()) == 0 && FastCapacity(ObjectPrototype()) == 0) {
+    if (a.map == ArrayMapOfKind(PackedElements()) && ArrayPrototypesHaveNoElements()) {
       const n: int32 = ArrayLengthInt(a);
       if (argc <= MaxFastElements() - n) {
         const end: int32 = n + argc;
         if (end > FastCapacity(a)) {
-          GrowFastElements(a, end + (end >> 1) + 16);
+          GrowFastElements(a, NewElementsCapacity(end));
         }
         // No allocations or calls to JavaScript until the new length is visible.
         const slots: FixedArray = UnsafeCast<FixedArray>(a.elements);

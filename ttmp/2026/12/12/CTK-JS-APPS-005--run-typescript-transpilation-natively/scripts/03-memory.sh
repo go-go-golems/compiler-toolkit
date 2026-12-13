@@ -17,7 +17,7 @@ for engine in node native; do
   if [[ $engine == node ]]; then
     cmd=("$node22" "$p/work/typescript.js")
   else
-    cmd=("$w/ctkc-wasi" -- "$w/typescript.so" typescript)
+    cmd=("$w/ctkc-wasi" "$w/typescript.so" typescript)
   fi
   /usr/bin/time -o "$w/$engine.kib" -f '%M' "${cmd[@]}" > "$w/$engine.txt"
   cmp "$w/reference.txt" "$w/$engine.txt"

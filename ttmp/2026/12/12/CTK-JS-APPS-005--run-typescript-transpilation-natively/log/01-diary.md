@@ -265,3 +265,51 @@ Inspect publicMethods in front/classes.ts and compare with the two saved receipt
 ### Technical details
 
 The original host census is archived. Replaying 01-entered now checks its function IDs and writes fresh diagnostics under scripts/work.
+
+## Step 6 — Verify TypeScript and account for the high resident memory
+
+The selected compilation path landed in `b924a8a`. All 1,655 selected bodies now compile and run the real application.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Ran `batch bash "$S/02-build.sh"` and collected the process high-water mark and complete native output. Measured resident memory in fresh processes. Checked the generated AllocateContext prologue with objdump, confirmed the debug symbols with gdb, then ran `batch bash "$S/04-heap.sh"` for the globals at collection boundaries and the allocation counts.
+
+### Why
+
+The native process used 3.27 times the RSS of Node. Distinguish heap growth from binary size, live bytes and compiler working space.
+
+### What worked
+
+The build peaked at 10,977,076 KiB, emitted 1,655 functions with zero rejections and matched all 150 output bytes. Node used 101,756 KiB. Native used 332,416 KiB. The generated library contained 7,975,864 bytes. GDB confirmed nine collections and 11,623,036 slots across 2,747 contexts.
+
+### What didn't work
+
+`batch bash "$S/03-memory.sh"` measured Node and then returned 2 with `usage: .../ctkc-wasi [--dir DIR] [--env NAME=VALUE]... [--profile-out FILE ADDR BYTES] MODULE.so ARGV0 [ARG...]`. I had passed an extra --. Removed it, ran `batch /usr/bin/time -o "$W/native.kib" -f %M "$W/ctkc-wasi" "$W/typescript.so" typescript > "$W/native.txt"`, and compared the output with cmp. In the exploratory symbol listing `nm "$W/typescript.so" | grep ... | head -9` closed the pipe early with `grep: write error: Broken pipe`. `sed -n '547,579p' apps/js/src/front/scope.ts` found no file. The module is scopes.ts.
+
+### What I learned
+
+When the compiler sees slots = -1 for a block or catch, it uses one more than the largest slot in any function. The largest allocation here was 5,144 slots. Every captured block sees the enormous size even though the source frontend has already assigned individual slots.
+
+### What was tricky to build
+
+Nine copying collections grow the active and reserved spaces. The runtime abandons smaller spaces after growth. Resident memory includes pages touched there even after the live graph moves.
+
+### What warrants a second pair of eyes
+
+The measured 88.7 MiB of requested context payload is cumulative across allocations. It cannot be subtracted from RSS to predict savings.
+
+### What should be done in the future
+
+Preserve the exact block count through translation and repeat the same native comparison once.
+
+### Code review instructions
+
+See before-native.json, before-memory.tsv and before-heap.txt. Review the emitted code and collector against 04-heap.gdb.
+
+### Technical details
+
+The GDB probe found the ctkw_instance globals and write_profile symbol. The x86-64 generated AllocateContext copies rsi to rbx before using it as the length. Each heap line reports collection count, allocation top, active base and end, then other base and end.

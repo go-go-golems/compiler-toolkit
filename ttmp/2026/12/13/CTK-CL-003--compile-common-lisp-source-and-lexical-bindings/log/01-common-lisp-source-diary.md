@@ -166,3 +166,51 @@ Read scripts/01-ansi.mjs and scripts/02-source.lisp together, then compare sourc
 ### Technical details
 
 `npm run -s gate -- test --base 1a6f87b --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` started r5533 on 1e28d339bb234730. This is a feature ticket, so the gate durations measure test cost only. The x64 local final run finished in six seconds.
+
+## Step 4. Publish the report and submit the cross-host checkpoint
+
+The source audit and native regression landed in `c4b7ee2`. The technical report accompanies the branch for the coordinator to publish in the vault. The local checks pass. Remote results are pending.
+
+### Prompt Context
+
+See step 1 and the standing request for a technical project report at the end of each ticket.
+
+### What I did
+
+Wrote the report in reference/, inspected its examples against the tests and the outcome table against the logs. Submitted `npm run -s gate -- checkpoint --base 1a6f87b --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` through tmux. Linked the source audit and project report from the ticket index.
+
+### Why
+
+The compiler changes live entirely in apps/common-lisp. The plan includes unrelated workspaces because the architecture requirement and count changed in the shared suite table. The coordinator requested the two Common Lisp suites on their configured hosts.
+
+### What worked
+
+`docmgr doctor --ticket CTK-CL-003 --stale-after 30` reported all checks passed. The scheduler accepted r5541 on tree cc37b5f441bc49cb.
+
+### What didn't work
+
+No new compiler failures observed. The remote request has three queued jobs and no completed items at its first progress line.
+
+### What I learned
+
+The selected ANSI bodies cover 103 additional names, because every earlier translated name appears in the source selection.
+
+### What was tricky to build
+
+The distributed gate output files remain open while the tests run. Keep those live logs out of the commit until their final exit lines are available.
+
+### What warrants a second pair of eyes
+
+The local native host is x64. Confirm the AArch64 execution from the distributed verdict before claiming either host pair complete.
+
+### What should be done in the future
+
+Review r5541, attach the completed log and check task l36f if the final verdict passes.
+
+### Code review instructions
+
+Compare the opening example of reference/01-compiling-common-lisp-source-and-preserving-multiple-values.md with the primary helper in resolve.ts, then follow the four-value result in lower.ts.
+
+### Technical details
+
+The distributed test uses tmux session ctk-cl3-native for r5533. The final checkpoint is ctk-cl3-checkpoint for r5541. The coordinator owns PR publication and the vault push.

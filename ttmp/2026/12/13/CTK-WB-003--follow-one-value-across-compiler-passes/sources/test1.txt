@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+test ctk-wb-003/follow-a-value for wb-follow on tree f0a65b761bad4e48 (HEAD 284c725 + changes): 8 demands, 8 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/backend               x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  test/packages/mid: named in --suites, but test does not take it for this change (the event table)
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5078 files of tree f0a65b761bad4e48 in 7.9 s
+submitted r4934: test ctk-wb-003/follow-a-value: 60 items, expected about 2 min (measured times)
+  listed 4 of 4 suites' items on uu in 3.0 s
+[1:00] r4934: 48 of 60 items have an outcome; about 1 min more (measured times)
+PASS  test ctk-wb-003/follow-a-value (r4934) on tree f0a65b761bad4e48 after 1:34: 60 items, 60 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,test/packages/mid,test/packages/backend,test/packages/workbench,test/apps/workbench,typecheck/packages/toolkit,typecheck/packages/backend,typecheck/packages/workbench,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 1a6d91793efb; this checkout is tree da9ba8f70ebc9028)
+pass  test/packages/toolkit @x64           uu        checks-on 62, checks-off 62
+pass  test/packages/backend @x64           uu        checks-off 28, checks-on 28
+pass  test/packages/workbench @x64         uu        checks-off 24, checks-on 24
+pass  test/apps/workbench @x64             uu        checks-on 42, checks-off 42
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1

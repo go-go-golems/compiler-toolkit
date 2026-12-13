@@ -172,3 +172,57 @@ Review the first records in sources and the reproduction commands in the report.
 ### Technical details
 
 j4776 measured all three renderers and their empty programs in three successive rounds on CPU 15. Clock readings of 3,787–3,790 MHz did not indicate how busy the surrounding cores were.
+
+## Step 4 — Establish the baseline from r4779
+
+The second request measured the exact binaries of r4774. Its workload spreads were below the repository's noise flag and other CPUs in the reserved group reached at most 1.1% activity per round. I saved it separately and used it for the baseline.
+
+### Prompt Context
+
+**User prompt (verbatim)** “try again i think cores are free now”
+
+**Assistant interpretation** Repeat the timing now that a timing slot may be available.
+
+**Inferred user intent** Get a reliable comparison with Node without repeating compilation.
+
+**Commit (code)** `4de5ac8` — CTK-JS-043: record build costs, flag noisy timings and correct training dimensions.
+
+### What I did
+
+Ran `batch bash ttmp/2026/12/12/CTK-JS-043--react-ssr-baseline-after-property-iteration/scripts/05-remeasure.sh 1`. The scheduler recorded `PASS  timing timing/js043-remeasure-1 (r4779) on tree 567f2e92b7ce2046 after 0:14: 2 items, 2 run, 0 shared, 0 already proven`. The first job validated the saved build path and j4781 ran the benchmark. Compared the paired JSON files field by field for compile records, peak memory measurements, build names and checksums. Used the repository's jsRunTime on the accepted results and the older r4717 results.
+
+### Why
+
+Only the noisy elapsed times needed replacing. Using a new label retained the rejected run and its diagnostics. Referring to the existing work directory kept both binary files, the Node input, training profile and startup programs fixed.
+
+### What worked
+
+All six workload and startup cells matched their expected output. The three adjusted medians were 385.209 ms for Node, 1,383.273 ms for standard PGO and 808.598 ms for the experimental configuration. The ordinary and optional compiler data were identical to their corresponding records in the first run. `git diff --exit-code -- tools` confirmed reversal of the temporary changes.
+
+### What didn't work
+
+No execution failures. The empty startup wall measurements remain noisy. The report records the size of each subtraction. The compilation numbers were measured under throughput load during r4774.
+
+### What I learned
+
+The merged optional build takes 2.099 times Node's adjusted time here. The older ratio also reflects a faster Node measurement in r4717. The two native policies in r4779 form a better comparison for their combined effect.
+
+### What was tricky to build
+
+The reuse wrapper must keep the old directory for inputs and the fresh label for outputs. It is for this particular cached build only. The report includes a durable fresh-build command.
+
+### What warrants a second pair of eyes
+
+The configured native variant enables all five selectors together. Assigning the entire 41.54% time reduction to iteration would overstate its measured effect.
+
+### What should be done in the future
+
+Use the accepted baseline for the next hotspot study. No further timing, profiling, gate verdict or compiler change was needed here.
+
+### Code review instructions
+
+Run `node --conditions=ctk-source "$T/scripts/03-review.ts" "$T/sources/js043-remeasure-1.json"` with T set to this ticket. Review the adjusted values and the build records in the report.
+
+### Technical details
+
+The measurements used Node v22.23.5 and CPU 15 of uu. The host reported 3,790–3,794 MHz during the accepted rounds. The initial tree was `7fe25317b5dd3169`, the timing repeat was `567f2e92b7ce2046`. Compiler sources in both match merged `91b6357`. No production benchmark or compiler file is part of the final diff.

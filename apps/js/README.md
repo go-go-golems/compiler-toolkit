@@ -154,7 +154,7 @@ npm run js -- run      corpus/profiles.listing --whole --profile p.json --count-
 | capture | `src/capture.ts`, `src/driver.cjs` | runs a program under node with `--print-bytecode`; keeps V8's text and the program's output |
 | listing | `src/listing.ts` | V8's text to one record per function: instructions as bytes and text, constants, handlers |
 | decode | `src/bytecodes.ts`, `src/decode.ts` | bytes to bytecodes and operands, and back to V8's text (the importer's own check) |
-| program | `src/program.ts` | the program's functions among everything node compiled, linked through constant pools |
+| program | `src/program.ts`, `src/import-program.ts` | the program's functions among everything node compiled, linked through constant pools |
 | source | `src/source.ts` | what the listing does not print, recovered from the program's source (acorn): object and array literals' boilerplates, non-integral numbers, two-byte and long strings; refused when not exactly one candidate fits |
 | ign | `src/ir.ts`, `src/translate.ts` | the bytecode as SSA on blocks with parameters; every op has an eval over host values |
 | run | `src/runtime.ts` | the host runtime: globals, contexts, closures and calls for the interpreter |

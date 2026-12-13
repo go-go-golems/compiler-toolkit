@@ -3,19 +3,22 @@
 // integer functions translated to tjs (speculate, checks) and lowered to mid (lower). rtq/ is the runtime language's
 // library layer (step 4): mid builders for tagged values and the heap, and NumberAdd written against them.
 
-export { compileModules, ModuleSession } from './modules.ts';
-export type { ModulePackage } from './modules.ts';
+export { compileModules } from './modules.ts';
+export { ModuleSession } from './module-session.ts';
+export type { ModulePackage } from './module-package.ts';
 export { BYTECODES, V8_VERSION } from './bytecodes.ts';
 export type { BytecodeRow, Implicit, OperandType } from './bytecodes.ts';
 export { NODE_RELEASE, capture, captureNode, checkVersion, nodeDir, thirdParty, VersionError } from './capture.ts';
 export type { Capture } from './capture.ts';
 export { parseListing, ListingError } from './listing.ts';
-export type { LanguageMode, Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';
+export type { LanguageMode, Listing, RawConstant, RawFunction, RawInstr } from './listing.ts';
 export { decodeAll, decodeAt, jumpTarget, printInstr, regName, regRef, DecodeError } from './decode.ts';
 export type { Instr, RegRef } from './decode.ts';
-export { functionKey, importFunction, importProgram, oneByteString, parseConstant, programListing, ImportError } from './program.ts';
-export type { BytecodeFunction, Constant, LiteralValue, Program } from './program.ts';
-export { heapNumberText, literalSites, parseSource, printG6, printsAs, recoverConstants, v8Literal } from './source.ts';
+export { functionKey, ImportError } from './program.ts';
+export { importFunction, importProgram, oneByteString, parseConstant, programListing } from './import-program.ts';
+export type { BytecodeFunction, Constant, LiteralValue, Program, RawHandler } from './program.ts';
+export { heapNumberText, literalSites, parseSource, printG6, printsAs, recoverConstants } from './source.ts';
+export { v8Literal } from './literals.ts';
 export type { LiteralSite, Source, SourceFunction } from './source.ts';
 export { Ign, FEEDBACK_OPS, HOLE, InternalError, THROWING, arrayFrom, materialize, objectFrom } from './ir.ts';
 export type { FeedbackRecorder, IgnIR } from './ir.ts';

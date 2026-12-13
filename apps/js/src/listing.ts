@@ -1,6 +1,7 @@
+import type { RawHandler } from './program.ts';
 // listing.ts — the text node prints with --print-bytecode, parsed into one record per function: the header's numbers,
 // each instruction's offset, bytes and text, the constant pool's entries as text, the handler table. Nothing here knows
-// what a bytecode means: decode.ts reads the bytes, program.ts links the functions.
+// what a bytecode means: decode.ts reads the bytes, import-program.ts links the functions.
 //
 // What V8 prints for one function (V8 12.4, BytecodeArray::Disassemble):
 //
@@ -45,14 +46,6 @@ export interface RawInstr {
 export interface RawConstant {
   index: number;
   text: string;
-}
-
-export interface RawHandler {
-  from: number;
-  to: number;
-  handler: number;
-  prediction: number;
-  data: number;
 }
 
 export interface RawFunction {

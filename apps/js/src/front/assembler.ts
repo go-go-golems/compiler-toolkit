@@ -14,9 +14,8 @@
 import { BYTECODES } from '../bytecodes.ts';
 import type { OperandType } from '../bytecodes.ts';
 import { decodeAll } from '../decode.ts';
-import type { RawHandler } from '../listing.ts';
 import { functionKey } from '../program.ts';
-import type { BytecodeFunction, Constant } from '../program.ts';
+import type { BytecodeFunction, Constant, RawHandler } from '../program.ts';
 import { verifyFunction } from '../verify.ts';
 
 export const reg = (index: number): number => -7 - index;

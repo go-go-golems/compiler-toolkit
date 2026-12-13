@@ -54,7 +54,7 @@ import { lowerProgram } from './lower.ts';
 import { speculate, speculateGeneric } from './speculate.ts';
 import { ARITH, checksOf } from './tjs.ts';
 import { NO_NATIVE } from './native.ts';
-import { importProgram } from './program.ts';
+import { importProgram } from './import-program.ts';
 import type { Program } from './program.ts';
 import { compileSource } from './front/generate.ts';
 import { DECLINE, HostRuntime } from './runtime.ts';

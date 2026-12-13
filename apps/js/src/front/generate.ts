@@ -15,8 +15,9 @@
 
 import { parse } from 'acorn';
 import { lowerClasses } from './classes.ts';
+import { rankKeys } from '../program.ts';
 import type { BytecodeFunction, Constant, LiteralValue, Program } from '../program.ts';
-import { boilerplateOf, isProto, shapeOf, v8Literal } from '../source.ts';
+import { boilerplateOf, isProto, shapeOf, v8Literal } from '../literals.ts';
 import { Assembler, CLOSURE_REG, CONTEXT_REG, Label, RUNTIME_IDS, THIS_REG, arg, reg } from './assembler.ts';
 import { analyze, boundIdentifiers, isLexical, staticKey } from './scopes.ts';
 import type { Analysis, FunctionInfo, Scope, Variable } from './scopes.ts';
@@ -102,16 +103,6 @@ export function parseProgram(text: string, script = false): Node {
 
 /** a function's address: its place in the source (the program's own is `src@root`) */
 export const addressOf = (n: Node): string => n.address ?? (n.type === 'Program' ? 'src@root' : `src@${n.start}`);
-
-/** `.1`, `.2`… on keys that repeat, in source order (program.ts does the same for a listing) */
-function rankKeys(fns: Iterable<BytecodeFunction>): void {
-  const by = new Map<string, BytecodeFunction[]>();
-  for (const f of fns) by.set(f.key, [...(by.get(f.key) ?? []), f]);
-  for (const same of by.values()) {
-    if (same.length < 2) continue;
-    same.forEach((f, i) => (f.key = `${f.key}.${i + 1}`));
-  }
-}
 
 // ---------------------------------------------------------------- tables
 const BINARY: Record<string, string> = { '+': 'Add', '-': 'Sub', '*': 'Mul', '/': 'Div', '%': 'Mod', '**': 'Exp', '|': 'BitwiseOr', '^': 'BitwiseXor', '&': 'BitwiseAnd', '<<': 'ShiftLeft', '>>': 'ShiftRight', '>>>': 'ShiftRightLogical' };

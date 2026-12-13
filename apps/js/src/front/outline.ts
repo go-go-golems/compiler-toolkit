@@ -2,7 +2,7 @@
 // Keep bindings in the original function. Ordinary lexical arrows share this
 // and arguments. The scope pass places every newly captured name in a context.
 import { children } from './scopes.ts';
-import { isProto } from '../source.ts';
+import { isProto } from '../literals.ts';
 
 type Node = { type: string; start: number; end: number; [k: string]: any };
 

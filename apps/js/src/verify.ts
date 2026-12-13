@@ -1,7 +1,7 @@
 // verify.ts — what the importer and the translator assume about V8's bytecode, checked rather than trusted.
 //
 // The importer already checks each instruction on its own: decoded from its bytes, it must print as V8 printed it
-// (program.ts). What it does not check is how the instructions fit together, which the translator relies on:
+// (import-program.ts). What it does not check is how the instructions fit together, which the translator relies on:
 //   - every jump goes to the offset of an instruction, the one V8 printed as its target (`(0x… @ 29)`, and a switch's
 //     table `{ 0: @88, 1: @117, … }`), and the last instruction does not run off the end;
 //   - every register operand names a register of the frame: a local below the register count, a parameter below the

@@ -116,8 +116,8 @@ transitioning builtin DataViewConstructor(closure: Object, receiver: Object, new
   RequireNew(newTarget);
   return ViewOfBuffer(DataViewMap(), RequireBuffer(GetArgument(argc, argv, 0)), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2), 1);
 }
-macro WordOffset(a: JSBufferView, i: int32): int32 {
-  if (i < 0 || i > a.byteLength - 4) deferred {
+macro WordOffset(a: JSBufferView, i: int32, width: int32): int32 {
+  if (i < 0 || i > a.byteLength - width) deferred {
     ThrowRangeError("Invalid DataView offset");
   }
   return a.offset + i;
@@ -130,20 +130,93 @@ macro ViewWord(x: int32, little: Object): int32 {
 }
 transitioning builtin ViewGet32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const a: JSBufferView = RequireView(receiver);
-  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)));
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)), 4);
   return Float64ToNumber(ChangeUint32ToFloat64(ViewWord(LoadInt32LE(a.buffer.data, at), GetArgument(argc, argv, 1))));
 }
 transitioning builtin ViewGetSigned32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const a: JSBufferView = RequireView(receiver);
-  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)));
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)), 4);
   return ChangeInt32ToNumber(ViewWord(LoadInt32LE(a.buffer.data, at), GetArgument(argc, argv, 1)));
 }
 transitioning builtin ViewSet32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const a: JSBufferView = RequireView(receiver);
   const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
   const x: int32 = ToInt32(GetArgument(argc, argv, 1));
-  StoreInt32LE(a.buffer.data, WordOffset(a, i), ViewWord(x, GetArgument(argc, argv, 2)));
+  StoreInt32LE(a.buffer.data, WordOffset(a, i, 4), ViewWord(x, GetArgument(argc, argv, 2)));
   return UndefinedConstant();
+}
+
+transitioning builtin ViewSet8(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: int32 = ToInt32(GetArgument(argc, argv, 1));
+  a.buffer.data.bytes[WordOffset(a, i, 1)] = x & 255;
+  return UndefinedConstant();
+}
+transitioning builtin ViewSet16(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: int32 = ToInt32(GetArgument(argc, argv, 1));
+  const at: int32 = WordOffset(a, i, 2);
+  let lo: int32 = 0;
+  if (!ToBoolean(GetArgument(argc, argv, 2))) {
+    lo = 1;
+  }
+  a.buffer.data.bytes[at + lo] = x & 255;
+  a.buffer.data.bytes[at + 1 - lo] = (x >>> 8) & 255;
+  return UndefinedConstant();
+}
+
+// Reuse the unaligned word transfers. Both the order of the halves and
+// the order of bytes within a half depend on the view operation's endian flag.
+transitioning builtin ViewLoad64(receiver: Object, argc: int32, argv: int32): uint64 {
+  const a: JSBufferView = RequireView(receiver);
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)), 8);
+  const little: Object = GetArgument(argc, argv, 1);
+  let lo: int32 = 0;
+  if (!ToBoolean(little)) {
+    lo = 4;
+  }
+  const data: ByteArray = a.buffer.data;
+  const low: int32 = ViewWord(LoadInt32LE(data, at + lo), little);
+  const high: int32 = ViewWord(LoadInt32LE(data, at + 4 - lo), little);
+  return (ToUint64(high) << 32) | ToUint64(low);
+}
+transitioning builtin ViewGetFloat64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Float64ToNumber(BitsToFloat64(ViewLoad64(receiver, argc, argv)));
+}
+transitioning builtin ViewGetBigUint64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeBigInt(ViewLoad64(receiver, argc, argv), false);
+}
+transitioning builtin ViewGetBigInt64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SignedBigInt(ViewLoad64(receiver, argc, argv));
+}
+transitioning builtin ViewStore64(receiver: Object, argc: int32, argv: int32, floating: bool): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: Object = GetArgument(argc, argv, 1);
+  let bits: uint64 = 0;
+  if (floating) {
+    bits = Float64ToBits(ToFloat64(x));
+  } else {
+    bits = BigIntBits(WordBigInt(x, false));
+  }
+  const at: int32 = WordOffset(a, i, 8);
+  const little: Object = GetArgument(argc, argv, 2);
+  let lo: int32 = 0;
+  if (!ToBoolean(little)) {
+    lo = 4;
+  }
+  const data: ByteArray = a.buffer.data;
+  StoreInt32LE(data, at + lo, ViewWord(Low32(bits), little));
+  StoreInt32LE(data, at + 4 - lo, ViewWord(Low32(bits >> 32), little));
+  return UndefinedConstant();
+}
+transitioning builtin ViewSetFloat64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ViewStore64(receiver, argc, argv, true);
+}
+transitioning builtin ViewSetBigInt64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ViewStore64(receiver, argc, argv, false);
 }
 
 builtin TypedElement(a: JSTypedArray, i: int32): Object {

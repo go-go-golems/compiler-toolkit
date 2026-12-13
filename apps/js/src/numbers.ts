@@ -5,8 +5,8 @@
 //
 //   types        ⊥ (none yet) < int32 < number < any, and ⊥ < bool < any. int32: an integer in [-2^31, 2^31), never
 //                -0 or NaN; number: any Number; bool: true or false; any: anything
-//   the rules    §3.2's table: `-`, `*`, `/`, `%`, `**`, `++`, `--`, unary `-`, ToNumber give a Number whatever their
-//                operands (apps/js has no BigInt: runtimeHasNoBigInt); the bitwise operators an int32; `>>>` a Number; `+`
+//   the rules    §3.2's table: `-`, `*`, `/`, `%`, `**`, `++`, `--`, ToNumber give a Number whatever their
+//                operands in the supported subset; unary `-` preserves BigInt; the bitwise operators an int32; `>>>` a Number; `+`
 //                a Number only of two Numbers; the comparisons and tests a bool; a block parameter the join of its
 //                incoming values; a closed function's declared parameter the join of its call sites' arguments; a
 //                direct call its callee's result; a loop counter's `x + 1` under a dominating `x < m` (m an int32) an int32; an int32 sum
@@ -48,8 +48,8 @@ export const isNum = (t: NumType): boolean => t === 'int32' || t === 'number';
 /** an int32 constant: an integer of int32's range that is not -0 */
 export const isInt32Constant = (x: number): boolean => Number.isInteger(x) && x >= -(2 ** 31) && x < 2 ** 31 && !Object.is(x, -0);
 
-/** the operators whose result is a Number, whatever their operands (no BigInt) */
-export const NUMBER_RESULT = new Set(['sub', 'mul', 'div', 'mod', 'exp', 'inc', 'dec', 'neg', 'to_number', 'to_numeric']);
+/** the operators whose result is a Number, for supported operands */
+export const NUMBER_RESULT = new Set(['sub', 'mul', 'div', 'mod', 'exp', 'inc', 'dec', 'to_number', 'to_numeric']);
 /** the operators whose result is an int32 */
 export const INT32_RESULT = new Set(['bitand', 'bitor', 'bitxor', 'shl', 'sar', 'bitnot']);
 /** the ops whose result is a boolean */
@@ -264,6 +264,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     }
     if ((k === 'to_number' || k === 'to_numeric') && a(0) === 'int32') return 'int32';
     if (k === 'inc' && a(0) === 'int32' && below(v, v.args[0] as V)) return 'int32';
+    if (k === 'neg') return a(0) === 'none' ? 'none' : isNum(a(0)) ? 'number' : 'any';
     if (NUMBER_RESULT.has(k) || k === 'shr') return 'number';
     if (INT32_RESULT.has(k)) return 'int32';
     if (BOOL_RESULT.has(k)) return 'bool';

@@ -1,0 +1,25 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { compileSource, translate, compileWhole } from '@go-go-golems/ctk-js';
+import { compileToSo } from '@go-go-golems/ctk-wasm/native';
+import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
+
+const work = join(import.meta.dirname,'work');
+const source = readFileSync(join(work,'compiler.js'),'utf8');
+const {record, bodies} = JSON.parse(readFileSync(join(work,'training.json')));
+assert.equal(createHash('sha256').update(source).digest('hex'),record.sha256);
+const {program} = compileSource(source);
+const {module, skipped} = translate(program, new Set(bodies));
+assert.deepEqual(skipped, []);
+console.log('Lowering selected compiler bodies', module.fns.length);
+const p = compileWhole(module, {ics:false});
+assert.deepEqual([...p.rejected], []);
+assert.equal(p.compiled.length, record.selected);
+console.log('Linking',p.compiled.length);
+buildWasiHost(work);
+compileToSo({module:p.shell,ir:p.ir},join(work,'compiler.so'),work,{opt:false,importsThrow:false});
+record.buildPeakKiB = process.resourceUsage().maxRSS;
+console.log('Builder peak KiB',record.buildPeakKiB);
+writeFileSync(join(work,'build.json'),JSON.stringify(record));

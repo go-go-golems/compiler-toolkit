@@ -31,6 +31,7 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   'TextEncoderMap', 'ArrayBufferMap', 'DataViewMap', 'Uint8ArrayMap', 'Uint16ArrayMap', 'Uint32ArrayMap', 'Int32ArrayMap',
   'MappingIteratorMap', 'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap', 'HasOwnPropertyMap',
   // CTK-JS-011's: symbols, iteration, Map and Set, JSON
+  'BigIntPrototype', 'BigIntWrapperMap',
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
   'RegExpStringIteratorMap', 'JSMapMap', 'JSSetMap', 'JSWeakMapMap', 'JSWeakSetMap', 'MapIteratorMap', 'SetIteratorMap', 'RegExpConstructorFunction',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
@@ -79,6 +80,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ChangeInt32ToInt64: (rt, [x]) => rt.b['i64.extend_i32_s'](x),
   ChangeUint32ToUint64: (rt, [x]) => rt.b['i64.extend_i32_u'](x),
   TruncateInt64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  TruncateFloat64ToUint64: (rt, [x]) => rt.b['i64.trunc_sat_f64_u'](x),
   TruncateFloat64ToInt64: (rt, [x]) => rt.b['i64.trunc_sat_f64_s'](x),
   Float64Floor: (rt, [x]) => rt.b['f64.floor'](x),
   // stopping: the reason in the global `abort`, then a trap (lib.ts ABORT)

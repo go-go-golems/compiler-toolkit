@@ -208,3 +208,28 @@ test('a call before try propagates past the later handler and its live values', 
     console.log(read(ok, fail), read(ok, () => { if (n++) fail(); }));
   `);
 });
+
+test('compiler words preserve signed ranges, aliased image bytes and Mid JSON constants', () => {
+  compare(`
+    const max = BigInt('18446744073709551615');
+    const min = -BigInt('0x8000000000000000');
+    console.log(typeof min, min.toString(), max.toString(), min < -BigInt(1), max > -min);
+    console.log(BigInt.asIntN(64, max) === BigInt(-1), Number(BigInt.asIntN(32, BigInt('0xffffffff'))));
+    console.log(String(BigInt.asUintN(64, min)), String(BigInt.asIntN(0, max)), !BigInt(0));
+    const data = new ArrayBuffer(12);
+    const dv = new DataView(data, 2, 9);
+    dv.setUint8(0, 255);
+    dv.setUint16(1, 0x8123);
+    dv.setUint16(3, 0x4567, true);
+    console.log(new Uint8Array(data)[2], dv.getUint32(1));
+    dv.setBigInt64(1, min, true);
+    console.log(String(dv.getBigInt64(1,true)), String(dv.getBigUint64(1)));
+    dv.setBigUint64(1, max);
+    console.log(String(dv.getBigInt64(1)), String(dv.getBigUint64(1,true)));
+    dv.setFloat64(1, -1.5, true);
+    const bits = dv.getBigUint64(1, true);
+    dv.setBigUint64(1, bits);
+    console.log(dv.getFloat64(1), JSON.stringify({bits}, (k,v) => typeof v === 'bigint' ? {$big:v.toString()} : v));
+    try { dv.setFloat64(2, 42); } catch (e) { console.log(e.name); }
+  `);
+});

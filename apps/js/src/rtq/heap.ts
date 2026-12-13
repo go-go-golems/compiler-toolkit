@@ -136,6 +136,7 @@ export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   Symbol: plain('Symbol'),
   OrderedHashTable: plain('OrderedHashTable'),
   EphemeronTable: plain('EphemeronTable'),
+  BigInt: plain('BigInt'),
 };
 /** a root map's slot: a Map is 72 bytes with an i64 tagging */
 const MAP_SLOT = 72;
@@ -312,7 +313,7 @@ export class HeapView {
 
   /** x as a tagged value: a Smi when it is an integer in the Smi range and not -0, else a new HeapNumber */
   number(x: number): Tagged {
-    if (isSmiNumber(x, this.tagging)) return this.tagging.type === 'i32' ? x * 2 : BigInt(x) << 32n;
+    if (isSmiNumber(x, this.tagging)) return this.tagging.type === 'i32' ? x * 2 : BigInt(x * 2 ** 32);
     const at = this.hostTop;
     if (at + SIZE.heapNumber > this.hostEnd) throw new Error('host space is full');
     this.hostTop += SIZE.heapNumber;
@@ -323,7 +324,7 @@ export class HeapView {
   }
 
   isSmi(t: Tagged): boolean {
-    return typeof t === 'bigint' ? (t & 1n) === 0n : (t & 1) === 0;
+    return typeof t === 'bigint' ? BigInt.asUintN(1, t) === 0n : (t & 1) === 0;
   }
 
   /** the address of the heap object a tagged pointer points to */
@@ -378,7 +379,7 @@ export class HeapView {
 
   /** the number a tagged Number holds */
   read(t: Tagged): number {
-    if (this.isSmi(t)) return typeof t === 'bigint' ? Number(t >> 32n) : t >> 1;
+    if (this.isSmi(t)) return typeof t === 'bigint' ? Number(t) / 2 ** 32 : t >> 1;
     const at = this.address(t);
     const f = fieldsOf(this.tagging);
     const map = this.field(at + f.map);

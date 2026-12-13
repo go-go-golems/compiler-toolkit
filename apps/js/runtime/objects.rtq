@@ -284,6 +284,7 @@ macro PrototypeForPrimitive(x: Object): Object {
     case (Smi): return NumberPrototype();
     case (HeapNumber): return NumberPrototype();
     case (String): return StringPrototype();
+    case (BigInt): return BigIntPrototype();
     case (Symbol): return SymbolPrototype();
     case (o: Oddball): {
       if (o == TrueConstant() || o == FalseConstant()) {

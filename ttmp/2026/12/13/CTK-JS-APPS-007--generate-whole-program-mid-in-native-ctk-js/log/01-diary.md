@@ -65,3 +65,51 @@ Read design-doc/01 with APPS-006 sources/whole.json. Where used below, $S is thi
 ### Technical details
 
 Generated files stay under scripts/work. Heavy builds and runs use batch, one at a time.
+
+## Step 2 — Implement exact words and train the compiler
+
+The design in 334abdc separates resources from run-time decisions. I added the compiler word operations, the first native regression and the build and verification scripts.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added a sign and a uint64 magnitude to the rtq heap, a root map, BigInt constructors and narrowing, value comparisons, decimal rendering and explicit Number conversion. Unknown unary minus now goes through generic lowering. DataView shares the existing 32-bit byte transfers for 64-bit halves. Split the generated decimal resources from per-image scratch buffers.
+
+### Why
+
+Image bytes include signed tagged integers and floating point bits. The sign and magnitude can represent both extremes without rounding via a double. Scaling an int32 by a power of two preserves every significant bit before conversion to BigInt. Direct hex bounds in the checker avoid exponentiating to 2^64.
+
+### What worked
+
+`cd apps/js && node --conditions=ctk-source src/cli.ts rtq check` accepted 56 classes and 710 builtins. `batch bash $A/07-test.sh --test-name-pattern "compiler words"` passed the one selected test with collection and verification at every allocation. `batch bash $S/00-run.sh 01-train.mjs` first selected 1,349 bodies before runtime changes. `batch bash $S/05-bootstrap.sh` then selected and lowered 1,350.
+
+### What didn't work
+
+The source importer still refuses the host-only class implementation in `ctor`, `new.target (at 474487)`. The trained entry never calls this interpreter helper. No selected body was skipped.
+
+### What I learned
+
+V8 counts 1,301 entered ranges in the updated bundle. CTK also has synthetic methods. The Inspector session runs only for selection and drops the generated text. The later backend reads only the output of a fresh native process.
+
+### What was tricky to build
+
+Width 64 needs an explicit mask because machine shifts wrap the count. Width 0 has no sign bit. The test also checks opposite-endian reads of the same aliased backing buffer.
+
+### What warrants a second pair of eyes
+
+Check signed comparison and unknown unary minus in numbers.ts and whole.ts, plus the ordering of bytes in ViewLoad64 and ViewStore64. The arithmetic domain is intentionally limited.
+
+### What should be done in the future
+
+Run the generated compiler, then read and execute its whole output. Investigate each failure at the first stage where it appears.
+
+### Code review instructions
+
+Review runtime/bigint.rtq with test/package-native.test.ts. Read scripts/01-train.mjs through 04-check.mjs in order. scripts/05-bootstrap.sh is their serial runner.
+
+### Technical details
+
+The initial Node builder cap of 20 GiB allows for a larger selection than APPS-006, which used 6.56 GiB for 930 compiler bodies, and for transient backend allocations. This is an upper bound, not a measurement. All generated files are ignored in scripts/work.

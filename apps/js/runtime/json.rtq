@@ -196,7 +196,7 @@ transitioning builtin JsonSerializeProperty(st: FixedArray, key: Object, value0:
   if (Is<Smi>(key)) {
     keyString = NumberToString(UnsafeCast<Smi>(key));
   }
-  if (Is<JSReceiver>(value)) {
+  if (Is<JSReceiver>(value) || Is<BigInt>(value)) {
     const toJSON: Object = GetProperty(value, "toJSON");
     if (IsCallable(toJSON)) {
       value = Call1(toJSON, value, keyString);
@@ -212,11 +212,12 @@ transitioning builtin JsonSerializeProperty(st: FixedArray, key: Object, value0:
       value = ToNumber(value);
     } else if (Is<String>(inner)) {
       value = ToString(value);
-    } else if (inner == TrueConstant() || inner == FalseConstant()) {
+    } else if (Is<BigInt>(inner) || inner == TrueConstant() || inner == FalseConstant()) {
       value = inner;
     }
   }
   typeswitch (value) {
+    case (BigInt): ThrowTypeError("Do not know how to serialize a BigInt");
     case (s: String): return QuoteJSONString(s);
     case (n: Smi): return NumberToString(n);
     case (h: HeapNumber): {

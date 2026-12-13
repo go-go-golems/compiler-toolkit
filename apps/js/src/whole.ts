@@ -921,7 +921,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'shr') set(b.uint32_to_float64(b.int32_shr_logical(i32v(x), i32v(y))));
       else if (k === 'inc' && ty === 'int32') set(b.int32_add(i32v(x), i32(1)));
       else if (k === 'inc' || k === 'dec') set(b[k === 'inc' ? 'float64_add' : 'float64_sub'](f64(x), b.float64_constant({ value: 1 })));
-      else if (k === 'neg') set(b.float64_neg(f64(x)));
+      else if (k === 'neg' && isNum(tx)) set(b.float64_neg(f64(x)));
       else if (k === 'bitnot') set(b.int32_xor(i32v(x), i32(-1)));
       else if (k === 'to_number' || k === 'to_numeric') set(tx === 'int32' ? value(x) : f64(x));
       else if (k in ORDER && tx === 'int32' && ty2 === 'int32') condition(v, b[`int32_${ORDER[k]}`](i32v(x), i32v(y)));

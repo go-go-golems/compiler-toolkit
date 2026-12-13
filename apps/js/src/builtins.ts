@@ -137,6 +137,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'TextEncoder', value: { object: 'TextEncoderConstructor' }, attrs: DE },
       ...BUFFER_TYPES.map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
+      { key: 'BigInt', value: { object: 'BigIntConstructor' }, attrs: DE },
       { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
       { key: 'JSON', value: { object: 'JSONObject' }, attrs: DE },
       ...['WeakMap', 'WeakSet'].map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
@@ -369,7 +370,11 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     } else {
       props.push(getter('buffer', 'ViewBuffer'), getter('byteLength', 'ViewLength'), getter('byteOffset', 'ViewOffset'));
       if (name === 'DataView') {
-        props.push(method('getUint32', 'ViewGet32', 1), method('setUint32', 'ViewSet32', 2),
+        props.push(method('setUint8', 'ViewSet8', 2), method('setUint16', 'ViewSet16', 2),
+          method('getFloat64', 'ViewGetFloat64', 1), method('setFloat64', 'ViewSetFloat64', 2),
+          method('getBigInt64', 'ViewGetBigInt64', 1), method('setBigInt64', 'ViewSetBigInt64', 2),
+          method('getBigUint64', 'ViewGetBigUint64', 1), method('setBigUint64', 'ViewSetBigInt64', 2),
+          method('getUint32', 'ViewGet32', 1), method('setUint32', 'ViewSet32', 2),
           method('getInt32', 'ViewGetSigned32', 1), method('setInt32', 'ViewSet32', 2));
       } else {
         const width = constant('BYTES_PER_ELEMENT', { number: Number(name.match(/\d+/)![0]) / 8 });
@@ -462,6 +467,16 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
   { name: 'SetIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'SetIteratorPrototypeNext', 0), toStringTag('Set Iterator')] },
   // CTK-JS-011's JSON (runtime/json.rtq, design-doc/01 §4.4)
   { name: 'JSONObject', kind: 'object', prototype: 'ObjectPrototype', props: [method('parse', 'JSONParse', 2), method('stringify', 'JSONStringify', 3), toStringTag('JSON')] },
+  {
+    name: 'BigIntConstructor', kind: 'function', prototype: 'FunctionPrototype',
+    fn: { builtin: 'BigIntConstructor', length: 1, name: 'BigInt' },
+    props: [constant('prototype', { object: 'BigIntPrototype' }), method('asIntN', 'BigIntAsIntN', 2), method('asUintN', 'BigIntAsUintN', 2)],
+  },
+  {
+    name: 'BigIntPrototype', kind: 'object', prototype: 'ObjectPrototype',
+    props: [{ key: 'constructor', value: { object: 'BigIntConstructor' }, attrs: DE }, toStringTag('BigInt'),
+      method('toString', 'BigIntPrototypeToString', 0), method('valueOf', 'BigIntPrototypeValueOf', 0)],
+  },
   // CTK-JS-011's symbols (runtime/symbols.rtq, design-doc/01 §4.1)
   {
     name: 'SymbolConstructor',
@@ -726,6 +741,7 @@ function installObjectModelMaps(image: Image): void {
   image.name('SetIteratorMap', image.map('JSCollectionIterator', image.object('SetIteratorPrototype'), E, {}));
   image.name('NumberWrapperMap', image.map('JSPrimitiveWrapper', image.object('NumberPrototype'), E, {}));
   image.name('BooleanWrapperMap', image.map('JSPrimitiveWrapper', image.object('BooleanPrototype'), E, {}));
+  image.name('BigIntWrapperMap', image.map('JSPrimitiveWrapper', image.object('BigIntPrototype'), E, {}));
   image.name('SymbolWrapperMap', image.map('JSPrimitiveWrapper', image.object('SymbolPrototype'), E, {}));
   image.name('LiteralMaps', image.fixedArray(new Array(33).fill(root('undefined'))));
   // an unmapped arguments object: `length` its in-object field 0, `@@iterator` field 1 (Array.prototype.values), not

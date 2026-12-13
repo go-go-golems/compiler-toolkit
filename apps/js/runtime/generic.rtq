@@ -35,6 +35,7 @@ transitioning builtin ToNumber(x: Object): Number {
     case (o: Oddball): return Float64ToNumber(o.toNumber);
     case (s: String): return StringToNumber(s);
     case (o: JSReceiver): return ToNumber(ToPrimitive(o, 1));
+    case (BigInt): ThrowTypeError("Cannot convert a BigInt value to a number");
     case (Symbol): ThrowTypeError("Cannot convert a Symbol value to a number");
     case (HeapObject): Abort(2);
   }
@@ -72,13 +73,14 @@ builtin ToBoolean(x: Object): bool {
       return v == v && v != 0.0;
     }
     case (o: Oddball): return o == TrueConstant();
+    case (b: BigInt): return b.magnitude != 0;
     case (s: String): return s.length != 0;
     case (HeapObject): return true;
   }
 }
 
 // what `typeof` tells apart, as a code (the lowering compares it with the literal's): 0 number, 1 undefined,
-// 2 boolean, 3 null (typeof "object"), 4 an object, 5 a function (a callable object), 6 a string, 7 a symbol
+// 2 boolean, 3 null (typeof "object"), 4 an object, 5 a function (a callable object), 6 a string, 7 a symbol, 8 a bigint
 builtin TypeofKind(x: Object): int32 {
   typeswitch (x) {
     case (Smi): return 0;
@@ -93,6 +95,7 @@ builtin TypeofKind(x: Object): int32 {
       return 2;
     }
     case (String): return 6;
+    case (BigInt): return 8;
     case (Symbol): return 7;
     case (o: JSReceiver): {
       if ((o.map.bitField & 1) != 0) {
@@ -300,6 +303,7 @@ transitioning builtin GenericDecrement(a: Object): Object {
 // -x is x × -1: 0 gives -0, the smallest Smi leaves the Smi range, NaN stays NaN
 transitioning builtin GenericNegate(a: Object): Object {
   typeswitch (a) {
+    case (n: BigInt): return MakeBigInt(n.magnitude, n.negative == 0);
     case (h: HeapNumber): return Float64ToNumber(h.value * (0.0 - 1.0));
     case (Object): return GenericMultiply(a, SmiTag(-1));
   }
@@ -361,6 +365,9 @@ transitioning builtin GenericLessThan(a: Object, b: Object): bool {
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
+    if (Is<BigInt>(pa) && Is<BigInt>(pb)) {
+      return BigIntCompare(UnsafeCast<BigInt>(pa), UnsafeCast<BigInt>(pb)) < 0;
+    }
     if (Is<String>(pa) && Is<String>(pb)) {
       return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) < 0;
     }
@@ -392,6 +399,9 @@ transitioning builtin GenericLessThanOrEqual(a: Object, b: Object): bool {
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
+    if (Is<BigInt>(pa) && Is<BigInt>(pb)) {
+      return BigIntCompare(UnsafeCast<BigInt>(pa), UnsafeCast<BigInt>(pb)) <= 0;
+    }
     if (Is<String>(pa) && Is<String>(pb)) {
       return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) <= 0;
     }
@@ -423,6 +433,9 @@ transitioning builtin GenericGreaterThan(a: Object, b: Object): bool {
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
+    if (Is<BigInt>(pa) && Is<BigInt>(pb)) {
+      return BigIntCompare(UnsafeCast<BigInt>(pa), UnsafeCast<BigInt>(pb)) > 0;
+    }
     if (Is<String>(pa) && Is<String>(pb)) {
       return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) > 0;
     }
@@ -454,6 +467,9 @@ transitioning builtin GenericGreaterThanOrEqual(a: Object, b: Object): bool {
   } label Slow deferred {
     const pa: Object = ToPrimitive(a, 1);
     const pb: Object = ToPrimitive(b, 1);
+    if (Is<BigInt>(pa) && Is<BigInt>(pb)) {
+      return BigIntCompare(UnsafeCast<BigInt>(pa), UnsafeCast<BigInt>(pb)) >= 0;
+    }
     if (Is<String>(pa) && Is<String>(pb)) {
       return StringCompare(UnsafeCast<String>(pa), UnsafeCast<String>(pb)) >= 0;
     }
@@ -490,6 +506,9 @@ transitioning builtin GenericEqual(a: Object, b: Object): bool {
     }
     if (Is<JSReceiver>(a) && Is<JSReceiver>(b)) {
       return a == b;
+    }
+    if (Is<BigInt>(a) && Is<BigInt>(b)) {
+      return BigIntCompare(UnsafeCast<BigInt>(a), UnsafeCast<BigInt>(b)) == 0;
     }
     if (Is<String>(a) && Is<String>(b)) {
       return StringEqual(UnsafeCast<String>(a), UnsafeCast<String>(b));
@@ -533,6 +552,9 @@ builtin GenericStrictEqual(a: Object, b: Object): bool {
   } label Slow deferred {
     if (IsNumber(a) && IsNumber(b)) {
       return NumberValue(a) == NumberValue(b);
+    }
+    if (Is<BigInt>(a) && Is<BigInt>(b)) {
+      return BigIntCompare(UnsafeCast<BigInt>(a), UnsafeCast<BigInt>(b)) == 0;
     }
     if (Is<String>(a) && Is<String>(b)) {
       return StringEqual(UnsafeCast<String>(a), UnsafeCast<String>(b));

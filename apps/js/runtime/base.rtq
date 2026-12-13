@@ -33,6 +33,7 @@ class ConsTwoByteString extends TwoByteString { first: String; second: String; }
 // a symbol (CTK-JS-011 design-doc/01 §4.1): its hash field set when it is made (bit 0 set, bit 1 clear, the hash in bits
 // 2 to 31); flags bit 0 private (never a key JavaScript sees), bit 1 well-known, bit 2 registered (Symbol.for);
 // description a String or undefined
+class BigInt extends HeapObject { magnitude: uint64; negative: int32; }
 class Symbol extends Name { flags: int32; description: Object; }
 
 // ---------------------------------------------------------------- arrays

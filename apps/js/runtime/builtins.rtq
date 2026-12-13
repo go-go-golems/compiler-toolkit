@@ -467,8 +467,17 @@ transitioning builtin StringConstructorDirect(x: Object): Object {
   }
   return ToString(x);
 }
-transitioning builtin NumberConstructorDirect(x: Object): Object {
-  return ToNumber(x);
+transitioning builtin NumberConstructorDirect(x: Object): Number {
+  const v: Object = ToPrimitive(x, 1);
+  if (Is<BigInt>(v)) {
+    const b: BigInt = UnsafeCast<BigInt>(v);
+    const d: float64 = ChangeUint64ToFloat64(b.magnitude);
+    if (b.negative != 0) {
+      return Float64ToNumber(0.0 - d);
+    }
+    return Float64ToNumber(d);
+  }
+  return ToNumber(v);
 }
 
 transitioning builtin StringConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
@@ -489,7 +498,7 @@ transitioning builtin StringConstructor(closure: Object, receiver: Object, newTa
 transitioning builtin NumberConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   let n: Number = SmiTag(0);
   if (argc != 0) {
-    n = ToNumber(GetArgument(argc, argv, 0));
+    n = NumberConstructorDirect(GetArgument(argc, argv, 0));
   }
   if (newTarget != UndefinedConstant()) {
     return WrapPrimitive(n);

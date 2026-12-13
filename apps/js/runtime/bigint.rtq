@@ -1,0 +1,189 @@
+// Exact integers for compiler words. Keep the sign separate so both -2^63 and 2^64-1
+// have a representation. Only word transfers and explicit narrowing discard high bits.
+extern macro BigIntPrototype(): JSObject;
+extern macro BigIntWrapperMap(): Map;
+extern macro TruncateFloat64ToUint64(float64): uint64;
+
+macro MakeBigInt(magnitude: uint64, negative: bool): BigInt {
+  let sign: int32 = 0;
+  if (negative && magnitude != 0) {
+    sign = 1;
+  }
+  return new BigInt{magnitude: magnitude, negative: sign};
+}
+
+macro BigIntBits(x: BigInt): uint64 {
+  if (x.negative != 0) {
+    return ~x.magnitude + 1;
+  }
+  return x.magnitude;
+}
+
+macro SignedBigInt(bits: uint64): BigInt {
+  if (Signed(bits) < 0) {
+    return MakeBigInt(~bits + 1, true);
+  }
+  return MakeBigInt(bits, false);
+}
+
+builtin BigIntCompare(a: BigInt, b: BigInt): int32 {
+  if (a.negative != b.negative) {
+    return b.negative - a.negative;
+  }
+  if (a.magnitude == b.magnitude) {
+    return 0;
+  }
+  if ((a.magnitude < b.magnitude) == (a.negative == 0)) {
+    return -1;
+  }
+  return 1;
+}
+
+builtin ParseBigInt(text: String): BigInt {
+  const s: String = Flatten(Trim(text, true, true));
+  if (s.length == 0) {
+    return MakeBigInt(0, false);
+  }
+  const first: int32 = SeqCharAt(s, 0);
+  let base: int32 = 10;
+  let i: int32 = 0;
+  if (first == 45 || first == 43) {
+    i = 1;
+  } else if (first == 48 && s.length > 1) {
+    const c: int32 = SeqCharAt(s, 1) | 32;
+    if (c == 120) {
+      base = 16;
+    } else if (c == 111) {
+      base = 8;
+    } else if (c == 98) {
+      base = 2;
+    }
+    if (base != 10) {
+      i = 2;
+    }
+  }
+  if (i == s.length) {
+    ThrowSyntaxError("Missing BigInt digits");
+  }
+  const limit: uint64 = 0xffffffffffffffff;
+  const radix: uint64 = ToUint64(base);
+  let n: uint64 = 0;
+  while (i < s.length) {
+    const d: int32 = DigitValue(SeqCharAt(s, i));
+    if (d >= base) {
+      ThrowSyntaxError("Invalid BigInt digit");
+    }
+    const digit: uint64 = ToUint64(d);
+    if (n > (limit - digit) / radix) {
+      ThrowRangeError("BigInt exceeds word size");
+    }
+    n = n * radix + digit;
+    i = i + 1;
+  }
+  return MakeBigInt(n, first == 45);
+}
+
+transitioning builtin WordBigInt(x: Object, allowNumber: bool): BigInt {
+  const v: Object = ToPrimitive(x, 1);
+  typeswitch (v) {
+    case (n: BigInt): return n;
+    case (s: String): return ParseBigInt(s);
+    case (Object): {
+      if (v == TrueConstant()) {
+        return MakeBigInt(1, false);
+      }
+      if (v == FalseConstant()) {
+        return MakeBigInt(0, false);
+      }
+      if (!allowNumber || !IsNumber(v)) {
+        ThrowTypeError("Cannot convert value to BigInt");
+      }
+      const d: float64 = NumberValue(v);
+      let magnitude: float64 = d;
+      if (d < 0.0) {
+        magnitude = 0.0 - d;
+      }
+      const bits: uint64 = TruncateFloat64ToUint64(magnitude);
+      if (magnitude >= 18446744073709551616.0 || ChangeUint64ToFloat64(bits) != magnitude) {
+        ThrowRangeError("Expected an integer within word range");
+      }
+      return MakeBigInt(bits, d < 0.0);
+    }
+  }
+}
+
+transitioning builtin BigIntConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget != UndefinedConstant()) {
+    ThrowTypeError("BigInt is not a constructor");
+  }
+  return WordBigInt(GetArgument(argc, argv, 0), true);
+}
+
+transitioning builtin NarrowBigInt(width: Object, value: Object, signed: bool): BigInt {
+  const n: int32 = ToIntegerClamped(width);
+  const x: BigInt = WordBigInt(value, false);
+  if (n < 0 || (n > 64 && !signed && x.negative != 0)) {
+    ThrowRangeError("Invalid BigInt word width");
+  }
+  if (n > 64) {
+    return x;
+  }
+  if (n == 0) {
+    return MakeBigInt(0, false);
+  }
+  let mask: uint64 = 0xffffffffffffffff;
+  if (n < 64) {
+    mask = (ToUint64(1) << ToUint64(n)) - 1;
+  }
+  const bits: uint64 = BigIntBits(x) & mask;
+  if (signed && bits > (mask >> 1)) {
+    return SignedBigInt(bits | ~mask);
+  }
+  return MakeBigInt(bits, false);
+}
+
+transitioning builtin BigIntAsIntN(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NarrowBigInt(GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), true);
+}
+transitioning builtin BigIntAsUintN(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NarrowBigInt(GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), false);
+}
+
+builtin BigIntDecimal(x: BigInt): String {
+  let n: uint64 = x.magnitude;
+  let digits: int32 = 1;
+  while (n >= 10) {
+    digits = digits + 1;
+    n = n / 10;
+  }
+  const length: int32 = digits + x.negative;
+  const s: SeqOneByteString = AllocateSeqOneByteString(length);
+  if (x.negative != 0) {
+    s.chars[0] = 45;
+  }
+  WriteDecimalDigits(s, length, x.magnitude, digits);
+  return s;
+}
+
+macro ThisBigInt(receiver: Object): BigInt {
+  let x: Object = receiver;
+  if (Is<JSPrimitiveWrapper>(x)) {
+    x = UnsafeCast<JSPrimitiveWrapper>(x).value;
+  }
+  if (!Is<BigInt>(x)) {
+    ThrowTypeError("Expected a BigInt receiver");
+  }
+  return UnsafeCast<BigInt>(x);
+}
+
+builtin BigIntPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ThisBigInt(receiver);
+}
+transitioning builtin BigIntPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const x: BigInt = ThisBigInt(receiver);
+  const radix: Object = GetArgument(argc, argv, 0);
+  if (radix != UndefinedConstant() && ToIntegerClamped(radix) != 10) {
+    ThrowRangeError("Only decimal BigInt formatting is supported");
+  }
+  return BigIntDecimal(x);
+}

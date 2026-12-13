@@ -179,3 +179,55 @@ Compare public exports with the pre-split index. Review existing lowering eviden
 ### Technical details
 
 Files after extraction contain 253, 35, 426, 665, 116 and 61 lines for ir.ts, attributes.ts, value.ts, function.ts, builder.ts and cursor.ts. The change preserves existing tk.lower and Module.clone behavior.
+
+## Step 5. Preserve a loop-carried input when the latch is read first
+
+The broader integration check on the Mid builder caught a real error in the shared SSA traversal after `f249808`. The original project report was published in go-go-parc at `3037ff0`. The correction belongs in the toolkit. It is independent of the new program builder.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Traced the native stdin failure back to the predecessor search. Added a toolkit test that first asks for an invariant at the latch of a complete graph. Changed single-predecessor traversal to use an iterative walk whose visited set belongs only to that chain.
+
+### Why
+
+A stable entry value reaches a loop header by the entry edge and reaches it again at the back edge. A search beginning at the latch must see the header's provisional parameter when it comes around again.
+
+### What worked
+
+The unmodified compiler passed the 35 JS cases twice. With the SSA fix, the same JS tests passed twice, including native stdin under a collection on every allocation. Both toolkit modes reported 73 passed and both Mid modes reported 91 passed on the first correction.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 38fb680 --suites test/packages/toolkit` on the previous implementation failed in both modes with `reading from the loop latch first finds the header definition on the back edge: Expected values to be strictly equal:`. The failing JS assertion was `ctk-js: heap verifier: broken rule 4 at address 9288`. See CTK-MID-001 Step 2 for its original command.
+
+`CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base 38fb680 --suites test/packages/toolkit,test/packages/mid,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/apps/js,definitions/dist,definitions/quickjs,task/program-c,task/program-js` failed at `src/std/ssa.ts(124,52): error TS2322: Type 'Block<any> | null' is not assignable to type 'Block | undefined'.` and the C suite had no wasi-libc data. Normalized the optional predecessor and declared WASI_LIBC in the ticket suite. I cancelled my obsolete `r5040` before any of its 2,210 items ran.
+
+### What I learned
+
+The traversal's lifetime was too long. A cycle of single-predecessor blocks is unreachable, but a cycle passing through a join may be an ordinary reachable loop.
+
+### What was tricky to build
+
+readIncoming also serves GC repair. A caller asking for the value before a block's first write may already have recorded its last write. Cache the intermediate predecessors without overwriting that caller's definition.
+
+### What warrants a second pair of eyes
+
+Check the latch-first and disconnected cases together. In the former the invariant must stay equal to the entry parameter. In the latter an undefined variable still gets its initial value.
+
+### What should be done in the future
+
+Include this correction in the next distributed checkpoint with the new program code.
+
+### Code review instructions
+
+Start in packages/toolkit/test/blocks.test.ts. Follow readIncoming through the header's addOperands call and back to the recorded parameter.
+
+### Technical details
+
+The rerun command was `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 38fb680 --suites test/packages/toolkit,test/packages/mid,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/apps/js,definitions/dist,definitions/quickjs,task/program-c,task/program-js`. The narrowed cross-frontend suites are in CTK-MID-001/gate/61-program.ts.
+
+The rerun passed all 43 focused items. The toolkit, Mid, C and JS counts were 73, 91, 33 and 35 respectively per mode. Both distribution checks passed. The in-progress Mid changes were present in the test snapshot.

@@ -1,0 +1,74 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree 4468f203405766bd (HEAD f249808 + changes): 51 demands, 51 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/mid                   x64
+  required    test/packages/backend               x64
+  required    test/apps/c                         x64
+  required    test/apps/query                     x64
+  required    test/apps/elixir                    x64
+  required    test/apps/tensor                    x64
+  required    test/apps/typed                     x64
+  required    test/apps/gb                        x64
+  required    test/apps/wasm                      x64
+  required    test/apps/wasm                      arm64
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/apps/qjs                       x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/bench                    x64
+  required    test/tools/bench-js                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/query                x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/tensor               x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/gb                   x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    spec/native                         x64
+  required    spec/native                         arm64
+  required    bench                               x64
+  required    bench                               arm64
+  required    bench-js                            x64
+  required    bench-js                            arm64
+  required    realworld/doom/native               x64
+  required    realworld/lua/native                x64
+  required    realworld/sqlite/native             x64
+  required    realworld/zstd/native               x64
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  required    bench-js-programs                   x64
+  required    bench-js-programs                   arm64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied 5561 files of tree 4468f203405766bd in 13.9 s
+uu: copied 5561 files of tree 4468f203405766bd in 18.1 s
+submitted r5040: checkpoint main: 2210 items, expected about 2 h 45 min (measured times)
+  listed 27 of 27 suites' items on uu in 6.5 s
+  compiler-toolkit has 2 other active checkpoints (r5002 main, r5020 main: 1830 items to go): each runs to its own end
+[1:06] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times)
+[2:00] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times)
+[3:00] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[4:05] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[5:02] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[6:03] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[7:00] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[8:00] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[9:02] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[10:04] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[11:05] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[12:02] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+[13:05] r5040: 0 of 2210 items have an outcome; about 2 h 30 min more (measured times; some of its jobs have run past their estimates)
+CANCELLED  checkpoint main (r5040) on tree 4468f203405766bd after 13:55: 2210 items, 0 run, 0 shared, 0 already proven, 2210 not run
+exit=1

@@ -7,10 +7,11 @@ import { IR, Fragment } from './ir.ts';
 import type { Fn, GraphView } from './ir.ts';
 import { cfg, ssa, edges, machine, REGS } from './frag.ts';
 import { RuleSet } from './rules.ts';
-import { Pass, Analysis, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
+import { Pass, Analysis, Pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
 import { instrument, stage, trace, time, verify, skip, only, fuel } from './instrument.ts';
 import { Lowering } from './lower.ts';
 import { attr } from './data.ts';
+import { param } from './docs.ts';
 import { StageGraph } from './stages.ts';
 import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
 import { dataflow } from './std/dataflow.ts';
@@ -34,6 +35,9 @@ const tkObject = {
   /** an analysis: a function of a function, cached per revision ({ on: 'cfg' }: per control-flow revision) */
   analysis: <R, F = Fn<any>>(name: string, compute: (fn: F) => R, opts?: { on?: 'all' | 'cfg' }): Analysis<R, F> =>
     new Analysis(name, compute, opts),
+  changes,
+  param,
+  pipeline: (name: string, ir?: IR<any>): Pipeline => new Pipeline(name, ir),
   seq,
   fixpoint,
   when,
@@ -64,7 +68,8 @@ export const tk: typeof tkObject = named('tk', tkObject);
 export { TkError };
 export { IR, Fragment, Value, Block, Fn, Module, Builder } from './ir.ts';
 export type { GraphView, Loc, LogEvent, SideTable, Diff } from './ir.ts';
-export type { Pass, Analysis, Combinator } from './pass.ts';
+export type { Documentation, Help, Selection, Parameter, ParamControl, ParamMap, Settings, Documented } from './docs.ts';
+export type { Pass, Analysis, Pipeline, Combinator, ObserveStep } from './pass.ts';
 export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
 export type { Lowering, LowerCase } from './lower.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';

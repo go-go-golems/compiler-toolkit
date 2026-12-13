@@ -92,5 +92,5 @@ export function hoistNativeBases(fn: Fn<any>): number {
 
 export const nativeBases = tk
   .pass('rv32-native-bases')
-  .about("a call-free loop's accesses at invariant base + index go through s11 + base, made before the loop")
+  .doc({ summary: "a call-free loop's accesses at invariant base + index go through s11 + base, made before the loop" })
   .run(fn => void hoistNativeBases(fn as Fn<any>));

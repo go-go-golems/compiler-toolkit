@@ -337,7 +337,7 @@ function cleanupFunctions(m: HModule, { fold = true, bits = true, sink = true, t
 const cleanupWith = (opts: CleanupOptions) =>
   tk
     .pass('cleanup')
-    .about('our clean-ups after O2: thread, fold add chains, known bits, sink')
+    .doc({ summary: 'our clean-ups after O2: thread, fold add chains, known bits, sink' })
     .module((m: HModule) => {
       cleanupFunctions(m, opts);
     });

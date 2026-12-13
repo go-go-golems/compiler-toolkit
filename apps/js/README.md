@@ -231,3 +231,22 @@ against node 22.23.5 at V8's tiers by tools/bench-js (its README says how).
 
 `corpus/<name>.js` is a program, `<name>.listing` the listing of its own functions and `<name>.stdout` what node
 printed for it; `npm run corpus` makes the last two again.
+
+## Comparing optimization settings
+
+Create one `jsCompilation` per editor or experiment. Give it a source and a function that translates the supported input into an Ign module. This example executes the input to collect a profile. Use trusted code for that step.
+
+```js
+import { compileSource, translate, jsCompilation } from '@go-go-golems/ctk-js'
+
+const graph = jsCompilation(source, s => translate(compileSource(s).program).module)
+graph.set('training', 'record')
+const first = graph.get('optimized')
+const second = graph.set('settings', { maxCallee: 0 }).get('optimized')
+console.log(graph.runs('profile'), graph.runs('specialized'), graph.runs('optimized'))
+// 1 1 2
+const { ir, shell } = graph.get('linked')
+const editable = ir.clone()
+```
+
+`training` also accepts a recorded profile or `undefined`. `settings` takes `maxCallee` in bytecode bytes and `eliminateLoads` as a boolean. Its defaults are the same as `compileWhole`. Reads return graph-owned artifacts. Clone Mid before an optimizer or backend edits it. A fresh `compileWhole` remains the lower-memory choice for a single target because it runs the same passes in place.

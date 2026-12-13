@@ -715,7 +715,7 @@ A pass is a name and one body. The body's kind decides how it runs:
 | `.rules(...ruleSets)` | the rules, driven greedily until none fires (section 7) |
 
 `.needs({ name: analysis })` names the analyses the body receives as its last argument; each is computed when the body
-first reads it (section 9). `.about(text)` describes the pass. A pass has one body: `.each`, `.run` and `.module`
+first reads it (section 9). `.doc({ summary: text })` describes the pass. A pass has one body: `.each`, `.run` and `.module`
 throw if it has one already (`.rules` replaces it).
 
 `.each` walks the values the function has when the walk starts and skips the ones erased meanwhile, so a value it
@@ -730,7 +730,7 @@ The loop-invariant code motion used in the rest of this guide:
 ```js
 // used in the rest of this guide
 const licm = tk.pass('licm')
-  .about('move loop-invariant pure values to the preheader')
+  .doc({ summary: 'move loop-invariant pure values to the preheader' })
   .needs({ loops: tk.std.loops })
   .run((f, { loops }) => {
     for (const loop of loops.innermostFirst())
@@ -992,6 +992,47 @@ m3.apply(tk.seq(sized(peephole), sized(tk.std.dce)));
 peephole: 5 -> 5 values
 dce: 5 -> 3 values
 ```
+
+### Parameters, derived pipelines and inspection
+
+Use these builders for trusted, synchronous compiler definitions. A parameter describes the value passed to a pass and the control an inspector can offer. Specify a default before calling `params`. The pass stores the resolved values. Its `with` method returns a separate configuration, so an editor can run the original and its variant in either order.
+
+```js
+const count = tk.param('count').integer().min(0).default(2)
+  .doc({ summary: 'Number of copies.' })
+const enabled = tk.param('enabled').boolean().default(true)
+const log = []
+const emit = tk.pass('emit').params({ count, enabled })
+  .module((m, p) => { if (p.enabled) log.push(p.count) })
+  .doc(({ params }) => ({ summary: `Emit ${params.count}` }))
+
+const ir = tk.ir('demo')
+const original = tk.pipeline('default', ir).use(emit)
+const changed = original.derive('experiment').replace('emit', emit.with({ count: 5 }))
+ir.module().apply(original)
+ir.module().apply(changed)
+ir.module().apply(original)
+// log is [2, 5, 2]
+```
+
+An integer must be a safe integer within the declared inclusive `min` and `max`, when present. A boolean takes `true` or `false`. A choice takes one of the keys of its help map. For example, `tk.param('mode').choice({ body: { summary: 'Function body' }, script: { summary: 'Script' } }).default('body')` accepts `'body' | 'script'`. Its control carries the same `choices` for displaying labels and per-choice details. A module body receives `(module, params)`. Function and value bodies receive `(fn, analyses, params)` and `(value, analyses, params)`. `controls(selection)` returns plain descriptors keyed by the names in `params`, including the bound values and resolved help.
+
+Pipelines use the same execution order as `tk.seq`. An optional second argument to `tk.pipeline` constrains the IR by identity. `use(...passes)` appends, `derive(name)` names a variant, and `remove(name)` and `replace(name, pass)` edit every occurrence. Each returns a new pipeline. A repeated pass still runs once per occurrence. The `steps` list exposes the order. `pipeline.applyTo(module, (pass, changed) => ...)` observes the result after each step. `tk.changes(pass, target)` runs a single pass and reports its change decision. The ordinary instruments remain active in both cases.
+
+```js
+ir.op('read', { args: 1, attrs: { index: 'i32' }, rep: 'i32' })
+ir.opNamed('read').doc(({ revision }) => ({
+  summary: 'Read an element.',
+  detail: revision === undefined ? undefined : `Revision ${revision}`,
+  examples: ['b.read(x, { index: 0 })'],
+}))
+ir.complete('rea') // [{ name: 'read', args: 1, attrs: ['index'], rep: 'i32' }]
+ir.opNamed('read').help({ revision: 7 }).detail // 'Revision 7'
+```
+
+`doc` attaches a help object or a callback to an IR, operation, fragment, analysis, rule set, rule, pass, lowering, parameter, pipeline, graph or stage. Use `opNamed(name)`, `ruleNamed(name)` and `stageNamed(name)` to address individual members. `help(selection)` resolves it when requested. Supply `stage`, `revision`, `fn` or the live `value` where available. Return a `summary` with optional `detail`, `examples`, `links` (label and href) and `highlights` (value IDs). Resolve callbacks next to the live IR and send the result to the renderer. Completion calls `signature()` on matching operations without evaluating docs or graph nodes.
+
+Instantiate a graph per session. Give each independent input its own node. A stage that changes an upstream module must clone it first if another request can reuse the upstream result. The graph records dependency versions, not arbitrary changes to returned objects.
 
 ## 9. Analyses and the revision cache
 
@@ -2016,9 +2057,10 @@ Reading: `kind`, `op`, `spec`, `ir`, `args`, `arg(i)`, `attrs` and one getter pe
 |---|---|
 | `each(f)`, `run(f)`, `module(f)`, `rules(...sets)` | the body (section 6); the first three throw if the pass has one already |
 | `needs({ name: analysis })` | the analyses the body receives |
-| `about(text)` | a description, kept in `text` |
+| `doc(spec)`, `help(selection)` | attach or resolve documentation (section 8) |
+| `params(map)`, `with(values)`, `controls(selection)` | define, bind and inspect parameters |
 | `applyTo(target)` | applies the pass to a module, a function or an expression graph, one step per function (a `.module` pass: one step); returns the target. Throws if the pass has no body |
-| `name`, `text`, `kind` | its name, description and body kind (`'each'`, `'run'`, `'module'`, `'rules'`) |
+| `name`, `kind` | its name and body kind (`'each'`, `'run'`, `'module'`, `'rules'`) |
 
 A combinator's result has `name` and `applyTo(target)`.
 
@@ -2047,7 +2089,7 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 | `node(name, deps, f)`, `node(name, f)` | defines a stage; throws for a dependency that does not exist |
 | `get(name)` | the stage's value, computed if missing or out of date; throws for an unknown name and for a cycle |
 | `set(name, value)` | gives a stage a value of its own; the stages after it are recomputed when read |
-| `invalidate(name)` | forgets a stage's value (and a set one) |
+| `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
 

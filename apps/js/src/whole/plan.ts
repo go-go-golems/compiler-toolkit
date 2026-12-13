@@ -8,15 +8,11 @@ import { isNum, numberTypes } from '../numbers.ts';
 import { Layout } from '../layout.ts';
 import type { NumberTypes } from '../numbers.ts';
 import { profileNarrowing, widenInt32 } from '../narrow.ts';
-import { inlineHotCalls } from '../inline.ts';
 import type { InlineStats } from '../inline.ts';
-import { virtualizeAll } from '../virtual.ts';
 import type { VirtualStats } from '../virtual.ts';
-import { splitAccesses } from '../access.ts';
-import { eliminateAllLoads } from '../maps.ts';
 import type { MapsStats } from '../maps.ts';
 import type { SplitStats } from '../access.ts';
-import { retypeAll } from '../retype.ts';
+import { optimizeTjs } from './optimize.ts';
 import { Tjs } from '../tjs.ts';
 import type { TjsIR } from '../tjs.ts';
 import type { Access } from './access-plan.ts';
@@ -27,6 +23,8 @@ type V = AnyValue;
 type Block = TkBlock<any>;
 
 export interface WholeSpeculation {
+  /** Only narrowed TJS may run the profile-guided pipeline. */
+  specialized: boolean;
   tjs: ModuleOf<TjsIR>;
   /** the functions not compiled, and why (the first op each refuses) */
   rejected: Map<string, string>;
@@ -53,7 +51,7 @@ export interface WholeSpeculation {
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
 const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map(), narrowed: new Map(), guardedCallees: new Map(), hotCalls: new Set() };
 
-type PlanOptions = Pick<WholeOptions, 'profile' | 'ics' | 'tierUpOnEntry' | 'eliminateLoads' | 'osr'> & { types?: boolean };
+type PlanOptions = Pick<WholeOptions, 'profile' | 'ics' | 'tierUpOnEntry' | 'eliminateLoads' | 'maxCallee' | 'osr'> & { types?: boolean };
 
 /** Translate every function of a program to tjs for a whole program. The functions that refuse an op are found first,
  * untyped; then the static number types (numbers.ts) of the others choose every value's representation, and the calls
@@ -61,6 +59,11 @@ type PlanOptions = Pick<WholeOptions, 'profile' | 'ics' | 'tierUpOnEntry' | 'eli
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
 export function speculateWhole(module: ModuleOf<IgnIR>, opts: PlanOptions = {}): WholeSpeculation {
+  return optimizeTjs(specializeWhole(module, opts), opts, opts.tierUpOnEntry);
+}
+
+/** Build representations, guards and generic resume blocks before mutating passes. */
+export function specializeWhole(module: ModuleOf<IgnIR>, opts: PlanOptions = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const ics = opts.ics ?? true;
   const first = tk.stage('tjs.discover', () => translateAll(module, UNTYPED, profile, UNTYPED, ics, null));
@@ -74,20 +77,7 @@ export function speculateWhole(module: ModuleOf<IgnIR>, opts: PlanOptions = {}):
   const osr = T1 !== T0 && opts.osr !== false && !opts.tierUpOnEntry ? osrLoops(module, profile!) : null;
   const T2 = osr?.size ? numberTypes(module, skip, { base: T0, narrow: widenInt32(narrowing!.narrow), callTargets: narrowing!.callTargets, hotCall: narrowing!.hotCall }) : T1;
   const spec = tk.stage('tjs.specialize', () => translateAll(module, T0, profile, T1, ics, osr?.size ? { loops: osr, T2 } : null));
-  // the hot calls inlined (CTK-JS-017 D4)
-  // an engine that tiers a function up only on entry (V8's Wasm: no on-stack replacement) gets no inlining into a
-  // function entered rarely: its loop would stay at the first tier with the callees' code in it (CTK-JS-017 D4)
-  const entered = opts.tierUpOnEntry ? (fn: string) => spec.profile?.of.get(fn)?.invocations ?? 0 : undefined;
-  const inlined = T1 !== T0 ? tk.stage('tjs.inline', () => inlineHotCalls(spec.tjs, { entered }), spec.tjs) : null;
-  // the new objects that do not escape made virtual (CTK-JS-017 D7)
-  const virtual = T1 !== T0 ? tk.stage('tjs.virtualize', () => virtualizeAll(spec.tjs), spec.tjs) : null;
-  // R1: the planned named accesses split into map checks and constant-offset fields (CTK-JS-018 §4, access.ts)
-  const split = T1 !== T0 ? tk.stage('tjs.split-accesses', () => splitAccesses(spec.tjs), spec.tjs) : null;
-  // R2: load elimination over the speculative regions (CTK-JS-018 §5, maps.ts)
-  const maps = T1 !== T0 && opts.eliminateLoads !== false ? tk.stage('tjs.eliminate-loads', () => eliminateAllLoads(spec.tjs), spec.tjs) : null;
-  // R5: retyping after inlining, after R2's load elimination (CTK-JS-018 §8)
-  if (T1 !== T0) tk.stage('tjs.retype', () => retypeAll(spec.tjs), spec.tjs);
-  return { ...spec, dynamicKeys, inlined, virtual, split, maps };
+  return { ...spec, dynamicKeys, specialized: T1 !== T0 };
 }
 
 /** the fewest back edges per invocation a function's training run took for its loops to get OSR versions (CTK-JS-022
@@ -162,5 +152,5 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
       rejectedAt.set(f.name, e.loc);
     }
   }
-  return { tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null, split: null, maps: null, osr: osr ? versions : null };
+  return { specialized: false, tjs, rejected, rejectedAt, profile, dynamicKeys: 'no static types', inlined: null, virtual: null, split: null, maps: null, osr: osr ? versions : null };
 }

@@ -2,8 +2,9 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileModules, compileSource, FrontEndError, HostRuntime, jumpTarget, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
 import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/browser';
+import { jsCompilation } from '@go-go-golems/ctk-js/pipeline';
 import { identify, lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
-import type { CompilerAdapter, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
+import type { CompilerAdapter, CompileSummary, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
 
 import { isSource } from './projects.ts';
 import { targets, isNative } from './targets.ts';
@@ -77,6 +78,9 @@ function listing(artifact: Artifact, positions: Map<string, string>, module: Tra
 
 export function jsAdapter(): CompilerAdapter {
   let compiled: { artifact: Artifact; module: Translation['module']; positions: Map<string, string> } | null = null;
+  // Keep exactly one successful single-file revision. A different tracing
+  // selection also needs fresh Ign snapshots, even if the text did not change.
+  let previous: { entry: string; text: string; mode: unknown; trace: string; summary: CompileSummary; graph: ReturnType<typeof jsCompilation<Translation['module']>> } | undefined;
   let pipeline: ReturnType<typeof prepare> | undefined;
   let build: ((progress: (note: string) => void) => ReturnType<typeof prepare>) | undefined;
   let sources: Record<string, string> = {};
@@ -84,7 +88,6 @@ export function jsAdapter(): CompilerAdapter {
     name: 'ctk-js',
     targets,
     async compile(files, spec, progress) {
-      compiled = null;
       pipeline = build = undefined;
       if (spec.options.mode === 'modules') files = Object.fromEntries(Object.entries(files).filter(([name]) => isSource(name)));
       sources = files;
@@ -92,6 +95,17 @@ export function jsAdapter(): CompilerAdapter {
       const diagnostics: Diagnostic[] = [];
       const entry = spec.sources[0];
       const modules = spec.options.mode === 'modules';
+      const traceKey = JSON.stringify(spec.trace);
+      const hit = previous;
+      if (!modules && hit && compiled && entry === hit.entry && files[entry] === hit.text &&
+          hit.mode === spec.options.mode && traceKey === hit.trace) {
+        progress('reusing bytecode and Ign');
+        const { positions } = compiled;
+        build = report => prepare(hit.graph, Object.keys(hit.summary.trace.functions), positions, spec, report);
+        return { ...hit.summary, ms: performance.now() - start };
+      }
+      compiled = null;
+      previous = undefined;
       let positions = new Map<string, string>();
       const tracer = new Tracer(spec.trace, step => step === 'translate' ? 'ign' : 'front', () => 'ign', where => positions.get(where), true);
       try {
@@ -132,14 +146,16 @@ export function jsAdapter(): CompilerAdapter {
       const paths = modules ? Object.keys(files) : [entry].filter(Boolean);
       const lines = paths.reduce((n, file) => n + (files[file]?.split('\n').length ?? 0), 0);
       const trace = tracer.result();
-      if (compiled && !modules) {
-        const { module } = compiled;
-        build = report => prepare(module, Object.keys(trace.functions), positions, spec, report);
-      }
-      return {
+      const summary = {
         ok: !!compiled, diagnostics, functions, files: paths, trace,
         ms: performance.now() - start, stats: { lines, files: paths.length, functions: functions.length },
       };
+      if (compiled && !modules) {
+        const graph = jsCompilation(compiled.module, m => m);
+        previous = { entry, text: files[entry], mode: spec.options.mode, trace: traceKey, summary, graph };
+        build = report => prepare(graph, Object.keys(trace.functions), positions, spec, report);
+      }
+      return summary;
     },
     async output(target, progress) {
       if (!compiled) throw new Error('Compile a program first');

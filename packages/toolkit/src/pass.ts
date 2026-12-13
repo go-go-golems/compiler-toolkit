@@ -2,6 +2,8 @@
 // (run), or a set of rewrite rules (rules). Anything with applyTo(target) composes: seq, fixpoint, when, choose, and
 // lowerings. A target is a module, a function or an expression graph.
 
+import { Documented } from './docs.ts';
+import type { ParamMap, Settings, Selection, ParamControl } from './docs.ts';
 import { TkError, strict, checks, didYouMean, describe } from './diag.ts';
 import { Module, Fn } from './ir.ts';
 import { withBy } from './context.ts';
@@ -13,11 +15,12 @@ const fnsOf = (target: Module<any> | Fn<any>): Fn<any>[] => (target instanceof M
 const revisionOf = (target: Module<any> | Fn<any>): number => target.revision;
 
 /** an analysis: a named function of a function, cached per revision (on: 'cfg' caches per control-flow revision) */
-export class Analysis<R = unknown, F = Fn<any>> {
+export class Analysis<R = unknown, F = Fn<any>> extends Documented {
   declare analysisName: string;
   declare compute: (fn: F) => R;
   declare on: 'all' | 'cfg';
   constructor(name: string, compute: (fn: F) => R, opts: { on?: 'all' | 'cfg' } = {}) {
+    super();
     if (typeof compute !== 'function')
       throw new TypeError(`tk.analysis('${name}', f): f computes the result from a function, got ${describe(compute)}`);
     this.analysisName = name;
@@ -28,7 +31,7 @@ export class Analysis<R = unknown, F = Fn<any>> {
 }
 
 /** the analyses a pass asked for, computed on first read; with checks on, reading one it did not ask for is an error */
-function analysesFor(pass: Pass<any, any>, fn: Fn<any>): any {
+function analysesFor(pass: Pass<any, any, any>, fn: Fn<any>): any {
   const needs = pass._needs;
   if (!checks()) {
     const o = {};
@@ -55,41 +58,67 @@ function analysesFor(pass: Pass<any, any>, fn: Fn<any>): any {
  * A pass. V is the type of the values .each(…) sees (any value of any IR by default; tk.pass<ValueOf<typeof Mini>>(…)
  * narrows it), and N the analyses it asked for with .needs(…), which its lambdas receive typed.
  */
-export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}> implements Applicable {
+export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}, P extends ParamMap = {}> extends Documented<Settings<P>> implements Applicable {
   declare name: string;
-  declare text: string;
+  declare definitions: P;
+  declare private _settings: Readonly<Settings<P>>;
   declare kind: 'each' | 'run' | 'module' | 'rules' | null;
   declare body: ((...a: any[]) => unknown) | null;
   declare sets: RuleSet<any>[];
   declare _needs: Record<string, AnalysisLike>;
   constructor(name: string) {
+    super();
     this.name = name;
-    this.text = '';
+    this.definitions = {} as P;
+    this._settings = {} as Settings<P>;
     this.kind = null;
     this.body = null;
     this.sets = [];
     this._needs = {};
     return strict(this, t => `pass ${t.name}`);
   }
-  about(text: string): this {
-    this.text = text;
-    return this;
+  params<M extends ParamMap>(definitions: M): Pass<V, N, M> {
+    const result = this as unknown as Pass<V, N, M>;
+    result.definitions = definitions;
+    result._settings = Object.freeze(Object.fromEntries(Object.entries(definitions).map(([key, p]) => [key, p.read()]))) as Settings<M>;
+    return result;
+  }
+  protected settings(): Settings<P> {
+    return this._settings;
+  }
+  /** Bind a new configuration. A pipeline can keep using this pass unchanged. */
+  with(values: Partial<Settings<P>>): Pass<V, N, P> {
+    const settings = { ...this._settings };
+    for (const [key, value] of Object.entries(values)) {
+      const param = Object.hasOwn(this.definitions, key) ? this.definitions[key] : undefined;
+      if (!param) throw new TypeError(`pass ${this.name} has no parameter '${key}'${didYouMean(key, Object.keys(this.definitions))}`);
+      Object.assign(settings, { [key]: param.read(value) });
+    }
+    const copy = Object.assign(new Pass<V, N, P>(this.name), this);
+    copy._settings = Object.freeze(settings);
+    return copy;
+  }
+  controls(selection?: Selection): ParamControl[] {
+    return Object.entries(this.definitions).map(([key, p]) => {
+      const value = this._settings[key];
+      return { ...p.control(value, selection), name: key };
+    });
   }
   /** analyses the lambda receives as its last argument: { name: analysis } */
-  needs<M extends Record<string, AnalysisLike>>(map: M): Pass<V, N & M> {
+  needs<M extends Record<string, AnalysisLike>>(map: M): Pass<V, N & M, P> {
     Object.assign(this._needs, map);
     return this as any;
   }
   /** run f(value, analyses) on every value, in order */
-  each(f: (v: V, a: Results<N>) => unknown): this {
+  each(f: (v: V, a: Results<N>, params: Readonly<Settings<P>>) => unknown): this {
     return this._set('each', f);
   }
   /** run f(fn, analyses) once per function */
-  run(f: (fn: Fn<any>, a: Results<N>) => unknown): this {
+  run(f: (fn: Fn<any>, a: Results<N>, params: Readonly<Settings<P>>) => unknown): this {
     return this._set('run', f);
   }
   /** run f(module) once: for passes over the functions together (inlining, removing functions) */
-  module(f: (m: Module<any>) => unknown): this {
+  module(f: (m: Module<any>, params: Readonly<Settings<P>>) => unknown): this {
     return this._set('module', f);
   }
   /** apply rule sets greedily to a fixpoint */
@@ -122,7 +151,7 @@ export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}> imp
     if (this.kind === 'module') {
       if (!(target instanceof Module)) throw new TypeError(`pass ${this.name} works on a module, not on ${describe(target)}`);
       const rev0 = target.revision;
-      return step(this.name, 'module', target, () => changedBy(this.body!(target), target, rev0), same) === true;
+      return step(this.name, 'module', target, () => changedBy(this.body!(target, this._settings), target, rev0), same) === true;
     }
     let any = false;
     const kind = this.kind === 'rules' ? 'rules' : 'pass';
@@ -136,8 +165,8 @@ export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}> imp
   _run(fn: Fn<any>, rev0: number): boolean {
     if (this.kind === 'rules') return rewriteGreedy(fn, this.sets, this.name) !== 0;
     const a = analysesFor(this, fn);
-    if (this.kind === 'run') return changedBy(this.body!(fn, a), fn, rev0);
-    for (const v of fn.values()) if (!v.erased) this.body!(v, a);
+    if (this.kind === 'run') return changedBy(this.body!(fn, a, this._settings), fn, rev0);
+    for (const v of fn.values()) if (!v.erased) this.body!(v, a, this._settings);
     return fn.revision !== rev0;
   }
 }
@@ -159,12 +188,21 @@ const check = (p: Applicable, where: string): Applicable => {
   return p;
 };
 
+export type ObserveStep = (pass: Applicable, changed: boolean) => void;
+
+function inOrder<T extends Module<any> | Fn<any>>(passes: readonly Applicable[], target: T, observe?: ObserveStep): T {
+  for (const pass of passes) {
+    if (observe) observe(pass, changes(pass, target));
+    else pass.applyTo(target);
+  }
+  return target;
+}
+
 /** passes in order */
 export const seq = (...passes: Applicable[]): Combinator => {
   passes.forEach(p => check(p, 'tk.seq(…)'));
   return new Combinator(`seq(${passes.map(p => p.name).join(', ')})`, target => {
-    for (const p of passes) p.applyTo(target);
-    return target;
+    return inOrder(passes, target);
   });
 };
 
@@ -250,4 +288,46 @@ export function choose(
     target.choices.push({ picked: best.name, costs: tried.map(t => ({ name: t.name, cost: t.cost })) });
     return target;
   });
+}
+
+/** A named order over existing passes. Definition edits copy the order. */
+export class Pipeline extends Documented implements Applicable {
+  declare name: string;
+  declare ir: Module<any>['ir'] | undefined;
+  declare steps: readonly Applicable[];
+  constructor(name: string, ir?: Module<any>['ir'], steps: readonly Applicable[] = []) {
+    super();
+    this.name = name;
+    this.ir = ir;
+    this.steps = steps;
+    return strict(this, t => `pipeline ${t.name}`);
+  }
+  private copy(name: string, steps: readonly Applicable[]): Pipeline {
+    const result = new Pipeline(name, this.ir, steps);
+    result._doc = this._doc;
+    return result;
+  }
+  use(...passes: Applicable[]): Pipeline {
+    for (const p of passes) check(p, 'pipeline.use(…)');
+    return this.copy(this.name, [...this.steps, ...passes]);
+  }
+  derive(name: string): Pipeline {
+    return this.copy(name, this.steps);
+  }
+  private edit(name: string, replacement: Applicable[]): Pipeline {
+    const names = this.steps.map(p => p.name);
+    if (!names.includes(name)) throw new TypeError(`pipeline ${this.name} has no pass '${name}'${didYouMean(name, names)}`);
+    return this.copy(this.name, this.steps.flatMap(p => p.name === name ? replacement : [p]));
+  }
+  remove(name: string): Pipeline {
+    return this.edit(name, []);
+  }
+  replace(name: string, pass: Applicable): Pipeline {
+    return this.edit(name, [check(pass, 'pipeline.replace(…)')]);
+  }
+  applyTo<T extends Module<any> | Fn<any>>(target: T, observe?: ObserveStep): T {
+    if (this.ir && target.ir !== this.ir)
+      throw new TypeError(`pipeline ${this.name} expects ${this.ir.name}, got ${target.ir.name}`);
+    return inOrder(this.steps, target, observe);
+  }
 }

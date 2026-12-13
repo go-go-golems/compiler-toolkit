@@ -76,7 +76,7 @@ function snapshot(value: unknown): IRSnapshot {
     lines: lines.map(item => {
       const l = object(item);
       return {
-        text: text(l.text),
+        text: text(l.text), help: l.help === undefined ? undefined : text(l.help),
         ...identity(l),
         ref: l.ref === undefined ? undefined : text(l.ref),
         loc: l.loc === undefined ? undefined : text(l.loc),
@@ -177,6 +177,7 @@ export function decodeCapture(json: string): Capture {
   const assembly = listing(c.assembly, target);
   requireField(Object.keys(assembly.trace.functions).some(fn => summary.trace.functions[fn]?.length), 'no traced JS function');
   return {
+    maxCallee: index(c.maxCallee), eliminateLoads: flag(c.eliminateLoads),
     format, file, source, mode: c.mode, optimize: flag(c.optimize), train: flag(c.train), target,
     summary, bytecode: listing(c.bytecode, 'bytecode'), assembly,
   };

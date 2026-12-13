@@ -1,5 +1,6 @@
 // The passes only `speed` uses (src/passes/speed.ts): each alone on r0 keeps the tree invariants, agrees with r0 in
 // the evaluator and with its own image; each changes something; and the shapes each pass is for are rewritten.
+import { tk } from '@go-go-golems/compiler-toolkit';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -66,7 +67,7 @@ test('each pass alone on r0: trees kept, agrees with r0 and with its image; each
   for (const [name, r0] of inputs)
     for (const p of SPEED_PASSES) {
       const m = r0.clone() as TypedModule;
-      if (p.apply(m)) changed.set(p.name, [...(changed.get(p.name) ?? []), name]);
+      if (tk.changes(p, m)) changed.set(p.name, [...(changed.get(p.name) ?? []), name]);
       sound(`${name} ${p.name}`, r0, m);
     }
   for (const p of SPEED_PASSES) assert.ok(changed.get(p.name)?.length, `${p.name} changed nothing`);
@@ -78,7 +79,7 @@ test('each pass alone on r0: trees kept, agrees with r0 and with its image; each
 test('inline: a record-result callee, its leaves read from new locals; one level per application', () => {
   const r0 = compileSource(SHAPES);
   const m = r0.clone() as TypedModule;
-  assert.ok(pass('inline').apply(m));
+  assert.ok(tk.changes(pass('inline'), m));
   for (const f of ['joinSplit', 'twice']) {
     const kinds = m.fn(f).values().map(v => v.kind);
     assert.ok(!kinds.includes('call') && !kinds.includes('result'), `${f}: ${m.fn(f)}`);
@@ -89,17 +90,17 @@ test('inline: a record-result callee, its leaves read from new locals; one level
 test('guards, identities, thread, rotate: the shapes they are for', () => {
   const r0 = compileSource(SHAPES);
   const g = r0.clone() as TypedModule;
-  assert.ok(pass('guards').apply(g));
+  assert.ok(tk.changes(pass('guards'), g));
   const half = g.fn('half').values().map(v => v.kind);
   assert.ok(half.includes('shr') && half.includes('and') && !half.includes('div') && !half.includes('rem'), String(g.fn('half')));
   const i = r0.clone() as TypedModule;
-  assert.ok(pass('identities').apply(i));
+  assert.ok(tk.changes(pass('identities'), i));
   assert.deepEqual(i.fn('align8').values().map(v => v.kind), ['get', 'const', 'and', 'ret']);
   assert.deepEqual(i.fn('quad').values().map(v => v.kind), ['get', 'const', 'shl', 'ret']);
   assert.ok(i.fn('low').values().some(v => v.kind === 'eqz'));
   for (const name of ['thread', 'rotate']) {
     const m = r0.clone() as TypedModule;
-    assert.ok(pass(name).apply(m), `${name} changed nothing`);
+    assert.ok(tk.changes(pass(name), m), `${name} changed nothing`);
     sound(`shapes ${name}`, r0, m);
   }
 });
@@ -109,7 +110,7 @@ test('the passes in the order speed runs them (O2 passes left out) agree with r0
   for (const name of ['calls', 'bounds-two', 'nested-loops', 'f32-dsp']) {
     const r0 = compile(readProject(corpus + name));
     const m = r0.clone() as TypedModule;
-    for (const p of order) pass(p).apply(m);
+    for (const p of order) tk.changes(pass(p), m);
     sound(`${name} in order`, r0, m);
   }
 });

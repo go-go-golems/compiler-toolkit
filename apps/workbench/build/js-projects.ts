@@ -10,6 +10,7 @@ export const catalog = [
   { id: 'gcd', title: 'Euclid’s loop', group: '2 · Loops and calls', fn: 'gcd', about: 'Follow values around a loop back edge.', mode: 'body', expected: 21 },
   { id: 'dot', title: 'Dot product', group: '2 · Loops and calls', fn: 'dot', about: 'Inspect indexed reads and a loop-carried sum.', mode: 'body', expected: 32 },
   { id: 'fib', title: 'Recursive Fibonacci', group: '2 · Loops and calls', fn: 'fib', about: 'Find two recursive calls that return to the same frame.', mode: 'body', expected: 55 },
+  { id: 'hot-call', title: 'Inline a hot call', group: '2 · Loops and calls', fn: 'sum', about: 'Compare inlining budgets using the same recorded calls.', mode: 'body', expected: 90 },
   { id: 'dispatch', title: 'A changing callee', group: '2 · Loops and calls', fn: 'applyTwice', about: 'Send two functions through one call site.', mode: 'body', expected: [5,12] },
   { id: 'counter', title: 'Two independent counters', group: '3 · State and effects', fn: 'counter', about: 'Capture state across calls without sharing it between instances.', mode: 'body', expected: [11,12,101,13] },
   { id: 'shapes', title: 'Two shapes, one property', group: '3 · State and effects', fn: 'area', about: 'Read the same named fields in different layouts.', mode: 'body', expected: [12,30] },

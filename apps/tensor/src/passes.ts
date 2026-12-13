@@ -29,7 +29,7 @@ function statementOf(v: AnyValue): string | undefined {
 /** `inline`: substitute each pointwise, single-use statement that is not the result into its one reader. */
 export const inline = tk
   .pass('inline')
-  .about('substitute a pointwise statement read once into its reader')
+  .doc({ summary: 'substitute a pointwise statement read once into its reader' })
   .run(fn => {
     const f = fn as TixFn;
     const result = metaOf(f).result;

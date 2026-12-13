@@ -61,6 +61,8 @@ export interface WholeOptions {
   /** the engine tiers a function up only when it is entered (V8's Wasm, which has no on-stack replacement): no hot call
    * is inlined into a function training entered fewer than HOT times (CTK-JS-017 D4; default false, the native build) */
   tierUpOnEntry?: boolean;
+  /** The inliner’s per-callee budget, in bytecode bytes. */
+  maxCallee?: number;
   /** load elimination over the speculative regions (CTK-JS-018 R2, maps.ts; default true): false for differential runs */
   eliminateLoads?: boolean;
   /** OSR versions of long-running loops, which a bailout goes on in at the next loop header (CTK-JS-022; default true):

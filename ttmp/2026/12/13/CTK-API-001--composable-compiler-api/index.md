@@ -1,7 +1,7 @@
 ---
 Title: Composable compiler API
 Ticket: CTK-API-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - js
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Make definitions inspectable, keep compilation state local and let one parameter declaration drive a compiler and its UI."
-LastUpdated: 2026-12-13T10:32:16.653007399-05:00
-WhatFor: "Make definitions inspectable, keep compilation state local and let one parameter declaration drive a compiler and its UI."
-WhenToUse: "Use the current Typed pipeline and the JS inliner as independent examples. Check item 01 before finalizing method names."
+Summary: Make definitions inspectable, keep compilation state local and let one parameter declaration drive a compiler and its UI.
+LastUpdated: 2026-12-13T15:47:46.6110499-05:00
+WhatFor: Make definitions inspectable, keep compilation state local and let one parameter declaration drive a compiler and its UI.
+WhenToUse: Use the current Typed pipeline and the JS inliner as independent examples. Check item 01 before finalizing method names.
 ---
 
 # Composable compiler API

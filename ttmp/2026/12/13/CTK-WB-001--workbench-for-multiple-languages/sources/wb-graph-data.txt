@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree aef6060ed5eff781 (HEAD 3d121ea + changes): 3 demands, 3 items before listing
+  required    test/apps/workbench                 x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  --suites leaves out test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 14 items, expected about 6 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.1 s
+[1:00] r1: 2 of 14 items have an outcome; about 5 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 2 of 14 items have an outcome; about 4 min more (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree aef6060ed5eff781 after 2:13: 14 items, 14 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/workbench,typecheck/apps/workbench,typecheck/packages/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config f93c7a185416; this checkout is tree 05878daa7a0565b9)
+pass  test/apps/workbench @x64             laptop    checks-off 42, checks-on 42
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+exit=0

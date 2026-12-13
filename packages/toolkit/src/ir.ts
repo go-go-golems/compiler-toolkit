@@ -6,6 +6,7 @@
 // The types (types.ts) describe from the outside what this code builds at run time: an IR's type is its shape, grown
 // by .op(…) and .use(…), and its builders and values are typed from it. Inside, the code works on untyped prototypes.
 
+import { Documented } from './docs.ts';
 import { TkError, strict, checks, didYouMean, describe, memberNames, PROBES, print } from './diag.ts';
 import { currentBy, withBy } from './context.ts';
 import type {
@@ -112,7 +113,7 @@ export interface LogEvent {
  * A fragment adds members to values (`op`), to builders (`builder`), or ops and setup to an IR (`define`). Its type F
  * says what it adds, so an IR that uses it gets those ops and members in its own type.
  */
-export class Fragment<F extends FragShape = { ops: {}; value: {}; builder: {} }> {
+export class Fragment<F extends FragShape = { ops: {}; value: {}; builder: {} }> extends Documented {
   /** the type of what the fragment adds (no run-time value) */
   declare readonly _shape: F;
   declare name: string;
@@ -120,6 +121,7 @@ export class Fragment<F extends FragShape = { ops: {}; value: {}; builder: {} }>
   declare _builder: PropertyDescriptorMap;
   declare _setup: ((ir: IR<any>) => void)[];
   constructor(name: string) {
+    super();
     this.name = name;
     this._op = {};
     this._builder = {};
@@ -164,12 +166,13 @@ export class Fragment<F extends FragShape = { ops: {}; value: {}; builder: {} }>
 
 // ------------------------------------------------------------------ IR and ops
 /** An op of an IR: its name and its spec. */
-export class Op {
+export class Op extends Documented {
   declare ir: IR<any>;
   declare name: string;
   declare spec: OpSpec;
   declare proto: any;
   constructor(ir: IR<any>, name: string, spec: OpSpec) {
+    super();
     this.ir = ir;
     this.name = name;
     this.spec = { ...spec };
@@ -181,6 +184,10 @@ export class Op {
         },
         configurable: true,
       });
+  }
+  /** Completion reads the declared arity and attributes, never the documentation lambda. */
+  signature() {
+    return { name: this.name, args: this.args, attrs: this.attrNames, rep: typeof this.spec.rep === 'string' ? this.spec.rep : undefined };
   }
   get args(): number | '*' {
     return this.spec.args ?? 0;
@@ -206,7 +213,7 @@ export class Op {
  * An IR: a set of ops. Its type S (a Shape) grows with each .op(…) and .use(…), so keep the result of the chain:
  * const Mini = tk.ir('mini').use(tk.frag.cfg).op('const', { attrs: { value: 'i32' } });
  */
-export class IR<S extends Shape = BaseShape> {
+export class IR<S extends Shape = BaseShape> extends Documented {
   declare name: string;
   declare ops: Map<string, Op>;
   declare fragments: Fragment<any>[];
@@ -217,6 +224,7 @@ export class IR<S extends Shape = BaseShape> {
   declare machine: { asm: Record<string, string | string[]> } | null;
   declare constOp: Op | null;
   constructor(name: string) {
+    super();
     this.name = name;
     this.ops = new Map();
     this.fragments = [];
@@ -267,6 +275,9 @@ export class IR<S extends Shape = BaseShape> {
       };
     if (!this.constOp && (spec.constant || name === 'const') && args === 0 && op.attrNames.length === 1)
       this.constOp = op;
+  }
+  complete(prefix = '') {
+    return this.opNames.filter(name => name.startsWith(prefix)).map(name => this.opNamed(name).signature());
   }
   get opNames(): string[] {
     return [...this.ops.keys()].filter(n => n !== 'param');

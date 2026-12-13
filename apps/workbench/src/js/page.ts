@@ -55,7 +55,7 @@ Choose an example in the project menu. Open Guide for the expected answer, an in
 
 Choose RV32, x86-64 or AArch64 in the header. In [IR](view:ir) choose twice and step through Ign, TJS, Mid and machine IR with the arrows. [Passes](view:passes) lists the changes. Click a value to follow it through the passes, and choose Compare to see each step's changes side by side. Pin a step to compare with it, also after recompiling.
 
-[Settings](view:settings) can turn off Mid optimization, record a profile for one native compile or import a read-only JSON trace. Recording executes trusted code. Linked modules support bytecode and Ign only. Run always uses Ign.
+[Settings](view:settings) can turn off Mid optimization, inspect [a hot call](project:hot-call) with different inline budgets and the same profile or import a read-only JSON trace. Recording executes trusted code. Linked modules support bytecode and Ign only. Run always uses Ign.
 
 Open [Settings](view:settings) to choose the entry file and source mode. See [Diagnostics](view:diagnostics) for refused or skipped functions.
 

@@ -185,5 +185,5 @@ function dependsOn(x: V, c: V, depth = 0): boolean {
 
 export const tre = tk
   .pass('tre')
-  .about('tail calls to the function itself become jumps to its start, sums with an accumulator')
+  .doc({ summary: 'tail calls to the function itself become jumps to its start, sums with an accumulator' })
   .run(fn => void treFunction(fn as AnyFn));

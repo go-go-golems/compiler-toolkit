@@ -48,7 +48,7 @@ test('O1 and O2 keep the meaning and shrink the programs', () => {
     }
     assert.ok(after < before, `${pipeline}: ${after} values, r0 ${before}`);
   }
-  assert.deepEqual(PIPELINES.O2.slice(0, 8), PIPELINES.O1);
+  assert.deepEqual(PIPELINES.O2.steps.slice(0, PIPELINES.O1.steps.length), PIPELINES.O1.steps);
 });
 
 test('the pipeline leaves r0 unchanged and reports each step', () => {
@@ -56,7 +56,7 @@ test('the pipeline leaves r0 unchanged and reports each step', () => {
   const text = String(r0);
   const { steps } = optimize(r0, 'O2', { trace: true });
   assert.equal(String(r0), text);
-  assert.deepEqual(steps.map(s => s.pass), PIPELINES.O2);
+  assert.deepEqual(steps.map(s => s.pass), PIPELINES.O2.steps.map(p => p.name));
   for (const s of steps) assert.equal(s.text !== undefined, s.changed);
 });
 

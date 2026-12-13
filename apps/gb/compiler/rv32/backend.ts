@@ -30,7 +30,7 @@ type Clobbers = Map<string, Set<Reg>>;
 /** the allocator's options (regalloc.ts allocateFn) */
 type RaOptions = AllocOptions;
 
-const regalloc = (opts: RaOptions) => tk.pass('regalloc').about('linear-scan register allocation (the book\'s)').run((fn: AnyFn) => void allocateFn(fn, opts));
+const regalloc = (opts: RaOptions) => tk.pass('regalloc').doc({ summary: 'linear-scan register allocation (the book\'s)' }).run((fn: AnyFn) => void allocateFn(fn, opts));
 
 // each function after the functions it calls directly, where the calls allow (cycles: in module order)
 function calleesFirstTk(tm: AnyModule): AnyFn[] {
@@ -69,7 +69,7 @@ function allocateModuleTk(tm: AnyModule, { layout, ra = {} }: { layout?: DataLay
   for (const f of calleesFirstTk(tm)) {
     let fn!: AnyFn; // (set by the pass, which runs at once)
     tk.pass('select')
-      .about('instruction selection: a HIR function to machine instructions over virtual registers')
+      .doc({ summary: 'instruction selection: a HIR function to machine instructions over virtual registers' })
       .module((into: AnyModule) => {
         fn = selectFn(f, into, { layout, fuse: true, returns });
       })

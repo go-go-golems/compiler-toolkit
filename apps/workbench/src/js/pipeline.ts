@@ -1,7 +1,7 @@
 // The picker follows source functions. A direct entry contains the body when
 // present. Its #call entry then only unpacks the uniform arguments.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { compileWhole, recordProfile, callName, directName } from '@go-go-golems/ctk-js/pipeline';
+import { jsCompilation, optimizerOptions, callName, directName } from '@go-go-golems/ctk-js/pipeline';
 import type { Translation } from '@go-go-golems/ctk-js/browser';
 import { optimizeMid, WASM3 } from '@go-go-golems/ctk-mid';
 import { identify, printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
@@ -17,7 +17,7 @@ function step(ir: IRSnapshot, stage: string): FnStep {
   return { seq: 0, group: ir.ir, stage, changed: true, ir };
 }
 
-export function prepare(ign: Ign, functions: string[], positions: Map<string, string>, spec: CompileSpec, progress: Progress) {
+export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions: string[], positions: Map<string, string>, spec: CompileSpec, progress: Progress) {
   const locate = (key: string) => positions.get(key);
   const stages: Stage[] = [];
   function stage<T>(name: string, work: () => T) {
@@ -27,8 +27,18 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
     stages.push({ name, group: 'js', ms: performance.now() - start, runs: 1 });
     return result;
   }
-  const profile = spec.options.train === true ? stage('record profile', () => recordProfile(ign)) : undefined;
-  const p = stage('speculate and lower', () => compileWhole(ign, { profile }));
+  const training = spec.options.train === true ? 'record' : undefined;
+  const reuse = graph.get('training') === training;
+  if (!reuse) graph.set('training', training);
+  if (training) stage(reuse ? 'reuse profile' : 'record profile', () => graph.get('profile'));
+  stage('specialize', () => graph.get('specialized'));
+  // Capture every pass on the private TJS copy, even on a repeated request.
+  graph.set('settings', optimizerOptions(spec.options));
+  const tracer = new Tracer(functions, () => 'tjs', () => 'tjs', locate, true);
+  tk.instrument(tracer.instruments(), () => graph.get('optimized'));
+  const typedTrace = tracer.result();
+  stages.push(...typedTrace.stages);
+  const p = stage('lower', () => graph.get('linked'));
   const names = new Set(p.names);
   const bodies = new Map<string, string>();
   const front: Record<string, FnStep[]> = Object.create(null);
@@ -39,7 +49,9 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
       front[id] = [{ seq: 0, group: 'tjs', stage: 'Stopped before native code · ' + reason, changed: false }];
       continue;
     }
-    const steps = front[id] = [step(printFunction(typed, 'tjs', locate, true), 'speculate')];
+    const steps = front[id] = typedTrace.functions[id] ?? [step(printFunction(typed, 'tjs', locate, true), 'speculate')];
+    // The enclosing graph node owns the trace's initial snapshot.
+    if (steps[0]?.stage === 'optimized' || steps[0]?.stage === 'input') steps[0].stage = 'speculate';
     const body = names.has(directName(id)) ? directName(id) : callName(id);
     const mid = p.ir.fns.find(f => f.name === body);
     if (!mid) {
@@ -50,10 +62,14 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
     steps.push(step(printFunction(mid, 'mid', locate, true), 'lower'));
   }
   const traceNames = [...bodies.values()];
+  // The graph no longer retains this program. We own the only Mid copy
+  // until target selection, which always receives a clone.
+  graph.invalidate('linked');
+  const ir = p.ir;
   if (spec.optimize !== false) {
     progress('optimizing Mid');
     const tracer = new Tracer(traceNames, () => 'mid', () => 'mid', locate, true);
-    tk.instrument(tracer.instruments(), () => optimizeMid(p.ir));
+    tk.instrument(tracer.instruments(), () => optimizeMid(ir));
     const optimized = tracer.result();
     stages.push(...optimized.stages);
     for (const [id, body] of bodies) {
@@ -61,7 +77,7 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
     }
   }
   // Retain the backend inputs and the snapshots. Each target legalizes its own copy.
-  const { ir, shell, names: fnNames } = p;
+  const { shell, names: fnNames } = p;
   return (target: NativeTarget, note: Progress): OutputResult => {
     note('selecting and allocating ' + target);
     const start = performance.now();

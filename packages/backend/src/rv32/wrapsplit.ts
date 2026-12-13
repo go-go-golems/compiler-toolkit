@@ -109,5 +109,5 @@ export function splitEntryRanges(fn: Fn<any>): number {
 
 export const wrapSplit = tk
   .pass('rv32-wrap-split')
-  .about('entry values split at the entry branch, so that a call-free path needs no frame')
+  .doc({ summary: 'entry values split at the entry branch, so that a call-free path needs no frame' })
   .run(fn => void splitEntryRanges(fn as Fn<any>));

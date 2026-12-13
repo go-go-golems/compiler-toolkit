@@ -778,3 +778,7 @@ Next, in the order that would let a real compiler be written:
 - Cooper, Harvey and Kennedy, "A Simple, Fast Dominance Algorithm" (2001).
 - Braun et al., "Simple and Efficient Construction of Static Single Assignment Form" (CC 2013).
 - Willsey et al., "egg: Fast and Extensible Equality Saturation" (POPL 2021).
+
+## Decision added in CTK-API-001
+
+The original examples above used `.about(text)`. The public builder now takes `.doc({ summary: text })` or a callback and exposes `.help(selection)`. A description string alone cannot express how a selected operand affects a guard. The existing operation declarations supply the signatures, which keeps completion independent of live IR. Parameters bind before execution and pipeline derivation shares the existing pass executor. The simpler direct `tk.seq` remains appropriate for fixed orders. Named variants are useful for repeated comparisons and Typed's named optimization levels. See section 8 of the guide for the current calls.

@@ -91,5 +91,5 @@ export function sinkValues(fn: Fn<any>): number {
 
 export const sink = tk
   .pass('rv32-sink')
-  .about('pure values moved into the single-predecessor successor that holds all their uses')
+  .doc({ summary: 'pure values moved into the single-predecessor successor that holds all their uses' })
   .run(fn => void sinkValues(fn as Fn<any>));

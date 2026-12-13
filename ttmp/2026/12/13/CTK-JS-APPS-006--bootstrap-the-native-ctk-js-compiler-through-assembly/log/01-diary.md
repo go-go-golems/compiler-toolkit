@@ -213,3 +213,51 @@ Review TypedMap, TypedElement and NewView together. The supplier explicitly choo
 ### Technical details
 
 `$A` is the APPS-002 scripts directory. The native test host encodes the argument 21 as 15 in hexadecimal and returns 2a for 42.
+
+## Step 5 — Split protected ranges before lowering exception edges
+
+Signed storage landed in 67b32dd. The integer bootstrap then exposed a wrong exceptional edge in the outer compiler. I isolated it from the changes to numeric initialization.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Used the existing integer lowering and writeMid in the bootstrap entry. The host probe showed 648 entered functions and no missing globals. Reduced the failing step function to a call before try, a Boolean local and two protected calls. Added both range endpoints to the Ign block leaders.
+
+### Why
+
+lowerWholeBody sets a single handler from the current block terminator. A preceding unprotected call in that block can incorrectly jump to this handler, passing a local that has no definition yet.
+
+### What worked
+
+The minimal esbuild side effects probe printed `7` without running the unused module. A small source-to-TJS probe confirmed both calls shared a block. `batch bash "$A/07-test.sh" --test-name-pattern 'a call before try'` passed after splitting the blocks. The native result matches Node even when a collection runs at every allocation.
+
+### What didn't work
+
+`batch bash "$S/00-run.sh" 01-bootstrap.mjs mid` failed in `whole.ts:1668` with `Error: step: bit_constant has no mid value`. The automatic approval review timed out on `batch bash "$S/00-run.sh" work/step.mjs` with `The automatic permission approval review did not finish before its deadline.` I used the smaller source-to-TJS probe instead. Before the fix the targeted native command above failed with `Error: read: bit_constant has no mid value`.
+
+### What I learned
+
+The first call in the reduced TJS precedes the definition of the Boolean. A handler on that call would be wrong even if the local were available.
+
+### What was tricky to build
+
+The existing rule that emits handler arguments before a protected operation handles only that operation. The problem was the earlier call in the same block.
+
+### What warrants a second pair of eyes
+
+Check nested ranges and the half-open handler interval against the leader set. A range ending at the end of bytecode does not introduce an extra executable instruction.
+
+### What should be done in the future
+
+Retry the bootstrap with the corrected control flow.
+
+### Code review instructions
+
+Start with the test at the end of package-native.test.ts. Follow translateFunction through blockExits and lowerWholeBody through guard.
+
+### Technical details
+
+The outer compiler builds the compiler executable. The encountered failure occurred before that executable could be run.

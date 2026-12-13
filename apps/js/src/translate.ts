@@ -531,7 +531,13 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
 
     // ---- the blocks: where they start, and how many edges enter each
     const exits = f.instrs.map((_, k) => successors(tx(k)));
+    // Mid uses the block's catch_branch for every throwing call in it. Keep a call outside a
+    // protected range out of the block whose handler may need values defined after that call.
     const leaders = new Set<number>([0, ...handlerAt]);
+    for (const h of f.handlers) {
+      leaders.add(h.from);
+      leaders.add(h.to);
+    }
     f.instrs.forEach((_, k) => {
       if (exits[k] === null) return;
       for (const t of exits[k]!) leaders.add(t);

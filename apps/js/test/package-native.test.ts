@@ -186,3 +186,22 @@ test('source block and catch contexts use their own captured slot counts', () =>
   assert.deepEqual(slots, [['block', 2], ['catch', 1]]);
   compare(source);
 });
+
+test('a call before try propagates past the later handler and its live values', () => {
+  compare(`
+    function read(before, inside) {
+      before();
+      let first = true;
+      try {
+        inside();
+        first = false;
+        inside();
+      } catch (e) { return first; }
+    }
+    function fail() { throw 'outer'; }
+    function ok() {}
+    try { console.log(read(fail, ok)); } catch (e) { console.log(e); }
+    let n = 0;
+    console.log(read(ok, fail), read(ok, () => { if (n++) fail(); }));
+  `);
+});

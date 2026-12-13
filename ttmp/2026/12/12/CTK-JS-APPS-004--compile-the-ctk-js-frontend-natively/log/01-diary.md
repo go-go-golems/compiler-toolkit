@@ -165,3 +165,61 @@ Compare `sources/native.json` with APPS-002 self.json. Inspect ProcessWeakTables
 ### Technical details
 
 The compiler under test is the pinned JS frontend. Its output comparison covers bytecode-derived identities. Native linking still uses the external CTK compiler.
+
+## Step 4 — Distinguish V8 heap and process RSS and probe compiler dependencies
+
+After `5ac816d` the user asked the following.
+
+> if we compile CTK with node, how much heap is that?
+
+> so it's 70 MB V8 vs 10 GB for our native build?
+
+> so CTK compiled natively by CTK, building typescript, how much is that?
+
+> oh, the native CTK doesn't have the lowering yet.
+
+> what is needed for being abl eto compile it?
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Extended the build driver with heap samples. Added a standalone frontend measurement and a browser-target bundle probe for the next two compiler boundaries. Preserved the APPS-004 inputs and validated the results against the original function keys.
+
+### Why
+
+Separate V8 heap and RSS, the compiler and the program it emits, and the CTK frontend and full TypeScript inputs.
+
+### What worked
+
+The minimal Node v22.23.5 probe printed total_size_before with --trace-gc-nvp and --expose-gc. The package import compiled a one-function input and resolved buildNative. `batch bash "$S/02-heap.sh"` confirmed the 671 keys and native outputs. V8 heap reached 69.6 MiB for the frontend-only case and 7.12 GiB for the APPS-004 native build. A tiny esbuild probe returned one IIFE output. The hosted translator then generated two IR functions.
+
+### What didn't work
+
+`batch bash "$P/00-run.sh" "../../$(basename $(dirname "$S"))/scripts/03-boundary.mjs"` found `new.target (at 706463)` in ctor, `a resumable function` in unwrap, and the assembly bundle failed with `Could not resolve "node:util"`, `Could not resolve "node:fs"` and `Could not resolve "node:url"`. A search using `apps/js/src/{runtime,ir,classes,translate,verify,front/*.ts}.ts` reported `zsh:1: no matches found: apps/js/src/front/*.ts.ts`. Repeated with the correct paths. The full native compiler driving TypeScript is not available.
+
+### What I learned
+
+The refusal sites are both interpreter helpers. Six missing globals were read on the small hosted translator path. Retain separate lists for reached operations and static dependencies.
+
+### What was tricky to build
+
+The backend is already portable through assembly. Its Node-based build wrapper mixes linking with the user-facing build. The Node profile recorder and runtime source reader are dependencies of whole-program lowering.
+
+### What warrants a second pair of eyes
+
+The largest sampled heap can miss a transient high between collections. Native AOT driver input includes the validation wrapper. These figures do not measure native self-hosted heap.
+
+### What should be done in the future
+
+First compile the two-function program to Ign in native CTK. Check its structure and execution, then add whole-program lowering and assembly generation.
+
+### Code review instructions
+
+See `sources/heap.tsv`, `sources/boundary.json` and the follow-up sections in design-doc/01.
+
+### Technical details
+
+The existing Node-hosted build finished successfully after the interruption. No new compiler behavior or runtime flags were added.

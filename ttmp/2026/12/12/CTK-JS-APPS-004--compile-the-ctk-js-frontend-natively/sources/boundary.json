@@ -1,0 +1,53 @@
+{
+  "translation": {
+    "bytes": 759467,
+    "generated": 2525,
+    "refused": 1,
+    "firstRefusals": [
+      [
+        "ctor",
+        "new.target (at 706463)"
+      ]
+    ],
+    "skipped": 0,
+    "rejected": 1,
+    "rejectedNames": [
+      "unwrap"
+    ],
+    "reasons": {
+      "a resumable function": 1
+    },
+    "hostLog": [
+      2
+    ],
+    "hostEntered": 508,
+    "enteredRejections": [],
+    "hostGlobalsOutsideImage": [
+      "Float32Array",
+      "Float64Array",
+      "BigUint64Array",
+      "BigInt",
+      "Proxy",
+      "Reflect"
+    ]
+  },
+  "assembly": {
+    "failedToBundle": [
+      [
+        "apps/js/src/profile.ts",
+        33,
+        "Could not resolve \"node:util\""
+      ],
+      [
+        "apps/js/src/rtq/sources.ts",
+        4,
+        "Could not resolve \"node:fs\""
+      ],
+      [
+        "apps/js/src/rtq/sources.ts",
+        5,
+        "Could not resolve \"node:url\""
+      ]
+    ]
+  }
+}

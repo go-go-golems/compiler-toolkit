@@ -27,18 +27,27 @@ function publish(compile) {
 }
 ${bundle}
 `;
+// RSS includes non-heap memory. Emit point samples alongside V8's GC trace.
+function sample(stage) {
+  console.log('heap-sample', stage, process.memoryUsage().heapUsed, process.resourceUsage().maxRSS);
+}
+sample('ready');
 const { program, refused } = compileSource(source);
+sample('bytecode');
 assert.equal(refused.length, 0);
 const { module, skipped } = translate(program);
 assert.equal(skipped.length, 0);
+sample('translation');
 const record = { driverFunctions: module.fns.length, inputs: [] };
 console.log('compileWhole', record);
 const p = compileWhole(module);
 assert.deepEqual([...p.rejected], []);
+sample('whole');
 console.log('buildNative', p.compiled.length);
 const so = join(work, 'frontend.so');
 const host = buildWasiHost(work);
 buildNative(p, so, { dir: work });
+sample('native');
 console.log('native');
 const run = runNative(host, so, ['frontend']);
 const out = Buffer.from(run.stdout, 'latin1').toString();

@@ -1,0 +1,148 @@
+== test/blocks.test.ts under QuickJS, checks off (/tmp/tk-qjs-q73wQS/blocks.qjs.js)
+ok   a builder on an existing function, and blocks removed with what is in them
+ok   blocks added at a place; a block before the entry is the new entry
+ok   moveTo a place: before a value of another block, or within the same block
+ok   setAttr changes an attribute, checked; orderBlocks reorders the blocks, the entry first
+passed 4, failed 0
+== test/blocks.test.ts under QuickJS, checks on (/tmp/tk-qjs-q73wQS/blocks.checks.qjs.js)
+ok   a builder on an existing function, and blocks removed with what is in them
+ok   blocks added at a place; a block before the entry is the new entry
+ok   moveTo a place: before a value of another block, or within the same block
+ok   setAttr changes an attribute, checked; orderBlocks reorders the blocks, the entry first
+passed 4, failed 0
+== test/examples.test.ts under QuickJS, checks off (/tmp/tk-qjs-q73wQS/examples.qjs.js)
+ok   1. define an IR and build with it
+ok   2. one lambda, used at run time and at compile time
+ok   3. misuse gets a precise message
+ok   4. a function IR assembled from fragments
+ok   5. direct mutation, with provenance recorded automatically
+ok   6. rewrite rules are values
+ok   7. passes: from rules, from a walk, from a function with analyses
+ok   8. standard-library algorithms are generic and configured with lambdas
+ok   9. composition
+ok   10. lowering to another IR
+ok   11. fragments extend ops, values and builders
+ok   13. data: snapshots, diffs and side tables
+ok   14. a whole compiler as a graph of stages, with provenance end to end
+passed 13, failed 0
+== test/examples.test.ts under QuickJS, checks on (/tmp/tk-qjs-q73wQS/examples.checks.qjs.js)
+ok   1. define an IR and build with it
+ok   2. one lambda, used at run time and at compile time
+ok   3. misuse gets a precise message
+ok   4. a function IR assembled from fragments
+ok   5. direct mutation, with provenance recorded automatically
+ok   6. rewrite rules are values
+ok   7. passes: from rules, from a walk, from a function with analyses
+ok   8. standard-library algorithms are generic and configured with lambdas
+ok   9. composition
+ok   10. lowering to another IR
+ok   11. fragments extend ops, values and builders
+ok   13. data: snapshots, diffs and side tables
+ok   14. a whole compiler as a graph of stages, with provenance end to end
+passed 13, failed 0
+== test/instrument.test.ts under QuickJS, checks off (/tmp/tk-qjs-q73wQS/instrument.qjs.js)
+ok   tk.instrument: before and after every pass application, on each function, scoped
+ok   module passes, lowerings and stages are steps; nested steps have a depth and a parent
+ok   the lowering hands its new module to after(); a stage graph node is a step that is no actor
+ok   skipping: before() returning false leaves a pass out; a lowering or stage cannot be skipped
+ok   tk.ifChanged: the pass's own answer (a count or a boolean), else the revision
+ok   every built-in instrument at once changes nothing in the output
+ok   trace: each traced function's IR after each step that changed it; what an enclosing step did is its own
+ok   time: per pass, runs, changes, total and self time; self times add up to the whole
+ok   verify: names the pass after which the verifier fails
+ok   only: function passes on functions [lo, hi) or a predicate; module passes still run
+ok   fuel: the first n pass applications, counted as they start; bisecting n finds the step that matters
+ok   fuel counts an enclosing pass before the passes it runs, and never more than n (PR #25 review)
+ok   trace sees a change that does not advance the revision (PR #25 review)
+ok   an instrument sees PassDone with times
+passed 14, failed 0
+== test/instrument.test.ts under QuickJS, checks on (/tmp/tk-qjs-q73wQS/instrument.checks.qjs.js)
+ok   tk.instrument: before and after every pass application, on each function, scoped
+ok   module passes, lowerings and stages are steps; nested steps have a depth and a parent
+ok   the lowering hands its new module to after(); a stage graph node is a step that is no actor
+ok   skipping: before() returning false leaves a pass out; a lowering or stage cannot be skipped
+ok   tk.ifChanged: the pass's own answer (a count or a boolean), else the revision
+ok   every built-in instrument at once changes nothing in the output
+ok   trace: each traced function's IR after each step that changed it; what an enclosing step did is its own
+ok   time: per pass, runs, changes, total and self time; self times add up to the whole
+ok   verify: names the pass after which the verifier fails
+ok   only: function passes on functions [lo, hi) or a predicate; module passes still run
+ok   fuel: the first n pass applications, counted as they start; bisecting n finds the step that matters
+ok   fuel counts an enclosing pass before the passes it runs, and never more than n (PR #25 review)
+ok   trace sees a change that does not advance the revision (PR #25 review)
+ok   an instrument sees PassDone with times
+passed 14, failed 0
+== test/linear.test.ts under QuickJS, checks off (/tmp/tk-qjs-q73wQS/linear.qjs.js)
+ok   use lists: removal in any order keeps every use, twice for a value used twice, and each knows its place (T4)
+ok   use lists: random edits, erasures and replacements against the plain definition (T4)
+ok   predecessors: each once, kept as edges are made and unmade, against the filter over the blocks (T1)
+ok   predecessors: random edits of the control flow against the filter over the blocks (T1)
+ok   dominators: dominates and children against the walk up the tree, on random graphs (T2)
+ok   dominators: the immediate dominators of the dataflow definition (Dom(n) = {n} ∪ ⋂ Dom(preds)), on random graphs
+ok   loops: depths, of and depthOf against the definitions by containment, on random graphs (T3)
+ok   addBlock: a name not yet taken, renames and removed blocks counted (T6)
+ok   positions in a block: inserts before, erasures and moves in any order keep the order a list would (T5)
+passed 9, failed 0
+== test/linear.test.ts under QuickJS, checks on (/tmp/tk-qjs-q73wQS/linear.checks.qjs.js)
+ok   use lists: removal in any order keeps every use, twice for a value used twice, and each knows its place (T4)
+ok   use lists: random edits, erasures and replacements against the plain definition (T4)
+ok   predecessors: each once, kept as edges are made and unmade, against the filter over the blocks (T1)
+ok   predecessors: random edits of the control flow against the filter over the blocks (T1)
+ok   dominators: dominates and children against the walk up the tree, on random graphs (T2)
+ok   dominators: the immediate dominators of the dataflow definition (Dom(n) = {n} ∪ ⋂ Dom(preds)), on random graphs
+ok   loops: depths, of and depthOf against the definitions by containment, on random graphs (T3)
+ok   addBlock: a name not yet taken, renames and removed blocks counted (T6)
+ok   positions in a block: inserts before, erasures and moves in any order keep the order a list would (T5)
+passed 9, failed 0
+== test/more.test.ts under QuickJS, checks off (/tmp/tk-qjs-q73wQS/more.qjs.js)
+ok   verifySSA names what is wrong
+ok   a pass reads only the analyses it asked for
+ok   fixpoint stops a pass that never settles
+ok   the greedy driver stops rules that never settle
+ok   a rule's condition and replacement receive the matched value, whose attributes the bindings lack
+ok   b.origin(...values): block parameters made next name them too
+ok   b.origin(...values): a rebuilt value names the values it stands for, and its trace reaches the source
+ok   as-patterns bind the values a pattern matches, inner ones included
+ok   a lowering refuses to be applied in place
+ok   blocks with parameters (tk.frag.edges); values without a result take no id
+ok   dce keeps an expression graph's root
+ok   an analysis method taken out of its result checks freshness when called
+ok   tk.choose per function keeps the cheapest alternative of each function
+ok   a snapshot cannot adopt: tk.choose on a snapshot throws and changes nothing
+ok   random programs compute the same after O2 and after lowering
+ok   a side table entry on a block follows the block through a clone and a lowering
+passed 16, failed 0
+== test/more.test.ts under QuickJS, checks on (/tmp/tk-qjs-q73wQS/more.checks.qjs.js)
+ok   verifySSA names what is wrong
+ok   a pass reads only the analyses it asked for
+ok   fixpoint stops a pass that never settles
+ok   the greedy driver stops rules that never settle
+ok   a rule's condition and replacement receive the matched value, whose attributes the bindings lack
+ok   b.origin(...values): block parameters made next name them too
+ok   b.origin(...values): a rebuilt value names the values it stands for, and its trace reaches the source
+ok   as-patterns bind the values a pattern matches, inner ones included
+ok   a lowering refuses to be applied in place
+ok   blocks with parameters (tk.frag.edges); values without a result take no id
+ok   dce keeps an expression graph's root
+ok   an analysis method taken out of its result checks freshness when called
+ok   tk.choose per function keeps the cheapest alternative of each function
+ok   a snapshot cannot adopt: tk.choose on a snapshot throws and changes nothing
+ok   random programs compute the same after O2 and after lowering
+ok   a side table entry on a block follows the block through a clone and a lowering
+passed 16, failed 0
+== test/types.test.ts under QuickJS, checks off (/tmp/tk-qjs-q73wQS/types.qjs.js)
+ok   a builder has one typed method per op; values of an op have its attributes
+ok   is() narrows a value to its op; values(kind) gives values of that op
+ok   fragments add typed members to values and builders
+ok   blocks with parameters: edges and params are typed
+ok   analyses, passes, lowerings and stage graphs carry their types
+ok   instruments, stages and ifChanged carry their types
+passed 6, failed 0
+== test/types.test.ts under QuickJS, checks on (/tmp/tk-qjs-q73wQS/types.checks.qjs.js)
+ok   a builder has one typed method per op; values of an op have its attributes
+ok   is() narrows a value to its op; values(kind) gives values of that op
+ok   fragments add typed members to values and builders
+ok   blocks with parameters: edges and params are typed
+ok   analyses, passes, lowerings and stage graphs carry their types
+ok   instruments, stages and ifChanged carry their types
+passed 6, failed 0

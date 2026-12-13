@@ -264,3 +264,65 @@ Read `followValue` in `apps/workbench/build/smoke.ts`.
 ### Technical details
 
 `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 48152d9 --suites browser/js,browser/c`
+
+## Step 5: Test the packages, QuickJS, C, old traces and a pin across an edit
+
+The four changed packages passed on uu, and the toolkit's tests passed on QuickJS. I then looked at the states no screenshot had covered: the C page, a pin kept across an edit, a trace captured before this ticket and the largest trace.
+
+The scoped checkpoint was submitted as r4943 on tree `d30dc76ba14ea1f3`. Its verdict is in the next step.
+
+### Prompt Context
+
+See Step 1 and the follow-up in Step 4.
+
+**Commit (docs):** "CTK-WB-003: check C and a pin across an edit, and record the package tests"
+
+### What I did
+
+- Focused gate test r4934, `sources/test1.txt`.
+- `scripts/05-shots-pin-c.mjs` for `sources/after-c-loops.png` and `after-pin-edit.png`.
+- `scripts/06-toolkit-on-quickjs.sh`, which builds QuickJS with ctk-c and runs `quickjs-check.mjs` on it. Output in `sources/quickjs.txt`.
+- Imported a `twice` trace captured from the base commit and the 29 MB `stack` trace in Chromium, and stepped through every change.
+
+### Why
+
+`AGENTS.md` asks for the QuickJS run when the toolkit's `src/` changes. Old traces and C use the same view with less recorded data.
+
+### What worked
+
+- r4934 passed 60 items in 1:34. In each mode: toolkit 62, backend 28, workbench 24, the app 42.
+- QuickJS passed all 62 toolkit tests with checks off and on.
+- In C's `sum_squares`, `%16` shows `%22 · simplify: replaced by %23`.
+- The pin survives the edit. The header reads "matched by text" and keeps the stage, `mid/simplify`.
+- The old `twice` trace opens and every comparison says "matched by text". The `stack` trace steps in 10 to 18 ms and follows an addition to step 42.
+
+### What didn't work
+
+- No `qjs-run` binary was found on this machine. A search of the whole disk hit the two-minute limit and I stopped it.
+- CTK-011's `64-qjs-runner.sh` failed on every file with `apps/c/out/native/ctkc-wasi: No such file or directory`. The WASI host is now in `apps/wasm/out/wasi`. I left that script as the record of its ticket and wrote script 06.
+- The import check first ended with `Error: timed out waiting for Page.loadEventFired`. Opening the same URL with the same fragment does not load the page. The script uses a new tab.
+
+### What I learned
+
+`sum_squares` is inlined and removed in C's `loops`, so its path ends in Mid and x86-64 has no steps for it.
+
+### What was tricky to build
+
+N/A
+
+### What warrants a second pair of eyes
+
+Across an edit, one inserted value renumbers the rest, and the text comparison shows it (`+27 −27` for one changed operator in `gcd`). It is labelled, and it is still a poor view of a small edit.
+
+### What should be done in the future
+
+- Pair two compiles by structure, labelled as a guess.
+- Lineage for C asks for the final IR and shows `Error: sum_squares is not in the mid IR` in red for a removed function. That message is from before this ticket. The strip under the listing already has the recorded path.
+
+### Code review instructions
+
+Run `scripts/06-toolkit-on-quickjs.sh` with `CTK_THIRD_PARTY` set.
+
+### Technical details
+
+`npm run -s gate -- checkpoint --base 48152d9 --no-supersede`

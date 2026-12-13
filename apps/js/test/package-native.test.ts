@@ -145,3 +145,19 @@ test('mapping generators are lazy and tagged templates retain their frozen site 
     console.log('  ok'.trimLeft(), String.prototype.trimLeft === String.prototype.trimStart);
   `);
 });
+
+test('selected bodies preserve omitted declarations and stop on an unplanned call', () => {
+  const { program } = compileSource(`
+    function omitted(x, y) { console.log('entered'); }
+    console.log(omitted.name, omitted.length);
+    try { omitted(); } catch (e) { console.log('caught'); }
+  `);
+  const { module, skipped } = translate(program, new Set(['main']));
+  assert.deepEqual(skipped, []);
+  const p = compileWhole(module);
+  assert.deepEqual(p.compiled, ['main']);
+  const r = runWhole(p, 'native');
+  assert.equal(r.stdout, 'omitted 2\n');
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /ctk-js: abort/);
+});

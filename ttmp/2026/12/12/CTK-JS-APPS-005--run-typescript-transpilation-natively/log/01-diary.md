@@ -165,3 +165,103 @@ Review mapsIterable, JSMapIterable and the template_site lowering together with 
 ### Technical details
 
 CTK uses a uniform entry for the generator so it can inspect new.target and always return a tagged object.
+
+## Step 4 — Select bodies and diagnose compiler heap pressure
+
+`b6b7508` supplies the mapping cursor and tagged templates. The user also asked about memory during the build.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added selection at translation with preserved declaration metadata. Indexed the shared function descriptions and constructor property estimates once per module. Added the build and comparison drivers, and a small regression for unplanned entry.
+
+### Why
+
+The checked catalogue exercises only 1,655 functions. Leaving out metadata could still change observable function.length and name. A stopping stub makes a bad call set visible even inside a catch block.
+
+### What worked
+
+`batch bash "$P/00-run.sh" "../../$(basename $(dirname "$S"))/scripts/02-native.mjs" "$P"` reached compileWhole with 1,206 MiB RSS, after 987 MiB at the end of the frontend. `/usr/bin/time -f '%M' true` returned a numeric KiB result. The import probe found compileToSo and tk.instrument. A minimal instrumented stage printed `0 probe`.
+
+### What didn't work
+
+The same first build exited 134 after about five minutes with `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory`. Its final mark-compact left 8,116.3 MiB live. The outer Node process was running the compiler. `ps -C node -o pid,etime,rss,pcpu,stat --sort=-rss` returned no rows in the session. Used `batch --list` instead. A glob search for `packages/mid/src/*root*` failed with `zsh:1: no matches found: packages/mid/src/*root*`. The file is opt/gcroots.ts. The first diary append failed with `SyntaxError: Invalid or unexpected token` in the wrapper and was requoted.
+
+### What I learned
+
+The measured body set reduces frontend work. The compiler must still lower the large initialization function and assemble a runtime with all referenced closure descriptors.
+
+### What was tricky to build
+
+The ordinary multi-engine driver caches an optimized copy and clones the IR again for native compilation. This workload consumes Mid exactly once. The retry uses the existing in-place compileToSo, disables inline caches and backend optimization, and uses the batch budget with room for nonheap memory.
+
+### What warrants a second pair of eyes
+
+Keep build process RSS distinct from running the resulting program. The original failure occurred before the backend made either copy.
+
+### What should be done in the future
+
+Validate real output, then measure only fresh executions.
+
+### Code review instructions
+
+Inspect `scripts/02-build.sh`, `scripts/02-native.mjs`, `scripts/03-memory.sh`, translate.ts, layout.ts and whole.ts.
+
+### Technical details
+
+Additional requests, verbatim
+
+> what's the memory profile comparison between us and v8, when compiling ourselves? or in general, how much more efficient is v8 and why?
+
+> ok do typescript then
+
+## Step 5 — Separate async method installation from entry
+
+Selection reached 1,653 compiled functions and two outstanding factories before the backend.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Inspected the two original class expressions at lines 199403 and 202247 with Acorn parseExpressionAt. Allowed public async method declarations to install the same nonconstructible method closures. Kept body entry subject to the normal refusal or closed-workload stub.
+
+### Why
+
+TypeScript installs four async plugin methods when creating these classes. No plugin method executes in catalogue transpilation.
+
+### What worked
+
+`batch bash "$A/07-test.sh" --test-name-pattern selected` verified that an omitted declaration retains its name and arity and a call stops even inside a try block. Verified the cached Node reports v22.23.5.
+
+### What didn't work
+
+`batch bash "$S/02-build.sh"` first reached 5,881 MiB RSS after lowering, then exited 1 on `f2998@10 LdaConstant [1]: class_builder is not compiled yet` and `f3091@10 LdaConstant [1]: class_builder is not compiled yet`. Preserved `sources/async-methods.json`. A shell check for a core file reported `zsh:1: no matches found: core*`.
+
+### What I learned
+
+The first rejection census alone cannot show whether the unsupported feature is used at method definition or invocation.
+
+### What was tricky to build
+
+Keep general async method execution out of the declaration change. Calling a selected unsupported body must remain a refusal.
+
+### What warrants a second pair of eyes
+
+Check name and length of installed method descriptors. The source language frontend continues to generate the async body for the host.
+
+### What should be done in the future
+
+Finish the native build and measure execution RSS with a fresh host for each engine.
+
+### Code review instructions
+
+Inspect publicMethods in front/classes.ts and compare with the two saved receipts.
+
+### Technical details
+
+The original host census is archived. Replaying 01-entered now checks its function IDs and writes fresh diagnostics under scripts/work.

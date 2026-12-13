@@ -59,6 +59,11 @@ new HostRuntime(module).main(); // 42
 
 Use trusted code. The host runtime runs with the host's JavaScript objects and is not a sandbox.
 
+For a fixed-input native build, `translate(program, ids)` accepts a set of function IDs including `main`.
+One source of IDs is `new Set(host.calls.keys())` after running the same workload through HostRuntime.
+Omitted declarations retain their names and parameter counts. An unexpected call to one stops the native
+executable. Use the default `translate(program)` to translate every body for a general input.
+
 ### A browser package
 
 Use `compileModules(entry, sources)` for a closed map of JavaScript files. The result contains the file records

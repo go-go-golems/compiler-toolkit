@@ -41,15 +41,17 @@ const HANDLER = { properties: 1, double: 32 } as const;
 /** a function's own `this.x = …` keys, and (R1d) those of the functions it calls with its receiver as `G.call(this, …)` or
  * `G.apply(this, …)`, G a closure op's function or a global naming one function of the program: the in-object slots of
  * the objects `new` makes with it (V8's parser estimates the first; its slack tracking gets the rest) */
-export function expectedProperties(f: AnyFn, module: ModuleOf<IgnIR>): number {
-  const keys = new Set<string>();
+export function expectedProperties(module: ModuleOf<IgnIR>): (f: AnyFn) => number {
+  // Index the module once so constructing each function descriptor does not
+  // require another full scan of every function and every context write.
+  const byId = new Map(module.fns.map(g => [g.name, g]));
   const byName = new Map<string, AnyFn[]>();
   for (const g of module.fns as AnyFn[]) {
     const n = g.meta.name as string | undefined;
     if (n) byName.set(n, [...(byName.get(n) ?? []), g]);
   }
   const resolve = (x: V): AnyFn | null => {
-    if (x.kind === 'closure') return (module.fns as AnyFn[]).find(g => g.name === x.attrs.target) ?? null;
+    if (x.kind === 'closure') return byId.get(x.attrs.target as string) ?? null;
     if (x.kind === 'global_get') {
       const gs = byName.get(x.attrs.key as string) ?? [];
       return gs.length === 1 ? gs[0]! : null;
@@ -58,29 +60,32 @@ export function expectedProperties(f: AnyFn, module: ModuleOf<IgnIR>): number {
     if (x.kind === 'ctx_get') {
       const targets = new Set(ctxSets.filter(s => s.attrs.slot === x.attrs.slot).map(s => ((s.args[1] as V).kind === 'closure' ? ((s.args[1] as V).attrs.target as string) : '')));
       const [t] = targets;
-      return targets.size === 1 && t ? ((module.fns as AnyFn[]).find(g => g.name === t) ?? null) : null;
+      return targets.size === 1 && t ? (byId.get(t) ?? null) : null;
     }
     return null;
   };
   const ctxSets = (module.fns as AnyFn[]).flatMap(g => (g.values() as V[]).filter(v => v.kind === 'ctx_set'));
   /** the same function value: one value, or two loads of one context slot */
   const same = (a: V, b: V): boolean => a === b || (a.kind === 'ctx_get' && b.kind === 'ctx_get' && a.attrs.slot === b.attrs.slot && a.attrs.depth === b.attrs.depth && a.args[0] === b.args[0]);
-  const seen = new Set<AnyFn>();
-  const visit = (g: AnyFn): void => {
-    if (seen.has(g)) return;
-    seen.add(g);
-    const receiver = (g.params as V[])[1];
-    for (const v of g.values() as V[]) {
-      if (v.kind === 'set_named' && v.args[0] === receiver) keys.add(v.attrs.key as string);
-      if (v.kind !== 'call' || v.args.length < 3) continue;
-      const [callee, thisFn, thisArg] = v.args as V[];
-      if (callee!.kind !== 'get_named' || (callee!.attrs.key !== 'call' && callee!.attrs.key !== 'apply') || !same(callee!.args[0] as V, thisFn!) || thisArg !== receiver) continue;
-      const target = resolve(thisFn!);
-      if (target) visit(target);
-    }
+  return f => {
+    const keys = new Set<string>();
+    const seen = new Set<AnyFn>();
+    const visit = (g: AnyFn): void => {
+      if (seen.has(g)) return;
+      seen.add(g);
+      const receiver = (g.params as V[])[1];
+      for (const v of g.values() as V[]) {
+        if (v.kind === 'set_named' && v.args[0] === receiver) keys.add(v.attrs.key as string);
+        if (v.kind !== 'call' || v.args.length < 3) continue;
+        const [callee, thisFn, thisArg] = v.args as V[];
+        if (callee!.kind !== 'get_named' || (callee!.attrs.key !== 'call' && callee!.attrs.key !== 'apply') || !same(callee!.args[0] as V, thisFn!) || thisArg !== receiver) continue;
+        const target = resolve(thisFn!);
+        if (target) visit(target);
+      }
+    };
+    visit(f);
+    return keys.size;
   };
-  visit(f);
-  return keys.size;
 }
 
 const NUMBERS = new Set<Kind>(['smi', 'heapnumber']);
@@ -90,13 +95,13 @@ export class Layout {
   declare maps: Record<string, MapPath>;
   /** the program's functions by profile key */
   declare byKey: Map<string, AnyFn>;
-  declare module: ModuleOf<IgnIR>;
+  declare expected: (f: AnyFn) => number;
   declare slots: Map<string, number>;
   /** per (runtime root, keys up to and including a key): whether every value seen there was a number */
   declare numbers: Map<string, boolean>;
 
   constructor(module: ModuleOf<IgnIR>, profile: Profile) {
-    this.module = module;
+    this.expected = expectedProperties(module);
     this.maps = profile.maps;
     this.byKey = new Map((module.fns as AnyFn[]).map(f => [String(f.meta.key ?? f.name), f]));
     this.slots = new Map();
@@ -147,7 +152,7 @@ export class Layout {
       const f = this.byKey.get(made.slice(4));
       if (!f) return null;
       let n = this.slots.get(f.name);
-      if (n === undefined) this.slots.set(f.name, (n = expectedProperties(f, this.module)));
+      if (n === undefined) this.slots.set(f.name, (n = this.expected(f)));
       return Math.min(32, Math.max(4, n));
     }
     return null;

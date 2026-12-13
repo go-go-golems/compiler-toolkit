@@ -1280,10 +1280,8 @@ export interface WholeProgram {
  * listing prints a function's debug name, which for an anonymous function is the name its parser inferred from the
  * context (`obj.method`, `console.log.f`: identifiers joined by dots); such a function's `name` is empty (CTK-JS-004
  * design-doc/01 §13.10) */
-const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
-  const f = module.fns.find(g => g.name === target);
-  return functionNameOf(f ? ((f.meta.name as string | undefined) ?? target) : target);
-};
+const jsName = (target: string, f?: AnyFn, declaration?: { name: string }): string =>
+  functionNameOf((f?.meta.name as string | undefined) ?? declaration?.name ?? target);
 
 /** which guards of speculated code fail whatever their values (CTK-JS-014's tests of the bailout paths): every one, or
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
@@ -1380,16 +1378,19 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   const builtins = new Set(lower(checkedRuntime(), m));
   // the shared function infos: one per function a closure names, with its code (a stub when it has none)
   const sfis = new Map<string, number>();
+  const bodies = new Map(module.fns.map(f => [f.name, f]));
+  const omitted = module.meta.omitted as ReadonlyMap<string, { name: string; length: number }> | undefined;
+  const expected = expectedProperties(module);
   const withoutIR: string[] = [];
   const sfiOf = (target: string): number => {
     let s = sfis.get(target);
     if (s !== undefined) return s;
-    const f = module.fns.find(g => g.name === target);
-    const compiled = tjs.fns.some(g => g.name === target);
+    const f = bodies.get(target);
+    const declaration = omitted?.get(target);
     if (!f) withoutIR.push(target);
-    const code = compiled ? m.tableIndex(callName(target)) : m.tableIndex(f ? 'NotCompiledStub' : 'NoIRStub');
+    const code = fns.has(target) ? m.tableIndex(callName(target)) : m.tableIndex(f || declaration ? 'NotCompiledStub' : 'NoIRStub');
     const flags = (m.strict ? 1 : 0) | (f?.meta.argv ? 2 : 0) | (f ? 0 : 4);
-    s = image.sharedFunctionInfo(jsName(module, target), f ? declaredParams(f).length : 0, flags, code, f ? expectedProperties(f, module) : 0);
+    s = image.sharedFunctionInfo(jsName(target, f, declaration), f ? declaredParams(f).length : declaration?.length ?? 0, flags, code, f ? expected(f) : 0);
     sfis.set(target, s);
     return s;
   };

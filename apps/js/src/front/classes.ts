@@ -61,9 +61,10 @@ function lowerClass(n: Node, outer?: Scope): Node {
   const className = lit(n, name === '\0default' ? 'default' : name);
   // The standalone runtime implements the existing builder protocol for public methods.
   // Leave richer definitions on the host path, including super assignments and computed references.
+  // Creating an async method is independent of compiling its resumable body.
+  // Uncompiled bodies still have the normal stopping stub.
   const publicMethods = members.every(m =>
-    m.type === 'MethodDefinition' && !m.computed && m.key.type === 'Identifier' &&
-    !m.value.async && !m.value.generator);
+    m.type === 'MethodDefinition' && !m.computed && m.key.type === 'Identifier' && !m.value.generator);
   const builder = node(n, 'ClassBuilder', { publicMethods });
   const build = call(builder, [id(n, base), lit(n, !!n.superClass), className]);
   const body = [declaration(n, 'const', state, build)];

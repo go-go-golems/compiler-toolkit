@@ -387,12 +387,23 @@ export interface Translation {
   skipped: { fn: string; error: UnsupportedError }[];
 }
 
-/** Translate every function of the program; one that uses an unsupported bytecode is left out and reported. */
-export function translate(program: Program): Translation {
+/** Translate all bodies by default. A closed workload may select bodies by
+ * function id. Keep every declaration so even uncalled closures expose
+ * their names and lengths. An unexpected entry must stop the native run. */
+export function translate(program: Program, bodies?: ReadonlySet<string>): Translation {
   const module = Ign.module();
   module.meta.strict = program.strict;
+  const omitted = new Map<string, { name: string; length: number }>();
+  if (bodies) {
+    if (!bodies.has('main')) throw new Error('The body selection must include main');
+    module.meta.omitted = omitted;
+  }
   const skipped: Translation['skipped'] = [];
   for (const f of program.functions.values()) {
+    if (bodies && !bodies.has(f.id)) {
+      omitted.set(f.id, { name: f.name, length: f.parameterCount - 1 });
+      continue;
+    }
     try {
       translateFunction(module, f, program);
     } catch (e) {

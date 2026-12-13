@@ -1,7 +1,7 @@
 ---
 Title: Specialize ordered property initialization with a local construction IR
 Ticket: CTK-JS-047
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing

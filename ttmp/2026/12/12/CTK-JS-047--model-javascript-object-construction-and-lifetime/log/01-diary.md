@@ -1,7 +1,7 @@
 ---
 Title: Diary
 Ticket: CTK-JS-047
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -224,3 +224,51 @@ Read the two 046/047 count files side by side and the static key table. An isola
 ### Technical details
 
 Whole-program instructions were 8,131,401,067 before and 7,930,141,969 after. The static bucket counts for 4, 8, 16 and 32 entries are 4, 7, 9 and 9.
+
+## Step 5 — Publish the measured construction result and close the series
+
+The report connects the local construction graph to TJS and the runtime using the same source sites that motivated the work. I verified the figures from the stored site counters before publication.
+
+### Prompt Context
+
+See step 1. The follow-up status question was “so 045 - 047 aar done?” I distinguished the completed implementation and focused validation from publication work still underway.
+
+### What I did
+
+Wrote design-doc/02. Verified the grouped costs in Python from the three sources/count.json files and the occupied slot counts from key-slots.tsv. Prepared the project report in the dated go-go-parc project directory. Compared it with the intended file, committed only this note and pushed the vault as `77f82cd`.
+
+### Why
+
+A setter cannot be eliminated just because an object started out private. The article distinguishes private fields, materialized assignment and the lifetime decision. Keeping these decisions separate made the differences in helper traffic interpretable.
+
+### What worked
+
+At offset 111 inclusive direct helper cost fell from 293,781,334 Ir to 266,933,941 Ir. At 144 and 201 the totals were 204,353,487 and 16,743,889. The latter figure excludes work now done inline. The checksums matched Node in all three 200-render runs. The vault accepted all three pushes.
+
+### What didn't work
+
+No new command failures. The instruction measurements do not determine a runtime ratio. No additional timing or full test request was made in this step.
+
+### What I learned
+
+The contribution of the later fixed-name sites was substantial. A call to StoreICMiss can still find a valid entry after the inline first probe, so direct helper counts do not yield the actual cache miss rate.
+
+### What was tricky to build
+
+The deployment had to preserve unrelated vault files. Each push stages the one dated article and uses `git commit --only`. The compiler repository remains local.
+
+### What warrants a second pair of eyes
+
+Review dynamic key identity before the shared hit path and the runtime's prototype-epoch validation. A normal setter and a setter that publishes its receiver have the same need for correct receiver identity.
+
+### What should be done in the future
+
+Keep the 200-render input as an integration case. Consider a separate inquiry into array writes to holes at 186. No design for that feature is included in this series.
+
+### Code review instructions
+
+Read all three design-doc/02 articles. The corresponding go-go-parc commits are ce12e3b, 273e6f7 and 77f82cd. Implementation commits daf85f2, 3f0f06c and 311a698 identify the measured snapshots. A later sizing clarification is 40b079f.
+
+### Technical details
+
+The baseline recorded 8,443,798,867 instruction references. The combined snapshot recorded 7,930,141,969. This is a 6.08% reduction in simulated Ir. It is not a wall-clock measurement.

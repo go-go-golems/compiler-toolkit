@@ -184,3 +184,55 @@ Review the syntax and expected results in the last script, then read the transfe
 ### Technical details
 
 The script creates its own package. Its hand-selected symbols, classes and literals make every assertion closed over definitions in that fresh SBCL process. No generated binaries or implementation images are part of the ticket.
+
+## Step 4. Complete the implementation study and check its claims
+
+The reference cases landed in `f9dc003`. I wrote the technical study with the observed control-flow experiment first, then worked outward to binding, runtime and compilation decisions. The reader can now separate measured properties of this checkout from the design of a future Common Lisp workspace.
+
+### Prompt Context
+
+See Step 1 for both user requests. This step completes the textbook-style analysis, references and reproduction instructions in the ticket. The coordinator owns commits and any publication.
+
+### What I did
+
+I checked the control rules against the Common Lisp HyperSpec, especially sections 3.2.3.1 and 5.2. I traced CTK's existing evaluator hook, Mid result and control builders, precise roots pass and workbench trace types. I examined the earlier CTK-JS-005 collector design and the CTK-RTQ-001 object-model experiment. I compared a new TypeScript implementation with a host frontend and the ECL C route.
+
+I added source links, two control diagrams, the abbreviated Mid listing, the corpus observations and a staged plan. I associated seven files with the design using `docmgr doc relate`. The work is confined to this ticket.
+
+### Why
+
+A tested fixed-width return and a proposed arbitrary-count return have different proof obligations. Keeping those mechanisms separate prevents a working two-value example from imposing a language-wide limit. The next experiment should exercise another call during cleanup before generalizing the API.
+
+### What worked
+
+Both checked modes and all three engines were already covered in the recorded experiment. No executable code changed in this step. I rechecked the observer result rows, the primary reference titles, all ticket-relative and repository-relative file links, the diary anchor and the paired code fences. The study has 75 distinct external references. `docmgr doctor --ticket CTK-CL-001 --stale-after 30` reported `All checks passed` after `docmgr task check --ticket CTK-CL-001 --id dun1`.
+
+### What didn't work
+
+`rg 'pointer|i32' packages/mid/src/types.ts` returned `rg: packages/mid/src/types.ts: IO error for operation on packages/mid/src/types.ts: No such file or directory (os error 2)`. The type lives in `packages/mid/src/ir.ts`. I corrected the reference. The first local path check also treated a same-page diary fragment as an empty filename. I checked the heading and excluded fragment-only links from filesystem lookup.
+
+`git diff --check -- ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit` reported `ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/design-doc/01-compiling-common-lisp-with-the-compiler-toolkit.md:542: new blank line at EOF.` I removed the trailing blank line and repeated the check successfully.
+
+### What I learned
+
+Precise roots must be placed before Mid optimization. The pass can repair uses of marked SSA definitions, but it cannot trace CL result areas and dynamic binding records on its own. A pending result held only in a caller's protected descriptor is a concrete stress case. A consumer of this design should test that case before deciding which runtime helpers merit extraction.
+
+### What was tricky to build
+
+The first reading left a gap between the assembly-level evidence and the recommendation for a new calling convention. On a second reading I added the exact role of `%36` in the four resumption selects, made the general call's two obligations explicit and distinguished the linear-memory address width from the Lisp word width. I also clarified the distinction between the execution loop of top-level processing and the acyclic dependencies needed for an incremental workbench.
+
+### What warrants a second pair of eyes
+
+Review the distinction between an exit being abandoned and a binding being restored. Check that the caller scans both the pending and scratch results. Audit the default package and readtable assumptions before broadening the source profile.
+
+### What should be done in the future
+
+Start with the three-function differential experiment in Section 10. Do not infer whole-language conformance or timing claims from this ticket's gate.
+
+### Code review instructions
+
+Start with Sections 1.1–1.3 alongside `sources/observer-output.txt`. Then read Sections 5 and 8 together and check the result-area ownership at every call. The last section links the proposed stages to the relevant ticket artifacts and includes the replay commands.
+
+### Technical details
+
+The initial study and minimal probe landed in `d53cd9a`, the cross-engine transfer experiment in `972b6d1`, and the additional SBCL semantic cases in `f9dc003`. The final document and this log entry are delivered together for the coordinator's next commit.

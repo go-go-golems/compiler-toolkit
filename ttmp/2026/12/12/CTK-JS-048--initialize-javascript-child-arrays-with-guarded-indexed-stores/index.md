@@ -25,5 +25,6 @@ WhenToUse: When assessing array stores or comparing SSR builds with Node.
 This ticket follows the React child-array assignment from the keyed-store miss to the backing store. It also establishes the next native rendering baseline after 045–049.
 
 - [Design](design-doc/01-filling-short-holey-arrays-without-skipping-inherited-setters.md)
+- [Timing and native costs](design-doc/02-react-ssr-timing-and-native-costs-after-child-array-initialization.md)
 - [Diary](log/01-diary.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)

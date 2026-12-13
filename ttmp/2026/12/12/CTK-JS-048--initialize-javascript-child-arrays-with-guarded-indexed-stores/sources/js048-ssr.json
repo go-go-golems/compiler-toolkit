@@ -1,0 +1,369 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "js048-ssr",
+ "started": "2026-12-13T02:22:09.916Z",
+ "finished": "2026-12-13T02:22:18.477Z",
+ "commit": "88e05ac+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   16.81,
+   18.55,
+   17.24
+  ],
+  "loadavg_end": [
+   16.74,
+   18.48,
+   17.23
+  ]
+ },
+ "tools": {
+  "node22": "v22.23.5 (V8 12.4.254.21)"
+ },
+ "config": {
+  "rounds": 3,
+  "calls": 0,
+  "warmup": 0,
+  "baseline": "node",
+  "workloads": [
+   "js/startup",
+   "js/react-ssr"
+  ],
+  "builds": [
+   "node",
+   "ours-pgo",
+   "ssr-iteration"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15,
+  "cpus": [
+   15
+  ]
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-13T02:22:09.956Z",
+   "seconds": 2.8,
+   "clock_mhz": 3790,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  },
+  {
+   "round": 2,
+   "started": "2026-12-13T02:22:12.774Z",
+   "seconds": 2.8,
+   "clock_mhz": 3794,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0.4,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  },
+  {
+   "round": 3,
+   "started": "2026-12-13T02:22:15.610Z",
+   "seconds": 2.9,
+   "clock_mhz": 3794,
+   "interference": {
+    "cpu12": 0.4,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0.8,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "workload": "js/startup",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    35841483,
+    33969134,
+    38605848
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     4153346,
+     3996974,
+     4457425
+    ]
+   },
+   "median": 35841483,
+   "min": 33969134,
+   "max": 38605848,
+   "spread": 0.12936724744341632,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    4124684,
+    3785426,
+    3875115
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 3695.4,
+      "optimizeMid": 2485.5,
+      "legalize": 219,
+      "hoist": 99.7,
+      "vectorize": 303.7,
+      "unroll": 189.7,
+      "retdup": 43.1,
+      "branches": 82.6,
+      "select": 1861.4,
+      "emit": 488.8,
+      "allocate": 1751.4,
+      "cc": 206.9
+     },
+     "bytes": 509904,
+     "compilerPeakKiB": 788088,
+     "selected": {},
+     "source": "a969a4baeb41523c1e41e7cb5dda56190fee1f4efa0abea43ab20c34dae53c83",
+     "profile": null
+    }
+   },
+   "median": 3875115,
+   "min": 3785426,
+   "max": 4124684,
+   "spread": 0.08754785341854371,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-iteration",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    3163276,
+    2621377,
+    3214035
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 3958.4,
+      "optimizeMid": 3039.3,
+      "legalize": 99.7,
+      "hoist": 103.4,
+      "vectorize": 469.8,
+      "unroll": 146.5,
+      "retdup": 19.6,
+      "branches": 51.9,
+      "select": 1477,
+      "emit": 341.2,
+      "allocate": 1153.9,
+      "cc": 193.2
+     },
+     "bytes": 509904,
+     "compilerPeakKiB": 823372,
+     "selected": {},
+     "source": "a969a4baeb41523c1e41e7cb5dda56190fee1f4efa0abea43ab20c34dae53c83",
+     "profile": null
+    }
+   },
+   "median": 3163276,
+   "min": 2621377,
+   "max": 3214035,
+   "spread": 0.18735576661663414,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    434136367,
+    455564724,
+    485567193
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     398015924,
+     420104473,
+     446828574
+    ],
+    "size": "N200-R200-SEED12345",
+    "rendererPeakKiB": 90400
+   },
+   "median": 455564724,
+   "min": 434136367,
+   "max": 485567193,
+   "spread": 0.11289466302048444,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    1320176843,
+    1321654584,
+    1320743739
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 16650.8,
+      "optimizeMid": 14028.5,
+      "legalize": 1435,
+      "hoist": 420.2,
+      "vectorize": 1023.7,
+      "unroll": 1067.2,
+      "retdup": 86.5,
+      "branches": 362,
+      "select": 10865,
+      "emit": 2532.6,
+      "allocate": 29110.9,
+      "cc": 1852.1
+     },
+     "bytes": 2897056,
+     "compilerPeakKiB": 4129604,
+     "selected": {},
+     "source": "817d8a8a1d82d2a1f7ba88669b5ae41f3419709f04512c5b3b5d67cf1a8083f0",
+     "profile": "ba198dd43ecd7e0033401c99d674604c9ea2a81cabd337c866f38826221acb13"
+    },
+    "rendererPeakKiB": 12544
+   },
+   "median": 1320743739,
+   "min": 1320176843,
+   "max": 1321654584,
+   "spread": 0.001118870342795545,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-iteration",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    746787103,
+    750337894,
+    745010238
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 15202.8,
+      "optimizeMid": 14125.5,
+      "legalize": 1548.2,
+      "hoist": 445.6,
+      "vectorize": 991.2,
+      "unroll": 1110.2,
+      "retdup": 137.9,
+      "branches": 390.9,
+      "select": 9739.2,
+      "emit": 2653.3,
+      "allocate": 28872,
+      "cc": 1683.5
+     },
+     "bytes": 2918304,
+     "compilerPeakKiB": 4492320,
+     "selected": {
+      "strings": 1,
+      "dispatch": 3,
+      "iteration": 34,
+      "construction": 6,
+      "scan": 1,
+      "output": 1
+     },
+     "source": "817d8a8a1d82d2a1f7ba88669b5ae41f3419709f04512c5b3b5d67cf1a8083f0",
+     "profile": "ba198dd43ecd7e0033401c99d674604c9ea2a81cabd337c866f38826221acb13"
+    },
+    "rendererPeakKiB": 12544
+   },
+   "median": 746787103,
+   "min": 745010238,
+   "max": 750337894,
+   "spread": 0.007134102850193437,
+   "noisy": false,
+   "cpu": 15
+  }
+ ]
+}

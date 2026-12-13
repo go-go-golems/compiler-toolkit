@@ -15,3 +15,9 @@ Operation: `design`
 Guarded in-length additions and bounded the initial capacity. The storage regression, native comparison and JS type check passed.
 
 Operation: `implementation`
+
+## 2026-12-12
+
+Measured the first unflagged SSR workload comparison on uu. Node 350.38 ms, default PGO 1305.79 ms, optional SSR 743.73 ms per 200 renders.
+
+Operation: `timing`

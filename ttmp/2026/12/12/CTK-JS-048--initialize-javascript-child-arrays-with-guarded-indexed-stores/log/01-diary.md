@@ -123,3 +123,55 @@ Inspect `SetElement`, `ArrayPrototypesHaveNoElements` and `NewElementsCapacity`,
 ### Technical details
 
 The normal fast maps are built in `src/builtins.ts`. The transition to a holey tagged array remains `FastElementStore`'s responsibility. The missing slot check does not apply to a present property or to dictionary elements.
+
+## Step 3 — Time the three builds on uu
+
+The first timing job succeeded but the Node samples were too variable to accept. Kept the original build for the timing-only repeats. This also makes it possible to retrieve precisely the executable used by the scheduler.
+
+### Prompt Context
+
+See Step 1, in particular “report node timing results here”.
+
+**Commit (code)** `88e05ac`
+
+### What I did
+
+- Ran `batch bash "$S/01-timing.sh" js048-ssr` from the repository root with `S` set to this ticket's scripts directory. The script temporarily applied 043's experiment and RSS patch. Request `r4842` on tree `77538aae57471e6d` passed both scheduler items in 3m43s.
+- Prepared `02-prepare.sh`, reusing 044's capture scripts in an ignored directory. The inputs in the benchmark result match both of 044's SHA-256 digests. An initial read `cat "$P/scripts/10-replay.sh"` returned `No such file or directory`. 044's offline literal trial is `10-replay.py` and is unnecessary here.
+- Adapted the 043 repeat patch to use the 048 request directory and label. Verified `git apply --check "$S/03-reuse.patch"`. Ran `batch bash "$S/04-remeasure.sh" 1` and then `batch bash "$S/04-remeasure.sh" 2`. Reviewed each result with `node --conditions=ctk-source "$B/scripts/03-review.ts" "$T/sources/LABEL.json"`, with `B` the 043 ticket.
+
+### Why
+
+The workload spread must clear the existing 10% flag. Startup-only samples are reported separately. Use the first clean workload comparison irrespective of the ratio.
+
+### What worked
+
+`batch bash "$S/04-remeasure.sh" 3` produced request `r4852` with wall spreads of 5.18%, 0.30% and 0.08% for Node, ordinary PGO and SSR. All checks passed. Posted the startup-adjusted medians of 350.38, 1305.79 and 743.73 ms in chat and stopped timing. `git diff --exit-code -- tools` showed no residual harness edits. Trimmed trailing spaces in the CPU logs only.
+
+### What didn't work
+
+The first job flagged Node at 11.29%. Request `r4846` had 29.7% activity on a sibling in the reserved group and flagged Node and SSR at 10.46% and 12.89%. Request `r4849` flagged Node at 16.51%. All three commands exited successfully. They failed the workload noise criterion. Kept all their results.
+
+### What I learned
+
+Using every round instead gives 376.49 ms on Node and 745.48 ms for SSR. The measurements support a gap close to twofold. The native median moved much less between requests.
+
+### What was tricky to build
+
+A timing-only request gets a different scheduler tree. `03-reuse.patch` directs the measurement to the original build directory. It reuses the original renderer RSS samples too.
+
+### What warrants a second pair of eyes
+
+The adjusted comparison deducts each program's own startup median. The CSV ratio is for whole processes. Startup spreads are high relative to intervals of a few milliseconds.
+
+### What should be done in the future
+
+Use the recorded source and profile for the capture, then compare the generated text to the measured library.
+
+### Code review instructions
+
+Check `sources/js048-remeasure-3.json` and `tools/bench-js/render.ts`. The table in design document 02 also gives the process samples in execution order.
+
+### Technical details
+
+The retained library is `react-ssr-N200-R200-SEED12345.iteration.pgo.so` from `js048-ssr-77538aae57471e6d`. Work on the 048 runtime is common to both native variants. No separate pre-048 timing was requested.

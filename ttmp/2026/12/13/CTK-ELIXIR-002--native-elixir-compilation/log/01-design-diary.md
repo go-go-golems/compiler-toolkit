@@ -423,3 +423,51 @@ Read examples/allocation.ex and test/mid.test.ts together. Inspect sources/ex-li
 ### Technical details
 
 The workload length 32767 is the largest n for which n(n+1)/2 is a positive signed 30-bit immediate. The timing script measures a warm invocation including host calls.
+
+## Step 10. Measure the native program and compare the full recorded corpus
+
+The specialization and measurement code landed in `2b90b32`. I separated a program designed to expose local allocations from Demo, which returns or shares many objects.
+
+### Prompt Context
+
+“merge optimistically, since those will all run again anyway, and we want to move on.”
+
+### What I did
+
+Ran `OUT=ttmp/2026/12/13/CTK-ELIXIR-002--native-elixir-compilation/sources tools/bench/uu.sh ctk-elixir1` with the ticket override, unlinked the override and submitted `npm run -s gate -- checkpoint --base f5dfe78 --no-supersede`. The distributed checkpoint is r5466 for both hosts, 2,373 items.
+
+### Why
+
+A focused workload shows how much work the transformation can avoid. Demo tests whether the same transformation changes behavior or matters for programs with escaping objects.
+
+### What worked
+
+Timing r5464 on uu passed both variants at all three tail depths under a 2 MiB stack. `npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run,typecheck/packages/backend,test/packages/backend,test/tools/gate,typecheck/tools/gate,test/packages/mid,typecheck/packages/mid` passed 91 selected local items. See sources/ex-shared.txt.
+
+### What didn't work
+
+No failure in these selections. The distributed run remained in progress at this writing. It includes JS, real-world and cross-host suites.
+
+### What I learned
+
+Of 77 boundary integer occurrences 66 fit immediate range. The stress corpus allocated 40 then 38 objects, moved 75 then 70, and reached 60 live bytes in both variants. The maximum static per-function reservation stayed at 24 bytes.
+
+### What was tricky to build
+
+Keep static root statistics, whole-module spill slots and dynamic heap counts separate. The timing workload has no live objects at collection, while the corpus intentionally preserves shared tails.
+
+### What warrants a second pair of eyes
+
+Neither the 2 MiB limit nor the peak root reservation measures exact stack consumption. 1,048,576 x64 return addresses alone would require 8 MiB with ordinary calls.
+
+### What should be done in the future
+
+Follow r5466 for regressions. Extend coverage before inferring any general throughput ratio.
+
+### Code review instructions
+
+Inspect sources/ctk-elixir1.jsonl and scripts/02-measure.mjs. The initial call checks 536854528, then two ABBA sequences record warm invocations including transport and reset.
+
+### Technical details
+
+The median of four observations each fell from 3.718313 to 2.178261 ms. The 32,767-step walk eliminated 98,301 allocations and 18 collections. Demo Wasm fell from 8,265 to 8,057 bytes with three aggregate spill slots unchanged. No BEAM timing or startup comparison.

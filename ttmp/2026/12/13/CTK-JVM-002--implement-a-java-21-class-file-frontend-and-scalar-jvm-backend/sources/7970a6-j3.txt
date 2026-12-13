@@ -1,0 +1,56 @@
+#gate node_modules ready
+#gate jvm/openjdk: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/01-openjdk.mjs && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/01-openjdk.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/7970a6-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:34:22.833Z
+#gate enforced: 112 of the tree's 5812 files (its declared inputs), traced
+$ java --version
+openjdk 21.0.13.1 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+$ javac -version
+javac 21.0.13.1
+$ javac --release 21 -g:none Input.java
+Input 451 class bytes
+score(I)I 16 code bytes, stack 2 locals 1
+sumTo(I)I 18 code bytes, stack 2 locals 2
+mix(II)I 15 code bytes, stack 3 locals 2
+scramble(II)I 13 code bytes, stack 3 locals 2
+bias()I 3 code bytes, stack 1 locals 0
+Imported 747 class bytes
+score(I)I 87 code bytes, stack 2 locals 6
+sumTo(I)I 86 code bytes, stack 2 locals 6
+mix(II)I 49 code bytes, stack 2 locals 7
+scramble(II)I 55 code bytes, stack 2 locals 8
+bias()I 9 code bytes, stack 1 locals 0
+Independent 248 class bytes
+swap(III)I 86 code bytes, stack 3 locals 10
+$ javac --release 21 -g:none Runner.java
+$ java -Xverify:all -cp . Runner -2147483648 -2147483646 -2147483645 -1073741822 -1073741821 -4 -1 0 1 5 1073741818 1073741819 2147483642 2147483643 2147483647
+x -2147483648 score -6 sum 0 mix -1073671829 swap -33
+x -2147483646 score -2 sum 3 mix -268365438 swap -33
+x -2147483645 score 0 sum 6 mix -536800898 swap 31
+x -1073741822 score 2147483646 sum 3 mix 2013335940 swap -33
+x -1073741821 score -2147483648 sum 6 mix 1879118207 swap 31
+x -4 score -14 sum 78 mix 1610682722 swap 31
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: mix JVM -4
++ actual - expected
+
++ 69985
+- 1610682722
+
+    at file:///home/manuel/.cache/ctk-gate/gated/jobs/7970a6-j3/enforce/ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/01-openjdk.mjs:100:14
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 69985,
+  expected: 1610682722,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

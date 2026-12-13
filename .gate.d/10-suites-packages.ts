@@ -51,6 +51,8 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/common-lisp', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
   { ws: 'apps/scheme', expect: { 'checks-off': at(35), 'checks-on': at(35) }, inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/jvm', expect: { 'checks-off': at(5), 'checks-on': at(5) } },
+  { ws: 'packages/jvm', expect: { 'checks-off': at(6), 'checks-on': at(6) } },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },
   { ws: 'apps/elixir', expect: { 'checks-off': at(8), 'checks-on': at(8) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },

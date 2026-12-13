@@ -160,3 +160,61 @@ Start with `git show --stat 49fd1b0`. Review the guide's sections 3 through 5 al
 ```text
 OK: uploaded CTK JS 027 Async Functions and Await.pdf -> /ai/2026/12/12/CTK-JS-027
 ```
+
+## Step 3. Rebase the async proposal after the browser changes merged
+
+PR #86 merged at `1769a75`. The existing async worktree contained the design and the standalone host experiment. PR #85 introduced a React SSR ticket with the same number. Renaming the async ticket before rebase kept docmgr operations unambiguous and preserved the existing upload record.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> merged, rebase. DO we need ticket / docmgr for the async await? and do you have a list of all we need to properly support JS UI apps?
+
+**Assistant interpretation** — Rebase the outstanding async branch, keep one compiler ticket and inventory the work required on both sides of the browser interface.
+
+**Inferred user intent** — Provide a clean starting point for the language work and show how it relates to usable UI apps.
+
+**Commits** — The rebased design and receipt are `ab16069` and `90de87a`. The ID change is `d1ba427`. Earlier entries retain the historical hashes and remote folder names.
+
+### What I did
+
+- Verified PR #86 was merged, fetched main, checked both worktrees, and confirmed the async branch had only two local documentation commits.
+- Used `docmgr ticket rename --ticket CTK-JS-027 --new-ticket CTK-JS-ASYNC-001 --dry-run` before renaming. Updated file references and moved the branch to `ctk-js-async-001/async-await`. Ran `git rebase origin/main`.
+- Updated the implementation guide's baseline, browser entry and gate commands. Audited the PatchOS session, package checks, service requests and inspector. Added the [readiness checklist](../reference/01-js-ui-application-readiness-in-patchos.md).
+
+### Why
+
+The same feature should have one working ticket. The browser interface is already upstream. Applying it in the consumer and implementing async functions are separate changes.
+
+### What worked
+
+The rebase completed without conflicts. `git merge-base HEAD origin/main` returned `1769a75e0ba120ed53399d6f9d4626f006cda748`. The renamed ticket passed docmgr doctor. The diff outside ttmp was empty.
+
+### What didn't work
+
+In the older PatchOS submodule, `git -C compiler-toolkit cat-file -t 1769a75` reported `fatal: Not a valid object name 1769a75`. Its checkout is still pinned at `3d99208`. I verified the merge using the independently fetched compiler repository.
+
+### What I learned
+
+The existing app path already handles JSX, real React hooks, Promise-based service access, package verification and a per-window error boundary. The outstanding trace problem is associating several service requests with one activation without conflating their sender and parent fields.
+
+### What was tricky to build
+
+The rename updates metadata but leaves ticket IDs in prose and repository file links. I updated the current references and preserved the verbatim upload receipt and earlier investigation steps.
+
+### What warrants a second pair of eyes
+
+The checklist distinguishes trusted applications in the current React realm from untrusted code. A window's service grants do not isolate arbitrary JavaScript.
+
+### What should be done in the future
+
+Use the existing implementation tasks for the compiler. Adopt #86 in the consumer before changing the application examples.
+
+### Code review instructions
+
+Compare `git diff --stat origin/main...HEAD` with the ticket's reading order. Check that the unrelated SSR ticket is unchanged.
+
+### Technical details
+
+The CTK branch is local. The PatchOS checkout and its submodule were only inspected.

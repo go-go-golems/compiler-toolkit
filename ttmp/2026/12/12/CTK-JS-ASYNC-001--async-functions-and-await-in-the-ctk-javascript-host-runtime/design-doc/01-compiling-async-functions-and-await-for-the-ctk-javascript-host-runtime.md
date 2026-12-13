@@ -38,7 +38,7 @@ WhenToUse: When adding source support, inspecting activations or integrating bro
 
 ## 1. What the application needs
 
-**CTK-JS-ASYNC-001 is a design for the JavaScript application in compiler-toolkit.** The code observations refer to CTK `3d99208` and PatchOS `6ecc332`. Paths starting with `workbench/` are relative to [PatchOS at the inspected revision](https://github.com/wesen/2026-12-13--pulse-ir/tree/6ecc33260492dace2b6a0a4ef8ad2da437fd3ed0). Compiler paths are relative to [the CTK checkout](https://github.com/go-go-golems/compiler-toolkit/tree/3d992083636851c43c436425178d47c0ee950d98) or its `apps/js/src` directory. The proposed compiler changes have not been made. The experiment in this ticket runs in Node and measures the behavior the implementation should reproduce.
+**CTK-JS-ASYNC-001 is a design for the JavaScript application in compiler-toolkit.** The code observations refer to CTK `1769a75` and PatchOS `6ecc332`. Paths starting with `workbench/` are relative to [PatchOS at the inspected revision](https://github.com/wesen/2026-12-13--pulse-ir/tree/6ecc33260492dace2b6a0a4ef8ad2da437fd3ed0). Compiler paths are relative to [the CTK checkout](https://github.com/go-go-golems/compiler-toolkit/tree/1769a75e0ba120ed53399d6f9d4626f006cda748) or its `apps/js/src` directory. The proposed compiler changes have not been made. The experiment in this ticket runs in Node and measures the behavior the implementation should reproduce.
 
 Start with the Inventory window. The storage service resolves a filename to a file record. A second request needs the identifier from that record. By the time the second request completes, the click handler has already returned control to the browser. The current code in `workbench/workstation/apps/examples.ts` expresses the dependency with two success callbacks. This excerpt names the second one to keep the example short.
 
@@ -134,14 +134,11 @@ The UI server calls `translate(decode(executable.wire))` in `ReactSession.tsx`. 
 
 The interpreter at `packages/toolkit/src/ir.ts:1190` allocates a fresh map of computed values per run. It evaluates a block, passes values along an edge, or returns the value supplied by a terminator. That map is local to the run. An operation returning a Promise merely puts a Promise in the map. A later instruction could immediately read that Promise as if it were the resolved file. That is why adding an ordinary `await` evaluation lambda is insufficient.
 
-### Two existing build changes and the PR boundary
+### What the merged browser work changes
 
-PatchOS already supplies two changes during bundling. They explain why the source in a clean checkout and the compiler in a browser can differ. Neither change implements suspension.
+[PR #86](https://github.com/go-go-golems/compiler-toolkit/pull/86) landed on top of #85. The entry in `apps/js/src/browser.ts` exports the browser compiler, inspection helpers, translator and runtime. `program.ts` computes synchronous SHA-256 keys using `@noble/hashes`. The Wasm emitter can provide instruction contributors through `keepOrigins: true`. Neither feature supplies JavaScript continuations.
 
-1. `workbench/document.mjs` registers `browserJS()` and adds `toolkit()` for compiler entries. In `workbench/toolkit.mjs`, `toolkit()` copies the Wasm backend files named in `wasm-origins.patch` to a temporary directory. It applies the patch there, reads the modified strings into a map and deletes the directory. The esbuild load callback serves those strings for the original paths. `structure.ts` attaches source values to tree instructions, `emit.ts` preserves contributors across instruction fusion and `pipeline.ts` exposes the parallel array. `workbench/inspection.ts` reads it to explain Wasm instructions.
-2. `browserJS()` replaces the Node crypto import and digest expression in `apps/js/src/program.ts` as the file is loaded. The replacement uses `@noble/hashes` and keeps the synchronous function key calculation. A probe of the callbacks changed exactly the four sampled sources in memory. Node and browser hash functions produced `0ff830e8c68a` as the first twelve hex digits for bytes `[0, 1, 128, 255]`. Git showed a clean submodule afterwards.
-
-The existing hooks suffice for PatchOS. For upstream maintenance, put instruction contributors in `packages/backend` with a check that fused instructions retain the contributing origins. Separately, make `apps/js` use a portable synchronous hash directly, declaring the library there. A change to asynchronous hashing would spread through synchronous assembly and import. Neither proposal adds a dependency to `packages/toolkit`. After each merge, update the submodule pin and remove the corresponding hook. This ticket concerns only async functions.
+The PatchOS revision cited here still pins `3d99208` and uses two esbuild overrides. The [UI application checklist](../reference/01-js-ui-application-readiness-in-patchos.md) separates adopting those merged features from implementing async execution. Use `@go-go-golems/ctk-js/browser` to check the new feature from a browser bundle. The package root also loads Node tools.
 
 ## 3. Represent an await in the bytecode
 
@@ -386,7 +383,7 @@ This is a host mechanism experiment. The hand-written step covers just the examp
 
 ## 7. Connect execution to the inspector
 
-The CTK change should let a host observe a suspended function without making the compiler aware of windows, audio or broker grants. The following is a proposed addition to `HostRuntime`. Export its event type beside `HostRuntime` in `apps/js/src/index.ts`. Ordinary calls need no observer.
+The CTK change should let a host observe a suspended function without making the compiler aware of windows, audio or broker grants. The following is a proposed addition to `HostRuntime`. Export its event type beside `HostRuntime` in `apps/js/src/browser.ts` and `apps/js/src/index.ts`. Ordinary calls need no observer.
 
 ```ts
 type Activation = {
@@ -503,12 +500,12 @@ Review the IR around handler blocks. A save must precede its return. Every resto
 
 ### Milestone C. Observability and delivery
 
-Add the observer surface, coverage of nested calls and event order, and the supported domain in `apps/js/README.md`. Its opening section currently lists async functions among refusals. Update `apps/js/src/index.ts` if the event type is exported. Use the repository gate's worktree events from the repository root. The base below is the commit this branch was created from.
+Add the observer surface, coverage of nested calls and event order, and the supported domain in `apps/js/README.md`. Its opening section currently lists async functions among refusals. Extend `apps/js/test/browser.test.ts` to exercise a suspended handler through the browser entry. Use the repository gate's worktree events from the repository root. The base below is the commit this branch was created from.
 
 ```sh
-npm run gate -- test --base 3d99208
-npm run gate -- plan checkpoint --base 3d99208
-npm run gate -- checkpoint --base 3d99208
+npm run gate -- test --base 1769a75
+npm run gate -- plan checkpoint --base 1769a75
+npm run gate -- checkpoint --base 1769a75
 ```
 
 For a PR confined to the app, use the narrowed checkpoint procedure in `AGENTS.md` with the reached suites from the final plan. Record the gate verdict in the ticket. This guide and its host experiment make no claim about an implementation verdict.
@@ -518,7 +515,6 @@ The first downstream demonstration should be Inventory loading a real stored fil
 ### Later
 
 - PatchOS integration, example ports and screenshots belong in the consumer repository after the compiler change.
-- Wasm contributors and browser hashing can be upstreamed independently to retire the two build hooks.
 - Async generators and `for await` need iterator protocol and close semantics beyond function suspension.
 - Top-level await requires a module evaluation contract. The current root publishes synchronously.
 - Imported V8 async listings require a separate mapping of V8 intrinsics and generator state.

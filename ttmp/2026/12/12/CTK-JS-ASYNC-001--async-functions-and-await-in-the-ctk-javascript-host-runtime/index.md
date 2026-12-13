@@ -26,14 +26,15 @@ WhenToUse: When working on CTK-JS-ASYNC-001 and its PatchOS consumer.
 
 ## Overview
 
-CTK-JS-ASYNC-001 proposes async functions and await for source programs executed through ign and HostRuntime. The implementation is pending. The branch `ctk-js-async-001/async-await` starts at `3d99208`, the revision used by PatchOS. This ticket contains a design and a standalone host experiment.
+CTK-JS-ASYNC-001 proposes async functions and await for source programs executed through ign and HostRuntime. The implementation is pending. The branch `ctk-js-async-001/async-await` is based on `1769a75`, the merge of [PR #86](https://github.com/go-go-golems/compiler-toolkit/pull/86). This ticket contains a design and a standalone host experiment.
 
 ## Reading order
 
-1. [Intern guide](design-doc/01-compiling-async-functions-and-await-for-the-ctk-javascript-host-runtime.md) follows Inventory from JSX through bytecode, SSA, suspension, exception handling and inspection.
-2. [Host behavior experiment](scripts/01-host-order.mjs) compares an explicit synchronous step with native JavaScript. Run `node scripts/01-host-order.mjs` from the ticket directory.
-3. [Investigation diary](log/01-investigation-diary.md) records the evidence, limitations and browser build differences.
-4. [Implementation tasks](tasks.md) separate completed research from proposed compiler changes.
+1. [JS UI readiness checklist](reference/01-js-ui-application-readiness-in-patchos.md) separates current capabilities from the remaining CTK and PatchOS work.
+2. [Intern guide](design-doc/01-compiling-async-functions-and-await-for-the-ctk-javascript-host-runtime.md) follows Inventory from JSX through bytecode, SSA, suspension, exception handling and inspection.
+3. [Host behavior experiment](scripts/01-host-order.mjs) compares an explicit synchronous step with native JavaScript. Run `node scripts/01-host-order.mjs` from the ticket directory.
+4. [Investigation diary](log/01-investigation-diary.md) records the evidence, limitations and browser build differences.
+5. [Implementation tasks](tasks.md) separate completed research from proposed compiler changes.
 
 ## Ownership
 

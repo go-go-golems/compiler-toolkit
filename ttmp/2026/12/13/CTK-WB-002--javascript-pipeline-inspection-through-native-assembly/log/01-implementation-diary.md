@@ -277,3 +277,51 @@ See `packages/workbench/src/page/instruction.ts`, the IR and Lineage views, `ui.
 ### Technical details
 
 `npm run -s gate -- link` with the WB-001 browser and WB-002 pipeline scripts installs local-only suites. `task/listing` opens a built HTML page, prints measured offsets and captures the current layout through CDP. `xdg-open` returned success for the updated local JS workbench on Twice.
+
+## Step 6. Verify both page origins and submit the checkpoint
+
+The listing refinement and revised test minima landed in `2f77b30`. [The final screenshot](../sources/listing.png) shows the addition selected at Mid, its origins at right and the RV32 body below.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Repeated the shared UI, type and browser checks after fixing column widths. Opened the built page using `xdg-open` at `workbench-js.html#twice`. Captured another example as a script and checked both selected entries in the imported listing.
+
+### Why
+
+The first experiment covered a function body, the direct calling convention and optimized RV32. A recursive script with optimization disabled exercises a different input mode, code generator and entry set.
+
+### What worked
+
+All 16 local items passed in `sources/listings2.txt`. The Chromium probe measured 318.265625 CSS pixels for every opcode in the selected TJS listing. The C check included SQLite, Doom, x64 inspection and the core page. The Node script capture produced 3,673,034 bytes and the reader resolved `main` and `fib` at zero-based assembly lines 96332 and 96613.
+
+### What didn't work
+
+`npm run -s gate -- log r4897 --job j4898` and the same command for j4899 reported `gate: j4898 is not a job of r4897: log shows the jobs whose outcomes r4897 has (j4900, j4901, j4902)` and the equivalent for j4899. The gate only exposes logs for finished jobs via this command. Used `explain` for active jobs.
+
+### What I learned
+
+The local two-origin tests are independent of remote host coverage. `npm run -s gate -- explain r4903` confirmed that the JS suites on both hosts share the already running jobs from r4897.
+
+### What was tricky to build
+
+The working copy includes other ongoing tickets. Staged only workbench, JS and the two workbench minima. Unlinked `53-pipeline.local.ts` and `47-browser.local.ts` after the local smoke runs. The checkpoint scope includes JS stress and benchmark correctness, the gate and both workbench packages. It omits the unrelated Elixir workspace and untouched compilers.
+
+### What warrants a second pair of eyes
+
+Check the final verdict by request id and read failures from the corresponding jobs. The local visual smoke is separate from the remote checkpoint.
+
+### What should be done in the future
+
+Record the remote outcome and close the ticket after review.
+
+### Code review instructions
+
+Review `sources/live2.txt`, `sources/listings2.txt`, `sources/layout2.txt` and the screenshot. The most useful manual check is to click `f64.add` in the Mid snapshot and inspect the lineage and assembly index.
+
+### Technical details
+
+`npm run -s capture -w apps/workbench -- ../js/corpus/fib.js dist/fib-a64.json --script --fn fib --fn main --target a64 --no-opt` produced the script artifact. `npm run -s gate -- checkpoint --base 39f7e27 --no-supersede --suites test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench,test/tools/gate,typecheck/tools/gate,typecheck/apps/js,test/apps/js,ladder/js,bench-js,bench-js-programs,stress/js-gc` submitted r4903 with 1,119 items.

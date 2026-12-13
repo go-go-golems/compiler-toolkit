@@ -216,3 +216,57 @@ Read `scripts/02-checkpoint.sql` with the table above and check the two verdicts
 ### Technical details
 
 Removed the ticket link with `npm run -s gate -- unlink` and checked task e56a. The guide PDF contains the design written before implementation. The diary carries measured results and corrections.
+
+## Step 5 — Redeploy the merged Gate and check the live handoff
+
+> redeploy
+
+### What I did
+
+I used the clean `ctk-gate/evidence` worktree at `5c5aa81`. Its Git tree `37be22831b5c6c329729f07e86e444661e9813ce` matched the merge of PR #103 at `a2164f8`. The unrelated development checkout remained untouched. The deployment used config `6b55bd75cb155a06` without local overrides.
+
+From that checkout I ran the commands saved in `scripts/04-backup-a2164f8.sh`, then `node /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/gate-core/ttmp/2026/12/13/CTK-GATE-FEEDBACK-001--gate-progress-and-judgment/scripts/05-redeploy-a2164f8.mjs`. The second command invoked the normal `serverCommand` down and up operations. I ran `npm run -s gate -- hosts`, submitted `npm run -s gate -- test --base f5dfe78 --suites typecheck/tools/gate` in tmux and compared production with the snapshot using the commands in `scripts/06-verify-a2164f8.sh`. All times below are UTC on 2026-12-13.
+
+### Why
+
+The service was still recording schema 4. A source update alone would leave the old scheduler running. The application copies preserve the previous code, and SQLite's online backup API captured committed data while the scheduler was accepting requests. The scheduler JSON and lines are separate file copies made before shutdown. They do not form an atomic snapshot with SQLite.
+
+### What worked
+
+- Both hosts have `backups/pre-a2164f8-20261213T2347Z/app` under their Gate directories. On uu the same backup directory holds `gate.db`, `scheduler.json` and `lines/`. The database passed `PRAGMA quick_check` with 439 requests.
+- Preflight verified both SSH connections, dry-run transfers, the previous PID and the absence of a running timed measurement. The timing request r5464 had passed at 23:48:25.744.
+- At 23:49:24.784 PID 3324090 received SIGTERM. The new process read 97 requests and 4,201 jobs from the shutdown snapshot by 23:49:39.974. PID 443634 listened at 23:49:46.308 with code `b24aba9e4bbc`. The interval from SIGTERM to listening was 21.524 seconds.
+- At 23:49:46.719 uu had reclaimed six of six job directories and bling two of two. The database showed jobs j5166, j5168, j5169, j5389, j5440, j5441 and j5509 still running. The earlier timeouts of j5428 and j5172 at 23:47:46 and 23:47:53 preceded shutdown.
+- Schema 5 retained every backed-up (server, id) pair. The eight other requests active at backup remained active, as did the later checkpoint r5466. The scheduler's retained set and the historical database cover different time ranges.
+- The checksum comparison found no changes on either host. Smoke request r5525 ran one uncached x64 typecheck in 6,915 ms including queue time. Both `requests.verdict` and `judgments.verdict` read `pass`.
+
+### What didn't work
+
+The Node command above printed `the server did not start: see the log above` and `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: 1 !== 0` at the assertion for `serverCommand(['up'])`. The startup probe returned at 23:49:37.343, before restore completed. I checked `server.pid`, `server.log` and the live CLI before deciding against a second launch.
+
+The first run of the verification commands used `unixepoch('2026-12-13T23:49:24Z')*1000` in the job query and raised `sqlite3.OperationalError: no such function: unixepoch`. Script 06 uses UTC milliseconds computed locally. The rerun succeeded.
+
+### What I learned
+
+The built-in three-second probe was shorter than the observed 11.751 seconds from the deployment log entry to listening. Check actual process readiness before reacting to a failed startup probe. Clients disconnected during the handoff can resume with `npm run gate -- wait ID`.
+
+### What was tricky to build
+
+SSH connection reuse kept both transfers within half a second after shutdown was confirmed. The scheduler's save and restore dominated the elapsed time. The one-time script pins the previous PID and expected hash and deliberately retains the original assertion for reproducibility.
+
+### What warrants a second pair of eyes
+
+The post-deployment smoke covered the new recorder and an x64 typecheck. It did not rerun the earlier two-architecture checkpoint. The executor reports and checksums verify bling's deployment.
+
+### What should be done in the future
+
+Consider a readiness probe in `tools/gate/src/deploy.ts` that distinguishes ongoing restore from process exit. No service source changed during deployment.
+
+### Code review instructions
+
+Review the three operations in `scripts/` (04 through 06) in sequence. Only the verification script is intended for repeat reads. Use the merged checkout as its working directory. The backup and handoff scripts describe a single production operation.
+
+### Technical details
+
+The live database is `/home/manuel/ctk-uu/gated/state/gate.db` on uu. Application directories are `~/ctk-uu/gated/app` on uu and `~/ctk-arm64/gated/app` on bling. The source deployment was PR #103, merge `a2164f8`. The operational record stays on the local ticket branch.
+The first `git diff --cached --check` reported `scripts/04-backup-a2164f8.sh:16: new blank line at EOF.` I removed the extra blank line before committing.

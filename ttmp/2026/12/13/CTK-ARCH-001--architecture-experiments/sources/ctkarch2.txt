@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-arch-timing.local.ts -> ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/gate/55-arch-timing.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ctkarch2 for compiler-toolkit on tree f80d8f15926dbe9e (HEAD 39f7e27 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5056 files of tree f80d8f15926dbe9e in 10.2 s
+submitted r4892: timing timing/ctkarch2: 1 items, expected about 3 min (measured times)
+[1:00] r4892: 0 of 1 items have an outcome; about 2 min more (measured times)
+[2:00] r4892: 0 of 1 items have an outcome; about 1 min more (measured times)
+[3:00] r4892: 0 of 1 items have an outcome; under a minute more (measured times)
+[4:00] r4892: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[5:00] r4892: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/ctkarch2 (r4892) on tree f80d8f15926dbe9e after 5:32: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config f077ec7a8853; this checkout is tree c52a49e67a5de175)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j4893: at its start 0 cores of other work (none), load 1.93 3.20 2.09
+timed job j4893: at its end 0 cores of other work (none), load 2.80 2.89 2.28
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/sources/ctkarch2.jsonl, ctkarch2.state.txt
+exit=0

@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-arch-timing.local.ts -> ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/gate/55-arch-timing.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ctkarch1 for compiler-toolkit on tree c50080cc2fba7a4a (HEAD 39f7e27 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5003 files of tree c50080cc2fba7a4a in 8.2 s
+submitted r4864: timing timing/ctkarch1: 1 items, expected under a minute (measured times)
+[1:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[2:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[3:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[4:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[5:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[6:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[7:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[8:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[9:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+[10:00] r4864: 0 of 1 items have an outcome; under a minute more (measured times; some of its jobs have run past their estimates)
+FAIL  timing timing/ctkarch1 (r4864) on tree c50080cc2fba7a4a after 10:59: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 934eaa2ee816; this checkout is tree f516518a287d2ac2)
+FAIL  bench/timed @x64                     uu        1 of 1 items
+      bench/timed @x64 on uu: 0 of 1 items passed; timed fail: exited 134
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     bench/timed @x64  timed  [j4865]
+  why they failed: npm run gate -- log r4864 (a job's log: --job J)
+  log: npm run gate -- log r4864 bench/timed@x64
+timed job j4865: at its start 0 cores of other work (none), load 0.48 0.50 0.54
+timed job j4865: at its end 0 cores of other work (none), load 6.86 4.13 2.27
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/sources/ctkarch1.jsonl, ctkarch1.state.txt
+exit=1

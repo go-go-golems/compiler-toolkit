@@ -1,0 +1,44 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+r4880 test/tools/gate @x64 (job j4884 on uu): 1 item did not pass
+  checks-off/test/plans.test.ts: fail: the planner's plans are the recorded ones (fixtures/plans.json): the plans differ from fixtures/plans.json in 54 places: / #21 test: /   + request 1: test | typecheck/apps/elixir @x64 required cores 1 1 item
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j4884/log, its last 40 lines:
+    | ℹ pass 3
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 181.329159
+    | #gate batch 28: 1 of 1 items reported, exit 0, 0.3 s
+    | node-tests: checks-off: node --test --test-concurrency=1 test/capacity.test.ts
+    | ✔ capacity: a shared host takes only what its other work leaves; running jobs keep their cores (8.51061ms)
+    | ✔ outcomes: a runner's timeout, error and not-run are kept, and only passes are evidence (0.564103ms)
+    | ✔ quiet timing: a timed job waits for work it cannot stop, nothing new starts above the cap, and it records its neighbours (3.467269ms)
+    | ✔ quiet timing: preemptible work above the cap is stopped, memory-heavy first; it keeps what it finished (1.605511ms)
+    | ℹ tests 4
+    | ℹ suites 0
+    | ℹ pass 4
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 198.016453
+    | #gate batch 27: 1 of 1 items reported, exit 0, 0.3 s
+    | node-tests: checks-off: node --test --test-concurrency=1 test/verdict.test.ts
+    | ✔ item records: summed per key, counts from the outcome or the line, a cut last line left out (2.972675ms)
+    | ✔ verdicts: expected counts reached, skips reported, a higher count passes with a hint (0.625813ms)
+    | ✔ verdicts: a missing record, a count below expectation and a failure each fail (0.433775ms)
+    | ✔ verdicts: a dead runner never passes, whatever its exit status (0.290287ms)
+    | ✔ verdicts: minimums by architecture; a type-check reports through its exit status (0.204238ms)
+    | ✔ reporter: counts as node counts (suites are not tests; skip, todo and cancel apart); the checks mode (1.474313ms)
+    | ✔ verdicts: an expected key with no record names the key and the keys the records have (CTK-033 C6) (0.163958ms)
+    | ✔ a demand run whole whose runner wrote no records did not report: the first error line of its job, never `suite 0 (1 failed)` (CTK-035 item 1) (3.35571ms)
+    | ℹ tests 8
+    | ℹ suites 0
+    | ℹ pass 8
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 175.170611
+    | #gate batch 29: 1 of 1 items reported, exit 0, 0.3 s
+    | #gate batches: 29 runner processes, at most 2 at once

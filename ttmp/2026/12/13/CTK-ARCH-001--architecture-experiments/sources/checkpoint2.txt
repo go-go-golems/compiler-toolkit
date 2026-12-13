@@ -1,0 +1,33 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree 90b616242c8e32f1 (HEAD 39f7e27 + changes): 11 demands, 11 items before listing
+  required    test/apps/elixir                    x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/gate                x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5057 files of tree 90b616242c8e32f1 in 10.9 s
+submitted r4894: checkpoint main: 58 items, expected about 2 min (measured times)
+  listed 4 of 4 suites' items on uu in 0.3 s
+[1:00] r4894: 29 of 58 items have an outcome; under a minute more (measured times)
+PASS  checkpoint main (r4894) on tree 90b616242c8e32f1 after 1:13: 58 items, 30 run, 0 shared, 28 already proven
+  narrowed to --suites test/apps/workbench,test/packages/workbench,test/apps/elixir,typecheck/apps/workbench,typecheck/packages/workbench,typecheck/apps/elixir,typecheck/tools/gate,test/tools/gate,typecheck/apps/js,typecheck/apps/c,typecheck/packages/toolkit: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 0e4e4c43b1a0; this checkout is tree 63ca29d50c0138d0)
+pass  test/apps/elixir @x64                uu        checks-on 7, checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 14, checks-on 14
+pass  test/apps/workbench @x64             uu        checks-on 20, checks-off 20
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+exit=0

@@ -6,7 +6,7 @@
 
 A developer writes an ordinary component, splits storage and rendering into separate files, awaits a service response and inspects the running handler by file and line. A host such as PatchOS supplies React, windows and permissions. CTK owns language semantics, the executable program, source locations and observable execution.
 
-The first target is trusted application source executed through `HostRuntime` in a browser. The [browser entry](src/browser.ts) and [bundle test](test/browser.test.ts) are present on the #86 baseline. The six features below are proposals. Their Node examples establish reference behavior. None of those examples counts as a passing CTK implementation.
+The first target is trusted application source executed through `HostRuntime` in a browser. All six tickets below have host implementations. The [browser entry](src/browser.ts) exposes them. The [bundle test](test/browser.test.ts) combines them in one program and the [language tests](test/language.test.ts) exercise their boundaries. The ticket designs record the original proposals. The implementation diaries describe the choices that landed in this worktree.
 
 ## Tickets and designs
 
@@ -21,7 +21,7 @@ The first target is trusted application source executed through `HostRuntime` in
 
 ## One example across the system
 
-Inventory first resolves a filename, then reads the text using the returned ID. Today those operations can run as a Promise chain. The target source below uses the two critical additions. The caller supplies the service object, so the compiler needs no knowledge of storage permissions.
+Inventory first resolves a filename, then reads the text using the returned ID. The example uses the two critical additions and can run inside a [module session](README.md#a-browser-package). The caller supplies the service object, so the compiler needs no knowledge of storage permissions.
 
 ```js
 // files.js
@@ -43,12 +43,12 @@ export async function preview(os, path) {
 
 A source position alone cannot identify the running code here. Two windows can each load the same package. A user can issue two requests in one window. The host needs the file and function for static navigation, the module instance and activation for runtime navigation, and its own request ID for each service call.
 
-## Delivery order
+## Implementation relationships
 
-1. **Async execution and modules.** Build these independently. Async functions need a saved invocation and a verified place to resume. Module linking needs file-qualified identities, live bindings and a per-runtime instance table. Dynamic import can return a Promise before `await` is available. Together they enable the example above.
-2. **Classes.** Reuse host construction, property descriptors and existing closure contexts. Check that a derived method keeps the correct receiver when its base implementation is invoked. Private identity must survive repeated class evaluation and inheritance.
-3. **Generators and async iteration.** Reuse the saved invocation design for generators. An iterator can pause because a consumer has not asked for another value. An async function pauses because it awaits a completion. Keep those causes visible in the inspector. Host streams can use `for await` as soon as the async loop path exists. Async generators also require the generator protocol.
-4. **Tagged templates.** This work is independent and can land whenever a formatter or styling library needs it. Preserve the call receiver and the identity of each template site.
+1. **Async execution and modules.** Async functions resume from a saved invocation. [Module linking](src/modules.ts) uses a generator root to publish getter closures after hoisting and before application statements execute. Each session owns an instance table. Dynamic import resolves to a shared namespace within that session.
+2. **Classes.** [Class lowering](src/front/classes.ts) emits functions with lexical captures. [Host construction](src/classes.ts) supplies property descriptors, home objects and private storage per class evaluation.
+3. **Generators and async iteration.** The [runtime](src/runtime.ts) distinguishes waiting for the consumer from waiting for a promise. An async generator serializes consumer requests. The existing loop emitter awaits advance and cleanup when the source uses `for await`.
+4. **Tagged templates.** A template constant preserves raw and cooked text. The ordinary call emitter keeps the tag receiver. A per-runtime cache supplies one frozen object per site.
 
 ## What a feature must preserve
 
@@ -65,6 +65,8 @@ Start with each ticket's small host observation, then compare the compiled progr
 
 ## Later
 
+- Update the PatchOS dependency, carry module records across its worker boundary and expose runtime activations in the inspector.
+- Top-level await requires asynchronous dependency evaluation. The current linker evaluates module bodies synchronously.
 - Linking remote packages and granting host services are responsibilities of the embedding application.
 - Source-level stepping and profiling need stable locations and activation identities from these features.
 - Native and Wasm execution of new language constructs need target-specific runtime support and a demonstrated use case.

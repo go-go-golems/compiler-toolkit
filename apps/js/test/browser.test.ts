@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
 
-test('browser bundle compiles and runs a function with the same bytecode keys as Node', () => {
+test('browser bundle compiles and runs a function with the same bytecode keys as Node', async () => {
   const { outputFiles } = buildSync({
     absWorkingDir: import.meta.dirname,
     entryPoints: ['@go-go-golems/ctk-js/browser'],
@@ -25,4 +25,25 @@ test('browser bundle compiles and runs a function with the same bytecode keys as
     math: 'export function add(a,b) { return a+b }',
   });
   assert.equal(new api.ModuleSession(pkg).run().total, 42);
+  const app = api.compileModules('main.js', {
+    'main.js': `
+      import {Source} from "./source.js"
+      export async function collect() {
+        const {format} = await import("./view.js")
+        const rows = []
+        for await (const n of new Source().read()) rows.push(format\`row \${n}\`)
+        return rows.join(", ")
+      }
+    `,
+    'source.js': `
+      class Base { *items() { yield 1; yield 2 } }
+      export class Source extends Base {
+        #start = 40
+        async *read() { for (const n of super.items()) yield await (this.#start + n) }
+      }
+    `,
+    'view.js': 'export const format = (parts, n) => parts[0] + n',
+  });
+  const session = new api.ModuleSession(structuredClone(app));
+  assert.equal(await session.run().collect(), 'row 41, row 42');
 });

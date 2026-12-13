@@ -735,3 +735,53 @@ Compare sources/08-terminated.json and sources/09-observe.json with design-doc/0
 ### Technical details
 
 From 682 original backend samples under emitTable, allocate in regalloc.ts included 277 and run in select.ts included 241. At the new revision the corresponding counts were 34 and 38 of 89. These counts cannot establish the profile of the interrupted native binary. The archived CPU profile stays in ignored scripts/work.
+
+## Step 15 — Resolve a silent compiler interval to checkGrammarModifiers
+
+After 45932b4 I used the earlier incomplete assembly to identify a large function during a second compilation.
+
+### Prompt Context
+
+**User question (verbatim)**
+
+> 5which functions are those? that's in typescript compiler itself? how do other compilers handle such issues?
+
+### What I did
+
+At 12:46:55 `ps -C ctkc-wasi -o pid,stat,etime,time,rss,pcpu,wchan` reported 99.7% CPU and 2,082,472 KiB RSS. I read the prior assembly at byte 75,042,513, looked up the next label using `node --conditions=ctk-source $S/09-labels.mjs 7319 7320 7321 7322 7323` and confirmed the declarations with rg in the installed typescript/lib/typescript.js.
+
+### Why
+
+The reader sees no output from the start of input lowering until the writer has completed an entire function. We can check whether this particular interval occurs before unusual code volume.
+
+### What worked
+
+f7320 is checkGrammarModifiers at line 100103 of the bundle and 93348 of TypeScript 5.9.3. The next labels match reportObviousModifierErrors, findFirstModifierExcept and findFirstIllegalModifier. Both files have 936,407 bytes spanning the .type through .size of f7320. The retry passed the interval by 12:49:14.
+
+### What didn't work
+
+Counting emitted bodies is insufficient for naming them. Twelve declarations had reserved their indices but did not emit in the streaming loop. My first reference query attempted to call .content.map on a string and got `TypeError: Cannot read properties of undefined (reading 'map')`. Reading the returned text directly worked.
+
+### What I learned
+
+The compiler under test, unlike Sparkplug, still selects instructions and allocates registers for every implemented body. Go's phi placement provides a different example of adjusting one algorithm to function size. Both primary references are linked in the report.
+
+### What was tricky to build
+
+The scope map must be built after outlining. The lightweight label probe stops before bytecode generation, checks for source refusals and requires the same function count. I used the actual first label in the saved assembly.
+
+### What warrants a second pair of eyes
+
+The 1,027 call instructions in the large body include error paths. They are not a dynamic execution count. The bytes are assembly text.
+
+### What should be done in the future
+
+Record pass entry before a long job and sample the active phase. Avoid guessing that the cause is register allocation from the output size.
+
+### Code review instructions
+
+Read scripts/09-labels.mjs against generate.ts:51–87 and whole.ts:2312–2357. Inspect design-doc/03 for the label table and the limits of the comparisons.
+
+### Technical details
+
+Assembly stayed fixed through the reads at 12:44:45 and 12:48:53. No debugger or profiler ran against this process. Rechecking the earlier text is a diagnostic, not a gate on exact output.

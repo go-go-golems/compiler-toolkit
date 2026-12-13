@@ -356,6 +356,26 @@ The existing toolkit hooks observe steps that actually enter the toolkit. I inst
 
 For native sampling the process of interest is `ctkc-wasi compiler.so compiler`. The ELF contains local symbols such as `__ctkw_f236`. In this build `names.json` identifies function 236 as `CollectGarbage`, 7835 as `streamProgram#direct` and 9364 as `streamX64#direct`. Those names describe the code running in the compiler. The current input function lives in the compiler's data. Joining the two requires a record of the input function and stage active at the time of a sample. A trace of the generated application's execution answers a different question.
 
+### A specific function in TypeScript 5.9.3
+
+The first run of the final binary stopped with status 143 while writing the TypeScript application. It had emitted 12,991 bodies. The batch script uses 128 plus the signal number when it receives SIGTERM and can also propagate the status of a child process. In this case no peak RSS file or new harness result was completed. The source of the signal is unknown. I preserved the partial assembly and started the same command again. Neither invocation enabled a profiler.
+
+During the retry the file stopped growing at 75,042,513 bytes. The last completed label was `__ctkw_f7319`. At 12:46:55 local time the process reported 23 minutes 13 seconds of CPU time over 23 minutes 17 seconds elapsed. The assembly length stayed fixed from 12:44:45 through at least 12:48:53. The earlier partial file extended beyond that byte position, so it provided a direct way to inspect the next function while it was still being compiled. The retry subsequently emitted the same five body sizes.
+
+The symbol names follow declaration order. `compileTree` in `apps/js/src/front/generate.ts:51–87` iterates the function map returned by scope analysis. `streamProgram` declares functions in that order. This input had zero source refusals. Each lowering refusal reserves its original index, although the compiler emits the abort body later. The first user label was 717. Subtract 717 from the label to get the zero-based index in the scope map after class lowering and initializer outlining. To reproduce the lookup, run `node --conditions=ctk-source "$S/09-labels.mjs" 7319 7320 7321 7322 7323`. Counting emitted labels alone would be off by twelve at this point.
+
+| Label | TypeScript function | Line in bundle | Line in typescript.js | Assembly bytes | Lines | Call sites |
+|---|---|---:|---:|---:|---:|---:|
+| 7319 | `resolveHelpersModule` | 100096 | 93341 | 5,526 | 229 | 17 |
+| 7320 | `checkGrammarModifiers` | 100103 | 93348 | 936,407 | 35,477 | 1,027 |
+| 7321 | `reportObviousModifierErrors` | 100426 | 93664 | 3,549 | 156 | 13 |
+| 7322 | `findFirstModifierExcept` | 100431 | 93669 | 3,148 | 141 | 12 |
+| 7323 | `findFirstIllegalModifier` | 100435 | 93673 | 22,507 | 1,018 | 99 |
+
+The span starts at the assembly `.type` directive and ends after `.size`. Counts of `call` instructions include runtime, exceptional and cold paths. They measure static code expansion. They say nothing about how often TypeScript executes this code in the test. The corresponding JavaScript function checks decorators and modifier combinations, tracks state such as the most recent `async` and `override` modifiers, and reports errors on specific tokens. Even a three-line TypeScript input incurs this compilation cost because CTK generates the application before it runs it.
+
+There are two relevant ways to reduce the cost of large functions. [V8's Sparkplug](https://v8.dev/blog/sparkplug) generates initial machine code by walking bytecode directly. CTK's generic mode disables speculation but still builds multiple graphs, places precise roots and allocates registers. A direct baseline could avoid much of that work at the cost of another implementation of calling, exceptions and root handling. [Go's SSA builder](https://go.dev/src/cmd/compile/internal/ssagen/phi.go) retains the representation and selects a different algorithm for placing merge values in large functions. For CTK the simpler first experiment is to measure which pass dominates `checkGrammarModifiers`. If its cost comes from repeated allocation rounds, the relevant comparison is between allocators. If the cost precedes selection, replacing the allocator would miss the cause.
+
 ### A replay with one input expression
 
 I extracted the array at byte 90,716 of Markdown-it and placed it inside `function table() { return … }`. An earlier comparison changed both the handling of arrays and the inline cache setting. The replay keeps inline caches off for both revisions and calls the same `streamX64` backend. It loads the application sources from Git at `3d2384a` and `f513789`, in that order, in a single Node 24.18.0 process. It stops when the table's code has been emitted. The expression refers to bindings in the original program so this replay addresses compilation only.

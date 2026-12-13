@@ -36,7 +36,7 @@ Both diagnostics below concern interpreter helpers bundled into the compiler. No
 ## Measurements and earlier attempts
 
 - [ ] **Live memory by phase.** The first native process peaked near 2 GiB RSS even for a small input. It used two 1,008 MiB semispaces. Acorn and TypeScript both hit Proxy first. No out-of-memory failure has been established. If a run exhausts the heap, identify the failing stage and which earlier representations remain live before designing changes.
-- [ ] **Refusals and fallback stubs.** Record every source refusal, skipped translation and rejected body separately from each output comparison. An output match establishes the path that ran. It cannot show that an unentered function works.
+- [x] **Refusals and fallback stubs.** Record every source refusal, skipped translation and rejected body separately from each output comparison. An output match establishes the path that ran. It cannot show that an unentered function works.
 - [x] **Identify the earlier binary and keep its results separate.** The rebuilt `compiler.so` is 19,016,736 bytes, SHA-256 `e81f88e9de966b79382fe1220015981b0cf8caf60f3c9d6a53241ed646ff705a`. It translated 4,859 functions and reported 4,858 compiled entries. The builder used 14,334,712 KiB peak RSS. Both runs of that version were stopped manually. See sources/03-interrupted.json.
 
 ## Streaming build at 3d2384a
@@ -54,10 +54,12 @@ The compiler fingerprint and results are in sources/04-streaming.json. A complet
 - [x] Record the syntax census for the four relevant programs. See sources/05-initializers.json.
 - [x] Preserve nested array identities by materializing the image data on each evaluation. Exercise double, tagged and holey elements with GC verification.
 - [x] Partition eligible declarations and literal properties before scope allocation. Test mutable captures, declaration order, function names and writes to the original binding.
-- [ ] Rebuild and measure the full target matrix. Preserve the results by compiler hash. The first streaming compiler stopped part way through the Markdown-it and TypeScript initializers by operator intervention.
+- [x] Rebuild and measure the full target matrix. Preserve the results by compiler hash. The first streaming compiler stopped part way through the Markdown-it and TypeScript initializers by operator intervention.
 
 ## Corrected mixed-array build at f513789
 
 - [x] Confirm in TJS that Markdown-it uses array recipes even with object and computed rows. See sources/07-table.json.
 - [x] Verify all ten registered programs, the independent Unicode probe and Mustache, Preact and Markdown-it. All 14 passed with compiler 2561d24e and the pinned v22.23.5 script-mode reference.
-- [ ] Check the remaining TypeScript result separately. Inspect the emitted diagnostics even if the output matches.
+- [x] Account for all TypeScript declarations. The current binary emitted 22,043 source bodies and reported 17 resumable functions. See sources/10-typescript-partial.json.
+- [ ] **Finish the TypeScript application.** The retry ended by operator interrupt after the final implemented user function. Record entry and exit for finishImage, RuntimeModule.finish, keepRoots, runtime instruction selection and writer.finish before repeating this long compilation. Complete linking and compare with Node. APPS-005 used a trained subset.
+- [ ] **Complete self-hosting.** Produce a second native compiler with the first, then use it on independent programs. The current build still uses Node for the first compiler.

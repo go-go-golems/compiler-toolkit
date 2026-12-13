@@ -24,3 +24,7 @@ Build CTK's JS compiler once. Feed previously unseen JavaScript to the native pr
 - [Diary](log/01-diary.md)
 - [Missing features and verification checklist](design-doc/02-native-compiler-missing-features-and-verification-checklist.md)
 - [Project report](design-doc/03-compiling-unseen-javascript-with-a-native-ctk-compiler.md)
+
+## Outcome
+
+One untrained compiler matched Node on ten registered programs, Mustache, Preact SSR, Markdown-it and an independent Unicode probe. The TypeScript package remains open after source emission, before linking. See design-doc/03 for interpretation and design-doc/02 for outstanding implementation work.

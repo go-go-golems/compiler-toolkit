@@ -785,3 +785,57 @@ Read scripts/09-labels.mjs against generate.ts:51–87 and whole.ts:2312–2357.
 ### Technical details
 
 Assembly stayed fixed through the reads at 12:44:45 and 12:48:53. No debugger or profiler ran against this process. Rechecking the earlier text is a diagnostic, not a gate on exact output.
+
+## Step 16 — Wrap up the native compiler experiment and publish the evidence
+
+At cbd51bd the TypeScript attempt was still running. I stopped after the requested wrap-up and documented its exact boundary.
+
+### Prompt Context
+
+**User requests (verbatim)**
+
+> ok this is kind of reaching diminishing returns? what's ahead of us overall?
+
+> ok, just write your findings up, and then give me a concise report of how our efforts to self-compile and compile JS to native are going
+
+> and open a PR as well
+
+### What I did
+
+Checked the last label, counted .size directives and compared the digest of compiler.so with sources/06-final.json. After Ctrl-C, batch returned 130. `batch --list` and `ps -p 142051 -o pid,stat,comm` confirmed no compiler process remained. Saved sources/10-typescript-partial.json, updated the checklist and published the full report to go-go-parc in ca80111.
+
+### Why
+
+Separate the requested untrained experiment from the earlier coverage-selected TypeScript application. Leave an explicit open task for finalization and linking.
+
+### What worked
+
+Verified the 14 completed records against their captured Node output, both exit statuses and the same compiler hash. The count includes ten registered programs, three additional packages and a Unicode probe. docmgr doctor passed. Vault main and origin/main both resolve to ca8011180d72cab53c349736d716283c07355989. Two unrelated untracked vault paths were left alone.
+
+### What didn't work
+
+`batch node --conditions=ctk-source $S/02-programs.mjs typescript` produced no completion marker. I interrupted it on wrap-up after the last source body. No link, run or final peak measurement occurred. One status check returned `bwrap: Can't bind mount /oldroot/ on /newroot/: Unable to apply mount flags: remount "/newroot/mnt/pico": No such device`. An approved status check outside the sandbox succeeded. A later sandbox command worked normally.
+
+### What I learned
+
+All 22,060 declarations are accounted for by 22,043 implemented bodies and 17 resumable refusals. The earlier APPS-005 executable matched the same input digest with 1,655 selected bodies. Current evidence cannot resolve the cost within the final shared phase.
+
+### What was tricky to build
+
+A previous result.json remains in the work directory. Its compiler hash differs. The canonical receipt therefore correctly lists this row as pending. The two partial receipts carry independent evidence.
+
+### What warrants a second pair of eyes
+
+Review changes across the entire APPS-001 through APPS-009 branch. Shared backend and Mid changes require coordinator review. No full gate or timing request was made.
+
+### What should be done in the future
+
+Instrument finalization and isolate the large body before spending another long native compilation. A second compiler generation remains untested.
+
+### Code review instructions
+
+Start at design-doc/03 and compare sources/06-final.json with sources/10-typescript-partial.json. Review the native tool's README for direct invocation. Check the attached PR against published main.
+
+### Technical details
+
+At the start of publication `git fetch origin main` and `git rev-list --left-right --count origin/main...HEAD` gave 0 and 53. No open PR existed for the branch. `git diff --check origin/main` was clean. The largest branch blob checked was 139,580 bytes.

@@ -131,3 +131,7 @@ The implementation adds two forms of bounded work.
 The thresholds are the largest measured counts in the two initially successful controls. React contains 156 declarations in one body and Acorn contains 77 properties in a single object. These are empirical starting values for the native baseline. They do not assert an architectural limit. A pass based on actual emitted work might also recognize a single large expression.
 
 `sources/05-initializers.json` records 312 helpers for TypeScript, reducing the largest remaining declaration count from 4,289 to 127 and the largest object from 2,244 to 491 properties. Acorn, React and Markdown-it receive no helper functions. Check the results with scripts/02-programs.mjs and preserve the final compiler's own digest in sources/06-final.json.
+
+## Outcome
+
+One untrained compiler matched Node on ten registered programs, Mustache, Preact SSR, Markdown-it and an independent Unicode probe. The TypeScript package remains open after source emission, before linking. See design-doc/03 for interpretation and design-doc/02 for outstanding implementation work.

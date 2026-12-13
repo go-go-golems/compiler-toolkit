@@ -10,7 +10,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "One native CTK compiler passed 13 application comparisons and one input probe. TypeScript finalization remains open."
 LastUpdated: 2026-12-13T10:50:25.353995827-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -19,6 +19,8 @@ WhenToUse: ""
 # Compiling unseen JavaScript with a native CTK compiler
 
 A compiler that accepts its source on standard input can be tested with a program written after the compiler was built. This gives a precise experiment for the JavaScript frontend of Compiler Toolkit (CTK). Build the compiler once. Save the digest of the resulting native code. Supply each application to a new process running that code, assemble the result, execute it and compare its output with Node.
+
+**Result.** One untrained native CTK compiler produced working x86-64 applications for all ten registered JavaScript programs at check size and for Mustache, Preact SSR and Markdown-it. Their output matched Node 22.23.5. A separate Unicode test also passed. The additional TypeScript compiler application reached the last source function. The runtime and final image remained unfinished when I stopped the run. No TypeScript output comparison was possible on this path.
 
 The earlier bootstrap compiled a single example, `function twice(x) { return x + x; }` followed by a call that printed 42. The compiler implementation, the text of the example and a record of which compiler functions had run all participated in that build. Removing the text and removing the record are independent changes. A compiler that accepts a filename could still lack the implementation of a feature which no example used during its construction.
 
@@ -337,6 +339,14 @@ The APPS-001 driver defines an interface with a required price and an optional c
 
 The initial count of 21,748 functions grew to 22,060 after outlining. The compiler can enumerate all of them before it starts generating code. This figure measures the number of bodies considered. A separate count is needed for implementations available at execution time. In `apps/js/src/whole.ts:2341–2345`, a rejection of the root stops compilation. A rejected nested function retains its signature and receives a body that aborts with `ABORT.unsupported`. The message on standard error identifies it. There is no interpreter fallback for such a call. Preserving the signature lets the compiler represent a closure that is created but never invoked, which is common in large bundles.
 
+### Where the TypeScript run ended
+
+The first attempt with this compiler binary ended on SIGTERM. The retry ran from 12:23 to 13:41 local time. This interval describes a development session on a shared host, not a controlled benchmark. The compiler wrote 175,440,125 bytes of assembly, ending at `__ctkw_f22776`. The file contained 22,043 completed bodies. Seventeen nested functions required suspension and were rejected during lowering. Their names, including iterator helpers and asynchronous plugin loaders, appear in `sources/10-typescript-partial.json`. The counts account for all 22,060 declared functions. No source function was refused by the parser.
+
+The last visible label appeared at 13:28:02. The process was still spending CPU with no further output at the time of the wrap-up. I interrupted the batch command at 13:41:15. Exit 130 describes that action. After the source loop, `streamProgram` must finish the runtime image, GC tables and declarations, place roots in runtime code, generate its machine code and emit shared data. The last label bounds the problem to the interval before the next emission. The available observations cannot identify the exact operation. Without the completion marker the driver cannot link the file. Whether the driver would execute a rejected function is unknown.
+
+An earlier result uses the same input digest. In CTK-JS-APPS-005 the Node-hosted compiler selected the 1,655 functions observed during training from 21,748 original bodies. That executable ran and matched Node. Its receipt is `CTK-JS-APPS-005/sources/native.json`. Selection removes much of the compilation work and limits what the resulting program can do. The current experiment requires a reusable compiler with no such prior execution. It remains an open comparison for this one package.
+
 ## Diagnosing a long interval without output
 
 An assembly file is an incomplete progress indicator. Consider a function that needs a large set of virtual registers. Its last visible predecessor might have finished minutes earlier. The source frontend, root placement, instruction selection and register allocation can each do work while the file length stays fixed. In `packages/backend/src/x64/module.ts:247–276`, the writer receives the text only after allocation, stack slot coalescing and emission of the body. The earlier whole-module path waited even longer, until all the text was ready.
@@ -398,6 +408,12 @@ The toolkit observer saw legalization, selection and dead code elimination. Its 
 
 Representing much of this expression as data removed about 89% of the Mid values that the backend previously processed. That is evidence of a smaller compilation problem across several passes. The measurements come from one instrumented replay under Node, with a shared backend and possible warmup effects. Only the larger input had hundreds of samples. The replay cannot attribute a percentage of the original native process's CPU time to register allocation. It does identify two operations worth sampling in the native compiler.
 
+## How far the bootstrap goes
+
+Each bootstrap test asks which compiler executes a particular operation. APPS-004 ran the JavaScript frontend natively. APPS-006 emitted working x64 code for integer operations. APPS-007 ran whole-program lowering for a fixed script inside a native process and produced a 314-function Mid module. APPS-008 moved x64 assembly generation into that process. APPS-009 removed the fixed input and training requirement and used a single installed compiler for unrelated programs.
+
+The next stronger claim would require this compiler to process its own bundled implementation, link a second compiler and use that second compiler on fresh inputs. This study never produced such a second compiler. Node still runs esbuild and CTK to make the initial compiler. The installed compiler can then take a closed UTF-8 script through parsing, IR construction and x64 generation without running Node. The external assembler, linker and WASI host remain part of the workflow.
+
 ## Evidence and review order
 
 The ticket stores small, inspectable receipts. The generated assembler files, native binaries and source bundles stay in the worktree. Source locations below refer to the implementation at `f513789`.
@@ -414,4 +430,19 @@ The ticket stores small, inspectable receipts. The generated assembler files, na
 | Did the literal transformation run? | `sources/07-table.json` and `apps/js/test/stream-program.test.ts` |
 | Did one compiler match Node? | `sources/06-final.json`, `scripts/02-programs.mjs` and `scripts/oracle.mjs` |
 
+The final receipt lists TypeScript as pending because the harness never received a completed compiler result. The partial receipts `sources/08-terminated.json` and `sources/10-typescript-partial.json` record the two different interruptions. The table replay in `sources/09-observe.json` measures compiler work independently of those jobs.
+
 A reviewer can start with the small native tests before attempting the full build. The input test uses the actual WASI reader. The streaming test first runs the compiler under Node to isolate the code generation algorithm, then runs the resulting native program. The application matrix exercises an additional layer by running the compiler itself as native code. Each layer narrows the possible explanation for a failure.
+
+## What to measure next
+
+The most useful next change is a small set of stage events in the streaming compiler. Start with the current function and its graph size, followed by boundaries for image construction, GC layout, runtime lowering, selection and emission. Reuse the toolkit observer for entry and exit and the existing allocation counters on return. Emit scalar summaries on the diagnostic channel so tracing does not retain the graphs the compiler is trying to release. A final stage that never returns still has an entry record.
+
+Begin with the two cases that already exposed long intervals. Compile the modifier checker in isolation to study a large branch-heavy function. Exercise runtime finalization with a large declaration and constant table independently of the cost of those bodies. The first concerns the shape of an individual graph. The second concerns work shared across the program. A second full TypeScript run is informative once an observation can distinguish the costs.
+
+### Later
+
+- Measure native CPU samples by stage before choosing a cheaper allocator or a different baseline compiler.
+- Complete the TypeScript link and compare its actual output before expanding suspension support for this driver.
+- Test a second compiler generation with independent programs once the cost of compiling a compiler is practical.
+- Collect comparable time and live-memory measurements separately from these correctness checks.

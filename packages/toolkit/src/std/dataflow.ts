@@ -3,7 +3,7 @@
 // caller's: { bottom(), join(a, b), equal(a, b) } (tk.lattice.sets is one), plus an optional widen at loop heads.
 
 import { TkError } from '../diag.ts';
-import type { Block, Fn, GraphView } from '../ir.ts';
+import type { Block, Fn, GraphView } from '../function.ts';
 import { asGraph, depthFirst } from './graph.ts';
 
 /** a dataflow problem over nodes N with facts L */

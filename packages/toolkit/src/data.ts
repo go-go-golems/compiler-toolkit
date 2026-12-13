@@ -2,8 +2,8 @@
 // to the value that replaces its value; every table's entries are copied by module.clone().
 
 import { strict } from './diag.ts';
-import { FOLLOWING, ALL_ATTRS } from './ir.ts';
-import type { SideTable } from './ir.ts';
+import { FOLLOWING, ALL_ATTRS } from './attributes.ts';
+import type { SideTable } from './attributes.ts';
 
 /** a side table of T for values (or any object): tk.attr<string>('home', { follows: 'replace' }) */
 export function attr<T = any>(name: string, { follows }: { follows?: 'replace' } = {}): SideTable<T> {

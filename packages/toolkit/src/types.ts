@@ -3,7 +3,10 @@
 // .use(…) grow the shape as they define the IR, so a builder of that IR has one typed method per op, and a value
 // narrowed with v.is('const') has the op's attributes as typed fields. Nothing here exists at run time.
 
-import type { Block, Builder, Fn, IR, Module, Value } from './ir.ts';
+import type { Block, Fn, Module } from './function.ts';
+import type { Builder } from './builder.ts';
+import type { IR } from './ir.ts';
+import type { Value } from './value.ts';
 
 // ------------------------------------------------------------------ attributes
 /** The attribute types an op can declare; a trailing '?' makes the attribute optional. */

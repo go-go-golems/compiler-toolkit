@@ -1,7 +1,7 @@
 // Sealed-block construction and repair for block-argument SSA (Braun et al.).
 import type { AnyBuilder, AnyValue } from '../types.ts';
 import type { ValueOfBuilder } from '../frag.ts';
-import type { Block as TkBlock } from '../ir.ts';
+import type { Block as TkBlock } from '../function.ts';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;

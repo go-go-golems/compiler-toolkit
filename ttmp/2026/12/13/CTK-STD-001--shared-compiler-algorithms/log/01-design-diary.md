@@ -131,3 +131,51 @@ See tests in blocks.test.ts and the script in scripts/01-live.mjs. Inspect repai
 ### Technical details
 
 The finite operand universe bounds the monotone analysis. Callers must use a fresh solution after mutation. Stable sorting of specialization arguments remains a Mid responsibility.
+
+## Step 4. Split definitions, edits and construction without changing class identity
+
+The new SSA policies and liveness solver are in the standard library. Commit `68d35d7` moves the shared liveness clients. The remaining part of this change makes the toolkit's own IR boundaries visible.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Split the 1,544-line ir.ts into IR and operation definitions, attribute predicates and registries, values, functions and modules, builders and cursor creation. Kept every public export in src/index.ts. Rewired internal import sites to the owner of each definition.
+
+### Why
+
+Value mutations use a builder and builders recognize values by instanceof. A separate cursor factory uses the IR's prepared prototype and can be called from value or function code without a runtime dependency on Builder.
+
+### What worked
+
+[Initial checks](../sources/std-ir1.txt) passed. [The expanded gate](../sources/std-ir-all.txt) passed 49 items with 72 toolkit and 90 Mid tests per mode, JS sessions, C and JS measurements, distribution tests, QuickJS and eight type checks.
+
+### What didn't work
+
+No split check failed. The earlier architecture experiment disqualified a larger generic lowering dispatcher for the JS-specific failure-continuation cases.
+
+### What I learned
+
+The public API already exports the class objects. Direct internal imports keep a single prototype chain and avoid introducing a compatibility export file.
+
+### What was tricky to build
+
+Use-list bookkeeping, erase, replacement and history stay together in value.ts. Function revision, owner and stale-analysis checks stay in function.ts. The runtime imports form a directed graph even though type-only references go both ways.
+
+### What warrants a second pair of eyes
+
+Review cursor creation under checks, clone side tables, block parameter removal and the emitted declaration imports.
+
+### What should be done in the future
+
+Run the shared integration gate before landing. Use the program artifact in CTK-MID-001 for the next boundary.
+
+### Code review instructions
+
+Compare public exports with the pre-split index. Review existing lowering evidence in CTK-ARCH-001 design-doc/02 and the real checkedArithmetic continuations before considering more toolkit policy.
+
+### Technical details
+
+Files after extraction contain 253, 35, 426, 665, 116 and 61 lines for ir.ts, attributes.ts, value.ts, function.ts, builder.ts and cursor.ts. The change preserves existing tk.lower and Module.clone behavior.

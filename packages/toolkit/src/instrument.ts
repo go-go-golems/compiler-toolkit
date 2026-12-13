@@ -7,7 +7,7 @@
 
 import { TkError, describe, print } from './diag.ts';
 import { withBy } from './context.ts';
-import { Fn, Module } from './ir.ts';
+import { Fn, Module } from './function.ts';
 import type { Applicable } from './types.ts';
 
 /**

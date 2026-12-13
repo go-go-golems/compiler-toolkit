@@ -2,10 +2,10 @@
 // effect flags, verifySSA the block structure. Each is an ordinary tk.pass.
 
 import { TkError } from '../diag.ts';
-import { ATTR_TYPES } from '../ir.ts';
+import { ATTR_TYPES } from '../attributes.ts';
 import { Pass } from '../pass.ts';
 import { dominators } from './graph.ts';
-import type { Block } from '../ir.ts';
+import type { Block } from '../function.ts';
 
 /** evaluate pure ops whose arguments are all constants, with the ops' own eval lambdas */
 export const fold: Pass = new Pass('fold')

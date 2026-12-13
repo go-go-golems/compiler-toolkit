@@ -2,8 +2,11 @@
 // machine IRs (registers and assembly templates). Each is an ordinary tk.fragment: an IR takes what it needs with
 // .use(...). Each one's type says the ops it defines and the members it adds, so an IR that uses it gets them typed.
 
-import { Fragment, addUse, addUsesFrom, countEdge, removeUsesFrom } from './ir.ts';
-import type { Block, Builder, Value } from './ir.ts';
+import { Fragment } from './ir.ts';
+import { addUse, addUsesFrom, countEdge, removeUsesFrom } from './value.ts';
+import type { Block } from './function.ts';
+import type { Builder } from './builder.ts';
+import type { Value } from './value.ts';
 import { TkError } from './diag.ts';
 import { currentBy } from './context.ts';
 import type { AnyValue, Edge, Val } from './types.ts';

@@ -2,8 +2,9 @@
 // {t1} its branch targets, {name} an attribute). Every line keeps the value it came from, so a line can be traced.
 
 import { TkError, print } from '../diag.ts';
-import { traceOf, trace } from '../ir.ts';
-import type { Module, Value } from '../ir.ts';
+import { traceOf, trace } from '../value.ts';
+import type { Module } from '../function.ts';
+import type { Value } from '../value.ts';
 import type { Trace } from '../types.ts';
 
 /** a value of a machine IR (tk.frag.machine gives it .reg) */

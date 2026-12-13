@@ -126,7 +126,7 @@ The smallest change to the original backend would have emitted one machine funct
 
 ## Module identity before body emission
 
-`streamProgram` in `apps/js/src/whole.ts:2265` creates a runtime and an image. The image contains the JS objects, strings, builtin functions and shared function information needed at startup. A closure created during execution holds a reference to this information and its own lexical context. The record includes the JS name, formal parameter count, flags and a function-table index.
+`streamProgram` in `apps/js/src/whole.ts:2292` creates a runtime and an image. The image contains the JS objects, strings, builtin functions and shared function information needed at startup. A closure created during execution holds a reference to this information and its own lexical context. The record includes the JS name, formal parameter count, flags and a function-table index.
 
 The compiler reserves all user function indices before generating a single user body. Consider a call to `later` in a function `read`, where the declaration of `later` comes second. The compiler knows the uniform signature and how to create the closure. The assembler resolves the code label when it processes the complete output. Neither function's graph has to stay live to resolve the other one's name.
 
@@ -167,3 +167,126 @@ The focused test in `apps/js/test/stream-program.test.ts` calls a later-defined 
 The existing x64 selector converts legalized Mid values into machine operations. Register allocation assigns locations and introduces spill slots when necessary. The emitter resolves machine operands, chooses local labels and writes GNU assembler text. `startModule` in `packages/backend/src/x64/module.ts:188` owns the module-wide pools and labels. The original compiler collects text and statistics. `streamX64` in `packages/backend/src/compile.ts:138` hands completed bodies to a writer and releases per-function allocation data. Both use the same instruction emitter.
 
 A successful process exit alone is insufficient. The JS runtime's `RunMain` catches uncaught JS exceptions and can return normally after printing an error. A file can also contain thousands of valid instructions and still lack the module descriptor. The native entry writes the assembler comment `# ctk-js complete` only after finalization. The command-line driver checks the last line before calling the system toolchain. The diagnostic runner checks the same suffix with a positional read. A probe of the six bytes starting at byte two of AGENTS.md returned `AGENTS`. This permits the check without loading hundreds of megabytes of assembly into the runner.
+
+## Large initialization code inside a single body
+
+The first streaming compiler completed Acorn and React SSR. The two applications still exposed an important limitation of the experiment. They exercise hundreds of functions, but the difficulty of compiling a program also depends on how much work the compiler must perform for the largest single function. The Markdown-it compiler process wrote the outer wrapper, then spent over nine CPU minutes without finishing the next body. TypeScript emitted 11 functions. I stopped these two exploratory attempts after saving their partial assembly sizes. This was an observation about progress at function boundaries. It did not establish the cost of an individual compiler pass.
+
+I used the source parser independently to count syntax in the original bundles. `scripts/06-initializers.mjs` traverses child nodes, starting a new counter at each function. It records the largest number of direct function declarations in a single block, the largest object by number of properties, the largest count of array literals in any one function, and the largest single array by number of elements.
+
+| Original input | Declarations in a block | Properties in one object | Array literals in a function | Elements in one array |
+|---|---:|---:|---:|---:|
+| Acorn | 42 | 77 | 5 | 634 |
+| React SSR | 156 | 26 | 81 | 78 |
+| Markdown-it | 118 | 16 | 1,570 | 1,315 |
+| TypeScript | 4,289 | 2,244 | 422 | 1,538 |
+
+These counts suggest two distinct kinds of work. Markdown-it includes a character-entity table made of nested arrays. A single array expression in source can denote many mutable JS objects. TypeScript declares a large number of named functions and exports values through objects whose properties contain expressions. Moving an arbitrary expression into immutable data would be wrong. Its evaluation may call user code, allocate closures or throw.
+
+### Constant data with fresh object identity
+
+The original array lowering allocated a new result and emitted a store for each element. It recursively produced the same sequence for a nested array. For a table of pairs with `n` rows the simple form requires one outer allocation, `n` inner allocations, `2n` stores into inner arrays and `n` stores into the outer array. That gives `4n + 1` runtime calls before accounting for the values themselves. The source for a large uniform table determines a large instruction graph, although every row uses the same construction algorithm.
+
+The new TJS operation `array_recipe` represents the static data. The JS compiler identifies constant subarrays whose leaves are supported primitives or holes and stores their contents in the runtime image. A FixedArray is an internal, length-bearing sequence of tagged values. Entry zero encodes the elements kind. Each subsequent entry is a primitive, a special hole value or another FixedArray. The eligible source values cannot otherwise be FixedArrays. This gives the runtime a direct way to distinguish an inner table from a scalar.
+
+```text
+Image data for [[1,2], [3.5, ,4]]
+   outer       [packed tagged, pointer A, pointer B]
+   A           [packed small integers, 1, 2]
+   B           [holey doubles, 3.5, the hole, 4]
+
+At each evaluation
+   allocate result with recorded kind and length
+   for each element
+       skip the hole
+       recursively create a fresh child for a child table
+       store each present value in the new array
+   return result
+```
+
+`JSCloneArrayLiteral` in `apps/js/runtime/js.rtq:192` uses the existing allocator and literal-element stores. The image is shared. The result arrays are private to the evaluation. Mutating `a[0][0]` must leave a second evaluation `b[0][0]` unaffected. A missing index must continue to fail the `in` test even though reading it produces undefined. The test in `apps/js/test/stream-program.test.ts` checks these properties under forced collection. This technique changes the amount of generated code and preserves the required JavaScript allocations. It does not establish an improvement in execution time.
+
+The first eligibility rule required the entire table to be constant. It passed the focused test and missed the actual table. A traversal of the array boilerplate at source offset 90,716 counted 1,313 arrays, 2,563 primitive values, 61 objects and three computed entries. The object entries alone were sufficient to exclude the table. I stopped that build's test matrix to correct the selection rule.
+
+The revised rule represents mixed tables with placeholders. When the compiler finds a constant child array, it records the static children in the image. Ineligible rows initially hold undefined. The ordinary construction code fills the remaining object and mixed rows. The frontend's original bytecode still evaluates computed expressions in source order. Objects with mutable fields and BigInt elements do not enter the constant data representation. The revised regression test includes a nested object and a counter increment. It inspects the TJS for the new operation as well as comparing output. This matters because a test that checks results alone can pass when every input takes the previous path. The selection is in the no-inline-cache path shared by the generic build. The optimizing compiler can still use its existing specializations.
+
+### Partitioning declarations without changing their bindings
+
+Outlining means moving a region of code into a separate function and invoking that function where the original region executed. A function declaration has two distinct effects for this purpose. It establishes a binding in a scope, and it initializes that binding to a function object when execution enters the scope. Moving the whole declaration into a helper would put the name in the wrong scope.
+
+`apps/js/src/front/outline.ts` operates before ordinary scope analysis. The transform leaves variable declarations in the enclosing function. A lexical helper creates the original functions and assigns them to those bindings. The assignment is performed before ordinary statements, including calls that appear before the original declarations. Subsequent assignments must still change the binding observed by closures. An anonymous function on the right of an assignment receives its inferred name from the normal frontend. Creating a named function expression instead could give recursive code an extra immutable binding of its own.
+
+```js
+// Original body, simplified to two functions.
+function outer(x) {
+  const initial = read();
+  function value() { return x; }
+  function read() { return value(); }
+  value = () => x + 1;
+  return [initial, read()];
+}
+
+// Shape of the transformation, with one group for illustration.
+function outer(x) {
+  var value, read;
+  (() => {
+    value = function () { return x; };
+    read = function () { return value(); };
+  })();
+  const initial = read();
+  value = () => x + 1;
+  return [initial, read()];
+}
+```
+
+At `x = 2` both calls to outer must return `[2,3]`. The helper creates new references to variables in the original function, so the normal scope pass chooses context slots for them. The transform also groups runs of simple var initializers, flushing them before intervening control flow. A directive prologue precedes the inserted calls. Asynchronous and generator bodies are excluded because moving a suspension point into an ordinary function would change its meaning.
+
+For a plain object with many statically named data properties, the compiler can evaluate consecutive groups inside lexical helpers and spread their results into the final literal. Methods, accessors, computed properties and prototype setters take the existing path. They have additional requirements involving the identity of the object, property access or the timing of key evaluation.
+
+The first group sizes use measured controls. React had successfully compiled a block containing 156 declarations and Acorn had successfully compiled a 77-property object. Those observations provide experimental starting sizes. They do not establish optimal cutoffs or bound the work in a single property expression. Across these four inputs the pass introduced 312 helpers into TypeScript and zero into the other three. TypeScript's largest remaining direct declaration count was 127. Its largest remaining object contained 491 properties. The count remains higher than 77 because the pass preserves ineligible objects.
+
+The cost is additional closures, calls, temporary objects and captured variables. A later experiment could use the size of the lowered graph to choose partitions. It would need to account for the cost of making that measurement before the first graph has already grown too large.
+
+### Measuring which path the compiler selected
+
+`scripts/07-table.mjs` extracts the largest array expression from the same bundled source and surrounds it with a function. This isolates compilation of the expression. The test does not execute the extracted expression because several entries reference surrounding bindings. The diagnostic counts values and runtime calls after generic bytecode translation and TJS generation. The results are in `sources/07-table.json`.
+
+| TJS observation | Expanded, inline caches on | Image data, inline caches off |
+|---|---:|---:|
+| Values | 16,397 | 1,376 |
+| Calls allocating individual arrays | 1,456 | 64 |
+| Explicit literal element stores | 4,356 | 189 |
+| Clone calls | 0 | 4 |
+
+Both paths run without type speculation. The first enables inline caches and the second uses generic calls, which also changes object-property lowering. The counts show that the table reaches the new operation and that the resulting graph is materially smaller. They do not isolate the cost of every change or predict elapsed time. The clone still performs work at execution time.
+
+## Testing the installed compiler
+
+The native tool and its wrapper live under `apps/js/tools/native-compiler`. The original ticket directory is `ttmp/2026/12/13/CTK-JS-APPS-009--general-purpose-native-ctk-js-compiler-for-real-world-benchmarks`. Run commands from the worktree root. The bundle and executables remain in ignored work directories. The receipt records their identities.
+
+```sh
+S=ttmp/2026/12/13/CTK-JS-APPS-009--general-purpose-native-ctk-js-compiler-for-real-world-benchmarks/scripts
+batch bash "$S/01-build.sh"
+batch bash "$S/05-driver.sh"
+batch node --conditions=ctk-source "$S/02-programs.mjs"
+node --conditions=ctk-source "$S/04-receipt.mjs"
+```
+
+The first step needs the workspace dependencies. The application inputs need the pinned Octane and package caches used by `tools/bench-js/programs.ts`, the APPS-001 npm dependencies and the benchmark Node release. The package fixture directory contains its own lockfile. The test runner uses the original benchmark driver and check-size constants for every program in `JS_WORKLOADS`. It separately bundles the four applications using the same drivers as APPS-001. Each invocation of the native process receives one file through standard input. It cannot use the previous invocation's runtime state.
+
+To test a new script, set `S` as above, then invoke the installed compiler directly.
+
+```sh
+W="$PWD/$S/work"
+printf '%s\n' 'function add(a,b){return a+b} console.log(add(20,22))' > "$W/example.js"
+batch apps/js/tools/native-compiler/ctk-js "$W" "$W/example.js" "$W/example.so"
+"$W/ctkc-wasi" "$W/example.so" example
+```
+
+The script computes 42. The shell command leaves both the assembler text and the linked shared object in the work directory. With malformed source the observed diagnostics were `compilation failed: SyntaxError: Unexpected token (1:9)` and `Compiler did not finish writing assembly`. The driver test verified that the linker produced no target.
+
+### Why the reference runner matters
+
+The initial runner used `node input.js` from a directory inside an ES module package. Octane Crypto contains an assignment to `setupEngine` without a declaration. A strict ES module rejects the assignment. The reference failed before CTK ran. `tools/bench-js/js/node-run.cjs` uses `vm.compileFunction` and invokes the resulting function with an undefined receiver. This is the source convention used by CTK. Under that convention the benchmark executes successfully. The corrected runner uses Node v22.23.5 and compares output bytes after checking the process status.
+
+Replaying an old result requires verifying both the source hash and the actual compiler. The first set of streaming results included a Unicode test, nine registered workloads and two package programs that successfully ran. A separate control verified Crypto after the reference correction. No result from an older binary is counted in the final matrix. The helper `04-receipt.mjs` labels a record pending whenever its compiler digest differs.

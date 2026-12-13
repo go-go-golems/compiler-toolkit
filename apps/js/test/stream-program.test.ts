@@ -4,12 +4,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { streamX64 } from '@go-go-golems/ctk-backend';
 import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import { compileTree, parseProgram } from '../src/front/generate.ts';
 import { outlineInitializers } from '../src/front/outline.ts';
-import { streamProgram } from '../src/whole.ts';
+import { translate } from '../src/translate.ts';
+import { speculateWhole, streamProgram } from '../src/whole.ts';
 
 test('streaming x64 resolves forward calls, exception handlers and late image data', { skip: process.arch !== 'x64' }, () => {
   const src = `
@@ -20,9 +22,12 @@ test('streaming x64 resolves forward calls, exception handlers and late image da
     function later(o) {
       return [o][0].n;
     }
-    function table() { return [[1, 2], [3.5, , 4], [null, true, "text"]]; }
+    let calls = 0;
+    function table() { return [[1, 2], [3.5, , 4], [null, true, "text"], [7, { n: 4 }], ++calls]; }
     const a = table(), b = table();
     a[0][0] = 7;
+    a[3][1].n = 9;
+    console.log(b[3][1].n, a[4], b[4]);
     console.log(read({ n: 2 }), read(null), b[0][0], b[1][0], 1 in b[1], b[2].join("/"));
   `;
   compare(src, true);
@@ -57,6 +62,10 @@ function compare(src: string, stress: boolean) {
   try {
     const asm = join(dir, 'program.s'), so = join(dir, 'program.so');
     const host = buildWasiHost(dir);
+    if (stress) {
+      const { tjs } = speculateWhole(translate(program).module, { types: false, ics: false });
+      assert.ok((tjs.fn('table').values() as AnyValue[]).some(v => v.kind === 'array_recipe'));
+    }
     streamProgram(program, (m, ir) => streamX64(m, ir, text => writeFileSync(asm, text + '\n', { flag: 'a' })),
       (name, why) => assert.fail(name + ' ' + why), stress ? { interval: 1, verify: true } : undefined);
     execFileSync('cc', linkArgs(asm, so, dir));

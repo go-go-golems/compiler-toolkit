@@ -508,6 +508,7 @@ function staticElement(e: LiteralValue): boolean {
 function arrayRecipe(image: Image, elements: LiteralValue[]): number {
   const values = elements.map(e => {
     if (e.kind === 'hole') return root('the_hole');
+    if (e.kind === 'computed') return root('undefined');
     if (e.kind === 'array') return arrayRecipe(image, e.elements);
     if (e.kind !== 'value' || typeof e.value === 'bigint') throw new Error('invalid array recipe');
     const x = e.value;
@@ -703,8 +704,17 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       if (lv.kind === 'array') {
         // Avoid expanding constant tables into a graph of allocation and
         // store calls. The image holds only immutable recipes, never JS arrays.
-        if (!access.ics && lv.elements.some(e => e.kind === 'array') && lv.elements.every(staticElement))
-          return call('JSCloneArrayLiteral', b.array_recipe({ elements: lv.elements }));
+        if (!access.ics && lv.elements.some(e => e.kind === 'array' && staticElement(e))) {
+          // A dynamic row must not disqualify its constant neighbours. Leave
+          // placeholders in this tagged array and fill them by the normal path.
+          const elements: LiteralValue[] = lv.elements.map(e => staticElement(e) ? e : { kind: 'computed' });
+          const a = call('JSCloneArrayLiteral', b.array_recipe({ elements }));
+          lv.elements.forEach((e, i) => {
+            if (elements[i].kind === 'computed' && e.kind !== 'computed')
+              call('JSStoreLiteralElement', a, i32(i), literal(e, v));
+          });
+          return a;
+        }
         const kind = literalKind(lv.elements);
         const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(kind));
         if (packed.allocations.has(v)) return a;

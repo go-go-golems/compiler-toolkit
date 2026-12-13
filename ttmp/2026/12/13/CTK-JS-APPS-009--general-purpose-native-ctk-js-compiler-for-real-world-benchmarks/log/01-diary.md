@@ -466,3 +466,53 @@ Review front/outline.ts, whole.ts arrayRecipe, runtime/js.rtq JSCloneArrayLitera
 ### Technical details
 
 `node --conditions=ctk-source $S/06-initializers.mjs` found 312 new helper functions for TypeScript. Markdown-it, Acorn and React stayed at zero. The next build started with `batch bash $S/01-build.sh`.
+
+## Step 10 — Admit the constant rows of mixed array literals
+
+The all-constant rule in 97aff3d missed the selected package. I changed the granularity to eligible children and added a structural assertion.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Ran `batch bash $S/05-driver.sh`. Started `batch node --conditions=ctk-source $S/02-programs.mjs crypto markdown acorn-parse react-ssr unicode richards deltablue navier-stokes splay semver-many picomatch-many cookie-many mustache preact`. Inspected the array expression in Markdown-it with boilerplateOf. I stopped the runner and compiler via `kill -TERM 4113424 4115326` after confirming the initial rule excluded that input.
+
+### Why
+
+An all-static example proves the materialization algorithm but cannot show whether the real compiler selects it for the large table.
+
+### What worked
+
+Compiler 29c3ac7d linked and ran Crypto, matching Node 22. The malformed source produced `compilation failed: SyntaxError: Unexpected token (1:9)` and `Compiler did not finish writing assembly`, with no target linked. After correcting the rule `batch bash $S/03-test.sh apps/js/test/stream-program.test.ts` passed both cases.
+
+### What didn't work
+
+The 1,315-element array had 61 object nodes and three computed slots. The original rule required every item to be static. The terminated matrix returned 143. `batch node_modules/.bin/tsc -p apps/js/tsconfig.json` initially reported `apps/js/test/stream-program.test.ts(66,52): error TS2367: This comparison appears to be unintentional` for the new assertion. Fragment extensions are inspected through AnyValue, as in map-effects.test.ts. The same type-check then passed.
+
+### What I learned
+
+Array materialization and filling computed slots occur at separate stages. The presence of a nested array ensures a tagged outer representation, which permits placeholders.
+
+### What was tricky to build
+
+Replace only the static rows. Reuse literal lowering for the other rows and preserve the bytecode's original computed writes. Assert that the compiler actually selected array_recipe.
+
+### What warrants a second pair of eyes
+
+Check dynamic row identity and effects. The test observes two separate evaluations and a mutation to a nested object.
+
+### What should be done in the future
+
+Recompile and inspect real TJS with scripts/07-table.mjs before rerunning the full matrix.
+
+### Code review instructions
+
+Review arrayRecipe and literal in whole.ts together with the mixed table test. The README describes the native driver.
+
+### Technical details
+
+The successful Crypto control is preserved in 06-crypto-control.json. The complete new receipt will use a different digest.
+
+The final build for this step translated 4,377 functions and emitted 4,376 entries. `batch node --conditions=ctk-source $S/07-table.mjs > $T/sources/07-table.json` measured four clone calls and 1,376 TJS values with generic access versus 16,397 values for the inline-cache expansion. This comparison also changes property lowering. The call counts establish actual selection. Full execution is the independent correctness check.

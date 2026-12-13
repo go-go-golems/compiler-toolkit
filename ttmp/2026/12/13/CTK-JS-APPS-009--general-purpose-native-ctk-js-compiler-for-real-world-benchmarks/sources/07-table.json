@@ -1,0 +1,34 @@
+{
+  "offset": 90716,
+  "entries": 1315,
+  "kinds": {
+    "array": 1313,
+    "value": 2563,
+    "object": 61,
+    "computed": 3
+  },
+  "expanded": {
+    "ics": true,
+    "values": 16397,
+    "calls": {
+      "FunctionContext": 1,
+      "JSAllocateArrayLiteral": 1456,
+      "JSStoreLiteralElement": 4356,
+      "JSDefineOwnKeyed": 6
+    }
+  },
+  "data": {
+    "ics": false,
+    "values": 1376,
+    "calls": {
+      "FunctionContext": 1,
+      "JSCloneArrayLiteral": 4,
+      "JSAllocateArrayLiteral": 64,
+      "JSStoreLiteralElement": 189,
+      "JSAllocateObjectLiteral": 64,
+      "JSDefineOwn": 190,
+      "LoadGlobal": 6,
+      "JSDefineOwnKeyed": 6
+    }
+  }
+}

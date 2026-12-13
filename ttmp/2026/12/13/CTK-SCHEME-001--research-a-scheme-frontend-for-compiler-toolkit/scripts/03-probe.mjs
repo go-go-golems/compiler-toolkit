@@ -89,26 +89,20 @@ const calls = vectors.flatMap(n => [['left', n, 5, 2], ['answer', n]]);
 const oracle = source + calls.map(xs => `(write (${xs.join(' ')})) (newline)`).join('\n');
 const expected = run('guile', ['--no-auto-compile', '--r7rs', '-c', oracle]).split(/\s+/).map(Number);
 assert.equal(expected.length, calls.length);
-function check(strategy, engine, got, mustAgree = true) {
+function check(strategy, engine, got) {
   assert.equal(got.length, calls.length);
   const mismatches = got.flatMap((n, i) => n === expected[i] ? [] : [{ call: calls[i], scheme: expected[i], actual: n }]);
   console.log(JSON.stringify({ strategy, engine, checks: got.length, mismatches }));
-  if (mustAgree) assert.deepEqual(got, expected);
+  assert.deepEqual(got, expected);
 }
 console.log({ node: process.version, arch: process.arch, guile: run('guile', ['--version']).split('\n')[0], racket: run('racket', ['--version']) });
 console.log(JSON.stringify({ calls, expected }));
 const dir = mkdtempSync(join(tmpdir(), 'ctk-scheme-'));
 try {
   const host = buildHost(dir);
-  for (const strategy of ['blocks', 'native-tail', 'metadata-control']) {
+  for (const strategy of ['blocks', 'native-tail']) {
     const program = lower(strategy);
-    if (strategy === 'metadata-control') {
-      // Diagnostic only. These are markers for the backend's metadata scan.
-      // No binary is encoded from this shell, and no Scheme code depends on the markers.
-      for (const [j, code] of program.module.codes.entries())
-        code.body = program.ir.fns[j].values('tail.call').map(site => ({ op: 'return_call', x: site.attrs.func }));
-    }
-    if (!tk.checks() && strategy !== 'metadata-control') console.log(String(program.ir));
+    if (!tk.checks()) console.log(String(program.ir));
     const instance = instantiate(program);
     check(strategy, 'Mid', calls.map(([fn, ...xs]) => instance.invoke(fn, xs)[0]));
     const so = join(dir, strategy + '.so');
@@ -126,7 +120,7 @@ try {
     check(strategy, 'native', out.map(line => {
       assert.match(line, /^ok [0-9a-f]+$/);
       return Number(BigInt.asIntN(32, BigInt('0x' + line.slice(3))));
-    }), strategy !== 'native-tail');
+    }));
     if (strategy === 'blocks') {
       const bytes = wasmBinary(program);
       const wasm = new WebAssembly.Instance(new WebAssembly.Module(bytes));
@@ -135,3 +129,12 @@ try {
     }
   }
 } finally { rmSync(dir, { recursive: true, force: true }); }
+
+const control = new URL('./04-control.scm', import.meta.url);
+const observations = [
+  run('guile', ['--no-auto-compile', '--r7rs', '-s', control.pathname]),
+  run('racket', ['-f', control.pathname]),
+];
+console.log(JSON.stringify({ oracleOnly: '04-control.scm', guile: observations[0], racket: observations[1] }));
+for (const observation of observations)
+  assert.equal(observation, '(before after 0 before after 1 before after 2)\n42\n3');

@@ -7,3 +7,7 @@
 ## 2026-12-13
 
 Compiled the Scheme tail group, compared Guile and CTK, and isolated an x64 calling error with a metadata control. Scope commit f696092.
+
+## 2026-12-13
+
+Strict retest against CTK-MID-001 94542b6 agreed with Guile in both modes. Captured Guile and Racket behavior for continuation reentry and hygiene.

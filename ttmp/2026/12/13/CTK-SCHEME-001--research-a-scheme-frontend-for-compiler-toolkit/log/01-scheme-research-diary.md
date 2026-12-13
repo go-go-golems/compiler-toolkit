@@ -129,3 +129,58 @@ Compare `sources/first-sample.txt` and `sources/metadata-sample.txt`. Read the l
 ### Technical details
 
 The probe measures outcomes, Mid graph sizes, wrapper labels, assembly text bytes and Wasm bytes. These do not measure elapsed compiler or program performance. It does not prove an unbounded execution property by testing a finite input.
+
+## Step 3. Retest the repaired native backend and pin the control observations
+
+Commit `1463e2a` preserves the diagnostic experiment. The coordinator changed native entry discovery in [CTK-MID-001, step 4](../../CTK-MID-001--mid-program-construction-and-execution/log/01-design-diary.md#step-4-discover-native-tail-entries-from-selected-mid-instructions), committed as `94542b6`. I tested those changes from the shared worktree and made every output comparison mandatory.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> create a ticket and store scripts and experiments and design / analysis docs in the tickets. commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+The evidence now needs to distinguish a genuine repair from the earlier diagnostic markers. The independent Scheme tests define some observable requirements beyond the implementation under study.
+
+### What I did
+
+Removed the metadata branch and the optional comparison flag. Added `scripts/04-control.scm` with a continuation captured within `dynamic-wind`, resumed twice from outside, a hygienic binding test and a multiple-value producer and consumer. Compared the output of Guile and Racket against a handwritten expectation. Verified both gate submissions in the worker logs.
+
+### Why
+
+This fixture observes independent concerns. A continuation must preserve the pending return while allowing mutations to remain visible. The macro must distinguish the lexical origin of `+` and two different bindings of `tmp`. Ordered delivery of two values matters for subtraction.
+
+### What worked
+
+- `npm run -s gate -- test --here --base a4ece2a --suites scheme/tail` passed on tree `6700bad690798e42`. See `sources/after.txt` and `sources/after-sample.txt`.
+- `npm run -s gate -- checkpoint --here --base a4ece2a --suites scheme/tail` passed on tree `0f62333b2d13c1ee`. See `sources/checkpoint.txt` and `sources/checkpoint-sample.txt`.
+- Both requests ran only `scheme/tail`. All five comparisons had zero mismatches across 16 calls in each checks mode. The separate-function native output now has two tail bodies and 4,979 bytes of assembly text without any Wasm markers. Both language references printed `(before after 0 before after 1 before after 2)`, `42` and `3`.
+- `npm run -s gate -- unlink 71-scheme.local.ts` reported `removed .gate.d/71-scheme.local.ts`.
+
+### What didn't work
+
+No semantic mismatch remained in these trials. During evidence collection the command `ls -t /home/manuel/.cache/ctk-gate/gated/jobs/*/log | head -5 | xargs grep -l '^#gate scheme/tail'` printed `ls: write error: Broken pipe` when `head` stopped. I used `sed -n '1,7p'` in the next lookup. The previous diary had a trailing blank line reported by `git diff --check` and trimmed before commit.
+
+### What I learned
+
+Selected Mid operations carry sufficient call-site information for native entry planning. A metadata-only representation is a poor authority for instructions produced by a frontend. The strict comparison supplies the original counterexample as a regression case. The language fixtures are independent observations and establish no CTK support for first-class continuations.
+
+### What was tricky to build
+
+The fixed implementation was still uncommitted during the requests. I kept the submitted tree hashes so the later backend commit and the individual gated snapshots can be distinguished. Only the numbered Scheme link was removed.
+
+### What warrants a second pair of eyes
+
+The closure and heap design needs a collection test with live values spanning a call. Racket's `-f` mode evaluates the shared constructs in its own language. Guile in R7RS mode is the Scheme reference. Agreement on these terms cannot establish conformance.
+
+### What should be done in the future
+
+Use this control fixture when proposed Scheme expansion, procedure application and resumption become executable. Until then the illustrated representation is a design.
+
+### Code review instructions
+
+Review `scripts/03-probe.mjs` against `1463e2a`. Confirm that `check` always asserts equality and that no code rewrites the module body. Cross-check `packages/backend/src/common/entries.ts` against its x64 call sites.
+
+### Technical details
+
+The measurements apply to fresh Mid, local x64 and the block-only Wasm comparison in Node. No AArch64 run, timing run, broad gate or Scheme collector integration took place here.

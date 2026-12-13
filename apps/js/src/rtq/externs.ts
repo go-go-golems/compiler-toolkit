@@ -28,7 +28,7 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   // literals by in-object count, the array prototype
   'ClassConstructorMap', 'ClassMethodMap', 'ClassBuilderFunction', 'ClassAddFunction', 'ClassFinishFunction', 'ClassConstructFunction', 'ClassInitFunction', 'ClassSelfFunction', 'ClassRefFunction',
   'ObjectFunctionMap', 'FunctionMap', 'ArrayMaps', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
-  'ArrayBufferMap', 'DataViewMap', 'Uint8ArrayMap', 'Uint16ArrayMap', 'Uint32ArrayMap',
+  'ArrayBufferMap', 'DataViewMap', 'Uint8ArrayMap', 'Uint16ArrayMap', 'Uint32ArrayMap', 'Int32ArrayMap',
   'MappingIteratorMap', 'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap', 'HasOwnPropertyMap',
   // CTK-JS-011's: symbols, iteration, Map and Set, JSON
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',

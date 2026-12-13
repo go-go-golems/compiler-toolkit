@@ -41,7 +41,7 @@ export interface BuiltinObject {
 
 // Internal function constants, only reachable through the class_builder operation.
 const CLASS_BUILTINS = ['ClassBuilder', 'ClassAdd', 'ClassFinish', 'ClassConstruct', 'ClassInit', 'ClassSelf', 'ClassRef'];
-const BUFFER_TYPES = ['ArrayBuffer', 'DataView', 'Uint8Array', 'Uint16Array', 'Uint32Array'];
+const BUFFER_TYPES = ['ArrayBuffer', 'DataView', 'Uint8Array', 'Uint16Array', 'Uint32Array', 'Int32Array'];
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;
 // a key `@@<name>` is the well-known symbol (image.ts), and a function under it is named `[Symbol.<name>]`
@@ -358,9 +358,10 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
     } else {
       props.push(getter('buffer', 'ViewBuffer'), getter('byteLength', 'ViewLength'), getter('byteOffset', 'ViewOffset'));
       if (name === 'DataView') {
-        props.push(method('getUint32', 'ViewGet32', 1), method('setUint32', 'ViewSet32', 2));
+        props.push(method('getUint32', 'ViewGet32', 1), method('setUint32', 'ViewSet32', 2),
+          method('getInt32', 'ViewGetSigned32', 1), method('setInt32', 'ViewSet32', 2));
       } else {
-        const width = constant('BYTES_PER_ELEMENT', { number: Number(name.slice(4, -5)) / 8 });
+        const width = constant('BYTES_PER_ELEMENT', { number: Number(name.match(/\d+/)![0]) / 8 });
         statics.push(width, method('from', name + 'From', 1));
         props.push(width, getter('length', 'TypedLength'), method('set', 'TypedSet', 1), method('fill', 'TypedFill', 1),
           method('subarray', 'TypedSubarray', 2), method('slice', 'TypedSlice', 2),
@@ -697,7 +698,7 @@ function installObjectModelMaps(image: Image): void {
   // iterators
   image.name('RegExpMap', image.map('JSRegExp', image.object('RegExpPrototype'), E, { inObject: 1, descriptors: [{ key: 'lastIndex', attrs: ATTR.dontEnum | ATTR.dontDelete, field: 0 }] }));
   for (const name of BUFFER_TYPES) {
-    const type = name === 'ArrayBuffer' ? 'JSArrayBuffer' : name === 'DataView' ? 'JSBufferView' : 'JSTypedArray';
+    const type = name === 'ArrayBuffer' ? 'JSArrayBuffer' : name === 'DataView' ? 'JSBufferView' : name === 'Int32Array' ? 'JSInt32Array' : 'JSTypedArray';
     image.name(name + 'Map', image.map(type, image.object(name + 'Prototype'), E, {}));
   }
   image.name('DateMap', image.map('JSDate', image.object('DatePrototype'), E, {}));

@@ -5,6 +5,7 @@ extern macro DataViewMap(): Map;
 extern macro Uint8ArrayMap(): Map;
 extern macro Uint16ArrayMap(): Map;
 extern macro Uint32ArrayMap(): Map;
+extern macro Int32ArrayMap(): Map;
 
 builtin NewBuffer(n: int32): JSArrayBuffer {
   // As for fast elements, keep every offset, size and tagged length in range.
@@ -127,6 +128,11 @@ transitioning builtin ViewGet32(closure: Object, receiver: Object, newTarget: Ob
   const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)));
   return Float64ToNumber(ChangeUint32ToFloat64(ViewWord(LoadInt32LE(a.buffer.data, at), GetArgument(argc, argv, 1))));
 }
+transitioning builtin ViewGetSigned32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)));
+  return ChangeInt32ToNumber(ViewWord(LoadInt32LE(a.buffer.data, at), GetArgument(argc, argv, 1)));
+}
 transitioning builtin ViewSet32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const a: JSBufferView = RequireView(receiver);
   const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
@@ -142,7 +148,11 @@ builtin TypedElement(a: JSTypedArray, i: int32): Object {
   const data: ByteArray = a.buffer.data;
   const at: int32 = a.offset + i * a.width;
   if (a.width == 4) {
-    return Float64ToNumber(ChangeUint32ToFloat64(LoadInt32LE(data, at)));
+    const x: int32 = LoadInt32LE(data, at);
+    if (Is<JSInt32Array>(a)) {
+      return ChangeInt32ToNumber(x);
+    }
+    return Float64ToNumber(ChangeUint32ToFloat64(x));
   }
   if (a.width == 2) {
     return SmiTag(data.bytes[at] | (data.bytes[at + 1] << 8));
@@ -163,7 +173,11 @@ builtin StoreTypedElement(a: JSTypedArray, i: int32, x: int32): void {
     }
   }
 }
-macro TypedMap(w: int32): Map {
+macro TypedMap(a: JSTypedArray): Map {
+  if (Is<JSInt32Array>(a)) {
+    return Int32ArrayMap();
+  }
+  const w: int32 = a.width;
   if (w == 4) {
     return Uint32ArrayMap();
   }
@@ -172,11 +186,11 @@ macro TypedMap(w: int32): Map {
   }
   return Uint8ArrayMap();
 }
-builtin NewTyped(n: int32, w: int32): JSTypedArray {
+builtin NewTyped(n: int32, w: int32, m: Map): JSTypedArray {
   if (n < 0 || n > MaxFastElements() / w) deferred {
     ThrowRangeError("Invalid typed array length");
   }
-  return UnsafeCast<JSTypedArray>(NewView(TypedMap(w), NewBuffer(n * w), 0, n, w));
+  return UnsafeCast<JSTypedArray>(NewView(m, NewBuffer(n * w), 0, n, w));
 }
 transitioning builtin CopyTyped(a: JSTypedArray, pos: int32, source: JSReceiver, start: int32, n: int32): void {
   let i: int32 = 0;
@@ -185,39 +199,47 @@ transitioning builtin CopyTyped(a: JSTypedArray, pos: int32, source: JSReceiver,
     i = i + 1;
   }
 }
-transitioning builtin MakeTyped(w: int32, source: Object, offset: Object, count: Object): JSBufferView {
+transitioning builtin MakeTyped(m: Map, w: int32, source: Object, offset: Object, count: Object): JSBufferView {
   if (Is<JSArrayBuffer>(source)) {
-    return ViewOfBuffer(TypedMap(w), UnsafeCast<JSArrayBuffer>(source), offset, count, w);
+    return ViewOfBuffer(m, UnsafeCast<JSArrayBuffer>(source), offset, count, w);
   }
   if (Is<JSReceiver>(source)) {
     const o: JSReceiver = UnsafeCast<JSReceiver>(source);
     const n: int32 = LengthOfArrayLike(o);
-    const a: JSTypedArray = NewTyped(n, w);
+    const a: JSTypedArray = NewTyped(n, w, m);
     CopyTyped(a, 0, o, 0, n);
     return a;
   }
-  return NewTyped(ToIntegerClamped(source), w);
+  return NewTyped(ToIntegerClamped(source), w, m);
 }
 transitioning builtin Uint8ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   RequireNew(newTarget);
-  return MakeTyped(1, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+  return MakeTyped(Uint8ArrayMap(), 1, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
 }
 transitioning builtin Uint8ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeTyped(1, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+  return MakeTyped(Uint8ArrayMap(), 1, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
 }
 transitioning builtin Uint16ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   RequireNew(newTarget);
-  return MakeTyped(2, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+  return MakeTyped(Uint16ArrayMap(), 2, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
 }
 transitioning builtin Uint16ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeTyped(2, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+  return MakeTyped(Uint16ArrayMap(), 2, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
 }
 transitioning builtin Uint32ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   RequireNew(newTarget);
-  return MakeTyped(4, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+  return MakeTyped(Uint32ArrayMap(), 4, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
 }
 transitioning builtin Uint32ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeTyped(4, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+  return MakeTyped(Uint32ArrayMap(), 4, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+}
+
+transitioning builtin Int32ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return MakeTyped(Int32ArrayMap(), 4, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+}
+transitioning builtin Int32ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeTyped(Int32ArrayMap(), 4, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
 }
 
 transitioning builtin TypedSet(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
@@ -230,7 +252,7 @@ transitioning builtin TypedSet(closure: Object, receiver: Object, newTarget: Obj
   }
   // Snapshot before any write when views might overlap.
   if (Is<JSTypedArray>(o) && UnsafeCast<JSTypedArray>(o).buffer == a.buffer) {
-    const tmp: JSTypedArray = NewTyped(n, a.width);
+    const tmp: JSTypedArray = NewTyped(n, a.width, TypedMap(a));
     CopyTyped(tmp, 0, o, 0, n);
     CopyTyped(a, pos, tmp, 0, n);
   } else {
@@ -259,11 +281,11 @@ transitioning builtin TypedRange(a: JSTypedArray, start: Object, stop: Object, c
   const i: int32 = RelativeIndex(ToIntegerClamped(start), TypedCount(a));
   const n: int32 = Clamp(TypedEnd(a, stop) - i, 0, TypedCount(a));
   if (copy) {
-    const out: JSTypedArray = NewTyped(n, a.width);
+    const out: JSTypedArray = NewTyped(n, a.width, TypedMap(a));
     CopyTyped(out, 0, a, i, n);
     return out;
   }
-  return NewView(TypedMap(a.width), a.buffer, a.offset + i * a.width, n, a.width);
+  return NewView(TypedMap(a), a.buffer, a.offset + i * a.width, n, a.width);
 }
 transitioning builtin TypedSlice(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return TypedRange(RequireTyped(receiver), GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), true);

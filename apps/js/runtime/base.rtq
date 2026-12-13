@@ -77,6 +77,8 @@ class JSBoundFunction extends JSObject { target: Object; boundThis: Object; boun
 class JSArrayBuffer extends JSObject { data: ByteArray; }
 class JSBufferView extends JSObject { buffer: JSArrayBuffer; offset: int32; byteLength: int32; }
 class JSTypedArray extends JSBufferView { width: int32; }
+// A signed view stays signed when a named property changes its map.
+class JSInt32Array extends JSTypedArray {}
 // a Date: its time value (a Number)
 class JSDate extends JSObject { value: Object; }
 // a regular expression: data a RegExpData (CTK-JS-006; undefined until it compiles the pattern), flags V8's bits (g 1,

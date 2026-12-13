@@ -79,3 +79,51 @@ Read the interpretation rules in design document 01, then compare the proposed i
 ### Technical details
 
 Commands in later entries use `T` for this ticket from the repository root, `S=$T/scripts` and `W=$S/work`. Large artifacts stay outside Git.
+
+## Step 2 — Establish the Node references
+
+Pinned five packages in an isolated install including both Preact packages. The JavaScript compiler bundle transpiles a typed function and lowers nullish coalescing for ES2018. The three renderers produce inspectable strings with escaped text.
+
+### Prompt Context
+
+See Step 1. **Commit (design)** `35c98bf`.
+
+### What I did
+
+Ran `batch npm install --prefix "$S" --ignore-scripts --no-audit --no-fund --cache "$S/work/npm-cache"`. Added the drivers, `00-run.sh` and `01-capture.mjs`. Used the pinned Node capture driver and esbuild from the workspace. The script verifies output markers, package location and full reference identity on replay.
+
+### Why
+
+The existing ladder's permanent manifest would add work to every gate. The ticket uses its APIs but owns the four experimental programs and one package lock. The TypeScript driver selects the in-memory compiler by making `process` undefined at bundle time. Its system adapter at typescript.js:3768–3769 otherwise looks for Node filesystem services.
+
+### What worked
+
+A small package probe printed `<h1>one</h1>`, `<b>one</b>`, `one` and `5.9.3 let x = 1;`. The ESM probe produced a bold paragraph, a paragraph from Preact and a Mustache partial. The esbuild probe folded `typeof process` to `"undefined"`. With the correction below, `batch bash "$S/00-run.sh" 01-capture.mjs` captured four meaningful results. Bundle byte sizes were 16,477 for Mustache, 26,684 for Preact, 253,361 for Markdown-it and 10,364,987 for TypeScript.
+
+### What didn't work
+
+The first `batch bash "$S/00-run.sh" 01-capture.mjs` failed at `01-capture.mjs:30:36` with `AssertionError [ERR_ASSERTION]`. Preact printed `<span>Pen &lt;blue></span>` where I had assumed both brackets would be encoded. Updated the marker to match its actual output. The original Mustache template also put the two records together because standalone tags consumed the newline. Added a literal period after the partial and moved the initial receipt to `work/mustache.initial.json` before the final reference capture.
+
+### What I learned
+
+HTML serializers can differ even on this small input. Each driver must compare with its own reference. TypeScript's current workspace executable would not have exercised this workload.
+
+### What was tricky to build
+
+The reference must preserve the exact bytes used by the importer. The V8 listing uses Latin-1 as in `capture.ts`. The bundle uses UTF-8.
+
+### What warrants a second pair of eyes
+
+Check the emitted compiler output contains the nullish-coalescing rewrite and the empty diagnostic list. Transpilation alone is not a type check.
+
+### What should be done in the future
+
+Use these four fixed outputs for both CTK routes.
+
+### Code review instructions
+
+Inspect `scripts/drivers` and `sources/*.node.json`. The full TypeScript listing is about 25 MiB and stays ignored along with all bundles and downloaded packages.
+
+### Technical details
+
+The root package metadata was not changed. `00-run.sh` uses the JS benchmark compiler's stack and heap settings. Node reference and CTK execution share the same bundle.

@@ -329,7 +329,7 @@ export function lowerGlobalLoad(rt: Rt, c: IcContext, at: number, miss: () => V)
 }
 
 /** V8's hole NaN (runtime/elements.rtq HoleNanBits), and the canonical NaN a double element holds instead of any other */
-const HOLE_NAN = 0xfff7fffffff7ffffn;
+const holeNaNBits = () => BigInt.asIntN(64, 0xfff7fffffff7ffffn);
 const CANONICAL_NAN = NaN;
 
 /** o's fast elements and the index k (an int32 when `int32`, else tagged) when o is a JSObject with fast elements and k
@@ -392,7 +392,7 @@ export function lowerKeyedLoad(rt: Rt, o: V, key: V, int32: boolean, miss: () =>
   }
   rt.bind(doubleKinds);
   const bits = rt.load(doubleElement(rt, el, i), 'i64');
-  rt.branchOut(b['i64.eq'](bits, b['i64.const'](BigInt.asIntN(64, HOLE_NAN))), missed);
+  rt.branchOut(b['i64.eq'](bits, b['i64.const'](holeNaNBits())), missed);
   const d = b['f64.reinterpret_i64'](bits);
   if (doneF64) rt.goto(doneF64, d);
   else rt.goto(done, rt.float64ToNumber(d));
@@ -450,7 +450,7 @@ export function lowerKeyedStore(rt: Rt, o: V, key: V, value: StoredValue, int32:
   if (inline) rt.bind(doubles);
   if (inline) {
     const at = doubleElement(rt, el, i);
-    rt.branchOut(b['i64.eq'](rt.load(at, 'i64'), b['i64.const'](BigInt.asIntN(64, HOLE_NAN))), missed);
+    rt.branchOut(b['i64.eq'](rt.load(at, 'i64'), b['i64.const'](holeNaNBits())), missed);
     let d: V;
     if (f64 !== null) {
       const nan = rt.label('nan');

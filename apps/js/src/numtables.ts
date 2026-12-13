@@ -15,16 +15,16 @@
 
 import { registerImageObject } from './image.ts';
 
-const MASK64 = (1n << 64n) - 1n;
 const bitLength = (x: bigint): number => x.toString(2).length;
 
 /** 128-bit values as bytes: per value its low 64 bits, then its high 64 bits, little-endian */
 function u128s(values: bigint[]): Uint8Array {
+  const mask = 0xffffffffffffffffn;
   const out = new Uint8Array(values.length * 16);
   const dv = new DataView(out.buffer);
   values.forEach((v, i) => {
-    dv.setBigUint64(16 * i, v & MASK64, true);
-    dv.setBigUint64(16 * i + 8, (v >> 64n) & MASK64, true);
+    dv.setBigUint64(16 * i, v & mask, true);
+    dv.setBigUint64(16 * i + 8, (v >> 64n) & mask, true);
   });
   return out;
 }

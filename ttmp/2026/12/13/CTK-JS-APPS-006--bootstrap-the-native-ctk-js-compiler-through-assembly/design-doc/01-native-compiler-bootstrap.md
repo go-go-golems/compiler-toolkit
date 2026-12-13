@@ -8,15 +8,38 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/lower.ts
+      Note: Integer TJS to Mid
+    - Path: repo://apps/js/src/translate.ts
+      Note: Ign register SSA and handler boundaries
+    - Path: repo://apps/js/src/whole.ts
+      Note: Whole-program typed operations and runtime image
+    - Path: repo://packages/backend/src/x64/module.ts
+      Note: Module descriptors and emission
+    - Path: repo://ttmp/2026/12/13/CTK-JS-APPS-006--bootstrap-the-native-ctk-js-compiler-through-assembly/scripts/01-bootstrap.mjs
+      Note: Native stage driver
 ExternalSources: []
-Summary: ""
+Summary: "Native Ign and whole-program TJS, integer Mid and x86-64 assembly, and the boundary at runtime image generation."
 LastUpdated: 2026-12-13T00:28:40.778711915-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
 # Native compiler bootstrap
+
+## Result
+
+A native CTK compiler emitted working x86-64 assembly for the integer function `twice`. Calling the export with 21 returned 42. The full JavaScript program including `console.log` reached typed JavaScript IR in a native compiler. Its runtime image and the rest of that compilation still require Node. This is a closed-input bootstrap. The executable contains the source and the compiler functions observed during a training run.
+
+| Native compiler output | Input coverage | Bodies compiled | Node builder peak RSS | Native compiler peak RSS | Evidence |
+|---|---|---:|---:|---:|---|
+| Ign | main and twice | 443 | 2,499,652 KiB | 10,496 KiB | `sources/ign.json` at `b06b2e8` |
+| Whole-program TJS | main and twice | 651 | 4,817,464 KiB | 17,536 KiB | `sources/tjs.json` |
+| Integer Mid | twice | 648 | 4,578,580 KiB | 13,952 KiB | `sources/mid.json` at `f1919e8` |
+| x86-64 assembly | twice | 930 | 6,880,040 KiB | 22,784 KiB | `sources/asm.json` at `b749537` |
+
+Each row is a separate executable built at a development checkpoint. These measurements include the process and runtime. They are neither incremental stage costs nor a comparison of the same workload under two engines. The Node process uses `process.resourceUsage().maxRSS` and measures bundling, training and compiling the compiler. The child uses `/usr/bin/time -f %M` around the WASI host running that compiler on a tiny source string. Linking and invoking the generated function occur afterwards. There is no measurement here of native CTK building TypeScript or compiling itself end to end.
 
 ## Input and question
 
@@ -43,7 +66,7 @@ After these changes the bundle generates 1,505 functions and enters 443. The exi
 
 Run `batch bash "$S/00-run.sh" 02-assembly.mjs`. Node reads the real 34 runtime source files in the order defined by `apps/js/src/rtq/sources.ts`. An esbuild loader packages their text as a module. This keeps filesystem access outside the compiler. The runtime parser, checker and lowering still run inside the bundle. `apps/js/src/feedback.ts` shares slot definitions with the recorder and provides profile lookup without importing Node proxy detection. Making Node imports external would still require a module loader at runtime.
 
-This is a host control. Node runs the 2,260,522-byte compiler bundle, which produces x86-64 assembly. The usual `linkArgs` and WASI host run the linked output. It prints `42`, as does Node on the original source. The compiler bundle itself has 5,090 bytecode functions. The source frontend refuses one unused constructor, translation skips none, and three functions in the unfiltered set fail untyped lowering. See `sources/assembly.json`.
+This is a host control. In the initial run at `d6d5193`, Node ran the 2,260,522-byte compiler bundle, which produces x86-64 assembly. The usual `linkArgs` and WASI host run the linked output. It prints `42`, as does Node on the original source. The compiler bundle itself has 5,090 bytecode functions. The source frontend refuses one unused constructor, translation skips none, and three functions in the unfiltered set fail untyped lowering. See `sources/assembly.json` for that snapshot. The current command reports each phase separately in `sources/whole.json`.
 
 The constructor and DataView counts in that file come from instrumenting the bundled JavaScript on Node. They cover the whole run, including backend work. They count explicit calls, excluding operators on BigInts. In particular there are 73,175 BigInt calls, 15,878 signed 64-bit writes and 7,708 Int32Array constructions. A plain Number substitution would silently corrupt values. `apps/js/src/numtables.ts` computes powers and reciprocals wider than 64 bits, `image.ts` stores tagged words, and `packages/mid/src/numeric.ts` preserves double bit patterns. These are separate uses. The next experiment will distinguish importing a module from executing its numeric operations by exercising the existing integer function compiler.
 
@@ -82,3 +105,52 @@ The backend changes are small but affect shared code.
 - The descriptor already writes numbers and BigInts to assembler words. Keep numeric limits and indices in their original representation and emit the all-ones sentinel as −1. Actual 64-bit values still use the BigInt path.
 - The allocator's Fifo is private. Every consumer asks for the first live item or looks up an insertion stamp. Removing its unused generator avoids a computed class member without adding generator execution to the runtime.
 - The module descriptor uses TextEncoder for names. The JS implementation wraps the existing Utf8Encode result in an unsigned byte view. No separate Unicode encoder is needed.
+
+## What happens between Ign and Mid
+
+Ign represents JavaScript operations explicitly. In the test, `twice` contains an `add` whose two operands are the very same parameter. A general JavaScript addition can add numbers or concatenate strings. Choosing a CPU add immediately would be incorrect. The compiler needs an account of the possible operand values and what to do if its assumptions fail.
+
+Typed JavaScript IR (TJS) makes that choice visible. It records how each value is stored, the operations that consume it, and any needed conversions or checks. Two existing policies reach different answers here.
+
+- `speculateWhole` in `apps/js/src/whole.ts:136` analyzes the whole script. `batch bash "$S/00-run.sh" 01-bootstrap.mjs tjs` ran this path natively. The call has a known target and the argument 21 is a signed 32-bit integer. In `twice`, `int32_to_float64` and `float64_add` permit a sum outside that range. Back in main, `call_direct` returns a double, `float64_to_tagged` produces a JavaScript value and `call_js` passes it to the console method. The collected operation records in `sources/tjs.json` match Node's. The comparison covers operations, attributes and value references. It does not execute the TJS.
+- `lowerIntegers` in `apps/js/src/lower.ts:132` uses a narrower contract. Its integer result must fit, and an overflow goes to a trap. This policy supports compiling and calling twice separately. Applying this contract to arbitrary JS functions would lose observable behavior.
+
+Mid is the shared lower-level representation. It contains operations on explicitly sized integers, floating-point values, memory and control flow. The integer policy can produce a small module with one export. The whole-program policy must additionally implement objects, calls, exceptions, global lookup and collection. It generates a runtime image and code for the runtime itself, even for this small example. A tagged value can hold an immediate or identify an object in that image. The collector must know which live values can contain references whenever allocation can move the objects.
+
+## The remaining whole-program work
+
+`batch bash "$S/00-run.sh" 02-assembly.mjs` measures the current compiler under Node, emits assembly for the full script, links it and checks stdout against Node. The result was `42` followed by a newline. The first explicit BigInt call occurs in the rtq checker during `compileWhole`. The recorded stack is in `sources/whole.json`. The program and its 34 embedded runtime files produced a 2,190,888-byte bundle with 4,870 generated functions. The static scan still finds one refused constructor and one resumable evaluator. Neither count is an executed rejection.
+
+```text
+compileWhole                         apps/js/src/whole.ts
+  new Image                          apps/js/src/image.ts:112
+    fixedObjects                     apps/js/src/rtq/heap.ts:200
+      classLayout / runtimeClass     apps/js/src/rtq/classes.ts
+        checkedRuntime -> check
+          new Checker                apps/js/src/rtq/check.ts:155–164
+            integer ranges           first BigInt conversion
+```
+
+The marker boundaries in the script separate frontend and translation, whole-program compilation, and code generation. Only calls to the watched constructors, explicit conversions and DataView methods are counted. Operators, static methods and the cost of each operation are outside the census.
+
+| Operation | Startup and frontend | Whole-program compile | Backend |
+|---|---:|---:|---:|
+| BigInt | 0 | 46,534 | 26,696 |
+| Int32Array | 0 | 8 | 7,772 |
+| DataView.setBigInt64 | 0 | 16,571 | 0 |
+| DataView.setBigUint64 | 0 | 2,736 | 0 |
+| DataView.setFloat64 | 0 | 1,030 | 52 |
+| DataView.getBigUint64 | 0 | 1,008 | 52 |
+
+Moving initializers into their actual users let both functions reach TJS. It cannot eliminate the need for exact integers once those users execute. The simplest next step is to address actual wide values at this boundary.
+
+1. Implement exact BigInt conversions and the operations used in the checker and runtime lowering, including signed and unsigned narrowing. The packaged ES2019 source expresses literals through `BigInt(...)`. `apps/js/src/rtq/check.ts:660–673` checks literal ranges before narrowing. Replacing these values with doubles would round large integers. The public source frontend still refuses raw BigInt literals. That separate grammar case is unnecessary for this packaged input.
+2. Extend `apps/js/runtime/buffers.rtq` at the current bounds checks. The image requires 8- and 16-bit stores, signed and unsigned 64-bit storage and double/bit conversion. Exercise negative values, exact high bits, endianness, bounds and collection on aliased views. Use the complete set of calls in `sources/whole.json`.
+3. Decide whether to include precomputed invariant numeric tables at packaging time. The existing `numtables.ts` computes powers wider than 64 bits. Generating those exact bytes once on the host would keep the native compiler focused on program-specific work. Running the existing generator inside the executable requires arbitrary precision. Either choice still needs exact 64-bit constants and an explicit account of what the host supplies.
+4. Run the complete program through native `compileWhole` and serialize its result with `writeMid`. Execute it via the same backend and WASI host before extending native assembly to that policy. Revisit body selection, memory and any further missing operations with that run. The census proves requirements, not sufficiency.
+
+## Later
+
+- Measure a native compiler building itself after the whole-program path can generate its own image.
+- Compile the TypeScript workload and compare peak RSS only when the native and Node builders perform the same job.
+- Expand the fixed-input driver into a general compiler only with a policy for bodies outside training.

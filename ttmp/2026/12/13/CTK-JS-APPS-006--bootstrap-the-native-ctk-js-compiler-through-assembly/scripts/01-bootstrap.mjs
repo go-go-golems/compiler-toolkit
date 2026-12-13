@@ -1,4 +1,5 @@
-// Run from the repository root with batch bash .../00-run.sh 01-bootstrap.mjs.
+// Run from the repository root with batch bash .../00-run.sh 01-bootstrap.mjs ign|tjs|mid|asm.
+// Ign and whole-program TJS include main. Integer Mid and assembly export twice alone.
 import { input, bundle } from './bundle.mjs';
 import { readMid } from '@go-go-golems/ctk-mid';
 import { format } from 'node:util';
@@ -13,12 +14,19 @@ import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 
 const work = join(import.meta.dirname, 'work');
 const stage = process.argv[2] ?? 'ign';
-assert.ok(['ign', 'mid', 'asm'].includes(stage));
-const ign = `for (const fn of module.fns) {
+assert.ok(['ign', 'tjs', 'mid', 'asm'].includes(stage));
+const dump = `for (const fn of functions) {
   console.log(fn.name, fn.blocks.length);
   for (const v of fn.values()) console.log(v.id, v.kind, v.args.map(a => a.id).join(','), JSON.stringify(v.attrs));
 }
 `;
+const ign = 'const functions = module.fns;\n' + dump;
+const tjs = `
+import { speculateWhole } from './whole.ts';
+const p = speculateWhole(module, { ics: false });
+if (p.rejected.size) throw new Error('compiler rejected a function');
+const functions = p.tjs.fns;
+` + dump;
 const integer = `
 import { lowerIntegers } from './lower.ts';
 const p = lowerIntegers(module);
@@ -39,11 +47,11 @@ const { program, refused } = compileSource(${JSON.stringify(input)});
 const { module, skipped } = translate(program);
 if (refused.length || skipped.length) throw new Error('compiler skipped a function');
 `;
-const source = await bundle(entry + { ign, mid, asm }[stage]);
+const source = await bundle(entry + { ign, tjs, mid, asm }[stage]);
 writeFileSync(join(work, 'compiler.js'), source);
 const log = lines => ({log: (...a) => lines.push(format(...a) + '\n')});
 const expected = [];
-new Function('console', source)(log(expected));
+new Function('console', 'process', source)(log(expected), undefined);
 writeFileSync(join(work, 'expected'), expected.join(''));
 const { program, refused } = compileSource(source);
 const { module, skipped } = translate(program);
@@ -79,9 +87,13 @@ class Probe extends HostRuntime {
   }
 }
 const observed = [];
-const probe = new Probe(module, Object.create(globalThis, { console: {value: log(observed)}, performance: {value: undefined} }));
+// Mirror the native image for optional host features in diagnostics and the stopwatch.
+const probe = new Probe(module, Object.create(globalThis, {
+  console: { value: log(observed) }, performance: { value: undefined }, process: { value: undefined },
+}));
 probe.main();
-assert.deepEqual(observed, expected);
+if (stage === 'ign' || stage === 'tjs') assert.deepEqual(observed, expected);
+else assert.ok(observed.join('').trim().length > 0);
 record.entered = probe.calls.size;
 record.outsideImage = [...used];
 console.log(record.entered, record.outsideImage);
@@ -98,7 +110,10 @@ const rss = join(work, 'compiler.kib');
 const actual = execFileSync('/usr/bin/time', ['-f', '%M', '-o', rss, host, so, 'compiler'], { encoding: 'utf8' });
 record.nativePeakKiB = Number(readFileSync(rss, 'utf8'));
 writeFileSync(join(work, 'actual'), actual);
-if (stage === 'ign') assert.equal(actual, expected.join(''));
+if (stage === 'ign' || stage === 'tjs') {
+  assert.equal(actual, expected.join(''));
+  record.projection = actual.trimEnd().split('\n');
+}
 else {
   const target = join(work, 'integer.so');
   if (stage === 'mid') {

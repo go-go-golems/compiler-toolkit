@@ -405,3 +405,51 @@ Follow actual in 01-bootstrap.mjs to integer.s, linkArgs and the hex invoke prot
 ### Technical details
 
 The host trainer uses the same performance availability as the native image. The closed selection is 930 of 3,985 generated functions.
+
+## Step 9 — Locate the whole-program boundary after TJS
+
+Native x86-64 emission for the integer export landed in b749537. I returned to the complete script to determine how much of the general compiler runs natively and where it first needs wide integers.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added a whole-program TJS entry to the driver. Kept math and numeric table constants and hole-NaN conversion at their actual uses. Matched the availability of the optional host process object during training. Added stage markers and a stack capture on the first BigInt call in 02-assembly.mjs.
+
+### Why
+
+The integer export cannot demonstrate allocation, global lookup or the call to console.log. The full script exercises them, and distinguishes integer specialization from a general JS program.
+
+### What worked
+
+`batch bash "$S/00-run.sh" 01-bootstrap.mjs tjs` matched both functions against Node. `batch bash "$S/00-run.sh" 02-assembly.mjs` linked and ran the full Node-generated program and returned 42. `docmgr doctor --ticket CTK-JS-APPS-006 --stale-after 30` reported `All checks passed`. I checked the final driver syntax with `node --check` and the patch with `git diff --check`.
+
+### What didn't work
+
+The first `batch bash "$S/00-run.sh" 01-bootstrap.mjs tjs` failed `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal` because the probe observed `['BigInt', 'process']` instead of `[]`. The math table eagerly evaluated eight chunks of pi over two. The optional maps debugging path detects process on Node. I deferred the table and gave the trainer the native global availability.
+
+### What I learned
+
+Whole-program TJS uses a direct call to twice and a double addition. It reached 17,536 KiB RSS. In the host control the first explicit BigInt call came from Checker during whole-program image construction. There were 46,534 calls in compileWhole and 26,696 in compileMid.
+
+### What was tricky to build
+
+The numeric requirements belong to the compiler even when the program itself contains only 21 and a single addition. The operation counts do not indicate where time is spent.
+
+### What warrants a second pair of eyes
+
+The native executables include only entered compiler bodies. The whole-program host control still has a constructor refusal and a resumable evaluator rejection in the static scan. Wider numeric support alone cannot yet be asserted sufficient.
+
+### What should be done in the future
+
+Keep the ticket active for exact integer operations, DataView coverage and executing the full top-level script through native Mid and assembly. Only then measure larger self-hosting workloads.
+
+### Code review instructions
+
+Read the summary table and the two policies in design-doc/01. Inspect sources/tjs.json for the operations, sources/asm.json for the export and sources/whole.json for the remaining requirements.
+
+### Technical details
+
+The final driver checks the intermediate projection for Ign and TJS. For Mid and assembly the executed answer is decisive. After the runs I removed an unnecessary equality check on the two host renderings of generated code. No code generation changed in that cleanup.

@@ -23,3 +23,7 @@ Executed the exported integer function from a native-produced Mid module. Full J
 ## 2026-12-13
 
 Native compiler emitted 2,859 bytes of x86-64 assembly and the linked export returned 42.
+
+## 2026-12-13
+
+Verified native whole-program TJS and separated the remaining wide numeric dependencies by compiler stage.

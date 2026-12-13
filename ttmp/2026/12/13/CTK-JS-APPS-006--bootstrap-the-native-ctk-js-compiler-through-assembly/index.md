@@ -10,7 +10,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Native compiler experiment with a working integer export and the remaining whole-program requirements."
 LastUpdated: 2026-12-13T00:28:39.035401775-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -18,7 +18,7 @@ WhenToUse: ""
 
 # Bootstrap the native CTK JS compiler through assembly
 
-Extend APPS-004 from bytecode to a compiler that runs natively. Begin with a closed synchronous JavaScript example. Track compiler coverage, output and memory separately for each stage.
+The native compiler produced x86-64 assembly for `twice`. Its linked export returned 42 for 21. The full program including the caller reached TJS. The open work begins with exact wide integers and runtime image construction. See the report for the process boundaries, peak RSS and reproduction commands.
 
 - [Design and results](design-doc/01-native-compiler-bootstrap.md)
 - [Working diary](log/01-diary.md)

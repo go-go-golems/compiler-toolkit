@@ -21,7 +21,7 @@ export const NPIO2_HW = [
 ];
 
 /** π/2 in chunks of 24 bits: PIo2[] of __kernel_rem_pio2, as the bits ieee754.cc's comments give */
-export const PIO2_BITS = [
+const piOver2Bits = () => [
   0x3ff921fb40000000n, 0x3e74442d00000000n, 0x3cf8469880000000n, 0x3b78cc5160000000n, 0x39f01b8380000000n, 0x387a252040000000n,
   0x36e3822280000000n, 0x3569f31d00000000n,
 ];
@@ -39,7 +39,7 @@ const uint64s = (xs: bigint[]): Uint8Array => {
 
 registerImageObject('TwoOverPi', image => image.byteArray(int32s(TWO_OVER_PI)));
 registerImageObject('NPio2HighWords', image => image.byteArray(int32s(NPIO2_HW)));
-registerImageObject('PiOver2Chunks', image => image.byteArray(uint64s(PIO2_BITS)));
+registerImageObject('PiOver2Chunks', image => image.byteArray(uint64s(piOver2Bits())));
 // math.rtq's arrays (y, tx, f, fq, q as doubles, iq as int32s at byte 544): 624 bytes
 registerImageObject('MathScratch', image => image.byteArray(new Uint8Array(640)));
 // Math.random: the xorshift128+ state (two uint64s, both 0 until the first call), the index (int32 at byte 16), the

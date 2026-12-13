@@ -296,3 +296,51 @@ Use Step 6 for the three GitHub heads. Use this table to follow the compiler wor
 ### Technical details
 
 Open requests at the audit were `r4990` and `r5002` for JS emission, `r5020` for JS optimization and `r5095` for the shared changes. The local Mid repeat ran 134 items successfully. The untracked file `apps/Untitled` is outside this work.
+
+## Step 8. Move three port studies into independent workspaces
+
+The three research tickets have executable evidence. I accepted their handoffs, closed the studies and published the reports. I then restarted the same agents on separate implementation tickets.
+
+### Prompt Context
+
+The study requests are recorded verbatim in the CTK-SCHEME-001, CTK-CL-001 and CTK-JVM-001 diaries. The user then asked “which tickets can we start ? all three? we only wrote design docs, right?” I proposed three -002 tickets with one agent each. The user answered “ok” and asked “so how are things going overall? what's all cooking? concisely”.
+
+### What I did
+
+Reviewed the studies, their evidence and the implementation boundaries. Registered the new npm workspaces through the existing globs. Added the dependencies for Elixir lowering and host execution. Updated ROADMAP.md with one row per study and successor.
+
+### Why
+
+Keep language-specific representations and reference implementations independent, while centralizing package registration and test scheduling.
+
+### What worked
+
+JVM 24c0891, Scheme 02ab33c and Common Lisp bbaa365 closed the studies. Adapted all three for go-go-parc and confirmed the remote main hashes e6c7388, 09260c6 and c943ee4. All relative study links to checkout files resolved before publication.
+
+### What didn't work
+
+The new manifests reached a local gate snapshot before the lockfile. `npm run -s gate -- test --here --base 5a1ba7a --suites js/emission,typecheck/apps/js` hit `npm error Missing: @go-go-golems/ctk-common-lisp@0.1.0 from lock file` and other new workspaces during npm ci. `npm install --offline --ignore-scripts --no-audit --no-fund` added four workspaces. Scheduled the same request against the updated tree.
+
+### What I learned
+
+The three studies all used Mid edges. Their runtime contracts differ enough that combining the frontends now would hide essential semantics.
+
+### What was tricky to build
+
+Gated prepares an isolated copy. Repairing the checkout cannot change an existing snapshot, so each request has a separate log.
+
+### What warrants a second pair of eyes
+
+The research tickets are complete. Their successors have separate acceptance criteria and need independent executable evidence.
+
+### What should be done in the future
+
+Register the workspace tests with their measured counts, retain local oracle suites for host tools, and track the new native backend checkpoint separately.
+
+### Code review instructions
+
+Start at the handoff table in ROADMAP.md. Read the language-specific study before its new design. Check the lockfile for workspace links only.
+
+### Technical details
+
+The publication commits contain project notes only. Local source file links point at this checkout. The compiler branch remains local.

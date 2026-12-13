@@ -20,6 +20,18 @@ WhenToUse: "Read first after a context reset or before changing a shared boundar
 
 Read the [parent design](design-doc/01-component-boundaries-and-migration-decisions.md) for interface decisions and [parent tasks](tasks.md) for integration progress. For any row below, open its design, then use its sibling `tasks.md` and latest `log/` entry to determine the next action. Recheck the actual tree, especially when several tickets have landed since this snapshot.
 
+## Language implementation handoff · 2026-12-13
+
+Start new frontends at the public toolkit and `mid.program`. Since the baseline below, JS source generation and optimization have been split. JS and the workbench exercise the pipeline and parameter APIs. SSA construction now lives in `tk.std.ssaBuilder`. The host entry points in `ctk-run` accept prepared Mid. RTQ checking takes a declaration catalog and the layouts belong to checked definitions. [The term comparison](../CTK-RTQ-001--runtime-language-separation/design-doc/01-testing-rtq-with-two-object-models.md#decision-after-the-native-experiment) selected direct Mid for Elixir. Follow each child diary for the exact revisions covered by the local and distributed gates.
+
+| Study | Observation | Implementation |
+|---|---|---|
+| [Scheme](../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/design-doc/01-compiling-scheme-with-the-compiler-toolkit.md) | Separate tail callers lost the enclosing addition in seven cases. After `94542b6` both strategies agreed with Guile on all 16 x64 cases. | [Lexical core](../CTK-SCHEME-002--compile-the-scheme-lexical-core-to-mid/index.md) with source spans, lexical identity and closures |
+| [Common Lisp](../CTK-CL-001--port-common-lisp-to-compiler-toolkit/design-doc/01-compiling-common-lisp-with-the-compiler-toolkit.md) | A visible action between catches detected a bad destination. The single-function prototype passed 30 SBCL comparisons on each engine. | [Cross-function transfers](../CTK-CL-002--cross-function-common-lisp-values-and-exits/index.md) with pending values distinct from cleanup results |
+| [JVM](../CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/design-doc/01-from-jvm-bytecode-to-mid-and-back-to-verified-class-files.md) | Stack joins became block parameters. Three generated classes verified. A verifier accepted a deliberately wrong arithmetic instruction. | [Class files and integer methods](../CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/index.md) with independent frontend and backend tests |
+
+The reusable unit is a typed control edge with explicit arguments. The JVM assigns these arguments positions on a stack or in locals. Scheme must preserve an enclosing continuation. Common Lisp must preserve a result count and a dynamic destination. A universal call protocol would impose unrelated costs on the other clients. Keep the language rules local. Use the same Mid verification, root placement and native calling conventions where those semantics suffice. Exercise any new shared primitive with the second consumer before moving it into the toolkit.
+
 ## Merged implementation baseline · 1aa481b
 
 Use the earlier checkpoints below as history. [Elixir integration](sources/merged-baseline.txt) passed the scoped 33-item checkpoint r4986. The frontend and its gate configuration landed locally in `14aaef4`. Workbench tickets WB-002 through WB-004 now provide native inspection, pass comparison and links from RV32 output to emitted values. Use these views when adding session controls.

@@ -1,0 +1,30 @@
+{
+  "name": "@go-go-golems/ctk-scheme",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Scheme lexical core with binding-aware expansion, closures and proper tail calls lowered to Mid",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+    "scheme": "node --conditions=ctk-source src/cli.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.3.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-run": "0.1.0",
+    "@go-go-golems/ctk-workbench": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

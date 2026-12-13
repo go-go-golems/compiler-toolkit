@@ -2,7 +2,7 @@
 // The case mapping of code units: toUpperCase's and toLowerCase's simple mappings as runs (from, to, delta, stride),
 // sorted by from: a unit c with from <= c <= to and (c - from) % stride == 0 maps to (c + delta) & 0xFFFF. The mappings
 // longer than one unit as entries (unit, up to three units, padded with 0), sorted. Read by strmethods.rtq (ToUpperUnit,
-// ToLowerUnit, MapCase) and regexp.rtq (Canonicalize: the upper table, a non-ASCII unit never mapping to ASCII). Checked
+// ToLowerUnit, MapCase) and regexp-pattern.rtq (Canonicalize: the upper table, a non-ASCII unit never mapping to ASCII). Checked
 // against node's toUpperCase and toLowerCase on every code unit, and its /c/i on 67969 pairs (64367
 // canonical classes).
 

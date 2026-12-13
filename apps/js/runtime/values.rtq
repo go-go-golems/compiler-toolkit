@@ -1,6 +1,6 @@
 // values.rtq — the conversions between JavaScript values that may run JavaScript (CTK-JS-003 design-doc/01 §5.3): calls
 // of function values, ToPrimitive and OrdinaryToPrimitive, ToString, ToName, typeof. Number to string and string to
-// number are conversions.rtq's.
+// number are conversions-*.rtq's.
 
 extern transitioning macro CallCode(int32, Object, Object, Object, int32, int32): Object;
 extern transitioning macro Call0(Object, Object): Object;

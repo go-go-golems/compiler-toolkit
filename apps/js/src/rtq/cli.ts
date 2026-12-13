@@ -13,7 +13,7 @@ import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { RtqError } from './ast.ts';
 import { check } from './bindings.ts';
 import { TAGGING, TAGGINGS } from './representation.ts';
-import { RuntimeModule } from './lib.ts';
+import { RuntimeModule } from './module.ts';
 import { lower } from './lower.ts';
 import { RUNTIME_DIR, runtimeSources } from './sources.ts';
 import { parse } from './syntax.ts';

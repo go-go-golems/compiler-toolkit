@@ -127,7 +127,7 @@ export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   BuiltinFunctionMap: { cls: 'JSFunction', bits: MAP_BITS.callable | MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'FunctionPrototype' },
   ObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: 'ObjectPrototype' },
   NullPrototypeObjectMap: { cls: 'JSObject', bits: MAP_BITS.dictionary | MAP_BITS.extensible, prototype: null },
-  // the regular-expression engine (runtime/regexp.rtq, CTK-JS-006 design-doc/01 §5.1.1)
+  // the regular-expression engine (runtime/regexp-pattern.rtq, CTK-JS-006 design-doc/01 §5.1.1)
   RegExpData: plain('RegExpData'),
   RegExpCompiler: plain('RegExpCompiler'),
   // CTK-JS-011's: symbols (one map for every symbol), Map's and Set's tables

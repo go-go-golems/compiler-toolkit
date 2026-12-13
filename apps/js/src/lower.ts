@@ -36,7 +36,7 @@ import { ARG_REP, ARITH, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, I32_TAGGING, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf } from './rtq/representation.ts';
 import { HeapView, isSmiNumber } from './rtq/heap.ts';
-import { RuntimeModule } from './rtq/lib.ts';
+import { RuntimeModule } from './rtq/module.ts';
 import type { Rt } from './rtq/lib.ts';
 import { checkedRuntime } from './rtq/classes.ts';
 import { lower } from './rtq/lower.ts';

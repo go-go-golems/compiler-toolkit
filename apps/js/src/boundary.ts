@@ -16,7 +16,8 @@ import type { MidType } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, ODDBALL_MAP, OddballKind, fieldsOf } from './rtq/representation.ts';
 import type { OddballName } from './rtq/representation.ts';
 import { ABORT, GLOBAL } from './rtq/globals.ts';
-import type { Rt, RuntimeModule } from './rtq/lib.ts';
+import type { Rt } from './rtq/lib.ts';
+import type { RuntimeModule } from './rtq/module.ts';
 import { resetHeap, tagged } from './rtq/gc.ts';
 
 type V = AnyValue;

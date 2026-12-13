@@ -1,0 +1,463 @@
+// regexp-syntax.rtq — part of the regular expression engine.
+
+// ---------------------------------------------------------------- the grammar (§22.2.1, Annex B.1.2)
+// Each parse function emits its code and returns whether that code can match the empty string.
+
+// Disjunction: Alternative ('|' Alternative)*. Each alternative but the last is preceded by SPLIT_GREEDY to the next
+// and followed by JUMP to the end; the jumps are chained through their operands until the end is known.
+builtin ParseDisjunction(c: RegExpCompiler): bool {
+  let altStart: int32 = c.emitted;
+  let chain: int32 = -1;
+  let empty: bool = ParseAlternative(c);
+  while (RePeek(c) == 124) {
+    ReAdvance(c, 1);
+    InsertWords(c, altStart, 2);
+    SetCodeWord(c, altStart, OpSplitGreedy());
+    ReEmit2(c, OpJump(), chain);
+    chain = c.emitted - 2;
+    SetCodeWord(c, altStart + 1, c.emitted - altStart);
+    altStart = c.emitted;
+    const e: bool = ParseAlternative(c);
+    empty = empty || e;
+  }
+  while (chain >= 0) {
+    const next: int32 = ReWord(c.code, chain + 1);
+    SetCodeWord(c, chain + 1, c.emitted - chain);
+    chain = next;
+  }
+  return empty;
+}
+
+builtin ParseAlternative(c: RegExpCompiler): bool {
+  let empty: bool = true;
+  while (true) {
+    const u: int32 = RePeek(c);
+    if (u == -1 || u == 124 || u == 41) {
+      break;
+    }
+    if (!ParseTerm(c)) {
+      empty = false;
+    }
+  }
+  return empty;
+}
+
+// Term: an assertion, or an atom and an optional quantifier
+builtin ParseTerm(c: RegExpCompiler): bool {
+  const atomStart: int32 = c.emitted;
+  const captureStart: int32 = c.captureNext;
+  const u: int32 = RePeek(c);
+  const multiline: bool = (c.flags & FlagMultiline()) != 0;
+  let empty: bool = false;
+  // the assertions ^ $ \b \B: not quantifiable (a quantifier after one is "Nothing to repeat" in the next term)
+  if (u == 94) {
+    ReAdvance(c, 1);
+    if (multiline) {
+      ReEmit(c, OpLineStartM());
+    } else {
+      ReEmit(c, OpLineStart());
+    }
+    return true;
+  }
+  if (u == 36) {
+    ReAdvance(c, 1);
+    if (multiline) {
+      ReEmit(c, OpLineEndM());
+    } else {
+      ReEmit(c, OpLineEnd());
+    }
+    return true;
+  }
+  if (u == 92 && RePeekAt(c, 1) == 98) {
+    ReAdvance(c, 2);
+    ReEmit(c, OpWordBoundary());
+    return true;
+  }
+  if (u == 92 && RePeekAt(c, 1) == 66) {
+    ReAdvance(c, 2);
+    ReEmit(c, OpNotWordBoundary());
+    return true;
+  }
+  if (u == 40) {
+    empty = ParseGroup(c);
+  } else if (u == 92) {
+    empty = ParseAtomEscape(c);
+  } else if (u == 46) {
+    ReAdvance(c, 1);
+    if ((c.flags & FlagDotAll()) != 0) {
+      ReEmit(c, OpAnyAll());
+    } else {
+      ReEmit(c, OpAny());
+    }
+  } else if (u == 91) {
+    ParseClass(c);
+  } else if (u == 42 || u == 43 || u == 63) {
+    RegExpSyntaxError(c, "Nothing to repeat");
+  } else if (u == 123 && ParseInterval(c)) {
+    RegExpSyntaxError(c, "Nothing to repeat");
+  } else {
+    // a pattern character; ] { } stand for themselves without u
+    ReAdvance(c, 1);
+    EmitChar(c, u);
+  }
+  return ParseQuantifier(c, atomStart, captureStart, empty);
+}
+
+// the quantifier after an atom, if any: the atom's code wrapped (§5.1.3); whether the term can match empty
+builtin ParseQuantifier(c: RegExpCompiler, atomStart: int32, captureStart: int32, empty: bool): bool {
+  const u: int32 = RePeek(c);
+  let min: int32 = 0;
+  let max: int32 = 0;
+  if (u == 42) {
+    ReAdvance(c, 1);
+    max = RegExpInfinity();
+  } else if (u == 43) {
+    ReAdvance(c, 1);
+    min = 1;
+    max = RegExpInfinity();
+  } else if (u == 63) {
+    ReAdvance(c, 1);
+    max = 1;
+  } else if (u == 123 && ParseInterval(c)) {
+    min = c.quantMin;
+    max = c.quantMax;
+    if (min > max) {
+      RegExpSyntaxError(c, "numbers out of order in {} quantifier");
+    }
+  } else {
+    return empty;
+  }
+  let lazy: bool = false;
+  if (RePeek(c) == 63) {
+    ReAdvance(c, 1);
+    lazy = true;
+  }
+  EmitQuantifier(c, atomStart, captureStart, empty, min, max, lazy);
+  return empty || min == 0;
+}
+
+builtin EmitQuantifier(c: RegExpCompiler, atomStart: int32, captureStart: int32, empty: bool, min: int32, max: int32, lazy: bool): void {
+  if (max == 0) {
+    // x{0} and x{0,0}: the atom is never run
+    c.emitted = atomStart;
+    return;
+  }
+  const resetFrom: int32 = 2 * captureStart;
+  const resetTo: int32 = 2 * c.captureNext;
+  const captures: bool = resetTo > resetFrom;
+  let position: int32 = -1;
+  if (empty) {
+    position = NewRegister(c);
+  }
+  let prefix: int32 = 0;
+  if (empty) {
+    prefix = prefix + 2;
+  }
+  if (captures) {
+    prefix = prefix + 3;
+  }
+  if (min == 0 && (max == 1 || max == RegExpInfinity())) {
+    // x? and x*: SPLIT to the exit, the body, a jump back for x*
+    InsertWords(c, atomStart, 2 + prefix);
+    let at: int32 = atomStart + 2;
+    if (empty) {
+      SetCodeWord(c, at, OpSavePosition());
+      SetCodeWord(c, at + 1, position);
+      at = at + 2;
+    }
+    if (captures) {
+      SetCodeWord(c, at, OpReset());
+      SetCodeWord(c, at + 1, resetFrom);
+      SetCodeWord(c, at + 2, resetTo);
+    }
+    if (empty) {
+      ReEmit2(c, OpCheckProgress(), position);
+      ReEmit2(c, -1, 0);
+    }
+    if (max != 1) {
+      ReEmit2(c, OpJump(), atomStart - c.emitted);
+    }
+    if (lazy) {
+      SetCodeWord(c, atomStart, OpSplitLazy());
+    } else {
+      SetCodeWord(c, atomStart, OpSplitGreedy());
+    }
+    SetCodeWord(c, atomStart + 1, c.emitted - atomStart);
+    return;
+  }
+  // a counted loop: SET_COUNTER r, LOOP r min max lazy L_exit, the body, LOOP_BACK r L_head
+  const counter: int32 = NewRegister(c);
+  InsertWords(c, atomStart, 8 + prefix);
+  const head: int32 = atomStart + 2;
+  SetCodeWord(c, atomStart, OpSetCounter());
+  SetCodeWord(c, atomStart + 1, counter);
+  SetCodeWord(c, head, OpLoop());
+  SetCodeWord(c, head + 1, counter);
+  SetCodeWord(c, head + 2, min);
+  SetCodeWord(c, head + 3, max);
+  if (lazy) {
+    SetCodeWord(c, head + 4, 1);
+  } else {
+    SetCodeWord(c, head + 4, 0);
+  }
+  let at: int32 = head + 6;
+  if (empty) {
+    SetCodeWord(c, at, OpSavePosition());
+    SetCodeWord(c, at + 1, position);
+    at = at + 2;
+  }
+  if (captures) {
+    SetCodeWord(c, at, OpReset());
+    SetCodeWord(c, at + 1, resetFrom);
+    SetCodeWord(c, at + 2, resetTo);
+  }
+  if (empty) {
+    ReEmit2(c, OpCheckProgress(), position);
+    ReEmit2(c, counter, min);
+  }
+  ReEmit2(c, OpLoopBack(), counter);
+  ReEmit(c, head - (c.emitted - 2));
+  SetCodeWord(c, head + 5, c.emitted - head);
+}
+
+// a group, the position at its '(': (…) (?:…) (?=…) (?!…); lookbehind and named groups refused
+builtin ParseGroup(c: RegExpCompiler): bool {
+  ReAdvance(c, 1);
+  c.depth = c.depth + 1;
+  if (c.depth > 256) {
+    RegExpSyntaxError(c, "Regular expression too large");
+  }
+  let empty: bool = true;
+  if (RePeek(c) == 63) {
+    const k: int32 = RePeekAt(c, 1);
+    if (k == 58) {
+      ReAdvance(c, 2);
+      empty = ParseDisjunction(c);
+    } else if (k == 61 || k == 33) {
+      ReAdvance(c, 2);
+      const at: int32 = c.emitted;
+      if (k == 61) {
+        ReEmit2(c, OpLookahead(), 0);
+      } else {
+        ReEmit2(c, OpNegativeLookahead(), 0);
+      }
+      ParseDisjunction(c);
+      ReEmit(c, OpLookaheadEnd());
+      SetCodeWord(c, at + 1, c.emitted - at);
+    } else if (k == 60) {
+      const l: int32 = RePeekAt(c, 2);
+      if (l == 61 || l == 33) {
+        RegExpRefuse(c, "Lookbehind");
+      }
+      ReAdvance(c, 2);
+      ParseGroupName(c);
+      RegExpRefuse(c, "Named capture groups");
+    } else {
+      RegExpSyntaxError(c, "Invalid group");
+    }
+  } else {
+    if (c.captureNext > 65535) {
+      RegExpSyntaxError(c, "Too many captures");
+    }
+    const index: int32 = c.captureNext;
+    c.captureNext = index + 1;
+    ReEmit2(c, OpSave(), 2 * index);
+    empty = ParseDisjunction(c);
+    ReEmit2(c, OpSave(), 2 * index + 1);
+  }
+  if (RePeek(c) != 41) {
+    RegExpSyntaxError(c, "Unterminated group");
+  }
+  ReAdvance(c, 1);
+  c.depth = c.depth - 1;
+  return empty;
+}
+
+// a group name and its '>' (ASCII identifier characters; others are refused with the group as a whole), the position
+// after '<'; "Invalid capture group name" as V8 says when there is none
+macro IsNameStart(u: int32): bool {
+  return (u >= 97 && u <= 122) || (u >= 65 && u <= 90) || u == 36 || u == 95 || u > 127;
+}
+builtin ParseGroupName(c: RegExpCompiler): void {
+  if (!IsNameStart(RePeek(c))) {
+    RegExpSyntaxError(c, "Invalid capture group name");
+  }
+  while (IsNameStart(RePeek(c)) || ReIsDecimalDigit(RePeek(c))) {
+    ReAdvance(c, 1);
+  }
+  if (RePeek(c) != 62) {
+    RegExpSyntaxError(c, "Invalid capture group name");
+  }
+  ReAdvance(c, 1);
+}
+
+// an escape outside a class, the position at the backslash (\b and \B are assertions, parsed by ParseTerm)
+builtin ParseAtomEscape(c: RegExpCompiler): bool {
+  const u: int32 = RePeekAt(c, 1);
+  if (u == -1) {
+    RegExpSyntaxError(c, "\\ at end of pattern");
+  }
+  if (u == 100 || u == 68 || u == 115 || u == 83 || u == 119 || u == 87) {
+    ReAdvance(c, 2);
+    c.rangeCount = 0;
+    AddClassEscape(c, u);
+    EmitClass(c, false);
+    return false;
+  }
+  if (u >= 49 && u <= 57) {
+    // a backreference when the number is at most the number of groups (V8's ParseBackReferenceIndex)
+    const start: int32 = c.pos;
+    ReAdvance(c, 1);
+    const n: int32 = ReParseDecimal(c);
+    if (n <= c.captureTotal) {
+      if ((c.flags & FlagIgnoreCase()) != 0) {
+        ReEmit2(c, OpBackrefI(), n);
+      } else {
+        ReEmit2(c, OpBackref(), n);
+      }
+      return true;
+    }
+    c.pos = start;
+    if (u >= 56) {
+      // \8 and \9 are the digits
+      ReAdvance(c, 2);
+      EmitChar(c, u);
+      return false;
+    }
+    ReAdvance(c, 1);
+    EmitChar(c, ReParseOctal(c));
+    return false;
+  }
+  if (u == 48) {
+    // \0, or a legacy octal escape \0…
+    ReAdvance(c, 1);
+    EmitChar(c, ReParseOctal(c));
+    return false;
+  }
+  EmitChar(c, ParseCharacterEscape(c, false));
+  return false;
+}
+
+// a class atom, the position at it: its code unit, or -1 for a class escape (its ranges added to the list)
+builtin ParseClassAtom(c: RegExpCompiler): int32 {
+  const u: int32 = RePeek(c);
+  if (u != 92) {
+    ReAdvance(c, 1);
+    return u;
+  }
+  const k: int32 = RePeekAt(c, 1);
+  if (k == -1) {
+    RegExpSyntaxError(c, "\\ at end of pattern");
+  }
+  if (k == 98) {
+    ReAdvance(c, 2);
+    return 8;
+  }
+  if (AddClassEscape(c, k)) {
+    ReAdvance(c, 2);
+    return -1;
+  }
+  if (k == 56 || k == 57) {
+    ReAdvance(c, 2);
+    return k;
+  }
+  return ParseCharacterEscape(c, true);
+}
+
+// a character class, the position at its '['
+builtin ParseClass(c: RegExpCompiler): void {
+  ReAdvance(c, 1);
+  let negate: bool = false;
+  if (RePeek(c) == 94) {
+    ReAdvance(c, 1);
+    negate = true;
+  }
+  c.rangeCount = 0;
+  while (true) {
+    const u: int32 = RePeek(c);
+    if (u == -1) {
+      RegExpSyntaxError(c, "Unterminated character class");
+    }
+    if (u == 93) {
+      ReAdvance(c, 1);
+      break;
+    }
+    const first: int32 = ParseClassAtom(c);
+    if (RePeek(c) == 45) {
+      ReAdvance(c, 1);
+      const v: int32 = RePeek(c);
+      if (v == -1) {
+        // the loop reports the unterminated class
+        if (first >= 0) {
+          AddRange(c, first, first);
+        }
+        continue;
+      }
+      if (v == 93) {
+        if (first >= 0) {
+          AddRange(c, first, first);
+        }
+        AddRange(c, 45, 45);
+        continue;
+      }
+      const second: int32 = ParseClassAtom(c);
+      if (first < 0 || second < 0) {
+        // either end is a class escape: the '-' stands for itself (Annex B)
+        if (first >= 0) {
+          AddRange(c, first, first);
+        }
+        if (second >= 0) {
+          AddRange(c, second, second);
+        }
+        AddRange(c, 45, 45);
+        continue;
+      }
+      if (first > second) {
+        RegExpSyntaxError(c, "Range out of order in character class");
+      }
+      AddRange(c, first, second);
+      continue;
+    }
+    if (first >= 0) {
+      AddRange(c, first, first);
+    }
+  }
+  EmitClass(c, negate);
+}
+
+// ---------------------------------------------------------------- compiling (§5.1.2)
+// the RegExpData of a pattern and its flags; SyntaxError with V8's message for a bad pattern or flags, and for the
+// features this engine refuses (§5.1.5)
+builtin RegExpCompile(pattern: String, flags: String): RegExpData {
+  const p: String = Flatten(pattern);
+  const f: String = Flatten(flags);
+  const bits: int32 = RegExpParseFlags(f);
+  if (bits < 0) {
+    Throw(NewError(SyntaxErrorMap(), Concat3("Invalid flags supplied to RegExp constructor '", f, "'")));
+  }
+  const c: RegExpCompiler = new RegExpCompiler{pattern: p, flagText: f, code: AllocateWords(32, 0), ranges: AllocateWords(32, 0), length: p.length, pos: 0, emitted: 0, rangeCount: 0, flags: bits, captureTotal: 0, captureNext: 1, registers: 0, depth: 0, quantMin: 0, quantMax: 0};
+  if ((bits & FlagUnicode()) != 0) {
+    RegExpRefuse(c, "The 'u' flag");
+  }
+  if ((bits & FlagUnicodeSets()) != 0) {
+    RegExpRefuse(c, "The 'v' flag");
+  }
+  if ((bits & FlagHasIndices()) != 0) {
+    RegExpRefuse(c, "The 'd' flag");
+  }
+  RegExpScan(c);
+  c.registers = 2 * (c.captureTotal + 1);
+  ParseDisjunction(c);
+  if (c.pos < c.length) {
+    // the only way a disjunction stops before the end: a ')' that closes nothing
+    RegExpSyntaxError(c, "Unmatched ')'");
+  }
+  ReEmit(c, OpMatch());
+  const program: FixedArray = new FixedArray{length: c.emitted};
+  let i: int32 = 0;
+  while (i < c.emitted) {
+    program.objects[i] = c.code.objects[i];
+    i = i + 1;
+  }
+  return new RegExpData{source: p, program: program, flags: bits, captureCount: c.captureTotal + 1, registerCount: c.registers};
+}

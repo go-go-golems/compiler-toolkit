@@ -179,3 +179,51 @@ Review the module and `MissingSecond` in the fixture side by side, then inspect 
 ### Technical details
 
 The compiled copy owns its visitor descriptions. Class field offsets remain cached by declaration and tagging. No fault flag is exposed to production code.
+
+## Step 5. Split the checker and preserve the runtime declaration sequence
+
+After `c48c9af`, I separated the checker by compiler operation. The module lifecycle now lives in `module.ts`, and the function emitter stays in `lib.ts`. The first local check passed. The larger fixture groups were interrupted before completing their second mode.
+
+### Prompt Context
+
+See Steps 2–3. The user asked to split large code files, continue with the implementation tickets and keep detailed investigation entries throughout.
+
+### What I did
+
+Moved declaration and type resolution, expressions, statements, scope, tests and narrowing, call checks and transitive effects into separate files. Moved the runtime module definition and interpreter context. Split the large numeric and regexp source files by algorithm. The workbench uses the same runtimeSources function during bundling.
+
+### Why
+
+Check and inference recurse through each other. The small checker object provides the recursive entries with the checker as receiver. Other functions take the state explicitly. Type imports preserve the acyclic implementation dependency graph.
+
+### What worked
+
+`npm run -s gate -- test --here --base 4bb1148 --suites rtq/bindings,typecheck/apps/js,typecheck/apps/workbench` passed all three. The census over 125 JS TypeScript files found no local import cycle. The checker reaches 10 files after decomposition, all on the language side. A source-order comparison against `git show HEAD:apps/js/runtime/regexp.rtq` and the corresponding conversions file found 1,339 and 1,430 nonblank non-comment lines respectively, in their original order.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 4bb1148 --suites typecheck/apps/js,typecheck/apps/workbench,rtq/bindings,rtq/collector,rtq/sources` and `npm run -s gate -- test --here --base 4bb1148 --suites rtq/sources,rtq/collector,rtq/bindings,typecheck/apps/js,typecheck/apps/workbench` both reported `could not be run: killed by SIGTERM (3 attempts)` for the two large groups. First modes in jobs 9c5aa2-j5 and j6 reported 23 and 68 passes. The second attempt used --test-concurrency=1. Both checks on bindings and both type checks passed. No complete verdict for the two larger groups yet.
+
+### What I learned
+
+The conversion algorithms are independent of the first regexp class declarations. The original base-first sort still works. Earlier declarations inside each group retain the same order after the source split.
+
+### What was tricky to build
+
+A free function named type conflicted with several locals. I named the resolution function resolveType. The forward references for expressions and statements require only the Checker type, so no module needs a runtime import of the driver.
+
+### What warrants a second pair of eyes
+
+Inspect the generated visitor and the source order at the point where the runtime's instance types are numbered. The next validation must finish both modes.
+
+### What should be done in the future
+
+Run the groups again after the other local ticket probes. Evaluate the direct Mid experiment and repeat the stress suite on the final source tree.
+
+### Code review instructions
+
+Start at `apps/js/src/rtq/check.ts`, then `declarations.ts` and `statements.ts`. Compare the two import censuses. Read `sources/rtq-rtq-final.txt` and `sources/rtq-serial.txt` as interrupted runs.
+
+### Technical details
+
+The main checker is now 190 lines. Each of the two runtime source splits is grouped alphabetically by filename so the base-first loader remains unmodified. The numeric files contain formatting, power functions and parsing, and the regexp files contain pattern construction, grammar and matching.

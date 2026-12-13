@@ -1,4 +1,4 @@
-// conversions.test.ts — runtime/conversions.rtq (CTK-JS-003 design-doc/01 §5.4) against the host: NumberToString
+// conversions.test.ts — runtime/conversions-*.rtq (CTK-JS-003 design-doc/01 §5.4) against the host: NumberToString
 // against String(x); StringToNumber against Number(s), ParseFloat against parseFloat, ParseInt against parseInt;
 // Float64Pow against node 22.23.5's Math.pow, recorded in pow-node22.ts (the host may be newer). Grids of hand cases, then seeded random doubles (random bit patterns, integers, short decimals),
 // on mid's interpreter (a sample), WebAssembly (more) and native code (a sample, through probes that return a hash of

@@ -1,4 +1,4 @@
-// decimal-tables.ts — the tables of the number conversions of runtime/conversions.rtq (CTK-JS-003 design-doc/01 §5.4),
+// decimal-tables.ts — the tables of the number conversions of runtime/conversions-*.rtq (CTK-JS-003 design-doc/01 §5.4),
 // computed here with BigInt and placed in the image as ByteArrays (image objects the rtq code names by extern macro):
 //
 //   RyuPow5InvSplit     Ryu's DOUBLE_POW5_INV_SPLIT: for q in [0, 342), ⌊2^(⌈log2 5^q⌉ - 1 + 125) / 5^q⌋ + 1

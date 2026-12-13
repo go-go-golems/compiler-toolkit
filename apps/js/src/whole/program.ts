@@ -1,7 +1,7 @@
 import type { Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Image } from '../image.ts';
-import type { RuntimeModule } from '../rtq/lib.ts';
+import type { RuntimeModule } from '../rtq/module.ts';
 import type { GcOptions } from '../rtq/gc.ts';
 import type { ProfileMatch } from '../feedback.ts';
 import type { Profile } from '../profile.ts';

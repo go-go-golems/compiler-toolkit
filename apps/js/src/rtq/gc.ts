@@ -27,7 +27,8 @@ import type { GcRootsStats, MidIR } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { LAYOUT, ROOT_ADDRESS } from './representation.ts';
 import { ABORT, GLOBAL, PAGE } from './globals.ts';
-import type { MemoryPlan, Rt, RuntimeModule } from './lib.ts';
+import type { Rt } from './lib.ts';
+import type { MemoryPlan, RuntimeModule } from './module.ts';
 import { layout, lineage, offsetOf } from './types.ts';
 import type { ClassType } from './types.ts';
 

@@ -198,7 +198,7 @@ export function workspaceListReach(changed: { dir: string; base: string | null; 
 }
 
 /** what the changed root files among `files` reach, and the paths whose ignore status changed (to classify as changes);
- * the new side is the worktree, or the commit `head`. The key `npm:workspaces` (inputs.ts NPM) says whether the
+ * read manifests from the captured tree or named revision. The key `npm:workspaces` (inputs.ts NPM) says whether the
  * workspace list changed (rule 4) */
 export function rootReach(
   repo: string,
@@ -206,7 +206,7 @@ export function rootReach(
   files: string[],
   dirs: string[],
   expand: (entries: string[]) => string[],
-  head?: string,
+  source: { tree: string; worktree: boolean },
 ): { reach: Map<string, Reach>; extra: string[] } {
   const showAt = (rev: string, p: string): string | null => {
     try {
@@ -216,14 +216,7 @@ export function rootReach(
     }
   };
   const show = (p: string) => showAt(base, p);
-  const read = (p: string): string | null => {
-    if (head) return showAt(head, p);
-    try {
-      return readFileSync(join(repo, p), 'utf8');
-    } catch {
-      return null;
-    }
-  };
+  const read = (p: string) => showAt(source.tree, p);
   const reach = new Map<string, Reach>();
   let extra: string[] = [];
   if (files.includes('package.json')) reach.set('package.json', packageJsonReach(show('package.json'), read('package.json'), expand));
@@ -232,7 +225,7 @@ export function rootReach(
   reach.set('npm:workspaces', workspaceListReach(pkgs.map(f => ({ dir: f.slice(0, -'/package.json'.length), base: show(f), head: read(f) })), reach.get('package.json'), reach.get('package-lock.json')));
   const ignores = files.filter(f => f === '.gitignore' || f.endsWith('/.gitignore'));
   if (ignores.length) {
-    if (!head) extra = ignoreChanges(repo, base);
+    if (source.worktree) extra = ignoreChanges(repo, base);
     for (const f of ignores) reach.set(f, { dirs: [] });
   }
   return { reach, extra };

@@ -143,11 +143,12 @@ export function changeAgainst(repo: string, o: { base: string; head?: string; sn
       // no base to compare with
     }
   if (!o.changed && !mb) throw new Error(`no merge base with ${o.base}: give the changed files (--changed)`);
-  let files = o.changed ?? changedFiles(repo, mb!, o.snapshot?.hash ?? o.head);
+  const tree = o.snapshot?.hash ?? o.head;
+  let files = o.changed ?? changedFiles(repo, mb!, tree);
   let roots = new Map<string, Reach>();
-  if (mb) {
+  if (mb && tree) {
     const ws = readWorkspaces(repo).map(w => w.dir);
-    const r = rootReach(repo, mb, files, ws, e => expandWorkspaces(repo, e), o.head);
+    const r = rootReach(repo, mb, files, ws, e => expandWorkspaces(repo, e), { tree, worktree: !!o.snapshot });
     roots = r.reach;
     if (r.extra.length) files = [...new Set([...files, ...r.extra])].sort();
   }

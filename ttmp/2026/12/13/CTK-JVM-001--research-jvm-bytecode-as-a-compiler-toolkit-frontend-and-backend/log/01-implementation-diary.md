@@ -8,7 +8,15 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/scripts/01-import.mjs
+      Note: Trusted class reader and checked Mid construction
+    - Path: repo://ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/scripts/02-emit.mjs
+      Note: Class file emitter and stack maps
+    - Path: repo://ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/scripts/03-roundtrip.mjs
+      Note: Behavioral comparison against OpenJDK
+    - Path: repo://ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/sources/resident-run.txt
+      Note: Observed disassembly and execution
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T17:06:28.322559135-05:00
@@ -126,3 +134,51 @@ Check the input disassembly, the serialized join parameter in `Imported` and the
 ### Technical details
 
 Observed JDK and javac version 21.0.13.1. Runtime-generated Java sources and classes are confined to a temporary job directory and cleaned up in a finally block. The persisted transcript removes trailing whitespace from the gate log. The gate uses a ticket-only dependency on `packages/mid` and prints the JDK version because the repository does not track a Java toolchain in its standard fingerprint list.
+
+## Step 3. Keep one incoming value on the operand stack
+
+The baseline was committed as `a144c8f`. Its emitted join started by storing the incoming integer into local 1, then immediately loaded that local again. I changed the scheduler for pure integer expressions and added a counterexample where the argument has two uses.
+
+### Prompt Context
+
+See [Step 1](#step-1-identify-the-two-directions-and-select-an-observable-join). This experiment measures the cost of a translation choice on class files that the JVM actually verifies.
+
+### What I did
+
+Added `firstAndOnlyUse` in `02-emit.mjs`. For a return block, it walks the leftmost expression path, checking that each computed node and the incoming argument have exactly one use. When the argument can stay on the operand stack it emits no local transfer. Added a Mid-built square function whose sole block parameter is used twice, and checked the result against `Math.imul`. Reran `npm run -s gate -- test --here --base a4ece2a --suites jvm/roundtrip` after the intentional fault was removed, and unlinked only `73-jvm.local.ts`.
+
+### Why
+
+A stack value that is already the next operand needs no transfer. When a shared arithmetic node would be emitted twice, one SSA use of the parameter alone would be insufficient evidence. The extra test protects the fallback to a local. The emitter intentionally retains its original branch layout.
+
+### What worked
+
+[The final gate](../sources/resident.txt) passed on tree `52e9b0712cd5375f`, job `40dc75-j2`, in 13 seconds including Java tool startup and compilation in both modes. Each mode checked 15 inputs for each of three generated classes. The imported method went from 25 to 23 code bytes and two to one locals, with `max_stack` unchanged at two. Its class file shrank from 182 bytes to 180. The square method retained a store and two local loads, verified and produced the expected wrapped square. Its code occupies nine bytes.
+
+### What didn't work
+
+No new failure. A follow-up source search that included `packages/toolkit/src/values.ts` printed `rg: packages/toolkit/src/values.ts: No such file or directory (os error 2)`. The toolkit's use-list implementation is in singular `value.ts`. The earlier intentional subtraction failure remains in Step 2.
+
+### What I learned
+
+The frame at PC 20 is unchanged. It describes the state on entry, which is the same before both versions of the join. Capturing code bytes independently from whole class size matters because javac also emitted a constructor.
+
+### What was tricky to build
+
+A use count applies to the SSA graph. The recursive emitter can duplicate evaluation of a shared subexpression. The proof walks only single-use nodes and follows the operand evaluated first. Any other use order or a repeated use currently goes through a local.
+
+### What warrants a second pair of eyes
+
+The measured reduction applies to this fixture. A target for arbitrary effects needs dominance, liveness and legal scheduling. The emitter is internal to the experiment and assumes the checked fixture shapes. A future production emitter should reject unhandled effects during operation selection.
+
+### What should be done in the future
+
+Use the evidence to distinguish the arithmetic-only contract from support for method calls, exceptions and a JVM heap. Summarize the staged implementation and verification choices.
+
+### Code review instructions
+
+Compare [baseline](../sources/first-run.txt) with [revised execution](../sources/resident-run.txt), especially the instructions beginning at PC 20 of `Imported`. Compare `Shared` to see the two reloads. Both transcripts include the serialized Mid value numbers and javap output.
+
+### Technical details
+
+The gate report is an exit-code suite. Each of the two node invocations internally checks every result with strict equality and invokes `java -Xverify:all` on all classes. Wall time is a local gate observation only. No throughput measurement was performed.

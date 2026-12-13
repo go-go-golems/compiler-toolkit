@@ -24,30 +24,40 @@ export function emit(program, className) {
     patches.push([code.length, block]);
     emitOp(-consumed, opcode, 0, 0);
   }
-  function expression(v, block) {
+  function firstAndOnlyUse(block) {
+    if (block.terminator.kind !== 'ret') return false;
+    let v = block.terminator.arg(0);
+    while (arith.has(v.kind) && v.uses.length === 1) v = v.arg(0);
+    return v === block.params[0] && v.uses.length === 1;
+  }
+  function expression(v, block, onStack = false) {
     if (v === fn.params[0]) return emitOp(1, 0x1a); // iload_0
-    if (v === block.params[0]) return emitOp(1, 0x1b); // iload_1
+    if (v === block.params[0]) {
+      if (!onStack) emitOp(1, 0x1b); // iload_1
+      return;
+    }
     if (v.kind === 'i32.const' && v.attrs.value >= -1 && v.attrs.value <= 5)
       return emitOp(1, 3 + v.attrs.value);
     if (!arith.has(v.kind)) throw Error('unsupported expression ' + v.kind);
-    expression(v.arg(0), block);
+    expression(v.arg(0), block, onStack);
     expression(v.arg(1), block);
     emitOp(-1, arith.get(v.kind));
   }
   // Tree scheduling is valid for the pure, nontrapping arithmetic of these methods.
-  // A one-word incoming stack is spilled to local 1 so each use can reload it.
+  // Keep a single-use incoming word on the stack if it is consumed first.
   for (const block of fn.blocks) {
     labels.set(block, code.length);
     height = block.params.length;
     if (height > 1) throw Error('only one value may cross a jump');
     if (block !== fn.entry) frames.push([code.length, height]);
-    if (height) {
+    const keep = height === 1 && firstAndOnlyUse(block);
+    if (height && !keep) {
       maxLocals = 2;
       emitOp(-1, 0x3c); // istore_1
     }
     const t = block.terminator;
     if (t.kind === 'ret') {
-      expression(t.arg(0), block);
+      expression(t.arg(0), block, keep);
       emitOp(-1, 0xac);
     } else if (t.kind === 'jump') {
       const [edge] = t.edges;

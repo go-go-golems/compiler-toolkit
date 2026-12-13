@@ -1222,6 +1222,28 @@ verify-ssa: sum: 2 problems
   %i1 (add) in entry uses %5, which does not dominate it
 ```
 
+### Construct and repair SSA variables
+
+Use `tk.std.ssaBuilder` with a builder at entry and an IR using `tk.frag.edges`. Number each mutable variable. The policy creates one block parameter for a pending definition and emits the initial value of a variable that reaches entry without a write.
+
+```js
+const s = tk.std.ssaBuilder(b, {
+  parameter: (b, block, variable) => b.params(block, 1)[0],
+  initial: (b, variable) => b.const(0),
+})
+const end = s.adopt(b.block('end'))
+s.writeVar(0, b.current, x)
+b.jump(end.to())
+s.edgesOut()
+b.at(end)
+s.seal(end)
+b.ret(s.readVar(0, end))
+```
+
+Adopt every new target before emitting incoming edges and call `edgesOut()` once after each terminator. Seal a block when all of its incoming edges are known. Reading earlier creates a pending parameter. Sealing completes the incoming arguments and can eliminate a redundant parameter. Use `resolve(value)` to recover the current definition of a saved value after sealing. The builder restores the insertion position after lazy initialization.
+
+For a complete graph, call `adoptExisting()` on a fresh variable builder to index and seal all blocks. Record final definitions with `writeVar`. For a block with local writes, `readIncoming(variable, block, remember)` computes its value before those writes. The callback records the provisional parameter during recursive queries. The repair pass owns the ordering of local definitions.
+
 ### Graph algorithms
 
 The graph algorithms take a function (its blocks), or any graph described as a view: `tk.view.graph({ nodes, succ,

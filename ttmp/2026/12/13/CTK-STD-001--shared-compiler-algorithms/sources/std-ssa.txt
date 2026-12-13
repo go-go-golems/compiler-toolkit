@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 58-ssa.local.ts -> ttmp/2026/12/13/CTK-STD-001--shared-compiler-algorithms/gate/58-ssa.ts, 60-inputs.ts, 90-events.ts (7 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 192e82210b86e3f5 (HEAD 513f672 + changes): 6 demands, 6 items before listing
+  required    test/packages/toolkit               x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/js                   x64
+  required    definitions/session                 x64
+  required    task/ssa                            x64
+  --suites leaves out test/apps/js, test/apps/workbench, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 19 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+PASS  test main (r1) on tree 192e82210b86e3f5 after 0:22: 19 items, 19 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/apps/js,task/ssa,definitions/session: part of test's plan
+  (judged by the expectations it was submitted with, config ca76c0b50b64; this checkout is tree 5760c0366a8f1be3)
+pass  test/packages/toolkit @x64           laptop    checks-off 68, checks-on 68
+pass  typecheck/packages/toolkit @x64      laptop    ok 1
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  definitions/session @x64             laptop    checks-off 2, checks-on 2
+pass  task/ssa @x64                        laptop    checks-off 14, checks-on 14
+exit=0

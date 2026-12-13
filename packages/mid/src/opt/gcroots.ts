@@ -607,21 +607,7 @@ function repairUses(fn: AnyFn, reloads: Map<V, V[]>): void {
       if (!defs.has(blk)) return s.readVar(k, blk);
       let v = entryValues.get(blk);
       if (v) return s.resolve(v);
-      const edges = s.incoming.get(blk)!;
-      const preds = new Set(edges.map(e => e.t.block as AnyBlock));
-      if (preds.size === 1) v = s.readVar(k, [...preds][0]);
-      else {
-        const p = s.newVarParam(blk, k);
-        entryValues.set(blk, p);
-        s.incompleteSet.add(p);
-        for (const e of edges) {
-          const a = s.readVar(k, e.t.block as AnyBlock);
-          const edge = e.t.edges[e.k];
-          e.t.setEdge(e.k, blk.to(...edge.args, a));
-        }
-        s.incompleteSet.delete(p);
-        v = s.tryRemoveTrivial(p);
-      }
+      v = s.readIncoming(k, blk, p => entryValues.set(blk, p));
       entryValues.set(blk, v);
       return v;
     };

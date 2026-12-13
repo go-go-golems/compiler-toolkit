@@ -15,7 +15,7 @@ import type { Instrument, Module } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode, instrText } from '@go-go-golems/ctk-backend/wasm';
 import type { EmittedWasm } from '@go-go-golems/ctk-backend/wasm';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
-import { lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
+import { identify, lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileSummary, CompilerAdapter, Diagnostic, OutputResult, TargetInfo } from '@go-go-golems/ctk-workbench';
 import { browserLibc } from './libc.ts';
 import type { BrowserLibc, LibcPack } from './libc.ts';
@@ -196,13 +196,15 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
         const tracer = new Tracer(traced, () => target, fn => (fn.module === ir ? 'mid' : target));
         // the selected machine IR, for the lineage
         const selected: Instrument = { after: e => void (e.kind === 'lowering' && e.result && irs.set(target, e.result as Module<any>)) };
-        const out = tk.instrument([...tracer.instruments(), selected], () =>
+        const out = tk.instrument([...tracer.instruments(), selected], (): ReturnType<NativeBackends['compileMid']> | ReturnType<NativeBackends['compileRv32']> =>
           target === 'rv32' ? nb.compileRv32(p.module, ir, {}) : nb.compileMid(p.module, ir, { target }),
         );
         irs.set(`${target}-mid`, ir);
         const text = out.asm;
         const index = assemblyIndex(text, names);
-        res = { target, text, ...('image' in out ? { binary: (out as { image: Uint8Array }).image } : {}), trace: tracer.result(), ms: performance.now() - t0, index };
+        const trace = tracer.result();
+        const listed = 'inspect' in out ? { binary: out.image, ...out.inspect(index, { traced: f => Object.hasOwn(trace.functions, f), identify }) } : {};
+        res = { target, text, ...listed, trace, ms: performance.now() - t0, index };
       } else throw new Error(`no target ${target}`);
       outputs.set(target, res);
       return res;

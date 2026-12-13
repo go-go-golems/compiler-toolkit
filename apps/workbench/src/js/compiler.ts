@@ -2,7 +2,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileModules, compileSource, FrontEndError, HostRuntime, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
 import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/browser';
-import { lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
+import { identify, lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompilerAdapter, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
 
 import { isSource } from './projects.ts';
@@ -39,23 +39,35 @@ function locations(program: Program, files: Record<string, string>, entry: strin
   return locations;
 }
 
-function listing(artifact: Artifact, positions: Map<string, string>): OutputResult {
+function listing(artifact: Artifact, positions: Map<string, string>, module: Translation['module']): OutputResult {
   const start = performance.now();
   const program = 'program' in artifact ? artifact.program : artifact;
   const lines: string[] = [];
   const index: Record<string, number> = Object.create(null);
   const notes: NonNullable<OutputResult['notes']> = {};
+  // translate gives each Ign value the position of its bytecode
+  const code: NonNullable<OutputResult['code']> = {};
+  const made = new Map<string, number[]>();
+  for (const fn of module.fns) for (const b of fn.blocks) for (const v of b.values()) {
+    const at = v.loc?.where;
+    if (at === undefined) continue;
+    const ids = made.get(at);
+    if (ids) ids.push(identify(v).id);
+    else made.set(at, [identify(v).id]);
+  }
   for (const f of program.functions.values()) {
     index[f.id] = lines.length;
     lines.push(`function ${f.id} · ${f.registerCount} registers`);
     for (const i of f.instrs) {
       const help = `${i.name}(${i.types.join(', ')}) · ${i.implicit} · ${i.size} bytes`;
       notes[lines.length] = { help, loc: positions.get(`${f.id}@${i.offset}`) };
+      const values = made.get(`${f.id}@${i.offset}`);
+      code[lines.length] = values ? { values } : {};
       lines.push(`  ${i.offset}  ${printInstr(i)}`);
     }
   }
   return {
-    target: 'bytecode', text: lines.join('\n'), index, program: artifact, notes,
+    target: 'bytecode', text: lines.join('\n'), index, program: artifact, notes, code,
     trace: { stages: [], functions: {} }, ms: performance.now() - start,
   };
 }
@@ -134,7 +146,7 @@ export function jsAdapter(): CompilerAdapter {
         return pipeline(target, progress);
       }
       if (target !== 'bytecode') throw new Error(`Unknown target ${target}`);
-      return listing(compiled.artifact, compiled.positions);
+      return listing(compiled.artifact, compiled.positions, compiled.module);
     },
     async lineage(ir, fn, ref) {
       if (!compiled || ir !== 'ign') throw new Error('Compile to Ign first');

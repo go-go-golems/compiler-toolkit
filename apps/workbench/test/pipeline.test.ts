@@ -51,6 +51,22 @@ test('capture a real direct entry, changed IR, provenance and RV32 assembly with
     for (const [i, line] of text.split('\n').entries()) {
       if (line.includes('call\t__adddf3')) assert.match(notes![i].help, /add two doubles/);
     }
+    // The helper call is the followed addition's, in the assembly as in the last IR; the frame is no value's.
+    const last = all.at(-1)!.snap.lines[followed.at(-1)!.line!];
+    const lines = text.split('\n');
+    const recorded = data.assembly.code!;
+    const own = lines.flatMap((l, i) => (recorded[i]?.values?.includes(last.id!) ? [l.trim()] : []));
+    assert.deepEqual(own, ['call\t__adddf3']);
+    const ids = new Set(all.at(-1)!.snap.lines.map(l => l.id));
+    for (let i = index.twice + 1; i < symbol.end; i++) {
+      const c = recorded[i];
+      assert.ok(lines[i].endsWith(':') || c.part || c.values, lines[i]);
+      for (const id of c.values ?? []) assert.ok(ids.has(id), `${lines[i]} names a value of the last IR`);
+    }
+    assert.ok(lines.some((l, i) => recorded[i]?.part === 'prologue' && recorded[i].writes?.includes('sp') && l.includes('addi')));
+    // Every bytecode instruction that became an Ign value names it.
+    const add = data.bytecode.text.split('\n').findIndex(l => /^\s+\d+\s+Add/.test(l));
+    assert.ok(data.bytecode.code![add].values!.includes(all[0].snap.lines[followed[0].line!].id!));
     const savedEnd = raw.assembly.symbols[index.twice].end;
     raw.assembly.symbols[index.twice].end = index.twice;
     assert.throws(() => decodeCapture(JSON.stringify(raw)), /function range/);

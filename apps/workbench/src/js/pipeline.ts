@@ -4,7 +4,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileWhole, recordProfile, callName, directName } from '@go-go-golems/ctk-js/pipeline';
 import type { Translation } from '@go-go-golems/ctk-js/browser';
 import { optimizeMid, WASM3 } from '@go-go-golems/ctk-mid';
-import { printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
+import { identify, printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileSpec, CompileTrace, FnStep, IRSnapshot, OutputResult, Stage } from '@go-go-golems/ctk-workbench';
 import { backends } from '../backends.ts';
 import { assemblyIndex } from '../assembly.ts';
@@ -83,7 +83,7 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
     return {
       target, text: result.asm, index, trace,
       ms: performance.now() - start + stages.reduce((sum, s) => sum + s.ms, 0),
-      ...('inspect' in result ? { binary: result.image, ...result.inspect(index) } : {}),
+      ...('inspect' in result ? { binary: result.image, ...result.inspect(index, { traced: f => traceNames.includes(f), identify }) } : {}),
     };
   };
 }

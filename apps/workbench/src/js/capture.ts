@@ -17,6 +17,6 @@ export interface Capture {
   assembly: Listing;
 }
 
-export function captureListing({ target, text, index, trace, ms, notes, symbols }: OutputResult): Listing {
-  return { target, text, index, trace, ms, ...(notes ? { notes } : {}), ...(symbols ? { symbols } : {}) };
+export function captureListing({ target, text, index, trace, ms, notes, symbols, code }: OutputResult): Listing {
+  return { target, text, index, trace, ms, ...(notes ? { notes } : {}), ...(symbols ? { symbols } : {}), ...(code ? { code } : {}) };
 }

@@ -116,6 +116,16 @@ export interface RunProfile {
   lines: { file: string; line: number; count: number; work: number }[];
 }
 
+/** what a listing line was emitted for and which registers it names, as the backend recorded them */
+export interface CodeLine {
+  /** the values (IRLine.id) in the function's last snapshot that it computes */
+  values?: number[];
+  /** a part that is no value's own computation: 'prologue', 'copy', 'slow path', … */
+  part?: string;
+  reads?: string[];
+  writes?: string[];
+}
+
 export interface OutputResult {
   target: string;
   /** the listing: Wasm text, or assembly */
@@ -128,6 +138,8 @@ export interface OutputResult {
   notes?: Record<number, { loc?: string; help: string }>;
   /** Function labels by listing line. end excludes .size, offset is relative to the code base. */
   symbols?: Record<number, { name: string; end: number; offset: number }>;
+  /** The recorded lines of the traced functions, by listing line. */
+  code?: Record<number, CodeLine>;
   trace: CompileTrace;
   ms: number;
   /** listing lines that begin a function, by name */

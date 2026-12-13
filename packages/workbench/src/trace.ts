@@ -20,7 +20,7 @@ function copied(v: Value<any>): Value<any> | null {
 }
 
 /** Origins are set when a value is built, so its identity can be kept. Origins are older: the recursion ends. */
-function identify(v: Value<any>): ValueId {
+export function identify(v: Value<any>): ValueId {
   const known = ids.get(v);
   if (known) return known;
   const base = copied(v);

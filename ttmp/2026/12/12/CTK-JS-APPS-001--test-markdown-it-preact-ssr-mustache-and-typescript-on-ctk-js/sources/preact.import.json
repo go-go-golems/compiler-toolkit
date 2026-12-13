@@ -1,0 +1,14 @@
+{
+  "name": "preact",
+  "route": "import",
+  "sha256": "e37c3ab605c94b71a8cc27fbd49d483f86119069001ec9c263cbc5cd7d18f311",
+  "host": "error",
+  "native": "incomplete input",
+  "stage": "complete",
+  "functions": 16,
+  "refusals": 0,
+  "translated": 15,
+  "skipped": 1,
+  "firstSkip": "_ @17: CreateMappedArguments: no translation yet",
+  "hostError": "InternalError: function _ has no IR: node never called it during the capture, or it uses a bytecode the translator does not support"
+}

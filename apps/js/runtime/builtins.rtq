@@ -262,31 +262,38 @@ transitioning builtin ConsoleError(closure: Object, receiver: Object, newTarget:
 
 // ---------------------------------------------------------------- errors (§5.5)
 // Error(msg) and new Error(msg): an object whose prototype is the constructor's prototype, with an own message unless
-// msg is undefined (a subclass's new.target comes with classes, CTK-JS-004)
-transitioning macro MakeError(map: Map, argc: int32, argv: int32): Object {
-  const m: Object = GetArgument(argc, argv, 0);
-  if (m == UndefinedConstant()) {
-    return NewError(map, m);
+// msg is undefined
+transitioning macro MakeError(map: Map, target: Object, argc: int32, argv: int32): Object {
+  let m: Object = GetArgument(argc, argv, 0);
+  if (m != UndefinedConstant()) {
+    m = ToString(m);
   }
-  return NewError(map, ToString(m));
+  const err: Object = NewError(map, m);
+  if (Is<JSFunction>(target)) {
+    const proto: Object = GetProperty(target, "prototype");
+    if (Is<JSReceiver>(proto)) {
+      SetPrototypeOfObject(UnsafeCast<JSObject>(err), proto);
+    }
+  }
+  return err;
 }
 transitioning builtin ErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(ErrorMap(), argc, argv);
+  return MakeError(ErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin TypeErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(TypeErrorMap(), argc, argv);
+  return MakeError(TypeErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin URIErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(URIErrorMap(), argc, argv);
+  return MakeError(URIErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin RangeErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(RangeErrorMap(), argc, argv);
+  return MakeError(RangeErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin ReferenceErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(ReferenceErrorMap(), argc, argv);
+  return MakeError(ReferenceErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin SyntaxErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(SyntaxErrorMap(), argc, argv);
+  return MakeError(SyntaxErrorMap(), newTarget, argc, argv);
 }
 
 // Error.prototype.toString: "name: message", either alone when the other is empty
@@ -460,8 +467,17 @@ transitioning builtin StringConstructorDirect(x: Object): Object {
   }
   return ToString(x);
 }
-transitioning builtin NumberConstructorDirect(x: Object): Object {
-  return ToNumber(x);
+transitioning builtin NumberConstructorDirect(x: Object): Number {
+  const v: Object = ToPrimitive(x, 1);
+  if (Is<BigInt>(v)) {
+    const b: BigInt = UnsafeCast<BigInt>(v);
+    const d: float64 = ChangeUint64ToFloat64(b.magnitude);
+    if (b.negative != 0) {
+      return Float64ToNumber(0.0 - d);
+    }
+    return Float64ToNumber(d);
+  }
+  return ToNumber(v);
 }
 
 transitioning builtin StringConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
@@ -482,7 +498,7 @@ transitioning builtin StringConstructor(closure: Object, receiver: Object, newTa
 transitioning builtin NumberConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   let n: Number = SmiTag(0);
   if (argc != 0) {
-    n = ToNumber(GetArgument(argc, argv, 0));
+    n = NumberConstructorDirect(GetArgument(argc, argv, 0));
   }
   if (newTarget != UndefinedConstant()) {
     return WrapPrimitive(n);
@@ -546,14 +562,45 @@ macro ThisNumber(receiver: Object, method: String): Number {
   }
 }
 
-// Number.prototype.toString(radix): radix 10 (other radixes: open, CTK-JS-006)
+// Format integers up to the largest exactly representable safe integer in any radix.
 transitioning builtin NumberPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const n: Number = ThisNumber(receiver, "Number.prototype.toString");
   const radix: Object = GetArgument(argc, argv, 0);
-  if (radix != UndefinedConstant() && ToIntegerClamped(radix) != 10) {
+  if (radix == UndefinedConstant()) {
+    return NumberToString(n);
+  }
+  const r: int32 = ToIntegerClamped(radix);
+  if (r < 2 || r > 36) deferred {
+    ThrowRangeError("toString() radix argument must be between 2 and 36");
+  }
+  const x: float64 = NumberValue(n);
+  if (r == 10 || x == 0.0 || x - x != 0.0) {
+    return NumberToString(n);
+  }
+  let v: float64 = Float64Abs(x);
+  if (v > 9007199254740991.0 || Float64Floor(v) != v) deferred {
     Abort(5);
   }
-  return NumberToString(n);
+  const base: float64 = ChangeInt32ToFloat64(r);
+  // 53 binary digits and a possible minus sign.
+  const out: SeqOneByteString = AllocateSeqOneByteString(54);
+  let i: int32 = 54;
+  while (v > 0.0) {
+    const q: float64 = Float64Floor(v / base);
+    const d: int32 = TruncateFloat64ToInt32(v - q * base);
+    i = i - 1;
+    if (d < 10) {
+      out.chars[i] = 48 + d;
+    } else {
+      out.chars[i] = 87 + d;
+    }
+    v = q;
+  }
+  if (x < 0.0) {
+    i = i - 1;
+    out.chars[i] = 45;
+  }
+  return SubString(out, i, 54);
 }
 builtin NumberPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return ThisNumber(receiver, "Number.prototype.valueOf");

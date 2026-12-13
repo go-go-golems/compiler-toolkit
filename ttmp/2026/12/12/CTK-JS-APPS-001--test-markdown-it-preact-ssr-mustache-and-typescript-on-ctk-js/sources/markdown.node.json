@@ -1,0 +1,6 @@
+{
+  "node": "v22.23.5",
+  "bytes": 253361,
+  "sha256": "7d3dcffb497543d1ad397840dc69b4eaf2176ebebc40afb8bf6d1bf636105df2",
+  "stdout": "<h1>Ink &amp; Paper</h1>\n<ul>\n<li><strong>Pen</strong> &lt;blue&gt;</li>\n<li><a href=\"/shop\" title=\"Paper\">Journal</a></li>\n</ul>\n<blockquote>\n<p>Try <code>x &lt; y</code> before <em>checkout</em>.</p>\n</blockquote>\n\n"
+}

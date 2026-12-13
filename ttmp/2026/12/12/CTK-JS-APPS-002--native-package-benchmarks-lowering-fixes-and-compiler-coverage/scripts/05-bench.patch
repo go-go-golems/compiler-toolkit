@@ -1,0 +1,24 @@
+--- a/tools/bench-js/js.ts
++++ b/tools/bench-js/js.ts
+@@ -76,4 +76,6 @@
+ const program = (name: string, n: number, ign: number, check: number, train: number, consts: Consts, at: JsWorkload['at'] = {}): JsWorkload => ({ name, kind: 'program', n, ign, check, train, consts, at });
+ export const JS_WORKLOADS: readonly JsWorkload[] = [
++  kernel('mustache', 200, 5, 1, 2),
++  kernel('preact-ssr', 200, 5, 1, 2),
+   kernel('fib', 2000, 8, 2, 4),
+   kernel('loop', 100_000_000, 200_000, 1000, 100_000),
+@@ -198,5 +200,6 @@
+   mkdirSync(join(work, 'js'), { recursive: true });
+   const cap = captureWorkload(work, jsWorkload(name), train);
+-  const { module, skipped } = translate(importProgram(cap.listing, cap.source));
++  const { module, skipped } = translate(name === 'mustache' || name === 'preact-ssr'
++    ? compileSource(cap.source).program : importProgram(cap.listing, cap.source));
+   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
+   let out = '';
+@@ -249,5 +252,5 @@
+ function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, { wasm, osr, front }: CompileKind): { input: BuildInput; note: string } {
+   let program;
+-  if (front) {
++  if (front || (profile && (name === 'mustache' || name === 'preact-ssr'))) {
+     const r = compileSource(cap.source);
+     if (r.refused.length) throw new Error(`js/${name}: our front end refused ${r.refused.map(x => `${x.fn}: ${x.error.message}`).join('; ')}`);

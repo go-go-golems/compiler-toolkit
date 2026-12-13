@@ -1,0 +1,14 @@
+{
+  "name": "mustache",
+  "route": "import",
+  "sha256": "13fda1582b86958107d84eaaf650521e71301b8a3965657f73d1a2a28b2227ba",
+  "host": "match",
+  "native": "match",
+  "stage": "complete",
+  "functions": 35,
+  "refusals": 0,
+  "translated": 35,
+  "skipped": 0,
+  "rejected": 0,
+  "exit": 0
+}

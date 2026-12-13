@@ -1,0 +1,17 @@
+{
+  "bytes": 526542,
+  "sha256": "2f7ba54cd1d5e8cf34b2ac8e4c4d106514eaa61f8d2e69dc6149e224b158814c",
+  "functions": 1505,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 473548)"
+    ]
+  ],
+  "skipped": [],
+  "entered": 443,
+  "outsideImage": [],
+  "buildPeakKiB": 2499652,
+  "nativePeakKiB": 10496,
+  "match": true
+}

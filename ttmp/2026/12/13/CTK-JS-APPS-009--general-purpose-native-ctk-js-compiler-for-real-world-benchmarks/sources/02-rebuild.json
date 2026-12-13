@@ -1,0 +1,16 @@
+{
+  "functions": 4859,
+  "translated": 4859,
+  "diagnostics": [
+    [
+      "ctor",
+      "new.target (at 474381)"
+    ],
+    [
+      "unwrap",
+      "a resumable function"
+    ]
+  ],
+  "compiled": 4858,
+  "buildPeakKiB": 14334712
+}

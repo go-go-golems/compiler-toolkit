@@ -1,0 +1,86 @@
+// A synchronous UTF-8 stream. An fd_read can end anywhere in a code point.
+extern macro FdRead(int32, int32, int32, int32): int32;
+
+transitioning builtin ReadStdin(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const bytes: ByteArray = new ByteArray{length: 65536};
+  // Store code units in raw scratch until the encoding is known. The verifier
+  // requires every two-byte string to contain a unit greater than 255.
+  // A final continuation byte can complete two units at the start of a read.
+  const units: ByteArray = new ByteArray{length: (bytes.length + 1) * 2};
+  const io: ByteArray = new ByteArray{length: 12};
+  let result: String = EmptyStringConstant();
+  let need: int32 = 0;
+  let cp: int32 = 0;
+  let minimum: int32 = 0;
+  while (true) {
+    // Refresh raw addresses after any allocations in the previous iteration.
+    StoreInt32LE(io, 0, ByteArrayStart(bytes));
+    StoreInt32LE(io, 4, bytes.length);
+    if (FdRead(0, ByteArrayStart(io), 1, ByteArrayStart(io) + 8) != 0) {
+      ThrowError("cannot read standard input");
+    }
+    const n: int32 = LoadInt32LE(io, 8);
+    if (n == 0) { break; }
+    let wide: bool = false;
+    let j: int32 = 0;
+    let i: int32 = 0;
+    while (i < n) {
+      const b: int32 = bytes.bytes[i];
+      i = i + 1;
+      if (need != 0) {
+        if ((b & 192) != 128) { ThrowError("invalid UTF-8 continuation"); }
+        cp = (cp << 6) | (b & 63);
+        need = need - 1;
+        if (need != 0) { continue; }
+        if (cp < minimum || cp > 1114111 || (cp >= 55296 && cp <= 57343)) {
+          ThrowError("invalid UTF-8 scalar");
+        }
+      } else if (b < 128) {
+        cp = b;
+      } else {
+        if (b < 194 || b > 244) { ThrowError("invalid UTF-8 lead byte"); }
+        if (b < 224) {
+          need = 1;
+          cp = b & 31;
+          minimum = 128;
+        } else if (b < 240) {
+          need = 2;
+          cp = b & 15;
+          minimum = 2048;
+        } else {
+          need = 3;
+          cp = b & 7;
+          minimum = 65536;
+        }
+        continue;
+      }
+      if (cp >= 65536) {
+        cp = cp - 65536;
+        const high: int32 = 55296 + (cp >> 10);
+        units.bytes[j * 2] = high & 255;
+        units.bytes[j * 2 + 1] = high >> 8;
+        j = j + 1;
+        cp = 56320 + (cp & 1023);
+      }
+      if (cp > 255) { wide = true; }
+      units.bytes[j * 2] = cp & 255;
+      units.bytes[j * 2 + 1] = cp >> 8;
+      j = j + 1;
+    }
+    if (j == 0) { continue; }
+    let part: String = EmptyStringConstant();
+    if (wide) {
+      part = AllocateSeqTwoByteString(j);
+    } else {
+      part = AllocateSeqOneByteString(j);
+    }
+    i = 0;
+    while (i < j) {
+      SeqSetChar(part, i, units.bytes[i * 2] | (units.bytes[i * 2 + 1] << 8));
+      i = i + 1;
+    }
+    result = StringAdd(result, part);
+  }
+  if (need != 0) { ThrowError("incomplete UTF-8 input"); }
+  return result;
+}

@@ -1,0 +1,66 @@
+{
+  "node": "v22.23.5",
+  "functions": 21749,
+  "outputs": [
+    {
+      "file": "bytecodes.ts",
+      "inputBytes": 12418,
+      "bytes": 12163,
+      "sha256": "9daee37aadf30cfa1d8ec7c808674b9c0437859c8038500c5da7618d8bb176cc"
+    },
+    {
+      "file": "decode.ts",
+      "inputBytes": 7823,
+      "bytes": 7158,
+      "sha256": "3ed4601e6b786b5de135a39a9bb38e3dc010b225e329096c31f60391c9bf8dfe"
+    },
+    {
+      "file": "listing.ts",
+      "inputBytes": 8061,
+      "bytes": 7101,
+      "sha256": "6ba8b283c3c1a3cd9312981bcb1a619173aeb051aaf4fc0071540a82f7ce2b79"
+    },
+    {
+      "file": "program.ts",
+      "inputBytes": 15179,
+      "bytes": 12399,
+      "sha256": "2a6050b004bfb8720fa7bdc562ba146a17f19a99602d61e3651c932c3a1cffeb"
+    },
+    {
+      "file": "source.ts",
+      "inputBytes": 32931,
+      "bytes": 35307,
+      "sha256": "bc493f8dee402e56a712609e97ddce8b75bd3936301925dc9aafd88feb38d057"
+    },
+    {
+      "file": "verify.ts",
+      "inputBytes": 11234,
+      "bytes": 11705,
+      "sha256": "7241f9070b4e5eab6263d087887b9aac61da4b79141e60723976cedd60ec1158"
+    },
+    {
+      "file": "front/assembler.ts",
+      "inputBytes": 10700,
+      "bytes": 10057,
+      "sha256": "b32128f384a9323bf2eac0a6bc8af5c7a92f57dfed2f1f84b94adf1b9e6dc900"
+    },
+    {
+      "file": "front/classes.ts",
+      "inputBytes": 6278,
+      "bytes": 6153,
+      "sha256": "1aad7733ed458bb5b82ee1f47a5f7e30b1b4ea9427697d3f6ab80eae978f3735"
+    },
+    {
+      "file": "front/generate.ts",
+      "inputBytes": 73182,
+      "bytes": 80214,
+      "sha256": "1e159ec3d234786d5f602b25797232a37efb8cebec0d70f71acc45f3129c8a20"
+    },
+    {
+      "file": "front/scopes.ts",
+      "inputBytes": 22501,
+      "bytes": 23678,
+      "sha256": "c5734524aeb061634a9cbd724c94e31a9fa1c24d73df63d400e1a2a2d3b0c06d"
+    }
+  ]
+}

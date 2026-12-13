@@ -563,7 +563,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
 
   /** r11 = index*scale + end, computed in 64 bits (the index register holds a zero-extended i32) */
   function endOfAccess(index: string, scale: number, end: bigint) {
-    if (end >= -(2n ** 31n) && end < 2n ** 31n) return emit(`lea r11, [${indexed(index, scale)}${plus(end)}]`);
+    if (end >= -0x80000000n && end < 0x80000000n) return emit(`lea r11, [${indexed(index, scale)}${plus(end)}]`);
     emit(`mov r11, ${end}`);
     emit(`lea r11, [r11 + ${indexed(index, scale)}]`);
   }
@@ -579,8 +579,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       return u === 0 ? emit(`xor ${R(d, 32)}, ${R(d, 32)}`) : emit(`mov ${R(d, 32)}, ${u}`);
     }
     if (n === 0n) return emit(`xor ${R(d, 32)}, ${R(d, 32)}`);
-    if (n > 0n && n < 2n ** 32n) return emit(`mov ${R(d, 32)}, ${n}`);
-    if (n >= -(2n ** 31n) && n < 2n ** 31n) return emit(`mov ${d}, ${n}`);
+    if (n > 0n && n < 0x100000000n) return emit(`mov ${R(d, 32)}, ${n}`);
+    if (n >= -0x80000000n && n < 0x80000000n) return emit(`mov ${d}, ${n}`);
     return emit(`movabs ${d}, ${n}`);
   }
 
@@ -859,7 +859,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     emit(`jmp ${done}`);
     if (!unsigned) {
       out.push(`${low}:`);
-      emitImm(d, w, w === 32 ? -2147483648 : -(2n ** 63n));
+      emitImm(d, w, w === 32 ? -2147483648 : -0x8000000000000000n);
       emit(`jmp ${done}`);
     }
     out.push(`${high}:`);

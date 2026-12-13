@@ -5,7 +5,7 @@
 // (assembling and linking the text is apps/wasm's native/build.ts). Front ends give mid: apps/wasm translates Wasm
 // binaries (its `compileWasm` is decode, validate, translate, then `compileMid`), apps/c lowers C.
 
-export { compileMid } from './compile.ts';
+export { compileMid, streamX64 } from './compile.ts';
 export type { CompileOptions, Compiled, NativeTarget } from './compile.ts';
 export type { FunctionStats } from './x64/module.ts';
 export { stopwatch } from './common/stopwatch.ts';

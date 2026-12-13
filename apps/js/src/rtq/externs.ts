@@ -26,11 +26,14 @@ export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'URIErrorMap', 'NativeContext',
   // the object model's maps that may change at run time (CTK-JS-004 design-doc/01 §13.1), the root maps of object
   // literals by in-object count, the array prototype
+  'ClassConstructorMap', 'ClassMethodMap', 'ClassBuilderFunction', 'ClassAddFunction', 'ClassFinishFunction', 'ClassConstructFunction', 'ClassInitFunction', 'ClassSelfFunction', 'ClassRefFunction',
   'ObjectFunctionMap', 'FunctionMap', 'ArrayMaps', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
-  'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap', 'HasOwnPropertyMap',
+  'TextEncoderMap', 'ArrayBufferMap', 'DataViewMap', 'Uint8ArrayMap', 'Uint16ArrayMap', 'Uint32ArrayMap', 'Int32ArrayMap',
+  'MappingIteratorMap', 'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap', 'HasOwnPropertyMap',
   // CTK-JS-011's: symbols, iteration, Map and Set, JSON
+  'BigIntPrototype', 'BigIntWrapperMap',
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
-  'RegExpStringIteratorMap', 'JSMapMap', 'JSSetMap', 'MapIteratorMap', 'SetIteratorMap', 'RegExpConstructorFunction',
+  'RegExpStringIteratorMap', 'JSMapMap', 'JSSetMap', 'JSWeakMapMap', 'JSWeakSetMap', 'MapIteratorMap', 'SetIteratorMap', 'RegExpConstructorFunction',
   // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
   'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
   // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
@@ -77,6 +80,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ChangeInt32ToInt64: (rt, [x]) => rt.b['i64.extend_i32_s'](x),
   ChangeUint32ToUint64: (rt, [x]) => rt.b['i64.extend_i32_u'](x),
   TruncateInt64ToInt32: (rt, [x]) => rt.b['i32.wrap_i64'](x),
+  TruncateFloat64ToUint64: (rt, [x]) => rt.b['i64.trunc_sat_f64_u'](x),
   TruncateFloat64ToInt64: (rt, [x]) => rt.b['i64.trunc_sat_f64_s'](x),
   Float64Floor: (rt, [x]) => rt.b['f64.floor'](x),
   // stopping: the reason in the global `abort`, then a trap (lib.ts ABORT)
@@ -151,6 +155,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // the host (design-doc/01 §5.8): WASI's fd_write when the module imports it, else an abort
   ClockTimeGet: (rt, [id, at]) => (rt.module.has('clock_time_get') ? rt.call('clock_time_get', id, rt.b['i64.const'](1000000n), at) : rt.int32(1)),
   FdWrite: (rt, args) => (rt.module.has('fd_write') ? rt.call('fd_write', ...args) : (rt.withoutImage(), rt.int32(0))),
+  FdRead: (rt, args) => rt.module.has('fd_read') ? rt.call('fd_read', ...args) : rt.int32(1),
   ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(fieldOffset('ByteArray', 'bytes') - 1)),
   // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
   Throw: (rt, [v]) => {

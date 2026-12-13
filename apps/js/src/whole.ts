@@ -15,25 +15,27 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Dominators, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
 import { Image, STATE } from './image.ts';
 import type { IgnIR } from './ir.ts';
-import { declaredParams } from './ir.ts';
+import { Ign, declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
-import type { LiteralValue } from './program.ts';
+import type { LiteralValue, Program } from './program.ts';
 import { functionNameOf } from './program.ts';
 import { checkedRuntime, fieldOffset, runtimeClass } from './rtq/classes.ts';
-import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
+import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber, root } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
-import { keepRoots, tagged } from './rtq/gc.ts';
+import { translateFunction, readsArguments } from './translate.ts';
+import { ROOT_STACK_OVERFLOW, keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
-import { feedbackOf, matchProfile } from './profile.ts';
-import type { BailoutCount, FunctionProfile, MapPath, Profile, ProfileMatch } from './profile.ts';
+import { feedbackOf, matchProfile } from './feedback.ts';
+import type { ProfileMatch } from './feedback.ts';
+import type { BailoutCount, FunctionProfile, MapPath, Profile } from './profile.ts';
 import { fusedTypeof } from './speculate.ts';
 import { isNum, numberTypes, repOf } from './numbers.ts';
 import { Layout, expectedProperties } from './layout.ts';
@@ -203,7 +205,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   const rejectedAt = new Map<string, Loc | null>();
-  // block and catch contexts: ign does not know their size; the most slots any function uses
+  // Only imported scopes without a size need the largest slot used by any function.
   let maxSlot = 2;
   for (const f of module.fns) for (const v of f.values() as V[]) if (v.kind === 'ctx_get' || v.kind === 'ctx_set') maxSlot = Math.max(maxSlot, v.attrs.slot as number);
   const strict = !!module.meta.strict;
@@ -485,6 +487,36 @@ export function ignLiveness(f: AnyFn): IgnLiveness {
 /** a block's ops: its values but its parameters */
 const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');
 
+function literalKind(elements: LiteralValue[]): number {
+  // the elements kind from the elements (CTK-JS-015 design-doc/01 §4.2): tagged with an element that is not a
+  // number constant (a computed one included: its stores then never transition, so they never allocate), double
+  // with a number that is not a Smi, else Smi; holey with a hole
+  const holey = elements.some(e => e.kind === 'hole') ? 1 : 0;
+  const constants = elements.filter(e => e.kind !== 'hole');
+  const tagged = constants.some(e => e.kind !== 'value' || typeof e.value !== 'number');
+  const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
+  return (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
+}
+
+function staticElement(e: LiteralValue): boolean {
+  return e.kind === 'hole' || (e.kind === 'value' && typeof e.value !== 'bigint') ||
+    (e.kind === 'array' && e.elements.every(staticElement));
+}
+
+/** Each FixedArray contains the elements kind followed by its values. A nested
+ * FixedArray denotes another recipe. No source primitive is a FixedArray. */
+function arrayRecipe(image: Image, elements: LiteralValue[]): number {
+  const values = elements.map(e => {
+    if (e.kind === 'hole') return root('the_hole');
+    if (e.kind === 'computed') return root('undefined');
+    if (e.kind === 'array') return arrayRecipe(image, e.elements);
+    if (e.kind !== 'value' || typeof e.value === 'bigint') throw new Error('invalid array recipe');
+    const x = e.value;
+    return typeof x === 'number' ? image.number(x) : typeof x === 'string' ? image.string(x) : root(String(x));
+  });
+  return image.fixedArray([image.number(literalKind(elements)), ...values]);
+}
+
 /** A packed literal of computed values starts with every slot already filled with undefined
  * (AllocateJSArray). Its own definitions can use the literal store while the array is private.
  * A named read may run JS or collect, but has no access to the array. Keep it in place. */
@@ -541,7 +573,7 @@ function reachedFrom(head: Block): Block[] {
  * `version.name`, T1 its widened types; `version.osrOf`: the OSR versions of f's loops, which f's generic region calls
  * at their headers (§4.1). */
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access, version: { header?: Block; name?: string; osrOf?: ReadonlyMap<Block, string> } = {}): void {
-  if (f.meta.resumeKind) throw new Refusal('a resumable function');
+  if (f.meta.resumeKind && !f.meta.mapsIterable) throw new Refusal('a resumable function');
   const packed = packedInitializers(f);
   const header = version.header ?? null;
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
@@ -570,13 +602,17 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
   const fn = tjs.fn(header ? version.name! : f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
     const b = b0 as B;
     const [, argc, argv] = isDirect || header ? [] : rest;
+    if (f.meta.mapsIterable) {
+      b.ret(b.runtime_call(rest[0], argc, argv, { builtin: 'JSMapIterable' }));
+      return;
+    }
     // the function's parameters, which every block of both regions sees
     const fnOut = new Map<V, V>();
     const [igClosure, igReceiver] = f.params as V[];
     fnOut.set(igClosure, closure);
     // a sloppy function that uses `this` sees the global object for undefined and null (an OSR version's caller passes
     // it converted)
-    fnOut.set(igReceiver, !header && !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
+    fnOut.set(igReceiver, !header && !strict && !f.meta.strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
     if (isDirect || header) declared.forEach((p, i) => fnOut.set(p, rest[i]));
     else declared.forEach((p, i) => fnOut.set(p, b.argument(argc, argv, { index: i })));
     // ign's argv parameter: only rest_args and arguments_object read it, from the call's argc and argv
@@ -666,14 +702,20 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         return o;
       }
       if (lv.kind === 'array') {
-        // the elements kind from the elements (CTK-JS-015 design-doc/01 §4.2): tagged with an element that is not a
-        // number constant (a computed one included: its stores then never transition, so they never allocate), double
-        // with a number that is not a Smi, else Smi; holey with a hole
-        const holey = lv.elements.some(e => e.kind === 'hole') ? 1 : 0;
-        const constants = lv.elements.filter(e => e.kind !== 'hole');
-        const tagged = constants.some(e => e.kind !== 'value' || typeof e.value !== 'number');
-        const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
-        const kind = (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
+        // Avoid expanding constant tables into a graph of allocation and
+        // store calls. The image holds only immutable recipes, never JS arrays.
+        if (!access.ics && lv.elements.some(e => e.kind === 'array' && staticElement(e))) {
+          // A dynamic row must not disqualify its constant neighbours. Leave
+          // placeholders in this tagged array and fill them by the normal path.
+          const elements: LiteralValue[] = lv.elements.map(e => staticElement(e) ? e : { kind: 'computed' });
+          const a = call('JSCloneArrayLiteral', b.array_recipe({ elements }));
+          lv.elements.forEach((e, i) => {
+            if (elements[i].kind === 'computed' && e.kind !== 'computed')
+              call('JSStoreLiteralElement', a, i32(i), literal(e, v));
+          });
+          return a;
+        }
+        const kind = literalKind(lv.elements);
         const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(kind));
         if (packed.allocations.has(v)) return a;
         lv.elements.forEach((e, i) => {
@@ -916,7 +958,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'shr') set(b.uint32_to_float64(b.int32_shr_logical(i32v(x), i32v(y))));
       else if (k === 'inc' && ty === 'int32') set(b.int32_add(i32v(x), i32(1)));
       else if (k === 'inc' || k === 'dec') set(b[k === 'inc' ? 'float64_add' : 'float64_sub'](f64(x), b.float64_constant({ value: 1 })));
-      else if (k === 'neg') set(b.float64_neg(f64(x)));
+      else if (k === 'neg' && isNum(tx)) set(b.float64_neg(f64(x)));
       else if (k === 'bitnot') set(b.int32_xor(i32v(x), i32(-1)));
       else if (k === 'to_number' || k === 'to_numeric') set(tx === 'int32' ? value(x) : f64(x));
       else if (k in ORDER && tx === 'int32' && ty2 === 'int32') condition(v, b[`int32_${ORDER[k]}`](i32v(x), i32v(y)));
@@ -953,6 +995,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
       else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
       else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
+      else if (k === 'template_object') set(call('JSGetTemplateObject', b.template_site({ site: v.attrs.site, raw: v.attrs.raw, cooked: v.attrs.cooked })));
+      else if (k === 'class_builder' && v.attrs.publicMethods) set(call('JSClassBuilder'));
       else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
       // ---- objects (CTK-JS-004 design-doc/01 §5)
       else if (k === 'new_object') set(access.ics && !v.attrs.null_proto ? speculativeObject(b.empty_object()) : call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));
@@ -1156,7 +1200,6 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'caught') set(b.take_exception());
       else if (k === 'raise') b.raise(a(0));
       else if (k === 'swap_message') set(undef());
-      else if (k === 'catch_branch') b.branch('catch_branch', [], v.edges.map(edge));
       else if (k === 'throw') b.branch('throw', [a(0)], []);
       // ---- control
       else if (k === 'jump') b.jump(edge(v.edges[0]));
@@ -1174,6 +1217,18 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       const ops = opsOf(blk);
       for (let i = from; i < Math.min(ops.length, until); i++) {
         at = { blk, i };
+        // translate.ts splits immediately after a protected operation. Mid branches to its handler
+        // from inside the operation, so convert the pre-throw live values before emitting it.
+        // The normal edge, unlike the handler, can depend on the result.
+        const next = ops[i + 1];
+        if (next?.kind === 'catch_branch') {
+          const handler = edge(next.edges[0]);
+          translateOp(ops[i]);
+          b.origin(next);
+          b.branch('catch_branch', [], [handler, edge(next.edges[1])]);
+          i++;
+          continue;
+        }
         translateOp(ops[i]);
       }
     };
@@ -1263,10 +1318,8 @@ export interface WholeProgram {
  * listing prints a function's debug name, which for an anonymous function is the name its parser inferred from the
  * context (`obj.method`, `console.log.f`: identifiers joined by dots); such a function's `name` is empty (CTK-JS-004
  * design-doc/01 §13.10) */
-const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
-  const f = module.fns.find(g => g.name === target);
-  return functionNameOf(f ? ((f.meta.name as string | undefined) ?? target) : target);
-};
+const jsName = (target: string, f?: AnyFn, declaration?: { name: string }): string =>
+  functionNameOf((f?.meta.name as string | undefined) ?? declaration?.name ?? target);
 
 /** which guards of speculated code fail whatever their values (CTK-JS-014's tests of the bailout paths): every one, or
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
@@ -1276,6 +1329,8 @@ type SsrSelections = Partial<Record<SsrExperiment | 'construction', number>>;
 export type SsrExperiment = 'iteration' | 'props' | 'strings' | 'dispatch' | 'output' | 'scan';
 
 export interface WholeOptions {
+  /** Install readStdin() for hosts providing WASI fd_read. */
+  stdin?: boolean;
   /** Opt-in project-local experiments. Omission keeps the ordinary compiler. */
   ssrExperiments?: readonly SsrExperiment[];
   /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
@@ -1341,6 +1396,56 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
   };
 };
 
+function wholeRuntime(strict: boolean, opts: WholeOptions) {
+  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
+  m.gc = { ...opts.gc };
+  m.strict = strict;
+  m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
+  if (opts.stdin) m.importFunction('wasi_snapshot_preview1', 'fd_read', ['i32', 'i32', 'i32', 'i32'], ['i32']);
+  m.importFunction('wasi_snapshot_preview1', 'clock_time_get', ['i32', 'i64', 'i32'], ['i32']);
+  const image = new Image();
+  image.stdin = !!opts.stdin;
+  m.image = image;
+  image.tableIndex = n => m.tableIndex(n);
+  const builtins = new Set(lower(checkedRuntime(), m));
+  return { m, image, builtins };
+}
+
+function installFeedback(image: Image, icEntries: number, cells: number): IcContext {
+  const functions = new Map<string, number>();
+  for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap'), cells };
+  image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
+  if (cells) image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.mapCells, cells);
+  return ic;
+}
+
+function finishImage(m: RuntimeModule, image: Image, main: number, counters: number | null): void {
+  m.define('_start', [], [], rt => {
+    const closure = rt.call('CreateClosure', rt.taggedConst(main), rt.imageObject('NativeContext'));
+    rt.call('RunMain', closure);
+    if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));
+    rt.ret();
+  });
+  m.exported = n => n === '_start';
+  // the memory: the image, the root stack, then the heap
+  const { datas, end } = image.finish();
+  m.datas.push(...datas);
+  const base = Math.ceil(end / 8) * 8;
+  m.gc.image = { end, objects: image.objects };
+  m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
+  m.memory.start = base + ROOT_STACK_BYTES;
+  m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);
+}
+
+function removeDeadBlocks(fn: AnyFn): void {
+  const rpo = tk.std.depthFirst(fn).rpo as Block[];
+  if (rpo.length === fn.blocks.length) return;
+  const live = new Set(rpo);
+  fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
+  fn.orderBlocks(rpo);
+}
+
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
@@ -1352,27 +1457,22 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     selections.iteration = selectIteration(tjs);
     if (opts.ics !== false) selections.construction = selectConstruction(tjs, MAX_ENTRIES, IC_KINDS.ownField | IC_KINDS.transition | IC_KINDS.double);
   }
-  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
-  m.gc = { ...opts.gc };
-  m.strict = !!module.meta.strict;
-  m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
-  m.importFunction('wasi_snapshot_preview1', 'clock_time_get', ['i32', 'i64', 'i32'], ['i32']);
-  const image = new Image();
-  m.image = image;
-  image.tableIndex = n => m.tableIndex(n);
-  const builtins = new Set(lower(checkedRuntime(), m));
+  const { m, image, builtins } = wholeRuntime(!!module.meta.strict, opts);
   // the shared function infos: one per function a closure names, with its code (a stub when it has none)
   const sfis = new Map<string, number>();
+  const bodies = new Map(module.fns.map(f => [f.name, f]));
+  const omitted = module.meta.omitted as ReadonlyMap<string, { name: string; length: number }> | undefined;
+  const expected = expectedProperties(module);
   const withoutIR: string[] = [];
   const sfiOf = (target: string): number => {
     let s = sfis.get(target);
     if (s !== undefined) return s;
-    const f = module.fns.find(g => g.name === target);
-    const compiled = tjs.fns.some(g => g.name === target);
+    const f = bodies.get(target);
+    const declaration = omitted?.get(target);
     if (!f) withoutIR.push(target);
-    const code = compiled ? m.tableIndex(callName(target)) : m.tableIndex(f ? 'NotCompiledStub' : 'NoIRStub');
+    const code = fns.has(target) ? m.tableIndex(callName(target)) : m.tableIndex(f || declaration ? 'NotCompiledStub' : 'NoIRStub');
     const flags = (m.strict ? 1 : 0) | (f?.meta.argv ? 2 : 0) | (f ? 0 : 4);
-    s = image.sharedFunctionInfo(jsName(module, target), f ? declaredParams(f).length : 0, flags, code, f ? expectedProperties(f, module) : 0);
+    s = image.sharedFunctionInfo(jsName(target, f, declaration), f ? declaredParams(f).length : declaration?.length ?? 0, flags, code, f ? expected(f) : 0);
     sfis.set(target, s);
     return s;
   };
@@ -1404,12 +1504,8 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
         icAt.set(v, icEntries);
         icEntries += (v.attrs.keys as string).split(',').length;
       }
-  const functions = new Map<string, number>();
-  for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
   const { cells, cellsOf, sets } = mapCells(tjs, image, sfiOf);
-  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap'), cells };
-  image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
-  if (cells) image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.mapCells, cells);
+  const ic = installFeedback(image, icEntries, cells);
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -1427,32 +1523,14 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   }
   // _start: the program's function, called with an undefined receiver and no arguments
   const main = module.fns[0]?.name ?? 'main';
-  m.define('_start', [], [], rt => {
-    const closure = rt.call('CreateClosure', rt.taggedConst(sfiOf(main)), rt.imageObject('NativeContext'));
-    rt.call('RunMain', closure);
-    if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));
-    rt.ret();
-  });
-  m.exported = n => n === '_start';
-  // the memory: the image, the root stack, then the heap
-  const { datas, end } = image.finish();
-  m.datas.push(...datas);
-  const base = Math.ceil(end / 8) * 8;
-  m.gc.image = { end, objects: image.objects };
-  m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
-  m.memory.start = base + ROOT_STACK_BYTES;
-  m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);
+  finishImage(m, image, sfiOf(main), counters);
   const { ir, shell, names } = m.finish();
   // a handler no throwing op reaches any more (a try whose ops the types made unboxed, CTK-JS-013) is not reached in
   // mid either: its block goes, so that it does not use values its missing predecessors would have defined
   const program = new Set(tjs.fns.flatMap(f => [callName(f.name), directName(f.name)]));
   for (const fn of ir.fns as AnyFn[]) {
     if (!program.has(fn.name)) continue;
-    const rpo = tk.std.depthFirst(fn).rpo as Block[];
-    if (rpo.length === fn.blocks.length) continue;
-    const live = new Set(rpo);
-    fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
-    fn.orderBlocks(rpo);
+    removeDeadBlocks(fn);
   }
   if (opts.ssrExperiments?.includes('scan')) selections.scan = selectScan(tjs, ir);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
@@ -1780,6 +1858,13 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       else if (k === 'tagged_constant') r = constant(v.attrs.value);
       else if (k === 'oddball_constant') r = v.attrs.which === 'hole' ? rt.root('the_hole') : rt.oddball(v.attrs.which);
       else if (k === 'string_constant') r = rt.taggedConst(w.image.string(v.attrs.value));
+      else if (k === 'array_recipe') r = rt.taggedConst(arrayRecipe(w.image, v.attrs.elements));
+      else if (k === 'template_site') {
+        const { site, raw, cooked } = v.attrs;
+        r = rt.taggedConst(w.image.named_('template:' + site, () => w.image.fixedArray([
+          root('undefined'), ...[...raw, ...cooked].map(s => s === null ? root('undefined') : w.image.string(s)),
+        ])));
+      }
       else if (k === 'argument') r = rt.argument(a(0), a(1), rt.int32(v.attrs.index));
       else if (k === 'generic_binary') r = builtin(BINARY_BUILTIN[v.attrs.operator], a(0), a(1));
       else if (k === 'generic_unary') r = builtin(UNARY_BUILTIN[v.attrs.operator], a(0));
@@ -2206,4 +2291,72 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   b.origin();
   b.loc(null);
   if (propagate) b.at(propagate).ret(thrown());
+}
+
+/**
+ * Baseline source compilation. Declare every closure before translating any
+ * body, so forward references only need an index. The shared image grows as
+ * bodies introduce literals. Its final addresses and the GC layout are emitted
+ * with the runtime after the last body. No profile or cross-body speculation.
+ */
+export function streamProgram(program: Program, start: (shell: WasmModule, ir: ModuleOf<MidIR>) => {
+  emit(ir: ModuleOf<MidIR>): void;
+  finish(shell: WasmModule): void;
+}, report: (name: string, why: string) => void, gc?: GcOptions): void {
+  const { m, image } = wholeRuntime(program.strict, { gc });
+  const T = m.tagged;
+  const params: MidType[] = [T, T, T, 'i32', 'i32'];
+  const infos = new Map<string, number>();
+  // The root pass needs the overflow function's index in every fragment.
+  m.declare(ROOT_STACK_OVERFLOW, [], []);
+  m.declare('_start', [], []);
+  m.exported = n => n === '_start';
+  for (const f of program.functions.values()) {
+    const name = callName(f.id);
+    m.declare(name, params, [T]);
+    const flags = (program.strict ? 1 : 0) | (readsArguments(f) ? 2 : 0);
+    infos.set(f.id, image.sharedFunctionInfo(functionNameOf(f.name), f.parameterCount - 1, flags, m.tableIndex(name)));
+  }
+  const sfiOf = (target: string) => {
+    const s = infos.get(target);
+    if (s !== undefined) return s;
+    const missing = image.sharedFunctionInfo(jsName(target), 0, 4, m.tableIndex('NoIRStub'));
+    infos.set(target, missing);
+    return missing;
+  };
+  const w: WholeLowering = {
+    sfiOf, image, selections: {}, fns: new Map(), forced: null, guards: { n: 0 },
+    counters: null, stateIndex: new Map(), ic: installFeedback(image, 0, 0), icAt: new Map(),
+    ics: false, cellsOf: new Map(), sets: new Map(),
+  };
+  const { shell, ir } = m.describe();
+  const writer = start(shell, ir);
+  const emitted = new Set<string>();
+  for (const f of program.functions.values()) {
+    const ign = Ign.module();
+    ign.meta.strict = program.strict;
+    translateFunction(ign, f, program);
+    const { tjs, rejected } = speculateWhole(ign, { types: false, ics: false });
+    const reason = rejected.get(f.id);
+    if (reason) {
+      if (f === program.root) throw new Error(reason);
+      report(f.id, reason);
+      m.define(callName(f.id), params, [T], rt => rt.abort(ABORT.unsupported));
+      continue;
+    }
+    const body = tjs.fn(f.id);
+    const part = Mid.module();
+    Object.assign(part.meta, ir.meta);
+    const name = callName(f.id);
+    m.define(name, params, [T], (rt, ...ps) => lowerWholeBody(rt, body, ps, w), part);
+    removeDeadBlocks(part.fn(name));
+    keepRoots(part, m, true);
+    writer.emit(part);
+    emitted.add(name);
+  }
+  finishImage(m, image, sfiOf(program.root.id), null);
+  const final = m.finish(emitted);
+  keepRoots(final.ir, m);
+  writer.emit(final.ir);
+  writer.finish(final.shell);
 }

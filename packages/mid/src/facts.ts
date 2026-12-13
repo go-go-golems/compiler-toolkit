@@ -48,7 +48,6 @@ const I32_MIN = -0x80000000,
   U32_MAX = 0xffffffff;
 const U64 = (x: bigint): bigint => BigInt.asUintN(64, x);
 const S64 = (x: bigint): bigint => BigInt.asIntN(64, x);
-const U64_MAX = (1n << 64n) - 1n;
 /** the low s bits of x are not all zero (0 <= s < 32) */
 const lowBits32 = (x: number, s: number): boolean => s !== 0 && x << (32 - s) !== 0;
 
@@ -68,9 +67,9 @@ const WRAP: Record<string, { nsw: Check; nuw: Check }> = {
     nsw: (a, b) => ((a << (b & 31)) >> (b & 31)) !== a,
     nuw: (a, b) => (a << (b & 31)) >>> (b & 31) !== a >>> 0,
   },
-  'i64.add': { nsw: (a: bigint, b: bigint) => S64(a + b) !== a + b, nuw: (a: bigint, b: bigint) => U64(a) + U64(b) > U64_MAX },
+  'i64.add': { nsw: (a: bigint, b: bigint) => S64(a + b) !== a + b, nuw: (a: bigint, b: bigint) => U64(a) + U64(b) > 0xffffffffffffffffn },
   'i64.sub': { nsw: (a: bigint, b: bigint) => S64(a - b) !== a - b, nuw: (a: bigint, b: bigint) => U64(a) < U64(b) },
-  'i64.mul': { nsw: (a: bigint, b: bigint) => S64(a * b) !== a * b, nuw: (a: bigint, b: bigint) => U64(a) * U64(b) > U64_MAX },
+  'i64.mul': { nsw: (a: bigint, b: bigint) => S64(a * b) !== a * b, nuw: (a: bigint, b: bigint) => U64(a) * U64(b) > 0xffffffffffffffffn },
   'i64.shl': {
     nsw: (a: bigint, b: bigint) => S64(a << (b & 63n)) >> (b & 63n) !== a,
     nuw: (a: bigint, b: bigint) => U64(a << (b & 63n)) >> (b & 63n) !== U64(a),

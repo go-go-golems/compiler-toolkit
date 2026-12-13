@@ -1,0 +1,17 @@
+{
+  "name": "typescript",
+  "route": "source",
+  "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+  "host": "match",
+  "native": "ineligible",
+  "stage": "complete",
+  "functions": 21748,
+  "refusals": 0,
+  "translated": 21748,
+  "skipped": 0,
+  "resumable": 18,
+  "firstResumable": [
+    "mapIterator#2",
+    "generator"
+  ]
+}

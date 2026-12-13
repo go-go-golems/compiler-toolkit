@@ -33,7 +33,7 @@ import { speculate, speculateGeneric } from './speculate.ts';
 import type { Speculation } from './speculate.ts';
 import { ARG_REP, ARITH, INT32_MIN, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
-import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
 import { RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { check } from './rtq/check.ts';
@@ -137,7 +137,8 @@ export function lowerIntegers(module: ModuleOf<IgnIR>, opts: LowerOptions = {}):
 
 /** tjs to mid: one exported mid function per tjs function, named as in tjs (a module of int32 functions). */
 export function lowerTjs(tjs: ModuleOf<TjsIR>): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
-  const m = new RuntimeModule();
+  // Integer functions have no tagged operands. Keep the unused exception global an i32 as well.
+  const m = new RuntimeModule(I32_TAGGING);
   defineTjs(m, tjs, n => n);
   return m.finish();
 }
@@ -269,7 +270,7 @@ export const COMPARE_BUILTIN: Record<string, string> = {
 };
 /** TypeofKind's codes (generic.rtq) each typeof literal is true for; the literals of kinds that do not exist yet match no
  * code the builtin gives */
-export const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5], string: [6], symbol: [7] };
+export const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5], string: [6], symbol: [7], bigint: [8] };
 /** TypeofKind's codes of receivers: objects and functions */
 const RECEIVER_CODES = [4, 5];
 

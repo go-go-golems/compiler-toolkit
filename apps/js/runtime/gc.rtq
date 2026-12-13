@@ -154,10 +154,27 @@ builtin CollectGarbage(request: int32): void {
   SetPendingWord(Evacuate(PendingWord()));
   ScanDirtyCards();
   let scan: int32 = to;
-  while (scan < HeapTop()) {
-    const size: int32 = HeapObjectSize(scan);
-    EvacuateObjectFields(scan);
-    scan = scan + size;
+  let weak: Object = UndefinedConstant();
+  while (true) {
+    while (scan < HeapTop()) {
+      const size: int32 = HeapObjectSize(scan);
+      const o: HeapObject = ObjectAt(scan);
+      if (Is<EphemeronTable>(o)) {
+        // Its map is permanent. All other strong fields are Smis. Reuse
+        // the iterator forwarding slot as a non-allocating work list.
+        UnsafeCast<FixedArray>(o).objects[3] = weak;
+        weak = o;
+      } else {
+        EvacuateObjectFields(scan);
+      }
+      scan = scan + size;
+    }
+    if (weak == UndefinedConstant()) { break; }
+    ProcessWeakTables(weak, false);
+    if (scan == HeapTop()) {
+      ProcessWeakTables(weak, true);
+      break;
+    }
   }
   SetGcSpace(to);
   SetGcSpaceEnd(toEnd);
@@ -621,4 +638,45 @@ macro RawMessage(s: String, n: int32): void {
     return;
   }
   StoreInt32(GcScratch() + 12, at - buf);
+}
+
+// A map value is strong only after its key has been reached independently.
+// New values may reach keys in tables we already visited, so resume Cheney
+// scanning until the frontier stops moving. No allocation or dereferencing
+// an old key through its map is allowed here (it may be a forwarding word).
+builtin ProcessWeakTables(head: Object, finish: bool): void {
+  let link: Object = head;
+  while (link != UndefinedConstant()) {
+    const t: FixedArray = UnsafeCast<FixedArray>(link);
+    link = t.objects[3];
+    if (finish) { t.objects[3] = UndefinedConstant(); }
+    let e: int32 = 0;
+    const used: int32 = TableUsed(t);
+    while (e < used) {
+      const at: int32 = EntryAt(t, e, 3);
+      const k: Object = t.objects[at];
+      if (k != TheHoleConstant()) {
+        const a: int32 = AddressOf(UnsafeCast<HeapObject>(k));
+        const old: bool = a >= GcSpace() && a < GcSpaceEnd();
+        if (old && (LoadWord(a) & 3) != 3) {
+          if (finish) {
+            t.objects[at] = TheHoleConstant();
+            t.objects[at + 1] = TheHoleConstant();
+            t.objects[0] = SmiTag(TableLive(t) - 1);
+            t.objects[1] = SmiTag(SmiUntag(UnsafeCast<Smi>(t.objects[1])) + 1);
+          }
+        } else if (!finish) {
+          if (old) {
+            t.objects[at] = ObjectAt(WordToAddress(LoadWord(a)) - 3);
+          }
+          const v: Object = t.objects[at + 1];
+          if (!Is<Smi>(v)) {
+            const address: int32 = AddressOf(UnsafeCast<HeapObject>(v));
+            t.objects[at + 1] = ObjectAt(WordToAddress(Evacuate(AddressToWord(address) + 1)) - 1);
+          }
+        }
+      }
+      e = e + 1;
+    }
+  }
 }

@@ -1,0 +1,46 @@
+{
+  "runtimeFiles": 34,
+  "bytes": 2260522,
+  "sha256": "d33c2f03d86e0edb7fca3f534bc77da12ce0b74ceddd32cf4c88e0864f2c278f",
+  "calls": {
+    "Float32Array": 1,
+    "Float64Array": 4,
+    "BigUint64Array": 4,
+    "BigInt": 73175,
+    "DataView.setFloat32": 256,
+    "DataView.getUint32": 324,
+    "DataView.setFloat64": 1334,
+    "DataView.getBigUint64": 1312,
+    "DataView.setUint32": 900,
+    "Int32Array": 7708,
+    "DataView.setBigInt64": 15878,
+    "DataView.setInt32": 3488,
+    "DataView.setUint8": 10123,
+    "DataView.setBigUint64": 2736,
+    "DataView.setUint16": 1848,
+    "TextEncoder": 1
+  },
+  "hostOutput": "42\n",
+  "functions": 5090,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 474733)"
+    ]
+  ],
+  "skipped": [],
+  "rejections": [
+    [
+      "unwrap",
+      "a resumable function"
+    ],
+    [
+      "f1825",
+      "f1825@2 LdaConstant [0]: class_builder is not compiled yet"
+    ],
+    [
+      "<class>.prototype.<computed>",
+      "a resumable function"
+    ]
+  ]
+}

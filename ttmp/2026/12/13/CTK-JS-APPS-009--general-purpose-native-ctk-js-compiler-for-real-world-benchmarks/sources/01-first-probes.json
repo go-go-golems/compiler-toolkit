@@ -1,0 +1,60 @@
+[
+  {
+    "name": "unicode",
+    "compilerSHA": "3b55a0d2be3cb9b90f8fe587bdf417a44458c5934d60342eca0011df569420a5",
+    "stage": "pass",
+    "sourceBytes": 65580,
+    "sha256": "4a09e2a96295d5c668560a3632e994602c1136b222d630c698b02b3c485ef34d",
+    "node": "λ🚲 undefined\n",
+    "peakKiB": 2083072,
+    "asmBytes": 2996152,
+    "compilerExit": 0,
+    "diagnostic": "lowering 1\nemitting x64",
+    "soBytes": 590952,
+    "targetExit": 0,
+    "actual": "λ🚲 undefined\n"
+  },
+  {
+    "name": "richards",
+    "compilerSHA": "3b55a0d2be3cb9b90f8fe587bdf417a44458c5934d60342eca0011df569420a5",
+    "stage": "pass",
+    "sourceBytes": 18198,
+    "sha256": "815b305d4392c0b821b06f96540f9c7b968626f6d74481e256dfd5265670f764",
+    "node": "Richards 1 2322 928\n",
+    "peakKiB": 2083328,
+    "asmBytes": 5040163,
+    "compilerExit": 0,
+    "diagnostic": "lowering 49\nemitting x64",
+    "soBytes": 950664,
+    "targetExit": 0,
+    "actual": "Richards 1 2322 928\n"
+  },
+  {
+    "name": "acorn-parse",
+    "compilerSHA": "3b55a0d2be3cb9b90f8fe587bdf417a44458c5934d60342eca0011df569420a5",
+    "stage": "link",
+    "sourceBytes": 505784,
+    "sha256": "568acf106ea932b40a84d8e99323327f815b9b9937d84edcbb7d5ecdd60e3021",
+    "node": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33\n",
+    "peakKiB": 646784,
+    "asmBytes": 46,
+    "compilerExit": 0,
+    "diagnostic": "",
+    "error": "no such instruction: `uncaught ReferenceError:Proxy is not defined'",
+    "compilerStdout": "uncaught ReferenceError: Proxy is not defined\n"
+  },
+  {
+    "name": "typescript",
+    "compilerSHA": "3b55a0d2be3cb9b90f8fe587bdf417a44458c5934d60342eca0011df569420a5",
+    "stage": "link",
+    "sourceBytes": 10364987,
+    "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+    "node": "export const total = (items) => items.reduce((n, x) => { var _a; return n + x.price * ((_a = x.count) !== null && _a !== void 0 ? _a : 1); }, 0);\n\n[]\n",
+    "peakKiB": 2079232,
+    "asmBytes": 46,
+    "compilerExit": 0,
+    "diagnostic": "",
+    "error": "no such instruction: `uncaught ReferenceError:Proxy is not defined'",
+    "compilerStdout": "uncaught ReferenceError: Proxy is not defined\n"
+  }
+]

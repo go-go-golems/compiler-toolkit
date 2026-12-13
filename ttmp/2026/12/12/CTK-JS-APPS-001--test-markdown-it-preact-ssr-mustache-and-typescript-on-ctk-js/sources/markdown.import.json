@@ -1,0 +1,14 @@
+{
+  "name": "markdown",
+  "route": "import",
+  "sha256": "7d3dcffb497543d1ad397840dc69b4eaf2176ebebc40afb8bf6d1bf636105df2",
+  "host": "error",
+  "native": "incomplete input",
+  "stage": "complete",
+  "functions": 150,
+  "refusals": 0,
+  "translated": 147,
+  "skipped": 3,
+  "firstSkip": "f0 @1574: LdaConstant [233]: the constant is a constant V8 prints only the kind of",
+  "hostError": "InternalError: function f0 has no IR: node never called it during the capture, or it uses a bytecode the translator does not support"
+}

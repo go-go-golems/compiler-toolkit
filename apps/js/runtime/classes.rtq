@@ -1,0 +1,155 @@
+// The public method subset of front/classes.ts. The factory owns the builder
+// state. Only the constructor and its methods escape to user code.
+extern macro ClassBuilderFunction(): JSFunction;
+extern macro ClassAddFunction(): JSFunction;
+extern macro ClassFinishFunction(): JSFunction;
+extern macro ClassConstructFunction(): JSFunction;
+extern macro ClassInitFunction(): JSFunction;
+extern macro ClassSelfFunction(): JSFunction;
+extern macro ClassRefFunction(): JSFunction;
+extern macro ClassConstructorMap(): Map;
+extern macro ClassMethodMap(): Map;
+
+builtin JSClassBuilder(): Object {
+  return ClassBuilderFunction();
+}
+
+// A derived constructor's synthesized this.self getter reads the object produced
+// by super(). The target stays the original new.target through every base call.
+transitioning builtin ClassSelf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const instance: Object = GetProperty(receiver, "instance");
+  if (instance == UndefinedConstant()) deferred {
+    ThrowReferenceError("Must call super before accessing this");
+  }
+  return instance;
+}
+transitioning builtin ClassInit(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const ctor: JSFunction = UnsafeCast<JSFunction>(GetProperty(receiver, "ctor"));
+  const value: Object = Construct(PrototypeOf(ctor), GetProperty(receiver, "target"), argc, argv);
+  if (GetProperty(receiver, "instance") != UndefinedConstant()) deferred {
+    ThrowReferenceError("Super constructor already called");
+  }
+  DefineDataProperty(UnsafeCast<JSObject>(receiver), "instance", value, 0);
+  return value;
+}
+transitioning builtin ClassConstruct(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget == UndefinedConstant()) deferred {
+    ThrowTypeError("Class constructor requires new");
+  }
+  const ctor: JSFunction = UnsafeCast<JSFunction>(closure);
+  const body: Object = ctor.context.objects[2];
+  const derived: bool = ctor.context.objects[3] == TrueConstant();
+  if (body == UndefinedConstant()) {
+    if (derived) {
+      return Construct(PrototypeOf(ctor), newTarget, argc, argv);
+    }
+    return receiver;
+  }
+  const env: JSObject = AllocateEmptyObject();
+  DefineDataProperty(env, "target", newTarget, 0);
+  if (derived) {
+    DefineDataProperty(env, "ctor", ctor, 0);
+    DefineDataProperty(env, "instance", UndefinedConstant(), 0);
+    DefineDataProperty(env, "init", ClassInitFunction(), 0);
+    DefineAccessorProperty(env, "self", ClassSelfFunction(), UndefinedConstant(), 0);
+  } else {
+    DefineDataProperty(env, "self", receiver, 0);
+  }
+  const result: Object = CallFunction(body, env, UndefinedConstant(), argc, argv);
+  if (!derived || Is<JSReceiver>(result)) {
+    return result;
+  }
+  if (result != UndefinedConstant()) deferred {
+    ThrowTypeError("Derived constructor returned a primitive");
+  }
+  return GetProperty(env, "self");
+}
+
+// super.method(...): search from the home object's prototype. Accessors
+// and calls both see the original receiver passed as the first argument.
+transitioning builtin ClassRef(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const ctor: JSFunction = UnsafeCast<JSFunction>(GetProperty(receiver, "ctor"));
+  const key: String = Internalize(UnsafeCast<String>(GetArgument(argc, argv, 1)));
+  let holder: Object = PrototypeOf(ctor);
+  if (GetArgument(argc, argv, 3) != TrueConstant()) {
+    holder = PrototypeOf(UnsafeCast<JSReceiver>(FunctionPrototypeGet(ctor)));
+  }
+  while (holder != NullConstant()) {
+    const o: JSReceiver = UnsafeCast<JSReceiver>(holder);
+    const slot: int32 = LookupOwn(o, key);
+    if (slot >= 0) {
+      const method: Object = PropertyValue(o, slot, GetArgument(argc, argv, 0));
+      const bound: Object = FunctionPrototypeBind(closure, method, UndefinedConstant(), 1, argv);
+      const ref: JSObject = AllocateEmptyObject();
+      DefineDataProperty(ref, "value", bound, 0);
+      return ref;
+    }
+    holder = PrototypeOf(o);
+  }
+  ThrowTypeError("Missing super method");
+}
+
+transitioning builtin ClassBuilder(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const name: String = UnsafeCast<String>(GetArgument(argc, argv, 2));
+  const code: int32 = ClassConstructFunction().code;
+  const info: SharedFunctionInfo = new SharedFunctionInfo{name: name, formalParameterCount: SmiTag(0), flags: 1, code: code, expectedProperties: 0};
+  const context: Context = AllocateContext(UndefinedConstant(), 4);
+  context.objects[3] = GetArgument(argc, argv, 1);
+  const ctor: JSFunction = CreateClosure(info, context);
+  ctor.map = ClassConstructorMap();
+  if (context.objects[3] == TrueConstant()) {
+    const base: Object = GetArgument(argc, argv, 0);
+    let parent: Object = NullConstant();
+    if (base != NullConstant()) {
+      if (!IsConstructor(base)) deferred {
+        ThrowTypeError("Invalid class heritage");
+      }
+      parent = GetProperty(base, "prototype");
+      if (parent != NullConstant() && !Is<JSReceiver>(parent)) deferred {
+        ThrowTypeError("Invalid base prototype");
+      }
+      SetPrototypeOfObject(ctor, base);
+    }
+    SetPrototypeOfObject(UnsafeCast<JSObject>(FunctionPrototypeGet(ctor)), parent);
+  }
+  const state: JSObject = AllocateEmptyObject();
+  DefineDataProperty(state, "ref", ClassRefFunction(), 0);
+  DefineDataProperty(state, "ctor", ctor, 0);
+  DefineDataProperty(state, "add", ClassAddFunction(), 0);
+  DefineDataProperty(state, "finish", ClassFinishFunction(), 0);
+  return state;
+}
+
+transitioning builtin ClassAdd(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const ctor: JSFunction = UnsafeCast<JSFunction>(GetProperty(receiver, "ctor"));
+  const body: JSFunction = UnsafeCast<JSFunction>(GetArgument(argc, argv, 2));
+  if (GetArgument(argc, argv, 0) == "constructor") {
+    ctor.context.objects[2] = body;
+    ctor.shared.formalParameterCount = body.shared.formalParameterCount;
+  } else {
+    const key: String = Internalize(UnsafeCast<String>(GetArgument(argc, argv, 1)));
+    let holder: JSObject = ctor;
+    if (GetArgument(argc, argv, 3) != TrueConstant()) {
+      holder = UnsafeCast<JSObject>(FunctionPrototypeGet(ctor));
+    }
+    // The source closure is fresh and has never been exposed as a function.
+    body.map = ClassMethodMap();
+    const kind: Object = GetArgument(argc, argv, 0);
+    if (kind == "get" || kind == "set") {
+      DefineDataProperty(body, "name", Concat3(UnsafeCast<String>(kind), " ", key), ReadOnly() | DontEnum());
+      if (kind == "get") {
+        DefineAccessorProperty(holder, key, body, TheHoleConstant(), DontEnum());
+      } else {
+        DefineAccessorProperty(holder, key, TheHoleConstant(), body, DontEnum());
+      }
+    } else {
+      DefineDataProperty(body, "name", key, ReadOnly() | DontEnum());
+      DefineDataProperty(holder, key, body, DontEnum());
+    }
+  }
+  return UndefinedConstant();
+}
+
+transitioning builtin ClassFinish(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return GetProperty(receiver, "ctor");
+}

@@ -291,3 +291,97 @@ transitioning builtin JSThrowIteratorResultNotAnObject(r: Object): Object {
 transitioning builtin JSThrowPatternAssignmentNonCoercible(v: Object): Object {
   ThrowTypeError(Concat5("Cannot destructure '", ToStringForMessage(v), "' as it is ", ToStringForMessage(v), "."));
 }
+
+// Suspended start (0), suspended yield (1), executing (2), completed (3).
+// The source becomes the actual iterator on the first next(), never earlier.
+extern macro MappingIteratorMap(): Map;
+builtin JSMapIterable(target: Object, argc: int32, argv: int32): Object {
+  if (target != UndefinedConstant()) deferred {
+    ThrowTypeError("Generator is not a constructor");
+  }
+  const it: JSMappingIterator = UnsafeCast<JSMappingIterator>(AllocateFromMap(MappingIteratorMap()));
+  it.properties = EmptyFixedArrayConstant();
+  it.elements = EmptyFixedArrayConstant();
+  it.source = GetArgument(argc, argv, 0);
+  it.mapper = GetArgument(argc, argv, 1);
+  it.next = UndefinedConstant();
+  it.state = 0;
+  return it;
+}
+macro MappingReceiver(receiver: Object): JSMappingIterator {
+  if (!Is<JSMappingIterator>(receiver)) deferred {
+    ThrowTypeError("Invalid generator receiver");
+  }
+  const it: JSMappingIterator = UnsafeCast<JSMappingIterator>(receiver);
+  if (it.state == 2) deferred {
+    ThrowTypeError("Generator is already running");
+  }
+  return it;
+}
+macro CompleteMapping(it: JSMappingIterator): void {
+  it.state = 3;
+  it.source = UndefinedConstant();
+  it.next = UndefinedConstant();
+  it.mapper = UndefinedConstant();
+}
+transitioning builtin MappingNext(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const it: JSMappingIterator = MappingReceiver(receiver);
+  if (it.state == 3) {
+    return IterResult(UndefinedConstant(), true);
+  }
+  const first: bool = it.state == 0;
+  it.state = 2;
+  let mapping: bool = false;
+  try {
+    if (first) {
+      it.source = GetIterator(it.source);
+      it.next = GetProperty(it.source, "next");
+    }
+    const step: Object = Call0(it.next, it.source);
+    if (!Is<JSReceiver>(step)) {
+      JSThrowIteratorResultNotAnObject(step);
+    }
+    if (ToBoolean(GetProperty(step, "done"))) {
+      CompleteMapping(it);
+      return IterResult(UndefinedConstant(), true);
+    }
+    const x: Object = GetProperty(step, "value");
+    mapping = true;
+    const result: Object = Call1(it.mapper, UndefinedConstant(), x);
+    it.state = 1;
+    return IterResult(result, false);
+  } catch (e: Object) {
+    if (mapping) { IteratorCloseOnThrow(it.source); }
+    CompleteMapping(it);
+    Throw(e);
+  }
+}
+transitioning builtin MappingReturn(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const it: JSMappingIterator = MappingReceiver(receiver);
+  if (it.state == 1) {
+    it.state = 2;
+    try {
+      const ret: Object = GetProperty(it.source, "return");
+      if (ret != UndefinedConstant() && ret != NullConstant()) {
+        const result: Object = Call0(ret, it.source);
+        if (!Is<JSReceiver>(result)) {
+          JSThrowIteratorResultNotAnObject(result);
+        }
+      }
+    } catch (e: Object) {
+      CompleteMapping(it);
+      Throw(e);
+    }
+  }
+  CompleteMapping(it);
+  return IterResult(GetArgument(argc, argv, 0), true);
+}
+transitioning builtin MappingThrow(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const it: JSMappingIterator = MappingReceiver(receiver);
+  if (it.state == 1) {
+    it.state = 2;
+    IteratorCloseOnThrow(it.source);
+  }
+  CompleteMapping(it);
+  Throw(GetArgument(argc, argv, 0));
+}

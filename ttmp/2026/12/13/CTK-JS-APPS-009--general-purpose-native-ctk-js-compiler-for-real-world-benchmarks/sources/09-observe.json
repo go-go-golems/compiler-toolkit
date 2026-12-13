@@ -1,0 +1,22 @@
+{
+  "host": "v24.18.0",
+  "offset": 90716,
+  "input": "Largest array expression of Markdown-it, inside function table()",
+  "notes": "Single diagnostic under Node with --cpu-prof. Both revisions run generic streaming x64. No native self-hosted timing. Counts include descendants of the named frame inside emitTable. Timings are self time reported by tk.instrument.",
+  "results": [
+    {
+      "rev": "3d2384a",
+      "midValues": 23483,
+      "bytes": 556159,
+      "selfMs": { "legalize-mid": 116.73, "select-x64": 264.36, "dce": 34.03, "streamX64.emit": 431.39 },
+      "samples": { "emitTable": 682, "allocate_regalloc.ts": 277, "run_select.ts": 241, "emitFunction_emit.ts": 42 }
+    },
+    {
+      "rev": "f513789",
+      "midValues": 2639,
+      "bytes": 63267,
+      "selfMs": { "legalize-mid": 6.51, "select-x64": 38.56, "dce": 3.4, "streamX64.emit": 50.45 },
+      "samples": { "emitTable": 89, "allocate_regalloc.ts": 34, "run_select.ts": 38, "emitFunction_emit.ts": 10 }
+    }
+  ]
+}

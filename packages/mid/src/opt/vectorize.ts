@@ -113,10 +113,10 @@ const SHIFTS: Readonly<Record<string, string>> = {
   'i32.shl': 'i32x4.shl', 'i32.shr_s': 'i32x4.shr_s', 'i32.shr_u': 'i32x4.shr_u', 'i64.shl': 'i64x2.shl', 'i64.shr_u': 'i64x2.shr_u',
 };
 /** the integer reductions: the scalar operation → its SIMD operation and identity */
-const REDUCE: Readonly<Record<string, { simd: string; id: bigint }>> = {
-  'i32.add': { simd: 'i32x4.add', id: 0n }, 'i32.mul': { simd: 'i32x4.mul', id: 1n }, 'i32.and': { simd: 'v128.and', id: -1n },
-  'i32.or': { simd: 'v128.or', id: 0n }, 'i32.xor': { simd: 'v128.xor', id: 0n },
-  'i64.add': { simd: 'i64x2.add', id: 0n }, 'i64.and': { simd: 'v128.and', id: -1n }, 'i64.or': { simd: 'v128.or', id: 0n }, 'i64.xor': { simd: 'v128.xor', id: 0n },
+const REDUCE: Readonly<Record<string, { simd: string; id: number }>> = {
+  'i32.add': { simd: 'i32x4.add', id: 0 }, 'i32.mul': { simd: 'i32x4.mul', id: 1 }, 'i32.and': { simd: 'v128.and', id: -1 },
+  'i32.or': { simd: 'v128.or', id: 0 }, 'i32.xor': { simd: 'v128.xor', id: 0 },
+  'i64.add': { simd: 'i64x2.add', id: 0 }, 'i64.and': { simd: 'v128.and', id: -1 }, 'i64.or': { simd: 'v128.or', id: 0 }, 'i64.xor': { simd: 'v128.xor', id: 0 },
 };
 const FULL_LOADS: ReadonlySet<string> = new Set(['i32.load', 'i64.load', 'f32.load', 'f64.load']);
 const FULL_STORES: ReadonlySet<string> = new Set(['i32.store', 'i64.store', 'f32.store', 'f64.store']);
@@ -801,7 +801,7 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   const accInit: V[] = [];
   for (const r of p.reds) {
     const shape = SHAPE[r.type];
-    const idv = r.type === 'i32' ? i32(bv, Number(BigInt.asIntN(32, REDUCE[r.op].id))) : i64(bv, REDUCE[r.op].id);
+    const idv = r.type === 'i32' ? i32(bv, REDUCE[r.op].id) : i64(bv, BigInt(REDUCE[r.op].id));
     const ident = simd(bv, `${shape}.splat`, [idv]);
     accInit.push(simd(bv, `${shape}.replace_lane`, [ident, entering.get(r.param)!], { lane: 0 }));
   }

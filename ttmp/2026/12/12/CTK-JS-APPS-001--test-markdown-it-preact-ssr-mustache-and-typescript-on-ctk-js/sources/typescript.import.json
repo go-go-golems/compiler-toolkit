@@ -1,0 +1,14 @@
+{
+  "name": "typescript",
+  "route": "import",
+  "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+  "host": "error",
+  "native": "incomplete input",
+  "stage": "complete",
+  "functions": 1609,
+  "refusals": 0,
+  "translated": 1601,
+  "skipped": 8,
+  "firstSkip": "exports @80080: LdaConstant.Wide [8809]: the constant is a constant V8 prints only the kind of",
+  "hostError": "InternalError: function exports has no IR: node never called it during the capture, or it uses a bytecode the translator does not support"
+}

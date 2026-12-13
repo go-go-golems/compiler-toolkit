@@ -14,7 +14,7 @@ import { splitBranches } from './common/branches.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { makeSelect } from './x64/select.ts';
 import { hoistConstants } from './x64/hoist.ts';
-import { emitModule, funcSymbol } from './x64/module.ts';
+import { emitModule, funcSymbol, startModule } from './x64/module.ts';
 import type { FunctionStats } from './x64/module.ts';
 import { makeSelect as makeSelectA64 } from './a64/select.ts';
 import { emitModule as emitModuleA64 } from './a64/module.ts';
@@ -128,4 +128,33 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   // the emitter laps `allocate` and `emit` into times itself
   const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, x64CallSites: opts.x64CallSites, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
   return { asm, module: m, stats, times };
+}
+
+/**
+ * Baseline x64 compilation with one complete signature table and a sequence
+ * of disjoint Mid modules sharing the same IR and metadata. Each write accepts
+ * whole lines without a final newline. Data and initializers can arrive last.
+ */
+export function streamX64(m: WasmModule, declarations: ModuleOf<MidIR>, write: (lines: string) => void) {
+  const meta = declarations.meta as ModuleMeta;
+  const lay = layout(m);
+  const sel = makeSelect({ meta, layout: lay, sym: funcSymbol, fold: false }, declarations.ir);
+  const emitter = startModule(m, lay, { features: WASM2, importsThrow: meta.importsThrow }, write);
+  const remaining = new Set(m.funcs.map((_, j) => j + meta.imports));
+  const legalize = legalizeMidWith({ overflow: 'branches', mulh: 'keep' });
+  return {
+    emit(ir: ModuleOf<MidIR>) {
+      ir.apply(legalize);
+      for (const f of sel.run(ir).fns) {
+        const i = f.meta.index as number;
+        if (!remaining.delete(i)) throw new Error(`unexpected function index ${i}`);
+        emitter.emit(f);
+      }
+    },
+    finish(final: WasmModule) {
+      if (remaining.size) throw new Error(`missing ${remaining.size} machine functions`);
+      if (layout(final).size !== lay.size) throw new Error('module layout changed during emission');
+      write(emitter.finish(final).asm);
+    },
+  };
 }

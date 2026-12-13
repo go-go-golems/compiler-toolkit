@@ -1,0 +1,214 @@
+6767:  .set ConsoleLog, __ctkw_f35
+70633:  .set FunctionContext, __ctkw_f168
+70644:  .set CreateClosure, __ctkw_f169
+70946:  .set RunMain, __ctkw_f173
+71013:  .set ReportAbort, __ctkw_f174
+80026:  .set GetProperty, __ctkw_f222
+82133:  .set LoadGlobal, __ctkw_f225
+104903:  .set CallFunction, __ctkw_f298
+106626:  .type __ctkw_f311, @function
+106627:  .p2align 4
+106628:__ctkw_f311:
+106629:  push rbx
+106630:  push rbp
+106631:  push r12
+106632:  push r13
+106633:  sub rsp, 8
+106634:.L__ctkw_f311_0:
+106635:  mov r12d, DWORD PTR [rip + __ctkw_ctx + 120]
+106636:  lea ecx, [r12 + 16]
+106637:  mov eax, DWORD PTR [rip + __ctkw_ctx + 128]
+106638:  cmp ecx, eax
+106639:  ja .L__ctkw_f311_17
+106640:.L__ctkw_f311_1:
+106641:  mov DWORD PTR [rip + __ctkw_ctx + 120], ecx
+106642:  mov QWORD PTR [r15 + r12], 0
+106643:  mov QWORD PTR [r15 + r12 + 8], 0
+106644:  call __ctkw_f168
+106645:  mov rsi, rax
+106646:.L__ctkw_f311_2:
+106647:  mov edi, 190489
+106648:  call __ctkw_f169
+106649:  mov edi, 42665
+106650:  mov QWORD PTR [r15 + r12], rax
+106651:  call __ctkw_f225
+106652:  cmp rax, 2337
+106653:  je .L__ctkw_f311_16
+106654:.L__ctkw_f311_3:
+106655:  mov esi, 45905
+106656:  mov QWORD PTR [r15 + r12 + 8], rax
+106657:  mov rdi, rax
+106658:  call __ctkw_f222
+106659:  mov rbx, rax
+106660:  mov rdi, QWORD PTR [r15 + r12]
+106661:  mov rbp, QWORD PTR [r15 + r12 + 8]
+106662:  cmp rbx, 2337
+106663:  je .L__ctkw_f311_16
+106664:.L__ctkw_f311_4:
+106665:  mov edx, 21
+106666:  mov esi, 2177
+106667:  call __ctkw_f313
+106668:  movsd QWORD PTR [rsp + 0], xmm0
+106669:  mov rax, QWORD PTR [rip + __ctkw_ctx + 104]
+106670:  cmp rax, 2305
+106671:  jne .L__ctkw_f311_16
+106672:.L__ctkw_f311_5:
+106673:  movsd xmm0, QWORD PTR [rsp + 0]
+106674:  cvttsd2si edx, xmm0
+106675:  cmp edx, 1
+106676:  jno .Lx642
+106677:  ucomisd xmm0, xmm0
+106678:  jp .Lx643
+106679:  ucomisd xmm0, QWORD PTR [rip + .LCf3]
+106680:  jb .Lx642
+106681:  mov edx, 2147483647
+106682:  jmp .Lx642
+106683:.Lx643:
+106684:  xor edx, edx
+106685:.Lx642:
+106686:  xorps xmm1, xmm1
+106687:  cvtsi2sd xmm1, edx
+106688:  movsd xmm0, QWORD PTR [rsp + 0]
+106689:  ucomisd xmm1, xmm0
+106690:  jne .L__ctkw_f311_8
+106691:  jp .L__ctkw_f311_8
+106692:.L__ctkw_f311_6:
+106693:  test edx, edx
+106694:  sete al
+106695:  movzx eax, al
+106696:  movsd xmm0, QWORD PTR [rsp + 0]
+106697:  movq rcx, xmm0
+106698:  cmp rcx, 0
+106699:  setl cl
+106700:  movzx ecx, cl
+106701:  and eax, ecx
+106702:  test eax, eax
+106703:  jne .L__ctkw_f311_8
+106704:.L__ctkw_f311_7:
+106705:  movsxd rax, edx
+106706:  shl rax, 32
+106707:  jmp .L__ctkw_f311_11
+106708:.L__ctkw_f311_8:
+106709:  mov edi, 16
+106710:  mov eax, DWORD PTR [rip + __ctkw_ctx + 88]
+106711:  lea esi, [rax + 16]
+106712:  mov ecx, DWORD PTR [rip + __ctkw_ctx + 96]
+106713:  cmp esi, ecx
+106714:  seta cl
+106715:  movzx ecx, cl
+106716:  cmp esi, eax
+106717:  setb dl
+106718:  movzx edx, dl
+106719:  or ecx, edx
+106720:  test ecx, ecx
+106721:  jne .L__ctkw_f311_14
+106722:.L__ctkw_f311_9:
+106723:  mov DWORD PTR [rip + __ctkw_ctx + 88], esi
+106724:.L__ctkw_f311_10:
+106725:  mov QWORD PTR [r15 + rax], 89
+106726:  movsd xmm0, QWORD PTR [rsp + 0]
+106727:  movsd QWORD PTR [r15 + rax + 8], xmm0
+106728:  lea rax, [rax + 1]
+106729:.L__ctkw_f311_11:
+106730:  mov edx, 2177
+106731:  mov r13d, DWORD PTR [rip + __ctkw_ctx + 120]
+106732:  lea esi, [r13 + 8]
+106733:  mov ecx, DWORD PTR [rip + __ctkw_ctx + 128]
+106734:  cmp esi, ecx
+106735:  ja .L__ctkw_f311_15
+106736:.L__ctkw_f311_12:
+106737:  mov DWORD PTR [rip + __ctkw_ctx + 120], esi
+106738:  mov QWORD PTR [r15 + r13], rax
+106739:  mov ecx, 1
+106740:  mov rdi, rbx
+106741:  mov rsi, rbp
+106742:  mov r8, r13
+106743:  call __ctkw_f298
+106744:  mov DWORD PTR [rip + __ctkw_ctx + 120], r13d
+106745:  cmp rax, 2337
+106746:  je .L__ctkw_f311_16
+106747:.L__ctkw_f311_13:
+106748:  mov eax, 2177
+106749:  mov DWORD PTR [rip + __ctkw_ctx + 120], r12d
+106750:  add rsp, 8
+106751:  pop r13
+106752:  pop r12
+106753:  pop rbp
+106754:  pop rbx
+106755:  ret
+106756:.L__ctkw_f311_14:
+106757:  mov QWORD PTR [r15 + r12], rbx
+106758:  call __ctkw_f115
+106759:  mov rbp, QWORD PTR [r15 + r12 + 8]
+106760:  mov rbx, QWORD PTR [r15 + r12]
+106761:  jmp .L__ctkw_f311_10
+106762:.L__ctkw_f311_15:
+106763:  mov eax, 4
+106764:  mov DWORD PTR [rip + __ctkw_ctx + 136], eax
+106765:  mov edi, 4
+106766:  call __ctkw_f174
+106767:  jmp .L__ctkw_f311_trap1
+106768:.L__ctkw_f311_16:
+106769:  mov eax, 2337
+106770:  mov DWORD PTR [rip + __ctkw_ctx + 120], r12d
+106771:  add rsp, 8
+106772:  pop r13
+106773:  pop r12
+106774:  pop rbp
+106775:  pop rbx
+106776:  ret
+106777:.L__ctkw_f311_17:
+106778:  call __ctkw_f315
+106779:  jmp .L__ctkw_f311_trap1
+106780:.L__ctkw_f311_trap1:
+106781:  and rsp, -16
+106782:  mov edi, 1
+106783:  call ctkw_trap@PLT
+106784:  ud2
+106785:  .size __ctkw_f311, . - __ctkw_f311
+106786:  .type __ctkw_f312, @function
+106787:  .p2align 4
+106788:__ctkw_f312:
+106789:  sub rsp, 8
+106790:.L__ctkw_f312_0:
+106791:  mov eax, 6
+106792:  mov DWORD PTR [rip + __ctkw_ctx + 136], eax
+106793:  mov edi, 6
+106794:  call __ctkw_f174
+106795:  jmp .L__ctkw_f312_trap1
+106796:.L__ctkw_f312_trap1:
+106797:  and rsp, -16
+106798:  mov edi, 1
+106799:  call ctkw_trap@PLT
+106800:  ud2
+106801:  .size __ctkw_f312, . - __ctkw_f312
+106802:  .type __ctkw_f313, @function
+106803:  .p2align 4
+106804:__ctkw_f313:
+106805:  push rbx
+106806:.L__ctkw_f313_0:
+106807:  mov rbx, rdx
+106808:  call __ctkw_f168
+106809:.L__ctkw_f313_1:
+106810:  xorps xmm0, xmm0
+106811:  cvtsi2sd xmm0, ebx
+106812:  addsd xmm0, xmm0
+106813:  pop rbx
+106814:  ret
+106815:  .size __ctkw_f313, . - __ctkw_f313
+106816:  .type __ctkw_f314, @function
+106817:  .type _start, @function
+106818:  .set _start, __ctkw_f314
+106819:  .p2align 4
+106820:__ctkw_f314:
+106821:  sub rsp, 8
+106822:.L__ctkw_f314_0:
+106823:  mov edi, 190553
+106824:  mov esi, 9257
+106825:  call __ctkw_f169
+106826:  mov rdi, rax
+106827:  call __ctkw_f173
+106828:  add rsp, 8
+106829:  ret
+106830:  .size __ctkw_f314, . - __ctkw_f314
+106831:  .size _start, . - __ctkw_f314

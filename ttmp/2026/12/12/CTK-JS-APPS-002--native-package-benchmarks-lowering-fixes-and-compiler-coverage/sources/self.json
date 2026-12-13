@@ -1,0 +1,44 @@
+{
+  "bytes": 363004,
+  "sha256": "ef06f2dd83cdac2423fd4dbde436ae0dc2b61626f166e73ea8a8e55e7592c6ab",
+  "inputs": [
+    "../../../../../../../../node_modules/acorn/dist/acorn.mjs",
+    "front/classes.ts",
+    "source.ts",
+    "bytecodes.ts",
+    "decode.ts",
+    "../../../../../../../../node_modules/@noble/hashes/_u64.js",
+    "../../../../../../../../node_modules/@noble/hashes/utils.js",
+    "../../../../../../../../node_modules/@noble/hashes/_md.js",
+    "../../../../../../../../node_modules/@noble/hashes/sha2.js",
+    "listing.ts",
+    "verify.ts",
+    "program.ts",
+    "front/assembler.ts",
+    "front/scopes.ts",
+    "front/generate.ts",
+    "<stdin>"
+  ],
+  "stages": [
+    {
+      "name": "compiler built by Node-hosted CTK",
+      "functions": 671,
+      "translated": 671,
+      "resumable": 0
+    },
+    {
+      "name": "compiler built by CTK-hosted CTK",
+      "functions": 671,
+      "translated": 671,
+      "resumable": 0
+    },
+    {
+      "name": "Mustache built by rebuilt frontend",
+      "functions": 47,
+      "translated": 47,
+      "resumable": 0
+    }
+  ],
+  "sameFunctionKeys": true,
+  "output": "Ink &amp; Paper\nPen &lt;blue&gt; USD 4.\nJournal USD 12 sold.\n\nInk &amp; Paper\nEmpty cart\n"
+}

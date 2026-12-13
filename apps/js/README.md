@@ -35,6 +35,15 @@ functions with instructions, constants and positions. The [translator](src/trans
   provides both checked int32 specialization and a generic path using tagged values and runtime built-ins.
 - **Whole programs.** CTK-JS-003 compiles the program, its runtime and a heap image into one WASI command
   that can run on Mid's interpreter, WebAssembly or a native target.
+  The standalone runtime provides `setTimeout(fn)` and `setTimeout(fn, 0, ...args)` for deferred work.
+  It drains callbacks in insertion order after main returns. `clearTimeout(handle)` cancels a pending callback.
+  Positive delays require a host clock scheduler and are unsupported in this runtime.
+  Source classes with ordinary public methods, identifier keys and no superclass can compile natively.
+  Fields, accessors, computed keys, private state, super references and resumable methods require the host path.
+  The standalone compiler uses a bounded [BigInt subset](runtime/bigint.rtq) for its image and Mid constants.
+  It supports integral numbers and strings with magnitude through 2^64 − 1, negation, same-type comparisons,
+  signed and unsigned narrowing through 64 bits, decimal conversion and [DataView transfers](runtime/buffers.rtq).
+  General BigInt arithmetic and literal syntax remain unsupported.
 
 ## Browser bundles
 
@@ -53,6 +62,11 @@ new HostRuntime(module).main(); // 42
 ```
 
 Use trusted code. The host runtime runs with the host's JavaScript objects and is not a sandbox.
+
+For a fixed-input native build, `translate(program, ids)` accepts a set of function IDs including `main`.
+One source of IDs is `new Set(host.calls.keys())` after running the same workload through HostRuntime.
+Omitted declarations retain their names and parameter counts. An unexpected call to one stops the native
+executable. Use the default `translate(program)` to translate every body for a general input.
 
 ### A browser package
 

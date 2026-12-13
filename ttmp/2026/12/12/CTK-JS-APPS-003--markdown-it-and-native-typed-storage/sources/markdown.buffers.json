@@ -1,0 +1,16 @@
+{
+  "name": "markdown",
+  "route": "source",
+  "sha256": "7d3dcffb497543d1ad397840dc69b4eaf2176ebebc40afb8bf6d1bf636105df2",
+  "host": "match",
+  "native": "different",
+  "stage": "complete",
+  "functions": 297,
+  "refusals": 0,
+  "translated": 297,
+  "skipped": 0,
+  "rejected": 0,
+  "exit": 134,
+  "nativeStdout": "",
+  "nativeStderr": "ctk-js: abort: a feature this build does not support yet\nwasm trap: unreachable\n"
+}

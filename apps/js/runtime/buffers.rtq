@@ -1,0 +1,405 @@
+// Fixed, little-endian backing storage. Only views alias raw bytes. Ordinary
+// named properties stay in JSObject and the GC follows the two typed links.
+extern macro TextEncoderMap(): Map;
+extern macro ArrayBufferMap(): Map;
+extern macro DataViewMap(): Map;
+extern macro Uint8ArrayMap(): Map;
+extern macro Uint16ArrayMap(): Map;
+extern macro Uint32ArrayMap(): Map;
+extern macro Int32ArrayMap(): Map;
+
+builtin NewBuffer(n: int32): JSArrayBuffer {
+  // As for fast elements, keep every offset, size and tagged length in range.
+  if (n < 0 || n > MaxFastElements()) deferred {
+    ThrowRangeError("Invalid buffer length");
+  }
+  const data: ByteArray = new ByteArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    data.bytes[i] = 0;
+    i = i + 1;
+  }
+  return BufferFromBytes(data);
+}
+
+builtin BufferFromBytes(data: ByteArray): JSArrayBuffer {
+  const b: JSArrayBuffer = UnsafeCast<JSArrayBuffer>(AllocateFromMap(ArrayBufferMap()));
+  b.properties = EmptyFixedArrayConstant();
+  b.elements = EmptyFixedArrayConstant();
+  b.data = data;
+  return b;
+}
+
+macro RequireNew(target: Object): void {
+  if (target == UndefinedConstant()) deferred {
+    ThrowTypeError("Buffer constructor requires new");
+  }
+}
+transitioning builtin ArrayBufferConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return NewBuffer(ToIntegerClamped(GetArgument(argc, argv, 0)));
+}
+builtin ArrayBufferIsView(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (Is<JSBufferView>(GetArgument(argc, argv, 0))) {
+    return TrueConstant();
+  }
+  return FalseConstant();
+}
+macro RequireBuffer(o: Object): JSArrayBuffer {
+  if (!Is<JSArrayBuffer>(o)) deferred {
+    ThrowTypeError("Expected an ArrayBuffer");
+  }
+  return UnsafeCast<JSArrayBuffer>(o);
+}
+macro RequireView(o: Object): JSBufferView {
+  if (!Is<JSBufferView>(o)) deferred {
+    ThrowTypeError("Expected a buffer view");
+  }
+  return UnsafeCast<JSBufferView>(o);
+}
+macro RequireTyped(o: Object): JSTypedArray {
+  if (!Is<JSTypedArray>(o)) deferred {
+    ThrowTypeError("Expected a typed array");
+  }
+  return UnsafeCast<JSTypedArray>(o);
+}
+macro TypedCount(a: JSTypedArray): int32 {
+  return a.byteLength / a.width;
+}
+macro TypedIndex(a: JSTypedArray, i: int32): bool {
+  return i >= 0 && i < TypedCount(a);
+}
+
+builtin BufferLength(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SmiTag(RequireBuffer(receiver).data.length);
+}
+builtin ViewBuffer(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return RequireView(receiver).buffer;
+}
+builtin ViewLength(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SmiTag(RequireView(receiver).byteLength);
+}
+builtin ViewOffset(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SmiTag(RequireView(receiver).offset);
+}
+builtin TypedLength(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SmiTag(TypedCount(RequireTyped(receiver)));
+}
+
+// Validate against available bytes before multiplying the user-supplied count.
+builtin NewView(m: Map, b: JSArrayBuffer, offset: int32, n: int32, w: int32): JSBufferView {
+  if (offset < 0 || offset > b.data.length || offset % w != 0 || n < 0 || n > (b.data.length - offset) / w) deferred {
+    ThrowRangeError("Invalid view bounds");
+  }
+  const a: JSBufferView = UnsafeCast<JSBufferView>(AllocateFromMap(m));
+  a.properties = EmptyFixedArrayConstant();
+  a.elements = EmptyFixedArrayConstant();
+  a.buffer = b;
+  a.offset = offset;
+  a.byteLength = n * w;
+  if (Is<JSTypedArray>(a)) {
+    UnsafeCast<JSTypedArray>(a).width = w;
+  }
+  return a;
+}
+transitioning builtin ViewOfBuffer(m: Map, b: JSArrayBuffer, start: Object, count: Object, w: int32): JSBufferView {
+  const offset: int32 = ToIntegerClamped(start);
+  if (count != UndefinedConstant()) {
+    return NewView(m, b, offset, ToIntegerClamped(count), w);
+  }
+  if (offset < 0 || offset > b.data.length || b.data.length % w != 0) deferred {
+    ThrowRangeError("Invalid view bounds");
+  }
+  return NewView(m, b, offset, (b.data.length - offset) / w, w);
+}
+transitioning builtin DataViewConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return ViewOfBuffer(DataViewMap(), RequireBuffer(GetArgument(argc, argv, 0)), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2), 1);
+}
+macro WordOffset(a: JSBufferView, i: int32, width: int32): int32 {
+  if (i < 0 || i > a.byteLength - width) deferred {
+    ThrowRangeError("Invalid DataView offset");
+  }
+  return a.offset + i;
+}
+macro ViewWord(x: int32, little: Object): int32 {
+  if (ToBoolean(little)) {
+    return x;
+  }
+  return (x >>> 24) | ((x >>> 8) & 65280) | ((x & 65280) << 8) | (x << 24);
+}
+transitioning builtin ViewGet32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)), 4);
+  return Float64ToNumber(ChangeUint32ToFloat64(ViewWord(LoadInt32LE(a.buffer.data, at), GetArgument(argc, argv, 1))));
+}
+transitioning builtin ViewGetSigned32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)), 4);
+  return ChangeInt32ToNumber(ViewWord(LoadInt32LE(a.buffer.data, at), GetArgument(argc, argv, 1)));
+}
+transitioning builtin ViewSet32(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: int32 = ToInt32(GetArgument(argc, argv, 1));
+  StoreInt32LE(a.buffer.data, WordOffset(a, i, 4), ViewWord(x, GetArgument(argc, argv, 2)));
+  return UndefinedConstant();
+}
+
+transitioning builtin ViewSet8(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: int32 = ToInt32(GetArgument(argc, argv, 1));
+  a.buffer.data.bytes[WordOffset(a, i, 1)] = x & 255;
+  return UndefinedConstant();
+}
+transitioning builtin ViewSet16(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: int32 = ToInt32(GetArgument(argc, argv, 1));
+  const at: int32 = WordOffset(a, i, 2);
+  let lo: int32 = 0;
+  if (!ToBoolean(GetArgument(argc, argv, 2))) {
+    lo = 1;
+  }
+  a.buffer.data.bytes[at + lo] = x & 255;
+  a.buffer.data.bytes[at + 1 - lo] = (x >>> 8) & 255;
+  return UndefinedConstant();
+}
+
+// Reuse the unaligned word transfers. Both the order of the halves and
+// the order of bytes within a half depend on the view operation's endian flag.
+transitioning builtin ViewLoad64(receiver: Object, argc: int32, argv: int32): uint64 {
+  const a: JSBufferView = RequireView(receiver);
+  const at: int32 = WordOffset(a, ToIntegerClamped(GetArgument(argc, argv, 0)), 8);
+  const little: Object = GetArgument(argc, argv, 1);
+  let lo: int32 = 0;
+  if (!ToBoolean(little)) {
+    lo = 4;
+  }
+  const data: ByteArray = a.buffer.data;
+  const low: int32 = ViewWord(LoadInt32LE(data, at + lo), little);
+  const high: int32 = ViewWord(LoadInt32LE(data, at + 4 - lo), little);
+  return (ToUint64(high) << 32) | ToUint64(low);
+}
+transitioning builtin ViewGetFloat64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return Float64ToNumber(BitsToFloat64(ViewLoad64(receiver, argc, argv)));
+}
+transitioning builtin ViewGetBigUint64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeBigInt(ViewLoad64(receiver, argc, argv), false);
+}
+transitioning builtin ViewGetBigInt64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SignedBigInt(ViewLoad64(receiver, argc, argv));
+}
+transitioning builtin ViewStore64(receiver: Object, argc: int32, argv: int32, floating: bool): Object {
+  const a: JSBufferView = RequireView(receiver);
+  const i: int32 = ToIntegerClamped(GetArgument(argc, argv, 0));
+  const x: Object = GetArgument(argc, argv, 1);
+  let bits: uint64 = 0;
+  if (floating) {
+    bits = Float64ToBits(ToFloat64(x));
+  } else {
+    bits = BigIntBits(WordBigInt(x, false));
+  }
+  const at: int32 = WordOffset(a, i, 8);
+  const little: Object = GetArgument(argc, argv, 2);
+  let lo: int32 = 0;
+  if (!ToBoolean(little)) {
+    lo = 4;
+  }
+  const data: ByteArray = a.buffer.data;
+  StoreInt32LE(data, at + lo, ViewWord(Low32(bits), little));
+  StoreInt32LE(data, at + 4 - lo, ViewWord(Low32(bits >> 32), little));
+  return UndefinedConstant();
+}
+transitioning builtin ViewSetFloat64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ViewStore64(receiver, argc, argv, true);
+}
+transitioning builtin ViewSetBigInt64(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return ViewStore64(receiver, argc, argv, false);
+}
+
+builtin TypedElement(a: JSTypedArray, i: int32): Object {
+  if (!TypedIndex(a, i)) {
+    return TheHoleConstant();
+  }
+  const data: ByteArray = a.buffer.data;
+  const at: int32 = a.offset + i * a.width;
+  if (a.width == 4) {
+    const x: int32 = LoadInt32LE(data, at);
+    if (Is<JSInt32Array>(a)) {
+      return ChangeInt32ToNumber(x);
+    }
+    return Float64ToNumber(ChangeUint32ToFloat64(x));
+  }
+  if (a.width == 2) {
+    return SmiTag(data.bytes[at] | (data.bytes[at + 1] << 8));
+  }
+  return SmiTag(data.bytes[at]);
+}
+builtin StoreTypedElement(a: JSTypedArray, i: int32, x: int32): void {
+  if (TypedIndex(a, i)) {
+    const data: ByteArray = a.buffer.data;
+    const at: int32 = a.offset + i * a.width;
+    if (a.width == 4) {
+      StoreInt32LE(data, at, x);
+    } else {
+      data.bytes[at] = x & 255;
+      if (a.width == 2) {
+        data.bytes[at + 1] = (x >>> 8) & 255;
+      }
+    }
+  }
+}
+macro TypedMap(a: JSTypedArray): Map {
+  if (Is<JSInt32Array>(a)) {
+    return Int32ArrayMap();
+  }
+  const w: int32 = a.width;
+  if (w == 4) {
+    return Uint32ArrayMap();
+  }
+  if (w == 2) {
+    return Uint16ArrayMap();
+  }
+  return Uint8ArrayMap();
+}
+builtin NewTyped(n: int32, w: int32, m: Map): JSTypedArray {
+  if (n < 0 || n > MaxFastElements() / w) deferred {
+    ThrowRangeError("Invalid typed array length");
+  }
+  return UnsafeCast<JSTypedArray>(NewView(m, NewBuffer(n * w), 0, n, w));
+}
+transitioning builtin CopyTyped(a: JSTypedArray, pos: int32, source: JSReceiver, start: int32, n: int32): void {
+  let i: int32 = 0;
+  while (i < n) {
+    StoreTypedElement(a, pos + i, ToInt32(GetElement(source, start + i)));
+    i = i + 1;
+  }
+}
+transitioning builtin MakeTyped(m: Map, w: int32, source: Object, offset: Object, count: Object): JSBufferView {
+  if (Is<JSArrayBuffer>(source)) {
+    return ViewOfBuffer(m, UnsafeCast<JSArrayBuffer>(source), offset, count, w);
+  }
+  if (Is<JSReceiver>(source)) {
+    const o: JSReceiver = UnsafeCast<JSReceiver>(source);
+    const n: int32 = LengthOfArrayLike(o);
+    const a: JSTypedArray = NewTyped(n, w, m);
+    CopyTyped(a, 0, o, 0, n);
+    return a;
+  }
+  return NewTyped(ToIntegerClamped(source), w, m);
+}
+transitioning builtin Uint8ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return MakeTyped(Uint8ArrayMap(), 1, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+}
+transitioning builtin Uint8ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeTyped(Uint8ArrayMap(), 1, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+}
+transitioning builtin Uint16ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return MakeTyped(Uint16ArrayMap(), 2, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+}
+transitioning builtin Uint16ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeTyped(Uint16ArrayMap(), 2, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+}
+transitioning builtin Uint32ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return MakeTyped(Uint32ArrayMap(), 4, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+}
+transitioning builtin Uint32ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeTyped(Uint32ArrayMap(), 4, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+}
+
+transitioning builtin Int32ArrayConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  return MakeTyped(Int32ArrayMap(), 4, GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), GetArgument(argc, argv, 2));
+}
+transitioning builtin Int32ArrayFrom(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return MakeTyped(Int32ArrayMap(), 4, ArrayFrom(closure, UndefinedConstant(), newTarget, argc, argv), UndefinedConstant(), UndefinedConstant());
+}
+
+transitioning builtin TypedSet(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSTypedArray = RequireTyped(receiver);
+  const pos: int32 = ToIntegerClamped(GetArgument(argc, argv, 1));
+  const o: JSReceiver = ToObject(GetArgument(argc, argv, 0));
+  const n: int32 = LengthOfArrayLike(o);
+  if (pos < 0 || pos > TypedCount(a) || n > TypedCount(a) - pos) deferred {
+    ThrowRangeError("Source exceeds typed array");
+  }
+  // Snapshot before any write when views might overlap.
+  if (Is<JSTypedArray>(o) && UnsafeCast<JSTypedArray>(o).buffer == a.buffer) {
+    const tmp: JSTypedArray = NewTyped(n, a.width, TypedMap(a));
+    CopyTyped(tmp, 0, o, 0, n);
+    CopyTyped(a, pos, tmp, 0, n);
+  } else {
+    CopyTyped(a, pos, o, 0, n);
+  }
+  return UndefinedConstant();
+}
+transitioning macro TypedEnd(a: JSTypedArray, arg: Object): int32 {
+  if (arg == UndefinedConstant()) {
+    return TypedCount(a);
+  }
+  return RelativeIndex(ToIntegerClamped(arg), TypedCount(a));
+}
+transitioning builtin TypedFill(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const a: JSTypedArray = RequireTyped(receiver);
+  const x: int32 = ToInt32(GetArgument(argc, argv, 0));
+  let i: int32 = RelativeIndex(ToIntegerClamped(GetArgument(argc, argv, 1)), TypedCount(a));
+  const end: int32 = TypedEnd(a, GetArgument(argc, argv, 2));
+  while (i < end) {
+    StoreTypedElement(a, i, x);
+    i = i + 1;
+  }
+  return a;
+}
+transitioning builtin TypedRange(a: JSTypedArray, start: Object, stop: Object, copy: bool): JSBufferView {
+  const i: int32 = RelativeIndex(ToIntegerClamped(start), TypedCount(a));
+  const n: int32 = Clamp(TypedEnd(a, stop) - i, 0, TypedCount(a));
+  if (copy) {
+    const out: JSTypedArray = NewTyped(n, a.width, TypedMap(a));
+    CopyTyped(out, 0, a, i, n);
+    return out;
+  }
+  return NewView(TypedMap(a), a.buffer, a.offset + i * a.width, n, a.width);
+}
+transitioning builtin TypedSlice(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return TypedRange(RequireTyped(receiver), GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), true);
+}
+transitioning builtin TypedSubarray(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return TypedRange(RequireTyped(receiver), GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), false);
+}
+
+// Utf8Encode already implements replacement of unpaired surrogates for console output.
+// Its fresh byte array can be the backing store of the result without a second copy.
+builtin TextEncoderConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  const e: JSTextEncoder = UnsafeCast<JSTextEncoder>(AllocateFromMap(TextEncoderMap()));
+  e.properties = EmptyFixedArrayConstant();
+  e.elements = EmptyFixedArrayConstant();
+  return e;
+}
+macro RequireEncoder(receiver: Object): void {
+  if (!Is<JSTextEncoder>(receiver)) deferred {
+    ThrowTypeError("Expected a TextEncoder");
+  }
+}
+builtin TextEncoderEncoding(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireEncoder(receiver);
+  return "utf-8";
+}
+transitioning builtin TextEncoderEncode(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireEncoder(receiver);
+  const arg: Object = GetArgument(argc, argv, 0);
+  let s: String = EmptyStringConstant();
+  if (arg != UndefinedConstant()) {
+    s = ToString(arg);
+  }
+  const data: ByteArray = Utf8Encode(s);
+  if (data.length > MaxFastElements()) deferred {
+    ThrowRangeError("Invalid buffer length");
+  }
+  return NewView(Uint8ArrayMap(), BufferFromBytes(data), 0, data.length, 1);
+}

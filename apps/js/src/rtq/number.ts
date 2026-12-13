@@ -35,7 +35,8 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import type { Label } from '@go-go-golems/ctk-mid';
-import type { Rt, RuntimeModule } from './lib.ts';
+import type { Rt } from './lib.ts';
+import type { RuntimeModule } from './module.ts';
 
 type V = AnyValue;
 

@@ -1,0 +1,31 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 71-scheme.local.ts -> ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/gate/71-scheme.ts, 72-cl.local.ts -> ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/gate/72-cl.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 2d31e87abb8e9938 (HEAD 26bfc59 + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    rtq/bindings                        x64
+  required    rtq/sources                         x64
+  required    rtq/collector                       x64
+  --suites leaves out test/apps/js, test/apps/scx, test/packages/mid, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 5 items, expected about 1 min (configured times: no run of these suites measured yet)
+[1:00] r1: 3 of 5 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+FAIL  test main (r1) on tree 2d31e87abb8e9938 after 1:05: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites rtq/sources,rtq/collector,rtq/bindings,typecheck/apps/js,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config c09eab2038c9; this checkout is tree 32ec654ace0f19a6)
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  rtq/bindings @x64                    laptop    checks-off 2, checks-on 2
+FAIL  rtq/sources @x64                     laptop    0 of 1 items
+      rtq/sources on laptop: not run: no item has an outcome; expected rtq/sources/checks-off, rtq/sources/checks-on; log laptop:~/.cache/ctk-gate/gated/jobs/4af12a-j10/log
+      rtq/sources @x64 on laptop: 1 of 1 items not run
+FAIL  rtq/collector @x64                   laptop    0 of 1 items
+      rtq/collector on laptop: not run: no item has an outcome; expected rtq/collector/checks-off, rtq/collector/checks-on; log laptop:~/.cache/ctk-gate/gated/jobs/4af12a-j9/log
+      rtq/collector @x64 on laptop: 1 of 1 items not run
+ledger: 5 required items: 3 passed, 0 known failures (suites that allow them), 2 error; 0 recommended or diagnostic
+  error    rtq/sources @x64  rtq/sources  [j10]  (could not be run: killed by SIGTERM (3 attempts))
+  error    rtq/collector @x64  rtq/collector  [j9]  (could not be run: killed by SIGTERM (3 attempts))
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 rtq/sources@x64
+  log: npm run gate -- log r1 rtq/collector@x64
+exit=1

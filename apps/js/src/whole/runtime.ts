@@ -5,7 +5,7 @@ import { Image, STATE } from '../image.ts';
 import { checkedRuntime, fieldOffset } from '../rtq/classes.ts';
 import { HEAP_OBJECT_TAG, TAGGING } from '../rtq/representation.ts';
 import { PAGE } from '../rtq/globals.ts';
-import { RuntimeModule } from '../rtq/lib.ts';
+import { RuntimeModule } from '../rtq/module.ts';
 import { lower } from '../rtq/lower.ts';
 import { HEAP_BYTES, MAX_PAGES, ROOT_STACK_BYTES } from './abi.ts';
 import type { WholeOptions } from './program.ts';

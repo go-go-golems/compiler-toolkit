@@ -1,6 +1,6 @@
 // regexp-object.rtq — RegExp objects (CTK-JS-004 design-doc/01 §5.8, §13.15): the literal, the constructor,
 // RegExp.prototype's flag getters, `source`, `flags`, toString, exec and test. A JSRegExp's `data` is the RegExpData
-// that CTK-JS-006's engine (regexp.rtq) compiled from the pattern when the object was made, so a bad pattern throws
+// that CTK-JS-006's engine (regexp-pattern.rtq) compiled from the pattern when the object was made, so a bad pattern throws
 // the engine's SyntaxError (V8's message) then; `flags` its flag bits (V8's); `source` the escaped source (V8's
 // EscapeRegExpSource); lastIndex its in-object field 0. exec and test match with the engine's RegExpExecRaw; the
 // string methods that take a regular expression (match, replace, split, …) are CTK-JS-006's.

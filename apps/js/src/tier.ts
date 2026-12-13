@@ -22,7 +22,7 @@ import { nativeInstance } from './native.ts';
 import { DECLINE } from './runtime.ts';
 import type { CompiledCode } from './runtime.ts';
 import { ABORT_REASONS, GLOBAL } from './rtq/globals.ts';
-import { interpreterContext } from './rtq/lib.ts';
+import { interpreterContext } from './rtq/module.ts';
 import type { GcOptions } from './rtq/gc.ts';
 
 export type EngineName = 'wasm' | 'native' | 'mid';

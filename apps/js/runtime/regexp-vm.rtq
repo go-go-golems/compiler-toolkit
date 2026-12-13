@@ -1,0 +1,301 @@
+// regexp-vm.rtq — part of the regular expression engine.
+
+// ---------------------------------------------------------------- matching (§5.1.4)
+// The stack: words 0 … R-1 are the live registers (R = registerCount), then frames of R + 2 words: the code (a pc
+// times 4, plus the kind: 0 a choice point, 1 a lookahead, 2 a negative lookahead), the position, the registers.
+
+// push a frame; the new stack pointer, or -1 when the stack is full
+macro PushFrame(st: FixedArray, sp: int32, r: int32, code: int32, pos: int32): int32 {
+  if (sp + r + 2 > st.length) {
+    return -1;
+  }
+  ReSetWord(st, sp, code);
+  ReSetWord(st, sp + 1, pos);
+  let i: int32 = 0;
+  while (i < r) {
+    st.objects[sp + 2 + i] = st.objects[i];
+    i = i + 1;
+  }
+  return sp + r + 2;
+}
+
+// whether the subject's unit u is in the class of the instruction at pc (with i, its canonical form)
+macro ClassMatches(prog: FixedArray, pc: int32, op: int32, u: int32): bool {
+  let x: int32 = u;
+  if (op >= OpClassI()) {
+    x = Canonicalize(u);
+  }
+  const inside: bool = ReInRanges(prog, pc + 2, ReWord(prog, pc + 1), x);
+  if (op == OpClass() || op == OpClassI()) {
+    return inside;
+  }
+  return !inside;
+}
+
+// one match attempt at p0: 1 a match (the registers in st's first words), 0 none, -1 the stack was too small. It never
+// allocates.
+builtin RegExpMatchAt(data: RegExpData, s: String, p0: int32, st: FixedArray): int32 {
+  const prog: FixedArray = data.program;
+  const r: int32 = data.registerCount;
+  const frame: int32 = r + 2;
+  const n: int32 = s.length;
+  let i: int32 = 0;
+  while (i < r) {
+    ReSetWord(st, i, -1);
+    i = i + 1;
+  }
+  ReSetWord(st, 0, p0);
+  let sp: int32 = r;
+  let pc: int32 = 0;
+  let pos: int32 = p0;
+  let fail: bool = false;
+  while (true) {
+    if (fail) {
+      fail = false;
+      while (true) {
+        if (sp == r) {
+          return 0;
+        }
+        sp = sp - frame;
+        const code: int32 = ReWord(st, sp);
+        if ((code & 3) != 1) {
+          pos = ReWord(st, sp + 1);
+          let k: int32 = 0;
+          while (k < r) {
+            st.objects[k] = st.objects[sp + 2 + k];
+            k = k + 1;
+          }
+          pc = code >> 2;
+          break;
+        }
+      }
+    }
+    const op: int32 = ReWord(prog, pc);
+    if (op == OpChar()) {
+      if (pos < n && SeqCharAt(s, pos) == ReWord(prog, pc + 1)) {
+        pos = pos + 1;
+        pc = pc + 2;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpCharI()) {
+      if (pos < n && Canonicalize(SeqCharAt(s, pos)) == ReWord(prog, pc + 1)) {
+        pos = pos + 1;
+        pc = pc + 2;
+      } else {
+        fail = true;
+      }
+    } else if (op >= OpClass() && op <= OpNotClassI()) {
+      if (pos < n && ClassMatches(prog, pc, op, SeqCharAt(s, pos))) {
+        pos = pos + 1;
+        pc = pc + 2 + 2 * ReWord(prog, pc + 1);
+      } else {
+        fail = true;
+      }
+    } else if (op == OpSplitGreedy()) {
+      sp = PushFrame(st, sp, r, (pc + ReWord(prog, pc + 1)) * 4, pos);
+      if (sp < 0) {
+        return -1;
+      }
+      pc = pc + 2;
+    } else if (op == OpSplitLazy()) {
+      sp = PushFrame(st, sp, r, (pc + 2) * 4, pos);
+      if (sp < 0) {
+        return -1;
+      }
+      pc = pc + ReWord(prog, pc + 1);
+    } else if (op == OpJump()) {
+      pc = pc + ReWord(prog, pc + 1);
+    } else if (op == OpSave()) {
+      ReSetWord(st, ReWord(prog, pc + 1), pos);
+      pc = pc + 2;
+    } else if (op == OpAny()) {
+      if (pos < n && !ReIsLineTerminator(SeqCharAt(s, pos))) {
+        pos = pos + 1;
+        pc = pc + 1;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpAnyAll()) {
+      if (pos < n) {
+        pos = pos + 1;
+        pc = pc + 1;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpLoop()) {
+      const reg: int32 = ReWord(prog, pc + 1);
+      const count: int32 = ReWord(st, reg);
+      if (count < ReWord(prog, pc + 2)) {
+        pc = pc + 6;
+      } else if (count >= ReWord(prog, pc + 3)) {
+        pc = pc + ReWord(prog, pc + 5);
+      } else if (ReWord(prog, pc + 4) == 0) {
+        sp = PushFrame(st, sp, r, (pc + ReWord(prog, pc + 5)) * 4, pos);
+        if (sp < 0) {
+          return -1;
+        }
+        pc = pc + 6;
+      } else {
+        sp = PushFrame(st, sp, r, (pc + 6) * 4, pos);
+        if (sp < 0) {
+          return -1;
+        }
+        pc = pc + ReWord(prog, pc + 5);
+      }
+    } else if (op == OpLoopBack()) {
+      const reg: int32 = ReWord(prog, pc + 1);
+      ReSetWord(st, reg, ReWord(st, reg) + 1);
+      pc = pc + ReWord(prog, pc + 2);
+    } else if (op == OpSetCounter()) {
+      ReSetWord(st, ReWord(prog, pc + 1), 0);
+      pc = pc + 2;
+    } else if (op == OpSavePosition()) {
+      ReSetWord(st, ReWord(prog, pc + 1), pos);
+      pc = pc + 2;
+    } else if (op == OpCheckProgress()) {
+      const counter: int32 = ReWord(prog, pc + 2);
+      if (pos == ReWord(st, ReWord(prog, pc + 1)) && (counter < 0 || ReWord(st, counter) >= ReWord(prog, pc + 3))) {
+        fail = true;
+      } else {
+        pc = pc + 4;
+      }
+    } else if (op == OpReset()) {
+      let k: int32 = ReWord(prog, pc + 1);
+      const to: int32 = ReWord(prog, pc + 2);
+      while (k < to) {
+        ReSetWord(st, k, -1);
+        k = k + 1;
+      }
+      pc = pc + 3;
+    } else if (op == OpLineStart() || op == OpLineStartM()) {
+      if (pos == 0 || (op == OpLineStartM() && ReIsLineTerminator(SeqCharAt(s, pos - 1)))) {
+        pc = pc + 1;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpLineEnd() || op == OpLineEndM()) {
+      if (pos == n || (op == OpLineEndM() && ReIsLineTerminator(SeqCharAt(s, pos)))) {
+        pc = pc + 1;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpWordBoundary() || op == OpNotWordBoundary()) {
+      const before: bool = pos > 0 && ReIsWordUnit(SeqCharAt(s, pos - 1));
+      const after: bool = pos < n && ReIsWordUnit(SeqCharAt(s, pos));
+      if ((before != after) == (op == OpWordBoundary())) {
+        pc = pc + 1;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpLookahead() || op == OpNegativeLookahead()) {
+      let kind: int32 = 1;
+      if (op == OpNegativeLookahead()) {
+        kind = 2;
+      }
+      sp = PushFrame(st, sp, r, (pc + ReWord(prog, pc + 1)) * 4 + kind, pos);
+      if (sp < 0) {
+        return -1;
+      }
+      pc = pc + 2;
+    } else if (op == OpLookaheadEnd()) {
+      // the topmost lookahead frame is the innermost open lookahead's: drop it and everything above it
+      let k: int32 = sp - frame;
+      while ((ReWord(st, k) & 3) == 0) {
+        k = k - frame;
+      }
+      const code: int32 = ReWord(st, k);
+      sp = k;
+      if ((code & 3) == 1) {
+        pos = ReWord(st, k + 1);
+        pc = code >> 2;
+      } else {
+        fail = true;
+      }
+    } else if (op == OpBackref() || op == OpBackrefI()) {
+      const g: int32 = ReWord(prog, pc + 1);
+      const from: int32 = ReWord(st, 2 * g);
+      const to: int32 = ReWord(st, 2 * g + 1);
+      if (from < 0 || to < 0) {
+        pc = pc + 2;
+      } else {
+        const len: int32 = to - from;
+        if (pos + len > n) {
+          fail = true;
+        } else {
+          let k: int32 = 0;
+          let same: bool = true;
+          while (k < len && same) {
+            const a: int32 = SeqCharAt(s, from + k);
+            const b: int32 = SeqCharAt(s, pos + k);
+            if (a != b && (op == OpBackref() || Canonicalize(a) != Canonicalize(b))) {
+              same = false;
+            }
+            k = k + 1;
+          }
+          if (same) {
+            pos = pos + len;
+            pc = pc + 2;
+          } else {
+            fail = true;
+          }
+        }
+      }
+    } else if (op == OpMatch()) {
+      ReSetWord(st, 1, pos);
+      return 1;
+    } else {
+      Abort(7);
+    }
+  }
+}
+
+// the most words a matcher's stack may have: 64 MiB of 8-byte words
+macro RegExpStackLimit(): int32 {
+  return 8388608;
+}
+
+// the first match of data in subject at or after `start` (only at `start` with y): a FixedArray of 2 × captureCount
+// Smis, the start and end of each capture (-1 when unset), or null. The subject is flattened and the stack allocated
+// before matching, the result after it; a full stack is replaced by one twice its size and the match run again.
+builtin RegExpExecRaw(data: RegExpData, subject: String, start: int32): Object {
+  const s: String = Flatten(subject);
+  const n: int32 = s.length;
+  if (start < 0 || start > n) {
+    return NullConstant();
+  }
+  const r: int32 = data.registerCount;
+  // room for 4 saved frames: every match allocates and fills this, and few need more (the loop below doubles it)
+  let size: int32 = r + 4 * (r + 2);
+  let st: FixedArray = AllocateWords(size, 0);
+  const sticky: bool = (data.flags & FlagSticky()) != 0;
+  // a program that starts with ^ (without m) can only match at 0
+  const anchored: bool = ReWord(data.program, 0) == OpLineStart();
+  let p: int32 = start;
+  while (true) {
+    const result: int32 = RegExpMatchAt(data, s, p, st);
+    if (result == 1) {
+      break;
+    }
+    if (result < 0) {
+      if (size > RegExpStackLimit() / 2) deferred {
+        ThrowRangeError("Maximum call stack size exceeded");
+      }
+      size = size * 2;
+      st = AllocateWords(size, 0);
+      continue;
+    }
+    if (sticky || anchored || p >= n) {
+      return NullConstant();
+    }
+    p = p + 1;
+  }
+  const count: int32 = 2 * data.captureCount;
+  const out: FixedArray = new FixedArray{length: count};
+  let i: int32 = 0;
+  while (i < count) {
+    out.objects[i] = st.objects[i];
+    i = i + 1;
+  }
+  return out;
+}

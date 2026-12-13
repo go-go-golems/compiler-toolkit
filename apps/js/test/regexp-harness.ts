@@ -1,4 +1,4 @@
-// regexp-harness.ts — the regular-expression engine (runtime/regexp.rtq, CTK-JS-006 design-doc/01 §5.1) against node's
+// regexp-harness.ts — the regular-expression engine (runtime/regexp-pattern.rtq, CTK-JS-006 design-doc/01 §5.1) against node's
 // own RegExp. A case is a pattern, its flags, and subjects each with the start positions to try. The cases go into a
 // program's image; a test driver in rtq (DRIVER below) compiles each pattern with RegExpCompile and runs
 // RegExpExecRaw from every start, printing one line per subject through WASI; the module runs on mid's interpreter,

@@ -155,7 +155,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
     rt.setPending(v);
     return undefined;
   }),
-  // the number conversions (runtime/conversions.rtq): element i of a ByteArray read as a little-endian uint64 (bytes
+  // the number conversions (runtime/conversions-*.rtq): element i of a ByteArray read as a little-endian uint64 (bytes
   // 8i to 8i + 7), and machine conversions mid has as single ops
   ByteArrayUint64: (rt, [a, i]) => rt.load(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 8), 'i64'),
   ChangeUint64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_u'](x),

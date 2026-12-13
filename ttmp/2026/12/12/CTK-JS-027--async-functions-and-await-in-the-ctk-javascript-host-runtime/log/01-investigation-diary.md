@@ -101,3 +101,62 @@ thenable match start / caller / tick / value / cleanup / clean / result 12
 return finally / escaped reason
 return await finally / caught reason
 ```
+
+## Step 2. Document the proposed implementation and deliver the guide
+
+The guide follows Inventory through the actual JSX transform, bytecode, register SSA and host call. It then specifies how to add a paired suspension and resumption, how to reuse existing exception control flow, and how an inspector can associate two storage requests with a single invocation. The frontend and backend integration work remains open.
+
+### Prompt Context
+
+**User prompt** — The original request and follow-up questions are recorded verbatim in Step 1.
+
+**Assistant interpretation** — Write a complete design with a small implementation surface, enough evidence for an intern to reproduce the decisions, and a clear delivery record.
+
+**Inferred user intent** — Give the next contributor a concrete compiler change to implement without coupling this repository to PatchOS.
+
+**Commit (documentation and host experiment)** — `49fd1b0`, `docs(js): design host async functions and await in CTK-JS-027`.
+
+### What I did
+
+- Wrote the guide, related its source references through docmgr and linked the guide, diary, experiment and tasks from the index.
+- Reviewed the graph against `RegSsa` sealing, handler placement, private parameter handling and `Module.run`. Compared the proposed lifecycle to the actual React session and UI inspector refresh logic.
+- Recorded the host experiment and design in a local commit. Uploaded only the guide to the requested cloud folder.
+
+### Why
+
+The source generator already expresses deferred returns and cleanup as ordinary register operations. Saving registers and the active context preserves that work. The host loop handles Promise ordering. The shared synchronous interpreter can remain unchanged.
+
+### What worked
+
+- `docmgr doctor --ticket CTK-JS-027` reported `All checks passed` after registering the JS topic. `git diff --cached --check` was clean.
+- The reMarkable command exited successfully. The receipt below confirms cloud delivery. No physical tablet sync was checked.
+
+### What didn't work
+
+The first draft put observer installation ahead of `runtime.main()` but assumed a signal created later in `ReactSession.tsx`. Reading the startup sequence exposed that mismatch. The revised guide moves the signal and tracking map before any code can run. It also shows where the host pending message is saved and restored.
+
+### What I learned
+
+The UI inspector currently refreshes on window, revision or call count changes. A resumed invocation needs its own change notification. Counting it as another call would misreport how often the handler ran.
+
+### What was tricky to build
+
+The control-flow graph needs reachability from the suspend to its resume during discovery, and an actual predecessor from the entry switch during translation. Counting both would prevent the SSA builder from sealing the block. The guide assigns exactly one incoming edge to the pair.
+
+### What warrants a second pair of eyes
+
+Review how the CTK-specific paired instruction convention is separated from imported V8 listings. Check that the guest never receives the private frame, that untrusted package counts are validated before expansion and that tier eligibility also handles async functions without awaits.
+
+### What should be done in the future
+
+Implement the open tasks in this worktree. Use the repository gate for compiler tests. Integrate the new CTK revision in PatchOS after review. No compiler gate was run for this documentation-only change.
+
+### Code review instructions
+
+Start with `git show --stat 49fd1b0`. Review the guide's sections 3 through 5 alongside `front/generate.ts`, `translate.ts` and `runtime.ts` under `apps/js/src`. Compare section 6 with the host script and section 7 with the actual session lifecycle.
+
+### Technical details
+
+```text
+OK: uploaded CTK JS 027 Async Functions and Await.pdf -> /ai/2026/12/12/CTK-JS-027
+```

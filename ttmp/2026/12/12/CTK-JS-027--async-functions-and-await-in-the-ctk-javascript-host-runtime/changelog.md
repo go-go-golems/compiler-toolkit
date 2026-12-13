@@ -11,3 +11,7 @@ Created a branch from the PatchOS CTK pin. Traced both build hooks and measured 
 ## 2026-12-12
 
 Wrote the intern guide covering verified await pairs, translation, host execution, exception handling and downstream inspection. Implementation remains open.
+
+## 2026-12-12
+
+Guide and experiment committed in 49fd1b0. reMarkable confirmed upload to /ai/2026/12/12/CTK-JS-027. Compiler implementation is pending.

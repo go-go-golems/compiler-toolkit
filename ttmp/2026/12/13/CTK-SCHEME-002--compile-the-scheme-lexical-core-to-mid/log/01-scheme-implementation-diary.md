@@ -77,3 +77,55 @@ Start with the supported subset in the design. Compare the selected transfer con
 ### Technical details
 
 Workspace `@go-go-golems/ctk-scheme` uses TypeScript with `ctk-source` and the repository's checks-off and checks-on test scripts. Starting revision `bbaa365`.
+
+## Step 2. Resolve variables, syntax and captured locations
+
+The workspace registration, design and initial diary landed in `9178503`. The first compiler milestone reads the source directly and resolves every variable use to a lexical ID.
+
+### Prompt Context
+
+**User acceptance (verbatim)**
+
+> ok
+
+Continuing the implementation assignment with the scope in step 1.
+
+### What I did
+
+Added `reader.ts` for located forms and `core.ts` and `expand.ts` for the resolved expression vocabulary. The resolver expands internal definitions, named let, direct and first-class primitives and a flat positional syntax rule. Each procedure accumulates a set of free bindings.
+
+### Why
+
+A source name can denote a variable, a primitive or a syntax keyword. A call cannot be specialized by spelling when the operator has been shadowed. A nested closure also needs access to the same mutable location after its parent's call has returned.
+
+### What worked
+
+A minimal import of `read` and `expand` under `node --conditions=ctk-source --input-type=module` on `(let ((x 1)) (lambda () (lambda () (set! x 2) x)))` printed `[ [ 0, 'x0true' ], [ 1, 'x0true' ] ]` when mapping each procedure to its ID and its free bindings' name, ID and cell flag. Both procedures capture binding zero as a cell.
+
+### What didn't work
+
+No failed source probe at this stage. Compiler verification and execution remain to be checked.
+
+### What I learned
+
+Marking the binding object itself when resolving `set!` lets earlier lexical references observe the final location decision at lowering time.
+
+### What was tricky to build
+
+Each macro invocation needs a fresh set of introduced keys. The expander looks first for a binder with the generated key and then for a definition-site binding. Input syntax keeps its original keys.
+
+### What warrants a second pair of eyes
+
+Check that an introduced temporary cannot capture a caller's variable and a local operator cannot capture the template's definition-site addition.
+
+### What should be done in the future
+
+Connect the resolved graph to Mid, check invocation with lexical environments and compare examples using Guile.
+
+### Code review instructions
+
+Start at `expand`, follow `body` through recursive initialization and `use` through the active procedure chain, then inspect `letForm`.
+
+### Technical details
+
+One pattern clause, flat arguments and no literals or repetition form the supported transformer language. Arbitrary Scheme macros and procedural expanders remain outside this iteration.

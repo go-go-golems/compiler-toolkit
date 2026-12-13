@@ -8,7 +8,13 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://packages/backend/src/rv32/legal/split.ts
+      Note: keepOrigins
+    - Path: repo://packages/workbench/src/compare.ts
+      Note: Pairs values by identity and follows one
+    - Path: repo://packages/workbench/src/page/ir-view.ts
+      Note: The IR view
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T13:03:09.304393058-05:00

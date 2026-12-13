@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 60-inputs.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-wb-003/follow-a-value for wb-follow on tree c35f9dd66266401d (HEAD e0cebc0 + changes): 2 demands, 2 items before listing
+  required    browser/js                          x64
+  required    browser/c                           x64
+  --suites leaves out test/apps/workbench, test/packages/backend, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-wb-003/follow-a-value: 2 items, expected about 6 min (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 2 items have an outcome; about 5 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 1 of 2 items have an outcome; about 4 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 1 of 2 items have an outcome; about 3 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-wb-003/follow-a-value (r1) on tree c35f9dd66266401d after 3:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites browser/js,browser/c: part of test's plan
+  (judged by the expectations it was submitted with, config 0c0802334b3b; this checkout is tree 36d78c804170ac4a)
+pass  browser/js @x64                      laptop    ok 1
+pass  browser/c @x64                       laptop    ok 1

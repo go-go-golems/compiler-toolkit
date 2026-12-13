@@ -187,6 +187,25 @@ builtin JSAllocateArrayLiteral(n: int32, kind: int32): Object {
   return AllocateJSArray(n, n, kind);
 }
 
+// Materialize a constant nested literal. Only the recipe lives in the image.
+// Every evaluation gets fresh mutable arrays, including at inner levels.
+builtin JSCloneArrayLiteral(recipe: FixedArray): Object {
+  const n: int32 = recipe.length - 1;
+  const kind: int32 = SmiUntag(UnsafeCast<Smi>(recipe.objects[0]));
+  const a: Object = JSAllocateArrayLiteral(n, kind);
+  let i: int32 = 0;
+  while (i < n) {
+    const item: Object = recipe.objects[i + 1];
+    if (Is<FixedArray>(item)) {
+      JSStoreLiteralElement(a, i, JSCloneArrayLiteral(UnsafeCast<FixedArray>(item)));
+    } else if (item != TheHoleConstant()) {
+      JSStoreLiteralElement(a, i, item);
+    }
+    i = i + 1;
+  }
+  return a;
+}
+
 // element i of a fresh array literal (i below its length), of the kind the compiler chose to fit every element: no
 // transition, so no allocation (the call collects nothing: the values live across it stay in registers)
 builtin JSStoreLiteralElement(a: Object, i: int32, v: Object): Object {

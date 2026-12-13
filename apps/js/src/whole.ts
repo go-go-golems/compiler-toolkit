@@ -487,6 +487,35 @@ export function ignLiveness(f: AnyFn): IgnLiveness {
 /** a block's ops: its values but its parameters */
 const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');
 
+function literalKind(elements: LiteralValue[]): number {
+  // the elements kind from the elements (CTK-JS-015 design-doc/01 §4.2): tagged with an element that is not a
+  // number constant (a computed one included: its stores then never transition, so they never allocate), double
+  // with a number that is not a Smi, else Smi; holey with a hole
+  const holey = elements.some(e => e.kind === 'hole') ? 1 : 0;
+  const constants = elements.filter(e => e.kind !== 'hole');
+  const tagged = constants.some(e => e.kind !== 'value' || typeof e.value !== 'number');
+  const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
+  return (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
+}
+
+function staticElement(e: LiteralValue): boolean {
+  return e.kind === 'hole' || (e.kind === 'value' && typeof e.value !== 'bigint') ||
+    (e.kind === 'array' && e.elements.every(staticElement));
+}
+
+/** Each FixedArray contains the elements kind followed by its values. A nested
+ * FixedArray denotes another recipe. No source primitive is a FixedArray. */
+function arrayRecipe(image: Image, elements: LiteralValue[]): number {
+  const values = elements.map(e => {
+    if (e.kind === 'hole') return root('the_hole');
+    if (e.kind === 'array') return arrayRecipe(image, e.elements);
+    if (e.kind !== 'value' || typeof e.value === 'bigint') throw new Error('invalid array recipe');
+    const x = e.value;
+    return typeof x === 'number' ? image.number(x) : typeof x === 'string' ? image.string(x) : root(String(x));
+  });
+  return image.fixedArray([image.number(literalKind(elements)), ...values]);
+}
+
 /** A packed literal of computed values starts with every slot already filled with undefined
  * (AllocateJSArray). Its own definitions can use the literal store while the array is private.
  * A named read may run JS or collect, but has no access to the array. Keep it in place. */
@@ -672,14 +701,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         return o;
       }
       if (lv.kind === 'array') {
-        // the elements kind from the elements (CTK-JS-015 design-doc/01 §4.2): tagged with an element that is not a
-        // number constant (a computed one included: its stores then never transition, so they never allocate), double
-        // with a number that is not a Smi, else Smi; holey with a hole
-        const holey = lv.elements.some(e => e.kind === 'hole') ? 1 : 0;
-        const constants = lv.elements.filter(e => e.kind !== 'hole');
-        const tagged = constants.some(e => e.kind !== 'value' || typeof e.value !== 'number');
-        const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
-        const kind = (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
+        // Avoid expanding constant tables into a graph of allocation and
+        // store calls. The image holds only immutable recipes, never JS arrays.
+        if (!access.ics && lv.elements.some(e => e.kind === 'array') && lv.elements.every(staticElement))
+          return call('JSCloneArrayLiteral', b.array_recipe({ elements: lv.elements }));
+        const kind = literalKind(lv.elements);
         const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(kind));
         if (packed.allocations.has(v)) return a;
         lv.elements.forEach((e, i) => {
@@ -1822,6 +1848,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       else if (k === 'tagged_constant') r = constant(v.attrs.value);
       else if (k === 'oddball_constant') r = v.attrs.which === 'hole' ? rt.root('the_hole') : rt.oddball(v.attrs.which);
       else if (k === 'string_constant') r = rt.taggedConst(w.image.string(v.attrs.value));
+      else if (k === 'array_recipe') r = rt.taggedConst(arrayRecipe(w.image, v.attrs.elements));
       else if (k === 'template_site') {
         const { site, raw, cooked } = v.attrs;
         r = rt.taggedConst(w.image.named_('template:' + site, () => w.image.fixedArray([

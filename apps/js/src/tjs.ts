@@ -276,6 +276,7 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   const show = (v: AnyValue) => (v.args as AnyValue[]).map(x => x.ref).join(', ');
   ir.op('string_constant', { attrs: { value: 'str' }, rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `string_constant ${JSON.stringify(v.attrs.value)}` });
   // One cache cell and its strings per syntactic site, shared by cloned code.
+  ir.op('array_recipe', { attrs: { elements: 'any' }, rep: 'tagged', eval: notEvaluable });
   ir.op('template_site', { attrs: { site: 'str', raw: 'any', cooked: 'any' }, rep: 'tagged', eval: notEvaluable });
   // argument i of a uniform call (argc, argv): undefined past argc
   ir.op('argument', { args: 2, attrs: { index: 'int' }, effect: 'read', rep: 'tagged', eval: notEvaluable });

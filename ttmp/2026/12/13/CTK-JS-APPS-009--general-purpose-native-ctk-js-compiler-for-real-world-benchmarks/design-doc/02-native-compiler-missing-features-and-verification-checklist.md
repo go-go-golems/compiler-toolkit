@@ -48,3 +48,10 @@ Both diagnostics below concern interpreter helpers bundled into the compiler. No
 - [ ] Exercise an invalid source through the shell driver. It must reject incomplete output before linking.
 
 The compiler fingerprint and results are in sources/04-streaming.json. A complete output comparison uses matching compilerSHA values and scripts/02-programs.mjs. Keep the source digests, exit statuses, diagnostics and RSS with each row. Review design-doc/01 for the change in representation and design-doc/03 for the report.
+
+## Initializers under investigation
+
+- [x] Record the syntax census for the four relevant programs. See sources/05-initializers.json.
+- [x] Preserve nested array identities by materializing the image data on each evaluation. Exercise double, tagged and holey elements with GC verification.
+- [x] Partition eligible declarations and literal properties before scope allocation. Test mutable captures, declaration order, function names and writes to the original binding.
+- [ ] Rebuild and measure the full target matrix. Preserve the results by compiler hash. The first streaming compiler stopped part way through the Markdown-it and TypeScript initializers by operator intervention.

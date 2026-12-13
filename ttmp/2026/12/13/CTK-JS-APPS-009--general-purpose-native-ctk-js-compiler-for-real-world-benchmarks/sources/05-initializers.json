@@ -1,0 +1,70 @@
+[
+  {
+    "name": "acorn-parse",
+    "original": {
+      "hoisted": 42,
+      "properties": 77,
+      "mostArrays": 5,
+      "largestArray": 634,
+      "helpers": 0
+    },
+    "outlined": {
+      "hoisted": 42,
+      "properties": 77,
+      "mostArrays": 5,
+      "largestArray": 634,
+      "helpers": 0
+    }
+  },
+  {
+    "name": "react-ssr",
+    "original": {
+      "hoisted": 156,
+      "properties": 26,
+      "mostArrays": 81,
+      "largestArray": 78,
+      "helpers": 0
+    },
+    "outlined": {
+      "hoisted": 156,
+      "properties": 26,
+      "mostArrays": 81,
+      "largestArray": 78,
+      "helpers": 0
+    }
+  },
+  {
+    "name": "markdown",
+    "original": {
+      "hoisted": 118,
+      "properties": 16,
+      "mostArrays": 1570,
+      "largestArray": 1315,
+      "helpers": 0
+    },
+    "outlined": {
+      "hoisted": 118,
+      "properties": 16,
+      "mostArrays": 1570,
+      "largestArray": 1315,
+      "helpers": 0
+    }
+  },
+  {
+    "name": "typescript",
+    "original": {
+      "hoisted": 4289,
+      "properties": 2244,
+      "mostArrays": 422,
+      "largestArray": 1538,
+      "helpers": 0
+    },
+    "outlined": {
+      "hoisted": 127,
+      "properties": 491,
+      "mostArrays": 178,
+      "largestArray": 1538,
+      "helpers": 312
+    }
+  }
+]

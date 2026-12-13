@@ -33,5 +33,5 @@ for (const name of cases) {
   }
 }
 const receipt = { compilerSHA, compilerBytes: statSync(compiler).size, build, results, pending };
-writeFileSync(join(import.meta.dirname, '../sources/04-streaming.json'), JSON.stringify(receipt, null, 2) + '\n');
+writeFileSync(join(import.meta.dirname, '../sources/06-final.json'), JSON.stringify(receipt, null, 2) + '\n');
 console.log('Matched', results.filter(r => r.stage === 'pass').length, 'failed', results.filter(r => r.stage !== 'pass').map(r => r.name), 'pending', pending);

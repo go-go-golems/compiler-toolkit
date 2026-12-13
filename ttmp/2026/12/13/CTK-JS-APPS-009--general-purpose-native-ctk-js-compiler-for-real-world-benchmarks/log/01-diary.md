@@ -418,3 +418,51 @@ See scripts/oracle.mjs and scripts/04-receipt.mjs. Node wrote timing telemetry a
 ### Technical details
 
 The initial receipt includes a failed Crypto oracle. Its replacement is expected only after the corrected driver and compiled target both run.
+
+## Step 9 — Keep literal data out of large instruction graphs
+
+The first streaming binary matched 11 applications plus the Unicode probe. Two individual initializers remained expensive, so I measured their structure and changed the representation of nested constants and long declaration lists.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Used parseProgram and children in scripts/06-initializers.mjs. Reused the elements-kind classifier, image FixedArray storage, existing array allocation and literal stores. Added a TJS recipe for nested constants and an initializer pass before scope analysis.
+
+### Why
+
+The generic path expanded thousands of data entries into individual stores. TypeScript separately creates thousands of function declarations and property values in one body. Emitting one body at a time still requires a complete graph of that body.
+
+### What worked
+
+`node --conditions=ctk-source apps/js/src/cli.ts rtq check` accepted 712 builtins. `batch bash $S/03-test.sh apps/js/test/stream-program.test.ts` passed both tests. `batch node_modules/.bin/tsc -p apps/js/tsconfig.json` passed. The script-mode reference verified 12 passing rows including Unicode for the first streaming compiler.
+
+### What didn't work
+
+The Step 7 matrix wrote 584 bytes for Markdown-it. After more than nine CPU minutes I stopped that compiler with `kill -TERM 4065974`. TypeScript parsed the whole source, reported 21,748 functions and emitted 58,644 bytes for the first 11. After more than six CPU minutes I stopped that attempt with `kill -TERM 4092433`. Both returned 143. The ticket does not claim either would fail with unlimited time. `apps/js/src/front/literal*.ts` had no match. Literal shape analysis is in src/source.ts.
+
+### What I learned
+
+TypeScript has a body with 4,289 function declarations. The largest arrays in Markdown-it and TypeScript contain 1,315 and 1,538 entries. Acorn and React gave empirical comparison values for the first outlining thresholds.
+
+### What was tricky to build
+
+Move function creation while keeping variable bindings, initialization order and later assignments in their original lexical scope. An object with special property behavior keeps its normal translation. Literal storage must preserve holes and nested array identity.
+
+### What warrants a second pair of eyes
+
+Review generated arrow function boundaries and addresses. Check eligibility against side-effecting initializers, function names, directives, getter semantics and fresh array objects.
+
+### What should be done in the future
+
+Run the rebuilt compiler against the unchanged inputs including Crypto with the script-mode reference. The raw results of the first streaming version remain in 04-streaming.json.
+
+### Code review instructions
+
+Review front/outline.ts, whole.ts arrayRecipe, runtime/js.rtq JSCloneArrayLiteral and the two tests in stream-program.test.ts.
+
+### Technical details
+
+`node --conditions=ctk-source $S/06-initializers.mjs` found 312 new helper functions for TypeScript. Markdown-it, Acorn and React stayed at zero. The next build started with `batch bash $S/01-build.sh`.

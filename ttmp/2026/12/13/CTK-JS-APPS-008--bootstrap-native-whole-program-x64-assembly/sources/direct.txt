@@ -1,0 +1,15 @@
+0000000000051320 <__ctkw_f313>:
+   51320:	53                   	push   rbx
+   51321:	48 89 d3             	mov    rbx,rdx
+   51324:	e8 37 6a fe ff       	call   37d60 <FunctionContext>
+   51329:	0f 57 c0             	xorps  xmm0,xmm0
+   5132c:	f2 0f 2a c3          	cvtsi2sd xmm0,ebx
+   51330:	f2 0f 58 c0          	addsd  xmm0,xmm0
+   51334:	5b                   	pop    rbx
+   51335:	c3                   	ret
+
+direct input EDX = 21
+direct return XMM0 low double = 42
+ConsoleLog argc = 1, argv[0] = 0x0000002a00000000
+42
+[Inferior 1 (process 3702779) exited normally]

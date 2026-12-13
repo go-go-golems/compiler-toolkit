@@ -126,3 +126,107 @@ The script sequence is 00-run for Node invocation, 01-train for the bundle, 02-b
 ### Technical details
 
 The source digest begins 48bec558. The compiler has two 512 MiB semispaces, as in APPS-007. The host cap of 20 GiB and the stack setting also come from that working build.
+
+## Step 3 — Link the emitted module and observe its argument conventions
+
+The first full run of 92a3abd succeeded. I checked both execution and the values actually passed between native entries.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Saved the receipt, selected assembler lines and disassembly in sources. Added a build-specific GDB diagnostic. `objdump --version` reported GNU Binutils 2.42, and `objdump -d -Mintel --disassemble=__ctkw_f313 "$W/program.so"` showed an eight-instruction body.
+
+### Why
+
+An arithmetic result alone does not show which implementation ran. The trace distinguishes the direct typed callee from the uniform entry and verifies the value passed to the console.
+
+### What worked
+
+`batch bash $S/05-bootstrap.sh` exited 0. The assembly occupied 2,997,331 bytes and the linked program 591,000 bytes. Both Node and the program printed `42` followed by a newline. `batch bash $S/06-call.sh` observed EDX 21, a low double of 42 in XMM0, and one ConsoleLog argument with bits 0x0000002a00000000. `batch npm run check -w packages/backend` passed both TypeScript configurations.
+
+### What didn't work
+
+No runtime failure occurred in this build. No gate, full suite or timing run was requested. The experiment leaves the unselected ctor refusal in the receipt.
+
+### What I learned
+
+The outer Node builder peaked at 9,035,496 KiB. The native producer peaked at 1,063,168 KiB. They compile different programs. The existing semispace sizes sufficed.
+
+### What was tricky to build
+
+The APPS-007 Mid metadata identifies index 313. In the actual output the caller loads 21 into EDX and calls this symbol. At function entry the top of the stack holds the return PC. A one-shot breakpoint there lets GDB read the returned value before the caller changes it.
+
+### What warrants a second pair of eyes
+
+The GDB helper uses Linux x64 conventions, this function numbering, the runtime memory base in r15 and the host call site at wasi-host.c:1000. It is a diagnostic and does not constrain future code generation.
+
+### What should be done in the future
+
+Publish the article with the linked evidence. The next independent engineering test would use the compiler as the input program.
+
+### Code review instructions
+
+Read the lines prefixed 106664 through 106744 in sources/caller.txt with sources/direct.txt. The branch to the untagged adapter abort is explained by whole.ts defineAdapter.
+
+### Technical details
+
+The assembly includes 314 numbered function bodies. The result file is a small receipt. Large artifacts remain under scripts/work.
+
+## Step 4 — Account for ELF bytes and measure existing tree shaking
+
+The user asked two follow-up questions while I prepared the report.
+
+> why did you use GDB? and how big is the generated binary for twice itself, once in ELF?
+>
+> If I understand, you compiled ctk into native, then used ctk to compile `twice` to x86 native?
+
+> which why is it 591 kB? what is so big in it, and how much could we shake (if we even have a shake step)?
+
+I distinguished static size, dynamic calling convention and a host-side experiment using the existing Mid passes.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Checked the linked ELF with readelf, objdump, nm and size. Joined text symbols to rtq builtin names, counting each address once. Wrote scripts/07-size.mjs to reproduce three host builds and exercise stripped copies of all four artifacts. Added the size analysis to the ticket article.
+
+### Why
+
+Disabling heap verification lowered a constant flag to zero. The unsimplified branch still contains a call and keeps the verifier reachable. The experiment tests the effect of simplifying only the collector and then the rest of the program.
+
+### What worked
+
+GNU readelf, objdump and strip reported version 2.42. A Node import probe confirmed that simplifyFunction and removeDeadFunctions are functions. `batch bash $S/00-run.sh 07-size.mjs` reproduced the native 591,000-byte control size and reduced it to 520,560 or 508,272 bytes before stripping. The smallest stripped file was 481,056 bytes. All stripped programs matched Node.
+
+### What didn't work
+
+No experimental build failed. The production build still has two constant-false verifier calls and retains 11 removable functions. I kept the pass-order change experimental because the follow-up requests attribution and an estimate. No broader compiler default was changed.
+
+### What I learned
+
+Of the 321,711 text bytes, named rtq functions explain 313,024. The module also retains 198,808 bytes of startup image. Slot pruning cannot compact this already finalized data.
+
+### What was tricky to build
+
+ELF aliases can double-count functions. Strip has different savings in different variants. Savings are calculated relative to the original file, without adding unrelated opportunity estimates.
+
+### What warrants a second pair of eyes
+
+Verify the collector with explicit verification enabled before changing pass ordering. A proof that a method is uncallable is insufficient to delete an observable property.
+
+### What should be done in the future
+
+Investigate fixed-array owners and an early branch-cleanup pass. Treat the host measurements as an experiment until native builds reproduce the change.
+
+### Code review instructions
+
+The report is in design-doc/02. Start at section 7 and compare sources/size.json, runtime.txt and elf.txt. See scripts/07-size.mjs for the isolated variants.
+
+### Technical details
+
+GNU readelf reported 22 bytes for __ctkw_f313, 43 for the uniform stub, 544 for the top-level script and 32 for the command entry. The separate GDB diagnostic checked actual values. The acceptance run does not depend on GDB.

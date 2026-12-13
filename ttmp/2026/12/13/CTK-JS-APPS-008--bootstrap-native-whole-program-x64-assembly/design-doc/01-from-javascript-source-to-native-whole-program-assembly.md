@@ -216,3 +216,17 @@ Run the complete workload through `batch`, one job at a time. Store generated so
 - Extend coverage to optimized backend passes and other targets in separately measured configurations.
 - Revisit collector growth if the working set repeatedly exceeds usable space.
 - Generalize BigInt arithmetic when an exercised operation requires it.
+
+## Implementation outcome
+
+The integrated run at `92a3abd` completed on Linux x86-64. The compiler emitted 2,997,331 assembly bytes. The linked command wrote `42` followed by one newline, matching Node. GDB observed the direct call and its return, then the same value tagged at the console boundary. The APPS-007 runner now delegates to `train.mjs` and `build.mjs` alongside it.
+
+Run these commands in sequence from the repository root. The second is an optional diagnostic tied to this build's function numbering.
+
+```sh
+S=ttmp/2026/12/13/CTK-JS-APPS-008--bootstrap-native-whole-program-x64-assembly/scripts
+batch bash "$S/05-bootstrap.sh"
+batch bash "$S/06-call.sh"
+```
+
+See [the report](02-how-a-native-javascript-compiler-generated-the-code-for-its-own-runtime.md), [the final receipt](../sources/result.json) and [the disassembly and observations](../sources/direct.txt).

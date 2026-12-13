@@ -1,0 +1,20 @@
+{
+  "input": "function twice(x) { return x+x; } console.log(twice(21))",
+  "sha256": "48bec558f2d090019b1baecce7126103d5ee5fdbf6e310242651778195263328",
+  "bytes": 2257739,
+  "functions": 4857,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 474713)"
+    ]
+  ],
+  "selected": 1811,
+  "semispaceBytes": 536870912,
+  "buildPeakKiB": 9035496,
+  "nativePeakKiB": 1063168,
+  "assemblyBytes": 2997331,
+  "sharedObjectBytes": 591000,
+  "node": "42\n",
+  "native": "42\n"
+}

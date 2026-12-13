@@ -1,0 +1,40 @@
+  Class:                             ELF64
+  Type:                              DYN (Shared object file)
+  Machine:                           Advanced Micro Devices X86-64
+   631: 00000000000510d0   544 FUNC    LOCAL  DEFAULT   10 __ctkw_f311
+   632: 0000000000051320    22 FUNC    LOCAL  DEFAULT   10 __ctkw_f313
+   633: 00000000000512f0    43 FUNC    LOCAL  DEFAULT   10 __ctkw_f312
+   634: 0000000000051340    32 FUNC    LOCAL  DEFAULT   10 __ctkw_f314
+program.so  :
+section                size     addr
+.note.gnu.build-id       36      512
+.gnu.hash                36      552
+.dynsym                 240      592
+.dynstr                 342      832
+.rela.dyn             14256     1176
+.rela.plt                96    15432
+.init                    27    16384
+.plt                     80    16416
+.plt.got                  8    16496
+.text                321711    16512
+.fini                    13   338224
+.rodata                 328   339968
+.eh_frame                 4   340296
+.init_array               8   344840
+.fini_array               8   344848
+.data.rel.ro         219917   344856
+.dynamic                416   564776
+.got                     32   565192
+.got.plt                 56   565224
+.data                     8   565280
+.bss                  15960   565312
+.comment                 45        0
+Total                573627
+
+
+  591000 program.so
+11973032 compiler.so
+  137520 ctkc-wasi
+   98056 libctkwasm.so
+12799608 total
+ 0x0000000000000001 (NEEDED)             Shared library: [libctkwasm.so]

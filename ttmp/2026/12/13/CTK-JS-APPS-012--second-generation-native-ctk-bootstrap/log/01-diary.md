@@ -75,3 +75,24 @@ Read the build and wrapper scripts before the new settings proposal, then inspec
 ### Technical details
 
 The current seed uses two 1,008 MiB regions. Sizing the successor requires checking image and collector metadata first. No new compiler was built for this plan.
+
+## Step 2 — Review the proposal against the merged implementation
+
+Commit 407ced9 added the three designs on top of the merge of PR #89. The combined project report lives in APPS-012, design-doc/02.
+
+### Prompt Context
+
+See Step 1 for both requests. This checkpoint covers the planning documents and their supporting evidence.
+
+### Evidence and commits
+
+- `docmgr doctor --ticket CTK-JS-APPS-012` passed. A local link check covered 74 paths and anchors across the original planning change.
+- All 21 source links in the combined report resolved at the pinned revision. The report distinguishes the existing seed from the proposed C2.
+
+### Noteworthy decisions or failures
+
+The planning PR targets main directly because PR #89 merged while I was writing. No implementation, suite or timing claims are part of this change.
+
+### Remaining requirements and next action
+
+Freeze the compiler bundle and establish compiler-target runtime settings for both generations. The open tasks describe the remaining implementation.

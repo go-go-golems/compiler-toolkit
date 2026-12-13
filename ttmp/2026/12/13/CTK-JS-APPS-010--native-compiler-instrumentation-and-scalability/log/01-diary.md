@@ -75,3 +75,24 @@ Start at streamProgram, startModule and tk.instrument. Check whether every perio
 ### Technical details
 
 The old function label 7320 depends on declaration order. Use the actual declaration map for new runs. No heavy command was required to review the existing evidence.
+
+## Step 2 — Review the proposal against the merged implementation
+
+Commit 407ced9 added the three designs on top of the merge of PR #89. The combined project report lives in APPS-012, design-doc/02.
+
+### Prompt Context
+
+See Step 1 for both requests. This checkpoint covers the planning documents and their supporting evidence.
+
+### Evidence and commits
+
+- `docmgr doctor --ticket CTK-JS-APPS-010` passed. A local link check covered 74 paths and anchors across the original planning change.
+- The report checks the earlier figures against APPS-009 sources/09-observe.json and sources/10-typescript-partial.json. It distinguishes a Node-hosted profile from the native compile.
+
+### Noteworthy decisions or failures
+
+The planning PR targets main directly because PR #89 merged while I was writing. No implementation, suite or timing claims are part of this change.
+
+### Remaining requirements and next action
+
+Map streaming function IDs to source and expose stage entry and completion without retaining graphs. The open tasks describe the remaining implementation.

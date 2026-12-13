@@ -27,3 +27,4 @@ The design is ready for review. Implementation is open.
 - [Tasks](tasks.md)
 - [Diary](log/01-diary.md)
 - [JavaScript roadmap](../../../../../apps/js/ROADMAP.md)
+- [Project report on all three designs](design-doc/02-from-a-native-javascript-compiler-to-a-second-compiler-generation.md)

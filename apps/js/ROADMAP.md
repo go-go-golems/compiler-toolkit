@@ -69,7 +69,7 @@ Start with each ticket's small host observation, then compare the compiled progr
 
 The [standalone driver](tools/native-compiler/README.md) runs CTK on Linux x86-64. Node builds the first compiler. In [APPS-009](../../ttmp/2026/12/13/CTK-JS-APPS-009--general-purpose-native-ctk-js-compiler-for-real-world-benchmarks/index.md), one untrained compiler matched Node on all ten registered programs at check size and three extra packages. The TypeScript compiler bundle reached the last source body. Runtime finalization and an end-to-end comparison remain open on that path.
 
-The following tickets are proposed work. Their order gives the next implementation sequence.
+The [project report](../../ttmp/2026/12/13/CTK-JS-APPS-012--second-generation-native-ctk-bootstrap/design-doc/02-from-a-native-javascript-compiler-to-a-second-compiler-generation.md) explains the measurements and proposed architecture. Implementation is open for all three tickets.
 
 | Order | Ticket | Design | Evidence sought |
 | --- | --- | --- | --- |

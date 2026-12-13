@@ -607,3 +607,7 @@ Start at the [handoff](../reference/01-workbench-handoff-for-claude-code.md) and
 ### Technical details
 
 Remote command for r4923 and r4929 was `npm run -s gate -- checkpoint --base 39f7e27 --no-supersede --suites test/apps/workbench,typecheck/apps/workbench,test/packages/workbench,typecheck/packages/workbench,test/tools/gate`. The screenshot used `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites task/listing`. Ran `npm run -s gate -- unlink 53-pipeline.local.ts 47-browser.local.ts`. `docmgr doctor --ticket CTK-WB-002` reported all checks passed after close.
+
+### Handoff confirmation
+
+Commit `5d8f534` closed verification and added the handoff. Started `claude --model claude-opus-5-5 --effort medium --name ctk-workbench` with the handoff path and a request to implement and verify the pass-comparison work, in tmux session `ctk-workbench-claude` from the repository root. The pane showed “Opus 5.5 with medium effort” and the initial ticket inspection. The new work belongs to Claude's next ticket. Attach with `tmux attach -t ctk-workbench-claude`.

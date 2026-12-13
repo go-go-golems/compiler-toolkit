@@ -136,3 +136,51 @@ Read the source fixture and `emit`, then compare the `cleanup5`, `resume6` and `
 ### Technical details
 
 The plain module used 16 blocks, 100 Mid values and 275 Wasm bytes. The observed variant used 17 blocks, 109 Mid values and 287 Wasm bytes. CTK emitted 197 and 202 assembly lines respectively. These are observations from the recorded tree, not test thresholds or binary code sizes. No timed performance study was run. The transcript records `TK_CHECKS` explicitly and includes the IR once for each variant.
+
+## Step 3. Obtain language reference outputs for the unimplemented stages
+
+The comparison landed in `972b6d1`. I added nine executable Common Lisp examples to make the study's subsequent design obligations independently checkable. These are reference-only cases. They distinguish what the proposed compiler should do from what the Mid experiment already implements.
+
+### Prompt Context
+
+See Step 1. The request includes experiments and references. The follow-up scenarios cover language features the transfer fixture alone cannot exercise.
+
+### What I did
+
+Added `scripts/04-oracle.lisp`, extended the scoped suite and reran the command in Step 1 including the same two checked modes of the transfer prototype. Recorded the last ten lines of job `0ada3e-j2` as `sources/teaching-oracle-output.txt`. Unlinked only `72-cl.local.ts` afterward with `npm run -s gate -- unlink 72-cl.local.ts`.
+
+### Why
+
+Source-level examples of closures, dynamic recovery, generic functions and place expansion easily admit plausible but wrong explanations. A reference implementation supplied the concrete observations for the chapters.
+
+### What worked
+
+Gate tree `e17cf5e8244c957c` passed the single focused item. The recovery probe returned 42 and reported handler 20, cleanup 10, restart 10. The generic function selected integer, seven and integer for 8, 7 and 8. The place test incremented its index only once.
+
+### What didn't work
+
+No gate failure. The script is a corpus of semantic targets, not CTK coverage. No package loader, macro expander or collector was built here.
+
+### What I learned
+
+The recovery sequence gives a sharper design test than a condition that simply aborts. Signaling must first call user code in the context where the issue arose. Only the subsequent choice of a transferring restart unwinds through the cleanup.
+
+### What was tricky to build
+
+The observation log must capture the special before a restart invocation. Capturing only the restart clause's final value would leave the ordering ambiguous.
+
+### What warrants a second pair of eyes
+
+Check the separation of declining handlers and transferring restarts. Dispatch cache soundness depends on argument identity tests as well as classes. Neither concern is captured by the current control-only prototype.
+
+### What should be done in the future
+
+Use these probes as the first oracle cases as each stage becomes executable. Expand them into independent differential suites when real implementations exist.
+
+### Code review instructions
+
+Review the syntax and expected results in the last script, then read the transfer trace in the design. The two sets of tests use different levels of implementation.
+
+### Technical details
+
+The script creates its own package. Its hand-selected symbols, classes and literals make every assertion closed over definitions in that fresh SBCL process. No generated binaries or implementation images are part of the ticket.

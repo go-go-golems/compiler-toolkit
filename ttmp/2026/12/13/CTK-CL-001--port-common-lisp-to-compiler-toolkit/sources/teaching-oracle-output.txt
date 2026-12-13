@@ -1,0 +1,10 @@
+PASS SBCL, Mid, Wasm and native agree on 15 cases. Checks true
+identity (T NIL)
+two spaces (41 42)
+shared cell (0 1 1)
+single-value use (NIL 7)
+argument splice (1 2 3)
+exact arithmetic (1/3 -3 2 3)
+recovery (42 ((:HANDLER 20) (:CLEANUP 10) (:RESTART 10)))
+eql dispatch (:INTEGER :SEVEN :INTEGER)
+single place evaluation (1 4 7)

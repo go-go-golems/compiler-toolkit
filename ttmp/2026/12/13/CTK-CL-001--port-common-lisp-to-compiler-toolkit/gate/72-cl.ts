@@ -8,7 +8,7 @@ export default (g: GateConfig) => {
   const run = script('03-compare');
   g.suite({
     name, what: 'Compare Common Lisp exit values and bindings against SBCL on Mid, Wasm and native',
-    cwd: '.', argv: ['bash', '-ec', script('00-probe') + ' && ' + run + ' && TK_CHECKS=1 ' + run],
+    cwd: '.', argv: ['bash', '-ec', script('00-probe') + ' && ' + run + ' && TK_CHECKS=1 ' + run + ' && sbcl --script ' + ticket + '/scripts/04-oracle.lisp'],
     report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
     workspaces: ['packages/toolkit', 'packages/mid', 'packages/backend', 'packages/run'],
     inputs: { paths: [ticket + '/scripts/**'], tools: NATIVE_TOOLS, npm: true },

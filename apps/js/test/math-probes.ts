@@ -19,7 +19,7 @@
 // the generator means regenerating it with the script.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { Image, RuntimeModule, compileRtq, runtimeSources } from '../src/index.ts';
+import { runtimeImage, RuntimeModule, compileRtq, runtimeSources } from '../src/index.ts';
 import { MATH_FUNCTIONS } from '../src/math.ts';
 import { keepRoots } from '../src/rtq/gc.ts';
 import type { ImageModule } from './image-harness.ts';
@@ -231,7 +231,7 @@ ${calls}
  * functions, whose arguments go on the root stack), then a heap of `pages` 64 KiB pages less the image */
 export function mathModule(pages = 256): ImageModule {
   const m = new RuntimeModule(undefined, { pages, maxPages: pages, start: 0 });
-  const image = new Image();
+  const image = runtimeImage();
   m.image = image;
   image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);
   compileRtq([...runtimeSources(), { file: 'probes.rtq', source: MATH_PROBES }], m);

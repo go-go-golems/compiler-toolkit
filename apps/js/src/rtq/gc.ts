@@ -4,7 +4,7 @@
 //
 //   marks             `tagged(v)` marks a mid value as holding a tagged value (mid's GC_ROOT side table): the rtq
 //                     lowering marks its expressions of tagged types and its tagged parameters, the tjs lowerings
-//                     (lower.ts, whole.ts) every value of representation `tagged`; the root pass closes the set under
+//                     (lower.ts, whole/lower.ts) every value of representation `tagged`; the root pass closes the set under
 //                     block parameters and select
 //   the root pass     `keepRoots(ir, m)`: keepGcRoots's precise mode over the module's root stack (globals root_sp
 //                     and root_limit), before mid's optimizer

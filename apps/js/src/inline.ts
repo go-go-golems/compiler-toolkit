@@ -1,5 +1,5 @@
 // inline.ts — inlining of hot calls in tjs (CTK-JS-017 design-doc/01 §3.2, D4): a direct call a profile saw run often
-// (call_direct `hot`, whole.ts) is replaced by a copy of its callee's tjs, before the property accesses are lowered, so
+// (call_direct `hot`, whole/build.ts) is replaced by a copy of its callee's tjs, before the property accesses are lowered, so
 // that what the callee does to the objects it is given is still named operations with keys (§4's virtual objects).
 //
 //   which calls     a `hot` call_direct of a callee with a direct entry, at most MAX_CALLEE bytes of bytecode (V8's
@@ -64,7 +64,7 @@ const reachedByEdges = (f: AnyFn): Set<Block> => new Set(tk.std.depthFirst(f).rp
 
 let copies = 0;
 
-/** the bailout state after a hot call (whole.ts), in the call's block */
+/** the bailout state after a hot call (whole/build.ts), in the call's block */
 function stateAfter(c: V): V | null {
   const to = c.attrs.resume as string | undefined;
   if (!to) return null;

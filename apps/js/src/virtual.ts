@@ -4,7 +4,7 @@
 // see through (§4.1).
 //
 //   candidates    `empty_object` (`{}` and literals of at most four properties) and `new_receiver` (`new F`'s object,
-//                 whole.ts D6), each followed by its addition guard (whole.ts speculativeObject)
+//                 whole/build.ts D6), each followed by its addition guard (whole/build.ts speculativeObject)
 //   uses kept     named_store into it (not of it), named_load of a key it has, a bailout state (materialized there), and
 //                 any use in the generic region of an inlined copy (reached only through bailouts: materialized where
 //                 the bailouts enter it, then threaded through its blocks)
@@ -81,7 +81,7 @@ export function virtualObjects(f: AnyFn, stats: VirtualStats): void {
   }
 }
 
-/** o's addition guard: after it, past the guard's bailout state (whole.ts speculativeObject) */
+/** o's addition guard: after it, past the guard's bailout state (whole/build.ts speculativeObject) */
 const guardOf = (o: V): V | null => {
   const vs = (o.block as Block).values() as V[];
   let i = vs.indexOf(o) + 1;

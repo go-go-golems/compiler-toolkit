@@ -1,6 +1,6 @@
 // narrow.ts — what a profile lets tjs speculate about numbers (CTK-JS-014; CTK-JS-012 design-doc/01 §5.2, §5.9): for an
 // ign value whose static type (numbers.ts) is `number` or `any`, a narrower type when its training run saw only Smis
-// (int32) or only numbers (number). numberTypes takes it as `narrow` and records each narrowed value, which whole.ts then
+// (int32) or only numbers (number). numberTypes takes it as `narrow` and records each narrowed value, which whole/build.ts then
 // guards where it is defined.
 //
 //   an op with result feedback   its result kinds: only smi → int32 where an int32 pays (int32Pays: it reaches a
@@ -32,7 +32,7 @@ type V = AnyValue;
 
 /** the hotness (invocations and back edges of the training run) from which a function is speculated */
 export const HOT = 10;
-/** the most targets a call dispatches to directly (CTK-JS-017 D3): the inline caches' entries (whole.ts MAX_ENTRIES) */
+/** the most targets a call dispatches to directly (CTK-JS-017 D3): the inline caches' entries (whole/access-plan.ts MAX_ENTRIES) */
 export const MAX_TARGETS = 4;
 
 export interface Narrowing {

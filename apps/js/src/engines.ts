@@ -1,4 +1,4 @@
-// engines.ts — running a whole program (whole.ts) as a WASI command on each engine (CTK-JS-003 design-doc/01 §5.8): mid's
+// engines.ts — running a whole program (whole/link.ts) as a WASI command on each engine (CTK-JS-003 design-doc/01 §5.8): mid's
 // interpreter (apps/wasm's runWasi), WebAssembly (node's, with apps/wasm's WASI host), and native code
 // (apps/wasm's native WASI host, ctkc-wasi, with the module compiled to a shared object by the native backend: x86-64,
 // or AArch64 on an arm64 host). Every engine gives the program's standard output and error, decoded as UTF-8.
@@ -13,7 +13,7 @@ import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
 import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
 import { TRAP_EXIT, WasiExit, jsImports, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
 import { NATIVE_DIR } from './native.ts';
-import type { WholeProgram } from './whole.ts';
+import type { WholeProgram } from './whole/program.ts';
 
 export type WholeEngine = 'mid' | 'wasm' | 'native';
 export const WHOLE_ENGINES: readonly WholeEngine[] = ['mid', 'wasm', 'native'];

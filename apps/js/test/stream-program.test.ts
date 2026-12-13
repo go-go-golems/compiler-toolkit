@@ -11,7 +11,8 @@ import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import { compileTree, parseProgram } from '../src/front/generate.ts';
 import { outlineInitializers } from '../src/front/outline.ts';
 import { translate } from '../src/translate.ts';
-import { speculateWhole, streamProgram } from '../src/whole.ts';
+import { speculateWhole } from '../src/whole/plan.ts';
+import { streamProgram } from '../src/whole/stream.ts';
 
 test('streaming x64 resolves forward calls, exception handlers and late image data', { skip: process.arch !== 'x64' }, () => {
   const src = `

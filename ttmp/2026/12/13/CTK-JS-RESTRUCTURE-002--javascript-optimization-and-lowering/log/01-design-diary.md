@@ -82,3 +82,51 @@ Compare inline.ts with tjs-flow.ts and inspect the package exports and pipeline 
 ### Technical details
 
 The minimum independent of Node capture is eight effects and fourteen profile cases. The measured run has sixteen profile cases.
+
+## Step 3. Cut over to explicit whole and streaming schedules
+
+After `84eed23` the feedback algebra could be read without constructing a host runtime. The next dependency to remove was registration through import order. Both compilation modes need the same runtime image, but only one mode retains a whole TJS module.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Replaced the 2,362-line whole.ts and 857-line ics.ts. Split the ABI, liveness, access planning, literal initialization, resume construction, guard reports, image layout and cells from the two schedulers. Split IC emitters by operation, including the distinction between a miss returning a value and an unconditional bailout. Moved callers directly to their owners.
+
+### Why
+
+An OSR version and an ordinary function have different possible entries. A streaming compiler releases a body after emission. Preserving these choices while sharing exits and image providers keeps one implementation of the tricky operations.
+
+### What worked
+
+The gate ran both type checks and 24 cases of js/flow. The first js/link run produced 12 passes, including the self-contained bundle and actual native streaming case.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 124a63b --suites typecheck/apps/js,typecheck/apps/workbench` produced `src/whole/plan.ts(112,31): error TS2304: Cannot find name 'reachedFrom'.` Both loop selection and translation need that traversal. Put it in liveness.ts and use the toolkit graph view in both.
+
+### What I learned
+
+The old builtin provider list also included names later overwritten by numtables.ts. Partitioned these names at the RTQ boundary and constructed an explicit read-only catalog. The writable buffers belong to each image.
+
+### What was tricky to build
+
+Bailout cuts must be complete before generic blocks are emitted. The deferred loop sees newly enqueued blocks. After-call state appends the result and excludes that same value from the saved set.
+
+### What warrants a second pair of eyes
+
+Review the exact order of the cold continuation and the OSR adapter. Review the root pass in stream.ts before writer.emit.
+
+### What should be done in the future
+
+Share checked arithmetic, narrow the lowering context and make the selection and finalization phases separately observable.
+
+### Code review instructions
+
+Follow the direct native entry import and then start from whole/plan.ts for speculation. Compare the two uses of whole/runtime.ts.
+
+### Technical details
+
+The live gate is `npm run -s gate -- test --here --base 124a63b --suites typecheck/apps/js,typecheck/apps/workbench,js/flow,js/link`. Its full log will be recorded after completion.

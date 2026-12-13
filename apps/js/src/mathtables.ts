@@ -1,8 +1,6 @@
 // mathtables.ts — the image objects of runtime/math.rtq (CTK-JS-004 design-doc/01 §5.8): the tables of V8 12.4's
 // __ieee754_rem_pio2 and __kernel_rem_pio2 (src/base/ieee754.cc), the scratch arrays of the argument reduction, and
-// Math.random's state; their names are rtq/externs.ts's MATH_IMAGE_OBJECTS. math.ts imports this file.
-
-import { registerImageObject } from './image.ts';
+// Math.random's state; their names are rtq/externs.ts's MATH_IMAGE_OBJECTS.
 
 /** 2/π in 24-bit chunks: two_over_pi[] of __ieee754_rem_pio2 (396 hexadecimal digits) */
 export const TWO_OVER_PI = [
@@ -37,11 +35,13 @@ const uint64s = (xs: bigint[]): Uint8Array => {
   return new Uint8Array(dv.buffer);
 };
 
-registerImageObject('TwoOverPi', image => image.byteArray(int32s(TWO_OVER_PI)));
-registerImageObject('NPio2HighWords', image => image.byteArray(int32s(NPIO2_HW)));
-registerImageObject('PiOver2Chunks', image => image.byteArray(uint64s(piOver2Bits())));
-// math.rtq's arrays (y, tx, f, fq, q as doubles, iq as int32s at byte 544): 624 bytes
-registerImageObject('MathScratch', image => image.byteArray(new Uint8Array(640)));
-// Math.random: the xorshift128+ state (two uint64s, both 0 until the first call), the index (int32 at byte 16), the
-// cache (64 doubles from byte 24)
-registerImageObject('MathRandomState', image => image.byteArray(new Uint8Array(24 + 64 * 8)));
+export const mathTables = {
+  TwoOverPi: () => int32s(TWO_OVER_PI),
+  NPio2HighWords: () => int32s(NPIO2_HW),
+  PiOver2Chunks: () => uint64s(piOver2Bits()),
+  // math.rtq's arrays (y, tx, f, fq, q as doubles, iq as int32s at byte 544): 624 bytes
+  MathScratch: () => new Uint8Array(640),
+  // Math.random: the xorshift128+ state (two uint64s, both 0 until the first call), the index (int32 at byte 16), the
+  // cache (64 doubles from byte 24)
+  MathRandomState: () => new Uint8Array(24 + 64 * 8),
+};

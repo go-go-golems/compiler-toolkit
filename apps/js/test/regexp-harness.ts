@@ -12,13 +12,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { removeDeadFunctions } from '@go-go-golems/ctk-mid';
-import { Image, RuntimeModule, TAGGING, captureNode, compileRtq, runtimeSources } from '../src/index.ts';
+import { runtimeImage, RuntimeModule, TAGGING, captureNode, compileRtq, runtimeSources } from '../src/index.ts';
 import { runWhole } from '../src/engines.ts';
 import { keepRoots } from '../src/rtq/gc.ts';
 import type { GcOptions } from '../src/rtq/gc.ts';
 import type { WholeEngine } from '../src/engines.ts';
-import type { WholeProgram } from '../src/whole.ts';
-import { MAX_PAGES, ROOT_STACK_BYTES } from '../src/whole.ts';
+import type { WholeProgram } from '../src/whole/program.ts';
+import { MAX_PAGES, ROOT_STACK_BYTES } from '../src/whole/abi.ts';
 
 export interface Subject {
   s: string;
@@ -192,7 +192,7 @@ export function oracle(cases: Case[]): string[][] {
 export function regexpProgram(cases: Case[], gc: GcOptions = {}): WholeProgram {
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
-  const image = new Image();
+  const image = runtimeImage();
   m.image = image;
   // a module that collects, as compileWhole's (CTK-JS-005): the collector's options, the image it scans, the root pass
   m.gc = { ...gc };

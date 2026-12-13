@@ -80,14 +80,7 @@ export interface MapSpec {
   descriptors?: Descriptor[];
 }
 
-/** the image objects made on demand, by name: the first `object(name)` of an image makes it (tables of the runtime,
- * such as Ryu's, register here) */
-const PROVIDERS = new Map<string, (image: Image) => number>();
-export function registerImageObject(name: string, make: (image: Image) => number): void {
-  PROVIDERS.set(name, make);
-}
-// the well-known symbols: flag bit 1 (symbols.rtq)
-for (const n of WELL_KNOWN_SYMBOLS) registerImageObject(wellKnownSymbolName(n), image => image.symbol(`Symbol.${n}`, 2));
+export type ImageProvider = (image: Image) => number;
 
 export class Image implements ImageRefs {
   stdin = false;
@@ -101,7 +94,7 @@ export class Image implements ImageRefs {
   private finished = false;
   /** the symbols and identity hashes made so far: the runtime's counter starts after them */
   private hashes = 0;
-  /** the built-in functions of the image (installBuiltins): each one's tagged pointer and its builtin (whole.ts's
+  /** the built-in functions of the image (installBuiltins): each one's tagged pointer and its builtin (whole/link.ts's
    * pruning of the builtins a program cannot reach) */
   readonly builtinFunctions = new Map<number, string>();
   /** the function table's index of a builtin (the program's module gives it: RuntimeModule.tableIndex); the image's
@@ -110,7 +103,10 @@ export class Image implements ImageRefs {
     throw new Error(`the image has no function table: ${name}`);
   };
 
-  constructor() {
+  private readonly providers: ReadonlyMap<string, ImageProvider>;
+
+  constructor(providers: ReadonlyMap<string, ImageProvider>) {
+    this.providers = providers;
     // the roots, with null prototypes until the image's objects are known
     for (const { at, fields } of fixedObjects(TAGGING))
       for (const [offset, kind, value] of fields)
@@ -379,7 +375,7 @@ export class Image implements ImageRefs {
   object(name: string): number {
     let t = this.named.get(name);
     if (t === undefined) {
-      const make = PROVIDERS.get(name);
+      const make = this.providers.get(name);
       if (!make) throw new Error(`the image has no object ${name}`);
       this.named.set(name, (t = make(this)));
     }

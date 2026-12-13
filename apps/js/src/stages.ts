@@ -34,7 +34,8 @@ import { V8_VERSION } from './bytecodes.ts';
 import { printInstr } from './decode.ts';
 import type { IgnIR } from './ir.ts';
 import type { Program } from './program.ts';
-import { callName, compileWhole, directName } from './whole.ts';
+import { callName, directName } from './whole/abi.ts';
+import { compileWhole } from './whole/link.ts';
 import type { Profile } from './profile.ts';
 
 export const STAGES_FORMAT = 'ctk-stages/1';

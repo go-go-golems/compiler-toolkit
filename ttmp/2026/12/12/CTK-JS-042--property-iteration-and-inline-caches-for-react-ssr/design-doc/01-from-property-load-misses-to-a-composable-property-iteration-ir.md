@@ -13,10 +13,10 @@ RelatedFiles:
       Note: Dictionary receiver restrictions and holder handlers
     - Path: repo://apps/js/runtime/keys.rtq
       Note: Enumeration and live presence checks
+    - Path: repo://apps/js/src/iteration.ts
+      Note: Current iteration graph replacing the original read selector
     - Path: repo://apps/js/src/maps.ts
       Note: Heap effect and bailout contracts
-    - Path: repo://apps/js/src/ssr-indexed.ts
-      Note: Existing local read graph
     - Path: repo://apps/js/src/whole.ts
       Note: Whole-program selection and continuation lowering
     - Path: repo://ttmp/2026/12/12/CTK-JS-042--property-iteration-and-inline-caches-for-react-ssr/sources/comparison.txt
@@ -31,6 +31,8 @@ WhenToUse: Before changing the JS property cache or iteration selector.
 ---
 
 # From property load misses to a composable property iteration IR
+
+> This is the original design at the pre-implementation revision. For the current branch API, guard contracts, reproduction instructions and measurements, read the [implementation report](02-implementation-and-measurements-of-the-property-iteration-passes.md).
 
 ## 1. What to fix first
 

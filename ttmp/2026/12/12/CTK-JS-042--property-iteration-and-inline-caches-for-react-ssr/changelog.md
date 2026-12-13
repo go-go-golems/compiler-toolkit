@@ -43,3 +43,11 @@ a5966c4 introduced dense map snapshots. Sharing validated descriptor details acr
 ## 2026-12-12
 
 d35f7ab shared field proofs. The saved map now specializes the descriptor check with the ordinary checked path on a mismatch.
+
+## 2026-12-12
+
+4c5da8d completed the layout specialization. Verified a 14.99% total instruction reduction and isolated guard reuse with one controlled run. See design-doc/02 for retained changes and review guidance.
+
+## 2026-12-12
+
+Complete on the local branch. All ticket tasks checked. Focused native tests and the JavaScript type check passed. Scheduled timing and coordinator gates remain separate.

@@ -506,7 +506,7 @@ The ownership check already established the descriptor. A successful JavaScript 
 
 ### What didn't work
 
-The first `--test-name-pattern 'profiled iterations|evaluated method'` run failed at `ssr-enumeration.test.ts:198` on `assert.ok(p.tjs.fns.some(f => f.values().some(v => String(v.kind) === 'iteration_load' && v.attrs.bail)))`. A probe `batch env … node --conditions=ctk-source "$T/scripts/work/probe.ts"` found a keyed_load with no bail attribute. Training had only two key reads. I used HOT from narrow.ts to make training reach the existing speculation threshold. An optional sed edit of that scratch probe failed with `sed: -e expression #1, char 57: unterminated `s' command` when the shell interpreted a backtick. The source test had already been edited correctly and I reran it directly.
+The first `--test-name-pattern 'profiled iterations|evaluated method'` run failed at `ssr-enumeration.test.ts:198` on `assert.ok(p.tjs.fns.some(f => f.values().some(v => String(v.kind) === 'iteration_load' && v.attrs.bail)))`. A probe `batch env … node --conditions=ctk-source "$T/scripts/work/probe.ts"` found a keyed_load with no bail attribute. Training had only two key reads. I used HOT from narrow.ts to make training reach the existing speculation threshold. An optional sed edit of that scratch probe failed with ``sed: -e expression #1, char 57: unterminated `s' command`` when the shell interpreted a backtick. The source test had already been edited correctly and I reran it directly.
 
 ### What I learned
 
@@ -587,3 +587,53 @@ Read the stable rule in iteration.ts, OwnEnumerationKeys in keys.rtq and Iterati
 ### Technical details
 
 The measured build preceded a naming and extraction cleanup, the equivalent class-field initializer for Mid and an extra test. The final scoped tests and type check include that cleanup. No further repeated profile was requested.
+
+## Step 12 — Isolate guard reuse and record the combined result
+
+Commit `4c5da8d` contains the stable layout change and final code review cleanup. I compared a private compiler copy with guard reuse disabled against the combined build and reconciled the measured rows with the committed evidence.
+
+### Prompt Context
+
+See Step 5 for the implementation request. This step continues CTK-JS-042.
+
+### What I did
+
+I added scripts/08-unshared.sh, retained the unshared native record and wrote design-doc/02. I updated the index and linked the historical guide to the production results. The report includes the review partition and the separation between default and optional behavior.
+
+### Why
+
+The first guard-sharing comparison also removed two helper wrappers. It could not distinguish the simplification of lowering from the benefit of a reused field proof.
+
+### What worked
+
+The directory probe `mktemp -d "$T/scripts/work/dir-probe.XXXXXX"` created a unique directory in the ticket. `batch bash "$T/scripts/08-unshared.sh"` matched Node at 276,513,764 instructions, 1,972,842 above the combined 274,540,922. The original build used 322,947,891. The isolated copy leaves all other optimizations intact. All 33 relative links across the index and both documents resolved.
+
+### What didn't work
+
+The first document check `python3 - "$T" "$R" "$L"` raised `AssertionError` on line 35 after the links passed. I had reused the report variable for the diary. The corrected `python3 - "$T" "$R"` verified all eight recorded rows, consecutive differences, total reduction, optional-path reduction and the isolated sharing result against the label-specific JSON files.
+
+### What I learned
+
+The combined reduction is 48,406,969 instructions, 14.99%. The production IC independently removed 19,840,597. The measured iteration policy removed an additional 28,566,372. Net process results account for the effect on generic resumptions and allocation. The measurements establish no new timing ratio.
+
+### What was tricky to build
+
+The profile driver includes the cost of its work in its own peak RSS. The native objects include call-site symbols. I kept both columns distinct from production renderer memory and ordinary binary size. The original profile and pilot scripts belong to their historical compiler revisions.
+
+### What warrants a second pair of eyes
+
+Check the default IC, optional migration and the 11 older shared-package paths independently. The focused test run is not a coordinator verdict. The branch remains local.
+
+### What should be done in the future
+
+Coordinate the PR split and the scheduled Node comparison when requested. No gate, timing request or push was made.
+
+### Code review instructions
+
+Read design-doc/02 alongside sources/stable.json and sources/unshared.json. For a fresh comparison run `batch bash "$T/scripts/07-iteration.sh" review`. For the history use `git log --oneline origin/main..HEAD`.
+
+### Technical details
+
+At the final code revision the non-ticket diff against published main was 45 paths, 1,962 additions and 249 deletions. One file disappeared from the review count when the unused JS runtime-module injection was fully removed. This final checkpoint changes only ticket records and reproducibility scripts.
+
+After closing the ticket, `docmgr doctor --ticket CTK-JS-042 --stale-after 30` reported `Missing related file entry` for `repo://apps/js/src/ssr-indexed.ts`. I used `docmgr doc relate` to replace that metadata with the new iteration.ts path. The repeated doctor check passed. Historical line references in the original guide still refer to its stated revision.

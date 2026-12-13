@@ -86,6 +86,7 @@ export class RuntimeModule {
   readonly ir: ModuleOf<MidIR> = Mid.module();
   private readonly sigs = new Map<string, Sig>();
   private readonly order: string[] = [];
+  private readonly indices = new Map<string, number>();
   /** how wide a tagged value is; `tagged` is its mid type, for signatures */
   readonly tagging: Tagging;
   readonly tagged: MidType;
@@ -114,11 +115,15 @@ export class RuntimeModule {
 
   /** the module's function types, in index order (call_indirect names one by its index) */
   readonly types: FuncType[] = [];
+  private readonly signatures = new Map<string, number>();
+  private readonly slots = new Map<string, number>();
   /** the index of a function type, adding it the first time */
   typeIndex(params: MidType[], results: MidType[]): number {
     const key = JSON.stringify({ params, results });
-    let i = this.types.findIndex(t => JSON.stringify({ params: t.params, results: t.results }) === key);
-    if (i < 0) i = this.types.push({ params, results } as FuncType) - 1;
+    const found = this.signatures.get(key);
+    if (found !== undefined) return found;
+    const i = this.types.push({ params, results } as FuncType) - 1;
+    this.signatures.set(key, i);
     return i;
   }
 
@@ -131,8 +136,10 @@ export class RuntimeModule {
 
   /** a function's index in the table, adding it the first time */
   tableIndex(name: string): number {
-    let i = this.table.indexOf(name);
-    if (i < 0) i = this.table.push(name) - 1;
+    const found = this.slots.get(name);
+    if (found !== undefined) return found;
+    const i = this.table.push(name) - 1;
+    this.slots.set(name, i);
     return i;
   }
 
@@ -140,6 +147,7 @@ export class RuntimeModule {
   declare(name: string, params: MidType[], results: MidType[]): number {
     if (!this.sigs.has(name)) {
       this.sigs.set(name, { params, results });
+      this.indices.set(name, this.order.length);
       this.order.push(name);
     }
     return this.index(name);
@@ -151,8 +159,8 @@ export class RuntimeModule {
   }
 
   index(name: string): number {
-    const i = this.order.indexOf(name);
-    if (i < 0) throw new Error(`no runtime function ${name}`);
+    const i = this.indices.get(name);
+    if (i === undefined) throw new Error(`no runtime function ${name}`);
     return i;
   }
 
@@ -161,19 +169,27 @@ export class RuntimeModule {
   }
 
   /** build a function's body with an Rt */
-  define(name: string, params: MidType[], results: MidType[], body: (rt: Rt, ...params: V[]) => void): void {
+  define(name: string, params: MidType[], results: MidType[], body: (rt: Rt, ...params: V[]) => void, dest = this.ir): void {
     const index = this.declare(name, params, results);
-    const fn = this.ir.fn(name, params.map(() => null), (b0: unknown, ...ps: V[]) => body(new Rt(b0 as B, this), ...ps));
+    const fn = dest.fn(name, params.map(() => null), (b0: unknown, ...ps: V[]) => body(new Rt(b0 as B, this), ...ps));
     Object.assign(fn.meta, { index, params, results, locals: [] });
   }
 
   /** the module with its description, ready for the interpreter (`context`) or the Wasm backend */
-  finish(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
+  finish(emitted?: ReadonlySet<string>): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
     // the allocator's slow path, the collector and the root stack's overflow (gc.ts)
     finishGc(this);
+    const defined = new Set(this.ir.fns.map(f => f.name));
+    for (const n of this.order.slice(this.imports.length))
+      if (!defined.has(n) && !emitted?.has(n)) throw new Error(`${n} is declared but not defined`);
+    return this.describe();
+  }
+
+  /** The declared interface. Body emission only needs signatures, indices and
+   * global types. finish() fills in the initializers after the image is known. */
+  describe(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
     const names = [...this.order];
     const nImports = this.imports.length;
-    for (const n of names.slice(nImports)) if (!this.ir.fns.some(f => f.name === n)) throw new Error(`${n} is declared but not defined`);
     const types = this.types;
     const allTypes = names.map(n => this.typeIndex(this.sig(n).params, this.sig(n).results));
     const funcs = allTypes.slice(nImports);

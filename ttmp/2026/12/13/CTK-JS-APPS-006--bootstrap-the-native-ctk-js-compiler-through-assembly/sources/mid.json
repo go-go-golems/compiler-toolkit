@@ -1,0 +1,26 @@
+{
+  "bytes": 1496094,
+  "sha256": "a1e018756412187e239548963389599a0fe2060fd728633abb3af7436a2d52b0",
+  "functions": 2733,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 473995)"
+    ]
+  ],
+  "skipped": [],
+  "entered": 648,
+  "outsideImage": [],
+  "buildPeakKiB": 4578580,
+  "nativePeakKiB": 13952,
+  "twice21": 42,
+  "midOps": [
+    "jump",
+    "i32.add",
+    "i32.add_overflow",
+    "br",
+    "unreachable",
+    "ret"
+  ],
+  "match": true
+}

@@ -110,12 +110,15 @@ transitioning builtin OwnPropertyKeys(o: JSObject, filter: int32): JSArray {
       }
     } else {
       let n: int32 = FastCapacity(o);
+      if (Is<JSTypedArray>(o)) {
+        n = TypedCount(UnsafeCast<JSTypedArray>(o));
+      }
       if (Is<JSArray>(o) && ArrayLengthInt(UnsafeCast<JSArray>(o)) < n) {
         n = ArrayLengthInt(UnsafeCast<JSArray>(o));
       }
       let i: int32 = 0;
       while (i < n) {
-        if (!FastElementIsHole(o, i)) {
+        if (Is<JSTypedArray>(o) || !FastElementIsHole(o, i)) {
           ListPush(keys, IndexKey(i));
         }
         i = i + 1;
@@ -178,7 +181,7 @@ macro ListHasKey(list: JSArray, key: Name): bool {
 // so require empty element storage on every hit. String wrappers have virtual
 // indices and use the general enumeration below.
 transitioning builtin EmptyEnumerableParent(parent: JSObject): bool {
-  const plain: bool = FastCapacity(parent) == 0 && WrappedString(parent) == NullConstant();
+  const plain: bool = !Is<JSTypedArray>(parent) && FastCapacity(parent) == 0 && WrappedString(parent) == NullConstant();
   const info: Object = parent.map.prototypeInfo;
   if (plain && info != UndefinedConstant() && UnsafeCast<PrototypeInfo>(info).noEnumerableNames == TrueConstant()) {
     return true;
@@ -199,7 +202,7 @@ transitioning builtin EmptyEnumerableParent(parent: JSObject): bool {
 // mutability bits can change in place. Filtered lists use the normal array.
 transitioning builtin OwnEnumerationKeys(o: JSObject): Object {
   const m: Map = o.map;
-  if (!MapIsDictionary(m) && FastCapacity(o) == 0 && WrappedString(o) == NullConstant()) {
+  if (!MapIsDictionary(m) && !Is<JSTypedArray>(o) && FastCapacity(o) == 0 && WrappedString(o) == NullConstant()) {
     let i: int32 = 0;
     while (i < m.ownDescriptors) {
       const details: int32 = DescriptorDetails(m.descriptors, i);

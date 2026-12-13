@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Usage: ctk-js BUILD_DIRECTORY SOURCE.js OUTPUT.so
+set -euo pipefail
+root=$(realpath "${1:?build directory}")
+src=${2:?source.js}
+out=${3:?output.so}
+asm="$out.s"
+export TMPDIR="$root"
+"$root/ctkc-wasi" "$root/compiler.so" compiler < "$src" > "$asm"
+# RunMain can catch a JavaScript exception and still return normally to WASI.
+if ! tail -n 1 "$asm" | grep -qx '# ctk-js complete'; then
+  echo "Compiler did not finish writing assembly" >&2
+  exit 1
+fi
+cc -shared -o "$out" "$asm" -L"$root" -lctkwasm "-Wl,-rpath,$root" -Wl,-z,noexecstack

@@ -5,11 +5,13 @@
   "description": "mid, the toolkit compilers' shared SSA IR on blocks with parameters: Wasm's operations with an exact eval each, the module description, an SSA builder for front ends, and the target-independent passes (ranges, unrolling, bounds checks and their optimization, loop versioning, vectorization, inlining, tail duplication)",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "ctk-source": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./variable-ssa": "./src/variable-ssa.ts",
     "./profile": {
       "ctk-source": "./src/instrument/read.ts",
       "default": "./src/instrument/read.ts"

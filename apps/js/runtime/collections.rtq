@@ -31,8 +31,16 @@ macro EntryAt(t: FixedArray, e: int32, entrySize: int32): int32 {
 
 // a new empty table of `buckets` buckets and twice as many entries
 builtin AllocateOrderedHashTable(buckets: int32, entrySize: int32): FixedArray {
+  return NewCollectionTable(buckets, entrySize, false);
+}
+builtin NewCollectionTable(buckets: int32, entrySize: int32, weak: bool): FixedArray {
   const n: int32 = 4 + buckets + 2 * buckets * entrySize;
-  const t: OrderedHashTable = new OrderedHashTable{length: n};
+  let t: FixedArray = EmptyFixedArrayConstant();
+  if (weak) {
+    t = new EphemeronTable{length: n};
+  } else {
+    t = new OrderedHashTable{length: n};
+  }
   t.objects[0] = SmiTag(0);
   t.objects[1] = SmiTag(0);
   t.objects[2] = SmiTag(buckets);
@@ -106,6 +114,8 @@ builtin TableFindEntry(t: FixedArray, key: Object, entrySize: int32): int32 {
 // a Map's or a Set's table
 macro TableOf(holder: JSObject): FixedArray {
   typeswitch (holder) {
+    case (m: JSWeakMap): return UnsafeCast<FixedArray>(m.table);
+    case (s: JSWeakSet): return UnsafeCast<FixedArray>(s.table);
     case (m: JSMap): return UnsafeCast<FixedArray>(m.table);
     case (s: JSSet): return UnsafeCast<FixedArray>(s.table);
     case (JSObject): Abort(6);
@@ -113,6 +123,8 @@ macro TableOf(holder: JSObject): FixedArray {
 }
 macro SetTableOf(holder: JSObject, t: FixedArray): void {
   typeswitch (holder) {
+    case (m: JSWeakMap): { m.table = t; }
+    case (s: JSWeakSet): { s.table = t; }
     case (m: JSMap): {
       m.table = t;
     }
@@ -133,7 +145,7 @@ builtin TableRehash(holder: JSObject, entrySize: int32): FixedArray {
   if (SmiUntag(UnsafeCast<Smi>(old.objects[1])) >= buckets) {
     newBuckets = buckets;
   }
-  const t: FixedArray = AllocateOrderedHashTable(newBuckets, entrySize);
+  const t: FixedArray = NewCollectionTable(newBuckets, entrySize, Is<EphemeronTable>(old));
   const used: int32 = TableUsed(old);
   let holes: int32 = 0;
   let live: int32 = 0;
@@ -142,7 +154,9 @@ builtin TableRehash(holder: JSObject, entrySize: int32): FixedArray {
     const at: int32 = EntryAt(old, e, entrySize);
     const key: Object = old.objects[at];
     if (key == TheHoleConstant()) {
-      old.objects[4 + buckets + holes] = SmiTag(e);
+      if (!Is<EphemeronTable>(old)) {
+        old.objects[4 + buckets + holes] = SmiTag(e);
+      }
       holes = holes + 1;
     } else {
       const to: int32 = EntryAt(t, live, entrySize);
@@ -158,8 +172,10 @@ builtin TableRehash(holder: JSObject, entrySize: int32): FixedArray {
     e = e + 1;
   }
   t.objects[0] = SmiTag(live);
-  old.objects[1] = SmiTag(holes);
-  old.objects[3] = t;
+  if (!Is<EphemeronTable>(old)) {
+    old.objects[1] = SmiTag(holes);
+    old.objects[3] = t;
+  }
   SetTableOf(holder, t);
   return t;
 }
@@ -509,4 +525,76 @@ transitioning builtin SetPrototypeValues(closure: Object, receiver: Object, newT
 }
 transitioning builtin SetPrototypeEntries(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return NewCollectionIterator(SetIteratorMap(), ThisSet(receiver, "entries").table, 2);
+}
+
+// Weak collections use the same identity hash, bucket chains and tombstones.
+// Both use triples, with undefined in the value slot for a set. Only the GC
+// treats these tables specially. There are no weak collection iterators.
+extern macro JSWeakMapMap(): Map;
+extern macro JSWeakSetMap(): Map;
+transitioning builtin NewWeakCollection(target: Object, iterable: Object, pairs: bool): JSObject {
+  if (target == UndefinedConstant()) deferred {
+    ThrowTypeError("Weak collection constructor requires new");
+  }
+  let m: Map = JSWeakSetMap();
+  if (pairs) { m = JSWeakMapMap(); }
+  const o: JSObject = AllocateFromMap(m);
+  o.properties = EmptyFixedArrayConstant();
+  o.elements = EmptyFixedArrayConstant();
+  SetTableOf(o, NewCollectionTable(2, 3, true));
+  if (iterable != UndefinedConstant() && iterable != NullConstant()) {
+    if (pairs) {
+      AddEntriesFromIterable(o, iterable, "set", true);
+    } else {
+      AddEntriesFromIterable(o, iterable, "add", false);
+    }
+  }
+  return o;
+}
+macro ThisWeak(receiver: Object, pairs: bool): JSObject {
+  if ((pairs && !Is<JSWeakMap>(receiver)) || (!pairs && !Is<JSWeakSet>(receiver))) deferred {
+    ThrowTypeError("Incompatible weak collection receiver");
+  }
+  return UnsafeCast<JSObject>(receiver);
+}
+builtin WeakInsert(holder: JSObject, key: Object, value: Object): Object {
+  if (!Is<JSReceiver>(key)) deferred {
+    ThrowTypeError("Invalid weak collection key");
+  }
+  TableAdd(holder, key, value, 3);
+  return holder;
+}
+builtin WeakMapGet(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const t: FixedArray = TableOf(ThisWeak(receiver, true));
+  const e: int32 = TableFindEntry(t, GetArgument(argc, argv, 0), 3);
+  if (e < 0) {
+    return UndefinedConstant();
+  }
+  return t.objects[EntryAt(t, e, 3) + 1];
+}
+builtin WeakMapSet(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return WeakInsert(ThisWeak(receiver, true), GetArgument(argc, argv, 0), GetArgument(argc, argv, 1));
+}
+builtin WeakSetAdd(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return WeakInsert(ThisWeak(receiver, false), GetArgument(argc, argv, 0), UndefinedConstant());
+}
+transitioning builtin WeakMapConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewWeakCollection(newTarget, GetArgument(argc, argv, 0), true);
+}
+builtin WeakMapHas(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const t: FixedArray = TableOf(ThisWeak(receiver, true));
+  return SelectBooleanConstant(TableFindEntry(t, GetArgument(argc, argv, 0), 3) >= 0);
+}
+builtin WeakMapDelete(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SelectBooleanConstant(TableDelete(ThisWeak(receiver, true), GetArgument(argc, argv, 0), 3));
+}
+transitioning builtin WeakSetConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return NewWeakCollection(newTarget, GetArgument(argc, argv, 0), false);
+}
+builtin WeakSetHas(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const t: FixedArray = TableOf(ThisWeak(receiver, false));
+  return SelectBooleanConstant(TableFindEntry(t, GetArgument(argc, argv, 0), 3) >= 0);
+}
+builtin WeakSetDelete(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return SelectBooleanConstant(TableDelete(ThisWeak(receiver, false), GetArgument(argc, argv, 0), 3));
 }

@@ -86,29 +86,30 @@ const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64
 const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
 };
-const U64_MAX = 0xffffffffffffffffn;
+// The all-ones sentinel is emitted verbatim as an assembler word.
+const U64_MAX = -1;
 /** the op of a v128.const constant expression in the descriptor (runtime.h CTKW_C_V128) */
 const V128_CONST_OP = 0xfd;
 
 /** a constant expression as (op, value) */
-function constExpr(e: Instr[]): [number, bigint] {
+function constExpr(e: Instr[]): [number, number | bigint] {
   if (e.length !== 1) throw new Error(`constant expressions of ${e.length} instructions are not supported`);
   const i = e[0];
   const op = CONST_OP[i.op];
   if (op === undefined) throw new Error(`not a constant instruction: ${i.op}`);
   switch (i.op) {
     case 'i32.const':
-      return [op, BigInt((i.value as number) >>> 0)];
+      return [op, (i.value as number) >>> 0];
     case 'i64.const':
-      return [op, BigInt.asUintN(64, i.value as bigint)];
+      return [op, i.value as bigint];
     case 'f32.const':
-      return [op, BigInt(i.value as number)];
+      return [op, i.value as number];
     case 'f64.const':
-      return [op, BigInt(i.value as bigint)];
+      return [op, i.value as bigint];
     case 'ref.null':
-      return [op, 0n];
+      return [op, 0];
     default:
-      return [op, BigInt(i.x!)];
+      return [op, i.x!];
   }
 }
 
@@ -169,6 +170,22 @@ function pinPays(f: Fn<any>): boolean {
 
 /** Emit the module: `x64` is the selected machine IR, `m` the decoded module. */
 export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts: EmitOptions): { asm: string; stats: FunctionStats[] } {
+  const emitter = startModule(m, layout, opts);
+  // the machine function of each function index (R8: one map, not a search per function)
+  const byIndex = new Map<number, Fn<any>>((x64.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
+  m.funcs.forEach((_, j) => {
+    const i = layout.nImportFuncs + j;
+    const f = byIndex.get(i);
+    if (!f) throw new Error(`no machine function for function ${i}`);
+    emitter.emit(f);
+  });
+  return emitter.finish(m);
+}
+
+/** Function labels and constant pools belong to the module. In streaming mode
+ * each body can be released after writing its lines, including allocation stats.
+ * The final module supplies the data segments, table and initial global values. */
+export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, write?: (lines: string) => void) {
   const text: string[] = [];
   const rodata: string[] = [];
   const relro: string[] = [];
@@ -227,12 +244,8 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
   const lap = stopwatch(opts.times ?? {});
-  // the machine function of each function index (R8: one map, not a search per function)
-  const byIndex = new Map<number, Fn<any>>((x64.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
-  m.funcs.forEach((_, j) => {
-    const i = nIF + j;
-    const f = byIndex.get(i);
-    if (!f) throw new Error(`no machine function for function ${i}`);
+  const emit = (f: Fn<any>) => {
+    const i = f.meta.index as number;
     lap('emit');
     const t0 = now();
     splitCriticalEdges(f);
@@ -252,35 +265,43 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     if (!tail) text.push(...pre);
     for (const line of body) text.push(line);
     if (!tail) text.push(...post);
-    stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
-  });
+    if (write) {
+      write(text.join('\n'));
+      text.length = 0;
+    } else {
+      stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
+    }
+  };
 
-  // array entries of exported functions, and the C symbols
-  const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
-  for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
-  if (opts.cExports)
-    for (const e of m.exports)
-      if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
-        text.push(...cEntry(e.name, e.index, fts[e.index]));
-  if (opts.initSymbol)
-    text.push(
-      `  .globl ${opts.initSymbol}`,
-      `  .type ${opts.initSymbol}, @function`,
-      `${opts.initSymbol}:`,
-      `  lea rdi, [rip + .Ldesc]`, // a local label: the global symbol could be interposed
-      `  jmp ctkw_init_standalone@PLT`,
-    );
-  text.push(`__ctkw_text_end:`);
+  const finish = (m: WasmModule) => {
+    // array entries of exported functions, and the C symbols
+    const exported = entryFunctions(m, nIF);
+    for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
+    for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
+    if (opts.cExports)
+      for (const e of m.exports)
+        if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
+          text.push(...cEntry(e.name, e.index, fts[e.index]));
+    if (opts.initSymbol)
+      text.push(
+        `  .globl ${opts.initSymbol}`,
+        `  .type ${opts.initSymbol}, @function`,
+        `${opts.initSymbol}:`,
+        `  lea rdi, [rip + .Ldesc]`, // a local label: the global symbol could be interposed
+        `  jmp ctkw_init_standalone@PLT`,
+      );
+    text.push(`__ctkw_text_end:`);
 
-  const out = [...text];
-  out.push('  .section .rodata', ...rodata);
-  out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
-  out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
-  out.push('  .section .note.GNU-stack,"",@progbits', '');
-  const asm = out.join('\n');
-  lap('emit');
-  return { asm, stats };
+    const out = [...text];
+    out.push('  .section .rodata', ...rodata);
+    out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
+    out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
+    out.push('  .section .note.GNU-stack,"",@progbits', '');
+    const asm = out.join('\n');
+    lap('emit');
+    return { asm, stats };
+  };
+  return { emit, finish };
 }
 
 /** Raw array entries for host calls and potential targets of a direct or indirect tail call. */
@@ -483,26 +504,26 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     const [nl, np] = str(im.name);
     const d = im.desc;
     let kind = 0,
-      a = 0n,
-      b = 0n,
-      c = 0n;
-    if (d.kind === 'func') a = BigInt(d.type);
+      a = 0,
+      b = 0,
+      c = 0;
+    if (d.kind === 'func') a = d.type;
     else if (d.kind === 'table') {
       kind = 1;
-      a = BigInt(TYPE_CODE[d.table.elem]);
-      b = BigInt(d.table.limits.min);
-      c = d.table.limits.max === undefined ? U64_MAX : BigInt(d.table.limits.max);
+      a = TYPE_CODE[d.table.elem];
+      b = d.table.limits.min;
+      c = d.table.limits.max === undefined ? U64_MAX : d.table.limits.max;
     } else if (d.kind === 'memory') {
       kind = 2;
-      b = BigInt(d.mem.limits.min);
-      c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
+      b = d.mem.limits.min;
+      c = d.mem.limits.max === undefined ? U64_MAX : d.mem.limits.max;
     } else if (d.kind === 'tag') {
       kind = 4;
-      a = BigInt(d.type);
+      a = d.type;
     } else {
       kind = 3;
-      a = BigInt(TYPE_CODE[d.global.type]);
-      b = d.global.mutable ? 1n : 0n;
+      a = TYPE_CODE[d.global.type];
+      b = d.global.mutable ? 1 : 0;
     }
     importData.push(q(ml), q(mp), q(nl), q(np), q(kind), q(a), q(b), q(c));
   }
@@ -551,7 +572,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
       const [op, v] = constExpr(x);
       data.push(q(op), q(v));
     }
-    const [op, v] = e.offset ? constExpr(e.offset) : [0, 0n];
+    const [op, v] = e.offset ? constExpr(e.offset) : [0, 0];
     elemData.push(q({ active: 0, passive: 1, declarative: 2 }[e.mode]), q(e.table), q(op), q(v), q(e.init.length), q(items), q(TYPE_CODE[e.type]));
   }
   // data segments
@@ -560,7 +581,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
   for (const d of m.datas) {
     const bytes = lbl('bytes');
     data.push(...bytesData(bytes, d.bytes));
-    const [op, v] = d.offset ? constExpr(d.offset) : [0, 0n];
+    const [op, v] = d.offset ? constExpr(d.offset) : [0, 0];
     dataData.push(q(d.mode === 'active' ? 0 : 1), q(d.memory), q(op), q(v), q(d.bytes.length), q(bytes));
   }
   const mem = m.mems[0];
@@ -587,7 +608,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(tables),
     q(m.mems.length),
     q(mem ? mem.limits.min : 0),
-    q(mem && mem.limits.max !== undefined ? BigInt(mem.limits.max) : U64_MAX),
+    q(mem?.limits.max ?? U64_MAX),
     q(m.globals.length),
     q(globals),
     q(m.exports.length),
@@ -596,7 +617,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(elems),
     q(m.datas.length),
     q(datas),
-    q(m.start === null ? -1n : BigInt(m.start)),
+    q(m.start ?? U64_MAX),
     q((opts.features.bulkMemory ? 1 : 0) | (opts.cExports ? 2 : 0) | (opts.importsThrow === false ? 4 : 0)),
     q(layout.importFunc(0)),
     q(layout.table(0)),

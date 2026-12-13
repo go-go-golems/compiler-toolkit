@@ -171,6 +171,8 @@ builtin WrapPrimitive(x: Object): JSPrimitiveWrapper {
   let map: Map = NumberWrapperMap();
   if (Is<String>(x)) {
     map = StringWrapperMap();
+  } else if (Is<BigInt>(x)) {
+    map = BigIntWrapperMap();
   } else if (Is<Symbol>(x)) {
     map = SymbolWrapperMap();
   } else if (x == TrueConstant() || x == FalseConstant()) {
@@ -316,6 +318,7 @@ macro OddballToString(o: Oddball): String {
 transitioning builtin ToString(x: Object): String {
   typeswitch (x) {
     case (s: String): return s;
+    case (b: BigInt): return BigIntDecimal(b);
     case (n: Smi): return NumberToString(n);
     case (h: HeapNumber): return NumberToString(h);
     case (o: Oddball): return OddballToString(o);
@@ -355,6 +358,9 @@ builtin Typeof(x: Object): String {
   }
   if (k == 7) {
     return "symbol";
+  }
+  if (k == 8) {
+    return "bigint";
   }
   return "object";
 }

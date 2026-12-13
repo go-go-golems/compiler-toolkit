@@ -1,0 +1,72 @@
+{
+  "runtimeFiles": 34,
+  "bytes": 2190888,
+  "sha256": "46092c55f1ff8c3cd724f0b4c7c626fadae1c504748aba32092cd17a237b39ff",
+  "calls": {
+    "startup": {},
+    "frontend": {
+      "DataView.setUint32": 20,
+      "DataView.getUint32": 32
+    },
+    "whole": {
+      "Int32Array": 8,
+      "BigInt": 46534,
+      "DataView.setBigInt64": 16571,
+      "DataView.setInt32": 3574,
+      "DataView.setFloat64": 1030,
+      "DataView.getBigUint64": 1008,
+      "DataView.setUint32": 889,
+      "DataView.setUint8": 10213,
+      "DataView.getUint32": 39,
+      "DataView.setBigUint64": 2736,
+      "DataView.setUint16": 1848
+    },
+    "backend": {
+      "Int32Array": 7772,
+      "BigInt": 26696,
+      "DataView.setFloat64": 52,
+      "DataView.getBigUint64": 52,
+      "TextEncoder": 1
+    }
+  },
+  "firstBigInt": {
+    "phase": "whole",
+    "frames": [
+      {
+        "fn": "at new Checker",
+        "line": 19524
+      },
+      {
+        "fn": "at check2",
+        "line": 20178
+      },
+      {
+        "fn": "at checkedRuntime",
+        "line": 30401
+      },
+      {
+        "fn": "at runtimeClass",
+        "line": 30403
+      },
+      {
+        "fn": "at classLayout",
+        "line": 30411
+      }
+    ]
+  },
+  "hostOutput": "42\n",
+  "functions": 4870,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 474713)"
+    ]
+  ],
+  "skipped": [],
+  "rejections": [
+    [
+      "unwrap",
+      "a resumable function"
+    ]
+  ]
+}

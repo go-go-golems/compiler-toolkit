@@ -1,0 +1,62 @@
+batch bash "$S/05-bootstrap.sh" at c64506c
+{"input":"function twice(x) { return x+x; } console.log(twice(21))","sha256":"26bb92ce2a29427143b8d1ddd1c63fe68a483c84833d2a256abc877a89bf1fa0","bytes":1888168,"functions":3605,"refused":[["ctor","new.target (at 474487)"]],"selected":1350,"buildPeakKiB":8055652}
+ctk-js: abort: the heap is exhausted
+wasm trap: unreachable
+
+batch bash "$S/06-trap.sh"
+heap count top from fromEnd other otherEnd
+heap 58 405733272 271515648 405733376 405733376 539951104
+heap 59 539950808 405733376 539951104 271515648 405733376
+heap 60 405733336 271515648 405733376 539951104 808386560
+heap 61 808386544 539951104 808386560 271515648 405733376
+heap 62 405733336 271515648 405733376 539951104 808386560
+heap 63 808386456 539951104 808386560 271515648 405733376
+heap 64 405733272 539951104 808386560 271515648 405733376
+
+Possible return addresses at ctkw_trap, mapped using the same bundle rebuilt with equal spaces.
+slot index name
+0 234 EvacuateSlot
+6 233 CollectGarbage
+14 492 PropertyValue
+20 232 AllocateRawSlow
+26 214 GrowFastElements
+34 221 AddElement
+36 360 StoreField
+42 346 OwnPropertyKeys
+44 489 SetOwnRawValue
+50 447 ObjectAssign
+58 635 CallFunction
+60 1258 newValue#direct
+64 1337 _Fn.prototype._create#direct
+84 1336 _Fn.prototype._create#call
+86 635 CallFunction
+88 1384 <class>.prototype._make#direct
+112 150 CollectionHash
+122 172 SetPrototypeAdd
+144 478 DictionaryFind
+146 492 PropertyValue
+152 1383 <class>.prototype._make#call
+154 635 CallFunction
+156 1245 f385#call
+162 635 CallFunction
+164 2017 <class>.prototype.int32#direct
+168 2016 <class>.prototype.int32#call
+170 635 CallFunction
+176 488 OwnRawValue
+182 495 GetProperty
+184 478 DictionaryFind
+186 492 PropertyValue
+192 1383 <class>.prototype._make#call
+194 635 CallFunction
+196 1245 f385#call
+202 635 CallFunction
+204 3072 <class>.prototype.value#2#direct
+210 3071 <class>.prototype.value#2#call
+212 635 CallFunction
+214 3070 <class>.prototype.expr#4#direct
+220 3069 <class>.prototype.expr#4#call
+222 635 CallFunction
+224 3026 <class>.prototype.stmt#3#direct
+226 231 ArraySetLength
+228 213 FastElementStore
+234 221 AddElement

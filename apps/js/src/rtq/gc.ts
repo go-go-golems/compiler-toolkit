@@ -228,10 +228,12 @@ function defineGrowingAllocator(m: RuntimeModule): void {
 }
 
 /** the precise root pass over a finished module, before mid's optimizer (nothing without a root stack) */
-export function keepRoots(ir: ModuleOf<MidIR>, m: RuntimeModule): GcRootsStats | null {
-  if (!collects(m)) return null;
-  keepCollectorsCalled(ir, [COLLECTOR]);
-  return keepGcRoots(ir, { mode: 'precise', collectors: [COLLECTOR], rootStack: { sp: GLOBAL.root_sp, limit: GLOBAL.root_limit, overflow: ROOT_STACK_OVERFLOW } });
+export function keepRoots(ir: ModuleOf<MidIR>, m: RuntimeModule, isolated = false): GcRootsStats | null {
+  if (!isolated && !collects(m)) return null;
+  // In an isolated body the callees are outside the graph. Every internal
+  // call can collect, so use precise roots with no reachability filter.
+  if (!isolated) keepCollectorsCalled(ir, [COLLECTOR]);
+  return keepGcRoots(ir, { mode: 'precise', collectors: isolated ? [] : [COLLECTOR], rootStack: { sp: GLOBAL.root_sp, limit: GLOBAL.root_limit, overflow: ROOT_STACK_OVERFLOW } });
 }
 
 /** set the heap back to empty: a boundary entry of CTK-JS-002's mixed mode (no heap value outlives its call) */

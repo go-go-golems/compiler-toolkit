@@ -6,7 +6,7 @@
 // jump becomes `br`, the others `jump`, Return `ret`.
 //
 // Registers. V8's interpreter keeps a function's state in an accumulator, the registers r0…, the parameters and the
-// current context. Here each of them is a variable of an SSA builder (mid's SsaBuilder, Braun et al.): a bytecode that
+// current context. Here each of them is a variable of an SSA builder (mid's VariableSsa, Braun et al.): a bytecode that
 // writes one calls writeVar, one that reads calls readVar, and the builder makes the block parameters where two values
 // meet. Ldar, Star and Mov therefore produce no IR at all. A block is sealed once all its predecessors are translated:
 // blocks are translated in offset order, so a loop header is sealed at its JumpLoop.
@@ -22,7 +22,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SsaBuilder } from '@go-go-golems/ctk-mid';
+import { VariableSsa } from '@go-go-golems/ctk-mid/variable-ssa';
 import { printInstr, regAfter, regRef } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { Ign, RUNTIME_FUNCTIONS, THROWING, regexpFlags } from './ir.ts';
@@ -30,7 +30,8 @@ import type { IgnIR } from './ir.ts';
 import { ImportError } from './program.ts';
 import type { BytecodeFunction, Constant, Program } from './program.ts';
 import type { RawHandler as RawHandlerRow } from './listing.ts';
-import { booleanBranchProblems, jumpDestination, switchTable } from './verify.ts';
+import { jumpDestination, switchTable } from './verify.ts';
+import { booleanBranchProblems } from './verify-ign.ts';
 
 type V = AnyValue;
 type Block = TkBlock<any>;
@@ -48,8 +49,8 @@ export class UnsupportedError extends Error {
 }
 
 /** mid's SSA builder for an IR without value types: parameters are plain, and a variable read before any write is undefined */
-class RegSsa extends SsaBuilder {
-  override newBlock(name: string): Block {
+class RegSsa extends VariableSsa {
+  newBlock(name: string): Block {
     const blk = this.b.block(name) as Block;
     this.adopt(blk);
     return blk;
@@ -59,18 +60,8 @@ class RegSsa extends SsaBuilder {
     this.varParams.set(p, x);
     return p;
   }
-  override zeroOf(x: number): V {
-    let z = this.zero.get(x);
-    if (z) return z;
-    const b = this.b as B;
-    const here = b.current as Block;
-    const term = this.entry.terminator;
-    if (term) b.before(term);
-    else b.at(this.entry);
-    z = b.oddball('undefined') as V;
-    b.at(here);
-    this.zero.set(x, z);
-    return z;
+  override initialValue(): V {
+    return (this.b as B).oddball('undefined') as V;
   }
 }
 
@@ -158,6 +149,13 @@ export interface Tx {
 
 type Translation1 = (t: Tx, o: number[]) => void;
 
+// Match CreateFunctionContext's count of captured bindings. Only scopes
+// imported without size information need the whole-program upper bound.
+function scopeSlots(t: Tx, index: number): number {
+  const c = t.constant(index);
+  return c.kind === 'scope' ? c.slots ?? -1 : -1;
+}
+
 const BINARY: Record<string, string> = { Add: 'add', Sub: 'sub', Mul: 'mul', Div: 'div', Mod: 'mod', Exp: 'exp', BitwiseOr: 'bitor', BitwiseXor: 'bitxor', BitwiseAnd: 'bitand', ShiftLeft: 'shl', ShiftRight: 'sar', ShiftRightLogical: 'shr' };
 const COMPARE: Record<string, string> = { TestEqual: 'eq', TestEqualStrict: 'strict_eq', TestLessThan: 'lt', TestGreaterThan: 'gt', TestLessThanOrEqual: 'le', TestGreaterThanOrEqual: 'ge' };
 const UNARY: Record<string, string> = { Inc: 'inc', Dec: 'dec', Negate: 'neg', BitwiseNot: 'bitnot', ToNumeric: 'to_numeric' };
@@ -169,6 +167,7 @@ const TYPEOF_LITERALS = ['number', 'string', 'symbol', 'boolean', 'bigint', 'und
 const NULL_PROTOTYPE = 1 << 4;
 /** the bytecodes that read the call's actual arguments: a function with one gets the `argv` parameter */
 const READS_ARGV = new Set(['CreateRestParameter', 'CreateUnmappedArguments']);
+export const readsArguments = (f: BytecodeFunction): boolean => f.instrs.some(i => READS_ARGV.has(i.name));
 
 /** a call: the callee, the receiver, the arguments, the feedback slot */
 const call = (t: Tx, callee: V, receiver: V, args: V[], slot: number): void => t.setAcc(t.b.call(callee, receiver, ...args, { slot }));
@@ -193,7 +192,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   },
   LdaConstant: (t, o) => {
     const c = t.constant(o[0]);
-    if (c.kind === 'class-builder') t.setAcc(t.b.class_builder());
+    if (c.kind === 'class-builder') t.setAcc(t.b.class_builder({ publicMethods: c.publicMethods }));
     else if (c.kind === 'number') t.setAcc(t.b.num(c.value));
     else if (c.kind === 'string') t.setAcc(t.b.str(c.value));
     else t.unsupported(c.kind === 'inexact' ? `the constant is ${c.what}` : `a ${c.kind} constant`);
@@ -231,7 +230,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1], strict: !!t.f.strict }),
   // ---- contexts
   CreateFunctionContext: (t, o) => t.setAcc(t.b.ctx_new(t.ctx(), { slots: o[1], scope: 'function' })),
-  CreateBlockContext: t => t.setAcc(t.b.ctx_new(t.ctx(), { slots: -1, scope: 'block' })),
+  CreateBlockContext: (t, o) => t.setAcc(t.b.ctx_new(t.ctx(), { slots: scopeSlots(t, o[0]), scope: 'block' })),
   PushContext: (t, o) => {
     t.set(o[0], t.ctx());
     t.setCtx(t.acc());
@@ -352,7 +351,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   ReThrow: t => t.throwValue(t.acc()),
   // a catch block's context: in the current one, its slot 2 (V8's THROWN_OBJECT_INDEX) the exception
   CreateCatchContext: (t, o) => {
-    const c = t.b.ctx_new(t.ctx(), { slots: -1, scope: 'catch' });
+    const c = t.b.ctx_new(t.ctx(), { slots: scopeSlots(t, o[1]), scope: 'catch' });
     t.b.ctx_set(c, t.get(o[0]), { slot: 2, depth: 0 });
     t.setAcc(c);
   },
@@ -386,12 +385,23 @@ export interface Translation {
   skipped: { fn: string; error: UnsupportedError }[];
 }
 
-/** Translate every function of the program; one that uses an unsupported bytecode is left out and reported. */
-export function translate(program: Program): Translation {
+/** Translate all bodies by default. A closed workload may select bodies by
+ * function id. Keep every declaration so even uncalled closures expose
+ * their names and lengths. An unexpected entry must stop the native run. */
+export function translate(program: Program, bodies?: ReadonlySet<string>): Translation {
   const module = Ign.module();
   module.meta.strict = program.strict;
+  const omitted = new Map<string, { name: string; length: number }>();
+  if (bodies) {
+    if (!bodies.has('main')) throw new Error('The body selection must include main');
+    module.meta.omitted = omitted;
+  }
   const skipped: Translation['skipped'] = [];
   for (const f of program.functions.values()) {
+    if (bodies && !bodies.has(f.id)) {
+      omitted.set(f.id, { name: f.name, length: f.parameterCount - 1 });
+      continue;
+    }
     try {
       translateFunction(module, f, program);
     } catch (e) {
@@ -415,7 +425,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   };
   const handlerAt = new Set(f.handlers.map(h => h.handler));
   const P = f.parameterCount;
-  const readsArgv = f.instrs.some(i => READS_ARGV.has(i.name));
+  const readsArgv = readsArguments(f);
   const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`), ...(readsArgv ? ['argv'] : [])];
   if (f.resumeKind) names.push('frame');
   const fn = module.fn(f.id, names, (b0: unknown, closure: V, ...params: V[]) => {
@@ -425,30 +435,30 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     let splits = 0;
     /** inside a try range, an op that can throw catches into the pending exception, and the block ends after it with a
      * branch to the handler (design §5.2); the translations build ops through this */
-    const b = new Proxy(raw, {
-      get(target, p) {
-        const x = Reflect.get(target, p, target);
-        if (typeof x !== 'function') return x;
-        if (handler === null || typeof p !== 'string' || !THROWING.has(p)) return x.bind(target);
-        return (...a: unknown[]): V => {
-          const last = a[a.length - 1];
-          const plain = last !== null && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype;
-          if (!plain && last !== undefined && typeof last !== 'object') throw new Error(`${p}: give its attributes as an object inside a try`);
-          const v = x.apply(target, plain ? [...a.slice(0, -1), { ...(last as object), eh: true }] : [...a, { eh: true }]) as V;
-          const cont = ssa.newBlock(`b${handlerFrom}_${++splits}`);
-          raw.branch('catch_branch', [], [blocks.get(handler!.handler)!.to(), cont.to()]);
-          ssa.edgesOut();
-          ssa.seal(cont);
-          cur = cont;
-          raw.at(cont);
-          return v;
-        };
-      },
-    });
+    // The throwing ops are known when Ign is defined. Override only those
+    // methods, so the native compiler does not require the host's Proxy API.
+    // All cursor and location changes stay on raw.
+    const b: B = f.handlers.length ? Object.create(raw) : raw;
+    if (b !== raw) for (const p of THROWING) {
+      b[p] = (...a: unknown[]): V => {
+        if (!handler) return raw[p](...a);
+        const last = a[a.length - 1];
+        const plain = last !== null && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype;
+        if (!plain && last !== undefined && typeof last !== 'object') throw new Error(`${p}: give its attributes as an object inside a try`);
+        const v = raw[p](...(plain ? [...a.slice(0, -1), { ...(last as object), eh: true }] : [...a, { eh: true }])) as V;
+        const cont = ssa.newBlock(`b${handlerFrom}_${++splits}`);
+        raw.branch('catch_branch', [], [blocks.get(handler.handler)!.to(), cont.to()]);
+        ssa.edgesOut();
+        ssa.seal(cont);
+        cur = cont;
+        raw.at(cont);
+        return v;
+      };
+    }
     let handlerFrom = 0;
     const frame = f.resumeKind ? params.pop() : undefined;
     const argv = readsArgv ? params.pop() : undefined;
-    const ssa = new RegSsa(raw as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
+    const ssa = new RegSsa(raw as AnyBuilder);
     let cur = raw.current as Block;
     const at = new Map<number, number>(f.instrs.map((i, k) => [i.offset, k]));
     const blocks = new Map<number, Block>();
@@ -522,7 +532,13 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
 
     // ---- the blocks: where they start, and how many edges enter each
     const exits = f.instrs.map((_, k) => successors(tx(k)));
+    // Mid uses the block's catch_branch for every throwing call in it. Keep a call outside a
+    // protected range out of the block whose handler may need values defined after that call.
     const leaders = new Set<number>([0, ...handlerAt]);
+    for (const h of f.handlers) {
+      leaders.add(h.from);
+      leaders.add(h.to);
+    }
     f.instrs.forEach((_, k) => {
       if (exits[k] === null) return;
       for (const t of exits[k]!) leaders.add(t);
@@ -586,7 +602,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         handler = handlerOf(f.instrs[k].offset);
         handlerFrom = f.instrs[k].offset;
         const t = tx(k);
-        b.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
+        raw.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
         if (frame && t.i.name === 'SuspendGenerator') {
           const [, , count, site] = t.i.operands;
           const slots = Array.from({ length: 1 + P + count }, (_, j) => ssa.readVar(CTX + j, cur));
@@ -624,6 +640,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   fn.meta.key = f.key;
   // its bytecode's size: what tjs's inliner measures a callee by (V8's limits are in bytecode bytes, CTK-JS-017 D4)
   fn.meta.bytecodeSize = f.instrs.reduce((n, i) => n + i.size, 0);
+  if (f.mapsIterable) fn.meta.mapsIterable = true;
   if (f.resumeKind) fn.meta.resumeKind = f.resumeKind;
   if (readsArgv) fn.meta.argv = true;
   // JumpIfTrue and JumpIfFalse branch on the accumulator as it is: V8 emits them only where it holds a boolean

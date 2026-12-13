@@ -150,19 +150,20 @@ const OPS: Partial<Record<MachineName, Record<string, string>>> = {
   bool: { '==': 'i32.eq', '!=': 'i32.ne', '&': 'i32.and', '|': 'i32.or', '^': 'i32.xor' },
   RawPtr: { '==': 'i32.eq', '!=': 'i32.ne' },
 };
-/** the range of an integer literal of each type */
-const RANGES: Partial<Record<MachineName, [bigint, bigint]>> = {
-  int32: [-(2n ** 31n), 2n ** 31n - 1n],
-  intptr: [-(2n ** 31n), 2n ** 31n - 1n],
-  uint32: [0n, 2n ** 32n - 1n],
-  int64: [-(2n ** 63n), 2n ** 63n - 1n],
-  uint64: [0n, 2n ** 64n - 1n],
-};
-/** a Smi literal must fit the narrower tagging, so that a source means the same under both: 31 bits */
-const SMI_RANGE: [bigint, bigint] = [-(2n ** 30n), 2n ** 30n - 1n];
 const MIX_HINT = 'machine values and tagged values do not mix: SmiTag, SmiUntag, SmiToFloat64 and AllocateHeapNumber convert';
 
 class Checker {
+  /** the range of an integer literal of each type */
+  readonly ranges: Partial<Record<MachineName, [bigint, bigint]>> = {
+    int32: [-0x80000000n, 0x7fffffffn],
+    intptr: [-0x80000000n, 0x7fffffffn],
+    uint32: [0n, 0xffffffffn],
+    int64: [-0x8000000000000000n, 0x7fffffffffffffffn],
+    uint64: [0n, 0xffffffffffffffffn],
+  };
+  /** a Smi literal must fit the narrower tagging, so that a source means the same under both: 31 bits */
+  readonly smiRange: [bigint, bigint] = [-0x40000000n, 0x3fffffffn];
+
   declare files: SourceFile[];
   declare out: Checked;
   declare aliases: Map<string, TypeDecl>;
@@ -651,23 +652,24 @@ class Checker {
   literal(lit: NumberLit, node: Expr, negate: boolean, expected?: Type): Type {
     const text = `${negate ? '-' : ''}${lit.text}`;
     if (lit.float) {
-      if (expected && !isMachine(expected, 'float64') && expected.kind === 'machine' && RANGES[expected.name])
+      if (expected && !isMachine(expected, 'float64') && expected.kind === 'machine' && this.ranges[expected.name])
         throw new RtqError(lit.pos, `${text} is not an integer, and ${show(expected)} is expected`);
       this.out.literals.set(node, (negate ? -1 : 1) * Number(lit.text));
       return machine('float64');
     }
-    const value = (negate ? -1n : 1n) * BigInt(lit.text);
+    const magnitude = BigInt(lit.text);
+    const value = negate ? -magnitude : magnitude;
     if (expected && isMachine(expected, 'float64')) {
       this.out.literals.set(node, Number(value));
       return expected;
     }
     if (expected && isTagged(expected) && expected.atoms.includes(SMI)) {
-      if (value < SMI_RANGE[0] || value > SMI_RANGE[1]) throw new RtqError(lit.pos, `${text} does not fit in a Smi (31 bits, -2^30 to 2^30 - 1)`);
+      if (value < this.smiRange[0] || value > this.smiRange[1]) throw new RtqError(lit.pos, `${text} does not fit in a Smi (31 bits, -2^30 to 2^30 - 1)`);
       this.out.literals.set(node, Number(value));
       return tagged([SMI], 'Smi');
     }
-    const type = expected && expected.kind === 'machine' && RANGES[expected.name] ? expected : machine('int32');
-    const [lo, hi] = RANGES[type.name]!;
+    const type = expected && expected.kind === 'machine' && this.ranges[expected.name] ? expected : machine('int32');
+    const [lo, hi] = this.ranges[type.name]!;
     if (value < lo || value > hi) throw new RtqError(lit.pos, `${text} does not fit in ${type.name}`);
     this.out.literals.set(node, type.name === 'int64' || type.name === 'uint64' ? value : Number(BigInt.asIntN(32, value)));
     return type;

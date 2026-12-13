@@ -1,0 +1,29 @@
+{
+  "input": "function twice(x) { return x+x; } console.log(twice(21))",
+  "sha256": "bc67938ac046722c52d2607f478284d38bc2454460fc5220b8067976e70cbfbb",
+  "bytes": 1888285,
+  "functions": 3605,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 474487)"
+    ]
+  ],
+  "selected": 1350,
+  "semispaceBytes": 536870912,
+  "buildPeakKiB": 7165412,
+  "nativePeakKiB": 1060480,
+  "midBytes": 4081892,
+  "midFunctions": 314,
+  "entries": [
+    "ConsoleLog",
+    "CollectGarbage",
+    "main#call",
+    "twice#direct",
+    "twice#call",
+    "_start"
+  ],
+  "imageSegments": 4,
+  "node": "42\n",
+  "native": "42\n"
+}

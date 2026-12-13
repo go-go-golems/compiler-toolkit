@@ -1,0 +1,40 @@
+{
+  "bytes": 1608178,
+  "sha256": "37b8405a6ca35a93e91d7347162b0fef708956009de6ca5449a821de7f48890f",
+  "functions": 3019,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 474245)"
+    ]
+  ],
+  "skipped": [],
+  "entered": 651,
+  "outsideImage": [],
+  "buildPeakKiB": 4817464,
+  "nativePeakKiB": 17536,
+  "projection": [
+    "main 2",
+    "5 runtime_call 0 {\"builtin\":\"FunctionContext\"}",
+    "null jump  {}",
+    "6 create_closure 5 {\"target\":\"twice\"}",
+    "7 string_constant  {\"value\":\"console\"}",
+    "8 runtime_call 7 {\"builtin\":\"LoadGlobal\"}",
+    "9 string_constant  {\"value\":\"log\"}",
+    "10 runtime_call 8,9 {\"builtin\":\"GetProperty\"}",
+    "11 int32_constant  {\"value\":21}",
+    "12 oddball_constant  {\"which\":\"undefined\"}",
+    "13 call_direct 6,12,11 {\"target\":\"twice\",\"rep\":\"float64\",\"hot\":0}",
+    "14 float64_to_tagged 13 {}",
+    "15 call_js 10,8,14 {}",
+    "16 oddball_constant  {\"which\":\"undefined\"}",
+    "null ret 16 {}",
+    "twice 2",
+    "3 runtime_call 0 {\"builtin\":\"FunctionContext\"}",
+    "null jump  {}",
+    "4 int32_to_float64 2 {}",
+    "5 float64_add 4,4 {}",
+    "null ret 5 {}"
+  ],
+  "match": true
+}

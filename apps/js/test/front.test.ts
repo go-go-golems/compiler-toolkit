@@ -65,3 +65,20 @@ test('constants are exact: non-integral numbers, two-byte and long strings', () 
 test('the semantics program prints what node printed', () => {
   assert.equal(run(readFileSync(join(FIXTURES, 'semantics.js'), 'utf8')), readFileSync(join(FIXTURES, 'semantics.stdout'), 'utf8'));
 });
+
+test('a plain function joins register values and its caller catches a failed load', () => {
+  assert.equal(run(`
+    function read(x, useDefault) {
+      let value;
+      if (useDefault) value = 21;
+      else value = x.n;
+      return value + value;
+    }
+    try {
+      console.log(read(null, true), read({n: 3}, false));
+      read(null, false);
+    } catch (e) {
+      console.log('caught');
+    }
+  `), '42 6\ncaught\n');
+});

@@ -1,0 +1,6 @@
+{
+  "node": "v22.23.5",
+  "bytes": 26684,
+  "sha256": "e37c3ab605c94b71a8cc27fbd49d483f86119069001ec9c263cbc5cd7d18f311",
+  "stdout": "<section><h1>Ink &amp; Paper</h1><ul><li class=\"sale\" data-id=\"1\"><span>Pen &lt;blue></span><strong>On sale</strong></li><li class=\"regular\" data-id=\"2\"><span>Journal</span></li></ul></section>\n"
+}

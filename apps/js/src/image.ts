@@ -25,7 +25,7 @@ export const DICT = { count: 0, deleted: 1, capacity: 2, nextIndex: 3, hash: 4, 
 /** the slots of the runtime's state object (a FixedArray): the string table, the hash counter, the prototype epoch (CTK-JS-007: runtime/ics.rtq) */
 /** RuntimeState's slots: the string table, the hash counter, the prototype epoch (CTK-JS-007), the program's feedback
  * vector (CTK-JS-015: a Double field's generalization clears its entries; undefined without one) */
-export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, feedbackVector: 3, mapCells: 4, length: 5 } as const;
+export const STATE = { stringTable: 0, hashCounter: 1, protoEpoch: 2, feedbackVector: 3, mapCells: 4, timerTail: 5, length: 6 } as const;
 /** a string table: a FixedArray whose slot 0 is the number of strings (a Smi), slots 1… the entries (undefined: empty) */
 export const STRING_TABLE = { count: 0, first: 1 } as const;
 
@@ -90,6 +90,7 @@ export function registerImageObject(name: string, make: (image: Image) => number
 for (const n of WELL_KNOWN_SYMBOLS) registerImageObject(wellKnownSymbolName(n), image => image.symbol(`Symbol.${n}`, 2));
 
 export class Image implements ImageRefs {
+  stdin = false;
   private buf = new ArrayBuffer(1 << 16);
   private dv = new DataView(this.buf);
   /** the next free address of the image space */

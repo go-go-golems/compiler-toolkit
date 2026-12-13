@@ -1,0 +1,27 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readMid } from '@go-go-golems/ctk-mid';
+import { compileToSo } from '@go-go-golems/ctk-wasm/native';
+import { buildWasiHost, runNative } from '@go-go-golems/ctk-wasm/run/native';
+
+const work = join(import.meta.dirname,'work');
+const record = JSON.parse(readFileSync(join(work,'build.json')));
+const text = readFileSync(join(work,'program.mid'),'utf8');
+const program = readMid(text);
+record.nativePeakKiB = Number(readFileSync(join(work,'compiler.kib'),'utf8'));
+record.midBytes = Buffer.byteLength(text);
+record.midFunctions = program.ir.fns.length;
+record.entries = program.ir.fns.map(f => f.name).filter(name => /^(main#|twice#|_start$|ConsoleLog$|CollectGarbage$)/.test(name));
+record.imageSegments = program.module.datas.length;
+assert.ok(record.imageSegments > 0);
+const target = join(work,'program.so');
+compileToSo(program, target, work, {opt:false,importsThrow:false});
+const run = runNative(buildWasiHost(work),target,['twice']);
+assert.equal(run.code,0,run.stderr);
+record.node = execFileSync(process.execPath,['-e',record.input],{encoding:'utf8'});
+record.native = run.stdout;
+assert.equal(record.native,record.node);
+console.log(record);
+writeFileSync(join(work,'result.json'),JSON.stringify(record,null,2)+'\n');

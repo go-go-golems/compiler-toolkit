@@ -1,0 +1,16 @@
+{
+  "name": "crypto",
+  "compilerSHA": "29c3ac7d6aeb65aa53188c51e9d2c7803ef7bf223cf8ba4b1bf609b19ec73b52",
+  "stage": "pass",
+  "sourceBytes": 50331,
+  "sha256": "a6fb852c061f3a53feb231fae1165eb02aed93fe0aab0eacee27668ddcfd1576",
+  "reference": "v22.23.5",
+  "node": "Encrypt 1 256 0599c0900f04d914\nDecrypt 1 ok\n",
+  "peakKiB": 2082688,
+  "asmBytes": 9483010,
+  "compilerExit": 0,
+  "diagnostic": "compiling 142 functions",
+  "soBytes": 1728576,
+  "targetExit": 0,
+  "actual": "Encrypt 1 256 0599c0900f04d914\nDecrypt 1 ok\n"
+}

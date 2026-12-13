@@ -1,0 +1,14 @@
+{
+  "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+  "functions": 21748,
+  "entered": 1655,
+  "rejected": [],
+  "compiled": 1655,
+  "omittedClosures": 14379,
+  "buildPeakKiB": 10599068,
+  "exit": 0,
+  "signal": null,
+  "stdout": "export const total = (items) => items.reduce((n, x) => { var _a; return n + x.price * ((_a = x.count) !== null && _a !== void 0 ? _a : 1); }, 0);\n\n[]\n",
+  "stderr": "",
+  "match": true
+}

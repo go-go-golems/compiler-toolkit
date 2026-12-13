@@ -1,0 +1,18 @@
+{
+  "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+  "functions": 21748,
+  "entered": 1655,
+  "rejected": [
+    [
+      "f2998",
+      "f2998@10 LdaConstant [1]: class_builder is not compiled yet"
+    ],
+    [
+      "f3091",
+      "f3091@10 LdaConstant [1]: class_builder is not compiled yet"
+    ]
+  ],
+  "compiled": 1653,
+  "omittedClosures": 14058,
+  "stage": "lowered"
+}

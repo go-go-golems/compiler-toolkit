@@ -28,12 +28,13 @@ import type { RawFunction, RawHandler } from './listing.ts';
 import { verifyFunction } from './verify.ts';
 
 export type Constant =
-  | { kind: 'class-builder' }
+  | { kind: 'class-builder'; publicMethods: boolean }
   | { kind: 'template'; raw: string[]; cooked: (string | null)[] }
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }
   | { kind: 'function'; address: string; name: string }
-  | { kind: 'scope'; scope: string }
+  /** Captured bindings beyond the two header slots. V8's text listing omits this count. */
+  | { kind: 'scope'; scope: string; slots?: number }
   | { kind: 'smi'; value: number }
   /** the boilerplate of an object literal without properties in it (`{[k]: v}`: its properties are defined after) */
   | { kind: 'empty-object' }
@@ -56,6 +57,8 @@ export interface BytecodeFunction {
   moduleSlots?: number;
   strict?: boolean;
   /** Only source-generated functions follow the CTK suspension convention. */
+  /** A synchronous generator whose only statement maps one yielded value per input. */
+  mapsIterable?: boolean;
   resumeKind?: 'async' | 'generator' | 'async-generator';
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;

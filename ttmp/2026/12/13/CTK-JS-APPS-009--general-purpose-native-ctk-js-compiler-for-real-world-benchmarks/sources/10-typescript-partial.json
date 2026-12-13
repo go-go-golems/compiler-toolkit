@@ -1,0 +1,31 @@
+{
+  "compilerSHA": "2561d24e075e234158ff1d5d96da8b225367e1e80e5278b60ccdfbf088dd702e",
+  "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+  "stage": "compile",
+  "batchExit": 130,
+  "asmBytes": 175440125,
+  "emitted": 22043,
+  "diagnostic": [
+    "compiling 22060 functions",
+    "lowering flatMapIterator a resumable function",
+    "lowering mapDefinedIterator a resumable function",
+    "lowering singleIterator a resumable function",
+    "lowering arrayReverseIterator a resumable function",
+    "lowering getElementIterator a resumable function",
+    "lowering entries a resumable function",
+    "lowering generateJsxAttributes a resumable function",
+    "lowering generateJsxChildren a resumable function",
+    "lowering f702 a resumable function",
+    "lowering generateLimitedTupleElements a resumable function",
+    "lowering generateObjectLiteralElements a resumable function",
+    "lowering getUnmatchedProperties a resumable function",
+    "lowering _Project.importServicePluginAsync a resumable function",
+    "lowering _ProjectService2.prototype.waitForPendingPlugins a resumable function",
+    "lowering _ProjectService2.prototype.enableRequestedPluginsAsync a resumable function",
+    "lowering _ProjectService2.prototype.enableRequestedPluginsWorker a resumable function",
+    "lowering f3542 a resumable function"
+  ],
+  "lastLine": "  .size __ctkw_f22776, . - __ctkw_f22776",
+  "note": "Operator stopped batch with Ctrl-C at user wrap-up. Last user function emitted, no final runtime assembly or completion marker. No link, execution or comparison. No final time receipt.",
+  "name": "typescript"
+}

@@ -39,6 +39,9 @@ export interface BuiltinObject {
   props: BuiltinProperty[];
 }
 
+// Internal function constants, only reachable through the class_builder operation.
+const CLASS_BUILTINS = ['ClassBuilder', 'ClassAdd', 'ClassFinish', 'ClassConstruct', 'ClassInit', 'ClassSelf', 'ClassRef'];
+const BUFFER_TYPES = ['ArrayBuffer', 'DataView', 'Uint8Array', 'Uint16Array', 'Uint32Array', 'Int32Array'];
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;
 // a key `@@<name>` is the well-known symbol (image.ts), and a function under it is named `[Symbol.<name>]`
@@ -131,13 +134,19 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Boolean', value: { object: 'BooleanConstructor' }, attrs: DE },
       { key: 'Array', value: { object: 'ArrayConstructor' }, attrs: DE },
       { key: 'RegExp', value: { object: 'RegExpConstructor' }, attrs: DE },
+      { key: 'TextEncoder', value: { object: 'TextEncoderConstructor' }, attrs: DE },
+      ...BUFFER_TYPES.map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
+      { key: 'BigInt', value: { object: 'BigIntConstructor' }, attrs: DE },
       { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
       { key: 'JSON', value: { object: 'JSONObject' }, attrs: DE },
+      ...['WeakMap', 'WeakSet'].map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
       { key: 'Map', value: { object: 'MapConstructor' }, attrs: DE },
       { key: 'Set', value: { object: 'SetConstructor' }, attrs: DE },
       { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
       ...ERROR_NAMES.map(n => ({ key: n, value: { object: `${n}Constructor` }, attrs: DE })),
+      method('setTimeout', 'GlobalSetTimeout', 2),
+      method('clearTimeout', 'GlobalClearTimeout', 1),
       method('parseInt', 'GlobalParseInt', 2),
       method('parseFloat', 'GlobalParseFloat', 1),
       method('isNaN', 'GlobalIsNaN', 1),
@@ -275,6 +284,9 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
           ['valueOf', 0],
         ] as const
       ).map(([k, n]) => method(k, `StringPrototype${k[0].toUpperCase()}${k.slice(1)}`, n)),
+      ...['Start', 'End'].map((suffix, i) => ({
+        key: i ? 'trimRight' : 'trimLeft', attrs: DE, value: { fn: 'StringPrototypeTrim' + suffix, name: 'trim' + suffix, length: 0 },
+      })),
       method('@@iterator', 'StringPrototypeIterator', 0),
     ],
   },
@@ -338,10 +350,65 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE },
     ],
   },
+  {
+    name: 'TextEncoderConstructor', kind: 'function', prototype: 'FunctionPrototype',
+    fn: { builtin: 'TextEncoderConstructor', length: 0, name: 'TextEncoder' },
+    props: [constant('prototype', { object: 'TextEncoderPrototype' })],
+  },
+  {
+    name: 'TextEncoderPrototype', kind: 'object', prototype: 'ObjectPrototype',
+    props: [{ key: 'constructor', value: { object: 'TextEncoderConstructor' }, attrs: DE }, toStringTag('TextEncoder'),
+      getter('encoding', 'TextEncoderEncoding'), method('encode', 'TextEncoderEncode', 0)],
+  },
+  ...BUFFER_TYPES.flatMap((name): BuiltinObject[] => {
+    const prototype = name + 'Prototype', ctor = name + 'Constructor';
+    const statics = [constant('prototype', { object: prototype })];
+    const props: BuiltinProperty[] = [{ key: 'constructor', value: { object: ctor }, attrs: DE }, toStringTag(name)];
+    if (name === 'ArrayBuffer') {
+      statics.push(method('isView', 'ArrayBufferIsView', 1));
+      props.push(getter('byteLength', 'BufferLength'));
+    } else {
+      props.push(getter('buffer', 'ViewBuffer'), getter('byteLength', 'ViewLength'), getter('byteOffset', 'ViewOffset'));
+      if (name === 'DataView') {
+        props.push(method('setUint8', 'ViewSet8', 2), method('setUint16', 'ViewSet16', 2),
+          method('getFloat64', 'ViewGetFloat64', 1), method('setFloat64', 'ViewSetFloat64', 2),
+          method('getBigInt64', 'ViewGetBigInt64', 1), method('setBigInt64', 'ViewSetBigInt64', 2),
+          method('getBigUint64', 'ViewGetBigUint64', 1), method('setBigUint64', 'ViewSetBigInt64', 2),
+          method('getUint32', 'ViewGet32', 1), method('setUint32', 'ViewSet32', 2),
+          method('getInt32', 'ViewGetSigned32', 1), method('setInt32', 'ViewSet32', 2));
+      } else {
+        const width = constant('BYTES_PER_ELEMENT', { number: Number(name.match(/\d+/)![0]) / 8 });
+        statics.push(width, method('from', name + 'From', 1));
+        props.push(width, getter('length', 'TypedLength'), method('set', 'TypedSet', 1), method('fill', 'TypedFill', 1),
+          method('subarray', 'TypedSubarray', 2), method('slice', 'TypedSlice', 2),
+          { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE });
+      }
+    }
+    return [
+      { name: ctor, kind: 'function', prototype: 'FunctionPrototype',
+        fn: { builtin: ctor, length: name === 'ArrayBuffer' || name === 'DataView' ? 1 : 3, name }, props: statics },
+      { name: prototype, kind: 'object', prototype: 'ObjectPrototype', props },
+    ];
+  }),
   // the iterators' prototypes (runtime/iterate.rtq)
   { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
+  { name: 'MappingIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [
+    method('next', 'MappingNext', 1), method('return', 'MappingReturn', 1), method('throw', 'MappingThrow', 1), toStringTag('Generator'),
+  ] },
   { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
   { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0), toStringTag('String Iterator')] },
+  ...['WeakMap', 'WeakSet'].flatMap((name): BuiltinObject[] => {
+    const ctor = name + 'Constructor', prototype = name + 'Prototype';
+    return [
+      { name: ctor, kind: 'function', prototype: 'FunctionPrototype', fn: { builtin: ctor, length: 0, name },
+        props: [constant('prototype', { object: prototype })] },
+      { name: prototype, kind: 'object', prototype: 'ObjectPrototype', props: [
+        { key: 'constructor', value: { object: ctor }, attrs: DE }, toStringTag(name),
+        method('has', name + 'Has', 1), method('delete', name + 'Delete', 1),
+        ...(name === 'WeakMap' ? [method('get', 'WeakMapGet', 1), method('set', 'WeakMapSet', 2)] : [method('add', 'WeakSetAdd', 1)]),
+      ] },
+    ];
+  }),
   // CTK-JS-011's Map and Set (runtime/collections.rtq, design-doc/01 §4.3)
   {
     name: 'MapConstructor',
@@ -400,6 +467,16 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
   { name: 'SetIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'SetIteratorPrototypeNext', 0), toStringTag('Set Iterator')] },
   // CTK-JS-011's JSON (runtime/json.rtq, design-doc/01 §4.4)
   { name: 'JSONObject', kind: 'object', prototype: 'ObjectPrototype', props: [method('parse', 'JSONParse', 2), method('stringify', 'JSONStringify', 3), toStringTag('JSON')] },
+  {
+    name: 'BigIntConstructor', kind: 'function', prototype: 'FunctionPrototype',
+    fn: { builtin: 'BigIntConstructor', length: 1, name: 'BigInt' },
+    props: [constant('prototype', { object: 'BigIntPrototype' }), method('asIntN', 'BigIntAsIntN', 2), method('asUintN', 'BigIntAsUintN', 2)],
+  },
+  {
+    name: 'BigIntPrototype', kind: 'object', prototype: 'ObjectPrototype',
+    props: [{ key: 'constructor', value: { object: 'BigIntConstructor' }, attrs: DE }, toStringTag('BigInt'),
+      method('toString', 'BigIntPrototypeToString', 0), method('valueOf', 'BigIntPrototypeValueOf', 0)],
+  },
   // CTK-JS-011's symbols (runtime/symbols.rtq, design-doc/01 §4.1)
   {
     name: 'SymbolConstructor',
@@ -486,7 +563,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
 
 /** the uniform builtins the table names: the rtq builtins a program's function table must hold */
 export function builtinFunctionNames(): string[] {
-  const names = new Set<string>();
+  const names = new Set<string>(CLASS_BUILTINS);
   for (const o of BUILTIN_OBJECTS) {
     if (o.fn) names.add(o.fn.builtin);
     for (const p of o.props) {
@@ -574,6 +651,7 @@ export function installBuiltins(image: Image): void {
   };
   for (const [o, t] of pending) {
     const props: Property[] = o.props.map(p => ({ key: p.key, value: value(p.value), attrs: (p.attrs ?? 0) | ('getter' in p.value ? ACCESSOR_KIND : 0) }));
+    if (image.stdin && o.kind === 'global') props.push({ key: 'readStdin', value: fn('ReadStdin', 0, 'readStdin'), attrs: DE });
     if (o.kind === 'function') props.unshift(...fnProps(o.fn!.name, o.fn!.length));
     if (!props.length) continue;
     image.setProperties(t, o.kind === 'function' ? 'JSFunction' : o.kind === 'global' ? 'JSGlobalObject' : 'JSObject', props);
@@ -588,6 +666,7 @@ export function installBuiltins(image: Image): void {
   image.name('FunctionPrototypeHasInstanceFunction', fn('FunctionPrototypeHasInstance', 1, '[Symbol.hasInstance]'));
   image.name('ArrayPrototypeValuesFunction', fn('ArrayPrototypeValues', 0, 'values'));
   image.name('ArrayIteratorNextFunction', fn('ArrayIteratorPrototypeNext', 0, 'next'));
+  for (const builtin of CLASS_BUILTINS) image.name(builtin + 'Function', fn(builtin, 0, builtin));
   image.name('RegExpConstructorFunction', image.object('RegExpConstructor'));
 }
 
@@ -601,16 +680,19 @@ function installObjectModelMaps(image: Image): void {
   // (CTK-JS-007)
   image.name('SingleCharacterStrings', image.fixedArray(Array.from({ length: 256 }, (_, c) => image.string(String.fromCharCode(c)))));
   image.name('ObjectFunctionMap', image.map('JSObject', image.object('ObjectPrototype'), E, { inObject: 4 }));
-  image.name(
-    'FunctionMap',
-    image.map('JSFunction', image.object('FunctionPrototype'), MAP_BITS.callable | MAP_BITS.constructor | E, {
-      descriptors: [
-        { key: 'length', attrs: RO_DE, accessor: ACCESSOR.functionLength },
-        { key: 'name', attrs: RO_DE, accessor: ACCESSOR.functionName },
-        { key: 'prototype', attrs: ATTR.dontEnum | ATTR.dontDelete, accessor: ACCESSOR.functionPrototype },
+  const functionProps = [
+    { key: 'length', attrs: RO_DE, accessor: ACCESSOR.functionLength },
+    { key: 'name', attrs: RO_DE, accessor: ACCESSOR.functionName },
+  ];
+  const functionMap = (prototypeAttrs?: number) => image.map('JSFunction', image.object('FunctionPrototype'),
+    MAP_BITS.callable | E | (prototypeAttrs === undefined ? 0 : MAP_BITS.constructor), {
+      descriptors: prototypeAttrs === undefined ? functionProps : [
+        ...functionProps, { key: 'prototype', attrs: prototypeAttrs, accessor: ACCESSOR.functionPrototype },
       ],
-    }),
-  );
+    });
+  image.name('FunctionMap', functionMap(ATTR.dontEnum | ATTR.dontDelete));
+  image.name('ClassConstructorMap', functionMap(FROZEN));
+  image.name('ClassMethodMap', functionMap());
   const arrayMap = (kind: number) =>
     image.map('JSArray', image.object('ArrayPrototype'), E, { kind, descriptors: [{ key: 'length', attrs: ATTR.dontEnum | ATTR.dontDelete, accessor: ACCESSOR.arrayLength }] });
   // an array map per elements kind (CTK-JS-015 design-doc/01 §4.1), each with its transitions to the more general kinds
@@ -642,16 +724,25 @@ function installObjectModelMaps(image: Image): void {
   // the maps of RegExp (lastIndex its in-object field 0: writable, not enumerable, not configurable), Date and the
   // iterators
   image.name('RegExpMap', image.map('JSRegExp', image.object('RegExpPrototype'), E, { inObject: 1, descriptors: [{ key: 'lastIndex', attrs: ATTR.dontEnum | ATTR.dontDelete, field: 0 }] }));
+  image.name('TextEncoderMap', image.map('JSTextEncoder', image.object('TextEncoderPrototype'), E, {}));
+  for (const name of BUFFER_TYPES) {
+    const type = name === 'ArrayBuffer' ? 'JSArrayBuffer' : name === 'DataView' ? 'JSBufferView' : name === 'Int32Array' ? 'JSInt32Array' : 'JSTypedArray';
+    image.name(name + 'Map', image.map(type, image.object(name + 'Prototype'), E, {}));
+  }
   image.name('DateMap', image.map('JSDate', image.object('DatePrototype'), E, {}));
+  image.name('MappingIteratorMap', image.map('JSMappingIterator', image.object('MappingIteratorPrototype'), E, {}));
   image.name('ArrayIteratorMap', image.map('JSArrayIterator', image.object('ArrayIteratorPrototype'), E, {}));
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));
   image.name('RegExpStringIteratorMap', image.map('JSRegExpStringIterator', image.object('RegExpStringIteratorPrototype'), E, {}));
+  image.name('JSWeakMapMap', image.map('JSWeakMap', image.object('WeakMapPrototype'), E, {}));
+  image.name('JSWeakSetMap', image.map('JSWeakSet', image.object('WeakSetPrototype'), E, {}));
   image.name('JSMapMap', image.map('JSMap', image.object('MapPrototype'), E, {}));
   image.name('JSSetMap', image.map('JSSet', image.object('SetPrototype'), E, {}));
   image.name('MapIteratorMap', image.map('JSCollectionIterator', image.object('MapIteratorPrototype'), E, {}));
   image.name('SetIteratorMap', image.map('JSCollectionIterator', image.object('SetIteratorPrototype'), E, {}));
   image.name('NumberWrapperMap', image.map('JSPrimitiveWrapper', image.object('NumberPrototype'), E, {}));
   image.name('BooleanWrapperMap', image.map('JSPrimitiveWrapper', image.object('BooleanPrototype'), E, {}));
+  image.name('BigIntWrapperMap', image.map('JSPrimitiveWrapper', image.object('BigIntPrototype'), E, {}));
   image.name('SymbolWrapperMap', image.map('JSPrimitiveWrapper', image.object('SymbolPrototype'), E, {}));
   image.name('LiteralMaps', image.fixedArray(new Array(33).fill(root('undefined'))));
   // an unmapped arguments object: `length` its in-object field 0, `@@iterator` field 1 (Array.prototype.values), not

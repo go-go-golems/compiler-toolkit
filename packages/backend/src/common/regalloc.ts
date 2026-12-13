@@ -997,12 +997,6 @@ class Round {
   }
 }
 
-/**
- * A set of small integers that iterates in insertion order, as a Set does, and finds its first element in amortized
- * constant time (R3): a Set whose front entries are deleted again and again (a worklist) skips their holes at every
- * `first`, quadratic in a large function. Entries live in a queue with the stamp of their insertion; a deleted or
- * re-added entry's old place no longer matches its stamp and is skipped once.
- */
 /** a binary min-heap of (score, stamp, node), ordered by score, then stamp */
 class SpillHeap {
   declare score: number[];
@@ -1060,6 +1054,12 @@ class SpillHeap {
   }
 }
 
+/**
+ * A set of small integers that finds its earliest live insertion in amortized
+ * constant time (R3): a Set whose front entries are deleted again and again (a worklist) skips their holes at every
+ * `first`, quadratic in a large function. Entries live in a queue with the stamp of their insertion; a deleted or
+ * re-added entry's old place no longer matches its stamp and is skipped once.
+ */
 class Fifo {
   declare stamp: Int32Array;
   declare q: number[];
@@ -1100,17 +1100,6 @@ class Fifo {
       this.head = 0;
     }
     return this.q[this.head];
-  }
-  *[Symbol.iterator](): IterableIterator<number> {
-    if (this.q.length - this.head > 2 * this.size + 4096) {
-      const q: number[] = [],
-        at: number[] = [];
-      for (let i = this.head; i < this.q.length; i++) if (this.stamp[this.q[i]] === this.at[i]) (q.push(this.q[i]), at.push(this.at[i]));
-      this.q = q;
-      this.at = at;
-      this.head = 0;
-    }
-    for (let i = this.head; i < this.q.length; i++) if (this.stamp[this.q[i]] === this.at[i]) yield this.q[i];
   }
 }
 

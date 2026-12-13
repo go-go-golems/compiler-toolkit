@@ -1,0 +1,16 @@
+{
+  "name": "preact",
+  "route": "source",
+  "sha256": "e37c3ab605c94b71a8cc27fbd49d483f86119069001ec9c263cbc5cd7d18f311",
+  "host": "match",
+  "native": "different",
+  "stage": "complete",
+  "functions": 54,
+  "refusals": 0,
+  "translated": 54,
+  "skipped": 0,
+  "rejected": 0,
+  "exit": 0,
+  "nativeStdout": "uncaught ReferenceError: setTimeout is not defined\n",
+  "nativeStderr": ""
+}

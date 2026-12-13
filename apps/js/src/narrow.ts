@@ -24,8 +24,9 @@ import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { declaredParams } from './ir.ts';
 import type { IgnIR } from './ir.ts';
 import type { NumType } from './numbers.ts';
-import { feedbackOf } from './profile.ts';
-import type { FunctionProfile, Kind, ProfileMatch } from './profile.ts';
+import { feedbackOf } from './feedback.ts';
+import type { ProfileMatch } from './feedback.ts';
+import type { FunctionProfile, Kind } from './profile.ts';
 
 type V = AnyValue;
 

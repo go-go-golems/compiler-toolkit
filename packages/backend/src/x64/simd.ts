@@ -62,7 +62,7 @@ const bytesOf = (n: number, w: number, x: bigint): number[] => {
 export const splatBytes = (w: number, x: number | bigint): number[] => bytesOf(16, w, BigInt(x));
 const f32Bits = (x: number): number => new Uint32Array(new Float32Array([x]).buffer)[0];
 const f64Bits = (x: number): bigint => new BigUint64Array(new Float64Array([x]).buffer)[0];
-const K = {
+const constants = () => ({
   ones8: splatBytes(1, 1),
   low4: splatBytes(1, 0x0f),
   sat70: splatBytes(1, 0x70),
@@ -78,7 +78,9 @@ const K = {
   two52: splatBytes(8, f64Bits(2 ** 52)),
   i32maxF64: splatBytes(8, f64Bits(2147483647)),
   u32maxF64: splatBytes(8, f64Bits(4294967295)),
-};
+});
+let cached: ReturnType<typeof constants> | undefined;
+const K = () => (cached ??= constants());
 
 // ------------------------------------------------------------------ helpers
 const SUF: Record<string, string> = { i8x16: 'b', i16x8: 'w', i32x4: 'd', i64x2: 'q' };
@@ -241,7 +243,7 @@ R['i8x16.shuffle'] = {
 };
 R['i8x16.swizzle'] = seq(0, (e, d, a) => {
   e.i(`movdqa xmm15, ${a[1]}`);
-  e.i(`paddusb xmm15, ${e.k(K.sat70)}`);
+  e.i(`paddusb xmm15, ${e.k(K().sat70)}`);
   e.i(`pshufb ${d}, xmm15`);
 });
 // bits of a where c is 1, of b where c is 0: ((a ^ b) & c) ^ b
@@ -377,7 +379,7 @@ R['i16x8.q15mulr_sat_s'] = seq(
   0,
   (e, d, a) => {
     e.i(`pmulhrsw ${d}, ${a[1]}`);
-    e.i(`movdqa xmm15, ${e.k(K.min16)}`);
+    e.i(`movdqa xmm15, ${e.k(K().min16)}`);
     e.i(`pcmpeqw xmm15, ${d}`);
     e.i(`pxor ${d}, xmm15`);
   },
@@ -386,11 +388,11 @@ R['i16x8.q15mulr_sat_s'] = seq(
 R['i8x16.popcnt'] = seq(0, (e, d) => {
   e.i(`movdqa xmm15, ${d}`);
   e.i('psrlw xmm15, 4');
-  e.i(`pand xmm15, ${e.k(K.low4)}`);
-  e.i(`pand ${d}, ${e.k(K.low4)}`);
-  e.i(`movdqa xmm14, ${e.k(K.popcnt)}`);
+  e.i(`pand xmm15, ${e.k(K().low4)}`);
+  e.i(`pand ${d}, ${e.k(K().low4)}`);
+  e.i(`movdqa xmm14, ${e.k(K().popcnt)}`);
   e.i(`pshufb xmm14, ${d}`);
-  e.i(`movdqa ${d}, ${e.k(K.popcnt)}`);
+  e.i(`movdqa ${d}, ${e.k(K().popcnt)}`);
   e.i(`pshufb ${d}, xmm15`);
   e.i(`paddb ${d}, xmm14`);
 });
@@ -421,18 +423,18 @@ for (const [to, from, x] of [
 R['i16x8.extadd_pairwise_i8x16_s'] = seq(
   undefined,
   (e, d, a) => {
-    e.i(`movdqa ${d}, ${e.k(K.ones8)}`);
+    e.i(`movdqa ${d}, ${e.k(K().ones8)}`);
     e.i(`pmaddubsw ${d}, ${a[0]}`); // unsigned 1 times signed bytes
   },
   { early: true },
 );
-R['i16x8.extadd_pairwise_i8x16_u'] = seq(0, (e, d) => e.i(`pmaddubsw ${d}, ${e.k(K.ones8)}`));
-R['i32x4.extadd_pairwise_i16x8_s'] = seq(0, (e, d) => e.i(`pmaddwd ${d}, ${e.k(K.ones16)}`));
+R['i16x8.extadd_pairwise_i8x16_u'] = seq(0, (e, d) => e.i(`pmaddubsw ${d}, ${e.k(K().ones8)}`));
+R['i32x4.extadd_pairwise_i16x8_s'] = seq(0, (e, d) => e.i(`pmaddwd ${d}, ${e.k(K().ones16)}`));
 R['i32x4.extadd_pairwise_i16x8_u'] = seq(0, (e, d) => {
   // (u1 - 32768) + (u2 - 32768) + 65536
-  e.i(`pxor ${d}, ${e.k(K.min16)}`);
-  e.i(`pmaddwd ${d}, ${e.k(K.ones16)}`);
-  e.i(`paddd ${d}, ${e.k(K.ones32x2)}`);
+  e.i(`pxor ${d}, ${e.k(K().min16)}`);
+  e.i(`pmaddwd ${d}, ${e.k(K().ones16)}`);
+  e.i(`paddd ${d}, ${e.k(K().ones32x2)}`);
 });
 // extmul: both operands extended, then multiplied; i32x4's from the low and high halves of the 16-bit products
 for (const u of ['s', 'u'] as const) {
@@ -484,7 +486,7 @@ for (const sh of ['i8x16', 'i16x8', 'i32x4', 'i64x2']) {
       e.i('movd xmm15, r11d');
       if (sh === 'i64x2' && op === 'shr_s') {
         // ((x >>u n) ^ m) - m with m = 2^63 >>u n
-        e.i(`movdqa xmm14, ${e.k(K.sign64)}`);
+        e.i(`movdqa xmm14, ${e.k(K().sign64)}`);
         e.i('psrlq xmm14, xmm15');
         e.i(`psrlq ${d}, xmm15`);
         e.i(`pxor ${d}, xmm14`);
@@ -558,8 +560,8 @@ for (const sh of ['f32x4', 'f64x2']) {
   for (const op of ['add', 'mul']) R[`${sh}.${op}`] = two(`${op}${p}`, true);
   for (const op of ['sub', 'div']) R[`${sh}.${op}`] = two(`${op}${p}`);
   R[`${sh}.sqrt`] = one(`sqrt${p}`);
-  R[`${sh}.abs`] = seq(0, (e, d) => e.i(`and${p} ${d}, ${e.k(f64 ? K.abs64 : K.abs32)}`));
-  R[`${sh}.neg`] = seq(0, (e, d) => e.i(`xor${p} ${d}, ${e.k(f64 ? K.sign64 : K.sign32)}`));
+  R[`${sh}.abs`] = seq(0, (e, d) => e.i(`and${p} ${d}, ${e.k(f64 ? K().abs64 : K().abs32)}`));
+  R[`${sh}.neg`] = seq(0, (e, d) => e.i(`xor${p} ${d}, ${e.k(f64 ? K().sign64 : K().sign32)}`));
   for (const [op, mode] of [
     ['nearest', 0],
     ['floor', 1],
@@ -626,8 +628,8 @@ R['f32x4.convert_i32x4_u'] = seq(0, (e, d) => {
 R['f64x2.convert_low_i32x4_s'] = one('cvtdq2pd');
 R['f64x2.convert_low_i32x4_u'] = seq(0, (e, d) => {
   // 2^52 + u as the bits 0x43300000:u, minus 2^52
-  e.i(`unpcklps ${d}, ${e.k(K.hi52)}`);
-  e.i(`subpd ${d}, ${e.k(K.two52)}`);
+  e.i(`unpcklps ${d}, ${e.k(K().hi52)}`);
+  e.i(`subpd ${d}, ${e.k(K().two52)}`);
 });
 R['f32x4.demote_f64x2_zero'] = one('cvtpd2ps');
 R['f64x2.promote_low_f32x4'] = one('cvtps2pd');
@@ -660,16 +662,16 @@ R['i32x4.trunc_sat_f32x4_u'] = seq(0, (e, d) => {
 R['i32x4.trunc_sat_f64x2_s_zero'] = seq(0, (e, d) => {
   e.i(`movapd xmm15, ${d}`);
   e.i('cmpeqpd xmm15, xmm15');
-  e.i(`andpd xmm15, ${e.k(K.i32maxF64)}`); // 2147483647, or 0 for NaN
+  e.i(`andpd xmm15, ${e.k(K().i32maxF64)}`); // 2147483647, or 0 for NaN
   e.i(`minpd ${d}, xmm15`);
   e.i(`cvttpd2dq ${d}, ${d}`); // too small: 0x80000000; the upper lanes 0
 });
 R['i32x4.trunc_sat_f64x2_u_zero'] = seq(0, (e, d) => {
   e.i('xorpd xmm15, xmm15');
   e.i(`maxpd ${d}, xmm15`);
-  e.i(`minpd ${d}, ${e.k(K.u32maxF64)}`);
+  e.i(`minpd ${d}, ${e.k(K().u32maxF64)}`);
   e.i(`roundpd ${d}, ${d}, 11`);
-  e.i(`addpd ${d}, ${e.k(K.two52)}`); // the integer in the low dword
+  e.i(`addpd ${d}, ${e.k(K().two52)}`); // the integer in the low dword
   e.i(`shufps ${d}, xmm15, 0x88`);
 });
 

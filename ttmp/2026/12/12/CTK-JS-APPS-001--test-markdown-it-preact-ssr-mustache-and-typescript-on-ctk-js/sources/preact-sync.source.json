@@ -1,0 +1,14 @@
+{
+  "name": "preact-sync",
+  "route": "source",
+  "sha256": "bb4046681bd66e993d53bf06fc3caf560a256a3157b33336184fba84d41ee91b",
+  "host": "match",
+  "native": "match",
+  "stage": "complete",
+  "functions": 55,
+  "refusals": 0,
+  "translated": 55,
+  "skipped": 0,
+  "rejected": 0,
+  "exit": 0
+}

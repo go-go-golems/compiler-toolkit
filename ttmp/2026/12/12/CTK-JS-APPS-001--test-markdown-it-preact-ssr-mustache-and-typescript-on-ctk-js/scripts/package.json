@@ -1,0 +1,12 @@
+{
+  "name": "ctk-js-apps-001",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "markdown-it": "14.1.1",
+    "mustache": "4.2.0",
+    "preact": "10.27.2",
+    "preact-render-to-string": "6.6.3",
+    "typescript": "5.9.3"
+  }
+}

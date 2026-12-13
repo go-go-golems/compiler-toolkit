@@ -568,7 +568,7 @@ function signature(c: Callable, m: RuntimeModule): { params: string[]; results: 
 
 /** define every builtin of a checked program in a runtime module; their names, in order */
 export function lower(c: CheckedRuntime, m: RuntimeModule): string[] {
-  m.classes = c.classes;
+  m.installClasses(c.classes);
   const builtins = [...c.callables.values()].filter(x => x.kind === 'builtin');
   for (const x of builtins) {
     const s = signature(x, m);

@@ -131,3 +131,51 @@ Start in `apps/js/src/rtq/bindings.ts`. Follow `checkWithCatalog` into `lower.ts
 ### Technical details
 
 The census used a temporary copy of `ttmp/2026/12/13/CTK-ROADMAP-001--composable-compilers-and-elixir/scripts/01-imports.mjs` in the RTQ scripts directory. I moved the updates into the existing roadmap tool to avoid maintaining two copies. See `sources/imports-before-split.txt` and `sources/rtq-bound.txt`.
+
+## Step 4. Keep the failing visitor local to the collector test
+
+Commit `96a187f` removed the global shape cache. A negative collector test had deliberately corrupted an entry in that cache. Its fault stopped reaching the emitted visitor. I moved shape installation to the module and changed the fixture to corrupt exactly one test module.
+
+### Prompt Context
+
+See Steps 2 and 3. The new priority is [CTK-EBPF-001](../../CTK-EBPF-001--compile-javascript-scheduling-policies-to-ebpf-for-sched-ext/index.md). Record this checkpoint before continuing there.
+
+### What I did
+
+Read the failure in job `014f54-j2` and the setup in `test/gc.test.ts`. Added `RuntimeModule.installClasses` and generate the array of shapes once for each lowering. The test passes a local subclass, removes the second field and asserts that its offset is the expected one.
+
+### Why
+
+Reinstating shared writable state would make one program's visitor depend on other compilations. The test can install a broken shape using exactly the same module hook that installs good shapes.
+
+### What worked
+
+`npm run -s gate -- test --here --base 4bb1148 --suites rtq/collector,rtq/bindings,typecheck/apps/js` passed. Each mode ran 68 collector and runtime cases and two catalog cases. The checks-on collector job took 190312.724108 ms. The sound visitor and the faulty visitor are exercised in one test.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 4bb1148 --suites rtq/collector` reported 67 passes and one failure with `AssertionError [ERR_ASSERTION]: second still points into the old space` at `test/gc.test.ts:430:10`. The first mode stopped the shell before the second. See `sources/rtq-gc.txt` and `sources/rtq-gc-repair.txt`.
+
+### What I learned
+
+The array that the test modified was freshly constructed for the test. The visitor independently computed a sound array. Counting cases from the run also corrected the suite minimum from the initial textual estimate to the 68 observed tests.
+
+### What was tricky to build
+
+A good visitor moves both fields, so this failure alone did not imply a broken collector. The test must keep the intended stale pointer and then observe poisoning and the independent consistency check.
+
+### What warrants a second pair of eyes
+
+Verify that installation precedes emission of every builtin that asks for offsets, including the verifier itself.
+
+### What should be done in the future
+
+Resume with the checker split and cons/tuple experiment after the new scheduler work. The cross-host JS stress runs on earlier commits do not cover the RTQ changes.
+
+### Code review instructions
+
+Review the module and `MissingSecond` in the fixture side by side, then inspect the two gate transcripts.
+
+### Technical details
+
+The compiled copy owns its visitor descriptions. Class field offsets remain cached by declaration and tagging. No fault flag is exposed to production code.

@@ -4,7 +4,7 @@ import { ALL, at, NODE, NATIVE_TOOLS } from '#gate/lib.ts';
 export default (g: GateConfig) => {
   for (const [name, files, count] of [
     ['bindings', ['rtq-bindings'], 2],
-    ['collector', ['rtq', 'rtq-compiler', 'rtq-classes', 'rtq-builtins', 'gc'], 47],
+    ['collector', ['rtq', 'rtq-compiler', 'rtq-classes', 'rtq-builtins', 'gc'], 68],
   ] as const) {
     const run = [...NODE, '--test', ...files.map(f => 'test/' + f + '.test.ts')].join(' ');
     const suite = 'rtq/' + name;

@@ -4,14 +4,14 @@
 // pinned third-party cache). With --full, also dist/workbench-full.html, the same with Freedoom's WAD inside; with
 // --core, also dist/workbench-core.html: the compiler, the C library and the small examples only (no SQLite, no Doom).
 //
-//   node --conditions=ctk-source --stack-size=4000 build/build.ts [--full] [--core] [--out DIR] [--no-minify]
+//   node --conditions=ctk-source --stack-size=4000 build/build.ts [--js | --full] [--core] [--out DIR] [--no-minify]
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packBlob, singleHtml } from '@go-go-golems/ctk-workbench/build';
-import { bundleNative, bundlePage, bundleRunner, bundleWorker } from './bundle.ts';
+import { bundleJSPage, bundleJSWorker, bundleNative, bundlePage, bundleRunner, bundleWorker } from './bundle.ts';
 import { buildLibcPack } from './libc-pack.ts';
 import { freedoomWad, gatherProjects } from './projects.ts';
 import type { PageIndex } from '../src/page.ts';
@@ -37,14 +37,11 @@ function commit(): string {
   }
 }
 
-export async function buildWorkbench(opts: { out?: string; full?: boolean; core?: boolean; minify?: boolean; log?: (s: string) => void } = {}): Promise<BuildResult> {
+export async function buildWorkbench(opts: { js?: boolean; out?: string; full?: boolean; core?: boolean; minify?: boolean; log?: (s: string) => void } = {}): Promise<BuildResult> {
   const log = opts.log ?? ((s: string) => console.error(s));
   const out = resolve(opts.out ?? join(APP, 'dist'));
   const minify = opts.minify !== false;
   const t0 = performance.now();
-  const pack = buildLibcPack(log);
-  const projects = gatherProjects(log);
-  const [worker, native, runner, page] = await Promise.all([bundleWorker(minify), bundleNative(minify), bundleRunner(minify), bundlePage(minify)]);
   const css = readFileSync(fileURLToPath(import.meta.resolve('@go-go-golems/ctk-workbench/workbench.css')), 'utf8');
   const blobs: Record<string, string> = {};
   const sizes: BuildResult['sizes'] = {};
@@ -54,6 +51,21 @@ export async function buildWorkbench(opts: { out?: string; full?: boolean; core?
     sizes[id] = { bytes: typeof data === 'string' ? Buffer.byteLength(data) : data.length, packed: blobs[id].length };
     about[id] = what;
   };
+  if (opts.js) {
+    const [page, worker] = await Promise.all([bundleJSPage(minify), bundleJSWorker(minify)]);
+    add('worker', worker.code, 'JavaScript compiler and Ign host');
+    sizes.page = { bytes: page.bytes, packed: page.bytes, inline: true };
+    sizes.css = { bytes: Buffer.byteLength(css), packed: Buffer.byteLength(css), inline: true };
+    const html = singleHtml({ title: 'ctk JavaScript workbench', css, body: '<noscript>JavaScript required.</noscript>', blobs, scripts: [page.code] });
+    mkdirSync(out, { recursive: true });
+    const file = join(out, 'workbench-js.html');
+    writeFileSync(file, html);
+    log(`workbench: ${file}, ${Buffer.byteLength(html)} bytes (worker ${worker.bytes} bytes, packed ${blobs.worker.length} bytes)`);
+    return { html: file, sizes };
+  }
+  const pack = buildLibcPack(log);
+  const projects = gatherProjects(log);
+  const [worker, native, runner, page] = await Promise.all([bundleWorker(minify), bundleNative(minify), bundleRunner(minify), bundlePage(minify)]);
   add('worker', worker.code, 'the compiler worker: ctk-c, the toolkit, mid, the Wasm backend');
   add('native', native.code, 'the x86-64, AArch64 and RV32 backends (loaded on first use)');
   add('runner', runner.code, 'the worker that runs programs (the WASI host)');
@@ -122,5 +134,5 @@ export async function buildWorkbench(opts: { out?: string; full?: boolean; core?
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf('--out');
-  await buildWorkbench({ full: argv.includes('--full'), core: argv.includes('--core'), minify: !argv.includes('--no-minify'), out: at >= 0 ? argv[at + 1] : undefined });
+  await buildWorkbench({ js: argv.includes('--js'), full: argv.includes('--full'), core: argv.includes('--core'), minify: !argv.includes('--no-minify'), out: at >= 0 ? argv[at + 1] : undefined });
 }

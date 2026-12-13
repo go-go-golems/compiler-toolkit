@@ -1,4 +1,24 @@
-# @go-go-golems/ctk-c-workbench
+# C and JavaScript workbenches
+
+Build a standalone page for either compiler. Both use the dock, project editor, workers and inspection views in `@go-go-golems/ctk-workbench`. They keep separate projects, saved targets and dock layouts. The C page keeps the original storage keys.
+
+## JavaScript
+
+```sh
+npm run build -w apps/workbench -- --js
+npm run smoke -w apps/workbench -- --js
+```
+
+Open `apps/workbench/dist/workbench-js.html` directly, or use `/workbench-js.html` on the local server below. The JS build needs no C libraries or project downloads.
+
+1. Compile **Twice**. Open **Output** and hover over an instruction to see operand types and implicit accumulator use. Click a mapped instruction to jump to the source.
+2. Open **IR** and select a value for Ign lineage. Pin the snapshot, edit the function and compile. Choose **diff** to compare against the pin. Unpin to compare steps within a compilation. Changing projects drops the pin.
+3. **Run** returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
+4. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules compile all files in the project. **Diagnostics** is available through the dock's + menu or About. Refused functions appear there even if the rest of the file compiled.
+
+Use trusted examples supported by `@go-go-golems/ctk-js/browser`. A worker keeps the page responsive. It provides no security sandbox. The terminal displays the function result or serializable module exports. A module parse error can have a local offset with no filename, so the page will leave that diagnostic unlinked.
+
+## C
 
 ctk-c's compiler workbench: **one HTML file** that compiles C with ctk-c in the browser, with no backend, shows every
 stage and optimizer pass, and runs the result. Built-in projects: small examples, SQLite 3.54.1 (a SQL console, and
@@ -16,7 +36,7 @@ npm test -w apps/workbench
 Publishing the built page to slop: [PUBLISH.md](PUBLISH.md).
 
 - `src/ctk.ts`: the adapter (the compiler half, in the worker): ctk-c under the toolkit's instruments
-  (`tk.instrument`: every stage of apps/c, every pass of mid and of ctk-backend); the `Tracer` (time per step, and
+  (`tk.instrument`: every stage of apps/c, every pass of mid and of ctk-backend); the shared `Tracer` from `@go-go-golems/ctk-workbench/trace` (time per step, and
   `tk.instruments.trace`); outputs (Wasm with its text listing; x86-64, AArch64 and RV32 assembly from the native
   chunk, `src/native.ts`, loaded on first use); lineage through the toolkit's provenance.
 - `src/libc.ts`, `build/libc-pack.ts`: ctk-c's C library (wasi-libc) as data the browser compiles against.

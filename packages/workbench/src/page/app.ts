@@ -25,8 +25,8 @@ export interface Connection {
 
 /** what a runner is given to run a program */
 export interface RunContext {
-  /** the program (the Wasm output) */
-  wasm: Uint8Array;
+  /** The artifact the runner requested, independent of the listing on screen. */
+  output: OutputResult;
   spec: RunSpec;
   project: OpenProject;
   term: Terminal;
@@ -35,8 +35,6 @@ export interface RunContext {
   /** a file the run configuration names as external (Doom's WAD): from storage, beside the page, or the user */
   external(name: string): Promise<Uint8Array>;
   log(text: string, bad?: boolean): void;
-  /** the output's profile layout, when the program was compiled with profiling (OutputResult.profile) */
-  profile?: unknown;
   /** hand a profile of the run to the Profile view (`what`: when and how it was taken) */
   setProfile(p: RunProfile, what: string): void;
 }
@@ -50,6 +48,7 @@ export interface RunSession {
 }
 
 export interface Runner {
+  target: string;
   title: string;
   start(ctx: RunContext): RunSession | Promise<RunSession>;
 }
@@ -63,6 +62,12 @@ export interface WorkbenchConfig {
   /** storage for files the user gives the page (the WAD) */
   kv: KV;
   runners: Record<string, Runner>;
+  /** Prefix for saved project, target and dock preferences. */
+  namespace: string;
+  examplePath: string;
+  template(path: string): string;
+  views(wb: Workbench): Record<string, View>;
+  profiling?: boolean;
   /** Markdown for the About view (licences, how it works) */
   about: string;
   /** the project opened first */
@@ -93,6 +98,8 @@ export interface State {
   /** the step index (in steps(fn)) shown per function */
   step: Map<string, number>;
   diff: boolean;
+  /** Only the pinned snapshot survives recompilation. */
+  baseline: IRSnapshot | null;
   /** the selected value */
   sel: { ir: string; fn: string; ref: string } | null;
   lineage: LineageResult | null;
@@ -115,8 +122,8 @@ export class Workbench {
   declare views: Record<string, View>;
   declare conn: Promise<Connection> | null;
   declare targets: TargetInfo[];
-  declare outputWait: Map<string, Promise<OutputResult>>;
-  declare compiling: Promise<CompileSummary | null> | null;
+  declare outputWait: Map<string, Promise<OutputResult | null>>;
+  declare compiling: { project: OpenProject; promise: Promise<CompileSummary | null> } | null;
   constructor(cfg: WorkbenchConfig, views: Record<string, View>, layouts: Record<string, Layout>) {
     this.cfg = cfg;
     this.views = views;
@@ -130,11 +137,12 @@ export class Workbench {
       summary: null,
       rev: new Revisions(),
       outputs: new Map(),
-      target: store.get('wb.target') ?? 'wasm',
+      target: '',
       busy: null,
       fn: null,
       step: new Map(),
       diff: false,
+      baseline: null,
       sel: null,
       lineage: null,
       lineageError: null,
@@ -145,7 +153,7 @@ export class Workbench {
       running: null,
       profile: null,
     };
-    this.dock = new Dock({ root: $('#dock'), views, layouts, initial: 'workbench', key: 'ctk-wb.layout.v1', onOpen: v => this.open(v), onUserChange: custom => store.set('ctk-wb.layout.custom', custom ? '1' : '0') });
+    this.dock = new Dock({ root: $('#dock'), views, layouts, initial: 'workbench', key: cfg.namespace + 'ctk-wb.layout.v1', onOpen: v => this.open(v), onUserChange: custom => store.set(cfg.namespace + 'ctk-wb.layout.custom', custom ? '1' : '0') });
   }
 
   // ---------- events ----------
@@ -191,7 +199,9 @@ export class Workbench {
     this.conn = null;
     if (c) (await c).terminate();
     this.busy(null);
-    this.log('note', 'compile cancelled (the compiler worker was restarted)');
+    this.setSummary(null);
+    this.emit('compile', 'output', 'select');
+    this.log('note', 'compile cancelled (the next compile will start a fresh worker)');
   }
 
   // ---------- projects ----------
@@ -210,51 +220,63 @@ export class Workbench {
     const p = await this.cfg.projects.open(id);
     const S = this.S;
     S.project = p;
-    S.summary = null;
+    S.target = store.get(this.cfg.namespace + 'wb.target') ?? p.spec.compile.target;
+    S.baseline = null;
+    S.diff = false;
+    this.setSummary(null);
     S.rev.reset();
-    S.outputs = new Map();
-    this.outputWait.clear();
     S.fn = p.spec.focus.fn ?? null;
-    S.step = new Map();
-    S.sel = null;
-    S.lineage = null;
-    S.loc = null;
     S.file = p.spec.focus.file ?? p.spec.compile.sources[0] ?? p.paths()[0] ?? null;
     S.edit = S.file;
-    store.set('ctk-wb.project', id);
+    store.set(this.cfg.namespace + 'ctk-wb.project', id);
     try {
       if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
     } catch {
       /* sandboxed */
     }
-    if (opts.layout !== false && store.get('ctk-wb.layout.custom') !== '1' && this.cfg.projects.builtins.get(id)) this.dock.applyLayout(p.spec.layout);
+    if (opts.layout !== false && store.get(this.cfg.namespace + 'ctk-wb.layout.custom') !== '1' && this.cfg.projects.builtins.get(id)) this.dock.applyLayout(p.spec.layout);
     if (!opts.quiet) toast(`Opened ${p.spec.title}`);
     await this.refreshProjects();
     this.emit('project', 'files', 'compile', 'output', 'select');
   }
 
   // ---------- compiling ----------
+  /** Invalidate every selection and pending request tied to the old compiler graph. */
+  private setSummary(summary: CompileSummary | null): void {
+    const S = this.S;
+    S.summary = summary;
+    S.outputs.clear();
+    this.outputWait.clear();
+    S.step.clear();
+    S.sel = null;
+    S.lineage = null;
+    S.lineageError = null;
+    S.loc = null;
+  }
   /** compile the open project; the summary, or null when it was cancelled */
   compile(): Promise<CompileSummary | null> {
     const p = this.S.project;
     if (!p) return Promise.resolve(null);
-    if (this.compiling) return this.compiling;
+    if (this.compiling) {
+      const current = this.compiling;
+      return current.promise.then(sum => {
+        if (this.S.project !== p) return null;
+        if (current.project !== p || (sum && this.S.rev.stale)) return this.compile();
+        return sum;
+      });
+    }
     const run = async (): Promise<CompileSummary | null> => {
       const S = this.S;
       this.busy('compiling: starting the compiler');
       const files = Object.fromEntries(p.files);
       const rev = S.rev.start();
-      const t0 = performance.now();
+      const connection = this.connection();
       try {
-        const c = await this.connection();
+        const c = await connection;
         const sum = await c.client.compile(files, p.spec.compile, note => this.busy(`compiling: ${note}`));
-        if (this.S.project !== p) return null;
-        S.summary = sum;
+        if (this.S.project !== p || this.conn !== connection) return null;
+        this.setSummary(sum);
         S.rev.done(rev);
-        S.outputs = new Map();
-        this.outputWait.clear();
-        S.step = new Map();
-        S.lineage = null;
         if (!S.fn || !sum.trace.functions[S.fn]) S.fn = Object.keys(sum.trace.functions)[0] ?? null;
         const first = sum.diagnostics.find(d => d.severity === 'error');
         this.log(sum.ok ? 'compile' : 'error', sum.ok ? `${p.spec.title}: compiled in ${ms(sum.ms)} (${sum.stats.lines ?? 0} lines of the project, ${sum.functions.length} functions)` : `${p.spec.title}: ${first ? `${first.file ? `${first.file}:${first.line}:${first.col}: ` : ''}${first.message}` : 'failed'}`);
@@ -265,22 +287,26 @@ export class Workbench {
         this.emit('compile', 'output', 'select', 'files');
         return sum;
       } catch (e) {
-        if (this.conn === null) return null; // cancelled
+        if (this.conn !== connection || this.S.project !== p) return null;
         this.log('error', `compile: ${(e as Error).message.split('\n')[0]}`);
         throw e;
       } finally {
         this.compiling = null;
         this.busy(null);
-        void t0;
       }
     };
-    this.compiling = run();
-    return this.compiling;
+    this.compiling = { project: p, promise: run() };
+    this.renderBar();
+    return this.compiling.promise;
   }
   /** the open project's output for a target (compiling first if needed) */
   async output(target: string): Promise<OutputResult | null> {
     const S = this.S;
-    if (!S.summary || S.rev.stale) await this.compile();
+    const project = S.project;
+    if (this.compiling || !S.summary || S.rev.stale) {
+      if (!(await this.compile())) return null;
+      if (S.project !== project || S.rev.stale) return null;
+    }
     if (!S.summary?.ok) return null;
     const have = S.outputs.get(target);
     if (have) return have;
@@ -292,20 +318,24 @@ export class Workbench {
         this.busy(`${target}: starting`);
         try {
           const o = await c.client.output(target, note => this.busy(note));
-          if (S.summary === sum) {
-            S.outputs.set(target, o);
-            this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
-            this.emit('output', 'select');
-          }
+          if (S.summary !== sum || S.rev.stale) return null;
+          S.outputs.set(target, o);
+          this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
+          this.emit('output', 'select');
           return o;
         } finally {
-          this.outputWait.delete(target);
-          this.busy(null);
+          if (this.outputWait.get(target) === wait) this.outputWait.delete(target);
+          if (!this.outputWait.size && !this.compiling) this.busy(null);
         }
       })();
       this.outputWait.set(target, wait);
     }
     return wait;
+  }
+  setTarget(target: string): void {
+    this.S.target = target;
+    store.set(this.cfg.namespace + 'wb.target', target);
+    this.emit('output', 'select');
   }
   /** the steps of a traced function: the compile's, then the current target's backend, if made */
   steps(fn: string | null): FnStep[] {
@@ -332,14 +362,18 @@ export class Workbench {
   /** select a value: lineage asks the worker */
   async select(ir: string, fn: string, ref: string): Promise<void> {
     const S = this.S;
-    S.sel = { ir, fn, ref };
+    const selection = { ir, fn, ref };
+    S.sel = selection;
     S.lineage = null;
     S.lineageError = null;
     this.emit('select');
     try {
       const c = await this.connection();
-      S.lineage = await c.client.lineage(ir, fn, ref);
+      const result = await c.client.lineage(ir, fn, ref);
+      if (S.sel !== selection) return;
+      S.lineage = result;
     } catch (e) {
+      if (S.sel !== selection) return;
       S.lineageError = (e as Error).message.split('\n')[0];
     }
     this.emit('select');
@@ -459,9 +493,7 @@ export class Workbench {
     $('#targetSel').addEventListener(
       'change',
       guarded(() => {
-        this.S.target = ($('#targetSel') as HTMLSelectElement).value;
-        store.set('wb.target', this.S.target);
-        this.emit('output', 'select');
+        this.setTarget(($('#targetSel') as HTMLSelectElement).value);
       }),
     );
     document.addEventListener('keydown', e => {
@@ -492,7 +524,7 @@ export class Workbench {
     void this.connection();
     await this.refreshProjects();
     const fromHash = decodeURIComponent(location.hash.slice(1));
-    const last = store.get('ctk-wb.project');
+    const last = store.get(this.cfg.namespace + 'ctk-wb.project');
     const ids = new Set(this.S.info.map(x => x.id));
     await this.openProject(ids.has(fromHash) ? fromHash : last && ids.has(last) ? last : this.cfg.initial, { quiet: true, layout: false });
   }

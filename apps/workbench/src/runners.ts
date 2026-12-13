@@ -23,14 +23,14 @@ function profileFrom(ctx: RunContext): { onCounters(bytes: Uint8Array): void; sn
   const t0 = performance.now();
   return {
     onCounters(bytes) {
-      const layout = ctx.profile as ProfileLayout | undefined;
+      const layout = ctx.output.profile as ProfileLayout | undefined;
       if (!layout) return;
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
       ctx.setProfile(readProfile(layout, bytes), `${ctx.project.id}, ${snapping ? `a snapshot after ${secs} s` : `the whole run (${secs} s)`}, ${layout.mode}`);
       snapping = false;
     },
     snapshot(w) {
-      if (!w || !ctx.profile) return;
+      if (!w || !ctx.output.profile) return;
       snapping = true;
       w.postMessage({ snapshot: true });
     },
@@ -64,16 +64,16 @@ function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'was
       ctx.term.write(`runner: ${e.message}\n`, 'err');
       finish(1);
     };
-    const wasm = ctx.wasm.slice();
-    worker.postMessage({ ...start, wasm, profile: ctx.profile as ProfileLayout | undefined } satisfies RunStart, [wasm.buffer]);
+    const wasm = ctx.output.binary!.slice();
+    worker.postMessage({ ...start, wasm, profile: ctx.output.profile as ProfileLayout | undefined } satisfies RunStart, [wasm.buffer]);
   });
   // Stop: a profiled program's counters first (a worker that is busy does not answer: then they are lost)
   const stop = () => {
-    if (!ctx.profile || !worker) return finish(null);
+    if (!ctx.output.profile || !worker) return finish(null);
     prof.snapshot(worker);
     setTimeout(() => finish(null), 300);
   };
-  return { stop, done, ...(ctx.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
+  return { stop, done, ...(ctx.output.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
 }
 
 /** the run configuration's files: project files, by the name the program opens them as */
@@ -90,14 +90,17 @@ function runFiles(ctx: RunContext): Record<string, string> {
 export function runners(code: RunnerCode): Record<string, Runner> {
   return {
     wasi: {
+      target: 'wasm',
       title: 'a WASI command in a worker, output here',
       start: ctx => workerRun(code, ctx, { mode: 'command', args: [ctx.project.id, ...ctx.spec.args], stdin: ctx.spec.stdin, files: runFiles(ctx) }),
     },
     exports: {
+      target: 'wasm',
       title: 'the exported functions, called with the arguments the run configuration lists',
       start: ctx => workerRun(code, ctx, { mode: 'exports', args: [ctx.project.id], stdin: '', files: {}, calls: ctx.spec.args.length ? splitCalls(ctx.spec.args) : [] }),
     },
     sqlite: {
+      target: 'wasm',
       title: 'a SQL console (type SQL below; ; ends a statement)',
       start: ctx => {
         let pending = '';
@@ -112,7 +115,7 @@ export function runners(code: RunnerCode): Record<string, Runner> {
         });
       },
     },
-    doom: { title: 'Doom in a canvas (arrows, Ctrl fires, Space opens, Enter, Escape)', start: ctx => startDoom(ctx, code) },
+    doom: { target: 'wasm', title: 'Doom in a canvas (arrows, Ctrl fires, Space opens, Enter, Escape)', start: ctx => startDoom(ctx, code) },
   };
 }
 
@@ -213,7 +216,7 @@ async function startDoom(ctx: RunContext, code: RunnerCode): Promise<RunSession>
   state.game = () => game;
 
   const c = ctx.project.spec.compile;
-  const built = `${c.optimize ? 'optimizer on' : '-O0'} · ${c.target} ${(ctx.wasm.length / 1024).toFixed(0)} KiB · ${ctx.profile ? `profile ${(ctx.profile as ProfileLayout).mode}` : 'no profile'}${c.trace.length ? ` · trace ${c.trace.length > 3 ? c.trace.length + ' fns' : c.trace.join(',')}` : ''}`;
+  const built = `${c.optimize ? 'optimizer on' : '-O0'} · ${c.target} ${(ctx.output.binary!.length / 1024).toFixed(0)} KiB · ${ctx.output.profile ? `profile ${(ctx.output.profile as ProfileLayout).mode}` : 'no profile'}${c.trace.length ? ` · trace ${c.trace.length > 3 ? c.trace.length + ' fns' : c.trace.join(',')}` : ''}`;
 
   let resolve!: (c: number | null) => void;
   const done = new Promise<number | null>(r => (resolve = r));
@@ -333,16 +336,16 @@ async function startDoom(ctx: RunContext, code: RunnerCode): Promise<RunSession>
     ctx.term.write(`runner: ${e.message}\n`, 'err');
     end(1);
   };
-  const wasm = ctx.wasm.slice();
-  const start: DoomStart = { mode: 'doom', wasm, args: [ctx.project.id, ...ctx.spec.args], stdin: '', files, timedemo, profile: ctx.profile as ProfileLayout | undefined };
+  const wasm = ctx.output.binary!.slice();
+  const start: DoomStart = { mode: 'doom', wasm, args: [ctx.project.id, ...ctx.spec.args], stdin: '', files, timedemo, profile: ctx.output.profile as ProfileLayout | undefined };
   worker.postMessage(start, [wasm.buffer, ...Object.values(files).flatMap(f => (typeof f === 'string' ? [] : [f.buffer as ArrayBuffer]))]);
   canvas.focus();
   ctx.term.write(timedemo ? 'timedemo: Doom runs as fast as it can\n' : 'click the picture for the keyboard; "perf" toggles the overlay\n', 'note');
   requestAnimationFrame(paint);
   const stop = () => {
-    if (!ctx.profile || !worker) return end(null);
+    if (!ctx.output.profile || !worker) return end(null);
     prof.snapshot(worker);
     setTimeout(() => end(null), 300);
   };
-  return { stop, done, ...(ctx.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
+  return { stop, done, ...(ctx.output.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
 }

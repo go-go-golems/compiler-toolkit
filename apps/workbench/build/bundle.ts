@@ -54,3 +54,5 @@ export const bundleWorker = (minify = true): Promise<Bundle> => bundle('src/work
 export const bundleNative = (minify = true): Promise<Bundle> => bundle('src/native.ts', [shared], minify);
 export const bundlePage = (minify = true): Promise<Bundle> => bundle('src/page.ts', [], minify);
 export const bundleRunner = (minify = true): Promise<Bundle> => bundle('src/run-worker.ts', [], minify);
+export const bundleJSPage = (minify = true): Promise<Bundle> => bundle('src/js/page.ts', [], minify);
+export const bundleJSWorker = (minify = true): Promise<Bundle> => bundle('src/js/worker.ts', [], minify);

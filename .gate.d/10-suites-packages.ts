@@ -94,8 +94,8 @@ const TESTS: TestSpec[] = [
   // pipelines); its tests build QuickJS (about a minute, cached in the job's work) from 47-qjs.ts's qjs-quickjs; checks
   // off only (its npm test runs them once: they compile QuickJS, and the toolkit's own suites cover TK_CHECKS)
   { ws: 'apps/qjs', expect: { 'checks-off': at(7) }, minutes: 3, data: [WASI_LIBC], fetch: ['qjs-quickjs'], inputs: { tools: NATIVE_TOOLS }, typecheck: { tools: NATIVE_TOOLS } },
-  { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
-  { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'packages/workbench', expect: { 'checks-off': at(14), 'checks-on': at(14) } },
+  { ws: 'apps/workbench', expect: { 'checks-off': at(20), 'checks-on': at(20) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
   { ws: 'tools/bench-js', expect: { 'checks-off': at(5) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

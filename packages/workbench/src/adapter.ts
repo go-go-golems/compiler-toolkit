@@ -106,6 +106,10 @@ export interface OutputResult {
   text: string;
   /** the binary (a Wasm module, an RV32 image) */
   binary?: Uint8Array;
+  /** Structured-cloneable input for a runner, e.g. a bytecode program. */
+  program?: unknown;
+  /** Per-line source positions and hover text, resolved in the compiler worker. */
+  notes?: Record<number, { loc?: string; help: string }>;
   trace: CompileTrace;
   ms: number;
   /** listing lines that begin a function, by name */

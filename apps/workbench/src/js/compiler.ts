@@ -1,0 +1,131 @@
+// The worker keeps the live Ign graph for inspection. Only source records and bytecode leave it.
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { compileModules, compileSource, FrontEndError, HostRuntime, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
+import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/browser';
+import { lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
+import type { CompilerAdapter, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
+
+type Artifact = Program | ModulePackage;
+
+export function execute(artifact: Artifact): unknown {
+  if ('program' in artifact) return new ModuleSession(artifact).run();
+  return new HostRuntime(translate(artifact).module).main();
+}
+
+function position(file: string, text: string, pos: number) {
+  const prefix = text.slice(0, pos);
+  return { file, line: prefix.split('\n').length, col: pos - prefix.lastIndexOf('\n') };
+}
+
+// Offsets restart in every function. A position remains in force until the next marked instruction.
+function locations(program: Program, files: Record<string, string>, entry: string) {
+  const locations = new Map<string, string>();
+  for (const f of program.functions.values()) {
+    const file = f.file ?? entry;
+    let loc: string | undefined;
+    for (const i of f.instrs) {
+      const pos = f.positions.get(i.offset);
+      if (pos !== undefined) {
+        const { line, col } = position(file, files[file], pos);
+        loc = `${file}:${line}:${col}`;
+      }
+      if (loc) locations.set(`${f.id}@${i.offset}`, loc);
+    }
+  }
+  return locations;
+}
+
+function listing(artifact: Artifact, positions: Map<string, string>): OutputResult {
+  const start = performance.now();
+  const program = 'program' in artifact ? artifact.program : artifact;
+  const lines: string[] = [];
+  const index: Record<string, number> = Object.create(null);
+  const notes: NonNullable<OutputResult['notes']> = {};
+  for (const f of program.functions.values()) {
+    index[f.id] = lines.length;
+    lines.push(`function ${f.id} · ${f.registerCount} registers`);
+    for (const i of f.instrs) {
+      const help = `${i.name}(${i.types.join(', ')}) · ${i.implicit} · ${i.size} bytes`;
+      notes[lines.length] = { help, loc: positions.get(`${f.id}@${i.offset}`) };
+      lines.push(`  ${i.offset}  ${printInstr(i)}`);
+    }
+  }
+  return {
+    target: 'bytecode', text: lines.join('\n'), index, program: artifact, notes,
+    trace: { stages: [], functions: {} }, ms: performance.now() - start,
+  };
+}
+
+export function jsAdapter(): CompilerAdapter {
+  let compiled: { artifact: Artifact; module: Translation['module']; positions: Map<string, string> } | null = null;
+  let sources: Record<string, string> = {};
+  return {
+    name: 'ctk-js',
+    targets: [{ id: 'bytecode', title: 'Bytecode', about: 'Ignition bytecode. Hover for operands or click for source.', runs: true }],
+    async compile(files, spec, progress) {
+      compiled = null;
+      sources = files;
+      const start = performance.now();
+      const diagnostics: Diagnostic[] = [];
+      const entry = spec.sources[0];
+      const modules = spec.options.mode === 'modules';
+      let positions = new Map<string, string>();
+      const tracer = new Tracer(spec.trace, step => step === 'translate' ? 'ign' : 'front', () => 'ign', where => positions.get(where));
+      try {
+        if (!Object.hasOwn(files, entry)) throw new Error(`Missing entry file ${entry ?? ''}`);
+        progress('generating bytecode');
+        const stage = <T>(name: string, f: () => T) => tk.instrument(tracer.instruments(), () => tk.stage(name, f));
+        const artifact = stage('generate', () => {
+          if (modules) return compileModules(entry, files);
+          const { program, refused } = compileSource(files[entry], { script: spec.options.mode === 'script' });
+          for (const { fn, error } of refused) diagnostics.push({
+            severity: 'warning', message: `Refused ${fn} · ${error.what}`, ...position(entry, files[entry], error.pos),
+          });
+          return program;
+        });
+        const program = 'program' in artifact ? artifact.program : artifact;
+        stage('verify', () => {
+          for (const f of program.functions.values()) {
+            for (const problem of verifyFunction(f)) diagnostics.push({ severity: 'error', message: `${f.id} · ${problem}` });
+          }
+        });
+        if (!diagnostics.some(d => d.severity === 'error')) {
+          progress('translating to Ign');
+          positions = locations(program, files, entry);
+          const module = stage('translate', () => {
+            const { module, skipped } = translate(program);
+            for (const { fn, error } of skipped) diagnostics.push({ severity: 'warning', message: `Skipped ${fn} · ${error.message}` });
+            return module;
+          });
+          compiled = { artifact, module, positions };
+        }
+      } catch (err) {
+        const pos = err instanceof FrontEndError ? err.pos : (err as { pos?: number }).pos;
+        // compileModules reports a local offset without a filename. Never attribute that to the entry.
+        const source = !modules && pos !== undefined ? position(entry, files[entry], pos) : {};
+        diagnostics.push({ severity: 'error', message: (err as Error).message, ...source });
+      }
+      const functions = compiled?.module.fns.map(f => ({ name: f.name, size: f.size })) ?? [];
+      const paths = modules ? Object.keys(files) : [entry].filter(Boolean);
+      const lines = paths.reduce((n, file) => n + (files[file]?.split('\n').length ?? 0), 0);
+      return {
+        ok: !!compiled, diagnostics, functions, files: paths, trace: tracer.result(),
+        ms: performance.now() - start, stats: { lines, files: paths.length, functions: functions.length },
+      };
+    },
+    async output(target) {
+      if (!compiled) throw new Error('Compile a program first');
+      if (target !== 'bytecode') throw new Error(`Unknown target ${target}`);
+      return listing(compiled.artifact, compiled.positions);
+    },
+    async lineage(ir, fn, ref) {
+      if (!compiled || ir !== 'ign') throw new Error('Compile to Ign first');
+      const result = lineage(compiled.module, ir, fn, ref);
+      for (const row of result.rows) if (row.ir === 'source') row.how = compiled.positions.get(row.how) ?? row.how;
+      return result;
+    },
+    async file(path) {
+      return sources[path] ?? null;
+    },
+  };
+}

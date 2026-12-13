@@ -10,6 +10,10 @@
       "ctk-source": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./trace": {
+      "ctk-source": "./src/trace.ts",
+      "default": "./src/trace.ts"
+    },
     "./page": {
       "ctk-source": "./src/page/index.ts",
       "default": "./src/page/index.ts"
@@ -31,6 +35,9 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.3.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

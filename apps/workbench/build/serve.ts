@@ -14,6 +14,7 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export function serve(port = 0, dist = join(APP, 'dist')): Promise<{ server: Server; url: string }> {
   const files: Record<string, { type: string; path: () => string }> = {
+    '/workbench-js.html': { type: 'text/html; charset=utf-8', path: () => join(dist, 'workbench-js.html') },
     '/workbench.html': { type: 'text/html; charset=utf-8', path: () => join(dist, 'workbench.html') },
     '/workbench-full.html': { type: 'text/html; charset=utf-8', path: () => join(dist, 'workbench-full.html') },
     '/freedoom1.wad': { type: 'application/octet-stream', path: freedoomWad },

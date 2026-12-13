@@ -9153,6 +9153,7 @@
    "memoryHeavy": false,
    "inputs": {
     "workspaces": [
+     "packages/toolkit",
      "packages/workbench"
     ],
     "own": [
@@ -9161,6 +9162,11 @@
     "globs": [
      "package.json",
      "package-lock.json",
+     "packages/toolkit/**",
+     "!packages/toolkit/test/**",
+     "!packages/toolkit/tests/**",
+     "!packages/toolkit/docs/**",
+     "!packages/toolkit/**/*.md",
      "packages/workbench/**",
      "tools/gate/node-tests.ts",
      "tools/gate/reporter.ts",
@@ -9200,6 +9206,7 @@
    "inputs": {
     "workspaces": [
      "apps/c",
+     "apps/js",
      "apps/wasm",
      "apps/workbench",
      "packages/backend",
@@ -9314,6 +9321,11 @@
      "!apps/c/docs/**",
      "!apps/c/**/*.md",
      "!apps/c/corpus/**",
+     "apps/js/**",
+     "!apps/js/test/**",
+     "!apps/js/tests/**",
+     "!apps/js/docs/**",
+     "!apps/js/**/*.md",
      "apps/wasm/**",
      "!apps/wasm/test/**",
      "!apps/wasm/tests/**",
@@ -10190,6 +10202,7 @@
    "memoryHeavy": false,
    "inputs": {
     "workspaces": [
+     "packages/toolkit",
      "packages/workbench"
     ],
     "own": [
@@ -10198,6 +10211,11 @@
     "globs": [
      "package.json",
      "package-lock.json",
+     "packages/toolkit/**",
+     "!packages/toolkit/test/**",
+     "!packages/toolkit/tests/**",
+     "!packages/toolkit/docs/**",
+     "!packages/toolkit/**/*.md",
      "packages/workbench/**",
      "!packages/workbench/**/*.md"
     ],
@@ -10229,6 +10247,7 @@
    "inputs": {
     "workspaces": [
      "apps/c",
+     "apps/js",
      "apps/wasm",
      "apps/workbench",
      "packages/backend",
@@ -10335,6 +10354,11 @@
      "!apps/c/docs/**",
      "!apps/c/**/*.md",
      "!apps/c/corpus/**",
+     "apps/js/**",
+     "!apps/js/test/**",
+     "!apps/js/tests/**",
+     "!apps/js/docs/**",
+     "!apps/js/**/*.md",
      "apps/wasm/**",
      "!apps/wasm/test/**",
      "!apps/wasm/tests/**",

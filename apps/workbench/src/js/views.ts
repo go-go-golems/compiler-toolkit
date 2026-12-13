@@ -1,0 +1,62 @@
+import { esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
+import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
+import { modes } from './projects.ts';
+
+export function jsViews(wb: Workbench): Record<string, View> {
+  const S = wb.S;
+  return {
+    settings: {
+      title: 'Settings',
+      on: ['project', 'settings', 'files'],
+      render(el) {
+        const project = S.project;
+        if (!project) return;
+        const c = project.spec.compile;
+        const sourceMode = c.options.mode as keyof typeof modes;
+        el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="block saveform settings">
+          <header><h2>JavaScript</h2></header>
+          <label>Entry file<select name="entry">${project.paths().map(path => `<option ${path === c.sources[0] ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
+          <label>Source mode<select name="mode">${Object.entries(modes).map(([key, title]) => `<option value="${key}" ${key === sourceMode ? 'selected' : ''}>${esc(title.split(' · ')[0])}</option>`).join('')}</select></label>
+          <p class="note" data-help></p>
+          <label>Trace functions (* for all)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>
+          <button class="btn primary sm" data-saverun>Save and compile</button>
+          <p class="note">Pin a function in IR, change the source or mode and compile. Use diff to compare with the pinned function.</p>
+        </div></div></div>`;
+        const mode = el.querySelector<HTMLSelectElement>('[name=mode]')!;
+        const help = () => { el.querySelector('[data-help]')!.textContent = modes[mode.value as keyof typeof modes]; };
+        mode.onchange = help;
+        help();
+        el.querySelector<HTMLButtonElement>('[data-saverun]')!.onclick = guarded(async () => {
+          const entry = el.querySelector<HTMLSelectElement>('[name=entry]')!.value;
+          const trace = el.querySelector<HTMLInputElement>('[name=trace]')!.value.split(/[\s,]+/).filter(Boolean);
+          await project.update({ compile: { ...c, sources: [entry], trace, options: { mode: mode.value } } });
+          if (S.project !== project) return;
+          S.rev.edit();
+          toast('Saved');
+          wb.emit('settings');
+          await wb.compile();
+        });
+      },
+    },
+    diagnostics: {
+      title: 'Diagnostics',
+      on: ['compile', 'project'],
+      count: () => S.summary?.diagnostics.length ?? '',
+      render(el) {
+        const ds = S.summary?.diagnostics ?? [];
+        el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="doc">
+          ${ds.map((d, i) => `<p>${d.file ? `<button class="btn sm" data-position="${i}">${esc(d.file)}:${d.line}:${d.col}</button> ` : ''}${esc(d.severity)} · ${esc(d.message)}</p>`).join('') || (S.summary ? 'No diagnostics.' : 'Compile to see diagnostics, refused functions and skipped bytecodes.')}
+        </div></div></div>`;
+        el.onclick = event => {
+          const button = (event.target as Element).closest<HTMLElement>('[data-position]');
+          if (!button) return;
+          const d = ds[Number(button.dataset.position)];
+          S.file = d.file!;
+          S.loc = { file: d.file!, line: d.line! };
+          wb.open('source');
+          wb.emit('source', 'loc');
+        };
+      },
+    },
+  };
+}

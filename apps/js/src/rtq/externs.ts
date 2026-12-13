@@ -8,20 +8,16 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { fieldOffset } from './classes.ts';
 import { GC_EXTERNS, writeBarrier } from './gc.ts';
-import { LAYOUT } from './heap.ts';
+import { LAYOUT } from './representation.ts';
 import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './symbols.ts';
-import { GLOBAL } from './lib.ts';
+import { GLOBAL } from './globals.ts';
 import type { Label } from '@go-go-golems/ctk-mid';
 import type { Rt } from './lib.ts';
 
 type V = AnyValue;
-export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;
-
-/** the extern macros that may throw a JavaScript exception (besides every transitioning one): after a call of one, the
- * lowering tests for a pending exception (design-doc/01 §5.7.2) */
-export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
+export type ExternMacro = ((rt: Rt, args: V[], labels: Label[]) => V | undefined) & { readonly throws?: boolean };
+const throwing = (emit: ExternMacro): ExternMacro => Object.assign(emit, { throws: true });
 
 /** the image objects rtq names by an extern macro of the same name (image.ts and builtins.ts make them) */
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'URIErrorMap', 'NativeContext',
@@ -104,7 +100,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // maps never change
   AllocateFromMap: (rt, [map]) => {
     const b = rt.b as unknown as Record<string, (...a: unknown[]) => V>;
-    const size = rt.loadInt32Field(map, fieldOffset('Map', 'instanceSize', rt.tagging));
+    const size = rt.loadInt32Field(map, rt.module.fieldOffset('Map', 'instanceSize'));
     const at = rt.allocate(size);
     rt.store({ addr: at, offset: 0 }, rt.module.tagged, map);
     rt.fillWords(b['i32.add'](at, rt.int32(rt.tagging.fieldSize)), b['i32.add'](at, size), rt.taggedConst(0));
@@ -120,7 +116,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   },
   TaggedSize: rt => rt.int32(rt.tagging.fieldSize),
   // the byte offset of a FixedArray's first element (runtime/ics.rtq: the handlers of inline caches)
-  FixedArrayObjectsOffset: rt => rt.int32(fieldOffset('FixedArray', 'objects', rt.tagging)),
+  FixedArrayObjectsOffset: rt => rt.int32(rt.module.fieldOffset('FixedArray', 'objects')),
   // whether TK_CHECKS built the runtime: its asserts (runtime/ics.rtq)
   RuntimeChecks: rt => rt.int32(tk.checks() ? 1 : 0),
   IsRootMap: (rt, [map]) => rt.b['i32.lt_u'](rt.address(map), rt.int32(LAYOUT.allocationStart)),
@@ -153,15 +149,15 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   ClockTimeGet: (rt, [id, at]) => (rt.module.has('clock_time_get') ? rt.call('clock_time_get', id, rt.b['i64.const'](1000000n), at) : rt.int32(1)),
   FdWrite: (rt, args) => (rt.module.has('fd_write') ? rt.call('fd_write', ...args) : (rt.withoutImage(), rt.int32(0))),
   FdRead: (rt, args) => rt.module.has('fd_read') ? rt.call('fd_read', ...args) : rt.int32(1),
-  ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(fieldOffset('ByteArray', 'bytes') - 1)),
+  ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(rt.module.fieldOffset('ByteArray', 'bytes') - 1)),
   // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
-  Throw: (rt, [v]) => {
+  Throw: throwing((rt, [v]) => {
     rt.setPending(v);
     return undefined;
-  },
+  }),
   // the number conversions (runtime/conversions.rtq): element i of a ByteArray read as a little-endian uint64 (bytes
   // 8i to 8i + 7), and machine conversions mid has as single ops
-  ByteArrayUint64: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'i64'),
+  ByteArrayUint64: (rt, [a, i]) => rt.load(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 8), 'i64'),
   ChangeUint64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_u'](x),
   ChangeInt64ToFloat64: (rt, [x]) => rt.b['f64.convert_i64_s'](x),
   CountLeadingZeros64: (rt, [x]) => rt.b['i32.wrap_i64'](rt.b['i64.clz'](x)),
@@ -170,18 +166,18 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   Float64Sqrt: (rt, [x]) => rt.b['f64.sqrt'](x),
   // Math (runtime/math.rtq): ByteArrays as arrays of doubles, int32s and uint64s (element i at byte 8i, 4i, 8i), and the
   // float ops mid has as single ops
-  ByteArrayFloat64: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'f64'),
+  ByteArrayFloat64: (rt, [a, i]) => rt.load(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 8), 'f64'),
   StoreByteArrayFloat64: (rt, [a, i, v]) => {
-    rt.store(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'f64', v);
+    rt.store(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 8), 'f64', v);
     return undefined;
   },
-  ByteArrayInt32: (rt, [a, i]) => rt.load(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 4), 'i32'),
+  ByteArrayInt32: (rt, [a, i]) => rt.load(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 4), 'i32'),
   StoreByteArrayInt32: (rt, [a, i, v]) => {
-    rt.store(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 4), 'i32', v);
+    rt.store(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 4), 'i32', v);
     return undefined;
   },
   StoreByteArrayUint64: (rt, [a, i, v]) => {
-    rt.store(rt.element(a, fieldOffset('ByteArray', 'bytes', rt.tagging), i, 8), 'i64', v);
+    rt.store(rt.element(a, rt.module.fieldOffset('ByteArray', 'bytes'), i, 8), 'i64', v);
     return undefined;
   },
   Float64Abs: (rt, [x]) => rt.b['f64.abs'](x),

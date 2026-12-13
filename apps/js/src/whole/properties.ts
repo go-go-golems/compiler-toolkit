@@ -1,6 +1,7 @@
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { COLD } from '@go-go-golems/ctk-mid';
-import { TAGGING, isSmiNumber } from '../rtq/heap.ts';
+import { TAGGING } from '../rtq/representation.ts';
+import { isSmiNumber } from '../rtq/heap.ts';
 import type { Rt } from '../rtq/lib.ts';
 import { tagged } from '../rtq/gc.ts';
 import { keyedBailout } from '../maps.ts';

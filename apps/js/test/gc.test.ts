@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram, WasmModule } from '@go-go-golems/ctk-mid';
-import { ABORT, GLOBAL, HeapView, runtimeImage, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
+import { ABORT, GLOBAL, TAGGING, checkedRuntime, HeapView, runtimeImage, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
 import { CARD_BYTES, ZAP_BYTE, classShapes, keepRoots } from '../src/rtq/gc.ts';
 import { rng } from './rng.ts';
 import type { Rng } from './rng.ts';
@@ -409,7 +409,7 @@ test('stress without verification poisons the stale target when a visitor misses
   // a visitor generated from a declaration that lost ConsOneByteString.second (shapes are generated once and cached).
   // The verifier shares the visitor, so rules 2 and 3 miss the field too. Disable automatic verification
   // to observe the poison in stress mode before explicitly checking the string's length invariant (rule 4).
-  const cons = classShapes().find(s => s.name === 'ConsOneByteString')!;
+  const cons = classShapes({ classes: checkedRuntime().classes, tagging: TAGGING }).find(s => s.name === 'ConsOneByteString')!;
   const saved = cons.tagged;
   cons.tagged = saved.slice(0, -1);
   let broken: GcModule;

@@ -1,7 +1,8 @@
 import type { AnyValue, Fn } from '@go-go-golems/compiler-toolkit';
 import type { MidType } from '@go-go-golems/ctk-mid';
 import { functionNameOf } from '../program.ts';
-import { ABORT, RuntimeModule } from '../rtq/lib.ts';
+import { ABORT } from '../rtq/globals.ts';
+import { RuntimeModule } from '../rtq/lib.ts';
 import type { Rt } from '../rtq/lib.ts';
 import { tagged } from '../rtq/gc.ts';
 import type { Rep } from '../tjs.ts';

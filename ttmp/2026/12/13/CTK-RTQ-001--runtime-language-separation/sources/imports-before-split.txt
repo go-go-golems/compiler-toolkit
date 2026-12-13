@@ -1,0 +1,11 @@
+TypeScript files 117
+index.ts 108 local files
+  capture.ts node:child_process node:fs node:os node:path node:url
+  native.ts node:child_process node:fs node:crypto node:os node:url node:path
+  rtq/sources.ts node:fs node:url
+  engines.ts node:fs node:os node:path
+  stages.ts node:crypto
+  native-costs.ts node:child_process node:crypto node:fs node:os node:path
+browser.ts 26 local files
+whole/link.ts 68 local files
+rtq/check.ts 3 local files

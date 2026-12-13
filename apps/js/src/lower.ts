@@ -34,16 +34,14 @@ import type { Speculation } from './speculate.ts';
 import { BINARY_BUILTIN, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN, checkedArithmetic } from './lower-ops.ts';
 import { ARG_REP, ARITH, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
-import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, I32_TAGGING, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf } from './rtq/representation.ts';
+import { HeapView, isSmiNumber } from './rtq/heap.ts';
 import { RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
-import { check } from './rtq/check.ts';
-import type { Checked } from './rtq/check.ts';
+import { checkedRuntime } from './rtq/classes.ts';
 import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
-import { parse } from './rtq/syntax.ts';
-import { runtimeSources } from '#js-host';
 
 type V = AnyValue;
 type Block = TkBlock<any>;
@@ -160,9 +158,6 @@ export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): 
   return { ir, module: shell, features, names, runtime: m, functions, rejected: { int32: int32.rejected, generic: generic.rejected }, tjs: { int32: int32.tjs, generic: generic.tjs } };
 }
 
-/** the runtime's rtq sources, parsed and checked once (lowering them into a module is done for each program) */
-let runtime: Checked | null = null;
-const checkedRuntime = (): Checked => (runtime ??= check(runtimeSources().map(f => parse(f.file, f.source))));
 
 const constantKey = (x: number): string => (Object.is(x, -0) ? '-0' : String(x));
 

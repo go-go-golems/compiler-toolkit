@@ -200,7 +200,12 @@ export class ModuleSession {
     for (const [file, record] of files) {
       const mod = this.instances.get(file)!;
       mod.dependencies = record.dependencies.map(source => this.lookup(file, source));
-      const dynamic = async (source: unknown) => this.evaluate(this.lookup(file, String(source)));
+      const dynamic = async (source: unknown) => {
+        const target = this.lookup(file, String(source));
+        // Coerce the specifier now, but let the caller finish before running module code.
+        await Promise.resolve();
+        return this.evaluate(target);
+      };
       const slots: Cell[] = [() => dynamic];
       for (const { source, name } of record.imports.values()) {
         const target = this.lookup(file, source);

@@ -109,7 +109,9 @@ test('linked live cells, lazy import, aliases, re-exports and session isolation'
   assert.equal(b.count, 0);
   assert.throws(() => a.assign(), TypeError);
   assert.equal(hits.length, 0);
-  assert.deepEqual(await Promise.all([a.default('./dir/lazy.js'), a.default('./dir/lazy.js')]), [8, 8]);
+  const pending = [a.default('./dir/lazy.js'), a.default('./dir/lazy.js')];
+  assert.equal(hits.length, 0, 'import() must return before evaluating the lazy module');
+  assert.deepEqual(await Promise.all(pending), [8, 8]);
   assert.equal(hits.length, 1);
   await assert.rejects(a.default('../outside.js'), /outside/);
   assert.equal(pkg.program.functions.get('state.js:src@root')!.file, 'state.js');
@@ -133,6 +135,19 @@ test('class receivers distinguish prototype membership, super access and a priva
  return [item.info(), item instanceof Item,Item.owns(item), Item.owns(Object.create(Item.prototype))]
 })()`).main();
   assert.deepEqual(result, ['row7', true, true, false]);
+});
+
+test('computed keys see the uninitialized class name and static initializers see the constructor', () => {
+  assert.throws(() => runtime('class C { [C.name]() {} }').main(), ReferenceError);
+  assert.throws(() => runtime('const C = {}; return class C { static [C.name] = 1 }').main(), ReferenceError);
+  assert.equal(runtime(`
+    let read;
+    const Result = class C {
+      [(read = () => C, 'key')]() { return C }
+      static value = read()
+    }
+    return Result.value === Result && new Result().key() === Result
+  `).main(), true);
 });
 
 test('class bodies initialize in order and preserve the home object and new target', () => {

@@ -60,7 +60,6 @@ function lowerClass(n: Node, outer?: Scope): Node {
   const className = lit(n, name === '\0default' ? 'default' : name);
   const build = call(node(n, 'ClassBuilder'), [id(n, base), lit(n, !!n.superClass), className]);
   const body = [declaration(n, 'const', state, build)];
-  if (n.id) body.push(declaration(n, 'const', name, prop(id(n, state), 'ctor')));
   for (const m of members) {
     const block = m.type === 'StaticBlock';
     const kind = block ? 'block' : m.type === 'PropertyDefinition' ? 'field' : m.kind;
@@ -80,6 +79,9 @@ function lowerClass(n: Node, outer?: Scope): Node {
       expression: call(prop(id(m, state), 'add'), [lit(m, kind), key, fn, lit(m, stat), lit(m, hidden)]),
     }));
   }
+  // add evaluates computed keys while the inner class name is still in its
+  // temporal dead zone. finish runs static initializers with the name bound.
+  if (n.id) body.push(declaration(n, 'const', name, prop(id(n, state), 'ctor')));
   body.push(node(n, 'ReturnStatement', { argument: call(prop(id(n, state), 'finish'), []) }));
   const factory = node(n, 'ArrowFunctionExpression', {
     classScope: true, address: 'class@' + n.start, params: [id(n, base)], body: node(n, 'BlockStatement', { body }),

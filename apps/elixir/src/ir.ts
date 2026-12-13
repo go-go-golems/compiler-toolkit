@@ -31,5 +31,12 @@ export const Ex = tk.ir('ex')
   .op('tail', { args: 1, eval: ([x]) => x.tail })
   .op('equal', { args: 2, eval: ([x, y]) => equal(x, y) })
   .op('boolean_atom', { args: 1, eval: ([ok]) => ok ? 'true' : 'false' })
+  .op('closure', { args: '*', attrs: { callee: 'str', arity: 'i32' },
+    eval: (xs, { callee, arity }, ctx) => Object.freeze({ call: ctx.call, callee, arity, captures: Object.freeze([...xs]) }) })
+  .op('apply', { args: '*', effect: 'call', eval: ([f, ...xs]) => {
+    if (!f || typeof f !== 'object' || !('captures' in f)) return fail('BadFunctionError', 'expected a function');
+    if (f.arity !== xs.length) return fail('BadArityError', 'wrong number of arguments');
+    return f.call(f.callee, [...f.captures, ...xs]);
+  } })
   .op('call', { args: '*', attrs: { callee: 'str' }, effect: 'call', eval: (xs, { callee }, ctx) => ctx.call(callee, xs) })
   .op('fail', { attrs: { category: 'str', message: 'str' }, effect: 'call', eval: (_, a) => fail(a.category, a.message) });

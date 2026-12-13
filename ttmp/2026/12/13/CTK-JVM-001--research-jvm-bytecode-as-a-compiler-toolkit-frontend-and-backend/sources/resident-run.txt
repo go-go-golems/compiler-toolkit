@@ -1,0 +1,254 @@
+#gate node_modules ready
+#gate jvm/roundtrip: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/scripts/03-roundtrip.mjs && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/scripts/03-roundtrip.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/40dc75-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:13:06.208Z
+#gate enforced: 111 of the tree's 5705 files (its declared inputs), traced
+$ javac -version
+javac 21.0.13.1
+$ java --version
+openjdk 21.0.13.1 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+$ javac --release 21 -g:none Input.java
+Imported [{"name":"score","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["i32.const",{"value":0},[]],["i32.ge_s",{},[0,2]],["br",{},[3,[1,[]],[2,[]]]]]},{"name":"pc10_1","params":[],"values":[["i32.const",{"value":5},[]],["i32.add",{},[0,4]],["jump",{},[[3,[5]]]]]},{"name":"pc4_2","params":[],"values":[["i32.const",{"value":3},[]],["i32.sub",{},[0,6]],["jump",{},[[3,[7]]]]]},{"name":"pc13_3","params":["i32"],"values":[["i32.const",{"value":2},[]],["i32.mul",{},[1,8]],["ret",{},[9]]]}]}]
+{"name":"Imported","classBytes":180,"codeBytes":23,"maxStack":2,"maxLocals":1,"frames":[[8,0],[14,0],[20,1]]}
+Independent [{"name":"score","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["i32.mul",{},[0,0]],["i32.sub",{},[1,0]],["ret",{},[2]]]}]}]
+{"name":"Independent","classBytes":141,"codeBytes":6,"maxStack":2,"maxLocals":1,"frames":[]}
+Shared [{"name":"score","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["jump",{},[[1,[0]]]]]},{"name":"square1","params":["i32"],"values":[["i32.mul",{},[1,1]],["ret",{},[2]]]}]}]
+{"name":"Shared","classBytes":148,"codeBytes":9,"maxStack":2,"maxLocals":2,"frames":[[4,1]]}
+Input class bytes 204
+$ javap -v -c Input
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: iload_0
+         1: ifge          10
+         4: iload_0
+         5: iconst_3
+         6: isub
+         7: goto          13
+        10: iload_0
+        11: iconst_5
+        12: iadd
+        13: iconst_2
+        14: imul
+        15: ireturn
+      StackMapTable: number_of_entries = 2
+        frame_type = 10 /* same */
+        frame_type = 66 /* same_locals_1_stack_item */
+          stack = [ int ]
+}
+$ javap -v -c Imported
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: iload_0
+         1: iconst_0
+         2: if_icmpge     8
+         5: goto          14
+         8: iload_0
+         9: iconst_5
+        10: iadd
+        11: goto          20
+        14: iload_0
+        15: iconst_3
+        16: isub
+        17: goto          20
+        20: iconst_2
+        21: imul
+        22: ireturn
+      StackMapTable: number_of_entries = 3
+        frame_type = 255 /* full_frame */
+          offset_delta = 8
+          locals = [ int ]
+          stack = []
+        frame_type = 255 /* full_frame */
+          offset_delta = 5
+          locals = [ int ]
+          stack = []
+        frame_type = 255 /* full_frame */
+          offset_delta = 5
+          locals = [ int ]
+          stack = [ int ]
+}
+$ javap -v -c Independent
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: iload_0
+         1: iload_0
+         2: imul
+         3: iload_0
+         4: isub
+         5: ireturn
+      StackMapTable: number_of_entries = 0
+}
+$ javap -v -c Shared
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=2, args_size=1
+         0: iload_0
+         1: goto          4
+         4: istore_1
+         5: iload_1
+         6: iload_1
+         7: imul
+         8: ireturn
+      StackMapTable: number_of_entries = 1
+        frame_type = 255 /* full_frame */
+          offset_delta = 4
+          locals = [ int ]
+          stack = [ int ]
+}
+$ javac --release 21 -g:none Runner.java
+$ java -Xverify:all -cp . Runner -2147483648 -2147483646 -2147483645 -1073741822 -1073741821 -4 -1 0 1 5 1073741818 1073741819 2147483642 2147483643 2147483647
+input, javac, imported Mid, emitted JVM, independent Mid, independent JVM, shared Mid, shared JVM
+-2147483648, -6, -6, -6, -2147483648, -2147483648, 0, 0
+-2147483646, -2, -2, -2, -2147483646, -2147483646, 4, 4
+-2147483645, 0, 0, 0, -2147483642, -2147483642, 9, 9
+-1073741822, 2147483646, 2147483646, 2147483646, 1073741826, 1073741826, 4, 4
+-1073741821, -2147483648, -2147483648, -2147483648, -1073741818, -1073741818, -2147483639, -2147483639
+-4, -14, -14, -14, 20, 20, 16, 16
+-1, -8, -8, -8, 2, 2, 1, 1
+0, 10, 10, 10, 0, 0, 0, 0
+1, 12, 12, 12, 0, 0, 1, 1
+5, 20, 20, 20, 20, 20, 25, 25
+1073741818, 2147483646, 2147483646, 2147483646, -1073741782, -1073741782, 36, 36
+1073741819, -2147483648, -2147483648, -2147483648, 1073741854, 1073741854, -2147483623, -2147483623
+2147483642, -2, -2, -2, -2147483606, -2147483606, 36, 36
+2147483643, 0, 0, 0, -2147483618, -2147483618, 25, 25
+2147483647, 8, 8, 8, -2147483646, -2147483646, 1, 1
+MIN_INT / -1 -> Java -2147483648 Mid i32.div_s traps on integer overflow
+PASS 15 inputs per method
+$ javac -version
+javac 21.0.13.1
+$ java --version
+openjdk 21.0.13.1 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+$ javac --release 21 -g:none Input.java
+Imported [{"name":"score","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["i32.const",{"value":0},[]],["i32.ge_s",{},[0,2]],["br",{},[3,[1,[]],[2,[]]]]]},{"name":"pc10_1","params":[],"values":[["i32.const",{"value":5},[]],["i32.add",{},[0,4]],["jump",{},[[3,[5]]]]]},{"name":"pc4_2","params":[],"values":[["i32.const",{"value":3},[]],["i32.sub",{},[0,6]],["jump",{},[[3,[7]]]]]},{"name":"pc13_3","params":["i32"],"values":[["i32.const",{"value":2},[]],["i32.mul",{},[1,8]],["ret",{},[9]]]}]}]
+{"name":"Imported","classBytes":180,"codeBytes":23,"maxStack":2,"maxLocals":1,"frames":[[8,0],[14,0],[20,1]]}
+Independent [{"name":"score","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["i32.mul",{},[0,0]],["i32.sub",{},[1,0]],["ret",{},[2]]]}]}]
+{"name":"Independent","classBytes":141,"codeBytes":6,"maxStack":2,"maxLocals":1,"frames":[]}
+Shared [{"name":"score","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["jump",{},[[1,[0]]]]]},{"name":"square1","params":["i32"],"values":[["i32.mul",{},[1,1]],["ret",{},[2]]]}]}]
+{"name":"Shared","classBytes":148,"codeBytes":9,"maxStack":2,"maxLocals":2,"frames":[[4,1]]}
+Input class bytes 204
+$ javap -v -c Input
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: iload_0
+         1: ifge          10
+         4: iload_0
+         5: iconst_3
+         6: isub
+         7: goto          13
+        10: iload_0
+        11: iconst_5
+        12: iadd
+        13: iconst_2
+        14: imul
+        15: ireturn
+      StackMapTable: number_of_entries = 2
+        frame_type = 10 /* same */
+        frame_type = 66 /* same_locals_1_stack_item */
+          stack = [ int ]
+}
+$ javap -v -c Imported
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: iload_0
+         1: iconst_0
+         2: if_icmpge     8
+         5: goto          14
+         8: iload_0
+         9: iconst_5
+        10: iadd
+        11: goto          20
+        14: iload_0
+        15: iconst_3
+        16: isub
+        17: goto          20
+        20: iconst_2
+        21: imul
+        22: ireturn
+      StackMapTable: number_of_entries = 3
+        frame_type = 255 /* full_frame */
+          offset_delta = 8
+          locals = [ int ]
+          stack = []
+        frame_type = 255 /* full_frame */
+          offset_delta = 5
+          locals = [ int ]
+          stack = []
+        frame_type = 255 /* full_frame */
+          offset_delta = 5
+          locals = [ int ]
+          stack = [ int ]
+}
+$ javap -v -c Independent
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=1, args_size=1
+         0: iload_0
+         1: iload_0
+         2: imul
+         3: iload_0
+         4: isub
+         5: ireturn
+      StackMapTable: number_of_entries = 0
+}
+$ javap -v -c Shared
+  public static int score(int);
+    descriptor: (I)I
+    flags: (0x0009) ACC_PUBLIC, ACC_STATIC
+    Code:
+      stack=2, locals=2, args_size=1
+         0: iload_0
+         1: goto          4
+         4: istore_1
+         5: iload_1
+         6: iload_1
+         7: imul
+         8: ireturn
+      StackMapTable: number_of_entries = 1
+        frame_type = 255 /* full_frame */
+          offset_delta = 4
+          locals = [ int ]
+          stack = [ int ]
+}
+$ javac --release 21 -g:none Runner.java
+$ java -Xverify:all -cp . Runner -2147483648 -2147483646 -2147483645 -1073741822 -1073741821 -4 -1 0 1 5 1073741818 1073741819 2147483642 2147483643 2147483647
+input, javac, imported Mid, emitted JVM, independent Mid, independent JVM, shared Mid, shared JVM
+-2147483648, -6, -6, -6, -2147483648, -2147483648, 0, 0
+-2147483646, -2, -2, -2, -2147483646, -2147483646, 4, 4
+-2147483645, 0, 0, 0, -2147483642, -2147483642, 9, 9
+-1073741822, 2147483646, 2147483646, 2147483646, 1073741826, 1073741826, 4, 4
+-1073741821, -2147483648, -2147483648, -2147483648, -1073741818, -1073741818, -2147483639, -2147483639
+-4, -14, -14, -14, 20, 20, 16, 16
+-1, -8, -8, -8, 2, 2, 1, 1
+0, 10, 10, 10, 0, 0, 0, 0
+1, 12, 12, 12, 0, 0, 1, 1
+5, 20, 20, 20, 20, 20, 25, 25
+1073741818, 2147483646, 2147483646, 2147483646, -1073741782, -1073741782, 36, 36
+1073741819, -2147483648, -2147483648, -2147483648, 1073741854, 1073741854, -2147483623, -2147483623
+2147483642, -2, -2, -2, -2147483606, -2147483606, 36, 36
+2147483643, 0, 0, 0, -2147483618, -2147483618, 25, 25
+2147483647, 8, 8, 8, -2147483646, -2147483646, 1, 1
+MIN_INT / -1 -> Java -2147483648 Mid i32.div_s traps on integer overflow
+PASS 15 inputs per method

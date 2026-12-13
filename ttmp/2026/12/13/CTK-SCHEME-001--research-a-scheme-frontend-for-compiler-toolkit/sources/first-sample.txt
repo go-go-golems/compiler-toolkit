@@ -1,0 +1,386 @@
+#gate node_modules ready
+#gate scheme/tail: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/scripts/03-probe.mjs && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/scripts/03-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/9b174a-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:09:18.518Z
+#gate enforced: 232 of the tree's 5682 files (its declared inputs), traced
+{
+  node: 'v24.18.0',
+  arch: 'x64',
+  guile: 'guile (GNU Guile) 3.0.9',
+  racket: 'Welcome to Racket v8.10 [cs].'
+}
+{"calls":[["left",0,5,2],["answer",0],["left",1,5,2],["answer",1],["left",2,5,2],["answer",2],["left",3,5,2],["answer",3],["left",4,5,2],["answer",4],["left",5,5,2],["answer",5],["left",65536,5,2],["answer",65536],["left",65537,5,2],["answer",65537]],"expected":[7,107,4,104,10,110,3,103,13,113,2,102,98311,98411,-32764,-32664]}
+fn left(%0, %1, %2) {
+  entry:
+    jump left1(%0, %1, %2)
+  left1:
+    %3 = arg
+    %4 = arg
+    %5 = arg
+    %9 = i32.const 0
+    %10 = i32.eq %3, %9
+    br %10, base3(), step4()
+  right2:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %16 = i32.const 0
+    %17 = i32.eq %6, %16
+    br %17, base5(), step6()
+  base3:
+    %11 = i32.add %4, %5
+    ret %11
+  step4:
+    %12 = i32.const 1
+    %13 = i32.sub %3, %12
+    %14 = i32.const 1
+    %15 = i32.add %4, %14
+    jump right2(%13, %5, %15)
+  base5:
+    %18 = i32.sub %8, %7
+    ret %18
+  step6:
+    %19 = i32.const 1
+    %20 = i32.sub %6, %19
+    %21 = i32.const 2
+    %22 = i32.add %7, %21
+    jump left1(%20, %8, %22)
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+fn left(%0, %1, %2) {
+  entry:
+    jump left1(%0, %1, %2)
+  left1:
+    %3 = arg
+    %4 = arg
+    %5 = arg
+    %9 = i32.const 0
+    %10 = i32.eq %3, %9
+    br %10, base3(), step4()
+  right2:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %16 = i32.const 0
+    %17 = i32.eq %6, %16
+    br %17, base5(), step6()
+  base3:
+    %11 = i32.add %4, %5
+    ret %11
+  step4:
+    %12 = i32.const 1
+    %13 = i32.sub %3, %12
+    %14 = i32.const 1
+    %15 = i32.add %4, %14
+    jump right2(%13, %5, %15)
+  base5:
+    %18 = i32.sub %8, %7
+    ret %18
+  step6:
+    %19 = i32.const 1
+    %20 = i32.sub %6, %19
+    %21 = i32.const 2
+    %22 = i32.add %7, %21
+    jump left1(%20, %8, %22)
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+{"strategy":"blocks","engine":"Mid","checks":16,"mismatches":[]}
+{"strategy":"blocks","functions":2,"values":33,"blocks":8,"tailSites":0,"tailBodies":0,"asmBytes":2964}
+{"strategy":"blocks","engine":"native","checks":16,"mismatches":[]}
+{"strategy":"blocks","wasmBytes":154}
+{"strategy":"blocks","engine":"Wasm","checks":16,"mismatches":[]}
+fn left(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.add %1, %2
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 1
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 1
+    %10 = i32.const 0
+    ret %10
+}
+fn right(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.sub %2, %1
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 2
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 0
+    %10 = i32.const 0
+    ret %10
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+fn left(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.add %1, %2
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 1
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 1
+    %10 = i32.const 0
+    ret %10
+}
+fn right(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.sub %2, %1
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 2
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 0
+    %10 = i32.const 0
+    ret %10
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+{"strategy":"native-tail","engine":"Mid","checks":16,"mismatches":[]}
+{"strategy":"native-tail","functions":3,"values":30,"blocks":7,"tailSites":2,"tailBodies":0,"asmBytes":4166}
+{"strategy":"native-tail","engine":"native","checks":16,"mismatches":[{"call":["answer",1],"scheme":104,"actual":4},{"call":["answer",2],"scheme":110,"actual":10},{"call":["answer",3],"scheme":103,"actual":3},{"call":["answer",4],"scheme":113,"actual":13},{"call":["answer",5],"scheme":102,"actual":2},{"call":["answer",65536],"scheme":98411,"actual":98311},{"call":["answer",65537],"scheme":-32664,"actual":-32764}]}
+{
+  node: 'v24.18.0',
+  arch: 'x64',
+  guile: 'guile (GNU Guile) 3.0.9',
+  racket: 'Welcome to Racket v8.10 [cs].'
+}
+{"calls":[["left",0,5,2],["answer",0],["left",1,5,2],["answer",1],["left",2,5,2],["answer",2],["left",3,5,2],["answer",3],["left",4,5,2],["answer",4],["left",5,5,2],["answer",5],["left",65536,5,2],["answer",65536],["left",65537,5,2],["answer",65537]],"expected":[7,107,4,104,10,110,3,103,13,113,2,102,98311,98411,-32764,-32664]}
+fn left(%0, %1, %2) {
+  entry:
+    jump left1(%0, %1, %2)
+  left1:
+    %3 = arg
+    %4 = arg
+    %5 = arg
+    %9 = i32.const 0
+    %10 = i32.eq %3, %9
+    br %10, base3(), step4()
+  right2:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %16 = i32.const 0
+    %17 = i32.eq %6, %16
+    br %17, base5(), step6()
+  base3:
+    %11 = i32.add %4, %5
+    ret %11
+  step4:
+    %12 = i32.const 1
+    %13 = i32.sub %3, %12
+    %14 = i32.const 1
+    %15 = i32.add %4, %14
+    jump right2(%13, %5, %15)
+  base5:
+    %18 = i32.sub %8, %7
+    ret %18
+  step6:
+    %19 = i32.const 1
+    %20 = i32.sub %6, %19
+    %21 = i32.const 2
+    %22 = i32.add %7, %21
+    jump left1(%20, %8, %22)
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+fn left(%0, %1, %2) {
+  entry:
+    jump left1(%0, %1, %2)
+  left1:
+    %3 = arg
+    %4 = arg
+    %5 = arg
+    %9 = i32.const 0
+    %10 = i32.eq %3, %9
+    br %10, base3(), step4()
+  right2:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %16 = i32.const 0
+    %17 = i32.eq %6, %16
+    br %17, base5(), step6()
+  base3:
+    %11 = i32.add %4, %5
+    ret %11
+  step4:
+    %12 = i32.const 1
+    %13 = i32.sub %3, %12
+    %14 = i32.const 1
+    %15 = i32.add %4, %14
+    jump right2(%13, %5, %15)
+  base5:
+    %18 = i32.sub %8, %7
+    ret %18
+  step6:
+    %19 = i32.const 1
+    %20 = i32.sub %6, %19
+    %21 = i32.const 2
+    %22 = i32.add %7, %21
+    jump left1(%20, %8, %22)
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+{"strategy":"blocks","engine":"Mid","checks":16,"mismatches":[]}
+{"strategy":"blocks","functions":2,"values":33,"blocks":8,"tailSites":0,"tailBodies":0,"asmBytes":2964}
+{"strategy":"blocks","engine":"native","checks":16,"mismatches":[]}
+{"strategy":"blocks","wasmBytes":154}
+{"strategy":"blocks","engine":"Wasm","checks":16,"mismatches":[]}
+fn left(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.add %1, %2
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 1
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 1
+    %10 = i32.const 0
+    ret %10
+}
+fn right(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.sub %2, %1
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 2
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 0
+    %10 = i32.const 0
+    ret %10
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+fn left(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.add %1, %2
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 1
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 1
+    %10 = i32.const 0
+    ret %10
+}
+fn right(%0, %1, %2) {
+  entry:
+    %3 = i32.const 0
+    %4 = i32.eq %0, %3
+    br %4, base1(), step2()
+  base1:
+    %5 = i32.sub %2, %1
+    ret %5
+  step2:
+    %6 = i32.const 1
+    %7 = i32.sub %0, %6
+    %8 = i32.const 2
+    %9 = i32.add %1, %8
+    tail.call %7, %2, %9, 0
+    %10 = i32.const 0
+    ret %10
+}
+fn answer(%0) {
+  entry:
+    %1 = i32.const 100
+    %2 = i32.const 5
+    %3 = i32.const 2
+    %4 = call left(%0, %2, %3)
+    %5 = i32.add %1, %4
+    ret %5
+}
+{"strategy":"native-tail","engine":"Mid","checks":16,"mismatches":[]}
+{"strategy":"native-tail","functions":3,"values":30,"blocks":7,"tailSites":2,"tailBodies":0,"asmBytes":4166}
+{"strategy":"native-tail","engine":"native","checks":16,"mismatches":[{"call":["answer",1],"scheme":104,"actual":4},{"call":["answer",2],"scheme":110,"actual":10},{"call":["answer",3],"scheme":103,"actual":3},{"call":["answer",4],"scheme":113,"actual":13},{"call":["answer",5],"scheme":102,"actual":2},{"call":["answer",65536],"scheme":98411,"actual":98311},{"call":["answer",65537],"scheme":-32664,"actual":-32764}]}

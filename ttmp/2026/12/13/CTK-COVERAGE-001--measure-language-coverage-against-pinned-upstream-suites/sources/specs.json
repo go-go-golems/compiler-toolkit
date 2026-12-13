@@ -1,0 +1,56 @@
+[
+  {
+    "ticket": "CTK-CL-001",
+    "file": "HyperSpec-7-0.tar.gz",
+    "url": "https://ftp.lispworks.com/pub/software_tools/reference/HyperSpec-7-0.tar.gz",
+    "sha256": "1ac1666a9dc697dbd8881262cad4371bcd2e9843108b643e2ea93472ba85d7c3"
+  },
+  {
+    "ticket": "CTK-SCHEME-001",
+    "file": "r7rs.pdf",
+    "url": "https://standards.scheme.org/official/r7rs.pdf",
+    "sha256": "178d793e9b4ed49706b6ccfca7534d28e627bc6c45615baebda0d765da2cf596"
+  },
+  {
+    "ticket": "CTK-SCHEME-001",
+    "file": "errata-corrected-r7rs.pdf",
+    "url": "https://standards.scheme.org/unofficial/errata-corrected-r7rs.pdf",
+    "sha256": "12a4bd5eba33c0006fd808c6f0839a27987fbbbb3f7b95b711eab066d713d7d0"
+  },
+  {
+    "ticket": "CTK-JVM-001",
+    "file": "jvms21.pdf",
+    "url": "https://docs.oracle.com/javase/specs/jvms/se21/jvms21.pdf",
+    "sha256": "c4b99885f2d04cc79fc9ba521f20e4458a7a8b585714f25248b1cf77a40ae161"
+  },
+  {
+    "ticket": "CTK-JS-RESTRUCTURE-001",
+    "file": "ECMA-262_17th_edition_june_2026.pdf",
+    "url": "https://ecma-international.org/wp-content/uploads/ECMA-262_17th_edition_june_2026.pdf",
+    "sha256": "c7fd846906e0a10105289d07ecd95bce8ea334b8a223b1e33688265b6ea5c8db"
+  },
+  {
+    "ticket": "CTK-ELIXIR-001",
+    "file": "elixir-1.15.1-Docs.zip",
+    "url": "https://github.com/elixir-lang/elixir/releases/download/v1.15.1/Docs.zip",
+    "sha256": "131053d4624e4c3c757cfc1fdd2886ad5de26df52e8d945a15f79aaa43ed6c42"
+  },
+  {
+    "ticket": "CTK-EBPF-001",
+    "file": "rfc9669.txt",
+    "url": "https://www.rfc-editor.org/rfc/rfc9669.txt",
+    "sha256": "54f2d19798d73937befd63ebf7fa65f1a2f1d4a5be29404fb641ca73bb8a1469"
+  },
+  {
+    "ticket": "CTK-EBPF-001",
+    "file": "sched-ext-6.17.rst",
+    "url": "https://raw.githubusercontent.com/torvalds/linux/v6.17/Documentation/scheduler/sched-ext.rst",
+    "sha256": "ba2b0e7fd81808d566772d91e97b6a27bd5f55a48a71dd0c730cf378ba4053b5"
+  },
+  {
+    "ticket": "CTK-EBPF-001",
+    "file": "verifier-6.17.rst",
+    "url": "https://raw.githubusercontent.com/torvalds/linux/v6.17/Documentation/bpf/verifier.rst",
+    "sha256": "55e57e9964788978ba26aafeb5f65be23a1cff2b4f6a048ba640fe7154b74f8d"
+  }
+]

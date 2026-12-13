@@ -177,20 +177,29 @@ test("phase 4c's agents: pr requires every suite the change reaches (the old dri
     // a type-check is one 12-second job per workspace the change reaches, at every event: counted, the bounds would
     // move with every workspace added downstream (tools/bench-js, CTK-JS-008), so they count the other suites
     const counted = (p: ReturnType<typeof plan>) => p.picks.filter(x => !x.family.name.startsWith('typecheck/'));
-    const pr = counted(planFor('pr', change)).filter(x => x.strength === 'required').length;
-    assert.ok(counted(planFor('test', change)).length <= pr / 4, `${name}: test`);
-    assert.ok(counted(planFor('checkpoint', change)).length <= pr / 2, `${name}: checkpoint`);
+    const required = counted(planFor('pr', change)).filter(x => x.strength === 'required');
+    assert.ok(counted(planFor('test', change)).length <= required.length / 4, `${name}: test`);
+    // Checkpoint must take every reached workspace's tests. Compare that set
+    // exactly, then bound the fraction of remaining suites independently.
+    const checkpoint = counted(planFor('checkpoint', change));
+    const units = (picks: typeof required) => picks.map(x => x.family.name).filter(s => s.startsWith('test/')).sort();
+    const expected = units(required);
+    assert.deepEqual(units(checkpoint), expected, `${name}: workspace tests`);
+    assert.ok(checkpoint.length - expected.length <= (required.length - expected.length) / 2, `${name}: checkpoint`);
   }
 });
 
 test('integrate: the demands whose inputs are equal on a part\'s tree say so', () => {
   const change = changeFor(['apps/c/src/x.ts', 'apps/query/src/y.ts']);
-  // the part changed only apps/query: every family that does not read apps/query has its inputs
+  // The part changed only apps/query. The combined tree also changed apps/c.
   const inputs = (f: { workspaces: string[] }) => (cat.closure(f).includes('apps/query') ? 'q2' : cat.closure(f).includes('apps/c') ? 'c2' : 'same');
   const part = { name: 'p', inputs: (f: { workspaces: string[] }) => (cat.closure(f).includes('apps/c') ? 'c1' : inputs(f)), campaigned: false };
   const p = planFor('integrate', change, { inputs, parts: [part] });
   const d = p.requests[0]!.demands;
-  for (const [i, from] of p.fromParts) assert.ok(!d[i]!.family.startsWith('test/apps/c') && from[0] === 'p');
+  for (const [i, demand] of d.entries()) {
+    const family = cat.family(demand.family, demand.variant);
+    assert.deepEqual(p.fromParts.get(i), part.inputs(family) === demand.inputs ? ['p'] : undefined, demand.family);
+  }
   assert.ok([...p.fromParts.keys()].some(i => d[i]!.family === 'test/apps/query'));
 });
 

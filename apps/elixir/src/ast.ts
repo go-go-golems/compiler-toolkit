@@ -9,5 +9,7 @@ export type Expr = { at: string } & (
   | { kind: 'tuple'; items: Expr[] }
   | { kind: 'cons'; head: Expr; tail: Expr }
   | { kind: 'call'; name: string; args: Expr[] }
+  | { kind: 'fn'; clauses: Row[] }
+  | { kind: 'apply'; callee: Expr; args: Expr[] }
   | { kind: 'case'; value: Expr; clauses: Row[] }
 );

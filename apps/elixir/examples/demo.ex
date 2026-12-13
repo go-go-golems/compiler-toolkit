@@ -45,4 +45,28 @@ defmodule Demo do
   def inc(x), do: x + 1
   def inc(), do: twice(-2)
   defp twice(n), do: inc(inc(n))
+
+  def capture([_ | tail], n) do
+    f = fn
+      x when is_integer(x) -> {tail, x + n}
+      x -> {tail, x}
+    end
+    cell = [:extra | tail]
+    {f.(n), f.(:other), cell}
+  end
+
+  def nested(x) do
+    make = fn y -> fn z -> {x, y, z} end end
+    f = make.(x + 1)
+    f.(x + 2)
+  end
+
+  def apply_one(f), do: f.(1)
+  def bad_arity(), do: apply_one(fn -> :ok end)
+
+  def even(0), do: true
+  def even(n), do: odd(n - 1)
+  def odd(0), do: false
+  def odd(n), do: even(n - 1)
+  def diff(a, b), do: a - b
 end

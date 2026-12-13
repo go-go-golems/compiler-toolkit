@@ -1,0 +1,11 @@
+(import (scheme base))
+; Both returned procedures close over a single cell. The second counter is independent.
+(define (make-counter n)
+  (let ((increment (lambda () (set! n (+ n 1))))
+        (current (lambda () n)))
+    (lambda (advance?)
+      (if advance? (increment) (current)))))
+(let ((a (make-counter 10)) (b (make-counter 10)))
+  (a #t)
+  (a #t)
+  (- (a #f) (b #f)))

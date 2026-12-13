@@ -1,0 +1,89 @@
+#gate node_modules ready
+#gate test/apps/jvm: node ../../tools/gate/node-tests.ts --jobs 1
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/7970a6-j2/enforce/apps/jvm on CPUs 0,1,2,3; 2 items in batches of at most 1, 2 at once to start; 2026-12-13T22:34:22.833Z
+#gate enforced: 94 of the tree's 5812 files (its declared inputs), traced
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/import.test.ts
+✔ a nonempty operand stack joins on the selected arithmetic result (25.528815ms)
+✔ iinc and two carried locals in a loop with an empty operand stack (9.9992ms)
+✔ bytecode PC zero can be a backedge destination (1.057569ms)
+✖ independent Mid with select, shifts and negative constants survives import (5.045362ms)
+✔ reject invalid boundaries, bad local initialization, stack errors and idiv (3.97486ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 673.110457
+
+✖ failing tests:
+
+test at test/import.test.ts:39:1
+✖ independent Mid with select, shifts and negative constants survives import (5.045362ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   -1
+  -   69999
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/jobs/7970a6-j2/enforce/apps/jvm/test/import.test.ts:49:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ -1 ],
+    expected: [ 69999 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+#gate batch 1: 1 of 1 items reported, exit 0, 0.9 s
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/import.test.ts
+✔ a nonempty operand stack joins on the selected arithmetic result (14.889066ms)
+✔ iinc and two carried locals in a loop with an empty operand stack (9.252879ms)
+✔ bytecode PC zero can be a backedge destination (3.913231ms)
+✖ independent Mid with select, shifts and negative constants survives import (12.294456ms)
+✔ reject invalid boundaries, bad local initialization, stack errors and idiv (2.322895ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 672.703651
+
+✖ failing tests:
+
+test at test/import.test.ts:39:1
+✖ independent Mid with select, shifts and negative constants survives import (12.294456ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   -1
+  -   69999
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/jobs/7970a6-j2/enforce/apps/jvm/test/import.test.ts:49:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ -1 ],
+    expected: [ 69999 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+#gate batch 2: 1 of 1 items reported, exit 0, 0.9 s
+#gate batches: 2 runner processes, at most 2 at once

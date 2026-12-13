@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree e906d4771f61b999 (HEAD 65f7665 + changes): 2 demands, 2 items before listing
+  required    test/packages/jvm                   x64
+  required    test/apps/elixir                    x64
+  --suites leaves out test/apps/common-lisp, test/apps/js, test/apps/jvm, test/apps/scheme, test/apps/scx, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 12 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.4 s
+FAIL  test main (r1) on tree e906d4771f61b999 after 0:04: 12 items, 12 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/elixir,test/packages/jvm: part of test's plan
+  (judged by the expectations it was submitted with, config 167af791bfc8; this checkout is tree bdd4471649ddde24)
+FAIL  test/packages/jvm @x64               laptop    checks-off 6 (1 failed), checks-on 6 (1 failed)
+      test/packages/jvm/checks-off on laptop: 1 failed (6 passed): checks-off/test/backend.test.ts: fail: a backedge to entry resolves after the local initialization prologue: missing JVM branch destination
+      test/packages/jvm/checks-on on laptop: 1 failed (6 passed): checks-on/test/backend.test.ts: fail: a backedge to entry resolves after the local initialization prologue: missing JVM branch destination
+FAIL  test/apps/elixir @x64                laptop    checks-off 14 (2 failed), checks-on 14 (2 failed)
+      test/apps/elixir/checks-off on laptop: 2 failed (14 passed): checks-off/test/closures.test.ts: fail: closure equality depends only on free bindings, including nested reads and guards: make
+      test/apps/elixir/checks-on on laptop: 2 failed (14 passed): checks-on/test/closures.test.ts: fail: closure equality depends only on free bindings, including nested reads and guards: make
+ledger: 12 required items: 8 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/packages/jvm @x64  checks-off/test/backend.test.ts  [j2]
+  fail     test/packages/jvm @x64  checks-on/test/backend.test.ts  [j2]
+  fail     test/apps/elixir @x64  checks-off/test/closures.test.ts  [j3]
+  fail     test/apps/elixir @x64  checks-on/test/closures.test.ts  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/packages/jvm@x64
+  log: npm run gate -- log r1 test/apps/elixir@x64
+exit=1

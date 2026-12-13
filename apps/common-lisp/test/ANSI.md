@@ -1,0 +1,25 @@
+# ANSI Common Lisp coverage at the calling convention
+
+The [offline tests](ansi.test.ts) execute 24 independently expressed [typed forms](ansi.ts) with CTK's Mid interpreter. Their inputs and expected sequences correspond to named tests by Paul Dietz in [SBCL's ANSI test tree](https://github.com/sbcl/ansi-test/tree/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow) at `b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b`. The [suite README](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/README) describes the conformance project. The [Common-Lisp.net survey](https://www.common-lisp.net/implementations/) shows how implementations report results.
+
+| File at that revision | Case suffixes | ABI observation |
+|---|---|---|
+| [values.lsp](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow/values.lsp) | 0, 1, 2, 3, 4, 10, 15, 19 | Count and order through nineteen results |
+| [if.lsp](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow/if.lsp) | 1, 2, 3, 5, 6, 7 | Selected branch forwards the complete sequence |
+| [catch.lsp](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow/catch.lsp) | 3, 4, 5, 7, 8, 11 | Fallthrough, escaping zero or multiple results, and a transfer from a named callee |
+| [progn.lsp](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow/progn.lsp) | 5, 6 | Earlier results discarded |
+| [multiple-value-prog1.lsp](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow/multiple-value-prog1.lsp) | 4, 5 | First result sequence preserved during later effects |
+
+## Translation limits
+
+Every case asserts the entire result array. The empty array and the single integer zero are observably different. The original bodies execute under SBCL in the separate source audit. CTK gets resolved forms. No Common Lisp text is read by the app.
+
+- Symbol payloads `A B C D E GOOD BAD` receive distinct integers −1 through −7 in that order. The cases never perform operations on those objects. The tag becomes a single matching keyword.
+- Literal truth values in `IF` become integer equality tests with the corresponding outcome. Branch selection is covered. Lisp truth and object representation are outside the test.
+- Bodies are grouped into binary sequences. For the one-form `PROGN` and `MULTIPLE-VALUE-PROG1` cases an extra empty `VALUES` supplies an effect-free prefix or suffix. These translations cannot establish one-form syntax support.
+- Case `multiple-value-prog1.5` uses two isolated special cells for the uncaptured local counters. The increments become addition and assignment. This tests saved values during mutation. It cannot distinguish lexical from dynamic binding.
+- `catch.11` retains a separate called function. The cases requiring macros, implicit `NIL` results, cons mutation, tag bodies and condition handling were excluded.
+
+## Provenance and replay
+
+The selected files identify Paul Dietz as author. Neither their headers nor the pinned README gives a redistribution license for these tests. [The notice on the RT harness](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/rt.lsp) applies to that file. The repository contains no upstream Lisp source or RT harness. The optional [ticket audit](../../../ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/design-doc/01-a-common-lisp-calling-convention-for-values-and-transfers.md#ansi-control-tests) fetches the five pinned files into the gate's third-party cache and checks SHA-256 before evaluating the selected original bodies with SBCL. The regular app tests are offline.

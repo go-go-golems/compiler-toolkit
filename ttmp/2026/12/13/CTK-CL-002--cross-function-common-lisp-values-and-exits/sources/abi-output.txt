@@ -1,0 +1,53 @@
+#gate node_modules ready
+#gate cl/abi: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/scripts/compare.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/b3c15d-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:31:21.411Z
+#gate enforced: 253 of the tree's 5794 files (its declared inputs), traced
+SBCL source
+(defpackage #:ctk-cl-abi (:use #:cl))
+(in-package #:ctk-cl-abi)
+(defparameter *scale* 0)
+(defparameter *inner* -1)
+(defparameter *observed* -1)
+(defparameter *calls* 0)
+(defun local-exit () (progn (setq *calls* (+ *calls* 1)) (throw :done (values 333 444 555))))
+(defun cleanup (mode) (progn (setq *observed* *scale*) (progn (catch :done (local-exit)) (if (= mode 2) (throw :outer (values 71 *scale*)) (if (= mode 7) (throw :done (values 77)) (if (= mode 8) (throw :outer (values)) (if (= mode 9) (throw :done (throw :outer (values 50))) (values 999 888))))))))
+(defun inner-cleanup (mode) (progn (setq *inner* *scale*) (if (= mode 6) (throw :outer (values -31 *scale* 5)) (values 111 222))))
+(defun produce (mode) (if (= mode 0) (values *scale* 8) (if (= mode 3) (throw :done (values)) (if (= mode 4) (throw :done (values 0)) (if (= mode 5) (values *scale* -4 3 2 1) (throw :done (values *scale* 9)))))))
+(defun protected-call (mode) (let ((*scale* (+ *scale* 100))) (unwind-protect (produce mode) (inner-cleanup mode))))
+(defun probe (mode base) (catch :outer (let ((*scale* (+ base 10))) (multiple-value-prog1 (catch :done (unwind-protect (protected-call mode) (cleanup mode))) (setq *observed* (- 0 *observed*))))))
+SBCL 2.2.9.debian
+Mid functions 7 call sites 6 replacement copies 3
+Wasm bytes 1639
+Native x64 assembly lines 676
+mode base | count values... | *scale* *inner* *observed* *calls*
+0 0 | 2 110 8 | 0 110 -10 1
+1 0 | 2 110 9 | 0 110 -10 1
+2 0 | 2 71 10 | 0 110 10 1
+3 0 | 0 | 0 110 -10 1
+4 0 | 1 0 | 0 110 -10 1
+5 0 | 5 110 -4 3 2 1 | 0 110 -10 1
+6 0 | 3 -31 110 5 | 0 110 10 1
+7 0 | 1 77 | 0 110 -10 1
+8 0 | 0 | 0 110 10 1
+9 0 | 1 50 | 0 110 10 1
+0 -23 | 2 87 8 | 0 87 13 1
+1 -23 | 2 87 9 | 0 87 13 1
+2 -23 | 2 71 -13 | 0 87 -13 1
+3 -23 | 0 | 0 87 13 1
+4 -23 | 1 0 | 0 87 13 1
+5 -23 | 5 87 -4 3 2 1 | 0 87 13 1
+6 -23 | 3 -31 87 5 | 0 87 -13 1
+7 -23 | 1 77 | 0 87 13 1
+8 -23 | 0 | 0 87 -13 1
+9 -23 | 1 50 | 0 87 -13 1
+0 9007199254740993 | 2 9007199254741103 8 | 0 9007199254741103 -9007199254741003 1
+1 9007199254740993 | 2 9007199254741103 9 | 0 9007199254741103 -9007199254741003 1
+2 9007199254740993 | 2 71 9007199254741003 | 0 9007199254741103 9007199254741003 1
+3 9007199254740993 | 0 | 0 9007199254741103 -9007199254741003 1
+4 9007199254740993 | 1 0 | 0 9007199254741103 -9007199254741003 1
+5 9007199254740993 | 5 9007199254741103 -4 3 2 1 | 0 9007199254741103 -9007199254741003 1
+6 9007199254740993 | 3 -31 9007199254741103 5 | 0 9007199254741103 9007199254741003 1
+7 9007199254740993 | 1 77 | 0 9007199254741103 -9007199254741003 1
+8 9007199254740993 | 0 | 0 9007199254741103 9007199254741003 1
+9 9007199254740993 | 1 50 | 0 9007199254741103 9007199254741003 1
+PASS SBCL, Mid, Wasm, native agree on 30 cases

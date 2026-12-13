@@ -295,7 +295,6 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
     if (addImm(-kk)) return b.alui(x, { w, o: 'sub', imm: Number(-kk) });
     return b.alu(x, b.imm({ w, value: w === 32 ? Number(kk) : kk }), { w, o: 'add' });
   };
-  const immV = (b: B, k: bigint, w: number): V => b.imm({ w, value: w === 32 ? Number(BigInt.asIntN(32, k)) : BigInt.asIntN(64, k) });
   for (const [names, w] of [
     [I32_BIN, 32],
     [I64_BIN, 64],

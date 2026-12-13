@@ -11,7 +11,7 @@
 // allocated: one HeapNumber for each boxed operand and one for a HeapNumber result, no more; and a result the probe
 // describes as a HeapNumber or an Oddball has that object's map.
 
-import { NATIVE_DIR } from '../src/native.ts';
+import { NATIVE_DIR } from '@go-go-golems/ctk-run/instance';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';

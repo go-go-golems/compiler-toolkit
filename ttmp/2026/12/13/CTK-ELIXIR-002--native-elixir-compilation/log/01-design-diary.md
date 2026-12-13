@@ -279,3 +279,51 @@ Inspect packages/mid/src/opt/gcroots.ts alongside the regression in packages/mid
 ### Technical details
 
 The root pass now follows direct tail edges and treats functions containing an indirect tail transfer as potentially collecting. The result still goes through the existing live-across analysis and repair pass.
+
+## Step 7. Share persistent execution and preserve tail transfers in Wasm
+
+The second native client exposed which execution machinery belonged to the toolkit. The Elixir prototype exercised both persistent instances through the same Mid program.
+
+### Prompt Context
+
+Continues the native implementation and consolidation request in step 1.
+
+### What I did
+
+Moved the synchronous native host from apps/js into ctk-run/instance and updated all JS clients. Exposed instantiateWeb in the existing web executor. Translated both Mid tail opcodes at the Wasm structurizer and removed unused backend locals.
+
+### Why
+
+A second language needs persistent globals and a series of named calls. The JS host already supported both.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run,typecheck/packages/backend,test/packages/backend` ran all 38 selected items on x64, including checks on and off for backend, run and Elixir. The ordinary caller observes 104 through either tail transfer in the shared regression.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run` failed in both modes with `encode: unknown instruction 'tail.call'` and TS6133 for immV, legalizeMid and f32Bits. See sources/ex-engine.txt.
+
+### What I learned
+
+The Mid operation names and wire opcodes differ. Mapping them at the existing translation boundary keeps the emitter independent of Ex.
+
+### What was tricky to build
+
+The test must observe a continuation following a call into the forwarding function. A top-level return alone would miss a lost continuation.
+
+### What warrants a second pair of eyes
+
+The synchronous host requires Linux, a C compiler and named pipes. Its interface currently transports i32 and f64.
+
+### What should be done in the future
+
+Check the native path on AArch64 through the shared scheduler.
+
+### Code review instructions
+
+Read the two arms of packages/backend/src/wasm/structure.ts then packages/run/test/tail.test.ts. Compare the instance implementation to the deleted JS file.
+
+### Technical details
+
+sources/ex-engine-fixed.txt records the passing selection. No timing claim follows from gate duration.

@@ -1,0 +1,26 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-elixir/native for compiler-toolkit on tree 02f6fc95728f268f (HEAD a3d6638 + changes): 7 demands, 7 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/backend               x64
+  required    test/apps/elixir                    x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/js                   x64
+  --suites leaves out test/apps/js, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/packages/run)
+submitted r1: test ctk-elixir/native: 38 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 3 of 3 suites' items on laptop in 0.4 s
+PASS  test ctk-elixir/native (r1) on tree 02f6fc95728f268f after 0:34: 38 items, 38 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run,typecheck/packages/backend,test/packages/backend: part of test's plan
+  (judged by the expectations it was submitted with, config 7bf710700a58; this checkout is tree 2a1082435c8a224a)
+pass  test/packages/run @x64               laptop    checks-off 5, checks-on 5
+pass  test/packages/backend @x64           laptop    checks-off 29, checks-on 29
+pass  test/apps/elixir @x64                laptop    checks-off 22, checks-on 22
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  typecheck/packages/backend @x64      laptop    ok 1
+pass  typecheck/apps/elixir @x64           laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+exit=0

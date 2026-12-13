@@ -10,6 +10,10 @@
       "ctk-source": "./src/runtime.ts",
       "default": "./src/runtime.ts"
     },
+    "./instance": {
+      "ctk-source": "./src/native/instance.ts",
+      "default": "./src/native/instance.ts"
+    },
     "./native": {
       "ctk-source": "./src/run/native.ts",
       "default": "./src/run/native.ts"

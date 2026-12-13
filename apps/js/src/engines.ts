@@ -13,7 +13,7 @@ import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 import { TRAP_EXIT, outputText } from '@go-go-golems/ctk-run/wasi';
 import { runWebAssembly } from '@go-go-golems/ctk-run/web';
-import { NATIVE_DIR } from './native.ts';
+import { NATIVE_DIR } from '@go-go-golems/ctk-run/instance';
 import type { WholeProgram } from './whole/program.ts';
 
 export type WholeEngine = 'mid' | 'wasm' | 'native';

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
-import { ABORT, GLOBAL, HeapView, Image, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
+import { ABORT, GLOBAL, HeapView, runtimeImage, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
 import { CARD_BYTES, ZAP_BYTE, classShapes, keepRoots } from '../src/rtq/gc.ts';
 import { rng } from './rng.ts';
 import type { Rng } from './rng.ts';
@@ -28,7 +28,7 @@ interface GcModule {
 /** the runtime lowered into a module with an image and a root stack: a module that collects */
 function gcModule({ verify = true, interval = 0 } = {}): GcModule {
   const m = new RuntimeModule(undefined, { pages: 1, maxPages: 1024, start: 0 });
-  const image = new Image();
+  const image = runtimeImage();
   m.image = image;
   image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);
   m.gc = { verify, interval, semispace: SEMISPACE };

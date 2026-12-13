@@ -6,7 +6,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, WasmModule } from '@go-go-golems/ctk-mid';
-import { GLOBAL, HeapView, Image, PAGE, RuntimeModule, compileRtq, interpreterContext, runtimeSources } from '../src/index.ts';
+import { GLOBAL, HeapView, Image, runtimeImage, PAGE, RuntimeModule, compileRtq, interpreterContext, runtimeSources } from '../src/index.ts';
 
 export interface ImageModule {
   m: RuntimeModule;
@@ -19,7 +19,7 @@ export interface ImageModule {
 /** the runtime (and `extra` rtq sources) lowered into a module with an image; `define` adds probes before it finishes */
 export function imageModule(extra: { file: string; source: string }[] = [], define?: (m: RuntimeModule, image: Image) => void, pages = 64): ImageModule {
   const m = new RuntimeModule(undefined, { pages, maxPages: pages, start: 0 });
-  const image = new Image();
+  const image = runtimeImage();
   m.image = image;
   // the built-ins' functions: their table index when the runtime defines them (a test module need not call them)
   image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);

@@ -307,7 +307,7 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // generically, goes on there (CTK-JS-017 D6); no edge in tjs (the resume block stays outside the speculative region)
   ir.op('deopt', { args: 1, terminator: true, control: notEvaluable, format: (v: AnyValue) => `deopt ${(v.args as AnyValue[])[0].ref}` });
   // property access with inline caches (CTK-JS-007 design-doc/01 §5): `entries` entries of the program's feedback
-  // vector, of the kinds `kinds` (whole.ts IC_KINDS); `length` (a load of `length`): the inline tests of a string's and
+  // vector, of the kinds `kinds` (ic/context.ts IC_KINDS); `length` (a load of `length`): the inline tests of a string's and
   // an array's length before the entries ('any', 'string', 'array'; '' none). A miss calls the runtime's miss handler
   const ic = (v: AnyValue) => `${v.attrs.inline}/${v.attrs.entries}x${v.attrs.kinds}${v.attrs.length ? ` ${v.attrs.length}` : ''}`;
   // In the speculative region (CTK-JS-018 §4.6) these ops take a bailout state as their last argument (`bail` 1): a slow

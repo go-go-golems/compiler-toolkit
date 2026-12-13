@@ -1,5 +1,6 @@
 // A dependency graph per for-in snapshot. TJS retains the control flow, effects,
 // exceptions and resume points. Project edits only at their original operations.
+import { forwardResumeArgument } from './tjs-flow.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
 import { allowsReturningCall, keyedBailout, preservesFieldLayout } from './maps.ts';
@@ -58,8 +59,7 @@ function snapshotUsers(list: V): Set<V> | undefined {
         use.arg(0) !== value && use.arg(1) !== value)) {
       users.add(use);
     } else if (use.kind === 'bailout_state') {
-      const resume = use.fn.block(use.attrs.to);
-      use.args.forEach((v, i) => { if (v === value) pending.add(resume.params[i]); });
+      forwardResumeArgument(use, value, pending);
     } else if (use.edges?.length && !use.own?.includes(value)) {
       for (const edge of use.edges) edge.args.forEach((v: V, i: number) => {
         if (v === value) pending.add(edge.block.params[i]);

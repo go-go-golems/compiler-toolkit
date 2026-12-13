@@ -31,8 +31,9 @@ import { defineEntry, defineResetRoots } from './boundary.ts';
 import { checkElimination } from './checks.ts';
 import { speculate, speculateGeneric } from './speculate.ts';
 import type { Speculation } from './speculate.ts';
-import { ARG_REP, ARITH, INT32_MIN, Tjs, checksOf } from './tjs.ts';
-import type { CheckKind, Rep, TjsIR } from './tjs.ts';
+import { BINARY_BUILTIN, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN, checkedArithmetic } from './lower-ops.ts';
+import { ARG_REP, ARITH, Tjs } from './tjs.ts';
+import type { Rep, TjsIR } from './tjs.ts';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
 import { RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
@@ -48,61 +49,6 @@ type V = AnyValue;
 type Block = TkBlock<any>;
 type AnyFn = Fn<any>;
 type B = AnyBuilder & Record<string, any>;
-
-/** the mid op of each plain tjs op */
-export const MID: Record<string, string> = {
-  int32_add: 'i32.add',
-  int32_sub: 'i32.sub',
-  int32_mul: 'i32.mul',
-  int32_div: 'i32.div_s',
-  int32_mod: 'i32.rem_s',
-  int32_shr_logical: 'i32.shr_u',
-  int32_and: 'i32.and',
-  int32_or: 'i32.or',
-  int32_xor: 'i32.xor',
-  int32_shl: 'i32.shl',
-  int32_sar: 'i32.shr_s',
-  int32_eq: 'i32.eq',
-  int32_lt: 'i32.lt_s',
-  int32_le: 'i32.le_s',
-  int32_gt: 'i32.gt_s',
-  int32_ge: 'i32.ge_s',
-};
-
-/**
- * For each checked op: its checks, as mid conditions that are non-zero when the check fails. A check is `before` the
- * operation (it would make the machine instruction trap) or `after` it (it reads the result r).
- */
-export const CHECK_TESTS: Record<string, Partial<Record<CheckKind, { when: 'before' | 'after'; test: (b: B, x: V, y: V, r: V) => V }>>> = {
-  // add, sub, mul: mid's overflow predicates, after the result (legalizeMid's expansion reuses it on other targets)
-  checked_int32_add: {
-    overflow: { when: 'after', test: (b, x, y) => b['i32.add_overflow'](x, y) },
-  },
-  checked_int32_sub: {
-    overflow: { when: 'after', test: (b, x, y) => b['i32.sub_overflow'](x, y) },
-  },
-  checked_int32_mul: {
-    overflow: { when: 'after', test: (b, x, y) => b['i32.mul_overflow'](x, y) },
-    minus_zero: { when: 'after', test: (b, x, y, r) => b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](b['i32.or'](x, y), b['i32.const'](0))) },
-  },
-  checked_int32_div: {
-    zero: { when: 'before', test: (b, _x, y) => b['i32.eqz'](y) },
-    overflow: { when: 'before', test: (b, x, y) => b['i32.and'](b['i32.eq'](x, b['i32.const'](INT32_MIN)), b['i32.eq'](y, b['i32.const'](-1))) },
-    minus_zero: { when: 'before', test: (b, x, y) => b['i32.and'](b['i32.eqz'](x), b['i32.lt_s'](y, b['i32.const'](0))) },
-    remainder: { when: 'after', test: (b, x, y, r) => b['i32.ne'](b['i32.mul'](r, y), x) },
-  },
-  checked_int32_mod: {
-    zero: { when: 'before', test: (b, _x, y) => b['i32.eqz'](y) },
-    minus_zero: { when: 'after', test: (b, x, _y, r) => b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](x, b['i32.const'](0))) },
-  },
-  checked_int32_neg: {
-    minus_zero: { when: 'before', test: (b, x) => b['i32.eqz'](x) },
-    overflow: { when: 'before', test: (b, x) => b['i32.eq'](x, b['i32.const'](INT32_MIN)) },
-  },
-  checked_int32_shr_logical: {
-    unsigned: { when: 'after', test: (b, _x, _y, r) => b['i32.lt_s'](r, b['i32.const'](0)) },
-  },
-};
 
 export interface Lowered {
   /** the mid module: function i is `names[i]` */
@@ -244,33 +190,7 @@ function heapData(pool: Map<string, number>): { at: number; bytes: Uint8Array }[
 }
 
 // ---------------------------------------------------------------- tjs functions into a runtime module
-/** the builtin of each generic op (runtime/generic.rtq) */
-export const BINARY_BUILTIN: Record<string, string> = {
-  add: 'GenericAdd',
-  sub: 'GenericSubtract',
-  mul: 'GenericMultiply',
-  div: 'GenericDivide',
-  mod: 'GenericModulus',
-  bitor: 'GenericBitwiseOr',
-  bitxor: 'GenericBitwiseXor',
-  bitand: 'GenericBitwiseAnd',
-  shl: 'GenericShiftLeft',
-  sar: 'GenericShiftRight',
-  shr: 'GenericShiftRightLogical',
-  exp: 'GenericExponentiate',
-};
-export const UNARY_BUILTIN: Record<string, string> = { inc: 'GenericIncrement', dec: 'GenericDecrement', neg: 'GenericNegate', bitnot: 'GenericBitwiseNot', to_numeric: 'ToNumber', to_number: 'ToNumber' };
-export const COMPARE_BUILTIN: Record<string, string> = {
-  lt: 'GenericLessThan',
-  le: 'GenericLessThanOrEqual',
-  gt: 'GenericGreaterThan',
-  ge: 'GenericGreaterThanOrEqual',
-  eq: 'GenericEqual',
-  strict_eq: 'GenericStrictEqual',
-};
-/** TypeofKind's codes (generic.rtq) each typeof literal is true for; the literals of kinds that do not exist yet match no
- * code the builtin gives */
-export const TYPEOF_CODES: Record<string, number[]> = { number: [0], undefined: [1], boolean: [2], object: [3, 4], function: [5], string: [6], symbol: [7], bigint: [8] };
+
 /** TypeofKind's codes of receivers: objects and functions */
 const RECEIVER_CODES = [4, 5];
 
@@ -349,15 +269,8 @@ function lowerBody(rt: Rt, f: AnyFn, params: V[], name: (fn: string) => string, 
       b.origin(v);
       if (v.loc) b.loc(v.loc.where, v.loc.text);
       let r: V | undefined;
-      if (k in ARITH) {
-        // a checked op: its operands, without the frame state
-        const [x, y] = (v.args as V[]).slice(0, ARITH[k].arity).map(of);
-        const tests = CHECK_TESTS[k];
-        const checks = checksOf(v);
-        for (const c of checks) if (tests[c]!.when === 'before') bailIf(tests[c]!.test(b, x, y, x));
-        r = k === 'checked_int32_neg' ? b['i32.sub'](b['i32.const'](0), x) : b[MID[ARITH[k].plain]](x, y);
-        for (const c of checks) if (tests[c]!.when === 'after') bailIf(tests[c]!.test(b, x, y, r!));
-      } else if (k === 'int32_constant') r = b['i32.const'](v.attrs.value);
+      if (k in ARITH) r = checkedArithmetic(b, v, of, bailIf);
+      else if (k === 'int32_constant') r = b['i32.const'](v.attrs.value);
       else if (k === 'int32_neg') r = b['i32.sub'](b['i32.const'](0), of(v.args[0]));
       else if (k in MID) r = b[MID[k]](of(v.args[0]), of(v.args[1]));
       else if (k === 'bit_not') r = b['i32.eqz'](of(v.args[0]));

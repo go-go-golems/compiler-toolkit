@@ -6,7 +6,6 @@
 import { ATTR } from './image.ts';
 import type { BuiltinObject } from './builtins.ts';
 // runtime/math.rtq's tables, scratch arrays and random state, as image objects
-import './mathtables.ts';
 
 /** [name, length] of each function, in node 22.23.5's order (Object.getOwnPropertyNames(Math)); the builtin is
  * `Math<Name>` */

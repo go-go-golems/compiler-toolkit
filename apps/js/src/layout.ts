@@ -122,7 +122,7 @@ export class Layout {
         }
       }
     // a literal's computed property: the training run's literal holds a placeholder there until its definition (the
-    // path's key with attributes 8), and the runtime's literal defines it `undefined` first (whole.ts `literal`), so the
+    // path's key with attributes 8), and the runtime's literal defines it `undefined` first (whole/build.ts `literal`), so the
     // field's first value is not a number and the runtime makes it Tagged whatever the definitions store
     for (const m of Object.values(this.maps))
       if (/^literal:/.test(m.made ?? ''))

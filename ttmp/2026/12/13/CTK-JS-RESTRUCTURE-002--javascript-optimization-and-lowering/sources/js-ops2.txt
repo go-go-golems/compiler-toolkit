@@ -1,0 +1,22 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 08be18caf45e3d5a (HEAD 694604c + changes): 4 demands, 4 items before listing
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    js/flow                             x64
+  required    js/link                             x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 4 items, expected about 4 min (configured times: no run of these suites measured yet)
+[1:00] r1: 3 of 4 items have an outcome; about 3 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 3 of 4 items have an outcome; about 2 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 3 of 4 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+[4:00] r1: 3 of 4 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test main (r1) on tree 08be18caf45e3d5a after 4:15: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/js,typecheck/apps/workbench,js/link,js/flow: part of test's plan
+  (judged by the expectations it was submitted with, config e3de823ac97c; this checkout is tree 52da0372d5fb25f7)
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  js/flow @x64                         laptop    checks-off 24, checks-on 24
+pass  js/link @x64                         laptop    checks-off 21, checks-on 21
+exit=0

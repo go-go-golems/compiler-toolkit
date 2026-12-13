@@ -83,9 +83,9 @@ export function renderJsMarkdown(r: Results): string {
     const rec = (c: Cell) => c.detail!['compile'] as CompileRecord;
     const stages = ORDER.filter(k => compiles.some(c => rec(c).ms[k] !== undefined));
     L.push('## JS: compile time (ms per stage) and size of each compiled build (taken when it was built; reported, not gated)', '');
-    L.push(markdownTable(['workload', 'build', ...stages, 'total', 'bytes'], compiles.map(c => {
+    L.push(markdownTable(['workload', 'build', ...stages, 'total', 'bytes', 'process peak KiB'], compiles.map(c => {
       const m = rec(c).ms;
-      return [c.workload, c.build, ...stages.map(k => (m[k] === undefined ? '' : String(Math.round(m[k]!)))), String(Math.round(Object.values(m).reduce((a, b) => a + b, 0))), String(rec(c).bytes)];
+      return [c.workload, c.build, ...stages.map(k => (m[k] === undefined ? '' : String(Math.round(m[k]!)))), String(Math.round(Object.values(m).reduce((a, b) => a + b, 0))), String(rec(c).bytes), String(rec(c).buildPeakKiB)];
     })), '');
   }
   // the collections each run of a program made, next to its run time (the Wasm build reports them: the module's gc_count)

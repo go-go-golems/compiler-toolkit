@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-js",
   "version": "0.1.0",
   "private": true,
-  "description": "A JavaScript engine on the compiler toolkit, in the shape of V8. Milestone 1: an importer for the bytecode node prints, an SSA IR of it whose ops have evals (the interpreter), and the integer subset lowered to mid",
+  "description": "JavaScript source and V8 bytecode to Ign, host execution, speculative TJS and streaming or whole-program native compilation",
   "license": "MIT",
   "type": "module",
   "imports": {

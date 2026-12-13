@@ -34,20 +34,16 @@ export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionProtot
   'BigIntPrototype', 'BigIntWrapperMap',
   'SymbolPrototype', 'SymbolWrapperMap', 'SymbolRegistry', 'ArrayPrototypeValuesFunction', 'ArrayIteratorPrototype', 'ArrayIteratorNextFunction', 'FunctionPrototypeHasInstanceFunction',
   'RegExpStringIteratorMap', 'JSMapMap', 'JSSetMap', 'JSWeakMapMap', 'JSWeakSetMap', 'MapIteratorMap', 'SetIteratorMap', 'RegExpConstructorFunction',
-  // the tables of the number conversions (numtables.ts, runtime/conversions.rtq)
-  'RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch',
-  // the buffer of runtime/builtins.rtq's WriteRaw (an iovec and 244 bytes): the abort path writes without allocating
-  'AbortScratch',
   // the strings of one code unit below 256 (CTK-JS-007: runtime/strings.rtq StringFromCharCode)
   'SingleCharacterStrings'] as const;
-/** runtime/math.rtq's image objects: mathtables.ts registers them (not in IMAGE_OBJECTS, for which builtins.ts
- * registers a provider of its own) */
+export const NUMBER_IMAGE_OBJECTS = ['RyuPow5InvSplit', 'RyuPow5Split', 'EiselLemirePow10', 'DecimalLeftCheats', 'DecimalScratch', 'AbortScratch'] as const;
 export const MATH_IMAGE_OBJECTS = ['TwoOverPi', 'NPio2HighWords', 'PiOver2Chunks', 'MathScratch', 'MathRandomState'] as const;
 
 export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // the collector's (CTK-JS-005, gc.ts)
   ...GC_EXTERNS,
   ...Object.fromEntries(IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
+  ...Object.fromEntries(NUMBER_IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   ...Object.fromEntries(MATH_IMAGE_OBJECTS.map(n => [n, (rt: Rt) => rt.imageObject(n)])),
   // the well-known symbols (image.ts makes them)
   ...Object.fromEntries(WELL_KNOWN_SYMBOLS.map(wellKnownSymbolName).map(n => [n, (rt: Rt) => rt.imageObject(n)])),

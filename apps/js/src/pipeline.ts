@@ -1,4 +1,5 @@
 // Whole-program compilation without capture, process execution or native host tools.
-export { callName, directName, compileWhole } from './whole.ts';
-export type { WholeProgram } from './whole.ts';
-export { recordProfile } from './profile.ts';
+export { callName, directName } from './whole/abi.ts';
+export { compileWhole } from './whole/link.ts';
+export type { WholeProgram } from './whole/program.ts';
+export { recordProfile } from './profile-recorder.ts';

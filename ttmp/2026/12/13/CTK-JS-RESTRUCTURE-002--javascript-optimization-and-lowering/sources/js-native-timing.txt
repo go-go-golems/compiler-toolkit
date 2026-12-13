@@ -1,0 +1,40 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+timing js-restructure2-native: 2 items: js/acorn-parse, js/react-ssr
+timing timing/js-restructure2-native for compiler-toolkit on tree 18a88f38a3c96503 (HEAD 694604c + changes): 2 demands, 3 items before listing
+  required    bench/timed:build                   x64
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5515 files of tree 18a88f38a3c96503 in 11.2 s
+submitted r5015: timing timing/js-restructure2-native: 3 items, expected about 10 min (measured times)
+[1:00] r5015: 0 of 3 items have an outcome; about 25 min more (measured times)
+[2:05] r5015: 0 of 3 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[3:00] r5015: 0 of 3 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[4:00] r5015: 0 of 3 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[5:00] r5015: 0 of 3 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[6:04] r5015: 0 of 3 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[7:00] r5015: 0 of 3 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[8:00] r5015: 0 of 3 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[9:00] r5015: 0 of 3 items have an outcome; about 20 min more (measured times; some of its jobs have run past their estimates)
+[10:01] r5015: 1 of 3 items have an outcome; about 15 min more (measured times)
+[11:01] r5015: 1 of 3 items have an outcome; about 15 min more (measured times)
+[12:01] r5015: 1 of 3 items have an outcome; about 15 min more (measured times)
+[13:03] r5015: 1 of 3 items have an outcome; about 15 min more (measured times)
+[14:00] r5015: 1 of 3 items have an outcome; about 15 min more (measured times)
+[15:04] r5015: 1 of 3 items have an outcome; about 10 min more (measured times)
+[16:04] r5015: 1 of 3 items have an outcome; about 10 min more (measured times)
+[17:05] r5015: 1 of 3 items have an outcome; about 10 min more (measured times)
+[18:02] r5015: 1 of 3 items have an outcome; about 9 min more (measured times)
+[19:03] r5015: 1 of 3 items have an outcome; about 8 min more (measured times)
+[20:03] r5015: 1 of 3 items have an outcome; about 7 min more (measured times)
+[21:06] r5015: 1 of 3 items have an outcome; about 6 min more (measured times)
+[22:03] r5015: 1 of 3 items have an outcome; about 5 min more (measured times)
+PASS  timing timing/js-restructure2-native (r5015) on tree 18a88f38a3c96503 after 22:28: 3 items, 3 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config e3de823ac97c; this checkout is tree e3d0d35d6ad309a0)
+pass  bench/timed:build @x64               uu        1 of 1 items
+pass  bench/timed @x64                     uu        2 of 2 items
+timed job j5017: at its start 11 cores of other work (j5000 test262/js; j5003 test/apps/js; j5019 stress/js-gc; j5028 ladder/js), load 22.87 22.87 21.94
+timed job j5017: at its end 11 cores of other work (j5000 test262/js; j5003 test/apps/js; j5019 stress/js-gc; j5028 ladder/js), load 23.30 23.01 22.00
+timed job j5018: at its start 11 cores of other work (j5000 test262/js; j5003 test/apps/js; j5019 stress/js-gc; j5028 ladder/js), load 23.30 23.01 22.00
+timed job j5018: at its end 7 cores of other work (j5000 test262/js; j5019 stress/js-gc; j5028 ladder/js), load 22.59 22.87 21.97
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/sources/js-restructure2-native.json, js-restructure2-native.md, js-restructure2-native.csv, js-restructure2-native.state.txt
+exit=0

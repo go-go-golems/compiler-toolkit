@@ -296,3 +296,36 @@ test('an anonymous class gets its binding name and strict methods even in a slop
   assert.throws(() => x.write(Object.freeze({})), TypeError);
   assert.throws(() => x.missing(), ReferenceError);
 });
+
+test('a pending return crosses finally and iterator close in order, even when cleanup throws', async () => {
+  for (const async of [false, true]) {
+    const source = `
+      return ${async ? 'async' : ''} function first(xs, cleanup) {
+        for ${async ? 'await' : ''} (const x of xs) {
+          try { return x }
+          finally { ${async ? 'await' : ''} cleanup() }
+        }
+      }
+    `;
+    const first = runtime(source).main() as Function;
+    for (const fail of [false, true]) {
+      const invoke = async (fn: Function) => {
+        const events: string[] = [];
+        const xs = {
+          [Symbol.iterator]() { return this; },
+          next() { events.push('next'); return { value: 42, done: false }; },
+          return() { events.push('close'); return { done: true }; },
+        };
+        const cleanup = () => {
+          events.push('finally');
+          if (fail) throw 'cleanup failed';
+        };
+        try { return { value: await fn(xs, cleanup), events }; }
+        catch (error) { return { error, events }; }
+      };
+      const expected = await invoke(Function(source)());
+      assert.deepEqual(expected.events, ['next', 'finally', 'close']);
+      assert.deepEqual(await invoke(first), expected);
+    }
+  }
+});

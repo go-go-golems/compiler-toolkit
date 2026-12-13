@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 359234217623bf42 (HEAD 5a1ba7a + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree 359234217623bf42 after 0:02: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/js,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 526f31b5e94e; this checkout is tree 190a72d8b31d3465)
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+exit=0

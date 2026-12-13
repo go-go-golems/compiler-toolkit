@@ -4,7 +4,7 @@
 // `String(x)`) compares the callee with the built-in's JSFunction, an image constant. Equal, it calls the built-in's
 // work with its arguments as values (`…Direct`, runtime: no argument area, no CallFunction), or for Math.sqrt computes
 // f64.sqrt of the unboxed argument; otherwise it is the call. The compare is the guard: no profile is needed, and a
-// profile that saw other targets only leaves the call as it is. CTK-JS-007's `charCodeAt` (inline, ics.ts) is the
+// profile that saw other targets only leaves the call as it is. CTK-JS-007's `charCodeAt` (inline, ic/strings.ts) is the
 // first of these and stays its own op.
 
 /** a built-in compiled code may call directly */

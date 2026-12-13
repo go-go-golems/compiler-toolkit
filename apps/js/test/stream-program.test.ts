@@ -11,7 +11,10 @@ import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import { compileTree, parseProgram } from '../src/front/generate.ts';
 import { outlineInitializers } from '../src/front/outline.ts';
 import { translate } from '../src/translate.ts';
-import { speculateWhole, streamProgram } from '../src/whole.ts';
+import { Image } from '../src/image.ts';
+import { runtimeImage } from '../src/runtime-image.ts';
+import { speculateWhole } from '../src/whole/plan.ts';
+import { streamProgram } from '../src/whole/stream.ts';
 
 test('streaming x64 resolves forward calls, exception handlers and late image data', { skip: process.arch !== 'x64' }, () => {
   const src = `
@@ -75,3 +78,25 @@ function compare(src: string, stress: boolean) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('image providers resolve lazily within one image and keep writable storage private', () => {
+  let calls = 0;
+  const providers = new Map([['scratch', (image: Image) => {
+    calls++;
+    return image.byteArray(new Uint8Array([calls]));
+  }]]);
+  const left = new Image(providers);
+  const right = new Image(providers);
+  assert.equal(calls, 0);
+  const first = left.object('scratch');
+  assert.equal(left.object('scratch'), first);
+  assert.equal(calls, 1);
+  right.object('scratch');
+  assert.equal(calls, 2);
+  const runtime = runtimeImage();
+  for (const name of ['DecimalScratch', 'MathRandomState', 'AbortScratch']) {
+    assert.equal(runtime.object(name), runtime.object(name));
+    assert.ok(runtime.has(name));
+  }
+  assert.equal(right.has('DecimalScratch'), false);
+});

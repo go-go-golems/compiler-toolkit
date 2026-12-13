@@ -1,5 +1,5 @@
 // numbers.ts — static number types of a whole program (CTK-JS-013 design-doc/01 §3.2, §3.4): what every ign value is known
-// to be without a profile, so that whole.ts can keep it unboxed. No guess is made: a type here is a fact of JavaScript
+// to be without a profile, so that whole/build.ts can keep it unboxed. No guess is made: a type here is a fact of JavaScript
 // (`a - b` is a Number whatever a and b are) or of the closed world of a whole program (a function called only by
 // direct calls has the parameters its call sites pass).
 //
@@ -70,7 +70,7 @@ export interface NumberTypes {
   /** the result type of each function with a direct entry */
   results: Map<string, NumType>;
   /** the values a profile narrowed (CTK-JS-014, narrow.ts): the type each has without the narrowing. Each is guarded
-   * where it is defined (whole.ts) */
+   * where it is defined (whole/build.ts) */
   narrowed: Map<V, NumType>;
   /** the calls a profile saw go to functions of the program (CTK-JS-017 D3, narrow.ts): their names, the most frequent
    * first. Each compares its callee with each function's closures and calls the one it is directly, else calls it
@@ -189,7 +189,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
   }
   // a profile's target that is closed cannot be what a call through an unknown callee calls (a stale profile: its
   // closure now reaches only its own direct calls): no direct call to it, and the call's result is not its result.
-  // whole.ts dispatches exactly the calls left here, to exactly these targets, and the rule below types exactly those
+  // whole/build.ts dispatches exactly the calls left here, to exactly these targets, and the rule below types exactly those
   for (const [c, targets] of guardedCallees) {
     const open = targets.filter(t => !closed.has(t));
     if (open.length) guardedCallees.set(c, open);
@@ -271,7 +271,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
     if (k === 'call') {
       const known = callees.get(v);
       if (known) return direct.has(known) ? results.get(known)! : 'any';
-      // the targets' results joined (the generic fallback's value is guarded to it: whole.ts)
+      // the targets' results joined (the generic fallback's value is guarded to it: whole/build.ts)
       const targets = guardedCallees.get(v);
       return targets ? targets.reduce<NumType>((t, x) => join(t, direct.has(x) ? results.get(x)! : 'any'), 'none') : 'any';
     }

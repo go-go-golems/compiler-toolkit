@@ -82,3 +82,13 @@ test('a plain function joins register values and its caller catches a failed loa
     }
   `), '42 6\ncaught\n');
 });
+
+test('identical nested bodies receive stable keys in source order independently of function ids', () => {
+  const { program, refused } = compileSource('function a(){return function same(){return 7}} function b(){return function same(){return 7}}');
+  assert.deepEqual(refused, []);
+  const twins = [...program.functions.values()].filter(f => f.name === 'same');
+  assert.equal(twins.length, 2);
+  assert.notEqual(twins[0].id, twins[1].id);
+  assert.match(twins[0].key, /\.1$/);
+  assert.equal(twins[1].key, twins[0].key.slice(0, -1) + '2');
+});

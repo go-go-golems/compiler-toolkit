@@ -336,7 +336,7 @@ test('recording runs none of a Proxy\'s traps: a proxy receiver, holder or keyed
 });
 
 test("a large array's map path is kept while its length stays, and recomputed at the powers of two (CTK-JS-016)", async () => {
-  const { ProfileRecorder } = await import('../src/profile.ts');
+  const { ProfileRecorder } = await import('../src/profile-recorder.ts');
   const r = new ProfileRecorder({ fns: [] } as never);
   const a = Array.from({ length: 1000 }, (_, i) => i);
   assert.equal(r.mapPath(a).elements, 'PACKED_ELEMENTS');

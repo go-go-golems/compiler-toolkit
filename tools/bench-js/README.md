@@ -55,7 +55,7 @@ N` of them at once (default 1; the gate's suites pass their grant). Within a pro
 builds read: the functions, optimized once in place, and the shell.
 
 Each compiled build's compile is recorded when it is built (`<build file>.compile.json`): `compileWhole`, then
-`optimizeMid` and the backend's stages (legalize … select, allocate, emit) and `cc`, and the binary's bytes; `run`
+`optimizeMid` and the backend's stages (legalize … select, allocate, emit) and `cc`, the binary's bytes and the build process peak RSS in KiB. The peak includes earlier builds of the same workload in that process. Select one compiler build to measure it in isolation. `run`
 puts it in the cell's `detail.compile` and a table of the report. `bench.ts compile-time` measures the native compile in
 detail (compile-time.ts): per stage, and per toolkit pass, allocation and emission on every function against the
 function's size, with each pass's slope of log(ms) on log(values) (1 linear, 2 quadratic); `--synthetic K,…` is one

@@ -1,7 +1,7 @@
 // Resolved relative to src by bundle.mjs. The only host input is the script.
 import { compileTree, parseProgram } from './front/generate.ts';
 import { outlineInitializers } from './front/outline.ts';
-import { streamProgram } from './whole.ts';
+import { streamProgram } from './whole/stream.ts';
 import { streamX64 } from '@go-go-golems/ctk-backend';
 
 try {

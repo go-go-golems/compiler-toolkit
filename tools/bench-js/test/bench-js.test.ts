@@ -92,7 +92,7 @@ test('reports: run times less the startup, the interpreter scaled, ratios, the C
 });
 
 test('reports: a geometric mean for the kernels and one for the programs, never one over both; the compile table (CTK-JS-016)', () => {
-  const compiled = (c: Cell, ms: Record<string, number>, bytes: number): Cell => ({ ...c, detail: { ...c.detail, compile: { ms, bytes } } });
+  const compiled = (c: Cell, ms: Record<string, number>, bytes: number): Cell => ({ ...c, detail: { ...c.detail, compile: { ms, bytes, buildPeakKiB: 54321 } } });
   const r = results('js', [
     cell('js/fib', 'node', 1000, [110e6], [110e6]),
     cell('js/fib', 'ours', 1000, [210e6]),
@@ -106,7 +106,7 @@ test('reports: a geometric mean for the kernels and one for the programs, never 
   const md = renderJsMarkdown(r);
   // kernels: 2 and 8, geometric mean 4; programs: 4 alone
   assert.match(md, /relative to node \(lower[^]*\| js\/fib \| 2\.00 \|\n\| js\/gcd \| 8\.00 \|\n\| \*\*geometric mean \(kernels\)\*\* \| \*\*4\.000\*\* \|\n\| js\/richards \| 4\.00 \|\n\| \*\*geometric mean \(programs\)\*\* \| \*\*4\.000\*\* \|/);
-  assert.match(md, /## JS: compile time[^]*\| workload \| build \| compileWhole \| optimizeMid \| legalize \| select \| allocate \| emit \| cc \| total \| bytes \|[^]*\| js\/richards \| ours \| 3000 \| 1200 \| 400 \| 300 \| 900 \| 200 \| 150 \| 6150 \| 123456 \|/);
+  assert.match(md, /## JS: compile time[^]*\| workload \| build \| compileWhole \| optimizeMid \| legalize \| select \| allocate \| emit \| cc \| total \| bytes \|[^]*\| js\/richards \| ours \| 3000 \| 1200 \| 400 \| 300 \| 900 \| 200 \| 150 \| 6150 \| 123456 \| 54321 \|/);
   assert.equal(renderJsCsv(r).split('\n').find(l => l.includes('js/richards,'))!.split(',')[3], 'program');
 });
 

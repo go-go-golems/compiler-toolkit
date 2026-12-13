@@ -6,9 +6,8 @@
 // `(closure, receiver, newTarget, argc, argv) → tagged` (runtime/builtins.rtq), in the function table; its shared
 // function info gives `name` and `length`. Built-ins behave as strict functions (their map is the strict function map).
 
-import { ACCESSOR, ATTR, Image, functionNameOfKey, registerImageObject } from './image.ts';
+import { ACCESSOR, ATTR, Image, functionNameOfKey } from './image.ts';
 import type { Property } from './image.ts';
-import { IMAGE_OBJECTS } from './rtq/externs.ts';
 import { ELEMENTS_KIND, MAP_BITS, root } from './rtq/heap.ts';
 import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './rtq/symbols.ts';
 import { MATH_OBJECT } from './math.ts';
@@ -575,7 +574,7 @@ export function builtinFunctionNames(): string[] {
 }
 
 /** each built-in function a property holds (a method, a getter, a constructor): the property's key, the builtin, and
- * whether the property is enumerable (whole.ts's pruning: a program reaches such a function only by its key, or by
+ * whether the property is enumerable (whole/link.ts's pruning: a program reaches such a function only by its key, or by
  * enumerating) */
 export function builtinsByKey(): { key: string; builtin: string; enumerable: boolean }[] {
   const constructors = new Map(BUILTIN_OBJECTS.filter(o => o.fn).map(o => [o.name, o.fn!.builtin]));
@@ -753,9 +752,3 @@ function installObjectModelMaps(image: Image): void {
   );
 }
 const smiValue = (n: number): number => n * 2 ** 32;
-
-for (const name of IMAGE_OBJECTS)
-  registerImageObject(name, image => {
-    installBuiltins(image);
-    return image.object(name);
-  });

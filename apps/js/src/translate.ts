@@ -29,7 +29,7 @@ import { Ign, RUNTIME_FUNCTIONS, THROWING, regexpFlags } from './ir.ts';
 import type { IgnIR } from './ir.ts';
 import { ImportError } from './program.ts';
 import type { BytecodeFunction, Constant, Program } from './program.ts';
-import type { RawHandler as RawHandlerRow } from './listing.ts';
+import type { RawHandler as RawHandlerRow } from './program.ts';
 import { jumpDestination, switchTable } from './verify.ts';
 import { booleanBranchProblems } from './verify-ign.ts';
 

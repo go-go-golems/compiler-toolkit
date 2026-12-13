@@ -9,7 +9,7 @@ import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { compileToSo } from '@go-go-golems/ctk-wasm/native';
 import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 import type { StageOp } from './stages.ts';
-import type { WholeProgram } from './whole.ts';
+import type { WholeProgram } from './whole/program.ts';
 
 interface Cost {
   calls: number;

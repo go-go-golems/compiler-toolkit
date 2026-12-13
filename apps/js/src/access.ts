@@ -1,5 +1,5 @@
 // access.ts — R1 (CTK-JS-018 design-doc/01 §4): the named accesses of the speculative region that the translation gave a
-// plan (whole.ts planOf: per profiled receiver map, how the key is accessed) split into a map check and accesses at
+// plan (whole/access-plan.ts planOf: per profiled receiver map, how the key is accessed) split into a map check and accesses at
 // constant places, after virtual.ts (which wants accesses by key) and before maps.ts (which removes what repeats).
 //
 //   one way         every map accessed the same way (an own field at one place and representation, a key found nowhere):
@@ -19,7 +19,8 @@ import { COLD } from '@go-go-golems/ctk-mid';
 import { simplify } from './inline.ts';
 import { ARG_REP } from './tjs.ts';
 import type { TjsIR } from './tjs.ts';
-import type { ClaimEntry, PathAccess } from './whole.ts';
+import type { ClaimEntry } from './whole/cells.ts';
+import type { PathAccess } from './whole/access-plan.ts';
 
 type V = AnyValue;
 type Block = TkBlock<any>;
@@ -50,7 +51,7 @@ export function splitAccesses(tjs: ModuleOf<TjsIR>): SplitStats {
       const cs = (claims[path] ??= []);
       if (!cs.some(x => x.key === e.key && x.kind === e.kind)) cs.push(e);
     };
-    // R3's method dispatches (whole.ts): each map's cell holds the method, a prototype's constant
+    // R3's method dispatches (whole/build.ts): each map's cell holds the method, a prototype's constant
     for (const c of f.values('cell_constant') as V[]) claim(c.attrs.path as string, { key: c.attrs.key as string, kind: 'const', fn: c.attrs.function as string });
     const sites = (f.values() as V[]).filter(v => (v.kind === 'named_load' || v.kind === 'named_store') && v.attrs.plan);
     for (const v of sites) split(f, v, claim, stats);

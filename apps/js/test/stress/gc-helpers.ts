@@ -18,7 +18,7 @@ import { Console } from 'node:console';
 import { Writable } from 'node:stream';
 import { HostRuntime, NO_NATIVE, compileProgram, importProgram, translate } from '../../src/index.ts';
 import type { EngineName } from '../../src/index.ts';
-import { compileWhole } from '../../src/whole.ts';
+import { compileWhole } from '../../src/whole/link.ts';
 import { runWhole } from '../../src/engines.ts';
 import type { WholeEngine } from '../../src/engines.ts';
 import { fixture } from '../corpus.ts';

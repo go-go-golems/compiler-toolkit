@@ -1,0 +1,33 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-elixir/native for compiler-toolkit on tree a93989a5a73a8e5e (HEAD a3d6638 + changes): 5 demands, 5 items before listing
+  required    test/packages/run                   x64
+  required    test/apps/elixir                    x64
+  required    typecheck/packages/run              x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/js                   x64
+  --suites leaves out test/apps/js, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/packages/run)
+submitted r1: test ctk-elixir/native: 19 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.3 s
+FAIL  test ctk-elixir/native (r1) on tree a93989a5a73a8e5e after 0:19: 19 items, 19 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config 7bf710700a58; this checkout is tree 7d61a7ed9603a7d8)
+pass  test/packages/run @x64               laptop    checks-off 5, checks-on 5
+FAIL  test/apps/elixir @x64                laptop    checks-off 21 (1 failed), checks-on 21 (1 failed)
+      test/apps/elixir/checks-off on laptop: 1 failed (21 passed): checks-off/test/mid.test.ts: fail: wasm matches BEAM with collection at every allocation: encode: unknown instruction 'tail.call'
+      test/apps/elixir/checks-on on laptop: 1 failed (21 passed): checks-on/test/mid.test.ts: fail: wasm matches BEAM with collection at every allocation: encode: unknown instruction 'tail.call'
+pass  typecheck/packages/run @x64          laptop    ok 1
+FAIL  typecheck/apps/elixir @x64           laptop    ok 0 (1 failed)
+      typecheck/apps/elixir on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/d23b16-j5/log
+      typecheck/apps/elixir/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  typecheck/apps/js @x64               laptop    ok 1
+ledger: 19 required items: 16 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
+  fail     test/apps/elixir @x64  checks-off/test/mid.test.ts  [j3]
+  fail     test/apps/elixir @x64  checks-on/test/mid.test.ts  [j3]
+  fail     typecheck/apps/elixir @x64  typecheck/apps/elixir  [j5]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/elixir@x64
+  log: npm run gate -- log r1 typecheck/apps/elixir@x64
+exit=1

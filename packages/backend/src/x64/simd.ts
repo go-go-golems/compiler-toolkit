@@ -60,7 +60,6 @@ const bytesOf = (n: number, w: number, x: bigint): number[] => {
 };
 /** a 16-byte constant whose lanes of w bytes are all x */
 export const splatBytes = (w: number, x: number | bigint): number[] => bytesOf(16, w, BigInt(x));
-const f32Bits = (x: number): number => new Uint32Array(new Float32Array([x]).buffer)[0];
 const f64Bits = (x: number): bigint => new BigUint64Array(new Float64Array([x]).buffer)[0];
 const constants = () => ({
   ones8: splatBytes(1, 1),

@@ -69,6 +69,10 @@ export function instrOf(v: AnyValue): Instr {
     case 'global.get':
     case 'global.set':
       return { op: k, x: a.global };
+    case 'tail.call':
+      return { op: 'return_call', x: a.func };
+    case 'tail.call_indirect':
+      return { op: 'return_call_indirect', x: a.sig, y: a.table };
     case 'call':
       return { op: k, x: a.func };
     case 'call_indirect':

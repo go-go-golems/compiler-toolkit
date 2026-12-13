@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { buildWasiHost, compileNative } from '@go-go-golems/ctk-run/native';
 import { prepareWhole, capture, compileWhole, importProgram, readProfile, translate } from '@go-go-golems/ctk-js';
-import { NATIVE_DIR } from '../src/native.ts';
+import { NATIVE_DIR } from '@go-go-golems/ctk-run/instance';
 const [file, prof, out] = process.argv.slice(2);
 console.log('capturing', file);
 const cap = capture(file!, { timeout: 600_000 });

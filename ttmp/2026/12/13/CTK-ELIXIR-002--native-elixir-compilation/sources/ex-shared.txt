@@ -1,0 +1,36 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-elixir/native for compiler-toolkit on tree 0cd0a66d17bea694 (HEAD 2b90b32 + changes): 11 demands, 11 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/mid                   x64
+  required    test/packages/backend               x64
+  required    test/apps/elixir                    x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/tools/gate                x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (test/packages/run, test/apps/elixir)
+submitted r1: test ctk-elixir/native: 91 items, expected about 2 min (configured times: no run of these suites measured yet)
+  listed 5 of 5 suites' items on laptop in 0.4 s
+[1:00] r1: 44 of 91 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 62 of 91 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-elixir/native (r1) on tree 0cd0a66d17bea694 after 2:15: 91 items, 91 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run,typecheck/packages/backend,test/packages/backend,test/tools/gate,typecheck/tools/gate,test/packages/mid,typecheck/packages/mid: part of test's plan
+  (judged by the expectations it was submitted with, config e42b2cdaebd8; this checkout is tree ff7d9e3d109641ac)
+pass  test/packages/run @x64               laptop    checks-off 5, checks-on 5
+pass  test/packages/mid @x64               laptop    checks-off 93, checks-on 93
+pass  test/packages/backend @x64           laptop    checks-off 29, checks-on 29
+pass  test/apps/elixir @x64                laptop    checks-off 26, checks-on 26
+pass  test/tools/gate @x64                 laptop    checks-off 279 (5 skipped)
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/packages/backend @x64      laptop    ok 1
+pass  typecheck/apps/elixir @x64           laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/tools/gate @x64            laptop    ok 1
+exit=0

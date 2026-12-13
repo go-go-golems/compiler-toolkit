@@ -181,3 +181,293 @@ Read apps/elixir/src/captures.ts and the fn branch in compiler.ts. Check the fun
 ### Technical details
 
 The closure stores the existing call callback. It does not duplicate the module lookup. The new tests raise the checks-on and checks-off minima from 14 to 16.
+
+## Step 5. Build a moving heap and exact integer runtime in Mid
+
+After the six merges I started `ctk-elixir/native` at `f5dfe78`. I picked up the two local layout and emission helpers and built the runtime in the existing Mid program builder. The first two probes executed generated IR through the toolkit runtime.
+
+### Prompt Context
+
+The ongoing implementation request is recorded in step 1. The updated priority is in step 4. I chose native Elixir as the next core task given the lower priority of the stretch projects.
+
+### What I did
+
+I checked the [earlier representation comparison](../../CTK-RTQ-001--runtime-language-separation/sources/terms.ndjson), the Mid direct builder, precise root pass, native tail regression and the Elixir observations. I implemented semispace collection, exact addition and subtraction, canonical equality, and root repair tests. The host-facing methods stage the input graph as words and expose heap and collector statistics.
+
+### Why
+
+The direct i32 fixture used 36 bytes compared with 72 for i64. The root stack uses eight bytes per slot in either case. Storing a 30-bit signed immediate and using base-2^30 limbs gives a precise bound for each digit sum. Two maximal digits plus one are 2^31 minus one. An arithmetic shift produces either carry 1, carry 0 or borrow minus one.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir` passed [17 tests per mode](../sources/ex-heap.txt) and typechecking, then [18 per mode](../sources/ex-integers.txt). Twelve operands cover signed zero and unit values, the two immediate limits, a full limb, and carry or borrow over three limbs. Their Cartesian product under both operations produced 288 BigInt comparisons. The first heap test observed three copies after three allocations, a shared tail, poisoned old space and a released root frame.
+
+### What didn't work
+
+There was no failing gate in these two probes. They establish behavior in the Mid evaluator. Neither probe has yet exercised the native selector or the WebAssembly emitter.
+
+### What I learned
+
+One live tail can occur in a root slot and in several fields of an already copied object. Replacing a source header with its odd destination pointer preserves identity without a side map.
+
+### What was tricky to build
+
+The collector must treat an integer digit or a closure code index as a scalar even when its low bits resemble a reference. A new allocation can move either operand of a large arithmetic operation. Keep the tagged operands live and calculate field addresses after allocating the result.
+
+### What warrants a second pair of eyes
+
+Review the entire sign and normalization path in integers.ts. The magnitude comparison puts the larger operand first. Its sign selects the result sign, even when subtraction has logically inverted the second sign. Trimming to one limb permits the asymmetric negative immediate endpoint.
+
+### What should be done in the future
+
+Lower Ex through the runtime and compare the full observation corpus. Measure actual live data and allocation behavior before interpreting the default one-page space as application capacity.
+
+### Code review instructions
+
+Inspect layout.ts and the queue in heap.ts first. Then compare test/heap.test.ts with the store and reload insertion in packages/mid/src/opt/gcroots.ts. Examine the forced movement mode before the ordinary exhaustion path.
+
+### Technical details
+
+One page is reserved for root slots. Two equally sized spaces follow it. Aligned, nonempty spaces fit up to 2^28 words including a header, whose top 28 bits store the payload length. Tags 00, 01, 10 and 11 denote a signed immediate, a reference, an atom and a special result respectively. Empty list is the zero payload in the final group. Failure categories have nonzero payloads.
+
+`git diff --cached --check` reported `apps/elixir/src/mid/layout.ts:40: new blank line at EOF.` I removed that extra line before committing.
+
+## Step 6. Track collector reachability through tail transfers
+
+The first heap and arithmetic work is in `5b41997`. While fitting Ex to the runtime, I found a gap in the shared root pass. The allocator is reachable through a tail call from a numeric helper or a dispatcher. An ordinary caller can still have a live root at that point.
+
+### Prompt Context
+
+This follows the native Elixir scope in step 5. The shared correction also applies to other Mid producers.
+
+### What I did
+
+Added two regression cases to packages/mid/test/gcroots-precise.test.ts. Both have an outer caller, an intermediate function and a collector. One intermediate function tail-calls directly and the other uses a table. Updated the existing reverse call graph. Removed the numeric helper names from the Elixir test so it names the actual allocator alone.
+
+### Why
+
+The earliest arithmetic test named both helpers as possible collectors. That bypassed the incomplete propagation. Teaching the shared pass about the two existing transfer operations serves numeric helpers, lifted closure dispatch and any other Mid client.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,test/packages/mid,typecheck/packages/mid` eventually passed [36 items](../sources/ex-lower.txt) with both typechecks, 93 Mid tests and 19 Elixir tests per mode. The latter includes a new direct and mutually recursive Ex lowering probe.
+
+### What didn't work
+
+Before the change `npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,test/packages/mid,typecheck/packages/mid` [failed in both modes](../sources/ex-tail-root-red.txt), observing zero stores where one was expected. After the change the [first rerun](../sources/ex-tail-root.txt) passed all unit tests but the Mid typecheck job 5baf52-j4 failed with `strace: ptrace(PTRACE_LISTEN,pid:1891492,sig:0): Input/output error`. I repeated the same gate without disabling enforcement.
+
+### What I learned
+
+A tail operation is an exit for the function that emits it. It remains an edge for the analysis of its ordinary callers.
+
+### What was tricky to build
+
+Counting the tail operation itself as a saving call would reintroduce a frame that should be released. Only the traversal over incoming callers changes.
+
+### What warrants a second pair of eyes
+
+Review the two changes to reaching and the unchanged CALLS set. Check the counters after the new precise tests have run in both modes.
+
+### What should be done in the future
+
+Include shared compiler suites at the distributed milestone. No final target qualification follows from this local probe.
+
+### Code review instructions
+
+Inspect packages/mid/src/opt/gcroots.ts alongside the regression in packages/mid/test/gcroots-precise.test.ts. The Ex lowering probe will land with the source bridge.
+
+### Technical details
+
+The root pass now follows direct tail edges and treats functions containing an indirect tail transfer as potentially collecting. The result still goes through the existing live-across analysis and repair pass.
+
+## Step 7. Share persistent execution and preserve tail transfers in Wasm
+
+The second native client exposed which execution machinery belonged to the toolkit. The Elixir prototype exercised both persistent instances through the same Mid program.
+
+### Prompt Context
+
+Continues the native implementation and consolidation request in step 1.
+
+### What I did
+
+Moved the synchronous native host from apps/js into ctk-run/instance and updated all JS clients. Exposed instantiateWeb in the existing web executor. Translated both Mid tail opcodes at the Wasm structurizer and removed unused backend locals.
+
+### Why
+
+A second language needs persistent globals and a series of named calls. The JS host already supported both.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run,typecheck/packages/backend,test/packages/backend` ran all 38 selected items on x64, including checks on and off for backend, run and Elixir. The ordinary caller observes 104 through either tail transfer in the shared regression.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run` failed in both modes with `encode: unknown instruction 'tail.call'` and TS6133 for immV, legalizeMid and f32Bits. See sources/ex-engine.txt.
+
+### What I learned
+
+The Mid operation names and wire opcodes differ. Mapping them at the existing translation boundary keeps the emitter independent of Ex.
+
+### What was tricky to build
+
+The test must observe a continuation following a call into the forwarding function. A top-level return alone would miss a lost continuation.
+
+### What warrants a second pair of eyes
+
+The synchronous host requires Linux, a C compiler and named pipes. Its interface currently transports i32 and f64.
+
+### What should be done in the future
+
+Check the native path on AArch64 through the shared scheduler.
+
+### Code review instructions
+
+Read the two arms of packages/backend/src/wasm/structure.ts then packages/run/test/tail.test.ts. Compare the instance implementation to the deleted JS file.
+
+### Technical details
+
+sources/ex-engine-fixed.txt records the passing selection. No timing claim follows from gate duration.
+
+## Step 8. Lower Ex graphs and run portable terms through three engines
+
+Shared execution landed in `715bfbc`. The Elixir frontend now reuses Ex block structure, defers calls until after declaration and exposes a common invocation interface.
+
+### Prompt Context
+
+Continue CTK-ELIXIR-002 and keep the implementation diary.
+
+### What I did
+
+Lowered Ex block arguments, tests, projections, arithmetic, local calls, lifted closures and observable errors. Added a portable term bridge and CLI selection. Declared native test tools and both host architectures.
+
+### Why
+
+Compiling the existing graph preserves decision order across execution engines. Explicit tail operations already serve mutual recursion on the selected targets.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,live/elixir` passed all 14 selected items on x64 after linking the CTK-ELIXIR-001 gate. This includes the live Elixir comparison, native CLI sum, 33 recorded outcomes on each compiled engine, and identity of a shared tail after movement.
+
+### What didn't work
+
+The earlier Wasm and typecheck failures are recorded in step 7. No failure in the CLI rerun.
+
+### What I learned
+
+The host can stage a shared DAG ahead of time when loading cannot collect. A new invocation resets its heap, so only portable data crosses this boundary.
+
+### What was tricky to build
+
+Tail calls have no result to test locally. Ordinary calls need an immediate check to prevent evaluation after an error.
+
+### What warrants a second pair of eyes
+
+Inspect the treatment of raw code indices in the closure scanner and the distinction between empty list and failures.
+
+### What should be done in the future
+
+Measure allocation elimination, memory pressure and deep tail recursion.
+
+### Code review instructions
+
+Start at apps/elixir/test/mid.test.ts then follow lower.ts, session.ts and native.ts. Run the shell example in apps/elixir/README.md through the live suite.
+
+### Technical details
+
+Each space defaults to one Wasm page. Failure payloads share tag 3 with the empty list. The first page contains root slots. See sources/ex-cli.txt.
+
+## Step 9. Use Ex use lists to remove nonescaping constructors
+
+Lowering and the CLI landed in `58d7b8d`. Specialization now operates before root insertion so liveness follows the fields that survive.
+
+### Prompt Context
+
+Continue the native ticket, measuring the optimization separately from execution correctness.
+
+### What I did
+
+Identified tuples, list cells and closures used solely by matching projections or known-arity invocation. Passed their operands directly and ran optimizeMid after root insertion. Added Allocation, a bounded-heap test, an iterative host list reader, a live-set counter and a measurement script.
+
+### Why
+
+Discarding field evaluation could suppress an arithmetic failure. Only the constructor is removed. Returning a cell or sending it over an edge keeps its allocation.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir` passed the initial optimizer probe. `npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,live/elixir` then passed all 14 items, 26 tests per mode plus typecheck and live comparison. Three allocations per iteration became zero. A 24-byte space allowed churning and trapped on retaining a third cell. Native mutual recursion reached 2²⁰ transfers.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir` on the new tests passed at runtime but job 77dd24-j3 reported `TS2304: Cannot find name 'WebAssembly'`. Checked the observable RuntimeError name without adding DOM types.
+
+### What I learned
+
+The graph already records users including edge arguments. Its use lists suffice for this conservative local optimization.
+
+### What was tricky to build
+
+Direct invocation is unsafe when the same closure also occurs among the arguments. Wrong arity must reach the ordinary dispatcher. Tail-transferring functions follow the Wasm frontend’s noinline convention.
+
+### What warrants a second pair of eyes
+
+Review source.arg(field) and closure captures in lower.ts, with special attention to any future op carrying an edge.
+
+### What should be done in the future
+
+Collect scheduled timing, generated sizes and spills, then submit the shared checkpoint.
+
+### Code review instructions
+
+Read examples/allocation.ex and test/mid.test.ts together. Inspect sources/ex-limits-live.txt.
+
+### Technical details
+
+The workload length 32767 is the largest n for which n(n+1)/2 is a positive signed 30-bit immediate. The timing script measures a warm invocation including host calls.
+
+## Step 10. Measure the native program and compare the full recorded corpus
+
+The specialization and measurement code landed in `2b90b32`. I separated a program designed to expose local allocations from Demo, which returns or shares many objects.
+
+### Prompt Context
+
+“merge optimistically, since those will all run again anyway, and we want to move on.”
+
+### What I did
+
+Ran `OUT=ttmp/2026/12/13/CTK-ELIXIR-002--native-elixir-compilation/sources tools/bench/uu.sh ctk-elixir1` with the ticket override, unlinked the override and submitted `npm run -s gate -- checkpoint --base f5dfe78 --no-supersede`. The distributed checkpoint is r5466 for both hosts, 2,373 items.
+
+### Why
+
+A focused workload shows how much work the transformation can avoid. Demo tests whether the same transformation changes behavior or matters for programs with escaping objects.
+
+### What worked
+
+Timing r5464 on uu passed both variants at all three tail depths under a 2 MiB stack. `npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,typecheck/apps/js,test/packages/run,typecheck/packages/run,typecheck/packages/backend,test/packages/backend,test/tools/gate,typecheck/tools/gate,test/packages/mid,typecheck/packages/mid` passed 91 selected local items. See sources/ex-shared.txt.
+
+### What didn't work
+
+No failure in these selections. The distributed run remained in progress at this writing. It includes JS, real-world and cross-host suites.
+
+### What I learned
+
+Of 77 boundary integer occurrences 66 fit immediate range. The stress corpus allocated 40 then 38 objects, moved 75 then 70, and reached 60 live bytes in both variants. The maximum static per-function reservation stayed at 24 bytes.
+
+### What was tricky to build
+
+Keep static root statistics, whole-module spill slots and dynamic heap counts separate. The timing workload has no live objects at collection, while the corpus intentionally preserves shared tails.
+
+### What warrants a second pair of eyes
+
+Neither the 2 MiB limit nor the peak root reservation measures exact stack consumption. 1,048,576 x64 return addresses alone would require 8 MiB with ordinary calls.
+
+### What should be done in the future
+
+Follow r5466 for regressions. Extend coverage before inferring any general throughput ratio.
+
+### Code review instructions
+
+Inspect sources/ctk-elixir1.jsonl and scripts/02-measure.mjs. The initial call checks 536854528, then two ABBA sequences record warm invocations including transport and reset.
+
+### Technical details
+
+The median of four observations each fell from 3.718313 to 2.178261 ms. The 32,767-step walk eliminated 98,301 allocations and 18 collections. Demo Wasm fell from 8,265 to 8,057 bytes with three aggregate spill slots unchanged. No BEAM timing or startup comparison.

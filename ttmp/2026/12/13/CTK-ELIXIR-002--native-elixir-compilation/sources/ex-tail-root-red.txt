@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-elixir/native for compiler-toolkit on tree 3c2a19cdeeefbf52 (HEAD 5b41997 + changes): 4 demands, 4 items before listing
+  required    test/packages/mid                   x64
+  required    test/apps/elixir                    x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/elixir               x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-elixir/native: 34 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+FAIL  test ctk-elixir/native (r1) on tree 3c2a19cdeeefbf52 after 0:25: 34 items, 34 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/elixir,typecheck/apps/elixir,test/packages/mid,typecheck/packages/mid: part of test's plan
+  (judged by the expectations it was submitted with, config 6b55bd75cb15; this checkout is tree 4f01ba44035a3939)
+FAIL  test/packages/mid @x64               laptop    checks-off 91 (2 failed), checks-on 91 (2 failed)
+      test/packages/mid/checks-off on laptop: 2 failed (91 passed): checks-off/test/gcroots-precise.test.ts: fail: a caller keeps roots when a callee tail-calls a collector directly: Expected values to be strictly equal:
+      test/packages/mid/checks-on on laptop: 2 failed (91 passed): checks-on/test/gcroots-precise.test.ts: fail: a caller keeps roots when a callee tail-calls a collector directly: Expected values to be strictly equal:
+pass  test/apps/elixir @x64                laptop    checks-off 18, checks-on 18
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/apps/elixir @x64           laptop    ok 1
+ledger: 34 required items: 32 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/packages/mid @x64  checks-off/test/gcroots-precise.test.ts  [j2]
+  fail     test/packages/mid @x64  checks-on/test/gcroots-precise.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/packages/mid@x64
+exit=1

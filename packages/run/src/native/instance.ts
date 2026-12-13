@@ -1,5 +1,5 @@
-// native.ts — compiled functions as native code of this machine: mid through ctk-backend to assembler text, the system C
-// compiler to a shared object (ctk-run's native/build.ts), loaded and called by apps/wasm's spec host over its line
+// instance.ts — compiled functions as native code of this machine: mid through ctk-backend to assembler text, the system C
+// compiler to a shared object (ctk-run's native/build.ts), loaded and called by the native spec host over its line
 // protocol (`instantiate <id> <path>`, `invoke <id> <hex name> <hex bits>…`, `get <id> <hex name>`). Needs a C compiler;
 // x86-64 or AArch64.
 //
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, MidType, WasmModule } from '@go-go-golems/ctk-mid';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from './build.ts';
 
 /** a native trap: the host's message, and the reason compiled code recorded in its global `abort` (0: none) */
 export class NativeTrap extends Error {
@@ -54,7 +54,7 @@ export const NO_NATIVE: string | false =
 
 /** where the runtime and the host are built: one directory per checkout, since checkouts of different revisions (other
  * worktrees on the same machine) build different runtimes, and one would replace the other's */
-export const NATIVE_DIR = join(tmpdir(), `ctk-js-native-${createHash('sha256').update(fileURLToPath(import.meta.url)).digest('hex').slice(0, 12)}`);
+export const NATIVE_DIR = join(tmpdir(), `ctk-run-native-${createHash('sha256').update(fileURLToPath(import.meta.url)).digest('hex').slice(0, 12)}`);
 
 /** Build a module as a shared object (the runtime and the host are built in `dir` once) and instantiate it in a host
  * process. */
@@ -62,7 +62,7 @@ export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> },
   mkdirSync(dir, { recursive: true });
   buildRuntime(dir);
   const host = buildHost(dir);
-  const work = mkdtempSync(join(tmpdir(), 'ctk-js-host-'));
+  const work = mkdtempSync(join(tmpdir(), 'ctk-run-host-'));
   const so = join(work, 'program.so');
   compileToSo({ module: mod.module, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
   const req = join(work, 'req');

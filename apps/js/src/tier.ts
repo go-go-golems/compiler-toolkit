@@ -18,7 +18,7 @@ import { RESET_ROOTS, fromBoundary, toBoundary } from './boundary.ts';
 import type { IgnIR } from './ir.ts';
 import { lowerProgram } from './lower.ts';
 import type { CompiledProgram } from './lower.ts';
-import { nativeInstance } from './native.ts';
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 import { DECLINE } from './runtime.ts';
 import type { CompiledCode } from './runtime.ts';
 import { ABORT_REASONS, GLOBAL } from './rtq/globals.ts';

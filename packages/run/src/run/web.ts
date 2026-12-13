@@ -9,11 +9,17 @@ interface WebAssemblyHost {
   RuntimeError: new () => Error;
 }
 
+/** Instantiate a closed module or supply the imports of a command explicitly. */
+export function instantiateWeb(bytes: Uint8Array, imports: object = {}) {
+  const W = (globalThis as unknown as { WebAssembly: WebAssemblyHost }).WebAssembly;
+  return new W.Instance(new W.Module(bytes), imports);
+}
+
 export function runWebAssembly(bytes: Uint8Array, opts: WasiOptions = {}): WasiResult {
   const W = (globalThis as unknown as { WebAssembly: WebAssemblyHost }).WebAssembly;
   const output = commandOutput(opts.write);
   const host = wasiHost({ ...opts, write: output.write });
-  const inst = new W.Instance(new W.Module(bytes), {
+  const inst = instantiateWeb(bytes, {
     wasi_snapshot_preview1: jsImports(host),
     ...(opts.profile ? { ctk_profile: { clock: profileClockNs } } : {}),
   });

@@ -145,11 +145,13 @@ function reaching(ir: ModuleOf<MidIR>, collectors: string[]): Set<number> {
   const indirect = new Set<number>(); // functions with an indirect call
   for (const f of fns)
     for (const v of f.values() as V[]) {
-      if (v.kind === 'call') {
+      // A tail transfer releases this frame, but its caller can still have
+      // live roots. Propagate reachability without saving a tail frame.
+      if (v.kind === 'call' || v.kind === 'tail.call') {
         const s = callers.get(v.attrs.func) ?? new Set<number>();
         s.add(f.meta.index);
         callers.set(v.attrs.func, s);
-      } else if (v.kind === 'call_indirect') indirect.add(f.meta.index);
+      } else if (v.kind === 'call_indirect' || v.kind === 'tail.call_indirect') indirect.add(f.meta.index);
     }
   const out = new Set<number>();
   const work: number[] = [];

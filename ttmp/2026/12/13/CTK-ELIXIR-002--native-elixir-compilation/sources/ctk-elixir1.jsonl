@@ -1,0 +1,13 @@
+{"commit":"2b90b32+","boundaryIntegers":77,"immediate":66}
+{"commit":"2b90b32+","fixture":"demo","specialize":false,"roots":{"calls":32,"stores":38,"functions":12,"maxBytes":24,"reloads":43,"zeros":24},"eliminated":0,"asmChars":91678,"wasmBytes":8265,"callSites":72,"spillSlots":3,"cases":33,"summary":{"allocations":40,"collections":40,"moves":75,"peak":76,"livePeak":60},"depths":[1,1024,1048576],"stackKiB":2048}
+{"commit":"2b90b32+","fixture":"demo","specialize":true,"roots":{"calls":30,"stores":36,"functions":12,"maxBytes":24,"reloads":40,"zeros":23},"eliminated":2,"asmChars":89846,"wasmBytes":8057,"callSites":70,"spillSlots":3,"cases":33,"summary":{"allocations":38,"collections":38,"moves":70,"peak":76,"livePeak":60},"depths":[1,1024,1048576],"stackKiB":2048}
+{"commit":"2b90b32+","fixture":"allocation","specialize":false,"roots":{"calls":14,"stores":18,"functions":6,"maxBytes":24,"reloads":19,"zeros":13},"eliminated":0,"asmChars":56706,"wasmBytes":5207,"callSites":30,"spillSlots":2,"iterations":32767,"stats":{"sp":0,"limit":65536,"base":65536,"top":65572,"moves":0,"peak":65532,"allocations":98301,"collections":18,"livePeak":0}}
+{"commit":"2b90b32+","fixture":"allocation","specialize":true,"roots":{"calls":9,"stores":13,"functions":5,"maxBytes":24,"reloads":13,"zeros":11},"eliminated":4,"asmChars":51440,"wasmBytes":4613,"callSites":26,"spillSlots":2,"iterations":32767,"stats":{"sp":0,"limit":65536,"base":65536,"top":65536,"moves":0,"peak":0,"allocations":0,"collections":0,"livePeak":0}}
+{"commit":"2b90b32+","fixture":"allocation","specialize":false,"ms":3.8394530000000486}
+{"commit":"2b90b32+","fixture":"allocation","specialize":true,"ms":2.164516000000276}
+{"commit":"2b90b32+","fixture":"allocation","specialize":true,"ms":2.1481659999999465}
+{"commit":"2b90b32+","fixture":"allocation","specialize":false,"ms":3.6763639999999214}
+{"commit":"2b90b32+","fixture":"allocation","specialize":false,"ms":3.7310529999999744}
+{"commit":"2b90b32+","fixture":"allocation","specialize":true,"ms":2.1920060000002195}
+{"commit":"2b90b32+","fixture":"allocation","specialize":true,"ms":2.234107000000222}
+{"commit":"2b90b32+","fixture":"allocation","specialize":false,"ms":3.705572999999731}

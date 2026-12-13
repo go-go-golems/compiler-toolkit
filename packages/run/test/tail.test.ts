@@ -5,6 +5,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mid } from '@go-go-golems/ctk-mid';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { instantiateWeb } from '@go-go-golems/ctk-run/web';
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 import { streamX64 } from '@go-go-golems/ctk-backend';
 import { buildHost, buildRuntime, compileToSo, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
 
@@ -24,6 +27,8 @@ for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direc
   m.define(answer, (b, x) => b.ret(b['i32.add'](b.call(x, { func: forward, ty: 'i32' }), b['i32.const'](100))));
   m.exportFunction('answer', answer);
   const p = m.finish();
+  const web = instantiateWeb(wasmBinary(p));
+  assert.equal((web.exports.answer as (x: number) => number)(1), 104);
   const dir = mkdtempSync(join(tmpdir(), 'ctk-tail-'));
   try {
     buildRuntime(dir);
@@ -32,6 +37,12 @@ for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direc
       const input = `instantiate 0 ${so}\ninvoke 0 x${Buffer.from('answer').toString('hex')} 1\n`;
       assert.equal(execFileSync(host, { input, encoding: 'utf8' }).trim(), 'ok\nok 68');
     };
+    const native = nativeInstance(p, dir);
+    try {
+      assert.deepEqual(native.invoke('answer', [1], { params: ['i32'], results: ['i32'] }), [104]);
+    } finally {
+      native.close();
+    }
     const so = join(dir, 'normal.so');
     compileToSo({ module: p.module, ir: p.ir.clone() }, so, dir);
     run(so);

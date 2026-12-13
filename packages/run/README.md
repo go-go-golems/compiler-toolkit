@@ -1,6 +1,6 @@
 # Execute a Mid program
 
-`@go-go-golems/ctk-run` is a private workspace. It accepts the [Mid program](../mid/README.md) produced by a frontend. It has no dependency on a language frontend. Only the `/native` entry requires Node and a system C compiler.
+`@go-go-golems/ctk-run` is a private workspace. It accepts the [Mid program](../mid/README.md) produced by a frontend. It has no dependency on a language frontend. The `/native` and `/instance` entries require Node and a system C compiler.
 
 ## Instance lifetime
 
@@ -11,6 +11,22 @@ const [result] = instance.invoke('twice', [21]);
 ```
 
 An instance retains its globals, memory and tables between calls. A second instantiation allocates fresh state for module-defined objects. Supply a resolver to share imports deliberately. The Wasm frontend's `compile(bytes, features, options)` performs binary decoding, validation and translation before instantiation.
+
+## Calling a compiled export
+
+The [Elixir](../../apps/elixir/README.md) and JavaScript frontends share a persistent native host. The Linux x86-64 or AArch64 process keeps memory and globals between calls. The host accepts i32 and f64 arguments and results. Supply the matching signature. Close the instance after the last call.
+
+```ts
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+const native = nativeInstance(program);
+try {
+  const [value] = native.invoke('twice', [21], { params: ['i32'], results: ['i32'] });
+} finally {
+  native.close();
+}
+```
+
+Use `instantiateWeb(bytes, imports)` from `@go-go-golems/ctk-run/web` to create a WebAssembly instance with the host engine. Imports default to an empty object. Use `runWebAssembly` for complete WASI commands.
 
 ## Commands
 

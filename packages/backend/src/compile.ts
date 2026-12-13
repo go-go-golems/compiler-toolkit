@@ -5,7 +5,7 @@
 // machine IR after selection. The result is a string; assembling and linking it with the runtime is apps/wasm's
 // native/build.ts's job (the compiler core uses no node APIs, so it can run elsewhere).
 
-import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, legalizeMidWith, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
+import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMidWith, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from '@go-go-golems/ctk-mid';
 import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';

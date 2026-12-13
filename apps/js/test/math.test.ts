@@ -22,7 +22,7 @@ import { compileWhole, importProgram, runWhole, translate } from '../src/index.t
 import type { WholeEngine } from '../src/index.ts';
 import { ATTR } from '../src/image.ts';
 import { MATH_OBJECT } from '../src/math.ts';
-import { NATIVE_DIR, NO_NATIVE } from '../src/native.ts';
+import { NATIVE_DIR, NO_NATIVE } from '@go-go-golems/ctk-run/instance';
 import { onInterpreter, onWasm } from './image-harness.ts';
 import type { ImageModule } from './image-harness.ts';
 import { MATH_NODE22 } from './math-node22.ts';

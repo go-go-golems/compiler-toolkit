@@ -33,8 +33,8 @@ export function lowerClasses(n: Node, scope?: Scope, asCall = false): Node {
       const owner = hidden ? scope.privateNames.get(n.property.name)! : scope.state;
       const key = n.computed ? lowerClasses(n.property, scope) : lit(n, n.property.name);
       const recv = hidden ? lowerClasses(n.object, scope) : receiver(n, scope);
-      const ref = call(prop(id(n, owner), 'ref'), [recv, key, lit(n, hidden), lit(n, scope.stat), lit(n, asCall)]);
-      return prop(ref, 'value');
+      const ref = call(prop(id(n, owner), 'ref'), [recv, key, lit(n, hidden), lit(n, scope.stat), lit(n, asCall), lit(n, !!n.optional)]);
+      return { ...prop(ref, 'value'), optional: n.optional };
     }
     if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression') scope = { ...scope, ctor: false };
   }
@@ -57,7 +57,8 @@ function lowerClass(n: Node, outer?: Scope): Node {
   const privateNames = new Map(outer?.privateNames);
   const members: Node[] = n.body.body;
   for (const m of members) if (m.key?.type === 'PrivateIdentifier') privateNames.set(m.key.name, state);
-  const build = call(node(n, 'ClassBuilder'), [id(n, base), lit(n, !!n.superClass), lit(n, name)]);
+  const className = lit(n, name === '\0default' ? 'default' : name);
+  const build = call(node(n, 'ClassBuilder'), [id(n, base), lit(n, !!n.superClass), className]);
   const body = [declaration(n, 'const', state, build)];
   if (n.id) body.push(declaration(n, 'const', name, prop(id(n, state), 'ctor')));
   for (const m of members) {
@@ -84,5 +85,6 @@ function lowerClass(n: Node, outer?: Scope): Node {
     classScope: true, address: 'class@' + n.start, params: [id(n, base)], body: node(n, 'BlockStatement', { body }),
   });
   const expression = call(factory, [n.superClass ? lowerClasses(n.superClass, outer) : lit(n, null)]);
+  if (!n.id) expression.classNameLiteral = className;
   return n.type === 'ClassDeclaration' ? declaration(n, 'let', name, expression) : expression;
 }

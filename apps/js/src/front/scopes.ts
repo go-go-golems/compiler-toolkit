@@ -342,7 +342,12 @@ export function analyze(program: Node): Analysis {
   };
   /** an anonymous function given a name by where it is */
   const name = (value: Node | null | undefined, n: string | null): void => {
-    if (n === null || !anonymousFunction(value)) return;
+    if (n === null) return;
+    if (value?.classNameLiteral) {
+      value.classNameLiteral.value = n;
+      return;
+    }
+    if (!anonymousFunction(value)) return;
     (value as Node).inferredName ??= n;
   };
 

@@ -92,7 +92,8 @@ export function classBuilder(base: any, derived: boolean, name: string) {
     },
     // A reference supports reads, updates and assignments. Calls must receive
     // the original receiver even though lookup starts on a different object.
-    ref(receiver: object, key: PropertyKey, hidden: boolean, stat: boolean, call: boolean) {
+    ref(receiver: object, key: PropertyKey, hidden: boolean, stat: boolean, call: boolean, optional: boolean) {
+      if (optional && receiver == null) return;
       const storage = hidden ? privates.get(key)?.get(receiver) : Object.getPrototypeOf(stat ? ctor : ctor.prototype);
       if (!storage) throw new TypeError('Invalid receiver for ' + String(key));
       return {

@@ -228,7 +228,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   },
   LdaGlobal: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1] })),
   LdaGlobalInsideTypeof: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1], inside_typeof: true })),
-  StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1] }),
+  StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1], strict: !!t.f.strict }),
   // ---- contexts
   CreateFunctionContext: (t, o) => t.setAcc(t.b.ctx_new(t.ctx(), { slots: o[1], scope: 'function' })),
   CreateBlockContext: t => t.setAcc(t.b.ctx_new(t.ctx(), { slots: -1, scope: 'block' })),
@@ -302,9 +302,9 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   // which node 22 leaves off: inside for-in, `o[k]` is GetKeyedProperty)
   CreateEmptyArrayLiteral: (t, o) => t.setAcc(t.b.new_array({ slot: o[0] })),
   GetNamedProperty: (t, o) => t.setAcc(t.b.get_named(t.get(o[0]), { key: t.name(o[1]), slot: o[2] })),
-  SetNamedProperty: (t, o) => t.b.set_named(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2] }),
+  SetNamedProperty: (t, o) => t.b.set_named(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2], strict: !!t.f.strict }),
   GetKeyedProperty: (t, o) => t.setAcc(t.b.get_keyed(t.get(o[0]), t.acc(), { slot: o[1] })),
-  SetKeyedProperty: (t, o) => t.b.set_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { slot: o[2] }),
+  SetKeyedProperty: (t, o) => t.b.set_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { slot: o[2], strict: !!t.f.strict }),
   // ---- calls: CallUndefinedReceiver<n> and CallProperty<n> name their registers, the others a list
   ...Object.fromEntries([0, 1, 2].map(n => [`CallUndefinedReceiver${n}`, (t: Tx, o: number[]) => call(t, t.get(o[0]), t.b.oddball('undefined'), o.slice(1, 1 + n).map(r => t.get(r)), o[1 + n])])),
   CallUndefinedReceiver: (t, o) => call(t, t.get(o[0]), t.b.oddball('undefined'), t.list(o[1], o[2]), o[3]),

@@ -14,7 +14,7 @@ export interface IgnRuntime {
   moduleBindings: Map<string, (() => unknown)[]>;
   /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
   globalGet(name: string, insideTypeof: boolean): unknown;
-  globalSet(name: string, value: unknown): void;
+  globalSet(name: string, value: unknown, strict?: boolean): void;
   /** the context a closure was made in */
   contextOf(closure: unknown): unknown;
   /** a new context with `slots` variable slots, inside `parent` */
@@ -25,7 +25,7 @@ export interface IgnRuntime {
   /** a function object for the IR function `fn`, closed over `context` */
   newClosure(fn: string, context: unknown): unknown;
   /** assign a property; a failed assignment throws in strict code and is ignored in sloppy code */
-  set(object: unknown, key: unknown, value: unknown): void;
+  set(object: unknown, key: unknown, value: unknown, strict?: boolean): void;
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown;
   /** `new callee(...args)`, with `newTarget` as new.target */
   construct(callee: unknown, args: unknown[], newTarget: unknown): unknown;
@@ -355,8 +355,8 @@ export class HostRuntime implements IgnRuntime {
     }
     return (this.global as Record<string, unknown>)[name];
   }
-  globalSet(name: string, value: unknown): void {
-    if (this.strict && !(name in this.global)) throw new ReferenceError(`${name} is not defined`);
+  globalSet(name: string, value: unknown, strict = false): void {
+    if ((strict || this.strict) && !(name in this.global)) throw new ReferenceError(`${name} is not defined`);
     (this.global as Record<string, unknown>)[name] = value;
   }
   contextOf(closure: unknown): unknown {
@@ -429,11 +429,11 @@ export class HostRuntime implements IgnRuntime {
     Object.defineProperty(closure, 'length', { value: declared, configurable: true });
     return closure;
   }
-  set(object: unknown, key: unknown, value: unknown): void {
+  set(object: unknown, key: unknown, value: unknown, strict = false): void {
     if (object === null || object === undefined) throw new TypeError(`Cannot set properties of ${object} (setting '${String(key)}')`);
     // strict code: the host's own strict assignment (this module is strict), whose refusals are V8's TypeErrors with
     // V8's texts; sloppy code: Reflect.set, whose refusals are silent
-    if (this.strict) (object as Record<PropertyKey, unknown>)[key as PropertyKey] = value;
+    if (strict || this.strict) (object as Record<PropertyKey, unknown>)[key as PropertyKey] = value;
     else Reflect.set(Object(object), key as PropertyKey, value, object);
   }
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown {

@@ -263,3 +263,21 @@ test('template records survive JSON encoding and malformed lengths fail verifica
   site.raw.pop();
   assert.match(verifyFunction(f).join(), /invalid template segments/);
 });
+
+test('an anonymous class gets its binding name and strict methods even in a sloppy script', () => {
+  const cls = runtime(`
+    const X = class {
+      #n = 3
+      read(o) { return o?.#n }
+      write(o) { o.x = 1 }
+      missing() { missingName = 9 }
+    }
+    return X
+  `, {}).main() as any;
+  assert.equal(cls.name, 'X');
+  const x = new cls();
+  assert.equal(x.read(null), undefined);
+  assert.equal(x.read(x), 3);
+  assert.throws(() => x.write(Object.freeze({})), TypeError);
+  assert.throws(() => x.missing(), ReferenceError);
+});

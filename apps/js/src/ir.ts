@@ -392,7 +392,7 @@ export const Ign = tk
   .op('module_get', { attrs: { file: 'str', index: 'int' }, effect: 'read',
     eval: (_, { file, index }, rt: Rt) => rt.moduleBindings.get(file)![index]() })
   .op('global_get', { attrs: { key: 'str', slot: 'int', inside_typeof: 'bool?' }, effect: 'read', eval: (_, { key: name, inside_typeof }, rt: Rt) => rt.globalGet(name, !!inside_typeof) })
-  .op('global_set', { args: 1, attrs: { key: 'str', slot: 'int' }, effect: 'write', result: false, eval: ([v], { key: name }, rt: Rt) => rt.globalSet(name, v) })
+  .op('global_set', { args: 1, attrs: { key: 'str', slot: 'int', strict: 'bool?' }, effect: 'write', result: false, eval: ([v], { key: name, strict }, rt: Rt) => rt.globalSet(name, v, strict) })
   // ---- contexts: the objects that hold the variables closures share
   .op('context', { args: 1, eval: ([closure], _, rt: Rt) => rt.contextOf(closure) })
   .op('ctx_new', { args: 1, attrs: { slots: 'int', scope: 'str' }, effect: 'write', eval: ([parent], { slots }, rt: Rt) => rt.newContext(parent, slots) })
@@ -402,9 +402,9 @@ export const Ign = tk
   // ---- objects
   .op('new_array', { attrs: { slot: 'int' }, effect: 'write', eval: () => [] })
   .op('get_named', { args: 1, attrs: { key: 'str', slot: 'int' }, effect: 'call', eval: ([o], { key: name }) => (o as any)[name] })
-  .op('set_named', { args: 2, attrs: { key: 'str', slot: 'int' }, effect: 'call', result: false, eval: ([o, v], { key: name }, rt: Rt) => rt.set(o, name, v) })
+  .op('set_named', { args: 2, attrs: { key: 'str', slot: 'int', strict: 'bool?' }, effect: 'call', result: false, eval: ([o, v], { key: name, strict }, rt: Rt) => rt.set(o, name, v, strict) })
   .op('get_keyed', { args: 2, attrs: { slot: 'int' }, effect: 'call', eval: ([o, k]) => (o as any)[k as any] })
-  .op('set_keyed', { args: 3, attrs: { slot: 'int' }, effect: 'call', result: false, eval: ([o, k, v], _, rt: Rt) => rt.set(o, k, v) })
+  .op('set_keyed', { args: 3, attrs: { slot: 'int', strict: 'bool?' }, effect: 'call', result: false, eval: ([o, k, v], { strict }, rt: Rt) => rt.set(o, k, v, strict) })
   // ---- calls: (callee, receiver, arguments…)
   .op('call', { args: '*', attrs: { slot: 'int' }, effect: 'call', eval: ([callee, receiver, ...args], _, rt: Rt) => rt.call(callee, receiver, args) })
   // ---- leaving a function by an exception

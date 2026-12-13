@@ -97,3 +97,79 @@ Read the [design](../design-doc/01-preserve-template-identity-and-tag-receivers.
 ### Technical details
 
 From this ticket directory run `node scripts/01-host.mjs`. It imports no compiler code or outside services.
+
+## Step 2. Preserve a tagged template through the browser package codec
+
+Tagged templates now evaluate their tag through the regular call emitter and supply a frozen per-site array of segments. I also exercised the actual PatchOS JSON codec.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+```text
+then work on all these:    CTK-JS-ASYNC-001         Critical
+  ───────────────────────  ──────────
+   CTK-JS-MODULES-001       Critical
+  ───────────────────────  ──────────
+   CTK-JS-CLASSES-001       High
+  ───────────────────────  ──────────
+   CTK-JS-GENERATORS-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-ASYNC-ITER-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-TEMPLATES-001     Medium
+
+
+---
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+```
+
+**Assistant interpretation** — Implement CTK-JS-TEMPLATES-001 in the compiler worktree, record the evidence and commit a reviewable change.
+
+**Inferred user intent** — Let browser applications use ordinary JavaScript while keeping compiled code and execution inspectable.
+
+**Commit (code)** — `beb816e`
+
+### What I did
+
+- Probed Acorn with an invalid cooked escape. It reported raw text and a null cooked value.
+- Added a constant type, emission and verification of GetTemplateObject, and a template_object operation backed by a HostRuntime cache.
+- Added tests for receiver identity, object substitutions, evaluation order, immutability, repeated closures and distinct sessions.
+- Bundled the application codec with its CTK imports resolved to this worktree. Recorded the experiment in scripts/02-patchos-wire.mjs.
+
+### Why
+
+The existing call emitter already evaluates member expressions once and keeps their receiver. The assembler allocates a new entry for each non-scalar constant.
+
+### What worked
+
+All 15 language cases passed in both modes. `node --conditions=ctk-source ../../../<ticket>/scripts/02-patchos-wire.mjs /home/manuel/code/wesen/2026-12-13--pulse-ir/workbench/bytecode.ts` from apps/js/src produced true, the raw escape and 7. The serialized string had 1602 characters. Gate r4809 reported the x64 typecheck passed.
+
+### What didn't work
+
+`node --conditions=ctk-source --input-type=module` importing the original bytecode.ts directly failed with `Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@go-go-golems/compiler-toolkit' imported from /home/manuel/code/wesen/2026-12-13--pulse-ir/compiler-toolkit/apps/js/src/ir.ts`. Its imports target the pinned submodule. The esbuild probe resolves those imports to this worktree without changing that checkout.
+
+### What I learned
+
+Acorn supplies null for the invalid cooked value. The runtime converts it to an actual undefined element only when constructing the frozen template.
+
+### What was tricky to build
+
+Sharing the array across closures requires the function identifier and offset. Using the string contents would incorrectly share two distinct literals.
+
+### What warrants a second pair of eyes
+
+Review the distinction between the frozen runtime array and the serialized record. Verify that raw is non-enumerable.
+
+### What should be done in the future
+
+Connect template formatting or highlighting in the consuming application only if a concrete library needs it.
+
+### Code review instructions
+
+Run `git show beb816e`. Start with the tag method getter in test/language.test.ts and follow its operands into the regular call emitter.
+
+### Technical details
+
+In the wire example the instruction is GetTemplateObject [1], [0] at byte 10 and source position 74. Its record has two raw and two cooked segments.

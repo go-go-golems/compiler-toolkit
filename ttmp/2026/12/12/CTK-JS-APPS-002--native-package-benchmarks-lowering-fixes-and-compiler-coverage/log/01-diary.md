@@ -311,3 +311,51 @@ Trace scripts 10–12. Compare `emission.json`, `self.json`, and `native-eligibi
 ### Technical details
 
 The initial native query identified the common refusal. A second query recorded its addresses and class declarations.
+
+## Step 7 — Distinguish native blockers from inactive library code
+
+The hosted bootstrap landed as `97d2bae`. The next tickets address native execution.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Used an observing HostRuntime to count missing globals and method calls on the three inputs.
+
+### Why
+
+Node feature detection can select a different path from native. Count actual generator entries separately from resumable declarations.
+
+### What worked
+
+A minimal subclass observed Math and a second probe observed class A and generator g. `batch bash "$S/09-run.sh" 13-blockers.mjs` confirmed two Uint16Array reads in Markdown-it and one generator invocation in the TypeScript sample.
+
+### What didn't work
+
+An initial source search using `apps/js/src/{builtins,image,rtq/*.ts,ics}.ts` expanded the suffix twice and printed `zsh:1: no matches found: apps/js/src/rtq/*.ts.ts`. Corrected to `rtq/*`.
+
+### What I learned
+
+The six native frontend refusals are independent from the observed weak and typed storage requirements.
+
+### What was tricky to build
+
+The frontend compiled Mustache for the dynamic census. The TypeScript driver transpiled its original typed module.
+
+### What warrants a second pair of eyes
+
+The census is an observation of these inputs. Cold unsupported code can still prevent whole-program compilation.
+
+### What should be done in the future
+
+Continue the three native applications in separate tickets.
+
+### Code review instructions
+
+Read `sources/blockers.json` and compare the dataset sizes to the original probes.
+
+### Technical details
+
+The interpreter produces the expected text before the observer writes its results.

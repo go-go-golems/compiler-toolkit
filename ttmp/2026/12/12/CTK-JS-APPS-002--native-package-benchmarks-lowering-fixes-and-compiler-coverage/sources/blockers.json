@@ -1,0 +1,46 @@
+{
+  "markdown": {
+    "functions": 297,
+    "resumable": 0,
+    "complexClasses": 0,
+    "templates": 0,
+    "used": {
+      "global Uint16Array": 2,
+      "class builder": 1
+    }
+  },
+  "frontend": {
+    "functions": 671,
+    "resumable": 0,
+    "complexClasses": 6,
+    "templates": 0,
+    "used": {
+      "global WeakMap": 1,
+      "class builder": 8,
+      "global Uint8Array": 238,
+      "global Uint32Array": 3,
+      "global DataView": 65,
+      "method DataView.prototype.setUint32": 470,
+      "method DataView.prototype.getUint32": 1808
+    },
+    "compiled": 47
+  },
+  "typescript": {
+    "functions": 21748,
+    "resumable": 18,
+    "complexClasses": 16,
+    "templates": 2,
+    "used": {
+      "typeof require": 1,
+      "typeof Proxy": 1,
+      "global Proxy": 1,
+      "class builder": 48,
+      "typeof performance": 1,
+      "global performance": 1,
+      "global WeakMap": 2,
+      "global WeakSet": 2,
+      "generator mapIterator#2": 1,
+      "method String.prototype.trimLeft": 1
+    }
+  }
+}

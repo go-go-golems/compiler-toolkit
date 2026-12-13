@@ -70,3 +70,31 @@ TypeScript 5.9.3 inside CTK HostRuntime
 Separating `booleanBranchProblems` into `verify-ign.ts` removes an accidental dependency from bytecode verification to the entire interpreter. The original probe pulled the host class helper into the frontend bundle and refused its ordinary function's `new.target`. The new boundary preserves both verifiers and the public exports. Ignoring the refused function would leave the dependency in place.
 
 This is a hosted frontend bootstrap. Type checking, running the TypeScript CLI, rebuilding Mid or the native compiler inside CTK, and eliminating the outer JS host remain open. The TypeScript distribution itself still has 18 resumable functions in the original probe, separately from the six native blockers above.
+
+## Measurements and replay
+
+The workloads use 200 renders of 200 records with alternating shapes and a changing title. Mustache reuses its template cache. Both produced `2105490 533085786`, the sum of page lengths and the final page hash. Medians in ms over three rounds on uu, CPU 15. The runner subtracts the startup control, using the in-process clock for Node and wall time for native. The PGO build trained on two renders. No optional React passes were enabled.
+
+| Program | Node | Source native | Source PGO | PGO / Node | Wall medians including startup, same order |
+|---|---:|---:|---:|---:|---|
+| [Mustache](../sources/apps002-mustache-1.md) | 93.0 | 358 | 326 | 3.50× | 123, 361, 328 |
+| [Preact](../sources/apps002-preact-1.md) | 71.1 | 331 | 311 | 4.38× | 101, 334, 314 |
+
+Mustache was measured at the driver checkpoint before timers. Preact includes the timer change, before subsequent compiler changes. Some startup samples were noisy. No workload cell was flagged. [Markdown-it](../sources/markdown.classes.json) reaches native execution and reads a missing Uint16Array global. The real Preact bundle [matches](../sources/preact.source.json).
+
+From the repository root use the APPS-001 package install and Node references. Give timing commands fresh labels. `06-timing.sh` temporarily installs the benchmark table and bundle, then removes its changes. The other scripts record compiler coverage.
+
+```bash
+S=ttmp/2026/12/12/CTK-JS-APPS-002--native-package-benchmarks-lowering-fixes-and-compiler-coverage/scripts
+batch bash "$S/06-timing.sh" mustache apps002-mustache-1
+batch bash "$S/06-timing.sh" preact-ssr apps002-preact-1
+batch bash "$S/07-test.sh"
+batch bash "$S/08-replay.sh" preact
+batch bash "$S/08-replay.sh" markdown
+batch bash "$S/09-run.sh" 10-emit.mjs
+batch bash "$S/09-run.sh" 11-self.mjs
+batch bash "$S/09-run.sh" 12-eligibility.mjs
+batch bash "$S/09-run.sh" 13-blockers.mjs
+```
+
+[Observed dependencies](../sources/blockers.json) distinguish cold functions from runtime needs. A host lookup inside a feature test does not prove the native code needs that feature. The TypeScript sample entered one generator out of 18 resumable functions. Preact's captured function `_` used `CreateMappedArguments` at offset 17. Its source reads arguments.length and slices the children, without mutating parameters. The frontend emits unmapped arguments for this read-only use. General mapped arguments and recovery of V8's printed class boilerplates need separate importer work.

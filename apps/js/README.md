@@ -40,6 +40,10 @@ functions with instructions, constants and positions. The [translator](src/trans
   Positive delays require a host clock scheduler and are unsupported in this runtime.
   Source classes with ordinary public methods, identifier keys and no superclass can compile natively.
   Fields, accessors, computed keys, private state, super references and resumable methods require the host path.
+  The standalone compiler uses a bounded [BigInt subset](runtime/bigint.rtq) for its image and Mid constants.
+  It supports integral numbers and strings with magnitude through 2^64 − 1, negation, same-type comparisons,
+  signed and unsigned narrowing through 64 bits, decimal conversion and [DataView transfers](runtime/buffers.rtq).
+  General BigInt arithmetic and literal syntax remain unsupported.
 
 ## Browser bundles
 

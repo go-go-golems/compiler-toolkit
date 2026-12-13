@@ -161,3 +161,51 @@ Compare sources/heap.txt with runtime/gc.rtq PrepareNextSpace and src/rtq/gc.ts 
 ### Technical details
 
 The compiler bundle SHA-256 remained 26bb92ce2a29427143b8d1ddd1c63fe68a483c84833d2a256abc877a89bf1fa0 across the heap experiment. Inspecting the output JSON confirmed _start, main#call, twice#call, twice#direct, ConsoleLog, CollectGarbage and WriteBarrier.
+
+## Step 4 — Restore lazy imports and verify the final compiler
+
+After the working build in e19a5b2 I checked for unintended effects on the earlier bootstrap stages. They load whole.ts without constructing an image. The final build preserves that property.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Changed the four decimal resources to lazy factories in the ordinary build and the packaged build. Removed the edits to HeapView.number, isSmi and read from c64506c. HeapView is absent from this bundle and image.ts already handles scaled int32 values. Added the bounded BigInt domain to the JS README, verified both function names in the entry and recorded the data segments and relevant entries.
+
+### Why
+
+Eager module initialization would evaluate wide powers in programs that only need TJS. Making the factories lazy preserves normal registration and gives the packager one source for the bytes.
+
+### What worked
+
+The APPS-006 bundle probe printed `function` with BigInt calls disabled. `batch npm run check -w apps/js` passed. `batch bash $S/05-bootstrap.sh` lowered 1,350 selected compiler bodies. Native generation emitted 314 functions and four data segments. The linked command and Node each wrote `42` and a newline. `docmgr doctor --ticket CTK-JS-APPS-007` passed.
+
+### What didn't work
+
+The first probe, `node --conditions=ctk-source --input-type=module -e "const original = BigInt; globalThis.BigInt = new Proxy(original, {apply(){throw Error('eager BigInt')}}); await import('./apps/js/src/whole.ts'); console.log('whole import completed without BigInt calls')"`, threw `Error: eager BigInt` at `node_modules/@noble/hashes/_u64.js:1:43`. The unbundled Node dependency graph includes hashing code outside this compiler. Repeated on the actual bundle. `git diff --check` briefly reported `design-doc/01-whole-program-mid-without-node-lowering.md:131: new blank line at EOF` while the results section was pending. It passed once the section was complete.
+
+### What I learned
+
+The final source changed the selection hash but kept both the compiler selection count and the observable behavior. The reported measurements use the last run. Different Node builder peaks on these separate runs are not evidence of an optimization.
+
+### What was tricky to build
+
+For the startup probe I used `node --conditions=ctk-source --input-type=module - "$B/bundle.mjs"`, bundled `import {speculateWhole} from "./whole.ts"; console.log(typeof speculateWhole)` and used runInNewContext with a throwing BigInt function. This isolates the packaged dependency graph.
+
+### What warrants a second pair of eyes
+
+The selector is input-specific. An unobserved method can still be missing from the compiler on another workload. There is no host callback to fill such a gap.
+
+### What should be done in the future
+
+Study memory growth for large IRs and extend the native boundary into the backend in separate work. The design document lists the other exclusions.
+
+### Code review instructions
+
+Review the final design and sources/result.json, then inspect the ordinary factories in apps/js/src/decimal-tables.ts and their packaged form in scripts/01-train.mjs. The one-command reproduction is `batch bash "$S/05-bootstrap.sh"`.
+
+### Technical details
+
+Final SHA-256 bc67938ac046722c52d2607f478284d38bc2454460fc5220b8067976e70cbfbb. Builder peak 7,165,412 KiB. Native producer peak 1,060,480 KiB. This step is committed with the subject `CTK-JS-APPS-007: Preserve lazy decimal resources and document the verified bootstrap`.

@@ -87,12 +87,11 @@ export function decimalLeftCheats(): Uint8Array {
   return out;
 }
 
-// Input-independent resources. A standalone compiler can package these bytes ahead of time.
-export function decimalTables(): Record<string, Uint8Array> {
-  return {
-    RyuPow5InvSplit: u128s(ryuPow5InvSplit()),
-    RyuPow5Split: u128s(ryuPow5Split()),
-    EiselLemirePow10: u128s(eiselLemirePow10()),
-    DecimalLeftCheats: decimalLeftCheats(),
-  };
-}
+// Only materialize the wide powers when building an image. A standalone compiler
+// can package the bytes produced by these same factories ahead of time.
+export const decimalTables = {
+  RyuPow5InvSplit: () => u128s(ryuPow5InvSplit()),
+  RyuPow5Split: () => u128s(ryuPow5Split()),
+  EiselLemirePow10: () => u128s(eiselLemirePow10()),
+  DecimalLeftCheats: decimalLeftCheats,
+};

@@ -229,8 +229,7 @@ class FunctionGenerator {
   generate(): BytecodeFunction {
     const fn = this.fn;
     const node = fn.node;
-    if (node.generator && node.async) this.refuse('an async generator', node);
-    const resumeKind = node.generator ? 'generator' : node.async ? 'async' : undefined;
+    const resumeKind = node.generator ? (node.async ? 'async-generator' : 'generator') : node.async ? 'async' : undefined;
     if (fn.argumentsVar && !fn.strict && fn.simple && fn.assignsParam) this.refuse('mapped arguments (a sloppy function that assigns a parameter and reads arguments)', node);
     const s = fn.scope;
     if (s.hasContext) {
@@ -507,7 +506,7 @@ class FunctionGenerator {
       case 'ForInStatement':
         return this.forIn(n, labels);
       case 'ForOfStatement':
-        if (n.await) return this.refuse('for await', n);
+        if (n.await && !this.fn.node.async) return this.refuse('top-level for await', n);
         return this.forOf(n, labels);
       case 'SwitchStatement':
         return this.switchStatement(n, labels);
@@ -518,6 +517,7 @@ class FunctionGenerator {
       case 'ReturnStatement':
         if (n.argument) this.expr(n.argument);
         else this.emit('LdaUndefined');
+        if (n.argument && this.fn.node.async && this.fn.node.generator) this.suspend(n, 'await');
         return this.doReturn();
       case 'ThrowStatement':
         this.expr(n.argument);
@@ -685,18 +685,20 @@ class FunctionGenerator {
     this.reset(m);
   }
   /** the iterator of the value in register `obj`: [iterator, next] */
-  getIterator(obj: number): [number, number] {
+  getIterator(obj: number, async = false): [number, number] {
     const [iter, next] = this.temps(2);
     this.emit('GetIterator', obj, this.slot(), this.slot());
+    if (async) this.asm.code[this.asm.code.length - 1].symbols[0] = 'async';
     this.emit('Star', iter);
     this.emit('GetNamedProperty', iter, this.str('next'), this.slot());
     this.emit('Star', next);
     return [iter, next];
   }
   /** one step: `next()`'s result into `result`, checked to be an object; then its `done` in the accumulator */
-  iteratorStep(iter: number, next: number, result: number): void {
+  iteratorStep(iter: number, next: number, result: number, awaitAt?: Node): void {
     const ok = new Label();
     this.emit('CallProperty0', next, iter, this.slot());
+    if (awaitAt) this.suspend(awaitAt, 'await');
     this.emit('Star', result);
     this.emit('JumpIfJSReceiver', ok);
     this.asm.emitRuntime('CallRuntime', 'ThrowIteratorResultNotAnObject', result, 1);
@@ -709,7 +711,7 @@ class FunctionGenerator {
     const obj = this.temp();
     this.expr(n.right);
     this.emit('Star', obj);
-    const [iter, next] = this.getIterator(obj);
+    const [iter, next] = this.getIterator(obj, n.await);
     const [done, result] = this.temps(2);
     const saved = s?.hasContext ? this.temp() : 0;
     this.emit('LdaFalse');
@@ -721,7 +723,7 @@ class FunctionGenerator {
           this.bind(header);
           this.emit('LdaTrue');
           this.emit('Star', done);
-          this.iteratorStep(iter, next, result);
+          this.iteratorStep(iter, next, result, n.await ? n : undefined);
           this.emit('JumpIfToBooleanTrue', c.breakL);
           this.emit('GetNamedProperty', result, this.str('value'), this.slot());
           this.emit('Star', result);
@@ -735,13 +737,13 @@ class FunctionGenerator {
           this.jumpLoop(header);
         });
       },
-      token => this.closeIterator(iter, done, token),
+      token => this.closeIterator(iter, done, token, n.await ? n : undefined),
     );
     this.reset(m);
   }
   /** V8's BuildFinalizeIteration: unless the iteration is done, call the iterator's `return`; after a throw, whatever
    * it does is ignored */
-  closeIterator(iter: number, done: number, token: number): void {
+  closeIterator(iter: number, done: number, token: number, awaitAt?: Node): void {
     const m = this.mark();
     const end = new Label();
     const [ctx, method, res] = this.temps(3);
@@ -756,6 +758,7 @@ class FunctionGenerator {
     this.emit('JumpIfUndefinedOrNull', end);
     this.emit('Star', method);
     this.emit('CallProperty0', method, iter, this.slot());
+    if (awaitAt) this.suspend(awaitAt, 'await');
     this.emit('JumpIfJSReceiver', end);
     this.emit('Star', res);
     this.asm.emitRuntime('CallRuntime', 'ThrowIteratorResultNotAnObject', res, 1);
@@ -1106,6 +1109,7 @@ class FunctionGenerator {
       case 'YieldExpression':
         if (n.argument) this.expr(n.argument);
         else this.emit('LdaUndefined');
+        if (!n.delegate && this.fn.node.async) this.suspend(n, 'await');
         return this.suspend(n, n.delegate ? 'yield*' : 'yield');
       case 'AwaitExpression':
         if (!this.fn.node.async) return this.refuse('top-level await', n);

@@ -142,24 +142,34 @@ export class HostRuntime implements IgnRuntime {
     return result;
   }
 
-  private generator(fn: string, args: unknown[]) {
+  private generator(fn: string, args: unknown[], async: boolean) {
     const { frame, step } = this.activation(fn, args);
     step(); // Initialize parameters now. The body starts on the first next().
+    type Mode = Frame['mode'];
+    type Item = IteratorResult<unknown>;
     let busy = false;
     let done = false;
-    let delegate: Generator | undefined;
-    const advance = (mode: Frame['mode'], value: unknown): IteratorResult<unknown> => {
+    let delegate: Generator | AsyncGenerator | undefined;
+
+    // One consumer request may encounter several internal waits. The only
+    // values yielded by this driver are promises for the async queue to await.
+    function* advance(mode: Mode, value: unknown): Generator<unknown, Item, unknown> {
       if (busy) throw new TypeError('Generator is already running');
       if (done) {
         if (mode === 'throw') throw value;
-        return { value: mode === 'return' ? value : undefined, done: true };
+        return { value: mode === 'return' ? (async ? yield value : value) : undefined, done: true };
       }
       busy = true;
       try {
+        if (async && mode === 'return') {
+          try { value = yield value; }
+          catch (error) { mode = 'throw'; value = error; }
+        }
         for (;;) {
           if (delegate) {
             try {
-              const item = delegate[mode](value);
+              const request = delegate[mode](value);
+              const item = (async ? yield request : request) as Item;
               if (!item.done) return item;
               value = item.value;
               if (mode !== 'return') mode = 'next';
@@ -172,9 +182,22 @@ export class HostRuntime implements IgnRuntime {
           }
           const result = step(mode, value);
           done = !frame.waiting;
-          if (done || frame.purpose !== 'yield*') return { value: result, done };
-          // The host implements IteratorClose and missing throw for the delegate.
-          delegate = (function* () { return yield* (result as Iterable<unknown>); })();
+          if (done) return { value: result, done: true };
+          if (frame.purpose === 'await') {
+            try {
+              value = yield result;
+              mode = 'next';
+            } catch (error) {
+              if (isInternal(error)) throw error;
+              value = error;
+              mode = 'throw';
+            }
+            continue;
+          }
+          if (frame.purpose === 'yield') return { value: result, done: false };
+          delegate = async
+            ? (async function* () { return yield* (result as AsyncIterable<unknown>); })()
+            : (function* () { return yield* (result as Iterable<unknown>); })();
           mode = 'next';
           value = undefined;
         }
@@ -184,12 +207,48 @@ export class HostRuntime implements IgnRuntime {
       } finally {
         busy = false;
       }
-    };
+    }
+
+    if (!async) {
+      const send = (mode: Mode, v: unknown) => advance(mode, v).next().value as Item;
+      return {
+        [Symbol.iterator]() { return this; },
+        next: (v?: unknown) => send('next', v),
+        throw: (v?: unknown) => send('throw', v),
+        return: (v?: unknown) => send('return', v),
+      };
+    }
+
+    type Request = { mode: Mode; value: unknown; resolve: (item: Item) => void; reject: (e: unknown) => void };
+    const queue: Request[] = [];
+    async function drain() {
+      while (queue.length) {
+        const request = queue[0];
+        const driver = advance(request.mode, request.value);
+        try {
+          let state = driver.next();
+          while (!state.done) {
+            let value;
+            try { value = await state.value; }
+            catch (error) { state = driver.throw(error); continue; }
+            state = driver.next(value);
+          }
+          request.resolve(state.value);
+        } catch (error) {
+          request.reject(error);
+        }
+        queue.shift();
+      }
+    }
+    const send = (mode: Mode, value: unknown) => new Promise<Item>((resolve, reject) => {
+      queue.push({ mode, value, resolve, reject });
+      if (queue.length === 1) void drain();
+    });
     return {
-      [Symbol.iterator]() { return this; },
-      next: (v?: unknown) => advance('next', v),
-      throw: (v?: unknown) => advance('throw', v),
-      return: (v?: unknown) => advance('return', v),
+      [Symbol.asyncIterator]() { return this; },
+      next: (v?: unknown) => send('next', v),
+      throw: (v?: unknown) => send('throw', v),
+      return: (v?: unknown) => send('return', v),
     };
   }
 
@@ -346,8 +405,8 @@ export class HostRuntime implements IgnRuntime {
       if (argv) actual.push(args);
       if (f.meta.resumeKind) {
         if (new.target) throw new TypeError(fn + ' is not a constructor');
-        if (f.meta.resumeKind === 'generator') return rt.generator(fn, actual);
-        return rt.invokeAsync(fn, actual);
+        if (f.meta.resumeKind === 'async') return rt.invokeAsync(fn, actual);
+        return rt.generator(fn, actual, f.meta.resumeKind === 'async-generator');
       }
       return rt.module.run(fn, actual, rt);
     } as Closure;

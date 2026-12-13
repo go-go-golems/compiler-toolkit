@@ -279,7 +279,8 @@ export const TRANSLATIONS: Record<string, Translation1> = {
     else t.setAcc(t.b.regexp({ pattern: c.value, flags: regexpFlags(o[2]) }));
   },
   CreateArrayFromIterable: t => t.setAcc(t.b.array_from(t.acc())),
-  GetIterator: (t, o) => t.setAcc(t.b.get_iterator(t.get(o[0]), { slot: o[1] })),
+  GetIterator: (t, o) => t.setAcc(t.i.symbols[0] === 'async'
+    ? t.b.async_iterator(t.get(o[0])) : t.b.get_iterator(t.get(o[0]), { slot: o[1] })),
   // ---- for-in: the keys (ForInEnumerate), the loop's state in three registers (ForInPrepare: the keys twice, V8's cache
   // type and cache array, and their number), the test, the next key that is still there, the step
   ForInEnumerate: (t, o) => t.setAcc(t.b.for_in_keys(t.get(o[0]))),

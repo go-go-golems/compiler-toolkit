@@ -96,3 +96,79 @@ Read the [design](../design-doc/01-compile-class-bodies-and-preserve-receiver-se
 ### Technical details
 
 From this ticket directory run `node scripts/01-host.mjs`. It imports no compiler code or outside services.
+
+## Step 2. Compile class bodies and exercise a React component
+
+The compiler normalizes class syntax into closures before scope allocation. The host supplies prototype linkage, descriptors and private storage. React called a compiled render method successfully.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+```text
+then work on all these:    CTK-JS-ASYNC-001         Critical
+  ───────────────────────  ──────────
+   CTK-JS-MODULES-001       Critical
+  ───────────────────────  ──────────
+   CTK-JS-CLASSES-001       High
+  ───────────────────────  ──────────
+   CTK-JS-GENERATORS-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-ASYNC-ITER-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-TEMPLATES-001     Medium
+
+
+---
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+```
+
+**Assistant interpretation** — Implement CTK-JS-CLASSES-001 in the compiler worktree, record the evidence and commit a reviewable change.
+
+**Inferred user intent** — Let browser applications use ordinary JavaScript while keeping compiled code and execution inspectable.
+
+**Commit (code)** — `1f8f908`
+
+### What I did
+
+- Probed Reflect.construct with a derived target and Reflect.get with an explicit receiver. The output began true 7.
+- Added src/front/classes.ts for lexical lowering and src/classes.ts for the per-evaluation runtime state. Recorded strict method receivers in metadata.
+- Covered private updates, lexical private ownership, computed names, static blocks, initialization order, replacement receivers, borrowed methods and new.target.
+- Added scripts/02-react.mjs so the workbench can supply its own React packages.
+
+### Why
+
+Users need methods and field initializers to remain inspectable in CTK. The small host implementation uses native descriptors so an ordinary JavaScript caller can invoke those methods.
+
+### What worked
+
+All 10 focused cases passed with checks off and on. Gate r4807 passed typecheck/apps/js. Running `node --conditions=ctk-source <ticket>/scripts/02-react.mjs /home/manuel/code/wesen/2026-12-13--pulse-ir/workbench/package.json` printed `19.3.1 <strong>row7</strong>` and recorded one Label.prototype.render call.
+
+### What didn't work
+
+`node --conditions=ctk-source --input-type=module` with a direct import of react-dom/server in apps/js/src failed with `Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'react-dom' imported from /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/js-async-await/apps/js/src/[eval1]`. The renderer belongs to the application. The probe now uses createRequire on its package.json.
+
+### What I learned
+
+A prototype lookalike passed instanceof but lacked private storage. The browser entry returned row7 true true false, matching the host example.
+
+### What was tricky to build
+
+The lexical home object determines where super lookup begins while the receiver is supplied by the call. A derived constructor can receive a replacement object from the base. Defining fields before construction would write them on the wrong receiver.
+
+### What warrants a second pair of eyes
+
+Review references for private accessors, the constructor environment captured by arrows and propagation of the actual new target.
+
+### What should be done in the future
+
+Test browser mounting in the consuming application. Decorators and machine layout remain separate.
+
+### Code review instructions
+
+Run `git show 1f8f908`. Trace the class factory created in lowerClass, the constructor path in classBuilder and the borrowed method test.
+
+### Technical details
+
+Synthetic identifiers include a NUL that source identifiers cannot spell. Each class evaluation allocates fresh weak storage. The React check uses server rendering only.

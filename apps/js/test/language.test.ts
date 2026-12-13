@@ -172,3 +172,54 @@ test('class evaluation allocates fresh identities and super can replace the rece
   assert.throws(() => runtime('class A extends Object {constructor() {this.x = 2; super()}} return new A()').main(), ReferenceError);
   assert.deepEqual(runtime('class A {constructor(){return {n:3}}} class B extends A {x=this.n+1} return new B()').main(), {n:3,x:4});
 });
+
+test('for await awaits close, unwraps sync values and leaves async result values intact', async () => {
+  const log: unknown[] = [];
+  const promised = Promise.resolve(1);
+  const source = {
+    [Symbol.asyncIterator]() {
+      return {
+        next: async () => ({ value: promised, done: false }),
+        async return() { await 0; log.push('closed'); return { done: true }; },
+      };
+    },
+  };
+  await runtime(`
+    return (async () => {
+      for await (const x of source) { log.push(x); break }
+      log.push('after')
+      for await (const n of [Promise.resolve(3)]) log.push(n)
+    })()
+  `, { log, source, Promise }).main();
+  assert.deepEqual(log, [promised, 'closed', 'after', 3]);
+});
+
+test('async generators serialize overlapping requests and execute cleanup once', async () => {
+  const log: string[] = [];
+  const it = runtime(`
+    return (async function* () {
+      log.push('start')
+      try {
+        yield await Promise.resolve(2)
+        yield* [Promise.resolve(4), 6]
+      } finally { log.push(await 'cleanup') }
+    })()
+  `, { log, Promise }).main() as AsyncGenerator;
+  const first = it.next();
+  assert.deepEqual(log, ['start']);
+  assert.deepEqual(await Promise.all([first, it.next(), it.return(Promise.resolve(8)), it.next()]), [
+    {value: 2, done: false}, {value: 4, done: false}, {value: 8, done: true}, {value: undefined, done: true},
+  ]);
+  assert.deepEqual(log, ['start', 'cleanup']);
+});
+
+test('async yield rejection enters its handler and a failed request releases the queue', async () => {
+  const it = runtime(`return (async function* () {
+    try { yield Promise.reject('caught') } catch(e) { yield e }
+    throw Error('failed')
+  })()`).main() as AsyncGenerator;
+  const [a, b, c] = await Promise.allSettled([it.next(), it.next(), it.next()]);
+  assert.deepEqual(a, {status: 'fulfilled', value: {value: 'caught', done: false}});
+  assert.equal(b.status, 'rejected');
+  assert.deepEqual(c, {status: 'fulfilled', value: {value: undefined, done: true}});
+});

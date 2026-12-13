@@ -303,6 +303,31 @@ const objects = tk.fragment('ign-objects').define(ir => {
   });
   // ---- iteration: [...x], the iterator of x, and for-in (the keys of an object, then each one that is still there)
   ir.op('array_from', { args: 1, effect: 'call', eval: ([x]) => [...(x as Iterable<unknown>)] });
+  ir.op('async_iterator', { args: 1, effect: 'call', eval: ([x]) => {
+    const source = x as AsyncIterable<unknown> & Iterable<unknown>;
+    const asyncMethod = source[Symbol.asyncIterator];
+    if (asyncMethod != null) {
+      const it = Reflect.apply(asyncMethod, source, []);
+      if (!isReceiver(it)) throw new TypeError('Async iterator is not an object');
+      return it;
+    }
+    // Async-from-sync unwraps promised values. A true async iterator owns
+    // its result object, so the loop only awaits next() in that case.
+    const it = source[Symbol.iterator]();
+    if (!isReceiver(it)) throw new TypeError('Iterator is not an object');
+    const next = it.next;
+    const unwrap = async (item: IteratorResult<unknown>) => {
+      if (!isReceiver(item)) throw new TypeError('Iterator result is not an object');
+      return { done: !!item.done, value: await item.value };
+    };
+    return {
+      next: () => unwrap(Reflect.apply(next, it, [])),
+      return: () => {
+        const close = it.return;
+        return close == null ? { done: true } : unwrap(Reflect.apply(close, it, []));
+      },
+    };
+  } });
   ir.op('get_iterator', {
     args: 1,
     attrs: { slot: 'int' },

@@ -8,9 +8,17 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/scx/src/emit.ts
+      Note: Mid to BPF C
+    - Path: repo://apps/scx/src/policy.ts
+      Note: JS source to Mid
+    - Path: repo://ttmp/2026/12/13/CTK-EBPF-001--compile-javascript-scheduling-policies-to-ebpf-for-sched-ext/scripts/guest.c
+      Note: Guest kernel attach and task testing
+    - Path: repo://ttmp/2026/12/13/CTK-EBPF-001--compile-javascript-scheduling-policies-to-ebpf-for-sched-ext/sources/guest-disassembly.txt
+      Note: Relocations and observed decisions
 ExternalSources: []
-Summary: "An executable JavaScript policy, scalar Mid lowering, a sched_ext callback and guest verification."
+Summary: An executable JavaScript policy, scalar Mid lowering, a sched_ext callback and guest verification.
 LastUpdated: 2026-12-13T16:46:37.370142354-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -115,3 +123,51 @@ Read `apps/scx/examples/weighted.js` first. Follow `number` and `test` in `polic
 ### Technical details
 
 The frontend retains the JavaScript identifier map only while lowering. The C function contains generated value names and numeric values. The probe has one memory write for observing the last decision, and the fixed enqueue binding owns all access to the task pointer.
+
+## Step 3. Run the generated scheduler in a disposable Linux guest
+
+The compiler landed in `61f16fe`. I built a static guest init process that loads the actual weighted-policy ELF with libbpf, registers it and opts into sched_ext. I used one task at three nice values. My first progress update described these as three tasks. The guest code and console record show the same PID changing its priority between observations.
+
+### Prompt Context
+
+See Step 1. The goal is an observable kernel scheduling decision and a repeatable test that leaves the host scheduler untouched.
+
+### What I did
+
+Added `scripts/guest.c`, `guest.sh`, `fetch.sh` and `gate/64-scx.ts`. The first gate used the extracted temporary data. The repeat tested the digest-checked fetch from a locally staged copy of the .deb. Added `--weights` to the CLI to inspect the Mid result before kernel execution. Added the README with the exact commands.
+
+### Why
+
+Tests with a host C compiler cannot show that the BPF program type, BTF relocations and argument convention satisfy the selected kernel. Only an actual load and an executing callback test all three together.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-scx.81FLUEJq npm run -s gate -- test --here --base c48c9af --suites scx/guest` passed in seven seconds. The repeat with `--suites scx/guest,test/apps/scx,typecheck/apps/scx` passed four items in 11 seconds. Guest job `33644d-j4` reported SCX_LOADED, SCX_ATTACHED ctk_slice and SCX_PASS detached. Nice 0 gave weight 100 and 2 ms. Nice 5 gave weight 33 and 1 ms. Nice −5 gave weight 305 and 4 ms.
+
+### What didn't work
+
+No failure in either guest run. The staged package came from apt. The fallback URL in the fetch script has not been exercised by these runs.
+
+### What I learned
+
+The program text was 168 bytes, or 21 BPF instruction slots. Two wide immediates each occupy two slots. The CO-RE relocation for the weight field is at offset 0x10 and the kfunc relocation at 0x98. The guest registered the requested name. The last-decision word matched each result from the CLI.
+
+### What was tricky to build
+
+The guest loader verifies a boot marker and PID 1, uses the same kernel for BTF and boot, and opts out between samples. With partial switching and one CPU, an unrelated guest task cannot replace the sample unless it explicitly opts in as well. Caching the full header inside the source tree would bind every build to this machine.
+
+### What warrants a second pair of eyes
+
+The global observation word is appropriate for this experiment only. A production client would need a policy for concurrent updates. Results are the requested slices and do not measure time actually consumed.
+
+### What should be done in the future
+
+Keep the public API scoped to JS slice selection. Verify another kernel before expanding the supported target. Demonstrate another BPF use before extracting a general target emitter.
+
+### Code review instructions
+
+Read `apps/scx/README.md`. Inspect `sources/guest-disassembly.txt` for the actual serialized Mid, relocation entries and serial output. The transcript drops trailing whitespace and terminal carriage returns. The separate gate reports include the tested tree and suite names.
+
+### Technical details
+
+QEMU used TCG with one CPU and 512 MiB of guest RAM, the ordinary QEMU guest allocation for this experiment. The initramfs contained the static loader and the BPF object. QEMU had no network device or host data disk. Both VM runs reached power down.

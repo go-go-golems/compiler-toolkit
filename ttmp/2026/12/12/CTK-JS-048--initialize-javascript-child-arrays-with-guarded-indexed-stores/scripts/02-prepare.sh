@@ -6,6 +6,7 @@ r=$s/work/replay
 w=$r/work
 mkdir -p "$w" "$s/work/sources"
 cp -p ttmp/2026/12/12/CTK-JS-044--*/scripts/0[1-9]-* "$r/"
+patch -d "$r" -p0 < "$s/05-context.patch"
 if [[ $# == 1 ]]; then
   src=manuel@uu.local:ctk-uu/timing/$1/work/js/react-ssr
   scp -B "$src-N200-R200-SEED12345.iteration.pgo.so" "$w/baseline.so"

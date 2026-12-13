@@ -1,0 +1,29 @@
+{
+  "profiled_so": "d4a741269222f6c2b9991eaa15f1f0d01a68eb7f8d69b42de2dfa5e6d0382129",
+  "generated_text": "b57560cec066daf243e49639aba552b448ffb21e93f3cdb3b423bfb77c9b616e",
+  "start": "0x8140",
+  "end_exclusive": "0x26275f",
+  "bytes": 2467359,
+  "selections": {
+    "strings": 1,
+    "dispatch": 3,
+    "iteration": 34,
+    "construction": 6,
+    "scan": 1,
+    "output": 1
+  },
+  "total_Ir": 7363577255,
+  "samples": 634,
+  "period": 2617141632,
+  "rsp_mem": 392415676,
+  "r15_mem": 1195056511,
+  "jumps": 1037456133,
+  "output": "51078 891038458",
+  "context_references": 12733,
+  "context_delta": 4096,
+  "timed_text": "58406d6a91dddf600739f490782a3964a6de4aef3364447b223529e3a059efac",
+  "rebased_text": "58406d6a91dddf600739f490782a3964a6de4aef3364447b223529e3a059efac",
+  "different_generated_bytes": 13570,
+  "baseline_so": "e1c506b213ddcd75647987ef02ae4274f54f1cb3558e1a7ef615cca33445c924",
+  "different_bytes_before_start": 18
+}

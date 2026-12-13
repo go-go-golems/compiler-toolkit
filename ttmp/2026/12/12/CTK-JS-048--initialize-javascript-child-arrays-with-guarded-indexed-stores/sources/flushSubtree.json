@@ -1,0 +1,367 @@
+{
+  "fn": "flushSubtree",
+  "compiles": [
+    {
+      "codeSize": 1648,
+      "compile": 14,
+      "deopts": 0,
+      "feedback": true,
+      "file": "turbo/turbo-flushSubtree-14.json",
+      "function": "flushSubtree",
+      "inlined": [
+        "push",
+        "push"
+      ],
+      "invocations": 3,
+      "osr": true,
+      "time": 1179404,
+      "tracks": {
+        "codegen": 6,
+        "turbofan": 11,
+        "turboshaft": 7
+      }
+    },
+    {
+      "codeSize": 1600,
+      "compile": 15,
+      "deopts": 0,
+      "feedback": true,
+      "file": "turbo/turbo-flushSubtree-15.json",
+      "function": "flushSubtree",
+      "inlined": [
+        "push",
+        "push"
+      ],
+      "invocations": 3,
+      "osr": false,
+      "time": 1205066,
+      "tracks": {
+        "codegen": 6,
+        "turbofan": 11,
+        "turboshaft": 7
+      }
+    }
+  ],
+  "deopts": [],
+  "lastStage": [
+    "V8.TFEarlyOptimization"
+  ],
+  "sites": [
+    {
+      "site": "flushSubtree#850938a186ba@250",
+      "line": 5126,
+      "text": "GetNamedProperty r1, [14], [61]",
+      "feedback": "LoadProperty MONOMORPHIC",
+      "typed": [
+        "Terminate",
+        "EffectPhi",
+        "Loop",
+        "Checkpoint",
+        "Phi",
+        "LoadField",
+        "CheckMaps",
+        "StateValues",
+        "FrameState"
+      ],
+      "late": [
+        "Terminate",
+        "EffectPhi",
+        "Loop",
+        "CheckMaps",
+        "Checkpoint",
+        "Phi",
+        "TypedStateValues",
+        "TypedStateValues",
+        "FrameState",
+        "LoadField"
+      ],
+      "tjs": [
+        "bailout_state",
+        "named_load",
+        "bailout_state",
+        "untag_float64",
+        "named_load",
+        "jump"
+      ],
+      "midCalls": [
+        "%539 = call CopyDoubleBox(%529)",
+        "%517 = call CopyDoubleBox(%507)",
+        "%542 = call LoadICDataMiss(%3824, %438, %436, %437, %540, %541)",
+        "%1584 = call CopyDoubleBox(%1574)",
+        "%1562 = call CopyDoubleBox(%1552)",
+        "%1587 = call LoadICMiss(%2773, %1483, %1481, %1482, %1585, %1586)"
+      ],
+      "native": []
+    },
+    {
+      "site": "flushSubtree#850938a186ba@254",
+      "line": 5126,
+      "text": "SubSmi [1], [60]",
+      "feedback": "BinaryOp BinaryOp:SignedSmall",
+      "typed": [
+        "SpeculativeSafeIntegerSubtract"
+      ],
+      "late": [
+        "ChangeTaggedSignedToInt32",
+        "Int32Add",
+        "Int32Constant"
+      ],
+      "tjs": [
+        "int32_constant",
+        "int32_to_float64",
+        "float64_sub",
+        "int32_constant",
+        "to_float64",
+        "int32_to_float64",
+        "float64_sub"
+      ],
+      "midCalls": [
+        "%1607 = call ToNumber(%74)"
+      ],
+      "native": []
+    },
+    {
+      "site": "flushSubtree#850938a186ba@257",
+      "line": 5126,
+      "text": "TestLessThan r2, [63]",
+      "feedback": "CompareOp CompareOp:SignedSmall",
+      "typed": [
+        "NumberLessThan"
+      ],
+      "late": [
+        "Int32LessThan",
+        "Int32LessThan"
+      ],
+      "tjs": [
+        "float64_lt",
+        "float64_lt"
+      ],
+      "midCalls": [],
+      "native": []
+    },
+    {
+      "site": "flushSubtree#850938a186ba@262",
+      "line": 5127,
+      "text": "GetNamedProperty a1, [7], [20]",
+      "feedback": "LoadProperty MONOMORPHIC",
+      "typed": [
+        "CheckMaps",
+        "LoadField"
+      ],
+      "late": [
+        "CheckedTaggedToTaggedPointer",
+        "LoadField",
+        "CheckMaps"
+      ],
+      "tjs": [
+        "bailout_state",
+        "check_maps",
+        "load_field",
+        "named_load",
+        "jump"
+      ],
+      "midCalls": [
+        "%789 = call FillMapCell(%3502, %788)",
+        "%1971 = call CopyDoubleBox(%1961)",
+        "%1974 = call LoadICMiss(%3546, %1929, %1927, %1928, %1972, %1973)"
+      ],
+      "native": [
+        [
+          "flushSubtree#direct",
+          "FillMapCell",
+          1,
+          283
+        ]
+      ]
+    },
+    {
+      "site": "flushSubtree#850938a186ba@269",
+      "line": 5127,
+      "text": "GetKeyedProperty r1, [64]",
+      "feedback": "LoadKeyed MONOMORPHIC",
+      "typed": [
+        "CheckBounds",
+        "LoadField",
+        "LoadField",
+        "CheckMaps",
+        "LoadElement"
+      ],
+      "late": [
+        "CheckedUint32Bounds",
+        "CheckedUint32Bounds",
+        "LoadField",
+        "ChangeUint32ToUint64",
+        "LoadElement",
+        "LoadElement",
+        "ChangeUint32ToUint64"
+      ],
+      "tjs": [
+        "bailout_state",
+        "keyed_load",
+        "float64_to_tagged",
+        "keyed_load",
+        "jump"
+      ],
+      "midCalls": [
+        "%832 = call JSGetKeyed(%3829, %831)",
+        "%1997 = call AllocateRawSlow(%1989)",
+        "%2072 = call AllocateRawSlow(%2064)",
+        "%2077 = call JSGetKeyed(%3924, %1978)"
+      ],
+      "native": []
+    },
+    {
+      "site": "flushSubtree#850938a186ba@273",
+      "line": 5127,
+      "text": "CallProperty1 r4, a1, r6, [66]",
+      "feedback": "Call POLYMORPHIC",
+      "typed": [
+        "FrameState",
+        "LoadField",
+        "CheckClosure"
+      ],
+      "late": [
+        "FrameState",
+        "FrameState",
+        "LoadField",
+        "CheckClosure"
+      ],
+      "tjs": [
+        "closure_is",
+        "br",
+        "bailout_state",
+        "deopt",
+        "call_js",
+        "jump",
+        "jump"
+      ],
+      "midCalls": [
+        "%854 = call FunctionContext(%3865)",
+        "%2089 = call CallFunction(%126, %3548, %2080, %2088, %2081)",
+        "call ReportAbort(%2086)"
+      ],
+      "native": [
+        [
+          "flushSubtree#direct",
+          "FunctionContext",
+          2596200,
+          7788600
+        ]
+      ]
+    },
+    {
+      "site": "flushSubtree#850938a186ba@280",
+      "line": null,
+      "text": "Inc [68]",
+      "feedback": "BinaryOp BinaryOp:SignedSmall",
+      "typed": [
+        "StateValues",
+        "FrameState",
+        "SpeculativeSafeIntegerAdd",
+        "Checkpoint"
+      ],
+      "late": [
+        "TypedStateValues",
+        "FrameState",
+        "FrameState",
+        "Int32Add",
+        "TypedStateValues",
+        "TypedStateValues",
+        "Checkpoint",
+        "Checkpoint"
+      ],
+      "tjs": [
+        "float64_constant",
+        "float64_add",
+        "jump",
+        "bailout_state",
+        "int32_constant",
+        "checked_int32_add",
+        "float64_constant",
+        "float64_add"
+      ],
+      "midCalls": [],
+      "native": []
+    },
+    {
+      "site": "flushSubtree#850938a186ba@283",
+      "line": 5126,
+      "text": "JumpLoop [33], [0], [69] (0x2e1fa08a015a @ 250)",
+      "feedback": "JumpLoop JumpLoop",
+      "typed": [
+        "JSStackCheck",
+        "StateValues",
+        "FrameState"
+      ],
+      "late": [
+        "Merge",
+        "Merge",
+        "Call",
+        "Call",
+        "TypedStateValues",
+        "TypedStateValues",
+        "FrameState",
+        "FrameState",
+        "EffectPhi",
+        "EffectPhi",
+        "IfFalse",
+        "IfFalse",
+        "ExternalConstant",
+        "Load",
+        "IfTrue",
+        "Load",
+        "IfTrue",
+        "Branch",
+        "Branch",
+        "ExternalConstant"
+      ],
+      "tjs": [
+        "jump",
+        "jump"
+      ],
+      "midCalls": [],
+      "native": []
+    },
+    {
+      "site": "flushSubtree#850938a186ba@307",
+      "line": 5128,
+      "text": "CallProperty1 r4, a1, r6, [73]",
+      "feedback": "Call POLYMORPHIC",
+      "typed": [
+        "FrameState",
+        "LoadField",
+        "CheckClosure"
+      ],
+      "late": [
+        "FrameState",
+        "LoadField",
+        "CheckClosure"
+      ],
+      "tjs": [
+        "closure_is",
+        "br",
+        "bailout_state",
+        "deopt",
+        "call_js",
+        "jump",
+        "call_direct",
+        "jump",
+        "bit_to_tagged",
+        "jump"
+      ],
+      "midCalls": [
+        "%770 = call push#direct(%3861, %3521, %710)",
+        "%1924 = call CallFunction(%101, %3536, %1915, %1923, %1916)",
+        "call ReportAbort(%1921)"
+      ],
+      "native": [
+        [
+          "flushSubtree#direct",
+          "push#direct",
+          200,
+          18400
+        ]
+      ]
+    }
+  ]
+}

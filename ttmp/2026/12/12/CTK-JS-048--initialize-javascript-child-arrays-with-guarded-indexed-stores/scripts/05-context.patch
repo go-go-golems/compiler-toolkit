@@ -1,0 +1,36 @@
+--- 05-costs.py
++++ 05-costs.py
+@@ -152,7 +152,31 @@
+     subprocess.run(['objcopy','-O','binary','--only-section=.text',w/'baseline.so',w/'base.text'],check=True)
+     base = (w/'base.text').read_bytes()
+     verify_text(w/'baseline.so',base)
+-    assert len(base)==len(code) and base[begin-end:]==code[begin-end:]
++    # Different linkers can place the runtime context at different virtual addresses.
++    # Rebase only disp32 operands that objdump resolves to __ctkw_ctx + a known offset.
++    symbols = {r[2]:int(r[0],16) for line in subprocess.check_output(['nm',w/'baseline.so'], text=True).splitlines()
++               if len(r:=line.split())==3}
++    assert (symbols['__ctkw_text_start'],symbols['__ctkw_text_end']) == (begin,end)
++    delta = symbols['__ctkw_ctx'] - labels['__ctkw_ctx']
++    rebased = bytearray(code[begin-end:])
++    n = 0
++    for line in subprocess.check_output(['objdump','-d','-Mintel','--insn-width=16',so], text=True).splitlines():
++        m = re.search(r'\[rip\+(0x\w+)\].*#\s+([a-f0-9]+) <__ctkw_ctx(?:\+(0x\w+))?>', line)
++        if not m:
++            continue
++        addr, raw, _ = line.split('\t',2)
++        pc, raw = int(addr.strip(' :'),16), bytes.fromhex(raw)
++        disp, target, offset = (int(x or '0',16) for x in m.groups())
++        assert begin <= pc < end and pc+len(raw)+disp == target == labels['__ctkw_ctx']+offset
++        old = disp.to_bytes(4,'little')
++        assert raw.count(old)==1
++        pos = pc-begin+raw.index(old)
++        assert rebased[pos:pos+4] == old
++        rebased[pos:pos+4] = (disp+delta).to_bytes(4,'little')
++        n += 1
++    assert len(base)==len(code) and base[begin-end:]==rebased
++    proof.update(context_references=n, context_delta=delta, timed_text=digest(base[begin-end:]),
++                 rebased_text=digest(rebased), different_generated_bytes=sum(x!=y for x,y in zip(code[begin-end:],rebased)))
+     proof['baseline_so'] = digest((w/'baseline.so').read_bytes())
+-    proof['different_bytes_before_start'] = sum(x!=y for x,y in zip(code,base))
++    proof['different_bytes_before_start'] = sum(x!=y for x,y in zip(code[:begin-end],base[:begin-end]))
+ (out/'proof.json').write_text(json.dumps(proof,indent=2)+'\n')

@@ -8,8 +8,16 @@
 
 import type { CompileSpec } from './project.ts';
 
+/** which value something is, across the snapshots of one compile (never between compiles) */
+export interface ValueId {
+  /** the value's identity; a clone has that of the value it copies */
+  id: number;
+  /** the identities it was made from, nearest first (none: omitted) */
+  from?: number[];
+}
+
 /** one line of a function's IR: the value it defines, the source position it came from, its block */
-export interface IRLine {
+export interface IRLine extends Partial<ValueId> {
   text: string;
   /** the value the line defines or is (`%12`), for lineage */
   ref?: string;
@@ -29,6 +37,10 @@ export interface IRSnapshot {
   lines: IRLine[];
   /** the control-flow graph: each block's first line and its successors (by name) */
   blocks: { name: string; line: number; succs: string[] }[];
+  /** the parameters, which the first line prints */
+  params?: ({ ref: string } & ValueId)[];
+  /** what the toolkit recorded on each value since the function's snapshot before this one, the erased ones included */
+  events?: Record<number, string[]>;
 }
 
 /** a stage of the compile: all its runs together */

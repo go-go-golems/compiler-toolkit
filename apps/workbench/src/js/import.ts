@@ -4,10 +4,9 @@ import { decodeCapture } from './decode.ts';
 import { blankJSProject } from './projects.ts';
 import { nativeNames } from './targets.ts';
 
-// One file should fit within the existing full offline page's download budget
-// (~20 MiB). The largest Twice listing measured 3.13 MB before decoding.
+// The largest example, stack with a profile, is about 25 MB. Most of it is the lineage of each value at each step.
 export async function openTrace(wb: Workbench, file: File) {
-  if (file.size > 20 * 1024 * 1024) throw Error('Trace exceeds 20 MiB. Capture fewer functions with --fn.');
+  if (file.size > 64 * 1024 * 1024) throw Error('Trace exceeds 64 MiB. Capture fewer functions with --fn.');
   const c = decodeCapture(await file.text());
   const spec = blankJSProject(':trace');
   spec.title = 'Read-only · ' + c.file + ' · ' + nativeNames[c.target];

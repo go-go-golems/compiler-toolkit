@@ -1,6 +1,6 @@
 // Project only the fields the views consume. Never pass an imported artifact to a worker.
 import { cleanPath } from '@go-go-golems/ctk-workbench';
-import type { CompileTrace, Diagnostic, IRSnapshot, LineageResult } from '@go-go-golems/ctk-workbench';
+import type { CompileTrace, Diagnostic, IRSnapshot, LineageResult, ValueId } from '@go-go-golems/ctk-workbench';
 import { format } from './capture.ts';
 import type { Capture, Listing } from './capture.ts';
 import { isNative } from './targets.ts';
@@ -46,6 +46,10 @@ function lineage(value: unknown): LineageResult {
   };
 }
 
+function identity(v: Record<string, unknown>): Partial<ValueId> {
+  return { id: v.id === undefined ? undefined : index(v.id), from: v.from === undefined ? undefined : array(v.from).map(x => index(x)) };
+}
+
 function snapshot(value: unknown): IRSnapshot {
   const s = object(value);
   const lines = array(s.lines);
@@ -58,12 +62,22 @@ function snapshot(value: unknown): IRSnapshot {
     requireField(!i || b.line > blocks[i - 1].line, 'block order');
     requireField(b.succs.every(name => names.has(name)), 'unknown successor');
   }
+  let events: IRSnapshot['events'];
+  if (s.events !== undefined) {
+    events = {};
+    for (const [id, list] of Object.entries(object(s.events))) events[index(Number(id))] = array(list).map(text);
+  }
   return {
-    fn: text(s.fn), ir: text(s.ir), blocks,
+    fn: text(s.fn), ir: text(s.ir), blocks, events,
+    params: s.params === undefined ? undefined : array(s.params).map(item => {
+      const p = object(item);
+      return { ref: text(p.ref), ...identity(p), id: index(p.id) };
+    }),
     lines: lines.map(item => {
       const l = object(item);
       return {
         text: text(l.text),
+        ...identity(l),
         ref: l.ref === undefined ? undefined : text(l.ref),
         loc: l.loc === undefined ? undefined : text(l.loc),
         block: l.block === undefined ? undefined : index(l.block, blocks.length),

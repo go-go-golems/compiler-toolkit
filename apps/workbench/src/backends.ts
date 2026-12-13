@@ -12,7 +12,7 @@ export interface NativeBackends {
 export const backends: NativeBackends = {
   compileMid: (m, ir, o) => ({ asm: compileMid(m, ir, o).asm }),
   compileRv32: (m, ir, o) => {
-    const r = compileRv32Mid(m, ir, o);
+    const r = compileRv32Mid(m, ir, { ...o, keepOrigins: true });
     return { asm: printAs(r.funcs), image: r.image, inspect: index => rv32Listing(r, index) };
   },
 };

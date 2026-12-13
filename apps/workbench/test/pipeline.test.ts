@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { track } from '@go-go-golems/ctk-workbench';
 import { decodeCapture } from '../src/js/decode.ts';
 
 test('capture a real direct entry, changed IR, provenance and RV32 assembly without a runnable payload', () => {
@@ -29,6 +30,18 @@ test('capture a real direct entry, changed IR, provenance and RV32 assembly with
     assert.ok(steps.some(s => s.group === 'mid' && s.stage !== 'lower'));
     assert.ok(snapshots.some(s => s.ir === 'rv32' && s.blocks.length > 0));
     assert.match(data.assembly.text.split('\n')[data.assembly.index.twice], /^f\d+:$/);
+    // The addition can be followed from Ign to the helper call, and an import compares as the live trace does.
+    const path = (c: typeof data) => {
+      const all = [...c.summary.trace.functions.twice, ...c.assembly.trace.functions.twice].flatMap((s, step) => (s.ir ? [{ step, snap: s.ir }] : []));
+      const at = all.findIndex(s => s.snap.ir === 'mid');
+      const line = all[at].snap.lines.findIndex(l => l.text.includes('f64.add'));
+      return { all, steps: track(all, at, line) };
+    };
+    const { all, steps: followed } = path(data);
+    assert.deepEqual(followed, path(JSON.parse(json)).steps);
+    const texts = followed.map((t, i) => (t.line === undefined ? t.did : all[i].snap.lines[t.line].text.trim()));
+    assert.match(texts[0], /= add /);
+    assert.ok(texts.some(t => t.includes('__adddf3(')) && texts.at(-1)!.includes('__adddf3'), texts.join('\n'));
     const { symbols, notes, text, index } = data.assembly;
     const symbol = symbols![index.twice];
     assert.equal(symbol.name, 'twice#direct');

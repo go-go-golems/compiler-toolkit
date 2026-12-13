@@ -192,3 +192,51 @@ Timing request r5015 measures `tools/bench/uu.sh js-restructure2-native bench-js
 ### Verification after the cutover
 
 Commit `059beae` landed the shared arithmetic and the separate exit policies. [The expanded gate](../sources/js-ops2.txt) passed JS and workbench type checking plus 24 flow and 21 linking tests per mode, with no skipped linking case. The measured link runs took roughly a minute with checks off and just over three minutes with checks on. The estimate now reflects the observed total. Unlinked `55-flow.local.ts` before the distributed checkpoint.
+
+## Step 5. Measure the cost of the complete native builds
+
+Commit `94b68f2` adds peak process memory to the existing JS benchmark. The output from uu is now available. It covers the two large workloads in the acceptance criteria.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Requested `OUT=<ticket>/sources tools/bench/uu.sh js-restructure2-native bench-js --workloads acorn-parse,react-ssr --builds node,ours-pgo`. Preserved the machine-readable results, summary, cell table and timing state. Submitted the correctness checkpoint as r5020 with supersession disabled.
+
+### Why
+
+Generated size and compile resource use are distinct from steady-state throughput. The compiler runs in a host process that also holds source and profiling data.
+
+### What worked
+
+The [metrics gate](../sources/js-bench-metrics.txt) passed six checks and type checking. Timing request r5015 completed all three jobs and every result matched. Acorn took 319,108 ms to build with a 7,429,048 KiB peak and a 6,747,808 byte output. React SSR took 153,834 ms with a 3,837,316 KiB peak and a 2,979,104 byte output.
+
+### What didn't work
+
+The timing request spent much of its time queued. No timing job failed. The startup and React wall samples exceeded the benchmark's variability threshold.
+
+### What I learned
+
+Allocation alone accounted for 127,123 and 61,493 ms respectively. That makes phase attribution important when assessing the effect of the JS split.
+
+### What was tricky to build
+
+The tool identifies the working tree by `694604c+`. It had the subsequent lowering and metrics edits when uploaded. A process high-water mark cannot be attributed to one pass.
+
+### What warrants a second pair of eyes
+
+Inspect the CPU group and variation before comparing runtimes. Startup-corrected times were 1.86 and 3.29 times Node. This experiment compares engines on one snapshot and cannot establish a before/after speed change.
+
+### What should be done in the future
+
+Follow up on checkpoint r5020 and separate allocation cost from frontend cost in CTK-JS-APPS-010.
+
+### Code review instructions
+
+Open [the timing summary](../sources/js-restructure2-native.md) and compare with the accompanying JSON keys `buildPeakKiB` and `bytes`.
+
+### Technical details
+
+The existing tool ran three rounds on CPU 15 of uu with Node 22.23.5. The correctness checkpoint and the timing job have different coverage.

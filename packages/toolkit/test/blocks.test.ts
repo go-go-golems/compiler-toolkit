@@ -273,3 +273,23 @@ test('sealing an outer merge revisits a dependent parameter made nontrivial by a
   });
   assert.equal(mod.run('cascade', [3]), 3);
 });
+
+test('reading from the loop latch first finds the header definition on the back edge', () => {
+  const f = H().module().fn('loop', ['x'], (b, x) => {
+    const head = b.block('head'), body = b.block('body'), latch = b.block('latch'), exit = b.block('exit');
+    b.jump(head.to());
+    b.at(head).br(x, body.to(), exit.to());
+    b.at(body).jump(latch.to());
+    b.at(latch).jump(head.to());
+    b.at(exit).ret(x);
+  });
+  const ssa = tk.std.ssaBuilder(f.builder(f.entry), {
+    parameter: (b, block) => b.params(block, 1)[0],
+    initial: b => b.const(0),
+  }).adoptExisting();
+  const [, head, body, latch] = f.blocks;
+  ssa.writeVar(0, f.entry, f.params[0]);
+  assert.equal(ssa.readVar(0, latch) === f.params[0], true);
+  assert.equal(ssa.readVar(0, body) === f.params[0], true);
+  assert.equal(head.params.length, 0);
+});

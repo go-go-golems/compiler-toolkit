@@ -27,7 +27,6 @@ export class VariableSsa<B extends AnyBuilder = AnyBuilder> {
   declare entry: Block;
   declare defs: Map<Block, Map<number, Value>>;
   declare sealed: Set<Block>;
-  private readonly chasing = new Set<Block>();
   declare incomplete: Map<Block, Map<number, Value>>;
   declare incompleteSet: Set<Value>;
   declare incoming: Map<Block, InEdge[]>;
@@ -118,20 +117,31 @@ export class VariableSsa<B extends AnyBuilder = AnyBuilder> {
     this.writeVar(x, blk, v);
     return v;
   }
+  /** The common source of all incoming edges, including a repeated edge. */
+  private singlePredecessor(blk: Block): Block | undefined {
+    const edges = this.incoming.get(blk)!;
+    const first = edges[0]?.t.block ?? undefined;
+    return edges.every(e => e.t.block === first) ? first : undefined;
+  }
   /** Value before this block's writes. Save the provisional parameter before
    * following a back edge. Repair callers keep it separate from the final write. */
   readIncoming(x: number, blk: Block, remember: (v: Value) => void): Value {
-    const preds = new Set(this.incoming.get(blk)!.map(e => e.t.block as Block));
-    if (preds.size === 1) {
-      // A reachable cycle must have an entry edge and therefore a join,
-      // where we memoize a parameter. A closed unary cycle has no definition.
-      if (this.chasing.has(blk)) return this.zeroOf(x);
-      this.chasing.add(blk);
-      try {
-        return this.readVar(x, [...preds][0]);
-      } finally {
-        this.chasing.delete(blk);
+    let pred = this.singlePredecessor(blk);
+    if (pred) {
+      // Only a cycle made entirely of single-predecessor blocks lacks an
+      // entry. Stop this walk at a join. Its provisional parameter is already
+      // a definition when addOperands follows a back edge along this path.
+      const path = new Set<Block>();
+      while (pred !== this.entry && this.sealed.has(pred) && !this.defs.get(pred)?.has(x)) {
+        const next = this.singlePredecessor(pred);
+        if (!next) break;
+        if (path.has(pred)) return this.zeroOf(x);
+        path.add(pred);
+        pred = next;
       }
+      const value = this.readVar(x, pred);
+      for (const block of path) this.writeVar(x, block, value);
+      return value;
     }
     const p = this.newVarParam(blk, x);
     remember(p);

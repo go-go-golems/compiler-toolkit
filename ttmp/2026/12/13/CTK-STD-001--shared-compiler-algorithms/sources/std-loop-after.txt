@@ -1,0 +1,54 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 61-program.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/61-program.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 0f31ad2e1b41b443 (HEAD f249808 + changes): 9 demands, 9 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/mid                   x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/js                   x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  required    task/program-c                      x64
+  required    task/program-js                     x64
+  --suites leaves out test/apps/c, test/apps/js, test/apps/wasm, test/apps/workbench, test/tools/bench, test/tools/bench-js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 43 items, expected about 2 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.3 s
+[1:00] r1: 20 of 43 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+[2:00] r1: 42 of 43 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test main (r1) on tree 0f31ad2e1b41b443 after 2:01: 43 items, 43 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,test/packages/mid,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/apps/js,definitions/dist,definitions/quickjs,task/program-c,task/program-js: part of test's plan
+  (judged by the expectations it was submitted with, config 095284875874; this checkout is tree e5b511e39f195eb4)
+pass  test/packages/toolkit @x64           laptop    checks-off 73, checks-on 73
+pass  test/packages/mid @x64               laptop    checks-off 91, checks-on 91
+FAIL  typecheck/packages/toolkit @x64      laptop    ok 0 (1 failed)
+      typecheck/packages/toolkit on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/1fae69-j13/log
+      typecheck/packages/toolkit/ok on laptop: 0 passed, expected at least 1; 1 failed
+FAIL  typecheck/packages/mid @x64          laptop    ok 0 (1 failed)
+      typecheck/packages/mid on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/1fae69-j5/log
+      typecheck/packages/mid/ok on laptop: 0 passed, expected at least 1; 1 failed
+FAIL  typecheck/apps/js @x64               laptop    ok 0 (1 failed)
+      typecheck/apps/js on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/1fae69-j6/log
+      typecheck/apps/js/ok on laptop: 0 passed, expected at least 1; 1 failed
+FAIL  definitions/dist @x64                laptop    ok 0 (1 failed)
+      definitions/dist on laptop: exited 2; log laptop:~/.cache/ctk-gate/gated/jobs/1fae69-j7/log
+      definitions/dist/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  definitions/quickjs @x64             laptop    ok 1
+FAIL  task/program-c @x64                  laptop    checks-off 25 (8 failed)
+      task/program-c on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/1fae69-j9/log
+      task/program-c/checks-off on laptop: 25 passed, expected at least 33; 8 failed
+      task/program-c/checks-on on laptop: no record with key "checks-on" (expected at least 33 passed); the records have keys: checks-off
+pass  task/program-js @x64                 laptop    checks-off 35, checks-on 35
+ledger: 43 required items: 38 passed, 0 known failures (suites that allow them), 5 fail; 0 recommended or diagnostic
+  fail     typecheck/packages/toolkit @x64  typecheck/packages/toolkit  [j13]
+  fail     typecheck/packages/mid @x64  typecheck/packages/mid  [j5]
+  fail     typecheck/apps/js @x64  typecheck/apps/js  [j6]
+  fail     definitions/dist @x64  definitions/dist  [j7]
+  fail     task/program-c @x64  task/program-c  [j9]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 typecheck/packages/toolkit@x64
+  log: npm run gate -- log r1 typecheck/packages/mid@x64
+  log: npm run gate -- log r1 typecheck/apps/js@x64
+  log: npm run gate -- log r1 definitions/dist@x64
+  log: npm run gate -- log r1 task/program-c@x64
+exit=1

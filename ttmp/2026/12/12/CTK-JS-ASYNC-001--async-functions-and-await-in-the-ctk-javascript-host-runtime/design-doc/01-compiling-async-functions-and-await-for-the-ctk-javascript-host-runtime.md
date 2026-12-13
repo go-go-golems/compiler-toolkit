@@ -1,6 +1,6 @@
 ---
 Title: Compiling async functions and await for the CTK JavaScript host runtime
-Ticket: CTK-JS-027
+Ticket: CTK-JS-ASYNC-001
 Status: active
 Topics:
     - js
@@ -25,11 +25,11 @@ RelatedFiles:
       Note: Instruction and handler validation
     - Path: repo://packages/toolkit/src/ir.ts
       Note: Synchronous Module.run interpreter
-    - Path: repo://ttmp/2026/12/12/CTK-JS-027--async-functions-and-await-in-the-ctk-javascript-host-runtime/scripts/01-host-order.mjs
+    - Path: repo://ttmp/2026/12/12/CTK-JS-ASYNC-001--async-functions-and-await-in-the-ctk-javascript-host-runtime/scripts/01-host-order.mjs
       Note: Reproducible comparison of native and stepped execution
 ExternalSources: []
 Summary: Compile await into verified suspend and resume instructions, then run them with native host promises.
-LastUpdated: 2026-12-12T19:04:26.097739506-05:00
+LastUpdated: 2026-12-12T19:32:16.337585954-05:00
 WhatFor: Design and implement async JavaScript in the CTK host interpreter.
 WhenToUse: When adding source support, inspecting activations or integrating browser applications.
 ---
@@ -38,7 +38,7 @@ WhenToUse: When adding source support, inspecting activations or integrating bro
 
 ## 1. What the application needs
 
-**CTK-JS-027 is a design for the JavaScript application in compiler-toolkit.** The code observations refer to CTK `3d99208` and PatchOS `6ecc332`. Paths starting with `workbench/` are relative to [PatchOS at the inspected revision](https://github.com/wesen/2026-12-13--pulse-ir/tree/6ecc33260492dace2b6a0a4ef8ad2da437fd3ed0). Compiler paths are relative to [the CTK checkout](https://github.com/go-go-golems/compiler-toolkit/tree/3d992083636851c43c436425178d47c0ee950d98) or its `apps/js/src` directory. The proposed compiler changes have not been made. The experiment in this ticket runs in Node and measures the behavior the implementation should reproduce.
+**CTK-JS-ASYNC-001 is a design for the JavaScript application in compiler-toolkit.** The code observations refer to CTK `3d99208` and PatchOS `6ecc332`. Paths starting with `workbench/` are relative to [PatchOS at the inspected revision](https://github.com/wesen/2026-12-13--pulse-ir/tree/6ecc33260492dace2b6a0a4ef8ad2da437fd3ed0). Compiler paths are relative to [the CTK checkout](https://github.com/go-go-golems/compiler-toolkit/tree/3d992083636851c43c436425178d47c0ee950d98) or its `apps/js/src` directory. The proposed compiler changes have not been made. The experiment in this ticket runs in Node and measures the behavior the implementation should reproduce.
 
 Start with the Inventory window. The storage service resolves a filename to a file record. A second request needs the identifier from that record. By the time the second request completes, the click handler has already returned control to the browser. The current code in `workbench/workstation/apps/examples.ts` expresses the dependency with two success callbacks. This excerpt names the second one to keep the example short.
 

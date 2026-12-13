@@ -1,6 +1,6 @@
 ---
 Title: Async functions and await in the CTK JavaScript host runtime
-Ticket: CTK-JS-027
+Ticket: CTK-JS-ASYNC-001
 Status: active
 Topics:
     - js
@@ -17,16 +17,16 @@ RelatedFiles:
       Note: Continuation control flow
 ExternalSources: []
 Summary: Plan source-level async functions with visible continuations for the JavaScript host runtime.
-LastUpdated: 2026-12-12T19:04:25.569622353-05:00
+LastUpdated: 2026-12-12T19:32:16.373927475-05:00
 WhatFor: Track the design and implementation of native async syntax for CTK host execution.
-WhenToUse: When working on CTK-JS-027 and its PatchOS consumer.
+WhenToUse: When working on CTK-JS-ASYNC-001 and its PatchOS consumer.
 ---
 
 # Async functions and await in the CTK JavaScript host runtime
 
 ## Overview
 
-CTK-JS-027 proposes async functions and await for source programs executed through ign and HostRuntime. The implementation is pending. The branch `ctk-js-027/async-await` starts at `3d99208`, the revision used by PatchOS. This ticket contains a design and a standalone host experiment.
+CTK-JS-ASYNC-001 proposes async functions and await for source programs executed through ign and HostRuntime. The implementation is pending. The branch `ctk-js-async-001/async-await` starts at `3d99208`, the revision used by PatchOS. This ticket contains a design and a standalone host experiment.
 
 ## Reading order
 

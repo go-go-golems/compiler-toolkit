@@ -1,6 +1,6 @@
 ---
 Title: Investigation diary
-Ticket: CTK-JS-027
+Ticket: CTK-JS-ASYNC-001
 Status: active
 Topics:
     - js
@@ -11,12 +11,12 @@ Owners: []
 RelatedFiles:
     - Path: repo://apps/js/src/runtime.ts
       Note: Host closure and exception state
-    - Path: repo://ttmp/2026/12/12/CTK-JS-027--async-functions-and-await-in-the-ctk-javascript-host-runtime/scripts/01-host-order.mjs
+    - Path: repo://ttmp/2026/12/12/CTK-JS-ASYNC-001--async-functions-and-await-in-the-ctk-javascript-host-runtime/scripts/01-host-order.mjs
       Note: Host-only experiment comparing a synchronous step with native async functions
 ExternalSources: []
 Summary: Build hooks, async host experiment and design decisions at CTK 3d99208.
-LastUpdated: 2026-12-12T19:04:26.665063493-05:00
-WhatFor: Reproduce the observations that motivate CTK-JS-027.
+LastUpdated: 2026-12-12T19:32:16.374751278-05:00
+WhatFor: Reproduce the observations that motivate CTK-JS-ASYNC-001.
 WhenToUse: Before turning this proposal into compiler changes.
 ---
 

@@ -1,7 +1,7 @@
 ---
 Title: Workbench for multiple languages
 Ticket: CTK-WB-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - js
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Make the shared workbench useful for C and JS and restore selected interactive features from IR Workbench."
-LastUpdated: 2026-12-13T10:32:18.86575347-05:00
-WhatFor: "Make the shared workbench useful for C and JS and restore selected interactive features from IR Workbench."
-WhenToUse: "Start today with source, bytecode, Ign and host execution. Use CTK-API-001 for the subsequent controls and help milestone."
+Summary: Make the shared workbench useful for C and JS and restore selected interactive features from IR Workbench.
+LastUpdated: 2026-12-13T15:53:12.638348344-05:00
+WhatFor: Make the shared workbench useful for C and JS and restore selected interactive features from IR Workbench.
+WhenToUse: Start today with source, bytecode, Ign and host execution. Use CTK-API-001 for the subsequent controls and help milestone.
 ---
 
 # Workbench for multiple languages

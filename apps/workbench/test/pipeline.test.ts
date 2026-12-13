@@ -112,9 +112,10 @@ test('a hot call changes across budget edits while the worker reuses the same so
     assert.ok(i > 0);
     return steps[i].ir ?? steps[i - 1].ir!;
   };
-  const callsTwice = (snap: ReturnType<typeof afterInline>) => snap.lines.some(l => l.text.includes('call_direct twice '));
+  const callsTwice = (snap: ReturnType<typeof afterInline>) => snap.lines.some(l => /call_direct twice .* hot$/.test(l.text.trim()));
+  // A generic continuation can still call twice. Only the hot copy should be removed.
   assert.ok(callsTwice(base[0].ir!), base[0].ir!.lines.map(l => l.text).join('\n'));
-  assert.ok(!callsTwice(afterInline(base)));
+  assert.ok(!callsTwice(afterInline(base)), afterInline(base).lines.map(l => l.text).join('\n'));
   assert.ok(base.some(s => s.stage === 'tjs.eliminate-loads'));
   const variant = await inspect({ maxCallee: 0, eliminateLoads: false });
   // Even a refused inline can drop a temporary resume state. Check the actual call.

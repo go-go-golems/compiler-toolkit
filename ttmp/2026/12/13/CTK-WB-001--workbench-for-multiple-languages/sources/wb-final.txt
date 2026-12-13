@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 58-ssa.local.ts -> ttmp/2026/12/13/CTK-STD-001--shared-compiler-algorithms/gate/58-ssa.ts, 60-inputs.ts, 90-events.ts (7 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree c5e2e7252f79ab6e (HEAD 513f672 + changes): 5 demands, 5 items before listing
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    browser/js                          x64
+  --suites leaves out test/apps/js, test/packages/mid, test/packages/toolkit: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 31 items, expected about 6 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+[1:00] r1: 0 of 31 items have an outcome; about 5 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 19 of 31 items have an outcome; about 4 min more (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree c5e2e7252f79ab6e after 2:58: 31 items, 31 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/workbench,typecheck/apps/workbench,typecheck/packages/workbench,test/packages/workbench,browser/js: part of test's plan
+  (judged by the expectations it was submitted with, config ca76c0b50b64; this checkout is tree 21ee2679cccdc46f)
+pass  test/packages/workbench @x64         laptop    checks-off 28, checks-on 28
+pass  test/apps/workbench @x64             laptop    checks-off 44, checks-on 44
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  browser/js @x64                      laptop    ok 1
+exit=0

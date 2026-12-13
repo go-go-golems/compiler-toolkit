@@ -4,6 +4,7 @@ import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
 
+import { box, numbers } from './numbers.ts';
 import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
 type Env = Map<Binding, V>;
@@ -44,6 +45,7 @@ export function lower(core: Core): MidProgram {
   const main = p.declare('main', [], ['i64']);
   p.exportFunction('main', main);
   p.define(alloc, allocator);
+  const numeric = numbers(p, alloc);
 
   function build(b: AnyBuilder, incoming?: V[]) {
     const c = new MidControl(b);
@@ -67,12 +69,6 @@ export function lower(core: Core): MidProgram {
       b['i64.store'](address, d, word(1));
       return b['i64.or'](wide(address), w(PAIR));
     }
-    function real(v: V) {
-      const address = reserve(1);
-      b['f64.store'](address, v, word(0));
-      return b['i64.or'](wide(address), w(REAL));
-    }
-
     function primitive(name: string, args: V[]) {
       const [x, y] = args;
       switch (name) {
@@ -89,30 +85,17 @@ export function lower(core: Core): MidProgram {
           }
           return b['i64.load'](address, field);
         }
-        case 'string=?': case 'eq?': case 'eqv?': return boolean(b['i64.eq'](x, y));
+        case 'string=?': case 'eq?': return boolean(b['i64.eq'](x, y));
         case 'null?': return boolean(b['i64.eq'](x, w(EMPTY)));
         case 'pair?': return boolean(tagged(x, 7n, PAIR));
         case 'symbol?': return boolean(immediate(x, SYMBOL));
         case 'string?': return boolean(immediate(x, STRING));
         case 'number?': return boolean(b['i32.or'](tagged(x, 3n, 0n), tagged(x, 7n, REAL)));
-        case 'integer?': return boolean(tagged(x, 3n, 0n));
         case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
         case 'error': require(i(0)); return w(FALSE);
       }
-      if (name !== 'zero?' && (!['+', '-', '*', '=', '<', '>', '<=', '>='].includes(name) || args.length !== 2))
-        throw Error('unsupported numeric operation ' + name);
-      const [a, z] = args.map(v => {
-        require(tagged(v, 3n, 0n));
-        return b['i64.shr_s'](v, w(2n));
-      });
-      if (name === 'zero?') return boolean(b['i64.eqz'](a));
-      const op = new Map([['=', 'eq'], ['<', 'lt_s'], ['<=', 'le_s'], ['>', 'gt_s'], ['>=', 'ge_s']]).get(name);
-      if (op) return boolean(b['i64.' + op](a, z));
-      // A product of signed i32 operands is exact in i64. Narrow only after checking.
-      const result = b[name === '+' ? 'i64.add' : name === '-' ? 'i64.sub' : 'i64.mul'](a, z);
-      require(b['i64.eq'](result, b['i64.extend_i32_s'](ptr(result))));
-      return b['i64.shl'](result, w(2n));
+      return numeric.primitive(b, name, args);
     }
 
     function install(env: Env, binding: Binding, value: V) {
@@ -132,7 +115,7 @@ export function lower(core: Core): MidProgram {
       let result: V;
       switch (e.kind) {
         case 'constant':
-          if (e.tag === 'real') result = real(b['f64.const'](f64bits(e.value)));
+          if (e.tag === 'real') result = box(b, alloc, b['f64.const'](f64bits(e.value)));
           else if (e.tag === 'empty') result = w(EMPTY);
           else result = w((e.tag === 'symbol' ? SYMBOL : STRING) + BigInt(e.value * WORD));
           break;
@@ -241,6 +224,7 @@ export function lower(core: Core): MidProgram {
   }
   p.define(dispatch, (b, ...args) => build(b, args));
   p.define(main, b => build(b));
+  numeric.define();
   const program = p.finish();
   program.ir.apply(tk.std.verifySSA);
   program.ir.apply(verifyMid);

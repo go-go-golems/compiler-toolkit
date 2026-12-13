@@ -116,3 +116,51 @@ Read test/data.test.ts and follow `(map cadr ...)` through expand.ts. Compare th
 ### Technical details
 
 The low two integer bits and original Booleans remain unchanged. Pairs use tag 3, closures tag 1 and reals tag 7. All are eight-byte aligned. Strings and symbols use per-program tables.
+
+## Step 3. Keep integer bounds and add floating point to the generated program
+
+The pair checkpoint landed in `f5b38cb`. Numerical procedures now use Mid operations on signed integer payloads and boxed f64 values.
+
+### Prompt Context
+
+See step 1. Chapter 1 calls for real-valued approximations, signed remainder and division.
+
+### What I did
+
+Moved arithmetic from lower.ts into numbers.ts. Added folds and adjacent comparisons, quotient, modulo, rounding, square root, and Scheme definitions of absolute value, gcd and exponentiation.
+
+### Why
+
+The previous two-operand arithmetic lowered every operation at its use site. Factoring each operator into one Mid helper bounds repeated conversions in the larger programs.
+
+### What worked
+
+The preceding local data gate passed. Submitted `npm run -s gate -- test --base f5dfe78 --suites test/apps/scheme,typecheck/apps/scheme --no-supersede` as r5530 on tree 72848f78e0a49edb. This is an intermediate commit awaiting verification.
+
+### What didn't work
+
+No new diagnostic yet. The remote gate estimated 20 minutes in the shared queue.
+
+### What I learned
+
+A nonzero remainder with the opposite sign from the divisor needs one adjustment for modulo. Exact division stays integral when the remainder is zero.
+
+### What was tricky to build
+
+Mixed comparison and arithmetic must test tags before reading a heap address. Both sides of an eager select could otherwise touch an invalid address.
+
+### What warrants a second pair of eyes
+
+Review the limits of inexact division. The numerical model is partial and makes no claim about arbitrary rationals.
+
+### What should be done in the future
+
+Add call support for argument lists, variadic procedures and SICP streams while the numeric gate runs.
+
+### Code review instructions
+
+Review numbers.ts alongside test/numbers.test.ts and examples/10-newton.scm.
+
+### Technical details
+
+The existing Mid f64bits utility encodes source decimals. Every exact product fits in i64 before checking the i32 result.

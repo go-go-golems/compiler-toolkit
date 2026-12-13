@@ -322,6 +322,21 @@ The compiler build process peaked at 13,147,220 KiB, about 12.54 GiB. It ran in 
 
 A second cost is visible in file sizes. The one-function Unicode probe generated a 952,472-byte shared object. This path compiles the runtime with its table of builtins intact. The original whole-program optimizer can perform reachability pruning using all the graphs at once. The baseline trades that information for the ability to release those graphs. Earlier results for an optimized, pruned target cannot be applied to the streaming baseline.
 
+## What it means to compile TypeScript
+
+The largest package has three distinct inputs. The first is the TypeScript implementation of CTK that esbuild bundles when building the native compiler. The second is the JavaScript distribution of the TypeScript compiler together with a driver. This is the 10,364,987-byte source submitted to native CTK. The third is a small TypeScript module contained in a string inside that driver. The resulting native application receives this string in a call to TypeScript's `transpileModule`.
+
+```text
+CTK sources                -> compiler.so
+compiler.so + JS bundle    -> assembly -> program.so
+program.so + catalog.ts    -> ES2018 module text and diagnostic codes
+Node       + same bundle   -> ES2018 module text and diagnostic codes
+```
+
+The APPS-001 driver defines an interface with a required price and an optional count. An exported function reduces an array of items to a total. The expression `x.count ?? 1` supplies a default. The requested output uses ESNext modules and ES2018 syntax. A comparison therefore exercises parsing, erasure of type declarations, rewriting of the nullish coalescing operator and printing of a module. The driver also prints the diagnostic codes. It has no filesystem project and requests no project-wide type checking.
+
+The initial count of 21,748 functions grew to 22,060 after outlining. The compiler can enumerate all of them before it starts generating code. This figure measures the number of bodies considered. A separate count is needed for implementations available at execution time. In `apps/js/src/whole.ts:2341–2345`, a rejection of the root stops compilation. A rejected nested function retains its signature and receives a body that aborts with `ABORT.unsupported`. The message on standard error identifies it. There is no interpreter fallback for such a call. Preserving the signature lets the compiler represent a closure that is created but never invoked, which is common in large bundles.
+
 ## Evidence and review order
 
 The ticket stores small, inspectable receipts. The generated assembler files, native binaries and source bundles stay in the worktree. Source locations below refer to the implementation at `f513789`.

@@ -33,23 +33,23 @@ Both diagnostics below concern interpreter helpers bundled into the compiler. No
 - [ ] **Ordinary function `new.target`.** `apps/js/src/classes.ts:29–30` uses it in `ctor`. `apps/js/src/front/generate.ts:1128` refuses the meta-property. Class constructors already have a distinct rewrite in `apps/js/src/front/classes.ts:23`. For general coverage carry the actual constructor target into the function body, including ordinary calls where it is undefined. Test direct calls, construction and a different target passed to Reflect.construct.
 - [ ] **Resumable functions.** `apps/js/src/ir.ts:319` declares async `unwrap` for async-from-sync iteration. `apps/js/src/whole.ts` rejects it with `a resumable function`. Determine whether any compiled workload enters a rejected body. Native execution of this helper would need suspension, saved state, resumption and rejection propagation. If the helper is only for the interpreter, isolate it from the compiler build before expanding native language support solely for this case.
 
-## Measurements still needed
+## Measurements and earlier attempts
 
 - [ ] **Live memory by phase.** The first native process peaked near 2 GiB RSS even for a small input. It used two 1,008 MiB semispaces. Acorn and TypeScript both hit Proxy first. No out-of-memory failure has been established. If a run exhausts the heap, identify the failing stage and which earlier representations remain live before designing changes.
 - [ ] **Refusals and fallback stubs.** Record every source refusal, skipped translation and rejected body separately from each output comparison. An output match establishes the path that ran. It cannot show that an unentered function works.
-- [ ] **Same compiler across the matrix.** The rebuilt `compiler.so` is 19,016,736 bytes, SHA-256 `e81f88e9de966b79382fe1220015981b0cf8caf60f3c9d6a53241ed646ff705a`. It translated 4,859 functions and reported 4,858 compiled entries. The builder used 14,334,712 KiB peak RSS. Both runs of that version were stopped manually. See sources/03-interrupted.json.
+- [x] **Identify the earlier binary and keep its results separate.** The rebuilt `compiler.so` is 19,016,736 bytes, SHA-256 `e81f88e9de966b79382fe1220015981b0cf8caf60f3c9d6a53241ed646ff705a`. It translated 4,859 functions and reported 4,858 compiled entries. The builder used 14,334,712 KiB peak RSS. Both runs of that version were stopped manually. See sources/03-interrupted.json.
 
 ## Streaming build at 3d2384a
 
 - [x] Declare every source function and emit one body at a time with a shared x64 emitter.
 - [x] Verify the generic calling convention and precise roots across a protected call. The targeted test used collection and verification at every allocation.
 - [x] Compare Acorn and React SSR with Node. Both passed with the same compiler and neither printed any refusal.
-- [ ] Complete the other eight registered programs and the four APPS-001 packages.
+- [x] Complete the other eight registered programs. Track the four APPS-001 packages separately below.
 - [x] Exercise an invalid source through the shell driver. It must reject incomplete output before linking.
 
 The compiler fingerprint and results are in sources/04-streaming.json. A complete output comparison uses matching compilerSHA values and scripts/02-programs.mjs. Keep the source digests, exit statuses, diagnostics and RSS with each row. Review design-doc/01 for the change in representation and design-doc/03 for the report.
 
-## Initializers under investigation
+## Initializer changes
 
 - [x] Record the syntax census for the four relevant programs. See sources/05-initializers.json.
 - [x] Preserve nested array identities by materializing the image data on each evaluation. Exercise double, tagged and holey elements with GC verification.

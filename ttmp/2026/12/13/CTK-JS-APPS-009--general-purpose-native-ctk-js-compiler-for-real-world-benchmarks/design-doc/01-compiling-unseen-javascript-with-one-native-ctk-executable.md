@@ -38,17 +38,18 @@ One build
 
 Each invocation
   UTF-8 script -> stdin -> ctkc-wasi compiler.so
-                            compileSource
-                            translate all
-                            compileWhole
-                            compileMid
+                            parseProgram -> outlineInitializers -> compileTree
+                            streamProgram -> streamX64
+                            finish image and runtime
                           -> stdout -> target.s
   cc + runtime + target.s -> target.so -> ctkc-wasi -> compare with Node
 ```
 
 A native compiler here means the CTK compiler implementation itself has been compiled by CTK. An embedded Node process would run the compiler in a different engine. A second call to compileToSo for the submitted JavaScript would bypass the native backend. Use plain cc with the existing linkArgs for the second link.
 
-## Boundaries and implementation order
+## Original boundaries and implementation order
+
+The diagram above describes the installed tool. Step 3 below records the first implementation. The two revisions at the end explain why the installed compiler uses per-function lowering and how the frontend limits the size of individual initializers. The build of the compiler itself still uses `compileWhole`.
 
 1. **Input.** The native WASI host already implements fd_read at apps/wasm/src/native/wasi-host.c:356. The JS runtime has fd_write and its iovec layout in apps/js/runtime/builtins.rtq:91. Add the matching binding in src/rtq/externs.ts. Expose input only to a compiler build, keeping ordinary programs' imports and globals unchanged. Pipe input may be fragmented at any byte. Keep partially decoded characters across reads, respect UTF-16 code units used by Acorn, and bound memory by the runtime's representation limits. A command-line source argument is simpler but cannot carry a ten-megabyte file. Packaging a string with esbuild repeats APPS-008's limitation.
 

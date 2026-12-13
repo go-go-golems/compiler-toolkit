@@ -551,16 +551,64 @@ The helper collects partial receipts safely by matching compiler identities. Pri
 
 ### What warrants a second pair of eyes
 
-Assess TypeScript separately and complete the report.
+Check that the benchmark harness and reference see the exact same source, especially for the non-strict Crypto input. The Unicode test crosses the read boundary deliberately.
 
 ### What should be done in the future
 
-Read design-doc/03, compare the results table against sources/06-final.json and inspect the three status fields and Node output for each case.
+Assess TypeScript separately and complete the report.
 
 ### Code review instructions
 
-The 16,837,136-byte native compiler is separate from the 2,265,136-byte Acorn target and the 1,974,688-byte React SSR target. RSS refers to compilation, not target execution.
+Read design-doc/03, compare the results table against sources/06-final.json and inspect the stage, both exit statuses and Node output for each case.
 
 ### Technical details
 
-undefined
+The 16,837,136-byte native compiler is separate from the 2,265,136-byte Acorn target and the 1,974,688-byte React SSR target. RSS refers to compilation of the target. The receipt does not measure execution memory.
+
+## Step 12 — Check that the TypeScript initializer completes and account for rejected bodies
+
+Commit 57e9aa0 stored the first 14 comparisons. The separate command from Step 11 is still running. This checkpoint documents what can be established before that process exits.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Inspected the growing assembly with `tail -c 1024 "$W/typescript/program.s"` and read `$W/typescript/compiler.log`. Checked the APPS-001 driver, the rejection branch of streamProgram and the current compiler build receipt. Corrected the misplaced final entries of Step 11, the diagram in design-doc/01 and the build RSS in the tool README.
+
+### Why
+
+Crossing the old initializer establishes progress. A completed link and comparison require separate evidence. Distinguish code generated for TypeScript's implementation from the TypeScript string that its driver transpiles.
+
+### What worked
+
+The compiler reported `compiling 22060 functions` and completed `.size __ctkw_f2968, . - __ctkw_f2968`, beyond the interrupted attempt at the twelfth source body.
+
+### What didn't work
+
+The command `batch node --conditions=ctk-source $S/02-programs.mjs typescript` has already reported `lowering flatMapIterator a resumable function`. At this checkpoint mapDefinedIterator, singleIterator, arrayReverseIterator, getElementIterator and entries have the same diagnostic. They are nested functions.
+
+### What I learned
+
+A nested rejection produces a callable signature whose implementation aborts. This differs from a rejected root, which stops emission. The count from compileTree includes both executable functions and rejected bodies.
+
+### What was tricky to build
+
+An old result.json exists while a fresh run is in progress. The assembly and diagnostic log are current. Use the receipt script only after the command returns to classify this row.
+
+### What warrants a second pair of eyes
+
+Review whether resumable functions are exercised by the transpileModule call before describing the scope of the result.
+
+### What should be done in the future
+
+Record the final diagnostic count, stage and stdout. Preserve any execution failure separately from the list of refused bodies.
+
+### Code review instructions
+
+Read apps/js/src/whole.ts:2341–2345 and the APPS-001 drivers/typescript.js. Compare the source counts in sources/05-initializers.json and the log.
+
+### Technical details
+
+The 312 helpers explain the change from 21,748 to 22,060. The submitted JavaScript bundle occupies 10,364,987 bytes. The peak file is written at process exit.

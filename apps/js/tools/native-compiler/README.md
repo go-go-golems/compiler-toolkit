@@ -1,6 +1,6 @@
 # Native CTK JavaScript compiler for Linux x86-64
 
-Build the compiler once with Node. Then use the native compiler and the system assembler/linker for each bundled UTF-8 JavaScript file. Run from the repository root with the workspace dependencies installed. The build needs a large host heap. The APPS-009 build peaked at about 12.2 GiB of resident memory. Use a dedicated output directory in the worktree.
+Build the compiler once with Node. Then use the native compiler and the system assembler/linker for each bundled UTF-8 JavaScript file. Run from the repository root with the workspace dependencies installed. The build needs a large host heap. The APPS-009 build peaked at about 12.54 GiB of resident memory (13,147,220 KiB at f513789). Use a dedicated output directory in the worktree.
 
 ```sh
 tool=apps/js/tools/native-compiler

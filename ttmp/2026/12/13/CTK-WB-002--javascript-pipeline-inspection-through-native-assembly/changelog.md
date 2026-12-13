@@ -43,3 +43,7 @@ Added 20 guided JavaScript projects with README files and result checks. The loc
 ## 2026-12-13
 
 d98091c added the guided programs. All 18 single-file projects passed the profiled RV32 capture check. Checkpoint r4923 passed with 42 app cases in each mode.
+
+## 2026-12-13
+
+dc0f1aa added the Guide tab and project focus. The scoped r4929 checkpoint, local Chromium checks for JS and C and screenshot run passed. See the Claude Code handoff for the next iteration.

@@ -551,3 +551,59 @@ Review `packages/workbench/src/page/{app,views}.ts` for focus and defaulting, th
 ### Technical details
 
 Started `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,typecheck/apps/workbench,typecheck/packages/workbench,test/apps/workbench,browser/c`. Submitted `r4923` for workbench, type checks and gate tests after raising the expected total from 22 existing cases by 20 documented projects. The project-menu focus change followed this submission.
+
+## Step 11. Verify guide navigation and hand the workbench to Claude Code
+
+The additional requests were
+
+> ok, let's wrap up the workbench stuff and pass it on to our colleague claude code opus 5.5 thinking medium. Can you tell them to congtinue work on the workbench by writing a handoff doc, and also say it should be made elegant and feature-rich like the qjs workbench?
+
+> do you know how to start a claude code agent ?
+
+The user explicitly selected “Start it in tmux with Opus 5.5 and medium effort”.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+**Commit** `dc0f1aa` added the Guide, project focus, example index, gate minimum and browser checks.
+
+### What I did
+
+Completed the browser checks, inspected the Guide screenshot, captured the annotated RV32 view, checked both remaining ticket tasks and wrote the [handoff](../reference/01-workbench-handoff-for-claude-code.md). Reopened the ZIP's README and design note in place to point the next developer at concrete sections of the reference.
+
+### Why
+
+The next developer should be able to reproduce the starting point, select the same expression and judge whether the new interaction makes a compiler change easier to explain. The first proposed task is comparing one expression across two passes.
+
+### What worked
+
+[The local gate](../sources/examples2.txt) passed 16 items in 7:36. It reported 42 app cases in both modes, both type checks and both browser suites. Chromium navigated from Twice to Clamp and back, opened Euclid’s loop from the header, then ran the three-file ledger and verified just three JS entry choices. The C suite passed including SQLite, Doom and the core build. [The follow-up checkpoint](../sources/examples-focus.txt) passed all 55 items in 1:28, with 26 run and 29 already proven. [The screenshot run](../sources/guide-layout.txt) passed in 20 seconds.
+
+### What didn't work
+
+No failing verdict in this step. The local gate was submitted before the last focus edit. Its unenforced browser job subsequently built the page from the live checkout. The separate remote checkpoint on the focus edit covers the submitted source tree.
+
+### What I learned
+
+The ZIP's design note is the most useful entry point for the visual language. Its execution timeline relies on a recording engine. Compiler provenance is already available here, so pass navigation is a better first experiment than replay.
+
+### What was tricky to build
+
+Gate event links are scoped to this checkout. Removed the two ticket links after the screenshot so Claude can decide which checks to run. Left unrelated working changes and the dashboard alone.
+
+### What warrants a second pair of eyes
+
+Open [Guide](../sources/guide.png) and [Output](../sources/listing.png). Check the proposed pass comparison against today's Pin and diff before changing shared widgets.
+
+### What should be done in the future
+
+Launch Claude in a dedicated tmux session after committing the handoff. Confirm what the CLI actually selected before reporting success.
+
+### Code review instructions
+
+Start at the [handoff](../reference/01-workbench-handoff-for-claude-code.md) and follow its code map. The command checks showed Claude Code 2.1.346 with `--effort medium` and `--model` available.
+
+### Technical details
+
+Remote command for r4923 and r4929 was `npm run -s gate -- checkpoint --base 39f7e27 --no-supersede --suites test/apps/workbench,typecheck/apps/workbench,test/packages/workbench,typecheck/packages/workbench,test/tools/gate`. The screenshot used `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites task/listing`. Ran `npm run -s gate -- unlink 53-pipeline.local.ts 47-browser.local.ts`. `docmgr doctor --ticket CTK-WB-002` reported all checks passed after close.

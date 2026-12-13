@@ -69,3 +69,51 @@ Start with the design and follow the linked evidence.
 ### Technical details
 
 Commands run from the repository root. `S` denotes this ticket's scripts, `A` the APPS-002 scripts, `P` the APPS-001 scripts. Use batch for heavy commands.
+
+## Step 2 — Run public method classes on the native runtime
+
+The storage and number formatting dependencies landed in `2ac63f7`. I extended the class builder shared by both compilers.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Renamed the frontend evidence to publicMethods. The frontend already rewrites this, super and new.target. Implemented the environment, getter and setter pairing, prototype relationships and original receiver for calls through super. Forwarded error subclass prototypes.
+
+### Why
+
+The hash classes need derived construction. The assembler reads Label.bound and Assembler.last through getters. Several TypeScript factories contain super method calls.
+
+### What worked
+
+`node --conditions=ctk-source apps/js/src/cli.ts rtq check` passed. `batch bash "$A/07-test.sh" --test-name-pattern derived` passed under forced collection.
+
+### What didn't work
+
+No new failures.
+
+### What I learned
+
+The implicit derived constructor must forward the original arguments and original target.
+
+### What was tricky to build
+
+Access to this before super needs a getter which can throw. The getter and setter on the prototype must preserve each other.
+
+### What warrants a second pair of eyes
+
+Review the class eligibility predicate with the existing reference protocol. Computed keys, private elements, fields and super assignments stay outside this slice.
+
+### What should be done in the future
+
+Implement weak-key caches with the existing collector.
+
+### Code review instructions
+
+Start in front/classes.ts then follow ClassBuilder, ClassConstruct, ClassInit and ClassRef in runtime/classes.rtq.
+
+### Technical details
+
+The internal constructor context stores body and derived flag at indices 2 and 3.

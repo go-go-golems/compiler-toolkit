@@ -28,7 +28,7 @@ import type { RawFunction, RawHandler } from './listing.ts';
 import { verifyFunction } from './verify.ts';
 
 export type Constant =
-  | { kind: 'class-builder'; baseMethods: boolean }
+  | { kind: 'class-builder'; publicMethods: boolean }
   | { kind: 'template'; raw: string[]; cooked: (string | null)[] }
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }

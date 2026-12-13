@@ -29,7 +29,7 @@ export function lowerClasses(n: Node, scope?: Scope, asCall = false): Node {
       return call(prop(id(n, owner), 'has'), [lowerClasses(n.right, scope), lit(n, n.left.name)]);
     }
     if (n.type === 'MemberExpression' && (n.object.type === 'Super' || n.property.type === 'PrivateIdentifier')) {
-      scope.builder.baseMethods = false; // requires the full reference protocol
+      if (n.property.type === 'PrivateIdentifier' || !asCall || n.computed) scope.builder.publicMethods = false;
       const hidden = n.property.type === 'PrivateIdentifier';
       const owner = hidden ? scope.privateNames.get(n.property.name)! : scope.state;
       const key = n.computed ? lowerClasses(n.property, scope) : lit(n, n.property.name);
@@ -59,12 +59,12 @@ function lowerClass(n: Node, outer?: Scope): Node {
   const members: Node[] = n.body.body;
   for (const m of members) if (m.key?.type === 'PrivateIdentifier') privateNames.set(m.key.name, state);
   const className = lit(n, name === '\0default' ? 'default' : name);
-  // The standalone runtime implements the existing builder protocol for ordinary base classes.
-  // Leave richer definitions on the host path, including any super references found in a body.
-  const baseMethods = !n.superClass && members.every(m =>
+  // The standalone runtime implements the existing builder protocol for public methods.
+  // Leave richer definitions on the host path, including super assignments and computed references.
+  const publicMethods = members.every(m =>
     m.type === 'MethodDefinition' && !m.computed && m.key.type === 'Identifier' &&
-    (m.kind === 'method' || m.kind === 'constructor') && !m.value.async && !m.value.generator);
-  const builder = node(n, 'ClassBuilder', { baseMethods });
+    !m.value.async && !m.value.generator);
+  const builder = node(n, 'ClassBuilder', { publicMethods });
   const build = call(builder, [id(n, base), lit(n, !!n.superClass), className]);
   const body = [declaration(n, 'const', state, build)];
   for (const m of members) {

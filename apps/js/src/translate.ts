@@ -194,7 +194,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   },
   LdaConstant: (t, o) => {
     const c = t.constant(o[0]);
-    if (c.kind === 'class-builder') t.setAcc(t.b.class_builder({ baseMethods: c.baseMethods }));
+    if (c.kind === 'class-builder') t.setAcc(t.b.class_builder({ publicMethods: c.publicMethods }));
     else if (c.kind === 'number') t.setAcc(t.b.num(c.value));
     else if (c.kind === 'string') t.setAcc(t.b.str(c.value));
     else t.unsupported(c.kind === 'inexact' ? `the constant is ${c.what}` : `a ${c.kind} constant`);

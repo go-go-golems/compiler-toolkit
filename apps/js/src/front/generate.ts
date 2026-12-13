@@ -1040,7 +1040,7 @@ class FunctionGenerator {
     if (lit) return this.constant(lit.value, n);
     switch (n.type) {
       case 'ClassBuilder':
-        return this.emit('LdaConstant', this.asm.constant({ kind: 'class-builder', baseMethods: n.baseMethods }));
+        return this.emit('LdaConstant', this.asm.constant({ kind: 'class-builder', publicMethods: n.publicMethods }));
       case 'Literal':
         if (n.regex) {
           let bits = 0;

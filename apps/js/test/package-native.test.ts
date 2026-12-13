@@ -81,3 +81,28 @@ test('typed storage shares subarrays, copies slices and preserves unsigned words
     try { v.getUint32(1); } catch(e) { console.log(e.name); }
   `);
 });
+
+test('derived classes retain the target, public accessors and super receiver', () => {
+  compare(`
+    class A {
+      constructor(x) { this.x = x; this.target = new.target; }
+      get n() { return this.x; }
+      set n(x) { this.x = x; }
+      add(k) { return this.n + k; }
+    }
+    class B extends A {
+      constructor(y) { super(y * 2); }
+      add(k) { return super.add(k + 1); }
+    }
+    class C extends B {}
+    const c = new C(5);
+    console.log(c.target === C, c instanceof C, c instanceof A, c.n, c.add(1));
+    c.n = 9;
+    console.log(c.n, Object.getOwnPropertyDescriptor(A.prototype, 'n').get.name);
+    class Failure extends Error {}
+    const f = new Failure('failed');
+    console.log(f instanceof Failure, f instanceof Error, f.message);
+    class Broken extends A { constructor() { this.x = 1; } }
+    try { new Broken(); } catch(e) { console.log(e.name); }
+  `);
+});

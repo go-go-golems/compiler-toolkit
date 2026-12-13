@@ -40,7 +40,7 @@ export interface BuiltinObject {
 }
 
 // Internal function constants, only reachable through the class_builder operation.
-const CLASS_BUILTINS = ['BaseClassBuilder', 'BaseClassAdd', 'BaseClassFinish', 'BaseClassConstruct'];
+const CLASS_BUILTINS = ['ClassBuilder', 'ClassAdd', 'ClassFinish', 'ClassConstruct', 'ClassInit', 'ClassSelf', 'ClassRef'];
 const BUFFER_TYPES = ['ArrayBuffer', 'DataView', 'Uint8Array', 'Uint16Array', 'Uint32Array'];
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;

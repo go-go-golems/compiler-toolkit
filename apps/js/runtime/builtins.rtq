@@ -262,31 +262,38 @@ transitioning builtin ConsoleError(closure: Object, receiver: Object, newTarget:
 
 // ---------------------------------------------------------------- errors (§5.5)
 // Error(msg) and new Error(msg): an object whose prototype is the constructor's prototype, with an own message unless
-// msg is undefined (a subclass's new.target comes with classes, CTK-JS-004)
-transitioning macro MakeError(map: Map, argc: int32, argv: int32): Object {
-  const m: Object = GetArgument(argc, argv, 0);
-  if (m == UndefinedConstant()) {
-    return NewError(map, m);
+// msg is undefined
+transitioning macro MakeError(map: Map, target: Object, argc: int32, argv: int32): Object {
+  let m: Object = GetArgument(argc, argv, 0);
+  if (m != UndefinedConstant()) {
+    m = ToString(m);
   }
-  return NewError(map, ToString(m));
+  const err: Object = NewError(map, m);
+  if (Is<JSFunction>(target)) {
+    const proto: Object = GetProperty(target, "prototype");
+    if (Is<JSReceiver>(proto)) {
+      SetPrototypeOfObject(UnsafeCast<JSObject>(err), proto);
+    }
+  }
+  return err;
 }
 transitioning builtin ErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(ErrorMap(), argc, argv);
+  return MakeError(ErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin TypeErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(TypeErrorMap(), argc, argv);
+  return MakeError(TypeErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin URIErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(URIErrorMap(), argc, argv);
+  return MakeError(URIErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin RangeErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(RangeErrorMap(), argc, argv);
+  return MakeError(RangeErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin ReferenceErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(ReferenceErrorMap(), argc, argv);
+  return MakeError(ReferenceErrorMap(), newTarget, argc, argv);
 }
 transitioning builtin SyntaxErrorConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
-  return MakeError(SyntaxErrorMap(), argc, argv);
+  return MakeError(SyntaxErrorMap(), newTarget, argc, argv);
 }
 
 // Error.prototype.toString: "name: message", either alone when the other is empty

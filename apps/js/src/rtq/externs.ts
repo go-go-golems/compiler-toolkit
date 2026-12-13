@@ -26,7 +26,7 @@ export const THROWING_EXTERNS: ReadonlySet<string> = new Set(['Throw']);
 export const IMAGE_OBJECTS = ['RuntimeState', 'ObjectPrototype', 'FunctionPrototype', 'StringPrototype', 'NumberPrototype', 'BooleanPrototype', 'GlobalObject', 'ErrorMap', 'TypeErrorMap', 'RangeErrorMap', 'ReferenceErrorMap', 'SyntaxErrorMap', 'URIErrorMap', 'NativeContext',
   // the object model's maps that may change at run time (CTK-JS-004 design-doc/01 §13.1), the root maps of object
   // literals by in-object count, the array prototype
-  'ClassConstructorMap', 'ClassMethodMap', 'BaseClassBuilderFunction', 'BaseClassAddFunction', 'BaseClassFinishFunction', 'BaseClassConstructFunction',
+  'ClassConstructorMap', 'ClassMethodMap', 'ClassBuilderFunction', 'ClassAddFunction', 'ClassFinishFunction', 'ClassConstructFunction', 'ClassInitFunction', 'ClassSelfFunction', 'ClassRefFunction',
   'ObjectFunctionMap', 'FunctionMap', 'ArrayMaps', 'StringWrapperMap', 'NumberWrapperMap', 'BooleanWrapperMap', 'LiteralMaps', 'ArrayPrototype', 'ArgumentsMap', 'BoundFunctionMap', 'ErrorPrototype',
   'ArrayBufferMap', 'DataViewMap', 'Uint8ArrayMap', 'Uint16ArrayMap', 'Uint32ArrayMap',
   'ArrayIteratorMap', 'StringIteratorMap', 'RegExpMap', 'RegExpPrototype', 'DateMap', 'HasOwnPropertyMap',

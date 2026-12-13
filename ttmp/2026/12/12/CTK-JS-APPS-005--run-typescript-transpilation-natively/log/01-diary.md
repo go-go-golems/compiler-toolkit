@@ -69,3 +69,51 @@ Start with the design and follow the linked evidence.
 ### Technical details
 
 Commands run from the repository root. `S` denotes this ticket's scripts, `A` the APPS-002 scripts, `P` the APPS-001 scripts. Use batch for heavy commands.
+
+## Step 2 — Measure the actual compiler call set
+
+The initial designs landed in `5def073`. Before building the 10 MB compiler I recorded which functions the fixed application enters.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Used HostRuntime.calls to select functions and checked the original catalogue output before the untyped lowering probe. Kept the observations in `sources/entered.json`.
+
+### Why
+
+The earlier full native attempt consumed several gigabytes before reaching functions already known to be unsupported.
+
+### What worked
+
+`batch bash "$P/00-run.sh" "../../$(basename $(dirname "$S"))/scripts/01-entered.mjs" "$P"` matched the oracle and identified 1,655 of 21,748 functions.
+
+### What didn't work
+
+The untyped pass rejected 18 entered functions. The full diagnostics in entered.json include `a resumable function`, `class_builder is not compiled yet` and `template_object is not compiled yet`.
+
+### What I learned
+
+All 16 complex factories ran, as did one generator. Two template sites occur in the same function.
+
+### What was tricky to build
+
+Counting declarations would overstate the generator surface. Recording actual calls also includes callbacks from builtins.
+
+### What warrants a second pair of eyes
+
+Ensure unentered functions retain their length and names, and any surprising call traps.
+
+### What should be done in the future
+
+Implement the reached operations and recheck complete output natively.
+
+### Code review instructions
+
+Inspect the names list and source hash in the receipt, then review the function filtering.
+
+### Technical details
+
+The profile is for the original fixed transpileModule input only. No host values or results are substituted at execution time.

@@ -27,3 +27,7 @@ c408744 — Compile and resume async functions
 ## 2026-12-12
 
 Implemented the host feature, validated the bundled example and published the report at go-go-parc d5e4441. Final shared checkpoint r4813 running.
+
+## 2026-12-12
+
+Opened PR 87, fixed both ordering regressions in e62c421 and exercised linked tags in b1863e4. Checkpoint r4828 covers the revised code.

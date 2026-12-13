@@ -48,11 +48,12 @@ TK_CHECKS=1 node --conditions=ctk-source --test test/language.test.ts test/front
 
 Each invocation passed 22 tests. The browser example evaluates three cloned modules through esbuild's browser bundle and produces `row 41, row 42`. The React experiment rendered `<strong>row7</strong>` with the application's installed React 19.3.1. The codec experiment preserved an invalid cooked escape across the actual PatchOS JSON format with the worktree's compiler imports. Both scripts live with their respective tickets.
 
-The JS-only checkpoint r4813 covers the 13 demands from the plan against dcc5c0a. The remote apps/js typecheck passed. The checkpoint is running in the background. Inspect `tmux capture-pane -p -t ctk-js-checkpoint-r4813` for the eventual verdict. This reference prepares local review. No pull request has been opened.
+[PR 87](https://github.com/go-go-golems/compiler-toolkit/pull/87) adds two follow-ups. Commit `e62c421` defers dynamic evaluation and preserves the class-name temporal dead zone during computed keys. All 23 updated focused tests passed in both modes. The first checkpoint, `r4813`, had four failures of one bytecode coverage assertion. Commit `b1863e4` executes an imported template tag in that corpus. The coverage check passed in both modes. Check `npm run gate -- wait r4828` for the replacement checkpoint. The full commands are in [the diary](../log/01-investigation-diary.md).
+
+PatchOS now carries module records into the UI session and displays activation events in System Inspector.
 
 ## Later
 
-- PatchOS must update its pinned compiler, carry package linkage records into the UI session and connect activation events to its inspector.
 - Top-level await requires dependency evaluation that can suspend.
 - The new constructs target the host interpreter. Native and Wasm compilation need target-specific representations.
 - The focused tests cover the application path. They do not establish full ECMAScript conformance or isolation of untrusted code.

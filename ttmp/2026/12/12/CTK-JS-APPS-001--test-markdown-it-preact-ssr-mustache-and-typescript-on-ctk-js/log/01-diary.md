@@ -127,3 +127,53 @@ Inspect `scripts/drivers` and `sources/*.node.json`. The full TypeScript listing
 ### Technical details
 
 The root package metadata was not changed. `00-run.sh` uses the JS benchmark compiler's stack and heap settings. Node reference and CTK execution share the same bundle.
+
+## Step 3 — Compare the two frontend paths
+
+**Commit (inputs and reference outputs)** `4082adb`. The Node captures were complete. I compiled each JS bundle from source and imported its V8 listing independently.
+
+### Prompt Context
+
+See Step 1. Determine how far each package gets and which failures affect the host, the native compiler or both.
+
+### What I did
+
+Wrote `02-compare.mjs` to verify the input hash, retain the last attempted stage on disk, record omissions, capture host console output and compare native stdout. Added `03-probe.sh` for serial execution with a fresh process per route. Ran `batch bash "$S/03-probe.sh" mustache preact markdown` and then `batch bash "$S/03-probe.sh" typescript`.
+
+### Why
+
+Both frontends use the same host and native compiler, so a mismatch specific to a listing needs a different investigation from a failure on both. I stopped before native compilation for inputs with missing functions.
+
+### What worked
+
+Source translation covered 47 Mustache, 54 Preact, 297 Markdown-it and 21,748 TypeScript functions. All four host executions matched Node. Mustache compiled and matched natively from source and the 35-function V8 listing.
+
+### What didn't work
+
+The first command exited 1. Markdown-it failed in `compileWhole` with `Error: encode2: int32_to_float64 has no mid value` at `apps/js/src/whole.ts:1649`. Preact exited 0 natively with `uncaught ReferenceError: setTimeout is not defined` on stdout. The listing path skipped one Preact function (`_ @17: CreateMappedArguments: no translation yet`) and three Markdown-it functions (first `f0 @1574: LdaConstant [233]: the constant is a constant V8 prints only the kind of`). Each host execution needed a missing function. The exact errors are in `sources/{preact,markdown}.import.json`.
+
+TypeScript's first source execution matched the oracle and entered `compileWhole`. The generated bundle contains `function* mapIterator` at line 2516. `front/generate.ts:232,297` records this as a generator, `translate.ts:627` copies the kind, and `whole.ts:544` unconditionally refuses a resumable function. After confirming the process with `ps -p 2923794 -o rss,etime,%cpu,state,args` I sent `kill -TERM 2923794` to that source child only. The shell printed `Terminated` and continued to the import. I recorded neither a crash nor a completed compiler rejection. The listing skipped eight of 1,609 functions. First error was `exports @80080: LdaConstant.Wide [8809]: the constant is a constant V8 prints only the kind of`. The original stage checkpoint remains locally at `work/typescript.interrupted.json`.
+
+### What I learned
+
+The Node listing is smaller and less complete on all four inputs. A smaller function count can also hide unsupported bytecode. Node originally printed the result, so host failure on the imported IR alone cannot establish a source language limitation.
+
+### What was tricky to build
+
+The native path can build stubs for rejected functions. Under the design's complete-input criterion lowering the rest of a huge bundle adds no coverage once a definite refusal is known. I added a preflight for precisely the resumable metadata above. Its result has a distinct label, `ineligible`, separate from `rejected` returned by the compiler. I also made the comparison exit nonzero whenever either output fails to match, and made the wrapper default to all four packages.
+
+### What warrants a second pair of eyes
+
+Recheck the preflight whenever `wholeFunction` gains resumable support. The whole-module policy can exclude programs for which one particular invocation never needs the rejected code.
+
+### What should be done in the future
+
+Distinguish reading a timer during initialization from actually scheduling work. Check the typed IR of Markdown-it before concluding the cause is the frontend.
+
+### Code review instructions
+
+Start with the eight `sources/*.source.json` and `sources/*.import.json` receipts. Cross-check SHA-256 values against the four reference files. Look at both the stage and the recorded outcome. `complete` means the probe finished recording its verdict.
+
+### Technical details
+
+`batch bash "$S/00-run.sh" 02-compare.mjs typescript source` confirmed a host match and 18 functions with resumable metadata, first `mapIterator#2` (generator). It exited 1 at the eligibility check. `node --check "$S/02-compare.mjs"` and `bash -n "$S/03-probe.sh"` passed.

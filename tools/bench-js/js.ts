@@ -216,6 +216,8 @@ export function trainJs(work: string, name: string, train: Size, log: (s: string
 export interface CompileRecord {
   ms: Record<string, number>;
   bytes: number;
+  /** High-water mark for this workload's Node process through this build, including any earlier builds. */
+  buildPeakKiB: number;
 }
 const rounded = (t: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 10) / 10]));
 
@@ -287,7 +289,7 @@ function compileBuilds(work: string, name: string, size: Size, cap: { source: st
       times = buildNative(input, `${file}.so`, { optimize: false, dir: nativeDir(work) }).times;
       bytes = statSync(`${file}.so`).size;
     }
-    const rec: CompileRecord = { ms: rounded({ compileWhole: whole, optimizeMid: optimized, ...times }), bytes };
+    const rec: CompileRecord = { ms: rounded({ compileWhole: whole, optimizeMid: optimized, ...times }), bytes, buildPeakKiB: process.resourceUsage().maxRSS };
     writeFileSync(compileRecord(work, name, b, size), JSON.stringify(rec));
   }
   return note;

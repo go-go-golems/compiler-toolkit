@@ -188,3 +188,7 @@ Use `npm run -s gate -- test --here --base 124a63b --suites typecheck/apps/js,ty
 ### Technical details
 
 Timing request r5015 measures `tools/bench/uu.sh js-restructure2-native bench-js --workloads acorn-parse,react-ssr --builds node,ours-pgo`. The new RSS field is the build process high-water mark. The single compiler build per workload avoids attribution across compiler builds.
+
+### Verification after the cutover
+
+Commit `059beae` landed the shared arithmetic and the separate exit policies. [The expanded gate](../sources/js-ops2.txt) passed JS and workbench type checking plus 24 flow and 21 linking tests per mode, with no skipped linking case. The measured link runs took roughly a minute with checks off and just over three minutes with checks on. The estimate now reflects the observed total. Unlinked `55-flow.local.ts` before the distributed checkpoint.

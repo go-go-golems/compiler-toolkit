@@ -141,3 +141,51 @@ Open Inline a hot call in Settings. Profile, pin the inliner output in sum, then
 ### Technical details
 
 See sources/wb-graph.txt, wb-graph-data.txt and wb-choices.txt. Existing workbench guidance and the catalog index link the exercise.
+
+## Step 3. Compare the hot call and its generic continuation separately
+
+Committed worker and page integration as `513f672`. The inliner can leave the generic fallback call intact.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Changed the example and the regression to follow the direct call that carries the hot marker. Added a focused gate suite, checked the two worker requests and refreshed the browser verdict.
+
+### Why
+
+Following either direct call indiscriminately makes the default and restricted pipelines appear identical.
+
+### What worked
+
+[The final workbench gate](../sources/wb-final.txt) passed all 31 selected items. The shared package passed 28 cases and the application passed 44, each with checks off and on. Both type checks and Chromium's served and file sessions passed.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 3d121ea --suites test/apps/workbench,typecheck/apps/workbench,typecheck/packages/workbench` failed at `assert.ok(!callsTwice(afterInline(base)))`. I had included a generic call. The next [focused check](../sources/wb-hot.txt) passed all three trace checks in each mode and had a separate type error in the first STD test. That error is fixed and documented in CTK-STD-001 Step 2.
+
+### What I learned
+
+The profile identifies an eligible call site. The same source call can also be present in a different region that implements recovery.
+
+### What was tricky to build
+
+The test must select the snapshot before an unchanged pass if the pass emitted no new snapshot.
+
+### What warrants a second pair of eyes
+
+Profile once should be explicit on each request. Verify a source edit drops the earlier function and any cached target results.
+
+### What should be done in the future
+
+Keep the three review branches separate from later shared SSA work.
+
+### Code review instructions
+
+Start with hot-call/README.md, then follow test/pipeline.test.ts through compiler.ts and pipeline.ts.
+
+### Technical details
+
+The final local run also exercised the toolkit's new SSA policy in the working tree. Run the isolated branch checkpoint before merge.

@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 90-events.ts (6 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree d68a620c749677e3 (HEAD 513f672 + changes): 5 demands, 5 items before listing
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    task/parameters                     x64
+  --suites leaves out test/apps/js, test/apps/workbench, test/packages/mid, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 5 items, expected under a minute (configured times: no run of these suites measured yet)
+[1:00] r1: 4 of 5 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test main (r1) on tree d68a620c749677e3 after 1:21: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites task/parameters,typecheck/apps/workbench,typecheck/apps/js,typecheck/packages/mid,typecheck/packages/toolkit: part of test's plan
+  (judged by the expectations it was submitted with, config 7f8f5b421cec; this checkout is tree 7ed7df67290d2a1b)
+FAIL  typecheck/packages/toolkit @x64      laptop    ok 0 (1 failed)
+      typecheck/packages/toolkit on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/50e003-j2/log
+      typecheck/packages/toolkit/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  task/parameters @x64                 laptop    checks-off 3, checks-on 3
+ledger: 5 required items: 4 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     typecheck/packages/toolkit @x64  typecheck/packages/toolkit  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 typecheck/packages/toolkit@x64
+exit=1

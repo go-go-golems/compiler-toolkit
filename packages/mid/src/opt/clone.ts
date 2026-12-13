@@ -16,9 +16,6 @@ interface EdgeOf {
   args: V[];
 }
 
-/** a block's terminator edges */
-const edgesOf = (b: AnyBlock): EdgeOf[] => ((b.terminator as V | null)?.edges as EdgeOf[] | undefined) ?? [];
-
 /**
  * The loop's preheader: the single block outside the loop that branches to its header, with a jump. Made when missing:
  * a new block takes over every entering edge (with the header's parameters as its own) and jumps to the header.

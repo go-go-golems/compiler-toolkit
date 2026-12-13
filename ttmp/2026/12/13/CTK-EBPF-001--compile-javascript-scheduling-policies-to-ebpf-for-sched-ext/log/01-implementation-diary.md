@@ -67,3 +67,51 @@ Read [the design](../design-doc/01-compiling-a-javascript-subset-for-sched-ext.m
 ### Technical details
 
 Compiler versions were Ubuntu Clang 18.1.3, bpftool 7.4.0 with libbpf 1.4 and system libbpf development package 1.3.0. No kernel program was loaded in this step.
+
+## Step 2. Translate JavaScript through Mid and check unsigned semantics
+
+The design commit is `fe64c67`. I implemented a private npm workspace, `apps/scx`, and the weighted example. The first gate found an unused declaration when TypeScript followed the Mid source imports. After removing it, the expanded gate passed all 55 items. The intervening RTQ collector fixture repair landed separately in `c48c9af`.
+
+### Prompt Context
+
+See Step 1. The concrete milestone is compiling an ordinary JS scheduling decision and giving it independent executable references.
+
+### What I did
+
+Added Acorn parsing, numeric interval checks and guarded returns in `src/policy.ts`. An ordinary `mid.program()` builds one function. The final program runs both `tk.std.verifySSA` and `verifyMid`. Added the C emitter and CLI, a three-way example, differential tests and a workspace gate entry. Ran `npm run -s -w tools/gate plans:update` for the new suite.
+
+### Why
+
+A pure expression grammar allows lowering both conditional arms to SSA. Evaluating only the chosen operand would require a branch once either operand can have a side effect. Calls and mutable bindings therefore stay outside this first grammar.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-scx.81FLUEJq npm run -s gate -- test --here --base c48c9af --suites test/apps/scx,typecheck/apps/scx,test/packages/mid,typecheck/packages/mid,test/tools/gate` ran all 55 items. The four scheduler tests and 91 Mid cases passed in each checks mode. The planner suite reported 279 with five skipped. Two policies across nine inputs each agreed between trusted JavaScript, Mid and the host compiler.
+
+### What didn't work
+
+`npm install --offline --ignore-scripts --no-audit --no-fund --workspace apps/scx` printed `npm warn workspaces @go-go-golems/ctk-scx in filter set, but no workspace folder present`. It added the symlink and lockfile entries. `CTK_THIRD_PARTY=/tmp/ctk-scx.81FLUEJq npm run -s gate -- test --here --base c48c9af --suites test/apps/scx,typecheck/apps/scx` ran the tests but TypeScript reported `../../packages/mid/src/opt/clone.ts(20,7): error TS6133: 'edgesOf' is declared but its value is never read.` I verified that no code called that function and removed it. Its EdgeOf type remains used by the loop copy.
+
+### What I learned
+
+A JS weight with bit 31 set crosses the Mid boundary as a signed i32 bit pattern. Comparisons need the unsigned opcode, and C constants need an unsigned suffix. The tests exercise the equality, lower and upper sides of that boundary.
+
+### What was tricky to build
+
+The first matching guard wins. The lowering records guards in source order and folds them from the final return backwards. Statement order also prevents reading a const before it is defined.
+
+### What warrants a second pair of eyes
+
+Review `emitSlice` as a consumer of the single-block program produced by `compilePolicy`. It is internal to this frontend. The CLI never evaluates source. Only the static test fixtures use Node's Function constructor.
+
+### What should be done in the future
+
+Capture the first kernel run and make the guest input and test recipe reproducible. An observed BPF invocation is separate evidence from executing the inline function on the host.
+
+### Code review instructions
+
+Read `apps/scx/examples/weighted.js` first. Follow `number` and `test` in `policy.ts` through `emitSlice` and the `SCX_OPS_SWITCH_PARTIAL` registration. The failed and successful transcripts are `sources/scx-compiler.txt` and `sources/scx-checked.txt`.
+
+### Technical details
+
+The frontend retains the JavaScript identifier map only while lowering. The C function contains generated value names and numeric values. The probe has one memory write for observing the last decision, and the fixed enqueue binding owns all access to the task pointer.

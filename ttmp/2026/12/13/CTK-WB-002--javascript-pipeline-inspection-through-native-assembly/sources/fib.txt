@@ -1,0 +1,6 @@
+generating bytecode
+translating to Ign
+speculate and lower
+selecting and allocating a64
+Saved dist/fib-a64.json (3673034 bytes)
+exit=0

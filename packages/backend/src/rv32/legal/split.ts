@@ -66,19 +66,23 @@ export function helperCall(b: AnyBuilder, name: string, args: AnyValue[], result
   return results.length === 1 ? [h] : results.map((t, i) => b.proj(h, { index: i, ty: t }));
 }
 
-/** The pass: a new module of the legalized IR, with every function rebuilt. */
-export function splitPass(spec: SplitSpec): (src: AnyModule) => AnyModule {
-  return src => {
+/**
+ * The pass: a new module of the legalized IR, with every function rebuilt. `keepOrigins`: a new value's origin is the
+ * value it was rebuilt from, so a trace can follow it. That keeps the source module alive, so it is off by default. The
+ * function's own parameters have none.
+ */
+export function splitPass(spec: SplitSpec): (src: AnyModule, keepOrigins?: boolean) => AnyModule {
+  return (src, keepOrigins = false) => {
     const out = WasmRv32.module() as AnyModule;
     const split = new Set<string>(src.meta.split ?? []);
     if (spec.type) split.add(spec.type);
     Object.assign(out.meta, src.meta, { split: [...split] });
-    out.apply(tk.pass(spec.name).module(m => src.fns.forEach(f => rebuild(f, m, spec))));
+    out.apply(tk.pass(spec.name).module(m => src.fns.forEach(f => rebuild(f, m, spec, keepOrigins))));
     return out;
   };
 }
 
-function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
+function rebuild(f: any, out: AnyModule, spec: SplitSpec, keepOrigins: boolean): void {
   const T = spec.type;
   const S = new Set<string>(T ? [T] : []);
   /** the words of a T */
@@ -139,6 +143,7 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
     const b = g.builder(tb);
     for (const p of blk.params) {
       const t = ARG_TYPE.get(p) as ValType;
+      if (keepOrigins) b.origin(p);
       vals.set(p, typedParams(b, tb, t === T ? words : [t]));
     }
   }
@@ -244,6 +249,7 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
     const b = g.builder(bmap.get(blk));
     for (const v of blk.values() as AnyValue[]) {
       if (v.kind === 'arg') continue;
+      if (keepOrigins) b.origin(v);
       b.loc(v.loc ? v.loc.where : null, v.loc?.text);
       if (v.op.terminator) {
         terminator(v, b);

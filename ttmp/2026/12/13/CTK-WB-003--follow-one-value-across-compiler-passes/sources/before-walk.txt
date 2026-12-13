@@ -1,0 +1,20 @@
+- choose step 2, mid/lower
+    no selection
+- click the comparison
+    MID · GCD#DIRECT · %11 | %11 = f64.eq %4, %10 | ign strict_eq → tjs float64_eq → mid f64.eq | MADE FROM NEWEST FIRST, BACK TO THE SOURCE | mid	%11 = f64.eq %4, %10	 | tjs	%11 = float64_eq %4, %10	 | ign	%7 = strict_eq %5, %6, slot=0	translate | source	TestEqualStrict r1, [0]	main.js:2:10 | HISTORY | created by build | USES 1 | %12 | ARGUMENTS | %4 | %10
+- next change (inline)
+    no selection
+- next change (simplify)
+    no selection
+- diff
+    no selection
+- click the comparison again
+    MID · GCD#DIRECT · %11 | %11 = f64.eq %4, %35 | ign strict_eq → tjs float64_eq → mid f64.eq | MADE FROM NEWEST FIRST, BACK TO THE SOURCE | mid	%11 = f64.eq %4, %35	 | tjs	%11 = float64_eq %4, %10	 | ign	%7 = strict_eq %5, %6, slot=0	translate | source	TestEqualStrict r1, [0]	main.js:2:10 | HISTORY | created by build | USES 1 | br | ARGUMENTS | %4 | %35
+- click %35
+    MID · GCD#DIRECT · %35 | %35 = f64.const 0 | MADE FROM NEWEST FIRST, BACK TO THE SOURCE | mid	%35 = f64.const 0	simplify | HISTORY | created by simplify | USES 1 | %11 | ARGUMENTS | none
+- previous change
+    no selection
+- IR
+    no selection
+- click %10
+    MID · GCD#DIRECT · %10 | %10 = f64.convert_i32_s %9 | ign strict_eq → tjs int32_to_float64 → mid f64.convert_i32_s | MADE FROM NEWEST FIRST, BACK TO THE SOURCE | mid	%10 = f64.convert_i32_s %9	 | tjs	%10 = int32_to_float64 %9	 | ign	%7 = strict_eq %5, %6, slot=0	translate | source	TestEqualStrict r1, [0]	main.js:2:10 | HISTORY | created by build | USES 1 | %11 | ARGUMENTS | %9

@@ -7,9 +7,8 @@ import { unpack, unpackText } from '@go-go-golems/ctk-workbench';
 import type { BuiltinProject, ProjectSpec } from '@go-go-golems/ctk-workbench';
 import { ProjectStore } from '@go-go-golems/ctk-workbench';
 import { blobText, idbKV, startWorkbench } from '@go-go-golems/ctk-workbench/page';
-import type { Connection } from '@go-go-golems/ctk-workbench/page';
-import { adapterClient, WorkerClient } from '@go-go-golems/ctk-workbench/worker';
-import type { TargetInfo } from '@go-go-golems/ctk-workbench';
+import { codeUrl, compilerConnection, need } from './connection.ts';
+import { settings, blankCProject } from './settings.ts';
 import { runners } from './runners.ts';
 import type { WorkerInit } from './worker.ts';
 import { ABOUT } from './about.ts';
@@ -21,18 +20,6 @@ export interface PageIndex {
   /** what each blob holds, for the About view */
   blobs: Record<string, { bytes: number; packed: number; about: string; inline?: boolean }>;
 }
-
-const need = (id: string): string => {
-  const t = blobText(id);
-  if (t === null) throw new Error(`the page has no blob ${id}: it was not built completely`);
-  return t;
-};
-
-/** a Blob URL for code kept in a blob, made once */
-const codeUrl = (id: string): (() => Promise<string>) => {
-  let url: Promise<string> | null = null;
-  return () => (url ??= unpackText(need(id)).then(code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))));
-};
 
 async function main(): Promise<void> {
   const index = JSON.parse(await unpackText(need('index'))) as PageIndex;
@@ -48,25 +35,8 @@ async function main(): Promise<void> {
     files: async () => ({ ...(p.files ?? (await groupFiles(p.blob))) }),
   }));
   const kv = await idbKV();
-  const workerUrl = codeUrl('worker');
   const runnerUrl = codeUrl('runner');
-  const connect = async (progress: (note: string) => void): Promise<Connection> => {
-    progress('starting the compiler');
-    const worker = new Worker(await workerUrl());
-    const client = new WorkerClient(worker as unknown as ConstructorParameters<typeof WorkerClient>[0]);
-    worker.onerror = e => client.abort(`the compiler worker failed: ${e.message}`);
-    const init: WorkerInit = { libc: need('libc'), native: blobText('native') ?? undefined };
-    const { targets } = await client.call<{ targets: TargetInfo[] }>('init', [init], progress);
-    progress('');
-    return {
-      client: adapterClient(client),
-      targets,
-      terminate: () => {
-        worker.terminate();
-        client.abort('cancelled');
-      },
-    };
-  };
+  const connect = compilerConnection((): WorkerInit => ({ libc: need('libc'), native: blobText('native') ?? undefined }));
   const sizes = Object.entries(index.blobs)
     .map(([id, b]) => `| ${id} | ${b.about} | ${(b.bytes / 1024).toFixed(0)} KiB | ${(b.packed / 1024).toFixed(0)} KiB ${b.inline ? 'inline, unpacked' : 'gzip'} |`)
     .join('\n');
@@ -74,7 +44,12 @@ async function main(): Promise<void> {
     title: 'ctk workbench',
     subtitle: 'ctk-c in your browser · C → mid → Wasm, x86-64, AArch64, RV32',
     connect,
-    projects: new ProjectStore(builtins, kv),
+    projects: new ProjectStore(builtins, kv, blankCProject),
+    namespace: '',
+    profiling: true,
+    examplePath: 'main.c, include/util.h',
+    template: path => path.endsWith('.c') ? '#include <stdio.h>\n\nint main(void) {\n  return 0;\n}\n' : '',
+    views: wb => ({ settings: settings(wb) }),
     kv,
     runners: runners(runnerUrl),
     about: `${ABOUT}\n\n## This build\n\nBuilt ${index.build.at} from ${index.build.commit}${index.build.full ? ', with Freedoom\'s WAD inside' : ''}.\n\n| blob | what | size | in the page |\n|---|---|---|---|\n${sizes}\n`,

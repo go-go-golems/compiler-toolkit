@@ -27,7 +27,7 @@ for (const ex of examples) {
     // the same compile, untraced: ctk-c directly, over the same files and library
     const hosted = spec.options.hosted !== false;
     const files = layered(new Map(Object.entries(ex.files).map(([p, t]) => [toAbs(p), t])), a.libc.files);
-    const dirs = [...spec.include.map(toAbs), ...(hosted ? a.libc.include : a.libc.include.slice(-1))];
+    const dirs = [...(spec.include ?? []).map(toAbs), ...(hosted ? a.libc.include : a.libc.include.slice(-1))];
     const plain = () =>
       compileProgram(
         spec.sources.map(s => ({ path: toAbs(s), text: ex.files[s] })),

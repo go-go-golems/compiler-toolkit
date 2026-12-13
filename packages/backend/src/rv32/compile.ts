@@ -52,6 +52,9 @@ export interface CompileRv32Options extends PrepareOptions {
   sink?: boolean;
   /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
   wrapSplit?: boolean;
+  /** record what each legalized value was rebuilt from (legal/split.ts) and what each line of code was emitted for
+   * (`made`), for traces (default false) */
+  keepOrigins?: boolean;
 }
 
 export interface CompiledRv32 extends EmittedModule {
@@ -78,7 +81,7 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   ir.apply(legalizeMid);
   const prep = prepareRv32(ir, opts);
   lap('ir-passes');
-  const legal = tk.stage('legalize', () => legalize(ir, { verify: opts.verify ?? false }));
+  const legal = tk.stage('legalize', () => legalize(ir, { verify: opts.verify ?? false, keepOrigins: opts.keepOrigins }));
   afterLegalize(legal, opts);
   lap('legalize');
   const layout = layout32(m);
@@ -93,7 +96,7 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const out = tk.stage('allocate+emit', () => emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false }), mir);
+  const out = tk.stage('allocate+emit', () => emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false, keepOrigins: opts.keepOrigins }), mir);
   timer('allocate+emit');
   return { ...out, module: m, mir, times };
 }

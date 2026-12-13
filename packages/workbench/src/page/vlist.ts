@@ -14,7 +14,14 @@ export interface VListOptions {
   height?: number;
   /** the line to scroll to first */
   at?: number;
+  /** the scroll position to start at, instead of `at` */
+  top?: number;
+  /** a list whose rows are selected: its name, and the selected row (-1: none), for assistive technology */
+  label?: string;
+  selected?: () => number;
 }
+
+let lists = 0;
 
 export class VList {
   declare el: HTMLElement;
@@ -22,13 +29,20 @@ export class VList {
   declare h: number;
   declare inner: HTMLElement;
   declare drawn: string;
+  declare id: string;
   constructor(host: HTMLElement, o: VListOptions) {
     this.o = o;
     this.h = o.height ?? 16;
     this.drawn = '';
+    this.id = `vl${++lists}`;
     host.innerHTML = '';
     this.el = document.createElement('div');
     this.el.className = 'vl scroll';
+    this.el.tabIndex = 0;
+    if (o.selected) {
+      this.el.setAttribute('role', 'listbox');
+      this.el.setAttribute('aria-label', o.label ?? '');
+    }
     this.inner = document.createElement('div');
     this.inner.className = 'vl-inner';
     this.inner.style.height = `${o.count * this.h + 8}px`;
@@ -41,8 +55,13 @@ export class VList {
         if (row) o.onClick!(+row.dataset.i!, e);
       });
     new ResizeObserver(() => this.draw()).observe(this.el);
-    if (o.at !== undefined) this.scrollTo(o.at, false);
+    if (o.top !== undefined) this.el.scrollTop = o.top;
+    else if (o.at !== undefined) this.scrollTo(o.at, false);
     this.draw();
+  }
+  /** how many lines fit */
+  get page(): number {
+    return Math.max(1, Math.floor(this.el.clientHeight / this.h) - 1);
   }
   /** bring line i into view (centred unless it is already visible) */
   scrollTo(i: number, onlyIfHidden = true): void {
@@ -54,6 +73,9 @@ export class VList {
   }
   /** redraw (after the classes changed) */
   redraw(): void {
+    const k = this.o.selected?.() ?? -1;
+    if (k < 0) this.el.removeAttribute('aria-activedescendant');
+    else this.el.setAttribute('aria-activedescendant', `${this.id}-${k}`);
     this.drawn = '';
     this.draw();
   }
@@ -65,9 +87,10 @@ export class VList {
     if (key === this.drawn) return;
     this.drawn = key;
     const g = this.o.gutter;
+    const sel = this.o.selected?.();
     let html = '';
     for (let i = first; i < last; i++)
-      html += `<div class="vl-row ${this.o.cls ? this.o.cls(i) : ''}" data-i="${i}" style="top:${i * this.h}px">${g ? `<span class="vl-g">${g(i)}</span>` : ''}<span class="vl-t">${this.o.line(i) || ' '}</span></div>`;
+      html += `<div class="vl-row ${this.o.cls ? this.o.cls(i) : ''}" data-i="${i}"${sel === undefined ? '' : ` id="${this.id}-${i}" role="option" aria-selected="${sel === i}"`} style="top:${i * this.h}px">${g ? `<span class="vl-g">${g(i)}</span>` : ''}<span class="vl-t">${this.o.line(i) || ' '}</span></div>`;
     this.inner.innerHTML = html;
   }
 }

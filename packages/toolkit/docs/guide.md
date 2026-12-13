@@ -1909,7 +1909,7 @@ An op (`v.op`, `IR.ops.get(name)`) has `name`, `ir`, `spec`, `args` (the count o
 | `before(value)` | insert before a value; returns the builder |
 | `id(n)` | the next value with a result takes the id `n`; returns the builder |
 | `loc(where, text = '')`, `loc(null)` | the source position of the values built next, or none; returns the builder |
-| `origin(...values)`, `origin()` | the values the values built next are made from (their `origin()`, followed by `trace()`), or none; returns the builder |
+| `origin(...values)`, `origin()` | the values the values built next (block parameters too) are made from (their `origin()`, followed by `trace()`), or none; returns the builder |
 | `fn`, `ir` | the function (an expression graph for `IR.builder()`), the IR |
 | `br(block)`, `cbr(cond, then, else)`, `ret(value)` | `tk.frag.cfg`'s terminators; return the builder |
 | `phi()` | `tk.frag.ssa`: a phi at the start of the current block |

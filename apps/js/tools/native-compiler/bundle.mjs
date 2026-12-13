@@ -8,10 +8,9 @@ export async function bundle(entry) {
   const tables = Object.entries(decimalTables).map(([name, make]) => [name, String.fromCharCode(...make())]);
   const built = await build({ stdin: { contents: entry, resolveDir: resolve(import.meta.dirname, '../../src') },
     logOverride: { bigint: 'silent' }, write: false, conditions: ['ctk-source'], platform: 'browser', bundle: true,
-    format: 'iife', target: 'es2019', plugins: [{name: 'resources', setup(b) {
-      b.onLoad({filter: /\/rtq\/sources\.ts$/}, () => ({
-        contents: 'export function runtimeSources(){return ' + JSON.stringify(runtimeSources()) + '}'
-      }));
+    format: 'iife', target: 'es2019',
+    // src/browser-host.ts, which #js-host is here, has the runtime's sources from the build
+    define: { CTK_RTQ_SOURCES: JSON.stringify(runtimeSources()) }, plugins: [{name: 'resources', setup(b) {
       b.onLoad({filter: /\/decimal-tables\.ts$/}, () => ({
         contents: `export const decimalTables = {};
           for (const [name, s] of ${JSON.stringify(tables)}) {

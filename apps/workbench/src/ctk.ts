@@ -4,32 +4,27 @@
 // x86-64, AArch64 and RV32 assembly to read); the lineage of a value through the toolkit's provenance. Node-free.
 //
 // The trace keeps, for the functions the project names (all of them for a small program), the IR after every step
-// that changed them (tk.instruments.trace), printed by printFunction (below), and each step's time. Watching changes
+// that changed them (tk.instruments.trace), printed by the shared printer, and each step's time. Watching changes
 // nothing: the output is the same with a trace or without one (test/trace.test.ts).
 
 import { CError, compileProgram } from '@go-go-golems/ctk-c';
 import type { SourceFile } from '@go-go-golems/ctk-c';
 import type { MidProgram } from '@go-go-golems/ctk-wasm';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Fn, Instrument, Module, TraceInstrument } from '@go-go-golems/compiler-toolkit';
+import type { Instrument, Module } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode, instrText } from '@go-go-golems/ctk-backend/wasm';
 import type { EmittedWasm } from '@go-go-golems/ctk-backend/wasm';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
-import type { CompileSpec } from '@go-go-golems/ctk-workbench';
-import type { CompileSummary, CompileTrace, CompilerAdapter, Diagnostic, FnStep, IRLine, IRSnapshot, LineageResult, OutputResult, Stage, TargetInfo } from '@go-go-golems/ctk-workbench';
+import { identify, lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
+import type { CompileSummary, CompilerAdapter, Diagnostic, OutputResult, TargetInfo } from '@go-go-golems/ctk-workbench';
 import { browserLibc } from './libc.ts';
 import type { BrowserLibc, LibcPack } from './libc.ts';
 import { layered, searchFiles } from './vfs.ts';
 import type { FileMap } from './vfs.ts';
 
-/** '*' traces every function up to this many; more is too much to keep (name them instead) */
-export const TRACE_ALL_MAX = 400;
-
-/** the native backends, loaded when their output is first asked for (a separate chunk in the page) */
-export interface NativeBackends {
-  compileMid(m: WasmModule, ir: any, opts: { target: 'x64' | 'a64' }): { asm: string };
-  compileRv32(m: WasmModule, ir: any, opts: {}): { asm: string; image: Uint8Array };
-}
+import { assemblyIndex } from './assembly.ts';
+import type { NativeBackends } from './backends.ts';
+export type { NativeBackends } from './backends.ts';
 
 export const TARGETS: TargetInfo[] = [
   { id: 'wasm', title: 'Wasm', about: 'WebAssembly: the structurizer and the encoder; the page runs it', runs: true },
@@ -38,88 +33,9 @@ export const TARGETS: TargetInfo[] = [
   { id: 'rv32', title: 'RV32', about: 'RV32IMFC assembly for the ESP32-P4 (the code image the PicoCalc loads): to read', runs: false },
 ];
 
-// ------------------------------------------------------------------ printing IR
-
-/** a function of any toolkit IR as lines, with each value's ref and source position, and its blocks */
-export function printFunction(fn: Fn<any>, ir: string): IRSnapshot {
-  const lines: IRLine[] = [{ text: `fn ${fn.name}(${fn.params.map(p => p.ref).join(', ')}) {` }];
-  const blocks: IRSnapshot['blocks'] = [];
-  fn.blocks.forEach((b, k) => {
-    blocks.push({ name: b.name, line: lines.length, succs: b.succs.map(s => s.name) });
-    lines.push({ text: `  ${b.name}:`, block: k });
-    for (const v of b.values()) {
-      const line: IRLine = { text: `    ${String(v)}`, ref: v.ref, block: k };
-      const loc = v.loc;
-      if (loc) line.loc = loc.where;
-      lines.push(line);
-    }
-  });
-  lines.push({ text: '}' });
-  return { fn: fn.name, ir, lines, blocks };
-}
-
-const snapshotText = (s: IRSnapshot): string => s.lines.map(l => l.text).join('\n');
-
-// ------------------------------------------------------------------ the tracer
-
 /** where a step of ctk-c's compile belongs: its front end, the link, the lowering, or mid (the optimizer) */
 export const compileGroup = (step: string): string =>
   step === 'preprocess' || step === 'parse' || step === 'analyze' ? 'front' : step === 'libc' || step === 'link' ? 'link' : step === 'lower' ? 'lower' : 'mid';
-
-/**
- * The instruments of one compile or one output: the steps' times by group (self time, so they add up to the whole) and
- * the traced functions' IR after each step (tk.instruments.trace). `group` names a step's group; `irOf` labels a
- * function's IR by the module it is in (the lineage's key: 'mid', or a target's id).
- */
-export class Tracer {
-  declare stages: Map<string, Stage>;
-  declare trace: TraceInstrument<IRSnapshot>;
-  declare group: (step: string) => string;
-  constructor(names: string[], group: (step: string) => string, irOf: (fn: Fn<any>) => string) {
-    this.stages = new Map();
-    this.group = group;
-    const all = names.includes('*');
-    const wanted = new Set(names);
-    const seen = new Set<string>();
-    // '*': every function, up to TRACE_ALL_MAX of them
-    const traced = (fn: Fn<any>) => {
-      if (!all) return wanted.has(fn.name);
-      if (seen.has(fn.name)) return true;
-      if (seen.size >= TRACE_ALL_MAX) return false;
-      seen.add(fn.name);
-      return true;
-    };
-    this.trace = tk.instruments.trace({ fns: traced, print: fn => printFunction(fn, irOf(fn)), same: (a, b) => snapshotText(a) === snapshotText(b) });
-  }
-  /** the instruments to compile under */
-  instruments(): Instrument[] {
-    const timing: Instrument = {
-      after: e => {
-        const group = this.group(e.name);
-        const key = `${group}\0${e.name}`;
-        const s = this.stages.get(key);
-        if (s) {
-          s.ms += e.self;
-          s.runs++;
-        } else this.stages.set(key, { name: e.name, group, ms: e.self, runs: 1 });
-      },
-    };
-    return [timing, this.trace];
-  }
-  result(): CompileTrace {
-    const functions: Record<string, FnStep[]> = {};
-    for (const s of this.trace.steps)
-      (functions[s.fn] ??= []).push({
-        seq: s.seq,
-        stage: s.pass,
-        group: this.group(s.pass),
-        changed: s.changed,
-        ...(s.ir ? { ir: s.ir } : {}),
-        ...(s.removed ? { removed: true } : {}),
-      });
-    return { stages: [...this.stages.values()], functions };
-  }
-}
 
 // ------------------------------------------------------------------ the Wasm listing
 
@@ -203,7 +119,7 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
       const all: FileMap = layered(project, libc.files);
       const o = spec.options as { hosted?: boolean; wrapv?: boolean; wrapvPointer?: boolean; stackSize?: number };
       const hosted = o.hosted !== false;
-      const dirs = [...spec.include.map(toAbs), ...(hosted ? libc.include : libc.include.slice(-1))];
+      const dirs = [...(spec.include ?? []).map(toAbs), ...(hosted ? libc.include : libc.include.slice(-1))];
       const inputs: SourceFile[] = [];
       const diagnostics: Diagnostic[] = [];
       for (const s of spec.sources) {
@@ -280,24 +196,15 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
         const tracer = new Tracer(traced, () => target, fn => (fn.module === ir ? 'mid' : target));
         // the selected machine IR, for the lineage
         const selected: Instrument = { after: e => void (e.kind === 'lowering' && e.result && irs.set(target, e.result as Module<any>)) };
-        const out = tk.instrument([...tracer.instruments(), selected], () =>
+        const out = tk.instrument([...tracer.instruments(), selected], (): ReturnType<NativeBackends['compileMid']> | ReturnType<NativeBackends['compileRv32']> =>
           target === 'rv32' ? nb.compileRv32(p.module, ir, {}) : nb.compileMid(p.module, ir, { target }),
         );
         irs.set(`${target}-mid`, ir);
         const text = out.asm;
-        const index: Record<string, number> = {};
-        const lines = text.split('\n');
-        const sym = new Map<string, string>();
-        names.forEach((n, i) => {
-          sym.set(`__ctkw_f${i}:`, n);
-          sym.set(`f${i}:`, n);
-          sym.set(`${n}:`, n);
-        });
-        lines.forEach((l, k) => {
-          const n = sym.get(l.trim());
-          if (n && index[n] === undefined) index[n] = k;
-        });
-        res = { target, text, ...('image' in out ? { binary: (out as { image: Uint8Array }).image } : {}), trace: tracer.result(), ms: performance.now() - t0, index };
+        const index = assemblyIndex(text, names);
+        const trace = tracer.result();
+        const listed = 'inspect' in out ? { binary: out.image, ...out.inspect(index, { traced: f => Object.hasOwn(trace.functions, f), identify }) } : {};
+        res = { target, text, ...listed, trace, ms: performance.now() - t0, index };
       } else throw new Error(`no target ${target}`);
       outputs.set(target, res);
       return res;
@@ -305,19 +212,7 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
     async lineage(ir, fnName, ref) {
       const mod = irs.get(ir);
       if (!mod) throw new Error(`no ${ir} IR kept (compile, or open its output, first)`);
-      const fn = mod.fns.find(f => f.name === fnName);
-      if (!fn) throw new Error(`${fnName} is not in the ${ir} IR`);
-      const v = fn.blocks.flatMap(b => b.values()).find(x => x.ref === ref) ?? fn.params.find(x => x.ref === ref);
-      if (!v) throw new Error(`${ref} is not in ${fnName}`);
-      return {
-        ref,
-        fn: fnName,
-        text: String(v),
-        history: v.history(),
-        rows: v.trace().rows.map(r => ({ ir: r.ir, text: r.text, how: r.how })),
-        uses: v.uses.map(u => u.ref),
-        args: v.args.map(a => a.ref),
-      } satisfies LineageResult;
+      return lineage(mod, ir, fnName, ref);
     },
     async file(path) {
       return read.get(toAbs(path)) ?? libc.files.get(toAbs(path)) ?? null;

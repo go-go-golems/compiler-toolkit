@@ -61,6 +61,26 @@ export function printInst(m: Inst, lbl: (l: string) => string = (l) => l): strin
   return ops.length ? `${m.op}\t${ops.join(', ')}` : m.op;
 }
 
+/** The registers among `m`'s operands, by the syntax it prints with. A call's implicit ones are not listed. */
+export function registers(m: Inst): { reads: string[]; writes: string[] } {
+  const reads: string[] = [];
+  const writes: string[] = [];
+  if (isPie(m.op)) return { reads, writes };
+  let syntax = PSEUDO[m.op] ?? OPS[m.op]?.syntax ?? '';
+  if (m.op === 'jal' && m.rd === undefined) syntax = 'a';
+  if (m.op === 'jalr' && m.rd === undefined) syntax = 's';
+  for (const c of syntax) {
+    if (c === 'd') writes.push(XNAMES[(m.rd ?? 0) & 31]!);
+    else if (c === 'D') writes.push(FNAMES[(m.rd ?? 0) & 31]!);
+    else if (c === 's') reads.push(XNAMES[(m.rs1 ?? 0) & 31]!);
+    else if (c === 't') reads.push(XNAMES[(m.rs2 ?? 0) & 31]!);
+    else if (c === 'S') reads.push(FNAMES[(m.rs1 ?? 0) & 31]!);
+    else if (c === 'T') reads.push(FNAMES[(m.rs2 ?? 0) & 31]!);
+    else if (c === 'R') reads.push(FNAMES[(m.rs3 ?? 0) & 31]!);
+  }
+  return { reads: [...new Set(reads)], writes };
+}
+
 const isLabel = (l: Line): l is Label => (l as Label).label !== undefined && (l as Inst).op === undefined;
 
 /** The `as` source of `funcs`. */

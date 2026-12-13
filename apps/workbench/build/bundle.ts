@@ -6,6 +6,7 @@
 //   runner   src/run-worker.ts: the worker that runs a compiled program (apps/wasm's WASI host)
 // The workspace's packages are bundled from their sources (the ctk-source condition).
 
+import { runtimeSources } from '@go-go-golems/ctk-js';
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
 import { dirname, join } from 'node:path';
@@ -34,6 +35,7 @@ export interface Bundle {
 
 async function bundle(entry: string, plugins: Plugin[] = [], minify = true): Promise<Bundle> {
   const r = await build({
+    define: entry === 'src/js/worker.ts' ? { CTK_RTQ_SOURCES: JSON.stringify(runtimeSources()) } : {},
     entryPoints: [join(APP, entry)],
     bundle: true,
     format: 'iife',
@@ -46,7 +48,7 @@ async function bundle(entry: string, plugins: Plugin[] = [], minify = true): Pro
     logLevel: 'warning',
     plugins,
   });
-  const code = r.outputFiles[0].text;
+  const code = r.outputFiles![0].text;
   return { code, bytes: Buffer.byteLength(code) };
 }
 
@@ -54,3 +56,5 @@ export const bundleWorker = (minify = true): Promise<Bundle> => bundle('src/work
 export const bundleNative = (minify = true): Promise<Bundle> => bundle('src/native.ts', [shared], minify);
 export const bundlePage = (minify = true): Promise<Bundle> => bundle('src/page.ts', [], minify);
 export const bundleRunner = (minify = true): Promise<Bundle> => bundle('src/run-worker.ts', [], minify);
+export const bundleJSPage = (minify = true): Promise<Bundle> => bundle('src/js/page.ts', [], minify);
+export const bundleJSWorker = (minify = true): Promise<Bundle> => bundle('src/js/worker.ts', [], minify);

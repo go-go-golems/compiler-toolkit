@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 53-pipeline.local.ts -> ttmp/2026/12/13/CTK-WB-002--javascript-pipeline-inspection-through-native-assembly/gate/53-pipeline.ts, 60-inputs.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree ade3039ba0ead6b4 (HEAD 487e38c + changes): 3 demands, 3 items before listing
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    task/pipeline                       x64
+  --suites leaves out test/apps/elixir, test/apps/js, test/apps/workbench, test/packages/workbench, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 3 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree ade3039ba0ead6b4 after 0:14: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites task/pipeline,typecheck/apps/workbench,typecheck/packages/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config a46213c999b4; this checkout is tree b8f0d1f791659b08)
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  task/pipeline @x64                   laptop    checks-off 2
+exit=0

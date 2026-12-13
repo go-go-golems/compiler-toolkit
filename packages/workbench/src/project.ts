@@ -9,12 +9,12 @@ export interface CompileSpec {
   /** the translation units, in order (project paths) */
   sources: string[];
   /** the include directories (project paths) */
-  include: string[];
-  defines: Record<string, string>;
+  include?: string[];
+  defines?: Record<string, string>;
   /** the target whose output the views open on (one of the adapter's targets) */
   target: string;
   /** the optimizer on (default) or off */
-  optimize: boolean;
+  optimize?: boolean;
   /** the functions whose IR is kept after every pass; ['*'] for all (small programs only) */
   trace: string[];
   /** the front end's own options (ctk-c: wrapv, wrapvPointer, stackSize, hosted) */
@@ -63,8 +63,8 @@ export interface ProjectSpec {
   run: RunSpec;
   /** the dock layout it opens in (a name of the shell's layouts) */
   layout: string;
-  /** where to start reading: a file and a function */
-  focus: { file?: string; fn?: string };
+  /** Initial file, function and optional dock tab for a built-in project. */
+  focus: { file?: string; fn?: string; view?: string };
 }
 
 /** a built-in project: its spec, and its files (perhaps loaded from a compressed blob) */
@@ -164,7 +164,9 @@ export class ProjectStore {
   declare builtins: Map<string, BuiltinProject>;
   declare kv: KV;
   declare _records: Map<string, ProjectRecord> | null;
-  constructor(builtins: BuiltinProject[], kv: KV) {
+  declare blank: (id: string) => ProjectSpec;
+  constructor(builtins: BuiltinProject[], kv: KV, blank = emptySpec) {
+    this.blank = blank;
     this.builtins = new Map(builtins.map(b => [b.spec.id, b]));
     this.kv = kv;
     this._records = null;
@@ -199,7 +201,7 @@ export class ProjectStore {
   }
   _spec(r: ProjectRecord): ProjectSpec {
     const base = r.base ? this.builtins.get(r.base)?.spec : undefined;
-    return structuredCopy({ ...(base ?? emptySpec(r.id)), ...r.spec, id: r.id });
+    return structuredCopy({ ...(base ?? this.blank(r.id)), ...r.spec, id: r.id });
   }
   async open(id: string): Promise<OpenProject> {
     const recs = await this._load();
@@ -243,8 +245,8 @@ export function emptySpec(id: string): ProjectSpec {
     about: '',
     group: 'Yours',
     licence: '',
-    compile: { sources: [], include: [], defines: {}, target: 'wasm', optimize: true, trace: ['*'], options: {} },
-    run: { kind: 'wasi', args: [], stdin: '', files: {}, external: {} },
+    compile: { sources: [], target: '', trace: ['*'], options: {} },
+    run: { kind: '', args: [], stdin: '', files: {}, external: {} },
     layout: 'workbench',
     focus: {},
   };

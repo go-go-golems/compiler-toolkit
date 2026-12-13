@@ -5,11 +5,18 @@
   "description": "A JavaScript engine on the compiler toolkit, in the shape of V8. Milestone 1: an importer for the bytecode node prints, an SSA IR of it whose ops have evals (the interpreter), and the integer subset lowered to mid",
   "license": "MIT",
   "type": "module",
+  "imports": {
+    "#js-host": {
+      "browser": "./src/browser-host.ts",
+      "default": "./src/host.ts"
+    }
+  },
   "exports": {
     ".": {
       "ctk-source": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./pipeline": "./src/pipeline.ts",
     "./browser": "./src/browser.ts",
     "./package.json": "./package.json"
   },

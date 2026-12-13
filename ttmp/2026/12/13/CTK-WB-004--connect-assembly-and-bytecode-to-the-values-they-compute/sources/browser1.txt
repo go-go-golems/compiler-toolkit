@@ -1,0 +1,110 @@
+ok   served: guide starts at Twice
+ok   served: JS target and views
+ok   served: cancel discards the compiler graph
+ok   served: Twice compiles
+ok   served: source locations, bytecode signatures and Ign lineage
+ok   served: Twice returns 42
+ok   served: Cancel stops a native request and drops its graph
+ok   served: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump
+ok   served: the arrow keys reach the addition
+ok   served: two steps on, it is unchanged and the list has the keyboard
+ok   served: the followed row is in view
+ok   served: the next change of the value is its helper call: rv32-f64: made from %9
+ok   served: Enter opens Lineage
+ok   served: Escape returns to the same row and step
+ok   served: and back to the addition
+ok   served: only changes folds the rest and keeps the followed row
+ok   served: the earlier side is on the left, wherever the pin is: 2 mid/lowerpinned → 3 mid/inline; 1 tjs/speculate → 2 mid/lowerpinned
+ok   served: a removed value keeps its reason: simplify: erased
+ok   served: and is selected again a step earlier
+ok   served: the followed addition is marked in the assembly: call __adddf3 call __adddf3 · add two doubles · f64, f64 → f64 for call %12, %13, %14, %15, "__adddf3" line 3 of 3 for the followed value go tomain.js:2IRLineage
+ok   served: the frame's code belongs to no value: lw t6, 20(s9) t6 = the word at the context + 20 prologue · makes the frame and saves registers readss9writest6
+ok   served: n returns to the value's code
+ok   served: i opens the IR
+ok   served: and in the bytecode it came from: 5Addr0, [0]
+ok   served: RV32 function scope, symbol jump, full listing and comment toggle
+ok   served: Run uses Ign with RV32 on screen
+ok   served: switch to x64 with independent IR and assembly
+ok   served: switch to a64 with independent IR and assembly
+ok   served: unprofiled, no Mid optimizer, fresh target cache
+ok   served: the pin survives an edit, is compared by text and says so, and the old value is dropped
+ok   served: script setting disallows a top-level return
+ok   served: syntax error location
+ok   served: Stop keeps inspection available
+ok   served: edits survive reload
+generating bytecode
+translating to Ign
+record profile
+speculate and lower
+optimizing Mid
+selecting and allocating rv32
+Saved /tmp/ctk-wb-smoke-SgOi7e/twice.json (5195184 bytes)
+ok   served: Node capture, recorded lineage, inert source and return to live edits
+ok   served: Modules compile
+ok   served: linked module exports total 42
+ok   served: last guide opens Settings with just the three sources
+ok   served: ledger exports the transaction count
+ok   served: no exceptions or errors in the console
+served: renderer peak RSS 72, 1225 MiB, 27 s in all
+ok   file: guide starts at Twice
+ok   file: JS target and views
+ok   file: cancel discards the compiler graph
+ok   file: Twice compiles
+ok   file: source locations, bytecode signatures and Ign lineage
+ok   file: Twice returns 42
+ok   file: Cancel stops a native request and drops its graph
+ok   file: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump
+ok   file: the arrow keys reach the addition
+ok   file: two steps on, it is unchanged and the list has the keyboard
+ok   file: the followed row is in view
+ok   file: the next change of the value is its helper call: rv32-f64: made from %9
+ok   file: Enter opens Lineage
+ok   file: Escape returns to the same row and step
+ok   file: and back to the addition
+ok   file: only changes folds the rest and keeps the followed row
+ok   file: the earlier side is on the left, wherever the pin is: 2 mid/lowerpinned → 3 mid/inline; 1 tjs/speculate → 2 mid/lowerpinned
+ok   file: a removed value keeps its reason: simplify: erased
+ok   file: and is selected again a step earlier
+ok   file: the followed addition is marked in the assembly: call __adddf3 call __adddf3 · add two doubles · f64, f64 → f64 for call %12, %13, %14, %15, "__adddf3" line 3 of 3 for the followed value go tomain.js:2IRLineage
+ok   file: the frame's code belongs to no value: lw t6, 20(s9) t6 = the word at the context + 20 prologue · makes the frame and saves registers readss9writest6
+ok   file: n returns to the value's code
+ok   file: i opens the IR
+ok   file: and in the bytecode it came from: 5Addr0, [0]
+ok   file: RV32 function scope, symbol jump, full listing and comment toggle
+ok   file: Run uses Ign with RV32 on screen
+ok   file: switch to x64 with independent IR and assembly
+ok   file: switch to a64 with independent IR and assembly
+ok   file: unprofiled, no Mid optimizer, fresh target cache
+ok   file: the pin survives an edit, is compared by text and says so, and the old value is dropped
+ok   file: script setting disallows a top-level return
+ok   file: syntax error location
+ok   file: Stop keeps inspection available
+ok   file: edits survive reload
+ok   file: Node capture, recorded lineage, inert source and return to live edits
+ok   file: Modules compile
+ok   file: linked module exports total 42
+ok   file: last guide opens Settings with just the three sources
+ok   file: ledger exports the transaction count
+ok   file: no exceptions or errors in the console
+file: renderer peak RSS 72, 1226 MiB, 19 s in all
+smoke: all passed
+EXIT js 0
+file: page up in 316 ms
+ok   file: the target menu has 4 targets before any compile
+ok   file: the project menu opens on top of the page (9 projects)
+ok   file: hello compiles (1300 ms, 32 functions)
+ok   file: hello runs: ["running hello (31 KiB of wasm)","hello from ctk-c, 2 arguments"]
+ok   file: Run right after typing uses the edit: ["running hello (31 KiB of wasm)"]
+ok   file: an edit made during a compile leaves the result stale
+ok   file: Run then compiles the edit: ["running hello (31 KiB of wasm)"]
+ok   file: the trace has 28 steps
+ok   file: x86-64 output, 11260 lines
+ok   file: C values keep their identity to x86-64: {"steps":5,"text":0,"longest":5,"keeps":true}
+ok   file: C still runs with x86-64 selected
+ok   file: C project edits persist and reset
+ok   file: a profiled run's profile: {"fns":15,"lines":288,"top":"/loops.c:27"}, 15 rows in the Profile view
+ok   file: freestanding exports: ["running freestanding (279 B of wasm)","add(2, 3) = 5","clamp(12, 0, 10) = 10","popcount(255) = 8"]
+ok   file: no exceptions or errors in the console
+file: renderer peak RSS 72, 397 MiB, 5 s in all
+smoke: all passed
+EXIT c 0

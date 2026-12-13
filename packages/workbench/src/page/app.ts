@@ -5,7 +5,11 @@
 // through the front end's runners. A view rerenders on the events it lists (`on`).
 
 import type { CompileSummary, CompilerAdapter, FnStep, IRSnapshot, LineageResult, OutputResult, RunProfile, TargetInfo } from '../adapter.ts';
-import type { OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
+import { track, usersOf } from '../compare.ts';
+import { functionRange } from './listing.ts';
+import { parseLoc } from './view-utils.ts';
+import type { TrackStep } from '../compare.ts';
+import type { CompileSpec, OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
 import { Revisions } from '../revisions.ts';
 import { C, Dock, R, T } from './dock.ts';
 import type { Layout, View } from './dock.ts';
@@ -25,8 +29,8 @@ export interface Connection {
 
 /** what a runner is given to run a program */
 export interface RunContext {
-  /** the program (the Wasm output) */
-  wasm: Uint8Array;
+  /** The artifact the runner requested, independent of the listing on screen. */
+  output: OutputResult;
   spec: RunSpec;
   project: OpenProject;
   term: Terminal;
@@ -35,8 +39,6 @@ export interface RunContext {
   /** a file the run configuration names as external (Doom's WAD): from storage, beside the page, or the user */
   external(name: string): Promise<Uint8Array>;
   log(text: string, bad?: boolean): void;
-  /** the output's profile layout, when the program was compiled with profiling (OutputResult.profile) */
-  profile?: unknown;
   /** hand a profile of the run to the Profile view (`what`: when and how it was taken) */
   setProfile(p: RunProfile, what: string): void;
 }
@@ -50,6 +52,7 @@ export interface RunSession {
 }
 
 export interface Runner {
+  target: string;
   title: string;
   start(ctx: RunContext): RunSession | Promise<RunSession>;
 }
@@ -60,9 +63,19 @@ export interface WorkbenchConfig {
   /** start the compiler worker (again, after a cancelled compile) */
   connect(progress: (note: string) => void): Promise<Connection>;
   projects: ProjectStore;
+  /** Some inputs have a smaller set of outputs, e.g. dynamically linked JS modules. */
+  targetsFor?(project: OpenProject, targets: TargetInfo[]): TargetInfo[];
   /** storage for files the user gives the page (the WAD) */
   kv: KV;
   runners: Record<string, Runner>;
+  /** Prefix for saved project, target and dock preferences. */
+  namespace: string;
+  examplePath: string;
+  template(path: string): string;
+  views(wb: Workbench): Record<string, View>;
+  /** the settings of a compile, in a few words, for the header of a comparison (default: the optimizer) */
+  settings?(spec: CompileSpec): string[];
+  profiling?: boolean;
   /** Markdown for the About view (licences, how it works) */
   about: string;
   /** the project opened first */
@@ -83,6 +96,7 @@ export interface ConsoleEntry {
 export interface State {
   info: ProjectInfo[];
   project: OpenProject | null;
+  captured: boolean;
   summary: CompileSummary | null;
   /** the compile's inputs by revision: `rev.stale` when they changed since the summary was compiled (an edit) */
   rev: Revisions;
@@ -93,8 +107,16 @@ export interface State {
   /** the step index (in steps(fn)) shown per function */
   step: Map<string, number>;
   diff: boolean;
-  /** the selected value */
-  sel: { ir: string; fn: string; ref: string } | null;
+  /** the step shown before this one, per the last change of step */
+  came: { fn: string; step: number } | null;
+  /** Only the pinned snapshot survives recompilation. `compile` is the one it is from. */
+  baseline: { fn: string; snap: IRSnapshot; step: number; label: string; compile: CompileSummary | null; settings: string[] } | null;
+  /** the spec of the last compile, one-shot options included */
+  compiled: CompileSpec | null;
+  /** the value the reader follows: where it was picked. It stays while the steps change. */
+  follow: { fn: string; snap: IRSnapshot; line: number } | null;
+  /** the followed value in the IR shown now: its line and ref. null: nothing is followed, or it is not in this step */
+  sel: { ir: string; fn: string; ref: string; line: number } | null;
   lineage: LineageResult | null;
   lineageError: string | null;
   /** the selected source position */
@@ -108,33 +130,56 @@ export interface State {
   profile: { data: RunProfile; what: string; at: number; project: string } | null;
 }
 
+/** the listing lines recorded for the followed value, and the one to show first: the value itself in the last IR */
+export interface FollowedCode {
+  lines: number[];
+  main: number | undefined;
+}
+
 export class Workbench {
   declare cfg: WorkbenchConfig;
   declare S: State;
   declare dock: Dock;
   declare views: Record<string, View>;
   declare conn: Promise<Connection> | null;
-  declare targets: TargetInfo[];
-  declare outputWait: Map<string, Promise<OutputResult>>;
-  declare compiling: Promise<CompileSummary | null> | null;
+  declare allTargets: TargetInfo[];
+  get targets(): TargetInfo[] {
+    if (this.S.captured) return this.allTargets.filter(t => this.S.outputs.has(t.id));
+    const p = this.S.project;
+    return p && this.cfg.targetsFor ? this.cfg.targetsFor(p, this.allTargets) : this.allTargets;
+  }
+  /** the stage each function was shown at, for the next compile: step numbers change, stages mostly do not */
+  declare places: Map<string, string>;
+  declare paths: { fn: string; line: number; snap: IRSnapshot; last: IRSnapshot; path: TrackStep[]; at: number } | null;
+  declare owned: { path: TrackStep[]; output: OutputResult; code: FollowedCode } | null;
+  declare outputWait: Map<string, Promise<OutputResult | null>>;
+  declare compiling: { project: OpenProject; promise: Promise<CompileSummary | null> } | null;
   constructor(cfg: WorkbenchConfig, views: Record<string, View>, layouts: Record<string, Layout>) {
     this.cfg = cfg;
     this.views = views;
     this.conn = null;
-    this.targets = [];
+    this.allTargets = [];
     this.outputWait = new Map();
+    this.places = new Map();
+    this.paths = null;
+    this.owned = null;
     this.compiling = null;
     this.S = {
       info: [],
       project: null,
+      captured: false,
       summary: null,
       rev: new Revisions(),
       outputs: new Map(),
-      target: store.get('wb.target') ?? 'wasm',
+      target: '',
       busy: null,
       fn: null,
       step: new Map(),
       diff: false,
+      came: null,
+      baseline: null,
+      compiled: null,
+      follow: null,
       sel: null,
       lineage: null,
       lineageError: null,
@@ -145,12 +190,17 @@ export class Workbench {
       running: null,
       profile: null,
     };
-    this.dock = new Dock({ root: $('#dock'), views, layouts, initial: 'workbench', key: 'ctk-wb.layout.v1', onOpen: v => this.open(v), onUserChange: custom => store.set('ctk-wb.layout.custom', custom ? '1' : '0') });
+    this.dock = new Dock({ root: $('#dock'), views, layouts, initial: 'workbench', key: cfg.namespace + 'ctk-wb.layout.v1', onOpen: v => this.open(v), onUserChange: custom => store.set(cfg.namespace + 'ctk-wb.layout.custom', custom ? '1' : '0') });
   }
 
   // ---------- events ----------
   /** rerender the views listening to these events, and the header */
   emit(...events: string[]): void {
+    if (events.includes('fn')) this.S.follow = null;
+    if (events.some(e => e === 'step' || e === 'fn' || e === 'output')) {
+      this.locate();
+      events.push('select');
+    }
     this.dock.refresh(events);
     this.renderBar();
   }
@@ -170,7 +220,8 @@ export class Workbench {
       this.conn = this.cfg.connect(note => this.busy(note));
       this.conn.then(
         c => {
-          this.targets = c.targets;
+          this.allTargets = c.targets;
+          this.checkTarget();
           this.renderBar(); // the target menu fills as soon as the worker says what it can show
         },
         e => {
@@ -191,7 +242,9 @@ export class Workbench {
     this.conn = null;
     if (c) (await c).terminate();
     this.busy(null);
-    this.log('note', 'compile cancelled (the compiler worker was restarted)');
+    this.setSummary(null);
+    this.emit('compile', 'output', 'select');
+    this.log('note', 'compile cancelled (the next compile will start a fresh worker)');
   }
 
   // ---------- projects ----------
@@ -209,53 +262,104 @@ export class Workbench {
     }
     const p = await this.cfg.projects.open(id);
     const S = this.S;
+    S.captured = false;
     S.project = p;
-    S.summary = null;
+    S.target = store.get(this.cfg.namespace + 'wb.target') ?? p.spec.compile.target;
+    this.checkTarget();
+    S.baseline = null;
+    S.diff = false;
+    this.setSummary(null);
+    this.places.clear();
     S.rev.reset();
-    S.outputs = new Map();
-    this.outputWait.clear();
     S.fn = p.spec.focus.fn ?? null;
-    S.step = new Map();
-    S.sel = null;
-    S.lineage = null;
-    S.loc = null;
     S.file = p.spec.focus.file ?? p.spec.compile.sources[0] ?? p.paths()[0] ?? null;
     S.edit = S.file;
-    store.set('ctk-wb.project', id);
+    store.set(this.cfg.namespace + 'ctk-wb.project', id);
     try {
       if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
     } catch {
       /* sandboxed */
     }
-    if (opts.layout !== false && store.get('ctk-wb.layout.custom') !== '1' && this.cfg.projects.builtins.get(id)) this.dock.applyLayout(p.spec.layout);
+    if (p.builtin && store.get(this.cfg.namespace + 'ctk-wb.layout.custom') !== '1') {
+      if (opts.layout !== false) this.dock.applyLayout(p.spec.layout);
+      if (p.spec.focus.view && !this.dock.narrow) this.open(p.spec.focus.view);
+    }
     if (!opts.quiet) toast(`Opened ${p.spec.title}`);
     await this.refreshProjects();
     this.emit('project', 'files', 'compile', 'output', 'select');
   }
 
+  /** Open an in-memory, read-only result. Leave stored projects and preferences untouched. */
+  inspect(project: OpenProject, summary: CompileSummary, outputs: OutputResult[]): void {
+    const S = this.S;
+    if (S.running || this.compiling || this.outputWait.size) throw Error('Stop the run or finish compiling before opening a trace.');
+    S.captured = true;
+    S.project = project;
+    S.target = project.spec.compile.target;
+    S.fn = project.spec.focus.fn ?? Object.keys(summary.trace.functions)[0] ?? null;
+    S.file = project.spec.compile.sources[0];
+    S.edit = null;
+    S.baseline = null;
+    S.diff = false;
+    S.rev.reset();
+    this.setSummary(summary);
+    this.places.clear();
+    S.compiled = project.spec.compile;
+    for (const output of outputs) S.outputs.set(output.target, output);
+    this.emit('project', 'files', 'compile', 'output', 'select');
+    this.open('ir');
+    this.open('output');
+  }
+
   // ---------- compiling ----------
-  /** compile the open project; the summary, or null when it was cancelled */
-  compile(): Promise<CompileSummary | null> {
+  /** Invalidate every selection and pending request tied to the old compiler graph. */
+  private setSummary(summary: CompileSummary | null): void {
+    const S = this.S;
+    this.keepPlaces();
+    S.summary = summary;
+    S.outputs.clear();
+    this.outputWait.clear();
+    S.came = null;
+    S.follow = null;
+    S.sel = null;
+    S.lineage = null;
+    S.lineageError = null;
+    S.loc = null;
+  }
+  private checkTarget(): void {
+    const targets = this.targets;
+    if (targets.length && !targets.some(t => t.id === this.S.target)) this.S.target = targets[0].id;
+  }
+  /** One-shot options are applied to this compile only, never saved with the project. */
+  compile(options?: Record<string, unknown>): Promise<CompileSummary | null> {
     const p = this.S.project;
-    if (!p) return Promise.resolve(null);
-    if (this.compiling) return this.compiling;
+    if (!p || this.S.captured) return Promise.resolve(null);
+    if (this.compiling) {
+      if (options) throw Error('Wait for compilation to finish first.');
+      const current = this.compiling;
+      return current.promise.then(sum => {
+        if (this.S.project !== p) return null;
+        if (current.project !== p || (sum && this.S.rev.stale)) return this.compile();
+        return sum;
+      });
+    }
     const run = async (): Promise<CompileSummary | null> => {
       const S = this.S;
       this.busy('compiling: starting the compiler');
+      this.checkTarget();
       const files = Object.fromEntries(p.files);
+      const spec = p.spec.compile;
       const rev = S.rev.start();
-      const t0 = performance.now();
+      const connection = this.connection();
       try {
-        const c = await this.connection();
-        const sum = await c.client.compile(files, p.spec.compile, note => this.busy(`compiling: ${note}`));
-        if (this.S.project !== p) return null;
-        S.summary = sum;
+        const c = await connection;
+        const used = options ? { ...spec, options: { ...spec.options, ...options } } : spec;
+        const sum = await c.client.compile(files, used, note => this.busy(`compiling: ${note}`));
+        if (this.S.project !== p || this.conn !== connection) return null;
+        this.setSummary(sum);
+        S.compiled = used;
         S.rev.done(rev);
-        S.outputs = new Map();
-        this.outputWait.clear();
-        S.step = new Map();
-        S.lineage = null;
-        if (!S.fn || !sum.trace.functions[S.fn]) S.fn = Object.keys(sum.trace.functions)[0] ?? null;
+        if (!S.fn || !Object.hasOwn(sum.trace.functions, S.fn)) S.fn = Object.keys(sum.trace.functions)[0] ?? null;
         const first = sum.diagnostics.find(d => d.severity === 'error');
         this.log(sum.ok ? 'compile' : 'error', sum.ok ? `${p.spec.title}: compiled in ${ms(sum.ms)} (${sum.stats.lines ?? 0} lines of the project, ${sum.functions.length} functions)` : `${p.spec.title}: ${first ? `${first.file ? `${first.file}:${first.line}:${first.col}: ` : ''}${first.message}` : 'failed'}`);
         if (!sum.ok && first?.file) {
@@ -265,22 +369,27 @@ export class Workbench {
         this.emit('compile', 'output', 'select', 'files');
         return sum;
       } catch (e) {
-        if (this.conn === null) return null; // cancelled
+        if (this.conn !== connection || this.S.project !== p) return null;
         this.log('error', `compile: ${(e as Error).message.split('\n')[0]}`);
         throw e;
       } finally {
         this.compiling = null;
         this.busy(null);
-        void t0;
       }
     };
-    this.compiling = run();
-    return this.compiling;
+    this.compiling = { project: p, promise: run() };
+    this.renderBar();
+    return this.compiling.promise;
   }
   /** the open project's output for a target (compiling first if needed) */
   async output(target: string): Promise<OutputResult | null> {
     const S = this.S;
-    if (!S.summary || S.rev.stale) await this.compile();
+    const project = S.project;
+    if (S.captured) return S.outputs.get(target) ?? null;
+    if (this.compiling || !S.summary || S.rev.stale) {
+      if (!(await this.compile())) return null;
+      if (S.project !== project || S.rev.stale) return null;
+    }
     if (!S.summary?.ok) return null;
     const have = S.outputs.get(target);
     if (have) return have;
@@ -292,34 +401,68 @@ export class Workbench {
         this.busy(`${target}: starting`);
         try {
           const o = await c.client.output(target, note => this.busy(note));
-          if (S.summary === sum) {
-            S.outputs.set(target, o);
-            this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
-            this.emit('output', 'select');
-          }
+          if (S.summary !== sum || S.rev.stale) return null;
+          S.outputs.set(target, o);
+          this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
+          this.emit('output', 'select');
           return o;
+        } catch (error) {
+          if (S.summary !== sum || this.outputWait.get(target) !== wait) return null;
+          throw error;
         } finally {
-          this.outputWait.delete(target);
-          this.busy(null);
+          if (this.outputWait.get(target) === wait) this.outputWait.delete(target);
+          if (!this.outputWait.size && !this.compiling) this.busy(null);
         }
       })();
       this.outputWait.set(target, wait);
+      this.renderBar();
     }
     return wait;
+  }
+  setTarget(target: string): void {
+    if (!this.targets.some(t => t.id === target)) return;
+    this.keepPlaces();
+    this.S.target = target;
+    this.S.came = null;
+    if (!this.S.captured) store.set(this.cfg.namespace + 'wb.target', target);
+    this.emit('output', 'select', 'target');
   }
   /** the steps of a traced function: the compile's, then the current target's backend, if made */
   steps(fn: string | null): FnStep[] {
     if (!fn || !this.S.summary) return [];
-    const front = this.S.summary.trace.functions[fn] ?? [];
-    const back = this.S.outputs.get(this.S.target)?.trace.functions[fn] ?? [];
+    const functions = this.S.summary.trace.functions;
+    const backend = this.S.outputs.get(this.S.target)?.trace.functions;
+    const front = Object.hasOwn(functions, fn) ? functions[fn] : [];
+    const back = backend && Object.hasOwn(backend, fn) ? backend[fn] : [];
     return [...front, ...back];
   }
-  /** the step shown for a function (default: the last that changed it) */
+  /** remember the shown steps by name, before the steps change */
+  private keepPlaces(): void {
+    for (const fn of this.S.step.keys()) {
+      const name = this.stepNames(fn)[this.stepIndex(fn)];
+      if (name) this.places.set(fn, name);
+    }
+    this.S.step.clear();
+  }
+  /** the steps by name; a pass that ran again has its count */
+  private stepNames(fn: string): string[] {
+    const runs = new Map<string, number>();
+    return this.steps(fn).map(s => {
+      const name = `${s.group}/${s.stage}`;
+      const n = (runs.get(name) ?? 0) + 1;
+      runs.set(name, n);
+      return `${name}#${n}`;
+    });
+  }
+  /** the step shown for a function (default: the stage shown before a recompile, else the last that changed it) */
   stepIndex(fn: string | null): number {
     const steps = this.steps(fn);
     if (!fn || !steps.length) return -1;
     const k = this.S.step.get(fn);
     if (k !== undefined && k < steps.length) return k;
+    const place = this.places.get(fn);
+    const kept = place === undefined ? -1 : this.stepNames(fn).indexOf(place);
+    if (kept >= 0) return kept;
     for (let i = steps.length - 1; i >= 0; i--) if (steps[i].ir) return i;
     return steps.length - 1;
   }
@@ -329,20 +472,120 @@ export class Workbench {
     for (let i = Math.min(k, steps.length - 1); i >= 0; i--) if (steps[i].ir) return { snap: steps[i].ir!, at: i };
     return { snap: null, at: -1 };
   }
-  /** select a value: lineage asks the worker */
-  async select(ir: string, fn: string, ref: string): Promise<void> {
-    const S = this.S;
-    S.sel = { ir, fn, ref };
-    S.lineage = null;
-    S.lineageError = null;
-    this.emit('select');
-    try {
-      const c = await this.connection();
-      S.lineage = await c.client.lineage(ir, fn, ref);
-    } catch (e) {
-      S.lineageError = (e as Error).message.split('\n')[0];
+  /** the steps that changed a function, with their snapshots */
+  changes(fn: string | null): { step: number; snap: IRSnapshot }[] {
+    return this.steps(fn).flatMap((s, step) => (s.ir ? [{ step, snap: s.ir }] : []));
+  }
+  /** show a step, remembering the one it replaces */
+  goTo(fn: string, step: number): void {
+    const from = this.stepIndex(fn);
+    if (from !== step) this.S.came = { fn, step: from };
+    this.S.step.set(fn, step);
+    this.emit('step');
+  }
+  /** the followed value through the steps of its function */
+  path(): TrackStep[] | null {
+    const f = this.S.follow;
+    if (!f || f.fn !== this.S.fn) return null;
+    const changes = this.changes(f.fn);
+    const last = changes[changes.length - 1]?.snap;
+    if (!last) return null;
+    const p = this.paths;
+    if (p && p.fn === f.fn && p.snap === f.snap && p.line === f.line && p.last === last) return p.path;
+    // another target's output has its own copies of the snapshots, with the same identities
+    let at = changes.findIndex(c => c.snap === f.snap);
+    let line = f.line;
+    const id = f.snap.lines[line].id;
+    if (at < 0 && id !== undefined) {
+      at = changes.findIndex(c => c.snap.lines.some(l => l.id === id));
+      // a target with fewer steps (bytecode) has only an origin of it, the nearest first
+      for (const from of at < 0 ? f.snap.lines[line].from ?? [] : [id]) {
+        at = changes.findIndex(c => c.snap.lines.some(l => l.id === from));
+        if (at < 0) continue;
+        line = changes[at].snap.lines.findIndex(l => l.id === from);
+        break;
+      }
     }
-    this.emit('select');
+    const path = at < 0 ? null : track(changes, at, line);
+    this.paths = path && { fn: f.fn, snap: f.snap, line: f.line, last, path, at };
+    return path;
+  }
+  /**
+   * The listing lines recorded for the followed value in the current target, from the step it was picked at onward. An
+   * origin from before that step may have other descendants. null: this listing records no values.
+   */
+  code(): FollowedCode | null {
+    const f = this.S.follow;
+    const o = this.S.outputs.get(this.S.target);
+    if (!f || !o?.code || !Object.hasOwn(o.index, f.fn)) return null;
+    const path = this.path();
+    const changes = this.changes(f.fn);
+    const last = changes[changes.length - 1]?.snap;
+    if (!path || !last) return null;
+    if (this.owned?.path === path && this.owned.output === o) return this.owned.code;
+    const at = this.paths!.at;
+    const ids = new Set<number>();
+    path.forEach((p, i) => {
+      const id = i >= at && p.line !== undefined ? changes[i].snap.lines[p.line].id : undefined;
+      if (id !== undefined) ids.add(id);
+    });
+    const made = new Set(last.lines.filter(l => l.id !== undefined && (ids.has(l.id) || l.from?.some(x => ids.has(x)))).map(l => l.id!));
+    const { start, end } = functionRange(o, f.fn)!;
+    const lines: number[] = [];
+    for (let i = start; i < end; i++) if (o.code[i]?.values?.some(v => made.has(v))) lines.push(i);
+    const final = path[path.length - 1].line;
+    const id = final === undefined ? undefined : last.lines[final].id;
+    const main = lines.find(i => id !== undefined && o.code![i].values!.includes(id) && !o.code![i].part) ?? lines[0];
+    this.owned = { path, output: o, code: { lines, main } };
+    return this.owned.code;
+  }
+  /** Follow the value on a line of a snapshot. It need not be in the step shown. */
+  follow(fn: string, snap: IRSnapshot, line: number): void {
+    const S = this.S;
+    S.follow = { fn, snap, line };
+    S.step.set(fn, this.stepIndex(fn)); // output that arrives later must not move the reader
+    const loc = parseLoc(snap.lines[line].loc ?? '');
+    S.loc = loc && { file: loc.file, line: loc.line };
+    this.locate();
+    this.emit('select', 'loc');
+  }
+  /** Find the followed value in the step shown, and its lineage: the recorded one, else from the live graph. */
+  private locate(): void {
+    const S = this.S;
+    const fn = S.fn;
+    const { snap, at } = this.snapshotAt(fn, this.stepIndex(fn));
+    const line = this.path()?.find(p => p.step === at)?.line;
+    const value = line === undefined ? undefined : snap?.lines[line];
+    const same = S.sel && value && S.sel.fn === fn && S.sel.ir === snap!.ir && S.sel.ref === value.ref && S.sel.line === line;
+    if (same && (S.lineage || S.lineageError)) return;
+    S.lineage = S.lineageError = null;
+    if (!fn || !snap || !value?.ref) return void (S.sel = null);
+    const selection = (S.sel = { ir: snap.ir, fn, ref: value.ref, line: line! });
+    S.lineage = value.lineage ?? null;
+    if (S.lineage) return;
+    if (S.captured) return void (S.lineageError = 'No recorded lineage for this value.');
+    void (async () => {
+      try {
+        const c = await this.connection();
+        const result = await c.client.lineage(snap.ir, fn, value.ref!);
+        if (S.sel !== selection) return;
+        S.lineage = result;
+      } catch (e) {
+        if (S.sel !== selection) return;
+        S.lineageError = (e as Error).message.split('\n')[0];
+      }
+      this.dock.refresh(['lineage']);
+    })();
+  }
+  /** Follow a value of the step shown by its ref. `jump` and `ret` name no value: the one that uses the selection. */
+  select(ref: string): void {
+    const S = this.S;
+    const fn = S.fn;
+    const { snap } = this.snapshotAt(fn, this.stepIndex(fn));
+    if (!fn || !snap) return;
+    const users = S.sel && !ref.startsWith('%') ? usersOf(snap, S.sel.ref) : [];
+    const line = users.find(i => snap.lines[i].ref === ref) ?? snap.lines.findIndex(l => l.ref === ref);
+    if (line >= 0) this.follow(fn, snap, line);
   }
 
   // ---------- external files (the WAD) ----------
@@ -394,8 +637,8 @@ export class Workbench {
       pill.innerHTML = `<b>${ms(sum.ms)}</b><span>${sum.functions.length} functions${S.rev.stale ? ' · edited since' : ''}</span>`;
       pill.className = 'pill' + (S.rev.stale ? ' stale' : '');
     }
-    ($('#compileBtn') as HTMLButtonElement).disabled = !p || !!this.compiling;
-    $('#cancelBtn').hidden = !this.compiling;
+    ($('#compileBtn') as HTMLButtonElement).disabled = S.captured || !p || !!this.compiling;
+    $('#cancelBtn').hidden = !this.compiling && !this.outputWait.size;
     const sel = $('#targetSel') as HTMLSelectElement;
     const opts = targetOptions([...sel.options].map(o => o.value), this.targets);
     if (opts !== null) sel.innerHTML = opts;
@@ -450,7 +693,12 @@ export class Workbench {
     document.addEventListener('click', e => {
       if (!(e.target as Element).closest('.proj')) $('#projMenu').hidden = true;
     });
-    $('#compileBtn').addEventListener('click', guarded(() => this.compile()));
+    const compile = () => {
+      const pending = this.compile();
+      if (!this.S.captured && this.targets.find(t => t.id === this.S.target)?.inspect) this.open('output');
+      return pending;
+    };
+    $('#compileBtn').addEventListener('click', guarded(compile));
     $('#cancelBtn').addEventListener('click', guarded(() => this.cancel()));
     $('#layoutBtn').addEventListener('click', e => {
       e.stopPropagation();
@@ -459,15 +707,16 @@ export class Workbench {
     $('#targetSel').addEventListener(
       'change',
       guarded(() => {
-        this.S.target = ($('#targetSel') as HTMLSelectElement).value;
-        store.set('wb.target', this.S.target);
-        this.emit('output', 'select');
+        this.setTarget(($('#targetSel') as HTMLSelectElement).value);
+        this.open('output');
       }),
     );
     document.addEventListener('keydown', e => {
+      // back to the listing from what it opened
+      if (e.key === 'Escape' && !e.defaultPrevented && ['lineage', 'source', 'output', 'cfg'].includes(this.dock.focused() ?? '')) this.dock.focus('ir');
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        guarded(() => this.compile())();
+        guarded(compile)();
       }
     });
     document.addEventListener('click', e => {
@@ -492,7 +741,7 @@ export class Workbench {
     void this.connection();
     await this.refreshProjects();
     const fromHash = decodeURIComponent(location.hash.slice(1));
-    const last = store.get('ctk-wb.project');
+    const last = store.get(this.cfg.namespace + 'ctk-wb.project');
     const ids = new Set(this.S.info.map(x => x.id));
     await this.openProject(ids.has(fromHash) ? fromHash : last && ids.has(last) ? last : this.cfg.initial, { quiet: true, layout: false });
   }

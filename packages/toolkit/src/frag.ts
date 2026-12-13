@@ -176,7 +176,7 @@ export const edges: Fragment<EdgesShape> = new Fragment('edges')
     params(block: Block<any>, n: number, opts: { ids?: number[] } = {}) {
       target(this, block);
       return Array.from({ length: n }, (_, i) =>
-        this.fn._create(this.ir.ops.get('arg')!, [], {}, { block, id: opts.ids?.[i], by: this._by }),
+        this.fn._create(this.ir.ops.get('arg')!, [], {}, { block, id: opts.ids?.[i], by: this._by, origin: this._origin }),
       );
     },
     jump(to: Edge) {

@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 53-pipeline.local.ts -> ttmp/2026/12/13/CTK-WB-002--javascript-pipeline-inspection-through-native-assembly/gate/53-pipeline.ts, 60-inputs.ts, 90-events.ts (2 .local: this worktree's own)
+test main for compiler-toolkit on tree 94e7e771a50d77f0 (HEAD 9a2f8a9 + changes): 1 demands, 1 items before listing
+  required    task/native-examples                x64
+  --suites leaves out test/apps/elixir, test/apps/js, test/apps/workbench, test/packages/workbench, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5154 files of tree 94e7e771a50d77f0 in 9.7 s
+submitted r4921: test main: 1 items, expected about 5 min (configured times: no run of these suites measured yet)
+  compiler-toolkit has 1 other active test (r4897 main: 87 items to go): each runs to its own end
+[1:00] r4921: 0 of 1 items have an outcome; about 4 min more (configured times: no run of these suites measured yet)
+[2:00] r4921: 0 of 1 items have an outcome; about 3 min more (configured times: no run of these suites measured yet)
+PASS  test main (r4921) on tree 94e7e771a50d77f0 after 2:33: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites task/native-examples: part of test's plan
+  (judged by the expectations it was submitted with, config 02d1c85c183c; this checkout is tree 8891ab6f22d20225)
+pass  task/native-examples @x64            uu        ok 1
+exit=0

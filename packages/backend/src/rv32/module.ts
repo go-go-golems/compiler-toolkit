@@ -5,7 +5,7 @@
 
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { X, abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
-import type { Assembled, Func } from '@go-go-golems/rv32';
+import type { Assembled, Func, Line } from '@go-go-golems/rv32';
 import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, Instr, Limits, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { RV32_ABI_VERSION, funcSymbol } from './abi.ts';
@@ -15,6 +15,7 @@ import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { coalesceSlots } from '../common/slots.ts';
 import { emitFunction } from './emit.ts';
+import type { Made } from './emit.ts';
 import { rv32Target } from './target.ts';
 
 /** the address images are linked for (relocatable: a loader places them anywhere) */
@@ -153,14 +154,17 @@ export interface EmittedModule {
   image: Uint8Array;
   meta: ImageMeta;
   stats: FunctionStats[];
+  /** what each line of `funcs` was emitted for, when asked for */
+  made?: Map<Line, Made>;
 }
 
 /** Allocate, emit and assemble every function of the selected module `mir`; the image carries `meta`. */
-export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, features: Features, opts: { rvc?: boolean; shareChecks?: boolean } = {}): EmittedModule {
+export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, features: Features, opts: { rvc?: boolean; shareChecks?: boolean; keepOrigins?: boolean } = {}): EmittedModule {
   const nIF = importCount(m, 'func');
   const byIndex = new Map<number, Fn<any>>(mir.fns.map((g: Fn<any>) => [g.meta.index as number, g]));
   const funcs: Func[] = [];
   const stats: FunctionStats[] = [];
+  const made = opts.keepOrigins ? new Map<Line, Made>() : undefined;
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
     const f = byIndex.get(i);
@@ -170,7 +174,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
     const alloc = allocate(f, rv32Target);
     // spill slots whose contents are never live at once share one, as on x86-64 (all RV32 slots are 4 bytes)
     const { slots } = coalesceSlots(f, alloc.slots);
-    const out = emitFunction(f, funcSymbol(i), slots, { layout, shareChecks: opts.shareChecks });
+    const out = emitFunction(f, funcSymbol(i), slots, { layout, made, shareChecks: opts.shareChecks });
     funcs.push(out.func);
     stats.push({ name: f.name, values: n, alloc, slots, frame: out.frame });
   });
@@ -179,5 +183,5 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
   const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true, farScratch: X.t5 });
   const meta = moduleMeta(m, layout, features);
   const image = imageOf(assembled, { abiHash: RV32_ABI_HASH, meta: utf8(JSON.stringify(meta)) });
-  return { funcs, assembled, image, meta, stats };
+  return { funcs, assembled, image, meta, stats, ...(made ? { made } : {}) };
 }

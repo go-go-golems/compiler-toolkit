@@ -1,0 +1,453 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Twice · JavaScript to RV32</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162a34;background:#f6f7f6;font:16px/1.5 system-ui}
+main{max-width:1120px;margin:auto;padding:24px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px}
+nav{position:sticky;top:18px;align-self:start;max-height:95vh;overflow:auto}
+a{color:#126762}nav a{display:block;text-decoration:none;font:14px/1.8 monospace;padding:2px 10px;border-radius:5px}
+a:hover,a:focus{background:#dbeee9}h1{line-height:1.2;letter-spacing:-.035em}h2{font-size:19px;margin:0 0 10px}
+small{font-weight:650;letter-spacing:.06em;color:#57737c}section{scroll-margin-top:18px;margin:16px 0 26px;background:white;border:1px solid #d9e2e2;border-radius:12px;padding:18px}
+section:target{border-color:#0b8575;box-shadow:0 0 0 2px #bbe4db}
+pre{background:#132631;color:#e2edf0;overflow:auto;padding:14px;border-radius:7px;font:14px/1.55 monospace;tab-size:6;margin:0}
+mark{background:#ffe29a;padding:1px 2px;border-radius:3px}summary{cursor:pointer;color:#126762;margin:10px 0 0}
+del,ins{text-decoration:none}del{color:#ffa9a9}ins{color:#9ff3c1}
+@media(max-width:760px){main{display:block;padding:12px}nav{position:static;max-height:none}nav a{display:inline-block}pre{font-size:12px}}
+</style><main><nav><small>CAPTURED TRACE · 39f7e27</small>
+<a href="#s1">01  JS · Source</a>
+<a href="#s2">02  Bytecode · twice</a>
+<a href="#s3">03  Ign · Translate</a>
+<a href="#s4">04  TJS · Speculate</a>
+<a href="#s5">05  Mid · Lower</a>
+<a href="#s6">06  Mid · inline</a>
+<a href="#s7">07  Mid · simplify</a>
+<a href="#s8">08  Mid · bounds-checks</a>
+<a href="#s9">09  RV32 · rv32-i64</a>
+<a href="#s10">10  RV32 · rv32-f64</a>
+<a href="#s11">11  RV32 · dce</a>
+<a href="#s12">12  RV32 · select-rv32</a>
+<a href="#s13">13  RV32 · user</a>
+<a href="#s14">14  RV32 · dce</a>
+<a href="#s15">15  Assembly · RV32IMFC</a>
+</nav><article><small>COMPILER WORKBENCH &nbsp; / &nbsp; JS → RV32IMFC</small>
+<h1>Follow <code>x + x</code> to RISC-V</h1>
+<p>The Twice example, profiled with <code>twice(21)</code>. Follow the gold highlights from bytecode offset 5 into <code>twice#direct</code> and finally symbol <code>f268</code>.</p>
+<p>The compiler uses floating-point addition here. The RV32 backend implements double precision with helper calls. Look for <code>__floatsidf</code> and <code>__adddf3</code> in the <a href="#s15">assembly</a>.</p>
+<p>Read-only capture · 269 emitted functions including the runtime · 756,604 bytes in the whole image. The image was assembled without executing it. Only changed snapshots for the selected body appear below.</p>
+<section id="s1"><h2>01 &nbsp; JS · Source</h2><pre>function twice(x) {
+  return <mark>x + x</mark>
+}
+return twice(21)</pre>
+</section>
+<section id="s2"><h2>02 &nbsp; Bytecode · twice</h2><pre>0  Ldar a0
+2  Star0
+3  Ldar a0
+5  <mark>Add r0, [0]</mark>
+8  Return
+9  LdaUndefined
+10  Return</pre>
+</section>
+<section id="s3"><h2>03 &nbsp; Ign · Translate</h2><pre>fn twice(%closure, %this, %a0) {
+  entry:
+    %3 = context %closure
+    jump b0()
+  b0:
+    %4 = <mark>add %a0, %a0</mark>, slot=0
+    ret %4
+}</pre>
+</section>
+<section id="s4"><h2>04 &nbsp; TJS · Speculate</h2><pre>fn twice(%closure, %receiver, %a0) {
+  entry:
+    %3 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %4 = int32_to_float64 %a0
+    %5 = <mark>float64_add</mark> %4, %4
+    ret %5
+}</pre>
+</section>
+<section id="s5"><h2>05 &nbsp; Mid · Lower</h2><pre>fn twice#direct(%0, %1, %2) {
+  entry:
+    %3 = call FunctionContext(%0)
+    jump b0()
+  b0:
+    %4 = f64.convert_i32_s %2
+    %5 = <mark>f64.add</mark> %4, %4
+    ret %5
+}</pre>
+</section>
+<section id="s6"><h2>06 &nbsp; Mid · inline</h2><pre>fn twice#direct(%0, %1, %2) {
+  entry:
+    jump FunctionContext.entry.i3209()
+  FunctionContext.entry.i3209:
+    %7 = i32.wrap_i64 %0
+    %8 = i64.load %7 offset=31 align=8
+    jump entry.r3209(%8)
+  entry.r3209:
+    %6 = arg
+    jump b0()
+  b0:
+    %4 = f64.convert_i32_s %2
+    %5 = <mark>f64.add</mark> %4, %4
+    ret %5
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -1,6 +1,12 @@</span>
+<span> fn twice#direct(%0, %1, %2) {</span>
+<span>   entry:</span>
+<del>-    %3 = call FunctionContext(%0)</del>
+<ins>+    jump FunctionContext.entry.i3209()</ins>
+<ins>+  FunctionContext.entry.i3209:</ins>
+<ins>+    %7 = i32.wrap_i64 %0</ins>
+<ins>+    %8 = i64.load %7 offset=31 align=8</ins>
+<ins>+    jump entry.r3209(%8)</ins>
+<ins>+  entry.r3209:</ins>
+<ins>+    %6 = arg</ins>
+<span>     jump b0()</span>
+<span>   b0:</span>
+<span>     %4 = f64.convert_i32_s %2</span>
+</pre></details>
+</section>
+<section id="s7"><h2>07 &nbsp; Mid · simplify</h2><pre>fn twice#direct(%0, %1, %2) {
+  entry:
+    %7 = i32.wrap_i64 %0
+    %8 = i64.load %7 offset=31 align=8
+    %4 = f64.convert_i32_s %2
+    %5 = <mark>f64.add</mark> %4, %4
+    ret %5
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -1,14 +1,7 @@</span>
+<span> fn twice#direct(%0, %1, %2) {</span>
+<span>   entry:</span>
+<del>-    jump FunctionContext.entry.i3209()</del>
+<del>-  FunctionContext.entry.i3209:</del>
+<span>     %7 = i32.wrap_i64 %0</span>
+<span>     %8 = i64.load %7 offset=31 align=8</span>
+<del>-    jump entry.r3209(%8)</del>
+<del>-  entry.r3209:</del>
+<del>-    %6 = arg</del>
+<del>-    jump b0()</del>
+<del>-  b0:</del>
+<span>     %4 = f64.convert_i32_s %2</span>
+<span>     %5 = f64.add %4, %4</span>
+<span>     ret %5</span>
+</pre></details>
+</section>
+<section id="s8"><h2>08 &nbsp; Mid · bounds-checks</h2><pre>fn twice#direct(%0, %1, %2) {
+  entry:
+    %7 = i32.wrap_i64 %0
+    mem.check %7, offset=31, bytes=8
+    %8 = i64.load %7 offset=31 align=8
+    %4 = f64.convert_i32_s %2
+    %5 = <mark>f64.add</mark> %4, %4
+    ret %5
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -1,6 +1,7 @@</span>
+<span> fn twice#direct(%0, %1, %2) {</span>
+<span>   entry:</span>
+<span>     %7 = i32.wrap_i64 %0</span>
+<ins>+    mem.check %7, offset=31, bytes=8</ins>
+<span>     %8 = i64.load %7 offset=31 align=8</span>
+<span>     %4 = f64.convert_i32_s %2</span>
+<span>     %5 = f64.add %4, %4</span>
+</pre></details>
+</section>
+<section id="s9"><h2>09 &nbsp; RV32 · rv32-i64</h2><pre>fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %5 = pair.load %0 offset=31 align=8
+    %6 = proj %5, index=0, ty=&quot;i32&quot;
+    %7 = proj %5, index=1, ty=&quot;i32&quot;
+    %8 = f64.convert_i32_s %4
+    %9 = <mark>f64.add</mark> %8, %8
+    ret %9
+}</pre>
+</section>
+<section id="s10"><h2>10 &nbsp; RV32 · rv32-f64</h2><pre>fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %5 = pair.load %0 offset=31 align=8
+    %6 = proj %5, index=0, ty=&quot;i32&quot;
+    %7 = proj %5, index=1, ty=&quot;i32&quot;
+    %8 = helper __floatsidf(%4)
+    %9 = proj %8, index=0, ty=&quot;i32&quot;
+    %10 = proj %8, index=1, ty=&quot;i32&quot;
+    %11 = helper <mark>__adddf3</mark>(%9, %10, %9, %10)
+    %12 = proj %11, index=0, ty=&quot;i32&quot;
+    %13 = proj %11, index=1, ty=&quot;i32&quot;
+    ret %12, %13
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -4,7 +4,11 @@</span>
+<span>     %5 = pair.load %0 offset=31 align=8</span>
+<span>     %6 = proj %5, index=0, ty=&quot;i32&quot;</span>
+<span>     %7 = proj %5, index=1, ty=&quot;i32&quot;</span>
+<del>-    %8 = f64.convert_i32_s %4</del>
+<del>-    %9 = f64.add %8, %8</del>
+<del>-    ret %9</del>
+<ins>+    %8 = helper __floatsidf(%4)</ins>
+<ins>+    %9 = proj %8, index=0, ty=&quot;i32&quot;</ins>
+<ins>+    %10 = proj %8, index=1, ty=&quot;i32&quot;</ins>
+<ins>+    %11 = helper __adddf3(%9, %10, %9, %10)</ins>
+<ins>+    %12 = proj %11, index=0, ty=&quot;i32&quot;</ins>
+<ins>+    %13 = proj %11, index=1, ty=&quot;i32&quot;</ins>
+<ins>+    ret %12, %13</ins>
+<span> }</span>
+</pre></details>
+</section>
+<section id="s11"><h2>11 &nbsp; RV32 · dce</h2><pre>fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %5 = pair.load %0 offset=31 align=8
+    %8 = helper __floatsidf(%4)
+    %9 = proj %8, index=0, ty=&quot;i32&quot;
+    %10 = proj %8, index=1, ty=&quot;i32&quot;
+    %11 = helper <mark>__adddf3</mark>(%9, %10, %9, %10)
+    %12 = proj %11, index=0, ty=&quot;i32&quot;
+    %13 = proj %11, index=1, ty=&quot;i32&quot;
+    ret %12, %13
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -2,8 +2,6 @@</span>
+<span>   entry:</span>
+<span>     mem.check %0, offset=31, bytes=8</span>
+<span>     %5 = pair.load %0 offset=31 align=8</span>
+<del>-    %6 = proj %5, index=0, ty=&quot;i32&quot;</del>
+<del>-    %7 = proj %5, index=1, ty=&quot;i32&quot;</del>
+<span>     %8 = helper __floatsidf(%4)</span>
+<span>     %9 = proj %8, index=0, ty=&quot;i32&quot;</span>
+<span>     %10 = proj %8, index=1, ty=&quot;i32&quot;</span>
+</pre></details>
+</section>
+<section id="s12"><h2>12 &nbsp; RV32 · select-rv32</h2><pre>fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    memcheck %0, items=0,39, min=18022400
+    %5 = load %0, ty=&quot;w&quot;, off=31
+    %6 = load %0, ty=&quot;w&quot;, off=35
+    %7 = copy %4
+    call %7, &quot;__floatsidf&quot;
+    %8 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %9 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %10 = copy %8
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %11
+    %14 = copy %10
+    %15 = copy %11
+    call %12, %13, %14, %15, &quot;<mark>__adddf3</mark>&quot;
+    %16 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %17 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %18 = copy %16
+    %19 = copy %17
+    ret %18, %19
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -1,12 +1,22 @@</span>
+<span> fn twice#direct(%0, %1, %2, %3, %4) {</span>
+<span>   entry:</span>
+<del>-    mem.check %0, offset=31, bytes=8</del>
+<del>-    %5 = pair.load %0 offset=31 align=8</del>
+<del>-    %8 = helper __floatsidf(%4)</del>
+<del>-    %9 = proj %8, index=0, ty=&quot;i32&quot;</del>
+<del>-    %10 = proj %8, index=1, ty=&quot;i32&quot;</del>
+<del>-    %11 = helper __adddf3(%9, %10, %9, %10)</del>
+<del>-    %12 = proj %11, index=0, ty=&quot;i32&quot;</del>
+<del>-    %13 = proj %11, index=1, ty=&quot;i32&quot;</del>
+<del>-    ret %12, %13</del>
+<ins>+    memcheck %0, items=0,39, min=18022400</ins>
+<ins>+    %5 = load %0, ty=&quot;w&quot;, off=31</ins>
+<ins>+    %6 = load %0, ty=&quot;w&quot;, off=35</ins>
+<ins>+    %7 = copy %4</ins>
+<ins>+    call %7, &quot;__floatsidf&quot;</ins>
+<ins>+    %8 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %9 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %10 = copy %8</ins>
+<ins>+    %11 = copy %9</ins>
+<ins>+    %12 = copy %10</ins>
+<ins>+    %13 = copy %11</ins>
+<ins>+    %14 = copy %10</ins>
+<ins>+    %15 = copy %11</ins>
+<ins>+    call %12, %13, %14, %15, &quot;__adddf3&quot;</ins>
+<ins>+    %16 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %17 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %18 = copy %16</ins>
+<ins>+    %19 = copy %17</ins>
+<ins>+    ret %18, %19</ins>
+<span> }</span>
+</pre></details>
+</section>
+<section id="s13"><h2>13 &nbsp; RV32 · user</h2><pre>fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    %20 = inreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %21 = inreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %22 = inreg r=&quot;a2&quot;, cls=&quot;x&quot;
+    %23 = inreg r=&quot;a3&quot;, cls=&quot;x&quot;
+    %24 = inreg r=&quot;a4&quot;, cls=&quot;x&quot;
+    %25 = copy %20
+    %26 = copy %21
+    %27 = copy %22
+    %28 = copy %23
+    %29 = copy %24
+    memcheck %25, items=0,39, min=18022400
+    %5 = load %25, ty=&quot;w&quot;, off=31
+    %6 = load %25, ty=&quot;w&quot;, off=35
+    %7 = copy %29
+    call %7, &quot;__floatsidf&quot;
+    %8 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %9 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %10 = copy %8
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %11
+    %14 = copy %10
+    %15 = copy %11
+    call %12, %13, %14, %15, &quot;<mark>__adddf3</mark>&quot;
+    %16 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %17 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %18 = copy %16
+    %19 = copy %17
+    %30 = copy %18
+    %31 = copy %19
+    ret %30, %31
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -1,9 +1,19 @@</span>
+<span> fn twice#direct(%0, %1, %2, %3, %4) {</span>
+<span>   entry:</span>
+<del>-    memcheck %0, items=0,39, min=18022400</del>
+<del>-    %5 = load %0, ty=&quot;w&quot;, off=31</del>
+<del>-    %6 = load %0, ty=&quot;w&quot;, off=35</del>
+<del>-    %7 = copy %4</del>
+<ins>+    %20 = inreg r=&quot;a0&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %21 = inreg r=&quot;a1&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %22 = inreg r=&quot;a2&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %23 = inreg r=&quot;a3&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %24 = inreg r=&quot;a4&quot;, cls=&quot;x&quot;</ins>
+<ins>+    %25 = copy %20</ins>
+<ins>+    %26 = copy %21</ins>
+<ins>+    %27 = copy %22</ins>
+<ins>+    %28 = copy %23</ins>
+<ins>+    %29 = copy %24</ins>
+<ins>+    memcheck %25, items=0,39, min=18022400</ins>
+<ins>+    %5 = load %25, ty=&quot;w&quot;, off=31</ins>
+<ins>+    %6 = load %25, ty=&quot;w&quot;, off=35</ins>
+<ins>+    %7 = copy %29</ins>
+<span>     call %7, &quot;__floatsidf&quot;</span>
+<span>     %8 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;</span>
+<span>     %9 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;</span>
+<span>@@ -18,5 +28,7 @@</span>
+<span>     %17 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;</span>
+<span>     %18 = copy %16</span>
+<span>     %19 = copy %17</span>
+<del>-    ret %18, %19</del>
+<ins>+    %30 = copy %18</ins>
+<ins>+    %31 = copy %19</ins>
+<ins>+    ret %30, %31</ins>
+<span> }</span>
+</pre></details>
+</section>
+<section id="s14"><h2>14 &nbsp; RV32 · dce</h2><pre>fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    %20 = inreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %21 = inreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %22 = inreg r=&quot;a2&quot;, cls=&quot;x&quot;
+    %23 = inreg r=&quot;a3&quot;, cls=&quot;x&quot;
+    %24 = inreg r=&quot;a4&quot;, cls=&quot;x&quot;
+    %25 = copy %20
+    %29 = copy %24
+    memcheck %25, items=0,39, min=18022400
+    %7 = copy %29
+    call %7, &quot;__floatsidf&quot;
+    %8 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %9 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %10 = copy %8
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %11
+    %14 = copy %10
+    %15 = copy %11
+    call %12, %13, %14, %15, &quot;<mark>__adddf3</mark>&quot;
+    %16 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;
+    %17 = resreg r=&quot;a1&quot;, cls=&quot;x&quot;
+    %18 = copy %16
+    %19 = copy %17
+    %30 = copy %18
+    %31 = copy %19
+    ret %30, %31
+}</pre>
+<details><summary>Compare with previous snapshot</summary><pre>
+<del>--- </del>
+<ins>+++ </ins>
+<span>@@ -6,13 +6,8 @@</span>
+<span>     %23 = inreg r=&quot;a3&quot;, cls=&quot;x&quot;</span>
+<span>     %24 = inreg r=&quot;a4&quot;, cls=&quot;x&quot;</span>
+<span>     %25 = copy %20</span>
+<del>-    %26 = copy %21</del>
+<del>-    %27 = copy %22</del>
+<del>-    %28 = copy %23</del>
+<span>     %29 = copy %24</span>
+<span>     memcheck %25, items=0,39, min=18022400</span>
+<del>-    %5 = load %25, ty=&quot;w&quot;, off=31</del>
+<del>-    %6 = load %25, ty=&quot;w&quot;, off=35</del>
+<span>     %7 = copy %29</span>
+<span>     call %7, &quot;__floatsidf&quot;</span>
+<span>     %8 = resreg r=&quot;a0&quot;, cls=&quot;x&quot;</span>
+</pre></details>
+</section>
+<section id="s15"><h2>15 &nbsp; Assembly · RV32IMFC</h2><pre>	.option rvc
+	.option relax
+	.section .text.f268,&quot;ax&quot;,@progbits
+	.balign 4
+	.globl f268
+	.type f268, @function
+f268:
+	lw	t6, 20(s9)
+	addi	sp, sp, -16
+	bltu	sp, t6, .Lf268.trap9
+	sw	ra, 0(sp)
+.Lf268.b0:
+	mv	a1, a0
+	mv	a0, a4
+	addi	t6, s10, -31
+	bgeu	a1, t6, .Lf268.mc1
+.Lf268.m0:
+	call	__floatsidf
+	mv	a2, a0
+	mv	a3, a1
+	mv	a0, a2
+	mv	a1, a3
+	call	<mark>__adddf3</mark>
+	lw	ra, 0(sp)
+	addi	sp, sp, 16
+	ret
+.Lf268.mc1:
+	lw	t6, 4(s9)
+	li	t5, 39
+	bltu	t6, t5, .Lf268.trap5
+	sub	t6, t6, t5
+	bltu	t6, a1, .Lf268.trap5
+	j	.Lf268.m0
+.Lf268.trap5:
+	li	t6, 5
+	tail	__ctkw_trap
+.Lf268.trap9:
+	li	t6, 9
+	tail	__ctkw_trap
+	.size f268, .-f268</pre>
+</section>
+</article></main></html>

@@ -5,7 +5,7 @@
 import { check } from './check.ts';
 import type { Checked } from './check.ts';
 import { parse } from './syntax.ts';
-import { runtimeSources } from './sources.ts';
+import { runtimeSources } from '#js-host';
 import { layout } from './types.ts';
 import type { ClassType, IndexedLayout } from './types.ts';
 import type { ClassInfo, Tagging } from './heap.ts';

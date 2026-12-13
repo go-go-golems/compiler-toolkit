@@ -6,6 +6,7 @@
 
 export { compileRv32Mid } from './compile.ts';
 export type { CompileRv32Options, CompiledRv32 } from './compile.ts';
+export type { Made } from './emit.ts';
 export { stopwatch } from '../common/stopwatch.ts';
 // the emulator runtime and the image ABI
 export { EmuRuntime, HOST_LAYOUT, LinkError32, P4_LAYOUT, PAGE, STEP_LIMIT, TRAP_MESSAGES, Trap32 } from './emu.ts';

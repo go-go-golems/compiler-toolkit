@@ -8,11 +8,21 @@
 
 import type { CompileSpec } from './project.ts';
 
+/** which value something is, across the snapshots of one compile (never between compiles) */
+export interface ValueId {
+  /** the value's identity; a clone has that of the value it copies */
+  id: number;
+  /** the identities it was made from, nearest first (none: omitted) */
+  from?: number[];
+}
+
 /** one line of a function's IR: the value it defines, the source position it came from, its block */
-export interface IRLine {
+export interface IRLine extends Partial<ValueId> {
   text: string;
   /** the value the line defines or is (`%12`), for lineage */
   ref?: string;
+  /** Value history frozen when this step was printed. A later pass may remove or reuse the ref. */
+  lineage?: LineageResult;
   /** the source position, `path:line:col` (paths as the compile saw them) */
   loc?: string;
   /** the index of its block in `blocks` */
@@ -27,6 +37,10 @@ export interface IRSnapshot {
   lines: IRLine[];
   /** the control-flow graph: each block's first line and its successors (by name) */
   blocks: { name: string; line: number; succs: string[] }[];
+  /** the parameters, which the first line prints */
+  params?: ({ ref: string } & ValueId)[];
+  /** what the toolkit recorded on each value since the function's snapshot before this one, the erased ones included */
+  events?: Record<number, string[]>;
 }
 
 /** a stage of the compile: all its runs together */
@@ -73,6 +87,8 @@ export interface TargetInfo {
   about: string;
   /** a runner kind that runs this target's output in the page, if any */
   runs: boolean;
+  /** Bring Output forward on Compile to request this target's inspection passes. */
+  inspect?: boolean;
 }
 
 export interface CompileSummary {
@@ -100,12 +116,34 @@ export interface RunProfile {
   lines: { file: string; line: number; count: number; work: number }[];
 }
 
+/** what a listing line was emitted for and which registers it names, as the backend recorded them */
+export interface CodeLine {
+  /** the values (IRLine.id) in the function's last snapshot that it computes */
+  values?: number[];
+  /** a part that is no value's own computation: 'prologue', 'copy', 'slow path', … */
+  part?: string;
+  reads?: string[];
+  writes?: string[];
+  /** what the instruction does, in a few words */
+  does?: string;
+  /** the listing line it can jump to, where the text does not name a label */
+  target?: number;
+}
+
 export interface OutputResult {
   target: string;
   /** the listing: Wasm text, or assembly */
   text: string;
   /** the binary (a Wasm module, an RV32 image) */
   binary?: Uint8Array;
+  /** Structured-cloneable input for a runner, e.g. a bytecode program. */
+  program?: unknown;
+  /** Per-line source positions and hover text, resolved in the compiler worker. */
+  notes?: Record<number, { loc?: string; help: string }>;
+  /** Function labels by listing line. end excludes .size, offset is relative to the code base. */
+  symbols?: Record<number, { name: string; end: number; offset: number }>;
+  /** The recorded lines of the traced functions, by listing line. */
+  code?: Record<number, CodeLine>;
   trace: CompileTrace;
   ms: number;
   /** listing lines that begin a function, by name */

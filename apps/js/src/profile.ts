@@ -30,9 +30,9 @@
 // maps and holders, a sum of counts; a call or property slot with more than four targets or receivers is megamorphic,
 // and stays so.
 
+import { opaqueReceiver } from '#js-host';
 import { SLOT_KINDS } from './feedback.ts';
 import type { ProfileMatch } from './feedback.ts';
-import { types } from 'node:util';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { V8_VERSION } from './bytecodes.ts';
 import { HOLE } from './ir.ts';
@@ -679,7 +679,7 @@ export class ProfileRecorder implements FeedbackRecorder {
     }
     // a Proxy's keys, extensibility, descriptors and prototype are its traps, the program's code: recording never runs
     // them (#57's review), and a site that saw a proxy has no map to speculate on (megamorphic: none listed)
-    if (types.isProxy(o)) {
+    if (opaqueReceiver(o)) {
       r.megamorphic = true;
       r.seen = null;
       return null;
@@ -695,7 +695,7 @@ export class ProfileRecorder implements FeedbackRecorder {
     const b = this.builtinName(p);
     if (b !== undefined) return b;
     // a Proxy as a prototype: its constructor's descriptor would be a trap
-    if (types.isProxy(p)) return 'proxy';
+    if (opaqueReceiver(p)) return 'proxy';
     const ctor = Reflect.getOwnPropertyDescriptor(p, 'constructor')?.value as unknown;
     const fn = closureFunction(ctor);
     if (fn !== undefined && (ctor as { prototype?: unknown }).prototype === p) return `${this.keys.get(fn) ?? fn}.prototype`;
@@ -742,7 +742,7 @@ export class ProfileRecorder implements FeedbackRecorder {
     let where = 'absent';
     for (let depth = 0; p !== null; depth++, p = Object.getPrototypeOf(p) as object | null) {
       // a Proxy on the chain: its own properties and its prototype are traps; the holder is unknown
-      if (types.isProxy(p)) {
+      if (opaqueReceiver(p)) {
         where = 'unknown';
         break;
       }
@@ -769,7 +769,7 @@ export class ProfileRecorder implements FeedbackRecorder {
     const index = kind === 'smi' ? (k as number) : kind === 'string' && isIndex(k as string) ? Number(k) : -1;
     r.keys |= 1 << KINDS.indexOf(kind);
     // an array Proxy's length and own indices are traps (Array.isArray sees through it)
-    if (index < 0 || types.isProxy(o)) return;
+    if (index < 0 || opaqueReceiver(o)) return;
     const length = typeof o === 'string' ? o.length : Array.isArray(o) ? o.length : -1;
     if (length < 0) return;
     if (index >= length) r.outOfBounds = true;

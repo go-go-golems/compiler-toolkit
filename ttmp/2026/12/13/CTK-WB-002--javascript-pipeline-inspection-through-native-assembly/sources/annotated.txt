@@ -1,0 +1,8 @@
+generating bytecode
+translating to Ign
+record profile
+speculate and lower
+optimizing Mid
+selecting and allocating rv32
+Saved dist/twice-annotated.json (4594524 bytes)
+exit=0

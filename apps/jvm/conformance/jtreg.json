@@ -1,0 +1,93 @@
+{
+  "revision": "f563cf09856563245a02ed11a56265597d214b24",
+  "suite": "test/hotspot/jtreg/compiler/c2/irTests",
+  "license": "GPL-2.0-only",
+  "files": [
+    {
+      "name": "AddINodeIdealizationTests",
+      "sha256": "533bc25b0e5021ceb8045747a151a0740266f6808b4acfaff707450af7f2b9e7",
+      "count": 25,
+      "skip": [
+        "test24",
+        "test25",
+        "test26",
+        "test27"
+      ]
+    },
+    {
+      "name": "AndINodeIdealizationTests",
+      "sha256": "e055fe02643038f827d0b4051dfddbb6ed75b0fab0dc351cff0d4168a7ba0d30",
+      "count": 2,
+      "skip": []
+    },
+    {
+      "name": "LShiftINodeIdealizationTests",
+      "sha256": "cc77fd4d78d788e0223d9ebc51710fddf030df3bb368bc1e2fdf9527d3c708a5",
+      "count": 23,
+      "skip": [
+        "testRandom",
+        "testShiftValue",
+        "testShiftValueOverflow",
+        "testLShiftOfAndOfRShiftSameCon",
+        "testLShiftOfAndOfURShiftSameCon",
+        "testLShiftOfAndOfRShift",
+        "testLShiftOfAndOfURShift"
+      ]
+    },
+    {
+      "name": "MulINodeIdealizationTests",
+      "sha256": "abe5a2fb7af788317d8a66f4ac40f5b60db98d1b950388f68440910861650026",
+      "count": 13,
+      "skip": [
+        "maxMin"
+      ]
+    },
+    {
+      "name": "OrINodeIdealizationTests",
+      "sha256": "deb455e1900df346e1dcddb32512dca70d18b8d76f938e7164aa0232f47f518e",
+      "count": 3,
+      "skip": []
+    },
+    {
+      "name": "RShiftINodeIdealizationTests",
+      "sha256": "c5ff4c7a731055bf73b7a92a7ba53b7b69ab411d3390f3c48e7fbfc8696a22f1",
+      "count": 4,
+      "skip": [
+        "test5",
+        "test6",
+        "test7",
+        "test8",
+        "test9",
+        "test10"
+      ]
+    },
+    {
+      "name": "SubINodeIdealizationTests",
+      "sha256": "60d54a49cc7cc325abc7afa5a230e9c336b6496c8a01f45793ee47d471002bd8",
+      "count": 21,
+      "skip": []
+    },
+    {
+      "name": "URShiftINodeIdealizationTests",
+      "sha256": "f471a3c2a83611846189b9e9d04b905abae98d92b33454b1e5e1e0026fa30698",
+      "count": 2,
+      "skip": []
+    },
+    {
+      "name": "XorINodeIdealizationTests",
+      "sha256": "59d171775ae4ed996c4fe97167df8a1cc3a245ccab435669ae8ea38f38f3e588",
+      "count": 18,
+      "skip": [
+        "testConstXor",
+        "testXorMax",
+        "testRandomLimits"
+      ]
+    },
+    {
+      "name": "DeMorganLawIntTests",
+      "sha256": "a2c1edd4a8d27e3e902096b618b772b67a87f2d38b193d8b5b5340cdadf8db91",
+      "count": 4,
+      "skip": []
+    }
+  ]
+}

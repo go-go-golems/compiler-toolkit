@@ -1,0 +1,40 @@
+#gate node_modules ready
+verified AddINodeIdealizationTests 533bc25b0e5021ceb8045747a151a0740266f6808b4acfaff707450af7f2b9e7
+verified AndINodeIdealizationTests e055fe02643038f827d0b4051dfddbb6ed75b0fab0dc351cff0d4168a7ba0d30
+verified LShiftINodeIdealizationTests cc77fd4d78d788e0223d9ebc51710fddf030df3bb368bc1e2fdf9527d3c708a5
+verified MulINodeIdealizationTests abe5a2fb7af788317d8a66f4ac40f5b60db98d1b950388f68440910861650026
+verified OrINodeIdealizationTests deb455e1900df346e1dcddb32512dca70d18b8d76f938e7164aa0232f47f518e
+verified RShiftINodeIdealizationTests c5ff4c7a731055bf73b7a92a7ba53b7b69ab411d3390f3c48e7fbfc8696a22f1
+verified SubINodeIdealizationTests 60d54a49cc7cc325abc7afa5a230e9c336b6496c8a01f45793ee47d471002bd8
+verified URShiftINodeIdealizationTests f471a3c2a83611846189b9e9d04b905abae98d92b33454b1e5e1e0026fa30698
+verified XorINodeIdealizationTests 59d171775ae4ed996c4fe97167df8a1cc3a245ccab435669ae8ea38f38f3e588
+verified DeMorganLawIntTests a2c1edd4a8d27e3e902096b618b772b67a87f2d38b193d8b5b5340cdadf8db91
+#gate jvm/jtreg: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/03-jtreg.mjs "/tmp/ctk-arch-workbench-data" && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/03-jtreg.mjs "/tmp/ctk-arch-workbench-data"
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/3d6c9c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:49:10.450Z
+#gate enforced: 115 of the tree's 5861 files (its declared inputs), traced
+OpenJDK revision f563cf09856563245a02ed11a56265597d214b24
+javac 21.0.13.1
+PASS AddINodeIdealizationTests 25 additions xMinusX test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16 test17 test18 test19 test20 test21 test22 test23
+PASS AndINodeIdealizationTests 2 test1 test2
+PASS LShiftINodeIdealizationTests 23 test1 test2 test3 test4 test5 test6 test7 test8 testDoubleShift1 testDoubleShift2 testDoubleShift3 testDoubleShift4 testDoubleShift5 testDoubleShift6 testDoubleShift7 testDoubleShift8 testDoubleShift9 testShiftMultiple32 testShiftOfAddSameInput testLargeShiftOfAddSameInput testShiftOfAddConstant testLShiftOfAndOfCon testShiftOfSubConstant
+PASS MulINodeIdealizationTests 13 combineConstants moveConstants moveConstantsAgain multiplyZero multiplyZeroAgain distribute identity identityAgain powerTwo powerTwoAgain powerTwoPlusOne powerTwoMinusOne negativeCancelledOut
+PASS OrINodeIdealizationTests 3 test1 test2 test3
+PASS RShiftINodeIdealizationTests 4 test1 test2 test3 test4
+PASS SubINodeIdealizationTests 21 test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16 test17 test18 test19 test20 test21
+PASS URShiftINodeIdealizationTests 2 test1 test2
+PASS XorINodeIdealizationTests 18 test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16 test17 testXorSelf
+PASS DeMorganLawIntTests 4 test1 test2 test3 test4
+PASS 115 methods x 13 vectors = 1495 method/vector rows
+OpenJDK revision f563cf09856563245a02ed11a56265597d214b24
+javac 21.0.13.1
+PASS AddINodeIdealizationTests 25 additions xMinusX test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16 test17 test18 test19 test20 test21 test22 test23
+PASS AndINodeIdealizationTests 2 test1 test2
+PASS LShiftINodeIdealizationTests 23 test1 test2 test3 test4 test5 test6 test7 test8 testDoubleShift1 testDoubleShift2 testDoubleShift3 testDoubleShift4 testDoubleShift5 testDoubleShift6 testDoubleShift7 testDoubleShift8 testDoubleShift9 testShiftMultiple32 testShiftOfAddSameInput testLargeShiftOfAddSameInput testShiftOfAddConstant testLShiftOfAndOfCon testShiftOfSubConstant
+PASS MulINodeIdealizationTests 13 combineConstants moveConstants moveConstantsAgain multiplyZero multiplyZeroAgain distribute identity identityAgain powerTwo powerTwoAgain powerTwoPlusOne powerTwoMinusOne negativeCancelledOut
+PASS OrINodeIdealizationTests 3 test1 test2 test3
+PASS RShiftINodeIdealizationTests 4 test1 test2 test3 test4
+PASS SubINodeIdealizationTests 21 test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16 test17 test18 test19 test20 test21
+PASS URShiftINodeIdealizationTests 2 test1 test2
+PASS XorINodeIdealizationTests 18 test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16 test17 testXorSelf
+PASS DeMorganLawIntTests 4 test1 test2 test3 test4
+PASS 115 methods x 13 vectors = 1495 method/vector rows

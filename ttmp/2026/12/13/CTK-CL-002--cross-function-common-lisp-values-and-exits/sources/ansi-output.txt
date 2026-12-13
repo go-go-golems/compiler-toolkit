@@ -1,0 +1,35 @@
+#gate node_modules ready
+verified catch.lsp 3631c6bd64f0f97e75178a33af7393a8e4fff014780d00e871582bd959446d61
+verified values.lsp 21a951d5f385a09e3504578a7632c28de1f035777a85fb48429e2a1a697cd761
+verified if.lsp 210718a026e9d314641dde599c9010f2ef0d94fb478f875802174be3ac71dec5
+verified multiple-value-prog1.lsp bfb93a7aa834fb1162f9ef300e070434fe55f449eb71c694f71d245722917aa5
+verified progn.lsp 7df8ec70e28d68dd5fd2457c82d92348a015eb98c32e085cf5820137a980675b
+#gate cl/ansi: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/scripts/compare-ansi.mjs /tmp/ctk-arch-workbench-data
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/9db3a3-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:49:07.533Z
+#gate enforced: 250 of the tree's 5860 files (its declared inputs), traced
+SBCL 2.2.9.debian sbcl/ansi-test b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b
+ok values.0 count 0 payload empty
+ok values.1 count 1 payload 1
+ok values.2 count 2 payload 1 2
+ok values.3 count 3 payload 1 2 3
+ok values.4 count 4 payload 1 2 3 4
+ok values.10 count 10 payload 1 2 3 4 5 6 7 8 9 10
+ok values.15 count 15 payload 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+ok values.19 count 19 payload 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+ok if.1 count 1 payload 1
+ok if.2 count 1 payload 2
+ok if.3 count 0 payload empty
+ok if.5 count 3 payload -1 -2 -3
+ok if.6 count 3 payload -2 -3 -4
+ok if.7 count 0 payload empty
+ok catch.3 count 0 payload empty
+ok catch.4 count 3 payload 1 2 3
+ok catch.5 count 1 payload -2
+ok catch.7 count 0 payload empty
+ok catch.8 count 3 payload 1 2 3
+ok catch.11 count 1 payload -6
+ok progn.5 count 0 payload empty
+ok progn.6 count 5 payload -1 -2 -3 -4 -5
+ok multiple-value-prog1.4 count 0 payload empty
+ok multiple-value-prog1.5 count 2 payload 0 0
+PASS 24 upstream expectations, SBCL and CTK Mid translations agree

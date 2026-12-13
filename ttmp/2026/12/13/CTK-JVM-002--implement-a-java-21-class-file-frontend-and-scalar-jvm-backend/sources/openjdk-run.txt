@@ -1,0 +1,82 @@
+#gate node_modules ready
+#gate jvm/openjdk: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/01-openjdk.mjs && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/scripts/01-openjdk.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/c4bc59-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:32:50.012Z
+#gate enforced: 111 of the tree's 5804 files (its declared inputs), traced
+$ java --version
+openjdk 21.0.13.1 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+$ javac -version
+javac 21.0.13.1
+$ javac --release 21 -g:none Input.java
+Input 451 class bytes
+score(I)I 16 code bytes, stack 2 locals 1
+sumTo(I)I 18 code bytes, stack 2 locals 2
+mix(II)I 15 code bytes, stack 3 locals 2
+scramble(II)I 13 code bytes, stack 3 locals 2
+bias()I 3 code bytes, stack 1 locals 0
+Imported 747 class bytes
+score(I)I 87 code bytes, stack 2 locals 6
+sumTo(I)I 86 code bytes, stack 2 locals 6
+mix(II)I 49 code bytes, stack 2 locals 7
+scramble(II)I 55 code bytes, stack 2 locals 8
+bias()I 9 code bytes, stack 1 locals 0
+Independent 248 class bytes
+swap(III)I 86 code bytes, stack 3 locals 10
+$ javac --release 21 -g:none Runner.java
+$ java -Xverify:all -cp . Runner -2147483648 -2147483646 -2147483645 -1073741822 -1073741821 -4 -1 0 1 5 1073741818 1073741819 2147483642 2147483643 2147483647
+x -2147483648 score -6 sum 0 mix -1073671829 swap -33
+x -2147483646 score -2 sum 3 mix -268365438 swap -33
+x -2147483645 score 0 sum 6 mix -536800898 swap 31
+x -1073741822 score 2147483646 sum 3 mix 2013335940 swap -33
+x -1073741821 score -2147483648 sum 6 mix 1879118207 swap 31
+x -4 score -14 sum 78 mix 1610682722 swap 31
+x -1 score -8 sum 120 mix 69992 swap -33
+x 0 score 10 sum 0 mix 70010 swap -33
+x 1 score 12 sum 1 mix 70012 swap 31
+x 5 score 20 sum 15 mix 70100 swap 31
+x 1073741818 score 2147483646 sum 55 mix 1375801702 swap 31
+x 1073741819 score -2147483648 sum 66 mix 1828786528 swap -33
+x 2147483642 score -2 sum 55 mix -738127522 swap 31
+x 2147483643 score 0 sum 66 mix -301919920 swap -33
+x 2147483647 score 8 sum 120 mix -536800906 swap -33
+PASS 15 inputs each for score, sumTo, mix and swap
+$ java --version
+openjdk 21.0.13.1 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+$ javac -version
+javac 21.0.13.1
+$ javac --release 21 -g:none Input.java
+Input 451 class bytes
+score(I)I 16 code bytes, stack 2 locals 1
+sumTo(I)I 18 code bytes, stack 2 locals 2
+mix(II)I 15 code bytes, stack 3 locals 2
+scramble(II)I 13 code bytes, stack 3 locals 2
+bias()I 3 code bytes, stack 1 locals 0
+Imported 747 class bytes
+score(I)I 87 code bytes, stack 2 locals 6
+sumTo(I)I 86 code bytes, stack 2 locals 6
+mix(II)I 49 code bytes, stack 2 locals 7
+scramble(II)I 55 code bytes, stack 2 locals 8
+bias()I 9 code bytes, stack 1 locals 0
+Independent 248 class bytes
+swap(III)I 86 code bytes, stack 3 locals 10
+$ javac --release 21 -g:none Runner.java
+$ java -Xverify:all -cp . Runner -2147483648 -2147483646 -2147483645 -1073741822 -1073741821 -4 -1 0 1 5 1073741818 1073741819 2147483642 2147483643 2147483647
+x -2147483648 score -6 sum 0 mix -1073671829 swap -33
+x -2147483646 score -2 sum 3 mix -268365438 swap -33
+x -2147483645 score 0 sum 6 mix -536800898 swap 31
+x -1073741822 score 2147483646 sum 3 mix 2013335940 swap -33
+x -1073741821 score -2147483648 sum 6 mix 1879118207 swap 31
+x -4 score -14 sum 78 mix 1610682722 swap 31
+x -1 score -8 sum 120 mix 69992 swap -33
+x 0 score 10 sum 0 mix 70010 swap -33
+x 1 score 12 sum 1 mix 70012 swap 31
+x 5 score 20 sum 15 mix 70100 swap 31
+x 1073741818 score 2147483646 sum 55 mix 1375801702 swap 31
+x 1073741819 score -2147483648 sum 66 mix 1828786528 swap -33
+x 2147483642 score -2 sum 55 mix -738127522 swap 31
+x 2147483643 score 0 sum 66 mix -301919920 swap -33
+x 2147483647 score 8 sum 120 mix -536800906 swap -33
+PASS 15 inputs each for score, sumTo, mix and swap

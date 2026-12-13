@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-scx.local.ts -> ttmp/2026/12/13/CTK-EBPF-001--compile-javascript-scheduling-policies-to-ebpf-for-sched-ext/gate/64-scx.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 5935d3730d5203a2 (HEAD 4fe4250 + changes): 1 demands, 1 items before listing
+  required    scx/guest                           x64
+  --suites leaves out test/apps/elixir, test/apps/scheme: the tests of what you changed; add them, or use --also
+  test/apps/scx: named in --suites, but test does not take it for this change (the event table)
+  typecheck/apps/scx: named in --suites, but test does not take it for this change (the event table)
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree 5935d3730d5203a2 after 0:57: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites scx/guest,test/apps/scx,typecheck/apps/scx: part of test's plan
+  (judged by the expectations it was submitted with, config 86628eb4c966; this checkout is tree ce9ce3a930e7f8ad)
+pass  scx/guest @x64                       laptop    ok 1
+exit=0

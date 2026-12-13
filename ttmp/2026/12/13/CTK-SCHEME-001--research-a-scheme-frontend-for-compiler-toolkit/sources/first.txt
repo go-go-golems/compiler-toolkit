@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 71-scheme.local.ts -> ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/gate/71-scheme.ts, 72-cl.local.ts -> ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/gate/72-cl.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree ef63a7482ed007aa (HEAD 26bfc59 + changes): 1 demands, 1 items before listing
+  required    scheme/tail                         x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree ef63a7482ed007aa after 0:35: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites scheme/tail: part of test's plan
+  (judged by the expectations it was submitted with, config 2faacff037b8; this checkout is tree 9777ec05dcee340e)
+pass  scheme/tail @x64                     laptop    ok 1
+exit=0

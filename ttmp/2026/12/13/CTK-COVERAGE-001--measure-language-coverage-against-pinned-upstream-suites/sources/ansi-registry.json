@@ -1,0 +1,111 @@
+{
+  "repository": "sbcl/ansi-test",
+  "revision": "b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b",
+  "version": "SBCL 2.2.9.debian",
+  "registered": 21829,
+  "counts": {
+    "pending": 21823,
+    "disabled": 4,
+    "omitted-by-doit": 2
+  },
+  "translated": 24,
+  "unattempted": 21805,
+  "chapters": {
+    "symbols": {
+      "registered": 1145,
+      "translated": 0
+    },
+    "eval-and-compile": {
+      "registered": 326,
+      "translated": 0
+    },
+    "data-and-control-flow": {
+      "registered": 1423,
+      "translated": 24
+    },
+    "iteration": {
+      "registered": 841,
+      "translated": 0
+    },
+    "objects": {
+      "registered": 805,
+      "translated": 0
+    },
+    "conditions": {
+      "registered": 673,
+      "translated": 0
+    },
+    "cons": {
+      "registered": 1882,
+      "translated": 0
+    },
+    "arrays": {
+      "registered": 1356,
+      "translated": 0
+    },
+    "hash-tables": {
+      "registered": 158,
+      "translated": 0
+    },
+    "packages": {
+      "registered": 500,
+      "translated": 0
+    },
+    "numbers": {
+      "registered": 1443,
+      "translated": 0
+    },
+    "sequences": {
+      "registered": 3287,
+      "translated": 0
+    },
+    "structures": {
+      "registered": 1394,
+      "translated": 0
+    },
+    "types-and-classes": {
+      "registered": 626,
+      "translated": 0
+    },
+    "strings": {
+      "registered": 509,
+      "translated": 0
+    },
+    "characters": {
+      "registered": 259,
+      "translated": 0
+    },
+    "pathnames": {
+      "registered": 214,
+      "translated": 0
+    },
+    "files": {
+      "registered": 87,
+      "translated": 0
+    },
+    "streams": {
+      "registered": 803,
+      "translated": 0
+    },
+    "printer": {
+      "registered": 2398,
+      "translated": 0
+    },
+    "reader": {
+      "registered": 674,
+      "translated": 0
+    },
+    "system-construction": {
+      "registered": 77,
+      "translated": 0
+    },
+    "environment": {
+      "registered": 209,
+      "translated": 0
+    },
+    "misc": {
+      "registered": 740,
+      "translated": 0
+    }
+  }
+}

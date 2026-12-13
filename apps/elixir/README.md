@@ -28,7 +28,7 @@ Both snapshots use the workbench's `IRSnapshot` format. They share the real CFG,
 
 ## Language and values
 
-- A single `defmodule` contains ordered `def` and `defp` clauses grouped by name and arity. Use parentheses for zero-argument calls. Bodies support sequences, fresh bindings, local calls, integer addition and subtraction, tuples, proper lists and `case`.
+- A single `defmodule` contains ordered `def` and `defp` clauses grouped by name and arity. Use parentheses for zero-argument calls. Bodies support sequences, bindings, local calls, anonymous functions with lexical capture and invocation via `f.(x)`, integer addition and subtraction, tuples, proper lists and `case`.
 - A pattern can bind a variable, ignore a position with `_`, compare a literal, or destructure a tuple or list. Repeated variables in one pattern require structural equality. Guard tests include `is_integer`, `is_atom`, `===` and conjunction with `and`. Clause selection retries the original arguments on a failed test or guard.
 - Calls to the same function in tail position jump to the matching header, including through a final `case`. Other calls use the host stack. The interpreter uses the toolkit's default execution fuel per invocation.
 - Integers are bigint, atoms are JS strings including `'true'`, `'false'` and `'nil'`. The empty list is `null`. Use `tuple(...items)`, `cons(head, tail)` and `list(...items)` for immutable aggregates. CLI and reference terms use `encode` and `decode` with explicit tags for atoms, decimal integers, tuples and lists.
@@ -48,5 +48,9 @@ The repository gate runs the saved examples in both toolkit checks modes. The ti
 ## Later
 
 - Cross-function tail dispatch and native code belong to the runtime and native compiler work.
-- Anonymous functions, macros, general guards, binaries, processes and OTP are outside this sequential subset.
+- Macros, general guards, binaries, processes and OTP are outside this sequential subset.
 - Editing arbitrary source in-browser needs a parser deployment. The normalized module already supports browser inspection.
+
+## Anonymous functions
+
+A closure retains its defining program and the bindings read by its clauses, including guards and nested anonymous functions. A function returned by one program can be passed to another program's `run` method. Invocation uses the original program even when both programs use the same internal function names. Closure equality compares the defining program, function and captured terms. Closures have no portable JSON encoding. See the [scope examples](examples/closures.ex).

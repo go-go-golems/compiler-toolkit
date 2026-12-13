@@ -1,0 +1,359 @@
+#gate node_modules ready
+#gate cl/transfer: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/scripts/00-probe.mjs && node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/scripts/03-compare.mjs && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/scripts/03-compare.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/505bf4-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:10:03.843Z
+#gate enforced: 243 of the tree's 5688 files (its declared inputs), traced
+SBCL (6 7), Mid and Wasm agree
+Fixture plain
+Reference SBCL 2.2.9.debian
+Read form ["CATCH",":OUTER",["LET",[["*SCALE*",["+","BASE",10]]],["CATCH",":DONE",["UNWIND-PROTECT",["LET",[["*SCALE*",["+","*SCALE*",100]]],["IF",["=","MODE",0],["VALUES","*SCALE*",8],["IF",["=","MODE",3],["THROW",":DONE",["VALUES"]],["IF",["=","MODE",4],["THROW",":DONE",["VALUES",0]],["THROW",":DONE",["VALUES","*SCALE*",9]]]]]],["SETQ","*OBSERVED*","*SCALE*"],["IF",["=","MODE",2],["THROW",":OUTER",["VALUES",71,"*SCALE*"]],["VALUES",999,888]]]]]]
+Mid 16 blocks 100 values
+fn probe(%0, %1) {
+  entry:
+    %2 = i32.const 0
+    %9 = i32.const -1
+    %22 = i32.const 10
+    %23 = i32.add %1, %22
+    %48 = i32.const 100
+    %49 = i32.add %23, %48
+    %50 = i32.const 0
+    %51 = i32.eq %0, %50
+    br %51, then8(), else9()
+  done1:
+    %3 = arg
+    %4 = arg
+    %5 = arg
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    ret %3, %4, %5, %6, %7, %8
+  catch2:
+    %10 = arg
+    %11 = arg
+    %12 = arg
+    %13 = arg
+    %14 = arg
+    %15 = arg
+    %83 = i32.const 2
+    %84 = i32.eq %10, %83
+    %85 = select %2, %10, %84
+    jump done1(%85, %11, %12, %13, %14, %15)
+  unbind3:
+    %16 = arg
+    %17 = arg
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %21 = arg
+    jump catch2(%16, %17, %18, %19, %20, %1)
+  catch4:
+    %24 = arg
+    %25 = arg
+    %26 = arg
+    %27 = arg
+    %28 = arg
+    %29 = arg
+    %80 = i32.const 1
+    %81 = i32.eq %24, %80
+    %82 = select %2, %24, %81
+    jump unbind3(%82, %25, %26, %27, %28, %29)
+  cleanup5:
+    %30 = arg
+    %31 = arg
+    %32 = arg
+    %33 = arg
+    %34 = arg
+    %35 = arg
+    %67 = i32.const 2
+    %68 = i32.eq %0, %67
+    br %68, then14(), else15()
+  resume6:
+    %36 = arg
+    %37 = arg
+    %38 = arg
+    %39 = arg
+    %40 = arg
+    %41 = arg
+    %76 = select %36, %30, %36
+    %77 = select %37, %31, %36
+    %78 = select %38, %32, %36
+    %79 = select %39, %33, %36
+    jump catch4(%76, %77, %78, %79, %40, %41)
+  unbind7:
+    %42 = arg
+    %43 = arg
+    %44 = arg
+    %45 = arg
+    %46 = arg
+    %47 = arg
+    jump cleanup5(%42, %43, %44, %45, %46, %23)
+  then8:
+    %52 = i32.const 8
+    %53 = i32.const 0
+    %54 = i32.const 2
+    jump unbind7(%53, %54, %49, %52, %9, %49)
+  else9:
+    %55 = i32.const 3
+    %56 = i32.eq %0, %55
+    br %56, then10(), else11()
+  then10:
+    %57 = i32.const 1
+    %58 = i32.const 0
+    jump unbind7(%57, %58, %2, %2, %9, %49)
+  else11:
+    %59 = i32.const 4
+    %60 = i32.eq %0, %59
+    br %60, then12(), else13()
+  then12:
+    %61 = i32.const 0
+    %62 = i32.const 1
+    %63 = i32.const 1
+    jump unbind7(%62, %63, %61, %2, %9, %49)
+  else13:
+    %64 = i32.const 9
+    %65 = i32.const 1
+    %66 = i32.const 2
+    jump unbind7(%65, %66, %49, %64, %9, %49)
+  then14:
+    %69 = i32.const 71
+    %70 = i32.const 2
+    %71 = i32.const 2
+    jump resume6(%70, %71, %69, %35, %35, %35)
+  else15:
+    %72 = i32.const 999
+    %73 = i32.const 888
+    %74 = i32.const 0
+    %75 = i32.const 2
+    jump resume6(%74, %75, %72, %73, %35, %35)
+}
+Planted fault drop-second mismatches 9 / 15
+Planted fault ignore-new-exit mismatches 3 / 15
+Planted fault skip-unbind mismatches 15 / 15
+Planted fault catch-any mismatches 0 / 15
+Wasm bytes 275
+Native target x64 assembly lines 197
+mode base | destination count v0 v1 observed restored
+0 0 | 0 2 110 8 10 0
+1 0 | 0 2 110 9 10 0
+2 0 | 0 2 71 10 10 0
+3 0 | 0 0 0 0 10 0
+4 0 | 0 1 0 0 10 0
+0 3 | 0 2 113 8 13 3
+1 3 | 0 2 113 9 13 3
+2 3 | 0 2 71 13 13 3
+3 3 | 0 0 0 0 13 3
+4 3 | 0 1 0 0 13 3
+0 41 | 0 2 151 8 51 41
+1 41 | 0 2 151 9 51 41
+2 41 | 0 2 71 51 51 41
+3 41 | 0 0 0 0 51 41
+4 41 | 0 1 0 0 51 41
+PASS SBCL, Mid, Wasm and native agree on 15 cases. Checks false
+Fixture observer
+Reference SBCL 2.2.9.debian
+Read form ["CATCH",":OUTER",["LET",[["*SCALE*",["+","BASE",10]]],["MULTIPLE-VALUE-PROG1",["CATCH",":DONE",["UNWIND-PROTECT",["LET",[["*SCALE*",["+","*SCALE*",100]]],["IF",["=","MODE",0],["VALUES","*SCALE*",8],["IF",["=","MODE",3],["THROW",":DONE",["VALUES"]],["IF",["=","MODE",4],["THROW",":DONE",["VALUES",0]],["THROW",":DONE",["VALUES","*SCALE*",9]]]]]],["SETQ","*OBSERVED*","*SCALE*"],["IF",["=","MODE",2],["THROW",":OUTER",["VALUES",71,"*SCALE*"]],["VALUES",999,888]]]],["SETQ","*OBSERVED*",["-",0,"*OBSERVED*"]]]]]
+Mid 17 blocks 109 values
+fn probe(%0, %1) {
+  entry:
+    %2 = i32.const 0
+    %9 = i32.const -1
+    %22 = i32.const 10
+    %23 = i32.add %1, %22
+    %54 = i32.const 100
+    %55 = i32.add %23, %54
+    %56 = i32.const 0
+    %57 = i32.eq %0, %56
+    br %57, then9(), else10()
+  done1:
+    %3 = arg
+    %4 = arg
+    %5 = arg
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    ret %3, %4, %5, %6, %7, %8
+  catch2:
+    %10 = arg
+    %11 = arg
+    %12 = arg
+    %13 = arg
+    %14 = arg
+    %15 = arg
+    %91 = i32.const 2
+    %92 = i32.eq %10, %91
+    %93 = select %2, %10, %92
+    jump done1(%93, %11, %12, %13, %14, %15)
+  unbind3:
+    %16 = arg
+    %17 = arg
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %21 = arg
+    jump catch2(%16, %17, %18, %19, %20, %1)
+  observer4:
+    %24 = arg
+    %25 = arg
+    %26 = arg
+    %27 = arg
+    %28 = arg
+    %29 = arg
+    %89 = i32.sub %2, %28
+    %90 = select %28, %89, %24
+    jump unbind3(%24, %25, %26, %27, %90, %29)
+  catch5:
+    %30 = arg
+    %31 = arg
+    %32 = arg
+    %33 = arg
+    %34 = arg
+    %35 = arg
+    %86 = i32.const 1
+    %87 = i32.eq %30, %86
+    %88 = select %2, %30, %87
+    jump observer4(%88, %31, %32, %33, %34, %35)
+  cleanup6:
+    %36 = arg
+    %37 = arg
+    %38 = arg
+    %39 = arg
+    %40 = arg
+    %41 = arg
+    %73 = i32.const 2
+    %74 = i32.eq %0, %73
+    br %74, then15(), else16()
+  resume7:
+    %42 = arg
+    %43 = arg
+    %44 = arg
+    %45 = arg
+    %46 = arg
+    %47 = arg
+    %82 = select %42, %36, %42
+    %83 = select %43, %37, %42
+    %84 = select %44, %38, %42
+    %85 = select %45, %39, %42
+    jump catch5(%82, %83, %84, %85, %46, %47)
+  unbind8:
+    %48 = arg
+    %49 = arg
+    %50 = arg
+    %51 = arg
+    %52 = arg
+    %53 = arg
+    jump cleanup6(%48, %49, %50, %51, %52, %23)
+  then9:
+    %58 = i32.const 8
+    %59 = i32.const 0
+    %60 = i32.const 2
+    jump unbind8(%59, %60, %55, %58, %9, %55)
+  else10:
+    %61 = i32.const 3
+    %62 = i32.eq %0, %61
+    br %62, then11(), else12()
+  then11:
+    %63 = i32.const 1
+    %64 = i32.const 0
+    jump unbind8(%63, %64, %2, %2, %9, %55)
+  else12:
+    %65 = i32.const 4
+    %66 = i32.eq %0, %65
+    br %66, then13(), else14()
+  then13:
+    %67 = i32.const 0
+    %68 = i32.const 1
+    %69 = i32.const 1
+    jump unbind8(%68, %69, %67, %2, %9, %55)
+  else14:
+    %70 = i32.const 9
+    %71 = i32.const 1
+    %72 = i32.const 2
+    jump unbind8(%71, %72, %55, %70, %9, %55)
+  then15:
+    %75 = i32.const 71
+    %76 = i32.const 2
+    %77 = i32.const 2
+    jump resume7(%76, %77, %75, %41, %41, %41)
+  else16:
+    %78 = i32.const 999
+    %79 = i32.const 888
+    %80 = i32.const 0
+    %81 = i32.const 2
+    jump resume7(%80, %81, %78, %79, %41, %41)
+}
+Planted fault drop-second mismatches 9 / 15
+Planted fault ignore-new-exit mismatches 3 / 15
+Planted fault skip-unbind mismatches 15 / 15
+Planted fault catch-any mismatches 3 / 15
+Wasm bytes 287
+Native target x64 assembly lines 202
+mode base | destination count v0 v1 observed restored
+0 0 | 0 2 110 8 -10 0
+1 0 | 0 2 110 9 -10 0
+2 0 | 0 2 71 10 10 0
+3 0 | 0 0 0 0 -10 0
+4 0 | 0 1 0 0 -10 0
+0 3 | 0 2 113 8 -13 3
+1 3 | 0 2 113 9 -13 3
+2 3 | 0 2 71 13 13 3
+3 3 | 0 0 0 0 -13 3
+4 3 | 0 1 0 0 -13 3
+0 41 | 0 2 151 8 -51 41
+1 41 | 0 2 151 9 -51 41
+2 41 | 0 2 71 51 51 41
+3 41 | 0 0 0 0 -51 41
+4 41 | 0 1 0 0 -51 41
+PASS SBCL, Mid, Wasm and native agree on 15 cases. Checks false
+Fixture plain
+Reference SBCL 2.2.9.debian
+Read form ["CATCH",":OUTER",["LET",[["*SCALE*",["+","BASE",10]]],["CATCH",":DONE",["UNWIND-PROTECT",["LET",[["*SCALE*",["+","*SCALE*",100]]],["IF",["=","MODE",0],["VALUES","*SCALE*",8],["IF",["=","MODE",3],["THROW",":DONE",["VALUES"]],["IF",["=","MODE",4],["THROW",":DONE",["VALUES",0]],["THROW",":DONE",["VALUES","*SCALE*",9]]]]]],["SETQ","*OBSERVED*","*SCALE*"],["IF",["=","MODE",2],["THROW",":OUTER",["VALUES",71,"*SCALE*"]],["VALUES",999,888]]]]]]
+Mid 16 blocks 100 values
+Planted fault drop-second mismatches 9 / 15
+Planted fault ignore-new-exit mismatches 3 / 15
+Planted fault skip-unbind mismatches 15 / 15
+Planted fault catch-any mismatches 0 / 15
+Wasm bytes 275
+Native target x64 assembly lines 197
+mode base | destination count v0 v1 observed restored
+0 0 | 0 2 110 8 10 0
+1 0 | 0 2 110 9 10 0
+2 0 | 0 2 71 10 10 0
+3 0 | 0 0 0 0 10 0
+4 0 | 0 1 0 0 10 0
+0 3 | 0 2 113 8 13 3
+1 3 | 0 2 113 9 13 3
+2 3 | 0 2 71 13 13 3
+3 3 | 0 0 0 0 13 3
+4 3 | 0 1 0 0 13 3
+0 41 | 0 2 151 8 51 41
+1 41 | 0 2 151 9 51 41
+2 41 | 0 2 71 51 51 41
+3 41 | 0 0 0 0 51 41
+4 41 | 0 1 0 0 51 41
+PASS SBCL, Mid, Wasm and native agree on 15 cases. Checks true
+Fixture observer
+Reference SBCL 2.2.9.debian
+Read form ["CATCH",":OUTER",["LET",[["*SCALE*",["+","BASE",10]]],["MULTIPLE-VALUE-PROG1",["CATCH",":DONE",["UNWIND-PROTECT",["LET",[["*SCALE*",["+","*SCALE*",100]]],["IF",["=","MODE",0],["VALUES","*SCALE*",8],["IF",["=","MODE",3],["THROW",":DONE",["VALUES"]],["IF",["=","MODE",4],["THROW",":DONE",["VALUES",0]],["THROW",":DONE",["VALUES","*SCALE*",9]]]]]],["SETQ","*OBSERVED*","*SCALE*"],["IF",["=","MODE",2],["THROW",":OUTER",["VALUES",71,"*SCALE*"]],["VALUES",999,888]]]],["SETQ","*OBSERVED*",["-",0,"*OBSERVED*"]]]]]
+Mid 17 blocks 109 values
+Planted fault drop-second mismatches 9 / 15
+Planted fault ignore-new-exit mismatches 3 / 15
+Planted fault skip-unbind mismatches 15 / 15
+Planted fault catch-any mismatches 3 / 15
+Wasm bytes 287
+Native target x64 assembly lines 202
+mode base | destination count v0 v1 observed restored
+0 0 | 0 2 110 8 -10 0
+1 0 | 0 2 110 9 -10 0
+2 0 | 0 2 71 10 10 0
+3 0 | 0 0 0 0 -10 0
+4 0 | 0 1 0 0 -10 0
+0 3 | 0 2 113 8 -13 3
+1 3 | 0 2 113 9 -13 3
+2 3 | 0 2 71 13 13 3
+3 3 | 0 0 0 0 -13 3
+4 3 | 0 1 0 0 -13 3
+0 41 | 0 2 151 8 -51 41
+1 41 | 0 2 151 9 -51 41
+2 41 | 0 2 71 51 51 41
+3 41 | 0 0 0 0 -51 41
+4 41 | 0 1 0 0 -51 41
+PASS SBCL, Mid, Wasm and native agree on 15 cases. Checks true

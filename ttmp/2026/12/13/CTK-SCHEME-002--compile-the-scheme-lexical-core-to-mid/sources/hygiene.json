@@ -1,0 +1,177 @@
+{
+  "main": {
+    "kind": "let",
+    "recursive": false,
+    "inits": [
+      {
+        "value": {
+          "kind": "literal",
+          "value": 41,
+          "at": "examples/03-hygiene.scm:6:12"
+        },
+        "binding": {
+          "id": 0,
+          "name": "tmp",
+          "at": "examples/03-hygiene.scm:6:8",
+          "owner": -1,
+          "cell": false
+        }
+      },
+      {
+        "value": {
+          "kind": "lambda",
+          "code": 0,
+          "at": "examples/03-hygiene.scm:6:19"
+        },
+        "binding": {
+          "id": 3,
+          "name": "+",
+          "at": "examples/03-hygiene.scm:6:17",
+          "owner": -1,
+          "cell": false
+        }
+      }
+    ],
+    "body": {
+      "kind": "let",
+      "recursive": false,
+      "inits": [
+        {
+          "value": {
+            "kind": "literal",
+            "value": 1,
+            "at": "examples/03-hygiene.scm:6:23"
+          },
+          "binding": {
+            "id": 4,
+            "name": "tmp",
+            "at": "examples/03-hygiene.scm:6:23",
+            "owner": -1,
+            "cell": false
+          }
+        }
+      ],
+      "body": {
+        "kind": "primitive",
+        "name": "+",
+        "args": [
+          {
+            "kind": "get",
+            "binding": {
+              "id": 4,
+              "name": "tmp",
+              "at": "examples/03-hygiene.scm:6:23",
+              "owner": -1,
+              "cell": false
+            },
+            "at": "examples/03-hygiene.scm:6:23"
+          },
+          {
+            "kind": "get",
+            "binding": {
+              "id": 0,
+              "name": "tmp",
+              "at": "examples/03-hygiene.scm:6:8",
+              "owner": -1,
+              "cell": false
+            },
+            "at": "examples/03-hygiene.scm:6:32"
+          }
+        ],
+        "at": "examples/03-hygiene.scm:6:23"
+      },
+      "at": "examples/03-hygiene.scm:6:23"
+    },
+    "at": "examples/03-hygiene.scm:6:1"
+  },
+  "procedures": [
+    {
+      "id": 0,
+      "name": "-",
+      "at": "examples/03-hygiene.scm:6:19",
+      "params": [
+        {
+          "id": 1,
+          "name": "arg0",
+          "at": "examples/03-hygiene.scm:6:19",
+          "owner": 0,
+          "cell": false
+        },
+        {
+          "id": 2,
+          "name": "arg1",
+          "at": "examples/03-hygiene.scm:6:19",
+          "owner": 0,
+          "cell": false
+        }
+      ],
+      "free": [],
+      "body": {
+        "kind": "primitive",
+        "name": "-",
+        "at": "examples/03-hygiene.scm:6:19",
+        "args": [
+          {
+            "kind": "get",
+            "binding": {
+              "id": 1,
+              "name": "arg0",
+              "at": "examples/03-hygiene.scm:6:19",
+              "owner": 0,
+              "cell": false
+            },
+            "at": "examples/03-hygiene.scm:6:19"
+          },
+          {
+            "kind": "get",
+            "binding": {
+              "id": 2,
+              "name": "arg1",
+              "at": "examples/03-hygiene.scm:6:19",
+              "owner": 0,
+              "cell": false
+            },
+            "at": "examples/03-hygiene.scm:6:19"
+          }
+        ]
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "id": 0,
+      "name": "tmp",
+      "at": "examples/03-hygiene.scm:6:8",
+      "owner": -1,
+      "cell": false
+    },
+    {
+      "id": 1,
+      "name": "arg0",
+      "at": "examples/03-hygiene.scm:6:19",
+      "owner": 0,
+      "cell": false
+    },
+    {
+      "id": 2,
+      "name": "arg1",
+      "at": "examples/03-hygiene.scm:6:19",
+      "owner": 0,
+      "cell": false
+    },
+    {
+      "id": 3,
+      "name": "+",
+      "at": "examples/03-hygiene.scm:6:17",
+      "owner": -1,
+      "cell": false
+    },
+    {
+      "id": 4,
+      "name": "tmp",
+      "at": "examples/03-hygiene.scm:6:23",
+      "owner": -1,
+      "cell": false
+    }
+  ]
+}

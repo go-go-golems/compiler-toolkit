@@ -185,3 +185,340 @@ In the vault review `git show 179f20b`. The compiler commits are `14aaef4` and `
 
  - `Projects/2026/12/13/PROJECT REPORT - CTK-ARCH-001 - What a compiler can reuse after an optimization changes.md`
  - `Projects/2026/12/13/PROJECT REPORT - CTK-ELIXIR-001 - Compiling ordered Elixir patterns into executable control flow.md`
+
+## Step 6. Open separate drafts with verified review boundaries
+
+The working branch contains overlapping changes in commit order. A separate worktree lets the review history group the timing results with the JS restructuring and the hot-call test with the workbench.
+
+### Prompt Context
+
+The user asked “can we open one (or more?) PRs?” and then “just answer here concisely”. After the proposal for three stacked drafts the user said “ok, do it”.
+
+### What I did
+
+Checked origin/main at `1aa481b`. Created three new branches. The second adds the measured timing report to `94b68f2`. The third includes the API, workbench and its hot-call assertion correction. I used a separate Git worktree and ordinary cherry-picks to leave the local main history and uncommitted liveness changes alone. Published the branches atomically, opened three drafts and fetched GitHub's changed filenames for each.
+
+### Why
+
+The Native Elixir work and the shared algorithms have independent acceptance criteria. The team can start reviewing the completed earlier boundaries now.
+
+### What worked
+
+GitHub reports open drafts [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92), [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) and [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94). I checked their head and base hashes and compared all 121, 122 and 108 changed paths with Git. No missing paths or extra paths.
+
+### What didn't work
+
+The first read probe for #90 used repo_full_name. GitHub's connector returned `repository_full_name [required]: Missing required property`. The corrected probe returned the PR metadata. The list-files tool takes repo_full_name. No publication failed.
+
+### What I learned
+
+The API release checks passed in both modes. Reports for the JS changes and API reached go-go-parc at `29ec059` and `7f5f682`.
+
+### What was tricky to build
+
+A chained comparison needs the previous branch as its base. Comparing every branch to main would include the earlier changes again.
+
+### What warrants a second pair of eyes
+
+Verify subsequent retargeting before merging dependent drafts. Keep the server requests independent and leave the unrelated apps/Untitled untouched.
+
+### What should be done in the future
+
+Record final gate outcomes, and review the shared algorithms against these newly published boundaries.
+
+### Code review instructions
+
+Read #92, #93 and #94 in order. The PR descriptions link to the exercises, technical reports and scoped verification.
+
+### Technical details
+
+Heads at creation were `5a1ba7a`, `67af5d7` and `9fbd6b1`. The main branch was not pushed. The isolated worktree has the exact code of #94.
+
+### Review state
+
+The user followed up with “no need to draft them, open them”. I marked [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92), [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) and [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94) ready for review. A separate metadata fetch confirmed state open and draft false for all three. Their base branches and commits stayed unchanged. The isolated workbench branch passed all 31 focused items. No merge was requested.
+
+## Step 7. Backfill the cross-ticket commit record
+
+I audited the ticket diaries against the local commits since the merged baseline. The individual entries cover implementation and debugging. Some closing commits were missing from their own histories, and the branch tips in GitHub differ from the implementation history. This index separates those two records.
+
+### Prompt Context
+
+**User prompt (verbatim)** “commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill). backfill diary if necessary. always diary”
+
+I understand this to cover investigation and failures as well as completed milestones. A reviewer should be able to resume a ticket from the evidence in the repository.
+
+### What I did
+
+I compared `git log --reverse --oneline 1aa481b..HEAD` to the dated ticket diaries, checked the three GitHub PR states, and read the running gate logs without staging incomplete output.
+
+### Why
+
+The ticket diaries carry the commands and diagnostics. One chronological index also explains why a local fix can exist without appearing in the review stack.
+
+### What worked
+
+| Work | Local commits in order | Report in go-go-parc |
+|---|---|---|
+| Executable Elixir and architecture baseline | `14aaef4`, `5a1ba7a` | `179f20b` |
+| JS import and emission | `d0971e3`, `124a63b` | `29ec059` |
+| JS profiling, compilation and measurement | `84eed23`, `694604c`, `059beae`, `94b68f2`, `a515ddc` | `29ec059` |
+| Composition and JS sessions | `1bbcbdd`, `3d121ea`, `082f4d5`, `38fb680` | `7f5f682` |
+| Workbench | `513f672`, `8f408a3` | `e541449` |
+| Publication record | `0eb32fc`, `3f146f0` | See the reports above |
+| Shared algorithms and toolkit IR | `e990150`, `68d35d7`, `f249808`, `328a7b1` | `3037ff0`, corrected in `6fa1fcb` |
+| Mid and execution | `32d68ef`, `4bb1148`, `20d13ea` | `8f71528` |
+
+### What didn't work
+
+No new failures during the audit. The STD diary Step 5 records the previously observed SSA regression and its repair. The Mid diary Step 3 covers the missing Wasm input and successful repeat.
+
+### What I learned
+
+The distributed checks outlive individual commits. A gate result applies to its submitted snapshot. I will keep checkpoint results with the original tickets.
+
+### What was tricky to build
+
+The local history interleaves the workbench and toolkit changes. The isolated PR #94 tree has its own 31-item workbench verdict. It excludes subsequent shared compiler work.
+
+### What warrants a second pair of eyes
+
+Check the PR base before merging each dependent branch. GitHub returned three open results for `is:pr is:open draft:false` in this repository. The local main branch remains unpublished.
+
+### What should be done in the future
+
+Continue with the RTQ checker and runtime layout boundary. Record the pending remote outcomes in their own ticket logs.
+
+### Code review instructions
+
+Use Step 6 for the three GitHub heads. Use this table to follow the compiler worktree. Read the ticket's failure and verification sections before interpreting a check as conclusive.
+
+### Technical details
+
+Open requests at the audit were `r4990` and `r5002` for JS emission, `r5020` for JS optimization and `r5095` for the shared changes. The local Mid repeat ran 134 items successfully. The untracked file `apps/Untitled` is outside this work.
+
+## Step 8. Move three port studies into independent workspaces
+
+The three research tickets have executable evidence. I accepted their handoffs, closed the studies and published the reports. I then restarted the same agents on separate implementation tickets.
+
+### Prompt Context
+
+The study requests are recorded verbatim in the CTK-SCHEME-001, CTK-CL-001 and CTK-JVM-001 diaries. The user then asked “which tickets can we start ? all three? we only wrote design docs, right?” I proposed three -002 tickets with one agent each. The user answered “ok” and asked “so how are things going overall? what's all cooking? concisely”.
+
+### What I did
+
+Reviewed the studies, their evidence and the implementation boundaries. Registered the new npm workspaces through the existing globs. Added the dependencies for Elixir lowering and host execution. Updated ROADMAP.md with one row per study and successor.
+
+### Why
+
+Keep language-specific representations and reference implementations independent, while centralizing package registration and test scheduling.
+
+### What worked
+
+JVM 24c0891, Scheme 02ab33c and Common Lisp bbaa365 closed the studies. Adapted all three for go-go-parc and confirmed the remote main hashes e6c7388, 09260c6 and c943ee4. All relative study links to checkout files resolved before publication.
+
+### What didn't work
+
+The new manifests reached a local gate snapshot before the lockfile. `npm run -s gate -- test --here --base 5a1ba7a --suites js/emission,typecheck/apps/js` hit `npm error Missing: @go-go-golems/ctk-common-lisp@0.1.0 from lock file` and other new workspaces during npm ci. `npm install --offline --ignore-scripts --no-audit --no-fund` added four workspaces. Scheduled the same request against the updated tree.
+
+### What I learned
+
+The three studies all used Mid edges. Their runtime contracts differ enough that combining the frontends now would hide essential semantics.
+
+### What was tricky to build
+
+Gated prepares an isolated copy. Repairing the checkout cannot change an existing snapshot, so each request has a separate log.
+
+### What warrants a second pair of eyes
+
+The research tickets are complete. Their successors have separate acceptance criteria and need independent executable evidence.
+
+### What should be done in the future
+
+Register the workspace tests with their measured counts, retain local oracle suites for host tools, and track the new native backend checkpoint separately.
+
+### Code review instructions
+
+Start at the handoff table in ROADMAP.md. Read the language-specific study before its new design. Check the lockfile for workspace links only.
+
+### Technical details
+
+The publication commits contain project notes only. Local source file links point at this checkout. The compiler branch remains local.
+
+## Step 9. Verify the language workspaces and the bottom of the PR stack
+
+The three production workspaces reached their first milestones. I registered their standard test and typecheck suites and compared the scoped results against the port studies.
+
+### Prompt Context
+
+See Step 8 for the implementation request and [the frontend diary](../../CTK-ELIXIR-001--executable-elixir-frontend/log/02-elixir-frontend-implementation-diary.md) for the two GitHub questions.
+
+### What I did
+
+Commits 9178503, 3fcabe0, 07e98cd, 436efd0, 01b769b, 36cd25b, fc7090b and 16fc40f cover registration, Scheme lexical lowering, Common Lisp transfers and both JVM directions. Native Elixir work began with bbae8d1. Reviewed GitHub and prepared the local #92 fix in e4b7000. Applied the same sibling rule to anonymous application in the integrated frontend.
+
+### Why
+
+All four workspaces use standard npm checks. Live reference tools remain ticket-local because the shared executors do not declare all three tools.
+
+### What worked
+
+The second request passed all 14 items. Per mode the counts are Scheme 8, Common Lisp 12, JVM app 5 and JVM package 6. Guile agreed on seven, SBCL on 30, OpenJDK on 60 method/input combinations per mode. Each ticket holds its own raw output.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base bbaa365 --suites test/packages/jvm,typecheck/packages/jvm,test/apps/common-lisp,typecheck/apps/common-lisp` failed on `src/code.ts(71,11): error TS2367: This comparison appears to be unintentional because the types '0' and '1' have no overlap.` and two class tests. The JVM diary covers the missing attribute count, repair and fault injection. The first attempt to stage the registration commit found `new blank line at EOF` in the CL design. Trimmed it before committing.
+
+### What I learned
+
+An opcode with the correct stack effect can still compute a different value. Both the typed fixture and the actual JVM runner rejected the deliberately changed XOR.
+
+### What was tricky to build
+
+The GitHub stack predates these implementations. Its CI results must be kept distinct from the integrated compiler gates.
+
+### What warrants a second pair of eyes
+
+The Scheme workspace currently retains allocations during execution. Common Lisp expects typed input. The JVM loader assumes verified inputs. Gate results apply to those profiles.
+
+### What should be done in the future
+
+Continue native Elixir on the same Mid contracts and publish each finished study in the vault.
+
+### Code review instructions
+
+Inspect sources/language-first.txt and sources/language-second.txt and each child’s own design and log. Review the four corresponding rows in .gate.d/10-suites-packages.ts.
+
+### Technical details
+
+The parser, code and host checks were run via gated on x64. Checkpoints r5020, r5095 and r5162 cover earlier snapshots.
+
+### Milestone receipts
+
+The integrated sibling change landed in `a3ffeed` and the standard language gates in `82dd17f`. The Common Lisp, Scheme and JVM implementation reports are published in `go-go-parc` as `c526b44`. The push and subsequent remote main lookup agreed. No compiler branch was pushed during this milestone.
+
+## Step 10. Refresh the PR heads and fix the planner assumptions exposed by language workspaces
+
+The stack must preserve the tested profile of every workspace. Two planner tests had assumptions tied to an earlier set of workspaces. The change below affects the tests and their data. Scheduling policy stays in the event definitions.
+
+### Prompt Context
+
+> ok, merge tem, and open the next PRs. Do you have full test suites for testing coverage of JS, elixir, scheme, common lisp, ebpf, jvm? to make sure our implementation is valid?
+
+### What I did
+
+I pushed the reviewed corrections together with `git push --atomic origin ctk-refactor/01-architecture-elixir ctk-refactor/02-js-compiler ctk-refactor/03-api-workbench`. The heads are e4b7000, 90e3795 and 047cf46. I submitted checkpoints r5182, r5175 and r5224 with bases 1aa481b, e4b7000 and 90e3795. All were still running at the last check. I prepared the seven follow-up branches in an isolated worktree and compared the resulting tracked production tree with the integrated one.
+
+### Why
+
+The new workspaces add mandatory unit tests to checkpoint and PR. The earlier fixed ratio between all suite counts eventually fails even if the specialized workload is unchanged.
+
+### What worked
+
+The [port run](../sources/port-regression.txt) passed all language tests in both modes, with 36 CL, 35 Scheme, 14 Elixir, 5 JVM frontend and 6 JVM package tests per mode. `npm run -s -w tools/gate plans:update` regenerated the fixtures without ticket links. `npm run -s gate -- test --here --base bbaa365 --suites test/tools/gate,typecheck/tools/gate` passed all 30 items on the [rerun](../sources/port-planner.txt), with 279 checks passed and 5 skipped.
+
+### What didn't work
+
+The initial gate run of test and typecheck for apps/common-lisp, apps/scheme, apps/jvm, packages/jvm, apps/elixir and tools/gate failed 1 of 55 items. The job 717b2e-j7 reported `AssertionError [ERR_ASSERTION]: #27 inline-a64: checkpoint` and `assert.ok(!d[i] .family.startsWith('test/apps/c') && from[0] === 'p')`. The receipt records the selected suites. The original shell invocation is unavailable in this backfill.
+
+### What I learned
+
+Common Lisp shares the prefix of the C workspace name. Part reuse depends on the input fingerprint of each family. A string prefix cannot establish input equality.
+
+### What was tricky to build
+
+For inline-a64 the checkpoint and PR select 30 and 57 families after typechecking is excluded. Both include 17 mandatory workspace tests. The remaining 13 of 40 meet the original half-budget for selectable checks. I asserted exact equality on workspace membership separately.
+
+### What warrants a second pair of eyes
+
+Check the planner test against future cases that change the mandatory workspace set. Compare reviewed branch diffs from each immediate parent, including lockfiles and fixture changes.
+
+### What should be done in the future
+
+Wait for each head’s CI and distributed gate. Recheck the base before merging each child. The coverage ticket tracks the separate question of upstream suite completeness.
+
+### Code review instructions
+
+Read tools/gate/test/plan.test.ts before reviewing the regenerated plans. Check .gate.d/10-suites-packages.ts against each checks-on and checks-off count in the port receipt.
+
+### Technical details
+
+The production changes in 3160d50, 487e7b5, 4a7160c, f782d86 and 1f2cfdb each have independent child-ticket evidence. No PR merge or full conformance result is implied by the local gate.
+### Planner and branch receipts
+
+The integration commit is `3e12e21`. Review branch 08 carries the planner fix in `48423eb`. I merged this into 09 and then 10. `git diff --stat 3e12e21 -- ':!ttmp'` in the isolated worktree at `00e176b` printed no changes. See [the coverage investigation](../../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/log/01-coverage-implementation-diary.md) for the distinction between test selection and standards coverage.
+
+### Follow-up review stack
+
+I ran `git push --atomic origin ctk-refactor/04-mid-runtime ctk-refactor/05-rtq ctk-refactor/06-scx ctk-refactor/07-scheme ctk-refactor/08-common-lisp ctk-refactor/09-jvm ctk-refactor/10-elixir-closures ctk-refactor/11-coverage` after checking remote refs. I opened the following regular PRs against their immediate parent while the original stack ran its checks. The first new PR uses #94 as its base until that parent lands.
+
+- [#95](https://github.com/go-go-golems/compiler-toolkit/pull/95) Share SSA construction and build executable Mid programs without a Wasm detour (`f2a3d96`)
+- [#96](https://github.com/go-go-golems/compiler-toolkit/pull/96) Separate RTQ checking, runtime layouts and collector initialization (`afb2a92`)
+- [#97](https://github.com/go-go-golems/compiler-toolkit/pull/97) Compile a JavaScript scheduling policy to eBPF for Linux sched_ext (`95e1bf4`)
+- [#98](https://github.com/go-go-golems/compiler-toolkit/pull/98) Lower a lexical Scheme core to Mid and exercise R7RS examples (`d6bd107`)
+- [#99](https://github.com/go-go-golems/compiler-toolkit/pull/99) Preserve Common Lisp multiple values and dynamic exits across compiled calls (`48423eb`)
+- [#100](https://github.com/go-go-golems/compiler-toolkit/pull/100) Read and emit Java 21 class files for scalar methods (`32b2f36`)
+- [#101](https://github.com/go-go-golems/compiler-toolkit/pull/101) Lift Elixir anonymous functions and replay Kernel examples (`00e176b`)
+- [#102](https://github.com/go-go-golems/compiler-toolkit/pull/102) Inventory the ANSI Common Lisp suite and map language references to coverage (`3ed4eba`)
+
+This records publication for review. The pending 92–94 checkpoints remain separate from the local implementation evidence.
+
+## Step 11. Consolidate the review stack and carry findings into the surviving branches
+
+I reduced eight follow-up reviews to three by changing the comparison bases. These merge targets keep the original commits and have no history rewrite. Each review has its own worktree for validation.
+
+### Prompt Context
+
+> you can consolidate your PRs if you want, we don't need to start dozens of them either. you can work on one branch per feature and just push to that
+
+> ok, where are we at overall? common lisp / scheme / jvm are a bit "stretch projects" don't make them the priority. and of them, scheme is the most important.
+
+> you can work on them in parallel all you like, that's not a problem.
+
+> merge the PRs when they are ready / open the PRs when ready
+
+### What I did
+
+I checked each new PR head and review thread before retargeting #96 to the branch of #94 and #102 to the branch of #97. #97 already uses #96 as its parent. I checked ancestry across the entire chain with `git merge-base --is-ancestor` and closed #95 and #98 through #101 with references to the consolidated reviews. No source branch was deleted. I retained links to the four JVM and Elixir review findings in #102.
+
+### Why
+
+The eight new reviews made independent navigation possible but increased review and CI overhead. The three remaining changes separate infrastructure, scheduler policy and language examples. The current priority is integration and native Elixir. Scheme is the next language priority.
+
+### What worked
+
+The GitHub listing showed six open non-draft PRs with the expected bases. I planned checkpoints for #96 and #97 and submitted r5287 and r5339 against 047cf46 and afb2a92 with --no-supersede. The shared compiler plan includes real-world suites. The scheduler application request uses its listed suites. The [offline references](../../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/SPECS.md) were committed as 65f7665, reviewed as fde9e43.
+
+### What didn't work
+
+The first comment-summary query using `gh pr list --limit 40 --json number,comments --jq '.[]|select(.number>=95 and .number<=102)|[.number, .comments[]| [.author.login,.body[:92]]]'` reported `expected an object but got: number (102)`. I grouped the comments expression and verified that all eight top-level summaries were from the review connector. `npm run -s gate -- test --here --base bbaa365 --suites test/apps/elixir,test/packages/jvm` reproduced [the three implementation regressions](../sources/review-repro.txt). The JVM and Elixir diaries describe how the failures were fixed.
+
+### What I learned
+
+The new base for the consolidated languages PR already has all the shared compiler work. Its two prerequisite branches leave the language changes out of the compiler diff.
+
+### What was tricky to build
+
+Closing a review does not transfer its comments. I saved links to each discussion and tested the issues explicitly before updating the remaining branch.
+
+### What warrants a second pair of eyes
+
+Use the review heads and their gate tree IDs. The laptop integration workspace contains separate native Elixir work in progress that is outside the PR.
+
+### What should be done in the future
+
+Merge sequentially once the active reviews are clear, the corresponding gate passes and the head still matches. Retarget each child to main when the parent lands.
+
+### Code review instructions
+
+Inspect #96, #97 and #102 in order after #92 through #94. Review the child diaries and regression receipts. Do not infer that a pending gate has passed.
+
+### Technical details
+
+The client sessions retain their own compiler snapshots. The gate request identifiers and GitHub head hashes must be checked together before merge.
+
+### Integrated review gate
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base bbaa365 --suites jvm/openjdk,jvm/jtreg,test/apps/jvm,typecheck/apps/jvm,test/packages/jvm,typecheck/packages/jvm,test/tools/gate,typecheck/tools/gate,test/apps/elixir,typecheck/apps/elixir` passed [49 of 49 items](../sources/review-final.txt) on x64. Gate units passed 279 with 5 skips. Both JVM checks, all three language workspaces in both modes, and the corresponding typechecks passed. The [live Elixir result](../../CTK-ELIXIR-002--native-elixir-compilation/sources/review-closures.txt) independently compared BEAM and Ex.
+
+The JVM changes were committed as `2b14d50`. The remaining changes in this checkpoint are the Elixir capture and dispatch corrections and the shared evidence.

@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 49-elixir.local.ts -> ttmp/2026/12/13/CTK-ELIXIR-001--executable-elixir-frontend/gate/49-elixir.ts, 50-campaigns.ts, 54-numbers.local.ts -> ttmp/2026/12/13/CTK-ELIXIR-001--executable-elixir-frontend/gate/54-numbers.ts, 60-inputs.ts, 73-jvm.local.ts -> ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/gate/73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 8197df359f1d07bb (HEAD 4fe4250 + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  --suites leaves out test/apps/elixir, test/apps/scheme: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 5 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.3 s
+PASS  test main (r1) on tree 8197df359f1d07bb after 0:03: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config b13ff45ccc84; this checkout is tree bb29999df11bf9cc)
+pass  test/apps/common-lisp @x64           laptop    checks-off 36, checks-on 36
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+exit=0

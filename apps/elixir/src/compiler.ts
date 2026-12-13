@@ -3,6 +3,7 @@ import type { BlockOf, BuilderOfIR, ValueOf } from '@go-go-golems/compiler-toolk
 import { printFunction } from '@go-go-golems/ctk-workbench/trace';
 import type { IRSnapshot } from '@go-go-golems/ctk-workbench';
 import type { Definition, Expr, Row, Source } from './ast.ts';
+import { freeNames } from './captures.ts';
 import { Ex } from './ir.ts';
 import type { Term } from './terms.ts';
 
@@ -17,6 +18,7 @@ const key = (name: string, arity: number) => `${name}/${arity}`;
 export function compile(source: Source) {
   const module = Ex.module();
   const functions = new Map<string, Definition[]>();
+  const lifted = new Map<string, { rows: Row[]; names: string[] }>();
   const decisions = new Map<string, string>();
   for (const row of source.clauses) {
     const id = key(row.name, row.patterns.length);
@@ -25,7 +27,14 @@ export function compile(source: Source) {
   }
   for (const [id, rows] of functions) {
     const args = rows[0].patterns.map((_, i) => 'a' + i);
-    module.fn(id, args, (b, ...values) => lower(b, values, id, rows, source, functions, decisions));
+    module.fn(id, args, (b, ...values) => lower(b, values, id, rows, source, functions, decisions, lifted, []));
+  }
+  // Lowering one function may discover another nested lambda. Map iteration
+  // visits each new entry once, after the creating function has been built.
+  for (const [id, { rows, names }] of lifted) {
+    const params = names.concat(rows[0].patterns.map((_, i) => 'arg' + i));
+    module.fn(id, params.map((_, i) => 'a' + i), (b, ...values) =>
+      lower(b, values, id, rows, source, functions, decisions, lifted, names));
   }
   module.apply(tk.std.verifySSA);
   const call = (id: string, args: Term[]): Term => module.run(id, args, { call });
@@ -49,11 +58,12 @@ export function compile(source: Source) {
     if (functions.get(id)?.[0].visibility !== 'def') throw Error(`undefined function ${source.name}.${id}`);
     return call(id, args);
   }
-  return { module, snapshots, run };
+  return { module, snapshots, run, lifted };
 }
 
 function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], source: Source,
-               functions: Map<string, Definition[]>, decisions: Map<string, string>) {
+               functions: Map<string, Definition[]>, decisions: Map<string, string>,
+               lifted: Map<string, { rows: Row[]; names: string[] }>, captures: string[]) {
   const loc = (e: { at: string }) => b.loc(source.file + ':' + e.at);
   const unsupported = (e: Expr, what: string): never => {
     const name = 'name' in e ? e.name : e.kind;
@@ -152,6 +162,22 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
         loc(e);
         return b.cons(h, t);
       }
+      case 'fn': {
+        if (inGuard) return unsupported(e, 'guard');
+        const arity = e.clauses[0].patterns.length;
+        if (e.clauses.some(row => row.patterns.length !== arity))
+          throw Error(`${source.file}:${e.at} clauses of an anonymous function must have the same arity`);
+        const callee = `$lambda${lifted.size}/${arity}`;
+        const names = freeNames(e.clauses).filter(name => env.has(name));
+        lifted.set(callee, { rows: e.clauses, names });
+        return b.closure(...names.map(name => env.get(name)!), { callee, arity });
+      }
+      case 'apply': {
+        if (inGuard) return unsupported(e, 'guard');
+        const [callee, ...actuals] = siblings([e.callee, ...e.args], env, inGuard, writes);
+        loc(e);
+        return b.apply(callee, ...actuals);
+      }
       case 'case': {
         if (inGuard) return unsupported(e, 'guard');
         const value = child(e.value);
@@ -230,5 +256,5 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
       : { category: 'FunctionClauseError', message: `no function clause matching in ${source.name}.${id}` }));
   }
 
-  match(rows, params, new Map());
+  match(rows, params.slice(captures.length), new Map(captures.map((name, i) => [name, params[i]])));
 }

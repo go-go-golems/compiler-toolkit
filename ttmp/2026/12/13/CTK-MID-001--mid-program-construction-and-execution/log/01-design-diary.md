@@ -147,3 +147,51 @@ The Chromium workbench smoke passed for both served and file pages. The browser 
 ### Verification after commit
 
 Commit `4bb1148` contains the execution split. The expanded repeat in `sources/mid-hosts-final.txt` passed 134 of 134 items in 8:45, including 290 Wasm, 29 backend, three runner and 44 workbench cases per mode. `sources/mid-profile.txt` records the focused 11-item pass including the host experiment after the profile import change. I committed the technical report to go-go-parc as `8f71528` and checked the remote main hash. The distributed checkpoint `npm run -s gate -- checkpoint --base 38fb680 --no-supersede` is running as `r5095`. Keep the cross-host task open pending that verdict.
+
+## Step 4. Discover native tail entries from selected Mid instructions
+
+The [Scheme experiment](../../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/index.md) exposed an error in the native calling convention for programs built directly with Mid. A call that should have returned 104 produced 4. When the callee was private, a new focused test crashed the execution host instead. The repair belongs in the native backends because every frontend can construct this IR without Wasm source.
+
+### Prompt Context
+
+See the Scheme ticket diary for the request to investigate a port. See the implementation request in the roadmap diary Step 4 for the shared program and execution work. Commit `1463e2a` preserves the initial failing Scheme run and a diagnostic control.
+
+### What I did
+
+Read the direct and indirect tail lowering in both selectors, module descriptors and the streaming entry point. Wrote `packages/run/test/tail.test.ts` with an ordinary caller, a forwarding function and a private target. Added `packages/backend/src/common/entries.ts` to record the callers requiring wrappers, each referenced target and each adapter symbol while selecting the actual instructions. The finalizer merges exports, start function and initializer references. Both assemblers and the module descriptor consume the same entry set.
+
+### Why
+
+A frontend that builds Mid directly supplies empty decoded code bodies. Reading those bodies for return_call was sufficient only for some Wasm translations. Fabricating a second body with marker instructions would make each frontend maintain two sources of truth. The selection hooks cover x64, streamed x64 and AArch64 without retaining IR between streaming batches.
+
+### What worked
+
+`npm run -s gate -- test --here --base 2cd0b0f --suites test/packages/run,typecheck/packages/run,test/packages/backend,typecheck/packages/backend` passed 24 items with the initial direct regression. After adding the indirect table case, `npm run -s gate -- test --here --base 2cd0b0f --suites test/packages/run,typecheck/packages/run` passed five items, with five execution tests per mode. Both direct and indirect cases return 0x68 on native x64 and streamed x64. The caller's addition now runs.
+
+### What didn't work
+
+Before the repair `npm run -s gate -- test --here --base 2cd0b0f --suites test/packages/run,typecheck/packages/run` failed in both modes. Job `726fc1-j2` recorded `signal: 'SIGSEGV'` and `Command failed: /home/manuel/.cache/ctk-gate/gated/jobs/726fc1-j2/tmp/ctk-tail-dHaTDA/ctkw-host` for checks off. The Scheme baseline had mismatched Guile on 7 of 16 inputs. Adding only the two decoded tail markers restored 16 of 16 on that diagnostic tree.
+
+### What I learned
+
+A host entry can drain a pending transfer even when an internal caller's continuation is missing. An exported target can mask the need to register an internal entry. The combination of a private target and an ordinary caller with observable work exposes both omissions.
+
+### What was tricky to build
+
+The x64 stream emits a function before all functions have arrived. Its own selected tail operations determine whether it needs a wrapper at that point. Array entries and the complete descriptor can be emitted later after the final initializers arrive.
+
+### What warrants a second pair of eyes
+
+Review tail imports and indirect signature selection on AArch64. Local native execution covers x64. The old checkpoint r5095 predates this repair.
+
+### What should be done in the future
+
+Repeat the Scheme differential and queue the cross-host checks after removing the local experiment links. Track that result separately from the earlier checkpoint.
+
+### Code review instructions
+
+Read `common/entries.ts` with both `select.ts` changes. Then follow the finish calls through `x64/module.ts` and `a64/module.ts`. Inspect the red, repaired and indirect logs in `sources/mid-tail-*.txt`.
+
+### Technical details
+
+The normal compiler and the stream each create a fresh NativeEntries. It retains numbers and signatures, never pointers to source functions. A module initializer still comes from the module description. An executable ref.func comes from the selector.

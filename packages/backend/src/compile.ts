@@ -9,6 +9,7 @@ import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, legalizeM
 import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from '@go-go-golems/ctk-mid';
 import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
+import { NativeEntries } from './common/entries.ts';
 import { stopwatch } from './common/stopwatch.ts';
 import { splitBranches } from './common/branches.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -121,12 +122,13 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   }
   const lay = layout(m);
   const a64 = opts.target === 'a64';
-  const sel = (a64 ? makeSelectA64 : makeSelect)({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false }, ir.ir);
+  const entries = new NativeEntries(ir.meta as ModuleMeta);
+  const sel = (a64 ? makeSelectA64 : makeSelect)({ entries, meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false }, ir.ir);
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
   // the emitter laps `allocate` and `emit` into times itself
-  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, x64CallSites: opts.x64CallSites, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
+  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { entries, features, x64CallSites: opts.x64CallSites, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
   return { asm, module: m, stats, times };
 }
 
@@ -138,8 +140,9 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
 export function streamX64(m: WasmModule, declarations: ModuleOf<MidIR>, write: (lines: string) => void) {
   const meta = declarations.meta as ModuleMeta;
   const lay = layout(m);
-  const sel = makeSelect({ meta, layout: lay, sym: funcSymbol, fold: false }, declarations.ir);
-  const emitter = startModule(m, lay, { features: WASM2, importsThrow: meta.importsThrow }, write);
+  const entries = new NativeEntries(meta);
+  const sel = makeSelect({ entries, meta, layout: lay, sym: funcSymbol, fold: false }, declarations.ir);
+  const emitter = startModule(m, lay, { entries, features: WASM2, importsThrow: meta.importsThrow }, write);
   const remaining = new Set(m.funcs.map((_, j) => j + meta.imports));
   const legalize = legalizeMidWith({ overflow: 'branches', mulh: 'keep' });
   return {
